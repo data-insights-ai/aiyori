@@ -192,6 +192,11 @@ func (s *Store) DeleteRun(ctx context.Context, id uuid.UUID) error {
 	return one(s.q(ctx).DeleteRun(ctx, id))
 }
 
+// Uploading implements imports.Store.
+func (s *Store) Uploading(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return one(s.q(ctx).Uploading(ctx, gen.UploadingParams{ID: id, UpdatedAt: at}))
+}
+
 // AddProblems implements imports.Store.
 func (s *Store) AddProblems(ctx context.Context, runID uuid.UUID, ps []imports.Problem) (int, error) {
 	added := 0

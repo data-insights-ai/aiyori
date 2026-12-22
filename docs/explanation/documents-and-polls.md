@@ -191,9 +191,9 @@ CDOC-2); anonymous sealed polls follow an outside review (POLL-9).
   assistant tool or workflow step deletes a document.
 - **Legal holds and eDiscovery** follow [Legal holds and eDiscovery](../explanation/legal-holds.md): a held document is
   kept with every version and update, each removal takes the holds lock
-  shared and asks in its transaction, and the new slot `module.Held`
-  lets the holds module ask `documents` and `memory` for what they keep
-  of a held conversation (`documents.jsonl`, `record.jsonl`).
+  shared and asks in its transaction, and `documents` answers the slot
+  `module.Held` with what it keeps of a held conversation, as `memory`
+  does for the record (`record.jsonl`), so the export holds it too.
 - **Personal data.** A person's export lists the documents they
   created and the updates they sent (`documentChanges`); erasure drops
   the name and keeps the text, as for messages of a channel.

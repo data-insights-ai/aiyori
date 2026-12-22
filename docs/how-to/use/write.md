@@ -260,7 +260,9 @@ what.
 Type `/meet` and a title if you like, such as `/meet Weekly`, and
 send it. Aiyori creates a Google Meet call in your name and posts a card
 with its title and link, in the thread if you write in one. Everyone who
-reads the conversation can join.
+reads the conversation can join. If your admin turned transcripts on,
+the transcript of the call's first meeting arrives in the channel; for
+the next meeting, start a new call.
 
 The first time, Aiyori asks you to connect a Google account: choose
 **Connect Google Meet** and sign in at Google. Back in Aiyori, choose

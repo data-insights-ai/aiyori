@@ -13,7 +13,7 @@ import (
 // role finds them.
 func TestTheMigrationsAreEmbedded(t *testing.T) {
 	names, err := fs.Glob(postgres.Migrations(), "*.sql")
-	if err != nil || len(names) != 2 {
+	if err != nil || len(names) != 3 {
 		t.Errorf("migrations %v, %v", names, err)
 	}
 	for _, name := range []string{"rights.txt", "rights-work.txt"} {

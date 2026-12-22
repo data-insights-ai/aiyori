@@ -115,6 +115,7 @@ func (cfg serveConfig) withCores(core module.Core, m *modules) module.Core {
 	core.Systems = systems{built: &m.features}
 	core.Skills = func() module.Skills { return skillsOf(m.features) }
 	core.Builtins = func() []module.Builtin { return builtinsOf(m.features) }
+	core.Held = func() []module.Held { return heldOf(m.features) }
 	m.notifyParts.Waiting.SetSources(func() []waiting.Source { return proposalSources(m.features, core.On) })
 	core.Identity, core.IdentityParts = m.identities, m.identityParts
 	core.Chat, core.ChatParts = m.chats, m.chatParts

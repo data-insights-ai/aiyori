@@ -20,6 +20,10 @@ WHERE id = $1;
 -- name: DeleteRun :execrows
 DELETE FROM imports.runs WHERE id = $1;
 
+-- name: Uploading :execrows
+-- A long upload says that it goes on.
+UPDATE imports.runs SET updated_at = $2 WHERE id = $1 AND state = 'uploading';
+
 -- name: AddProblem :execrows
 INSERT INTO imports.problems (run_id, line, reason, name) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING;
 

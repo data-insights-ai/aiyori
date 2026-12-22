@@ -104,10 +104,31 @@ func (s *Exports) Stale(_ context.Context, before time.Time) ([]export.Export, e
 		e := s.s.exports[id]
 		switch {
 		case e.State == export.StateReady && earlier(e.FinishedAt),
-			(e.State == export.StateQueued || e.State == export.StateRunning) && earlier(e.RequestedAt),
+			(e.State == export.StateQueued || e.State == export.StateRunning) && earlier(progressed(e)),
 			e.State == export.StateDownloaded && e.Parts > 0 && earlier(e.DownloadedAt),
 			(e.State == export.StateExpired || e.State == export.StateFailed) && e.Parts > 0:
 			out = append(out, e)
+		}
+	}
+	return out, nil
+}
+
+// progressed is when the export saved its last step, or was asked for.
+func progressed(e export.Export) time.Time {
+	if e.ProgressedAt.IsZero() {
+		return e.RequestedAt
+	}
+	return e.ProgressedAt
+}
+
+// Stalled implements export.Store.
+func (s *Exports) Stalled(_ context.Context, before time.Time) ([]uuid.UUID, error) {
+	defer s.s.lock(s.inTx)()
+	out := []uuid.UUID{}
+	for _, id := range slices.SortedFunc(maps.Keys(s.s.exports), uuid.UUID.Compare) {
+		e := s.s.exports[id]
+		if (e.State == export.StateQueued || e.State == export.StateRunning) && progressed(e).Before(before) {
+			out = append(out, id)
 		}
 	}
 	return out, nil

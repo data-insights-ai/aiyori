@@ -136,6 +136,8 @@ type harness struct {
 	now   time.Time
 	// tick is how far the clock moves on each reading; zero stops it.
 	tick time.Duration
+	// bubble makes the clock the one of the test's synctest bubble.
+	bubble bool
 }
 
 // newHarness is a workspace with an admin; emojiCaps set the emoji module's caps.
@@ -151,6 +153,9 @@ func newHarness(t *testing.T, settings imports.Settings, emojiCaps ...func(*emoj
 		accounts: chattest.Accounts{adminID: true}, admin: adminID,
 	}
 	clock := func() time.Time {
+		if h.bubble {
+			return time.Now()
+		}
 		h.now = h.now.Add(h.tick)
 		return h.now
 	}

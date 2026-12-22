@@ -60,6 +60,9 @@ type Store interface {
 	// (AddProblems); the creator is the admin who started it last.
 	SaveRun(ctx context.Context, r Run) error
 	DeleteRun(ctx context.Context, id uuid.UUID) error
+	// Uploading says that the run still uploads at at; ErrNotFound when it
+	// is gone or uploads no more.
+	Uploading(ctx context.Context, id uuid.UUID, at time.Time) error
 	// AddProblems stores problems once each and returns how many were new.
 	AddProblems(ctx context.Context, runID uuid.UUID, ps []Problem) (int, error)
 	// Problems lists a run's first problems by line.

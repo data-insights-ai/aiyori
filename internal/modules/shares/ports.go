@@ -53,7 +53,13 @@ type Store interface {
 	// share's deliveries that wait for an update (WaitingForUpdate, none
 	// under a lease) due at now.
 	RaisePeerProtocolVersion(ctx context.Context, shareID uuid.UUID, version int, now time.Time) error
-	// DeleteShareDeliveriesBefore removes finished deliveries created before t.
+	// ShareMessageSent reports whether the delivery log has the message as
+	// sent to the other side.
+	ShareMessageSent(ctx context.Context, shareID, messageID uuid.UUID) (bool, error)
+	// DeleteShareDeliveriesBefore removes finished deliveries created
+	// before t, except those of messages the other side took although they
+	// are older than the share (by the time in their id): only they tell
+	// that a later deletion has to reach it.
 	DeleteShareDeliveriesBefore(ctx context.Context, t time.Time) (int64, error)
 	// ReceiveShareEvent records an event id the other side sent and
 	// reports whether it is new; DeleteShareReceiptsBefore forgets the

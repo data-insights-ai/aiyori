@@ -117,7 +117,7 @@ func TestADemoSweepErasesTheVisitorsIdentityDeleted(t *testing.T) {
 	identityNow := people{known: []identity.User{{ID: ada, Kind: identity.KindPerson, Email: "ada@example.org"}}}
 	noHolds := func(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
 
-	elsewhere := memory.NewService(h.Store, h.ChatParts, h.Accounts, h.Reminders, memory.WithHolds(noHolds))
+	elsewhere := memory.NewService(h.Store, h.ChatParts, h.Accounts, h.Reminders, memory.WithHolds(memorytest.HeldMessages(noHolds)))
 	err := elsewhere.ForgetErased(t.Context(), identityNow)
 	if err != nil {
 		t.Fatal(err)
@@ -125,7 +125,7 @@ func TestADemoSweepErasesTheVisitorsIdentityDeleted(t *testing.T) {
 	if got := proposer(t, h, entries[0]); got != visitors[0] {
 		t.Errorf("a sweep that is no demo's erased %v", visitors[0])
 	}
-	demo := memory.NewService(h.Store, h.ChatParts, h.Accounts, h.Reminders, memory.WithHolds(noHolds), memory.WithDemo())
+	demo := memory.NewService(h.Store, h.ChatParts, h.Accounts, h.Reminders, memory.WithHolds(memorytest.HeldMessages(noHolds)), memory.WithDemo())
 	memory.SetSweepPage(demo, 2)
 	err = demo.ForgetErased(t.Context(), identityNow)
 	if err != nil {

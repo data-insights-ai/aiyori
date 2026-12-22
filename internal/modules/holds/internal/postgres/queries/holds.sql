@@ -93,7 +93,8 @@ SELECT * FROM holds.exports WHERE hold_id = $1 ORDER BY id DESC LIMIT sqlc.arg(r
 
 -- name: SaveExport :exec
 UPDATE holds.exports SET state = $2, failure = $3, finished_at = $4, size = $5, parts = $6, sha256 = $7, key_id = $8,
-    messages = $9, files = $10, conversations = $11, downloaded_by = $12, downloaded_at = $13
+    messages = $9, files = $10, conversations = $11, downloaded_by = $12, downloaded_at = $13,
+    steps = $14, failures = $15, progressed_at = $16
 WHERE id = $1;
 
 -- name: ExportsOfPerson :many
@@ -101,13 +102,18 @@ SELECT * FROM holds.exports WHERE requested_by = $1 OR downloaded_by = $1 ORDER 
 
 -- name: StaleExports :many
 -- Exports ready since before the cut and never downloaded, those whose
--- job never ended, downloaded ones whose file is still there and ended
+-- job saved no step since, downloaded ones whose file is still there and ended
 -- ones whose file a failed deletion left.
 SELECT * FROM holds.exports
 WHERE (state = 'ready' AND finished_at < $1)
-   OR (state IN ('queued', 'running') AND requested_at < $1)
+   OR (state IN ('queued', 'running') AND coalesce(progressed_at, requested_at) < $1)
    OR (state = 'downloaded' AND parts > 0 AND downloaded_at < $1)
    OR (state IN ('expired', 'failed') AND parts > 0)
+ORDER BY id;
+
+-- name: StalledExports :many
+SELECT id FROM holds.exports
+WHERE state IN ('queued', 'running') AND coalesce(progressed_at, requested_at) < sqlc.arg(before)::timestamptz
 ORDER BY id;
 
 -- name: SaveMemberChange :exec

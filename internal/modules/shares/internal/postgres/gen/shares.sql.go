@@ -99,11 +99,20 @@ func (q *Queries) DeleteShare(ctx context.Context, id uuid.UUID) (int64, error) 
 }
 
 const deleteShareDeliveriesBefore = `-- name: DeleteShareDeliveriesBefore :execrows
-DELETE FROM shares.deliveries WHERE status <> 'pending' AND created_at < $1
+DELETE FROM shares.deliveries d
+WHERE d.status <> 'pending' AND d.created_at < $1
+    AND NOT (d.kind = 'message' AND d.status = 'delivered' AND EXISTS (
+        SELECT 1 FROM shares.shares s
+        WHERE s.id = d.share_id
+            AND ('x' || left(replace(d.subject_id::text, '-', ''), 12))::bit(48)::bigint < floor(extract(epoch FROM s.connected_at) * 1000)
+    ))
 `
 
-func (q *Queries) DeleteShareDeliveriesBefore(ctx context.Context, createdAt time.Time) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteShareDeliveriesBefore, createdAt)
+// Except the messages the other side took although they are older than the
+// share: only the log tells that their deletion has to reach it. A
+// message's age is the time in its id (UUIDv7, its first 48 bits).
+func (q *Queries) DeleteShareDeliveriesBefore(ctx context.Context, before time.Time) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteShareDeliveriesBefore, before)
 	if err != nil {
 		return 0, err
 	}
@@ -337,6 +346,24 @@ SELECT EXISTS (SELECT 1 FROM shares.deliveries WHERE id = $1)
 
 func (q *Queries) ShareDeliveryExists(ctx context.Context, id uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, shareDeliveryExists, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const shareMessageSent = `-- name: ShareMessageSent :one
+SELECT EXISTS (
+    SELECT 1 FROM shares.deliveries WHERE share_id = $1 AND kind = 'message' AND subject_id = $2 AND status = 'delivered'
+)
+`
+
+type ShareMessageSentParams struct {
+	ShareID   uuid.UUID
+	SubjectID uuid.UUID
+}
+
+func (q *Queries) ShareMessageSent(ctx context.Context, arg ShareMessageSentParams) (bool, error) {
+	row := q.db.QueryRow(ctx, shareMessageSent, arg.ShareID, arg.SubjectID)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err

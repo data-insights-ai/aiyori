@@ -45,7 +45,7 @@ func TestAHoldsExportIsWrittenVerifiedAndDownloadedOnce(t *testing.T) {
 	if _, _, err := h.Exports.Download(clara, hold.ID, e.ID, "too early"); !errors.Is(err, export.ErrNotReady) {
 		t.Errorf("a queued export downloaded: %v", err)
 	}
-	if err := h.Exports.Run(t.Context(), e.ID); err != nil {
+	if _, err := h.Exports.Run(t.Context(), e.ID); err != nil {
 		t.Fatal(err)
 	}
 	body := download(t, h, hold.ID, e.ID)
@@ -105,7 +105,7 @@ func TestAnExportNobodyDownloadsExpires(t *testing.T) {
 		t.Fatal(err)
 	}
 	ready, _ := h.Exports.Request(clara, hold.ID, "r")
-	if err := h.Exports.Run(t.Context(), ready.ID); err != nil {
+	if _, err := h.Exports.Run(t.Context(), ready.ID); err != nil {
 		t.Fatal(err)
 	}
 	died, _ := h.Exports.Request(clara, hold.ID, "r")

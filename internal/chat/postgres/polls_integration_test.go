@@ -230,7 +230,7 @@ func TestThePollRoundAgainstPostgreSQL(t *testing.T) {
 // heldAnswers are the answers hold's export has of m.
 func heldAnswers(t *testing.T, kept *records.Service, hold chat.Hold, m chat.MessageView) []chat.InteractionAnswer {
 	t.Helper()
-	for hm, err := range kept.HeldMessages(context.Background(), hold, m.ChannelID) {
+	for hm, err := range kept.HeldMessages(context.Background(), hold, m.ChannelID, uuid.UUID{}) {
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -6346,7 +6346,7 @@ export interface paths {
         get: operations["getMeetingCallSettings"];
         /**
          * Set where the events of a call provider's calls come in, for their transcripts.
-         * @description pubsubTopic and pushServiceAccount (both or neither) bring the transcripts of the calls started with /meet in a channel into that channel, posted by an integration account named after the tool: register eventUrl as the push endpoint of the topic's subscription, authenticating as that service account. Neither stops following calls. A person who connected before a topic was named connects again at their next call, granting the transcripts. Refused on a demo instance. Audited as meeting_call_settings.set.
+         * @description pubsubTopic and pushServiceAccount (both or neither) bring the transcripts of the calls started with /meet in a channel into that channel, only of the first meeting held through a call's link, posted by an integration account named after the tool: register eventUrl as the push endpoint of the topic's subscription, authenticating as that service account. Neither stops following calls. A person who connected before a topic was named connects again at their next call, granting the transcripts. Refused on a demo instance. Audited as meeting_call_settings.set.
          */
         put: operations["setMeetingCallSettings"];
         post?: never;
@@ -6458,7 +6458,7 @@ export interface paths {
         put?: never;
         /**
          * Bring the transcript of a past meeting into the channel.
-         * @description Only the person who connected the feed may ask, for a meeting of the connected account (403 otherwise); a feed limited to a meeting is 422 for another meeting's ID. The import runs in the background, and a meeting already asked for is not imported twice; meeting_import.updated on the channel tells when it changes.
+         * @description Only the person who connected the feed may ask, for a meeting of the connected account (403 otherwise); a feed limited to a meeting is 422 for another meeting's ID. The import runs in the background; meeting_import.updated on the channel tells when it changes. A meeting already asked for is not imported twice: the answer is its import as it stands, queued again when it had ended with an error.
          */
         post: operations["importMeetingTranscript"];
         delete?: never;
@@ -26306,7 +26306,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The import, queued. */
+            /** @description The import. */
             202: {
                 headers: {
                     [name: string]: unknown;

@@ -43,6 +43,15 @@ func (q *Queries) CountEntriesNaming(ctx context.Context, userID uuid.UUID) (int
 	return count, err
 }
 
+const deleteEntries = `-- name: DeleteEntries :exec
+DELETE FROM memory.entries WHERE id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteEntries(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteEntries, ids)
+	return err
+}
+
 const deleteEntry = `-- name: DeleteEntry :exec
 DELETE FROM memory.entries WHERE id = $1
 `
@@ -191,6 +200,52 @@ func (q *Queries) EntriesOf(ctx context.Context, arg EntriesOfParams) ([]MemoryE
 		arg.MessageID,
 		arg.RowLimit,
 	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MemoryEntry{}
+	for rows.Next() {
+		var i MemoryEntry
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.Kind,
+			&i.State,
+			&i.Text,
+			&i.MessageID,
+			&i.MessageAt,
+			&i.OwnerID,
+			&i.DueAt,
+			&i.ReminderID,
+			&i.ProposedBy,
+			&i.RequestedBy,
+			&i.ConfirmedBy,
+			&i.ConfirmedAt,
+			&i.ClosedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const entriesOfMessage = `-- name: EntriesOfMessage :many
+SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input FROM memory.entries WHERE message_id = $1 ORDER BY id FOR UPDATE
+`
+
+func (q *Queries) EntriesOfMessage(ctx context.Context, messageID *uuid.UUID) ([]MemoryEntry, error) {
+	rows, err := q.db.Query(ctx, entriesOfMessage, messageID)
 	if err != nil {
 		return nil, err
 	}
@@ -420,37 +475,27 @@ func (q *Queries) EntryForUpdate(ctx context.Context, id uuid.UUID) (MemoryEntry
 	return i, err
 }
 
-const expireEntries = `-- name: ExpireEntries :many
-DELETE FROM memory.entries
-WHERE id IN (
-    SELECT x.id FROM memory.entries x
-    WHERE x.message_at < $1::timestamptz
-      AND ($2::uuid IS NULL OR x.channel_id = $2::uuid)
-      AND (x.message_id IS NULL OR (x.message_id = ANY($3::uuid[]) AND x.message_id <> ALL(coalesce($4::uuid[], '{}'))))
-    ORDER BY x.message_at LIMIT $5
-)
-RETURNING id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
+const expiringEntries = `-- name: ExpiringEntries :many
+SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input FROM memory.entries
+WHERE message_at < $1::timestamptz AND id > $2::uuid
+  AND ($3::uuid IS NULL OR channel_id = $3::uuid)
+ORDER BY id LIMIT $4 FOR UPDATE
 `
 
-type ExpireEntriesParams struct {
+type ExpiringEntriesParams struct {
 	Before    time.Time
+	After     uuid.UUID
 	InChannel *uuid.UUID
-	Checked   []uuid.UUID
-	Keep      []uuid.UUID
 	RowLimit  int32
 }
 
 // An entry follows its channel's retention from when its message was
 // written, which is never after the entry was proposed.
-// The entries of messages a legal hold keeps stay (keep), and so does
-// one of a message chat was not asked about (checked): written after
-// ExpiringMessages read, it waits for the next sweep.
-func (q *Queries) ExpireEntries(ctx context.Context, arg ExpireEntriesParams) ([]MemoryEntry, error) {
-	rows, err := q.db.Query(ctx, expireEntries,
+func (q *Queries) ExpiringEntries(ctx context.Context, arg ExpiringEntriesParams) ([]MemoryEntry, error) {
+	rows, err := q.db.Query(ctx, expiringEntries,
 		arg.Before,
+		arg.After,
 		arg.InChannel,
-		arg.Checked,
-		arg.Keep,
 		arg.RowLimit,
 	)
 	if err != nil {
@@ -486,39 +531,6 @@ func (q *Queries) ExpireEntries(ctx context.Context, arg ExpireEntriesParams) ([
 			return nil, err
 		}
 		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const expiringMessages = `-- name: ExpiringMessages :many
-SELECT DISTINCT x.message_id::uuid AS message_id FROM memory.entries x
-WHERE x.message_at < $1::timestamptz AND x.message_id IS NOT NULL
-  AND ($2::uuid IS NULL OR x.channel_id = $2::uuid)
-`
-
-type ExpiringMessagesParams struct {
-	Before    time.Time
-	InChannel *uuid.UUID
-}
-
-// The messages of the entries ExpireEntries would consider, for chat to
-// say which a hold keeps.
-func (q *Queries) ExpiringMessages(ctx context.Context, arg ExpiringMessagesParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, expiringMessages, arg.Before, arg.InChannel)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var message_id uuid.UUID
-		if err := rows.Scan(&message_id); err != nil {
-			return nil, err
-		}
-		items = append(items, message_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -599,78 +611,71 @@ func (q *Queries) FollowUpsDue(ctx context.Context, arg FollowUpsDueParams) ([]M
 }
 
 const forgetConfirmer = `-- name: ForgetConfirmer :exec
-UPDATE memory.entries SET confirmed_by = NULL WHERE confirmed_by = ANY($1::uuid[])
-    AND (message_id IS NULL OR (message_id = ANY($2::uuid[]) AND message_id <> ALL(coalesce($3::uuid[], '{}'))))
+UPDATE memory.entries SET confirmed_by = NULL
+WHERE confirmed_by = ANY($1::uuid[]) AND id = ANY($2::uuid[])
 `
 
 type ForgetConfirmerParams struct {
 	UserIds []uuid.UUID
-	Checked []uuid.UUID
-	Keep    []uuid.UUID
+	Unheld  []uuid.UUID
 }
 
 func (q *Queries) ForgetConfirmer(ctx context.Context, arg ForgetConfirmerParams) error {
-	_, err := q.db.Exec(ctx, forgetConfirmer, arg.UserIds, arg.Checked, arg.Keep)
+	_, err := q.db.Exec(ctx, forgetConfirmer, arg.UserIds, arg.Unheld)
 	return err
 }
 
 const forgetOwner = `-- name: ForgetOwner :exec
 
 UPDATE memory.entries SET reminder_id = NULL,
-    owner_id = CASE WHEN message_id IS NULL OR (message_id = ANY($1::uuid[]) AND message_id <> ALL(coalesce($2::uuid[], '{}')))
-        THEN NULL ELSE owner_id END
-WHERE owner_id = ANY($3::uuid[])
-    AND (reminder_id IS NOT NULL OR message_id IS NULL
-        OR (message_id = ANY($1::uuid[]) AND message_id <> ALL(coalesce($2::uuid[], '{}'))))
+    owner_id = CASE WHEN id = ANY($1::uuid[]) THEN NULL ELSE owner_id END
+WHERE owner_id = ANY($2::uuid[]) AND (reminder_id IS NOT NULL OR id = ANY($1::uuid[]))
 `
 
 type ForgetOwnerParams struct {
-	Checked []uuid.UUID
-	Keep    []uuid.UUID
+	Unheld  []uuid.UUID
 	UserIds []uuid.UUID
 }
 
-// The Forget queries make the entries name deleted accounts no more,
-// but those of a message a legal hold keeps (keep) or chat was not asked
-// about (checked), as ExpireEntries: they keep the name (docs/explanation/legal-holds.md).
+// The Forget queries make the entries name deleted accounts no more, but
+// only those in unheld: the others keep the name for a legal hold
+// (docs/explanation/legal-holds.md).
 // A deleted owner's action items keep their text without an owner; their
 // reminders went with the person's, so a held item loses its reminder too.
 // Only a row that changes is written: the hourly sweep meets the held
 // items again and again.
 func (q *Queries) ForgetOwner(ctx context.Context, arg ForgetOwnerParams) error {
-	_, err := q.db.Exec(ctx, forgetOwner, arg.Checked, arg.Keep, arg.UserIds)
+	_, err := q.db.Exec(ctx, forgetOwner, arg.Unheld, arg.UserIds)
 	return err
 }
 
 const forgetProposer = `-- name: ForgetProposer :exec
-UPDATE memory.entries SET proposed_by = NULL WHERE proposed_by = ANY($1::uuid[])
-    AND (message_id IS NULL OR (message_id = ANY($2::uuid[]) AND message_id <> ALL(coalesce($3::uuid[], '{}'))))
+UPDATE memory.entries SET proposed_by = NULL
+WHERE proposed_by = ANY($1::uuid[]) AND id = ANY($2::uuid[])
 `
 
 type ForgetProposerParams struct {
 	UserIds []uuid.UUID
-	Checked []uuid.UUID
-	Keep    []uuid.UUID
+	Unheld  []uuid.UUID
 }
 
 func (q *Queries) ForgetProposer(ctx context.Context, arg ForgetProposerParams) error {
-	_, err := q.db.Exec(ctx, forgetProposer, arg.UserIds, arg.Checked, arg.Keep)
+	_, err := q.db.Exec(ctx, forgetProposer, arg.UserIds, arg.Unheld)
 	return err
 }
 
 const forgetRequester = `-- name: ForgetRequester :exec
-UPDATE memory.entries SET requested_by = NULL WHERE requested_by = ANY($1::uuid[])
-    AND (message_id IS NULL OR (message_id = ANY($2::uuid[]) AND message_id <> ALL(coalesce($3::uuid[], '{}'))))
+UPDATE memory.entries SET requested_by = NULL
+WHERE requested_by = ANY($1::uuid[]) AND id = ANY($2::uuid[])
 `
 
 type ForgetRequesterParams struct {
 	UserIds []uuid.UUID
-	Checked []uuid.UUID
-	Keep    []uuid.UUID
+	Unheld  []uuid.UUID
 }
 
 func (q *Queries) ForgetRequester(ctx context.Context, arg ForgetRequesterParams) error {
-	_, err := q.db.Exec(ctx, forgetRequester, arg.UserIds, arg.Checked, arg.Keep)
+	_, err := q.db.Exec(ctx, forgetRequester, arg.UserIds, arg.Unheld)
 	return err
 }
 
@@ -775,29 +780,54 @@ func (q *Queries) NamedPeople(ctx context.Context, arg NamedPeopleParams) ([]uui
 	return items, nil
 }
 
-const namingMessages = `-- name: NamingMessages :many
-SELECT message_id::uuid AS message_id FROM memory.entries WHERE owner_id = ANY($1::uuid[]) AND message_id IS NOT NULL
-UNION SELECT message_id FROM memory.entries WHERE proposed_by = ANY($1::uuid[]) AND message_id IS NOT NULL
-UNION SELECT message_id FROM memory.entries WHERE requested_by = ANY($1::uuid[]) AND message_id IS NOT NULL
-UNION SELECT message_id FROM memory.entries WHERE confirmed_by = ANY($1::uuid[]) AND message_id IS NOT NULL
+const namingEntries = `-- name: NamingEntries :many
+SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input FROM memory.entries WHERE id IN (
+    SELECT id FROM memory.entries WHERE owner_id = ANY($1::uuid[])
+    UNION SELECT id FROM memory.entries WHERE proposed_by = ANY($1::uuid[])
+    UNION SELECT id FROM memory.entries WHERE requested_by = ANY($1::uuid[])
+    UNION SELECT id FROM memory.entries WHERE confirmed_by = ANY($1::uuid[])
+)
+ORDER BY id FOR UPDATE
 `
 
-// The messages of the entries that name any of the people, for chat to
-// say which a legal hold keeps before their names go. One branch per
-// name column, so each reads its own index.
-func (q *Queries) NamingMessages(ctx context.Context, userIds []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, namingMessages, userIds)
+// The entries that name any of the people, for chat to say which a legal
+// hold keeps before their names go. One branch per name column, so each
+// reads its own index.
+func (q *Queries) NamingEntries(ctx context.Context, userIds []uuid.UUID) ([]MemoryEntry, error) {
+	rows, err := q.db.Query(ctx, namingEntries, userIds)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []uuid.UUID{}
+	items := []MemoryEntry{}
 	for rows.Next() {
-		var message_id uuid.UUID
-		if err := rows.Scan(&message_id); err != nil {
+		var i MemoryEntry
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.Kind,
+			&i.State,
+			&i.Text,
+			&i.MessageID,
+			&i.MessageAt,
+			&i.OwnerID,
+			&i.DueAt,
+			&i.ReminderID,
+			&i.ProposedBy,
+			&i.RequestedBy,
+			&i.ConfirmedBy,
+			&i.ConfirmedAt,
+			&i.ClosedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
+		); err != nil {
 			return nil, err
 		}
-		items = append(items, message_id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

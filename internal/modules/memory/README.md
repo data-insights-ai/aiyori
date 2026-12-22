@@ -9,8 +9,8 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`memory.go`), the facade the assistant and workflows modules call (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `Decided`, `Entry`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go` and `visitor.go` |
-| `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), whether automation's entries are in effect (`autonomy.go`), a closed poll's decision (`polls.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`) and what a run reads (`remembered.go`) |
+| `*.go` | the root: `Service` (`memory.go`), the facade the assistant and workflows modules call (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `Decided`, `Entry`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go`, `visitor.go` and `held.go` (legal holds) |
+| `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), whether automation's entries are in effect (`autonomy.go`), a closed poll's decision (`polls.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`), what a run reads (`remembered.go`) and what a legal hold's export has of it (`held.go`) |
 | `internal/notes/` | a person's notes for their own assistants on the root (`notes.go`) |
 | `internal/postgres/` | `Store` on the schema `memory`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/memory.yaml` (tag `memory`) and the module's personal data (`Personal`: `assistantNotes`, `channelEntries`, `StageData`) |
@@ -95,8 +95,13 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   `ErrConflict`, as an id of another channel does.
 - Compliance exports, erases and expires entries (`AllOf`,
   `ErasePerson`, `Expire`; `docs/adr/0016-retention-and-personal-data.md`).
-  An erasure leaves the names on the entries of messages a legal hold
-  keeps; the retention sweep erases them once no hold keeps them
-  (`ForgetErased`, docs/explanation/legal-holds.md).
+  What a legal hold covers stays (docs/explanation/legal-holds.md): one
+  rule decides (`Coverage.Covers`), asked under chat's holds lock in the
+  transaction. An erasure leaves the names on held entries; the
+  retention sweep erases them once no hold keeps them (`ForgetErased`).
+  A change or removal of a held entry keeps what it was (`Keep`, the
+  table `kept_entries`), which no operation shows; the sweep removes it
+  once no hold covers it (`ReleaseKept`), and the hold's export has it
+  in `record.jsonl` (`record.Held`, the slot `module.Held`).
 
 The module reads no other module's tables.

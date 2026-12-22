@@ -45,7 +45,7 @@ func keeping(t *testing.T, person, channel uuid.UUID, held *bool, log *slog.Logg
 		}
 		return nil, nil
 	}
-	return httpapi.Personal(memory.NewService(store, nil, memorytest.Accounts{}, nil, memory.WithHolds(holds)), log, erased{person})
+	return httpapi.Personal(memory.NewService(store, nil, memorytest.Accounts{}, nil, memory.WithHolds(memorytest.HeldMessages(holds))), log, erased{person})
 }
 
 // A person's export holds their notes and the entries naming them, as the
@@ -130,7 +130,8 @@ func TestTheSweepPrunesRejectionsApartFromExpiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	holds := func(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
-	part = httpapi.Personal(memory.NewService(failing, nil, memorytest.Accounts{}, nil, memory.WithHolds(holds)), slog.Default(), erased{})
+	service := memory.NewService(failing, nil, memorytest.Accounts{}, nil, memory.WithHolds(memorytest.HeldMessages(holds)))
+	part = httpapi.Personal(service, slog.Default(), erased{})
 	removed, err := part.Retain(t.Context(), module.Retention{Now: now, Expiries: []records.Expiry{{Before: now}}})
 	if err == nil || removed["entries"] != 1 {
 		t.Errorf("with a failing prune: removed %v, %v; want the entry expired and the error reported", removed, err)

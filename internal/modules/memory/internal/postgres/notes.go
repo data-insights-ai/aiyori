@@ -56,14 +56,15 @@ func (s *Store) PersonalData(ctx context.Context, userID uuid.UUID) (memory.Pers
 	return memory.PersonalData{Notes: notesOf(notes), Entries: entriesOf(entries)}, nil
 }
 
-// NamingMessages implements memory.Store.
-func (s *Store) NamingMessages(ctx context.Context, people []uuid.UUID) ([]uuid.UUID, error) {
-	return s.q(ctx).NamingMessages(ctx, people)
+// NamingEntries implements memory.Store.
+func (s *Store) NamingEntries(ctx context.Context, people []uuid.UUID) ([]memory.Entry, error) {
+	rows, err := s.q(ctx).NamingEntries(ctx, people)
+	return entriesOf(rows), err
 }
 
 // ErasePerson implements memory.Store, in the caller's transaction, which
 // holds the holds lock (LockHolds).
-func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, held memory.HeldCheck) (int, error) {
+func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, unheld []uuid.UUID) (int, error) {
 	if _, ok := pgxbackend.TxFromContext(ctx); !ok {
 		return 0, errors.New("memory/postgres: ErasePerson outside InTx")
 	}
@@ -71,7 +72,7 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, held memory.H
 	if err := q.EraseNotes(ctx, userID); err != nil {
 		return 0, err
 	}
-	if err := forgetNames(ctx, q, []uuid.UUID{userID}, held); err != nil {
+	if err := forgetNames(ctx, q, []uuid.UUID{userID}, unheld); err != nil {
 		return 0, err
 	}
 	kept, err := q.CountEntriesNaming(ctx, userID)
@@ -80,29 +81,26 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, held memory.H
 
 // ForgetErased implements memory.Store, in the caller's transaction, which
 // holds the holds lock (LockHolds).
-func (s *Store) ForgetErased(ctx context.Context, people []uuid.UUID, held memory.HeldCheck) error {
+func (s *Store) ForgetErased(ctx context.Context, people, unheld []uuid.UUID) error {
 	if _, ok := pgxbackend.TxFromContext(ctx); !ok {
 		return errors.New("memory/postgres: ForgetErased outside InTx")
 	}
-	return forgetNames(ctx, s.q(ctx), people, held)
+	return forgetNames(ctx, s.q(ctx), people, unheld)
 }
 
-// forgetNames makes the entries name people no more, but those of a
-// message held keeps or did not check.
-func forgetNames(ctx context.Context, q *gen.Queries, people []uuid.UUID, held memory.HeldCheck) error {
-	if held.Checked == nil {
-		held.Checked = []uuid.UUID{} // ANY of NULL would keep every name
-	}
-	if err := q.ForgetOwner(ctx, gen.ForgetOwnerParams{UserIds: people, Checked: held.Checked, Keep: held.Keep}); err != nil {
+// forgetNames makes those of the entries in unheld name people no more.
+func forgetNames(ctx context.Context, q *gen.Queries, people, unheld []uuid.UUID) error {
+	unheld = append([]uuid.UUID{}, unheld...) // ANY of NULL is no row's
+	if err := q.ForgetOwner(ctx, gen.ForgetOwnerParams{UserIds: people, Unheld: unheld}); err != nil {
 		return err
 	}
-	if err := q.ForgetProposer(ctx, gen.ForgetProposerParams{UserIds: people, Checked: held.Checked, Keep: held.Keep}); err != nil {
+	if err := q.ForgetProposer(ctx, gen.ForgetProposerParams{UserIds: people, Unheld: unheld}); err != nil {
 		return err
 	}
-	if err := q.ForgetRequester(ctx, gen.ForgetRequesterParams{UserIds: people, Checked: held.Checked, Keep: held.Keep}); err != nil {
+	if err := q.ForgetRequester(ctx, gen.ForgetRequesterParams{UserIds: people, Unheld: unheld}); err != nil {
 		return err
 	}
-	return q.ForgetConfirmer(ctx, gen.ForgetConfirmerParams{UserIds: people, Checked: held.Checked, Keep: held.Keep})
+	return q.ForgetConfirmer(ctx, gen.ForgetConfirmerParams{UserIds: people, Unheld: unheld})
 }
 
 func notesOf(rows []gen.MemoryNote) []memory.Note {
