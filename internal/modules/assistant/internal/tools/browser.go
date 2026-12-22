@@ -308,7 +308,7 @@ func browserDestinations(steps []runs.BrowserStep) ([]runs.Destination, bool) {
 }
 
 // The words of a page's element that make typing into it, or clicking
-// it, a guarded action (ADR 0031), in the languages of the app.
+// it, a guarded action (docs/explanation/trust-rules.md), in the languages of the app.
 var (
 	secretField  = regexp.MustCompile(`(?i)pass(word|wort|phrase|code)?\b|contraseña|clave|secret|token|api[ _-]?key|\bpin\b|one[ -]?time|otp|2fa|mfa`)
 	paymentField = regexp.MustCompile(`(?i)card|karte|tarjeta|cvc|cvv|iban|expir|ablauf|caducidad`)

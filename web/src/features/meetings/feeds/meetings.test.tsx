@@ -10,7 +10,7 @@ import { openRecord } from '../../../test/dialogs';
 import { MeetingApps as MeetingToolsAdminPage } from '../apps';
 import { MeetingCallbackPage } from './MeetingCallback';
 
-// Meeting transcripts on the mocks (src/features/integrations/mocks/meetings.ts), signed in as
+// Meeting transcripts on the mocks (src/features/meetings/mocks/meetings.ts), signed in as
 // Ada, an admin: Zoom is set up and no channel is connected yet.
 
 function renderAt(path: string) {
@@ -54,7 +54,7 @@ async function connectedFeed() {
 }
 
 test('connecting a channel asks for the tool, the summarizing assistant and a meeting in a side dialog', async () => {
-  renderAt(`/channels/${engineering}/details/integrations`);
+  renderAt(`/channels/${engineering}/details/meetings`);
   const feeds = await panel('Meeting transcripts');
   expect(await feeds.findByText('No meeting tool connected')).toBeInTheDocument();
   await userEvent.click(feeds.getByRole('button', { name: 'Connect a meeting tool' }));
@@ -158,7 +158,7 @@ test('a feed someone else connected offers no import, and widening it is refused
   meetings.feeds = [
     { ...feed, connectedBy: '0193a5d0-0000-7000-c000-0000000000ff', meetingId: '111' },
   ];
-  renderAt(`/channels/${engineering}/details/integrations`);
+  renderAt(`/channels/${engineering}/details/meetings`);
   const feeds = await panel('Meeting transcripts');
   expect(await feeds.findByText('Only meeting 111')).toBeInTheDocument();
   await userEvent.click(feeds.getByRole('button', { name: 'Change Zoom' }));
@@ -175,7 +175,7 @@ test('a feed someone else connected offers no import, and widening it is refused
 test('a feed whose sign-in Zoom refused asks to connect the channel again', async () => {
   const feed = await connectedFeed();
   meetings.feeds = [{ ...feed, refusedAt: new Date().toISOString() }];
-  renderAt(`/channels/${engineering}/details/integrations`);
+  renderAt(`/channels/${engineering}/details/meetings`);
   const feeds = await panel('Meeting transcripts');
   expect(await feeds.findByText('Connect again')).toBeInTheDocument();
   expect(

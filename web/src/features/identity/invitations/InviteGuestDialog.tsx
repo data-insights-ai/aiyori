@@ -15,7 +15,7 @@ import { parseInvites } from './inviteRows';
 /** The most channels a guest is invited to (internal/identity/invitations). */
 const maxGuestChannels = 20;
 
-/** Invites guests (ADR 0019): people from outside the organization, to
+/** Invites guests (docs/explanation/guests.md): people from outside the organization, to
  * channels the admin is in, until a day. Each address gets its link or the
  * reason it failed, as in InviteDialog. */
 export function InviteGuestDialog({ onClose }: { onClose: () => void }) {

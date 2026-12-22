@@ -45,7 +45,7 @@ const Name = meetings.ModuleName
 // The purposes the sealed secrets are bound to: the apps' client and
 // webhook secrets under SECRETS_KEK, as sign-on's client secrets, and the
 // feeds' OAuth tokens under SECRETS_KEK too, as the built-in connectors'
-// tokens, since the api alone uses them (ADR 0005). They
+// tokens, since the api alone uses them (docs/explanation/assistants.md#who-pays). They
 // keep the names they were sealed under, which the copied rows carry.
 const (
 	appSealPurpose   = "integrations/meeting-apps/v1"
@@ -84,7 +84,7 @@ func On(newStore func(module.Core) meetings.Store, newStates func(module.Core) o
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights(), Sealed: sealed},
 		// The connectors module keeps the people's Google connections and
 		// the installation's Google app, as Google is its built-in connector
-		// (ADR 0029); the google module asks every sign-in for what calls
+		// (docs/explanation/connectors.md); the google module asks every sign-in for what calls
 		// need.
 		Needs:     []string{connectors.ModuleName, googleModule},
 		Configure: func(*module.Env) module.Build { return builder(newStore, newStates) },

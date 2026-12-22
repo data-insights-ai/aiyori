@@ -76,7 +76,7 @@ func (s *Service) Unreact(ctx context.Context, messageID uuid.UUID, emoji string
 		return nil
 	}
 	return chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
-		// A hold keeps what it covers (ADR 0023): the reaction leaves the
+		// A hold keeps what it covers (docs/explanation/legal-holds.md): the reaction leaves the
 		// chat all the same, so no reader learns of the hold.
 		covered, err := s.k.CoveredNow(ctx, tx, messageID)
 		if err != nil {

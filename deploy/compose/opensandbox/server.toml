@@ -1,4 +1,4 @@
-# An OpenSandbox server on a Compose host (ADR 0010, deploy/OPERATIONS.md):
+# An OpenSandbox server on a Compose host (docs/explanation/agent-tools.md, deploy/OPERATIONS.md):
 # the work role gives it one sandbox at a time, which runs with gVisor on
 # a network of its own (@NETWORK@), internal and without an address of the host, so a sandbox
 # shares it with no other. The server listens only at its address on

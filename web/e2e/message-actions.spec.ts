@@ -4,7 +4,8 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { arrowTo, composerTool, formatting, send } from './chat';
 import { onPhone, openConversation } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // The permalink to a message that does not exist answers 404.
 test.use({ failingRequests: [/\/api\/v1\/messages\/0193a5d0-0000-7000-9000-999999999999$/] });

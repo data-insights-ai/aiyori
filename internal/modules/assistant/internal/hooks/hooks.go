@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package hooks holds the rule hooks every tool call of an assistant
-// passes (ADR 0010, after the MCP interceptors proposal SEP-2624): which
+// passes (docs/explanation/agent-tools.md, after the MCP interceptors proposal SEP-2624): which
 // exist at the organization, a channel, a person or an assistant, who
 // manages them, how a run's chain of them decides, and the person's
 // decision on a call a hook asks them to confirm.
@@ -53,7 +53,7 @@ const (
 	// ActionCap cuts a result to MaxChars characters.
 	ActionCap Action = "cap"
 	// ActionTrust lets the calls it covers run without asking the person
-	// (ADR 0031): a person's (always allow) or the organization's (its
+	// (docs/explanation/trust-rules.md): a person's (always allow) or the organization's (its
 	// allowlist), at a level. It lifts no denial, no confirm rule and no
 	// call that always asks, and a person's only within the
 	// organization's caps (Policy).

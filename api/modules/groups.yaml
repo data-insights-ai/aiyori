@@ -1,5 +1,4 @@
-# The groups module's part of the contract (internal/modules/groups, ADR
-# 0014, docs/adr/0018-feature-modules.md); make generate bundles it into
+# The groups module's part of the contract (internal/modules/groups, docs/explanation/user-groups.md, docs/adr/0018-feature-modules.md); make generate bundles it into
 # api/openapi.yaml. Adding a group's members to a channel is chat's
 # (addChannelGroup, in api/core.yaml), as is the realtime event
 # group.updated, described with the others there. The operations keep
@@ -332,6 +331,6 @@ x-audit-actions:
 x-personal-data:
   groups:
     type: array
-    description: The groups the account is a member of (ADR 0014).
+    description: The groups the account is a member of (docs/explanation/user-groups.md).
     items:
       $ref: "#/components/schemas/ExportedGroup"

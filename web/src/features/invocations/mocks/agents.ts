@@ -39,6 +39,7 @@ export function resetEnvelopes() {
   envelopes.set(researchAgent.id, {
     agentId: researchAgent.id,
     version: 1,
+    askers: 'everyone',
     optedInAt: '2026-11-01T09:00:00Z',
   });
 }
@@ -58,12 +59,18 @@ export function mockRuntimeChanged(agentId: string) {
 
 /** An account's agent facts as the server derives them: an assistant's
  * runtime hosted; an outside agent's external, with the host its webhook
- * sends to, askable with that webhook and its owner's opt-in; nothing
- * for a person, a workflow's or a system account. */
-export function mockRuntimeOf(u: User): Pick<User, 'runtime' | 'askable' | 'host'> {
+ * sends to, askable with that webhook and its owner's opt-in, by whom the
+ * opt-in names; nothing for a person, a workflow's or a system account. */
+export function mockRuntimeOf(u: User): Pick<User, 'runtime' | 'askable' | 'askers' | 'host'> {
   if (u.kind !== 'agent') return {};
   if (u.runtime === 'hosted') return { runtime: 'hosted' };
   const host = webhookHosts.get(u.id);
-  const askable = host !== undefined && envelopes.has(u.id);
-  return { runtime: 'external', askable, ...(host === undefined ? {} : { host }) };
+  const optIn = envelopes.get(u.id);
+  const askable = host !== undefined && optIn !== undefined;
+  return {
+    runtime: 'external',
+    askable,
+    ...(askable ? { askers: optIn.askers } : {}),
+    ...(host === undefined ? {} : { host }),
+  };
 }

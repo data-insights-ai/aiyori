@@ -34,7 +34,7 @@ const maxStoredOutput = 65536
 
 // OutputSender gives the api a file a running sandbox run made, which the
 // api stores as the run's assistant and attaches to the run's answer
-// (ADR 0010): the work role holds no storage key. It returns the
+// (docs/explanation/agent-tools.md): the work role holds no storage key. It returns the
 // attachment's id; internal/app implements it over mutual TLS.
 type OutputSender interface {
 	Output(ctx context.Context, runID uuid.UUID, name string, content []byte) (uuid.UUID, error)
@@ -155,7 +155,7 @@ func storedSteps(steps []runs.BrowserDone) string {
 
 // recordBrowser audits a browser run by ids, the hosts it navigated to,
 // how many steps it took, how it ended and the screenshots it attached,
-// never what it typed or read (ADR 0010).
+// never what it typed or read (docs/explanation/agent-tools.md).
 func (s *ScriptRunner) recordBrowser(ctx context.Context, run SandboxRun, took time.Duration) {
 	outcome := audit.OutcomeSuccess
 	if run.State != SandboxDone {

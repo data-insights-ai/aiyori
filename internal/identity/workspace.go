@@ -43,7 +43,7 @@ type Workspace struct {
 	TimeZone        string
 	ChannelCreation Who
 	// GroupCreation says who creates groups; their creator and admins
-	// change them (ADR 0014).
+	// change them (docs/explanation/user-groups.md).
 	GroupCreation Who
 	Invitations   Who
 	// EmojiCreation says who adds custom emoji; whoever added one and
@@ -67,26 +67,26 @@ type Workspace struct {
 	MaxUploadSize  int64
 	MaxAttachments int
 	// LinkPreviews says whether the server fetches a preview of the links
-	// in messages (chat, ADR 0017); off, no outside host learns of a link.
+	// in messages (chat, docs/explanation/shared-channels.md); off, no outside host learns of a link.
 	LinkPreviews bool
 	// EncryptedChannels lets members create end-to-end encrypted channels
 	// (ADR 0006); off by default, so an admin decides. Turning it off
 	// keeps the encrypted channels there are.
 	EncryptedChannels bool
-	// MCPOAuth says whether MCP clients sign in with OAuth (ADR 0035), and
+	// MCPOAuth says whether MCP clients sign in with OAuth (docs/explanation/mcp-oauth.md), and
 	// MCPOAuthHosts the hosts of the client ID metadata documents whose
 	// clients may connect under MCPOAuthHosts; on by default.
 	MCPOAuth      MCPOAuth
 	MCPOAuthHosts []string
 	// MCPOwnerReading lets a connected tool read with its owner's
-	// memberships when its owner asks (ADR 0035); on by default.
+	// memberships when its owner asks (docs/explanation/mcp-oauth.md); on by default.
 	MCPOwnerReading bool
 	// DefaultAutonomy is the autonomy of a channel whose owners chose none
 	// (act when empty); AutonomyHeld makes every channel propose, whatever
 	// it chose (AutonomyOf).
 	DefaultAutonomy Autonomy
 	AutonomyHeld    bool
-	// PollOptions is the most options a poll offers (chat, ADR 0038), 2
+	// PollOptions is the most options a poll offers (chat, docs/explanation/documents-and-polls.md), 2
 	// to MaxPollOptions; PollCreation says who posts polls where they
 	// post. Chat reads 0 and "" as the defaults, 20 and everyone.
 	PollOptions  int
@@ -152,7 +152,7 @@ func (s *Service) MembersAt(ctx context.Context, at []time.Time) ([]int, error) 
 
 // Autonomy says whether what automation (an assistant, a workflow)
 // changes in a channel counts at once or waits for a person
-// (docs/adr/0038-channel-document-and-polls.md, "Autonomy"). The
+// (docs/explanation/documents-and-polls.md, "Autonomy"). The
 // workspace holds the default and may hold every channel to propose; a
 // channel's own setting is chat's, a workflow's the workflows module's.
 type Autonomy string

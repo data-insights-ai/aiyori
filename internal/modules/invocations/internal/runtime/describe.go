@@ -53,18 +53,20 @@ func NewDescriber(p Ports) *Describer { return &Describer{p: p} }
 
 // Described is an account as an invocation needs it: how a call of it
 // where it is no member runs, its owner (Nobody for the organization's)
-// and the host an external one's webhook sends to; and what the API shows
-// of it: its party and the host of its webhook, whether it is askable or
+// and the host an external one's webhook sends to, and who may ask an
+// external one there (empty for any other); and what the API shows of
+// it: its party and the host of its webhook, whether it is askable or
 // not.
 type Described struct {
 	Runtime Runtime
 	Owner   uuid.UUID
 	Host    string
+	Askers  Askers
 	Party   identity.Party
 	Webhook string
 }
 
-// Describe derives the runtime of the agent id of kind (ADR 0040, "The
+// Describe derives the runtime of the agent id of kind (docs/explanation/agents.md, "The
 // runtime"): an assistant is hosted; a service account is external only
 // with a webhook and its owner's opt-in to this EnvelopeVersion, and
 // never an integration's, a workflow's or a system account; without
@@ -120,16 +122,21 @@ func (d *Describer) describeServices(ctx context.Context, ids []uuid.UUID) (map[
 		acc.Integration = acc.Integration || hook.Integration
 		acc.System = slices.Contains(systems, id)
 		acc.Webhook = hook.Host != ""
-		acc.OptedIn = slices.ContainsFunc(envelopes, func(e Envelope) bool { return e.AgentID == id && e.Version == EnvelopeVersion })
-		out[id] = described(acc, a.Owner, hook.Host)
+		i := slices.IndexFunc(envelopes, func(e Envelope) bool { return e.AgentID == id && e.Version == EnvelopeVersion })
+		acc.OptedIn = i >= 0
+		agent := described(acc, a.Owner, hook.Host)
+		if agent.Runtime == External {
+			agent.Askers = envelopes[i].For(a.Owner)
+		}
+		out[id] = agent
 	}
 	return out, nil
 }
 
 // DescribeServices implements identity.Runtimes: what each service
 // account of ids is to the API, as Describe derives it: an external agent
-// with whether a call reaches it where it is no member (askable) and its
-// webhook's host, a workflow's or a system account.
+// with whether a call reaches it where it is no member (askable), who may
+// ask it there and its webhook's host, a workflow's or a system account.
 func (d *Describer) DescribeServices(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Described, error) {
 	all, err := d.describeServices(ctx, ids)
 	if err != nil {
@@ -140,6 +147,7 @@ func (d *Describer) DescribeServices(ctx context.Context, ids []uuid.UUID) (map[
 		shown := identity.Described{Party: described.Party}
 		if described.Party == identity.PartyAgent {
 			shown.Runtime, shown.Askable, shown.Host = identity.RuntimeExternal, described.Runtime == External, described.Webhook
+			shown.Askers = string(described.Askers)
 		}
 		out[id] = shown
 	}

@@ -32,7 +32,7 @@ function changeOf(d: Draft): WorkspaceChange {
   return { mcpOAuth: d.mode, mcpOAuthHosts: hostsOf(d.hosts), mcpOwnerReading: d.ownerReading };
 }
 
-/** Whether AI tools may connect over MCP with a sign-in (ADR 0035): for
+/** Whether AI tools may connect over MCP with a sign-in (docs/explanation/mcp-oauth.md): for
  * every tool, only those that return to listed hosts, or none; and
  * whether a connected tool may read for its owner when asked. */
 export function McpSignInForm({ settings }: { settings: WorkspaceSettings }) {

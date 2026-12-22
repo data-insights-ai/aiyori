@@ -165,7 +165,7 @@ func TestNoWebhookForADisabledAccountAnIntegrationsOrAPerson(t *testing.T) {
 
 	admin, _ := h.Admin()
 	c := h.Channel(owner, "ops", chat.KindPublic)
-	in := h.Webhook(owner, c.ID, integrations.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot"})
+	in := h.Webhook(owner, c.ID, integrationstest.NewWebhook{Kind: integrations.KindIncoming, Name: "Bot"})
 	h.ServiceAccounts[in.AccountID] = identity.User{ID: in.AccountID, Kind: identity.KindService}
 	_, _, err = h.Webhooks.SetAccountWebhook(admin, in.AccountID, toolURL, nil)
 	if !errors.Is(err, integrations.ErrConflict) {

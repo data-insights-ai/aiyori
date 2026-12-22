@@ -64,7 +64,7 @@ func TestQuotesAndMarkingUnreadAgainstPostgreSQL(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The position goes to the message before it: the line that bob joined,
-	// which counts as nothing unread (docs/adr/0024-system-messages.md).
+	// which counts as nothing unread (docs/explanation/system-messages.md).
 	if v := must(service.Channel(asBob, c.ID))(t); v.LastReadID == (uuid.UUID{}) || v.LastReadID.Compare(first.ID) >= 0 {
 		t.Errorf("read position %v; want the join line before the first message", v.LastReadID)
 	}

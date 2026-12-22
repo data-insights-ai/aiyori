@@ -15,7 +15,7 @@ import (
 
 const allWorkflows = `-- name: AllWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id > $1::uuid AND w.scope <> 'person' AND w.deleted_at IS NULL
@@ -44,6 +44,7 @@ type AllWorkflowsRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 // The workspace's workflows for its admins, by id after a cursor; never a person's,
@@ -73,6 +74,7 @@ func (q *Queries) AllWorkflows(ctx context.Context, arg AllWorkflowsParams) ([]A
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PersonID,
+			&i.CopyLimits,
 		); err != nil {
 			return nil, err
 		}
@@ -82,6 +84,18 @@ func (q *Queries) AllWorkflows(ctx context.Context, arg AllWorkflowsParams) ([]A
 		return nil, err
 	}
 	return items, nil
+}
+
+const buryCopies = `-- name: BuryCopies :exec
+INSERT INTO workflows.copy_tombstones (workflow_id, deleted_at)
+SELECT id, now() FROM workflows.workflows WHERE id = ANY($1::uuid[]) AND copied AND deleted_at IS NULL
+ON CONFLICT (workflow_id) DO NOTHING
+`
+
+// A copy deleted keeps its id until its source is deleted too (EndCopy).
+func (q *Queries) BuryCopies(ctx context.Context, ids []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, buryCopies, ids)
+	return err
 }
 
 const channelLimits = `-- name: ChannelLimits :many
@@ -187,7 +201,7 @@ func (q *Queries) ChannelRetentions(ctx context.Context) ([]ChannelRetentionsRow
 
 const channelWorkflows = `-- name: ChannelWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.channel_id = $1 AND w.deleted_at IS NULL
@@ -210,6 +224,7 @@ type ChannelWorkflowsRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]ChannelWorkflowsRow, error) {
@@ -237,6 +252,7 @@ func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PersonID,
+			&i.CopyLimits,
 		); err != nil {
 			return nil, err
 		}
@@ -250,7 +266,7 @@ func (q *Queries) ChannelWorkflows(ctx context.Context, channelID uuid.UUID) ([]
 
 const commandedWorkflows = `-- name: CommandedWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.enabled AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' ->> 'command' = $1::text AND w.deleted_at IS NULL
@@ -273,6 +289,7 @@ type CommandedWorkflowsRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 // The enabled workflows whose current trigger is the command, of every
@@ -302,10 +319,57 @@ func (q *Queries) CommandedWorkflows(ctx context.Context, command string) ([]Com
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PersonID,
+			&i.CopyLimits,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const copyDeleted = `-- name: CopyDeleted :one
+SELECT EXISTS (SELECT 1 FROM workflows.copy_tombstones WHERE workflow_id = $1)::boolean AS deleted
+`
+
+func (q *Queries) CopyDeleted(ctx context.Context, workflowID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, copyDeleted, workflowID)
+	var deleted bool
+	err := row.Scan(&deleted)
+	return deleted, err
+}
+
+const copyIDs = `-- name: CopyIDs :many
+SELECT c.id FROM (
+    SELECT w.id FROM workflows.workflows w WHERE w.copied AND w.deleted_at IS NULL AND w.id > $1
+    UNION
+    SELECT t.workflow_id FROM workflows.copy_tombstones t WHERE t.workflow_id > $1
+) c ORDER BY c.id LIMIT $2
+`
+
+type CopyIDsParams struct {
+	After uuid.UUID
+	Lim   int32
+}
+
+// The copies and the deleted ones whose source is not deleted yet, by id
+// after @after.
+func (q *Queries) CopyIDs(ctx context.Context, arg CopyIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, copyIDs, arg.After, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -349,6 +413,64 @@ func (q *Queries) DeleteWorkflow(ctx context.Context, id uuid.UUID) (*uuid.UUID,
 	var account_id *uuid.UUID
 	err := row.Scan(&account_id)
 	return account_id, err
+}
+
+const endCopy = `-- name: EndCopy :exec
+DELETE FROM workflows.copy_tombstones WHERE workflow_id = $1
+`
+
+func (q *Queries) EndCopy(ctx context.Context, workflowID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, endCopy, workflowID)
+	return err
+}
+
+const everywhereCommands = `-- name: EverywhereCommands :many
+SELECT w.id FROM workflows.workflows w
+JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
+WHERE w.enabled AND w.scope = 'workspace' AND w.deleted_at IS NULL
+  AND v.definition -> 'trigger' ->> 'kind' = 'command' AND v.definition -> 'trigger' -> 'everywhere' = 'true'::jsonb
+ORDER BY w.id
+`
+
+// The enabled workspace workflows whose command works in every channel,
+// as the registered commands they were copied from did.
+func (q *Queries) EverywhereCommands(ctx context.Context) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, everywhereCommands)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const heldCopyForDrop = `-- name: HeldCopyForDrop :one
+SELECT id FROM workflows.workflows
+WHERE id = $1 AND NOT enabled AND enabled_at IS NULL AND copy_limits AND paused_reason IN ('sourcePaused', 'ownerLost', 'review')
+  AND deleted_at IS NULL
+FOR UPDATE
+`
+
+// Locks a copy only the copy has written and that never ran: paused as
+// the copy left it (sourcePaused, ownerLost, review), never enabled
+// (enabled_at), and with no version a person wrote (copy_limits; a
+// person's enable or disable clears paused_reason). One that ran may have
+// runs a hold keeps, which only Delete honors.
+func (q *Queries) HeldCopyForDrop(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, heldCopyForDrop, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const insertChannelLimits = `-- name: InsertChannelLimits :execrows
@@ -397,6 +519,52 @@ func (q *Queries) InsertChannelLimits(ctx context.Context, arg InsertChannelLimi
 		arg.RetentionDays,
 		arg.UpdatedBy,
 		arg.UpdatedAt,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const insertCopiedWorkflow = `-- name: InsertCopiedWorkflow :execrows
+INSERT INTO workflows.workflows
+    (id, scope, channel_id, owner_id, person_id, name, enabled, version, created_at, updated_at, account_id, paused_reason, enabled_at,
+     copy_limits, copied)
+SELECT $1::uuid, $2::text, $3::uuid, $4::uuid, $5::uuid, $6::text, $7::boolean, 1,
+    $8::timestamptz, $8::timestamptz, $9::uuid, $10::text,
+    CASE WHEN $7::boolean THEN $8::timestamptz END, true, true
+WHERE NOT EXISTS (SELECT 1 FROM workflows.copy_tombstones t WHERE t.workflow_id = $1::uuid)
+ON CONFLICT (id) DO NOTHING
+`
+
+type InsertCopiedWorkflowParams struct {
+	ID           uuid.UUID
+	Scope        string
+	ChannelID    uuid.UUID
+	OwnerID      *uuid.UUID
+	PersonID     *uuid.UUID
+	Name         string
+	Enabled      bool
+	CreatedAt    time.Time
+	AccountID    *uuid.UUID
+	PausedReason *string
+}
+
+// A workflow the upgrade to 0.5.0 copied, with its source's id: one there,
+// or deleted while its source is not (copy_tombstones), adds nothing
+// (ADR 0037).
+func (q *Queries) InsertCopiedWorkflow(ctx context.Context, arg InsertCopiedWorkflowParams) (int64, error) {
+	result, err := q.db.Exec(ctx, insertCopiedWorkflow,
+		arg.ID,
+		arg.Scope,
+		arg.ChannelID,
+		arg.OwnerID,
+		arg.PersonID,
+		arg.Name,
+		arg.Enabled,
+		arg.CreatedAt,
+		arg.AccountID,
+		arg.PausedReason,
 	)
 	if err != nil {
 		return 0, err
@@ -607,6 +775,17 @@ func (q *Queries) LockChannelWorkflows(ctx context.Context, channelID uuid.UUID)
 	return err
 }
 
+const lockCopy = `-- name: LockCopy :exec
+SELECT pg_advisory_xact_lock(hashtextextended('workflows.copy:' || $1::uuid::text, 0))
+`
+
+// The copy lock of a workflow's id: each write of a copy's source takes
+// it first, so replicas settle one copy one after the other.
+func (q *Queries) LockCopy(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockCopy, id)
+	return err
+}
+
 const markEnabled = `-- name: MarkEnabled :exec
 UPDATE workflows.workflows SET enabled_at = $2::timestamptz WHERE id = $1
 `
@@ -642,7 +821,7 @@ func (q *Queries) MarkResumedIn(ctx context.Context, arg MarkResumedInParams) er
 
 const ownedWorkflows = `-- name: OwnedWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE (w.owner_id = $1::uuid OR w.person_id = $1::uuid) AND w.deleted_at IS NULL
@@ -665,6 +844,7 @@ type OwnedWorkflowsRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 // The workflows a person owns: the channels' they own, and their own.
@@ -693,6 +873,7 @@ func (q *Queries) OwnedWorkflows(ctx context.Context, userID uuid.UUID) ([]Owned
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PersonID,
+			&i.CopyLimits,
 		); err != nil {
 			return nil, err
 		}
@@ -793,7 +974,7 @@ func (q *Queries) PausedIn(ctx context.Context, arg PausedInParams) (bool, error
 
 const personWorkflows = `-- name: PersonWorkflows :many
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.person_id = $1 AND w.deleted_at IS NULL
@@ -816,6 +997,7 @@ type PersonWorkflowsRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 // A person's own workflows.
@@ -844,6 +1026,7 @@ func (q *Queries) PersonWorkflows(ctx context.Context, personID *uuid.UUID) ([]P
 			&i.PausedReason,
 			&i.LabelID,
 			&i.PersonID,
+			&i.CopyLimits,
 		); err != nil {
 			return nil, err
 		}
@@ -1132,7 +1315,8 @@ func (q *Queries) UpdatePolicy(ctx context.Context, arg UpdatePolicyParams) (int
 const updateWorkflow = `-- name: UpdateWorkflow :exec
 UPDATE workflows.workflows
 SET owner_id = $2, name = $3, enabled = $4, version = $5, updated_at = $6, autonomy = $7, paused_reason = $8,
-    enabled_at = CASE WHEN $4 AND NOT enabled THEN $6 ELSE enabled_at END
+    enabled_at = CASE WHEN $4 AND NOT enabled THEN $6 ELSE enabled_at END,
+    copy_limits = copy_limits AND NOT $9::boolean
 WHERE id = $1
 `
 
@@ -1145,9 +1329,11 @@ type UpdateWorkflowParams struct {
 	UpdatedAt    time.Time
 	Autonomy     string
 	PausedReason *string
+	NewVersion   bool
 }
 
 // Enabling a disabled workflow records when (enabled_at, FailedInARow).
+// A new version ends a copy's own limits (copy_limits).
 func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) error {
 	_, err := q.db.Exec(ctx, updateWorkflow,
 		arg.ID,
@@ -1158,6 +1344,7 @@ func (q *Queries) UpdateWorkflow(ctx context.Context, arg UpdateWorkflowParams) 
 		arg.UpdatedAt,
 		arg.Autonomy,
 		arg.PausedReason,
+		arg.NewVersion,
 	)
 	return err
 }
@@ -1242,7 +1429,7 @@ func (q *Queries) VersionsBy(ctx context.Context, createdBy *uuid.UUID) ([]Versi
 
 const workflow = `-- name: Workflow :one
 SELECT w.id, w.scope, w.channel_id, w.owner_id, w.name, w.enabled, w.version, w.created_at, w.updated_at, v.definition, w.account_id, w.autonomy,
-    w.paused_reason, w.label_id, w.person_id
+    w.paused_reason, w.label_id, w.person_id, w.copy_limits
 FROM workflows.workflows w
 JOIN workflows.versions v ON v.workflow_id = w.id AND v.version = w.version
 WHERE w.id = $1 AND w.deleted_at IS NULL
@@ -1264,6 +1451,7 @@ type WorkflowRow struct {
 	PausedReason *string
 	LabelID      *uuid.UUID
 	PersonID     *uuid.UUID
+	CopyLimits   bool
 }
 
 func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, error) {
@@ -1285,6 +1473,7 @@ func (q *Queries) Workflow(ctx context.Context, id uuid.UUID) (WorkflowRow, erro
 		&i.PausedReason,
 		&i.LabelID,
 		&i.PersonID,
+		&i.CopyLimits,
 	)
 	return i, err
 }

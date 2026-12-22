@@ -167,7 +167,7 @@ func TestAHeldAnswerNeitherFetchesNorSearches(t *testing.T) {
 }
 
 // What someone else wrote in the conversation taints the run from its
-// first call (ADR 0031): a search its words could have steered waits for
+// first call (docs/explanation/trust-rules.md): a search its words could have steered waits for
 // the person's yes, one that sends only the person's own words does not.
 func TestAnotherPersonsMessageTaintsTheFirstSearch(t *testing.T) {
 	a, _ := newWeb(t)

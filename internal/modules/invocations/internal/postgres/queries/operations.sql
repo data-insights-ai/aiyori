@@ -55,9 +55,9 @@ INSERT INTO invocations.notices (person_id, agent_id, host, shown_at) VALUES ($1
 ON CONFLICT (person_id, agent_id) DO UPDATE SET host = EXCLUDED.host, shown_at = EXCLUDED.shown_at;
 
 -- name: PutOptIn :exec
-INSERT INTO invocations.envelopes (agent_id, version, opted_in_by, opted_in_at) VALUES ($1, $2, $3, $4)
-ON CONFLICT (agent_id) DO UPDATE SET version = EXCLUDED.version, opted_in_by = EXCLUDED.opted_in_by,
-    opted_in_at = EXCLUDED.opted_in_at;
+INSERT INTO invocations.envelopes (agent_id, version, askers, opted_in_by, opted_in_at) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (agent_id) DO UPDATE SET version = EXCLUDED.version, askers = EXCLUDED.askers,
+    opted_in_by = EXCLUDED.opted_in_by, opted_in_at = EXCLUDED.opted_in_at;
 
 -- name: OptOut :execrows
 DELETE FROM invocations.envelopes WHERE agent_id = sqlc.arg(agent);

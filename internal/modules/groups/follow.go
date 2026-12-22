@@ -53,7 +53,7 @@ func emptied(ctx context.Context, tx Store, groupID uuid.UUID) error {
 // LockGroups implements chat.Groups: fn gets the groups of ids that
 // exist while they are locked shared, in the order of their ids, as Follow
 // holds one, so a change of them waits and its own event, heard after,
-// finds the link that fn made (ADR 0014). Recheck takes a group in the
+// finds the link that fn made (docs/explanation/user-groups.md). Recheck takes a group in the
 // conflicting mode, so a link being made under a manager's right is
 // checked after it is stored. It checks no caller.
 func (s *Service) LockGroups(ctx context.Context, ids []uuid.UUID, fn func(context.Context, map[uuid.UUID]chat.LockedGroup) error) error {

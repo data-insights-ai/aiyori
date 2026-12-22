@@ -125,7 +125,7 @@ type Endpoint struct {
 // checks; a request without authentication that the module verifies (a
 // signature); the work role on the api's internal port; a protocol
 // endpoint without authentication whose protocol is its proof (OAuth's
-// token, registration and revocation, ADR 0035), with per-address limits.
+// token, registration and revocation, docs/explanation/mcp-oauth.md), with per-address limits.
 const (
 	AccessKey      = "key"
 	AccessSigned   = "signed"

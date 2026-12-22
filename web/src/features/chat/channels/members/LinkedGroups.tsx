@@ -22,7 +22,7 @@ import { useChannelGroups, useLinkGroup, useUnlinkGroup } from './groupLinkQueri
 import '../channels.css';
 
 /**
- * The groups linked to a channel (ADR 0014): a member of one joins the
+ * The groups linked to a channel (docs/explanation/user-groups.md): a member of one joins the
  * channel and leaves it with the group; one added by hand stays. An admin
  * links any group, a public channel's owner too, a private channel's
  * owner only a group they manage; owners and admins unlink. Only an admin

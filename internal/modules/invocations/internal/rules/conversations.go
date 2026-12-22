@@ -17,7 +17,7 @@ import (
 )
 
 // Conversation is what a conversation allows agents that are no member
-// there (ADR 0040, "Consent"): whether the workspace's switch is on and
+// there (docs/explanation/agents.md, "Consent"): whether the workspace's switch is on and
 // the conversation turned it off, the channel owners' grants per agent,
 // and the yeses its members gave, those a hold keeps after an erasure
 // left out.
@@ -38,7 +38,7 @@ func (s *Service) MentionWithoutMembership(ctx context.Context) (bool, error) {
 
 // SetMentionWithoutMembership turns the workspace's switch on or off, for
 // an admin. Off ends every open handle of an external agent at once and
-// closes its call (ADR 0040, "Ownership").
+// closes its call (docs/explanation/agents.md, "Ownership").
 func (s *Service) SetMentionWithoutMembership(ctx context.Context, on bool) (bool, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
@@ -162,7 +162,7 @@ func (s *Service) line(ctx context.Context, channel, agent uuid.UUID, grant stri
 }
 
 // SetPolicy sets the grant an agent that is no member reads by in a
-// channel, for its owners and admins (ADR 0040, "In a channel"): an
+// channel, for its owners and admins (docs/explanation/agents.md, "In a channel"): an
 // active service account or assistant (outsider). It ends the agent's
 // open handles there, which were given under the grant before, and posts
 // its line in the same transaction.
@@ -270,7 +270,7 @@ func (s *Service) outsider(ctx context.Context, channel, agent uuid.UUID) error 
 }
 
 // Consent is the caller's yes to an agent in a direct or group
-// conversation they are a person of (ADR 0040, "In a direct or group
+// conversation they are a person of (docs/explanation/agents.md, "In a direct or group
 // conversation"); a second yes keeps the first.
 func (s *Service) Consent(ctx context.Context, channel, agent uuid.UUID) (Consent, error) {
 	p, err := s.direct(ctx, channel)

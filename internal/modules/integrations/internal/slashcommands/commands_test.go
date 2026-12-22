@@ -30,13 +30,9 @@ func names(list []module.SlashCommand) []string {
 
 func command(h *integrationstest.Harness, ctx context.Context, name string, v module.SlashVisibility) integrations.Issued {
 	h.T.Helper()
-	c, err := h.Commands.CreateCommand(ctx, integrations.NewCommand{
+	return h.Command(ctx, integrationstest.NewCommand{
 		Name: name, Description: "Run " + name, ArgumentHint: "<what>", URL: "https://cmd.example.org/" + name, Visibility: v,
 	})
-	if err != nil {
-		h.T.Fatalf("create command: %v", err)
-	}
-	return c
 }
 
 func TestTheMenuListsBuiltinsThenIntegrationsThenOtherSourcesForWhatTheCallerMayUse(t *testing.T) {
@@ -167,36 +163,6 @@ func TestPollIsListedToWhoMayCreatePolls(t *testing.T) {
 	}
 }
 
-func TestOnlyAdminsRegisterCommandsUnderFreeNames(t *testing.T) {
-	h := integrationstest.NewHarness(t)
-	admin, _ := h.Admin()
-	alice, _ := h.Member()
-	in := integrations.NewCommand{Name: "deploy", Description: "Deploy", URL: "https://cmd.example.org/", Visibility: module.SlashPublic}
-	if _, err := h.Commands.CreateCommand(alice, in); !errors.Is(err, integrations.ErrForbidden) {
-		t.Errorf("a member: %v", err)
-	}
-	command(h, admin, "deploy", module.SlashPublic)
-	if _, err := h.Commands.CreateCommand(admin, in); !errors.Is(err, integrations.ErrConflict) {
-		t.Errorf("a taken name: %v", err)
-	}
-	in.Name = "remind"
-	if _, err := h.Commands.CreateCommand(admin, in); !errors.Is(err, integrations.ErrConflict) {
-		t.Errorf("a built-in's name: %v", err)
-	}
-	for _, bad := range []integrations.NewCommand{
-		{Name: "Has Space", Description: "x", URL: "https://a.example/", Visibility: module.SlashPublic},
-		{Name: "ok", Description: "", URL: "https://a.example/", Visibility: module.SlashPublic},
-		{Name: "ok", Description: "x", URL: "https://a.example/", Visibility: "loud"},
-	} {
-		if _, err := h.Commands.CreateCommand(admin, bad); !errors.Is(err, integrations.ErrInvalidInput) {
-			t.Errorf("%+v: %v", bad, err)
-		}
-	}
-	if ev := h.Store.Events(); len(ev) != 1 || ev[0].Type != integrations.CommandsChanged || ev[0].Topic != chat.PublicChannels {
-		t.Errorf("events %+v", ev)
-	}
-}
-
 func TestAPublicCommandAnswersInTheChannelAsItsAccount(t *testing.T) {
 	h := integrationstest.NewHarness(t)
 	h.Sender.Answer = func(egress.Request) (egress.Response, error) {
@@ -223,7 +189,7 @@ func TestAPublicCommandAnswersInTheChannelAsItsAccount(t *testing.T) {
 	if payload["command"] != "deploy" || payload["arguments"] != "prod" || payload["userId"] != aliceID.String() {
 		t.Errorf("payload %v", payload)
 	}
-	if log, _ := h.Commands.CommandDeliveries(admin, cmd.ID, uuid.UUID{}, 10); len(log.Items) != 1 || log.Items[0].Status != egress.DeliveryDelivered {
+	if log, _ := h.Service.Deliveries(admin, cmd.ID, uuid.UUID{}, 10); len(log.Items) != 1 || log.Items[0].Status != egress.DeliveryDelivered {
 		t.Errorf("log %+v", log.Items)
 	}
 }
@@ -258,44 +224,8 @@ func TestACommandWhoseServiceFailsIsLoggedAndReported(t *testing.T) {
 	if _, err := h.Commands.RunCommand(alice, c.ID, module.SlashRun{Name: "deploy"}); !errors.Is(err, integrations.ErrUnavailable) {
 		t.Errorf("run: %v", err)
 	}
-	log, _ := h.Commands.CommandDeliveries(admin, cmd.ID, uuid.UUID{}, 10)
+	log, _ := h.Service.Deliveries(admin, cmd.ID, uuid.UUID{}, 10)
 	if len(log.Items) != 1 || log.Items[0].Status != egress.DeliveryFailed || log.Items[0].Error != "address refused by the egress rules" {
 		t.Errorf("log %+v", log.Items)
 	}
-}
-
-func TestAdminsChangeAndRemoveCommands(t *testing.T) {
-	h := integrationstest.NewHarness(t)
-	admin, _ := h.Admin()
-	cmd := command(h, admin, "deploy", module.SlashPublic)
-	private := module.SlashPrivate
-	changed, err := h.Commands.UpdateCommand(admin, cmd.ID, integrations.CommandChange{Visibility: &private})
-	if err != nil || changed.Visibility != module.SlashPrivate || changed.Description != "Run deploy" {
-		t.Fatalf("update %+v, %v", changed, err)
-	}
-	rotated, err := h.Commands.RotateCommandSecret(admin, cmd.ID)
-	if err != nil || rotated.Secret == cmd.Secret {
-		t.Fatalf("rotate %v", err)
-	}
-	if err := h.Commands.DeleteCommand(admin, cmd.ID); err != nil {
-		t.Fatal(err)
-	}
-	if list, _ := h.Commands.RegisteredCommands(admin); len(list) != 0 {
-		t.Errorf("commands %+v", list)
-	}
-}
-
-// A command registered under a name another source has, such as an
-// enabled workflow's command, is refused: the menu would run the
-// integration's from then on and the other never again.
-func TestACommandIsNoOtherSourcesName(t *testing.T) {
-	h := integrationstest.NewHarness(t, integrations.WithCommandSources(func() []module.SlashCommands { return []module.SlashCommands{assistantSource{}} }))
-	admin, _ := h.Admin()
-	_, err := h.Commands.CreateCommand(admin, integrations.NewCommand{
-		Name: "ask", Description: "Ask", URL: "https://cmd.example.org/ask", Visibility: module.SlashPublic,
-	})
-	if !errors.Is(err, integrations.ErrConflict) {
-		t.Errorf("/ask: %v", err)
-	}
-	command(h, admin, "deploy", module.SlashPublic)
 }

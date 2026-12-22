@@ -12,7 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// An anonymous poll (ADR 0038) keeps no answer and, while it is open, no
+// An anonymous poll (docs/explanation/documents-and-polls.md) keeps no answer and, while it is open, no
 // row that names a voter: a vote is kept under a key derived from the
 // person and a secret of the poll, which only the api derives, with its
 // choice when the votes are changeable, as a bare marker when they are
@@ -68,7 +68,7 @@ func Vote(ctx context.Context, tx BallotBox, m chat.Message, p chat.Poll, userID
 // Seal ends what could link the anonymous poll p's voters to their
 // choices and returns its voters, for Audit; nothing for an open poll. It
 // deletes regardless of a legal hold, which keeps no anonymous choice
-// (ADR 0038), under the holds' lock as every removal (chat.HoldsLock).
+// (docs/explanation/documents-and-polls.md), under the holds' lock as every removal (chat.HoldsLock).
 func Seal(ctx context.Context, tx interface {
 	BallotBox
 	chat.HoldStore

@@ -13,7 +13,7 @@ import (
 )
 
 const assistantTask = `-- name: AssistantTask :one
-SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by FROM assistant.tasks WHERE id = $1
+SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at FROM assistant.tasks WHERE id = $1
 `
 
 func (q *Queries) AssistantTask(ctx context.Context, id uuid.UUID) (AssistantTask, error) {
@@ -47,12 +47,13 @@ func (q *Queries) AssistantTask(ctx context.Context, id uuid.UUID) (AssistantTas
 		&i.SetByRun,
 		&i.PersonSet,
 		&i.ConfirmedBy,
+		&i.CopiedAt,
 	)
 	return i, err
 }
 
 const assistantTaskForUpdate = `-- name: AssistantTaskForUpdate :one
-SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by FROM assistant.tasks WHERE id = $1 FOR UPDATE
+SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at FROM assistant.tasks WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) AssistantTaskForUpdate(ctx context.Context, id uuid.UUID) (AssistantTask, error) {
@@ -86,14 +87,15 @@ func (q *Queries) AssistantTaskForUpdate(ctx context.Context, id uuid.UUID) (Ass
 		&i.SetByRun,
 		&i.PersonSet,
 		&i.ConfirmedBy,
+		&i.CopiedAt,
 	)
 	return i, err
 }
 
 const assistantTasksOf = `-- name: AssistantTasksOf :many
-SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by
+SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at
 FROM assistant.tasks
-WHERE id > $1::uuid
+WHERE id > $1::uuid AND copied_at IS NULL
   AND (CASE WHEN $2::uuid = '00000000-0000-0000-0000-000000000000'::uuid
             THEN user_id = $3::uuid ELSE assistant_id = $2::uuid END)
 ORDER BY id LIMIT $4
@@ -106,7 +108,8 @@ type AssistantTasksOfParams struct {
 	RowLimit    int32
 }
 
-// A person's own (assistant_id zero), or one assistant's, by id.
+// A person's own (assistant_id zero), or one assistant's, by id; not a
+// recurring task the upgrade copied, which is listed as its workflow.
 func (q *Queries) AssistantTasksOf(ctx context.Context, arg AssistantTasksOfParams) ([]AssistantTask, error) {
 	rows, err := q.db.Query(ctx, assistantTasksOf,
 		arg.After,
@@ -149,6 +152,7 @@ func (q *Queries) AssistantTasksOf(ctx context.Context, arg AssistantTasksOfPara
 			&i.SetByRun,
 			&i.PersonSet,
 			&i.ConfirmedBy,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -164,13 +168,15 @@ const claimAssistantTask = `-- name: ClaimAssistantTask :one
 WITH due AS (
     SELECT id FROM assistant.tasks
     WHERE run_at IS NOT NULL AND run_at <= now() AND (claimed_until IS NULL OR claimed_until <= now())
+        -- A recurring task the upgrade copied runs only as its workflow.
+        AND copied_at IS NULL
     ORDER BY run_at LIMIT 1
     FOR UPDATE SKIP LOCKED
 )
 UPDATE assistant.tasks AS t
 SET attempt_id = coalesce(t.attempt_id, $1::uuid), claimed_until = now() + make_interval(secs => $2::double precision)
 FROM due WHERE t.id = due.id
-RETURNING t.id, t.kind, t.assistant_id, t.user_id, t.channel_id, t.thread_root_id, t.asked, t.instruction, t.depth, t.run_at, t.repeat, t.time_zone, t.attempt_id, t.claimed_until, t.reply_id, t.server_id, t.tool, t.remote_id, t.status, t.canceled, t.created_at, t.agent_depth, t.guests, t.key_id, t.set_by_run, t.person_set, t.confirmed_by
+RETURNING t.id, t.kind, t.assistant_id, t.user_id, t.channel_id, t.thread_root_id, t.asked, t.instruction, t.depth, t.run_at, t.repeat, t.time_zone, t.attempt_id, t.claimed_until, t.reply_id, t.server_id, t.tool, t.remote_id, t.status, t.canceled, t.created_at, t.agent_depth, t.guests, t.key_id, t.set_by_run, t.person_set, t.confirmed_by, t.copied_at
 `
 
 type ClaimAssistantTaskParams struct {
@@ -212,6 +218,7 @@ func (q *Queries) ClaimAssistantTask(ctx context.Context, arg ClaimAssistantTask
 		&i.SetByRun,
 		&i.PersonSet,
 		&i.ConfirmedBy,
+		&i.CopiedAt,
 	)
 	return i, err
 }
@@ -362,7 +369,7 @@ func (q *Queries) InsertPersonTask(ctx context.Context, arg InsertPersonTaskPara
 }
 
 const longJobsBefore = `-- name: LongJobsBefore :many
-SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by FROM assistant.tasks
+SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at FROM assistant.tasks
 WHERE kind = 'connector' AND created_at < $1
     AND (created_at, id) > ($2::timestamptz, $3::uuid)
 ORDER BY created_at, id LIMIT $4
@@ -417,6 +424,7 @@ func (q *Queries) LongJobsBefore(ctx context.Context, arg LongJobsBeforeParams) 
 			&i.SetByRun,
 			&i.PersonSet,
 			&i.ConfirmedBy,
+			&i.CopiedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -426,6 +434,20 @@ func (q *Queries) LongJobsBefore(ctx context.Context, arg LongJobsBeforeParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const markTaskCopied = `-- name: MarkTaskCopied :exec
+UPDATE assistant.tasks SET copied_at = $2 WHERE id = $1 AND copied_at IS NULL
+`
+
+type MarkTaskCopiedParams struct {
+	ID       uuid.UUID
+	CopiedAt *time.Time
+}
+
+func (q *Queries) MarkTaskCopied(ctx context.Context, arg MarkTaskCopiedParams) error {
+	_, err := q.db.Exec(ctx, markTaskCopied, arg.ID, arg.CopiedAt)
+	return err
 }
 
 const setAssistantTaskStatus = `-- name: SetAssistantTaskStatus :execrows
@@ -444,6 +466,108 @@ func (q *Queries) SetAssistantTaskStatus(ctx context.Context, arg SetAssistantTa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const uncopiedRecurringTasks = `-- name: UncopiedRecurringTasks :many
+SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at FROM assistant.tasks WHERE kind = 'recurring' AND copied_at IS NULL AND id > $1 ORDER BY id LIMIT $2
+`
+
+type UncopiedRecurringTasksParams struct {
+	After uuid.UUID
+	Lim   int32
+}
+
+// The recurring tasks the upgrade to 0.5.0 has not copied into workflows
+// yet (ADR 0037), a page after the cursor id.
+func (q *Queries) UncopiedRecurringTasks(ctx context.Context, arg UncopiedRecurringTasksParams) ([]AssistantTask, error) {
+	rows, err := q.db.Query(ctx, uncopiedRecurringTasks, arg.After, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AssistantTask{}
+	for rows.Next() {
+		var i AssistantTask
+		if err := rows.Scan(
+			&i.ID,
+			&i.Kind,
+			&i.AssistantID,
+			&i.UserID,
+			&i.ChannelID,
+			&i.ThreadRootID,
+			&i.Asked,
+			&i.Instruction,
+			&i.Depth,
+			&i.RunAt,
+			&i.Repeat,
+			&i.TimeZone,
+			&i.AttemptID,
+			&i.ClaimedUntil,
+			&i.ReplyID,
+			&i.ServerID,
+			&i.Tool,
+			&i.RemoteID,
+			&i.Status,
+			&i.Canceled,
+			&i.CreatedAt,
+			&i.AgentDepth,
+			&i.Guests,
+			&i.KeyID,
+			&i.SetByRun,
+			&i.PersonSet,
+			&i.ConfirmedBy,
+			&i.CopiedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const uncopiedTaskForCopy = `-- name: UncopiedTaskForCopy :one
+SELECT id, kind, assistant_id, user_id, channel_id, thread_root_id, asked, instruction, depth, run_at, repeat, time_zone, attempt_id, claimed_until, reply_id, server_id, tool, remote_id, status, canceled, created_at, agent_depth, guests, key_id, set_by_run, person_set, confirmed_by, copied_at FROM assistant.tasks WHERE id = $1 AND kind = 'recurring' AND copied_at IS NULL FOR UPDATE
+`
+
+// Locks a recurring task not marked copied yet, to mark it only as the
+// copy read it.
+func (q *Queries) UncopiedTaskForCopy(ctx context.Context, id uuid.UUID) (AssistantTask, error) {
+	row := q.db.QueryRow(ctx, uncopiedTaskForCopy, id)
+	var i AssistantTask
+	err := row.Scan(
+		&i.ID,
+		&i.Kind,
+		&i.AssistantID,
+		&i.UserID,
+		&i.ChannelID,
+		&i.ThreadRootID,
+		&i.Asked,
+		&i.Instruction,
+		&i.Depth,
+		&i.RunAt,
+		&i.Repeat,
+		&i.TimeZone,
+		&i.AttemptID,
+		&i.ClaimedUntil,
+		&i.ReplyID,
+		&i.ServerID,
+		&i.Tool,
+		&i.RemoteID,
+		&i.Status,
+		&i.Canceled,
+		&i.CreatedAt,
+		&i.AgentDepth,
+		&i.Guests,
+		&i.KeyID,
+		&i.SetByRun,
+		&i.PersonSet,
+		&i.ConfirmedBy,
+		&i.CopiedAt,
+	)
+	return i, err
 }
 
 const updateAssistantTask = `-- name: UpdateAssistantTask :execrows

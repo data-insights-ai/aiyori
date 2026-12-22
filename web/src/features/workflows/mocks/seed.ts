@@ -143,8 +143,30 @@ export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } 
   });
   const digest = own(owner, 'Morning digest');
   const theirs = own(mockAccounts()[1]?.id, 'Their reminder');
+  // Ada's recurring task the upgrade copied paused for her to check it,
+  // which waits in Waiting for you.
+  const report: Workflow = {
+    ...own(owner, 'Plan my week'),
+    enabled: false,
+    pausedReason: 'review',
+  };
+  // #engineering's webhooks, which the upgrade copied: the incoming "Deploy
+  // bot", whose messages may name themselves, and the outgoing "CI".
+  const engineering = chat.channels.find((c) => c.name === 'engineering');
+  const copies = engineering
+    ? [
+        workflow({ ...place, channelId: engineering.id }, 'Deploy bot', {
+          trigger: { kind: 'webhook', overrides: true },
+          steps: [{ id: 'post', kind: 'post', message: 'webhook', thread: 'none' }],
+        }),
+        workflow({ ...place, channelId: engineering.id }, 'CI', {
+          trigger: { kind: 'message', words: ['deploy'] },
+          steps: [{ id: 'call', kind: 'call', url: 'https://ci.example.org/hook', body: 'event' }],
+        }),
+      ]
+    : [];
   return {
-    workflows: [standup, welcome, help, checkIn, digest, theirs],
+    workflows: [standup, welcome, help, checkIn, digest, theirs, report, ...copies],
     runs: standupRuns(standup, newestIn(general.id)),
   };
 }

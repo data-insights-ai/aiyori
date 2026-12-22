@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package engine reads a checked definition as a run executes it (ADR
-// 0037, "Durable state"): where a run is (a step's path), which step
+// Package engine reads a checked definition as a run executes it (docs/explanation/workflows.md, "Durable state"): where a run is (a step's path), which step
 // comes next, the values between steps, a condition's outcome and when a
 // schedule or a wait is due. It holds no state and calls nothing; the
 // module's service stores the run and acts.

@@ -23,7 +23,7 @@ import (
 // which the erasure names (compliance.Hold.CustodianIn). Retention removes
 // exports nobody downloaded within export.Keep, and copies the membership
 // history of what the holds cover from the audit log before it prunes it,
-// dropping what no hold covers any more (ADR 0023). It records the person and
+// dropping what no hold covers any more (docs/explanation/legal-holds.md). It records the person and
 // acts in nobody's name, so it erases after the core (StageData).
 func Personal(h *holds.Service, e *export.Service, m *members.Service) module.Personal {
 	return module.Personal{

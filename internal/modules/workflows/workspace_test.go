@@ -170,7 +170,7 @@ func TestAWorkspaceRequestShowsTheWorkspacesPolicyAlone(t *testing.T) {
 
 // A channel's owners see a workspace workflow's runs in their channel;
 // managing them (cancel, retry, start-time data) stays with the admins
-// (ADR 0037, "A label as a place").
+// (docs/explanation/workflows.md, "A label as a place").
 func TestOwnersSeeAWorkspaceWorkflowsRunsAndAdminsManageThem(t *testing.T) {
 	w := newWorld(t)
 	created, err := w.s.Create(w.as(w.admin), w.workspace(report))
@@ -502,5 +502,25 @@ func TestResumingInOneChannelIsTheAdminsAndAWorkspaceWorkflows(t *testing.T) {
 	paused, _ := w.store.PausedIn(context.Background(), wf.ID, w.channel)
 	if !errors.Is(err, workflows.ErrConflict) || !paused {
 		t.Errorf("a disabled account: %v, paused %v", err, paused)
+	}
+}
+
+// A command that works in every channel is a workspace workflow's, which
+// then needs no label; a channel's workflow may not have one.
+func TestACommandEverywhereIsAWorkspaceWorkflowsWithoutALabel(t *testing.T) {
+	w := newWorld(t)
+	const def = `{"trigger":{"kind":"command","command":"ticket","everywhere":true},"steps":[
+	  {"id":"a","kind":"post","text":"Noted: {{trigger.text}}","answer":true}]}`
+	r := w.workspace(def)
+	r.LabelID = uuid.UUID{}
+	got, err := w.s.Validate(w.as(w.admin), r)
+	if err != nil || len(got.Problems) != 0 {
+		t.Fatalf("a workspace workflow without a label: %+v %v", got.Problems, err)
+	}
+	channels := w.request(w.welcome())
+	channels.Definition = []byte(def)
+	got, err = w.s.Validate(w.as(w.owner), channels)
+	if err != nil || !slices.ContainsFunc(got.Problems, func(p workflows.Problem) bool { return p.Path == "/definition/trigger/everywhere" }) {
+		t.Errorf("a channel's workflow: %+v %v", got.Problems, err)
 	}
 }

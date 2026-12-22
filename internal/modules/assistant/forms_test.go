@@ -134,7 +134,7 @@ func TestAConnectorsA2UIFormIsShownOnTheAnswer(t *testing.T) {
 
 // An assistant asked in a direct conversation it is no member of shows a
 // connector's form nowhere: its answer would wake a run that reads past
-// the ask (ADR 0005).
+// the ask (docs/explanation/assistants.md#who-pays).
 func TestAVisitorShowsNoConnectorForm(t *testing.T) {
 	a := newAnswers(t)
 	d := newDrive(t, a)

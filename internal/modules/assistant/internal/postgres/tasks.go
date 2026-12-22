@@ -155,7 +155,7 @@ func toTask(r gen.AssistantTask) tasks.AssistantTask {
 		TimeZone: r.TimeZone, AttemptID: maybe.Value(r.AttemptID), ClaimedUntil: maybe.Value(r.ClaimedUntil), ReplyID: maybe.Value(r.ReplyID),
 		ServerID: maybe.Value(r.ServerID), Tool: r.Tool, RemoteID: r.RemoteID, Status: r.Status, Canceled: r.Canceled, CreatedAt: r.CreatedAt,
 		AgentDepth: int(r.AgentDepth), Guests: r.Guests, KeyID: maybe.Value(r.KeyID), SetByRun: maybe.Value(r.SetByRun), PersonSet: r.PersonSet,
-		ConfirmedBy: maybe.Value(r.ConfirmedBy),
+		ConfirmedBy: maybe.Value(r.ConfirmedBy), Copied: r.CopiedAt != nil,
 	}
 	if r.Repeat != nil {
 		t.Repeat = tasks.Repeat(*r.Repeat)

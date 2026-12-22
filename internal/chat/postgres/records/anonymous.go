@@ -12,7 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/postgres/gen"
 )
 
-// While an anonymous poll is open no row names a voter (ADR 0038): a vote
+// While an anonymous poll is open no row names a voter (docs/explanation/documents-and-polls.md): a vote
 // is a row under HMAC-SHA256(secret, voter), the secret sealed under
 // SECRETS_KEK. Who voted where is found only by deriving keys, which only
 // the api, holding that key, does.

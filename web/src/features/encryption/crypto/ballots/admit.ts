@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Every check a listed ballot passes before a device counts it, in one
-// place and in the order ADR 0038, "Polls, sealed", lists them: a ballot
+// place and in the order docs/explanation/documents-and-polls.md, "Polls, sealed", lists them: a ballot
 // this device opened just now and one it kept or restored from the backup
 // go through the same function, so the two cannot drift.
 import type { Sender } from '../payload';

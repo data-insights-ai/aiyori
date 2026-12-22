@@ -330,6 +330,54 @@ test("a command's name", async () => {
   expect(def?.trigger).toEqual({ kind: 'command', command: 'daily' });
 });
 
+test('a webhook lets its message show under a name and icon of its own', async () => {
+  const dialog = await edit({
+    trigger: { kind: 'webhook' },
+    steps: [{ id: 'post', kind: 'post', message: 'webhook' }],
+  });
+  await userEvent.click(
+    within(dialog).getByRole('checkbox', { name: 'Allow a name and icon of its own' }),
+  );
+  const def = await save(dialog);
+  expect(def?.trigger).toEqual({ kind: 'webhook', overrides: true });
+});
+
+test('a field only another scope of workflow may set is not offered', async () => {
+  // A channel's agent step reads no channel beside its place: only a
+  // person's own may (x-scope).
+  const page = await edit({
+    trigger: { kind: 'webhook' },
+    steps: [{ id: 'sum', kind: 'agent', instruction: 'Sum up.' }],
+  });
+  expect(within(step(page, 1)).queryByText('Reads')).not.toBeInTheDocument();
+  cleanup();
+  // A person's own webhook posts as them, so under no name of its own.
+  const own: Workflow = {
+    ...stored({
+      trigger: { kind: 'webhook' },
+      steps: [{ id: 'sum', kind: 'agent', instruction: 'Sum up.' }],
+    }),
+    scope: 'person',
+  };
+  delete own.channelId;
+  resetWorkflowsMock([own]);
+  renderPage(() => (
+    <Builder
+      channelId={undefined}
+      personal
+      workflow={own}
+      back={<Link to="/" />}
+      backLabel="Workflows"
+      onSaved={() => undefined}
+    />
+  ));
+  await screen.findByRole('heading', { name: 'Then' });
+  expect(
+    screen.queryByRole('checkbox', { name: 'Allow a name and icon of its own' }),
+  ).not.toBeInTheDocument();
+  expect(within(step(document.body, 1)).getByText('Reads')).toBeInTheDocument();
+});
+
 test('a name another workflow of the channel has is marked on the name, and the draft stays', async () => {
   const w = stored({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
   resetWorkflowsMock([w, { ...stored(w.definition), name: 'Standup' }]);

@@ -96,7 +96,7 @@ type CommandRunOfRow struct {
 	RequestedBy uuid.UUID
 }
 
-// The answer and assistant of a running command (ADR 0030): the api
+// The answer and assistant of a running command (docs/explanation/agent-tools.md#the-workspace): the api
 // hands its workspace in and takes it back only then.
 func (q *Queries) CommandRunOf(ctx context.Context, id uuid.UUID) (CommandRunOfRow, error) {
 	row := q.db.QueryRow(ctx, commandRunOf, id)

@@ -179,6 +179,17 @@ func TestTheAgentsOperationsAnswerAsTheContractSays(t *testing.T) {
 	envelope, err := h.GetAgentEnvelope(w.byOwner, api.GetAgentEnvelopeRequestObject{AgentId: ag})
 	must(t, err)
 	apitest.Answer(t, envelope)
+	if got, ok := envelope.(api.GetAgentEnvelope200JSONResponse); !ok || got.Askers != api.AgentAskersOwner {
+		t.Errorf("without a choice: %+v", envelope)
+	}
+	wider, err := h.OptInToAgentEnvelope(w.byOwner, api.OptInToAgentEnvelopeRequestObject{
+		AgentId: ag, Body: &api.AgentEnvelopeInput{Version: invocations.EnvelopeVersion, Askers: new(api.AgentAskersMembers)},
+	})
+	must(t, err)
+	apitest.Answer(t, wider)
+	if got, ok := wider.(api.OptInToAgentEnvelope200JSONResponse); !ok || got.Askers != api.AgentAskersMembers {
+		t.Errorf("members: %+v", wider)
+	}
 	notice, err := h.GetAgentNotice(w.byAda, api.GetAgentNoticeRequestObject{AgentId: ag})
 	must(t, err)
 	apitest.Answer(t, notice)

@@ -274,7 +274,7 @@ func TestGroupsSharingMembersResolveEachAccountOnce(t *testing.T) {
 	}
 }
 
-// A guest neither reads nor manages groups (ADR 0019); identity keeps it
+// A guest neither reads nor manages groups (docs/explanation/guests.md); identity keeps it
 // out of their members (InsidersOf).
 func TestGroupsAreClosedToGuests(t *testing.T) {
 	h := newHarness(t)

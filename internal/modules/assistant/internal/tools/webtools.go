@@ -20,7 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/web"
 )
 
-// The web's tools (ADR 0030).
+// The web's tools (docs/explanation/agent-tools.md#the-workspace).
 const (
 	WebFetchTool  = "web_fetch"
 	WebSearchTool = "web_search"
@@ -212,7 +212,7 @@ func (a *Kit) search(ctx context.Context, c runs.Call, in webCall) (ToolOutput, 
 
 // carries says a URL holds data of its own besides its host: a path past
 // the root or a query, which a rule for the host does not vouch for once
-// the answer read a tool result (ADR 0031).
+// the answer read a tool result (docs/explanation/trust-rules.md).
 func carries(u *url.URL) bool {
 	return strings.Trim(u.EscapedPath(), "/") != "" || u.RawQuery != "" || u.Fragment != ""
 }

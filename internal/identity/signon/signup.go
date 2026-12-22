@@ -19,8 +19,7 @@ import (
 // the provider may sign up (signUpAddress), or claims the imported
 // account of that address that was never used (claimable). Any other
 // account of the address is refused, and every admin is told (refused):
-// an address never links an account that has a way in or had one (ADR
-// 0015), even when the provider vouches for it, since the account may be
+// an address never links an account that has a way in or had one (docs/explanation/sign-on.md), even when the provider vouches for it, since the account may be
 // a colleague's; an admin decides.
 func (s *Service) signUp(ctx context.Context, p SignOnProvider, a arrival, outcome SignOnOutcome) (SignOnOutcome, error) {
 	email, err := signUpAddress(p, a.SignOnAnswer)

@@ -34,7 +34,7 @@ const signInTTL = 10 * time.Minute
 type Service struct {
 	store Store
 	// sealer seals the remote servers' tokens to the work role and opens
-	// none (ADR 0005); builtinTokens seals and opens the built-in
+	// none (docs/explanation/assistants.md#who-pays); builtinTokens seals and opens the built-in
 	// connectors' under SECRETS_KEK.
 	sealer, builtinTokens tokenBox
 	// secrets seals the client secrets of people's own apps and the

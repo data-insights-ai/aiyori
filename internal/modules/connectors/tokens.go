@@ -177,7 +177,7 @@ func binding(c Connection) []string {
 
 // remoteBinding is a remote server's connection's binding: binding and
 // where the work role sends its tokens. The api writes connections and
-// revocation jobs but cannot open their tokens (ADR 0005); a token whose
+// revocation jobs but cannot open their tokens (docs/explanation/assistants.md#who-pays); a token whose
 // connection it pointed at another issuer, endpoint, client or resource
 // no longer opens, so the work role never sends it there.
 func remoteBinding(c Connection) []string {

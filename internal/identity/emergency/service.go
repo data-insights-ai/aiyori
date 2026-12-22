@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package emergency is identity's part for the emergency accounts (ADR
-// 0015): the one or two admins who keep their passkeys while the
+// Package emergency is identity's part for the emergency accounts (docs/explanation/sign-on.md): the one or two admins who keep their passkeys while the
 // workspace is "SSO only", so a broken provider locks nobody out, and
 // what turning it on, or a change under it, takes from everyone else.
 package emergency

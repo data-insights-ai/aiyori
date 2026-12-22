@@ -41,7 +41,7 @@ func (s *Service) AnswerInteraction(ctx context.Context, messageID uuid.UUID, ac
 // caller's vote on a poll whose votes are changeable (ErrConflict on any
 // other message). A poll takes no vote from its closesAt on. On a poll a
 // legal hold covers, the replaced vote leaves the chat for the hold with
-// the time it was replaced (ADR 0023), as a reaction taken back does.
+// the time it was replaced (docs/explanation/legal-holds.md), as a reaction taken back does.
 func (s *Service) Answer(ctx context.Context, messageID uuid.UUID, in chat.Answering) (chat.MessageView, error) {
 	m, a, err := s.k.Message(ctx, messageID)
 	if err != nil {
@@ -283,7 +283,7 @@ func (s *Service) changeIn(ctx context.Context, tx Store, events *chat.Events, m
 }
 
 // ownersPoll loads a poll another member sent for the caller to close,
-// while they own its channel (ADR 0038); ErrForbidden for any other.
+// while they own its channel (docs/explanation/documents-and-polls.md); ErrForbidden for any other.
 func (s *Service) ownersPoll(ctx context.Context, messageID uuid.UUID) (chat.Message, chat.Access, error) {
 	m, a, err := s.k.Message(ctx, messageID)
 	if err != nil {

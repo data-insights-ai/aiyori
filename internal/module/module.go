@@ -154,7 +154,7 @@ type Core struct {
 	RunRetention time.Duration
 	// AIKeys seals the AI providers' keys and the remote connectors' tokens:
 	// in the api with the AI keys' public key, which opens nothing; in the
-	// work role with the private key, which opens them (ADR 0005).
+	// work role with the private key, which opens them (docs/explanation/assistants.md#who-pays).
 	AIKeys envelope.KEK
 	// Secrets seals the secrets admins configure (SECRETS_KEK): a GIF
 	// provider's key, a meeting tool's app, a shared channel's secret; nil
@@ -205,6 +205,9 @@ type Core struct {
 	// assistant module; bound late as SlashCommands, it knows none while
 	// that module is not built or switched off.
 	RunCosts RunCosts
+	// Copies: the agents' event rules and tasks the upgrade copies into
+	// workflows (Provides.Copies), bound late even while switched off.
+	Copies Copies
 	// Agents are the hosted agents (the assistant module's Provides.Agents)
 	// for the invocations module's /agents; bound late as RunCosts, none
 	// while that module is not built or switched off.
@@ -214,7 +217,7 @@ type Core struct {
 	// agent's runtime; bound late as RunCosts, none while that module is
 	// not built. Read while it is switched off too: a mention of an
 	// external agent is then refused as agentUnreachable rather than
-	// skipped (ADR 0040, "Ownership").
+	// skipped (docs/explanation/agents.md, "Ownership").
 	Webhooks Webhooks
 	// Systems are the meetings module's feed accounts (Provides.Systems),
 	// no agents (ADR 0040, kind system); bound late as Webhooks.
@@ -295,6 +298,8 @@ type Provides struct {
 	// RunCosts tells what the assistant runs of workflow runs cost
 	// (assistant module), which Core.RunCosts hands the workflows module.
 	RunCosts RunCosts
+	// Copies: the rules and tasks to copy (assistant), for Core.Copies.
+	Copies Copies
 	// Agents: the hosted agents (assistant), for Core.Agents.
 	Agents Agents
 	// Webhooks: the accounts' webhooks (integrations), for Core.Webhooks.

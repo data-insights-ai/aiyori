@@ -1,13 +1,16 @@
 # Agents
 
-An **agent** is any account that is not a person. Its badge says which
-kind it is:
+An **agent** is an account that answers for people: it runs in Aiyori,
+with a model, instructions and tools ([Assistants](assistants.md)), or
+outside, as an AI tool of a person or of the organization. The badge
+beside its name in a message says which:
 
-| Badge | What it is | Where its work runs |
-|---|---|---|
-| **Assistant** | an AI assistant of the workspace or of a person ([Assistants](assistants.md)) | in Aiyori |
-| **Outside agent** | a tool of a person or the organization that Aiyori asks through its webhook | on a host outside Aiyori, which its owner chose |
-| **App** | a bot, an integration or a workflow | it answers only where it is a member |
+| Badge | What wrote the message |
+|---|---|
+| **Agent**, or **Agent of** its owner | an agent that runs in Aiyori, of the organization or of a person |
+| **Agent · outside** and its host, or **Agent of** its owner **· outside** and its host | an agent that runs outside Aiyori, on the host its owner chose |
+| **Workflow** | a workflow ([Workflows](workflows.md)), which runs on its own and is no agent |
+| **System** | an account Aiyori runs for a connection, such as a provisioning connection or a meeting feed |
 
 Every call of an agent is logged, by ids and without the text. The
 badge says so.
@@ -17,9 +20,8 @@ badge says so.
 Where your admins allow it, you can ask an agent in a conversation it is
 not in, without adding it:
 
-1. Write `@` and the agent's name. The list marks it **outside agent,
-   answers here without joining** or **assistant, answers here without
-   joining**.
+1. Write `@` and the agent's name. The list marks it **agent outside, answers
+   here without joining** or **agent, answers here without joining**.
 2. Send the message.
 
 The agent answers in the thread of your message. It reads only what the
@@ -36,7 +38,7 @@ The list offers no agent that is not a member when:
 - the conversation is end-to-end encrypted;
 - you are a guest;
 - the agent is a person's outside agent and that person is not in the
-  conversation.
+  conversation, or that person lets only themselves ask it.
 
 If the agent cannot answer, its reply says **Unreachable**, for example
 when your admins switched its part of Aiyori off or a chain of agents
@@ -95,29 +97,37 @@ here.
 ## See your agents
 
 **Settings → Agents** lists your own agents under **Yours** and the
-organization's under **Organization**, each with its badge and what it
-reads where it is no member. Open one for its settings: a hosted
-agent's model and instructions, an outside agent's keys and webhook.
-**New agent** creates one of your own: choose **In Aiyori** for an agent
-Aiyori runs, or **Outside** for your own AI tool. Over the API it is
-`createAgent` with `runtime` `hosted` or `external`; `listAgents` and
-`getAgent` give the same list.
+organization's under **Organization**, each with where it runs (**In
+Aiyori** or **Outside**) and what it reads where it is no member. Open
+one for its settings: a hosted agent's model and instructions, an
+outside agent's keys and webhook. **New agent** creates one of your
+own: choose **In Aiyori** for an agent Aiyori runs, or **Outside** for
+your own AI tool, then **Continue**. Over the API it is `createAgent`
+with `runtime` `hosted` or `external`; `listAgents` and `getAgent` give
+the same list.
 
 ## Let people ask your outside agent
 
-Your own service account becomes an outside agent once it has a webhook
-and you opt in:
+Your own outside agent can be asked where it is no member once it has a
+webhook and you choose who may ask it:
 
-1. **Settings → Agents**, open the account.
+1. **Settings → Agents**, open the agent.
 2. Under **Webhook**, set the URL of your tool
    ([Build an agent](../build-an-agent.md#answer-where-it-is-no-member)).
-3. Under **Mention without membership**, turn on **People may ask this
-   agent where it is no member**. This needs a browser session.
+3. Under **Mention without membership**, choose who may ask it where it
+   is no member. This needs a browser session.
+   - **Nobody**: no one asks it in a conversation it is not in.
+   - **Only me**: only you ask it, in conversations you are a member of.
+   - **Members of my conversations**: anyone in a conversation you are a
+     member of can ask it there.
 
-People can then ask it in conversations you are in, never in one you
-are not in, and it reads only what that conversation allows and you
-read. Turning the switch off, or removing the webhook, ends its open
-calls at once and its badge becomes **App** again for everyone.
+It is never asked in a conversation you are not in, and it reads only
+what that conversation allows and you read. Choosing **Nobody**, or
+removing the webhook, ends its open calls at once, and the mention list
+no longer offers it where it is no member; going from **Members of my
+conversations** to **Only me** ends its open calls too. Over the API it
+is `optInToAgentEnvelope` with `askers` `owner` (the default) or
+`members`, and `optOutOfAgentEnvelope` for **Nobody**.
 
 **Invocations of** the agent lists its calls in conversations you read:
 when, how it was asked, what it read, the host and how it ended. It

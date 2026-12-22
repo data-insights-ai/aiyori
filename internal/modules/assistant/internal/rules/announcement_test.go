@@ -17,7 +17,7 @@ func TestARuleOpensNoAnswerOfANonPoster(t *testing.T) {
 	w := h.world()
 	h.create(w.owner, rules.Rule{
 		ChannelID: w.channel.ID, AssistantID: w.botID, Name: "alerts", Kind: rules.KindMessage,
-		Words: []string{"Alert"}, Instruction: alertInstruction,
+		Words: []string{"alert"}, Instruction: alertInstruction,
 	})
 	if _, err := h.chatParts.UpdateChannel(w.owner, w.channel.ID, channels.ChannelChange{PostingMode: new(chat.PostingAnnouncement)}); err != nil {
 		t.Fatal(err)

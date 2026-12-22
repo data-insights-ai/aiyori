@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -172,5 +173,84 @@ func TestAnAdminTurnsPeoplesOwnWorkflowsOff(t *testing.T) {
 	}
 	if err := w.s.Delete(w.as(w.owner), mine.ID); err != nil {
 		t.Errorf("deleted while off: %v", err)
+	}
+}
+
+// A recurring task copied paused for review waits in its person's
+// Waiting for you list until they enable or delete it, and each change
+// of it tells that list.
+func TestACopiedTaskWaitsForItsPersonsReview(t *testing.T) {
+	w := newWorld(t)
+	copied := func(name string) workflows.Workflow {
+		t.Helper()
+		c := workflows.Workflow{
+			ID: uuid.NewV7(), Scope: workflows.ScopePerson, OwnerID: w.owner, Name: name, Definition: w.own(name).Definition,
+			CreatedAt: time.Now(), PausedReason: workflows.ErrorReview,
+		}
+		if _, err := w.store.InsertCopy(t.Context(), workflows.Copy{Workflow: c}); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	report, digest := copied("Report"), copied("Digest")
+	got, err := w.s.Reviewing(w.as(w.owner), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(got) != 2 || got[0].WorkflowID != report.ID || got[0].Name != "Report" {
+		t.Fatalf("the person's: %+v %v", got, err)
+	}
+	if theirs, err := w.s.Reviewing(w.as(w.member), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10); err != nil || len(theirs) != 0 {
+		t.Errorf("another person's: %+v %v", theirs, err)
+	}
+	if here, err := w.s.Reviewing(w.as(w.owner), w.channel, time.Time{}, uuid.UUID{}, 10); err != nil || len(here) != 0 {
+		t.Errorf("a channel's: %+v %v", here, err)
+	}
+	if _, err := w.s.ReviewingOne(w.as(w.member), report.ID); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("another person reads it: %v", err)
+	}
+	before := len(w.store.Events())
+	if _, err := w.s.Update(w.as(w.owner), report.ID, workflows.Change{Version: 1, Enabled: new(true)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.s.Delete(w.as(w.owner), digest.ID); err != nil {
+		t.Fatal(err)
+	}
+	events := w.store.Events()[before:]
+	if len(events) != 2 || !events[0].Review || !events[1].Review {
+		t.Errorf("events %+v; want both to tell the Waiting for you list", events)
+	}
+	if left, err := w.s.Reviewing(w.as(w.owner), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10); err != nil || len(left) != 0 {
+		t.Errorf("after enabling and deleting: %+v %v", left, err)
+	}
+}
+
+// An agent step reads a channel beside its place only in a person's own
+// workflow, a channel the person reads; a channel's workflow may not.
+func TestOnlyAPersonsAgentStepReadsAChannel(t *testing.T) {
+	w := newWorld(t)
+	def := []byte(`{"trigger":{"kind":"schedule","everyMinutes":60},"steps":[
+	  {"id":"sum","kind":"agent","agentId":"` + w.bot.String() + `",
+	  "place":"` + w.channel.String() + `","reads":"` + w.channel.String() + `","instruction":"Sum up the day."}]}`)
+	got, err := w.s.Validate(w.as(w.owner), workflows.Request{Scope: workflows.ScopePerson, Name: "Digest", Definition: def})
+	if err != nil || len(got.Problems) != 0 {
+		t.Fatalf("a person's: %+v %v", got.Problems, err)
+	}
+	got, err = w.s.Validate(w.as(w.owner), workflows.Request{Scope: workflows.ScopeChannel, ChannelID: w.channel, Name: "Digest", Definition: def})
+	if err != nil || !slices.ContainsFunc(got.Problems, func(p workflows.Problem) bool { return p.Path == "/definition/steps/0/reads" }) {
+		t.Errorf("a channel's: %+v %v", got.Problems, err)
+	}
+}
+
+// A person's own workflow may not post a webhook's message under a name
+// of its own: it posts as them, and would show them under any name.
+func TestAPersonsWebhookPostsUnderNoNameOfItsOwn(t *testing.T) {
+	w := newWorld(t)
+	def := []byte(`{"trigger":{"kind":"webhook","overrides":true},"steps":[
+	  {"id":"post","kind":"post","place":"` + w.channel.String() + `","message":"webhook"}]}`)
+	got, err := w.s.Validate(w.as(w.owner), workflows.Request{Scope: workflows.ScopePerson, Name: "Hook", Definition: def})
+	if err != nil || !slices.ContainsFunc(got.Problems, func(p workflows.Problem) bool { return p.Path == "/definition/trigger/overrides" }) {
+		t.Errorf("a person's: %+v %v", got.Problems, err)
+	}
+	got, err = w.s.Validate(w.as(w.owner), workflows.Request{Scope: workflows.ScopeChannel, ChannelID: w.channel, Name: "Hook", Definition: def})
+	if err != nil || slices.ContainsFunc(got.Problems, func(p workflows.Problem) bool { return p.Path == "/definition/trigger/overrides" }) {
+		t.Errorf("a channel's: %+v %v", got.Problems, err)
 	}
 }

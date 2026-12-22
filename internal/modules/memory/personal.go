@@ -27,7 +27,7 @@ func (s *Service) AllOf(ctx context.Context, userID uuid.UUID) (PersonalData, er
 
 // ErasePerson deletes a deleted account's notes and makes the channels'
 // entries name it no more: the entries stay, as its messages do. An entry
-// of a message a legal hold keeps keeps the name too (ADR 0023): the
+// of a message a legal hold keeps keeps the name too (docs/explanation/legal-holds.md): the
 // holds are read under chat.HoldsLock in the erasure's transaction. It
 // returns how many entries still name the person, which the erasure
 // names (GDPR Art. 17(3)(e)). Its reminders and notifications go with the

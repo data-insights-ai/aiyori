@@ -29,7 +29,7 @@ import {
 
 const actions: AssistantHookAction[] = ['deny', 'allow', 'confirm', 'trust', 'redact', 'cap'];
 
-/** The guarded actions an organization's trust rule may lift (ADR 0031). */
+/** The guarded actions an organization's trust rule may lift (docs/explanation/trust-rules.md). */
 const guards = [
   'credentials',
   'publicShare',

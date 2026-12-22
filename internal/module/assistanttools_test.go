@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"testing"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
@@ -51,5 +52,20 @@ func TestAFailingSourceDropsOnlyItsOwnTools(t *testing.T) {
 	}
 	if len(offer.Missing) != 1 || offer.Missing[0] != (module.MissingTools{Group: module.ToolGroupCalendar, Reason: module.MissingFailed}) {
 		t.Fatalf("missing %+v", offer.Missing)
+	}
+}
+
+// A channel input is the channel's id or <#id>, anything else no channel.
+func TestAChannelInputIsAnIdOrAReference(t *testing.T) {
+	id := uuid.NewV7()
+	for _, raw := range []string{id.String(), "<#" + id.String() + ">"} {
+		got, err := module.ChannelInput(raw)
+		if err != nil || got != id {
+			t.Errorf("%q: %v %v", raw, got, err)
+		}
+	}
+	_, err := module.ChannelInput("#general")
+	if err == nil {
+		t.Error("a name read as a channel")
 	}
 }

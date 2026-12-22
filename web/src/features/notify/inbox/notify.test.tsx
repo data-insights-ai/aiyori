@@ -3,6 +3,7 @@ import { dismissToast } from '@data-insights-ai/ui';
 import { Outlet } from '@tanstack/react-router';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 
 import { mockReleaseHelper } from '../../assistant/mocks/assistants';
 import { mockMessageFromBob } from '../../chat/mocks/fromBob';
@@ -14,6 +15,7 @@ import { mockAway } from '../mocks/notify';
 import { notifyMe, notifyState } from '../mocks/notifyState';
 import { SignedInTopics } from '../../../realtime/useTopic';
 import { recordGets } from '../../../test/requests';
+import { server } from '../../../mocks/server';
 import {
   chatPages,
   chooseChannelAction,
@@ -632,4 +634,21 @@ test('Mark done on an entry replaced meanwhile shows no error, and the new one s
   expect(await newEntryAfterMarking(listed)).toBeInTheDocument();
   expect(notifyState.notifications.find((n) => n.source === 'reaction')?.readAt).toBeUndefined();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+test('An inbox that could not be read says so, and Try again reads it again', async () => {
+  server.use(http.get('/api/v1/inbox', () => HttpResponse.error()));
+  renderAt('/');
+  const retry = await screen.findByRole('button', { name: 'Try again' });
+  expect(
+    screen.getByText('Aiyori cannot reach the server. It tries again when the connection is back.'),
+  ).toBeInTheDocument();
+  expect(screen.queryByText('Loading')).not.toBeInTheDocument();
+  server.resetHandlers();
+  await userEvent.click(retry);
+  expect(
+    await screen.findByRole('link', {
+      name: /^Mention:\s*Carla Reyes wrote one of your keywords/,
+    }),
+  ).toBeInTheDocument();
 });

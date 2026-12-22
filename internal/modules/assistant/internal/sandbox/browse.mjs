@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// The driver of a browser run (ADR 0010), run as nobody in a sandbox of
+// The driver of a browser run (docs/explanation/agent-tools.md), run as nobody in a sandbox of
 // the browser image: it starts Playwright MCP over stdio with a profile in
 // memory (--isolated), so no run sees another's cookies or storage, takes
 // the steps of steps.json in order through the tools listed below and no

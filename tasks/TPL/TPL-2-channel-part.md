@@ -5,7 +5,7 @@ status: open
 depends: [TPL-10, WF-5]
 ---
 
-ADR 0039, "Applying": a `channel` part creates a public or private
+docs/explanation/templates.md, "Applying": a `channel` part creates a public or private
 channel with a name, topic, labels (WF-5), members and invited guests,
 first, so the other parts name it as their place. A guest invitation
 creates access, so it is part of applying only in an admin's browser
@@ -19,7 +19,7 @@ Done when:
   their place.
 - With an admin in a browser session, guests of an `addresses`
   parameter are invited through the existing guest invitation limited
-  to that channel (ADR 0019), last, after every other part succeeded.
+  to that channel (docs/explanation/guests.md), last, after every other part succeeded.
   Applied by anyone else or with an API key, the channel is created
   without them, and the preview and the answer list the addresses for
   an admin.

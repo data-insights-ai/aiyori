@@ -2,7 +2,7 @@
 
 package runs
 
-// Who a workflow posts as (ADR 0037, "Identity"): its service account,
+// Who a workflow posts as (docs/explanation/workflows.md, "Identity"): its service account,
 // made at the first post, a member of the places it posted in, retired
 // with its workflow; or a person's own workflow's person.
 
@@ -187,7 +187,7 @@ func (s *Service) drop(ctx context.Context, accountID, place uuid.UUID) error {
 	return s.p.Store.LeavePlace(ctx, accountID, place)
 }
 
-// A person's own workflow (ADR 0037, "Identity"): it acts as its person,
+// A person's own workflow (docs/explanation/workflows.md, "Identity"): it acts as its person,
 // wherever they may act, and marks every message it posts as automation
 // on their behalf ("for Ann, by workflow X"). It has no channel and no
 // account of its own: its runs belong to the person.

@@ -11,7 +11,7 @@ import { useReferenceLabel } from './TextValue';
 
 // A field that names a place, a person or an agent takes an id, or a
 // whole value of that type the engine produced ({{trigger.author}}), never
-// text (ADR 0037, "Data fills text, never targets"): each is chosen from
+// text (docs/explanation/workflows.md, "Data fills text, never targets"): each is chosen from
 // a list, so nothing else can be typed in.
 
 const reference = (v: unknown) => typeof v === 'string' && v.startsWith('{{');
@@ -28,7 +28,7 @@ function useOptions(type: string, references: FieldProps['references']) {
  * Where a step acts or a trigger listens: the workflow's channel (the
  * field left out), a place the trigger or an earlier step gave, or
  * another channel found by name. A workspace workflow acts in each run's
- * channel and names no other (ADR 0037, "A label as a place"); a person's
+ * channel and names no other (docs/explanation/workflows.md, "A label as a place"); a person's
  * own has no channel and names each place.
  */
 export function PlaceField({ id, field, value, set, text, references }: FieldProps) {

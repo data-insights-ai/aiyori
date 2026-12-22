@@ -39,12 +39,12 @@ takes the safe default.
   `compliance`, ...); the service checks it.
 - `x-api-key: false`: only a browser session reaches it.
 - `x-channels: true`: a key limited to channels may call it.
-- `x-guests: true`: open to guests (ADR 0019).
+- `x-guests: true`: open to guests ([Guests](../explanation/guests.md)).
 - `x-scope-group`, `x-admin-rights` (tag): the key dialog's group and
   the levels at which an admin's key acts as admin (ADR 0009).
 - `x-also-scopes`: scopes a key needs on top for part of what an
-  operation does, which its service checks (approving an assistant's
-  call, ADR 0031); a list of scope names, checked at startup.
+  operation does, which its service checks (approving an agent's
+  call, [Trust rules](../explanation/trust-rules.md)); a list of scope names, checked at startup.
 - `x-runtime-scopes`: areas of which a key needs the scope at the
   operation's level instead of its tag's, for an operation on an agent
   of either runtime (`assistant` hosted, `identity` external); its

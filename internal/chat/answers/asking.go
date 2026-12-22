@@ -64,7 +64,7 @@ type Asked struct {
 // word, like an unknown id.
 //
 // In a direct conversation of one person with an assistant, every message
-// of the person asks it, named or not (ADR 0005).
+// of the person asks it, named or not (docs/explanation/assistants.md#who-pays).
 // In a channel whose assistant mode is off it asks none, and tells the
 // author of each it would have asked (NotAskedOff).
 func (s Asker) ToAnswer(ctx context.Context, a chat.Access, author identity.Kind, ids []uuid.UUID) (Asked, error) {

@@ -4,7 +4,8 @@ import { type Page } from '@playwright/test';
 import { expect, test } from './test';
 import { openConversation } from './navigation';
 import { composerTool, messageAction, send } from './chat';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // SCREENSHOTS names a directory to keep pictures of the pages in.
 const shot = async (page: Page, name: string) => {

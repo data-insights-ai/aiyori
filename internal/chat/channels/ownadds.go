@@ -3,7 +3,7 @@
 package channels
 
 // Adds another module checks first and may take back: an applied
-// template's membership part (ADR 0039). The caller may take back only
+// template's membership part (docs/explanation/templates.md). The caller may take back only
 // the membership their own add created, not one that was there before or
 // was added again since; nobody acts as the added account.
 
@@ -21,7 +21,7 @@ import (
 // MayAddMember checks, without adding anyone, that the caller may add
 // userID as AddMember would, and reports whether it is a member already.
 // userID is zero for an account not yet created (an assistant a template
-// creates, ADR 0039): only the caller's right to add and, when the new
+// creates, docs/explanation/templates.md): only the caller's right to add and, when the new
 // account is a person's service account, that its owner is a member are
 // checked then.
 func (s *Service) MayAddMember(ctx context.Context, channelID, userID, owner uuid.UUID) (bool, error) {

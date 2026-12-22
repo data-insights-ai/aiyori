@@ -138,7 +138,7 @@ func (m ownMailer) Call(_ context.Context, at module.AssistantToolContext, _ str
 }
 
 // The api decides a workflow's step's write again as a run nobody waits
-// on (ADR 0037, "Autonomy"): the step's grant is its owner's, in a shared
+// on (docs/explanation/workflows.md, "Autonomy"): the step's grant is its owner's, in a shared
 // place, woken, without a key or a message, and only a target rule marked
 // "also unattended" lets the write run, the owner's while the
 // organization allows such rules, or the organization's.

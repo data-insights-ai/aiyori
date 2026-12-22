@@ -284,7 +284,7 @@ func TestDeployRollsBackWhenAReleaseFails(t *testing.T) {
 	}
 }
 
-// A rollback to a release that knows no anonymous poll (ADR 0038) closes
+// A rollback to a release that knows no anonymous poll (docs/explanation/documents-and-polls.md) closes
 // every open one first, with the failed release's image, since the
 // release before would store each vote with its voter; a closing that
 // fails or times out never stops the rollback, and its container goes.

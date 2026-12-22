@@ -150,3 +150,39 @@ func (s *Store) openOf(u workflows.Unconfirmed) bool {
 		return r.WorkflowID == u.WorkflowID && r.Version == u.Version && r.EndedAt.IsZero()
 	})
 }
+
+// Reviewing implements workflows.AskStore.
+func (s *Store) Reviewing(_ context.Context, person uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]workflows.Review, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Review
+	for _, w := range s.workflows {
+		behind := w.CreatedAt.After(afterAt) || w.CreatedAt.Equal(afterAt) && w.ID.Compare(afterID) > 0
+		if reviewing(w, person) && behind {
+			out = append(out, workflows.Review{WorkflowID: w.ID, Name: w.Name, CreatedAt: w.CreatedAt})
+		}
+	}
+	slices.SortFunc(out, func(a, b workflows.Review) int {
+		if c := a.CreatedAt.Compare(b.CreatedAt); c != 0 {
+			return c
+		}
+		return a.WorkflowID.Compare(b.WorkflowID)
+	})
+	return out[:min(limit, len(out))], nil
+}
+
+// ReviewingOne implements workflows.AskStore.
+func (s *Store) ReviewingOne(_ context.Context, person, id uuid.UUID) (workflows.Review, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if i := s.index(id); i >= 0 && reviewing(s.workflows[i], person) {
+		w := s.workflows[i]
+		return workflows.Review{WorkflowID: w.ID, Name: w.Name, CreatedAt: w.CreatedAt}, nil
+	}
+	return workflows.Review{}, workflows.ErrNotFound
+}
+
+// reviewing reports whether w is person's own, waiting for them to check it.
+func reviewing(w workflows.Workflow, person uuid.UUID) bool {
+	return w.Personal() && w.OwnerID == person && !w.Enabled && w.PausedReason == workflows.ErrorReview
+}

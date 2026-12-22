@@ -173,3 +173,171 @@ func confirmedThenErased(
 		t.Errorf("with its run ended: %v", err)
 	}
 }
+
+// reviewed: a person's own copy paused for review waits for that person
+// alone, oldest first, until it is deleted.
+func reviewed(t *testing.T, s workflows.Store, newWorkflow maker) {
+	person, other := uuid.NewV7(), uuid.NewV7()
+	at := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
+	ids := copiedForReview(t, s, newWorkflow, person, at)
+	got, err := s.Reviewing(t.Context(), person, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(got) != 2 || got[0].WorkflowID != ids[0] || got[0].Name != "Report" || !got[0].CreatedAt.Equal(at) {
+		t.Fatalf("what waits for the person: %+v, %v", got, err)
+	}
+	if page, err := s.Reviewing(t.Context(), person, got[0].CreatedAt, got[0].WorkflowID, 10); err != nil || len(page) != 1 || page[0].WorkflowID != ids[1] {
+		t.Errorf("the next page: %+v, %v", page, err)
+	}
+	if theirs, err := s.Reviewing(t.Context(), other, time.Time{}, uuid.UUID{}, 10); err != nil || len(theirs) != 0 {
+		t.Errorf("another person's: %+v, %v", theirs, err)
+	}
+	if _, err := s.ReviewingOne(t.Context(), other, ids[0]); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("another person's one: %v", err)
+	}
+	deletedReview(t, s, person, ids)
+}
+
+// deletedReview: the first of ids deleted waits no more, the second does.
+func deletedReview(t *testing.T, s workflows.Store, person uuid.UUID, ids []uuid.UUID) {
+	t.Helper()
+	if err := s.Delete(t.Context(), ids[0], NoHolds, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.ReviewingOne(t.Context(), person, ids[0]); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("deleted, it still waits: %v", err)
+	}
+	if one, err := s.ReviewingOne(t.Context(), person, ids[1]); err != nil || one.Name != "Digest" {
+		t.Errorf("the other: %+v, %v", one, err)
+	}
+}
+
+// copiedForReview copies two of person's own workflows paused for review,
+// a minute apart from at, and returns their ids.
+func copiedForReview(t *testing.T, s workflows.Store, newWorkflow maker, person uuid.UUID, at time.Time) []uuid.UUID {
+	t.Helper()
+	var ids []uuid.UUID
+	for i, name := range []string{"Report", "Digest"} {
+		w := newWorkflow(uuid.UUID{}, person, name)
+		w.Scope, w.ChannelID, w.Enabled, w.PausedReason = workflows.ScopePerson, uuid.UUID{}, false, workflows.ErrorReview
+		w.CreatedAt = at.Add(time.Duration(i) * time.Minute)
+		if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w}); err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, w.ID)
+	}
+	return ids
+}
+
+// copyLimited: a copy keeps its source's limits through a change that
+// writes no version, and loses them with the first version written.
+func copyLimited(t *testing.T, s workflows.Store, newWorkflow maker) {
+	owner := uuid.NewV7()
+	w := newWorkflow(uuid.NewV7(), owner, "Copied")
+	if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w}); err != nil {
+		t.Fatal(err)
+	}
+	read, err := s.Workflow(t.Context(), w.ID)
+	if err != nil || !read.CopyLimits {
+		t.Fatalf("the copy: %+v %v; want its source's limits", read, err)
+	}
+	renamed := read
+	renamed.Name = "Renamed"
+	if err := s.Update(t.Context(), renamed, read, false, owner, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if read, err = s.Workflow(t.Context(), w.ID); err != nil || !read.CopyLimits {
+		t.Fatalf("renamed: %+v %v; want its source's limits still", read, err)
+	}
+	edited := read
+	edited.Version++
+	if err := s.Update(t.Context(), edited, read, true, owner, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.Workflow(t.Context(), w.ID); err != nil || got.CopyLimits {
+		t.Errorf("a version written: %+v %v; want the policy's limits", got, err)
+	}
+}
+
+// buried: a deleted copy stays deleted (CopyOf, CopyIDs) and is copied
+// never again, until EndCopy; a workflow that is no copy leaves nothing.
+func buried(t *testing.T, s workflows.Store, newWorkflow maker) {
+	copied, plain := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Copied"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Plain")
+	if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: copied}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Insert(t.Context(), plain, 50, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []workflows.Workflow{copied, plain} {
+		if err := s.Delete(t.Context(), w.ID, NoHolds, workflows.Event{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	added, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: copied})
+	if err != nil || added {
+		t.Errorf("a deleted copy copied again: %v %v", added, err)
+	}
+	st, err := s.CopyOf(t.Context(), copied.ID)
+	if err != nil || st.Found || !st.Deleted {
+		t.Errorf("the deleted copy: %+v %v", st, err)
+	}
+	st, err = s.CopyOf(t.Context(), plain.ID)
+	if err != nil || st.Found || st.Deleted {
+		t.Errorf("a deleted workflow that is no copy: %+v %v", st, err)
+	}
+	ended(t, s, copied.ID)
+}
+
+// ended: the deleted copy id is listed until EndCopy.
+func ended(t *testing.T, s workflows.Store, id uuid.UUID) {
+	t.Helper()
+	ids, err := s.CopyIDs(t.Context(), uuid.UUID{}, 10)
+	if err != nil || !slices.Equal(ids, []uuid.UUID{id}) {
+		t.Errorf("copies %v %v", ids, err)
+	}
+	if err := s.EndCopy(t.Context(), id); err != nil {
+		t.Fatal(err)
+	}
+	ids, err = s.CopyIDs(t.Context(), uuid.UUID{}, 10)
+	if err != nil || len(ids) != 0 {
+		t.Errorf("copies once ended %v %v", ids, err)
+	}
+}
+
+// dropped: a held copy whose source went is deleted, deleted as a copy;
+// one that ran stays, held again or not, as its runs may be held.
+func dropped(t *testing.T, s workflows.Store, newWorkflow maker) {
+	held, enabled := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Held"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Ran")
+	for _, w := range []workflows.Workflow{held, enabled} {
+		w.Enabled, w.PausedReason = false, workflows.ErrorSourcePaused
+		if _, err := s.InsertCopy(t.Context(), workflows.Copy{Workflow: w}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read, err := s.Workflow(t.Context(), enabled.ID)
+	if err != nil || !workflows.Held(read) {
+		t.Fatalf("held: %+v %v", read, err)
+	}
+	on := read
+	on.Enabled, on.PausedReason = true, ""
+	if err := s.Update(t.Context(), on, read, false, read.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	lost := on
+	lost.Enabled, lost.PausedReason = false, workflows.ErrorOwnerLost
+	if err := s.Update(t.Context(), lost, on, false, read.OwnerID, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []workflows.Workflow{held, enabled} {
+		if _, err := s.DropHeldCopy(t.Context(), w.ID, workflows.Event{WorkflowID: w.ID, ChannelID: w.ChannelID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, err := s.CopyOf(t.Context(), held.ID)
+	if err != nil || st.Found || !st.Deleted {
+		t.Errorf("the held copy: %+v %v", st, err)
+	}
+	st, err = s.CopyOf(t.Context(), enabled.ID)
+	if err != nil || !st.Found {
+		t.Errorf("the copy that ran: %+v %v", st, err)
+	}
+}

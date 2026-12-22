@@ -60,7 +60,7 @@ type SignOnLimits struct {
 	LogoutKeyWarnings identity.Limiter
 }
 
-// SignOn is identity's single sign-on (ADR 0015): rho-kit's OpenID
+// SignOn is identity's single sign-on (docs/explanation/sign-on.md): rho-kit's OpenID
 // Connect and SAML flows with their pending sign-ins, the logout tokens
 // and the assertions they saw in Redis, and their calls through the
 // egress guard, as an admin's integration's are (public https, and the

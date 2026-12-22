@@ -9,7 +9,8 @@ import { expect, test } from './test';
 import { send, sendFile } from './chat';
 import { allowEncryptedChannels, createEncryptedChannel, setUpKeys, tinyPdf } from './encrypted';
 import { conversations } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('a person sets up keys, then writes the first message of an encrypted channel', async ({
   page,

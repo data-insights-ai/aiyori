@@ -29,7 +29,7 @@ const (
 // names, titles and avatars and to pick whom to add or write to. It holds
 // no addresses, so a member sees names and never emails (data
 // minimization); a profile shows the address its account chose to show.
-// A guest sees only the people it shares a channel with (ADR 0019).
+// A guest sees only the people it shares a channel with (docs/explanation/guests.md).
 func (s *Service) Directory(ctx context.Context) ([]identity.Person, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {

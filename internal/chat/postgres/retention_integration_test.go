@@ -48,7 +48,7 @@ func TestAnExpiredMessageQuotedByAKeptOneGoesInPostgreSQL(t *testing.T) {
 	forward := must(posts.Quote(asBob, old.ID, messages.QuoteRequest{ChannelID: other.ID}))(t)
 
 	// The old message and the line that bob joined, which retention treats
-	// as any message of its author (docs/adr/0024-system-messages.md).
+	// as any message of its author (docs/explanation/system-messages.md).
 	if n, err := kept.ExpireMessages(t.Context(), records.Expiry{Before: cut}); err != nil || n != 2 {
 		t.Fatalf("expired %d, %v", n, err)
 	}

@@ -109,7 +109,7 @@ func TestTheDirectoryNamesSendersAsThePersonSeesThem(t *testing.T) {
 	}
 }
 
-// A guest sees only the people it shares a channel with (ADR 0019), so a
+// A guest sees only the people it shares a channel with (docs/explanation/guests.md), so a
 // push to a guest names nobody else: the directory asks as the guest, not
 // as anyone who sees more.
 func TestTheDirectoryNamesAGuestOnlyItsCoMembers(t *testing.T) {

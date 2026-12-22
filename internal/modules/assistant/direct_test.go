@@ -14,7 +14,7 @@ import (
 
 // In a direct conversation of a person with their assistant every message
 // asks it, without a mention; it answers in the conversation, reads the
-// conversation, and the run is the person's own use (ADR 0005).
+// conversation, and the run is the person's own use (docs/explanation/assistants.md#who-pays).
 func TestADirectConversationWithAnAssistantAsksItWithEveryMessage(t *testing.T) {
 	a := newAnswers(t)
 	mine := a.create(a.ada, assistant.OwnerMe, "Mine")

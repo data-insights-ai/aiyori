@@ -3,7 +3,8 @@ import { expect, test } from './test';
 
 import { startPoll } from './chat';
 import { openConversation } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // A poll Ada starts in #general, which she owns, voted on and closed by
 // keyboard in a real browser: the closing's dialog is modal, so the page

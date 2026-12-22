@@ -23,7 +23,7 @@ import (
 // the group shared so no later change of the same person overtakes it,
 // and calls it again should it fail. Running it twice changes nothing.
 // since is when the person joined the group: one taken out of a channel
-// by hand after that stays out (ADR 0014).
+// by hand after that stays out (docs/explanation/user-groups.md).
 func (s *Service) Follow(ctx context.Context, groupID, userID uuid.UUID, member bool, since time.Time) error {
 	links, err := s.store.GroupLinksOfGroup(ctx, groupID)
 	if err != nil {
@@ -64,7 +64,7 @@ func (s *Service) Forget(ctx context.Context, groupID uuid.UUID) error {
 }
 
 // join adds the person to the channel through the group, unless they are
-// a guest (never through a group, ADR 0019) or the channel is archived.
+// a guest (never through a group, docs/explanation/guests.md) or the channel is archived.
 // A member through another group notes this one too; one who came by
 // hand stays as they came. One taken out by hand at or after since stays
 // out; a zero since (a new link) brings them in.
@@ -202,7 +202,7 @@ func (s *Service) leave(ctx context.Context, channelID, groupID, userID uuid.UUI
 	return err
 }
 
-// The notifications of a linked group's change of a membership (ADR 0014),
+// The notifications of a linked group's change of a membership (docs/explanation/user-groups.md),
 // about the group (SubjectGroup): it added the person to the channel or
 // took them out, or a link the person made under their right as the
 // group's manager went with that right.

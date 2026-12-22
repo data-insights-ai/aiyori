@@ -15,7 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/keyring"
 )
 
-// The AI keys' key pair (ADR 0005): the api seals the AI provider keys and
+// The AI keys' key pair (docs/explanation/assistants.md#who-pays): the api seals the AI provider keys and
 // the remote connectors' tokens with the public key (AI_KEYS_PUBLIC_KEY)
 // and cannot open them; the work role, which calls the providers and the
 // connectors, opens them with the private key (AI_KEYS_PRIVATE_KEY). Both

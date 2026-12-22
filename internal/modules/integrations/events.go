@@ -97,7 +97,7 @@ func ReceivedEvent(r Received) Event {
 
 // SettledEvent tells the workflows module that the call d ended.
 func SettledEvent(i Integration, d Delivery) Event {
-	return Event{Type: CallSettled, Topic: identity.ServerTopic, WorkflowID: i.WorkflowID, DeliveryID: d.ID}
+	return Event{Type: CallSettled, Topic: identity.ServerTopic, WorkflowID: i.Workflow(), DeliveryID: d.ID}
 }
 
 // CommandsEvent goes to everyone signed in: every composer's menu lists

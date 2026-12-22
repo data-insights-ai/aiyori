@@ -93,7 +93,7 @@ type DirectoryListing struct {
 	Caller uuid.UUID
 	Reach  []uuid.UUID
 	// PublicReads is false for a guest, who reads no public channel it is
-	// not in and gets only the channels it is in (ADR 0019).
+	// not in and gets only the channels it is in (docs/explanation/guests.md).
 	PublicReads bool
 }
 

@@ -18,8 +18,9 @@ import (
 // A mention is the token <@user-id> in a message's Markdown: an account id
 // survives renames, and CommonMark reads it as plain text (no tag, no
 // autolink), so any renderer shows it as written. <@channel> and <@here>
-// mention a whole channel the same way, <@group:group-id> a group (ADR
-// 0014); Slack's <!channel> would read as an HTML declaration and vanish. Tokens count only in text, never in
+// mention a whole channel the same way, <@group:group-id> a group
+// (docs/explanation/user-groups.md); Slack's <!channel> would read as an HTML
+// declaration and vanish. Tokens count only in text, never in
 // code or raw HTML: the server reads the Markdown with a CommonMark and
 // GFM parser, as the web app's remark does (docs/explanation/frontend.md;
 // internal/chat/markdown).

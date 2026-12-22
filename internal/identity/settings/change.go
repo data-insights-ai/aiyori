@@ -105,7 +105,7 @@ func (c Change) changes(l identity.Limits) []change {
 }
 
 // autonomyChanges are the channels' default autonomy and the hold of
-// every channel to propose (ADR 0038, "Autonomy").
+// every channel to propose (docs/explanation/documents-and-polls.md, "Autonomy").
 func (c Change) autonomyChanges() []change {
 	return []change{
 		{"defaultAutonomy", c.DefaultAutonomy != nil, func(w *identity.Workspace) error {
@@ -119,7 +119,7 @@ func (c Change) autonomyChanges() []change {
 	}
 }
 
-// mcpChanges are the settings of MCP clients' OAuth sign-in (ADR 0035).
+// mcpChanges are the settings of MCP clients' OAuth sign-in (docs/explanation/mcp-oauth.md).
 func (c Change) mcpChanges() []change {
 	return []change{
 		{"mcpOAuth", c.MCPOAuth != nil, func(w *identity.Workspace) error {
@@ -134,7 +134,7 @@ func (c Change) mcpChanges() []change {
 	}
 }
 
-// pollChanges are the polls' settings (ADR 0038).
+// pollChanges are the polls' settings (docs/explanation/documents-and-polls.md).
 func (c Change) pollChanges() []change {
 	return []change{
 		{"pollOptions", c.PollOptions != nil, func(w *identity.Workspace) (err error) {

@@ -1,6 +1,6 @@
 # scim
 
-Provisioning over SCIM 2.0 (RFC 7643, RFC 7644; ADR 0020): Okta and
+Provisioning over SCIM 2.0 (RFC 7643, RFC 7644; docs/explanation/provisioning.md): Okta and
 Microsoft Entra ID create, change, deactivate and delete accounts and
 groups. A feature module (ADR 0018) that keeps nothing: identity's part
 `internal/identity/provisioning` holds the connections and decides what a

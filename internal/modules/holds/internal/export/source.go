@@ -71,8 +71,7 @@ func (s Sources) People(ctx context.Context, ids []uuid.UUID) ([]Person, error) 
 }
 
 // MemberHistory implements Source: who was added to or removed from the
-// channel, oldest first, as the holds keep it from the audit log (ADR
-// 0023), so a change the audit log pruned since stays.
+// channel, oldest first, as the holds keep it from the audit log (docs/explanation/legal-holds.md), so a change the audit log pruned since stays.
 func (s Sources) MemberHistory(ctx context.Context, channelID uuid.UUID) ([]MemberChange, error) {
 	changes, err := s.Members.History(ctx, channelID)
 	out := make([]MemberChange, len(changes))

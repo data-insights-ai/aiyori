@@ -252,14 +252,15 @@ func (q *Queries) PutNotice(ctx context.Context, arg PutNoticeParams) error {
 }
 
 const putOptIn = `-- name: PutOptIn :exec
-INSERT INTO invocations.envelopes (agent_id, version, opted_in_by, opted_in_at) VALUES ($1, $2, $3, $4)
-ON CONFLICT (agent_id) DO UPDATE SET version = EXCLUDED.version, opted_in_by = EXCLUDED.opted_in_by,
-    opted_in_at = EXCLUDED.opted_in_at
+INSERT INTO invocations.envelopes (agent_id, version, askers, opted_in_by, opted_in_at) VALUES ($1, $2, $3, $4, $5)
+ON CONFLICT (agent_id) DO UPDATE SET version = EXCLUDED.version, askers = EXCLUDED.askers,
+    opted_in_by = EXCLUDED.opted_in_by, opted_in_at = EXCLUDED.opted_in_at
 `
 
 type PutOptInParams struct {
 	AgentID   uuid.UUID
 	Version   int32
+	Askers    string
 	OptedInBy uuid.UUID
 	OptedInAt time.Time
 }
@@ -268,6 +269,7 @@ func (q *Queries) PutOptIn(ctx context.Context, arg PutOptInParams) error {
 	_, err := q.db.Exec(ctx, putOptIn,
 		arg.AgentID,
 		arg.Version,
+		arg.Askers,
 		arg.OptedInBy,
 		arg.OptedInAt,
 	)

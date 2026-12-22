@@ -1,5 +1,5 @@
 columns integrations.deliveries: UPDATE (answer, attempts, error, next_attempt_at, status, status_code, updated_at)
-columns integrations.integrations: UPDATE (argument_hint, bearer, created_by, description, generation, overrides, paused_at, paused_notified, privileged, secret_salt, token_hash, trigger_words, url, visibility)
+columns integrations.integrations: UPDATE (argument_hint, bearer, copied_at, copied_visibility, created_by, description, generation, kind, overrides, paused_at, paused_notified, privileged, secret_salt, token_hash, trigger_words, url, visibility, workflow_id)
 schema integrations: USAGE
 table integrations.deliveries: DELETE, INSERT, SELECT
 table integrations.integrations: DELETE, INSERT, SELECT

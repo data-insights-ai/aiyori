@@ -41,19 +41,19 @@ func TestTheCommandPayloadKeepsItsBytes(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			h := integrationstest.NewHarness(t, integrations.WithRandom(integrationstest.Zeros{}))
 			admin, _ := h.Admin()
-			in := integrations.NewCommand{
+			in := integrationstest.NewCommand{
 				Name: "deploy", Description: "Run deploy", URL: "https://cmd.example.org/deploy", Visibility: module.SlashPrivate,
 			}
 			if bearer != "" {
 				in.BearerToken = &bearer
 			}
-			cmd, err := h.Commands.CreateCommand(admin, in)
-			if err != nil || cmd.Secret != integrationstest.ZeroSaltSecret {
-				t.Fatalf("create %v, secret %s", err, cmd.Secret)
+			cmd := h.Command(admin, in)
+			if cmd.Secret != integrationstest.ZeroSaltSecret {
+				t.Fatalf("secret %s", cmd.Secret)
 			}
 			alice, aliceID := h.Member()
 			c := h.Channel(alice, "ops", chat.KindPublic)
-			_, err = h.Commands.RunCommand(alice, c.ID, module.SlashRun{Name: "deploy", Arguments: "prod"})
+			_, err := h.Commands.RunCommand(alice, c.ID, module.SlashRun{Name: "deploy", Arguments: "prod"})
 			if err != nil {
 				t.Fatal(err)
 			}

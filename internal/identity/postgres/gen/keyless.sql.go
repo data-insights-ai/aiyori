@@ -13,7 +13,7 @@ import (
 )
 
 const insertKeylessAccount = `-- name: InsertKeylessAccount :exec
-INSERT INTO identity.keyless_accounts (user_id, created_at) VALUES ($1, $2)
+INSERT INTO identity.keyless_accounts (user_id, created_at) VALUES ($1, $2) ON CONFLICT (user_id) DO NOTHING
 `
 
 type InsertKeylessAccountParams struct {
@@ -21,6 +21,7 @@ type InsertKeylessAccountParams struct {
 	CreatedAt time.Time
 }
 
+// An account made keyless twice (an upgrade that runs again) stays so.
 func (q *Queries) InsertKeylessAccount(ctx context.Context, arg InsertKeylessAccountParams) error {
 	_, err := q.db.Exec(ctx, insertKeylessAccount, arg.UserID, arg.CreatedAt)
 	return err

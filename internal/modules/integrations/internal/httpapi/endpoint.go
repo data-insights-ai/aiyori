@@ -49,37 +49,57 @@ func Endpoint(s *webhooks.Service, message func(context.Context, chat.MessageVie
 			return s.VerifyToken(r.Context(), id, token)
 		},
 		Serve: func(c module.Calls) (http.Handler, error) {
-			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.PathValue("workflowId") != "" {
-					received(s, c, w, r)
-					return
-				}
-				m, err := post(s, r)
-				if err != nil {
-					c.Problem(w, r, err)
-					return
-				}
-				w.Header().Set("Content-Type", "application/json")
-				w.WriteHeader(http.StatusCreated)
-				_ = json.MarshalWrite(w, message(r.Context(), m)) // the status is sent; a broken connection has no one to tell
-			}), nil
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { serve(s, c, message, w, r) }), nil
 		},
 	}
 }
 
-// post reads the message of a verified request and posts it.
-func post(s *webhooks.Service, r *http.Request) (chat.MessageView, error) {
+// serve answers a verified request: a workflow's webhook keeps its body
+// for its runs, an incoming webhook posts its message.
+func serve(s *webhooks.Service, c module.Calls, message func(context.Context, chat.MessageView) api.Message, w http.ResponseWriter, r *http.Request) {
+	if r.PathValue("workflowId") != "" {
+		received(s, c, w, r, r.PathValue("workflowId"))
+		return
+	}
+	// A webhook the upgrade copied into a workflow (ADR 0037) keeps its URL,
+	// its token and its answer: its workflow posts the message in the
+	// request.
+	copied, err := s.Copied(r.Context(), r.PathValue("webhookId"))
+	if err != nil {
+		c.Problem(w, r, err)
+		return
+	}
+	m, err := post(s, r, copied)
+	if err != nil {
+		c.Problem(w, r, err)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	_ = json.MarshalWrite(w, message(r.Context(), m)) // the status is sent; a broken connection has no one to tell
+}
+
+// post reads the message of a verified request and posts it: through its
+// workflow for a copied webhook, which keeps the body for its run.
+func post(s *webhooks.Service, r *http.Request, copied bool) (chat.MessageView, error) {
 	id, err := uuid.Parse(r.PathValue("webhookId")) // Verify parsed it
 	if err != nil {
 		return chat.MessageView{}, integrations.ErrBadToken
 	}
+	raw, err := io.ReadAll(r.Body) // the route's x-body-limit bounds it
+	if err != nil {
+		return chat.MessageView{}, err
+	}
 	var body api.WebhookMessage
-	if err := json.UnmarshalRead(r.Body, &body, json.RejectUnknownMembers(true)); err != nil {
+	if err := json.Unmarshal(raw, &body, json.RejectUnknownMembers(true)); err != nil {
 		return chat.MessageView{}, fmt.Errorf("%w: body: not a webhook message: %w", integrations.ErrInvalidInput, err)
 	}
 	in, err := incoming(&body)
 	if err != nil {
 		return chat.MessageView{}, err
+	}
+	if copied {
+		return s.ReceiveCopied(r.Context(), id, raw, in)
 	}
 	return s.Receive(r.Context(), id, in)
 }
@@ -87,8 +107,8 @@ func post(s *webhooks.Service, r *http.Request) (chat.MessageView, error) {
 // received keeps the body of a verified POST to a workflow's webhook
 // trigger, a JSON object, and answers its id: the workflow's runs start
 // from it after the response.
-func received(s *webhooks.Service, c module.Calls, w http.ResponseWriter, r *http.Request) {
-	id, err := uuid.Parse(r.PathValue("workflowId")) // Verify parsed it
+func received(s *webhooks.Service, c module.Calls, w http.ResponseWriter, r *http.Request, rawID string) {
+	id, err := uuid.Parse(rawID) // Verify parsed it
 	if err != nil {
 		c.Problem(w, r, integrations.ErrBadToken)
 		return

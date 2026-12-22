@@ -36,6 +36,10 @@ const (
 	// KindCallConfirm is a workflow's version whose calls wait for the
 	// person who confirms them in a browser session (workflows module).
 	KindCallConfirm Kind = "callConfirm"
+	// KindWorkflowReview is a person's own workflow the upgrade copied
+	// paused from a recurring task, which waits for them to check and
+	// enable it (workflows module).
+	KindWorkflowReview Kind = "workflowReview"
 )
 
 // Proposal is one thing that waits for the caller's decision.

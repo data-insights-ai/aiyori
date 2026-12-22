@@ -14,7 +14,7 @@ import (
 // Voter refuses a vote on a poll from an account that is no person (an
 // assistant, an integration's or a workflow's account, a service
 // account): a poll counts people's votes, and its decision acts in the
-// channel as theirs (ADR 0038, "Outcome"). It is checked as the vote
+// channel as theirs (docs/explanation/documents-and-polls.md, "Outcome"). It is checked as the vote
 // comes in, so the counts hold only people's votes whatever the ballot
 // keeps of who voted.
 func Voter(ctx context.Context, k chat.Kernel, userID uuid.UUID) error {

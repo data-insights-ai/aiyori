@@ -282,3 +282,28 @@ func TestAChannelsWorkflowSaysWhenAnotherCommandTookItsName(t *testing.T) {
 		t.Errorf("read: %v %v", got.CommandShadowed, err)
 	}
 }
+
+// A command that works everywhere meets every channel's workflows: one
+// of a channel beside it would never run there, so it is refused, and
+// one of a channel keeps an everywhere workflow from taking its name.
+func TestACommandThatWorksEverywhereTakesItsNameInEveryChannel(t *testing.T) {
+	w := newWorld(t)
+	deploy := w.workspace(`{"trigger":{"kind":"command","command":"deploy","everywhere":true},"steps":[{"id":"say","kind":"post","text":"Hi"}]}`)
+	if _, err := w.s.Create(w.as(w.admin), deploy); err != nil {
+		t.Fatal(err)
+	}
+	mine := w.request(command("deploy"))
+	_, err := w.s.Create(w.as(w.owner), mine)
+	if !refused(err, "commandTaken") {
+		t.Errorf("a channel's /deploy beside the everywhere one: %v", err)
+	}
+	theirs := w.request(command("status"))
+	if _, err := w.s.Create(w.as(w.owner), theirs); err != nil {
+		t.Fatal(err)
+	}
+	status := w.workspace(`{"trigger":{"kind":"command","command":"status","everywhere":true},"steps":[{"id":"say","kind":"post","text":"Hi"}]}`)
+	_, err = w.s.Create(w.as(w.admin), status)
+	if !refused(err, "commandTaken") {
+		t.Errorf("an everywhere /status beside a channel's: %v", err)
+	}
+}

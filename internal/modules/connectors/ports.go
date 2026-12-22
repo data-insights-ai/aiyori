@@ -188,7 +188,7 @@ type RemoteTool struct {
 	Schema      map[string]any
 	ReadOnly    bool
 	// Destructive says the server declares it destroys data
-	// (destructiveHint true): a guarded action (ADR 0031).
+	// (destructiveHint true): a guarded action (docs/explanation/trust-rules.md).
 	Destructive bool
 }
 

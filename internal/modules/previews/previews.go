@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package previews is the link previews module
-// (docs/adr/0017-shared-channels-and-link-previews.md,
+// (docs/explanation/shared-channels.md,
 // docs/adr/0018-feature-modules.md): it hears of every posted, edited
 // and deleted message from the outbox relay, queues the first links of its
 // text, fetches what their pages say of themselves under the egress rules

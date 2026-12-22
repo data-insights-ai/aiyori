@@ -109,13 +109,15 @@ func (s *Store) insertRun(r workflows.Run, l workflows.RunLimits) (workflows.Run
 		}
 	}
 	r = workflows.Limited(r, hour, open, l)
-	s.runs = append(s.runs, cloneRun(r))
+	stored := cloneRun(r)
+	stored.Held = false // as the database keeps it
+	s.runs = append(s.runs, stored)
 	s.after(r)
 	return cloneRun(r), true, nil
 }
 
 func (s *Store) after(r workflows.Run) {
-	if r.State == workflows.RunRunning {
+	if r.State == workflows.RunRunning && !r.Held {
 		s.enqueued = append(s.enqueued, r.ID)
 	}
 	s.runEvents = append(s.runEvents, workflows.RunEventOf(r))
@@ -218,10 +220,11 @@ func (s *Store) MoveRun(_ context.Context, next, from workflows.Run, steps []wor
 	}
 	was := s.runs[i]
 	s.runs[i] = cloneRun(next)
+	s.runs[i].Held = false // as the database keeps it
 	for _, st := range steps {
 		s.putStep(next.ID, st)
 	}
-	if next.State == workflows.RunRunning {
+	if next.State == workflows.RunRunning && !next.Held {
 		s.enqueued = append(s.enqueued, next.ID)
 	}
 	if s.Audit != nil {

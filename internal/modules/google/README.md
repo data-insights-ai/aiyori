@@ -24,7 +24,7 @@ its own.
 ## Ports
 
 - Google accounts are connections of the connectors module's built-in
-  connector `google` (ADR 0029). This module reads them only through
+  connector `google` (docs/explanation/connectors.md). This module reads them only through
   `google.Connections`, never the connectors schema.
 - Other modules add scopes to every sign-in with `Service.AskAlso` and
   send requests with `Service.Send`. This module names no module that
@@ -35,6 +35,6 @@ its own.
 - Everything acts in the person's name, through their own account, with
   the access they granted; nothing of it is stored.
 - Every writing tool asks the person to confirm unless a trust rule
-  lifts it (ADR 0031). The MCP server offers the same tools.
+  lifts it (docs/explanation/trust-rules.md). The MCP server offers the same tools.
 - PDFs and Office files are parsed outside the api, in the
   `extract-text` role, since a crafted file can loop or inflate.
