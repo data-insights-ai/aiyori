@@ -1,13 +1,16 @@
 # Agents
 
-An **agent** is any account that is not a person. Its badge says which
-kind it is:
+An **agent** is an account that answers for people: it runs in Aiyori,
+with a model, instructions and tools ([Assistants](assistants.md)), or
+outside, as an AI tool of a person or of the organization. The badge
+beside its name in a message says which:
 
-| Badge | What it is | Where its work runs |
-|---|---|---|
-| **Assistant** | an AI assistant of the workspace or of a person ([Assistants](assistants.md)) | in Aiyori |
-| **Outside agent** | a tool of a person or the organization that Aiyori asks through its webhook | on a host outside Aiyori, which its owner chose |
-| **App** | a bot, an integration or a workflow | it answers only where it is a member |
+| Badge | What wrote the message |
+|---|---|
+| **Agent**, or **Agent of** its owner | an agent that runs in Aiyori, of the organization or of a person |
+| **Agent · outside** and its host, or **Agent of** its owner **· outside** and its host | an agent that runs outside Aiyori, on the host its owner chose |
+| **Workflow** | a workflow ([Workflows](workflows.md)), which runs on its own and is no agent |
+| **System** | an account Aiyori runs for a connection, such as a provisioning connection or a meeting feed |
 
 Every call of an agent is logged, by ids and without the text. The
 badge says so.
@@ -95,13 +98,14 @@ here.
 ## See your agents
 
 **Settings → Agents** lists your own agents under **Yours** and the
-organization's under **Organization**, each with its badge and what it
-reads where it is no member. Open one for its settings: a hosted
-agent's model and instructions, an outside agent's keys and webhook.
-**New agent** creates one of your own: choose **In Aiyori** for an agent
-Aiyori runs, or **Outside** for your own AI tool. Over the API it is
-`createAgent` with `runtime` `hosted` or `external`; `listAgents` and
-`getAgent` give the same list.
+organization's under **Organization**, each with where it runs (**In
+Aiyori** or **Outside**) and what it reads where it is no member. Open
+one for its settings: a hosted agent's model and instructions, an
+outside agent's keys and webhook. **New agent** creates one of your
+own: choose **In Aiyori** for an agent Aiyori runs, or **Outside** for
+your own AI tool, then **Continue**. Over the API it is `createAgent`
+with `runtime` `hosted` or `external`; `listAgents` and `getAgent` give
+the same list.
 
 ## Let people ask your outside agent
 

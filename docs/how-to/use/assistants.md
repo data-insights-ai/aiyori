@@ -224,12 +224,16 @@ skills, rules, connectors and keys.
 
 ## Follow-ups and tasks
 
-An assistant can promise to come back to something (**Follow-up**),
-repeat a job (**Recurring task**) or keep working in the background
-(**Long job**).
+An assistant can promise to come back to something (**Follow-up**) or
+keep working in the background (**Long job**). To cancel one:
 
 1. Choose **Reminders** in the sidebar.
-2. Under **Assistant tasks**, choose **Cancel** beside the task.
+2. Under **Agent tasks**, choose **Cancel** beside the task.
+
+Asked in your direct conversation with it to repeat a job, your own
+assistant sets up a workflow of yours that asks it on a schedule and
+answers there. Change or delete it under **Settings → Workflows**
+([Your own workflows](workflows.md#your-own-workflows)).
 
 ## Keep your assistant to some connectors
 

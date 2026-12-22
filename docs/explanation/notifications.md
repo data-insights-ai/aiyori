@@ -11,8 +11,8 @@
   committed, a failed delivery is retried, and the request id keeps it
   to one per recipient.
 - Recipients are checked at delivery, not at the change, so nobody
-  hears of a conversation they can no longer read. Assistants and
-  service accounts are never recipients.
+  hears of a conversation they can no longer read. Agents are
+  never recipients.
 - `<@channel>` and `<@here>` create no notification rows, which would be
   one per member per message; they move counters the channel list
   shows (ADR 0032).
