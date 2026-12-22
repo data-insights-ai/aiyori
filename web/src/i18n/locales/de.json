@@ -173,6 +173,7 @@
       "inviteAction_other": "{{count}} Einladungen erstellen",
       "inviteFailed": "nicht eingeladen",
       "inviteForbidden": "Mit dieser Rolle dürfen Sie nicht einladen.",
+      "inviteLimited": "Sie haben so viele Personen eingeladen, wie eine Person pro Tag einladen darf. Bitte versuchen Sie es morgen erneut oder fragen Sie einen Admin.",
       "roleOf": "Rolle von {{name}}",
       "inviteAction": "Einladung erstellen",
       "search": "Konten durchsuchen",

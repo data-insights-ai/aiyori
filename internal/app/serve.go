@@ -130,8 +130,9 @@ func serve(logger *slog.Logger, version string) (err error) {
 
 // withKeyedLimiters adds the limiters the api keys by something other than
 // the address of an anonymous request: people and API keys (limits.Limiters),
-// sign-on logout and ACS, the sign-in starts, realtime subscribes and the
-// clients' error reports. Each counts in Redis, for all replicas together.
+// sign-on logout and ACS, the sign-in starts, members' invitations,
+// realtime subscribes and the clients' error reports. Each counts in
+// Redis, for all replicas together.
 func withKeyedLimiters(b *kitapp.Builder) *kitapp.Builder {
 	for _, l := range limits.Limiters(kitratelimit.WithRedis()) {
 		b = b.With(l)
@@ -146,6 +147,7 @@ func withKeyedLimiters(b *kitapp.Builder) *kitapp.Builder {
 		With(kitratelimit.Keyed(cores.OAuthRegistrationPrefixLimiter, cores.OAuthRegistrationPrefixRate, time.Minute, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(cores.OAuthRegistrationLimiter, cores.OAuthRegistrationRate, time.Minute, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(cores.OwnerRequestLimiter, cores.OwnerRequestRate, cores.OwnerRequestWindow, kitratelimit.WithRedis())).
+		With(kitratelimit.Keyed(cores.MemberInviteLimiter, cores.MemberInviteRate, cores.MemberInviteWindow, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(realtime.SubscribeLimiter, realtime.SubscribeRate, time.Minute, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(clienterrors.PerCallerLimiter, clienterrors.PerCallerRate, clienterrors.Window, kitratelimit.WithRedis())).
 		With(kitratelimit.Keyed(clienterrors.AllLimiter, clienterrors.AllRate, clienterrors.Window, kitratelimit.WithRedis()))

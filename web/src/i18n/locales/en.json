@@ -173,6 +173,7 @@
       "inviteAction_other": "Create {{count}} invitations",
       "inviteFailed": "not invited",
       "inviteForbidden": "You may not invite with this role.",
+      "inviteLimited": "You have invited as many people as one person may in a day. Please try again tomorrow or ask an admin.",
       "roleOf": "Role of {{name}}",
       "inviteAction": "Create invitation",
       "search": "Search accounts",

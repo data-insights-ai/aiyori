@@ -173,6 +173,7 @@
       "inviteAction_other": "Crear {{count}} invitaciones",
       "inviteFailed": "no invitado",
       "inviteForbidden": "No puede invitar con este rol.",
+      "inviteLimited": "Ha invitado a tantas personas como se permite por persona y día. Inténtelo de nuevo mañana o pregunte a un administrador.",
       "roleOf": "Rol de {{name}}",
       "inviteAction": "Crear invitación",
       "search": "Buscar cuentas",

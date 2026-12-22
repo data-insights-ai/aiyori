@@ -41,8 +41,9 @@ Annex A 5.16, 5.17, 5.18, 8.2, 8.5. Code: `internal/identity`.
 - **Roles**: `admin`, `member`, `guest` ([Guests](../explanation/guests.md)),
   `compliance` ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
   Nobody changes their own role; the last admin cannot be removed,
-  demoted or disabled. Members invite only as members and only if
-  allowed, and a refused invitation reveals no account.
+  demoted or disabled. Members invite only as members, only if
+  allowed and at most 100 people a day, and a refused invitation reveals
+  no account.
 - **Only a browser session** creates or restores access (keys,
   invitations, sessions, enabling an account, an assistant's
   always-allow rule), so a leaked API key cannot outlive its revocation
