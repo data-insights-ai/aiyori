@@ -163,3 +163,41 @@ func TestACrashAtTheEndLosesNoCost(t *testing.T) {
 		})
 	}
 }
+
+// A run that a crash cut off, and whose answer closed before it went on,
+// ends with it, even when nothing it used is left to record; one that
+// ended keeps how it did.
+func TestACutOffRunEndsWithItsAnswer(t *testing.T) {
+	for name, tc := range map[string]struct{ first, again bool }{
+		"in its first call": {true, false}, "again after a round": {false, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := newAnswers(t)
+			a.writer.Usage = runs.Usage{Model: "m", CostUSD: 0.25}
+			j := a.askIn(a.general, "please react")
+			a.reactTo(j)
+			if tc.first {
+				a.onRound(0, func() { panic(errCrash) })
+				a.crash(a.answerer(), j)
+			}
+			if tc.again {
+				for range 2 {
+					a.onRound(1, func() { panic(errCrash) })
+					a.crash(a.answerer(), j)
+				}
+			}
+			a.stopAnswer(j)
+			a.answer(j)
+			if run, _ := a.runs.Recorded(j.ReplyID); run.State != chat.AnswerFailed || run.Problem != chat.ProblemCanceled || run.FinishedAt == nil {
+				t.Errorf("the stopped answer's run %+v", run)
+			}
+		})
+	}
+	a := newAnswers(t)
+	j := a.askIn(a.general, "hello")
+	a.answer(j)
+	a.answer(j)
+	if run, _ := a.runs.Recorded(j.ReplyID); run.State != chat.AnswerDone {
+		t.Errorf("a finished run, its job run again: %+v", run)
+	}
+}

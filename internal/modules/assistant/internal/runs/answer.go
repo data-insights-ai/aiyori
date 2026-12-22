@@ -292,6 +292,9 @@ type Runs interface {
 	// call. It takes over the usage kept with its progress (progress.Store). An
 	// empty Payer, KeyScope or Provider keeps the run's.
 	FinishRun(ctx context.Context, r Run) error
+	// EndRun records r's state, problem and end if it is still writing: its
+	// answer closed without it. A run that ended stays as it is.
+	EndRun(ctx context.Context, r Run) error
 	// ObserveWindow counts the runs of trigger, an observe trigger, in the
 	// channel after since, and says when the oldest of them started.
 	ObserveWindow(ctx context.Context, channelID uuid.UUID, trigger Trigger, since time.Time) (n int, oldest time.Time, err error)

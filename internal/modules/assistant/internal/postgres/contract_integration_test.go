@@ -205,6 +205,10 @@ func (r runStore) FinishRun(ctx context.Context, in runs.Run) error {
 	return r.work.FinishRun(ctx, in)
 }
 
+func (r runStore) EndRun(ctx context.Context, in runs.Run) error {
+	return r.work.EndRun(ctx, in)
+}
+
 // The progress of runs is the work role's alone.
 func (r runStore) KeepProgress(ctx context.Context, p progress.Kept) error {
 	return r.work.KeepProgress(ctx, p)
