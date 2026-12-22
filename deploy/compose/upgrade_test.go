@@ -231,7 +231,7 @@ func auditCalls(t *testing.T, root string) string {
 	t.Helper()
 	var calls []string
 	for call := range strings.Lines(composeCalls(t, root)) {
-		if strings.Contains(call, "audit-verify") {
+		if strings.Contains(call, "api audit-verify") {
 			calls = append(calls, call)
 		}
 	}

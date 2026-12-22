@@ -1122,7 +1122,9 @@ trusted() {
 
 # targets_up: every target Prometheus scrapes is up, once each has been
 # scraped after this check began: a container that restarts in a loop
-# passes `up --wait` but not its scrape. Prometheus is queried with
+# passes `up --wait` but not its scrape. A cluster's job audit-verify is
+# left out: its pod listens on nothing, so it is a target that is down for
+# as long as a check runs (AuditVerifyFailing watches it). Prometheus is queried with
 # promtool in its container, as operators do (deploy/OPERATIONS.md,
 # Monitoring); SMOKE_PROMTOOL names another promtool command (k8s-smoke's
 # in the prometheus pod). It waits up to SMOKE_SCRAPE_WAIT seconds
@@ -1131,15 +1133,15 @@ trusted() {
 # test run by hand, but not a release or rollback, which holds the lock:
 # the app runs, and the setting is the host's, not the release's.
 targets_up() {
-	local since waited=0 down own
+	local since waited=0 down own up='up{job!="audit-verify"}'
 	since=$(date +%s)
-	until [[ $(prom "count(up) == count(timestamp(up) > $since)" 2>/dev/null) == *'=>'* ]]; do
+	until [[ $(prom "count($up) == count(timestamp($up) > $since)" 2>/dev/null) == *'=>'* ]]; do
 		[ "$waited" -lt "${SMOKE_SCRAPE_WAIT:-120}" ] ||
 			{ echo "deploy.sh: Prometheus has not scraped every target within ${SMOKE_SCRAPE_WAIT:-120}s" >&2; exit 1; }
 		sleep 5
 		waited=$((waited + 5))
 	done
-	down=$(prom 'up == 0')
+	down=$(prom "$up == 0")
 	own=$(printf '%s\n' "$down" | grep -v 'job="alertmanager"') || true
 	if [ -n "$own" ]; then
 		printf 'deploy.sh: Prometheus targets down (deploy/OPERATIONS.md, Monitoring):\n%s\n' "$down" >&2
