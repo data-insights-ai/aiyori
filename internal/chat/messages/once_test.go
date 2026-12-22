@@ -69,3 +69,40 @@ func TestAKeyPostsOneMessage(t *testing.T) {
 		t.Errorf("%d messages, want 3", got)
 	}
 }
+
+// Someone taken out of the channel who posts again with the id or the key
+// of their old message learns that it is posted, not what others did with
+// it since.
+func TestAMessagePostedBeforeItsAuthorLeftShowsNothingNew(t *testing.T) {
+	h := chattest.NewStack(t)
+	ada, _ := h.Member()
+	bob, bobID := h.Member()
+	c := h.Channel(ada, "room", chat.KindPrivate)
+	if _, err := h.Channels.AddMember(ada, c.ID, bobID); err != nil {
+		t.Fatal(err)
+	}
+	key := &onceKey{}
+	own, err := h.Messages.Post(bob, c.ID, chat.NewMessage{ID: uuid.NewV7(), Markdown: "mine", Once: key})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Messages.Post(ada, c.ID, chat.NewMessage{Markdown: "a reply", ThreadRootID: own.ID}); err != nil {
+		t.Fatal(err)
+	}
+	byID, byKey := chat.NewMessage{ID: own.ID, Markdown: "mine"}, chat.NewMessage{Markdown: "mine", Once: key}
+	for name, in := range map[string]chat.NewMessage{"id": byID, "key": byKey} {
+		again, err := h.Messages.Post(bob, c.ID, in)
+		if err != nil || again.Thread.Replies != 1 {
+			t.Errorf("a member again with its %s: %+v, %v, want the message with its reply", name, again, err)
+		}
+	}
+	if err := h.Channels.RemoveMember(ada, c.ID, bobID); err != nil {
+		t.Fatal(err)
+	}
+	for name, in := range map[string]chat.NewMessage{"id": byID, "key": byKey} {
+		again, err := h.Messages.Post(bob, c.ID, in)
+		if err != nil || again.ID != own.ID || again.Thread.Replies != 0 {
+			t.Errorf("taken out, again with its %s: %+v, %v, want the bare message", name, again, err)
+		}
+	}
+}
