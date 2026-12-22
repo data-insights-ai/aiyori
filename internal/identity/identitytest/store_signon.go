@@ -364,8 +364,10 @@ func (s *Store) hasAnotherWayIn(u identity.User, providerID uuid.UUID) bool {
 			return true
 		}
 	}
+	allowed := !s.data.signOn.rules.SSOOnly || u.Role == identity.RoleGuest ||
+		u.Role == identity.RoleAdmin && slices.Contains(s.data.emergency, u.ID)
 	for _, k := range s.data.passkeys {
-		if k.UserID == u.ID && (u.Role == identity.RoleAdmin || !s.data.signOn.rules.SSOOnly) {
+		if k.UserID == u.ID && allowed {
 			return true
 		}
 	}

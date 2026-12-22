@@ -159,8 +159,24 @@ func providerRemoval(t *testing.T, s Store) {
 	if err := s.SetUserRole(ctx, withPasskey.ID, identity.RoleAdmin); err != nil {
 		t.Fatal(err)
 	}
+	if got := must(s.SignOnProviderRemoval(ctx, p.ID))(t); got.PeopleWithoutWayIn != 3 {
+		t.Errorf("an admin's passkey under SSO only %+v, want it no way in but for an emergency account", got)
+	}
+	if err := s.SetEmergencyAccounts(ctx, []uuid.UUID{withPasskey.ID}, at(10)); err != nil {
+		t.Fatal(err)
+	}
 	if got := must(s.SignOnProviderRemoval(ctx, p.ID))(t); got.PeopleWithoutWayIn != 2 {
-		t.Errorf("an admin's passkey under SSO only %+v, want it a way in", got)
+		t.Errorf("an emergency account's passkey under SSO only %+v, want it a way in", got)
+	}
+	gia := newPerson("Gia", 6)
+	gia.Role = identity.RoleGuest
+	if err := s.InsertUser(ctx, gia); err != nil {
+		t.Fatal(err)
+	}
+	passkey(t, s, gia.ID, "phone", 7)
+	link(t, s, gia.ID, p, "gia", 8)
+	if got := must(s.SignOnProviderRemoval(ctx, p.ID))(t); got.Links != 6 || got.PeopleWithoutWayIn != 2 {
+		t.Errorf("with a guest who has a passkey %+v, want 6 links and the guest let in", got)
 	}
 }
 
