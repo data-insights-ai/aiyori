@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { Message } from '..';
 import { usePeople } from '../../people/directory';
 
-/** What wrote a message that no person wrote, beside its name (ADR 0040,
+/** What wrote a message that no person wrote, beside its name (docs/explanation/agents.md,
  * "One thing: the agent"): "Agent" for one that runs in Aiyori, "Agent ·
  * outside" and the host its webhook sends to for one that runs outside,
  * so a reader sees that what it read left Aiyori, each "of Ada" for a
@@ -63,7 +63,7 @@ export function OriginBadge({ accountId }: { accountId: string }) {
 }
 
 /** Beside a person's message that their own workflow posted for them
- * (ADR 0037, "Identity"): "for Ann, by workflow X", as automation. */
+ * (docs/explanation/workflows.md, "Identity"): "for Ann, by workflow X", as automation. */
 export function AutomationBadge({ automation }: { automation: Message['automation'] }) {
   const { t } = useTranslation();
   if (!automation) return null;

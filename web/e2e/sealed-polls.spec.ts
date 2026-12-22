@@ -8,7 +8,8 @@ import { expect, test } from './test';
 import { startPoll } from './chat';
 import { allowEncryptedChannels, createEncryptedChannel, setUpKeys } from './encrypted';
 import { conversations } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('a poll in an encrypted channel is sealed, voted on and tallied on the device', async ({
   page,

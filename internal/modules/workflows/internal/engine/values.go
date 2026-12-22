@@ -13,7 +13,7 @@ import (
 // Resolve gives the value a reference names (trigger.author,
 // steps.ask.action) as text; ok is false for one the run has not got (a
 // step that did not run, a message that was deleted). A message's text is
-// read when it is used, never copied into the run (ADR 0037, "Messages
+// read when it is used, never copied into the run (docs/explanation/workflows.md, "Messages
 // are read, not copied"), so Resolve may read.
 type Resolve func(ref string) (value string, ok bool, err error)
 
@@ -21,7 +21,7 @@ var reference = regexp.MustCompile(`\{\{\s*([^{}]*?)\s*\}\}`)
 
 // Fill replaces each reference of text with its value; one the run has
 // not got becomes empty. Data fills text only: no value ever names a
-// target (ADR 0037, "Data fills text, never targets").
+// target (docs/explanation/workflows.md, "Data fills text, never targets").
 func Fill(text string, resolve Resolve) (string, error) {
 	var failed error
 	out := reference.ReplaceAllStringFunc(text, func(m string) string {

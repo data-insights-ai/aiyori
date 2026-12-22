@@ -3,7 +3,8 @@ import { expect, test } from './test';
 import { openDetails } from './chat';
 
 import { openConversation } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // The record of #general on the mocks (src/features/memory/mocks/memory.ts): a proposed
 // open question, a decision and an action item of the signed-in person.

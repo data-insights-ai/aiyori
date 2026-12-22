@@ -37,3 +37,17 @@ WHERE a.person_id = $1 AND a.message_id = $2;
 
 -- name: EraseAsked :exec
 DELETE FROM workflows.asks WHERE person_id = $1;
+
+-- name: Reviewing :many
+-- A person's own workflows the upgrade copied paused for them to check.
+SELECT w.id, w.name, w.created_at
+FROM workflows.workflows w
+WHERE w.person_id = sqlc.arg(person_id) AND NOT w.enabled AND w.paused_reason = 'review' AND w.deleted_at IS NULL
+  AND (w.created_at, w.id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
+ORDER BY w.created_at, w.id
+LIMIT sqlc.arg(row_limit);
+
+-- name: ReviewingOne :one
+SELECT w.id, w.name, w.created_at
+FROM workflows.workflows w
+WHERE w.person_id = $1 AND w.id = $2 AND NOT w.enabled AND w.paused_reason = 'review' AND w.deleted_at IS NULL;

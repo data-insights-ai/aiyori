@@ -11,7 +11,6 @@
 package rules
 
 import (
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -19,8 +18,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 	"uuid"
-
-	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 )
 
 // Kind is what fires a rule.
@@ -42,14 +39,6 @@ const (
 	KindActionItem Kind = "actionItem"
 )
 
-// followUp reports whether the kind reminds a person of the record
-// instead of running the assistant's model.
-func (k Kind) followUp() bool { return k == KindQuestion || k == KindActionItem }
-
-func (k Kind) valid() bool {
-	return k == KindMessage || k == KindFile || k == KindMember || k.followUp()
-}
-
 // Bounds of a rule; they keep matching cheap and a channel's rules few.
 const (
 	// MaxPerChannel is how many rules a channel holds.
@@ -60,10 +49,6 @@ const (
 	maxPattern    = 200
 	// MaxInstruction bounds what a rule tells its assistant, in characters.
 	MaxInstruction = 2000
-	// minAfter and maxAfter bound how long a follow-up waits, in minutes:
-	// a quarter of an hour to 30 days.
-	minAfter = 15
-	maxAfter = 30 * 24 * 60
 )
 
 // Rule is one event rule of a channel.
@@ -89,140 +74,12 @@ type Rule struct {
 	CreatedBy uuid.UUID
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	// Copied: the upgrade to 0.5.0 copied it into a workflow, which fires
+	// it and is changed in its place (ADR 0037).
+	Copied bool
 	// Manageable says whether the caller may change the rule; set by
 	// Service.Rules only.
 	Manageable bool
-}
-
-// Change is what an update changes; nil fields stay. Version is the
-// rule's UpdatedAt as read.
-type Change struct {
-	Version      time.Time
-	Name         *string
-	Words        *[]string
-	Pattern      *string
-	Instruction  *string
-	AfterMinutes *int
-	Paused       *bool
-}
-
-// apply returns r with c applied.
-func (c Change) apply(r Rule) Rule {
-	if c.Name != nil {
-		r.Name = *c.Name
-	}
-	if c.Words != nil {
-		r.Words = *c.Words
-	}
-	if c.Pattern != nil {
-		r.Pattern = *c.Pattern
-	}
-	if c.Instruction != nil {
-		r.Instruction = *c.Instruction
-	}
-	if c.AfterMinutes != nil {
-		r.AfterMinutes = *c.AfterMinutes
-	}
-	if c.Paused != nil {
-		r.Paused = *c.Paused
-	}
-	return r
-}
-
-// normalized checks r and returns it with its name, instruction and words
-// trimmed and its words lowercased and unique.
-func (r Rule) normalized() (Rule, error) {
-	r.Name, r.Instruction, r.Pattern = strings.TrimSpace(r.Name), strings.TrimSpace(r.Instruction), strings.TrimSpace(r.Pattern)
-	if !r.Kind.valid() {
-		return Rule{}, invalid("kind", "message, file, member, question or actionItem")
-	}
-	if r.Name == "" || utf8.RuneCountInString(r.Name) > maxName {
-		return Rule{}, invalid("name", fmt.Sprintf("1 to %d characters", maxName))
-	}
-	words, err := normalWords(r.Words)
-	if err != nil {
-		return Rule{}, err
-	}
-	r.Words = words
-	if err := r.checkKind(); err != nil {
-		return Rule{}, err
-	}
-	return r, nil
-}
-
-// checkKind checks what each kind holds: a message rule matches on
-// something, an instruction for the runs, a delay for the follow-ups.
-func (r Rule) checkKind() error {
-	if err := r.checkMatch(); err != nil {
-		return err
-	}
-	if err := r.checkAction(); err != nil {
-		return err
-	}
-	return r.checkPattern()
-}
-
-// checkMatch checks what a rule fires on: words and a pattern only on a
-// message, a sender on a message or a file, a message rule on something.
-func (r Rule) checkMatch() error {
-	matches := len(r.Words) > 0 || r.Pattern != "" || r.SenderID != (uuid.UUID{})
-	switch {
-	case (len(r.Words) > 0 || r.Pattern != "") && r.Kind != KindMessage:
-		return invalid("words and pattern", "a message rule's only")
-	case r.SenderID != (uuid.UUID{}) && r.Kind != KindMessage && r.Kind != KindFile:
-		return invalid("senderId", "a message or file rule's only")
-	case r.Kind == KindMessage && !matches:
-		return invalid("words, pattern or senderId", "a message rule needs at least one")
-	}
-	return nil
-}
-
-// checkAction checks what a rule does: a follow-up waits and reminds
-// without an instruction, any other runs its assistant on one.
-func (r Rule) checkAction() error {
-	switch {
-	case r.Kind.followUp() && r.Instruction != "":
-		return invalid("instruction", "a follow-up reminds without one")
-	case r.Kind.followUp() && (r.AfterMinutes < minAfter || r.AfterMinutes > maxAfter):
-		return invalid("afterMinutes", fmt.Sprintf("%d to %d", minAfter, maxAfter))
-	case !r.Kind.followUp() && r.AfterMinutes != 0:
-		return invalid("afterMinutes", "a follow-up's only")
-	case !r.Kind.followUp() && (r.Instruction == "" || utf8.RuneCountInString(r.Instruction) > MaxInstruction):
-		return invalid("instruction", fmt.Sprintf("1 to %d characters", MaxInstruction))
-	}
-	return nil
-}
-
-// checkPattern checks that a pattern is a short valid RE2 expression.
-func (r Rule) checkPattern() error {
-	if r.Pattern == "" {
-		return nil
-	}
-	if utf8.RuneCountInString(r.Pattern) > maxPattern {
-		return invalid("pattern", fmt.Sprintf("at most %d characters", maxPattern))
-	}
-	if _, err := regexp.Compile(r.Pattern); err != nil {
-		return invalid("pattern", "a valid RE2 pattern")
-	}
-	return nil
-}
-
-// normalWords trims and lowercases words and drops repeats.
-func normalWords(words []string) ([]string, error) {
-	if len(words) > maxWords {
-		return nil, invalid("words", fmt.Sprintf("at most %d", maxWords))
-	}
-	out := make([]string, 0, len(words))
-	for _, w := range words {
-		w = strings.ToLower(strings.TrimSpace(w))
-		if w == "" || utf8.RuneCountInString(w) > maxWord {
-			return nil, invalid("words", fmt.Sprintf("each 1 to %d characters", maxWord))
-		}
-		if !slices.Contains(out, w) {
-			out = append(out, w)
-		}
-	}
-	return out, nil
 }
 
 // matches reports whether a message's text, author and files fire the
@@ -270,8 +127,4 @@ func containsWord(text, word string) bool {
 
 func wordRune(r rune) bool {
 	return r != utf8.RuneError && (unicode.IsLetter(r) || unicode.IsDigit(r))
-}
-
-func invalid(field, want string) error {
-	return fmt.Errorf("%w: %s: %s", assistant.ErrInvalidInput, field, want)
 }

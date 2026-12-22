@@ -13,7 +13,7 @@ import (
 )
 
 // Pause disables a workflow for the engine, with no caller: its owner
-// lost the rights a step needs, or its runs failed in a row (ADR 0037,
+// lost the rights a step needs, or its runs failed in a row (docs/explanation/workflows.md,
 // "Identity", "Limits"). The owner stays, so whoever enables it again
 // takes it over; a workflow changed meanwhile is left as it is. The
 // owner is told, once per reason and day.

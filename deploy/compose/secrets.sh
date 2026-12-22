@@ -54,7 +54,7 @@ secret audit_retention_key
 # (deploy/OPERATIONS.md); never generated, never overwritten.
 [ -e "$dir/audit_chain_keys_older" ] || : >"$dir/audit_chain_keys_older"
 # The key with which the work role calls each OpenSandbox server, one per
-# server, so a server's key opens no other (64 hex digits; ADR 0010). A
+# server, so a server's key opens no other (64 hex digits; docs/explanation/agent-tools.md). A
 # new one takes effect when the server and the work role restart.
 secret opensandbox_1_api_key
 secret opensandbox_2_api_key
@@ -62,7 +62,7 @@ secret opensandbox_internet_1_api_key
 secret opensandbox_internet_2_api_key
 # The secret the work role signs the proxy credential of a run that may
 # reach Aiyori's own address with, and sandbox-proxy verifies it with
-# (64 hex digits; ADR 0010). A new one takes effect when both restart.
+# (64 hex digits; docs/explanation/agent-tools.md). A new one takes effect when both restart.
 secret sandbox_proxy_secret
 # The key the signing secrets of outgoing webhooks and slash commands are
 # derived from (HMAC-SHA256, 64 hex digits). A new one changes every
@@ -71,9 +71,9 @@ secret integration_key
 # The key-encryption key that wraps the data key of each secret the api
 # stores and opens (AES-256, 64 hex digits): the single sign-on providers'
 # client secrets, the other secrets admins configure and the built-in
-# connectors' and meeting feeds' tokens (ADR 0015, the api only).
+# connectors' and meeting feeds' tokens (docs/explanation/sign-on.md, the api only).
 secret secrets_kek
-# The AI keys' X25519 pair (ADR 0005): the api seals the AI provider keys
+# The AI keys' X25519 pair (docs/explanation/assistants.md#who-pays): the api seals the AI provider keys
 # and the remote connectors' tokens with the public key and cannot open
 # them; only the work role holds the private key. Losing a key loses its
 # secrets: admins and owners enter them again. Each backup carries
@@ -92,7 +92,7 @@ for older in secrets_keks_older ai_keys_private_keys_older ai_keys_kek ai_keys_k
 done
 
 # The configured organization key of AI_PROVIDER, the test hosts' fallback
-# while admins have stored no organization key of that provider (ADR 0005).
+# while admins have stored no organization key of that provider (docs/explanation/assistants.md#who-pays).
 # Optional: the file stays empty until the operator writes the key into it
 # (deploy/OPERATIONS.md). Never generated, never overwritten.
 [ -e "$dir/ai_organization_key" ] || : >"$dir/ai_organization_key"

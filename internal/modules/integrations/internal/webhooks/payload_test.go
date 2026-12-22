@@ -43,7 +43,7 @@ func TestTheOutgoingPayloadKeepsItsBytes(t *testing.T) {
 			h := integrationstest.NewHarness(t, integrations.WithRandom(integrationstest.Zeros{}))
 			alice, _ := h.Member()
 			c := h.Channel(alice, "ops", chat.KindPublic)
-			in := integrations.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/hook"}
+			in := integrationstest.NewWebhook{Kind: integrations.KindOutgoing, Name: "CI", URL: "https://ci.example.org/hook"}
 			if bearer != "" {
 				in.BearerToken = &bearer
 			}

@@ -1,6 +1,6 @@
 # mcp
 
-The MCP endpoint (ADR 0010): every operation of the API is usable by an
+The MCP endpoint (docs/explanation/agent-tools.md): every operation of the API is usable by an
 agent through it (AGENTS.md, "AI first"). A feature module (ADR 0018)
 that owns no data: its route is outside the contract (`x-endpoints` in
 `api/modules/mcp.yaml`), for API keys alone, and each call is an

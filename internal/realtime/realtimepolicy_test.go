@@ -136,7 +136,7 @@ func refusing(key, account uuid.UUID) readers {
 }
 
 // pastItsEnd is a rule whose account is still enabled but signs in no
-// more: a guest past its end before the sweep (ADR 0019).
+// more: a guest past its end before the sweep (docs/explanation/guests.md).
 func pastItsEnd(account uuid.UUID) readers {
 	rule := allowAll()
 	rule.admit = admitting(account)

@@ -36,7 +36,6 @@ export const google = {
       group: 'records',
       label: 'google.workspace.title',
       route: workspaceRoute,
-      after: 'integrations.command.title',
     },
   ],
   composerActions: [

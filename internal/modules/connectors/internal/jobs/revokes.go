@@ -16,7 +16,7 @@ import (
 
 // RevokeKind is the River kind of the revocation of a deleted remote
 // connection's tokens: the api enqueues it, the work role, which alone
-// opens the tokens (ADR 0005), revokes them.
+// opens the tokens (docs/explanation/assistants.md#who-pays), revokes them.
 const RevokeKind = "connectors.revoke"
 
 // revokeArgs are the deleted connection as far as opening and revoking
@@ -32,7 +32,7 @@ type revokeArgs struct {
 	Subject string         `json:"subject,omitempty"`
 	App     connectors.App `json:"app"`
 	// Issuer to Resource are in the seal's binding: a job that names
-	// others than the connection had does not open (ADR 0005).
+	// others than the connection had does not open (docs/explanation/assistants.md#who-pays).
 	Issuer             string `json:"issuer"`
 	TokenEndpoint      string `json:"tokenEndpoint"`
 	ClientID           string `json:"clientId"`

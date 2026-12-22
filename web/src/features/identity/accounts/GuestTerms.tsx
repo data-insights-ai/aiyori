@@ -13,7 +13,7 @@ import { GuestUntilField } from './GuestUntilField';
 
 type User = components['schemas']['User'];
 
-/** A guest's terms in its dialog (ADR 0019): when its access ends, which
+/** A guest's terms in its dialog (docs/explanation/guests.md): when its access ends, which
  * an admin moves, and making it a member, which ends the terms. A member
  * is never made a guest; it is invited as one. */
 export function GuestTerms({ user }: { user: User }) {

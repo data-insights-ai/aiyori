@@ -160,3 +160,23 @@ func (s *Store) Commanded(ctx context.Context, command string) ([]workflows.Work
 func (s *Store) WorkspaceCommandNames(ctx context.Context) ([]string, error) {
 	return s.q(ctx).WorkspaceCommandNames(ctx)
 }
+
+// Everywhere implements workflows.Store.
+func (s *Store) Everywhere(ctx context.Context) ([]workflows.Workflow, error) {
+	ids, err := s.q(ctx).EverywhereCommands(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]workflows.Workflow, 0, len(ids))
+	for _, id := range ids {
+		w, err := s.Workflow(ctx, id)
+		if errors.Is(err, workflows.ErrNotFound) {
+			continue // deleted meanwhile
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, w)
+	}
+	return out, nil
+}

@@ -59,7 +59,7 @@ type Store interface {
 // Fallback is the configured organization key (AI_ORGANIZATION_KEY of
 // AI_PROVIDER): it pays as the organization's key of its provider while
 // the store holds none, so test hosts answer before an admin enters keys
-// (ADR 0005). The people's limits hold on it; it has a monthly limit only
+// (docs/explanation/assistants.md#who-pays). The people's limits hold on it; it has a monthly limit only
 // on a demo instance (DEMO_AI_LIMIT), where anyone may spend it.
 type Fallback struct {
 	Provider string

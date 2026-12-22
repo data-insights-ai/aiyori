@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-// A parallel step runs its branches side by side (ADR 0037, "Steps"): a
+// A parallel step runs its branches side by side (docs/explanation/workflows.md, "Steps"): a
 // branch is named by its path (/steps/2/branches/1) and goes through its
 // own steps; Next gives "" at a branch's end, where the parallel step
 // joins.

@@ -11,7 +11,7 @@ import { type ChannelEntry, useAutomationEntries, useDeleteEntry } from './queri
 
 /**
  * Under a message, the entries of the record that an assistant or a
- * workflow wrote from it (ADR 0038, "Autonomy"), each marked with who
+ * workflow wrote from it (docs/explanation/documents-and-polls.md, "Autonomy"), each marked with who
  * wrote it and whether it counts, with what whoever may post there does
  * with it: confirm or reject a proposal, undo one in effect. The channel's
  * such entries are one listing, newest first; a message older than the

@@ -14,7 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
-// hears are the core's events that end read handles (ADR 0040, "The read
+// hears are the core's events that end read handles (docs/explanation/agents.md, "The read
 // handle"), each with the ids it is scoped by; one without them fails, so
 // its job is tried again rather than ending nothing quietly.
 func hears(svc *invocations.Service) map[module.CoreEvent]module.Hear {
@@ -59,7 +59,7 @@ func hears(svc *invocations.Service) map[module.CoreEvent]module.Hear {
 
 // integrationsOff ends every external agent's handles and closes their
 // calls as soon as integrations is switched off, at each change of the
-// switches, so a call does not wait for the sweep's next round (ADR 0040,
+// switches, so a call does not wait for the sweep's next round (docs/explanation/agents.md,
 // "Ownership"). A core without switches has every module on.
 func integrationsOff(core module.Core, svc *invocations.Service) func(context.Context) error {
 	return func(ctx context.Context) error {

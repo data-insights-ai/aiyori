@@ -2,7 +2,9 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './test';
-import { expectAccessible, join } from './passkeys';
+import { openActivity } from './navigation';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 interface Mocks {
   proposals: {
@@ -33,21 +35,26 @@ async function propose(page: Page, markdown: string) {
 
 test('a tool’s proposal: a private preview its owner edits and sends', async ({ page }) => {
   await join(page, 'Ada');
+  // A proposal waits in Activity, with what else waits for Ada's yes.
+  await openActivity(page);
   await propose(
     page,
     'Draft for today:\n\n- **Release** moves to Friday\n- Ada reviews the migration',
   );
-  const notice = page.getByRole('region', { name: /proposes a message in #general/ }).first();
+  const proposals = page.getByRole('region', { name: /proposes a message in #general/ });
+  const notice = proposals.first();
   await expect(notice.getByText('Release')).toBeVisible();
   await expectAccessible(page);
   // The page has read the proposals: the next arrives only by its event.
   await propose(page, 'A second one.');
-  const second = page.getByRole('region', { name: /proposes a message in #general/ }).nth(1);
+  const second = proposals.nth(1);
   await expect(second.getByText('A second one.')).toBeVisible();
 
   await notice.getByRole('button', { name: 'Edit' }).click();
   await notice.getByRole('textbox', { name: 'Message' }).fill('We ship on Friday.');
   await expectAccessible(page);
   await notice.getByRole('button', { name: 'Send' }).click();
-  await expect(page.getByText('Release')).toBeHidden();
+  // Sent, it leaves Activity; the second one waits on.
+  await expect(proposals).toHaveCount(1);
+  await expect(proposals.getByText('A second one.')).toBeVisible();
 });

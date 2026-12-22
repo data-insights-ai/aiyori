@@ -25,7 +25,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// kindOrder is the order applying creates the parts in (ADR 0039): what
+// kindOrder is the order applying creates the parts in (docs/explanation/templates.md): what
 // a later part names exists before it.
 var kindOrder = []string{definition.KindAgent, definition.KindMembership, definition.KindWorkflow, definition.KindSkill}
 
@@ -359,7 +359,7 @@ func channelOf(part definition.Part) (uuid.UUID, error) {
 }
 
 // workflowRequest is createWorkflow's request of a rendered workflow
-// part: enabled, as ADR 0039 has it.
+// part: enabled, as docs/explanation/templates.md has it.
 func workflowRequest(channel uuid.UUID, fields map[string]any) (workflows.Request, error) {
 	raw, err := json.Marshal(fields["definition"], json.Deterministic(true))
 	if err != nil {

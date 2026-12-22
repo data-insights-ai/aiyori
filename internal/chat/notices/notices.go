@@ -122,7 +122,7 @@ func Answered(ctx context.Context, tx chat.Store, reply chat.Message, state chat
 		people = append(people, reply.Answer.For)
 	}
 	// A failed answer is the asker's alone. A done one in a direct
-	// conversation itself (ADR 0005) tells the person as a direct message;
+	// conversation itself (docs/explanation/assistants.md#who-pays) tells the person as a direct message;
 	// one in a thread tells the thread.
 	var source notify.Source
 	switch {

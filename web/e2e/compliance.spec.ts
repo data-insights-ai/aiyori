@@ -2,7 +2,8 @@
 import { expect, test } from './test';
 
 import { openTab } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // Deleting the account signs out: who is signed in answers 401, and the
 // deletion's own realtime event may refetch the gone profile once (404).

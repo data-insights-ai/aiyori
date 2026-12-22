@@ -48,7 +48,7 @@ type Policy struct {
 }
 
 // DefaultPolicy keeps messages for ever, read notifications 90 days and
-// all of them a year, as ADR 0012 did.
+// all of them a year, as docs/explanation/notifications.md did.
 var DefaultPolicy = Policy{NotificationReadDays: 90, NotificationDays: 365}
 
 func (p Policy) check() error {

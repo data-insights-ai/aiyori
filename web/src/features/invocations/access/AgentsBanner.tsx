@@ -7,7 +7,7 @@ import { usePeople } from '../../people/directory';
 import { agentsReadingMore, useConversation } from './conversation';
 
 /** Above a conversation's messages: which agents that are no member read
- * more there than the message that asks them (ADR 0040, "Consent"), so
+ * more there than the message that asks them (docs/explanation/agents.md, "Consent"), so
  * nobody writes there unaware; nothing when none does. */
 export function AgentsBanner({ channel }: { channel: Channel }) {
   const { t } = useTranslation();

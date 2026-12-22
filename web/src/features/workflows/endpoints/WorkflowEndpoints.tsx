@@ -26,7 +26,7 @@ const triggerOf = (w: Workflow) => (w.definition as { trigger?: { kind?: string 
  * A workflow's webhook URL and the URLs it calls, for its managers: a new
  * URL or signing secret (each shown once), a bearer token per URL, and
  * the confirmation, in this browser session, that lets a version an API
- * key wrote call out (ADR 0037, "Autonomy"). Nothing for a workflow that
+ * key wrote call out (docs/explanation/workflows.md, "Autonomy"). Nothing for a workflow that
  * neither hears a webhook nor calls out.
  */
 export function WorkflowEndpoints({ workflow }: { workflow: Workflow }) {

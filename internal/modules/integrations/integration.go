@@ -11,7 +11,6 @@ package integrations
 import (
 	"fmt"
 	"net/url"
-	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -90,6 +89,13 @@ type Integration struct {
 	Generation int
 	CreatedBy  uuid.UUID
 	CreatedAt  time.Time
+	// CopiedAt: the upgrade to 0.5.0 copied the webhook into a workflow of
+	// its id (ADR 0037), which keeps this row as its own; it fires only as
+	// that workflow. Nil for every other row.
+	CopiedAt *time.Time
+	// CopiedVisibility is a retired copied command's visibility as it was
+	// copied, which SetCopySource restores.
+	CopiedVisibility module.SlashVisibility
 }
 
 // Issued is an integration with its new secrets, which are shown only
@@ -105,49 +111,7 @@ type Issued struct {
 	SigningSecret string
 }
 
-// NewWebhook is what a webhook is created with; URL and TriggerWords only
-// for an outgoing one.
-type NewWebhook struct {
-	Kind         Kind
-	Name         string
-	URL          string
-	TriggerWords []string
-	Overrides    bool
-	// BearerToken is set when not nil and not empty (ChangeBearer).
-	BearerToken *string
-}
-
-// WebhookChange is what changes of a webhook; nil keeps it.
-type WebhookChange struct {
-	URL          *string
-	TriggerWords *[]string
-	Overrides    *bool
-	BearerToken  *string
-}
-
-// NewCommand is what a slash command is registered with.
-type NewCommand struct {
-	Name         string
-	Description  string
-	ArgumentHint string
-	URL          string
-	Visibility   module.SlashVisibility
-	BearerToken  *string
-}
-
-// CommandChange is what changes of a command; nil keeps it.
-type CommandChange struct {
-	Description  *string
-	ArgumentHint *string
-	URL          *string
-	Visibility   *module.SlashVisibility
-	BearerToken  *string
-}
-
-const (
-	maxURL          = 2048
-	maxTriggerWords = 10
-)
+const maxURL = 2048
 
 // Invalid is the ErrInvalidInput of field breaking rule, in the form every
 // module answers with, so a client reads which field to fix.
@@ -176,25 +140,6 @@ func CheckURL(field, raw string) (string, error) {
 	return u.String(), nil
 }
 
-// NormalizeTriggerWords trims, lowercases and deduplicates; a trigger word
-// is one word, since it is compared with a message's first word.
-func NormalizeTriggerWords(raw []string) ([]string, error) {
-	if len(raw) > maxTriggerWords {
-		return nil, Invalid("triggerWords", fmt.Sprintf("at most %d", maxTriggerWords))
-	}
-	words := make([]string, 0, len(raw))
-	for _, w := range raw {
-		word, err := NormalizeText("triggerWords", w, 1, 40)
-		if err != nil || strings.ContainsFunc(word, unicode.IsSpace) {
-			return nil, Invalid("triggerWords", "1 to 40 characters without spaces each")
-		}
-		if word = strings.ToLower(word); !slices.Contains(words, word) {
-			words = append(words, word)
-		}
-	}
-	return words, nil
-}
-
 // Triggers reports whether a message fires a webhook: always without
 // trigger words, else when its first word is one of them.
 func Triggers(words []string, markdown string) bool {
@@ -209,20 +154,21 @@ func Triggers(words []string, markdown string) bool {
 	return slices.Contains(words, first)
 }
 
-var commandName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`)
-
-// NormalizeCommandName is a slash command's name as it is kept: lowercase,
-// without the leading slash, and of the letters a person can type after
-// one; another name is invalid.
-func NormalizeCommandName(raw string) (string, error) {
-	name := strings.ToLower(strings.TrimPrefix(strings.TrimSpace(raw), "/"))
-	if !commandName.MatchString(name) {
-		return "", Invalid("name", "1 to 32 of a-z, 0-9 and -, starting with a letter")
-	}
-	return name, nil
+// IsCall reports whether d is a workflow's call: a delivery of a
+// workflow's endpoint, or one with a body through the row of a webhook
+// the upgrade copied into a workflow, which is that workflow's endpoint
+// for its URL. The release before skips such a delivery: it names no
+// message.
+func IsCall(i Integration, d Delivery) bool {
+	return i.Kind == KindEndpoint || d.Body != nil
 }
 
-// ValidVisibility is a visibility a registered command may have.
-func ValidVisibility(v module.SlashVisibility) bool {
-	return v == module.SlashPublic || v == module.SlashPrivate
+// Workflow is the workflow a row serves: a workflow's own row's and
+// endpoint's, or a copied webhook's, which has its workflow's id; zero
+// for every other row.
+func (i Integration) Workflow() uuid.UUID {
+	if i.CopiedAt != nil {
+		return i.ID
+	}
+	return i.WorkflowID
 }

@@ -5,7 +5,7 @@
 // proposal is never used: the people who may write the skill hear of it
 // (notify, skillProposal) and accept it, which writes the skill through
 // the skills service as them, or reject it; either deletes it
-// (docs/adr/0010-agent-capabilities.md). Its text came from a run that may
+// (docs/explanation/agent-tools.md). Its text came from a run that may
 // have read text written to steer it, so it is data to review.
 package proposals
 

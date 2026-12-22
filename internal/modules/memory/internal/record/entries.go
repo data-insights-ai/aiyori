@@ -196,7 +196,7 @@ func proposedBefore(ctx context.Context, tx memory.Store, in memory.Proposal, en
 
 // rejectedBefore reports whether a person rejected the proposal of id
 // before, which a workflow's run that proposes it again must not bring
-// back (ADR 0037, "Once").
+// back (docs/explanation/workflows.md, "Once").
 func rejectedBefore(ctx context.Context, tx memory.Store, in memory.Proposal, id uuid.UUID) (bool, error) {
 	r, err := tx.Rejection(ctx, id)
 	switch {

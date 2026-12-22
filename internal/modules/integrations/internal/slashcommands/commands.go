@@ -151,7 +151,7 @@ func (b builtins) Run(ctx context.Context, at module.SlashContext, run module.Sl
 	return module.SlashResult{Visibility: module.SlashPublic, MessageID: m.ID}, true, err
 }
 
-// poll posts /poll's poll as the caller, with chat's defaults (ADR 0038).
+// poll posts /poll's poll as the caller, with chat's defaults (docs/explanation/documents-and-polls.md).
 // Arguments chat refuses, among them more options than the workspace's
 // most, answer with the usage and chat's reason; the web app shows its
 // own usage in the person's language.

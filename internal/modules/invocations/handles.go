@@ -20,7 +20,7 @@ type Handle = handles.Handle
 // handles package's constants, re-exported here.
 type EndReason = handles.Reason
 
-// The events that end read handles (ADR 0040, "The read handle").
+// The events that end read handles (docs/explanation/agents.md, "The read handle").
 const (
 	EndReplyClosed      = handles.ReplyClosed
 	EndReplyStopped     = handles.ReplyStopped

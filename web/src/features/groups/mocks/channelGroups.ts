@@ -9,7 +9,7 @@ import { mockGroups } from './groups';
 
 type Link = components['schemas']['ChannelGroup'];
 
-// Channels' linked groups as the server keeps them (ADR 0014): a group's
+// Channels' linked groups as the server keeps them (docs/explanation/user-groups.md): a group's
 // members join through it and leave with it, one added by hand stays; a
 // guest never joins. The channel's owner or an admin links; a default
 // link is an admin's.

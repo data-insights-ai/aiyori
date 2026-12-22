@@ -55,7 +55,7 @@ func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.U
 }
 
 // fire queues the message for the outgoing webhook h when it triggers h,
-// as an invocation of h's account (ADR 0040, step 3), and says whether it
+// as an invocation of h's account (ADR 0040), and says whether it
 // queued it. A message too deep in a chain of agents is stored skipped
 // and its invocation refused, so a second event queues nothing either.
 func (s *Service) fire(ctx context.Context, h integrations.Integration, channelID, messageID uuid.UUID) (bool, error) {

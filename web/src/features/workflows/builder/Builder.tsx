@@ -22,7 +22,7 @@ import './builder.css';
 type Opened = { add: { list: Path; index: number } } | { move: Path } | null;
 
 /**
- * The workflow builder (ADR 0037, "Authoring"): a page of its own with
+ * The workflow builder (docs/explanation/workflows.md, "Authoring"): a page of its own with
  * the workflow's name, its list ("When" and "Then") and the selected
  * step's form in a panel beside it; on a desk the graph stands beside the
  * list and shares its selection. Changes are a draft until

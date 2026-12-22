@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package limits caps how often agents are invoked (ADR 0040, "Cost"):
+// Package limits caps how often agents are invoked (docs/explanation/agents.md, "Cost"):
 // Aiyori does not see what an external agent spends, so every runtime is
 // capped per asker and per conversation, but deliveries to a member and an
 // integration's firings, which behave as before.

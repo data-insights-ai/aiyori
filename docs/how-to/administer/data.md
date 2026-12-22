@@ -32,7 +32,7 @@ Brings the history of one Mattermost team into Aiyori.
    export**, choose the zip and **Upload**. Wait until the import shows
    **Ready**.
 3. Choose the **Team**. Tick **Bring in the bot** for each bot that
-   should become a service account.
+   should become an agent that runs outside.
 4. Choose **Next: people** and check where each person goes.
 5. Choose **Import**.
 

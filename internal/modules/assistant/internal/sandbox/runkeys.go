@@ -17,7 +17,7 @@ import (
 )
 
 // The environment a script that may read its run's channel gets, in its
-// one command only (ADR 0010): where Aiyori's API is, its MCP server at
+// one command only (docs/explanation/agent-tools.md): where Aiyori's API is, its MCP server at
 // /api/v1/mcp, and the run's key.
 const (
 	EnvURL = "AIYORI_URL"
@@ -53,7 +53,7 @@ type KeyIssuer interface {
 }
 
 // ScriptKeys serves the api's internal routes that give a running script
-// the key of its run and delete it (ADR 0010): only a run whose person
+// the key of its run and delete it (docs/explanation/agent-tools.md): only a run whose person
 // said yes, only while it runs, the key read-only, limited to the run's
 // channel and ending with the run at the latest.
 type ScriptKeys struct {

@@ -128,10 +128,11 @@ func (s *Service) leftRole(ctx context.Context, tx identity.Store, userID uuid.U
 		return nil
 	case identity.RoleCompliance:
 		// Its keys may hold the holds' scopes, which only this role carries.
-		return identity.RevokeAPIKeys(ctx, tx, userID, identity.KindPerson, s.kernel.Now())
+		_, err := identity.RevokeAPIKeys(ctx, tx, userID, identity.KindPerson, s.kernel.Now())
+		return err
 	}
 	// Only a person holds a role an admin gives.
-	if err := identity.RevokeAPIKeys(ctx, tx, userID, identity.KindPerson, s.kernel.Now()); err != nil {
+	if _, err := identity.RevokeAPIKeys(ctx, tx, userID, identity.KindPerson, s.kernel.Now()); err != nil {
 		return err
 	}
 	if err := tx.RevokeInvitesIssuedBy(ctx, userID, s.kernel.Now()); err != nil {

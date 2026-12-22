@@ -30,7 +30,7 @@ const (
 	CreatorsAdmins Creators = "admins"
 )
 
-// Limits bound the workflows and their runs (ADR 0037, "Limits").
+// Limits bound the workflows and their runs (docs/explanation/workflows.md, "Limits").
 type Limits struct {
 	WorkflowsPerChannel int
 	RunsPerHour         int
@@ -129,7 +129,7 @@ type Allowance struct {
 	Limits    Limits
 }
 
-// Policy is the workspace's policy for workflows (ADR 0037, "Who
+// Policy is the workspace's policy for workflows (docs/explanation/workflows.md, "Who
 // creates, sees and runs"): the default narrows nothing.
 type Policy struct {
 	// Version counts the changes; 0 is the default, which no admin set.
@@ -290,7 +290,7 @@ func (s *Service) mayWrite(ctx context.Context, p identity.Principal, channelID 
 
 // CheckDefinition checks a definition alone, against the catalog and the
 // workspace's policy: a template's workflow part, checked before anyone
-// applies it to a channel (ADR 0039), so its places, people and
+// applies it to a channel (docs/explanation/templates.md), so its places, people and
 // assistants are examples. The problems' paths start at /definition.
 func (s *Service) CheckDefinition(ctx context.Context, raw []byte) ([]Problem, error) {
 	pol, err := s.Effective(ctx)
@@ -323,4 +323,25 @@ func notAllowed(pol Policy, checked definition.Checked) []Problem {
 		}
 	}
 	return out
+}
+
+// copyRuns bounds a copy's runs per hour and at once in no way its
+// source was: an incoming webhook's posts are bounded before its
+// workflow (60 a minute, as in 0.4.9), an outgoing webhook's and a
+// command's never were.
+const copyRuns = 1 << 30
+
+// copyDataPerRun is the least data a copy's run holds: an incoming
+// webhook took 256 KiB bodies in 0.4.9, kept as text with its values.
+const copyDataPerRun = 1 << 20
+
+// CopiedLimits are l as they apply to a workflow the upgrade copied from
+// an integration, an event rule or a recurring task (Workflow.CopyLimits,
+// ADR 0037: nothing outside notices): no runs per hour or at once and
+// no pause after failures (FailuresBeforePause 0), which its source had
+// not, and data per run enough for what its source took.
+func CopiedLimits(l Limits) Limits {
+	l.RunsPerHour, l.RunsAtOnce, l.FailuresBeforePause = copyRuns, copyRuns, 0
+	l.DataPerRun = max(l.DataPerRun, copyDataPerRun)
+	return l
 }

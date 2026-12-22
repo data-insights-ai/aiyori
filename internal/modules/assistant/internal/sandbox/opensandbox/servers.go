@@ -12,7 +12,7 @@ import (
 // Servers runs each script on a server of the network its skill
 // declared, the one admission chose. OpenSandbox puts all sandboxes of a
 // server on one network, and each server runs one sandbox at a time, so
-// no sandbox shares its network with another (ADR 0010).
+// no sandbox shares its network with another (docs/explanation/agent-tools.md).
 type Servers map[string][]*Client
 
 var _ sandbox.Sandbox = Servers(nil)

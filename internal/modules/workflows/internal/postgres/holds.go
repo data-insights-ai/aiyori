@@ -2,7 +2,7 @@
 
 package postgres
 
-// What legal holds keep of the workflows (ADR 0023): every removal of
+// What legal holds keep of the workflows (docs/explanation/legal-holds.md): every removal of
 // runs takes chat.holds shared, reads the holds in its transaction and
 // removes only the runs no hold keeps (workflows.run_held). A workflow
 // whose runs a hold keeps is deleted as a row no reader sees, with those
@@ -44,6 +44,10 @@ func holdsIn(ctx context.Context, q *gen.Queries, held workflows.Holds) (records
 // for ever, and the round closes what their steps left open. It returns
 // the accounts of the workflows that had one.
 func removeWorkflows(ctx context.Context, q *gen.Queries, ids []uuid.UUID, h records.HeldScope) ([]uuid.UUID, error) {
+	// A copy goes for good only with its source (ADR 0037, copies).
+	if err := q.BuryCopies(ctx, ids); err != nil {
+		return nil, err
+	}
 	for _, id := range ids {
 		if err := dropConfirmations(ctx, q, id); err != nil {
 			return nil, err

@@ -5,7 +5,7 @@ import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
 import { state as chat } from '../../chat/mocks/chatState';
 import { addSystem } from '../../chat/mocks/systemMessages';
-import { mockAccounts } from '../../identity/mocks/identity';
+import { mockAccounts, mockAllAccounts } from '../../identity/mocks/identity';
 import { envelopes, mockAgentHost, mockRuntimeChanged, resetEnvelopes } from './agents';
 
 type Policy = components['schemas']['AgentPolicy'];
@@ -171,12 +171,25 @@ export const invocationsHandlers = [
     return response(200).json(e);
   }),
   http.put('/agents/{agentId}/envelope', async ({ params, request, response }) => {
-    const { version } = await request.json();
+    const { version, askers } = await request.json();
     if (version !== 1)
       return response('default').json(problem(422, "version: 1 is the envelope's version"), {
         status: 422,
       });
-    const e = { agentId: params.agentId, version, optedInAt: new Date().toISOString() };
+    // As the server: a person's agent is asked by its owner (without a
+    // choice) or members, the organization's by everyone.
+    const persons = mockAllAccounts().find((u) => u.id === params.agentId)?.ownerId !== undefined;
+    const chosen = askers ?? (persons ? 'owner' : 'everyone');
+    if (persons === (chosen === 'everyone'))
+      return response('default').json(problem(422, 'askers: not a choice for this agent'), {
+        status: 422,
+      });
+    const e = {
+      agentId: params.agentId,
+      version,
+      askers: chosen,
+      optedInAt: new Date().toISOString(),
+    };
     state.envelopes.set(params.agentId, e);
     mockRuntimeChanged(params.agentId);
     return response(200).json(e);

@@ -16,7 +16,7 @@ function mentioned(text: string): string[] {
 /**
  * Before a draft asks an outside agent that is no member here for the
  * first time, or after its host changed, the composer names the host its
- * webhook sends to and that its calls are logged (ADR 0040, "Askers are
+ * webhook sends to and that its calls are logged (docs/explanation/agents.md, "Askers are
  * told"); the message waits until the person read it and said so.
  */
 export const agentNoticeAction: ComposerAction = function useAgentNotice(context) {

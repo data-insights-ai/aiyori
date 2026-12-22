@@ -215,7 +215,11 @@ func (h *Handlers) GetAgentEnvelope(ctx context.Context, r api.GetAgentEnvelopeR
 
 // OptInToAgentEnvelope implements api.InvocationsOperations.
 func (h *Handlers) OptInToAgentEnvelope(ctx context.Context, r api.OptInToAgentEnvelopeRequestObject) (api.OptInToAgentEnvelopeResponseObject, error) {
-	e, err := h.s.OptIn(ctx, uuid.UUID(r.AgentId), r.Body.Version)
+	var askers invocations.Askers
+	if r.Body.Askers != nil {
+		askers = invocations.Askers(*r.Body.Askers)
+	}
+	e, err := h.s.OptIn(ctx, uuid.UUID(r.AgentId), r.Body.Version, askers)
 	if err != nil {
 		return nil, h.external(ctx, r.AgentId, err)
 	}
@@ -231,7 +235,7 @@ func (h *Handlers) OptOutOfAgentEnvelope(ctx context.Context, r api.OptOutOfAgen
 }
 
 func envelope(e invocations.Envelope) api.AgentEnvelope {
-	return api.AgentEnvelope{AgentId: types.UUID(e.AgentID), Version: e.Version, OptedInAt: e.OptedInAt}
+	return api.AgentEnvelope{AgentId: types.UUID(e.AgentID), Version: e.Version, Askers: api.AgentAskers(e.Askers), OptedInAt: e.OptedInAt}
 }
 
 // GetChannelAgentAccess implements api.InvocationsOperations.

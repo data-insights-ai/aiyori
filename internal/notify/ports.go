@@ -80,7 +80,7 @@ type Conversations interface {
 	// Reactions returns the reactions to each of the messages that the
 	// viewer may know of who gave them, oldest first, by message id: a
 	// guest only those of the members of the message's conversation
-	// (ADR 0019). A message that is gone or deleted has none. It checks
+	// (docs/explanation/guests.md). A message that is gone or deleted has none. It checks
 	// no caller.
 	Reactions(ctx context.Context, viewerID uuid.UUID, messages []MessageIn) (map[uuid.UUID][]Reaction, error)
 }

@@ -27,7 +27,7 @@ function useMayCreateExternal(place: AgentPlace): boolean | undefined {
 }
 
 /**
- * "New agent" (ADR 0040, "One thing: the agent"): its dialog first asks
+ * "New agent" (docs/explanation/agents.md, "One thing: the agent"): its dialog first asks
  * where the agent runs, in Aiyori or outside, then opens that runtime's
  * own form (slot agentKinds). Where the person may not make one that
  * runs outside, that choice is offered disabled with the reason.

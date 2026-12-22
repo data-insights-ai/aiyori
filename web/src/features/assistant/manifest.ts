@@ -112,10 +112,6 @@ export const assistant = {
       Part: lazyRouteComponent(() => import('./translation'), 'MessageTranslation'),
     },
     {
-      place: 'answer',
-      Part: lazyRouteComponent(() => import('./rules/EventRuleMark'), 'AnswerRuleMark'),
-    },
-    {
       place: 'extras',
       Part: lazyRouteComponent(() => import('./aihooks/RuleReceipts'), 'RuleReceipts'),
     },

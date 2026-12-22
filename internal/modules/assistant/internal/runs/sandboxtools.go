@@ -9,7 +9,7 @@ import (
 )
 
 // BrowserTool is the name of the tool that uses a browser in a sandbox
-// (ADR 0010).
+// (docs/explanation/agent-tools.md).
 const BrowserTool = "use_browser"
 
 // The bounds of one browser run: its steps, its screenshots and what a
@@ -70,5 +70,5 @@ type BrowserDone struct {
 // do, for admission's limit per template and in sandbox_runs.skill_id.
 var BrowserTemplate = uuid.MustParse("019ac7a0-0000-7000-8000-00000000b005")
 
-// CommandTemplate is the id commands (run, ADR 0030) count under alike.
+// CommandTemplate is the id commands (run, docs/explanation/agent-tools.md#the-workspace) count under alike.
 var CommandTemplate = uuid.MustParse("019ac7a0-0000-7000-8000-00000000c0dd")

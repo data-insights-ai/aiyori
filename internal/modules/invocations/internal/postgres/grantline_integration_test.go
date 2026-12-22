@@ -92,26 +92,40 @@ func TestAGrantAndAMentionInOneChannelNeverDeadlock(t *testing.T) {
 // workspace's switch on; a post that asks the agent stops after its
 // Invoke until resume. Admin is an admin's session.
 type mentionWorld struct {
-	pool            *pgxbackend.Pool
-	s               *invocations.Service
-	store           *postgres.Store
-	messages        *messages.Service
-	port            *pausedInvocations
-	resume          func()
-	ada, admin      context.Context
-	adaID, bob      uuid.UUID
-	agent           uuid.UUID
+	pool       *pgxbackend.Pool
+	s          *invocations.Service
+	store      *postgres.Store
+	messages   *messages.Service
+	port       *pausedInvocations
+	resume     func()
+	ada, admin context.Context
+	adaID, bob uuid.UUID
+	agent      uuid.UUID
+	// owner is the agent's, Bob for a person's (Nobody for the
+	// organization's), who opted it in for members; byBob is his session.
+	owner           uuid.UUID
+	byBob           context.Context
 	channel, direct uuid.UUID
 }
 
 func mentioning(t *testing.T) mentionWorld {
+	t.Helper()
+	return mentioningOf(t, false)
+}
+
+// mentioningOf is mentioning's world with Bob's agent when persons, the
+// organization's otherwise.
+func mentioningOf(t *testing.T, persons bool) mentionWorld {
 	t.Helper()
 	pool, _ := testdb.New(t)
 	w := mentionWorld{pool: pool, adaID: uuid.NewV7(), bob: uuid.NewV7(), agent: uuid.NewV7()}
 	session := func(id uuid.UUID, role identity.Role) context.Context {
 		return identity.WithPrincipal(t.Context(), identity.Principal{UserID: id, Role: role, SessionID: uuid.NewV7()})
 	}
-	w.ada, w.admin = session(w.adaID, identity.RoleMember), session(uuid.NewV7(), identity.RoleAdmin)
+	w.ada, w.admin, w.byBob = session(w.adaID, identity.RoleMember), session(uuid.NewV7(), identity.RoleAdmin), session(w.bob, identity.RoleMember)
+	if persons {
+		w.owner = w.bob
+	}
 	core := testdb.ChatStore(pool)
 	chatStore, ok := core.(interface {
 		channels.Store
@@ -148,7 +162,9 @@ func (w *mentionWorld) withModule(t *testing.T, chats *chat.Service) {
 		if err := tx.SetWorkspace(ctx, true, time.Now()); err != nil {
 			return err
 		}
-		return tx.PutOptIn(ctx, invocations.Envelope{AgentID: w.agent, Version: invocations.EnvelopeVersion, OptedInBy: w.adaID, OptedInAt: time.Now()})
+		return tx.PutOptIn(ctx, invocations.Envelope{
+			AgentID: w.agent, Version: invocations.EnvelopeVersion, Askers: invocations.AskersMembers, OptedInBy: w.adaID, OptedInAt: time.Now(),
+		})
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -156,7 +172,7 @@ func (w *mentionWorld) withModule(t *testing.T, chats *chat.Service) {
 	w.s = invocations.NewService(invocations.Ports{
 		Store: w.store, Channels: chats, Members: chats, Lines: chats,
 		People:   invocationstest.People{Agents: []uuid.UUID{w.agent}},
-		Agents:   invocationstest.Agents{w.agent: {Account: invocations.Account{Kind: identity.KindService}, Owner: invocations.Nobody}},
+		Agents:   invocationstest.Agents{w.agent: {Account: invocations.Account{Kind: identity.KindService}, Owner: w.owner}},
 		Webhooks: invocationstest.Webhooks{Hosts: map[uuid.UUID]string{w.agent: "agent.example"}},
 		Accounts: invocationstest.Accounts{Of: map[uuid.UUID]identity.Kind{w.adaID: identity.KindPerson, w.agent: identity.KindService}},
 	})

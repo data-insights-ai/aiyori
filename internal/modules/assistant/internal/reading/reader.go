@@ -103,7 +103,7 @@ func Budget(c assistant.Catalog, l runs.Limits, provider, model string) int {
 
 // Roster is the directory as the conversation in channelID names it, with
 // its members as the assistant reads them. Without them the run stops:
-// whether a guest is among them (ADR 0019) bounds whom it names and what
+// whether a guest is among them (docs/explanation/guests.md) bounds whom it names and what
 // it reaches.
 func (rd *Reader) Roster(ctx context.Context, channelID uuid.UUID) (runs.Roster, error) {
 	entries, err := rd.People.Directory(ctx)
@@ -149,7 +149,7 @@ func (m Material) Parts() []runs.Message {
 }
 
 // Foreign names what m holds that the person who asked did not write
-// (ADR 0031): someone else's message, a service account's or a webhook's
+// (docs/explanation/trust-rules.md): someone else's message, a service account's or a webhook's
 // card, a relayed copy, a file someone else posted, a summary of a
 // conversation that is not their direct one with the assistant, a record
 // entry someone else asked for or confirmed, or a task's channel. A run of

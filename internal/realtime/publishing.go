@@ -51,7 +51,7 @@ type Publisher struct {
 	// (guest.admitted): chat adds it to the invitation's channels.
 	Admitted func(ctx context.Context, userID uuid.UUID) error
 	// Reconnect lets an account's connections subscribe anew, after its
-	// role changed or a guest was added to a channel (ADR 0019).
+	// role changed or a guest was added to a channel (docs/explanation/guests.md).
 	Reconnect func(ctx context.Context, userID uuid.UUID)
 	// Guests returns those of ids that are guests.
 	Guests func(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)

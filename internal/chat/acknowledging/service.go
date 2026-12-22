@@ -95,7 +95,7 @@ func (s *Service) Unacknowledge(ctx context.Context, messageID uuid.UUID) error 
 		return nil
 	}
 	return chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
-		// A hold keeps what it covers (ADR 0023): the acknowledgement
+		// A hold keeps what it covers (docs/explanation/legal-holds.md): the acknowledgement
 		// leaves the chat all the same, so no reader learns of the hold.
 		covered, err := s.k.CoveredNow(ctx, tx, messageID)
 		if err != nil {

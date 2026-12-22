@@ -2,7 +2,7 @@
 
 package workflows
 
-// A person's side of the module. Their own workflows (ADR 0037, "Who
+// A person's side of the module. Their own workflows (docs/explanation/workflows.md, "Who
 // creates, sees and runs", scope person): every member creates, reads
 // and changes their own, and nobody else sees them, admins included.
 // Such a workflow has no channel: it acts as its person wherever they
@@ -93,7 +93,7 @@ func (s *Service) checkPerson(ctx context.Context, r Request, checked definition
 }
 
 // personalPayers are a person's workflow's agent steps, each paid by
-// the personal side of its owner (ADR 0037, "Billing").
+// the personal side of its owner (docs/explanation/workflows.md, "Billing").
 func personalPayers(c definition.Checked) []Payer {
 	out := make([]Payer, 0, len(c.AgentSteps))
 	for _, id := range c.AgentSteps {
@@ -132,7 +132,7 @@ func (s *Service) PersonalData(ctx context.Context, userID uuid.UUID) (PersonalD
 }
 
 // ErasePerson deletes the person's own workflows with their runs, which
-// go with the account (ADR 0037, "Identity"), pauses the channels'
+// go with the account (docs/explanation/workflows.md, "Identity"), pauses the channels'
 // workflows they own, which are their channels' and stay, and takes the
 // person's id off them and off the versions they wrote. A workflow
 // without owner acts for nobody until a manager enables it again and

@@ -69,11 +69,15 @@ func schemaOf(k Kind, shared []Field) Schema {
 }
 
 // fieldSchema is a field's JSON Schema. x-field-type tells the editor
-// which control to show and that a target takes an id or a reference.
+// which control to show and that a target takes an id or a reference;
+// x-scope that only a workflow of that scope may set it (Field.Only).
 func fieldSchema(f Field) map[string]any {
 	s := map[string]any{"x-field-type": string(f.Type)}
 	if f.Doc != "" {
 		s["description"] = f.Doc
+	}
+	if f.Only != "" {
+		s["x-scope"] = f.Only // the editor shows it only for a workflow of that scope
 	}
 	switch f.Type {
 	case FieldText:

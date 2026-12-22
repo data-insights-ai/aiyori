@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package holds is the holds module's domain (ADR 0018,
-// docs/adr/0023-legal-hold-and-ediscovery.md): legal holds, which keep
+// docs/explanation/legal-holds.md): legal holds, which keep
 // what a matter covers whatever retention, an erasure or a deletion would
 // remove. A hold names custodians (people), channels and an optional time
 // range, never a query. Only a compliance account creates, changes or

@@ -35,7 +35,7 @@ func (h *Handlers) TakeOverAgentAnswer(ctx context.Context, r api.TakeOverAgentA
 }
 
 // toHandover is the answer handed over to reader; a receipt's rule and
-// destinations only when it is the person the answer is for (ADR 0031).
+// destinations only when it is the person the answer is for (docs/explanation/trust-rules.md).
 func toHandover(h assistant.Handover, reader uuid.UUID) api.AgentHandover {
 	m := h.Answer
 	out := api.AgentHandover{

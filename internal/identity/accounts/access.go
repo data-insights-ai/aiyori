@@ -54,7 +54,7 @@ func EndAccess(ctx context.Context, tx identity.Store, id uuid.UUID, now time.Ti
 	if err != nil {
 		return err
 	}
-	if err := identity.RevokeAPIKeys(ctx, tx, id, u.Kind, now); err != nil {
+	if _, err := identity.RevokeAPIKeys(ctx, tx, id, u.Kind, now); err != nil {
 		return err
 	}
 	if err := tx.Emit(ctx, identity.AccountDisabledEvent(id)); err != nil {

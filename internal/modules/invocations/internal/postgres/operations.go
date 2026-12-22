@@ -3,6 +3,7 @@
 package postgres
 
 import (
+	"cmp"
 	"context"
 	"time"
 	"uuid"
@@ -105,8 +106,20 @@ func (s *Store) PutNotice(ctx context.Context, n invocations.Notice) error {
 // PutOptIn implements invocations.Store.
 func (s *Store) PutOptIn(ctx context.Context, e invocations.Envelope) error {
 	return s.q(ctx).PutOptIn(ctx, gen.PutOptInParams{
-		AgentID: e.AgentID, Version: safecast.IntToInt32(e.Version), OptedInBy: e.OptedInBy, OptedInAt: e.OptedInAt,
+		AgentID: e.AgentID, Version: safecast.IntToInt32(e.Version), Askers: askers(e), OptedInBy: e.OptedInBy, OptedInAt: e.OptedInAt,
 	})
+}
+
+// askers is the choice e stores: without one, the column's default, as
+// the release before writes it.
+func askers(e invocations.Envelope) string {
+	return string(cmp.Or(e.Askers, invocations.AskersKept))
+}
+
+func envelope(r gen.InvocationsEnvelope) invocations.Envelope {
+	return invocations.Envelope{
+		AgentID: r.AgentID, Version: int(r.Version), Askers: invocations.Askers(r.Askers), OptedInBy: r.OptedInBy, OptedInAt: r.OptedInAt,
+	}
 }
 
 // OptOut implements invocations.Store.

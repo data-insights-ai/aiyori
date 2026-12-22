@@ -17,7 +17,7 @@ import (
 )
 
 // A guest subscribes to its user channel and the conversations chat lets
-// it read, and to nothing of the whole workspace (ADR 0019).
+// it read, and to nothing of the whole workspace (docs/explanation/guests.md).
 func TestAGuestSubscribesOnlyToItsConversations(t *testing.T) {
 	t.Parallel()
 	gus, mine, public := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-// The epochs' ballot secrets a device keeps (ADR 0038, "Polls, sealed"):
+// The epochs' ballot secrets a device keeps (docs/explanation/documents-and-polls.md, "Polls, sealed"):
 // each epoch's MLS exporter value for sealed ballots, written as the
 // device records the epoch and overwritten when it differs, erased a
 // grace window after the device reached a later epoch, and all of a
