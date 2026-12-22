@@ -20,20 +20,20 @@ import (
 
 // locked runs fn on one of the caller's accounts in a transaction, under
 // the written lock order (internal/identity/README.md): the sign-on
-// rules shared, the admins when the change disables (so the last admin
-// stays), then the account itself (waysin.Of), as a sign-on
+// rules shared, the admins when the change may disable (disable, so the
+// last admin stays), then the account itself (waysin.Of), as a sign-on
 // claiming an account and an invitation adding a passkey take it. An
 // emergency account is refused while "SSO only" is on: it is the way in
 // when the provider fails, which the provider must not take away.
 // removed lets fn see an account the provider removed.
 func (s *Service) locked(
-	ctx context.Context, c identity.ProvisioningAccount, id uuid.UUID, removed, disabling bool, fn func(context.Context, Store, Provisioned) error,
+	ctx context.Context, c identity.ProvisioningAccount, id uuid.UUID, removed, mayDisable bool, fn func(context.Context, Store, Provisioned) error,
 ) error {
 	return identity.InTxAs(ctx, s.kernel, func(ctx context.Context, tx Store) error {
 		if err := refuseEmergency(ctx, tx, id); err != nil {
 			return err
 		}
-		if disabling {
+		if mayDisable {
 			if _, err := tx.LockAdmins(ctx); err != nil {
 				return fmt.Errorf("lock the admins: %w", err)
 			}
@@ -47,11 +47,6 @@ func (s *Service) locked(
 		}
 		if err != nil {
 			return err
-		}
-		if disabling {
-			if err := waysin.KeepsAnotherAdmin(ctx, tx, p.User); err != nil {
-				return err
-			}
 		}
 		return fn(ctx, tx, p)
 	})
@@ -102,45 +97,63 @@ type changes struct {
 	relinked map[string]string
 }
 
-// change sets the account to a; revive brings back one the provider
-// removed (a create of the same person).
-func (s *Service) change(ctx context.Context, c identity.ProvisioningAccount, id uuid.UUID, a Account, revive bool) (Provisioned, error) {
+// edit makes of an account as it is, locked, what the provider wants it to
+// be.
+type edit func(Provisioned) (Account, error)
+
+// to is the edit that sets the account to a, whatever it is.
+func to(a Account) edit { return func(Provisioned) (Account, error) { return a, nil } }
+
+// change sets the account to what e makes of it, which mayDisable says can
+// disable it; revive brings back one the provider removed (a create of the
+// same person).
+func (s *Service) change(ctx context.Context, c identity.ProvisioningAccount, id uuid.UUID, e edit, mayDisable, revive bool) (Provisioned, error) {
 	provider, err := s.store.SignOnProvider(ctx, c.ProviderID)
 	if err != nil {
 		return Provisioned{}, err
 	}
 	var done changes
-	err = s.locked(ctx, c, id, revive, !a.Active, func(ctx context.Context, tx Store, p Provisioned) error {
+	err = s.locked(ctx, c, id, revive, mayDisable, func(ctx context.Context, tx Store, p Provisioned) error {
 		if revive && p.Managed.RemovedAt == nil {
 			return fmt.Errorf("%w: userName: the account exists", identity.ErrConflict)
 		}
-		m := p.Managed
-		if a.ExternalID != m.ExternalID {
-			if err := relink(ctx, tx, p.User, provider.Issuer, m, a.ExternalID, s.kernel); err != nil {
-				return err
-			}
-			done.relinked = map[string]string{"previous": m.ExternalID, "externalId": a.ExternalID}
-			m.ExternalID, done.fields = a.ExternalID, append(done.fields, "externalId")
-		}
-		if err := s.reprofile(ctx, tx, p, a, &m, &done); err != nil {
+		a, err := e(p)
+		if err != nil {
 			return err
 		}
-		if err := s.activate(ctx, tx, p.User, &m, a.Active, &done); err != nil {
-			return err
-		}
-		if len(done.fields) > 0 {
-			if err := tx.Emit(ctx, identity.ProfileEvent(id)); err != nil {
-				return err
-			}
-		}
-		m.RemovedAt, m.UpdatedAt = nil, s.kernel.Now()
-		return tx.UpdateManagedAccount(ctx, m)
+		return s.apply(ctx, tx, p, a, provider.Issuer, &done)
 	})
 	if err != nil {
 		return Provisioned{}, err
 	}
 	s.recordChange(ctx, id, revive, done)
 	return s.provisioned(ctx, s.store, c, id)
+}
+
+// apply writes what differs between the account p and a, and notes it in
+// done.
+func (s *Service) apply(ctx context.Context, tx Store, p Provisioned, a Account, issuer string, done *changes) error {
+	m := p.Managed
+	if a.ExternalID != m.ExternalID {
+		if err := relink(ctx, tx, p.User, issuer, m, a.ExternalID, s.kernel); err != nil {
+			return err
+		}
+		done.relinked = map[string]string{"previous": m.ExternalID, "externalId": a.ExternalID}
+		m.ExternalID, done.fields = a.ExternalID, append(done.fields, "externalId")
+	}
+	if err := s.reprofile(ctx, tx, p, a, &m, done); err != nil {
+		return err
+	}
+	if err := s.activate(ctx, tx, p.User, &m, a.Active, done); err != nil {
+		return err
+	}
+	if len(done.fields) > 0 {
+		if err := tx.Emit(ctx, identity.ProfileEvent(p.User.ID)); err != nil {
+			return err
+		}
+	}
+	m.RemovedAt, m.UpdatedAt = nil, s.kernel.Now()
+	return tx.UpdateManagedAccount(ctx, m)
 }
 
 func (s *Service) recordChange(ctx context.Context, id uuid.UUID, revive bool, done changes) {
@@ -242,12 +255,21 @@ func (s *Service) rename(ctx context.Context, tx Store, u identity.User, a Accou
 	return nil
 }
 
+// disable disables the account, which locked took the admins for, unless
+// it is the last admin's.
+func disable(ctx context.Context, tx Store, u identity.User, now time.Time) (accounts.Disabled, error) {
+	if err := waysin.KeepsAnotherAdmin(ctx, tx, u); err != nil {
+		return accounts.Disabled{}, err
+	}
+	return accounts.DisableIn(ctx, tx, u.ID, now)
+}
+
 // activate disables the account for active false, and enables it for
 // true only when the provider disabled it.
 func (s *Service) activate(ctx context.Context, tx Store, u identity.User, m *identity.Managed, active bool, done *changes) error {
 	switch {
 	case !active && !u.Disabled:
-		ended, err := accounts.DisableIn(ctx, tx, u.ID, s.kernel.Now())
+		ended, err := disable(ctx, tx, u, s.kernel.Now())
 		if err != nil {
 			return err
 		}

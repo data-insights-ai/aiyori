@@ -43,8 +43,9 @@ and removes access (ADR 0009).
   managed accounts as members. The provider reads and changes the
   members as stored, disabled ones too, so someone deactivated for a
   while is in their groups again afterwards; the directory shows the
-  enabled ones. A PATCH reads and writes under the group's lock. The service account's key operations
-  answer 409.
+  enabled ones. The service account's key operations answer 409.
+- **A PATCH** of a group or an account reads and writes under its lock,
+  so two at once both hold.
 - Removing the provider removes its links, marks and connection and
   disables its service account.
 

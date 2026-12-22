@@ -29,6 +29,7 @@ type Provisioning interface {
 	User(ctx context.Context, id uuid.UUID) (provisioning.Provisioned, error)
 	CreateUser(ctx context.Context, a provisioning.Account) (provisioning.Provisioned, error)
 	UpdateUser(ctx context.Context, id uuid.UUID, a provisioning.Account) (provisioning.Provisioned, error)
+	ChangeUser(ctx context.Context, id uuid.UUID, change func(provisioning.Provisioned) (provisioning.Account, error)) (provisioning.Provisioned, error)
 	RemoveUser(ctx context.Context, id uuid.UUID) error
 	Connections(ctx context.Context) ([]provisioning.Connection, error)
 	Connect(ctx context.Context, providerID uuid.UUID) (provisioning.Connected, error)

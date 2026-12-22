@@ -226,3 +226,40 @@ func created(t *testing.T, do scimtest.Do, path, body string) string {
 	}
 	return res.ID
 }
+
+// readApart is identity's provisioning for an endpoint that reads an
+// account and then writes what it made of it, as interrupted is the groups'.
+type readApart struct {
+	scim.Provisioning
+	meanwhile func()
+}
+
+func (p readApart) User(ctx context.Context, id uuid.UUID) (provisioning.Provisioned, error) {
+	out, err := p.Provisioning.User(ctx, id)
+	p.meanwhile()
+	return out, err
+}
+
+// A PATCH of a person keeps what another PATCH changed meanwhile: a new
+// name does not enable someone the provider just deactivated.
+func TestAPatchOfAPersonUndoesNoOther(t *testing.T) {
+	w := newWorld(t)
+	do := w.do(w.token)
+	bob := created(t, do, "/Users", `{"userName":"bob2@example.org","externalId":"u2","displayName":"Bob","active":true}`)
+	patch := func(do scimtest.Do, path, value string) {
+		status, out := do(http.MethodPatch, "/Users/"+bob, []byte(`{"schemas":["urn:ietf:params:scim:api:messages:2.0:PatchOp"],`+
+			`"Operations":[{"op":"replace","path":"`+path+`","value":`+value+`}]}`))
+		if status != http.StatusOK {
+			t.Errorf("PATCH: %d %s", status, out)
+		}
+	}
+	deactivated := sync.OnceFunc(func() { patch(do, "active", "false") })
+	slow := *w
+	slow.endpoint = httpapi.NewEndpoint(readApart{Provisioning: w.scim, meanwhile: deactivated}, w.groups, base, "", slog.New(slog.DiscardHandler))
+	patch(slow.do(w.token), "displayName", `"Robert"`)
+	deactivated()
+	_, out := do(http.MethodGet, "/Users/"+bob, nil)
+	if !bytes.Contains(out, []byte(`"active":false`)) || !bytes.Contains(out, []byte(`"Robert"`)) {
+		t.Errorf("one PATCH undid the other: %s", out)
+	}
+}

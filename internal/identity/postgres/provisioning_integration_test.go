@@ -143,3 +143,39 @@ func TestAProvidersChangeWaitsOnTheAccountsLock(t *testing.T) {
 		t.Fatalf("the new link: %+v, %v", link, err)
 	}
 }
+
+// Two PATCHes of one person at once: the second waits from its read on
+// until the first wrote, so a new name does not undo a deactivation. The
+// race is forced: the second starts while the first works out its change;
+// were the account read without its lock, AwaitLockWait would fail.
+func TestTwoChangesOfAPersonAtOnceBothHold(t *testing.T) {
+	f, _ := newProvisioningFixture(t)
+	carol, err := f.scim.CreateUser(f.asConn, provisioning.Account{ExternalID: "00u-carol", Email: "carol@example.org", DisplayName: "Carol", Active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	change := func(edit func(*provisioning.Account)) error {
+		_, err := f.scim.ChangeUser(racing(t, f.asConn), carol.User.ID, func(p provisioning.Provisioned) (provisioning.Account, error) {
+			a := provisioning.Account{ExternalID: p.Managed.ExternalID, Email: p.User.Email, DisplayName: p.User.DisplayName, Active: p.Active()}
+			edit(&a)
+			return a, nil
+		})
+		return err
+	}
+	renamed := make(chan error, 1)
+	err = change(func(a *provisioning.Account) {
+		go func() { renamed <- change(func(a *provisioning.Account) { a.DisplayName = "Caroline" }) }()
+		testdb.AwaitLockWait(t, f.pool, 1)
+		a.Active = false
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-renamed; err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.scim.User(f.asConn, carol.User.ID)
+	if err != nil || got.Active() || got.User.DisplayName != "Caroline" {
+		t.Errorf("after both: %+v, %v; want Caroline, deactivated", got.User, err)
+	}
+}
