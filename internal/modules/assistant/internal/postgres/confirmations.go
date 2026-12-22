@@ -226,6 +226,9 @@ func (h *Hooks) ErasePerson(ctx context.Context, personID uuid.UUID, t time.Time
 		if err := q.DeletePersonHooks(ctx, personID); err != nil {
 			return err
 		}
+		if err := q.DeleteProgressOf(ctx, personID); err != nil {
+			return err
+		}
 		if err := q.DeleteDecidedConfirmationsBy(ctx, personID); err != nil {
 			return err
 		}

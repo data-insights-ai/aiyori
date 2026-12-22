@@ -309,7 +309,8 @@ type Runs interface {
 	StartRun(ctx context.Context, r Run, perHour int) (started bool, err error)
 	// FinishRun records r's state, problem, end and the side that pays, and
 	// adds its usage to the run's: each attempt of a retried job is a paid
-	// call. An empty Payer, KeyScope or Provider keeps the run's.
+	// call. It takes over the usage kept with its progress (Progresses). An
+	// empty Payer, KeyScope or Provider keeps the run's.
 	FinishRun(ctx context.Context, r Run) error
 	// ObserveWindow counts the runs of trigger, an observe trigger, in the
 	// channel after since, and says when the oldest of them started.
@@ -378,16 +379,21 @@ type Limits struct {
 	StaleAnswerAfter time.Duration
 }
 
+// AnswerTime is the longest an answer's job takes: the summaries it may
+// write first, its own rounds, each within RunTimeout, and the writes
+// around them.
+func (l Limits) AnswerTime() time.Duration { return 2*l.RunTimeout + time.Minute }
+
 // DefaultLimits are the limits unless configured otherwise.
 var DefaultLimits = Limits{
 	MaxOutputTokens: 1024, ContextTokens: 64000, ContextMessages: 1000,
 	RunTimeout: 2 * time.Minute, PerPerson: 2, PerPersonPerHour: 30, EvaluationsPerHour: 3, SearchesPerHour: 120,
 	ObserveDecisionsPerHour: 1000, ObserveAnswersPerHour: 60, EventRuleRunsPerHour: 30, FlushEvery: 700 * time.Millisecond,
-	MaxToolCalls: 8, ConfirmFor: 24 * time.Hour, StaleAnswerAfter: 12 * time.Minute,
+	MaxToolCalls: 8, ConfirmFor: 24 * time.Hour, StaleAnswerAfter: 18 * time.Minute,
 }
 
 // OrEstimate is u, or est when the provider reported neither tokens nor a
-// cost for a call that was stopped: a stopped call is never settled at
+// cost for a call that was stopped at its time: such a call is never settled at
 // nothing. A model the provider named is kept.
 func (u Usage) OrEstimate(est Usage) Usage {
 	if u.InputTokens+u.OutputTokens+u.CacheReadTokens+u.CacheWriteTokens > 0 || u.CostUSD > 0 {

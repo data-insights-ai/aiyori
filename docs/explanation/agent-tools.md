@@ -182,7 +182,8 @@ store and the egress guard (ADR 0013) that exist.
 
 Every call passes rules, audit and the tool-call limit. Hook targets:
 `workspace/<path>`, `attachments/<id>`, `run/offline`, `run/internet`,
-`web/<host>`, `web/.<domain>`, `web-search`. Once the answer is held
+`web/<host>`, `web/.<domain>`, `web-search`. An allow rule must name every
+file and host of a call ([Trust rules](../explanation/trust-rules.md)). Once the answer is held
 for its asker, every writing tool refuses.
 
 ### Commands

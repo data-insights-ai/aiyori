@@ -189,7 +189,7 @@ func TestAConfirmationHoldsAWritingCallUntilThePersonAgrees(t *testing.T) {
 		t.Errorf("answer %+v %q", got.Answer, got.Markdown)
 	}
 	turn := a.writer.Calls()[1].Turns[0]
-	if turn.Calls[0].ID != "call-1" || turn.Results[0].IsError || turn.Text != "I will react." {
+	if runs.ProviderCallID(turn.Calls[0].ID) != "call-1" || turn.Results[0].IsError || turn.Text != "I will react." {
 		t.Errorf("resumed turn %+v", turn)
 	}
 	if run, _ := a.runs.Recorded(j.ReplyID); run.State != chat.AnswerDone || run.Usage.InputTokens != 240 {

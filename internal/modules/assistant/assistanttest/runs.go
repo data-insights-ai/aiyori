@@ -21,6 +21,10 @@ import (
 type Runs struct {
 	mu   sync.Mutex
 	runs map[uuid.UUID]runs.Run
+	// progress is what is kept of the runs that are not over (progress.go).
+	progress map[uuid.UUID]runs.Progress
+	// ProgressErr, when set, fails KeepProgress.
+	ProgressErr error
 	// Starts counts StartRun calls.
 	Starts int
 	// StartErr, when set, fails the next StartRun.
@@ -75,6 +79,7 @@ func (r *Runs) WorkflowRunCosts(_ context.Context, ids []uuid.UUID) (map[uuid.UU
 func (r *Runs) FinishRun(_ context.Context, run runs.Run) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.settled(run.ID)
 	before := r.runs[run.ID]
 	old, u := before.Usage, run.Usage
 	// An attempt no key paid keeps the key of one before, and one billing

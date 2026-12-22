@@ -81,8 +81,9 @@ const (
 // that is gone end the job quietly: no person asked. A channel at its
 // decisions of the hour, or at its answers for a message to answer,
 // pauses observing until a run of the hour ages out, which its header
-// shows (paused). ErrBusy says the channel has too many runs going;
-// other errors are the infrastructure's.
+// shows (paused). ErrBusy says the channel has too many runs going, and
+// ErrInterrupted that a stop cut the decision off; other errors are the
+// infrastructure's.
 func (a *Answerer) Observe(ctx context.Context, j chat.ObserveJob) error {
 	release, ok, err := a.spend.Slots.TryAcquire(ctx, j.ChannelID)
 	if err != nil {
@@ -109,6 +110,12 @@ func (a *Answerer) Observe(ctx context.Context, j chat.ObserveJob) error {
 		return err
 	}
 	d, out := a.decide(ctx, run, settings, call)
+	if errors.Is(ctx.Err(), context.Canceled) {
+		// A stop of the work role: the job decides again on another replica.
+		return a.interrupted(context.WithoutCancel(ctx), run, out)
+	}
+	// What was decided is recorded and done, whatever time the job has left.
+	ctx = context.WithoutCancel(ctx)
 	if err := a.decided(ctx, run, d, out); err != nil {
 		return err
 	}

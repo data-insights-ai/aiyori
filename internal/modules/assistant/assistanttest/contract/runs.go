@@ -24,6 +24,7 @@ type Runs interface {
 	commands.CommandRuns
 	sandbox.RunHistory
 	feedback.OpenRuns
+	runs.Progresses
 	module.RunCosts
 	Run(ctx context.Context, id uuid.UUID) (runs.Run, error)
 }
@@ -32,6 +33,7 @@ type Runs interface {
 var runsCases = cases{
 	{"a run starts within its hourly rate, once, and is read back", startedRuns},
 	{"a finished run adds its usage and keeps what the attempt left empty", finishedRuns},
+	{"a run's progress is kept until it is dropped, its usage until the run holds it", keptProgress},
 	{"an observe trigger's runs are counted per channel", observeWindows},
 	{"a workflow's step shares the channel's hour with the event rules", workflowRuns},
 	{"a workflow run's steps' costs are summed by the workflow run", workflowRunCosts},
@@ -314,5 +316,61 @@ func erasedRequesters(t *testing.T, s Stores) {
 	got = must(s.Runs.Requesters(ctx, uuid.UUID{}, 10))(t)
 	if !slices.Equal(got, []uuid.UUID{bob}) {
 		t.Errorf("requesters after the sweep %v", got)
+	}
+}
+
+func keptProgress(t *testing.T, s Stores) {
+	ctx, ada, bot := t.Context(), uuid.NewV7(), uuid.NewV7()
+	r := start(t, s, run(ada, bot, runs.TriggerMention, 1))
+	if _, err := s.Runs.Progress(ctx, r.ID); !errors.Is(err, assistant.ErrNotFound) {
+		t.Errorf("nothing kept: %v", err)
+	}
+	first := runs.Turn{
+		Text: "Let me see.", Calls: []runs.ToolCall{{ID: "1", Name: "react", Input: map[string]any{"emoji": "👍"}}},
+		Results: []runs.ToolResult{{CallID: "1", Content: "done"}}, JudgeStreak: 2,
+	}
+	began := runs.Turn{Calls: []runs.ToolCall{{ID: "2", Name: "react"}}}
+	p := runs.Progress{
+		RunID: r.ID, RequestedBy: ada, Turns: []runs.Turn{first}, Text: "Let me see.",
+		Usage: runs.Usage{Model: "m", CostUSD: 0.5, Tools: []string{"react"}}, At: at(2),
+	}
+	if err := s.Runs.KeepProgress(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	p.Confirmation, p.Turns, p.Began, p.At = uuid.NewV7(), []runs.Turn{first, began}, true, at(3)
+	if err := s.Runs.KeepProgress(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	got := must(s.Runs.Progress(ctx, r.ID))(t)
+	if got.Confirmation != p.Confirmation || got.RequestedBy != ada || !got.Began || !got.Unanswered() || got.Text != p.Text || !got.At.Equal(p.At) ||
+		got.Usage.CostUSD != 0.5 || !slices.Equal(got.Usage.Tools, p.Usage.Tools) || len(got.Turns) != 2 ||
+		got.Turns[0].JudgeStreak != 2 || got.Turns[0].Results[0].Content != "done" || got.Turns[1].Calls[0].Name != "react" {
+		t.Errorf("kept %+v", got)
+	}
+	r.State, r.Usage = chat.AnswerFailed, p.Usage
+	if err := s.Runs.FinishRun(ctx, r); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(s.Runs.Progress(ctx, r.ID))(t); got.Usage.CostUSD != 0 || len(got.Turns) != 2 {
+		t.Errorf("after the run holds its usage %+v", got)
+	}
+	if err := s.Runs.PruneProgress(ctx, at(3)); err != nil {
+		t.Fatal(err)
+	}
+	must(s.Runs.Progress(ctx, r.ID))(t)
+	if err := s.Runs.PruneProgress(ctx, at(4)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Runs.Progress(ctx, r.ID); !errors.Is(err, assistant.ErrNotFound) {
+		t.Errorf("pruned: %v", err)
+	}
+	if err := s.Runs.KeepProgress(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Runs.DropProgress(ctx, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Runs.Progress(ctx, r.ID); !errors.Is(err, assistant.ErrNotFound) {
+		t.Errorf("dropped: %v", err)
 	}
 }

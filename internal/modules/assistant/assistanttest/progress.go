@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package assistanttest
+
+import (
+	"context"
+	"encoding/json/v2"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+)
+
+// KeepProgress implements runs.Progresses; it keeps what the database
+// would read back and refuses what it would.
+func (r *Runs) KeepProgress(_ context.Context, p runs.Progress) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if err := r.ProgressErr; err != nil {
+		return err
+	}
+	if err := takes(runs.Confirmation{Turns: p.Turns, Answer: p.Text}); err != nil {
+		return err
+	}
+	raw, err := json.Marshal(p.Turns)
+	if err != nil {
+		return err
+	}
+	p.Turns = nil
+	if err := json.Unmarshal(raw, &p.Turns); err != nil {
+		return err
+	}
+	if r.progress == nil {
+		r.progress = map[uuid.UUID]runs.Progress{}
+	}
+	r.progress[p.RunID] = p
+	return nil
+}
+
+// Progress implements runs.Progresses.
+func (r *Runs) Progress(_ context.Context, runID uuid.UUID) (runs.Progress, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p, ok := r.progress[runID]
+	if !ok {
+		return runs.Progress{}, assistant.ErrNotFound
+	}
+	return p, nil
+}
+
+// DropProgress implements runs.Progresses.
+func (r *Runs) DropProgress(_ context.Context, runID uuid.UUID) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.progress, runID)
+	return nil
+}
+
+// PruneProgress implements runs.Progresses.
+func (r *Runs) PruneProgress(_ context.Context, before time.Time) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for id, p := range r.progress {
+		if p.At.Before(before) {
+			delete(r.progress, id)
+		}
+	}
+	return nil
+}
+
+// settled takes over the usage kept with run id; r.mu is held.
+func (r *Runs) settled(id uuid.UUID) {
+	if p, ok := r.progress[id]; ok {
+		p.Usage = runs.Usage{}
+		r.progress[id] = p
+	}
+}

@@ -79,8 +79,17 @@ func (e *Evaluator) Timeout() time.Duration {
 
 // Evaluate answers what an evaluation still misses and closes it done.
 // One deleted or closed is left alone; an error is the infrastructure's,
-// and the job tries again.
+// and the job tries again, ErrInterrupted when a stop of the work role
+// cut it off.
 func (e *Evaluator) Evaluate(ctx context.Context, id uuid.UUID) error {
+	err := e.evaluate(ctx, id)
+	if err != nil && errors.Is(ctx.Err(), context.Canceled) {
+		return errors.Join(runs.ErrInterrupted, err)
+	}
+	return err
+}
+
+func (e *Evaluator) evaluate(ctx context.Context, id uuid.UUID) error {
 	ev, err := e.store.Evaluation(ctx, id)
 	if errors.Is(err, assistant.ErrNotFound) {
 		return nil
@@ -180,12 +189,18 @@ func (e *Evaluator) answer(ctx context.Context, ev Evaluation, account identity.
 	}
 	// What the call used is recorded and settled even when the job's time
 	// ran out during it.
+	cutOff := ctx.Err()
 	ctx = context.WithoutCancel(ctx)
 	if err := e.runs.FinishRun(ctx, run); err != nil {
 		return err
 	}
 	if out.usage.CostUSD > 0 {
 		e.billing.Settle(ctx, charge, out.usage.CostUSD)
+	}
+	if cutOff != nil {
+		// The job's end cut the side off, which says nothing of the side:
+		// the job answers the question when it runs again.
+		return cutOff
 	}
 	return e.save(ctx, ev, Answer{Question: q, Side: side, Text: text, State: out.State, Problem: out.Problem}, run.ID)
 }

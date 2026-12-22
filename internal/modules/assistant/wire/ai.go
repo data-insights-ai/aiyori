@@ -110,7 +110,7 @@ func loadAIConfig(env *module.Env, key bool) aiConfig {
 	c.searchWait = env.Duration("AI_SEARCH_WAIT", embeddings.DefaultSearchWait)
 	c.embedBatch = env.PositiveInt("AI_EMBED_BATCH", embeddings.DefaultEmbedBatch)
 	c.stops = runs.NewStops()
-	c.limits.StaleAnswerAfter = env.Duration("AI_STALE_ANSWER_AFTER", answerjobs.StaleAfter(c.limits.RunTimeout+time.Minute))
+	c.limits.StaleAnswerAfter = env.Duration("AI_STALE_ANSWER_AFTER", answerjobs.StaleAfter(c.limits.AnswerTime()))
 	if config.Get("AI_FAKE_DELAY", "") != "" {
 		c.fakeDelay = env.Duration("AI_FAKE_DELAY", 0)
 	}

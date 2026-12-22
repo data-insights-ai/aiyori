@@ -108,6 +108,8 @@ func (a *Answerer) finish(ctx context.Context, run runs.Run, out RunOutcome) err
 	if closeErr != nil {
 		return closeErr
 	}
+	// Its rounds are over, or wait with its confirmation.
+	a.over(ctx, run.ID)
 	// A waiting answer is recorded once it closes; its call is the tool
 	// call's entry.
 	if run.State != chat.AnswerWaiting {

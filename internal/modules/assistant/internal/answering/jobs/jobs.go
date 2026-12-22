@@ -217,7 +217,7 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[answerArgs]) error {
 		return nil
 	case errors.Is(err, runs.ErrBusy), errors.Is(err, runs.ErrNotYet):
 		return river.JobSnooze(w.busyWait)
-	case errors.Is(err, runs.ErrInterrupted):
+	case runs.Interrupted(ctx, err):
 		// Not an attempt that failed: River hands it to the next client
 		// that works the queue, without counting it.
 		return river.JobSnooze(0)

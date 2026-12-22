@@ -46,9 +46,13 @@ func (a *rig) answererOn(chats runs.Conversations) *answering.Answerer {
 // answererWith answers on chats, keeps confirmations in confirmations and
 // calls the model through writer.
 func (a *rig) answererWith(chats runs.Conversations, confirmations runs.Confirmations, writer runs.Writer) *answering.Answerer {
+	record := a.record
+	if record == nil {
+		record = a.runs
+	}
 	return answering.NewAnswerer(answering.AnswererPorts{
 		Turn: answering.TurnPorts{
-			Store: a.store, Runs: a.runs, Accounts: a.identities, Models: a.models, Writer: writer, Chat: chats, People: a.identities,
+			Store: a.store, Runs: record, Accounts: a.identities, Models: a.models, Writer: writer, Chat: chats, People: a.identities,
 			Summaries: a.summaries, Callers: a.identities, Audit: a.audit,
 		},
 		Tools: answering.ToolPorts{
@@ -58,7 +62,7 @@ func (a *rig) answererWith(chats runs.Conversations, confirmations runs.Confirma
 			On: a.on,
 		},
 		Spend: answering.SpendPorts{Billing: a.billing, Slots: a.slots, Spent: a.logged.Spent},
-		Waits: answering.WaitPorts{Confirmations: confirmations, SandboxRuns: a.scripts, Sandbox: a.sandbox, Stops: a.stops, Held: a.previews},
+		Waits: answering.WaitPorts{Confirmations: confirmations, Progress: a.runs, SandboxRuns: a.scripts, Sandbox: a.sandbox, Stops: a.stops, Held: a.previews},
 		Now:   func() time.Time { return a.now },
 	}, a.limits)
 }

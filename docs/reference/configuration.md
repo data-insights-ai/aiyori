@@ -124,7 +124,7 @@ counts in the same Redis keys as a message), `SWITCHED_OFF`, `SWITCHES_REREAD` a
 | `AI_OBSERVE_DECISIONS_PER_CHANNEL_PER_HOUR` | an observer's small-model decisions per channel per hour (default `1000`) |
 | `AI_OBSERVE_ANSWERS_PER_CHANNEL_PER_HOUR` | an observer's answers per channel per hour (default `60`) |
 | `AI_EVENT_RULE_RUNS_PER_CHANNEL_PER_HOUR` | event-rule runs per channel per hour (default `30`) |
-| `AI_STALE_ANSWER_AFTER` | age after which an answer without a live job fails (default `12m`) |
+| `AI_STALE_ANSWER_AFTER` | age after which an answer without a live job fails (default `18m`; three attempts of twice `AI_RUN_TIMEOUT` and two minutes each) |
 | `AI_RUN_TIMEOUT` | longest model call (default `2m`) |
 | `AI_MAX_TOOL_CALLS` | tool calls per answer (default `8`) |
 | `AI_CONFIRMATION_TTL` | wait for a person's confirmation (default `24h`) |

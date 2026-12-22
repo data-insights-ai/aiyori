@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"uuid"
@@ -116,5 +117,78 @@ func TestAFailedRunIsAnError(t *testing.T) {
 	outside := run(t, h, f.assistant, hi("channel:"+uuid.NewV7().String()))
 	if got := kinds(outside); strings.Join(got, " ") != "RUN_STARTED RUN_ERROR" || len(f.posted) != 1 {
 		t.Errorf("outside %v, posted %d", outside, len(f.posted))
+	}
+}
+
+// textsOf puts the messages of a run together as a client does.
+func textsOf(t *testing.T, events []map[string]any) []string {
+	t.Helper()
+	var texts []string
+	open := ""
+	for _, e := range events {
+		id, _ := e["messageId"].(string)
+		switch e["type"] {
+		case "TEXT_MESSAGE_START":
+			if open != "" {
+				t.Errorf("%s starts within %s", id, open)
+			}
+			open = id
+			texts = append(texts, "")
+		case "TEXT_MESSAGE_CONTENT":
+			delta, _ := e["delta"].(string)
+			if id != open || delta == "" {
+				t.Errorf("content %v outside its message %s", e, open)
+			}
+			texts[len(texts)-1] += delta
+		case "TEXT_MESSAGE_END":
+			if id != open {
+				t.Errorf("%s ends within %s", id, open)
+			}
+			open = ""
+		}
+	}
+	if open != "" {
+		t.Errorf("%s never ended", open)
+	}
+	return texts
+}
+
+// An answer whose text changed after it was streamed (a link the reader
+// may not follow is taken out, an interrupted answer began anew) ends
+// with a message of the whole text as it is; one that only lost the
+// space at its end does not.
+func TestAnAnswerRewrittenWhileItStreamedIsRestated(t *testing.T) {
+	for name, tc := range map[string]struct {
+		steps []step
+		want  []string
+	}{
+		"rewritten at the end": {
+			[]step{{state: api.AnswerStateWriting, text: "Per [1], the launch"}, {state: api.AnswerStateDone, text: "Per the plan, the launch is on Friday."}},
+			[]string{"Per [1], the launch", "Per the plan, the launch is on Friday."},
+		},
+		"begun anew": {
+			[]step{{state: api.AnswerStateWriting, text: "The launch is"}, {state: api.AnswerStateWriting, text: "We"},
+				{state: api.AnswerStateWriting, text: "We launch"}, {state: api.AnswerStateDone, text: "We launch on Friday."}},
+			[]string{"The launch is", "We launch on Friday."},
+		},
+		"shortened": {
+			[]step{{state: api.AnswerStateWriting, text: "On Friday. See [1]"}, {state: api.AnswerStateDone, text: "On Friday."}},
+			[]string{"On Friday. See [1]", "On Friday."},
+		},
+		"trimmed": {
+			[]step{{state: api.AnswerStateWriting, text: "On Friday.\n\n"}, {state: api.AnswerStateDone, text: "On Friday."}},
+			[]string{"On Friday.\n\n"},
+		},
+		"another text for a moment": {
+			[]step{{state: api.AnswerStateWriting, text: "Ask <@"}, {state: api.AnswerStateWriting, text: "Ask"},
+				{state: api.AnswerStateDone, text: "Ask <@ada> first."}},
+			[]string{"Ask <@ada> first."},
+		},
+	} {
+		f := newFake(t, tc.steps, nil)
+		events := run(t, endpoints(t, f), f.assistant, hi("any"))
+		if got := textsOf(t, events); !slices.Equal(got, tc.want) || events[len(events)-1]["type"] != "RUN_FINISHED" {
+			t.Errorf("%s: texts %q, events %v", name, got, kinds(events))
+		}
 	}
 }

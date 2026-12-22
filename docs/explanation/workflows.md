@@ -303,8 +303,10 @@ undoes them, from the item itself.
   the writes inside the conversation every answer may make without
   asking (entries, and documents by [Record, documents and polls](../explanation/documents-and-polls.md)); another writing tool runs
   under a trust rule marked "also unattended" (the owner's, or the
-  organization's) and is refused otherwise. What a workflow must write
-  beyond that is a step, which a person wrote and can read.
+  organization's) and is refused otherwise. So does a call that sends
+  out, a connector's reading one included, once the step holds what a
+  trigger or an earlier step delivered: others may have written it.
+  What a workflow must write beyond that is a step, which a person wrote and can read.
 
 ## Billing
 
