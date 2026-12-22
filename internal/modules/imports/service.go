@@ -11,6 +11,7 @@ import (
 	"maps"
 	"slices"
 	"strconv"
+	"sync"
 	"time"
 	"uuid"
 
@@ -73,8 +74,9 @@ func (s *Service) UploadFromHost(ctx context.Context, body io.Reader, size int64
 // reading; the import is analyzing until its teams and bots are known.
 // One import holds an archive at a time (ErrConflict while another does):
 // its run is recorded, uploading, before the archive is stored, so a
-// crash leaves the archive to Delete and the sweep. The audit log records
-// import.created as e's actor.
+// crash leaves the archive to Delete and the sweep, and shows that it goes
+// on while it does (storing). An upload that fails leaves neither. The
+// audit log records import.created as e's actor.
 func (s *Service) upload(ctx context.Context, body io.Reader, length, limit int64, by *uuid.UUID, e audit.Entry) (Run, error) {
 	now := s.p.Now()
 	r := Run{ID: uuid.NewV7(), State: StateUploading, CreatedAt: now, UpdatedAt: now, CreatedBy: by}
@@ -84,13 +86,14 @@ func (s *Service) upload(ctx context.Context, body io.Reader, length, limit int6
 		}
 		return Run{}, err
 	}
-	size, err := mattermost.StoreArchive(ctx, s.p.Blobs, r.ID, body, length, limit)
+	size, err := s.storing(ctx, r.ID, func(ctx context.Context) (int64, error) {
+		return mattermost.StoreArchive(ctx, s.p.Blobs, r.ID, body, length, limit)
+	})
 	if err == nil && size == 0 {
 		err = fmt.Errorf("%w: the body is empty", ErrInvalidInput)
 	}
 	if err != nil {
-		err = errors.Join(err, s.p.Blobs.Delete(context.WithoutCancel(ctx), mattermost.ArchiveKey(r.ID)), s.p.Store.DeleteRun(context.WithoutCancel(ctx), r.ID))
-		if errors.Is(err, ErrTooLarge) {
+		if err = s.abandon(ctx, r.ID, err); errors.Is(err, ErrTooLarge) {
 			return Run{}, fmt.Errorf("%w: at most %d MiB", ErrTooLarge, limit>>20)
 		}
 		return Run{}, err
@@ -103,7 +106,7 @@ func (s *Service) upload(ctx context.Context, body io.Reader, length, limit int6
 		return s.Queue(ctx, tx, r.ID)
 	})
 	if err != nil {
-		return Run{}, err
+		return Run{}, s.abandon(ctx, r.ID, err)
 	}
 	e.Action, e.Target = audit.ImportCreated, "imports/"+r.ID.String()
 	d := map[string]string{"bytes": strconv.FormatInt(size, 10)}
@@ -111,6 +114,50 @@ func (s *Service) upload(ctx context.Context, body io.Reader, length, limit int6
 	e.Details = d
 	s.p.Audit.Record(ctx, e)
 	return r, nil
+}
+
+// errDeleted is an upload whose run an admin deleted meanwhile.
+var errDeleted = fmt.Errorf("%w: the import was deleted while its archive uploaded", ErrConflict)
+
+// abandon removes what a failed upload stored, its archive and its run,
+// and returns why it failed: no run may name an archive that is not whole,
+// and without its run nothing would ever find the archive.
+func (s *Service) abandon(ctx context.Context, runID uuid.UUID, why error) error {
+	ctx = context.WithoutCancel(ctx)
+	gone := s.p.Store.DeleteRun(ctx, runID)
+	if errors.Is(gone, ErrNotFound) {
+		gone, why = nil, errDeleted // which is why it failed, or why it cannot go on
+	}
+	return errors.Join(why, s.p.Blobs.Delete(ctx, mattermost.ArchiveKey(runID)), gone)
+}
+
+// storing runs store while it says every so often that the run uploads,
+// so a long upload is not taken for interrupted (stalled); it stops store
+// once the run is gone.
+func (s *Service) storing(ctx context.Context, runID uuid.UUID, store func(context.Context) (int64, error)) (int64, error) {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	beats := time.NewTicker(s.settings.StalledAfter / 5)
+	defer beats.Stop()
+	ended := make(chan struct{})
+	var beating sync.WaitGroup
+	beating.Go(func() {
+		for {
+			select {
+			case <-ended:
+				return
+			case <-beats.C:
+				// Another error passes: a beat missed is made up by the next.
+				if errors.Is(s.p.Store.Uploading(ctx, runID, s.p.Now()), ErrNotFound) {
+					stop()
+				}
+			}
+		}
+	})
+	size, err := store(ctx)
+	close(ended)
+	beating.Wait()
+	return size, err
 }
 
 // Queue queues the run's next step and tells the admins, in tx.

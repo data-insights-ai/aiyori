@@ -171,6 +171,18 @@ func (s *Store) DeleteRun(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
+// Uploading implements imports.Store.
+func (s *Store) Uploading(_ context.Context, id uuid.UUID, at time.Time) error {
+	defer s.lock()()
+	r, ok := s.data().runs[id]
+	if !ok || r.State != imports.StateUploading {
+		return imports.ErrNotFound
+	}
+	r.UpdatedAt = at
+	s.data().runs[id] = r
+	return nil
+}
+
 // AddProblems implements imports.Store.
 func (s *Store) AddProblems(_ context.Context, runID uuid.UUID, ps []imports.Problem) (int, error) {
 	defer s.lock()()
