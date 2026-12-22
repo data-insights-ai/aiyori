@@ -1676,7 +1676,7 @@
       "managed": "Su nombre lo gestiona {{name}}; cámbielo allí.",
       "managedTitle": "Su nombre y su cargo los gestiona {{name}}; cámbielos allí.",
       "timeZoneVisible": "Mostrar mi hora local",
-      "timeZoneVisibleHint": "Los demás ven en su perfil qué hora es para usted. Si no lo muestra, nadie ve su zona horaria."
+      "timeZoneVisibleHint": "Los demás ven en su perfil qué hora es para usted. Si no lo muestra, su perfil no enseña a los demás ninguna zona horaria; los asistentes y agentes que trabajan para usted la siguen usando."
     },
     "unknownPerson": "Alguien",
     "removedAccount": "Cuenta eliminada",

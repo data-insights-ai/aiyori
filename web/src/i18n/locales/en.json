@@ -1676,7 +1676,7 @@
       "managed": "Your name is managed by {{name}}; change it there.",
       "managedTitle": "Your name and title are managed by {{name}}; change them there.",
       "timeZoneVisible": "Show my local time",
-      "timeZoneVisibleHint": "Others see on your profile what time it is for you. Without it, nobody sees your time zone."
+      "timeZoneVisibleHint": "Others see on your profile what time it is for you. Without it, your profile shows them no time zone; assistants and agents that work for you still use it."
     },
     "unknownPerson": "Someone",
     "removedAccount": "Removed account",

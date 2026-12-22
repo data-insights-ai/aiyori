@@ -1676,7 +1676,7 @@
       "managed": "Ihr Name wird von {{name}} verwaltet; ändern Sie ihn dort.",
       "managedTitle": "Ihr Name und Ihre Funktion werden von {{name}} verwaltet; ändern Sie sie dort.",
       "timeZoneVisible": "Meine Ortszeit zeigen",
-      "timeZoneVisibleHint": "Andere sehen in Ihrem Profil, wie spät es bei Ihnen ist. Ohne diese Angabe sieht niemand Ihre Zeitzone."
+      "timeZoneVisibleHint": "Andere sehen in Ihrem Profil, wie spät es bei Ihnen ist. Ohne diese Angabe zeigt Ihr Profil anderen keine Zeitzone; Assistenten und Agenten, die für Sie arbeiten, verwenden sie weiterhin."
     },
     "unknownPerson": "Jemand",
     "removedAccount": "Entferntes Konto",

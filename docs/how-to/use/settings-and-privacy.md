@@ -26,8 +26,9 @@ a trip, a notice offers to switch:
   for that pair of zones.
 
 Others see on your profile what time it is for you. To keep your time
-zone to yourself, clear **Show my local time**; your own times still
-follow it.
+zone off your profile, clear **Show my local time**. Your own times still
+follow it, and so do the assistants and agents that work for you: they
+are told your time zone.
 
 ## Set a status
 
