@@ -202,8 +202,8 @@ func (a Accounts) Guests(context.Context, []uuid.UUID) ([]uuid.UUID, error) { re
 // Directable implements chat.Accounts: as Addable.
 func (a Accounts) Directable(ctx context.Context, ids []uuid.UUID) error { return a.Addable(ctx, ids) }
 
-// ServiceAccountsOwnedBy implements chat.Accounts: nobody owns one.
-func (a Accounts) ServiceAccountsOwnedBy(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+// ServiceAccountsOf implements chat.Accounts: nobody owns one.
+func (a Accounts) ServiceAccountsOf(context.Context, []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {
 	return nil, nil
 }
 
@@ -239,12 +239,12 @@ func (a PersonalServiceAccounts) ServiceAccountOwner(_ context.Context, id uuid.
 	return a.Owners[id], nil
 }
 
-// ServiceAccountsOwnedBy implements chat.Accounts.
-func (a PersonalServiceAccounts) ServiceAccountsOwnedBy(_ context.Context, ownerID uuid.UUID) ([]uuid.UUID, error) {
-	var out []uuid.UUID
+// ServiceAccountsOf implements chat.Accounts.
+func (a PersonalServiceAccounts) ServiceAccountsOf(_ context.Context, ownerIDs []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {
+	out := map[uuid.UUID][]uuid.UUID{}
 	for id, owner := range a.Owners {
-		if owner == ownerID {
-			out = append(out, id)
+		if slices.Contains(ownerIDs, owner) {
+			out[owner] = append(out[owner], id)
 		}
 	}
 	return out, nil

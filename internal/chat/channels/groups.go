@@ -12,8 +12,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 )
 
-// AtOnce is how many people of a group one transaction adds to a channel
-// or takes out: it holds the channel, and posting there waits for it.
+// AtOnce is how many people of a group one transaction adds to a channel:
+// it holds the channel, and posting there waits for it.
 const AtOnce = 25
 
 // AddGroup adds the members of a group who are not in the channel yet,

@@ -161,13 +161,40 @@ func (s *Store) AddMemberGroup(_ context.Context, channelID, userID, groupID uui
 	return nil
 }
 
-// DropMemberGroup implements grouplinks.Store.
-func (s *Store) DropMemberGroup(_ context.Context, channelID, userID, groupID uuid.UUID) (bool, error) {
+// LeaveGroup implements grouplinks.Store.
+func (s *Store) LeaveGroup(_ context.Context, channelID, groupID uuid.UUID, people []uuid.UUID) (leave, stay []uuid.UUID, err error) {
+	for _, userID := range s.throughs(func(k [3]uuid.UUID) bool { return k[0] == channelID && k[2] == groupID }, 1) {
+		if people != nil && !slices.Contains(people, userID) {
+			continue
+		}
+		others := s.throughs(func(k [3]uuid.UUID) bool { return k[0] == channelID && k[1] == userID && k[2] != groupID }, 2)
+		unlock := s.lock()
+		delete(s.data.through, [3]uuid.UUID{channelID, userID, groupID})
+		owner := s.data.members[[2]uuid.UUID{channelID, userID}].Role == chat.RoleOwner
+		unlock()
+		if owner || len(others) > 0 {
+			stay = append(stay, userID)
+		} else {
+			leave = append(leave, userID)
+		}
+	}
+	return leave, stay, nil
+}
+
+// Unfollowed implements grouplinks.Store.
+func (s *Store) Unfollowed(context.Context) ([]grouplinks.Followed, error) {
 	defer s.lock()()
-	key := [3]uuid.UUID{channelID, userID, groupID}
-	ok := s.data.through[key] && s.member(channelID, userID)
-	delete(s.data.through, key)
-	return ok, nil
+	var out []grouplinks.Followed
+	for k := range s.data.through {
+		f := grouplinks.Followed{ChannelID: k[0], GroupID: k[2]}
+		if _, linked := s.data.links[[2]uuid.UUID{k[0], k[2]}]; !linked && s.member(k[0], k[1]) && !slices.Contains(out, f) {
+			out = append(out, f)
+		}
+	}
+	slices.SortFunc(out, func(a, b grouplinks.Followed) int {
+		return cmp.Or(a.ChannelID.Compare(b.ChannelID), a.GroupID.Compare(b.GroupID))
+	})
+	return out, nil
 }
 
 // MemberGroups implements grouplinks.Store.
@@ -188,11 +215,6 @@ func (s *Store) MemberGroupsOfChannel(_ context.Context, channelID uuid.UUID) (m
 		slices.SortFunc(groups, uuid.UUID.Compare)
 	}
 	return out, nil
-}
-
-// MembersThroughGroup implements grouplinks.Store.
-func (s *Store) MembersThroughGroup(_ context.Context, channelID, groupID uuid.UUID) ([]uuid.UUID, error) {
-	return s.throughs(func(k [3]uuid.UUID) bool { return k[0] == channelID && k[2] == groupID }, 1), nil
 }
 
 // ChannelsThroughGroup implements grouplinks.Store.

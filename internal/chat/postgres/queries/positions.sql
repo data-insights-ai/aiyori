@@ -1,20 +1,21 @@
 -- name: AdvanceChannel :one
--- Takes the conversation's next position (ADR 0032). The head's row stays
+-- Takes the conversation's next positions, one or as many as changes are
+-- told together, and returns the last (ADR 0032). The head's row stays
 -- locked to the commit, so positions are in commit order; news moves what
 -- can be unread, broadcast what mentions the whole channel, meta what
 -- its entry in a list shows. prev_msg_seq is what could be unread before
 -- this change.
 INSERT INTO chat.channel_heads AS h (channel_id, seq, last_msg_seq, last_broadcast_seq, last_meta_seq)
-VALUES (sqlc.arg(channel_id), 1,
-    CASE WHEN sqlc.arg(news)::boolean THEN 1 ELSE 0 END,
-    CASE WHEN sqlc.arg(broadcast)::boolean THEN 1 ELSE 0 END,
-    CASE WHEN sqlc.arg(meta)::boolean THEN 1 ELSE 0 END)
+VALUES (sqlc.arg(channel_id), sqlc.arg(steps)::bigint,
+    CASE WHEN sqlc.arg(news)::boolean THEN sqlc.arg(steps)::bigint ELSE 0 END,
+    CASE WHEN sqlc.arg(broadcast)::boolean THEN sqlc.arg(steps)::bigint ELSE 0 END,
+    CASE WHEN sqlc.arg(meta)::boolean THEN sqlc.arg(steps)::bigint ELSE 0 END)
 ON CONFLICT (channel_id) DO UPDATE SET
-    seq = h.seq + 1,
+    seq = h.seq + sqlc.arg(steps)::bigint,
     prev_msg_seq = CASE WHEN sqlc.arg(news)::boolean THEN h.last_msg_seq ELSE h.prev_msg_seq END,
-    last_msg_seq = CASE WHEN sqlc.arg(news)::boolean THEN h.seq + 1 ELSE h.last_msg_seq END,
-    last_broadcast_seq = CASE WHEN sqlc.arg(broadcast)::boolean THEN h.seq + 1 ELSE h.last_broadcast_seq END,
-    last_meta_seq = CASE WHEN sqlc.arg(meta)::boolean THEN h.seq + 1 ELSE h.last_meta_seq END,
+    last_msg_seq = CASE WHEN sqlc.arg(news)::boolean THEN h.seq + sqlc.arg(steps)::bigint ELSE h.last_msg_seq END,
+    last_broadcast_seq = CASE WHEN sqlc.arg(broadcast)::boolean THEN h.seq + sqlc.arg(steps)::bigint ELSE h.last_broadcast_seq END,
+    last_meta_seq = CASE WHEN sqlc.arg(meta)::boolean THEN h.seq + sqlc.arg(steps)::bigint ELSE h.last_meta_seq END,
     xid = pg_current_xact_id()
 RETURNING h.seq, h.prev_msg_seq, h.last_msg_seq, h.last_broadcast_seq, h.last_meta_seq, h.large, h.large_since;
 

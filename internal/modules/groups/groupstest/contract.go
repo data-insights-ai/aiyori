@@ -376,7 +376,7 @@ func transactions(t *testing.T, s groups.Store, rows Rows) {
 	if err := s.Emit(ctx, g.ID); err == nil {
 		t.Error("an event outside a transaction was taken; it would go out with no change")
 	}
-	if err := s.EmitMember(ctx, g.ID, ada, true); err == nil {
+	if err := s.EmitMembers(ctx, g.ID, true, ada); err == nil {
 		t.Error("a member's event outside a transaction was taken")
 	}
 	boom := errors.New("boom")
@@ -385,7 +385,7 @@ func transactions(t *testing.T, s groups.Store, rows Rows) {
 			func() error { return tx.Insert(ctx, g) },
 			func() error { _, err := tx.AddMember(ctx, g.ID, ada, day); return err },
 			func() error { return tx.Emit(ctx, g.ID) },
-			func() error { return tx.EmitMember(ctx, g.ID, ada, true) },
+			func() error { return tx.EmitMembers(ctx, g.ID, true, ada) },
 		} {
 			if err := step(); err != nil {
 				return err

@@ -365,11 +365,11 @@ func (s *Store) DisableAccountsOwnedBy(_ context.Context, ownerID uuid.UUID, at 
 }
 
 // ServiceAccountsOwnedBy implements identity.Store.
-func (s *Store) ServiceAccountsOwnedBy(_ context.Context, ownerID uuid.UUID) ([]identity.User, error) {
+func (s *Store) ServiceAccountsOwnedBy(_ context.Context, ownerIDs ...uuid.UUID) ([]identity.User, error) {
 	defer s.lock()()
 	var out []identity.User
 	for id, u := range s.data.users {
-		if _, erased := s.data.erased[id]; !erased && u.Kind == identity.KindService && u.OwnerID != nil && *u.OwnerID == ownerID {
+		if _, erased := s.data.erased[id]; !erased && u.Kind == identity.KindService && u.OwnerID != nil && slices.Contains(ownerIDs, *u.OwnerID) {
 			out = append(out, u)
 		}
 	}

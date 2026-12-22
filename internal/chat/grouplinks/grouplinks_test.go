@@ -35,6 +35,11 @@ func newHarness(t *testing.T) *harness {
 	return h
 }
 
+// as is the context of the member id.
+func (h *harness) as(id uuid.UUID) context.Context {
+	return identity.WithPrincipal(h.T.Context(), identity.Principal{UserID: id, Role: identity.RoleMember})
+}
+
 func (h *harness) members(ctx context.Context, channelID uuid.UUID) []uuid.UUID {
 	h.T.Helper()
 	ms, err := h.Service.Members(ctx, channelID)

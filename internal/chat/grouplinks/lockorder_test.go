@@ -82,7 +82,7 @@ func TestALinkBringsInWhomAnUnlinkTookOutMeanwhile(t *testing.T) {
 		}
 		first = false
 		store := tx.(*chattest.Store)
-		if err := store.DeleteMember(t.Context(), channelID, people[0]); err != nil {
+		if err := store.DeleteMembers(t.Context(), channelID, people); err != nil {
 			t.Error(err)
 		}
 		if _, err := store.UnlinkGroup(t.Context(), channelID, group); err != nil {

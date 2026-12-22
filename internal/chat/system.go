@@ -110,7 +110,12 @@ func PostSystem(ctx context.Context, tx interface {
 	InsertMessage(ctx context.Context, m Message) error
 }, channelID, author uuid.UUID, at time.Time, s System,
 ) error {
-	return tx.InsertMessage(ctx, Message{ID: uuid.NewV7(), ChannelID: channelID, AuthorID: author, CreatedAt: at, System: &s})
+	return tx.InsertMessage(ctx, SystemLine(channelID, author, at, s))
+}
+
+// SystemLine is the message PostSystem stores.
+func SystemLine(channelID, author uuid.UUID, at time.Time, s System) Message {
+	return Message{ID: uuid.NewV7(), ChannelID: channelID, AuthorID: author, CreatedAt: at, System: &s}
 }
 
 // Besides system lines, a message its author did not type shows so: the

@@ -17,6 +17,8 @@ import (
 	kitoutbox "github.com/bds421/rho-kit/infra/outbox/postgres/v2"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/bds421/rho-kit/infra/v2/outbox"
+
+	"github.com/data-insights-ai/aiyori/internal/onetrip"
 )
 
 // The topics the relay routes by.
@@ -88,10 +90,27 @@ func NewWriter(store outbox.Inserter, wake func()) *Writer {
 	return &Writer{inTx: outbox.NewWriter(store, kitoutbox.RequireTx), wake: wake}
 }
 
-// Write writes e in the transaction ctx carries; it fails outside one.
-func (w *Writer) Write(ctx context.Context, e Entry) error {
-	if err := w.inTx.Write(ctx, e.params()); err != nil {
-		return fmt.Errorf("write %s: %w", e.Type, err)
+// Write writes entries, in their order, in the transaction ctx carries; it
+// fails outside one. Many go in one trip to the database: rho-kit's outbox
+// has no insert of many entries (infra/outbox, Inserter), so each is still
+// a statement of its own.
+func (w *Writer) Write(ctx context.Context, entries ...Entry) error {
+	write := func(ctx context.Context) error {
+		for _, e := range entries {
+			if err := w.inTx.Write(ctx, e.params()); err != nil {
+				return fmt.Errorf("write %s: %w", e.Type, err)
+			}
+		}
+		return nil
+	}
+	var err error
+	if len(entries) > 1 {
+		err = onetrip.Do(ctx, write)
+	} else {
+		err = write(ctx)
+	}
+	if err != nil || len(entries) == 0 {
+		return err
 	}
 	pgxbackend.AfterEnd(ctx, func(_ context.Context, committed bool) error {
 		if committed {
@@ -123,12 +142,15 @@ func PublishKey(unordered ...string) func(outbox.Entry) string {
 	}
 }
 
-// Notify writes r on the Notify topic in the transaction ctx carries, as
-// every store's Notify does; it fails outside one.
-func (w *Writer) Notify(ctx context.Context, r Request) error {
-	e, err := Notification(r)
-	if err != nil {
-		return err
+// Notify writes requests on the Notify topic in the transaction ctx
+// carries, as every store's Notify does; it fails outside one.
+func (w *Writer) Notify(ctx context.Context, requests ...Request) error {
+	entries := make([]Entry, len(requests))
+	for i, r := range requests {
+		var err error
+		if entries[i], err = Notification(r); err != nil {
+			return err
+		}
 	}
-	return w.Write(ctx, e)
+	return w.Write(ctx, entries...)
 }

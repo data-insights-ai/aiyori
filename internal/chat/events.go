@@ -261,16 +261,14 @@ func (e *Events) flush(ctx context.Context) error {
 	if e.counted {
 		e.events = append(e.events, Event{Type: StatisticsChanged, Topic: identity.AdminsTopic})
 	}
-	for _, ev := range e.inLockOrder() {
+	out := e.inLockOrder()
+	for i, ev := range out {
 		if ev.Positioned() && ev.MessageID != (uuid.UUID{}) && e.broadcast[ev.ChannelID] {
-			ev.Broadcast = true
+			out[i].Broadcast = true
 			delete(e.broadcast, ev.ChannelID)
 		}
-		if err := e.tx.Emit(ctx, ev); err != nil {
-			return err
-		}
 	}
-	return nil
+	return e.tx.Emit(ctx, out...)
 }
 
 // inTx runs fn in a transaction and writes the events it adds in the same

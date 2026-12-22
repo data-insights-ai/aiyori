@@ -38,7 +38,7 @@ type Store interface {
 	WithholdReaction(ctx context.Context, messageID uuid.UUID, emoji string, userID uuid.UUID, at time.Time) (bool, error)
 	// Notify writes what notify is asked for into the outbox
 	// (notices.ReactionsChanged).
-	Notify(ctx context.Context, m notify.Message) error
+	Notify(ctx context.Context, messages ...notify.Message) error
 	// ReactionEmoji lists the different emoji on one message.
 	ReactionEmoji(ctx context.Context, messageID uuid.UUID) ([]string, error)
 }

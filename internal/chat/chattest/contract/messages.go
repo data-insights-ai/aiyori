@@ -172,7 +172,7 @@ func threads(t *testing.T, s Store) {
 	if who, err := s.ThreadParticipants(ctx, root.ID); err != nil || !sameSet(who, []uuid.UUID{ada, bob, eve}) {
 		t.Errorf("participants, the deleted reply's author too: %v, %v", who, err)
 	}
-	if err := s.DeleteMember(ctx, c.ID, bob); err != nil {
+	if err := s.DeleteMembers(ctx, c.ID, []uuid.UUID{bob}); err != nil {
 		t.Fatal(err)
 	}
 	if who, err := s.ThreadParticipants(ctx, root.ID); err != nil || !sameSet(who, []uuid.UUID{ada, eve}) {

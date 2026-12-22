@@ -204,8 +204,8 @@ func (s *Service) storeLink(ctx context.Context, a chat.Access, l *Link, manager
 var errNoGroup = fmt.Errorf("%w: groupId: no such group", chat.ErrInvalidInput)
 
 // Unlink removes the link, its channel's owner or an admin; a default
-// link only an admin. Those who came only through the group leave, of a
-// large one most of them just after (unlinkIf).
+// link only an admin. Those who came only through the group have left when it
+// returns.
 func (s *Service) Unlink(ctx context.Context, channelID, groupID uuid.UUID) error {
 	a, err := s.k.AccessTo(ctx, channelID)
 	if err != nil {
