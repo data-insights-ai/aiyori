@@ -289,15 +289,7 @@ func (s *Service) DropQueued(ctx context.Context, queued []Queued) error {
 	if len(queued) == 0 {
 		return nil
 	}
-	ids := make([]uuid.UUID, len(queued))
-	before := queued[0].QueuedAt
-	for i, q := range queued {
-		ids[i] = q.MessageID
-		if q.QueuedAt.Before(before) {
-			before = q.QueuedAt
-		}
-	}
-	return s.store.DropQueued(ctx, ids, before)
+	return s.store.DropQueued(ctx, queued)
 }
 
 // SaveEmbeddings stores vectors the work role made from texts it read

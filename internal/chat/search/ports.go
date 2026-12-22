@@ -32,8 +32,9 @@ type Store interface {
 	// QueuedEmbeddings lists the newest queued messages, at most limit,
 	// but those of the skipped pairs.
 	QueuedEmbeddings(ctx context.Context, skip []Pair, limit int) ([]Queued, error)
-	// DropQueued takes ids off the queue, unless queued again after before.
-	DropQueued(ctx context.Context, ids []uuid.UUID, before time.Time) error
+	// DropQueued takes queued off the queue, each unless it was queued
+	// again after its QueuedAt.
+	DropQueued(ctx context.Context, queued []Queued) error
 	// SaveEmbedding stores e's vector while its model is current (the
 	// organization's, "provider/model") and its version the message's
 	// current text, the message is not deleted and its channel not
