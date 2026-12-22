@@ -8,12 +8,11 @@ import (
 	"log/slog"
 	"regexp"
 	"slices"
-	"strings"
 	"time"
-	"unicode"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -119,16 +118,13 @@ func (s *Service) matches(owner context.Context, trigger map[string]any, m chat.
 	return true, nil
 }
 
-// hasWord reports whether text holds any of words as a whole word,
-// regardless of case.
+// hasWord reports whether text holds any of words, each a word or a
+// phrase ("follow-up", "status update"), regardless of case.
 func hasWord(text string, words []any) bool {
-	fields := strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
-	for _, w := range words {
-		if word, _ := w.(string); word != "" && slices.Contains(fields, strings.ToLower(word)) {
-			return true
-		}
-	}
-	return false
+	return slices.ContainsFunc(words, func(w any) bool {
+		word, _ := w.(string)
+		return search.HasPhrase(text, word)
+	})
 }
 
 // MemberAdded starts the runs of the workflows whose member trigger

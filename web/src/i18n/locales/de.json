@@ -5027,7 +5027,7 @@
       "dayOfMonth": "Statt Wochentagen.",
       "timeZone": "Nötig mit Uhrzeiten, etwa Europe/Vienna.",
       "everyMinutes": "Statt Uhrzeiten; mindestens das kürzeste erlaubte Intervall.",
-      "words": "Ganze Wörter; jedes davon startet ihn.",
+      "words": "Ganze Wörter oder Wortgruppen; jede davon startet ihn.",
       "pattern": "Ein RE2-Muster, das die Nachricht erfüllen muss.",
       "command": "Ohne Schrägstrich, etwa standup.",
       "instruction": "Der einzige Text, der den Agenten anweist.",
