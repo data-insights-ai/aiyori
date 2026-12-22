@@ -56,8 +56,10 @@ func restoreHost(t *testing.T, isNew bool) upgradeHost {
 // audit chain against the head that came with it, and the schedule with
 // the backup's settings, so the host backs up again.
 func TestDeployRestoresABackup(t *testing.T) {
+	t.Parallel()
 	for name, isNew := range map[string]bool{"onto a new host": true, "onto the host": false} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			h := restoreHost(t, isNew)
 			attachments := filepath.Join(t.TempDir(), "attachments")
 			backup := takenOn(t, "v1.0.0")
@@ -105,6 +107,7 @@ func inOrder(t *testing.T, text string, parts ...string) {
 // from; a backup of an older release says nothing of it, so it is asked
 // for. A restored release older than the backup's cannot read it.
 func TestDeployRestoreChoosesTheRelease(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		taken, named string
 		want         string
@@ -117,6 +120,7 @@ func TestDeployRestoreChoosesTheRelease(t *testing.T) {
 		"a crafted one":       {"$(touch x)", "v1.0.0", "names no release"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			h := restoreHost(t, true)
 			args := []string{"restore", takenOn(t, c.taken)}
 			if c.named != "" {
@@ -138,6 +142,7 @@ func TestDeployRestoreChoosesTheRelease(t *testing.T) {
 // A backup that is damaged or does not decrypt is refused while the host
 // still runs.
 func TestDeployRestoreChecksTheBackupFirst(t *testing.T) {
+	t.Parallel()
 	for name, damage := range map[string]func(backup string) []string{
 		"checksums":   func(string) []string { return []string{"SUMS_FAIL=1"} },
 		"attachments": func(b string) []string { writeFile(t, filepath.Join(b, "attachments.tar.gz.age"), "x"); return nil },
@@ -146,6 +151,7 @@ func TestDeployRestoreChecksTheBackupFirst(t *testing.T) {
 		"identity":    func(string) []string { return []string{"BACKUP_IDENTITY="} },
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			h := restoreHost(t, false)
 			backup := takenOn(t, "v1.0.0")
 			out, err := h.deploy(t, damage(backup), "restore", backup, "v1.0.0")
@@ -165,6 +171,7 @@ func TestDeployRestoreChecksTheBackupFirst(t *testing.T) {
 // schedule's own settings are taken, as plain words, and none the host
 // sets itself.
 func TestDeployRestoreTakesOnlyTheSchedulesSettings(t *testing.T) {
+	t.Parallel()
 	h := restoreHost(t, true)
 	backup := takenOn(t, "v1.0.0")
 	writeFile(t, filepath.Join(h.compose, ".env"), "PUBLIC_HOST=chat.example.org\nBACKUP_KEEP_DAYS=5\n")
@@ -181,6 +188,7 @@ func TestDeployRestoreTakesOnlyTheSchedulesSettings(t *testing.T) {
 // A restore stopped halfway runs again from its start; a chain that does
 // not verify fails the command, with the host running and scheduled.
 func TestDeployRestoreRunsAgainAndNamesABrokenChain(t *testing.T) {
+	t.Parallel()
 	h := restoreHost(t, true)
 	backup := takenOn(t, "v1.0.0")
 	out, err := h.deploy(t, []string{signalAt(t, "KILL", "NEW up -d --wait")}, "restore", backup)
@@ -200,6 +208,7 @@ func TestDeployRestoreRunsAgainAndNamesABrokenChain(t *testing.T) {
 // says otherwise; an older one has none, so its chain is verified from its
 // start, and both say so.
 func TestDeployRestoreHoldsABackupToItsHead(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		release, head string
 		word          string
@@ -212,6 +221,7 @@ func TestDeployRestoreHoldsABackupToItsHead(t *testing.T) {
 		"of an unnamed release":         {"", "", "", true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			h := restoreHost(t, true)
 			backup := takenOn(t, c.release)
 			head := filepath.Join(backup, "audit-head")

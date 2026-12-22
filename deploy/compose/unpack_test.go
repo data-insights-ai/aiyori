@@ -16,6 +16,7 @@ import (
 // regular files and directories under deploy/, none in a host's .state
 // or .env. Each archive also holds deploy/NEW, which must not appear.
 func TestDeployUnpacksOnlyADeployTree(t *testing.T) {
+	t.Parallel()
 	file := func(name string) tar.Header { return tar.Header{Name: name, Typeflag: tar.TypeReg, Mode: 0o600} }
 	for name, member := range map[string]tar.Header{
 		"a member outside deploy/": file("etc/cron.d/x"),
@@ -31,6 +32,7 @@ func TestDeployUnpacksOnlyADeployTree(t *testing.T) {
 		"a hardlink":               {Name: "deploy/compose/hard", Typeflag: tar.TypeLink, Linkname: "deploy/NEW", Mode: 0o600},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			root, host := newHost(t, "OLD")
 			env := "PUBLIC_HOST=chat.example.org\n" + imagesEnv("new")
 			writeFile(t, filepath.Join(host, ".env"), env)
@@ -87,6 +89,7 @@ func writeArchive(t *testing.T, path string, members ...tar.Header) {
 // the group's write bit is best effort, its failure named, and the
 // rollback completes.
 func TestDeployUnpacksPastAnUnreadableDirectory(t *testing.T) {
+	t.Parallel()
 	if os.Geteuid() == 0 {
 		t.Skip("root reads every directory")
 	}

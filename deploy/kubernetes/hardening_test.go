@@ -28,9 +28,11 @@ var (
 // privilege escalation, seccomp RuntimeDefault, an image by digest, and
 // bounded resources (hardening_test.go of deploy/compose).
 func TestEveryWorkloadIsHardened(t *testing.T) {
+	t.Parallel()
 	for _, b := range builds {
 		for _, w := range workloads(t, b) {
 			t.Run(b+"/"+w.name, func(t *testing.T) {
+				t.Parallel()
 				checkPod(t, w.name, w.pod)
 				for _, c := range slices.Concat(w.pod.Containers, w.pod.InitContainers) {
 					checkContainer(t, b, c)
@@ -119,6 +121,7 @@ func checkContainer(t *testing.T, build string, c container) {
 // Every workload's DATABASE_URL verifies PostgreSQL against the internal
 // CA and logs in by certificate, the rule Compose keeps.
 func TestDatabaseIsReachedOverVerifiedTLS(t *testing.T) {
+	t.Parallel()
 	eachWorkload(t, func(name string, w workload) {
 		for _, c := range w.pod.Containers {
 			for _, problem := range composefile.DatabaseURLProblems(env(c)) {
@@ -133,6 +136,7 @@ func TestDatabaseIsReachedOverVerifiedTLS(t *testing.T) {
 // certificate's key is a file of its certificate Secret (/run/certs,
 // /run/db-certs).
 func TestKeysComeOnlyFromSecretFiles(t *testing.T) {
+	t.Parallel()
 	secret := regexp.MustCompile(`(_KEY|_KEK|_KEYS_OLDER|_KEKS_OLDER|PASSWORD|_SECRET)$`)
 	eachWorkload(t, func(name string, w workload) {
 		mounted := secretPaths(w.pod)
@@ -183,6 +187,7 @@ func secretPaths(p podSpec) []string {
 // Several replicas of the api, the work role and web, each with a
 // disruption budget, so a drained node never takes all of one.
 func TestServingWorkloadsHaveReplicasAndABudget(t *testing.T) {
+	t.Parallel()
 	objects := render(t, "base")
 	budgets := map[string]bool{}
 	for _, b := range ofKind(objects, "PodDisruptionBudget") {
@@ -203,6 +208,7 @@ func TestServingWorkloadsHaveReplicasAndABudget(t *testing.T) {
 // oldest with MutatingAdmissionPolicy GA), so a kind release cannot drop it
 // below.
 func TestKindNodeIsPinned(t *testing.T) {
+	t.Parallel()
 	config, err := os.ReadFile("overlays/dev/kind-config.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -263,6 +269,7 @@ var pgDumpToAge = regexp.MustCompile(`(?s)set -o pipefail.*pg_dump "\$DATABASE_U
 // dump deploy.sh decrypts on the operator's machine from its standard
 // input, never a file of the volume.
 func TestNoDumpIsPlaintext(t *testing.T) {
+	t.Parallel()
 	dumps := 0
 	for _, b := range builds {
 		for _, w := range workloads(t, b) {

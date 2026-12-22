@@ -24,6 +24,7 @@ func loadDemo(t *testing.T) composefile.File {
 // Demo mode is off unless demo.yaml is added: compose.yaml names no
 // demo setting.
 func TestTheStackRunsNoDemo(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile("compose.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -37,6 +38,7 @@ func TestTheStackRunsNoDemo(t *testing.T) {
 // web the internal network demo, and its own service is hardened, sits on
 // db and demo alone and writes only the attachments.
 func TestTheDemoOverlayOnlyAdds(t *testing.T) {
+	t.Parallel()
 	f := loadDemo(t)
 	want := map[string][]string{
 		"api":  {"AI_PROVIDER", "DEMO_LANGUAGE", "DEMO_MAX_VISITORS", "DEMO_MODE", "DEMO_VISITS_PER_ADDRESS", "DEMO_VISIT_LENGTH"},
@@ -63,6 +65,7 @@ func TestTheDemoOverlayOnlyAdds(t *testing.T) {
 }
 
 func TestTheDemoServiceIsHardened(t *testing.T) {
+	t.Parallel()
 	s := loadDemo(t).Services["demo"]
 	checkHardened(t, "demo", s)
 	if got := networkNames(t, s.Networks); !slices.Equal(got, []string{"db", "demo"}) {

@@ -63,6 +63,7 @@ var hostImages = strings.Join([]string{
 // keeps every image a backup left names. Nothing else in BACKUP_ROOT,
 // and no other software's image, goes.
 func TestDeployKeepsOneWayBack(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		u          upgrade
 		olderStay  bool
@@ -75,6 +76,7 @@ func TestDeployKeepsOneWayBack(t *testing.T) {
 				"ghcr.io/o/aiyori@" + sha("1"), "ghcr.io/o/aiyori@" + sha("2")}},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			c.u.backups = physical(t, t.TempDir())
 			c.u.images = hostImages
 			rmLog := filepath.Join(t.TempDir(), "rm.log")
@@ -104,6 +106,7 @@ func TestDeployKeepsOneWayBack(t *testing.T) {
 // A clean-up that fails (here a BACKUP_ROOT the schedule refuses) is
 // named, and the release stands.
 func TestDeployReleaseStandsWhenTheCleanUpFails(t *testing.T) {
+	t.Parallel()
 	root, _, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=\n", wantOK: true,
 		settings: []string{"BACKUP_DIR=" + filepath.Join(t.TempDir(), "backup")}, backups: "/usr/aiyori"}.run(t)
 	if !strings.Contains(out, "v1.0.0 runs, but not everything old could be removed") {
@@ -167,6 +170,7 @@ func sha(c string) string { return "sha256:" + strings.Repeat(c, 64) }
 // go by each of their references. Another software's images, and its
 // reference to an image Aiyori's repository named too, stay.
 func TestDeployPruneKeepsTheRunningAndTheRollbacksImages(t *testing.T) {
+	t.Parallel()
 	images := strings.Join([]string{
 		"sha256:new ghcr.io/o/aiyori <none> " + sha("1"),
 		"sha256:newweb ghcr.io/o/aiyori-web <none> " + sha("1"),
@@ -200,8 +204,10 @@ func TestDeployPruneKeepsTheRunningAndTheRollbacksImages(t *testing.T) {
 // Without the running images on the host, or with a backup that is not
 // complete, the clean-up removes nothing and fails.
 func TestDeployPruneRemovesNothingItCannotPlace(t *testing.T) {
+	t.Parallel()
 	images := "sha256:older ghcr.io/o/aiyori v0.9.0 " + sha("2") + "\n"
 	t.Run("without the running images", func(t *testing.T) {
+		t.Parallel()
 		host, backup, bin := pruneHost(t, images, "")
 		cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "prune", backup)
 		cmd.Env = hostEnv(bin)
@@ -212,6 +218,7 @@ func TestDeployPruneRemovesNothingItCannotPlace(t *testing.T) {
 		absent(t, filepath.Join(bin, "rm.log"))
 	})
 	t.Run("with an incomplete backup", func(t *testing.T) {
+		t.Parallel()
 		host, backup, bin := pruneHost(t, images, "")
 		older := filepath.Join(filepath.Dir(backup), "2026-01-01-before-v0.9.0")
 		writeFile(t, filepath.Join(older, "SHA256SUMS"), "")

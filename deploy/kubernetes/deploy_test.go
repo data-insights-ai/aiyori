@@ -119,6 +119,7 @@ func TestDeployGoesBackClosingAnonymousPolls(t *testing.T) {
 		"the database came from a backup": {deployRun{running: "v0.1.35", previous: previousRelease, failJob: "rekey"}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			calls, out := c.d.run(t)
 			if !strings.Contains(out, "rolled back; the release before runs again") {
 				t.Fatalf("did not go back:\n%s", out)
@@ -152,6 +153,7 @@ func TestDeployToAReleaseBeforeAnonymousPollsClosesThemFirst(t *testing.T) {
 		"to a release that knows them":   {deployRun{running: "v0.5.1", previous: knowing, version: "v0.5.0", wantOK: true}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			calls, _ := c.d.run(t)
 			closed := strings.Contains(calls, "wait --for=condition=complete job/close-anonymous-polls")
 			if closed != c.close {

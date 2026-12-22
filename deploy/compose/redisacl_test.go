@@ -15,6 +15,7 @@ import (
 // refused once and waits; redis-exporter may read INFO and the latest
 // latency and touch no key or channel (secrets.sh).
 func TestRedisUsersReadOnlyTheirInfo(t *testing.T) {
+	t.Parallel()
 	users := redisACL(t)
 	api, work := users["api"], users["work"]
 	if api == nil || work == nil {

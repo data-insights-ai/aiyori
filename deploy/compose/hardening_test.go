@@ -99,6 +99,7 @@ func load(t *testing.T) composefile.File {
 }
 
 func TestEveryServiceIsHardened(t *testing.T) {
+	t.Parallel()
 	for name, s := range load(t).Services {
 		t.Run(name, func(t *testing.T) { checkHardened(t, name, s) })
 	}
@@ -145,6 +146,7 @@ func checkHardened(t *testing.T, name string, s composefile.Service) {
 var outbound = map[string][]string{"public": {"web"}, "egress": {"alertmanager", "api", "collector", "sandbox-proxy", "work"}}
 
 func TestOnlyWebIsReachableFromOutside(t *testing.T) {
+	t.Parallel()
 	f := load(t)
 	for name, s := range f.Services {
 		if len(s.Ports) > 0 && name != "web" {
@@ -159,6 +161,7 @@ func TestOnlyWebIsReachableFromOutside(t *testing.T) {
 }
 
 func TestEveryServiceSitsOnlyOnItsNetworks(t *testing.T) {
+	t.Parallel()
 	f := load(t)
 	for name, s := range f.Services {
 		want, known := wantNetworks[name]
@@ -177,6 +180,7 @@ func TestEveryServiceSitsOnlyOnItsNetworks(t *testing.T) {
 }
 
 func TestOnlyDataVolumesAreWritable(t *testing.T) {
+	t.Parallel()
 	for name, s := range load(t).Services {
 		var writable []string
 		for _, v := range s.Volumes {
@@ -192,6 +196,7 @@ func TestOnlyDataVolumesAreWritable(t *testing.T) {
 }
 
 func TestInternalConnectionsVerifyTheirPeer(t *testing.T) {
+	t.Parallel()
 	for name, s := range load(t).Services {
 		for _, problem := range composefile.DatabaseURLProblems(s.Env(func(string) (string, bool) { return "", false })) {
 			t.Errorf("%s: %v", name, problem)
@@ -226,6 +231,7 @@ func networkNames(t *testing.T, node yaml.Node) []string {
 // is reachable from outside and nothing but the members of egress reach
 // out.
 func TestOutboundNetworksHaveOnlyTheirMembers(t *testing.T) {
+	t.Parallel()
 	f := load(t)
 	for network, member := range outbound {
 		var members []string
@@ -244,6 +250,7 @@ func TestOutboundNetworksHaveOnlyTheirMembers(t *testing.T) {
 // PostgreSQL admits the superuser only over the socket by peer and every
 // other login only over TLS with a client certificate.
 func TestPostgresAcceptsOnlyPeerAndCertificates(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile("postgres/pg_hba.conf")
 	if err != nil {
 		t.Fatal(err)
@@ -266,6 +273,7 @@ func TestPostgresAcceptsOnlyPeerAndCertificates(t *testing.T) {
 // commands (docs/explanation/security.md), so no snapshot and no
 // append-only file ever keeps it.
 func TestRedisKeepsNothingOnDisk(t *testing.T) {
+	t.Parallel()
 	if settings := redisSettings(t); settings["save"] != `""` || settings["appendonly"] != "no" {
 		t.Errorf("redis.conf: save %s, appendonly %s; want save \"\" and appendonly no", settings["save"], settings["appendonly"])
 	}
@@ -275,6 +283,7 @@ func TestRedisKeepsNothingOnDisk(t *testing.T) {
 // evicts a key: an evicted rate limit or budget would let a client past
 // it (redis.conf).
 func TestRedisStaysBelowItsMemoryLimit(t *testing.T) {
+	t.Parallel()
 	settings := redisSettings(t)
 	maxmemory := size(strings.TrimSuffix(settings["maxmemory"], "b"))
 	if limit := size(load(t).Services["redis"].MemLimit); maxmemory == 0 || maxmemory >= limit*9/10 {
@@ -306,6 +315,7 @@ func redisSettings(t *testing.T) map[string]string {
 // node_modules, and with them no tool licensed only for development use
 // (web/scripts/check-licenses.mjs --dev), reach a shipped artifact.
 func TestWebImageShipsOnlyTheBuild(t *testing.T) {
+	t.Parallel()
 	raw, err := os.ReadFile("../web/Dockerfile")
 	if err != nil {
 		t.Fatal(err)
@@ -335,6 +345,7 @@ func TestWebImageShipsOnlyTheBuild(t *testing.T) {
 // Compose secret it mounts (a TLS key from its certificate volume), never from the environment's text, so none
 // shows in `docker inspect` (docs/explanation/security.md, Secrets).
 func TestKeysComeOnlyFromSecretFiles(t *testing.T) {
+	t.Parallel()
 	secret := regexp.MustCompile(`(_KEY|_KEK|_KEYS_OLDER|_KEKS_OLDER|PASSWORD)$`)
 	for name, s := range load(t).Services {
 		for env, value := range s.Environment {
@@ -404,6 +415,7 @@ var wantSecrets = map[string][]string{
 }
 
 func TestEveryServiceMountsOnlyItsSecrets(t *testing.T) {
+	t.Parallel()
 	for name, s := range load(t).Services {
 		got := slices.Sorted(slices.Values(s.Secrets))
 		if !slices.Equal(got, wantSecrets[name]) {
@@ -416,6 +428,7 @@ func TestEveryServiceMountsOnlyItsSecrets(t *testing.T) {
 // only the rights its code uses (internal/app/migrations/rights*.txt and
 // each module's Schema.Rights).
 func TestEveryWorkloadHasALoginOfItsOwn(t *testing.T) {
+	t.Parallel()
 	data, err := os.ReadFile("postgres/pg_ident.conf")
 	if err != nil {
 		t.Fatal(err)
@@ -438,6 +451,7 @@ func TestEveryWorkloadHasALoginOfItsOwn(t *testing.T) {
 
 // Only audit-prune connects as the login that may delete audit entries.
 func TestOnlyAuditPruneUsesTheDeletingLogin(t *testing.T) {
+	t.Parallel()
 	for name, s := range load(t).Services {
 		dsn, _ := s.Environment["DATABASE_URL"].(string)
 		if strings.Contains(dsn, "user=aiyori_audit_retention") != (name == "audit-prune") {
@@ -459,6 +473,7 @@ var (
 // of its own in ownRange, outside Docker's default pools, so no other
 // project's network takes it and none of ours waits on the pool.
 func TestEveryNetworkHasItsOwnFixedSubnet(t *testing.T) {
+	t.Parallel()
 	var seen []netip.Prefix
 	for _, f := range []composefile.File{load(t), loadDemo(t)} {
 		for name, n := range f.Networks {
@@ -488,6 +503,7 @@ func TestEveryNetworkHasItsOwnFixedSubnet(t *testing.T) {
 // it as that CA, a certificate and key or an ACME e-mail address, which
 // validates only by TLS-ALPN-01 (OPERATIONS.md).
 func TestWebAlwaysServesTLS(t *testing.T) {
+	t.Parallel()
 	web := load(t).Services["web"]
 	for _, value := range []string{"", "\x00unset"} {
 		got := web.Env(func(name string) (string, bool) {
@@ -549,6 +565,7 @@ func checkTLSKinds(t *testing.T) {
 // so no frame of another origin may listen; never the camera or the
 // location.
 func TestThePageMayUseTheMicrophoneOnly(t *testing.T) {
+	t.Parallel()
 	caddy, err := os.ReadFile("../web/Caddyfile")
 	if err != nil {
 		t.Fatal(err)
@@ -565,6 +582,7 @@ func TestThePageMayUseTheMicrophoneOnly(t *testing.T) {
 // longer than a real browser needs. The body has no read deadline here:
 // uploads and imports stream, and the api's transfer deadlines bound them.
 func TestWebDropsSlowClients(t *testing.T) {
+	t.Parallel()
 	caddy, err := os.ReadFile("../web/Caddyfile")
 	if err != nil {
 		t.Fatal(err)
@@ -586,6 +604,7 @@ func TestWebDropsSlowClients(t *testing.T) {
 // command on the api's login lifts the api's minute on its own
 // connections (internal/app, TestCommandsOutlastTheAPIsStatementTimeout).
 func TestLoginsEndRunawayStatements(t *testing.T) {
+	t.Parallel()
 	init, err := os.ReadFile("postgres/init.sql")
 	if err != nil {
 		t.Fatal(err)
@@ -612,6 +631,7 @@ func TestLoginsEndRunawayStatements(t *testing.T) {
 // no longer holds and a failed rekey stops the start
 // (deploy/OPERATIONS.md, Key-encryption keys).
 func TestRekeyRunsBetweenTheMigrationsAndTheRoles(t *testing.T) {
+	t.Parallel()
 	services := load(t).Services
 	for name, after := range map[string]string{"rekey": "migrate", "api": "rekey", "work": "rekey"} {
 		if got := services[name].DependsOn[after].Condition; got != "service_completed_successfully" {
@@ -625,6 +645,7 @@ func TestRekeyRunsBetweenTheMigrationsAndTheRoles(t *testing.T) {
 // internal network redis-metrics, and the exporter listens only there, at
 // an alias that network alone knows, not on cache (ADR 0004).
 func TestOnlyPrometheusReachesRedisExporter(t *testing.T) {
+	t.Parallel()
 	f := load(t)
 	var members []string
 	for name, s := range f.Services {
@@ -668,6 +689,7 @@ func TestOnlyPrometheusReachesRedisExporter(t *testing.T) {
 // Only the api seals the audit chain: the work role, the most exposed
 // process, hands its entries to it and is given no audit key (ADR 0011).
 func TestTheWorkRoleHoldsNoAuditChainKey(t *testing.T) {
+	t.Parallel()
 	for _, env := range []string{"AUDIT_CHAIN_KEY_FILE", "AUDIT_CHAIN_KEYS_OLDER_FILE", "AUDIT_CURSOR_KEY_FILE"} {
 		if got, ok := load(t).Services["work"].Environment[env]; ok {
 			t.Errorf("work: %s is %v; the work role hands its audit entries to the api", env, got)

@@ -41,6 +41,7 @@ var dockerProxyRules = map[string]string{
 }
 
 func TestTheAdmissionPolicyEnforcesDockerProxysRules(t *testing.T) {
+	t.Parallel()
 	objects := render(t, "sandbox")
 	var expressions []string
 	for _, p := range ofKind(objects, "ValidatingAdmissionPolicy") {
@@ -75,6 +76,7 @@ func TestTheAdmissionPolicyEnforcesDockerProxysRules(t *testing.T) {
 // policies, has docker-proxy's capacity, and the production overlay runs
 // sandboxes on a RuntimeClass.
 func TestSandboxNamespacesAreBoundedAndRestricted(t *testing.T) {
+	t.Parallel()
 	objects := render(t, "sandbox")
 	for _, n := range ofKind(objects, "Namespace") {
 		if n.Metadata.Labels["pod-security.kubernetes.io/enforce"] != "restricted" {
@@ -106,6 +108,7 @@ func TestSandboxNamespacesAreBoundedAndRestricted(t *testing.T) {
 // BatchSandboxes, none on Secrets, exec, attach or port forwards, no
 // wildcard, and bound to exactly the accounts named.
 func TestSandboxRolesAreNamespacedAndMinimal(t *testing.T) {
+	t.Parallel()
 	for _, b := range sandboxBuilds {
 		objects := render(t, b)
 		if cluster := ofKind(objects, "ClusterRole", "ClusterRoleBinding"); len(cluster) > 0 {
@@ -165,6 +168,7 @@ func checkRole(t *testing.T, r object, app string) {
 // A sandbox is reached by its servers on execd's port alone and reaches
 // nothing, or the proxy alone; the controller reaches the API server.
 func TestSandboxNetworksMatchComposes(t *testing.T) {
+	t.Parallel()
 	policies := ofKind(render(t, "sandbox"), "NetworkPolicy")
 	for _, ns := range append(sandboxNamespaceList, "aiyori-sandbox-system") {
 		mine := inNamespace(policies, ns)
@@ -204,6 +208,7 @@ func checkSandboxEgress(t *testing.T, ns string, p object, r rule) {
 // The controller runs as hardened as every other workload, with its own
 // account's token.
 func TestTheControllerIsHardened(t *testing.T) {
+	t.Parallel()
 	for _, b := range sandboxBuilds {
 		for _, w := range workloads(t, b) {
 			checkPod(t, w.name, w.pod)
@@ -257,6 +262,7 @@ func composeEnv(t *testing.T, service, name string) string {
 // 0034): every such namespace holds sandbox-policy, and both sandbox
 // namespaces of a build carry the label.
 func TestEverySandboxNamespaceHoldsItsPolicyValues(t *testing.T) {
+	t.Parallel()
 	for _, b := range sandboxBuilds {
 		objects := render(t, b)
 		values := map[string]bool{}
@@ -286,6 +292,7 @@ func TestEverySandboxNamespaceHoldsItsPolicyValues(t *testing.T) {
 // cluster's floor in the platform's namespace, the RuntimeClass and the
 // capacity of runs.MaxResources, and production's floor names gVisor.
 func TestTheClustersFloorHoldsEverySandboxNamespace(t *testing.T) {
+	t.Parallel()
 	objects := render(t, "sandbox")
 	var floor bool
 	for _, b := range ofKind(objects, "ValidatingAdmissionPolicyBinding") {
