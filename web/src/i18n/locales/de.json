@@ -2494,7 +2494,8 @@
       "hint": "Außerhalb dieser Zeiten ist Nicht stören an.",
       "days": "Tage",
       "start": "Von",
-      "end": "Bis"
+      "end": "Bis",
+      "perDay": "Ihre Tage haben verschiedene Zeiten: {{hours}}. Eine Änderung hier gilt für alle Tage."
     },
     "weekday": {
       "monday": {

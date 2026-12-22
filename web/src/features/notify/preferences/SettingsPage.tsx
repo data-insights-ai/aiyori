@@ -24,6 +24,7 @@ import {
   useNotificationSettings,
   useUpdateSettings,
 } from '..';
+import { useSpanLines } from './schedule';
 import { ScheduleFields } from './ScheduleFields';
 import { ReactionsSection } from './ReactionsSection';
 import { PushFacts, PushFields } from './PushFields';
@@ -53,8 +54,9 @@ export function SettingsPage() {
           <ChannelOverrides settings={settings.data} me={me} />
         </Stack>
       ) : (
-        <Loading label={t('ui.loading')} />
+        settings.isPending && <Loading label={t('ui.loading')} />
       )}
+      <ErrorText error={settings.data ? null : settings.error} />
     </Stack>
   );
 }
@@ -62,7 +64,7 @@ export function SettingsPage() {
 const levels: Level[] = ['all', 'mentions', 'nothing'];
 
 function SettingsForm({ settings }: { settings: NotificationSettings }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const id = useId();
   const update = useUpdateSettings();
   const [draft, setDraft] = useState<Draft>(() => toDraft(settings));
@@ -70,9 +72,7 @@ function SettingsForm({ settings }: { settings: NotificationSettings }) {
     setDraft((d) => ({ ...d, ...change }));
   };
   const stored = toDraft(settings);
-  const days = new Intl.ListFormat(i18n.language).format(
-    stored.days.map((d) => t(`notify.weekday.${d}`)),
-  );
+  const hours = useSpanLines(stored);
   return (
     <SettingsSection
       title={t('notify.settings.what')}
@@ -83,7 +83,7 @@ function SettingsForm({ settings }: { settings: NotificationSettings }) {
           <Fact label={t('notify.settings.keywords')}>{stored.keywords || '—'}</Fact>
           <Fact label={t('notify.settings.timeZone')}>{settings.timeZone}</Fact>
           <Fact label={t('notify.schedule.title')}>
-            {stored.scheduled ? `${days} · ${stored.start}–${stored.end}` : '—'}
+            {stored.scheduled ? hours.map((line) => <div key={line}>{line}</div>) : '—'}
           </Fact>
         </FactList>
       }

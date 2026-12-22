@@ -3,7 +3,8 @@ import { ChoiceGroup, Stack, Switch, TextField } from '@data-insights-ai/ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { type DraftFields, type Weekday, weekdays } from './draft';
+import { type DraftFields, spansOf, type Weekday, weekdays, withHours } from './draft';
+import { useSpanLines } from './schedule';
 
 /** The notification hours: on which days, from when to when. Outside
  * them do not disturb is on. The times are native time inputs: the design
@@ -11,6 +12,9 @@ import { type DraftFields, type Weekday, weekdays } from './draft';
 export function ScheduleFields({ draft, onChange }: DraftFields) {
   const { t } = useTranslation();
   const id = useId();
+  const lines = useSpanLines(draft);
+  // The first chosen day's; with other hours on other days, a hint says so.
+  const { start, end } = spansOf(draft)[0] ?? draft.hours.monday;
   return (
     <Stack variant="form">
       <Switch
@@ -44,18 +48,21 @@ export function ScheduleFields({ draft, onChange }: DraftFields) {
             id={`${id}-start`}
             type="time"
             label={t('notify.schedule.start')}
-            value={draft.start}
+            value={start}
+            {...(lines.length > 1
+              ? { hint: t('notify.schedule.perDay', { hours: lines.join('; ') }) }
+              : {})}
             onChange={(event) => {
-              onChange({ start: event.target.value });
+              onChange(withHours(draft, { start: event.target.value }));
             }}
           />
           <TextField
             id={`${id}-end`}
             type="time"
             label={t('notify.schedule.end')}
-            value={draft.end}
+            value={end}
             onChange={(event) => {
-              onChange({ end: event.target.value });
+              onChange(withHours(draft, { end: event.target.value }));
             }}
           />
         </>

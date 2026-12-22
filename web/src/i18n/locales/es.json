@@ -2494,7 +2494,8 @@
       "hint": "Fuera de este horario, No molestar está activado.",
       "days": "Días",
       "start": "Desde",
-      "end": "Hasta"
+      "end": "Hasta",
+      "perDay": "Sus días tienen horas distintas: {{hours}}. Un cambio aquí se aplica a todos los días."
     },
     "weekday": {
       "monday": {

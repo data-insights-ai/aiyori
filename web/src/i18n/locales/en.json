@@ -2494,7 +2494,8 @@
       "hint": "Outside these hours do not disturb is on.",
       "days": "Days",
       "start": "From",
-      "end": "Until"
+      "end": "Until",
+      "perDay": "Your days have different hours: {{hours}}. A change here applies to every day."
     },
     "weekday": {
       "monday": {
