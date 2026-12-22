@@ -2241,8 +2241,26 @@
     },
     "envelope": {
       "title": "Mención sin ser miembro",
-      "switch": "Se puede preguntar a este agente donde no es miembro",
-      "hint": "Aiyori envía entonces a su webhook una llamada por cada mención así, con un acceso para leer lo que la conversación permite. Al desactivarlo terminan sus llamadas abiertas.",
+      "legend": "Quién puede preguntarle donde no es miembro",
+      "hint": "Aiyori envía a su webhook una llamada por cada mención así, con un acceso para leer lo que la conversación permite. Nadie o una opción más limitada terminan sus llamadas abiertas.",
+      "askers": {
+        "nobody": "Nadie",
+        "nobodyRule": "Nadie puede preguntarle en una conversación de la que no es miembro.",
+        "owner": "Solo yo",
+        "ownerRule": "Solo usted puede preguntarle, en las conversaciones de las que es miembro.",
+        "members": "Miembros de mis conversaciones",
+        "membersRule": "Cualquier miembro de una conversación de la que usted es miembro puede preguntarle allí.",
+        "everyone": "Todos",
+        "everyoneRule": "Cualquier miembro de una conversación puede preguntarle allí.",
+        "others": {
+          "nobody": "Nadie",
+          "nobodyRule": "Nadie puede preguntarle en una conversación de la que no es miembro.",
+          "owner": "Solo su propietario",
+          "ownerRule": "Solo su propietario puede preguntarle, en las conversaciones de las que este es miembro.",
+          "members": "Miembros de las conversaciones de su propietario",
+          "membersRule": "Cualquier miembro de una conversación de la que su propietario es miembro puede preguntarle allí."
+        }
+      },
       "needsWebhook": "Aceptado. Se le preguntará en cuanto tenga un webhook.",
       "log": "Llamadas a {{name}}"
     },

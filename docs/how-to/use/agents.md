@@ -20,9 +20,8 @@ badge says so.
 Where your admins allow it, you can ask an agent in a conversation it is
 not in, without adding it:
 
-1. Write `@` and the agent's name. The list marks it **outside agent,
-   answers here without joining** or **assistant, answers here without
-   joining**.
+1. Write `@` and the agent's name. The list marks it **agent outside, answers
+   here without joining** or **agent, answers here without joining**.
 2. Send the message.
 
 The agent answers in the thread of your message. It reads only what the
@@ -39,7 +38,7 @@ The list offers no agent that is not a member when:
 - the conversation is end-to-end encrypted;
 - you are a guest;
 - the agent is a person's outside agent and that person is not in the
-  conversation.
+  conversation, or that person lets only themselves ask it.
 
 If the agent cannot answer, its reply says **Unreachable**, for example
 when your admins switched its part of Aiyori off or a chain of agents
@@ -109,19 +108,26 @@ the same list.
 
 ## Let people ask your outside agent
 
-Your own service account becomes an outside agent once it has a webhook
-and you opt in:
+Your own outside agent can be asked where it is no member once it has a
+webhook and you choose who may ask it:
 
-1. **Settings → Agents**, open the account.
+1. **Settings → Agents**, open the agent.
 2. Under **Webhook**, set the URL of your tool
    ([Build an agent](../build-an-agent.md#answer-where-it-is-no-member)).
-3. Under **Mention without membership**, turn on **People may ask this
-   agent where it is no member**. This needs a browser session.
+3. Under **Mention without membership**, choose who may ask it where it
+   is no member. This needs a browser session.
+   - **Nobody**: no one asks it in a conversation it is not in.
+   - **Only me**: only you ask it, in conversations you are a member of.
+   - **Members of my conversations**: anyone in a conversation you are a
+     member of can ask it there.
 
-People can then ask it in conversations you are in, never in one you
-are not in, and it reads only what that conversation allows and you
-read. Turning the switch off, or removing the webhook, ends its open
-calls at once and its badge becomes **App** again for everyone.
+It is never asked in a conversation you are not in, and it reads only
+what that conversation allows and you read. Choosing **Nobody**, or
+removing the webhook, ends its open calls at once, and the mention list
+no longer offers it where it is no member; going from **Members of my
+conversations** to **Only me** ends its open calls too. Over the API it
+is `optInToAgentEnvelope` with `askers` `owner` (the default) or
+`members`, and `optOutOfAgentEnvelope` for **Nobody**.
 
 **Invocations of** the agent lists its calls in conversations you read:
 when, how it was asked, what it read, the host and how it ended. It

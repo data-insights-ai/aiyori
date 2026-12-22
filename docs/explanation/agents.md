@@ -124,7 +124,15 @@ a kind of its own.
     with a grant capped at what both the asker and the owner read. This
     keeps today's boundary that a person's service account is in no
     channel its owner is not: the owner's outside tool never reads a
-    conversation the owner cannot.
+    conversation the owner cannot. Who may ask it there is its owner's
+    choice, made with the opt-in: **only the owner** (`owner`, the
+    first offered) or **any member** of such a conversation
+    (`members`); **nobody** is no opt-in. The choice exists because the
+    agent acts with its owner's tool and, often, the owner's own model
+    account: a member who may ask it spends what the owner pays for.
+    `Admit` refuses any other asker as `askerNotOwner`; the grant's
+    limits stay as they are. An opt-in from before the choice keeps
+    `members`, which is what it allowed.
   - **an organization's external agent** where the conversation's policy
     admits it (Consent, below).
   - **hosted agents**, the organization's and a person's, keep today's
@@ -172,7 +180,9 @@ access stays as it is.
 - **The runtime is chosen when the agent is made and never changes.**
   Whether an external agent can be asked where it is no member is
   derived, `askable` in the contract: it has a webhook and its owner's
-  envelope opt-in. Keys and grants never change it. An MCP-only client
+  envelope opt-in; `askers` beside it says who may ask it (`owner`,
+  `members`, or `everyone` for the organization's), so the mention
+  picker offers it only to them. Keys and grants never change it. An MCP-only client
   (a key or OAuth grant, no webhook) cannot be told of an invocation,
   so it is not askable and is reached as a member, as today.
 - **What a member receives does not change.** An external agent where it
@@ -212,7 +222,8 @@ access stays as it is.
     or edited; the conversation's policy or the workspace's or
     conversation's switch turns off; the agent is disabled or one of its
     keys or grants is revoked; the agent's owner changes, or, for a
-    person's external agent, the owner loses the conversation; the module
+    person's external agent, the owner loses the conversation or narrows
+    who may ask it from members to the owner alone; the module
     `integrations` is switched off.
 - **The envelope** has a schema of its own, `InvocationEnvelope`, sent as
   a new webhook `accountInvoked` of the contract beside
@@ -254,7 +265,7 @@ The web app never shows a hosted-only control for an external agent.
 | Who | Decides |
 |---|---|
 | the operator or an admin | which runtimes exist, observe mode, the internal hosts a webhook may reach, the workspace switch for mention without membership |
-| the agent's owner | creates the agent, its keys, its webhook and the envelope opt-in, from a browser session (ADR 0009) |
+| the agent's owner | creates the agent, its keys, its webhook and the envelope opt-in with who may ask it where it is no member, from a browser session (ADR 0009) |
 | the asker | the mention is the asker's consent to that invocation |
 | the conversation's policy | for an external agent, any grant beyond the asker's own message |
 
@@ -389,7 +400,8 @@ invocations.consents     channel_id, agent_id, member_id, said_at,
 invocations.switches     channel_id, off_by, off_at
 invocations.settings     the workspace switch
 invocations.notices      person_id, agent_id, host, shown_at
-invocations.envelopes    agent_id, version, opted_in_by, opted_in_at
+invocations.envelopes    agent_id, version, askers, opted_in_by,
+                         opted_in_at
 ```
 
 ## Compatibility and the path

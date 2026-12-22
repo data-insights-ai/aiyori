@@ -88,10 +88,9 @@ copied anywhere.
   after the tool (**Name of the new agent**). It posts as itself ("Agent
   of" you), never as you, and it has that agent's memberships, not
   yours. Who may not create an agent that runs outside (the workspace's
-  rule, guests) cannot connect a tool. For an
-  existing account the page says where it runs (an outside agent or an
-  app) and offers **People may ask this agent where it is no member**,
-  the opt-in described [below](#answer-where-it-is-no-member).
+  rule, guests) cannot connect a tool. For an existing agent the page
+  offers the choice of who may ask it where it is no member, the opt-in
+  described [below](#answer-where-it-is-no-member).
 - Lower any permission the tool asked for, area by area, to reading
   only or no access. It never gets admin rights or approves an
   assistant's calls this way; give those with a key from the browser.
@@ -218,12 +217,14 @@ as that person, so its messages are delivered too.
 
 ## Answer where it is no member
 
-Where the workspace allows it, people can mention a service account in a
+Where the workspace allows it, people can mention an outside agent in a
 conversation it is not in ([Agents](use/agents.md)). Its owner opts it in
-from a browser session (the account's **Mention without membership**, or
-`optInToAgentEnvelope` with `version` 1); with a webhook it is then an
-outside agent (`runtime` `external`). A person's agent is asked only where
-its owner is a member.
+from a browser session (the agent's **Mention without membership**, or
+`optInToAgentEnvelope` with `version` 1 and `askers`); with a webhook it is
+then askable (`runtime` `external`, `askable`). A person's agent is asked only
+where its owner is a member: by its owner alone (`owner`, the default) or
+by any member there (`members`). The organization's is asked by everyone
+(`everyone`).
 
 For each such mention Aiyori POSTs an `InvocationEnvelope` to the webhook
 (`accountInvoked`, `type` `invocation`), signed as above. It carries ids,

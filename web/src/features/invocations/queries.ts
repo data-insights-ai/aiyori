@@ -17,6 +17,9 @@ export type InvocationGrant = components['schemas']['InvocationGrant'];
 export type AgentNotice = components['schemas']['AgentNotice'];
 export type Invocation = components['schemas']['ExportedInvocation'];
 export type Agent = components['schemas']['Agent'];
+/** Who may ask an outside agent where it is no member, its opt-in's
+ * choice; `nobody` is no opt-in at all. */
+export type AgentAskers = components['schemas']['AgentAskers'] | 'nobody';
 
 /** The version of the invocation envelope this build opts agents in to;
  * the server refuses any other. */
@@ -203,19 +206,21 @@ export function useAgentEnvelope(agentId: string) {
   });
 }
 
-/** Opts the agent in to the envelope (`optIn`) or out of it. Its runtime
- * changes with it, so the users refetch through `profile`'s events too. */
+/** Opts the agent in to the envelope for `askers`, or changes who they
+ * are, or out of it (`nobody`). Its runtime and who may ask it change with
+ * it, so the users refetch through `profile`'s events too. */
 export function useSetEnvelope(agentId: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (optIn: boolean) => {
+    mutationFn: async (askers: AgentAskers) => {
       const params = { path: { agentId } };
-      const { error, response } = optIn
-        ? await api.PUT('/agents/{agentId}/envelope', {
-            params,
-            body: { version: envelopeVersion },
-          })
-        : await api.DELETE('/agents/{agentId}/envelope', { params });
+      const { error, response } =
+        askers !== 'nobody'
+          ? await api.PUT('/agents/{agentId}/envelope', {
+              params,
+              body: { version: envelopeVersion, askers },
+            })
+          : await api.DELETE('/agents/{agentId}/envelope', { params });
       if (error) fail(error, response);
     },
     onSuccess: () =>

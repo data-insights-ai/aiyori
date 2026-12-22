@@ -152,6 +152,10 @@ func (s *Service) conversation(ctx context.Context, channel, agent uuid.UUID, me
 	if ask.PersonsAgent && slices.Contains(members, d.Owner) {
 		ask.OwnerMember, ask.OwnerReads = true, member
 	}
+	// Who the owner lets ask it; a wake no person asked (AskerID nil) is
+	// never the owner's.
+	ask.Askers = d.Askers
+	ask.AskerOwner = ask.PersonsAgent && ask.AskerID != (uuid.UUID{}) && ask.AskerID == d.Owner
 	return nil
 }
 

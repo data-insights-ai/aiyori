@@ -103,7 +103,7 @@ SELECT * FROM invocations.notices WHERE person_id = sqlc.arg(person) ORDER BY sh
 DELETE FROM invocations.notices WHERE person_id = sqlc.arg(person);
 
 -- name: OptIn :exec
-INSERT INTO invocations.envelopes (agent_id, version, opted_in_by, opted_in_at) VALUES ($1, $2, $3, $4);
+INSERT INTO invocations.envelopes (agent_id, version, askers, opted_in_by, opted_in_at) VALUES ($1, $2, $3, $4, $5);
 
 -- name: EnvelopesOptedInBy :many
 SELECT * FROM invocations.envelopes WHERE opted_in_by = sqlc.arg(person) ORDER BY opted_in_at, agent_id;

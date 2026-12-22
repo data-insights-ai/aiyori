@@ -51,6 +51,7 @@ const (
 	RefusedGuest           = admission.RefusedGuest
 	RefusedAskerNotMember  = admission.RefusedAskerNotMember
 	RefusedOwnerNotMember  = admission.RefusedOwnerNotMember
+	RefusedAskerNotOwner   = admission.RefusedAskerNotOwner
 	RefusedWorkspaceOff    = admission.RefusedWorkspaceOff
 	RefusedConversationOff = admission.RefusedConversationOff
 	RefusedAssistantsOff   = admission.RefusedAssistantsOff

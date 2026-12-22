@@ -124,6 +124,38 @@ func TestThePortAsksAPersonsExternalAgentOnlyWhereItsOwnerIs(t *testing.T) {
 	}
 }
 
+// A person's external agent its owner keeps to themselves is asked by
+// its owner alone: another member's mention is logged refused and asks
+// nothing; an opt-in from before the choice (members) asks it as before.
+func TestThePortAsksAnAgentKeptToItsOwnerOnlyForItsOwner(t *testing.T) {
+	owner := uuid.NewV7()
+	w, in := external(t, owner, true, chat.KindPrivate, owner)
+	port, store := opted(t, w, in, false)
+	e := invocations.Envelope{AgentID: in.AgentID, Version: invocations.EnvelopeVersion, Askers: invocations.AskersOwner, OptedInBy: owner, OptedInAt: time.Now()}
+	if err := store.PutOptIn(t.Context(), e); err != nil {
+		t.Fatal(err)
+	}
+	got, err := port.Invoke(t.Context(), in)
+	logged := store.Invocations()
+	if err != nil || !got.NotAsked || len(logged) != 1 || logged[0].Outcome != invocations.OutcomeRefused || logged[0].Grant.Reach != invocations.ReachIDs {
+		t.Errorf("another member: %+v, %v, logged %+v", got, err, logged)
+	}
+	mine := in
+	mine.AskerID, mine.Members = owner, []uuid.UUID{owner}
+	got, err = port.Invoke(t.Context(), mine)
+	if err != nil || !got.Admitted() || got.Invocation.Grant.Reach != chat.ReachMessage {
+		t.Errorf("its owner: %+v, %v", got, err)
+	}
+	e.Askers = invocations.AskersMembers
+	if err := store.PutOptIn(t.Context(), e); err != nil {
+		t.Fatal(err)
+	}
+	got, err = port.Invoke(t.Context(), in)
+	if err != nil || !got.Admitted() {
+		t.Errorf("members: %+v, %v", got, err)
+	}
+}
+
 // In a direct or group conversation an external agent reads the
 // conversation only once every person there said yes: a member who has
 // not, or whose yes a hold kept after their erasure, leaves the message.
