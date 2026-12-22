@@ -30,7 +30,6 @@ const EnvelopeVersion = runtime.EnvelopeVersion
 // The choices of who may ask an external agent where it is no member
 // (runtime.Askers), and what an opt-in without one keeps.
 const (
-	AskersNobody   = runtime.AskersNobody
 	AskersOwner    = runtime.AskersOwner
 	AskersMembers  = runtime.AskersMembers
 	AskersEveryone = runtime.AskersEveryone

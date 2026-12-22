@@ -25,14 +25,14 @@ type Envelope struct {
 
 // Askers is who may ask an external agent where it is no member, its
 // owner's choice (docs/explanation/agents.md, "Mention without
-// membership"). Nobody is no opt-in at all: the agent is not asked there.
+// membership"). Nobody is no value of it: that is no opt-in at all, and
+// the agent is not asked there.
 type Askers string
 
 // The choices: a person's agent is asked by its owner alone or by every
 // member of a conversation its owner is in; the organization's by
 // everyone (an admin's opt-in).
 const (
-	AskersNobody   Askers = "nobody"
 	AskersOwner    Askers = "owner"
 	AskersMembers  Askers = "members"
 	AskersEveryone Askers = "everyone"

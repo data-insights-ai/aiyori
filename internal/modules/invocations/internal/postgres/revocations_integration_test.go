@@ -10,6 +10,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
 // Each revocation waits for a mention under way that already read the
@@ -18,9 +19,15 @@ import (
 // found no call to close, and the mention's call stayed open.
 func TestARevocationWaitsForAMentionUnderWayAndClosesItsCall(t *testing.T) {
 	for name, c := range map[string]struct {
-		direct bool
-		revoke func(w mentionWorld) error
+		direct, persons bool
+		revoke          func(w mentionWorld) error
 	}{
+		// Ada asks Bob's agent in their direct conversation while Bob keeps
+		// it to himself from now on.
+		"its owner narrows members to the owner": {direct: true, persons: true, revoke: func(w mentionWorld) error {
+			_, err := w.s.OptIn(w.byBob, w.agent, invocations.EnvelopeVersion, invocations.AskersOwner)
+			return err
+		}},
 		"the conversation off": {revoke: func(w mentionWorld) error {
 			_, err := w.s.SwitchConversation(w.ada, w.channel, true)
 			return err
@@ -37,7 +44,7 @@ func TestARevocationWaitsForAMentionUnderWayAndClosesItsCall(t *testing.T) {
 		}},
 	} {
 		t.Run(name, func(t *testing.T) {
-			w := mentioning(t)
+			w := mentioningOf(t, c.persons)
 			conversation := w.channel
 			if c.direct {
 				conversation = w.direct

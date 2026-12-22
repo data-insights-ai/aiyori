@@ -139,7 +139,7 @@ func TestTheChoiceOfAskersFitsTheAgent(t *testing.T) {
 		{person, mine, runtime.AskersOwner, runtime.AskersOwner},
 		{person, mine, runtime.AskersMembers, runtime.AskersMembers},
 		{person, mine, runtime.AskersEveryone, ""},
-		{person, mine, runtime.AskersNobody, ""},
+		{person, mine, "nobody", ""},
 		{person, mine, "anyone", ""},
 		{admin, ours, "", runtime.AskersEveryone},
 		{admin, ours, runtime.AskersEveryone, runtime.AskersEveryone},
