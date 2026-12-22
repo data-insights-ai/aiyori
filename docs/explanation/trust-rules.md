@@ -51,7 +51,9 @@ Each failure asks the person; none refuses.
    not write (`reading.Material.Foreign`: another person's, a service
    account's or webhook's message, a relayed copy, a file someone else
    posted, a summary of a conversation other than the asker's direct one,
-   a record entry someone else asked for or confirmed, a task's channel),
+   a record entry someone else asked for or confirmed, a task's channel,
+   what a trigger or an earlier step delivered to a workflow's step,
+   someone else's answer to a form),
    unless every destination is known and every text of its input (and
    every name its schema does not declare) is a piece of the asker's own
    words as written, on word boundaries (a letter, digit, mark, `_` or a

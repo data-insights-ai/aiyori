@@ -152,9 +152,10 @@ func (m Material) Parts() []runs.Message {
 // (docs/explanation/trust-rules.md): someone else's message, a service account's or a webhook's
 // card, a relayed copy, a file someone else posted, a summary of a
 // conversation that is not their direct one with the assistant, a record
-// entry someone else asked for or confirmed, or a task's channel. A run of
-// such material is tainted from its first call, as after a tool result:
-// what others wrote may steer it. The assistant's own answers, the
+// entry someone else asked for or confirmed, a task's channel, what a
+// workflow's trigger or earlier step delivered to its step, or someone
+// else's answer to a form. A run of such material is tainted from its
+// first call, as after a tool result: what others wrote may steer it. The assistant's own answers, the
 // person's own files and their notes are not foreign; a file's content
 // reaches the model only as a tool result, which taints anyway. It reads
 // m before compaction, so the lines a new summary folds were checked
@@ -176,6 +177,12 @@ func (m Material) Foreign(asker uuid.UUID) []string {
 	}
 	if other(m.frame.Channel) {
 		out = append(out, "taskChannel")
+	}
+	if m.frame.Workflow != nil && len(m.frame.Workflow.Material) > 0 {
+		out = append(out, "trigger")
+	}
+	if m.frame.Answered != nil && m.frame.Answered.ByID != asker.String() {
+		out = append(out, "formAnswer")
 	}
 	return out
 }
