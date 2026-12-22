@@ -242,7 +242,6 @@ func (s *Service) attemptShare(ctx context.Context, d ShareDelivery) (ShareDeliv
 // side through the egress client, public https only, in the version both
 // sides speak; errUnknownToPeer when the other side's is too old for it.
 func (s *Service) sendEvent(ctx context.Context, sh Share, ev shareEvent, deliveryID uuid.UUID) (egress.Response, error) {
-	version := spoken(sh)
 	if !knows(sh, ev.Type) {
 		return egress.Response{}, errUnknownToPeer
 	}
@@ -250,7 +249,12 @@ func (s *Service) sendEvent(ctx context.Context, sh Share, ev shareEvent, delive
 	if err != nil {
 		return egress.Response{}, err
 	}
-	ev.ID, ev.Version = uuid.NewV7(), version
+	return s.sendSigned(ctx, sh, secret, ev, deliveryID)
+}
+
+// sendSigned is sendEvent with the share's secret at hand.
+func (s *Service) sendSigned(ctx context.Context, sh Share, secret string, ev shareEvent, deliveryID uuid.UUID) (egress.Response, error) {
+	ev.ID, ev.Version = uuid.NewV7(), spoken(sh)
 	event, err := json.Marshal(ev)
 	if err != nil {
 		return egress.Response{}, err

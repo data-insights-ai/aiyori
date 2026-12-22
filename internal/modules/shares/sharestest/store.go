@@ -266,7 +266,7 @@ func (s *Store) history(d shares.ShareDelivery) bool {
 	connected := s.d.shares[d.ShareID].ConnectedAt
 	ms := binary.BigEndian.Uint64(append([]byte{0, 0}, d.SubjectID[:6]...))
 	return d.Kind == shares.ShareMessage && d.Status == egress.DeliveryDelivered && connected != nil &&
-		ms < uint64(connected.UnixMilli()) //nolint:gosec // a time after 1970
+		ms < uint64(connected.UnixMilli())
 }
 
 // DeleteShareDeliveriesBefore implements shares.Store.

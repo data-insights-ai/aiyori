@@ -177,7 +177,9 @@ func (s *Service) DeleteShare(ctx context.Context, channelID uuid.UUID) error {
 		return err
 	}
 	if sh.State == ShareActive {
-		s.tellEnded(ctx, sh)
+		if secret, err := s.shareSecret(ctx, sh); err == nil {
+			s.tellEnded(ctx, sh, secret)
+		} // without its secret the share still ends here
 	}
 	if err := s.endShare(ctx, sh); err != nil {
 		return err

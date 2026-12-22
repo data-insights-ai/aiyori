@@ -12,7 +12,9 @@ webhook (ADR 0013).
 
 - A channel is shared with one other instance, connected by a one-time
   invitation code that an admin creates and the other side's admin
-  enters. A direct or end-to-end encrypted conversation is never shared.
+  enters. When only one of them can store the connection, it ends there
+  too and needs a new code. A direct or end-to-end encrypted
+  conversation is never shared.
 - Every event is signed with the share's secret, as webhooks are, and
   taken once.
 - Each side posts the other's messages as the share's service account,

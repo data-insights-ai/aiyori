@@ -253,7 +253,7 @@ func historySent(t *testing.T, s shares.Store) {
 // IDAt is a UUIDv7 of the time t, as a message written then has.
 func IDAt(t time.Time) uuid.UUID {
 	id := uuid.NewV7()
-	ms := binary.BigEndian.AppendUint64(nil, uint64(t.UnixMilli())) //nolint:gosec // a time after 1970
+	ms := binary.BigEndian.AppendUint64(nil, uint64(t.UnixMilli()))
 	copy(id[:6], ms[2:])
 	return id
 }
