@@ -375,10 +375,38 @@ func TestScheduledBackupCopiesAndPrunes(t *testing.T) {
 			t.Errorf("%s went: %v", path, err)
 		}
 	}
-	assertFile(t, filepath.Join(bin, "rsync.log"), "-a --delete "+backups+"/ backup-host:aiyori/\n")
+	assertFile(t, filepath.Join(bin, "rsync.log"), "-a "+backups+"/ backup-host:aiyori/\n--list-only backup-host:aiyori/\n")
 	copied := readFile(t, filepath.Join(host, ".state", "metrics", "backup-copy.prom"))
 	if !strings.Contains(copied, "\naiyori_backup_copy_last_success_timestamp_seconds ") {
 		t.Errorf("backup-copy.prom:\n%s", copied)
+	}
+}
+
+// The copy off the host loses a backup only by its age. What BACKUP_ROOT
+// lacks stays there: after a restore onto a new host the copy holds the
+// only older backups. Nothing else that lies there goes.
+func TestScheduledBackupPrunesTheCopyByAge(t *testing.T) {
+	host, backups, bin, env := walHost(t,
+		listed("d", ".", 0),
+		listed("d", "2026-01-01", 9*day),
+		listed("d", "2026-01-02-before-v0.4.2-101112", 9*day),
+		listed("-", "base-2026-01-04.tar.gz.age", 9*day),
+		listed("-", "base-2026-01-04.wal", 9*day),
+		listed("d", "2026-01-09", 7*day),
+		listed("d", "2026-01-10", 2*day),
+		listed("d", "notes", 90*day),
+		listed("-", "2026-01-01 notes.txt", 90*day),
+	)
+	writeFile(t, filepath.Join(host, ".env"), "BACKUP_ROOT="+backups+"\nBACKUP_COPY_TO=backup-host:aiyori\nBACKUP_KEEP_DAYS=7\n")
+	out, err := schedule(t, host, env, "run", "backup")
+	if err != nil {
+		t.Fatalf("run backup: %v\n%s", err, out)
+	}
+	assertFile(t, filepath.Join(bin, "deleted"), "/2026-01-01\n/2026-01-02-before-v0.4.2-101112\n/base-2026-01-04.tar.gz.age\n/base-2026-01-04.wal\n")
+	log := readFile(t, filepath.Join(bin, "rsync.log"))
+	if !strings.HasPrefix(log, "-a "+backups+"/ backup-host:aiyori\n--list-only backup-host:aiyori/\n") ||
+		!strings.Contains(log, " --delete-missing-args --force ") || strings.Contains(log, "--delete ") {
+		t.Errorf("rsync.log:\n%s", log)
 	}
 }
 

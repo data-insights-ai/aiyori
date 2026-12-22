@@ -10,6 +10,7 @@
 #   deploy/compose/deploy.sh release vX.Y.Z # verify, stop if asked, backup, unpack deploy/, start, smoke test, audit chain
 #   deploy/compose/deploy.sh verify vX.Y.Z <empty dir>  # only the checks; dir/images.checked
 #   deploy/compose/deploy.sh rollback <backup dir>      # the deploy/, images and, after a stop, database a release replaced
+#   deploy/compose/deploy.sh restore <backup dir> [vX.Y.Z] # a backup onto this host, new or broken: secrets, database, attachments, schedule
 #   deploy/compose/deploy.sh prune <backup dir>         # after a release: of the backups before a release only this one, of the images only those still needed
 #   deploy/compose/deploy.sh smoke          # the API and /docs/ through Caddy
 #   deploy/compose/deploy.sh audit          # audit-verify against the head kept last, keeping the new one
@@ -62,7 +63,7 @@
 # `make dev-up` never writes. A schedule that does not install fails
 # nothing: it says so, and BackupTooOld fires (schedule.sh, mark).
 #
-# install, release, rollback, start and audit hold the host's lock
+# install, release, rollback, restore, start and audit hold the host's lock
 # (host_lock, compose.sh), so a scheduled backup waits for them and they
 # for it.
 #
@@ -600,6 +601,147 @@ audit_put_back() {
 	return "$failed"
 }
 
+# restore <backup dir> [vX.Y.Z]: a backup of backup.sh onto this host, one
+# command for a new host and a broken one (deploy/OPERATIONS.md, Backup
+# and restore). A new host has this release's unpacked bundle and its .env;
+# the release that then runs is the one named, verified as release does,
+# else the one the host runs, else the one the backup was taken from. A
+# release older than the backup's cannot read it and is refused, as is one
+# the backup's could not upgrade to. Then the backup's secrets, database
+# (migrated by start) and attachments replace the host's, the audit chain
+# is verified against the head that travelled with them, the release is
+# recorded and the schedule installed with the backup's settings where
+# .env has none. Everything the host held since that backup is lost.
+# Stopped halfway, it runs again from its start.
+restore() {
+	local backup=${1:-} tag=${2:-} from to fresh="" secrets="" chain=0
+	[ -n "$backup" ] && [ -f "$backup/SHA256SUMS" ] && { [ -f "$backup/database.dump.age" ] || [ -f "$backup/database.dump" ]; } &&
+		{ [ -z "$tag" ] || valid_tag "$tag"; } || { echo "usage: deploy.sh restore <backup dir of backup.sh> [vX.Y.Z]" >&2; exit 2; }
+	backup=$(cd "$backup" && pwd)
+	# release.previous: a backup before a release, taken before 0.5.1.
+	from=$(cat "$backup/release" "$backup/release.previous" 2>/dev/null | head -n 1) || true
+	[ -z "$from" ] || valid_tag "$from" || { echo "deploy.sh: $backup names no release but '$from'" >&2; exit 1; }
+	if [ -z "$tag" ] && { [ -z "$(host_images)" ] || [ -z "$(running_release)" ]; }; then
+		tag=$from
+		[ -n "$tag" ] || [ -n "$(host_images)" ] || { echo "deploy.sh: this host runs no release and $backup names none: name the release to run, deploy.sh restore $backup vX.Y.Z" >&2; exit 1; }
+	fi
+	to=${tag:-$(running_release)}
+	if [ -n "$from" ] && [ -n "$to" ] && older "$to" "$from"; then
+		echo "deploy.sh: $to is older than $from, the release of $backup, and cannot read its database; restore it with $from or a later release" >&2
+		exit 1
+	fi
+	# Global, so the trap still sees it when the script exits.
+	download=$(mktemp -d)
+	trap 'rm -rf "$download"' EXIT
+	if [ -n "$tag" ]; then
+		verify "$tag" "$download"
+		bundle_plan "$download/deploy-$tag.tar.gz" "$from" >/dev/null || exit 1
+	fi
+	intact "$backup"
+	attachments_check "$backup"
+	[ -d "$state/secrets" ] && [ -n "$(host_images)" ] || fresh=1
+	if [ -n "$fresh" ]; then
+		# The first certificate is issued only now (trusted).
+		export SMOKE_TLS_WAIT=${SMOKE_TLS_WAIT:-300}
+	else
+		restorable "$backup"
+		compose stop api work
+		secrets=$(compose_mounts "$state"/secrets/*)
+	fi
+	restore_secrets "$backup" "$state"
+	restore_settings "$backup"
+	if [ -n "$tag" ]; then
+		use_images "$download/images.checked"
+		unpack "$download/deploy-$tag.tar.gz"
+	fi
+	"$here/secrets.sh" "$state"
+	[ -n "$fresh" ] || [ "$secrets" = "$(compose_mounts "$state"/secrets/*)" ] || compose down
+	# A new host's PostgreSQL starts only now, on the restored secrets.
+	restorable "$backup"
+	restore_database "$backup"
+	restored_head "$backup"
+	restore_attachments "$backup"
+	"$here/deploy.sh" start
+	"$here/deploy.sh" smoke
+	to=${tag:-$(running_release)}
+	[ -z "$to" ] || printf '%s\n' "$to" >"$state/release"
+	schedule
+	audit_put_back || chain=1
+	echo "restored: $backup${to:+ with $to}. Record it as an incident, and remove the identity file from this host."
+	return "$chain"
+}
+
+# restore_settings <backup dir>: what the schedule needs on a host that
+# lacks it. The settings that travelled with the backup (schedule.env) go
+# into .env where it sets none, by their fixed names and only as plain
+# words; anything else in the file is ignored. The key later backups are
+# encrypted to is the one of the identity the operator supplied, never
+# one the backup names: whoever can write a backup store could put their
+# own there.
+restore_settings() {
+	local name value
+	for name in $schedule_settings; do
+		value=$(sed -n "s/^$name=//p" "$1/schedule.env" 2>/dev/null | head -n 1) || true
+		[[ $value =~ ^[A-Za-z0-9_.@~/][A-Za-z0-9_.@~/:+-]*$ ]] || continue
+		compose_adopt "$name" "$value" "the backup"
+	done
+	[ -r "${BACKUP_IDENTITY:-}" ] && [ ! -s "$state/backup-recipients.txt" ] && [ -z "$(compose_setting BACKUP_RECIPIENTS)" ] || return 0
+	if age-keygen -y "$BACKUP_IDENTITY" >"$state/backup-recipients.txt"; then
+		echo "deploy.sh: this host encrypts its backups to the key of BACKUP_IDENTITY; add any other to $state/backup-recipients.txt"
+	else
+		rm -f "$state/backup-recipients.txt"
+		echo "deploy.sh: write the public key later backups are encrypted to into $state/backup-recipients.txt (deploy/OPERATIONS.md, Backup and restore)" >&2
+	fi
+}
+
+# has_attachments <backup dir>: it holds the volume; the backup of a host
+# with STORAGE=s3 does not.
+has_attachments() { [ -f "$1/attachments.tar.gz.age" ] || [ -f "$1/attachments.tar.gz" ]; }
+
+# attachments_check <backup dir>: the attachments decrypt and read to
+# their end.
+attachments_check() {
+	! has_attachments "$1" || backup_read "$1" attachments.tar.gz | tar -tzf - >/dev/null ||
+		{ echo "deploy.sh: the attachments of $1 do not decrypt or read (BACKUP_IDENTITY)" >&2; return 1; }
+}
+
+# restore_attachments <backup dir>: the backup's files in place of the
+# volume's, owned by the user the roles run as. Root in the container,
+# with only what that takes: a new volume is root's.
+restore_attachments() {
+	local image
+	has_attachments "$1" || { echo "deploy.sh: $1 holds no attachments; a bucket restores from its own versioning"; return 0; }
+	image=$(compose config | compose_image postgres)
+	backup_read "$1" attachments.tar.gz |
+		docker run --rm -i --network none --read-only --cap-drop ALL --cap-add CHOWN --cap-add DAC_OVERRIDE --cap-add FOWNER \
+			--security-opt no-new-privileges --user 0:0 -v aiyori_attachments:/a "$image" \
+			sh -c 'find /a -mindepth 1 -delete && tar -C /a -xzf - && chown -R 65532:65532 /a'
+	echo "deploy.sh: restored the attachments of $1"
+}
+
+# close_anonymous_polls <backup dir>: a release before that knows no
+# anonymous poll (docs/explanation/documents-and-polls.md) shows one as a form and would store each vote
+# with its voter, so this release closes every open one first, with its
+# own image, sealed and audited as at its time. The api and the work role
+# stop first, so no poll is made or voted on after the closing read them;
+# the release before starts them again. A release that knows them names
+# this step in its own deploy.sh, and its polls stay open. A database the
+# rollback restores holds none of this release's. It never stops the
+# rollback, and gives up after 10 minutes, as the Job on Kubernetes does.
+close_anonymous_polls() {
+	local previous compose_timeout name
+	previous=$(tar -xzOf "$1/deploy.previous.tar.gz" deploy/compose/deploy.sh 2>/dev/null || :)
+	case $previous in *close-anonymous-polls*) return ;; esac
+	compose stop api work || :
+	# A container of its own name, which a timeout leaves running: it is
+	# removed then, so it closes nothing after the release before started.
+	compose_timeout=10m name=aiyori-close-anonymous-polls-$$
+	compose run --name "$name" --rm --no-deps -T api close-anonymous-polls || {
+		docker rm -f "$name" >/dev/null 2>&1 || :
+		echo "deploy.sh: the open anonymous polls could not be closed (above); the release before shows them as forms that record each voter, so close them in it (deploy/OPERATIONS.md, Roll back)" >&2
+	}
+}
+
 # prune <backup dir>: once a release passed its smoke test, the host
 # keeps one way back and no more: of the backups before a release only
 # this one, which the release just took (schedule.sh prune), and of
@@ -950,11 +1092,11 @@ waits() {
 # file while it runs, and bash reads a script as it goes.
 main() {
 	case "${1:-}" in
-	install | release | smoke) waits refuse ;;
+	install | release | restore | smoke) waits refuse ;;
 	rollback) waits default ;;
 	esac
 	case "${1:-}" in
-	install | release | rollback | start | audit | prune) host_lock deploy.sh ;;
+	install | release | rollback | restore | start | audit | prune) host_lock deploy.sh ;;
 	esac
 	case "${1:-}" in
 	install) install "${2:-}" ;;
@@ -962,12 +1104,13 @@ main() {
 	release) release "${2:-}" ;;
 	verify) verify "${2:-}" "${3:-}" ;;
 	rollback) rollback "${2:-}" ;;
+	restore) restore "${2:-}" "${3:-}" ;;
 	smoke) smoke ;;
 	prune) prune "${2:?usage: deploy.sh prune <backup dir>}" ;;
 	audit) audit ;;
 	schedule) "$here/schedule.sh" install ;;
 	check-images) check_images "${2:?usage: deploy.sh check-images <images.env>}" ;;
-	*) echo "usage: deploy.sh install vX.Y.Z | start | release vX.Y.Z | verify vX.Y.Z <empty directory> | rollback <backup dir> | prune <backup dir> | smoke | audit | schedule | check-images <images.env>" >&2; exit 2 ;;
+	*) echo "usage: deploy.sh install vX.Y.Z | start | release vX.Y.Z | verify vX.Y.Z <empty directory> | rollback <backup dir> | restore <backup dir> [vX.Y.Z] | prune <backup dir> | smoke | audit | schedule | check-images <images.env>" >&2; exit 2 ;;
 	esac
 }
 main "$@"; exit

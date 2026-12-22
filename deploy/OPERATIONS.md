@@ -891,14 +891,21 @@ installs it again after a change to its settings. It runs, from the
 `deploy/` it was installed from:
 
 - daily, the backup: `backup.sh` into `BACKUP_ROOT/<date>` (default
-  `/var/backups/aiyori`), then `rsync -a --delete` of `BACKUP_ROOT` to
+  `/var/backups/aiyori`), then `rsync -a` of `BACKUP_ROOT` to
   `BACKUP_COPY_TO` when set (an rsync destination such as
-  `backup-host:aiyori/`), then the removal of the backups older than
-  `BACKUP_KEEP_DAYS` (default 14), at `WAL_ARCHIVE_TO` too ("A smaller
+  `backup-host:aiyori/`, a directory for this host's backups alone),
+  then the removal of the backups older than
+  `BACKUP_KEEP_DAYS` (default 14), in `BACKUP_ROOT`, at `BACKUP_COPY_TO`
+  and at `WAL_ARCHIVE_TO` ("A smaller
   RPO"), so erased personal data leaves the backups within that time.
+  The copy loses a backup only by its age, never because `BACKUP_ROOT`
+  lacks it: a host just restored has one backup, the copy all the
+  others. Removing them there needs rsync 3.1 or later on both ends, not
+  openrsync.
   An operator who chooses another period
-  states it in the privacy information. A copy that fails still prunes,
-  fails the run and is recorded (`BackupCopyFailing`). The copy runs as
+  states it in the privacy information. A copy that fails still prunes
+  the rest, fails the run and is recorded (`BackupCopyFailing`), as is
+  a prune of the copy that fails. The copy runs as
   the user the schedule runs as, with that user's SSH key and
   `known_hosts`: root with systemd timers, otherwise the operator;
 - monthly, on the first, `deploy.sh audit` ("Audit log");
@@ -943,7 +950,7 @@ journalctl -t aiyori-backup              # cron: the output (or grep aiyori-back
 `BACKUP_TIME` in `deploy/compose/.env` (`HH:MM`, default `03:15`) sets
 the daily time; then run `deploy/compose/deploy.sh schedule`. A backup
 and a deploy never overlap: `deploy.sh install`, `release`, `rollback`,
-`start` and `audit`, `backup.sh`, and the scheduled backup, audit and
+`restore`, `start` and `audit`, `backup.sh`, and the scheduled backup, audit and
 base backup take the lock `.state/lock` (`flock`), and the later one
 waits up to two hours (`AIYORI_LOCK_WAIT` seconds). The WAL run takes
 none: it only moves finished segments.
@@ -1074,44 +1081,56 @@ again (the disk alert fires). To restore to a point in time, decrypt
 segments into `wal-archive`, decrypted, create `18/docker/recovery.signal`, add
 `restore_command = 'cp /var/lib/postgresql/wal-archive/%f %p'` (and
 `recovery_target_time` for a moment before the last segment) to
-`18/docker/postgresql.auto.conf`, start `postgres`, and continue with the
-attachments and the checks of "Restore" below. The secrets are the
-host's while it still has them; on a new host those of the last daily
-backup before the target time (`restore_secrets`), and when a key was
-rotated between that backup and the target, the next backup's as well:
-its current key in front, the one before among the older keys. A Kubernetes cluster
+`18/docker/postgresql.auto.conf`, and run `deploy/compose/deploy.sh start`,
+`smoke` and `audit`. A Kubernetes cluster
 archives through its database server (below).
 
-**Restore** on a new host or over a broken one. On a new host, unpack
-the bundle of a release at least as new as the backup (`versions.txt`
-names its migrations) and write `deploy/compose/.env` as
+**Restore** on a new host or over a broken one, with one command. A new
+host first gets the unpacked bundle of a release from 0.5.1 on and
+`deploy/compose/.env` as
 [Install Aiyori on a server](../docs/tutorials/install-on-a-server.md)
-does in its steps 1 to 3, then add the release's checked images:
-`dir=$(mktemp -d) && deploy/compose/deploy.sh verify vX.Y.Z "$dir" && cat "$dir/images.checked" >>deploy/compose/.env`.
-Then:
+writes it in its steps 1 to 3, and a copy of the backup. Then:
 
 ```sh
-backup=/var/backups/aiyori/2026-11-27
 export BACKUP_IDENTITY=/path/to/aiyori-backup.key   # removed from the host after the restore
-(cd "$backup" && sha256sum -c SHA256SUMS)
-. deploy/compose/compose.sh
-restore_secrets "$backup" deploy/compose/.state   # the backup's secrets; see below
-deploy/compose/secrets.sh                      # keeps the restored secrets
-$COMPOSE down
-docker volume rm aiyori_postgres aiyori_attachments   # a broken host only: the data is replaced
-$COMPOSE up -d --wait postgres                 # a new data directory with init.sql's logins
-image=$($COMPOSE config | compose_image postgres)
-backup_read "$backup" database.dump | $COMPOSE exec -T postgres pg_restore -U postgres -d aiyori --exit-on-error --single-transaction
-backup_read "$backup" attachments.tar.gz |
-  docker run --rm -i --network none -v aiyori_attachments:/a "$image" \
-    sh -c 'tar -C /a -xzf - && chown -R 65532:65532 /a'   # disk hosts only
-$COMPOSE up -d --wait
-deploy/compose/deploy.sh smoke
-$COMPOSE run --rm --no-deps -T api audit-verify
+deploy/compose/deploy.sh restore /var/backups/aiyori/2026-11-27           # the release the host runs, on a new one the backup's
+deploy/compose/deploy.sh restore /var/backups/aiyori/2026-11-27 vX.Y.Z    # or this one, verified as a release is
 ```
 
-- `restore_secrets` puts the backup's secrets into `.state/secrets/`
-  on a host that has none. On the same host it keeps the host's when
+What the host held since that backup is lost. The command
+
+1. checks the backup before it changes anything: its checksums, and that
+   its database, attachments and secrets decrypt and read to their end. A
+   release older than the one the backup was taken from is refused, since
+   it cannot read the database, and so is one that could not upgrade it
+   (`FROM`). A backup of 0.5.0 or older names no release, except one
+   taken before a release: on a new host name the release that ran, or a
+   later one;
+2. puts the backup's secrets into `.state/secrets/` (below), and the
+   named release's `deploy/` and images in place;
+3. replaces the database and the attachments (on a disk host; an S3 host
+   restores its bucket from its versioning);
+4. starts the stack, which migrates the database to the release, and runs
+   the smoke test;
+5. records the release and installs the schedule, with the backup's
+   `BACKUP_TIME`, `BACKUP_KEEP_DAYS`, `BACKUP_COPY_TO` and
+   `BACKUP_MAX_AGE_HOURS` where `.env` sets none, and later backups
+   encrypted to the key of `BACKUP_IDENTITY` when the host has no
+   recipients: the host backs up again from that day on;
+6. verifies the audit chain against the head that came with the backup,
+   so entries removed from its end still show. A backup of 0.5.0 or older
+   has none; its chain is verified from the start. A chain that does not
+   verify fails the command, with the host running: treat it as an
+   incident.
+
+Stopped halfway, it runs again from its start. When PostgreSQL does not
+start because its data is broken, remove the data
+(`$COMPOSE down && docker volume rm aiyori_postgres`) and run it again. A
+host that archived the WAL turns that on again ("A smaller RPO"), as
+its settings lay in the old data directory. Record the restore as an
+incident.
+
+- The secrets: on a host that has some, it keeps the host's when
   they hold the backup's unchanged (a newer release may have added
   some), and otherwise replaces them with the backup's, which opened
   the restored data even when a key was rotated and its old key deleted
@@ -1123,13 +1142,8 @@ $COMPOSE run --rm --no-deps -T api audit-verify
   without secrets (`BACKUP_UNENCRYPTED=yes`, or taken by 0.3.0 and
   before) leaves the host's, or, on a host without any, needs the copy
   kept apart in `.state/secrets/` (directory 0700).
-- `docker volume rm` of a volume that does not exist fails harmlessly.
-- `backup_read` decrypts with `BACKUP_IDENTITY`; a backup taken with
-  `BACKUP_UNENCRYPTED=yes` is read as it is.
-- An S3 host restores its bucket from its versioning instead.
-- `audit-verify` runs without an anchor, since the entries after the
-  backup are gone. Keep the head it prints as the new anchor and record
-  the restore as an incident.
+- A backup taken with `BACKUP_UNENCRYPTED=yes` is read as it is, without
+  `BACKUP_IDENTITY`.
 
 ## Attachments
 
