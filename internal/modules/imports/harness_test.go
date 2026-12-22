@@ -12,6 +12,7 @@ import (
 	"image/color/palette"
 	"image/gif"
 	"image/png"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -120,6 +121,7 @@ type harness struct {
 	t      *testing.T
 	store  *importstest.Store
 	blobs  *keeping
+	logged bytes.Buffer
 	people *people
 	chats  *chat.Service
 	parts  chattest.Chats
@@ -167,7 +169,7 @@ func newHarness(t *testing.T, settings imports.Settings, emojiCaps ...func(*emoj
 	ports := imports.Ports{
 		Store: h.store, Blobs: h.blobs, People: h.people, Mapping: dying{h.mapping, h},
 		Chats: importing.New(h.chats, chatStore), Audit: h.audit, Own: h.own,
-		Detect: http.DetectContentType, Now: clock,
+		Detect: http.DetectContentType, Now: clock, Log: slog.New(slog.NewTextHandler(&h.logged, nil)),
 	}
 	emojiPorts := emoji.Ports{Store: emojitest.NewStore(), Blobs: h.blobs, Chat: files.New(h.chats, chatStore), Now: clock}
 	for _, set := range emojiCaps {

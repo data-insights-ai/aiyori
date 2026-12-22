@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -70,22 +72,25 @@ func TestALongUploadIsNotInterrupted(t *testing.T) {
 	})
 }
 
+// deleteUpload deletes the import that uploads, which went quiet.
+func (h *harness) deleteUpload() {
+	runs, _, err := h.service.Runs(h.admin, uuid.UUID{}, 1)
+	if err != nil || len(runs) != 1 {
+		h.t.Errorf("runs %v, %v", runs, err)
+		return
+	}
+	h.now = h.now.Add(imports.DefaultSettings.StalledAfter + 1)
+	if err := h.service.Delete(h.admin, runs[0].ID); err != nil {
+		h.t.Error(err)
+	}
+}
+
 // An upload whose run is gone when it ends, or whose end cannot be saved,
 // leaves no archive behind: nothing would ever name it again.
 func TestAnUploadWithoutARunLeavesNoArchive(t *testing.T) {
 	h := newHarness(t, imports.DefaultSettings)
 	archive := exportZip(t)
-	body := &during{Reader: bytes.NewReader(archive), do: func() {
-		runs, _, err := h.service.Runs(h.admin, uuid.UUID{}, 1)
-		if err != nil || len(runs) != 1 {
-			t.Errorf("runs %v, %v", runs, err)
-			return
-		}
-		h.now = h.now.Add(imports.DefaultSettings.StalledAfter + 1)
-		if err := h.service.Delete(h.admin, runs[0].ID); err != nil {
-			t.Error(err)
-		}
-	}}
+	body := &during{Reader: bytes.NewReader(archive), do: h.deleteUpload}
 	if _, err := h.service.Upload(h.admin, body, int64(len(archive))); err == nil {
 		t.Error("an upload into a deleted import was taken")
 	}
@@ -95,39 +100,57 @@ func TestAnUploadWithoutARunLeavesNoArchive(t *testing.T) {
 }
 
 // An upload that fails while the blob store deletes nothing keeps its
-// run, also one deleted meanwhile: it names the archive until a delete
-// takes both.
+// run, also one deleted meanwhile, and also when another import holds an
+// archive by then: it names the archive until a delete takes both, and the
+// log names it too.
 func TestAnArchiveThatStaysKeepsItsRun(t *testing.T) {
-	for _, deleted := range []bool{false, true} {
-		h := newHarness(t, imports.DefaultSettings)
-		down := errors.New("the blob store is down")
-		body := &during{Reader: bytes.NewReader(nil), do: func() { h.blobs.keeps = down }} // empty: refused once stored
-		if deleted {
-			body = &during{Reader: bytes.NewReader(exportZip(t)), do: func() {
-				runs, _, err := h.service.Runs(h.admin, uuid.UUID{}, 1)
-				if err != nil || len(runs) != 1 {
-					t.Errorf("runs %v, %v", runs, err)
-					return
-				}
-				h.now = h.now.Add(imports.DefaultSettings.StalledAfter + 1)
-				if err := h.service.Delete(h.admin, runs[0].ID); err != nil {
-					t.Error(err)
-				}
+	another := func(h *harness) {
+		h.deleteUpload()
+		other := imports.Run{ID: uuid.NewV7(), State: imports.StateUploading, CreatedAt: h.now, UpdatedAt: h.now}
+		if err := h.store.InsertRun(h.t.Context(), other); err != nil {
+			h.t.Error(err)
+		}
+	}
+	for name, tc := range map[string]struct {
+		archive   []byte
+		meanwhile func(*harness)
+	}{
+		"kept":                 {nil, func(*harness) {}}, // empty: refused once stored
+		"deleted":              {exportZip(t), (*harness).deleteUpload},
+		"another import since": {exportZip(t), another},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t, imports.DefaultSettings)
+			down := errors.New("the blob store is down")
+			_, err := h.service.Upload(h.admin, &during{Reader: bytes.NewReader(tc.archive), do: func() {
+				tc.meanwhile(h)
 				h.blobs.keeps = down
-			}}
-		}
-		_, err := h.service.Upload(h.admin, body, 0)
-		if !errors.Is(err, down) {
-			t.Fatalf("deleted %v: the upload: %v", deleted, err)
-		}
-		runs, _, err := h.service.Runs(h.admin, uuid.UUID{}, 1)
-		if err != nil || len(runs) != 1 || h.blobs.Len() != 1 {
-			t.Fatalf("deleted %v: %d objects, runs %v, %v", deleted, h.blobs.Len(), runs, err)
-		}
-		h.blobs.keeps = nil
-		h.now = h.now.Add(imports.DefaultSettings.StalledAfter + 1)
-		if err := h.service.Delete(h.admin, runs[0].ID); err != nil || h.blobs.Len() != 0 {
-			t.Errorf("deleted %v: the later delete: %d objects, %v", deleted, h.blobs.Len(), err)
-		}
+			}}, 0)
+			if !errors.Is(err, down) {
+				t.Fatalf("the upload: %v", err)
+			}
+			h.archiveIsFound()
+		})
+	}
+}
+
+// archiveIsFound checks that the log and a run name the one archive the
+// blob store kept, and that deleting that run removes it.
+func (h *harness) archiveIsFound() {
+	h.t.Helper()
+	runs, _, err := h.service.Runs(h.admin, uuid.UUID{}, 10)
+	if err != nil || h.blobs.Len() != 1 {
+		h.t.Fatalf("%d objects, %v", h.blobs.Len(), err)
+	}
+	i := slices.IndexFunc(runs, func(r imports.Run) bool {
+		return strings.Contains(h.logged.String(), "imports/"+r.ID.String()+"/archive")
+	})
+	if i < 0 {
+		h.t.Fatalf("no run of the archive the log names: %v, log %q", runs, h.logged.String())
+	}
+	h.blobs.keeps = nil
+	h.now = h.now.Add(imports.DefaultSettings.StalledAfter + 1)
+	if err := h.service.Delete(h.admin, runs[i].ID); err != nil || h.blobs.Len() != 0 {
+		h.t.Errorf("the later delete: %d objects, %v", h.blobs.Len(), err)
 	}
 }

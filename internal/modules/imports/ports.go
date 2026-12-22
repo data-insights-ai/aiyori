@@ -4,6 +4,7 @@ package imports
 
 import (
 	"context"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -172,6 +173,7 @@ type Ports struct {
 	Own     Own
 	Detect  func([]byte) string
 	Now     func() time.Time
+	Log     *slog.Logger // none: nothing is logged
 }
 
 // Own sets what is a person's own in Aiyori from what they had in the

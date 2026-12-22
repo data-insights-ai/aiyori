@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"slices"
 	"strconv"
@@ -31,6 +32,9 @@ type Service struct {
 func NewService(p Ports, s Settings) *Service {
 	if p.Now == nil {
 		p.Now = time.Now
+	}
+	if p.Log == nil {
+		p.Log = slog.New(slog.DiscardHandler)
 	}
 	return &Service{p: p, settings: s}
 }
@@ -123,22 +127,36 @@ var errDeleted = fmt.Errorf("%w: the import was deleted while its archive upload
 // abandon removes what the failed upload of r stored, its archive and
 // then its run, and returns why it failed. Without its run nothing would
 // ever find the archive, so while the archive cannot be deleted its run
-// stays, uploading, for Delete and the sweep; one deleted meanwhile comes
-// back.
+// stays for Delete (keepRun), and the log names the archive.
 func (s *Service) abandon(ctx context.Context, r Run, why error) error {
 	ctx = context.WithoutCancel(ctx)
-	if err := s.p.Blobs.Delete(ctx, mattermost.ArchiveKey(r.ID)); err != nil {
-		back := s.p.Store.InsertRun(ctx, r)
-		if errors.Is(back, ErrConflict) {
-			back = nil // the run is still there
-		}
-		return errors.Join(why, err, back)
+	key := mattermost.ArchiveKey(r.ID)
+	if err := s.p.Blobs.Delete(ctx, key); err != nil {
+		err = fmt.Errorf("imports: the archive %s of a failed upload stays: %w", key, errors.Join(err, s.keepRun(ctx, r)))
+		s.p.Log.LogAttrs(ctx, slog.LevelError, "delete the archive of a failed upload", slog.String("key", key), slog.Any("error", err))
+		return errors.Join(why, err)
 	}
 	err := s.p.Store.DeleteRun(ctx, r.ID)
 	if errors.Is(err, ErrNotFound) {
 		return errDeleted // which is why it failed, or why it cannot go on
 	}
 	return errors.Join(why, err)
+}
+
+// keepRun leaves the uploading run r recorded, for Delete and the sweep;
+// one deleted meanwhile comes back. While another import holds an archive
+// it comes back as interrupted, which takes no archive's place: Delete
+// still removes what it stored.
+func (s *Service) keepRun(ctx context.Context, r Run) error {
+	err := s.p.Store.InsertRun(ctx, r)
+	if !errors.Is(err, ErrConflict) {
+		return err
+	}
+	if _, err := s.p.Store.Run(ctx, r.ID); !errors.Is(err, ErrNotFound) {
+		return err // none: it is still there
+	}
+	r.State, r.Failure = StateFailed, FailureInterrupted
+	return s.p.Store.InsertRun(ctx, r)
 }
 
 // storing runs store while it says every so often that the run uploads,
