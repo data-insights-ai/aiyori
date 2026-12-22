@@ -315,8 +315,9 @@ func (s *Service) relayed(ctx context.Context, sh Share, m chat.MessageView, out
 			return out, err
 		}
 		switch {
-		case root.Relayed():
+		case root.Relayed() && root.AuthorID == sh.AccountID:
 			out.ThreadRootID, out.ThreadRootHere = root.Origin.ID, true
+		case root.Relayed(): // of a former share: this other side never had it
 		case crossed(sh, root):
 			out.ThreadRootID = root.ID
 		}
