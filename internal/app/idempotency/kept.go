@@ -19,7 +19,6 @@ import (
 	"github.com/jackc/pgx/v5/stdlib"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
-	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
@@ -35,6 +34,8 @@ type Kept struct {
 	// pool records what each answer is about; nil records nothing (a
 	// store in memory, in tests without a database).
 	pool *pgxpool.Pool
+	// memory holds the posted messages without a pool (begin).
+	memory *memory
 	// changes tells what became of messages since they were posted.
 	changes Changes
 	// expired removes rho-kit's expired keys; nil for a store that
@@ -72,8 +73,11 @@ func NewStore(pool *pgxpool.Pool, changes Changes) *Kept {
 	return &Kept{Store: store, pool: pool, changes: changes, expired: store.DeleteExpired}
 }
 
-// InMemory is a store in memory that records no message: for tests.
-func InMemory() *Kept { return &Kept{Store: kitidem.NewMemoryStore()} }
+// InMemory is a store in memory, for tests: it records which message a
+// request posted (begin), not what a kept answer is about.
+func InMemory() *Kept {
+	return &Kept{Store: kitidem.NewMemoryStore(), memory: &memory{notes: map[string]noted{}}}
+}
 
 // aboutKey holds in a request's context the field of its answer that names
 // the message the answer is about (About).
@@ -118,14 +122,10 @@ func (k *Kept) Set(ctx context.Context, key, token string, resp kitidem.CachedRe
 	if err != nil {
 		return err
 	}
-	switch changes[message] {
-	case Deleted:
-		return k.replace(ctx, gone(api.ProblemMessageDeleted, message), aKey, key)
-	case Edited:
-		return k.replace(ctx, gone(api.ProblemMessageEdited, message), aKey, key)
-	default:
-		return nil
+	if t, changed := goneType(changes[message]); changed {
+		return k.replace(ctx, gone(t, message), aKey, key)
 	}
+	return nil
 }
 
 // drop keeps nothing of a request whose handler marked its answer
@@ -169,18 +169,20 @@ func (k *Kept) record(ctx context.Context, key string, body []byte, ttl time.Dur
 
 // TryLock takes the key's lock and records who asked (a signed route's
 // request: no one) before the answer, so erasing the person while the
-// request is answered finds the key too; Set keeps nothing once it did.
+// request is answered finds the key too; Set keeps nothing once it did. A
+// retry of a request that posted a message and was lost before its answer
+// was kept gets that message (begin).
 func (k *Kept) TryLock(ctx context.Context, key string, fingerprint []byte, ttl time.Duration) (string, bool, bool, error) {
 	token, mismatch, ok, err := k.Store.TryLock(ctx, key, fingerprint, ttl)
-	if err != nil || !ok || k.pool == nil {
+	if err != nil || !ok {
 		return token, mismatch, ok, err
 	}
-	var person *uuid.UUID
-	if p, err := identity.PrincipalFrom(ctx); err == nil {
-		person = &p.UserID
+	mismatch, ok, err = k.begin(ctx, key, token, fingerprint, ttl)
+	if err != nil {
+		return "", false, false, errors.Join(err, k.Unlock(ctx, key, token))
 	}
-	if _, err := k.pool.Exec(ctx, recordAsker, key, person, time.Now().Add(ttl)); err != nil {
-		return "", false, false, errors.Join(fmt.Errorf("record who asked: %w", err), k.Unlock(ctx, key, token))
+	if !ok {
+		token = ""
 	}
 	return token, mismatch, ok, nil
 }
@@ -197,9 +199,18 @@ func idOf(body []byte, field string) (uuid.UUID, bool) {
 }
 
 const (
-	// recordAsker is the row of a key whose lock is taken: who asked.
-	recordAsker = `INSERT INTO idempotency.kept_messages (key, person, expires_at) VALUES ($1, $2, $3)
-ON CONFLICT (key) DO UPDATE SET message_id = NULL, person = EXCLUDED.person, expires_at = EXCLUDED.expires_at, channel_id = NULL`
+	// recordAsker is the row of a key whose lock is taken: who asked, and
+	// the message an earlier request with the key posted (notePosted),
+	// until it expires.
+	recordAsker = `INSERT INTO idempotency.kept_messages AS k (key, person, expires_at) VALUES ($1, $2, $3)
+ON CONFLICT (key) DO UPDATE SET person = EXCLUDED.person, channel_id = NULL,
+  message_id = CASE WHEN k.posted_body IS NOT NULL AND k.expires_at > now() THEN k.message_id END,
+  posted_body = CASE WHEN k.message_id IS NOT NULL AND k.expires_at > now() THEN k.posted_body END,
+  expires_at = CASE WHEN k.message_id IS NOT NULL AND k.posted_body IS NOT NULL AND k.expires_at > now() THEN k.expires_at ELSE EXCLUDED.expires_at END
+RETURNING message_id, posted_body`
+	// notePosted names the message of a post in its transaction, once.
+	notePosted = `UPDATE idempotency.kept_messages SET message_id = $2, posted_body = $3, expires_at = $4
+WHERE key = $1 AND message_id IS NULL`
 	// recordAbout adds what the answer is about to the row recordAsker
 	// made; once erasure deleted it, it matches nothing.
 	recordAbout = `UPDATE idempotency.kept_messages SET message_id = $2, expires_at = $3, channel_id = $4 WHERE key = $1`

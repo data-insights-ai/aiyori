@@ -48,6 +48,18 @@ func (s *Service) posted(ctx context.Context, channelID, id uuid.UUID) (chat.Mes
 	return view, err == nil, err
 }
 
+// once is the message the request's key posted already, if any.
+func (s *Service) once(ctx context.Context, channelID uuid.UUID, key chat.Once) (chat.MessageView, bool, error) {
+	if key == nil || key.Posted() == (uuid.UUID{}) {
+		return chat.MessageView{}, false, nil
+	}
+	view, ok, err := s.posted(ctx, channelID, key.Posted())
+	if err == nil && !ok {
+		err = chat.ErrNotFound // removed since; posting it again would be a second one
+	}
+	return view, ok, err
+}
+
 // asPosted is the caller's own message m whole, as its first post answered,
 // also once the caller no longer reads its channel.
 func (s *Service) asPosted(ctx context.Context, m chat.Message) (chat.MessageView, error) {

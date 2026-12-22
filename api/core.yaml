@@ -5170,7 +5170,11 @@ components:
         of doing it twice (a 429 or 5xx is not kept, so its retry runs).
         Reused on the same route with a different body it is 422
         idempotency-key-reused; while the first request is still answered,
-        409 idempotency-key-in-flight. Once the message the first request
+        409 idempotency-key-in-flight. Should the server be lost before it
+        kept the answer, the key is free again after 2 minutes: a retry of
+        a post (postMessage, quoteMessage, an incoming webhook) then gets
+        the message the first request posted and never posts another, and
+        any other operation runs again. Once the message the first request
         posted is edited, deleted or removed by retention, its retry gets 410
         message-edited or message-deleted with the message's id and none of
         its text: the message was posted, so do not send it again, not even

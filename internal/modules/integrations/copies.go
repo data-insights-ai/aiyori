@@ -129,6 +129,8 @@ type CopiedPost struct {
 	// Mentions keeps the message's mentions, as the webhook's account
 	// posted them; MayNotify refused a channel's before.
 	Mentions bool
+	// Once is the request's Idempotency-Key (chat.NewMessage.Once).
+	Once chat.Once
 	// Attach fetches the files and uploads them to the place as the
 	// poster in ctx; nil when there are none.
 	Attach func(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)

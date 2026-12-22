@@ -30,6 +30,9 @@ import (
 
 // postSealed is Post for a sealed message.
 func (s *Service) postSealed(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error) {
+	if done, ok, err := s.once(ctx, channelID, in.Once); err != nil || ok {
+		return done, err
+	}
 	if done, ok, err := s.posted(ctx, channelID, in.ID); err != nil || ok {
 		return done, err
 	}

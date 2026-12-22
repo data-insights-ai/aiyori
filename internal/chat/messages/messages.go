@@ -120,7 +120,7 @@ func (s *Service) toAnswer(ctx context.Context, a chat.Access, kind identity.Kin
 // insertPosted stores a new message under its thread's root, if any,
 // with its event, once its author of a is still a member
 // (chat.StillMember: a removal may commit after the checks before the
-// transaction). A message without a
+// transaction), and names it to the request's key. A message without a
 // preset id gets its id and time here, after the waits for the channel,
 // the member and the thread: readers page and mark as read by id, so one
 // made before a wait would stand below what others posted meanwhile.
@@ -152,6 +152,11 @@ func insertPosted(
 	}
 	if err := tx.InsertMessage(ctx, *m); err != nil {
 		return err
+	}
+	if in.Once != nil {
+		if err := in.Once.Note(ctx, m.ID); err != nil {
+			return err
+		}
 	}
 	posted := chat.MessageEvent(chat.MessagePosted, *m)
 	// The author, so readers stop showing them as typing.

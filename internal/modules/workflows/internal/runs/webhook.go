@@ -142,8 +142,21 @@ var errNoLeadPost = fmt.Errorf("%w: the webhook's workflow may not post this the
 
 type postedKey struct{}
 
-// noted is where the request's leading post notes its message.
-type noted struct{ m chat.MessageView }
+// noted is where the request's leading post notes its message; once is
+// the request's Idempotency-Key (chat.NewMessage.Once).
+type noted struct {
+	m    chat.MessageView
+	once chat.Once
+}
+
+// onceOf is the key of the request that moves its run itself, for its
+// leading post alone.
+func onceOf(ctx context.Context) chat.Once {
+	if n, ok := ctx.Value(postedKey{}).(*noted); ok && n.m.ID == (uuid.UUID{}) {
+		return n.once
+	}
+	return nil
+}
 
 // notePosted notes a post step's message for the request that moves its
 // run itself (PostCopied).
@@ -178,6 +191,9 @@ func (s *Service) PostCopied(ctx context.Context, workflowID uuid.UUID, body []b
 		return chat.MessageView{}, err
 	}
 	a := act{owner: owner, w: w, r: workflows.Run{ChannelID: w.ChannelID, Data: data}, prog: prog, step: first}
+	if with.Once != nil && with.Once.Posted() != (uuid.UUID{}) {
+		return s.postedLead(ctx, a, with.Once)
+	}
 	if err := s.leadChecks(ctx, a, with.Attach); err != nil {
 		return chat.MessageView{}, err
 	}
@@ -188,7 +204,7 @@ func (s *Service) PostCopied(ctx context.Context, workflowID uuid.UUID, body []b
 	if r.State == workflows.RunSkipped {
 		return chat.MessageView{}, integrations.ErrRateLimited
 	}
-	n := &noted{}
+	n := &noted{once: with.Once}
 	if err := s.Advance(context.WithValue(ctx, postedKey{}, n), r.ID); err != nil {
 		return chat.MessageView{}, err
 	}
@@ -235,6 +251,21 @@ func leadData(data map[string]string, with integrations.CopiedPost) {
 	if with.Mentions {
 		data[leadMentions] = "kept"
 	}
+}
+
+// postedLead is the message an earlier request with the key had the
+// workflow post, for its retry: it starts no run.
+func (s *Service) postedLead(ctx context.Context, a act, key chat.Once) (chat.MessageView, error) {
+	text, _, _ := s.postContent(a)
+	place, msg, failed, err := s.ownerPosts(a, text)
+	if err != nil || failed != nil {
+		return chat.MessageView{}, orElse(err, errNoLeadPost)
+	}
+	as, failed, err := s.poster(ctx, a, place, &msg)
+	if err != nil || failed != nil {
+		return chat.MessageView{}, orElse(err, errNoLeadPost)
+	}
+	return s.p.Chat.Post(as, place, chat.NewMessage{Once: key})
 }
 
 // leadChecks checks the leading post as its step will make it, and

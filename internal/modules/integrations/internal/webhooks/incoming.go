@@ -38,6 +38,8 @@ type IncomingMessage struct {
 	// Cards are the message attachments of Mattermost and Slack, shown
 	// under the text.
 	Cards []rich.Card
+	// Once is the request's Idempotency-Key (chat.NewMessage.Once).
+	Once chat.Once
 }
 
 // FileRef names a file by URL, fetched under the egress rules.
@@ -76,6 +78,10 @@ func (s *Service) Receive(ctx context.Context, id uuid.UUID, in IncomingMessage)
 	if i.PausedAt != nil {
 		return chat.MessageView{}, ErrPaused
 	}
+	if in.Once != nil && in.Once.Posted() != (uuid.UUID{}) {
+		// A retry of a message posted already: its files were fetched.
+		return s.Post(ctx, i, i.ChannelID, chat.NewMessage{Once: in.Once})
+	}
 	allowed, _, err := s.Limiter.Allow(ctx, "webhook:"+id.String())
 	if err != nil {
 		return chat.MessageView{}, fmt.Errorf("rate limit: %w", err)
@@ -100,7 +106,7 @@ func (s *Service) Receive(ctx context.Context, id uuid.UUID, in IncomingMessage)
 	}
 	return s.Post(ctx, i, i.ChannelID, chat.NewMessage{
 		Markdown: in.Markdown, ThreadRootID: in.ThreadRootID, AttachmentIDs: ids, Interaction: in.Interaction,
-		Persona: persona, Cards: in.Cards,
+		Persona: persona, Cards: in.Cards, Once: in.Once,
 	})
 }
 
@@ -194,7 +200,7 @@ func (s *Service) ReceiveCopied(ctx context.Context, id uuid.UUID, body []byte, 
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	with := integrations.CopiedPost{ThreadRootID: in.ThreadRootID, Persona: persona, Mentions: true}
+	with := integrations.CopiedPost{ThreadRootID: in.ThreadRootID, Persona: persona, Mentions: true, Once: in.Once}
 	if len(in.Files) > 0 {
 		with.Attach = func(as context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
 			return s.fetchFiles(as, channelID, in.Files)

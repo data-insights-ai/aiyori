@@ -137,7 +137,7 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 	if err != nil || failed != nil {
 		return posted{}, failed, err
 	}
-	msg.ID = a.claim.EffectID
+	msg.ID, msg.Once = a.claim.EffectID, onceOf(ctx)
 	if with != nil {
 		with(&msg)
 	}

@@ -98,6 +98,7 @@ func post(s *webhooks.Service, r *http.Request, copied bool) (chat.MessageView, 
 	if err != nil {
 		return chat.MessageView{}, err
 	}
+	in.Once = api.PostingOf(r.Context())
 	if copied {
 		return s.ReceiveCopied(r.Context(), id, raw, in)
 	}

@@ -21,6 +21,7 @@ type QuoteRequest struct {
 	ThreadRootID  uuid.UUID
 	AlsoInChannel bool
 	AttachmentIDs []uuid.UUID
+	Once          chat.Once
 }
 
 // Quote posts a message that quotes another: a quote-reply in the
@@ -32,6 +33,9 @@ type QuoteRequest struct {
 // notifies nobody again; the message's Quote names the original for the
 // link back to it. A forward out of its channel goes to the audit log.
 func (s *Service) Quote(ctx context.Context, messageID uuid.UUID, in QuoteRequest) (chat.MessageView, error) {
+	if done, ok, err := s.once(ctx, in.ChannelID, in.Once); err != nil || ok {
+		return done, err
+	}
 	m, a, err := s.k.Message(ctx, messageID)
 	if err != nil {
 		return chat.MessageView{}, err
@@ -52,6 +56,7 @@ func (s *Service) Quote(ctx context.Context, messageID uuid.UUID, in QuoteReques
 	markdown := quoteText(views[0].Markdown, in.Markdown)
 	posted, err := s.post(ctx, in.ChannelID, chat.NewMessage{
 		Markdown: markdown, ThreadRootID: in.ThreadRootID, AlsoInChannel: in.AlsoInChannel, AttachmentIDs: in.AttachmentIDs,
+		Once: in.Once,
 	}, chat.Quote{MessageID: m.ID, AuthorID: m.AuthorID, CreatedAt: m.CreatedAt})
 	if err != nil {
 		return chat.MessageView{}, err

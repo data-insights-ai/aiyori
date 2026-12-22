@@ -265,6 +265,17 @@ func (s *Service) Posters(ctx context.Context, channelID uuid.UUID) ([]Poster, e
 	return s.store.ChannelPosters(ctx, channelID)
 }
 
+// Once is what makes a post happen once for a request's Idempotency-Key
+// (api.Posting).
+type Once interface {
+	// Posted is the message an earlier request with the key posted; zero
+	// for none.
+	Posted() uuid.UUID
+	// Note names the message in its post's transaction, and fails the post
+	// when the key posted one meanwhile.
+	Note(ctx context.Context, messageID uuid.UUID) error
+}
+
 // NewMessage is what a message is posted with. A reply names its thread's
 // first message and may be shown in the channel too. Its text may be
 // empty when it attaches the caller's uploads to that channel.
@@ -278,7 +289,12 @@ type NewMessage struct {
 	// so a preset one, made before, stands below what others posted since:
 	// whoever read up to one of those has this one as read (README.md,
 	// "Order and unread go by id").
-	ID            uuid.UUID
+	ID uuid.UUID
+	// Once, when set, is the request's Idempotency-Key: a message it
+	// posted already is returned as it is, and a new one is named in its
+	// post's transaction, so the key posts one message whatever is lost
+	// after the commit.
+	Once          Once
 	Markdown      string
 	ThreadRootID  uuid.UUID
 	AlsoInChannel bool
