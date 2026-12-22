@@ -30,9 +30,9 @@ export interface Section<G extends string = string> {
    * and each under a strip of its pages. */
   under?: string;
   /** Shown to a guest too: its operations are open to guests (x-guests,
-   * ADR 0019). Every other section is left out of a guest's settings. */
+   * docs/explanation/guests.md). Every other section is left out of a guest's settings. */
   guests?: true;
-  /** For compliance accounts alone (legal holds, ADR 0023): only they see
+  /** For compliance accounts alone (legal holds, docs/explanation/legal-holds.md): only they see
    * it, and of the administration they see nothing else. */
   compliance?: true;
 }
@@ -214,7 +214,7 @@ export interface AgentsTabPart {
   Part: Part<{ channel: Channel; admin: boolean }>;
 }
 
-/** One runtime of the agents on the Agents pages (ADR 0040, "One thing:
+/** One runtime of the agents on the Agents pages (docs/explanation/agents.md, "One thing:
  * the agent"), whose rows the invocations feature lists from listAgents:
  * hosted (assistant) or external (identity). The page has one "New
  * agent" that asks where it runs, then opens that runtime's form. */
@@ -258,8 +258,7 @@ export interface CustomEmojiSource {
   Image: Part<{ emoji: components['schemas']['CustomEmoji']; decorative: boolean }>;
 }
 
-/** A group of people as chat and notify name, mention and pick it (ADR
- * 0014). */
+/** A group of people as chat and notify name, mention and pick it (docs/explanation/user-groups.md). */
 export interface NamedGroup {
   id: string;
   handle: string;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package calllog is the invocations module's log (ADR 0040, "The
+// Package calllog is the invocations module's log (docs/explanation/agents.md, "The
 // invocation log"): one row per call of an agent, hosted, external or
 // none, never its text, and which rows an admin and an agent's owner read.
 package calllog

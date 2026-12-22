@@ -8,8 +8,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
 )
 
-// The applied row never keeps an addresses parameter's addresses (ADR
-// 0039, "Applied templates"): only invitations' ids, which the channel
+// The applied row never keeps an addresses parameter's addresses (docs/explanation/templates.md, "Applied templates"): only invitations' ids, which the channel
 // part will add; the other values stay as given.
 func TestTheStoredValuesHoldNoAddresses(t *testing.T) {
 	def := definition.Definition{Parameters: []definition.Parameter{

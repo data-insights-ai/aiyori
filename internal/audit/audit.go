@@ -82,9 +82,6 @@ const (
 	AssistantToolCalled          Action = "assistant.tool_called"
 	AssistantHookCreated         Action = "assistant_hook.created"
 	AssistantHookDeleted         Action = "assistant_hook.deleted"
-	AssistantEventRuleCreated    Action = "assistant_event_rule.created"
-	AssistantEventRuleUpdated    Action = "assistant_event_rule.updated"
-	AssistantEventRuleDeleted    Action = "assistant_event_rule.deleted"
 	AssistantConfirmed           Action = "assistant_confirmation.decided"
 	AssistantAnswerReviewed      Action = "assistant.answer_reviewed"
 	AssistantObserved            Action = "assistant.observed"
@@ -131,11 +128,6 @@ const (
 	WebhookSecretRotated         Action = "webhook.secret_rotated"
 	WebhookDeleted               Action = "webhook.deleted"
 	WebhookPaused                Action = "webhook.paused"
-	WebhookResumed               Action = "webhook.resumed"
-	CommandCreated               Action = "slash_command.created"
-	CommandUpdated               Action = "slash_command.updated"
-	CommandSecretRotated         Action = "slash_command.secret_rotated"
-	CommandDeleted               Action = "slash_command.deleted"
 	MeetingAppSet                Action = "meeting_app.set"
 	MeetingAppDeleted            Action = "meeting_app.deleted"
 	MyMailSearched               Action = "my_mail.searched"
@@ -189,7 +181,7 @@ const (
 	WorkflowRunRetried  Action = "workflow_run.retried"
 	WorkflowStepActed   Action = "workflow_step.acted"
 	// A person applied an assistant template; each part's own operation
-	// records its entry beside it (docs/adr/0039-assistant-templates.md).
+	// records its entry beside it (docs/explanation/templates.md).
 	AssistantTemplateApplied Action = "assistant_template.applied"
 	AssistantTemplateRemoved Action = "assistant_template.removed"
 	// An admin changed the workspace's policy for workflows.
@@ -213,7 +205,7 @@ const (
 	EncryptionCommitSkipped   Action = "encryption.commit_skipped"
 	EncryptionGroupReset      Action = "encryption.group_reset"
 	// A channel was shared with another workspace, connected, or sharing
-	// ended (docs/adr/0017-shared-channels-and-link-previews.md).
+	// ended (docs/explanation/shared-channels.md).
 	ChannelShareCreated   Action = "channel_share.created"
 	ChannelShareConnected Action = "channel_share.connected"
 	ChannelShareEnded     Action = "channel_share.ended"
@@ -282,8 +274,9 @@ const (
 	ChainKeyRotated Action = "auditlog.chain_key_rotated"
 )
 
-// Historic actions: no longer written, as their features are gone (ADR
-// 0029) or moved under another name (the internal hosts), but kept so the
+// Historic actions: no longer written, as their features are gone
+// (docs/explanation/connectors.md) or moved under another name (the internal
+// hosts), but kept so the
 // entries recorded before still list, filter, show their label and go
 // into a hold's export. The log is immutable.
 const (
@@ -308,6 +301,17 @@ const (
 	// module kept the list; the workspace keeps it now (InternalHost*).
 	IntegrationHostAllowed Action = "integration_host.allowed"
 	IntegrationHostRemoved Action = "integration_host.removed"
+	// An event rule, a webhook's resume or a registered slash command
+	// changed through the operations 0.5.0 removed: they are workflows now
+	// (ADR 0037).
+	AssistantEventRuleCreated Action = "assistant_event_rule.created"
+	AssistantEventRuleUpdated Action = "assistant_event_rule.updated"
+	AssistantEventRuleDeleted Action = "assistant_event_rule.deleted"
+	WebhookResumed            Action = "webhook.resumed"
+	CommandCreated            Action = "slash_command.created"
+	CommandUpdated            Action = "slash_command.updated"
+	CommandSecretRotated      Action = "slash_command.secret_rotated"
+	CommandDeleted            Action = "slash_command.deleted"
 )
 
 // Outcome is how the action ended.

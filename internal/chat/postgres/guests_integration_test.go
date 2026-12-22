@@ -64,7 +64,7 @@ func sorted(in ...uuid.UUID) []uuid.UUID {
 }
 
 // Every query that lets everyone read public channels takes public_reads,
-// false for a guest reader (ADR 0019): it reads the channels it is in, the
+// false for a guest reader (docs/explanation/guests.md): it reads the channels it is in, the
 // public #lobby among them, and not #general.
 func TestAGuestReaderReadsNoPublicChannelAgainstPostgreSQL(t *testing.T) {
 	w := newGuestWorld(t)

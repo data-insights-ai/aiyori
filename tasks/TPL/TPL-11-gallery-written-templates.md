@@ -5,7 +5,7 @@ status: open
 depends: [TPL-6, TPL-2, TPL-3, TPL-4, TPL-5]
 ---
 
-ADR 0039, "Web app", the part after 0.5.0. Same rules as TPL-6.
+docs/explanation/templates.md, "Web app", the part after 0.5.0. Same rules as TPL-6.
 
 Done when:
 

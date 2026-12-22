@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { expect, test } from './test';
 
-import { expectAccessible } from './passkeys';
+import { expectAccessible } from './accessibility';
 
 // The installable app runs on a build (the `pwa` project in
 // playwright.config.ts): in mock mode MSW's worker holds the scope /. The

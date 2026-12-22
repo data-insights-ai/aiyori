@@ -17,7 +17,7 @@ import (
 // their account need of the recorded runs; internal/modules/assistant/internal/postgres
 // implements it (docs/adr/0016-retention-and-personal-data.md). Who asked
 // for a run stays while a legal hold keeps it, by its channel or its
-// asker as custodian (docs/adr/0023-legal-hold-and-ediscovery.md): the
+// asker as custodian (docs/explanation/legal-holds.md): the
 // store reads held under chat's holds lock, in the transaction that
 // forgets.
 type RunHistory interface {

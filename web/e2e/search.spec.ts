@@ -2,7 +2,8 @@
 import { expect, test } from './test';
 
 import { searchMessages } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('a search from the app bar lists results by channel and opens one', async ({ page }) => {
   await join(page, 'Ada');

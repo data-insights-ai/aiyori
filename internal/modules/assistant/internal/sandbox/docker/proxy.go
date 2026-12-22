@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package docker stands between OpenSandbox's servers and the Docker
-// API (ADR 0010): whoever holds the Docker socket is root on the host, so
+// API (docs/explanation/agent-tools.md): whoever holds the Docker socket is root on the host, so
 // the servers never do. Each server, known by its address, may only run
 // sandboxes on its own network with the sandboxes' runtime and images:
 // create, start, inspect, stop, remove and copy files into the containers

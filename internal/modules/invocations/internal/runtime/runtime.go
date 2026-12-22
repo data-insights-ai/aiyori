@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package runtime derives what an account is as an agent (ADR 0040, "The
+// Package runtime derives what an account is as an agent (docs/explanation/agents.md, "The
 // runtime"): never set by hand, only from what the account is. Of is how
 // a call of it where it is no member runs, the module's own view; Party
 // and Described.Agent are what the API shows.

@@ -76,7 +76,7 @@ export function useTopic(
  * directory of names and avatars. What others see of people (presence,
  * status, do not disturb) comes on the connection itself (chat/presence). A conversation's own topic is followed by the page that shows
  * it. A guest follows only its own: the others speak of the whole
- * workspace (ADR 0019). */
+ * workspace (docs/explanation/guests.md). */
 export function SignedInTopics({ me, guest = false }: { me: string; guest?: boolean }) {
   useTopic(`user:${me}`);
   useTopic(guest ? undefined : 'public-channels');

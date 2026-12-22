@@ -1,5 +1,5 @@
 # The templates module's part of the contract (internal/modules/templates,
-# docs/adr/0039-assistant-templates.md, docs/adr/0018-feature-modules.md);
+# docs/explanation/templates.md, docs/adr/0018-feature-modules.md);
 # make generate bundles it into api/openapi.yaml.
 tags:
   - name: template
@@ -383,7 +383,7 @@ components:
       required: [id, version, texts, parts]
       description: >-
         A template's definition, one document with one schema whoever wrote
-        it (ADR 0039). It names exactly one assistant part.
+        it (docs/explanation/templates.md). It names exactly one assistant part.
       properties:
         id:
           type: string

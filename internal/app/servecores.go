@@ -111,6 +111,7 @@ func (cfg serveConfig) withCores(core module.Core, m *modules) module.Core {
 	core.RunCosts = runCosts{built: &m.features, on: func(name string) bool { return core.On(name) }}
 	core.Agents = hostedAgents{built: &m.features, on: func(name string) bool { return core.On(name) }}
 	core.Webhooks = webhooks{built: &m.features}
+	core.Copies = copies{built: &m.features}
 	core.Systems = systems{built: &m.features}
 	core.Skills = func() module.Skills { return skillsOf(m.features) }
 	core.Builtins = func() []module.Builtin { return builtinsOf(m.features) }
@@ -134,7 +135,7 @@ func identityPartOptions(infra kitapp.Infrastructure, signOn []signon.Option, cl
 	}
 }
 
-// oauthOptions connect the MCP clients' authorization server (ADR 0035)
+// oauthOptions connect the MCP clients' authorization server (docs/explanation/mcp-oauth.md)
 // to the egress client for Client ID Metadata Documents, the registration
 // limits and their metric, and the limit of a tool's requests to its owner.
 func oauthOptions(infra kitapp.Infrastructure, client *egress.Client) []oauth.Option {

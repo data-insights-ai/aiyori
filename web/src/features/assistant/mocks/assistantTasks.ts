@@ -7,8 +7,8 @@ import { me, state as chat } from '../../chat/mocks/chatState';
 type AssistantTask = components['schemas']['AgentTask'];
 
 // What assistants do later for the signed-in person: a follow-up of the
-// release helper, a recurring task and a long job of the research aid
-// (Ada's own), and Bob's follow-up of the research aid, withheld from its
+// release helper, a recurring task the research aid (Ada's own) set,
+// which the upgrade has not copied into a workflow yet, and its long job, and Bob's follow-up of the research aid, withheld from its
 // owner. With agentId the list is that assistant's, as its owner or
 // an admin sees it; the mock's caller is an admin.
 
@@ -81,26 +81,6 @@ const changed = (id: string) => {
 };
 
 export const assistantTaskHandlers = [
-  http.post('/agent-tasks', async ({ request, response }) => {
-    const body = await request.json();
-    const task: AssistantTask = {
-      id: crypto.randomUUID(),
-      kind: 'recurring',
-      agentId: body.agentId,
-      userId: me(),
-      ...(body.channelId ? { channelId: body.channelId } : {}),
-      instruction: body.instruction,
-      runAt: body.firstRunAt,
-      repeat: body.repeat,
-      timeZone: body.timeZone,
-      canceled: false,
-      withheld: false,
-      createdAt: new Date().toISOString(),
-    };
-    state.tasks.push(task);
-    changed(task.id);
-    return response(201).json(task);
-  }),
   http.get('/agent-tasks', ({ query, response }) => {
     const agentId = query.get('agentId');
     const items = state.tasks.filter((t) => (agentId ? t.agentId === agentId : t.userId === me()));

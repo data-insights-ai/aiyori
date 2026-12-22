@@ -71,7 +71,7 @@ func TestAConfirmedBotBecomesAServiceAccountOfTheAdminOnce(t *testing.T) {
 
 // A skipped person is a removed account, made once, and the targets an
 // admin maps people to are members and admins, never a service account or
-// a guest (ADR 0019).
+// a guest (docs/explanation/guests.md).
 func TestASkippedPersonIsARemovedAccountAndOnlyInsidersAreTargets(t *testing.T) {
 	readable := identitytest.Readable{}
 	h := newHarness(t, identity.WithChannels(readable))

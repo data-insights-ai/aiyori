@@ -26,7 +26,7 @@ type ApiKey = components['schemas']['ApiKey'];
 type Revoke = UseMutationResult<void, Error, string>;
 
 /** Live keys, each a row that opens the key: what it may do, where, when
- * it ends, and Revoke. A connected MCP tool's grant (ADR 0035) names the
+ * it ends, and Revoke. A connected MCP tool's grant (docs/explanation/mcp-oauth.md) names the
  * tool and the host it returns to. The error of loading them above.
  * account is the service account the keys are of, whose owner may end a
  * tool's standing reading for them. */

@@ -32,7 +32,7 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   and in every channel when it carries foreign input: a URL or mention,
   or an action item's owner automation chose, that the run's material
   (`Proposal.Material`) carries only in text no person who may post
-  there wrote (`ForeignInput`, `record/autonomy.go`; ADR 0038). The
+  there wrote (`ForeignInput`, `record/autonomy.go`; docs/explanation/documents-and-polls.md). The
   entry names where those came from (`Entry.Foreign`), as far as the
   channel's readers may see it: a message of the channel by its id,
   every other text by its kind alone. An entry in
@@ -97,6 +97,6 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   `ErasePerson`, `Expire`; `docs/adr/0016-retention-and-personal-data.md`).
   An erasure leaves the names on the entries of messages a legal hold
   keeps; the retention sweep erases them once no hold keeps them
-  (`ForgetErased`, ADR 0023).
+  (`ForgetErased`, docs/explanation/legal-holds.md).
 
 The module reads no other module's tables.

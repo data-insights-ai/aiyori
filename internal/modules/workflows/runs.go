@@ -10,7 +10,7 @@ import (
 // RunState is where a workflow run is.
 type RunState string
 
-// The states of a run (ADR 0037, "Durable state"). Queued waits for a
+// The states of a run (docs/explanation/workflows.md, "Durable state"). Queued waits for a
 // place among the runs at once, skipped was past the runs per hour and
 // never started; the last four end a run.
 const (
@@ -62,6 +62,10 @@ type Run struct {
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	EndedAt   time.Time
+	// Held keeps a new run's job from being queued: the request that
+	// starts it moves its first steps itself (PostCopied), and its last
+	// move queues the job. Never stored.
+	Held bool
 }
 
 // Acted reports whether st failed after its step acted: its results
@@ -110,7 +114,7 @@ type StepRun struct {
 	EndedAt   time.Time
 }
 
-// RunLimits bound the runs of one workflow (ADR 0037, "Limits").
+// RunLimits bound the runs of one workflow (docs/explanation/workflows.md, "Limits").
 type RunLimits struct {
 	PerHour int
 	AtOnce  int
@@ -147,9 +151,16 @@ func Limited(r Run, lastHour, open int, l RunLimits) Run {
 // The codes of why a run failed or was skipped, as getWorkflowRun gives
 // them.
 const (
-	ErrorPerHour     = "perHour"
-	ErrorStepFailed  = "stepFailed"
-	ErrorOwnerLost   = "ownerLost"
+	ErrorPerHour    = "perHour"
+	ErrorStepFailed = "stepFailed"
+	ErrorOwnerLost  = "ownerLost"
+	// ErrorSourcePaused holds a copy of an event rule that was paused
+	// when the upgrade copied it (copies).
+	ErrorSourcePaused = "sourcePaused"
+	// ErrorReview pauses a copy of a recurring task an agent set without
+	// the person's yes, or with a key or in a channel that bounded it: as
+	// a workflow it would act on their full access, so they enable it.
+	ErrorReview      = "review"
 	ErrorPlaceLost   = "placeLost"
 	ErrorTimedOut    = "timedOut"
 	ErrorUnavailable = "stepUnavailable"

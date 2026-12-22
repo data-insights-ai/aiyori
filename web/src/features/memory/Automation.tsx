@@ -10,7 +10,7 @@ import type { ChannelEntry } from './queries';
 
 type Origin = NonNullable<ChannelEntry['foreignInput']>[number]['from'][number];
 
-/** Who wrote an entry, when automation did (ADR 0038): "by assistant
+/** Who wrote an entry, when automation did (docs/explanation/documents-and-polls.md): "by assistant
  * Ann's helper", "for Ann, by Workflow: Standup" (a workflow's account is
  * named after it), "by a poll" (a closed poll's decision, linked to the
  * poll); undefined for a person's entry. */
@@ -65,7 +65,7 @@ function Origins({ from }: { from: readonly Origin[] }) {
               {t('memory.foreign.message')}
             </Link>
           ) : (
-            // A message without an id is of another channel (ADR 0038).
+            // A message without an id is of another channel (docs/explanation/documents-and-polls.md).
             t(o.kind === 'message' ? 'memory.foreign.messageElsewhere' : `memory.foreign.${o.kind}`)
           )}
         </Fragment>

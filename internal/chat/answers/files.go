@@ -13,7 +13,7 @@ import (
 )
 
 // AttachToAnswer stores a file the caller's open answer made, such as a
-// browser's screenshot (ADR 0010), and attaches it to that answer, so
+// browser's screenshot (docs/explanation/agent-tools.md), and attaches it to that answer, so
 // readers see it in the thread (answer.updated). The caller is the
 // assistant the answer belongs to; it must be enabled and may still write
 // there, and the workspace's limits of size and files per message hold.

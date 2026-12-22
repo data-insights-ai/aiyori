@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// Limits of a Client ID Metadata Document (ADR 0035): a client names its
+// Limits of a Client ID Metadata Document (docs/explanation/mcp-oauth.md): a client names its
 // document by its URL, so anyone on the internet chooses what Aiyori
 // fetches; it is small and on the client's own host.
 const (

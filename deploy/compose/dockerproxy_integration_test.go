@@ -145,7 +145,7 @@ func (s *isolation) status(proxy, method, path, body string) string {
 // only holder of the Docker socket, and the proxy refuses it what
 // OpenSandbox does not need: volumes, exec in another container, a
 // privileged container. A sandbox reaches neither its server, on any
-// port it listens on, nor the docker proxy (ADR 0010).
+// port it listens on, nor the docker proxy (docs/explanation/agent-tools.md).
 func TestTheServerReachesDockerOnlyThroughItsProxy(t *testing.T) {
 	s := newIsolation(t)
 	s.fixed("docker-api")

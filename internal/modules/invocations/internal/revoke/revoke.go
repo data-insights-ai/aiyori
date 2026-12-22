@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package revoke takes access away (ADR 0040, "The read handle"): a
+// Package revoke takes access away (docs/explanation/agents.md, "The read handle"): a
 // change of the rules, the end of the read handles it gave and the close
 // of their calls, in one transaction behind the rules' advisory locks
 // (RuleLock). The rules, the opt-ins and the module's events reach it

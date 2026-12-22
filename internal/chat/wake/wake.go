@@ -224,7 +224,7 @@ func invoke(ctx context.Context, k chat.Kernel, tx chat.Store, c chat.Channel, r
 	// only a member agent answers it. A person's reads what they read as
 	// the caller its asker rebuilt (Request.Person: their key's scopes and
 	// channel limit), as a message's author does (chat.AskerReadsOf).
-	// A guest asks no agent that is no member (ADR 0019), by a wake as by
+	// A guest asks no agent that is no member (docs/explanation/guests.md), by a wake as by
 	// a mention.
 	askerMember, askerGuest := false, false
 	if r.For != (uuid.UUID{}) && r.Asked != chat.AskedByEventRule {

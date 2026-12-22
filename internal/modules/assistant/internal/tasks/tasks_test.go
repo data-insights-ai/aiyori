@@ -82,24 +82,22 @@ func TestAFollowUpInAThreadThatIsGoneEnds(t *testing.T) {
 	}
 }
 
+// A recurring task 0.4.9 stored, which the upgrade has not copied yet,
+// still runs in its owner's direct conversation, reading its channel.
 func TestARecurringTaskRunsInItsOwnersDirectConversation(t *testing.T) {
 	h := newHarness(t)
 	ada, adaID := h.Person()
-	_, bobID := h.Person()
-	bot, botID := h.Assistant(adaID)
+	_, botID := h.Assistant(adaID)
 	h.ChatAccounts[botID] = true
 	incidents := h.Channel(ada, "incidents")
 	first := time.Date(2026, 11, 28, 8, 0, 0, 0, time.UTC)
 
-	_, err := h.Service.Recurring(bot, tasks.NewRecurring{For: bobID, Instruction: "x", First: first, Repeat: tasks.RepeatDaily, TimeZone: "UTC"})
-	if !errors.Is(err, tasks.ErrForbidden) {
-		t.Fatalf("a task for someone else: %v, want ErrForbidden", err)
+	task := tasks.AssistantTask{
+		ID: uuid.NewV7(), Kind: tasks.KindRecurring, AssistantID: botID, UserID: adaID, ChannelID: incidents.ID, Asked: chat.AskedByDirect,
+		Instruction: "Summarize #incidents.", RunAt: first, Repeat: tasks.RepeatDaily, TimeZone: "Europe/Vienna", CreatedAt: h.Now, PersonSet: true,
 	}
-	task, err := h.Service.Recurring(bot, tasks.NewRecurring{
-		For: adaID, ChannelID: incidents.ID, Instruction: "Summarize #incidents.", First: first, Repeat: tasks.RepeatDaily, TimeZone: "Europe/Vienna",
-	})
-	if err != nil {
-		t.Fatalf("recurring: %v", err)
+	if err := h.Store.InsertAssistantTask(t.Context(), task); err != nil {
+		t.Fatal(err)
 	}
 	h.Now = first.Add(time.Minute)
 	h.Run()

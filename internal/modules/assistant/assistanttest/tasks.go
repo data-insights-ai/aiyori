@@ -122,7 +122,7 @@ func (s *Tasks) AssistantTasksOf(_ context.Context, userID, assistantID, after u
 	var out []tasks.AssistantTask
 	for _, t := range s.data().tasks {
 		mine := assistantID == (uuid.UUID{}) && t.UserID == userID || assistantID != (uuid.UUID{}) && t.AssistantID == assistantID
-		if mine && t.ID.Compare(after) > 0 {
+		if mine && !t.Copied && t.ID.Compare(after) > 0 {
 			out = append(out, t)
 		}
 	}
@@ -181,4 +181,14 @@ func (s *Tasks) LongJobsBefore(_ context.Context, before time.Time, after tasks.
 	}
 	slices.SortFunc(out, func(a, b tasks.AssistantTask) int { return byKey(a.CreatedAt, a.ID, b) })
 	return out[:min(limit, len(out))], nil
+}
+
+// MarkCopied marks the task id copied into a workflow, as the upgrade to
+// 0.5.0 does.
+func (s *Tasks) MarkCopied(id uuid.UUID) {
+	defer s.lock()()
+	if t, ok := s.data().tasks[id]; ok {
+		t.Copied = true
+		s.data().tasks[id] = t
+	}
 }

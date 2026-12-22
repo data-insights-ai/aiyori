@@ -11,7 +11,7 @@ ORDER BY count(*) DESC, owner_id;
 -- name: BoundHooks :many
 -- The hooks a run passes: the organization's, its assistant's, and its
 -- channel's or person's (a zero id names none), and the trust rules of
--- the person who asked, which hold wherever they ask (ADR 0031).
+-- the person who asked, which hold wherever they ask (docs/explanation/trust-rules.md).
 SELECT * FROM assistant.hooks
 WHERE scope = 'organization'
     OR (scope = 'assistant' AND owner_id = sqlc.arg(assistant_id)::uuid)

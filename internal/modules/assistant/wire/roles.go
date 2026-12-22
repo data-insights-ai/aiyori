@@ -22,7 +22,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox/proxy"
 )
 
-// sandboxProxy runs the proxy of internet sandboxes (ADR 0010) on
+// sandboxProxy runs the proxy of internet sandboxes (docs/explanation/agent-tools.md) on
 // SANDBOX_PROXY_ADDR until it is stopped. PUBLIC_URL is Aiyori's own
 // address, which no sandbox reaches but a run's tunnel whose credential
 // verifies with SANDBOX_PROXY_SECRET (proxy.Dialers, AllowOwn).
@@ -41,7 +41,7 @@ func sandboxProxy(logger *slog.Logger) error {
 }
 
 // dockerProxy runs the Docker API as OpenSandbox's servers may use it
-// (ADR 0010) on DOCKER_PROXY_ADDR until it is stopped: DOCKER_PROXY_CLIENTS
+// (docs/explanation/agent-tools.md) on DOCKER_PROXY_ADDR until it is stopped: DOCKER_PROXY_CLIENTS
 // names each server's address and its sandboxes' network
 // (address=network, comma-separated), DOCKER_PROXY_IMAGES the images a
 // sandbox may run, DOCKER_PROXY_RUNTIME their runtime and

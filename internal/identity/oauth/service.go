@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package oauth is Aiyori as the OAuth 2.1 authorization server of its
-// MCP endpoint (docs/adr/0035-oauth-for-mcp-clients.md). The protocol is
+// MCP endpoint (docs/explanation/mcp-oauth.md). The protocol is
 // rho-kit's auth/oauth2/server; this part is Aiyori's side of it: the
 // clients an admin registers in advance, the workspace's mcpOAuth gate,
 // consent and the grant it makes, ending grants, and a connected tool
@@ -36,7 +36,7 @@ const (
 	// OwnerRequestLifetime is how long a tool's request to read for its
 	// owner waits for the owner; OwnerRequestReading how long a yes for one
 	// request lasts, and MentionReading how long the owner's message lets
-	// the tool read at most (ADR 0035: one message, 15 minutes).
+	// the tool read at most (docs/explanation/mcp-oauth.md: one message, 15 minutes).
 	OwnerRequestLifetime = 24 * time.Hour
 	OwnerRequestReading  = time.Hour
 	MentionReading       = 15 * time.Minute

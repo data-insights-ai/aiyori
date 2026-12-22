@@ -6,11 +6,13 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/egress"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 )
 
@@ -129,5 +131,90 @@ func received(t *testing.T, s integrations.Store, wf uuid.UUID) {
 	gone, err := s.DeleteReceivedBefore(ctx, now.Add(time.Second))
 	if err != nil || gone != 1 {
 		t.Errorf("deleted %d, %v", gone, err)
+	}
+}
+
+// retired marks hook and cmd copied as read, pauses hook and retires cmd.
+func retired(t *testing.T, s integrations.Store, hook, cmd integrations.Integration) {
+	t.Helper()
+	for _, i := range []integrations.Integration{hook, cmd} {
+		if marked, err := s.MarkCopiedAsRead(t.Context(), i, now); err != nil || !marked {
+			t.Fatalf("mark %s as read: %v %v", i.Kind, marked, err)
+		}
+	}
+	if err := s.PauseCopied(t.Context(), hook.ID, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.RetireCopiedCommand(t.Context(), cmd.ID, now); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// copiedRows: a source is marked copied only as read; a retired copied
+// command comes back with the visibility it was copied with, and a
+// paused copied webhook resumes.
+func copiedRows(t *testing.T, s integrations.Store) {
+	hook, cmd := webhook(integrations.KindOutgoing, uuid.NewV7(), uuid.NewV7()), command("deploy")
+	insert(t, s, hook, cmd)
+	edited := cmd
+	edited.URL = "https://cmd.example.org/edited"
+	if marked, err := s.MarkCopiedAsRead(t.Context(), edited, now); err != nil || marked {
+		t.Errorf("marked as read after an edit: %v %v", marked, err)
+	}
+	handed := hook
+	handed.CreatedBy = uuid.NewV7()
+	if marked, err := s.MarkCopiedAsRead(t.Context(), handed, now); err != nil || marked {
+		t.Errorf("marked as read though another person's now: %v %v", marked, err)
+	}
+	locked(t, s, hook.ID, nil)
+	retired(t, s, hook, cmd)
+	locked(t, s, hook.ID, integrations.ErrCopied)
+	locked(t, s, uuid.NewV7(), integrations.ErrNotFound)
+	resumer := uuid.NewV7()
+	endedPauses(t, s, hook.ID, resumer, cmd.ID)
+	if err := s.RestoreCopiedCommand(t.Context(), cmd.ID); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.IntegrationByID(t.Context(), hook.ID)
+	if err != nil || got.PausedAt != nil || got.CreatedBy != resumer {
+		t.Errorf("the webhook resumed by %v: %+v %v", resumer, got, err)
+	}
+	got, err = s.IntegrationByID(t.Context(), cmd.ID)
+	if err != nil || got.Kind != integrations.KindCommand || got.Visibility != module.SlashPublic || got.WorkflowID != (uuid.UUID{}) {
+		t.Errorf("the command restored: %+v %v", got, err)
+	}
+}
+
+// locked checks that LockUncopied of id gives want.
+func locked(t *testing.T, s integrations.Store, id uuid.UUID, want error) {
+	t.Helper()
+	err := s.LockUncopied(t.Context(), id)
+	if !errors.Is(err, want) || (want == nil) != (err == nil) {
+		t.Errorf("lock %v: %v; want %v", id, err, want)
+	}
+}
+
+// endedPauses: a copied webhook's resume (of copied as by) returns its
+// pause and whom that told, so the copy settles their notices; a
+// command's, which keeps its pause, returns none.
+func endedPauses(t *testing.T, s integrations.Store, copied, by, cmd uuid.UUID) {
+	ended, err := s.ResumeCopied(t.Context(), copied, by, false, now)
+	if err != nil || ended.At == nil || !ended.At.Equal(now) {
+		t.Fatalf("the pause ended: %+v %v", ended, err)
+	}
+	hook := webhook(integrations.KindIncoming, uuid.NewV7(), uuid.NewV7())
+	insert(t, s, hook)
+	owner := uuid.NewV7()
+	paused, err := s.PauseWebhook(t.Context(), hook.ID, now, []uuid.UUID{owner}, hook.CreatedBy)
+	if err != nil || !paused {
+		t.Fatalf("paused: %v %v", paused, err)
+	}
+	ended, err = s.ResumeCopied(t.Context(), hook.ID, uuid.NewV7(), false, now)
+	if err != nil || ended.At == nil || !ended.At.Equal(now) || !slices.Equal(ended.Told, []uuid.UUID{owner}) {
+		t.Errorf("the webhook's pause: %+v %v", ended, err)
+	}
+	ended, err = s.ResumeCopied(t.Context(), cmd, uuid.NewV7(), false, now)
+	if err != nil || ended.At != nil || len(ended.Told) != 0 {
+		t.Errorf("a command's: %+v %v", ended, err)
 	}
 }

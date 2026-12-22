@@ -44,7 +44,7 @@ function useFocusAfter() {
 }
 
 /**
- * The dialog that starts a poll (ADR 0038, "Where people start one"): the
+ * The dialog that starts a poll (docs/explanation/documents-and-polls.md, "Where people start one"): the
  * question, 2 to `most` options, one or several choices, the votes' and
  * the ballot's mode, when it closes and reminds, and whether closing
  * records a decision; posted with postMessage in the composer's place.
@@ -71,7 +71,7 @@ export function PollDialog({
   const id = useId();
   const zone = useTimeZone();
   const post = usePostMessage(channelId);
-  // In an end-to-end encrypted channel the poll is sealed (ADR 0038,
+  // In an end-to-end encrypted channel the poll is sealed (docs/explanation/documents-and-polls.md,
   // "Polls, sealed"): no anonymous ballot yet, and neither a reminder nor
   // a recorded decision, which need the server to read the poll.
   const sealed = useSealing(channelId) === 'sealed';

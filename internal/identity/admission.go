@@ -25,7 +25,7 @@ type Admission struct {
 // Admit answers ErrUnauthenticated unless the account still signs in, as
 // Authenticate and AuthenticateKey decide it (gone, disabled, a guest past
 // its end), and the key or session the token names (a zero id names none)
-// still works, is the account's and is no OAuth grant (ADR 0035: a
+// still works, is the account's and is no OAuth grant (docs/explanation/mcp-oauth.md: a
 // grant's tokens are only for /api/v1/mcp, and its client may be refused
 // since): a revoked key's connection does not come back (WithKeyRevoked),
 // nor an ended session's (WithSessionsEnded).
@@ -51,7 +51,7 @@ func (s *Service) Admit(ctx context.Context, userID, keyID, sessionID uuid.UUID)
 }
 
 // signsIn reports whether an account signs in at now: enabled and, for a
-// guest (ADR 0019), before guestEnds, the end of its access.
+// guest (docs/explanation/guests.md), before guestEnds, the end of its access.
 func signsIn(u User, guestEnds *time.Time, now time.Time) bool {
 	if u.Disabled {
 		return false

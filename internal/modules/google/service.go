@@ -27,7 +27,7 @@ type Kinds interface {
 // Ports are what the service works on.
 type Ports struct {
 	// Connections are the people's own Google connections, which the
-	// connectors module keeps (ADR 0029).
+	// connectors module keeps (docs/explanation/connectors.md).
 	Connections Connections
 	// Calendars read the people's calendars with their connection;
 	// CalendarWriter, DriveWriter and Documents change their events,

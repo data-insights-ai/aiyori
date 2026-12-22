@@ -54,6 +54,16 @@ type Unconfirmed struct {
 	Scope Scope
 }
 
+// Review is a person's own workflow the upgrade copied paused from a
+// recurring task whose limits a workflow does not keep (ErrorReview): it
+// waits for its person to check and enable it (listProposals, kind
+// workflowReview).
+type Review struct {
+	WorkflowID uuid.UUID
+	Name       string
+	CreatedAt  time.Time
+}
+
 // AskStore keeps whom an ask step or an unconfirmed version waits for.
 type AskStore interface {
 	// SetAsked makes the people the ask of a.MessageID waits for exactly
@@ -75,6 +85,14 @@ type AskStore interface {
 	// UnconfirmedOne is the version of id that waits for person;
 	// ErrNotFound for none.
 	UnconfirmedOne(ctx context.Context, person, id uuid.UUID) (Unconfirmed, error)
+	// Reviewing lists up to limit of person's own workflows that wait for
+	// them to check them (ErrorReview), by creation then id, behind the
+	// one created at afterAt with afterID. A copy tells the person, and so
+	// does each change of one (Event.Review), in its transaction.
+	Reviewing(ctx context.Context, person uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]Review, error)
+	// ReviewingOne is person's own workflow id that waits for them to
+	// check it; ErrNotFound for any other.
+	ReviewingOne(ctx context.Context, person, id uuid.UUID) (Review, error)
 }
 
 // UnconfirmedOf is version of w as it waits for to, who confirms its
@@ -223,4 +241,29 @@ func filtered[T any](
 		}
 	}
 	return out, nil
+}
+
+// Reviewing lists up to limit of the caller's own workflows that wait
+// for them to check them, oldest first. A key without workflow:read, or
+// one limited to channels, which a person's own workflow is in none of,
+// lists none, as does a list of one channel.
+func (s *Service) Reviewing(ctx context.Context, channelID uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]Review, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil || !p.Allows(identity.ScopeWorkflowRead) || channelID != (uuid.UUID{}) || !p.Reaches(uuid.UUID{}) {
+		return nil, err
+	}
+	return s.p.Store.Reviewing(ctx, p.UserID, afterAt, afterID, limit)
+}
+
+// ReviewingOne is the caller's own workflow id as Reviewing lists it;
+// ErrNotFound for any other.
+func (s *Service) ReviewingOne(ctx context.Context, id uuid.UUID) (Review, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return Review{}, err
+	}
+	if !p.Allows(identity.ScopeWorkflowRead) || !p.Reaches(uuid.UUID{}) {
+		return Review{}, ErrNotFound
+	}
+	return s.p.Store.ReviewingOne(ctx, p.UserID, id)
 }

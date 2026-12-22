@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package handles is the read handle of an external invocation (ADR
-// 0040, "The read handle"): a token bound to one invocation that an
+// Package handles is the read handle of an external invocation (docs/explanation/agents.md, "The read handle"): a token bound to one invocation that an
 // agent adds to its own live credential to read within the invocation's
 // grant, until it expires, the reply closes or one of the events that
 // end it.

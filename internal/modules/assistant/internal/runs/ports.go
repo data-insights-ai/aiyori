@@ -11,7 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// Resources are what one run of a worker needs (ADR 0010): CPU in
+// Resources are what one run of a worker needs (docs/explanation/agent-tools.md): CPU in
 // thousandths of a core, memory in MiB, and its longest run time. A skill
 // with scripts registers them in its SKILL.md and they are approved with
 // its files.
@@ -37,7 +37,7 @@ type SandboxFile struct {
 }
 
 // SkillScopes are the owners whose skills a run uses besides the
-// organization's (ADR 0010): a channel run its channel's, a personal run
+// organization's (docs/explanation/agent-tools.md): a channel run its channel's, a personal run
 // the person's, and every run its assistant's. A zero id is no scope.
 type SkillScopes struct {
 	AssistantID uuid.UUID

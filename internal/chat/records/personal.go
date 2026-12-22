@@ -21,7 +21,7 @@ type PersonalData struct {
 	Memberships []chat.Member
 	// Through are, by channel, the linked groups a membership came
 	// through; HandRemovals the channels they were taken out of by hand,
-	// and when (ADR 0014).
+	// and when (docs/explanation/user-groups.md).
 	Through      map[uuid.UUID][]uuid.UUID
 	HandRemovals []HandRemoval
 	// Status is nil when they set none.
@@ -34,7 +34,7 @@ type PersonalData struct {
 	// Answers are their answers to buttons and forms, with the values.
 	Answers []chat.InteractionAnswer
 	// Voted are the anonymous polls they voted on: neither what nor when,
-	// which nothing keeps beside them (ADR 0038).
+	// which nothing keeps beside them (docs/explanation/documents-and-polls.md).
 	Voted []PollVote
 	// Ballots are their ballots on sealed polls, as their device sealed
 	// them, with when cast.

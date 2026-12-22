@@ -1,5 +1,5 @@
 # The invocations module's part of the contract (internal/modules/invocations,
-# docs/adr/0040-one-participant-model-for-agents.md); make generate bundles
+# docs/adr/0040-agents.md); make generate bundles
 # it into api/openapi.yaml: what agents that are no member of a
 # conversation may do there, the owners' opt-ins and notices, and the log.
 tags:
@@ -226,7 +226,7 @@ paths:
       summary: What an agent can do when the caller asks it.
       description: >-
         For a hosted agent (`hosted`) the effective setup of a run asked by
-        the caller (ADR 0029): a summary of Aiyori's own rules, whether the
+        the caller (docs/explanation/connectors.md): a summary of Aiyori's own rules, whether the
         organization set instructions for every agent, the agent's
         instructions, its switches, the skills, connectors and rules
         (hooks) that would apply, each with whether it is active and why
@@ -393,9 +393,13 @@ paths:
       summary: Opt an external agent in to the invocation envelope (accountInvoked).
       description: >-
         With its webhook the agent becomes askable: it can be mentioned
-        where it is no member. 409 wrongRuntime for a hosted agent. Only from a
-        browser session, as it gives access; the version must be the
-        envelope's current one (422 otherwise).
+        where it is no member, by those askers names. A person's agent
+        takes owner (the default) or members, the organization's everyone
+        (the default); any other is 422. Narrowing members to owner ends
+        the agent's open calls where it is no member at once, as stopped.
+        Called again it changes the choice. 409 wrongRuntime for a hosted
+        agent. Only from a browser session, as it gives access; the version
+        must be the envelope's current one (422 otherwise).
       tags: [agent]
       x-permission: admin for the organization's, the owner for a person's
       x-api-key: false
@@ -738,7 +742,7 @@ components:
       required: [mentionWithoutMembership, invocationsPerAskerPerHour, invocationsPerChannelPerHour]
       description: >-
         The workspace's switch, and the caps the operator set for every
-        runtime (ADR 0040, "Cost"): how many invocations one person and one
+        runtime (docs/explanation/agents.md, "Cost"): how many invocations one person and one
         conversation start in an hour. A delivery to an agent that is a
         member, an outgoing webhook's firing and a slash command are not
         counted.
@@ -817,13 +821,15 @@ components:
     AgentEnvelope:
       type: object
       additionalProperties: false
-      required: [agentId, version, optedInAt]
+      required: [agentId, version, askers, optedInAt]
       properties:
         agentId:
           type: string
           format: uuid
         version:
           type: integer
+        askers:
+          $ref: "#/components/schemas/AgentAskers"
         optedInAt:
           type: string
           format: date-time
@@ -835,6 +841,9 @@ components:
         version:
           type: integer
           minimum: 1
+        askers:
+          $ref: "#/components/schemas/AgentAskers"
+          description: Who may ask it where it is no member; owner for a person's agent and everyone for the organization's when absent.
     ChannelAgentSwitch:
       type: object
       additionalProperties: false

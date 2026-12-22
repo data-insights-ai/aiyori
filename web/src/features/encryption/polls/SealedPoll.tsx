@@ -66,7 +66,7 @@ function pollOf(
 }
 
 /**
- * A sealed poll of an end-to-end encrypted channel (ADR 0038, "Polls,
+ * A sealed poll of an end-to-end encrypted channel (docs/explanation/documents-and-polls.md, "Polls,
  * sealed"), shown as a plain channel's poll: its options from the sealed
  * message, its results tallied on this device from the ballots it opens,
  * a vote sealed here. Ballots this device cannot open, and those it

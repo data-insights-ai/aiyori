@@ -80,7 +80,7 @@ func (e Entry) Closed() bool { return !e.ClosedAt.IsZero() }
 
 // InEffect reports whether the entry counts: a person confirmed it, or
 // automation wrote it in a channel that acts, from no foreign input. Its
-// State keeps its meaning (ADR 0038, "The record keeps its states").
+// State keeps its meaning (docs/explanation/documents-and-polls.md, "The record keeps its states").
 func (e Entry) InEffect() bool { return e.State == StateConfirmed || e.Acting }
 
 // Decision is what a person made of a workflow's proposal

@@ -18,6 +18,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // ModuleName is the module's name: its schema, fragment and kill switch.
@@ -26,14 +27,14 @@ const ModuleName = "workflows"
 // Scope is whose a workflow is.
 type Scope string
 
-// The scopes (ADR 0037, "Who creates, sees and runs").
+// The scopes (docs/explanation/workflows.md, "Who creates, sees and runs").
 const (
 	// ScopeChannel is a channel's workflow: its owners manage it and its
 	// side pays.
 	ScopeChannel Scope = "channel"
 	// ScopeWorkspace is the admins' workflow whose place is a label: it
 	// runs in every channel with that label, each run in one of them,
-	// whose side pays and whose limits and autonomy hold (ADR 0037, "A
+	// whose side pays and whose limits and autonomy hold (docs/explanation/workflows.md, "A
 	// label as a place"). It has no owner and no channel of its own.
 	ScopeWorkspace Scope = "workspace"
 	// ScopePerson is a person's own workflow: only they create, see and
@@ -49,7 +50,7 @@ const MaxNameLen = 80
 
 // CheckName is the problem of a workflow's name, at /name: 1 to
 // MaxNameLen characters besides the spaces around them. A template's
-// workflow part is held to it too (ADR 0039).
+// workflow part is held to it too (docs/explanation/templates.md).
 func CheckName(name string) []Problem {
 	if n := utf8.RuneCountInString(strings.TrimSpace(name)); n == 0 || n > MaxNameLen {
 		return []Problem{problem("/name", definition.CodeName, definition.Params{"max": MaxNameLen})}
@@ -87,14 +88,17 @@ type Workflow struct {
 	Definition []byte
 	// Autonomy is the workflow's own: act follows the autonomy of the
 	// channel a run writes in, propose makes what it writes a proposal
-	// there whatever that says (ADR 0037, "Autonomy").
+	// there whatever that says (docs/explanation/workflows.md, "Autonomy").
 	Autonomy identity.Autonomy
 	// PausedReason is why the engine paused it (PauseFailures, a run's
 	// error code), kept while it stays disabled; empty while enabled or
 	// after a person enabled or disabled it.
 	PausedReason string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
+	// CopyLimits: the upgrade copied it from an integration, whose limits
+	// it keeps (CopiedLimits) until a version of it is written.
+	CopyLimits bool
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
 	// Manageable: the caller may change it; set by the service.
 	Manageable bool
 	// PausedChannels is how many channels a workspace workflow paused in
@@ -191,7 +195,7 @@ type Change struct {
 	Enabled    *bool
 	Definition []byte
 	// Autonomy keeps the owner, as a rename does: the workflow writes no
-	// more than before, only waits for a person or not (ADR 0037,
+	// more than before, only waits for a person or not (docs/explanation/workflows.md,
 	// "Autonomy": its managers set it).
 	Autonomy *identity.Autonomy
 }
@@ -216,14 +220,14 @@ type (
 // NewProblem is the problem of code at path, its message the code's
 // English text with params put in; a code it does not know has none.
 // The templates module reports the problems of a template's own fields
-// in these codes (ADR 0039).
+// in these codes (docs/explanation/templates.md).
 func NewProblem(path string, code Code, params Params) Problem {
 	return definition.NewProblem(path, code, params)
 }
 
 // References are the names between double braces in text that a run
 // resolves: a template's rendering keeps them as its text has them
-// (ADR 0039).
+// (docs/explanation/templates.md).
 func References(text string) []string { return definition.References(text) }
 
 // The codes of a field's value that another module's check reports too.
@@ -240,7 +244,7 @@ const (
 	CodeTooLarge     = definition.CodeTooLarge
 	CodeScope        = definition.CodeScope
 	// CodeExampleValue is an example where an id must go: a template's
-	// value when it is applied (ADR 0039).
+	// value when it is applied (docs/explanation/templates.md).
 	CodeExampleValue = definition.CodeExampleValue
 )
 
@@ -256,7 +260,7 @@ func under(prefix string, problems []Problem) []Problem {
 }
 
 // Payer is who pays an agent step: the channel side of the run's
-// channel (ADR 0005, ADR 0037 "Billing"): a channel's workflow's channel,
+// channel (docs/explanation/assistants.md#who-pays, ADR 0037 "Billing"): a channel's workflow's channel,
 // or for a workspace workflow each channel with LabelID, the one a run
 // belongs to.
 type Payer struct {
@@ -333,4 +337,64 @@ func (s *Service) usableAccount(ctx context.Context, w Workflow) error {
 		return err
 	}
 	return fmt.Errorf("%w: the workflow's account is disabled; an admin enables it again", ErrConflict)
+}
+
+// ByUpgrade confirms the calls of a workspace workflow the upgrade copied
+// from a registered command: they ran before it, so nothing waits for
+// the admin who registered it, who may be gone. Any admin manages the
+// workflow; a new version needs an admin's confirmation again.
+var ByUpgrade = uuid.UUID{15: 1}
+
+// Copy is a workflow the upgrade to 0.5.0 copies from an incoming or
+// outgoing webhook, an event rule or a recurring task (docs/explanation/workflows.md,
+// "Integrations, event rules and recurring tasks become workflows"):
+// Workflow at version 1 with its source's id, written by its owner.
+// Confirmed confirms its calls as the integration's creator set them up
+// in a session; Place is the channel its account (the integration's) is
+// a member of already, recorded so the account leaves it with the
+// workflow.
+type Copy struct {
+	Workflow  Workflow
+	Confirmed bool
+	// By is who enabled a copy without an owner: the admin who registered
+	// a command; zero for one with an owner, who did. Such a copy's calls
+	// are confirmed by the upgrade (ByUpgrade), as they ran before it,
+	// whether By is still an admin or not.
+	By    uuid.UUID
+	Place uuid.UUID
+	// Notices go out with the copy, in its transaction: a recurring task's
+	// person is told that its copy waits for them to check it.
+	Notices []notify.Request
+}
+
+// CopyStore keeps the copies (Copy) as the Store. Each write of a copy's
+// source runs in InCopy for its id, which comes first everywhere.
+type CopyStore interface {
+	// InCopy runs fn in a transaction holding id's copy lock (replicas).
+	InCopy(ctx context.Context, id uuid.UUID, fn func(ctx context.Context) error) error
+	// InsertCopy stores a copy at version 1, with no limit; false when a
+	// workflow of its id is there or was deleted (CopyState.Deleted).
+	// ErrNameTaken when its channel or person has a workflow of its name.
+	InsertCopy(ctx context.Context, c Copy) (bool, error)
+	// CopyOf is the copy of id as its source follows it.
+	CopyOf(ctx context.Context, id uuid.UUID) (CopyState, error)
+	// DropHeldCopy deletes, with ev, a held copy (Held) that never ran and
+	// whose source went; false when it ran or a person touched it.
+	DropHeldCopy(ctx context.Context, id uuid.UUID, ev Event) (bool, error)
+	// EndCopy forgets a deleted copy once its source is deleted too.
+	EndCopy(ctx context.Context, id uuid.UUID) error
+	// CopyIDs are the copies, deleted ones not ended too, by id after after.
+	CopyIDs(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+}
+
+// CopyState is a copy as its source follows it: Workflow while it is
+// there (Found), else Deleted from its deletion until EndCopy.
+type CopyState struct {
+	Workflow       Workflow
+	Found, Deleted bool
+}
+
+// Held: only the copy wrote w, paused as it left it, no version written.
+func Held(w Workflow) bool {
+	return !w.Enabled && w.CopyLimits && (w.PausedReason == ErrorSourcePaused || w.PausedReason == ErrorOwnerLost || w.PausedReason == ErrorReview)
 }

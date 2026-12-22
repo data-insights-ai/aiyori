@@ -44,7 +44,7 @@ func (s *Store) RunsByRequester(ctx context.Context, requestedBy, before uuid.UU
 // ForgetRequester implements sandbox.RunHistory: under chat.HoldsLock,
 // held shared, it reads the holds and forgets in one transaction, so a
 // hold placed meanwhile either committed before it read them or waits
-// until it is done (ADR 0023).
+// until it is done (docs/explanation/legal-holds.md).
 func (s *Store) ForgetRequester(ctx context.Context, requestedBy uuid.UUID, held sandbox.Holds) (int, int, error) {
 	var forgot, kept int64
 	err := s.inHolds(ctx, held, func(q *gen.Queries, h records.HeldScope) error {

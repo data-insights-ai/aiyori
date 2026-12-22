@@ -134,7 +134,7 @@ func still(change string, e memory.Entry) bool {
 
 // depthOf is the depth of the run an entry's change starts: an entry a
 // workflow's run wrote, or an assistant answering for one, fires one
-// deeper than that run (ADR 0037, "Loops"), so a workflow that records
+// deeper than that run (docs/explanation/workflows.md, "Loops"), so a workflow that records
 // what it hears ends at the depth limit. A person's change, and an
 // assistant's answer no workflow asked, start afresh. as reads the answer.
 func (s *Service) depthOf(ctx, as context.Context, e memory.Entry, change string) (int, error) {
@@ -186,7 +186,7 @@ func entryKey(e memory.Entry, change string, due time.Time) string {
 
 // entryData are the trigger's values of e: ids, its kind and times,
 // never its text, which a step reads when it uses it (entryText), so the
-// run keeps no copy beside retention, erasure and holds (ADR 0037,
+// run keeps no copy beside retention, erasure and holds (docs/explanation/workflows.md,
 // "Messages are read, not copied"). An id it lacks (an owner, a message
 // deleted since) is left out.
 func entryData(e memory.Entry) map[string]string {

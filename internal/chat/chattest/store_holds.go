@@ -2,7 +2,7 @@
 
 package chattest
 
-// Legal holds on the fake (docs/adr/0023-legal-hold-and-ediscovery.md).
+// Legal holds on the fake (docs/explanation/legal-holds.md).
 
 import (
 	"cmp"

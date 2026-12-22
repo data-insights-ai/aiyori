@@ -17,7 +17,7 @@ import (
 )
 
 // RunKey is what a skill's script gets a key for, after the person who
-// asked said yes (ADR 0010): their account, the API key they asked with
+// asked said yes (docs/explanation/agent-tools.md): their account, the API key they asked with
 // (zero for a browser session), the channel of the run, and when the run
 // ends at the latest.
 type RunKey struct {

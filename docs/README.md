@@ -83,6 +83,24 @@ build. Only `<details>`, `<summary>` and the registered components
 - [Testing](explanation/testing.md): the kinds of tests and when each runs
 - [Folder structure](reference/folder-structure.md)
 - [Glossary](reference/glossary.md): the domain's words and the package that owns each
+- How each decision works in detail: [agents](explanation/agents.md),
+  [agent tools and sandbox](explanation/agent-tools.md),
+  [connectors](explanation/connectors.md), [trust
+  rules](explanation/trust-rules.md), [OAuth for MCP
+  clients](explanation/mcp-oauth.md), [workflows](explanation/workflows.md),
+  [templates](explanation/templates.md), [record, documents and
+  polls](explanation/documents-and-polls.md),
+  [notifications](explanation/notifications.md), [system
+  messages](explanation/system-messages.md), [realtime and
+  sync](explanation/realtime.md), [shared channels and link
+  previews](explanation/shared-channels.md), [single
+  sign-on](explanation/sign-on.md), [provisioning](explanation/provisioning.md),
+  [user groups](explanation/user-groups.md), [guests](explanation/guests.md),
+  [legal holds](explanation/legal-holds.md), [audit
+  log](explanation/audit-log.md), [feature modules](explanation/modules.md),
+  [API compatibility](explanation/api-compatibility.md),
+  [Kubernetes](explanation/kubernetes.md) and [many instances on one
+  platform](explanation/platform.md)
 - [Architecture decision records](adr/README.md)
 - [Make targets](../Makefile): `make help`
 - [Open tasks](../tasks/README.md) and [postponed decisions](../BACKLOG.md)

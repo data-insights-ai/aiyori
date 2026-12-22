@@ -90,7 +90,6 @@ test('the administration opens at People, and the sidebar names only its two pag
     [
       'Integrations and audit',
       [
-        'Slash commands',
         'Google Workspace',
         'Meeting tools',
         'GIF search',
@@ -193,7 +192,7 @@ test('an outside agent’s record on Administration → Agents shows no hosted-o
   await userEvent.click(await within(agents).findByRole('button', { name: /^Research agent/ }));
   const dialog = within(await screen.findByRole('dialog', { name: 'Research agent' }));
   expect(
-    await dialog.findByRole('switch', { name: /People may ask this agent where it is no member/ }),
+    await dialog.findByRole('group', { name: 'Who may ask it where it is no member' }),
   ).toBeInTheDocument();
   expect(dialog.queryByRole('region', { name: 'Runs in Aiyori' })).not.toBeInTheDocument();
   for (const control of [

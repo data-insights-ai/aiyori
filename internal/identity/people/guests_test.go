@@ -13,7 +13,7 @@ import (
 )
 
 // A guest sees and brings in only the people it shares a channel with
-// (ADR 0019); everyone else sees everyone.
+// (docs/explanation/guests.md); everyone else sees everyone.
 func TestAGuestSeesOnlyItsCoMembers(t *testing.T) {
 	readable := identitytest.Readable{}
 	h := newHarness(t, identity.WithChannels(readable))

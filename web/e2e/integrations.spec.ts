@@ -2,9 +2,10 @@
 import { type Page } from '@playwright/test';
 
 import { expect, test } from './test';
-import { openDetails, send } from './chat';
-import { openConversation, openNew, openRecord, openTab } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { send } from './chat';
+import { openConversation, openNew, openTab } from './navigation';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 async function openEngineering(page: Page) {
   await join(page, 'Ada');
@@ -47,54 +48,8 @@ test('the / menu completes and runs a command; a private answer stays near the c
   await expectAccessible(page);
 });
 
-test('a channel owner or admin manages its webhooks', async ({ page }) => {
-  await openEngineering(page);
-  await openDetails(page, 'Integrations');
-  await expect(page).toHaveURL(/\/details\/integrations$/);
-  await expectAccessible(page);
-
-  const form = await openNew(page, 'New webhook');
-  await expectAccessible(page);
-  await form.getByRole('button', { name: 'Next' }).click();
-  await form.getByLabel('Name').fill('Alerts');
-  await form.getByRole('button', { name: 'Create webhook' }).click();
-  // Done, the dialog is named after the new webhook and shows its URL once.
-  const created = page.getByRole('dialog', { name: 'Alerts', exact: true });
-  await expect(created.getByText('Copy the URL of Alerts now')).toBeVisible();
-  await created.getByRole('button', { name: 'Done' }).click();
-  const ci = await openRecord(page, 'CI');
-  await ci.getByRole('button', { name: 'Deliveries of CI' }).click();
-  await expect(ci.getByRole('list', { name: 'Deliveries of CI' })).toContainText('status 500');
-  await expectAccessible(page);
-  await ci.getByRole('button', { name: 'Close' }).click();
-
-  const alerts = await openRecord(page, 'Alerts');
-  await alerts.getByRole('button', { name: 'Delete Alerts' }).click();
-  await expect(page.getByRole('dialog', { name: 'Delete Alerts?' })).toBeVisible();
-  await expectAccessible(page);
-  await page
-    .getByRole('dialog', { name: 'Delete Alerts?' })
-    .getByRole('button', { name: 'Delete' })
-    .click();
-  // Deleting closes the record's dialog, then its row leaves the list.
-  await expect(page.getByRole('dialog', { name: 'Alerts', exact: true })).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'Alerts', exact: true })).toBeHidden();
-});
-
-test('an admin registers slash commands and allows hosts', async ({ page }) => {
+test('an admin allows an internal host', async ({ page }) => {
   await join(page, 'Ada');
-  await openTab(page, 'Administration', 'Slash commands');
-  await expect(page.getByRole('heading', { name: '/deploy', exact: true })).toBeVisible();
-  await expectAccessible(page);
-
-  const form = await openNew(page, 'Register a slash command');
-  await form.getByLabel('Name').fill('status');
-  await form.getByLabel('Description').fill('Shows the service status');
-  await form.getByLabel('URL').fill('https://status.example.org/cmd');
-  await form.getByRole('button', { name: 'Register command' }).click();
-  const registered = page.getByRole('dialog', { name: '/status', exact: true });
-  await expect(registered.getByText('Copy the secret of /status now')).toBeVisible();
-  await registered.getByRole('button', { name: 'Done' }).click();
   await openTab(page, 'Administration', 'Internal hosts');
   const host = await openNew(page, 'Allow host');
   await host.getByLabel('Host and port').fill('ci.internal.example.org:8443');
@@ -105,25 +60,11 @@ test('an admin registers slash commands and allows hosts', async ({ page }) => {
   await expectAccessible(page);
 });
 
-test('the integrations pages are accessible after dark too', async ({ page }) => {
+test('the command menu is accessible after dark too', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await openEngineering(page);
   await page.getByLabel('Message #engineering').pressSequentially('/');
   await expect(page.getByRole('listbox', { name: 'Commands' })).toBeVisible();
-  await expectAccessible(page);
-  await page.getByLabel('Message #engineering').fill('');
-  await openDetails(page, 'Integrations');
-  await expect(page.getByRole('heading', { name: 'Deploy bot', exact: true })).toBeVisible();
-  await expectAccessible(page);
-});
-
-test('a channel owner lets an incoming webhook post under a name of its own', async ({ page }) => {
-  await openEngineering(page);
-  await openDetails(page, 'Integrations');
-  const hook = await openRecord(page, 'Deploy bot');
-  const allow = hook.getByRole('switch', { name: /Allow a name and icon of its own/ });
-  await allow.click();
-  await expect(allow).toBeChecked();
   await expectAccessible(page);
 });
 

@@ -52,7 +52,7 @@ func TestTheMembershipHistoryOutlivesTheAuditLog(t *testing.T) {
 
 // A conversation is kept by the holds' one rule, as the export reads
 // it: a channel a custodian wrote in is, also one they only joined, whose
-// system message is theirs (docs/adr/0024-system-messages.md); one
+// system message is theirs (docs/explanation/system-messages.md); one
 // someone else wrote in is not.
 func TestOnlyTheConversationsAHoldCoversAreKept(t *testing.T) {
 	h := holdstest.NewHarness(t)

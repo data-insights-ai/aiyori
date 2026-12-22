@@ -74,7 +74,7 @@ type TurnPorts struct {
 // pass; each nil offers none of what it serves.
 type ToolPorts struct {
 	// Hooks run on every tool call; nil runs none (tests). TrustUses count
-	// a run's calls trust rules let run, for their rate caps (ADR 0031);
+	// a run's calls trust rules let run, for their rate caps (docs/explanation/trust-rules.md);
 	// nil counts none (tests).
 	Hooks     runs.Hooks
 	TrustUses func(run uuid.UUID) runs.TrustUses
@@ -100,7 +100,7 @@ type ToolPorts struct {
 	// Browser is the browser's sandbox; a zero one offers no browser.
 	Browser runs.Browser
 	// Workspace reaches the conversations' workspaces, Command is what a
-	// command needs, Fetcher and Searcher read the web (ADR 0030).
+	// command needs, Fetcher and Searcher read the web (docs/explanation/agent-tools.md#the-workspace).
 	Workspace tools.Workspace
 	Command   runs.Resources
 	Fetcher   tools.WebFetcher
@@ -349,7 +349,7 @@ func (a *Answerer) limitsOf(j chat.AnswerJob, run *runs.Run) (uuid.UUID, int) {
 		// For the workflow's owner, who requested it, within their own runs
 		// of the hour; the channel that pays it, the workflow's wherever the
 		// step answers, holds its slot and counts it in its event rules' runs
-		// of the hour (ADR 0037, "Billing").
+		// of the hour (docs/explanation/workflows.md, "Billing").
 		// A step no person asked (a workspace workflow's, as its own
 		// account in each channel) counts in no person's hour.
 		run.WorkflowRunID, run.BilledChannelID = j.Wake.ItemID, j.Wake.BilledChannelID

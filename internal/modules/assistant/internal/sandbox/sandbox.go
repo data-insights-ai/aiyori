@@ -21,7 +21,7 @@ import (
 
 // SandboxLimits bound the sandboxes (SANDBOX_*): how many servers run
 // sandboxes per network, one sandbox at a time each, so no sandbox ever
-// shares its network with another (ADR 0010) and a skill declaring a
+// shares its network with another (docs/explanation/agent-tools.md) and a skill declaring a
 // network without one is never run; the CPU and memory of all that run
 // at once (Capacity's Timeout is unused); how many runs one person, one
 // channel and one skill have going; and how long a run may wait in the
@@ -145,7 +145,7 @@ const (
 type SandboxKind string
 
 // The kinds: a skill's script, a browser (browser.go) or a command over
-// the conversation's workspace (commandrun.go, ADR 0030).
+// the conversation's workspace (commandrun.go, docs/explanation/agent-tools.md#the-workspace).
 const (
 	SandboxScript  SandboxKind = "script"
 	SandboxBrowser SandboxKind = "browser"
@@ -177,7 +177,7 @@ type SandboxRun struct {
 	// /workspace/input (inputs.go).
 	Inputs []uuid.UUID
 	// ReadConfirmation is the person's confirmation that let the script
-	// read the run's channel through a key made for this run (ADR 0010);
+	// read the run's channel through a key made for this run (docs/explanation/agent-tools.md);
 	// zero for a run without a key. The api checks it again for the key.
 	ReadConfirmation uuid.UUID
 	Network          string
@@ -233,7 +233,7 @@ type SandboxRuns interface {
 
 // SandboxSpec is one run in a sandbox: the files of its skill, the
 // command (argv, relative paths in the skill's folder), the network its
-// skill declared (offline or internet; ADR 0010), the server of that
+// skill declared (offline or internet; docs/explanation/agent-tools.md), the server of that
 // network admission chose (Slot) and what it needs. The
 // sandbox is removed after the run.
 type SandboxSpec struct {
@@ -259,7 +259,7 @@ type SandboxSpec struct {
 	Collect []string
 	// CollectLimit bounds each collected file; 8 MiB when 0. Dir is where
 	// the command runs, the skill's folder when empty; a command run
-	// (ADR 0030) runs in /tmp, as its workspace may be empty.
+	// (docs/explanation/agent-tools.md#the-workspace) runs in /tmp, as its workspace may be empty.
 	CollectLimit int64
 	Dir          string
 }
@@ -275,7 +275,7 @@ type SandboxResult struct {
 }
 
 // Sandbox runs a command in a new sandbox and removes the sandbox after
-// it (ADR 0010); internal/modules/assistant/internal/sandbox/opensandbox implements it on
+// it (docs/explanation/agent-tools.md); internal/modules/assistant/internal/sandbox/opensandbox implements it on
 // OpenSandbox with gVisor. An error is the infrastructure's.
 type Sandbox interface {
 	Run(ctx context.Context, s SandboxSpec) (SandboxResult, error)

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package jobs moves workflow runs on River (ADR 0037, "Durable
+// Package jobs moves workflow runs on River (docs/explanation/workflows.md, "Durable
 // state"): the job workflows.advance names a run, is enqueued in the
 // transaction that leaves the run running, and runs its next steps on the
 // module's queue in the api, which holds what the steps call.

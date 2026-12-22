@@ -61,7 +61,7 @@ func TestAKeyLastsAtMostAYear(t *testing.T) {
 	}
 }
 
-// The SCIM scopes are a provisioning connection's own (ADR 0020): nobody
+// The SCIM scopes are a provisioning connection's own (docs/explanation/provisioning.md): nobody
 // chooses them for another key, an admin neither.
 func TestOnlyAConnectionsKeyCarriesTheProvisioningScopes(t *testing.T) {
 	h := identitytest.NewStack(t)

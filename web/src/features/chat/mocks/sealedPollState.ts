@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
 
-// The chat mock's memory of sealed polls (ADR 0038, "Polls, sealed"),
+// The chat mock's memory of sealed polls (docs/explanation/documents-and-polls.md, "Polls, sealed"),
 // beside chatState.ts; sealedPolls.ts answers from it. As on the server, it
 // keeps only the modes, closesAt and each voter's ballot as ciphertext:
 // the question, options and choices are in the ciphertext, which the

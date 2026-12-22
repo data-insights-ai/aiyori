@@ -11,7 +11,7 @@ import (
 
 // An open result is a value whose names come from outside: a webhook
 // body's fields, a call's answer's. Each is a text under its prefix
-// ({{trigger.body.ticket}}), never a target (ADR 0037, "Data fills text,
+// ({{trigger.body.ticket}}), never a target (docs/explanation/workflows.md, "Data fills text,
 // never targets"). A kind names the prefix in Open; the values a scope
 // holds keep it as "<prefix>*".
 

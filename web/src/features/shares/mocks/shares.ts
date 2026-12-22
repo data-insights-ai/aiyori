@@ -4,7 +4,7 @@ import { state as chat } from '../../chat/mocks/chatState';
 import { http } from '../../../mocks/http';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { mockRealtime } from '../../../mocks/realtime';
-import { mayManage } from '../../integrations/mocks/webhooks';
+import { mayManage } from '../../integrations/mocks/integrationState';
 import { problem } from '../../../mocks/problem';
 
 type Share = components['schemas']['ChannelShare'];

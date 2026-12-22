@@ -173,7 +173,7 @@ type laterPorts struct {
 	// offers (moduletools); nil offers none.
 	modules tools.ModuleTools
 	// files are the conversations' workspaces, fetcher and searcher the
-	// web (ADR 0030); nil offers none of their tools.
+	// web (docs/explanation/agent-tools.md#the-workspace); nil offers none of their tools.
 	files    tools.Workspace
 	fetcher  tools.WebFetcher
 	searcher tools.WebSearcher

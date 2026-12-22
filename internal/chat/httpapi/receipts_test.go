@@ -14,7 +14,7 @@ import (
 
 // A call an always-allow rule let run shows its rule and where it went to
 // the person the answer is for alone; another member of the channel reads
-// only that a rule allowed it (ADR 0031).
+// only that a rule allowed it (docs/explanation/trust-rules.md).
 func TestAReceiptsRuleAndDestinationsAreTheAskersAlone(t *testing.T) {
 	asker, rule := uuid.NewV7(), uuid.NewV7()
 	m := chat.MessageView{Answer: chat.Answer{State: chat.AnswerDone, For: asker, Steps: []chat.AnswerStep{

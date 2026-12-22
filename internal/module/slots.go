@@ -128,7 +128,7 @@ type Calls struct {
 	// does not offer it. nil: every one.
 	Open func(operation string) bool
 	// InsufficientScope is the WWW-Authenticate value of a 403 for a
-	// connected tool (ADR 0035) whose call needs scopes its grant lacks,
+	// connected tool (docs/explanation/mcp-oauth.md) whose call needs scopes its grant lacks,
 	// naming every scope it would need (rho-kit's oauth2 server); nil
 	// without the authorization server.
 	InsufficientScope func(scopes []string) string

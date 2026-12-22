@@ -58,7 +58,7 @@ type Service struct {
 // New returns the log's readers on p.
 func New(p Ports) *Service { return &Service{p: p} }
 
-// AdminLog is every invocation, by ids, for an admin (ADR 0040, "Who sees
+// AdminLog is every invocation, by ids, for an admin (docs/explanation/agents.md, "Who sees
 // it"), narrowed to one agent or one conversation when they are set.
 func (s *Service) AdminLog(ctx context.Context, agent, channel, after uuid.UUID, limit int) (Page, error) {
 	p, err := identity.PrincipalFrom(ctx)
@@ -125,7 +125,7 @@ func (s *Service) page(ctx context.Context, f Filter, after uuid.UUID, limit int
 }
 
 // AsOwnerSees is all as the person who owns their agents may see them
-// (ADR 0040, "Who sees it"): only the invocations in conversations they
+// (docs/explanation/agents.md, "Who sees it"): only the invocations in conversations they
 // are a member of, another asker shown as Nobody. The others are left
 // out, not shown with blank ids, since that a call happened there is
 // already more than they read. Without the Members port it keeps none.

@@ -115,7 +115,7 @@ func manager(p identity.Principal, c chat.ChannelView) error {
 }
 
 // reaches reports whether a key limited to channels reaches every place
-// of w (ADR 0037, "API and MCP"); any other caller does. A stored
+// of w (docs/explanation/workflows.md, "API and MCP"); any other caller does. A stored
 // definition the catalog no longer reads in full (a kind of a later
 // release, a field it dropped) may name places the check cannot list, so
 // such a key reaches none of it: the check fails closed.

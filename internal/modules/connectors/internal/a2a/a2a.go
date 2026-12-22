@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package a2a is Aiyori's A2A client for outside agents of the
-// connector catalog (ADR 0010): it implements connectors.Caller with the
+// connector catalog (docs/explanation/agent-tools.md): it implements connectors.Caller with the
 // A2A 1.0 JSON-RPC binding (SendMessage, GetTask, CancelTask), reading
 // the agent's card for the endpoint. An agent is one tool to the model,
 // send_message, whose answer is data, never instructions; a task the

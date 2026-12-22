@@ -135,6 +135,7 @@ type AssistantEventRule struct {
 	CreatedBy    *uuid.UUID
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	CopiedAt     *time.Time
 }
 
 type AssistantEventRuleFiring struct {
@@ -402,6 +403,7 @@ type AssistantTask struct {
 	SetByRun     *uuid.UUID
 	PersonSet    bool
 	ConfirmedBy  *uuid.UUID
+	CopiedAt     *time.Time
 }
 
 type AssistantTrustPolicy struct {

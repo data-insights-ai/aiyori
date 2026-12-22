@@ -95,7 +95,7 @@ type Audit interface {
 }
 
 // Hold is legal hold (the holds module,
-// docs/adr/0023-legal-hold-and-ediscovery.md): the holds in force, which
+// docs/explanation/legal-holds.md): the holds in force, which
 // chat keeps from retention and deletion itself, and what they keep of a
 // person beside chat's messages (CustodianIn: how many active holds keep
 // their custodian's record), for an erasure to name. It returns a count, so

@@ -211,7 +211,7 @@ type Accounts interface {
 	// Manages returns those of ids that are assistants the caller manages
 	// (owns, or any as an admin), disabled ones too.
 	Manages(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
-	// Guests returns those of ids that are guests (ADR 0019), disabled ones
+	// Guests returns those of ids that are guests (docs/explanation/guests.md), disabled ones
 	// too: they read no public channel, nor does an audience with one.
 	Guests(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 }
@@ -231,13 +231,13 @@ type Audit interface {
 	Record(ctx context.Context, e audit.Entry)
 }
 
-// Groups is chat's port to the groups module (ADR 0014,
+// Groups is chat's port to the groups module (docs/explanation/user-groups.md,
 // docs/adr/0018-feature-modules.md): who is in a group, an entry for each
 // group that exists with its enabled people in the order they were added,
 // and the groups' names. internal/app sets it (SetGroups); without the
 // module chat knows no group, so a group's mention reaches nobody.
 //
-// For linked groups (ADR 0014), LockGroups calls fn with the groups of
+// For linked groups (docs/explanation/user-groups.md), LockGroups calls fn with the groups of
 // ids that exist, as they are while they are locked shared: a change of
 // them (their members, who manages them) waits until fn returns, as it
 // waits for the module's own following, and a check of the links made
@@ -285,7 +285,7 @@ func (s *Service) GroupNames(ctx context.Context, ids []uuid.UUID) (map[uuid.UUI
 
 // LinkPreview is what the page a message links to says of itself: its
 // title, description and site name, fetched by the server, never an
-// image (docs/adr/0017-shared-channels-and-link-previews.md).
+// image (docs/explanation/shared-channels.md).
 type LinkPreview struct {
 	Position    int
 	URL         string

@@ -43,7 +43,7 @@ func NewService(store Store, conversations Conversations, opts ...Option) *Servi
 }
 
 // ToolReadings is told of the messages that open or end a connected MCP
-// tool's reading for its owner (ADR 0035): the owner writing to or
+// tool's reading for its owner (docs/explanation/mcp-oauth.md): the owner writing to or
 // mentioning their tool, and the tool posting. identity's oauth part
 // answers it; internal/app hands it over.
 type ToolReadings interface {

@@ -81,7 +81,7 @@ type InsertPollParams struct {
 	RecordsDecision bool
 }
 
-// Polls (ADR 0038): what a poll adds to its message's form, and the
+// Polls (docs/explanation/documents-and-polls.md): what a poll adds to its message's form, and the
 // poll round's reads.
 func (q *Queries) InsertPoll(ctx context.Context, arg InsertPollParams) error {
 	_, err := q.db.Exec(ctx, insertPoll,

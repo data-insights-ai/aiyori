@@ -16,7 +16,7 @@ const horizon = 400
 // NextFire is the first time after after that a schedule trigger fires;
 // false for a trigger that never does. A schedule that missed times
 // while the server was down fires once for them, at the next round, and
-// then from the first time after that round (ADR 0037, "Triggers").
+// then from the first time after that round (docs/explanation/workflows.md, "Triggers").
 func NextFire(trigger map[string]any, after time.Time) (time.Time, bool) {
 	if every, ok := number(trigger["everyMinutes"]); ok && every > 0 {
 		step := time.Duration(every) * time.Minute

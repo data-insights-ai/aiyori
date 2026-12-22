@@ -189,6 +189,27 @@
         },
         "kind": {
           "const": "command"
+        },
+        "everywhere": {
+          "x-field-type": "boolean",
+          "description": "a workspace workflow's command works in every channel and direct conversation the caller may post in, as a registered command did; each run belongs to where it was typed",
+          "type": "boolean",
+          "x-order": 3
+        },
+        "visibility": {
+          "description": "with everywhere: who sees the answer, the channel (the default) or the caller alone; sent in the call's event",
+          "type": "string",
+          "enum": ["public", "private"],
+          "x-order": 4,
+          "x-field-type": "choice"
+        },
+        "argumentHint": {
+          "minLength": 1,
+          "maxLength": 100,
+          "x-order": 5,
+          "x-field-type": "text",
+          "description": "with everywhere: what the command takes, shown after it in the composer's menu; [text] when absent",
+          "type": "string"
         }
       }
     },
@@ -214,6 +235,13 @@
       "properties": {
         "kind": {
           "const": "webhook"
+        },
+        "overrides": {
+          "description": "a post of the webhook's message shows it under the display name and emoji its body names (username, icon_emoji), as an incoming webhook that allowed it did",
+          "type": "boolean",
+          "x-order": 1,
+          "x-field-type": "boolean",
+          "x-scope": "channel"
         }
       },
       "type": "object",
@@ -341,34 +369,41 @@
           "x-order": 3
         },
         "thread": {
-          "type": "string",
-          "enum": ["none", "trigger", "run"],
-          "x-order": 4,
           "x-field-type": "choice",
-          "description": "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)"
-        },
-        "onFailure": {
-          "x-field-type": "choice",
-          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
+          "description": "none: in the place; trigger: in the thread of the trigger's message; beside: where the trigger's message is, in its thread or at the top; run: in one thread of this run (the default)",
           "type": "string",
-          "enum": ["stop", "continue", "recover"],
+          "enum": ["none", "trigger", "beside", "run"],
           "x-order": 5
         },
-        "recover": {
-          "items": {
-            "required": ["kind", "id"],
-            "type": "object",
-            "description": "a step"
-          },
+        "onFailure": {
+          "enum": ["stop", "continue", "recover"],
           "x-order": 6,
-          "x-field-type": "steps",
-          "description": "the steps that run when this one failed, with onFailure recover",
+          "x-field-type": "choice",
+          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
+          "type": "string"
+        },
+        "recover": {
           "type": "array",
           "minItems": 1,
-          "maxItems": 1000
+          "maxItems": 1000,
+          "items": {
+            "type": "object",
+            "description": "a step",
+            "required": ["kind", "id"]
+          },
+          "x-order": 7,
+          "x-field-type": "steps",
+          "description": "the steps that run when this one failed, with onFailure recover"
         },
         "kind": {
           "const": "agent"
+        },
+        "reads": {
+          "description": "a channel the agent reads beside its place: its newest messages, as the workflow's person may read them when the step runs; only a person's own workflow, as a recurring task read one",
+          "type": "string",
+          "x-order": 4,
+          "x-field-type": "place",
+          "x-scope": "person"
         }
       }
     },
@@ -401,17 +436,17 @@
             "required": ["kind", "id"],
             "type": "object"
           },
-          "x-order": 7,
+          "x-order": 8,
           "x-field-type": "steps"
         },
         "kind": {
           "const": "post"
         },
         "thread": {
-          "description": "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)",
+          "description": "none: in the place; trigger: in the thread of the trigger's message; beside: where the trigger's message is, in its thread or at the top; run: in one thread of this run (the default)",
           "type": "string",
-          "enum": ["none", "trigger", "run"],
-          "x-order": 5,
+          "enum": ["none", "trigger", "beside", "run"],
+          "x-order": 6,
           "x-field-type": "choice"
         },
         "onFailure": {
@@ -419,7 +454,7 @@
           "description": "stop the run (the default), go on with the next step, or run the steps under recover",
           "type": "string",
           "enum": ["stop", "continue", "recover"],
-          "x-order": 6
+          "x-order": 7
         },
         "id": {
           "type": "string",
@@ -455,6 +490,12 @@
           "x-field-type": "url",
           "description": "where the answers to the webhook message's buttons and form go, signed as a call sends",
           "type": "string"
+        },
+        "answer": {
+          "x-field-type": "boolean",
+          "description": "answers the command in the request, where it was typed: as the workflow's account in the caller's thread, or to the caller alone for a private command, an empty text or a direct conversation; only with a command that works everywhere, at the top after nothing but calls",
+          "type": "boolean",
+          "x-order": 5
         }
       },
       "type": "object"
@@ -649,9 +690,9 @@
         },
         "thread": {
           "x-field-type": "choice",
-          "description": "none: in the place; trigger: in the thread of the trigger's message; run: in one thread of this run (the default)",
+          "description": "none: in the place; trigger: in the thread of the trigger's message; beside: where the trigger's message is, in its thread or at the top; run: in one thread of this run (the default)",
           "type": "string",
-          "enum": ["none", "trigger", "run"],
+          "enum": ["none", "trigger", "beside", "run"],
           "x-order": 8
         },
         "onFailure": {
@@ -1148,6 +1189,9 @@
         },
         "status": {
           "x-value-type": "number"
+        },
+        "reply": {
+          "x-value-type": "text"
         }
       },
       "patternProperties": {

@@ -5,7 +5,8 @@ import { expect, test } from './test';
 
 import { chooseSegment, conversations, openConversation, openTab } from './navigation';
 import { openReleaseThread } from './chat';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // The phone layout: the conversation list is the start page, a
 // conversation fills the screen and its back button returns to the list;

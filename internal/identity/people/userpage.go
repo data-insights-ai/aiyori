@@ -175,7 +175,7 @@ func (s *Service) withGuestEnds(ctx context.Context, users []identity.User) erro
 }
 
 // withManagers names the identity provider of each managed account
-// (provisioning, ADR 0020), for the mark beside its name.
+// (provisioning, docs/explanation/provisioning.md), for the mark beside its name.
 func withManagers(ctx context.Context, store Store, users []identity.User) error {
 	ids := make([]uuid.UUID, len(users))
 	for i, u := range users {

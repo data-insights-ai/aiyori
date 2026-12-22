@@ -10,7 +10,6 @@ import { assistantHandlers } from './assistants';
 import { billingHandlers } from './billing';
 import { commandAnswerHandlers, resetCommandAnswerMock } from './commandAnswers';
 import { draftRevisionHandlers } from './draftRevisions';
-import { eventRuleHandlers, resetEventRuleMock } from './eventRules';
 import { feedbackHandlers, resetFeedbackMock } from './feedback';
 import { hookHandlers, resetHookMock } from './hooks';
 import { resetTrustMock, trustHandlers } from './trust';
@@ -30,7 +29,6 @@ export const handlers = [
   ...instructionsHandlers,
   ...hookHandlers,
   ...trustHandlers,
-  ...eventRuleHandlers,
   ...answerStopHandlers,
   ...answerPreviewHandlers,
   ...skillHandlers,
@@ -46,7 +44,6 @@ export function reset() {
   resetHookMock();
   resetTrustMock();
   resetInstructionsMock();
-  resetEventRuleMock();
   resetFeedbackMock();
   resetAssistantTaskMock();
   resetSkillProposalMock();

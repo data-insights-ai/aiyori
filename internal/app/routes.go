@@ -39,7 +39,7 @@ import (
 )
 
 // logoutPath is where a provider posts its back-channel logout, and
-// acsPath where a SAML identity provider posts its answer (ADR 0015): both
+// acsPath where a SAML identity provider posts its answer (docs/explanation/sign-on.md): both
 // come from another site, without a session, so they are mounted outside
 // the session and Origin checks.
 const (
@@ -352,7 +352,7 @@ const answerRoute = http.MethodPost + " " + api.BasePath + "/messages/{messageId
 
 // anonymousVote reports whether r is a vote on an anonymous poll, which
 // takes no Idempotency-Key: its key's row would record who asked, beside
-// the vote's transaction (ADR 0038). It reads the poll as the forms
+// the vote's transaction (docs/explanation/documents-and-polls.md). It reads the poll as the forms
 // service does, without a caller's check, and tells nothing else.
 func (m modules) anonymousVote(r *http.Request) bool {
 	if r.Pattern != answerRoute {
@@ -372,8 +372,7 @@ func switchedEndpoints(set module.Switches, problem func(http.ResponseWriter, *h
 	return func(owner string) func(http.Handler) http.Handler { return switches.Endpoint(set, owner, problem) }
 }
 
-// mountOAuth mounts the OAuth endpoints MCP clients call themselves (ADR
-// 0035, core.yaml x-endpoints with x-access open) and the discovery
+// mountOAuth mounts the OAuth endpoints MCP clients call themselves (docs/explanation/mcp-oauth.md, core.yaml x-endpoints with x-access open) and the discovery
 // documents, outside the session and Origin checks and open to every site
 // (a browser-based client too): no cookie is read, the client's secret or
 // PKCE is its credential.

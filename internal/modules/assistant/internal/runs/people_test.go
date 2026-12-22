@@ -92,7 +92,7 @@ func TestOnlyCapitalizedFirstNamesAreNamesakes(t *testing.T) {
 }
 
 // Beside a guest the roster is the conversation's members: a name in it
-// lists no namesake from elsewhere in the directory (ADR 0019).
+// lists no namesake from elsewhere in the directory (docs/explanation/guests.md).
 func TestARosterBesideAGuestNamesOnlyMembers(t *testing.T) {
 	channel := uuid.NewV7()
 	ada, bob, gus := personNamed("Ada Admin"), personNamed("Bob Finance"), personNamed("Gus Guest")

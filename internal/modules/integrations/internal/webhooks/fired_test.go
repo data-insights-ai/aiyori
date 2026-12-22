@@ -7,11 +7,12 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/egress"
+	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 )
 
 // An outgoing webhook's firing is an invocation of its account, an agent
-// of runtime none (ADR 0040, step 3): logged once however often the
+// of runtime none (ADR 0040): logged once however often the
 // outbox brings the message, with its asker and conversation, and closed
 // as its delivery ended. It sends today's payload, never an envelope.
 func TestAnOutgoingWebhooksFiringIsAnInvocationOfItsAgent(t *testing.T) {
@@ -70,13 +71,13 @@ func TestAMessageTooDeepFiresNoOutgoingWebhook(t *testing.T) {
 	}
 }
 
-// Deleting an outgoing webhook takes its queued deliveries with it, so
+// Deleting an outgoing webhook (as erasing its creator does) takes its queued deliveries with it, so
 // their invocations close as agentUnreachable in the same transaction.
 func TestADeletedOutgoingWebhookClosesItsOpenFirings(t *testing.T) {
 	h, _, store := invoking(t)
 	alice, c, w := outgoing(h)
 	h.Posted(h.Post(alice, c.ID, "hello CI"))
-	err := h.Webhooks.DeleteWebhook(alice, w.ID)
+	err := h.Service.Delete(alice, integrations.WebhooksEvent(c.ID), w.Integration)
 	if err != nil {
 		t.Fatal(err)
 	}

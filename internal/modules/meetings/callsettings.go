@@ -31,7 +31,7 @@ func (c CallSettings) Transcripts() bool { return c.Push.Topic != "" }
 
 // CallApps tells whether a call provider's installation app is set up,
 // without which nobody creates calls there: the connectors module keeps
-// Google's (ADR 0029), and the module's wire answers it with that
+// Google's (docs/explanation/connectors.md), and the module's wire answers it with that
 // module's service. It checks no caller.
 type CallApps interface {
 	HasApp(ctx context.Context, tool Tool) (bool, error)

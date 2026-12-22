@@ -2,7 +2,8 @@
 import { expect, test } from './test';
 
 import { openConversation } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 // The deploy bot's message in #engineering carries buttons and a form
 // (src/features/chat/mocks/chatSeedExtras.ts): a table, a text field, a required choice

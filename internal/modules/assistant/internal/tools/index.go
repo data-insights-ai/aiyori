@@ -21,7 +21,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
-// Index is the run's connector index (ADR 0029), which its system prompt
+// Index is the run's connector index (docs/explanation/connectors.md), which its system prompt
 // carries in place of the connectors' schemas: each connector the run may
 // load tools of, with the asking person's accounts there, and what it is
 // not offered that the person, the assistant's owner or a retry could

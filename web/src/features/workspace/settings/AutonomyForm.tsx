@@ -14,7 +14,7 @@ const modes: readonly Autonomy[] = ['act', 'propose'];
 const draftOf = (s: WorkspaceSettings) => ({ mode: s.defaultAutonomy, held: s.autonomyHeld });
 
 /** The autonomy of channels whose owners chose none, and whether every
- * channel proposes whatever its owners chose (ADR 0038, "Autonomy"). */
+ * channel proposes whatever its owners chose (docs/explanation/documents-and-polls.md, "Autonomy"). */
 export function AutonomyForm({ settings }: { settings: WorkspaceSettings }) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState(() => draftOf(settings));

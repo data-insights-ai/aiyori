@@ -1,7 +1,7 @@
 # shares
 
 Shared channels, a module (`docs/adr/0018-feature-modules.md`,
-`docs/adr/0017-shared-channels-and-link-previews.md`): a channel here
+`docs/explanation/shared-channels.md`): a channel here
 linked with one at another Aiyori, whose messages each side relays to the
 other, signed, through the egress client. It owns the schema `shares`.
 

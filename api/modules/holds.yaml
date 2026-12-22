@@ -1,5 +1,5 @@
 # The holds module's part of the contract (internal/modules/holds,
-# docs/adr/0023-legal-hold-and-ediscovery.md); make generate bundles it
+# docs/explanation/legal-holds.md); make generate bundles it
 # into api/openapi.yaml.
 tags:
   - name: holds

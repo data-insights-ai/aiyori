@@ -111,7 +111,7 @@ func (s *Service) Clients(ctx context.Context) ([]identity.OAuthClient, error) {
 	return s.store.RegisteredOAuthClients(ctx)
 }
 
-// RegisterClient registers a client in advance (ADR 0035): only from an
+// RegisterClient registers a client in advance (docs/explanation/mcp-oauth.md): only from an
 // admin's browser session signed in within FreshSession, since it lets
 // the client sign in under mcpOAuth hosts and shows it as confirmed at
 // consent. Audited, and mailed to every admin.
@@ -202,7 +202,7 @@ func (s *Service) ChangeClient(ctx context.Context, id string, ch ClientChange) 
 }
 
 // tellAdmins mails every enabled admin kind about the client named name,
-// in tx: registering or changing a client creates access (ADR 0035).
+// in tx: registering or changing a client creates access (docs/explanation/mcp-oauth.md).
 func (s *Service) tellAdmins(ctx context.Context, tx Store, kind identity.NoticeKind, name string) ([]identity.Notice, error) {
 	admins, err := tx.EnabledWithRole(ctx, identity.RoleAdmin)
 	if err != nil {

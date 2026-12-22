@@ -161,6 +161,7 @@ function entryOf(u: User) {
     ...(disabled ? { disabled } : {}),
     ...(u.runtime ? { runtime: u.runtime } : {}),
     ...(u.askable === undefined ? {} : { askable: u.askable }),
+    ...(u.askers === undefined ? {} : { askers: u.askers }),
     ...(u.host ? { host: u.host } : {}),
   };
 }

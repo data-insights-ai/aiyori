@@ -2,7 +2,8 @@
 import { expect, test } from './test';
 
 import { chooseFilter, openNew, openRecord, openTab } from './navigation';
-import { expectAccessible, join } from './passkeys';
+import { expectAccessible } from './accessibility';
+import { join } from './passkeys';
 
 test('an admin sets the policy, adds a write-only key and reads the usage', async ({ page }) => {
   await join(page, 'Ada');

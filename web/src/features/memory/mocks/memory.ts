@@ -296,8 +296,7 @@ export function resetMemoryMock() {
     ];
 }
 
-/** #engineering's entries by automation in a channel that acts (ADR
- * 0038): the daily standup's decision from the deploy bot's message, in
+/** #engineering's entries by automation in a channel that acts (docs/explanation/documents-and-polls.md): the daily standup's decision from the deploy bot's message, in
  * effect and not confirmed, and the release helper's question from
  * Devika's, a proposal from foreign input: its URL only the deploy bot's
  * message and a tool's result carried. */

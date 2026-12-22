@@ -2,7 +2,7 @@
 
 // Package externalagents is identity's accounts that are not people: the
 // service accounts of scripts and integrations with their keys, the
-// assistants' accounts, and the keys of a script's run (ADR 0010). It is
+// assistants' accounts, and the keys of a script's run (docs/explanation/agent-tools.md). It is
 // a part of identity's core on its Kernel; the accounts and keys are the
 // root's, which disables and erases them.
 package externalagents

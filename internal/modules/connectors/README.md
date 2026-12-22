@@ -1,6 +1,6 @@
 # connectors
 
-Connectors (ADR 0010, ADR 0029, `docs/adr/0018-feature-modules.md`):
+Connectors (docs/explanation/agent-tools.md, docs/explanation/connectors.md, `docs/adr/0018-feature-modules.md`):
 remote MCP servers and outside A2A agents admins list in a catalog,
 bound to the organization, a channel, a person or an assistant, and the
 connections that sign in to them with OAuth or a credential entered

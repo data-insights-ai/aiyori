@@ -175,7 +175,7 @@ func formShown(ctx context.Context, run ToolRun, ui []byte) string {
 }
 
 // connectorGuards are the guarded actions a connector's tool is: one its
-// server declares destructive deletes for good (ADR 0031).
+// server declares destructive deletes for good (docs/explanation/trust-rules.md).
 func connectorGuards(t connectors.Tool) []string {
 	if t.Destructive {
 		return []string{string(module.GuardDelete)}

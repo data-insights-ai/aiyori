@@ -32,6 +32,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) integrations.Store) {
 	t.Run("a service account's webhook, one per account", func(t *testing.T) { accounts(t, open(t)) })
 	t.Run("the webhooks and integrations' accounts among a list", func(t *testing.T) { accountsAmong(t, open(t)) })
 	t.Run("a workflow's rows, its received bodies and its calls", func(t *testing.T) { workflowRows(t, open(t)) })
+	t.Run("a copied source marked as read, retired and resumed", func(t *testing.T) { copiedRows(t, open(t)) })
 }
 
 // now is a time the database keeps exactly: microseconds, UTC.
@@ -201,19 +202,6 @@ func paused(t *testing.T, s integrations.Store) {
 		t.Errorf("a second pause: %v, %v", paused, err)
 	}
 	working()
-	if err := s.ResumeWebhook(ctx, hook.ID, resumer); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := s.IntegrationByID(ctx, hook.ID); got.PausedAt != nil || len(got.PauseNotified) != 0 || got.CreatedBy != resumer {
-		t.Errorf("resumed: %+v, told %v, by %s", got.PausedAt, got.PauseNotified, got.CreatedBy)
-	}
-	// A late pause decided on the creator before the resume finds another.
-	if paused, err := s.PauseWebhook(ctx, hook.ID, now, told, hook.CreatedBy); err != nil || paused {
-		t.Errorf("a late pause: %v, %v", paused, err)
-	}
-	if err := s.ResumeWebhook(ctx, uuid.NewV7(), resumer); !errors.Is(err, integrations.ErrNotFound) {
-		t.Errorf("a resume of none: %v", err)
-	}
 }
 
 // delivery is a new pending delivery of message for hook, due at.

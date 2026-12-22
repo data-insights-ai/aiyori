@@ -19,8 +19,6 @@ func TestTheAPIAnswersOnlyThatABearerTokenIsSet(t *testing.T) {
 	for name, v := range map[string]any{
 		"account webhook": toAccountWebhook(i),
 		"issued":          toIssuedAccountWebhook(integrations.Issued{Integration: i, Secret: "omsec_x"}),
-		"webhook":         toWebhook(i),
-		"command":         toCommand(i),
 	} {
 		body, err := json.Marshal(v)
 		if err != nil || !bytes.Contains(body, []byte(`"bearerTokenSet":true`)) || bytes.Contains(body, sealed) ||

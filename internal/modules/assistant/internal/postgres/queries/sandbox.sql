@@ -97,7 +97,7 @@ WHERE r.id = $1 AND r.state = 'running'
     AND g.reply_id = c.reply_id AND g.call->>'id' = r.call_id;
 
 -- name: CommandRunOf :one
--- The answer and assistant of a running command (ADR 0030): the api
+-- The answer and assistant of a running command (docs/explanation/agent-tools.md#the-workspace): the api
 -- hands its workspace in and takes it back only then.
 SELECT r.reply_id, c.assistant_id, c.requested_by
 FROM assistant.sandbox_runs r

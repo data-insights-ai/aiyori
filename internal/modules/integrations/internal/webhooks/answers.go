@@ -42,6 +42,12 @@ func (s *Service) InteractionAnswered(ctx context.Context, channelID, messageID,
 		if err != nil {
 			return err
 		}
+		// A message its workflow posted after the copy is the workflow's,
+		// whose own post step sends its answers (ADR 0037); those from
+		// before still go from here.
+		if h.CopiedAt != nil && !m.CreatedAt.Before(*h.CopiedAt) {
+			return nil
+		}
 		inserted, err := s.queue(ctx, integrations.Delivery{
 			ID: uuid.NewV7(), IntegrationID: h.ID, ChannelID: channelID, MessageID: messageID, AnsweredBy: userID,
 			Status: egress.DeliveryPending, NextAttemptAt: &now, CreatedAt: now, UpdatedAt: now,

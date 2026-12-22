@@ -9,7 +9,7 @@ import (
 )
 
 // A call's URL and an answer's action URL are targets: written in the
-// definition, never filled by data (ADR 0037, "Data fills text, never
+// definition, never filled by data (docs/explanation/workflows.md, "Data fills text, never
 // targets"). Whether the host may be reached is the module's to check
 // against the workspace's internal hosts (Checked.URLs).
 
@@ -87,4 +87,5 @@ func checkPost(n node, c *checker) {
 	if action && !webhook {
 		c.add(n.path+"/actionUrl", CodeActionWithWebhook, nil)
 	}
+	checkAnswer(n, c)
 }

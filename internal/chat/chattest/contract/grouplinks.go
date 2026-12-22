@@ -13,7 +13,7 @@ import (
 )
 
 // grouplinksCases are what a grouplinks.Store holds of the groups linked
-// to channels and the members who came through them (ADR 0014).
+// to channels and the members who came through them (docs/explanation/user-groups.md).
 var grouplinksCases = cases{
 	{"a link is stored once, changed, listed three ways and removed", links},
 	{"members come through groups and are taken out by hand", membersThroughGroups},

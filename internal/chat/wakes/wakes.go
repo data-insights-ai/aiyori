@@ -35,7 +35,8 @@ const (
 
 // Wake is what an answer that no message asked for does: the instruction
 // the follow-up, the task, the event rule or the workflow's step stored,
-// and, for a task, the channel it reads as its owner (zero for none).
+// and, for a task or a person's workflow's agent step, the channel it
+// reads as its owner (zero for none).
 // ItemID names the schedule module's item, the event rule, the workflow
 // run, or for a meeting the integrations module's import.
 type Wake struct {
@@ -69,7 +70,7 @@ type Wake struct {
 	// workflow's, which acts as its own account): it counts in no
 	// person's runs of the hour, only in the paying channel's.
 	Unowned bool `json:"unowned,omitzero"`
-	// Personal is a person's own workflow's step (ADR 0037, "Billing"):
+	// Personal is a person's own workflow's step (docs/explanation/workflows.md, "Billing"):
 	// the personal side of its owner pays, within their own runs of the
 	// hour, and no channel does (BilledChannelID is zero).
 	Personal bool `json:"personal,omitzero"`

@@ -209,11 +209,13 @@ works in an end-to-end encrypted conversation.
 ## Let assistants act on their own
 
 A channel's AI settings are all on its **Details → Agents**, the one place
-for them. Channel owners set **event rules** there.
-A rule can, for example, answer every message with certain words, or
-remind someone of an unanswered question or an overdue action item.
-Everyone in the channel sees the rules, and an answer names the rule
-that started it.
+for them. To have an agent answer every message with certain words, or
+remind someone of an unanswered question or an overdue action item,
+channel owners write a workflow under **Details → Workflows**
+([Workflows](workflows.md)) with an **Ask an agent** or a **Remind
+someone** step. The event
+rules of releases before 0.5.0 became such workflows; an answer one
+started names its workflow.
 
 On the same page, an admin chooses under **What assistants do here**
 whether assistants **Answer when mentioned**, read every message, or
@@ -222,12 +224,16 @@ skills, rules, connectors and keys.
 
 ## Follow-ups and tasks
 
-An assistant can promise to come back to something (**Follow-up**),
-repeat a job (**Recurring task**) or keep working in the background
-(**Long job**).
+An assistant can promise to come back to something (**Follow-up**) or
+keep working in the background (**Long job**). To cancel one:
 
 1. Choose **Reminders** in the sidebar.
-2. Under **Assistant tasks**, choose **Cancel** beside the task.
+2. Under **Agent tasks**, choose **Cancel** beside the task.
+
+Asked in your direct conversation with it to repeat a job, your own
+assistant sets up a workflow of yours that asks it on a schedule and
+answers there. Change or delete it under **Settings → Workflows**
+([Your own workflows](workflows.md#your-own-workflows)).
 
 ## Keep your assistant to some connectors
 
@@ -298,11 +304,14 @@ removes.
 2. Enter a **Name**, a **Model** and **Instructions**, then choose
    **Create assistant**.
 3. Under **A morning summary from** its name, choose the time under
-   **At** and, if you like, a channel. Choose **Set up the morning
-   summary**.
+   **At**, if you like a channel under **Of channel**, and choose
+   **Set up the morning summary**.
 
 It writes to you in your direct conversation with it on weekdays, paid
-as your own use. Stop it under **Reminders → Assistant tasks**.
+as your own use, reading the channel you chose as you may read it then.
+Your own assistant sets up the same when you ask it in your direct
+conversation for something on a schedule, once you say yes. It is a workflow of your own: change or delete it under
+**Settings → Workflows** ([Workflows](workflows.md#your-own-workflows)).
 
 ## Work with files, commands and the web
 

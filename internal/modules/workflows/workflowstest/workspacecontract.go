@@ -2,7 +2,7 @@
 
 package workflowstest
 
-// What a store keeps of workspace workflows (ADR 0037, "A label as a
+// What a store keeps of workspace workflows (docs/explanation/workflows.md, "A label as a
 // place"): their runs, limits and pauses count per labeled channel.
 
 import (

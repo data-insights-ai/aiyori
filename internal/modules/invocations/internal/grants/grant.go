@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package grants decides whether an agent that is no member of a
-// conversation may answer there, and what it may read (ADR 0040, "Mention
+// conversation may answer there, and what it may read (docs/explanation/agents.md, "Mention
 // without membership", "The context grant", "Consent").
 package grants
 
@@ -33,7 +33,7 @@ func (r Reach) rank() int {
 }
 
 // Grant is what one invocation may read: its reach, and the documents
-// (ADR 0038) of what it reaches when Documents is set.
+// (docs/explanation/documents-and-polls.md) of what it reaches when Documents is set.
 type Grant struct {
 	Reach     Reach
 	Documents bool
