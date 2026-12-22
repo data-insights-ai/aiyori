@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package opensandbox runs a skill's script in an OpenSandbox sandbox
-// (github.com/opensandbox-group/OpenSandbox, release 1.3.0; docs/explanation/agent-tools.md): it
+// (github.com/opensandbox-group/OpenSandbox, release 1.3.1; docs/explanation/agent-tools.md): it
 // implements assistant.Sandbox on the lifecycle API of the OpenSandbox
 // server and the execd API inside each sandbox, which the server proxies
 // to on the sandbox's internal network. A server runs one sandbox at a
@@ -181,7 +181,7 @@ func (c *Client) create(ctx context.Context, s sandbox.SandboxSpec, token string
 }
 
 // env is the environment of a script: execd's token blanked, since
-// execd 1.3.0 hands its own environment to a command, and the proxy.
+// execd 1.3.1 hands its own environment to a command, and the proxy.
 func (c *Client) env() map[string]string {
 	env := map[string]string{tokenEnv: ""}
 	if c.cfg.Proxy != "" {
