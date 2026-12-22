@@ -91,7 +91,7 @@ defaults to on.
   tool never sees the person's session.
 - **The tool is always an external agent of the person's own**: an
   existing one, or a new one created on the same page and named after
-  the client. It appears as "App of" the person, with that account's
+  the client. It appears as "Agent of" the person, with that account's
   member role and memberships, and everything it writes is posted as
   the tool, never as the person. The limits of a person's service
   account (`docs/explanation/security.md`) stay as they are, including

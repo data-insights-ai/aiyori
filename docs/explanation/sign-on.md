@@ -90,7 +90,7 @@ one or two **emergency accounts** (admins with a passkey) and guests.
 - While on, only guests are invited and the last enabled emergency
   account with a passkey cannot be removed. A member cannot remove
   their last link. Leaving the emergency list or the guests removes
-  one's passkeys and sessions. Service accounts and API keys stay.
+  one's passkeys and sessions. Agents and API keys stay.
 - `aiyori invite` restores an emergency account.
 - Locks follow `internal/identity/README.md` ("Lock order").
 

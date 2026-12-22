@@ -41,14 +41,17 @@ keys or let in new people; an API key cannot do these.
   `aiyori_<id>_<secret>`, is shown once.
 
 A key acts as its account: a person's own key acts as that person, and a
-key of a **service account** acts as an account that has no passkeys and
-signs in only through its keys. Admins create the workspace's under
-**Administration → Agents**; prefer one for an agent that works
+key of an **agent that runs outside** acts as that agent, an account
+that has no passkeys and signs in only through its keys or an MCP
+connection. Admins create the organization's under **Administration →
+Agents**, **New agent**, **Outside**; prefer one for an agent that works
 for a team. For your own AI tool, connect it over MCP (below), which
-creates one for you, or create one under **Settings → Agents** instead of using your personal key: it posts as itself (shown
-as "App of" you), people can write to it and mention it, it has only the
-scopes you give it (conversations to start with), and it ends with your
-account.
+creates one for you, or create one under **Settings → Agents**, **New
+agent**, **Outside**, instead of using your personal key: it posts as
+itself (shown as "Agent of" you), people can write to it and mention it,
+it has only the scopes you give it (conversations to start with), and it
+ends with your account. Its keys are in its dialog: **New key for** its
+name.
 
 Your tool may also **propose** a message instead of posting it: the
 `propose_message` tool (`proposeMessage` over HTTP) shows you a private
@@ -80,11 +83,12 @@ copied anywhere.
   that registered itself (anyone can pick any name), or one that returns
   to an address on your device or in an app. Connect such a tool only if
   you just started it.
-- The tool always connects as one of **your own service accounts**:
-  pick one, or let the page create one named after the tool. It posts as
-  itself ("App of" you), never as you, and it has that account's
-  memberships, not yours. Who may not create a service account of their
-  own (the workspace's setting, guests) cannot connect a tool. For an
+- The tool always connects as one of **your own agents that run
+  outside**: pick one under **Agent**, or let the page create one named
+  after the tool (**Name of the new agent**). It posts as itself ("Agent
+  of" you), never as you, and it has that agent's memberships, not
+  yours. Who may not create an agent that runs outside (the workspace's
+  rule, guests) cannot connect a tool. For an
   existing account the page says where it runs (an outside agent or an
   app) and offers **People may ask this agent where it is no member**,
   the opt-in described [below](#answer-where-it-is-no-member).
@@ -193,23 +197,23 @@ realtime WebSocket at `/api/v1/realtime/connection` (a Centrifuge client).
 A realtime message names what changed with identifiers only; fetch the
 details with the operation that reads them.
 
-An agent behind a service account can be called instead of holding the
-WebSocket open: give the account a webhook (**Settings → Agents**, open the agent, **Webhook**; or `setAgentWebhook`).
+An agent that runs outside can be called instead of holding the
+WebSocket open: give it a webhook (**Settings → Agents**, open the agent, **Webhook**; or `setAgentWebhook`).
 Aiyori then POSTs to its https URL for each direct message to the
-account, each message that mentions it and each reply in a thread it
+agent, each message that mentions it and each reply in a thread it
 follows (`accountReached`, `type` `direct_message`, `mention` or
 `thread_reply`). The request names the message by id and carries its
-`markdown` only while one of the account's keys has `chat:read` for the
+`markdown` only while one of the agent's keys has `chat:read` for the
 conversation; otherwise read it with `getMessage`. Answer with the
-account's key (`postMessage`); the response body is not read. Check each
+agent's key (`postMessage`); the response body is not read. Check each
 request's `X-Aiyori-Signature` with the secret shown when the webhook was
 made, and deduplicate by `X-Aiyori-Delivery`: a failed delivery is sent
 again, up to 6 times within about half an hour. A tool that takes a webhook only with
 `Authorization: Bearer <key>` gets its key as the webhook's **Bearer
 token** (`bearerToken`), sent beside the signature; see
-[Connect a Grok Bot](connect-a-grok-bot.md). Messages of service
-accounts and assistants send nothing, so two agents do not answer each
-other forever.
+[Connect a Grok Bot](connect-a-grok-bot.md). Only a person's message is
+delivered, never one of an agent or a workflow, so two agents do not
+answer each other forever.
 
 ## Answer where it is no member
 

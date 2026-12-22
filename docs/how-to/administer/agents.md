@@ -1,10 +1,10 @@
 # Agents
 
-An agent is an account that works for people: hosted in Aiyori (an
-assistant) or running outside (a person's or the organization's service
-account for an AI tool). Workflows' and integrations' accounts and the
-system accounts of provisioning connections and meeting feeds are no
-agents and are not listed here. Members
+An agent is an account that works for people: it runs in Aiyori (with a
+model, instructions and tools) or outside (an AI tool of a person or of
+the organization that reaches Aiyori with its own keys). Workflows'
+accounts and the system accounts of provisioning connections and meeting
+feeds are no agents and are not listed here. Members
 can ask an agent in a conversation it is not in ("mention without
 membership") only where you allow it. How people use it:
 [Agents](../use/agents.md).
@@ -21,6 +21,29 @@ either kind. The workspace's rules for agents (instructions, rules,
 skills, connectors) and its AI providers are under **Administration →
 AI**; an agent's own rules are in its dialog. Members find their own agents under
 **Settings → Agents**; their API keys stay under **Settings → API keys**.
+
+## Create and stop agents
+
+1. **Administration → Agents**, tab **Organization**, choose **New agent**.
+2. Choose where it runs: **In Aiyori** or **Outside**, then **Continue**.
+3. For one in Aiyori, fill in its name, model and instructions and choose
+   **Create agent**. For one outside, enter the **Name of the agent** and
+   choose **Create agent**, then **New key for** its name and pick what
+   the key may do ([Build an agent](../build-an-agent.md)).
+
+To stop an agent, such as a bot brought over from Mattermost, open it
+and choose **Disable** with its name. An outside agent's keys end at
+once and its messages stay; **Enable** brings it back, and it then needs
+a new key. The tab **People's** lists the agents people made for
+themselves: you can revoke their keys or disable them, but only their
+owner creates keys for them.
+
+Who may create an agent that runs outside for themselves is the rule
+**Who may create agents that run outside (each person their own)**
+([Workspace rules](rules.md)). Set to **Admins only**, people can no
+longer create one, issue it a key, connect a tool to it or change its
+webhook; the ones they have keep working with the keys and webhooks they
+have. To stop one, disable it here.
 
 ## Turn mention without membership on or off
 

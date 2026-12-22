@@ -1382,7 +1382,7 @@
     },
     "stats": {
       "title": "Statistik",
-      "intro": "Nur Zahlen, nie Inhalte. Nachrichten, aktive Personen und Uploads zählen nur in öffentlichen Kanälen, private Kanäle und Direktnachrichten bleiben außen vor; gespeicherte Dateien sind die Summe des ganzen Arbeitsbereichs; aktiv sind Personen, die geschrieben haben, keine Agenten oder Dienstkonten. Wochen beginnen am Montag ({{zone}}).",
+      "intro": "Nur Zahlen, nie Inhalte. Nachrichten, aktive Personen und Uploads zählen nur in öffentlichen Kanälen, private Kanäle und Direktnachrichten bleiben außen vor; gespeicherte Dateien sind die Summe des ganzen Arbeitsbereichs; aktiv sind Personen, die geschrieben haben, keine Agenten. Wochen beginnen am Montag ({{zone}}).",
       "loading": "Die Statistik wird geladen",
       "caption": "Nutzung pro Woche, neueste zuerst",
       "week": "Woche vom",

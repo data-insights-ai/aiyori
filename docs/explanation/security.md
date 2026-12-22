@@ -154,7 +154,7 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   revoked key or disabled account stops what is queued.
 - A **person's own external agent** (`@Grok` for their AI tool,
   `createAgent` with runtime `external` and owner `me`) is a member owned by them, shown
-  as "App of" its owner; the workspace's `externalAgentCreation` allows
+  as "Agent of" its owner; the workspace's `externalAgentCreation` allows
   it, at most 5 enabled and 25 in all each, never for guests. Only its
   owner issues its keys (chat only to start with), so it acts for nobody
   else's tool; an admin lists and revokes them and disables it. It is
