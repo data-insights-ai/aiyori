@@ -130,7 +130,9 @@ var notSealed = map[string]bool{
 	"delivery.choices.digest_address_hash": true, "delivery.choices.digest_token_address": true,
 	"delivery.choices.digest_token_hash": true, "delivery.choices.mail_refused_address": true,
 	"delivery.push_subscriptions.auth": true, "delivery.push_subscriptions.p256dh": true,
-	"identity.api_keys.secret_hash": true, "identity.invites.token_hash": true,
+	// The hash of a request's body.
+	"idempotency.kept_messages.posted_body": true,
+	"identity.api_keys.secret_hash":         true, "identity.invites.token_hash": true,
 	"identity.oauth_clients.secret_hash": true, "identity.oauth_requests.code_hash": true, "identity.oauth_tokens.hash": true,
 	"identity.oauth_refresh_families.hash": true, "identity.oauth_refresh_families.current_hash": true,
 	"identity.oauth_refresh_families.previous_hash": true,

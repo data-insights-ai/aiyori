@@ -7,11 +7,11 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/reactions"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -23,8 +23,7 @@ type NewStatus struct {
 }
 
 const (
-	maxStatusEmoji = 32 // bytes: a sequence of several code points is one emoji
-	maxStatusText  = 100
+	maxStatusText = 100
 	// statusEvery is the shortest time between two status changes of one
 	// account: each one is a state every watcher of theirs hears.
 	statusEvery = 5 * time.Second
@@ -92,9 +91,9 @@ func normalizeStatus(in NewStatus, now time.Time) (Status, error) {
 		return Status{}, fmt.Errorf("%w: emoji or text: a status has at least one", chat.ErrInvalidInput)
 	}
 	if emoji != "" {
-		var err error
-		if emoji, err = statusEmoji(emoji); err != nil {
-			return Status{}, err
+		var one bool
+		if emoji, one = reactions.NormalizeEmoji(emoji); !one {
+			return Status{}, fmt.Errorf("%w: emoji: one emoji as its characters", chat.ErrInvalidInput)
 		}
 	}
 	if !utf8.ValidString(text) || utf8.RuneCountInString(text) > maxStatusText || strings.ContainsFunc(text, chat.Invisible) {
@@ -105,33 +104,6 @@ func normalizeStatus(in NewStatus, now time.Time) (Status, error) {
 	}
 	return Status{Emoji: emoji, Text: text, Until: in.Until}, nil
 }
-
-// statusEmoji checks a status's emoji. It is the seam for the reactions'
-// reactions.NormalizeEmoji (not on main yet): once it is, statusEmoji returns
-// what it does, so a status and a reaction take the same emoji.
-func statusEmoji(emoji string) (string, error) {
-	if len(emoji) > maxStatusEmoji || strings.ContainsFunc(emoji, notEmoji) {
-		return "", fmt.Errorf("%w: emoji: one emoji", chat.ErrInvalidInput)
-	}
-	return emoji, nil
-}
-
-// notEmoji rejects what an emoji never holds: spaces, letters, digits,
-// control characters and invisible format characters other than the
-// joiner and the tags that build emoji sequences (a keycap emoji's digit
-// is the accepted exception not worth having).
-func notEmoji(r rune) bool {
-	if r == zeroWidthJoiner || r >= tagFirst && r <= tagLast {
-		return false
-	}
-	return unicode.IsSpace(r) || unicode.IsLetter(r) || unicode.IsDigit(r) || chat.Invisible(r) || r == utf8.RuneError
-}
-
-const (
-	zeroWidthJoiner = '\u200d'     // joins emoji into one: 👩‍💻
-	tagFirst        = '\U000e0020' // tags spell a subdivision flag
-	tagLast         = '\U000e007f'
-)
 
 // Status is what a person says about themselves beside their name: an
 // emoji, a text, or both, until a time or until they clear it. Everyone

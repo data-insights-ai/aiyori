@@ -292,6 +292,14 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 	if _, member := c.members[channelID][author]; !member || err != nil || !p.Reaches(channelID) {
 		return chat.MessageView{}, chat.ErrNotFound
 	}
+	if in.Once != nil {
+		if m, ok := c.messages[in.Once.Posted()]; ok {
+			return m, nil
+		}
+		if err := in.Once.Note(ctx, in.ID); err != nil {
+			return chat.MessageView{}, err
+		}
+	}
 	if m, ok := c.messages[in.ID]; ok {
 		return m, nil
 	}

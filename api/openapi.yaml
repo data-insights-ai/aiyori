@@ -2431,7 +2431,7 @@ paths:
       x-channels: true
       summary: Add a group's current members to a channel, once.
       description: >-
-        Adds the group's enabled people who are not members yet. The channel does not follow later changes of the group; linkChannelGroup does that.
+        Adds the group's enabled people who are not members yet. The channel does not follow later changes of the group; linkChannelGroup does that. A failure keeps those added before it; asking again adds the rest.
       tags: [chat]
       x-permission: channel member or admin
       requestBody:
@@ -2513,7 +2513,7 @@ paths:
       x-channels: true
       summary: Make a channel follow a group.
       description: >-
-        The group's members join now and as they join the group later; who leaves the group leaves the channel, unless they were added by hand or came through another linked group. Guests never join through a group, and an end-to-end encrypted channel links none (409): its owners choose its members, not a group's manager nor a Google Workspace admin. Every join and leave is audited with the group and told the person in their inbox. An admin and a public channel's owner link any group; a private channel's owner only a group they manage (its creator, of a group no provider manages), else 403. `default`, set by an admin, makes it a channel every member of the group gets, and only an admin removes that link; linking again sets default. Someone removed by hand comes back only through a later change of their groups, a new link or an add.
+        The group's members join now (of a group of more than 25 people the rest just after the answer, each with a member.added event) and as they join the group later; who leaves the group leaves the channel, unless they were added by hand or came through another linked group. Guests never join through a group, and an end-to-end encrypted channel links none (409): its owners choose its members, not a group's manager nor a Google Workspace admin. Every join and leave is audited with the group and told the person in their inbox. An admin and a public channel's owner link any group; a private channel's owner only a group they manage (its creator, of a group no provider manages), else 403. `default`, set by an admin, makes it a channel every member of the group gets, and only an admin removes that link; linking again sets default. Someone removed by hand comes back only through a later change of their groups, a new link or an add.
       tags: [chat]
       x-permission: admin; owner of a public channel; owner of a private channel who manages the group; default admin
       requestBody:
@@ -2538,7 +2538,7 @@ paths:
       x-channels: true
       summary: Stop a channel following a group.
       description: >-
-        Members who came only through the group leave the channel. Only an admin removes a default link.
+        Members who came only through the group leave the channel, all but the first 25 of them just after the answer. Only an admin removes a default link.
       tags: [chat]
       x-permission: channel owner or admin; default admin
       responses:
@@ -12119,7 +12119,7 @@ components:
       name: Idempotency-Key
       in: header
       description: >-
-        A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
+        A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Should the server be lost before it kept the answer, the key is free again after 2 minutes: a retry of a post (postMessage, quoteMessage, an incoming webhook) then gets the message the first request posted and never posts another, and any other operation runs again. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
       schema:
         type: string
         pattern: "^[!-~]{1,255}$"

@@ -95,3 +95,30 @@ func TestACopiedWebhookRefusesBeforeARun(t *testing.T) {
 		}
 	}
 }
+
+// onceKey is a request's Idempotency-Key: the message it posted.
+type onceKey struct{ posted uuid.UUID }
+
+func (k *onceKey) Posted() uuid.UUID { return k.posted }
+
+func (k *onceKey) Note(_ context.Context, id uuid.UUID) error { k.posted = id; return nil }
+
+// A retry of a request whose answer was lost gets the message its first
+// one had the workflow post, and starts no second run.
+func TestACopiedWebhooksKeyPostsOnce(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(copiedFlow)
+	key := &onceKey{}
+	with := integrations.CopiedPost{Once: key}
+	first, err := w.runs.PostCopied(context.Background(), wf.ID, []byte(`{"text":"built"}`), with)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := w.runs.PostCopied(context.Background(), wf.ID, []byte(`{"text":"built"}`), with)
+	if err != nil || again.ID != first.ID || key.posted != first.ID {
+		t.Errorf("again %s, %v; the key posted %s, want %s", again.ID, err, key.posted, first.ID)
+	}
+	if posts, queued := w.chat.posted(), w.store.Enqueued(); len(posts) != 1 || len(queued) != 1 {
+		t.Errorf("posts %+v, runs %v; want one of each", posts, queued)
+	}
+}

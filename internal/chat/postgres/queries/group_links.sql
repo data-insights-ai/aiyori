@@ -37,6 +37,13 @@ SELECT user_id, group_id FROM chat.member_groups WHERE channel_id = $1 ORDER BY 
 -- The members of a channel who came through the group.
 SELECT user_id FROM chat.member_groups WHERE channel_id = $1 AND group_id = $2 ORDER BY user_id;
 
+-- name: ChannelsThroughGroup :many
+-- The channels a person came to through the group, linked still or not.
+SELECT channel_id FROM chat.member_groups WHERE group_id = $1 AND user_id = $2 ORDER BY channel_id;
+
+-- name: ForgetHandRemovals :exec
+DELETE FROM chat.hand_removals WHERE channel_id = $1 AND user_id = ANY(sqlc.arg(user_ids)::uuid[]);
+
 -- name: MarkRemovedByHand :exec
 INSERT INTO chat.hand_removals (channel_id, user_id, removed_at) VALUES ($1, $2, $3)
 ON CONFLICT (channel_id, user_id) DO UPDATE SET removed_at = excluded.removed_at;
@@ -44,7 +51,7 @@ ON CONFLICT (channel_id, user_id) DO UPDATE SET removed_at = excluded.removed_at
 -- name: ForgetHandRemoval :exec
 DELETE FROM chat.hand_removals WHERE channel_id = $1 AND user_id = $2;
 
--- name: ForgetMemberGroups :exec
+-- name: ForgetMemberGroups :execrows
 DELETE FROM chat.member_groups WHERE channel_id = $1 AND user_id = $2;
 
 -- name: RemovedByHand :one

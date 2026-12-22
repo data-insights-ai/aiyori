@@ -144,6 +144,7 @@ type toolInput struct {
 	Message string `json:"message"`
 	Emoji   string `json:"emoji,omitempty"`
 	Limit   int    `json:"limit,omitempty"`
+	Before  string `json:"before,omitempty"`
 }
 
 // ToolOutput is a tool's result before it is encoded: the texts the
@@ -190,11 +191,13 @@ func (a *Kit) Builtins(j chat.AnswerJob) map[string]Tool {
 	out := map[string]Tool{
 		"read_thread": {
 			Spec: runs.ToolSpec{
-				Name:        "read_thread",
-				Description: "A thread of this conversation: its first message and its replies, oldest first.",
+				Name: "read_thread",
+				Description: "A thread of this conversation: its first message and its newest replies, oldest first. " +
+					"When it has older ones, the result says before which reply to read on.",
 				Schema: ObjectSchema(map[string]any{
 					"message": map[string]any{"type": "string", "description": "The thread's first message or any reply in it"},
 					"limit":   map[string]any{"type": "integer", "minimum": 0, "maximum": 100, "description": "How many replies; 20 when left out"},
+					"before":  map[string]any{"type": "string", "description": "Only replies older than this one, by its id; the newest when left out"},
 				}, "message"),
 			},
 			Needs:   identity.ScopeChatRead,
@@ -281,7 +284,11 @@ func (a *Kit) readThread(ctx context.Context, j chat.AnswerJob, p ToolArgs) (Too
 	if limit <= 0 || limit > 100 {
 		limit = 20
 	}
-	page, err := a.Chat.Replies(ctx, root.ID, cmp.Or(p.before, uuid.Max()), limit)
+	before, err := p.repliesBefore()
+	if err != nil {
+		return ToolOutput{}, err
+	}
+	page, err := a.Chat.Replies(ctx, root.ID, before, limit)
 	if err != nil {
 		return ToolOutput{}, fmt.Errorf("replies: %w", err)
 	}
@@ -289,7 +296,9 @@ func (a *Kit) readThread(ctx context.Context, j chat.AnswerJob, p ToolArgs) (Too
 	if err != nil {
 		return ToolOutput{}, err
 	}
-	turns := runs.Bounded(runs.Transcript(runs.WithoutAnswers(append(page.Items, root)), people, j.AssistantID), a.Limits.ContextTokens)
+	all := runs.Transcript(runs.WithoutAnswers(append(page.Items, root)), people, j.AssistantID)
+	turns := runs.Bounded(all, a.Limits.ContextTokens)
+	older := olderReplies(page.Next, len(all), turns)
 	texts := make([]string, len(turns))
 	for i, t := range turns {
 		texts[i] = t.Text
@@ -299,6 +308,9 @@ func (a *Kit) readThread(ctx context.Context, j chat.AnswerJob, p ToolArgs) (Too
 			turns[i].Text = texts[i]
 		}
 		out := map[string]any{"thread": turns}
+		if older != "" {
+			out["olderReplies"] = map[string]string{"before": older}
+		}
 		// The people it names, by the refs of the conversation.
 		if listed, _ := people.Listing(turns, []runs.Message{runs.Part(out)}, a.Limits.ContextTokens/runs.PeopleShare); len(listed) > 0 {
 			out["people"] = listed
@@ -306,6 +318,37 @@ func (a *Kit) readThread(ctx context.Context, j chat.AnswerJob, p ToolArgs) (Too
 		b, err := json.Marshal(out)
 		return string(b), err
 	}}, nil
+}
+
+// repliesBefore is the reply before which read_thread reads: the one the
+// model names, never past what a visitor may read (ForVisitor).
+func (p ToolArgs) repliesBefore() (uuid.UUID, error) {
+	bound := cmp.Or(p.before, uuid.Max())
+	if p.in.Before == "" {
+		return bound, nil
+	}
+	before, err := uuid.Parse(p.in.Before)
+	if err != nil {
+		return uuid.UUID{}, ErrToolInput
+	}
+	if before.Compare(bound) > 0 {
+		return bound, nil
+	}
+	return before, nil
+}
+
+// olderReplies is the reply before which the thread goes on, "" when
+// shown, of all the messages read, begins with its first reply: the
+// oldest shown when some were cut to fit the context, else the page's
+// next.
+func olderReplies(next uuid.UUID, all int, shown []runs.Line) string {
+	switch {
+	case len(shown) < all:
+		return shown[0].ID
+	case next != (uuid.UUID{}):
+		return next.String()
+	}
+	return ""
 }
 
 func (a *Kit) react(ctx context.Context, j chat.AnswerJob, p ToolArgs) (ToolOutput, error) {

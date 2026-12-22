@@ -115,6 +115,12 @@ func (k Kernel) LockGroups(ctx context.Context, groupIDs []uuid.UUID, fn func(co
 	return k.s.workspace.groups.LockGroups(ctx, groupIDs, fn)
 }
 
+// FollowLater has the groups module follow each of people after the
+// transaction, through the Groups port.
+func (k Kernel) FollowLater(ctx context.Context, groupID uuid.UUID, people []uuid.UUID) error {
+	return k.s.workspace.groups.FollowLater(ctx, groupID, people)
+}
+
 // Active asks identity whether the caller may bring every id into a
 // channel.
 func (k Kernel) Active(ctx context.Context, ids []uuid.UUID) error {

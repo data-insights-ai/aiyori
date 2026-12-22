@@ -253,6 +253,7 @@ func versionsInUTC(vs []chat.Version) []chat.Version {
 var historyCases = cases{
 	{"a channel lists its messages and the replies sent to it, both ways", channelHistory},
 	{"a thread lists its replies, both ways", threadHistory},
+	{"an invocation's bounds fill a page with what its grant reads", readBoundHistory},
 }
 
 func channelHistory(t *testing.T, s Store) {
@@ -267,16 +268,16 @@ func channelHistory(t *testing.T, s Store) {
 	}
 	last := post(t, s, c.ID, ada, uuid.UUID{}, 5)
 	post(t, s, other.ID, ada, uuid.UUID{}, 6)
-	if got := messageIDs(must(s.MessagesOfChannel(ctx, c.ID, uuid.Max(), 10))(t)); !slices.Equal(got, []uuid.UUID{last.ID, shown.ID, first.ID}) {
+	if got := messageIDs(must(s.MessagesOfChannel(ctx, c.ID, uuid.Max(), 10, nil))(t)); !slices.Equal(got, []uuid.UUID{last.ID, shown.ID, first.ID}) {
 		t.Errorf("newest first, without a reply kept in its thread: %v", got)
 	}
-	if got := messageIDs(must(s.MessagesOfChannel(ctx, c.ID, last.ID, 1))(t)); !slices.Equal(got, []uuid.UUID{shown.ID}) {
+	if got := messageIDs(must(s.MessagesOfChannel(ctx, c.ID, last.ID, 1, nil))(t)); !slices.Equal(got, []uuid.UUID{shown.ID}) {
 		t.Errorf("one older than the last: %v", got)
 	}
-	if got := messageIDs(must(s.MessagesOfChannelAfter(ctx, c.ID, uuid.UUID{}, 10))(t)); !slices.Equal(got, []uuid.UUID{first.ID, shown.ID, last.ID}) {
+	if got := messageIDs(must(s.MessagesOfChannelAfter(ctx, c.ID, uuid.UUID{}, 10, nil))(t)); !slices.Equal(got, []uuid.UUID{first.ID, shown.ID, last.ID}) {
 		t.Errorf("oldest first: %v", got)
 	}
-	if got := messageIDs(must(s.MessagesOfChannelAfter(ctx, c.ID, first.ID, 1))(t)); !slices.Equal(got, []uuid.UUID{shown.ID}) {
+	if got := messageIDs(must(s.MessagesOfChannelAfter(ctx, c.ID, first.ID, 1, nil))(t)); !slices.Equal(got, []uuid.UUID{shown.ID}) {
 		t.Errorf("one newer than the first: %v", got)
 	}
 }
@@ -287,14 +288,60 @@ func threadHistory(t *testing.T, s Store) {
 	root, other := post(t, s, c.ID, ada, uuid.UUID{}, 2), post(t, s, c.ID, ada, uuid.UUID{}, 2)
 	one, two, three := post(t, s, c.ID, ada, root.ID, 3), post(t, s, c.ID, ada, root.ID, 4), post(t, s, c.ID, ada, root.ID, 5)
 	post(t, s, c.ID, ada, other.ID, 6)
-	if got := messageIDs(must(s.RepliesOf(ctx, root.ID, uuid.Max(), 10))(t)); !slices.Equal(got, []uuid.UUID{three.ID, two.ID, one.ID}) {
+	if got := messageIDs(must(s.RepliesOf(ctx, root.ID, uuid.Max(), 10, nil))(t)); !slices.Equal(got, []uuid.UUID{three.ID, two.ID, one.ID}) {
 		t.Errorf("replies newest first: %v", got)
 	}
-	if got := messageIDs(must(s.RepliesOf(ctx, root.ID, three.ID, 1))(t)); !slices.Equal(got, []uuid.UUID{two.ID}) {
+	if got := messageIDs(must(s.RepliesOf(ctx, root.ID, three.ID, 1, nil))(t)); !slices.Equal(got, []uuid.UUID{two.ID}) {
 		t.Errorf("one older than the third: %v", got)
 	}
-	if got := messageIDs(must(s.RepliesOfAfter(ctx, root.ID, one.ID, 10))(t)); !slices.Equal(got, []uuid.UUID{two.ID, three.ID}) {
+	if got := messageIDs(must(s.RepliesOfAfter(ctx, root.ID, one.ID, 10, nil))(t)); !slices.Equal(got, []uuid.UUID{two.ID, three.ID}) {
 		t.Errorf("newer than the first, oldest first: %v", got)
+	}
+}
+
+// readBoundHistory: the bounds of an invocation's grant leave a full page
+// of what they read, both ways, in a channel's list and in a thread.
+func readBoundHistory(t *testing.T, s Store) {
+	ctx, ada := t.Context(), uuid.NewV7()
+	c := channel(t, s, chat.KindPublic, "general", ada, 1)
+	root := post(t, s, c.ID, ada, uuid.UUID{}, 2)
+	one, two := post(t, s, c.ID, ada, root.ID, 3), post(t, s, c.ID, ada, root.ID, 4)
+	middle := post(t, s, c.ID, ada, uuid.UUID{}, 5)
+	three := post(t, s, c.ID, ada, root.ID, 6)
+	last := post(t, s, c.ID, ada, uuid.UUID{}, 7)
+	for name, w := range map[string]struct {
+		within           chat.ReadBounds
+		channel, replies []uuid.UUID // newest first
+	}{
+		"none":           {},
+		"one message":    {within: chat.ReadBounds{Messages: []uuid.UUID{middle.ID, two.ID}}, channel: []uuid.UUID{middle.ID}, replies: []uuid.UUID{two.ID}},
+		"up to a reply":  {within: chat.ReadBounds{UpTo: two.ID}, channel: []uuid.UUID{root.ID}, replies: []uuid.UUID{two.ID, one.ID}},
+		"up to the last": {within: chat.ReadBounds{UpTo: last.ID}, channel: []uuid.UUID{last.ID, middle.ID, root.ID}, replies: []uuid.UUID{three.ID, two.ID, one.ID}},
+		"a thread to it": {
+			within:  chat.ReadBounds{Messages: []uuid.UUID{last.ID}, Threads: []chat.ThreadBound{{Root: root.ID, UpTo: two.ID}}},
+			channel: []uuid.UUID{last.ID, root.ID}, replies: []uuid.UUID{two.ID, one.ID},
+		},
+	} {
+		for list, l := range map[string]struct {
+			want         []uuid.UUID
+			older, newer []chat.Message
+		}{
+			"the channel": {
+				w.channel, must(s.MessagesOfChannel(ctx, c.ID, uuid.Max(), 2, &w.within))(t),
+				must(s.MessagesOfChannelAfter(ctx, c.ID, uuid.UUID{}, 2, &w.within))(t),
+			},
+			"the thread": {w.replies, must(s.RepliesOf(ctx, root.ID, uuid.Max(), 2, &w.within))(t), must(s.RepliesOfAfter(ctx, root.ID, uuid.UUID{}, 2, &w.within))(t)},
+		} {
+			n := min(2, len(l.want))
+			oldest := slices.Clone(l.want[len(l.want)-n:])
+			slices.Reverse(oldest)
+			if got := messageIDs(l.older); !slices.Equal(got, l.want[:n]) {
+				t.Errorf("%s: %s newest first: %v, want %v", name, list, got, l.want[:n])
+			}
+			if got := messageIDs(l.newer); !slices.Equal(got, oldest) {
+				t.Errorf("%s: %s oldest first: %v, want %v", name, list, got, oldest)
+			}
+		}
 	}
 }
 

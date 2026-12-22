@@ -282,7 +282,9 @@ The command is there once an admin has set up Google Meet.
 1. Open the channel, choose **Details**, then **Members**.
 2. Under **Linked groups**, pick the **Group** and choose **Link group**.
 
-The group's members join the channel now. Who joins the group later
+The group's members join the channel now; of a large group, the first 25
+at once and the rest within the next minutes. Unlinking takes them out the
+same way. Who joins the group later
 joins the channel. Who leaves the group leaves the channel, unless they
 were added by hand or are in another linked group. Removing someone by
 hand, or leaving, keeps them out until they join a linked group again, a

@@ -21,6 +21,8 @@ type Store interface {
 	// HoldStore lets a withdrawal see whether a legal hold keeps the
 	// message (Kernel.CoveredNow).
 	chat.HoldStore
+	// MemberHolder is what chat.StillMember reads.
+	chat.MemberHolder
 	// MessageForUpdate reads a message and locks it until the end of the
 	// transaction.
 	MessageForUpdate(ctx context.Context, id uuid.UUID) (chat.Message, error)
@@ -65,6 +67,10 @@ func (s *Service) Acknowledge(ctx context.Context, messageID uuid.UUID) error {
 		return err
 	}
 	return chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
+		// A removal may commit after the checks before the transaction.
+		if err := chat.StillMember(ctx, tx, a); err != nil {
+			return err
+		}
 		// The lock waits for a delete in flight.
 		m, err := tx.MessageForUpdate(ctx, messageID)
 		if err != nil {

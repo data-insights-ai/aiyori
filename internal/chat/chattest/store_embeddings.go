@@ -155,11 +155,14 @@ func (s *Store) QueuedEmbeddings(_ context.Context, skip []search.Pair, limit in
 }
 
 // DropQueued implements chat.Store: a message without text leaves the
-// queue; one with text stays on it while it has no vector of it.
-func (s *Store) DropQueued(_ context.Context, ids []uuid.UUID, _ time.Time) error {
+// queue, unless it was queued again since (here, when it was created);
+// one with text stays on it while it has no vector of it.
+func (s *Store) DropQueued(_ context.Context, queued []search.Queued) error {
 	defer s.lock()()
-	for _, id := range ids {
-		delete(s.data.textless, id)
+	for _, q := range queued {
+		if !s.data.messages[q.MessageID].CreatedAt.After(q.QueuedAt) {
+			delete(s.data.textless, q.MessageID)
+		}
 	}
 	return nil
 }

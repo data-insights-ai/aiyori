@@ -151,6 +151,8 @@ func (emptyGroups) LockGroups(ctx context.Context, _ []uuid.UUID, fn func(contex
 	return fn(ctx, map[uuid.UUID]chat.LockedGroup{})
 }
 
+func (emptyGroups) FollowLater(context.Context, uuid.UUID, []uuid.UUID) error { return nil }
+
 // The table of core ports names every field of module.Ports once, and
 // each line sees only its own field set (ADR 0018, rule "one table").
 func TestCorePortsCoverEveryPort(t *testing.T) {

@@ -89,9 +89,12 @@ ORDER BY q.queued_at DESC, q.message_id DESC
 LIMIT sqlc.arg(max_rows)::integer;
 
 -- name: DropQueued :exec
--- Takes messages that need no vector off the queue, unless they were
--- queued again after before.
-DELETE FROM chat.embedding_queue WHERE message_id = ANY(sqlc.arg(ids)::uuid[]) AND queued_at <= sqlc.arg(before)::timestamptz;
+-- Takes messages that need no vector off the queue, each unless it was
+-- queued again after it was read (its queued_ats).
+DELETE FROM chat.embedding_queue q
+USING unnest(sqlc.arg(ids)::uuid[]) WITH ORDINALITY AS i(id, n)
+    JOIN unnest(sqlc.arg(queued_ats)::timestamptz[]) WITH ORDINALITY AS a(queued_at, n) USING (n)
+WHERE q.message_id = i.id AND q.queued_at <= a.queued_at;
 
 -- name: SaveEmbedding :one
 SELECT chat.save_embedding(sqlc.arg(message_id)::uuid, sqlc.arg(text_version)::integer, sqlc.arg(model)::text,

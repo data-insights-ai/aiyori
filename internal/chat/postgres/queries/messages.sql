@@ -37,6 +37,54 @@ SELECT * FROM chat.messages WHERE thread_root_id = $1 AND id < $2 ORDER BY id DE
 -- A thread's replies, oldest first, newer than the cursor id.
 SELECT * FROM chat.messages WHERE thread_root_id = $1 AND id > $2 ORDER BY id LIMIT $3;
 
+-- name: MessagesOfChannelWithin :many
+-- MessagesOfChannel of what an invocation's grant reads (chat.ReadBounds,
+-- as in FilesOfChannelByName), so an agent that is no member gets a full
+-- page while more follows; read_from and read_to are the ends of what it
+-- reads (Span), so the index is walked nowhere else.
+SELECT * FROM chat.messages
+WHERE channel_id = sqlc.arg(channel_id) AND id < sqlc.arg(cursor_id) AND (thread_root_id IS NULL OR also_in_channel)
+    AND id BETWEEN sqlc.arg(read_from) AND sqlc.arg(read_to)
+    AND (id = ANY(sqlc.arg(read_ids)::uuid[])
+        OR id <= sqlc.narg(read_up_to)::uuid
+        OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(thread_roots)::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest(sqlc.arg(thread_up_tos)::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (chat.messages.id = r.root OR chat.messages.thread_root_id = r.root) AND chat.messages.id <= u.up_to))
+ORDER BY id DESC LIMIT sqlc.arg(row_limit);
+
+-- name: MessagesOfChannelAfterWithin :many
+SELECT * FROM chat.messages
+WHERE channel_id = sqlc.arg(channel_id) AND id > sqlc.arg(cursor_id) AND (thread_root_id IS NULL OR also_in_channel)
+    AND id BETWEEN sqlc.arg(read_from) AND sqlc.arg(read_to)
+    AND (id = ANY(sqlc.arg(read_ids)::uuid[])
+        OR id <= sqlc.narg(read_up_to)::uuid
+        OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(thread_roots)::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest(sqlc.arg(thread_up_tos)::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (chat.messages.id = r.root OR chat.messages.thread_root_id = r.root) AND chat.messages.id <= u.up_to))
+ORDER BY id LIMIT sqlc.arg(row_limit);
+
+-- name: RepliesOfWithin :many
+SELECT * FROM chat.messages
+WHERE thread_root_id = sqlc.arg(root_id) AND id < sqlc.arg(cursor_id)
+    AND id BETWEEN sqlc.arg(read_from) AND sqlc.arg(read_to)
+    AND (id = ANY(sqlc.arg(read_ids)::uuid[])
+        OR id <= sqlc.narg(read_up_to)::uuid
+        OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(thread_roots)::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest(sqlc.arg(thread_up_tos)::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (chat.messages.id = r.root OR chat.messages.thread_root_id = r.root) AND chat.messages.id <= u.up_to))
+ORDER BY id DESC LIMIT sqlc.arg(row_limit);
+
+-- name: RepliesOfAfterWithin :many
+SELECT * FROM chat.messages
+WHERE thread_root_id = sqlc.arg(root_id) AND id > sqlc.arg(cursor_id)
+    AND id BETWEEN sqlc.arg(read_from) AND sqlc.arg(read_to)
+    AND (id = ANY(sqlc.arg(read_ids)::uuid[])
+        OR id <= sqlc.narg(read_up_to)::uuid
+        OR EXISTS (SELECT 1 FROM unnest(sqlc.arg(thread_roots)::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest(sqlc.arg(thread_up_tos)::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (chat.messages.id = r.root OR chat.messages.thread_root_id = r.root) AND chat.messages.id <= u.up_to))
+ORDER BY id LIMIT sqlc.arg(row_limit);
+
 -- name: ThreadSummaries :many
 -- The number of replies that are not deleted and the newest one's time,
 -- for those of the ids that have any.

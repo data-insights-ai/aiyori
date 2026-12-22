@@ -18,7 +18,10 @@ import (
 // unlink removes the link in one transaction, in the channel's lock: who
 // came only through the group leaves, then the link goes. A join takes the
 // same lock and checks the link, so none slips in; a failure changes
-// nothing, and a retry does it all. Those who left are audited after.
+// nothing, and a retry does it all. Those who left are audited after. Of
+// a large group only channels.AtOnce leave with the link, as posting
+// waits for the lock; the groups module takes out the rest after the
+// commit (FollowLater), and goes on after a crash.
 func (s *Service) unlink(ctx context.Context, l Link) error {
 	_, err := s.unlinkIf(ctx, l, func(Link) bool { return true }, nil)
 	return err
@@ -30,9 +33,20 @@ func (s *Service) unlink(ctx context.Context, l Link) error {
 func (s *Service) unlinkIf(ctx context.Context, l Link, still func(Link) bool, also func(context.Context, Store) error) (bool, error) {
 	var left []uuid.UUID
 	var withThem map[uuid.UUID][]uuid.UUID
+	through, err := s.store.MembersThroughGroup(ctx, l.ChannelID, l.GroupID)
+	if err != nil {
+		return false, err
+	}
+	later := through[min(channels.AtOnce, len(through)):]
 	removed := false
-	err := chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
-		left = left[:0]
+	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
+		left, removed = left[:0], false
+		// Before the channel is locked.
+		if len(later) > 0 {
+			if err := s.k.FollowLater(ctx, l.GroupID, later); err != nil {
+				return err
+			}
+		}
 		if _, err := tx.ChannelForUpdate(ctx, l.ChannelID); err != nil {
 			return err
 		}
@@ -42,7 +56,7 @@ func (s *Service) unlinkIf(ctx context.Context, l Link, still func(Link) bool, a
 		} else if err != nil {
 			return err
 		}
-		if left, withThem, err = s.leaveAll(ctx, tx, events, l); err != nil {
+		if left, withThem, err = s.leaveAll(ctx, tx, events, l, later); err != nil {
 			return err
 		}
 		removed = true
@@ -63,11 +77,11 @@ func (s *Service) unlinkIf(ctx context.Context, l Link, still func(Link) bool, a
 	return removed, nil
 }
 
-// leaveAll lets everyone who came through the link's group leave in tx,
-// unless they also came through another group or own the channel, and
+// leaveAll lets everyone who came through the link's group, but later,
+// leave in tx, unless they also came through another group or own the channel, and
 // tells them; it returns who left and the service accounts of their own
 // that left with them (channels.RemoveWithOwned), by owner.
-func (s *Service) leaveAll(ctx context.Context, tx Store, events *chat.Events, l Link) ([]uuid.UUID, map[uuid.UUID][]uuid.UUID, error) {
+func (s *Service) leaveAll(ctx context.Context, tx Store, events *chat.Events, l Link, later []uuid.UUID) ([]uuid.UUID, map[uuid.UUID][]uuid.UUID, error) {
 	through, err := tx.MembersThroughGroup(ctx, l.ChannelID, l.GroupID)
 	if err != nil {
 		return nil, nil, err
@@ -75,6 +89,9 @@ func (s *Service) leaveAll(ctx context.Context, tx Store, events *chat.Events, l
 	var left []uuid.UUID
 	withThem := map[uuid.UUID][]uuid.UUID{}
 	for _, userID := range through {
+		if _, waits := slices.BinarySearchFunc(later, userID, uuid.UUID.Compare); waits {
+			continue
+		}
 		if _, err := tx.DropMemberGroup(ctx, l.ChannelID, userID, l.GroupID); err != nil {
 			return nil, nil, err
 		}
