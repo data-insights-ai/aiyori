@@ -196,10 +196,10 @@ func (s *Service) Citable(ctx context.Context, within uuid.UUID, ids []uuid.UUID
 		return nil, nil
 	}
 	audience, a, err := s.audience(ctx, p, within)
-	if errors.Is(err, chat.ErrNotFound) || len(audience.IDs) == 0 {
+	if errors.Is(err, chat.ErrNotFound) {
 		return nil, nil
 	}
-	if err != nil {
+	if err != nil || len(audience.IDs) == 0 {
 		return nil, err
 	}
 	citable, err := s.store.CitableMessages(ctx, audience, ids)
