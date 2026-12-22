@@ -372,11 +372,14 @@ func (q *Queries) ListUsers(ctx context.Context) ([]IdentityUser, error) {
 }
 
 const lockAdmins = `-- name: LockAdmins :many
-SELECT id FROM identity.users WHERE role = 'admin' AND kind = 'person' AND disabled_at IS NULL AND deleted_at IS NULL ORDER BY id FOR UPDATE
+SELECT id FROM identity.users WHERE role = 'admin' AND kind = 'person' AND disabled_at IS NULL AND deleted_at IS NULL ORDER BY id FOR NO KEY UPDATE
 `
 
 // The enabled admins, locked until the transaction ends, so concurrent
 // role changes see each other.
+// NO KEY UPDATE, as LockUser: whoever changes, disables or erases an admin
+// takes this lock too, while inserts that reference one (a group member)
+// go on; what those give an admin is checked against the role when used.
 func (q *Queries) LockAdmins(ctx context.Context) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, lockAdmins)
 	if err != nil {

@@ -68,7 +68,10 @@ UPDATE identity.users SET role = $2 WHERE id = $1 AND kind = 'person' AND delete
 -- name: LockAdmins :many
 -- The enabled admins, locked until the transaction ends, so concurrent
 -- role changes see each other.
-SELECT id FROM identity.users WHERE role = 'admin' AND kind = 'person' AND disabled_at IS NULL AND deleted_at IS NULL ORDER BY id FOR UPDATE;
+-- NO KEY UPDATE, as LockUser: whoever changes, disables or erases an admin
+-- takes this lock too, while inserts that reference one (a group member)
+-- go on; what those give an admin is checked against the role when used.
+SELECT id FROM identity.users WHERE role = 'admin' AND kind = 'person' AND disabled_at IS NULL AND deleted_at IS NULL ORDER BY id FOR NO KEY UPDATE;
 
 -- name: AccountByID :one
 -- The work role's reads: accounts without their address and handle.
