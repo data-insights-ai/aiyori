@@ -163,7 +163,7 @@ func (r *looping) loop(ctx, runCtx context.Context) Ending {
 			r.Call.Turns = append(r.Call.Turns, r.repeated(runCtx, turn, calls))
 			continue
 		}
-		for _, c := range calls {
+		for _, c := range runs.Owned(calls) {
 			r.inRound = turn
 			u := r.use(runCtx, &c, false)
 			turn.Calls = append(turn.Calls, c)

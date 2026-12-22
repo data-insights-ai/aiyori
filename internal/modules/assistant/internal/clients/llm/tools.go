@@ -66,7 +66,7 @@ func roundOf(turn runs.Turn, deferred map[string]bool) []llm.Message {
 	}
 	for _, call := range turn.Calls {
 		model.Content = append(model.Content, llm.ContentPart{
-			Type: llm.ContentToolUse, ToolUseID: call.ID, ToolName: call.Name, ToolInput: call.Input, ThoughtSignature: call.Signature,
+			Type: llm.ContentToolUse, ToolUseID: runs.ProviderCallID(call.ID), ToolName: call.Name, ToolInput: call.Input, ThoughtSignature: call.Signature,
 		})
 	}
 	if len(turn.Results) == 0 {
@@ -75,7 +75,7 @@ func roundOf(turn runs.Turn, deferred map[string]bool) []llm.Message {
 	results := llm.Message{Role: llm.RoleUser}
 	var after []llm.ContentPart
 	for _, r := range turn.Results {
-		part := llm.ContentPart{Type: llm.ContentToolResult, ToolResultID: r.CallID, ToolResultContent: r.Content, IsError: r.IsError}
+		part := llm.ContentPart{Type: llm.ContentToolResult, ToolResultID: runs.ProviderCallID(r.CallID), ToolResultContent: r.Content, IsError: r.IsError}
 		// A reference goes only to a tool this request defers: a resumed run
 		// rebuilds its tools, which may have lost one, or runs on a model
 		// without tool search, and the result's text stands alone then.
@@ -91,7 +91,7 @@ func roundOf(turn runs.Turn, deferred map[string]bool) []llm.Message {
 			for _, name := range refs {
 				part.ToolResultParts = append(part.ToolResultParts, llm.NewToolReference(name))
 			}
-			after = append(after, llm.ContentPart{Type: llm.ContentText, Text: "The result of call " + r.CallID + ": " + r.RunNote})
+			after = append(after, llm.ContentPart{Type: llm.ContentText, Text: "The result of call " + runs.ProviderCallID(r.CallID) + ": " + r.RunNote})
 		case len(r.Images) > 0:
 			// The text first, then the images; a provider that takes no
 			// image in a result reads the text alone, which names them.

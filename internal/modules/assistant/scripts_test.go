@@ -313,3 +313,39 @@ func TestAScriptAfterAResultWaitsForThePerson(t *testing.T) {
 		t.Fatalf("answer %+v, %d runs", got, len(s.runs.Started()))
 	}
 }
+
+// A provider may give the calls of every round the same id (Gemini's have
+// none, so rho-llm counts them anew): each script of an answer runs all
+// the same, and the model reads its own result.
+func TestAScriptRunsWhateverIdTheProviderGaveTheOneBefore(t *testing.T) {
+	s := newScripts(t, 2000)
+	const id = "call_0_run_skill_script"
+	s.writer.Rounds = []assistanttest.Round{
+		{Calls: []runs.ToolCall{runScript(id, "rows.csv")}}, {Calls: []runs.ToolCall{runScript(id, "other.csv")}}, {Pieces: []string{"Done."}},
+	}
+	j := s.askIn(s.general, "convert rows.csv and other.csv")
+	s.answer(j)
+	s.run()
+	s.answer(s.rules.Resumed()[0])
+	// After a result the person says yes to the second script.
+	c, err := s.rules.Latest(t.Context(), j.ReplyID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.decider().Decide(s.ada, c.ID, c.Call.Hash(), true, false, nil); err != nil {
+		t.Fatal(err)
+	}
+	s.answer(s.rules.Resumed()[0])
+	s.box.Result.Output = "converted 7 rows"
+	s.run()
+	for _, resume := range s.rules.Resumed() {
+		s.answer(resume)
+	}
+	if got := s.reply(j); got.Answer.State != chat.AnswerDone || len(s.box.Specs()) != 2 {
+		t.Fatalf("answer %+v after %d runs", got.Answer, len(s.box.Specs()))
+	}
+	turns := s.writer.Calls()[2].Turns
+	if r := turns[1].Results[0]; !strings.Contains(r.Content, "converted 7 rows") {
+		t.Errorf("the model read %+v of the second script", r)
+	}
+}

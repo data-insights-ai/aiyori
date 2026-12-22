@@ -94,7 +94,7 @@ func TestAFoundWritingToolStillAsks(t *testing.T) {
 	a.answer(a.rules.Resumed()[0])
 	calls := a.writer.Calls()
 	last := calls[len(calls)-1].Turns
-	if r := last[len(last)-1].Results; len(drive.called) != 1 || len(r) != 1 || r[0].CallID != "w" || r[0].IsError || !sameTools(t, calls) {
+	if r := last[len(last)-1].Results; len(drive.called) != 1 || len(r) != 1 || runs.ProviderCallID(r[0].CallID) != "w" || r[0].IsError || !sameTools(t, calls) {
 		t.Errorf("%d calls, results %+v", len(drive.called), r)
 	}
 }
