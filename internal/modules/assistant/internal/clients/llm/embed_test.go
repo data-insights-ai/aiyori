@@ -72,15 +72,16 @@ func dot(a, b []float32) float32 {
 	return s
 }
 
-// modality answers embeddings with resp.
+// modality answers embeddings with resp, or fails with err.
 type modality struct {
 	llm.ModalityClient
 	resp   *llm.EmbeddingResponse
+	err    error
 	closed bool
 }
 
 func (m *modality) GenerateEmbeddings(context.Context, llm.EmbeddingRequest) (*llm.EmbeddingResponse, error) {
-	return m.resp, nil
+	return m.resp, m.err
 }
 
 func (m *modality) Close() error {

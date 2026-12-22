@@ -387,7 +387,7 @@ var DefaultLimits = Limits{
 }
 
 // OrEstimate is u, or est when the provider reported neither tokens nor a
-// cost for a call that was stopped: a stopped call is never settled at
+// cost for a call that was stopped at its time: such a call is never settled at
 // nothing. A model the provider named is kept.
 func (u Usage) OrEstimate(est Usage) Usage {
 	if u.InputTokens+u.OutputTokens+u.CacheReadTokens+u.CacheWriteTokens > 0 || u.CostUSD > 0 {

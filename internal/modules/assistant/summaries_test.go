@@ -164,3 +164,26 @@ func TestTheNextAnswerOnlyAppendsToTheCachedPrefix(t *testing.T) {
 		t.Errorf("breakpoints %+v, cache %q", two, calls[1].Cache)
 	}
 }
+
+// A compaction the provider refused costs nothing: the answer goes on
+// without it, and nobody pays for a call that did not run.
+func TestARefusedCompactionCostsNothing(t *testing.T) {
+	d := newDirect(t)
+	d.limits.ContextTokens = 400
+	d.writer.Usage, d.writer.Estimated = runs.Usage{}, runs.Usage{InputTokens: 900, CostUSD: 0.9}
+	refused := 0
+	d.writer.OnCall = func(c runs.Call) error {
+		if compactions, _ := split([]runs.Call{c}); len(compactions) == 0 {
+			return nil
+		}
+		refused++
+		return assistant.ErrUnavailable
+	}
+	for i := 0; i < 20 && refused == 0; i++ {
+		d.say(chatter)
+	}
+	run, ok := d.runs.Recorded(d.last.ReplyID)
+	if refused == 0 || !ok || run.State != chat.AnswerDone || run.Usage.CostUSD != 0 {
+		t.Errorf("%d refused, run %+v", refused, run)
+	}
+}

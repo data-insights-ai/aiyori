@@ -221,7 +221,10 @@ func (rd *Reader) fold(ctx context.Context, call runs.Call, m Material, folded [
 			used = used.Plus(*d.Usage)
 		}
 		if err != nil {
-			return "", used.OrEstimate(rd.Writer.Estimate(c, text.String())), err
+			if runCtx.Err() != nil {
+				used = used.OrEstimate(rd.Writer.Estimate(c, text.String()))
+			}
+			return "", used, err
 		}
 		text.WriteString(d.Text)
 	}
