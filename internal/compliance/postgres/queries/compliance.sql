@@ -34,8 +34,9 @@ SELECT user_id, kept, visitor, requested_at, requested_by, requested_key FROM co
 -- Held until the transaction ends, so of two who audit it one waits.
 SELECT (audited_at IS NOT NULL)::boolean FROM compliance.erasures WHERE user_id = $1 FOR UPDATE;
 
--- name: MarkErasureAudited :execrows
-UPDATE compliance.erasures SET audited_at = $2 WHERE user_id = $1 AND audited_at IS NULL;
+-- name: MarkErasureAudited :one
+UPDATE compliance.erasures SET audited_at = $2 WHERE user_id = $1 AND audited_at IS NULL
+RETURNING requested_by, requested_key, requested_at;
 
 -- name: DropErasure :execrows
 -- Only the record of the request that was read, not one that renewed it.

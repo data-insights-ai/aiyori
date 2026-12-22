@@ -521,6 +521,30 @@ func TestTheSweepLeavesADeletionAskedForAnew(t *testing.T) {
 	}
 }
 
+// The sweep names who asked last also when they asked while it ran: the
+// entry is made of the record as it is marked, not as the sweep read it.
+func TestTheSweepNamesWhoAskedAnewMeanwhile(t *testing.T) {
+	h := newHarness(t, nil)
+	person, first, second, key := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	if err := h.store.AddErasure(t.Context(), compliance.Erasure{UserID: person, RequestedBy: first}, h.now.Add(-30*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	deps := h.modules.Deps(h.store, h.acting, h.data)
+	deps.Store = meanwhile{Store: h.store, again: func() {
+		if err := h.store.AddErasure(t.Context(), compliance.Erasure{UserID: person, RequestedBy: second, RequestedKey: key}, h.now); err != nil {
+			t.Error(err)
+		}
+		h.modules.Ended = append(h.modules.Ended, person)
+	}}
+	service := compliance.NewService(deps, compliance.Fixed{}, compliance.WithClock(func() time.Time { return h.now }))
+	if _, err := service.Sweep(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if e := h.modules.Entries; len(e) != 1 || e[0].Actor != second || e[0].KeyID != key || e[0].Details["requestedAt"] != h.now.Format(time.RFC3339) {
+		t.Errorf("audit %+v, want one deletion asked for by %s", e, second)
+	}
+}
+
 // overlapping is identity for two requests to delete one account: the
 // first runs the second's at the moment it names, and the second is
 // refused with refusal.

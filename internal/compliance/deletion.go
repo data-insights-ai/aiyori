@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
-	"maps"
 	"strconv"
 	"time"
 	"uuid"
@@ -59,7 +58,7 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID) ([]Kept, 
 	if !ended && (refused(err) || !s.endedAnyway(ctx, userID)) {
 		return nil, err
 	}
-	if aerr := s.auditDeletion(ctx, e, kept, nil); aerr != nil || !ended {
+	if aerr := s.auditDeletion(ctx, e, kept, false); aerr != nil || !ended {
 		return nil, errors.Join(err, aerr)
 	}
 	return kept, s.eraseRest(ctx, e)
@@ -69,22 +68,30 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID) ([]Kept, 
 // asked for it and what holds keep, with details if any. The entry commits
 // with its mark, so the request and the sweep never both write it, and one
 // that could not be written is the sweep's to write. The account has
-// ended, so a canceled request still records it.
-func (s *Service) auditDeletion(ctx context.Context, e Erasure, kept []Kept, details map[string]string) error {
-	entry := audit.Entry{Action: audit.UserDeleted, Target: userTarget(e.UserID), Actor: e.RequestedBy, KeyID: e.RequestedKey, Details: map[string]string{}}
-	maps.Copy(entry.Details, details)
-	for _, k := range kept {
-		entry.Details["kept."+string(k.Item)] = strconv.Itoa(k.Count)
-	}
+// ended, so a canceled request still records it. The request names itself,
+// which ended the account; the sweep (bySweep) names who asked last by the
+// record as it is marked, not as it read it.
+func (s *Service) auditDeletion(ctx context.Context, e Erasure, kept []Kept, bySweep bool) error {
 	return s.deps.Store.InTx(context.WithoutCancel(ctx), func(ctx context.Context, tx Store) error {
-		first, err := tx.MarkAudited(ctx, e.UserID, s.now())
+		marked, first, err := tx.MarkAudited(ctx, e.UserID, s.now())
 		if errors.Is(err, ErrNotFound) {
-			first, err = s.markAnew(ctx, tx, e)
+			marked, first, err = s.markAnew(ctx, tx, e)
 		}
 		if err != nil || !first {
 			return err
 		}
-		s.deps.Audit.Record(ctx, entry)
+		details := map[string]string{}
+		for _, k := range kept {
+			details["kept."+string(k.Item)] = strconv.Itoa(k.Count)
+		}
+		by := e
+		if bySweep {
+			by = marked
+			details["by"], details["requestedAt"] = "sweep", by.RequestedAt.UTC().Format(time.RFC3339)
+		}
+		s.deps.Audit.Record(ctx, audit.Entry{
+			Action: audit.UserDeleted, Target: userTarget(e.UserID), Actor: by.RequestedBy, KeyID: by.RequestedKey, Details: details,
+		})
 		return nil
 	})
 }
@@ -93,16 +100,16 @@ func (s *Service) auditDeletion(ctx context.Context, e Erasure, kept []Kept, det
 // dropped when it was refused, or finished. It records the deletion again,
 // so the sweep finishes it, and asks the audit log whether it is named
 // there: the record it holds keeps anyone else from naming it meanwhile.
-func (s *Service) markAnew(ctx context.Context, tx Store, e Erasure) (bool, error) {
+func (s *Service) markAnew(ctx context.Context, tx Store, e Erasure) (Erasure, bool, error) {
 	if err := tx.AddErasure(ctx, e, e.RequestedAt); err != nil {
-		return false, err
+		return Erasure{}, false, err
 	}
-	first, err := tx.MarkAudited(ctx, e.UserID, s.now())
+	marked, first, err := tx.MarkAudited(ctx, e.UserID, s.now())
 	if err != nil || !first {
-		return false, err
+		return Erasure{}, false, err
 	}
 	logged, err := s.deletionLogged(ctx, e.UserID)
-	return !logged, err
+	return marked, !logged, err
 }
 
 // auditLeft records a deletion whose request ended the account and stopped
@@ -122,7 +129,7 @@ func (s *Service) auditLeft(ctx context.Context, e Erasure) error {
 	if err != nil {
 		return err
 	}
-	return s.auditDeletion(ctx, e, kept, map[string]string{"by": "sweep", "requestedAt": e.RequestedAt.UTC().Format(time.RFC3339)})
+	return s.auditDeletion(ctx, e, kept, true)
 }
 
 // deletionLogged reports whether the audit log names the account's deletion.

@@ -125,8 +125,9 @@ func (q *Queries) FinishErasure(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
-const markErasureAudited = `-- name: MarkErasureAudited :execrows
+const markErasureAudited = `-- name: MarkErasureAudited :one
 UPDATE compliance.erasures SET audited_at = $2 WHERE user_id = $1 AND audited_at IS NULL
+RETURNING requested_by, requested_key, requested_at
 `
 
 type MarkErasureAuditedParams struct {
@@ -134,12 +135,17 @@ type MarkErasureAuditedParams struct {
 	AuditedAt *time.Time
 }
 
-func (q *Queries) MarkErasureAudited(ctx context.Context, arg MarkErasureAuditedParams) (int64, error) {
-	result, err := q.db.Exec(ctx, markErasureAudited, arg.UserID, arg.AuditedAt)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+type MarkErasureAuditedRow struct {
+	RequestedBy  *uuid.UUID
+	RequestedKey *uuid.UUID
+	RequestedAt  time.Time
+}
+
+func (q *Queries) MarkErasureAudited(ctx context.Context, arg MarkErasureAuditedParams) (MarkErasureAuditedRow, error) {
+	row := q.db.QueryRow(ctx, markErasureAudited, arg.UserID, arg.AuditedAt)
+	var i MarkErasureAuditedRow
+	err := row.Scan(&i.RequestedBy, &i.RequestedKey, &i.RequestedAt)
+	return i, err
 }
 
 const pendingErasures = `-- name: PendingErasures :many

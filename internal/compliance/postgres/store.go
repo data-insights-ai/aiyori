@@ -21,6 +21,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/compliance"
 	"github.com/data-insights-ai/aiyori/internal/compliance/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
@@ -167,13 +168,8 @@ func (s *Store) PendingErasures(ctx context.Context) ([]compliance.Erasure, erro
 		if err := json.Unmarshal(r.Kept, &kept); err != nil {
 			return nil, fmt.Errorf("the erasure of %s: %w", r.UserID, err)
 		}
-		out[i] = compliance.Erasure{UserID: r.UserID, Visitor: r.Visitor, RequestedAt: r.RequestedAt, Kept: map[string][]byte{}}
-		if r.RequestedBy != nil {
-			out[i].RequestedBy = *r.RequestedBy
-		}
-		if r.RequestedKey != nil {
-			out[i].RequestedKey = *r.RequestedKey
-		}
+		out[i] = compliance.Erasure{UserID: r.UserID, Visitor: r.Visitor, RequestedAt: r.RequestedAt,
+			RequestedBy: maybe.Value(r.RequestedBy), RequestedKey: maybe.Value(r.RequestedKey), Kept: map[string][]byte{}}
 		for part, raw := range kept {
 			out[i].Kept[part] = raw
 		}
@@ -182,16 +178,20 @@ func (s *Store) PendingErasures(ctx context.Context) ([]compliance.Erasure, erro
 }
 
 // MarkAudited implements compliance.Store.
-func (s *Store) MarkAudited(ctx context.Context, userID uuid.UUID, at time.Time) (bool, error) {
+func (s *Store) MarkAudited(ctx context.Context, userID uuid.UUID, at time.Time) (compliance.Erasure, bool, error) {
 	audited, err := s.q(ctx).ErasureAudited(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, compliance.ErrNotFound
+		return compliance.Erasure{}, false, compliance.ErrNotFound
 	}
 	if err != nil || audited {
-		return false, err
+		return compliance.Erasure{}, false, err
 	}
-	n, err := s.q(ctx).MarkErasureAudited(ctx, gen.MarkErasureAuditedParams{UserID: userID, AuditedAt: &at})
-	return n > 0, err
+	r, err := s.q(ctx).MarkErasureAudited(ctx, gen.MarkErasureAuditedParams{UserID: userID, AuditedAt: &at})
+	if err != nil {
+		return compliance.Erasure{}, false, err
+	}
+	return compliance.Erasure{UserID: userID, RequestedAt: r.RequestedAt,
+		RequestedBy: maybe.Value(r.RequestedBy), RequestedKey: maybe.Value(r.RequestedKey)}, true, nil
 }
 
 // DropErasure implements compliance.Store.

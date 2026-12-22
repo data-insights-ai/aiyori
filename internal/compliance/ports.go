@@ -40,9 +40,10 @@ type Store interface {
 	AddErasure(ctx context.Context, e Erasure, at time.Time) error
 	PendingErasures(ctx context.Context) ([]Erasure, error)
 	// MarkAudited notes that the audit log names the deletion, false when
-	// it did already; ErrNotFound without a record. In a transaction it
-	// holds the record.
-	MarkAudited(ctx context.Context, userID uuid.UUID, at time.Time) (bool, error)
+	// it did already; ErrNotFound without a record. It returns who asked
+	// for it, by which key and when, as the record has it now. In a
+	// transaction it holds the record.
+	MarkAudited(ctx context.Context, userID uuid.UUID, at time.Time) (Erasure, bool, error)
 	// FinishErasure removes the record once every module is done.
 	FinishErasure(ctx context.Context, userID uuid.UUID) error
 	// DropErasure removes the record of a deletion that ended nothing, if

@@ -122,8 +122,12 @@ func erasureRequests(t *testing.T, s compliance.Store) {
 		t.Errorf("the renewed record dropped as the first: %v, %v", dropped, err)
 	}
 	for i, want := range []bool{true, false} {
-		if marked, err := s.MarkAudited(ctx, person, later); err != nil || marked != want {
+		by, marked, err := s.MarkAudited(ctx, person, later)
+		if err != nil || marked != want {
 			t.Errorf("mark %d: %v, %v; want %v", i, marked, err, want)
+		}
+		if marked && (by.RequestedBy != second || by.RequestedKey != (uuid.UUID{}) || !by.RequestedAt.Equal(later)) {
+			t.Errorf("marked %+v, want who asked last", by)
 		}
 	}
 	add(compliance.Erasure{RequestedBy: first}, later.Add(time.Hour))
@@ -131,7 +135,7 @@ func erasureRequests(t *testing.T, s compliance.Store) {
 	if dropped, err := s.DropErasure(ctx, person, later); err != nil || !dropped {
 		t.Errorf("the record not dropped: %v, %v", dropped, err)
 	}
-	if marked, err := s.MarkAudited(ctx, person, later); !errors.Is(err, compliance.ErrNotFound) || marked {
+	if _, marked, err := s.MarkAudited(ctx, person, later); !errors.Is(err, compliance.ErrNotFound) || marked {
 		t.Errorf("a record that is gone marked: %v, %v", marked, err)
 	}
 }
