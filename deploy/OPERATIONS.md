@@ -2458,7 +2458,7 @@ the three images by digest into `images.checked`, keep the verified
 images from that file in the cluster's overlay and deploy from a
 checkout of the release's tag, whose `deploy/upgrade.env` is the
 release's (`deploy.sh` builds with its `tools/go.mod`); keep the
-file with the cluster's records for "Roll back":
+file with the cluster's records for "Roll back on a cluster":
 
 ```sh
 dir=$(mktemp -d)
@@ -2507,7 +2507,9 @@ person (ADR 0034):
 5. the Jobs `migrate` and `rekey`, then the three Deployments, which
    replace their pods one at a time; the Job `audit-verify` against the
    head kept last, and `first-admin` where the overlay has it;
-6. the record: the version, the new head and the applied manifests, as
+6. the CronJob `audit-verify`, the same check on the first of each month,
+   and the record: the version, the new head and the applied manifests,
+   and the same of the release before for "Roll back on a cluster", as
    the ConfigMap `release` of the namespace, or, for an instance on a
    shared platform, as `release-<instance>` in `aiyori-platform`. An
    instance's namespace is its tenant's to write; a record there could
@@ -2524,10 +2526,11 @@ back by itself: when it stopped the release before, the Jobs `reset`
 put the backup's database back first, decrypted on the machine that
 runs `deploy.sh`; then it applies the recorded
 manifests and waits for the rollouts. A
-failed restore leaves the api and the work role stopped: restore the
-database's own backup ("Backup and restore") and deploy the release
-before. Without a version `deploy.sh` runs the same steps without the
-check of step 1 and without a stop. A step that release notes name
+failed restore leaves the api and the work role stopped ("Roll back on a
+cluster"). Without a version `deploy.sh` runs the same steps without the
+check of step 1 and without a stop, and records the release that ran
+while the api's image stays, else the version its image is tagged with;
+an image by digest alone names none, which it says: give the version. A step that release notes name
 beyond these is a gap of the release.
 
 The first admin: `FIRST_ADMIN_EMAIL` in the overlay's settings and the
@@ -2546,92 +2549,82 @@ and no alert firing:
 curl --fail https://<host>/api/v1/health
 ```
 
-### Roll back
+### Roll back on a cluster
 
-A failed deploy goes back by itself ("Install and upgrade"). To go back
-from a release that deployed, set the images that ran before, from the
-`images.checked` kept from that release's install or from the overlay's
-committed `kustomization.yaml`, with `kustomize edit set image` as in
-"Install and upgrade", and run the newer release's `deploy.sh` with
-that version. A rollback does not verify again: those images were
-verified when they were installed. Going back to a release before 0.5,
-it first scales the api and the work role to zero, then runs the
-recorded Job `close-anonymous-polls` of the release it replaces, for at
-most 10 minutes, which closes every open anonymous poll (docs/explanation/documents-and-polls.md), as
-the way back of a failed deploy does when the release before knows
-none; the release going back scales them up again. A closing that
-fails is reported and never stops either. Its `migrate`
-starts on the newer schema. When the newer
-release had stopped the one before (its `STOP`), the older one does not
-run on that schema: first put back the database the newer release's
-deploy backed up. On an instance, with the backup key's identity file
-(it never enters the cluster):
+A failed deploy goes back by itself ("Install and upgrade"), also one
+that is stopped: by Ctrl-C, the end of its terminal or of its CI job. Once
+nobody reads its output, the way back is written to
+`deploy/kubernetes/.state/deploy.log`. To go back from a release that
+deployed:
 
 ```sh
-export BACKUP_IDENTITY=/path/to/aiyori-example-backup.key
-set -o pipefail
-# start <job>: the Job anew, its pod waiting for its input
-start() {
-  kubectl -n <namespace> delete job "$1" --ignore-not-found --cascade=foreground --wait=true
-  $KUSTOMIZE <overlay> | kubectl apply --server-side -l "aiyori.io/job=$1" -f -
-  kubectl -n <namespace> wait --for=jsonpath='{.status.ready}'=1 "job/$1" --timeout=5m
-}
-# stream <job>: the dump decrypted here into its standard input, the Job complete
-stream() {
-  kubectl -n <namespace> exec "job/$1" -c "$1" -- cat /backups/last/database.dump.age |
-    age -d -i "$BACKUP_IDENTITY" | kubectl -n <namespace> attach -i "job/$1" -c "$1"
-  kubectl -n <namespace> wait --for=condition=complete "job/$1" --timeout=30m
-}
-kubectl -n <namespace> scale deploy/api deploy/work --replicas=0
-start restore-check && stream restore-check &&
-  kubectl -n <namespace> delete job restore-check --cascade=foreground --wait=true &&
-  start restore   # only when all of this passed, drop the database
-kubectl -n aiyori-platform delete job reset-<instance> --ignore-not-found
-$KUSTOMIZE <overlay>/platform | kubectl apply --server-side -l aiyori.io/job=reset -f -
-kubectl -n aiyori-platform wait --for=condition=complete job/reset-<instance> --timeout=30m
-stream restore
+export BACKUP_IDENTITY=/path/to/aiyori-example-backup.key   # needed after a stop
+deploy/kubernetes/deploy.sh rollback <overlay>
 ```
 
-The Job `restore-check` checks the backup's checksums, decrypts the
-whole dump and reads its table of contents with `pg_restore --list`; it
-needs no database, so a wrong identity or a broken backup stops before
-the reset. Its pod is gone before the Job `restore` starts (the volume mounts on one node), and
-that Job waits ready before the reset, so a pod that cannot start leaves
-the database as it was; `pg_restore` reads the dump's table of contents
-before it connects, so the waiting pod holds no session the reset
-would end. Each reads the dump from its standard input until the
-stream ends, waits there until something attaches, and holds the
-volume `backups` while it waits; each ends at its
-`activeDeadlineSeconds`, 12 hours from its creation.
+It reads the record of the last upgrade ("Install and upgrade", step 6),
+so it runs from the checkout of either release and applies the manifests
+that ran before, not the overlay's; set the overlay's images back in the
+same change, or the next deploy brings the newer release again:
 
-One rule holds for `deploy.sh` and by hand: until the reset starts,
-every failure deletes both Jobs; once it started, nothing deletes the
-Jobs `reset` and `restore`. A failure, a timeout, an attach that ends
-(an idle connection is cut while `pg_restore` builds indexes) or an
-interrupted `deploy.sh` leaves them, and `deploy.sh` says that the
-database was dropped, the Job's state and how to follow it:
+1. when the newer release had stopped the one before (its `STOP`), it
+   stops the api and the work role and puts the database of the Job
+   `backup` back, as the way back of a failed deploy does; what happened
+   since the upgrade is lost. Otherwise the older release runs on the
+   newer schema, and going back to one before 0.5 closes the open
+   anonymous polls first (docs/explanation/documents-and-polls.md);
+2. it applies the recorded manifests and waits for the rollouts;
+3. it verifies the audit chain, after a restore against the head kept
+   before the upgrade, else against the last one, and records the
+   release. A chain that does not verify is an incident ("Audit log"); the
+   release runs.
+
+It refuses, before anything changes, when the record names no way back:
+the upgrade was deployed by the `deploy.sh` of 0.5.0 or older, was
+rolled back already, or a later deploy's Job `backup` replaced the
+backup it needs. Where no release was stopped, deploying the older
+release (`kustomize edit set image` as in "Install and upgrade", with the
+images of its `images.checked`, and `deploy.sh <overlay> vX.Y.Z`) goes
+back too; `deploy.sh` refuses that for a release the upgrade had
+stopped. An overlay without the Job `backup` restores the provider's
+backup first, with the api and the work role at zero replicas, then:
+
+```sh
+DATABASE_RESTORED=yes deploy/kubernetes/deploy.sh rollback <overlay>
+```
+
+**The restore**, of a failed deploy, of `rollback` and of `restore`
+("Backup and restore on a cluster"), decrypts the dump on the machine
+that runs `deploy.sh`; the identity never enters the cluster. The Job
+`restore-check` checks the backup's checksums, decrypts the whole dump and
+reads its table of contents, so a wrong identity or a broken backup stops
+before the Job `reset` drops the database. The Job `restore` waits ready
+before the reset, so a pod that cannot start leaves the database as it
+was. Until the reset starts, every failure deletes both Jobs; once it
+started, nothing does: a failure, a timeout, an attach that ends (an idle
+connection is cut while `pg_restore` builds indexes) or an interrupted
+`deploy.sh` leaves them, and `deploy.sh` says that the database was
+dropped, the Job's state and the command that goes on:
 
 ```sh
 kubectl -n <namespace> wait --for=condition=complete job/restore --timeout=12h
 kubectl -n <namespace> logs -f job/restore
+DATABASE_RESTORED=yes deploy/kubernetes/deploy.sh restore <overlay>   # or rollback, as it names it
 ```
 
-When it failed, restore by hand as above, then delete it. The next
-`deploy.sh` refuses while a Job `restore` is there that has not
-completed.
+A Job `restore` that failed is deleted (`kubectl -n <namespace> delete job
+restore`) and the command run without `DATABASE_RESTORED`, which restores
+from the start. While a Job `restore` is there that has not completed,
+`deploy.sh` refuses.
 
-A dump that streams and restores longer (about 12 hours at a few MB/s
-across the cluster's network) needs a larger deadline, patched in the
-overlay on both Jobs. The dump crosses the network to the operator's
-machine twice, once to check it and once to restore.
+A dump that streams and restores longer than about 12 hours needs a
+larger `activeDeadlineSeconds`, patched in the overlay on both Jobs. It
+crosses the network to the operator's machine twice. The reset ends the
+sessions of the instance's own logins; a session of any other role (an
+operator's `psql`) makes it fail and leaves the database open: end that
+session and run the command again.
 
-The reset closes the database to new connections, ends the sessions of
-the instance's own logins and drops it; PostgreSQL ends autovacuum
-there itself. A session of any other role (an operator's `psql`) makes
-it fail and leaves the database open: end that session and run the Job
-again. The rules of "Roll back" hold here too.
-
-### Backup and restore
+### Backup and restore on a cluster
 
 The targets of "Backup and restore" hold. A backup on a cluster holds:
 
@@ -2650,13 +2643,16 @@ history, or as a copy beside the backup key, until the last backup
 taken before its removal expires.
 Certificates and Prometheus's data need none. Restore the database into
 its server (with `init.sql`'s logins), the bucket's objects and the keys.
-Then deploy a release at least as new as the backup and verify without an
-anchor, keeping the head it prints:
+Then deploy a release at least as new as the backup and say that the
+database was restored, so the audit chain is verified from its start and
+the head kept before stays in the record as `replaced-audit-head`:
 
 ```sh
-deploy/kubernetes/deploy.sh deploy/kubernetes/overlays/<cluster>
-kubectl -n aiyori exec deploy/api -- /aiyori audit-verify
+DATABASE_RESTORED=yes deploy/kubernetes/deploy.sh deploy/kubernetes/overlays/<cluster> vX.Y.Z
 ```
+
+Without it a restored database fails the check against the head kept
+last, as a truncated chain does.
 
 A restore test runs `pg_restore` of a dump into a throwaway PostgreSQL of
 `aiyori-postgres`, as `restore-test.sh` does on a Compose host.
@@ -2676,12 +2672,17 @@ secret store: `deploy.sh` refuses an overlay without a key (plain
 LF lines, no trailing spaces), and an upgrade that stops the release
 before without `BACKUP_IDENTITY` whose key is one of them. The
 restore after a failed upgrade ("Install and upgrade") and by hand
-("Roll back") decrypt on the operator's machine. The volume holds one
-backup, replaced by the next deploy: it is a rollback point, not the
-daily backup above.
+("Roll back on a cluster") decrypt on the operator's machine. The volume
+holds one backup, replaced by the next deploy: it is a rollback point, not
+the daily backup above. `deploy/kubernetes/deploy.sh restore <overlay>`
+puts it back under the release that runs, which migrates it, and verifies
+the audit chain against the head kept when it was taken.
 
-The credential that runs `deploy.sh` for an instance with the Job
-`backup` needs, beyond applying the overlay and running its Jobs, `get`
+The credential that runs `deploy.sh` applies the overlay, runs its Jobs
+and writes the monthly CronJob `audit-verify`: `get`, `create` and
+`patch` on `cronjobs` of `batch` in the instance's namespace. Without
+that right the deploy succeeds and names what is missing. For an instance
+with the Job `backup` it also needs `get`
 and `create` on `pods/exec` and `pods/attach` in the instance's
 namespace `aiyori-<instance>` alone, for the Jobs `restore-check` and
 `restore` (kubectl 1.30 and later open exec and attach over WebSockets,
@@ -2781,6 +2782,11 @@ kubectl -n aiyori apply -k deploy/kubernetes/audit-prune
 kubectl -n aiyori wait --for=condition=complete job/audit-prune --timeout=10m && kubectl -n aiyori logs job/audit-prune
 kubectl -n aiyori delete job/audit-prune configmap/audit-prune-cut
 ```
+
+The CronJob `audit-verify` checks the chain on the first of each month
+against the head the last deploy kept. `deploy.sh` makes it of the Job of
+that name, so an overlay's changes hold for both. A check that fails starts
+again until it verifies, and `AuditVerifyFailing` fires after an hour.
 
 Monitoring is the Compose host's ("Monitoring"), with these differences:
 
