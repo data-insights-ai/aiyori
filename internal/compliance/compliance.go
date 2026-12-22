@@ -26,7 +26,7 @@ import (
 var (
 	// ErrInvalidInput: a period outside its bounds, or a direct conversation.
 	ErrInvalidInput = errors.New("compliance: invalid input")
-	// ErrNotFound: no such stored policy.
+	// ErrNotFound: no such stored policy or deletion.
 	ErrNotFound = errors.New("compliance: not found")
 )
 

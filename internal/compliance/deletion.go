@@ -56,7 +56,7 @@ func (s *Service) DeleteAccount(ctx context.Context, userID uuid.UUID) ([]Kept, 
 	// commit to erase a custodian the hold kept while still active
 	// (holds.Service.Release).
 	ended, err := s.eraseIdentity(ctx, e)
-	if !ended && !s.endedAnyway(ctx, userID) {
+	if !ended && (refused(err) || !s.endedAnyway(ctx, userID)) {
 		return nil, err
 	}
 	if aerr := s.auditDeletion(ctx, e, kept, nil); aerr != nil || !ended {
@@ -78,12 +78,31 @@ func (s *Service) auditDeletion(ctx context.Context, e Erasure, kept []Kept, det
 	}
 	return s.deps.Store.InTx(context.WithoutCancel(ctx), func(ctx context.Context, tx Store) error {
 		first, err := tx.MarkAudited(ctx, e.UserID, s.now())
+		if errors.Is(err, ErrNotFound) {
+			first, err = s.markAnew(ctx, tx, e)
+		}
 		if err != nil || !first {
 			return err
 		}
 		s.deps.Audit.Record(ctx, entry)
 		return nil
 	})
+}
+
+// markAnew is MarkAudited for a deletion whose record another request
+// dropped when it was refused, or finished. It records the deletion again,
+// so the sweep finishes it, and asks the audit log whether it is named
+// there: the record it holds keeps anyone else from naming it meanwhile.
+func (s *Service) markAnew(ctx context.Context, tx Store, e Erasure) (bool, error) {
+	if err := tx.AddErasure(ctx, e, e.RequestedAt); err != nil {
+		return false, err
+	}
+	first, err := tx.MarkAudited(ctx, e.UserID, s.now())
+	if err != nil || !first {
+		return false, err
+	}
+	logged, err := s.deletionLogged(ctx, e.UserID)
+	return !logged, err
 }
 
 // auditLeft records a deletion whose request ended the account and stopped
@@ -170,21 +189,35 @@ func (s *Service) beginErasure(ctx context.Context, userID uuid.UUID, visitor bo
 // eraseIdentity ends the account and reports whether the erasure goes on.
 // A refusal (the last admin, the last emergency account under "SSO only")
 // or an account that is gone drops the recorded deletion, as nothing is
-// left to do; any other error keeps it for the sweep, as the account may
-// have ended all the same. A visitor's account is gone once its erasure
-// forgot it, which is no error.
+// left to do, unless another request ended the account (dropRefused); any
+// other error keeps it for the sweep, as the account may have ended all
+// the same. A visitor's account is gone once its erasure forgot it, which
+// is no error.
 func (s *Service) eraseIdentity(ctx context.Context, e Erasure) (bool, error) {
 	err := s.deps.Accounts.EraseAccount(ctx, e.UserID)
 	if err == nil || !refused(err) {
 		return err == nil, err
 	}
-	if _, ferr := s.deps.Store.DropErasure(ctx, e.UserID, e.RequestedAt); ferr != nil {
+	if ferr := s.dropRefused(ctx, e); ferr != nil {
 		return false, errors.Join(err, ferr)
 	}
 	if e.Visitor && errors.Is(err, identity.ErrNotFound) {
 		return false, nil
 	}
 	return false, err
+}
+
+// dropRefused drops the record of a refused deletion. Requests for one
+// account share the record, so it stays when another one ended the account
+// meanwhile: that deletion is still to be audited and finished.
+func (s *Service) dropRefused(ctx context.Context, e Erasure) error {
+	ctx = context.WithoutCancel(ctx)
+	ended, err := s.deps.Accounts.Erased(ctx, e.UserID)
+	if ended || err != nil && !errors.Is(err, identity.ErrNotFound) {
+		return err
+	}
+	_, err = s.deps.Store.DropErasure(ctx, e.UserID, e.RequestedAt)
+	return err
 }
 
 // refused reports whether identity answered that it does not end the

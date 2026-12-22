@@ -30,6 +30,10 @@ WHERE erasures.audited_at IS NULL;
 -- name: PendingErasures :many
 SELECT user_id, kept, visitor, requested_at, requested_by, requested_key FROM compliance.erasures ORDER BY requested_at, user_id;
 
+-- name: ErasureAudited :one
+-- Held until the transaction ends, so of two who audit it one waits.
+SELECT (audited_at IS NOT NULL)::boolean FROM compliance.erasures WHERE user_id = $1 FOR UPDATE;
+
 -- name: MarkErasureAudited :execrows
 UPDATE compliance.erasures SET audited_at = $2 WHERE user_id = $1 AND audited_at IS NULL;
 

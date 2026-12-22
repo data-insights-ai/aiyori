@@ -48,6 +48,8 @@ module, so one owner asks the others.
   deletions whose account has ended, and drops the record of any other.
   The audit log names every deletion once, by who asked for it; the
   sweep writes the entry when the request stopped before it could.
+  A second request for the same account that is refused meanwhile leaves
+  the record of the one that ended it.
 - **Demo visitors** (`DEMO_MODE`) are erased the same way when their
   session ends, together with their messages and channels, and a demo
   instance keeps no audit log.

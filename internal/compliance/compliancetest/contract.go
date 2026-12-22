@@ -131,7 +131,7 @@ func erasureRequests(t *testing.T, s compliance.Store) {
 	if dropped, err := s.DropErasure(ctx, person, later); err != nil || !dropped {
 		t.Errorf("the record not dropped: %v, %v", dropped, err)
 	}
-	if marked, err := s.MarkAudited(ctx, person, later); err != nil || marked {
+	if marked, err := s.MarkAudited(ctx, person, later); !errors.Is(err, compliance.ErrNotFound) || marked {
 		t.Errorf("a record that is gone marked: %v, %v", marked, err)
 	}
 }

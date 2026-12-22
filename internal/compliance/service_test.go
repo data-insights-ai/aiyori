@@ -205,6 +205,7 @@ func TestDeletingAnAccountAndFinishingItLater(t *testing.T) {
 		t.Errorf("a refused deletion: %v, calls %v", err, h.modules.Calls)
 	}
 	h.modules.Calls, h.data.Erased = nil, nil
+	ctx = as(identity.RoleAdmin) // another person, whose account still is
 	h.modules.Refuse, h.modules.Fail = nil, map[string]error{"identity": identity.ErrInvalidInput}
 	if _, err := h.service.DeleteMyAccount(ctx); !errors.Is(err, identity.ErrInvalidInput) {
 		t.Errorf("the last admin: %v", err)
@@ -517,5 +518,109 @@ func TestTheSweepLeavesADeletionAskedForAnew(t *testing.T) {
 	pending, err := h.store.PendingErasures(t.Context())
 	if err != nil || len(pending) != 1 || !pending[0].RequestedAt.Equal(h.now) || pending[0].RequestedBy != admin {
 		t.Errorf("pending %+v, %v; want the new request's", pending, err)
+	}
+}
+
+// overlapping is identity for two requests to delete one account: the
+// first runs the second's at the moment it names, and the second is
+// refused with refusal.
+type overlapping struct {
+	*compliancetest.Modules
+	// before runs when the first is about to end the account, after when
+	// it has ended it.
+	before, after func()
+	refusal       error
+	calls         int
+}
+
+func (o *overlapping) EraseAccount(ctx context.Context, id uuid.UUID) error {
+	if o.calls++; o.calls > 1 {
+		return o.refusal
+	}
+	for _, step := range []func() error{
+		func() error { o.before(); return nil },
+		func() error { return o.Modules.EraseAccount(ctx, id) },
+		func() error { o.after(); return nil },
+	} {
+		if err := step(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// Two requests delete one account at once and the second is refused,
+// before the first ended the account or after: the deletion is in the audit
+// log once, by the first, and its record stays until the erasure is done.
+func TestOfTwoDeletionsAtOnceTheOneThatEndedTheAccountIsAudited(t *testing.T) {
+	nothing := func() {}
+	t.Run("refused before", func(t *testing.T) {
+		refusedBeside(t, identity.ErrConflict, func(o *overlapping, second func()) { o.before, o.after = second, nothing })
+	})
+	t.Run("refused after", func(t *testing.T) {
+		refusedBeside(t, identity.ErrNotFound, func(o *overlapping, second func()) { o.before, o.after = nothing, second })
+	})
+}
+
+// refusedBeside runs a deletion that fails in chat, with a second one,
+// refused, at the moment at sets, and then the sweep.
+func refusedBeside(t *testing.T, refusal error, at func(*overlapping, func())) {
+	h := newHarness(t, nil)
+	first, second, person := as(identity.RoleAdmin), as(identity.RoleAdmin), uuid.NewV7()
+	identities := &overlapping{Modules: h.modules, refusal: refusal}
+	deps := h.modules.Deps(h.store, h.acting, h.data)
+	deps.Accounts = identities
+	service := compliance.NewService(deps, compliance.Fixed{}, compliance.WithClock(func() time.Time {
+		h.now = h.now.Add(time.Second)
+		return h.now
+	}))
+	at(identities, func() {
+		_, err := service.DeleteAccount(second, person)
+		if !errors.Is(err, refusal) {
+			t.Errorf("the second request: %v, want %v", err, refusal)
+		}
+		pending, _ := h.store.PendingErasures(t.Context())
+		if slices.Contains(h.modules.Ended, person) != (len(pending) == 1) {
+			t.Errorf("after the refusal pending %+v, want the record only of an account that ended", pending)
+		}
+	})
+	h.modules.Fail = map[string]error{"chat": errors.New("chat down")}
+	if _, err := service.DeleteAccount(first, person); err == nil {
+		t.Error("a failed step went unnoticed")
+	}
+	if pending, err := h.store.PendingErasures(t.Context()); err != nil || len(pending) != 1 {
+		t.Errorf("pending %+v, %v; want the erasure to finish", pending, err)
+	}
+	h.modules.Fail = nil
+	if _, err := h.service.Sweep(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := identity.PrincipalFrom(first)
+	if e := h.modules.Entries; len(e) != 1 || e[0].Action != audit.UserDeleted || e[0].Actor != p.UserID {
+		t.Errorf("audit %+v, want one deletion by %s", e, p.UserID)
+	}
+	if len(h.data.Erased) != 1 {
+		t.Errorf("the data part erased %d times, want once", len(h.data.Erased))
+	}
+}
+
+// A deletion that another request or the sweep recorded and finished
+// already is not recorded again by the request that comes late.
+func TestADeletionFinishedByAnotherIsNotAuditedTwice(t *testing.T) {
+	h := newHarness(t, nil)
+	person := uuid.NewV7()
+	deps := h.modules.Deps(h.store, h.acting, h.data)
+	deps.Accounts = &overlapping{Modules: h.modules, before: func() {}, after: func() {
+		h.modules.Events = []audit.Event{{Action: audit.UserDeleted, Target: "users/" + person.String()}}
+		if err := h.store.FinishErasure(t.Context(), person); err != nil {
+			t.Error(err)
+		}
+	}}
+	if _, err := compliance.NewService(deps, compliance.Fixed{}).DeleteAccount(as(identity.RoleAdmin), person); err != nil {
+		t.Fatal(err)
+	}
+	pending, _ := h.store.PendingErasures(t.Context())
+	if len(h.modules.Entries) != 0 || len(pending) != 0 {
+		t.Errorf("audit %+v, pending %+v; want none", h.modules.Entries, pending)
 	}
 }

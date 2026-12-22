@@ -183,6 +183,13 @@ func (s *Store) PendingErasures(ctx context.Context) ([]compliance.Erasure, erro
 
 // MarkAudited implements compliance.Store.
 func (s *Store) MarkAudited(ctx context.Context, userID uuid.UUID, at time.Time) (bool, error) {
+	audited, err := s.q(ctx).ErasureAudited(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, compliance.ErrNotFound
+	}
+	if err != nil || audited {
+		return false, err
+	}
 	n, err := s.q(ctx).MarkErasureAudited(ctx, gen.MarkErasureAuditedParams{UserID: userID, AuditedAt: &at})
 	return n > 0, err
 }

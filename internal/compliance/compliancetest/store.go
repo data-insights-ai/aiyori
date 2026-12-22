@@ -141,7 +141,10 @@ func (s *Store) AddErasure(_ context.Context, e compliance.Erasure, at time.Time
 func (s *Store) MarkAudited(_ context.Context, userID uuid.UUID, _ time.Time) (bool, error) {
 	defer s.m.Lock()()
 	e, ok := s.m.Data().erasures[userID]
-	if !ok || e.audited {
+	if !ok {
+		return false, compliance.ErrNotFound
+	}
+	if e.audited {
 		return false, nil
 	}
 	e.audited = true

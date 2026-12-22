@@ -104,6 +104,18 @@ func (q *Queries) DropErasure(ctx context.Context, arg DropErasureParams) (int64
 	return result.RowsAffected(), nil
 }
 
+const erasureAudited = `-- name: ErasureAudited :one
+SELECT (audited_at IS NOT NULL)::boolean FROM compliance.erasures WHERE user_id = $1 FOR UPDATE
+`
+
+// Held until the transaction ends, so of two who audit it one waits.
+func (q *Queries) ErasureAudited(ctx context.Context, userID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, erasureAudited, userID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const finishErasure = `-- name: FinishErasure :exec
 DELETE FROM compliance.erasures WHERE user_id = $1
 `
