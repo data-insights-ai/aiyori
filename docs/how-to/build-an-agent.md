@@ -212,8 +212,9 @@ again, up to 6 times within about half an hour. A tool that takes a webhook only
 `Authorization: Bearer <key>` gets its key as the webhook's **Bearer
 token** (`bearerToken`), sent beside the signature; see
 [Connect a Grok Bot](connect-a-grok-bot.md). Only a person's message is
-delivered, never one of an agent or a workflow, so two agents do not
-answer each other forever.
+delivered, never one of an agent or of a workflow's own account, so two
+agents do not answer each other forever. A person's own workflow posts
+as that person, so its messages are delivered too.
 
 ## Answer where it is no member
 

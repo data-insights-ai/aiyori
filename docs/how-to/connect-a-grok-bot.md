@@ -102,7 +102,9 @@ there, for example:
   webhook's delivery log.
 - An answer 200 from Grok Bot only means the run started. Whether the
   routine answered shows in the conversation, not in the delivery log.
-- Only a person's message is delivered, never one of an agent or a
-  workflow, so the routine never triggers itself or another agent.
+- Only a person's message is delivered, never one of an agent or of a
+  workflow's own account, so the routine never triggers itself or another
+  agent. A person's own workflow posts as that person: when it mentions
+  or messages Grok Bot, the routine runs.
 - The payload's text is data a person wrote. The routine can do only what
   the agent may: keep its channels and scopes narrow.

@@ -11,7 +11,7 @@ membership") only where you allow it. How people use it:
 
 **Administration → Agents** is the one page for all of them: the switch
 and the caps below, one list of the organization's and people's agents
-(each with its badge, what it reads where it is no member, and its
+(each with where it runs, what it reads where it is no member, and its
 owner), each agent with the settings of where it runs (a hosted one's
 model and instructions, an outside one's keys and webhook) and its log,
 and the log of every call. **New agent** first asks where it runs. Over
@@ -28,15 +28,16 @@ AI**; an agent's own rules are in its dialog. Members find their own agents unde
 2. Choose where it runs: **In Aiyori** or **Outside**, then **Continue**.
 3. For one in Aiyori, fill in its name, model and instructions and choose
    **Create agent**. For one outside, enter the **Name of the agent** and
-   choose **Create agent**, then **New key for** its name and pick what
+   choose **Create agent**, then open it and choose **New key for** its name and pick what
    the key may do ([Build an agent](../build-an-agent.md)).
 
 To stop an agent, such as a bot brought over from Mattermost, open it
 and choose **Disable** with its name. An outside agent's keys end at
 once and its messages stay; **Enable** brings it back, and it then needs
 a new key. The tab **People's** lists the agents people made for
-themselves: you can revoke their keys or disable them, but only their
-owner creates keys for them.
+themselves: you can revoke their keys, disable them and enable them
+again, but only their owner creates keys for them. An owner who disables
+their own agent cannot enable it again and creates a new one instead.
 
 Who may create an agent that runs outside for themselves is the rule
 **Who may create agents that run outside (each person their own)**
