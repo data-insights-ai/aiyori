@@ -8,6 +8,7 @@ import en from '../../../i18n/locales/en.json';
 import es from '../../../i18n/locales/es.json';
 import { http } from '../../../mocks/http';
 import { server } from '../../../mocks/server';
+import { signal } from '../../../test/requests';
 import { general, renderPage } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { allowWorkflowStepKindsMock } from '../mocks/policy';
@@ -585,4 +586,85 @@ test('who may not manage the workflow reads it and saves nothing', async () => {
   expect(await screen.findByText(/only the people who manage it can save/)).toBeInTheDocument();
   await userEvent.type(within(step(document.body, 1)).getByRole('textbox', { name: 'Text' }), '!');
   expect(screen.getByRole('button', { name: 'Save version' })).toBeDisabled();
+});
+
+test('what is changed while a version is saved stays a draft of the saved version', async () => {
+  const held = signal();
+  onTestFinished(held.done);
+  const page = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
+  server.use(
+    http.patch('/workflows/{workflowId}', async () => {
+      await held.when;
+      return undefined;
+    }),
+  );
+  const text = () => within(step(page, 1)).getByRole('textbox', { name: 'Text' });
+  await userEvent.type(text(), '!');
+  await userEvent.click(screen.getByRole('button', { name: 'Save version' }));
+  await userEvent.type(text(), '?');
+  held.done();
+  expect(await screen.findByText('Version 2 saved.')).toBeInTheDocument();
+  expect(state.workflows[0]?.definition.steps[0]).toMatchObject({ text: 'Hi!' });
+  expect(text()).toHaveValue('Hi!?');
+  // The rest is saved on the version just written, without a conflict.
+  const def = await save(page);
+  expect(def?.steps[0]).toMatchObject({ text: 'Hi!?' });
+});
+
+test('leaving while a version is saved leaves no draft of it behind', async () => {
+  const held = signal();
+  onTestFinished(held.done);
+  const w = stored({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
+  resetWorkflowsMock([w]);
+  renderPage(builder(w));
+  await screen.findByRole('heading', { name: 'Then' });
+  server.use(
+    http.patch('/workflows/{workflowId}', async () => {
+      await held.when;
+      return undefined;
+    }),
+  );
+  await userEvent.type(
+    within(step(document.body, 1)).getByRole('textbox', { name: 'Text' }),
+    ' there',
+  );
+  await userEvent.click(screen.getByRole('button', { name: 'Save version' }));
+  cleanup();
+  held.done();
+  await waitFor(() => {
+    expect(state.workflows[0]?.version).toBe(2);
+  });
+  const now = state.workflows[0];
+  if (!now) throw new Error('no workflow');
+  renderPage(builder(now));
+  await screen.findByRole('heading', { name: 'Then' });
+  await waitFor(() => {
+    expect(screen.getByRole('button', { name: 'Save version' })).toBeDisabled();
+  });
+});
+
+test("a call's body: a removed field's name is free again, and typing past a name loses nothing", async () => {
+  const page = await edit({
+    trigger: member,
+    steps: [
+      { id: 'c', kind: 'call', url: 'https://example.org/hook', fields: { name: 'Ada', b: 'x' } },
+    ],
+  });
+  const form = within(step(page, 1));
+  const name = (n: number) => form.getByRole('textbox', { name: `Name of field ${String(n)}` });
+  const value = (n: number) => form.getByRole('textbox', { name: `Value of field ${String(n)}` });
+  await userEvent.clear(name(2));
+  await userEvent.type(name(2), 'name');
+  expect(name(2)).toHaveAccessibleDescription(/has this name already/);
+  expect(value(1)).toHaveValue('Ada');
+  expect(value(2)).toHaveValue('x');
+  await userEvent.type(name(2), '2');
+  const add = form.getByRole('button', { name: /^Add/ });
+  await userEvent.click(add);
+  await userEvent.type(value(3), 'three');
+  await userEvent.click(form.getAllByRole('button', { name: 'Remove name' })[0] as HTMLElement);
+  await userEvent.click(add);
+  await userEvent.type(value(3), 'four');
+  const def = await save(page);
+  expect(def?.steps[0]).toMatchObject({ fields: { name2: 'x', field3: 'three', field4: 'four' } });
 });

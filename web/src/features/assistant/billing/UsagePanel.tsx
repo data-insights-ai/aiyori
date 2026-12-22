@@ -15,6 +15,7 @@ import {
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { ListFilters } from '../../../ui/lists/ListFilters';
 import { ErrorText } from '../../../ui/ErrorText';
 import { type AiUsageRow, useAiUsage } from './billingQueries';
@@ -104,7 +105,7 @@ function UsageTable({
 }) {
   const { t, i18n } = useTranslation();
   const usd = useUsd();
-  const count = new Intl.NumberFormat(i18n.language);
+  const count = new Intl.NumberFormat(regional(i18n.language));
   // Evaluations and searches through the API have no channel: each is a row
   // of its own.
   const groupName = (row: { group: string; provider?: string }) => {

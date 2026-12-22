@@ -8065,6 +8065,7 @@ export interface components {
             title: string;
             pronouns: string;
             timeZone: string;
+            timeZoneHidden?: boolean;
             phone: string;
             emailVisible: boolean;
         };
@@ -9670,8 +9671,10 @@ export interface components {
             /** @description The role or job title; empty when not given. */
             title: string;
             pronouns: string;
-            /** @description An IANA time zone such as Europe/Vienna, empty when not given; show the local time from it. */
+            /** @description An IANA time zone such as Europe/Vienna, empty when not given or when the account hides it from the caller; show the local time from it. */
             timeZone: string;
+            /** @description Whether the time zone is hidden from others; only on the caller's own profile, whose times still follow it. */
+            timeZoneHidden?: boolean;
             phone: string;
             /**
              * Format: email
@@ -9706,6 +9709,8 @@ export interface components {
             title?: string;
             pronouns?: string;
             timeZone?: string;
+            /** @description Shows others no time zone; the caller's own times still follow it. */
+            timeZoneHidden?: boolean;
             phone?: string;
             emailVisible?: boolean;
         };

@@ -11,6 +11,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { saysError } from '../../../../ui/failedChanges';
 import { useKeptState, writeKept } from '../../../../ui/keptState';
 import { accountSignal } from '../../../identity';
 import {
@@ -95,6 +96,8 @@ export function useOutgoing(p: {
       } catch (e) {
         // Signed out meanwhile: the text is not the next account's.
         account.throwIfAborted();
+        // Said here or in the composer, for the post it called too.
+        saysError(e);
         giveTextBack(place, message.text);
         message.giveBack();
         writeKept(failedKey(place), e);

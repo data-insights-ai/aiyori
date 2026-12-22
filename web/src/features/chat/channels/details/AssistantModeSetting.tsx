@@ -4,6 +4,7 @@ import { Bot } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../../i18n/regional';
 import { useTimeZone } from '../../../people';
 import { zoned } from '../../../../ui/when';
 
@@ -168,7 +169,7 @@ export function ObserverMark({ channel }: { channel: Channel }) {
   const name = observer?.displayName ?? t('chat.agentMode.someAgent');
   const paused = usePausedUntil(channel.observePausedUntil);
   if (channel.agentMode !== 'observe') return null;
-  const time = paused?.toLocaleTimeString(i18n.language, {
+  const time = paused?.toLocaleTimeString(regional(i18n.language), {
     ...zoned(zone),
     hour: '2-digit',
     minute: '2-digit',

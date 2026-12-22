@@ -11,6 +11,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { useTimeZone } from '../../people';
 import { zoned } from '../../../ui/when';
 
@@ -219,7 +220,10 @@ function ProviderDialog({ provider, onClose }: { provider: SignOnProvider; onClo
 function SamlFacts({ saml }: { saml: NonNullable<SignOnProvider['saml']> }) {
   const { t, i18n } = useTranslation();
   const zone = useTimeZone();
-  const date = new Intl.DateTimeFormat(i18n.language, { ...zoned(zone), dateStyle: 'medium' });
+  const date = new Intl.DateTimeFormat(regional(i18n.language), {
+    ...zoned(zone),
+    dateStyle: 'medium',
+  });
   const verifies = (
     <Fact label={t('identity.signOn.admin.verifiesAddresses')}>
       {t(saml.verifiesAddresses ? 'identity.signOn.admin.yes' : 'identity.signOn.admin.no')}

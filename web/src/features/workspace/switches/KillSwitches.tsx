@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Entry, EntryDetail, EntryList, Loading, Stack, Switch } from '@data-insights-ai/ui';
-import { useId } from 'react';
+import {
+  ConfirmDialog,
+  Entry,
+  EntryDetail,
+  EntryList,
+  Loading,
+  Stack,
+  Switch,
+} from '@data-insights-ai/ui';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
@@ -21,8 +29,11 @@ export function KillSwitches() {
   const switches = useSwitches();
   const set = useSetSwitch();
   const all = switches.data ?? [];
+  // Off is off for everyone at once, so it asks first; on again does not.
+  const [stopping, setStopping] = useState<string>();
   const toggle = (name: string) => (on: boolean) => {
-    set.mutate({ name, on });
+    if (on) set.mutate({ name, on });
+    else setStopping(name);
   };
   return (
     <Stack gap={16}>
@@ -60,6 +71,24 @@ export function KillSwitches() {
               );
             })}
         </EntryList>
+      )}
+      {stopping !== undefined && (
+        <ConfirmDialog
+          open
+          title={t('workspace.switches.confirm.title', {
+            name: t(nameKey(stopping), { defaultValue: stopping }),
+          })}
+          body={t('workspace.switches.confirm.body')}
+          confirmLabel={t('workspace.switches.confirm.off')}
+          cancelLabel={t('workspace.switches.confirm.cancel')}
+          onConfirm={() => {
+            setStopping(undefined);
+            set.mutate({ name: stopping, on: false });
+          }}
+          onClose={() => {
+            setStopping(undefined);
+          }}
+        />
       )}
     </Stack>
   );

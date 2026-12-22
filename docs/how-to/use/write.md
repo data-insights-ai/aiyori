@@ -26,7 +26,7 @@ that starts with `- `, `1. `, `# `, `> ` or `---` turns into a list,
 a heading, a quote or a rule as you type it.
 
 **+** only adds to the message: **Attach files**, **Send later…**,
-**Priority…** and **Revise with assistant…**. What you choose shows as a
+**Priority…** and **Revise with agent…**. What you choose shows as a
 chip above the text, with **×** to remove it.
 
 To format, select text: a bar appears over it with **Bold**, **Italic**,
@@ -108,8 +108,8 @@ An image in a message opens large when you select it. A PDF opens in
 Aiyori's viewer, page by page and with zoom, also in an encrypted
 channel. **Download**, in the viewer or beside the file, saves it.
 
-**Files** in the conversation menu, or the paperclip in the channel's
-header, lists the channel's files. There you search, filter, sort,
+The paperclip in the channel's header (on a phone **Files** in the
+menu under the channel's name) lists the channel's files. There you search, filter, sort,
 open and download them, or show the message each came with.
 
 ## Reply in a thread
@@ -145,8 +145,9 @@ button. **More actions** holds the rest:
 - **Mark unread from here** and **Remind** (see
   [Reminders](later.md#set-a-reminder))
 - **Save for later**: adds it to **Saved**, which only you see.
-- **Pin to the channel**: everyone sees it under **Pinned messages** in
-  the conversation menu, which opens from the name at the top.
+- **Pin to the channel**: everyone sees it behind the pin in the
+  channel's header (on a phone **Pinned messages** in the menu under
+  the channel's name).
 - **Copy text** and **Copy link**
 - **Edit** and **Delete** for your own messages
 

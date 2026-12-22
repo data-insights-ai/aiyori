@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useState } from 'react';
 
-import { useKeptState } from '../../../ui/keptState';
+import { readKept, useKeptState, writeKept } from '../../../ui/keptState';
 import {
   type Definition,
   type Editing,
@@ -70,6 +70,32 @@ const placeOf = (channelId: string | undefined, personal: boolean) =>
 const draftKey = (place: string, w: Workflow | undefined) =>
   `workflows.draft.${w?.id ?? `new.${place}`}`;
 
+/** After `sent` was saved as `saved`: the draft at `key` is done with, and
+ * the page shows the saved version. What the person changed while the save
+ * ran stays a draft, now of the saved version, where its builder looks for
+ * it (a new workflow gets an address of its own). It runs with the save,
+ * whether or not the builder is still there. */
+function settle(key: string, place: string, sent: WorkflowRequest, saved: Workflow): void {
+  const now = readKept(key) as Kept | undefined;
+  writeKept(key, undefined);
+  if (!now) return;
+  const definition = now.edited ?? now.base?.definition;
+  if (now.name === sent.name && JSON.stringify(definition) === JSON.stringify(sent.definition))
+    return;
+  writeKept(draftKey(place, saved), { ...now, base: saved, labelId: saved.labelId ?? '' });
+}
+
+/** What the forms say is wrong. A new workflow is empty before anyone did
+ * anything: what it lacks is no mistake yet. */
+const problemsOf = <P>({ base }: Kept, touched: boolean, found: P[] = []): P[] =>
+  touched || base ? found : [];
+
+/** Whether the draft differs from the version it was read from. */
+const differs = ({ base, name }: Kept, definition: Definition | undefined) =>
+  base === undefined ||
+  name !== base.name ||
+  (definition !== undefined && changesDefinition(base, definition));
+
 /** The draft and what goes with it: its name and definition, the version
  * it was read from (a conflict's reload replaces it), validateWorkflow's
  * answer and what the forms read (`editing`, once the catalog is there).
@@ -80,7 +106,9 @@ export function useDraft(
   personal: boolean,
 ) {
   const kinds = useWorkflowKinds();
-  const [kept, keep] = useKeptState<Kept>(draftKey(placeOf(channelId, personal), workflow));
+  const place = placeOf(channelId, personal);
+  const key = draftKey(place, workflow);
+  const [kept, keep] = useKeptState<Kept>(key);
   const held: Kept = kept ?? keptOf(workflow);
   const { base, name, labelId } = held;
   const [said, setSaid] = useState('');
@@ -90,7 +118,7 @@ export function useDraft(
   const request = definition && requestOf(whose, name, definition);
   const validation = useValidation(request);
   const problemText = useProblemText();
-  const problems = validation.data?.problems;
+  const problems = problemsOf(held, kept !== undefined, validation.data?.problems);
   const editing: Editing | undefined = kinds.data &&
     definition && {
       kinds: kinds.data,
@@ -99,7 +127,7 @@ export function useDraft(
         keep({ ...held, edited: update(definition) });
       },
       problemsAt: (at, below = false) =>
-        (problems ?? [])
+        problems
           .filter((p) => p.path === at || (below && p.path.startsWith(`${at}/`)))
           .map(problemText),
       stepKinds: validation.data?.allowed.stepKinds,
@@ -108,10 +136,6 @@ export function useDraft(
       workspace,
       personal,
     };
-  const changed =
-    base === undefined ||
-    name !== base.name ||
-    (definition !== undefined && changesDefinition(base, definition));
   return {
     kinds,
     base,
@@ -127,15 +151,16 @@ export function useDraft(
     personal,
     request,
     validation,
+    problemCount: problems.length,
     editing,
-    changed,
+    changed: differs(held, definition),
     said,
     /** Starts the draft anew from a version: one saved or reloaded. */
     restart: (w: Workflow) => {
       keep(keptOf(w));
     },
-    forget: () => {
-      keep(undefined);
+    settle: (sent: WorkflowRequest, w: Workflow) => {
+      settle(key, place, sent, w);
     },
   };
 }

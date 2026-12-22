@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { PasskeyCancelled, PrfUnsupported } from '../../identity';
 import { ErrorText } from '../../../ui/ErrorText';
+import { saysError } from '../../../ui/failedChanges';
 import { useRestoreEncryption } from '..';
 
 /** Opens the key backup on this device, with a passkey or the code. */
@@ -63,6 +64,7 @@ export function Restore() {
  * cancelled the browser's dialog. */
 export function PasskeyError({ error }: { error: Error | null }) {
   const { t } = useTranslation();
+  saysError(error);
   if (!error || error instanceof PasskeyCancelled) return null;
   if (error instanceof PrfUnsupported)
     return (

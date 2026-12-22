@@ -1125,8 +1125,14 @@ body {
   cursor: pointer;
 }
 
+/* The choices go under the label where a language's words leave it no
+ * room, never over it. */
+.you-theme-row {
+  flex-wrap: wrap;
+}
+
 .you-theme-label {
-  flex: 1;
+  flex: 1 0 auto;
 }
 
 .you-theme {

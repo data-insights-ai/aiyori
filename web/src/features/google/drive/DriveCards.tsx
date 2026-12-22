@@ -4,6 +4,7 @@ import { FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { type Message, useChannel } from '../../chat';
+import { useDate } from '../../people';
 import { useHasDrive, useDriveFile } from './driveQueries';
 import { driveFileIds } from './driveLinks';
 import './drive.css';
@@ -31,12 +32,11 @@ export function DriveCards({ message }: { message: Message }) {
 }
 
 function DriveCard({ id }: { id: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const date = useDate();
   const file = useDriveFile(id).data;
   if (!file) return null;
-  const changed = new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(
-    new Date(file.modifiedAt),
-  );
+  const changed = date(file.modifiedAt);
   return (
     <li className="link-card">
       <FileText aria-hidden className="drive-card-icon" />

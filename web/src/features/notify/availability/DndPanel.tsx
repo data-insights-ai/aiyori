@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Button, Panel, Toolbar } from '@data-insights-ai/ui';
+import { Button, Panel, Stack, Toolbar } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { useTimeZone } from '../../people';
 import { useClock } from '../../people/preferences';
 import { zoned } from '../../../ui/when';
@@ -17,7 +18,7 @@ export function DndPanel({ settings }: { settings: NotificationSettings }) {
   const dnd = useDoNotDisturb();
   const status = settings.doNotDisturb;
   const at = status.changesAt
-    ? new Date(status.changesAt).toLocaleString(i18n.language, {
+    ? new Date(status.changesAt).toLocaleString(regional(i18n.language), {
         ...zoned(zone),
         ...clock,
         weekday: 'short',
@@ -30,35 +31,37 @@ export function DndPanel({ settings }: { settings: NotificationSettings }) {
     : t('notify.dnd.off');
   return (
     <Panel title={t('notify.dnd.title')} heading={3}>
-      <p role="status">{state}</p>
-      <Toolbar>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            dnd.mutate(60);
-          }}
-        >
-          {t('notify.dnd.for.hour1')}
-        </Button>
-        <Button
-          variant="secondary"
-          onClick={() => {
-            dnd.mutate(untilTomorrow(zone));
-          }}
-        >
-          {t('notify.dnd.for.tomorrow')}
-        </Button>
-        {status.active && status.reason === 'manual' && (
+      <Stack>
+        <p role="status">{state}</p>
+        <Toolbar>
           <Button
-            variant="ghost"
+            variant="secondary"
             onClick={() => {
-              dnd.mutate(null);
+              dnd.mutate(60);
             }}
           >
-            {t('notify.dnd.resume')}
+            {t('notify.dnd.for.hour1')}
           </Button>
-        )}
-      </Toolbar>
+          <Button
+            variant="secondary"
+            onClick={() => {
+              dnd.mutate(untilTomorrow(zone));
+            }}
+          >
+            {t('notify.dnd.for.tomorrow')}
+          </Button>
+          {status.active && status.reason === 'manual' && (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                dnd.mutate(null);
+              }}
+            >
+              {t('notify.dnd.resume')}
+            </Button>
+          )}
+        </Toolbar>
+      </Stack>
     </Panel>
   );
 }

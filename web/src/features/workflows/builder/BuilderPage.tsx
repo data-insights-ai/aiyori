@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { usePageTitle } from '../../../app/pageTitle';
 import { ErrorText } from '../../../ui/ErrorText';
+import { isMissing, MissingPage } from '../../../ui/page/missing';
 import { builderLink } from '../builderLink';
 import { useStoredWorkflow } from '../editor';
 import type { Workflow } from '../queries';
@@ -30,6 +31,14 @@ export function WorkflowBuilderPage() {
   const workflow = useStoredWorkflow(workflowId, true);
   usePageTitle(workflow.data?.name ?? t('workflows.builder.title'));
   const w = workflow.data;
+  if (!w && isMissing(workflow.error))
+    return (
+      <MissingPage
+        kind={t('workflows.builder.title')}
+        title={t('workflows.builder.missing')}
+        body={t('workflows.builder.missingBody')}
+      />
+    );
   return (
     <Page width="full">
       {w ? (

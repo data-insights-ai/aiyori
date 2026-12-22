@@ -13529,6 +13529,8 @@ components:
           type: string
         timeZone:
           type: string
+        timeZoneHidden:
+          type: boolean
         phone:
           type: string
         emailVisible:
@@ -16508,7 +16510,10 @@ components:
           type: string
         timeZone:
           type: string
-          description: An IANA time zone such as Europe/Vienna, empty when not given; show the local time from it.
+          description: An IANA time zone such as Europe/Vienna, empty when not given or when the account hides it from the caller; show the local time from it.
+        timeZoneHidden:
+          type: boolean
+          description: Whether the time zone is hidden from others; only on the caller's own profile, whose times still follow it.
         phone:
           type: string
         email:
@@ -16559,6 +16564,9 @@ components:
         timeZone:
           type: string
           maxLength: 64
+        timeZoneHidden:
+          type: boolean
+          description: Shows others no time zone; the caller's own times still follow it.
         phone:
           type: string
           maxLength: 40

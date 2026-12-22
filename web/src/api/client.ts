@@ -68,13 +68,14 @@ export const api = createClient<paths>({ baseUrl, fetch: fetchWithTimeout });
 
 /** The client for work that holds others up while it waits: each request
  * gives up after `timeout.ms`, read at every request (tests shorten it),
- * with a TimeoutError, its answer's body included. */
-export function timedClient(timeout: { ms: number }) {
+ * with a TimeoutError, its answer's body included, and ends with the signal
+ * `until` gives as it starts. */
+export function timedClient(timeout: { ms: number }, until: () => AbortSignal) {
   return createClient<paths>({
     baseUrl,
     fetch: (request) =>
       reach(request, {
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeout.ms)]),
+        signal: AbortSignal.any([request.signal, until(), AbortSignal.timeout(timeout.ms)]),
       }),
   });
 }

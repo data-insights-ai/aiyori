@@ -114,6 +114,10 @@ test('a message that fails after the person left says so and waits in its field'
   await posts.answer(true);
   const toast = await screen.findByText(/^Your message to #general was not sent/);
   expect(toast).toBeInTheDocument();
+  // Once: the app says a failed change itself only when nothing else does,
+  // two timeouts after it failed (ui/failedChanges.ts).
+  for (let i = 0; i < 3; i++) await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  expect(screen.queryByText(/^Something went wrong/)).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Open' }));
   expect(fieldText(await box())).toBe('please read');
   await waitFor(async () => {

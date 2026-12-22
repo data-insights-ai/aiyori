@@ -72,7 +72,7 @@ function CardBody({ userId, name }: { userId: string; name: string }) {
         <GuestBadge guest={p?.guest} />
         {p?.title && <p className="profile-title">{p.title}</p>}
         {p?.pronouns && <p className="profile-quiet">{p.pronouns}</p>}
-        {p?.timeZone && (
+        {p?.timeZone && !p.timeZoneHidden && (
           <p className="profile-quiet">
             <LocalTime timeZone={p.timeZone} />
           </p>

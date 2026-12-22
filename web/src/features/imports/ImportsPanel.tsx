@@ -3,6 +3,7 @@ import { Badge, RecordDetail, RecordStatus, Stack } from '@data-insights-ai/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { entryOf } from '../../i18n/i18n';
 
 import { useTimeZone } from '../people';
@@ -80,13 +81,13 @@ function ImportRow({ run, onOpen }: { run: Import; onOpen: (id: string) => void 
   const { t, i18n } = useTranslation();
   const zone = useTimeZone();
   const clock = useClock();
-  const day = new Intl.DateTimeFormat(i18n.language, {
+  const day = new Intl.DateTimeFormat(regional(i18n.language), {
     ...zoned(zone),
     ...clock,
     dateStyle: 'medium',
     timeStyle: 'short',
   });
-  const count = new Intl.NumberFormat(i18n.language);
+  const count = new Intl.NumberFormat(regional(i18n.language));
   return (
     <RecordRow
       title={t('imports.row', { date: day.format(new Date(run.createdAt)) })}

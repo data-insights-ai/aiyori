@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ProblemError } from '../../api/problem';
 import { ErrorText } from '../../ui/ErrorText';
+import { saysError } from '../../ui/failedChanges';
 
 /** Why a save of settings failed: someone changed them since they were
  * read (a 409), said with Reload, which reads them again and starts the
@@ -25,6 +26,7 @@ export function SaveProblem<S>({
   if (!(error instanceof ProblemError && error.status === 409)) {
     return <ErrorText error={error} invalid={invalid} />;
   }
+  saysError(error);
   return (
     <ConflictNotice
       title={conflict}

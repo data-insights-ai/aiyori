@@ -12,13 +12,19 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { resolve } from 'node:path';
+import { basename, extname, resolve } from 'node:path';
 
 import { build, type HtmlTagDescriptor, type Plugin, type ResolvedConfig } from 'vite';
 
 import { pdfAssetsFolder } from './pdfAssets.ts';
 
 const manifestFile = 'manifest.webmanifest';
+
+const iconsDir = resolve(import.meta.dirname, '../public/icons');
+const iconTypes = new Map([
+  ['.png', 'image/png'],
+  ['.svg', 'image/svg+xml'],
+]);
 
 /** The site's files the api answers with the workspace's name and logo
  * (deploy/web/Caddyfile); the build's own are only their fallback. */
@@ -112,6 +118,18 @@ export function appShell(): Plugin {
     },
     transformIndexHtml: () => headTags(colours),
     configureServer(server) {
+      // In mock mode public/ is not served (vite.config.ts), but the app
+      // shows its own icon.
+      server.middlewares.use('/icons', (req, res, next) => {
+        const name = basename((req.url ?? '').split('?')[0] ?? '');
+        const file = resolve(iconsDir, name);
+        if (!iconTypes.has(extname(name)) || !existsSync(file)) {
+          next();
+          return;
+        }
+        res.setHeader('Content-Type', iconTypes.get(extname(name)) ?? '');
+        res.end(readFileSync(file));
+      });
       server.middlewares.use(`/${manifestFile}`, (_req, res) => {
         res.setHeader('Content-Type', 'application/manifest+json');
         res.end(manifest(colours));

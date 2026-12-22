@@ -6,6 +6,7 @@ import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { useSettled } from '../../../ui/settled';
+import { sameAccount } from '../../identity';
 import { type Workflow, workflowKeys } from '../queries';
 import type { Definition } from './draft';
 
@@ -60,35 +61,44 @@ export function changesDefinition(workflow: Workflow, definition: Definition): b
   return JSON.stringify(definition) !== JSON.stringify(workflow.definition);
 }
 
+/** Creates the workflow, or changes `workflow` from its version on. */
+async function store(workflow: Workflow | undefined, request: WorkflowRequest): Promise<Workflow> {
+  if (!workflow) {
+    const { data, error, response } = await api.POST('/workflows', { body: request });
+    if (error) fail(error, response);
+    return data;
+  }
+  const { data, error, response } = await api.PATCH('/workflows/{workflowId}', {
+    params: { path: { workflowId: workflow.id } },
+    body: {
+      version: workflow.version,
+      name: request.name,
+      ...(changesDefinition(workflow, request.definition)
+        ? { definition: request.definition }
+        : {}),
+    },
+  });
+  if (error) fail(error, response);
+  return data;
+}
+
 /** Creates the workflow, or changes `workflow` from the version read,
  * sending its definition only when it changed: a 409 of type
  * version-stale when someone changed it meanwhile, name-taken for a name
- * another workflow of the channel has. */
-export function useSaveWorkflow(workflow: Workflow | undefined) {
+ * another workflow of the channel has. `onStored` gets what was sent and
+ * what is stored now, also when the page that saved is gone. */
+export function useSaveWorkflow(
+  workflow: Workflow | undefined,
+  onStored: (sent: WorkflowRequest, saved: Workflow) => void,
+) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (request: WorkflowRequest) => {
-      if (!workflow) {
-        const { data, error, response } = await api.POST('/workflows', { body: request });
-        if (error) fail(error, response);
-        return data;
-      }
-      const { data, error, response } = await api.PATCH('/workflows/{workflowId}', {
-        params: { path: { workflowId: workflow.id } },
-        body: {
-          version: workflow.version,
-          name: request.name,
-          ...(changesDefinition(workflow, request.definition)
-            ? { definition: request.definition }
-            : {}),
-        },
-      });
-      if (error) fail(error, response);
-      return data;
-    },
-    onSuccess: (saved) => {
+    // Kept drafts are the next account's once this one signed out.
+    mutationFn: (request: WorkflowRequest) => sameAccount(store(workflow, request)),
+    onSuccess: (saved, sent) => {
       // The builder drops its draft at once and reads the saved version.
       client.setQueryData(workflowKeys.workflow(saved.id), saved);
+      onStored(sent, saved);
       return Promise.all([
         // A workspace workflow is on the lists of every labelled channel.
         client.invalidateQueries({

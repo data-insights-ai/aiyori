@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { toast } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
 import { closingItem } from '../../../ui/page/menus';
@@ -23,17 +22,12 @@ export function TranslateItems({ message, close }: { message: Message; close: ()
   const item = closingItem(close);
   const rootId = message.threadRootId ?? message.id;
   const run = (thread: boolean) => {
-    // The menu that asks is gone by the time the answer is there.
-    translate
-      .mutateAsync({
-        messageId: message.id,
-        rootId: thread ? rootId : message.id,
-        thread,
-        language: i18n.resolvedLanguage ?? i18n.language,
-      })
-      .catch(() => {
-        toast({ title: t('agents.translation.failed') });
-      });
+    translate.mutate({
+      messageId: message.id,
+      rootId: thread ? rootId : message.id,
+      thread,
+      language: i18n.resolvedLanguage ?? i18n.language,
+    });
   };
   const inThread = message.threadRootId !== undefined || message.replyCount > 0;
   return (

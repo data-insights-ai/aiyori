@@ -61,7 +61,9 @@ test('a file’s upload is not timed', async () => {
 test('a request the network did not carry fails as Unreachable', async () => {
   vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')));
   await expect(api.GET('/me')).rejects.toBeInstanceOf(Unreachable);
-  await expect(timedClient({ ms: 1000 }).GET('/me')).rejects.toBeInstanceOf(Unreachable);
+  await expect(
+    timedClient({ ms: 1000 }, () => new AbortController().signal).GET('/me'),
+  ).rejects.toBeInstanceOf(Unreachable);
   await expect(
     api.POST('/channels/{channelId}/attachments', {
       params: { path: { channelId: 'c1' }, query: { name: 'x.txt' } },

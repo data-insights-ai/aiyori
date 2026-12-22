@@ -5,6 +5,7 @@ import { api, rawBody } from '../../api/client';
 import { fail, ProblemError } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 import { useWorkspaceSettings } from '../workspace';
+import { quietChange } from '../../ui/failedChanges';
 
 export type Attachment = components['schemas']['Attachment'];
 
@@ -102,6 +103,7 @@ export async function uploadFile(
 /** Removes an upload the person took out of the composer again. */
 export function useDeleteUpload() {
   return useMutation({
+    meta: quietChange,
     mutationFn: async (attachmentId: string) => {
       const { error, response } = await api.DELETE('/attachments/{attachmentId}', {
         params: { path: { attachmentId } },

@@ -14,29 +14,31 @@ import (
 )
 
 const changeProfile = `-- name: ChangeProfile :exec
-INSERT INTO identity.profiles AS p (user_id, title, pronouns, time_zone, phone, email_visible, updated_at)
+INSERT INTO identity.profiles AS p (user_id, title, pronouns, time_zone, time_zone_hidden, phone, email_visible, updated_at)
 VALUES (
     $1, coalesce($2::text, ''), coalesce($3::text, ''),
-    coalesce($4::text, ''), coalesce($5::text, ''),
-    coalesce($6::boolean, false), $7
+    coalesce($4::text, ''), coalesce($5::boolean, false), coalesce($6::text, ''),
+    coalesce($7::boolean, false), $8
 )
 ON CONFLICT (user_id) DO UPDATE SET
     title = coalesce($2::text, p.title),
     pronouns = coalesce($3::text, p.pronouns),
     time_zone = coalesce($4::text, p.time_zone),
-    phone = coalesce($5::text, p.phone),
-    email_visible = coalesce($6::boolean, p.email_visible),
+    time_zone_hidden = coalesce($5::boolean, p.time_zone_hidden),
+    phone = coalesce($6::text, p.phone),
+    email_visible = coalesce($7::boolean, p.email_visible),
     updated_at = excluded.updated_at
 `
 
 type ChangeProfileParams struct {
-	UserID       uuid.UUID
-	Title        *string
-	Pronouns     *string
-	TimeZone     *string
-	Phone        *string
-	EmailVisible pgtype.Bool
-	UpdatedAt    time.Time
+	UserID         uuid.UUID
+	Title          *string
+	Pronouns       *string
+	TimeZone       *string
+	TimeZoneHidden pgtype.Bool
+	Phone          *string
+	EmailVisible   pgtype.Bool
+	UpdatedAt      time.Time
 }
 
 // Writes the fields given (NULL leaves one as it is), so two changes at
@@ -47,6 +49,7 @@ func (q *Queries) ChangeProfile(ctx context.Context, arg ChangeProfileParams) er
 		arg.Title,
 		arg.Pronouns,
 		arg.TimeZone,
+		arg.TimeZoneHidden,
 		arg.Phone,
 		arg.EmailVisible,
 		arg.UpdatedAt,
@@ -55,7 +58,7 @@ func (q *Queries) ChangeProfile(ctx context.Context, arg ChangeProfileParams) er
 }
 
 const profileOf = `-- name: ProfileOf :one
-SELECT user_id, title, pronouns, time_zone, phone, email_visible, avatar_version, updated_at, avatar_picture, avatar_picture_version FROM identity.profiles WHERE user_id = $1
+SELECT user_id, title, pronouns, time_zone, phone, email_visible, avatar_version, updated_at, avatar_picture, avatar_picture_version, time_zone_hidden FROM identity.profiles WHERE user_id = $1
 `
 
 func (q *Queries) ProfileOf(ctx context.Context, userID uuid.UUID) (IdentityProfile, error) {
@@ -72,12 +75,13 @@ func (q *Queries) ProfileOf(ctx context.Context, userID uuid.UUID) (IdentityProf
 		&i.UpdatedAt,
 		&i.AvatarPicture,
 		&i.AvatarPictureVersion,
+		&i.TimeZoneHidden,
 	)
 	return i, err
 }
 
 const profilesOf = `-- name: ProfilesOf :many
-SELECT user_id, title, pronouns, time_zone, phone, email_visible, avatar_version, updated_at, avatar_picture, avatar_picture_version FROM identity.profiles WHERE user_id = ANY($1::uuid[])
+SELECT user_id, title, pronouns, time_zone, phone, email_visible, avatar_version, updated_at, avatar_picture, avatar_picture_version, time_zone_hidden FROM identity.profiles WHERE user_id = ANY($1::uuid[])
 `
 
 func (q *Queries) ProfilesOf(ctx context.Context, ids []uuid.UUID) ([]IdentityProfile, error) {
@@ -100,6 +104,7 @@ func (q *Queries) ProfilesOf(ctx context.Context, ids []uuid.UUID) ([]IdentityPr
 			&i.UpdatedAt,
 			&i.AvatarPicture,
 			&i.AvatarPictureVersion,
+			&i.TimeZoneHidden,
 		); err != nil {
 			return nil, err
 		}

@@ -23,6 +23,8 @@ import { Collection, SectionName } from '../../../../ui/lists/collection';
 import { useTopic } from '../../../../realtime/useTopic';
 import { useMe } from '../../../identity';
 import { ErrorText } from '../../../../ui/ErrorText';
+import { isMissing } from '../../../../ui/page/missing';
+import { MissingChannel } from './MissingChannel';
 import { slot } from '../../../slots';
 import { ChannelAbout } from './ChannelAbout';
 import { ChannelFiles } from './ChannelFiles';
@@ -84,6 +86,7 @@ export function ChannelDetailsRoute() {
   usePageTitle(t('chat.details.title', { name }));
   // Members, files and the record change live while the page is open.
   useTopic(`channel:${channelId}`);
+  if (isMissing(channel.error)) return <MissingChannel />;
   return (
     <Page width="list">
       <DetailsHead phone={phone} atList={atList} name={name} label={label} channelId={channelId} />

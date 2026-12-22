@@ -5,8 +5,12 @@ import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { ErrorText } from '../../../ui/ErrorText';
 import { useSettled } from '../../../ui/settled';
+import { zoned } from '../../../ui/when';
+import { useTimeZone } from '../../people';
+import { useClock } from '../../people/preferences';
 import { PickList } from '..';
 import { mailQuoteMarkdown, quotable, senderOf } from './mailQuote';
 import { type MyMail, useMyMailSearch, useMyMailText } from './myMailQueries';
@@ -57,9 +61,11 @@ export function MailPicker({
 /** When a mail was sent, as the person reads dates. */
 function useSentAt() {
   const { i18n } = useTranslation();
-  const format = new Intl.DateTimeFormat(i18n.language, {
+  const format = new Intl.DateTimeFormat(regional(i18n.language), {
     dateStyle: 'medium',
     timeStyle: 'short',
+    ...zoned(useTimeZone()),
+    ...useClock(),
   });
   return (mail: MyMail) => (mail.date ? format.format(new Date(mail.date)) : '');
 }

@@ -309,7 +309,7 @@
       },
       "admin": {
         "title": "Single Sign-on",
-        "intro": "Personen melden sich neben Passkeys mit Google Workspace, Microsoft Entra ID, einem anderen OpenID-Connect-Anbieter oder einem SAML-2.0-Identitätsanbieter Ihrer Organisation an. Hinterlegen Sie dort die Adressen jedes Anbieters. Ein Anbieter in einem privaten Netz braucht seinen Host in den erlaubten Hosts der Integrationen.",
+        "intro": "Personen melden sich neben Passkeys mit Google Workspace, Microsoft Entra ID, einem anderen OpenID-Connect-Anbieter oder einem SAML-2.0-Identitätsanbieter Ihrer Organisation an. Hinterlegen Sie dort die Adressen jedes Anbieters. Ein Anbieter in einem privaten Netz braucht seinen Host unter „Interne Hosts“.",
         "none": "Noch keine Anbieter",
         "add": "Anbieter hinzufügen",
         "redirect": "Weiterleitungsadresse:",
@@ -640,7 +640,10 @@
       "loadingNewer": "Neuere Nachrichten werden geladen…",
       "olderFailed": "Ältere Nachrichten wurden nicht geladen.",
       "newerFailed": "Neuere Nachrichten wurden nicht geladen.",
-      "filesPlain": "Dateien"
+      "filesPlain": "Dateien",
+      "missingKind": "Unterhaltung",
+      "missing": "Diese Unterhaltung ist nicht verfügbar",
+      "missingBody": "Es gibt sie nicht, oder Sie sind kein Mitglied."
     },
     "composer": {
       "label": "Nachricht an {{place}}",
@@ -1387,7 +1390,12 @@
       "linkPreviewsHint": "Für neue Nachrichten ruft der Server Titel und Beschreibung der ersten drei Links ab, auch in privaten Kanälen und Direktnachrichten. Der Abruf kann einen Einmal-Link verbrauchen und erreicht Seiten, die nur die Adresse des Servers einlassen; Links, die nach einem Token aussehen, werden übersprungen. Ein Link in Backticks wird nicht abgerufen. Ausgeschaltet bleiben vorhandene Vorschauen; auch Kanäle und Personen können Vorschauen ihrer neuen Links ausschalten.",
       "encryptedChannels": "Ende-zu-Ende-verschlüsselte Kanäle",
       "encryptedChannelsHint": "Mitglieder dürfen einen privaten Kanal Ende-zu-Ende verschlüsseln. Der Server und seine Admins können diese Kanäle nicht lesen und ihren Text weder durchsuchen, aufbewahren noch exportieren. Ausschalten lässt die bestehenden verschlüsselten Kanäle bestehen.",
-      "externalAgentCreation": "Wer externe Agenten erstellen darf (jede Person ihre eigenen)"
+      "externalAgentCreation": "Wer externe Agenten erstellen darf (jede Person ihre eigenen)",
+      "editing": "Eigene Nachrichten bearbeiten",
+      "deleting": "Eigene Nachrichten löschen",
+      "always": "Immer",
+      "within_one": "{{count}} Minute lang nach dem Senden",
+      "within_other": "{{count}} Minuten lang nach dem Senden"
     },
     "stats": {
       "title": "Statistik",
@@ -1451,6 +1459,12 @@
         "agents": "Agenten (A2A, AG-UI)",
         "mcp": "MCP-Server",
         "templates": "Agentenvorlagen"
+      },
+      "confirm": {
+        "title": "„{{name}}“ ausschalten?",
+        "body": "Es wird sofort für alle und auf jedem Server angehalten: Anfragen werden abgelehnt, und es beginnt nichts Neues, bis ein Admin es wieder einschaltet.",
+        "off": "Ausschalten",
+        "cancel": "Abbrechen"
       }
     },
     "autonomy": {
@@ -1639,8 +1653,7 @@
         "phoneHint": "Für alle im Workspace sichtbar. Optional."
       },
       "timeZone": "Zeitzone",
-      "timeZoneHint": "Andere sehen Ihre Ortszeit.",
-      "noTimeZone": "Nicht anzeigen",
+      "timeZoneHint": "Aiyori zeigt alle Zeiten in dieser Zeitzone.",
       "emailVisible": "Meine E-Mail-Adresse zeigen",
       "emailVisibleHint": "Alle im Workspace sehen {{email}} in Ihrem Profil.",
       "invalid": "Bitte prüfen Sie Ihre Angaben: Name und Funktion sind eine Zeile ohne unsichtbare Zeichen oder Zeichen für die Schreibrichtung, die Zeitzone muss aus der Liste stammen, eine Telefonnummer enthält nur Ziffern, Leerzeichen und + - ( ) . /.",
@@ -1660,7 +1673,9 @@
       "avatarUploaded": "Von Ihnen hochgeladen",
       "avatarInvalid": "Dieses Bild kann nicht verwendet werden: Es muss ein PNG, JPEG, GIF oder WebP mit höchstens 2048 Pixeln Breite und Höhe sein.",
       "managed": "Ihr Name wird von {{name}} verwaltet; ändern Sie ihn dort.",
-      "managedTitle": "Ihr Name und Ihre Funktion werden von {{name}} verwaltet; ändern Sie sie dort."
+      "managedTitle": "Ihr Name und Ihre Funktion werden von {{name}} verwaltet; ändern Sie sie dort.",
+      "timeZoneVisible": "Meine Ortszeit zeigen",
+      "timeZoneVisibleHint": "Andere sehen in Ihrem Profil, wie spät es bei Ihnen ist. Ohne diese Angabe sieht niemand Ihre Zeitzone."
     },
     "unknownPerson": "Jemand",
     "removedAccount": "Entferntes Konto",
@@ -1671,7 +1686,9 @@
       "body": "Aiyori zeigt Zeiten in der Zeitzone Ihres Profils, {{profile}}. Zu {{device}} wechseln?",
       "switch": "{{device}} verwenden",
       "keep": "{{profile}} behalten"
-    }
+    },
+    "missing": "Diese Person ist nicht verfügbar",
+    "missingBody": "Das Konto gibt es nicht oder es ist deaktiviert, oder Sie haben keinen gemeinsamen Kanal."
   },
   "audit": {
     "title": "Audit-Protokoll",
@@ -2497,7 +2514,8 @@
       "hint": "Außerhalb dieser Zeiten ist Nicht stören an.",
       "days": "Tage",
       "start": "Von",
-      "end": "Bis"
+      "end": "Bis",
+      "perDay": "Ihre Tage haben verschiedene Zeiten: {{hours}}. Eine Änderung hier gilt für alle Tage."
     },
     "weekday": {
       "monday": {
@@ -3095,7 +3113,9 @@
       "days": "Nachrichten aufbewahren (Tage)",
       "hint": "0 folgt dem Arbeitsbereich ({{workspace}}); ein Kanal kann die Frist nur verkürzen.",
       "effectiveLabel": "Aufbewahrt für",
-      "period": "Aufbewahrung der Nachrichten"
+      "period": "Aufbewahrung der Nachrichten",
+      "own": "Eigene Frist des Kanals",
+      "asWorkspace": "Keine, wie im Workspace"
     },
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
@@ -3711,6 +3731,12 @@
     "use": {
       "used": "Genutzt",
       "ofLimit": "{{used}} von {{limit}}"
+    },
+    "missing": {
+      "title": "Seite nicht gefunden",
+      "nothing": "Unter dieser Adresse gibt es keine Seite",
+      "body": "Der Link ist vielleicht unvollständig, oder die Seite ist umgezogen.",
+      "home": "Zu Aktivität"
     }
   },
   "emojiAdmin": {
@@ -4073,12 +4099,13 @@
       "callback": "Meeting-Tool verbinden",
       "finishing": "Der Kanal wird verbunden …",
       "signInFailed": "Die Anmeldung beim Meeting-Tool ist fehlgeschlagen oder abgelaufen. Starten Sie sie erneut.",
-      "nothingToFinish": "Hier gibt es nichts abzuschließen. Die Meeting-Transkripte eines Kanals finden Sie in seinen Integrationen.",
+      "nothingToFinish": "Hier gibt es nichts abzuschließen. Die Meeting-Transkripte eines Kanals finden Sie in seinen Details unter Meetings.",
       "connected": "Der Kanal ist mit {{name}} verbunden.",
-      "back": "Zurück zu den Integrationen des Kanals",
+      "back": "Zurück zu den Meetings des Kanals",
       "agent": "Agent, der zusammenfasst",
       "agentHint": "Ein Agent, der Mitglied dieses Kanals ist.",
-      "noAgent": "Keiner: nur das Transkript posten"
+      "noAgent": "Keiner: nur das Transkript posten",
+      "toChannels": "Zu den Kanälen"
     },
     "tab": "Meetings"
   },
@@ -4677,7 +4704,8 @@
       "retentionAbove": "Länger als die Frist des Arbeitsbereichs von {{value}} Tagen.",
       "invalid": "Ein Wert liegt außerhalb der Grenzen des Arbeitsbereichs.",
       "conflict": "Jemand hat diese Grenzen inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor.",
-      "reload": "Neu laden"
+      "reload": "Neu laden",
+      "dataPerRunSize": "Daten je Lauf"
     },
     "tab": "Workflows",
     "list": {
@@ -4884,7 +4912,8 @@
       "unknownAgent": "Ein Agent, den Sie nicht sehen",
       "newOwnTitle": "Neuer eigener Workflow",
       "fieldName": "Name von Feld {{n}}",
-      "fieldValue": "Wert von Feld {{n}}"
+      "fieldValue": "Wert von Feld {{n}}",
+      "fieldTwice": "Ein Feld weiter oben hat diesen Namen bereits; dieses wird nicht gesendet."
     },
     "problem": {
       "autonomy": "Handeln oder vorschlagen.",
@@ -5259,7 +5288,9 @@
       "move": "Verschieben",
       "movedTo": "An das Ende von {{list}} verschoben.",
       "stepNamed": "{{kind}} {{id}}",
-      "triggerTitle": "Was ihn startet"
+      "triggerTitle": "Was ihn startet",
+      "missing": "Dieser Workflow ist nicht verfügbar",
+      "missingBody": "Er wurde gelöscht, oder Sie können ihn nicht öffnen."
     },
     "endpoints": {
       "title": "Webhook und Aufrufe",

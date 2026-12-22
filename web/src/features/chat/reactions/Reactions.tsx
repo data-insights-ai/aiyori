@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import './reactions.css';
 
+import { regional } from '../../../i18n/regional';
 import { useMe } from '../../identity';
 import { AddReaction } from './AddReaction';
 import { customEmojiName, CustomEmojiImage, emojiOf, useEmojiByName } from '../emojipicker';
@@ -87,5 +88,5 @@ function useWho(reaction: Reaction): string {
   const me = useMe().data?.id;
   const people = reaction.userIds.filter((id) => id !== me).map(name);
   if (reaction.reacted) people.push(t('reactions.you'));
-  return new Intl.ListFormat(i18n.language, { type: 'conjunction' }).format(people);
+  return new Intl.ListFormat(regional(i18n.language), { type: 'conjunction' }).format(people);
 }

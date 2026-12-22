@@ -122,8 +122,10 @@ function StepDialog({
   const { t } = useTranslation();
   const release = useReleaseHold(hold.id);
   const request = useRequestExport(hold.id);
-  const update = useUpdateHold(hold);
-  if (step === 'edit') return <HoldForm hold={hold} save={update} onClose={onClose} />;
+  // The hold as the form opened on it: a later version is someone else's.
+  const [base] = useState(hold);
+  const update = useUpdateHold(base);
+  if (step === 'edit') return <HoldForm hold={base} save={update} onClose={onClose} />;
   const act = step === 'release' ? release : request;
   return (
     <ReasonDialog

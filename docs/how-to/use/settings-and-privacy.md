@@ -25,6 +25,10 @@ a trip, a notice offers to switch:
 - **Keep …** leaves the profile as it is. The notice does not come back
   for that pair of zones.
 
+Others see on your profile what time it is for you. To keep your time
+zone to yourself, clear **Show my local time**; your own times still
+follow it.
+
 ## Set a status
 
 1. Open the menu under your name in the sidebar and choose **Set a

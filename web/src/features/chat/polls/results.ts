@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import type { Poll } from './pollQueries';
 
 type Option = Poll['options'][number];
@@ -13,7 +14,7 @@ export const shareOf = (o: Option, poll: Poll) => (poll.voters === 0 ? 0 : o.vot
 /** An option's result as text, beside its bar: "3 of 7 votes, 43 %". */
 export function useResultText() {
   const { t, i18n } = useTranslation();
-  const percent = new Intl.NumberFormat(i18n.language, { style: 'percent' });
+  const percent = new Intl.NumberFormat(regional(i18n.language), { style: 'percent' });
   return (o: Option, poll: Poll) =>
     t(poll.multiple ? 'chat.poll.resultMultiple' : 'chat.poll.result', {
       votes: o.votes,

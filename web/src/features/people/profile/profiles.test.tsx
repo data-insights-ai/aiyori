@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { api } from '../../../api/client';
@@ -45,6 +45,13 @@ test('messages show avatars, and a name opens the profile card', async () => {
   await waitFor(() => {
     expect(router.state.location.pathname).toBe(`/people/${bob}`);
   });
+});
+
+test('someone’s local time follows the reader’s clock', async () => {
+  await api.PATCH('/me/preferences', { body: { timeFormat: 'h24' } });
+  renderAt(`/people/${bob}`);
+  const time = await screen.findByTitle('America/New_York');
+  expect(time.textContent).toMatch(/^\d{2}:\d{2} \(/);
 });
 
 test('the profile card of someone without a picture shows initials and messages them', async () => {
@@ -204,4 +211,34 @@ test('names come by id, each account once, and a disabled author keeps a name', 
   expect(asked).toContain(bob);
   expect(new Set(asked).size).toBe(asked.length);
   server.events.removeAllListeners();
+});
+
+test('a hidden time zone is nobody else’s to see, and stays hidden', async () => {
+  await api.PATCH('/me/profile', { body: { timeZone: 'Europe/Madrid' } });
+  renderAt('/settings/profile');
+  const details = within(await screen.findByRole('region', { name: 'Details' }));
+  await userEvent.click(details.getByRole('button', { name: 'Edit' }));
+  await userEvent.click(details.getByRole('checkbox', { name: /^Show my local time/ }));
+  await userEvent.click(details.getByRole('button', { name: 'Save' }));
+  await details.findByRole('button', { name: 'Edit' });
+  const { data } = await api.GET('/users/{userId}/profile', { params: { path: { userId: ada } } });
+  // Their own times still follow it.
+  expect(data).toMatchObject({ timeZone: 'Europe/Madrid', timeZoneHidden: true });
+  expect(details.getByText('Show my local time').nextSibling).toHaveTextContent('No');
+});
+
+test('what is typed into the profile is kept while another section is open', async () => {
+  const router = renderAt('/settings/profile');
+  const region = async () => within(await screen.findByRole('region', { name: 'Details' }));
+  let details = await region();
+  await userEvent.click(details.getByRole('button', { name: 'Edit' }));
+  await userEvent.type(details.getByLabelText(/^Pronouns/), 'she/her');
+  await act(() => router.navigate({ to: '/people/$userId', params: { userId: bob } }));
+  expect(await screen.findByRole('heading', { name: /Bob/ })).toBeInTheDocument();
+  await act(() => router.navigate({ to: '/settings/profile' }));
+  details = await region();
+  expect(details.getByLabelText(/^Pronouns/)).toHaveValue('she/her');
+  await userEvent.click(details.getByRole('button', { name: 'Cancel' }));
+  expect(await details.findByRole('button', { name: 'Edit' })).toBeInTheDocument();
+  expect(details.queryByText('she/her')).toBeNull();
 });

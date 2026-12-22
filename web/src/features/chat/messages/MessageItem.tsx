@@ -3,6 +3,7 @@ import { Button, TextLink } from '@data-insights-ai/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { AnswerBody, answerOpen, NotAskedNotice } from '../answers';
 import { useClock } from '../../people/preferences';
 import { useTimeZone } from '../../people';
@@ -43,7 +44,7 @@ export function useMessageNaming(message: Message) {
     : message.origin
       ? message.origin.authorName || t('chat.message.removedAuthor')
       : person.displayName;
-  const time = new Date(message.createdAt).toLocaleTimeString(i18n.language, {
+  const time = new Date(message.createdAt).toLocaleTimeString(regional(i18n.language), {
     hour: '2-digit',
     minute: '2-digit',
     ...zoned(timeZone),
@@ -287,13 +288,13 @@ function ThreadSummary({ message, onOpen }: { message: Message; onOpen: (id: str
           {t('chat.thread.lastReply')}{' '}
           <time dateTime={message.lastReplyAt}>
             {sameDay(last, new Date(), timeZone)
-              ? last.toLocaleTimeString(i18n.language, {
+              ? last.toLocaleTimeString(regional(i18n.language), {
                   hour: '2-digit',
                   minute: '2-digit',
                   ...zone,
                   ...clock,
                 })
-              : last.toLocaleString(i18n.language, {
+              : last.toLocaleString(regional(i18n.language), {
                   dateStyle: 'short',
                   timeStyle: 'short',
                   ...zone,

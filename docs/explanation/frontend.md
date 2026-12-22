@@ -158,6 +158,11 @@ check pass.
   after every wait, so it ends as the person signs out or another one is
   signed in, also in another tab (`src/features/identity/accountTime.ts`,
   `otherTabs.ts`).
+- A change that fails is said where it was made (`ErrorText`,
+  `failureText`, or `saysError` beside words of its own). One that
+  nothing on the page says is said by a toast (`src/ui/failedChanges.ts`,
+  wired in `src/app/queryClient.ts`); a change the app makes by itself
+  carries `meta: quietChange` and fails silently.
 - Query keys start with the feature's name (`['chat', 'messages', id]`).
 - Reads by id are batched (`src/api/batch.ts`).
 - Lists page on the server and load the next page as their end comes

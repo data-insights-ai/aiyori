@@ -20,6 +20,7 @@ type Profile = components['schemas']['Profile'];
 type User = components['schemas']['User'];
 type Details = Pick<Profile, 'title' | 'pronouns' | 'timeZone' | 'phone'> & {
   emailVisible: boolean;
+  timeZoneHidden?: boolean;
   /** The upload, shown over the picture a Google sign-in took. */
   avatar?: Picture;
   google?: Picture;
@@ -91,10 +92,16 @@ function avatarOf(id: string, self: boolean): Pick<Profile, 'avatarVersion' | 'a
   };
 }
 
+/** The time zone, which one may hide from others. */
+function zoneOf(id: string, self: boolean): Pick<Profile, 'timeZone' | 'timeZoneHidden'> {
+  const { timeZone, timeZoneHidden = false } = detailsOf(id);
+  return self ? { timeZone, timeZoneHidden } : { timeZone: timeZoneHidden ? '' : timeZone };
+}
+
 function profileOf(id: string): Profile | undefined {
   const user = mockAllAccounts().find((u) => u.id === id && !u.disabled);
   if (!user || seenByGuest()?.has(id) === false) return undefined;
-  const { title, pronouns, timeZone, phone, emailVisible } = detailsOf(id);
+  const { title, pronouns, phone, emailVisible } = detailsOf(id);
   const self = id === me();
   return {
     id,
@@ -105,7 +112,7 @@ function profileOf(id: string): Profile | undefined {
     ...(user.role === 'guest' ? { guest: true } : {}),
     title,
     pronouns,
-    timeZone,
+    ...zoneOf(id, self),
     phone,
     ...(user.initials === undefined ? {} : { initials: user.initials }),
     ...(user.managedBy === undefined ? {} : { managedBy: user.managedBy }),

@@ -24,7 +24,7 @@ export function SignInPage() {
   // SSO only: the passkey button stays, for admins.
   const ssoOnly = useSignOnOptions().data?.ssoOnly ?? false;
 
-  const next = me.data ? afterSignIn() : undefined;
+  const next = me.data ? afterSignIn(me.data.id) : undefined;
   const withQuery = next?.includes('?') === true;
   useEffect(() => {
     // The authorization endpoint's query reaches it as it came: the
@@ -49,7 +49,9 @@ export function SignInPage() {
       <WorkspaceLogo workspace={workspace} className="workspace-logo-large" />
       <SignOnResult />
       <DemoVisit />
-      <SignOnButtons start={{}} />
+      {/* A provider sends the browser back here, which goes on to the
+          page that was asked for. */}
+      <SignOnButtons start={afterSignIn() === '/' ? {} : { redirectTo: '/sign-in' }} />
       <Button
         type="submit"
         size="lg"

@@ -2,6 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
+import { server } from '../../../mocks/server';
 import { useTopic } from '../../../realtime/useTopic';
 import { renderChat } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
@@ -95,6 +96,25 @@ test('the workspace workflows are paged apart from the channels’ workflows', a
   const list = await screen.findByRole('region', { name: 'Workspace workflows' });
   expect(await within(list).findByRole('heading', { name: 'Late report' })).toBeInTheDocument();
   expect(within(list).queryByText('No workspace workflows yet')).not.toBeInTheDocument();
+});
+
+test('a new workflow is not marked wrong before anyone filled it in', async () => {
+  const checked = new Promise<void>((resolve) => {
+    server.events.on('response:mocked', ({ request }) => {
+      if (request.url.endsWith('/workflow-validations')) resolve();
+    });
+  });
+  renderOverview();
+  const list = await screen.findByRole('region', { name: 'Workspace workflows' });
+  await userEvent.click(within(list).getByRole('button', { name: 'New workflow' }));
+  const name = await screen.findByRole('textbox', { name: 'Name' });
+  await checked;
+  const label = screen.getByRole('combobox', { name: /Place: channels with the label/ });
+  expect(label).toHaveAccessibleDescription(/^The workflow runs in every channel/);
+  await userEvent.type(name, 'W');
+  await waitFor(() => {
+    expect(label).toHaveAccessibleDescription('Choose a label of the workspace.');
+  });
 });
 
 test('an admin creates a workspace workflow whose place is a label, and its steps act in the run’s channel', async () => {

@@ -4,6 +4,7 @@
 // as the app's ProblemError.
 import { timedClient } from '../../api/client';
 import { fail } from '../../api/problem';
+import { accountSignal } from '../identity';
 import {
   BackupFull,
   ClockOff,
@@ -19,7 +20,7 @@ import {
  * hangs would hold up every one; it fails instead and frees the queue. */
 export const engineRequestTimeout = { ms: 30_000 };
 
-const api = timedClient(engineRequestTimeout);
+const api = timedClient(engineRequestTimeout, accountSignal);
 
 type Answer<T> = { data?: T; error?: { status: number; title: string }; response: Response };
 

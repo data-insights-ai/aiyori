@@ -4,6 +4,7 @@ import type { VirtualItem } from '@tanstack/react-virtual';
 import { type RefObject, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import {
   type FeedRow,
   feedRowsOf,
@@ -370,7 +371,7 @@ function FeedArticle({
       {row.day && (
         <div className="msg-day">
           <h2 className="msg-day-label">
-            {dayLabel(row.day, new Date(), { language: i18n.language, timeZone }, words)}
+            {dayLabel(row.day, new Date(), { language: regional(i18n.language), timeZone }, words)}
           </h2>
         </div>
       )}

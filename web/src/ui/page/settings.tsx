@@ -19,6 +19,7 @@ export function SettingsSection({
   onEdit,
   onSave,
   saving,
+  kept,
   children,
 }: {
   title: string;
@@ -31,13 +32,18 @@ export function SettingsSection({
   onEdit: () => void;
   onSave: (done: () => void) => void;
   saving: boolean;
+  /** Edits kept beyond this page (useKeptState): whether there are any,
+   * which shows the fields, and how to forget them. */
+  kept?: { editing: boolean; forget: () => void };
   /** The fields and the error of the last attempt. */
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
+  const editing = kept ? kept.editing : open;
   const done = () => {
-    setEditing(false);
+    if (kept) kept.forget();
+    else setOpen(false);
   };
   return (
     <DetailSection
@@ -47,7 +53,7 @@ export function SettingsSection({
       editing={editing}
       onEdit={() => {
         onEdit();
-        setEditing(true);
+        setOpen(true);
       }}
     >
       {facts}
@@ -75,31 +81,59 @@ interface Saving<C> {
 
 /**
  * A section's form: the draft starts from the stored values on each
- * Edit, and Save sends the change the draft makes. `section` goes onto
- * SettingsSection.
+ * Edit, and Save sends the change the draft makes. The change is made on
+ * `base`, the values the draft started from, never on `stored`, which an
+ * event of someone else's change has moved on meanwhile: their version
+ * number, or their value of a field left alone, would pass for the
+ * person's own. `section` goes onto SettingsSection; restart starts the
+ * draft anew from values read again after a conflict.
  */
-export function useSettingsDraft<S, D extends object, C>(
+export function useSettingsDraft<S, D extends object, C extends object>(
   stored: S,
   draftOf: (stored: S) => D,
-  changeOf: (draft: D) => C,
+  changeOf: (draft: D, base: S) => C,
   save: Saving<C>,
 ) {
+  const [base, setBase] = useState(stored);
   const [draft, setDraft] = useState(() => draftOf(stored));
+  const restart = (from: S) => {
+    setBase(from);
+    setDraft(draftOf(from));
+    save.reset();
+  };
   return {
     draft,
     set: (patch: Partial<D>) => {
       setDraft((d) => ({ ...d, ...patch }));
     },
+    restart,
     section: {
       onEdit: () => {
-        setDraft(draftOf(stored));
-        save.reset();
+        restart(stored);
       },
       onSave: (done: () => void) => {
-        save.mutate(changeOf(draft), { onSuccess: done });
+        const change = changeOf(draft, base);
+        if (Object.keys(change).length === 0) done();
+        else save.mutate(change, { onSuccess: done });
       },
       saving: save.isPending,
     },
+  };
+}
+
+/** The change of settings the server changes field by field (a PATCH):
+ * only the fields the person edited, so what someone else changed
+ * meanwhile stays. */
+export function onlyEdited<S, D, C extends object>(
+  draftOf: (stored: S) => D,
+  changeOf: (draft: D) => C,
+): (draft: D, base: S) => Partial<C> {
+  return (draft, base) => {
+    const before = changeOf(draftOf(base)) as Record<string, unknown>;
+    const edited = Object.entries(changeOf(draft)).filter(
+      ([key, value]) => JSON.stringify(value) !== JSON.stringify(before[key]),
+    );
+    return Object.fromEntries(edited) as Partial<C>;
   };
 }
 

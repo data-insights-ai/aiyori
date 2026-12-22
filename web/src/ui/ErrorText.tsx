@@ -12,6 +12,7 @@ import { useContext, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Declined, Explained, ProblemError, Unreachable } from '../api/problem';
+import { saysError } from './failedChanges';
 
 /** What went wrong, in words a person can act on; announced to screen readers (a danger Notice is an alert). A page
  * passes `rejected`, `invalid`, `conflict`, `forbidden` and `limited` when it knows what a request not
@@ -43,12 +44,14 @@ export function ErrorText({
   const client = useContext(QueryClientContext);
   const detailsId = useId();
   if (!error || error instanceof Declined) return null;
-  const byStatus: Partial<Record<number, string>> = {
-    400: rejected ?? t('ui.error.badRequest'),
-    403: forbidden ?? t('ui.error.forbidden'),
-    422: invalid ?? t('ui.error.invalid'),
-    409: conflict,
-    429: limited ?? t('ui.error.tooSoon'),
+  saysError(error);
+  const byStatus = {
+    ...plainWords(t),
+    ...(rejected ? { 400: rejected } : {}),
+    ...(forbidden ? { 403: forbidden } : {}),
+    ...(invalid ? { 422: invalid } : {}),
+    ...(conflict ? { 409: conflict } : {}),
+    ...(limited ? { 429: limited } : {}),
   };
   const { text, retry } = saying(error, knownText(error, byStatus, t), client, t);
   const requestId = error instanceof ProblemError ? error.requestId : undefined;
@@ -94,10 +97,28 @@ function saying(
   return { text: known ?? t('ui.error.unknown'), retry };
 }
 
+/** What a refusal says when the page knows no better words for it. */
+function plainWords(t: (key: string) => string): Partial<Record<number, string>> {
+  return {
+    400: t('ui.error.badRequest'),
+    403: t('ui.error.forbidden'),
+    422: t('ui.error.invalid'),
+    429: t('ui.error.tooSoon'),
+  };
+}
+
+/** What a failed change says when nothing on the page does (a toast):
+ * nothing when the person declined it. */
+export function unsaidText(error: Error, t: (key: string) => string): string | undefined {
+  if (error instanceof Declined) return undefined;
+  return knownText(error, plainWords(t), t) ?? t('ui.error.unknown');
+}
+
 /** What a failed change says, for a page that shows it itself (a dialog's
  * error): that the server could not be reached or did not answer in time,
  * which doing it again may cure, else that something went wrong. */
 export function failureText(error: Error, t: (key: string) => string): string {
+  saysError(error);
   if (error instanceof Unreachable) return t('ui.error.unreachable');
   if (error.name === 'TimeoutError') return t('ui.error.timeout');
   return t('ui.error.unknown');

@@ -8,7 +8,7 @@ import {
   NoticeTitle,
 } from '@data-insights-ai/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { Navigate } from '@tanstack/react-router';
+import { Navigate, useNavigate } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -17,7 +17,7 @@ import { loadTexts, textsLoaded } from '../../../i18n/i18n';
 import { ErrorText } from '../../../ui/ErrorText';
 import { clearShellCaches } from '../../../worker/register';
 import { forgetAccount, useAgreeWithTabs, useMe } from '..';
-import { rememberAfterSignIn } from './afterSignIn';
+import { forgetAfterSignIn, rememberAfterSignIn } from './afterSignIn';
 import { forgetPersonalStorage } from './personalStorage';
 
 type User = components['schemas']['User'];
@@ -50,7 +50,11 @@ export function RequireSignedIn({
     forgetPersonalStorage();
     void forgetAccount(queryClient, true);
   }, [signedOut, queryClient]);
-  const switched = useSwitched(me.data?.id);
+  const { switched, last } = useSwitched(me.data?.id);
+  const known = me.data?.id !== undefined;
+  useEffect(() => {
+    if (known) forgetAfterSignIn();
+  }, [known]);
   if (switched) return <Loading label={t('ui.loading')} shape="app" />;
   if (me.isPending && me.fetchStatus === 'paused') return offline;
   if (me.isPending) return <Loading label={t('ui.loading')} shape="app" />;
@@ -62,7 +66,7 @@ export function RequireSignedIn({
   // instead of putting the error in its whole place.
   if (me.isError && me.data === undefined) return <ErrorText error={me.error} />;
   if (!me.data) {
-    rememberAfterSignIn(window.location.pathname + window.location.search);
+    rememberAfterSignIn(window.location.pathname + window.location.search, last);
     return <Navigate to="/sign-in" />;
   }
   if (texts === 'failed')
@@ -111,10 +115,12 @@ function useSignedInTexts(): 'loading' | 'ready' | 'failed' {
   return state;
 }
 
-/** Whether another person is signed in than the page last showed, until
- * the account is forgotten. */
-function useSwitched(account: string | undefined): boolean {
+/** Whether another person is signed in than the page showed `last`, until
+ * the account is forgotten and the page is home: the address was the last
+ * one's. */
+function useSwitched(account: string | undefined) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   // A session that died quietly in this tab while another tab signed in as
   // someone else: the next refetch of me is that person, with this tab's
   // cache still the first one's. Nothing renders for them until it is gone.
@@ -126,12 +132,14 @@ function useSwitched(account: string | undefined): boolean {
   useEffect(() => {
     if (!switched) return;
     let current = true;
-    void forgetAccount(queryClient, true).then(() => {
-      if (current) setShown(account);
-    });
+    void forgetAccount(queryClient, true)
+      .then(() => navigate({ to: '/', replace: true }))
+      .then(() => {
+        if (current) setShown(account);
+      });
     return () => {
       current = false;
     };
-  }, [switched, account, queryClient]);
-  return switched;
+  }, [switched, account, queryClient, navigate]);
+  return { switched, last: shown };
 }

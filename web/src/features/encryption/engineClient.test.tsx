@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { createQueryClient } from '../../app/queryClient';
-import { type LossAnswer, forgetAccount } from '../identity';
+import { type LossAnswer, endAccount, forgetAccount } from '../identity';
 import { render } from '@testing-library/react';
 import { QueryClientProvider } from '@tanstack/react-query';
+import { HttpResponse, http } from 'msw';
+
+import { server } from '../../mocks/server';
 
 import {
   activeEngine,
@@ -94,6 +97,36 @@ test('signing out and in as someone else leaves no engine of the first person', 
   expect(workers.filter((w) => !w.ended).map((w) => w.name)).toEqual(['aiyori-crypto:bob']);
   // Ada signing in again gets a new engine, not the one that ended.
   expect(engineOf('ada')).not.toBe(ada);
+});
+
+// Another tab signed in as Bob: until the server says so here, the cookie is
+// Bob's already, and nothing of Ada's engine may go out under it.
+test('an account that ends stops its engine at once, and keeps the device', async () => {
+  const deleteDatabase = vi.fn();
+  vi.stubGlobal('indexedDB', { deleteDatabase });
+  const requested = vi.fn();
+  server.use(
+    http.all('/api/v1/*', () => {
+      requested();
+      return HttpResponse.json({});
+    }),
+  );
+  const asked = engineOf('ada').status();
+  endAccount();
+  expect(workers).toEqual([{ name: 'aiyori-crypto:ada', ended: true }]);
+  await expect(asked).rejects.toMatchObject({ name: 'AbortError' });
+  // What the worker had asked for before it was stopped.
+  say({ kind: 'server', id: 0, method: 'me', args: [] });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(requested).not.toHaveBeenCalled();
+  expect(() => activeEngine()).toThrow('nobody is signed in');
+  expect(deleteDatabase).not.toHaveBeenCalled();
+  expect(isForgotten('ada')).toBe(false);
+
+  // Ada again: a new engine on the store that stayed.
+  answer = () => ({ value: 'set up' });
+  await expect(engineOf('ada').status()).resolves.toBe('set up');
+  expect(workers.map((w) => w.ended)).toEqual([true, false]);
 });
 
 /** Forgets ada's device with the engine answering removeThisDevice as

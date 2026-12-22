@@ -142,6 +142,7 @@ func account(e compliance.Export) api.ExportedAccount {
 	return api.ExportedAccount{
 		Id: types.UUID(u.ID), Email: u.Email, DisplayName: u.DisplayName, Role: api.Role(u.Role), CreatedAt: u.CreatedAt,
 		Title: p.Title, Pronouns: p.Pronouns, TimeZone: p.TimeZone, Phone: p.Phone, EmailVisible: p.EmailVisible,
+		TimeZoneHidden: new(p.TimeZoneHidden),
 	}
 }
 

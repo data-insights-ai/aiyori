@@ -46,7 +46,7 @@ export function LinkedGroups({
   const unlink = useUnlinkGroup(channel.id);
   if (channel.kind === 'direct') return null;
   const content = (
-    <>
+    <Stack>
       {links.data?.length === 0 && <p>{t('chat.groupLinks.none')}</p>}
       <EntryList label={t('chat.groupLinks.title')}>
         {links.data?.map((l) => (
@@ -84,7 +84,7 @@ export function LinkedGroups({
         />
       )}
       <ErrorText error={unlink.error ?? links.error} />
-    </>
+    </Stack>
   );
   if (framed)
     return (

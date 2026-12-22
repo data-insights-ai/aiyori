@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ProblemError } from '../../../api/problem';
 import { ErrorText } from '../../../ui/ErrorText';
+import { saysError } from '../../../ui/failedChanges';
 import { usePhoneLayout } from '../../../ui/media';
 import { EditingContext, type Path, useEditing, useKindLabel, useSaveWorkflow } from '../editor';
 import type { Workflow } from '../queries';
@@ -114,30 +115,23 @@ export function Builder({
 }
 
 /** "Save version": the draft as a new version, or a new workflow; the
- * draft then starts from it, and a status line says which version. A
+ * draft is then done with but for what was changed meanwhile
+ * (draftState), and a status line says which version was saved. A
  * taken name is the name field's problem, and the draft stays. */
 function useSaveVersion(draft: Draft, onSaved: (saved: Workflow) => void) {
   const { t } = useTranslation();
-  const save = useSaveWorkflow(draft.base);
+  const save = useSaveWorkflow(draft.base, draft.settle);
   const [saved, setSaved] = useState('');
   const nameTaken = save.error instanceof ProblemError && save.error.is('name-taken');
+  if (nameTaken) saysError(save.error);
   const submit = () => {
     if (!draft.request) return;
-    save
-      .mutateAsync(draft.request, {
-        onSuccess: (w) => {
-          setSaved(t('workflows.builder.saved', { version: w.version }));
-          onSaved(w);
-        },
-      })
-      .then(
-        // The draft is done with, also when the person left meanwhile: the
-        // page shows the saved version, and what others save later.
-        () => {
-          draft.forget();
-        },
-        () => undefined, // shown from save.error
-      );
+    save.mutate(draft.request, {
+      onSuccess: (w) => {
+        setSaved(t('workflows.builder.saved', { version: w.version }));
+        onSaved(w);
+      },
+    });
   };
   return { save, submit, saved, nameTaken };
 }
