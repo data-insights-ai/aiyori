@@ -349,7 +349,8 @@ handlers.
 - Each feature keeps its handlers, state and seed data in its `mocks/`,
   loaded by its manifest; `src/mocks/handlers.ts` collects them.
 - A mock behaves as the server does for the rules the page depends on:
-  access, paging, search syntax, limits.
+  access, paging (`src/mocks/paging.test.ts` pages every list of the
+  contract), search syntax, limits.
 - An API change updates the owning feature's mocks in the same change.
 - Sign in with `/join#mock-invite`. `VITE_MOCK_SCALE=large` seeds the
   server's maximums (`src/mocks/scale.ts`).

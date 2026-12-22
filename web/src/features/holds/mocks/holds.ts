@@ -4,6 +4,7 @@ import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
 import { mockAccounts } from '../../identity/mocks/identity';
+import { pageInOrder } from '../../../mocks/keyset';
 
 type Hold = components['schemas']['Hold'];
 type HoldExport = components['schemas']['HoldExport'];
@@ -97,9 +98,10 @@ const stepsOf = (holdId?: string) => ({
 });
 
 export const holdsHandlers = [
-  http.get('/holds', ({ response }) => {
+  http.get('/holds', ({ query, response }) => {
     if (!compliance()) return response('default').json(forbidden(), { status: 403 });
-    return response(200).json({ items: [...state.holds.values()].reverse() });
+    const holds = [...state.holds.values()].reverse();
+    return response(200).json(pageInOrder(holds, (hold) => hold.id, query));
   }),
   http.post('/holds', async ({ request, response }) => {
     if (!compliance()) return response('default').json(forbidden(), { status: 403 });

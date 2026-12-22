@@ -27,6 +27,16 @@ export function mockPosters(channelId: string, list: Poster[]) {
   posters.set(channelId, list);
 }
 
+/** A name as the server stores it, undefined for one it refuses (422). */
+export function channelName(raw: string): string | undefined {
+  const name = raw.trim().replace(/^#/, '').trim().toLowerCase();
+  return /^[a-z0-9][a-z0-9_-]{0,79}$/.test(name) ? name : undefined;
+}
+
+/** A channel's new name, none for a change that keeps it. */
+const renamed = (raw: string | undefined) =>
+  raw === undefined ? {} : { name: channelName(raw) ?? raw };
+
 const owns = (c: Channel) => c.createdBy === me() || mockAccounts()[0]?.role === 'admin';
 
 /** Whether the caller posts in c: everyone in a channel that is no
@@ -72,11 +82,12 @@ export const channelSettingsHandlers = [
     const c = state.channels.find((x) => x.id === params.channelId);
     if (!c) return response('default').json(problem(404), { status: 404 });
     const body = await request.json();
-    const refused = body.agent && setAssistantMode(c, body.agent);
+    const unnamed = body.name !== undefined && channelName(body.name) === undefined;
+    const refused = unnamed ? 422 : body.agent && setAssistantMode(c, body.agent);
     if (refused) return response('default').json(problem(refused), { status: refused });
     const before = { ...c };
     Object.assign(c, {
-      ...(body.name === undefined ? {} : { name: body.name }),
+      ...renamed(body.name),
       ...(body.topic === undefined ? {} : { topic: body.topic }),
       ...(body.archived === undefined ? {} : { archived: body.archived }),
       ...(body.description === undefined ? {} : { description: body.description.trim() }),

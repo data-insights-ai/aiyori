@@ -1,14 +1,35 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { followThread, extraState } from './chatExtraState';
 import { mockRealtime } from '../../../mocks/realtime';
 import { addMessage, inChannel, me, state, viewMessage } from './chatState';
+import { emitPosted } from './fromBob';
 import { problem } from '../../../mocks/problem';
 
 // Quoting and marking unread, as the server does them: a quote copies the
 // words as a Markdown quote with every mention escaped, so it notifies
 // nobody, and names the original; marking unread moves the read position
 // back to the message before.
+
+/** Whether the server refuses a text (422): more than 40000 characters, or
+ * nothing but blanks. */
+export const textRefused = (text: string) => Array.from(text).length > 40_000 || text.trim() === '';
+
+/** Whether the server refuses a new message's text: one may be empty only
+ * beside files or as ciphertext. */
+export function postRefused(m: components['schemas']['NewMessage']): boolean {
+  const beside = m.ciphertext !== undefined || (m.attachmentIds ?? []).length > 0;
+  return !(beside && m.markdown === '') && textRefused(m.markdown);
+}
+
+/** The refusal of a reply: its root is no message of the channel's own, or
+ * it has a priority, which a reply takes none of. */
+export function replyRefusal(rootId: string, body: components['schemas']['NewMessage']) {
+  const root = state.messages.find((m) => m.id === rootId);
+  if (!root || root.threadRootId !== undefined) return 422;
+  return body.priority ? 400 : undefined;
+}
 
 /** Whether a new text of a quote changes the words it quotes, which the
  * server refuses (422): they are its text up to the first blank line,
@@ -38,6 +59,8 @@ export const messageActionHandlers = [
       return response('default').json(problem(400), { status: 400 });
     if (!state.members.get(body.channelId)?.has(me()))
       return response('default').json(problem(403), { status: 403 });
+    if (body.markdown && textRefused(body.markdown))
+      return response('default').json(problem(422), { status: 422 });
     const comment = body.markdown?.trim() ? `\n\n${body.markdown.trimEnd()}` : '';
     const m = addMessage(body.channelId, me(), quoted(original.markdown) + comment, {
       attachmentIds: body.attachmentIds ?? [],
@@ -46,6 +69,7 @@ export const messageActionHandlers = [
         ? {}
         : { threadRootId: body.threadRootId, alsoInChannel: body.alsoInChannel ?? false }),
     });
+    emitPosted(m);
     return response(201).json(viewMessage(m));
   }),
   http.post('/messages/{messageId}/unread', ({ params, response }) => {

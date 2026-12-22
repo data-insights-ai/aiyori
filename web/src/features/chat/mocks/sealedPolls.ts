@@ -4,6 +4,7 @@ import { ballotsOf, castBallot, closeSealedPoll, sealedPolls } from './sealedPol
 import { http } from '../../../mocks/http';
 import { emitMessageEvent } from './reactions';
 import { problem } from '../../../mocks/problem';
+import { pageInOrder } from '../../../mocks/keyset';
 
 // Sealed polls of end-to-end encrypted channels in the chat mock, as the
 // server answers them: ballots as ciphertext, one per member, and closing.
@@ -17,10 +18,12 @@ function pollMessage(messageId: string) {
 }
 
 export const sealedPollHandlers = [
-  http.get('/messages/{messageId}/ballots', ({ params, response }) => {
+  http.get('/messages/{messageId}/ballots', ({ params, query, response }) => {
     if (!pollMessage(params.messageId))
       return response('default').json(problem(404), { status: 404 });
-    return response(200).json({ items: ballotsOf(params.messageId) ?? [] });
+    return response(200).json(
+      pageInOrder(ballotsOf(params.messageId) ?? [], (ballot) => ballot.userId, query),
+    );
   }),
   http.post('/messages/{messageId}/ballots', async ({ params, request, response }) => {
     const m = pollMessage(params.messageId);

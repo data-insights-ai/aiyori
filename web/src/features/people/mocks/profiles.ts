@@ -14,6 +14,7 @@ import {
 } from '../../identity/mocks/identity';
 import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
+import { pageInOrder } from '../../../mocks/keyset';
 
 type Profile = components['schemas']['Profile'];
 type User = components['schemas']['User'];
@@ -251,14 +252,11 @@ export const profileHandlers = [
       }),
     );
   }),
-  http.get('/users/{userId}/shared-channels', ({ params, response }) =>
-    response(200).json({
-      items: chat.channels.filter((c) => {
-        const members = chat.members.get(c.id);
-        return (
-          c.kind !== 'direct' && !c.archived && members?.has(me()) && members.has(params.userId)
-        );
-      }),
-    }),
-  ),
+  http.get('/users/{userId}/shared-channels', ({ params, query, response }) => {
+    const shared = chat.channels.filter((c) => {
+      const members = chat.members.get(c.id);
+      return c.kind !== 'direct' && !c.archived && members?.has(me()) && members.has(params.userId);
+    });
+    return response(200).json(pageInOrder(shared, (c) => c.id, query));
+  }),
 ];

@@ -3,6 +3,7 @@ import type { components } from '../../../api/schema.gen';
 import { me } from '../../chat/mocks/chatState';
 import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
+import { pageInOrder } from '../../../mocks/keyset';
 
 type Import = components['schemas']['Import'];
 type ImportPerson = components['schemas']['ImportPerson'];
@@ -152,11 +153,10 @@ export const importHandlers = [
   }),
   http.get('/imports/{importId}/people', ({ query, response }) => {
     const team = query.get('team');
-    return response(200).json({
-      items: state.people.filter(
-        (p) => team === null || p.teams.length === 0 || p.teams.includes(team),
-      ),
-    });
+    const people = state.people.filter(
+      (p) => team === null || p.teams.length === 0 || p.teams.includes(team),
+    );
+    return response(200).json(pageInOrder(people, (p) => p.username, query));
   }),
   http.put('/imports/{importId}/people', async ({ params, request, response }) => {
     const found = state.imports.find((i) => i.id === params.importId);

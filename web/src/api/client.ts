@@ -85,6 +85,22 @@ export function searchPage(q: string, cursor: string | undefined) {
   return { ...(q === '' ? {} : { q }), ...(cursor === undefined ? {} : { cursor }) };
 }
 
+/** Every item of a paged list, one page after the other: what a part of the
+ * page that looks through all of them needs. `read` asks for the page the
+ * query field names, the first with none. */
+export async function everyPage<T>(
+  read: (at: { cursor?: string }) => Promise<{ items: T[]; nextCursor?: string }>,
+): Promise<T[]> {
+  const out: T[] = [];
+  let at: { cursor?: string } | undefined = {};
+  while (at) {
+    const page: { items: T[]; nextCursor?: string } = await read(at);
+    out.push(...page.items);
+    at = page.nextCursor ? { cursor: page.nextCursor } : undefined;
+  }
+  return out;
+}
+
 const octetStream = 'application/octet-stream';
 
 /** The request options that send a file's bytes as they are; the server

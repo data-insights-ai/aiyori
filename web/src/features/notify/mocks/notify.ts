@@ -14,6 +14,7 @@ import {
 } from './notifyState';
 import { problem } from '../../../mocks/problem';
 import { mockAccounts } from '../../identity/mocks/identity';
+import { pageInOrder } from '../../../mocks/keyset';
 
 type InboxThread = components['schemas']['InboxThread'];
 
@@ -56,7 +57,7 @@ const listHandlers = [
   http.get('/notifications', ({ query, response }) => {
     const items = query.get('unread') === 'true' ? unread() : newestFirst();
     return response(200).json({
-      items: items.slice(0, 50),
+      ...pageInOrder(items, (n) => n.id, query),
       unreadCount: Math.min(unread().filter((n) => n.source !== 'reaction').length, 100),
     });
   }),

@@ -3,6 +3,7 @@ import type { components } from '../../../api/schema.gen';
 import { channelHasLabel } from '../../chat/mocks/labels';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { http } from '../../../mocks/http';
+import { pageInOrder } from '../../../mocks/keyset';
 import { problem } from '../../../mocks/problem';
 import { mockPersonPolicy } from './policy';
 import { current, runChanged, state, viewedRun } from './workflowState';
@@ -43,14 +44,13 @@ export const workflowRunsHandlers = [
   // A workspace workflow's runs in one channel, or in every one.
   http.get('/workflows/{workflowId}/runs', ({ params, query, response }) => {
     const channelId = query.get('channelId');
-    return response(200).json({
-      items: current()
-        .runs.filter(
-          (r) => r.workflowId === params.workflowId && (!channelId || r.channelId === channelId),
-        )
-        .reverse()
-        .map(viewedRun),
-    });
+    const runs = current()
+      .runs.filter(
+        (r) => r.workflowId === params.workflowId && (!channelId || r.channelId === channelId),
+      )
+      .reverse()
+      .map(viewedRun);
+    return response(200).json(pageInOrder(runs, (run) => run.id, query));
   }),
   http.post('/workflows/{workflowId}/runs', async ({ params, request, response }) => {
     const { workflows, runs } = current();
