@@ -49,41 +49,51 @@ func TestSecretLinksAreTheCommonTokenShapes(t *testing.T) {
 // Words and a number are an article's title only with a sign of one in the
 // address, and never where the address names an action.
 func TestATitleNeedsTheSignOfAnArticle(t *testing.T) {
-	checkSecretLinks(t, map[string]bool{
-		"https://app.example/l/brave-tiger-silver-cloud-4821":                        true,
-		"https://example.de/einladung/rote-katze-blauer-mond-42":                     true,
-		"https://example.de/bestaetigen/rote-katze-blauer-mond-42":                   true,
-		"https://example.de/abmelden/rote-katze-blauer-mond-42":                      true,
-		"https://example.com/i/correct-horse-battery-staple-42":                      true,
-		"https://example.com/s/kqzvbnx-rtplmxw-qwe-4821":                             true,
-		"https://example.com/claim/rote-katze-blauer-mond-42":                        true,
-		"https://example.com/questions/how-to-parse-json-in-go-1-27":                 true,
-		"https://example.com/claim/2026/12/brave-tiger-silver-cloud-4821":            true,
-		"https://example.com/blog/unlock/brave-tiger-silver-cloud-4821.html":         true,
-		"https://sso.example.com/news/brave-tiger-silver-cloud-4821":                 true,
-		"https://example.com/blog/brave-tiger-silver-cloud-4821?do=delete":           true,
-		"https://example.com/blog/brave-tiger-silver-cloud-4821?Cancel=1":            true,
-		"https://example.com/blog/brave-tiger-silver-cloud-4821?a=%62est%C3%A4tigen": true,
-		"https://example.de/best%C3%A4tigen/rote-katze-blauer-mond-2026":             true,
-		"https://example.de/besta%CC%88tigen/rote-katze-blauer-mond-2026":            true,
-		"https://example.de/zur%C3%BCcksetzen/rote-katze-blauer-mond-2026":           true,
-		"https://example.de/einl%C3%B6sen/rote-katze-blauer-mond-2026":               true,
-		"https://example.es/invitaci%C3%B3n/gato-rojo-luna-azul-2026":                true,
-		"https://example.es/contrase%C3%B1a/gato-rojo-luna-azul-2026":                true,
-		"https://example.es/restablecer/gato-rojo-luna-azul-2026":                    true,
-		"https://example.com/2026/12/what-is-new-in-go-1-27":                         false,
-		"https://example.com/2026/13/what-is-new-in-go-1-27":                         true,
-		"https://example.com/log/2026-12-22/what-is-new-in-go-1-27":                  false,
-		"https://example.com/politics/what-is-new-in-go-1-27.html":                   false,
-		"https://example.com/politics/what-is-new-in-go-1-27.htm":                    false,
-		"https://example.com/Blog/what-is-new-in-go-1-27/":                           false,
-		"https://example.de/artikel/was-ist-neu-in-go-1-27":                          false,
-		"https://example.es/noticias/novedades-de-la-version-18":                     false,
-		"https://example.com/blogger/what-is-new-in-go-1-27":                         true,
-		"https://example.com/world-cup-results-1966":                                 false,
-		"https://example.com/brave-tiger-silver-cloud-1899":                          true,
-		"https://example.com/blog/550e8400-e29b-41d4-a716-446655440000":              true,
-	})
+	refused := []string{
+		"https://app.example/l/brave-tiger-silver-cloud-4821",
+		"https://example.de/einladung/rote-katze-blauer-mond-42",
+		"https://example.de/bestaetigen/rote-katze-blauer-mond-42",
+		"https://example.de/abmelden/rote-katze-blauer-mond-42",
+		"https://example.com/i/correct-horse-battery-staple-42",
+		"https://example.com/s/kqzvbnx-rtplmxw-qwe-4821",
+		"https://example.com/claim/rote-katze-blauer-mond-42",
+		"https://example.com/questions/how-to-parse-json-in-go-1-27",
+		"https://example.com/claim/2026/12/brave-tiger-silver-cloud-4821",
+		"https://example.com/blog/unlock/brave-tiger-silver-cloud-4821.html",
+		"https://sso.example.com/news/brave-tiger-silver-cloud-4821",
+		"https://example.com/blog/brave-tiger-silver-cloud-4821?do=delete",
+		"https://example.com/blog/brave-tiger-silver-cloud-4821?Cancel=1",
+		"https://example.com/blog/brave-tiger-silver-cloud-4821?a=%62est%C3%A4tigen",
+		"https://example.de/best%C3%A4tigen/rote-katze-blauer-mond-2026",
+		"https://example.de/besta%CC%88tigen/rote-katze-blauer-mond-2026",
+		"https://example.de/zur%C3%BCcksetzen/rote-katze-blauer-mond-2026",
+		"https://example.de/einl%C3%B6sen/rote-katze-blauer-mond-2026",
+		"https://example.es/invitaci%C3%B3n/gato-rojo-luna-azul-2026",
+		"https://example.es/contrase%C3%B1a/gato-rojo-luna-azul-2026",
+		"https://example.es/restablecer/gato-rojo-luna-azul-2026",
+		"https://example.com/2026/13/what-is-new-in-go-1-27",
+		"https://example.com/blogger/what-is-new-in-go-1-27",
+		"https://example.com/brave-tiger-silver-cloud-1899",
+		"https://example.com/blog/550e8400-e29b-41d4-a716-446655440000",
+	}
+	articles := []string{
+		"https://example.com/2026/12/what-is-new-in-go-1-27",
+		"https://example.com/log/2026-12-22/what-is-new-in-go-1-27",
+		"https://example.com/politics/what-is-new-in-go-1-27.html",
+		"https://example.com/politics/what-is-new-in-go-1-27.htm",
+		"https://example.com/Blog/what-is-new-in-go-1-27/",
+		"https://example.de/artikel/was-ist-neu-in-go-1-27",
+		"https://example.es/noticias/novedades-de-la-version-18",
+		"https://example.com/world-cup-results-1966",
+	}
+	links := map[string]bool{}
+	for _, raw := range refused {
+		links[raw] = true
+	}
+	for _, raw := range articles {
+		links[raw] = false
+	}
+	checkSecretLinks(t, links)
 }
 
 func checkSecretLinks(t *testing.T, links map[string]bool) {
