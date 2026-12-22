@@ -4857,7 +4857,7 @@ export interface paths {
         };
         /**
          * An encrypted channel's commits made from epoch since on, in order; at most 100.
-         * @description Of the group's current generation, or of the one a reset left, which the server keeps for 30 days after the reset, until the next one, for the members' browsers that were behind to open its messages. 404 for any other generation.
+         * @description Of the group's current generation, or of the one a reset left, which the server keeps for 30 days after the reset, until the next one, for the members' browsers that were behind to open its messages. 404 for any other generation. A page also ends at 4 MiB of commits and GroupInfos, but always has the first commit; the next one is since the last commit's epoch + 1, and an empty page is the end.
          */
         get: operations["listCommits"];
         put?: never;

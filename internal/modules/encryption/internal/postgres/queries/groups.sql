@@ -35,7 +35,22 @@ INSERT INTO encryption.commits (channel_id, generation, epoch, user_id, device_i
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11);
 
 -- name: CommitsSince :many
-SELECT * FROM encryption.commits WHERE channel_id = $1 AND generation = $2 AND epoch >= $3 ORDER BY epoch LIMIT $4;
+-- A page of at most row_limit commits and max_bytes of what they carry,
+-- but always the first, so a reader gets on. The lengths come from the
+-- rows without reading the stored bytes.
+SELECT c.* FROM encryption.commits c JOIN (
+    SELECT p.epoch, row_number() OVER (ORDER BY p.epoch) AS place, sum(p.size) OVER (ORDER BY p.epoch) AS bytes
+    FROM (SELECT o.epoch, octet_length(o.data)::bigint + octet_length(o.group_info) AS size FROM encryption.commits o
+          WHERE o.channel_id = sqlc.arg(channel_id) AND o.generation = sqlc.arg(generation) AND o.epoch >= sqlc.arg(epoch)
+          ORDER BY o.epoch LIMIT sqlc.arg(row_limit)) p
+) page ON page.epoch = c.epoch AND (page.place = 1 OR page.bytes <= sqlc.arg(max_bytes)::bigint)
+WHERE c.channel_id = sqlc.arg(channel_id) AND c.generation = sqlc.arg(generation)
+ORDER BY c.epoch;
+
+-- name: CommitChanges :many
+-- Who made each commit and which devices it added and removed.
+SELECT epoch, user_id, device_id, added, removed, external, created_at FROM encryption.commits
+WHERE channel_id = $1 AND generation = $2 AND epoch >= $3 ORDER BY epoch;
 
 -- name: DeleteCommitsFrom :exec
 DELETE FROM encryption.commits WHERE channel_id = $1 AND generation = $2 AND epoch >= $3;

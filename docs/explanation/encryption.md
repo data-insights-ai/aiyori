@@ -362,7 +362,8 @@ versions are pinned and each update's diff is reviewed.
   a new channel helps.
 - Adding a person takes two steps: membership, then a member's add.
 - The current generation's commits are never pruned; the log grows
-  with each epoch.
+  with each epoch. A browser far behind reads it in pages of at most
+  100 commits and 4 MiB.
 
 ### Alternatives weighed
 

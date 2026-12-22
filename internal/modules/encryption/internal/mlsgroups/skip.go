@@ -137,7 +137,7 @@ func (s *Service) report(ctx context.Context, tx Store, r Report) (Group, []uuid
 	if err := seated(ctx, tx, r.ChannelID, r.ReportedByDevice); err != nil {
 		return Group{}, nil, err
 	}
-	taken, err := commitsFrom(ctx, tx, g, r.Epoch)
+	taken, err := tx.CommitChanges(ctx, g.ChannelID, g.Generation, r.Epoch)
 	if err != nil {
 		return Group{}, nil, err
 	}
@@ -204,23 +204,6 @@ func seated(ctx context.Context, tx Store, channelID, deviceID uuid.UUID) error 
 		return fmt.Errorf("%w: deviceId: a device of yours in the group", encryption.ErrForbidden)
 	}
 	return nil
-}
-
-// commitsFrom are all the group's commits of its generation made from
-// epoch on, in order.
-func commitsFrom(ctx context.Context, tx Store, g Group, epoch int64) ([]Commit, error) {
-	var out []Commit
-	for {
-		page, err := tx.CommitsSince(ctx, g.ChannelID, g.Generation, epoch, MaxCommitPage)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, page...)
-		if len(page) < MaxCommitPage {
-			return out, nil
-		}
-		epoch = page[len(page)-1].Epoch + 1
-	}
 }
 
 // rollBack takes the commits out, the oldest first in taken, none of which
