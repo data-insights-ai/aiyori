@@ -527,7 +527,7 @@ tag() {
 	if git cat-file tag "$version" | grep -q -- '^-----BEGIN '; then echo "release: $version is signed"; else echo "release: $version is not signed (git config tag.gpgSign)"; fi
 	push
 	await_run release.yml --branch "$version" || {
-		echo "release: the tag $version (and for a release main) is pushed already; do not run push again. Its release workflow did not run or failed, so nothing is signed and no host can deploy.sh release $version: once Actions runs, rerun it (gh run list --workflow release.yml --branch $version; gh run rerun <id>). Until then any host runs it from images built locally (make image, docker load, deploy.sh start; deploy/OPERATIONS.md)." >&2
+		echo "release: the tag $version (and for a release main) is pushed already; do not run push again. Its release workflow did not run or failed, so nothing is signed and no host can deploy.sh release $version: once Actions runs, rerun it (gh run list --workflow release.yml --branch $version; gh run rerun <id> --failed). Until then any host runs it from images built locally (make image, docker load, deploy.sh start; deploy/OPERATIONS.md)." >&2
 		exit 1
 	}
 	echo "release: $version published; deploy with deploy/compose/deploy.sh release $version"
