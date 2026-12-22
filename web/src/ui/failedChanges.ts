@@ -32,7 +32,10 @@ export function onUnsaidFailure(client: QueryClient, say: (error: Error) => void
     if (error.name === 'AbortError') return;
     setTimeout(() => {
       setTimeout(() => {
-        const forgotten = !client.getMutationCache().getAll().includes(mutation);
+        const forgotten = !client
+          .getMutationCache()
+          .getAll()
+          .some((m) => m === mutation);
         if (!said.has(error) && !forgotten) say(error);
       });
     });

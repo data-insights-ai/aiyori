@@ -17,7 +17,7 @@ import { loadTexts, textsLoaded } from '../../../i18n/i18n';
 import { ErrorText } from '../../../ui/ErrorText';
 import { clearShellCaches } from '../../../worker/register';
 import { forgetAccount, useAgreeWithTabs, useMe } from '..';
-import { forgetAfterSignIn, rememberAfterSignIn } from './afterSignIn';
+import { forgetAfterSignIn, rememberAfterSignIn } from '../afterSignIn';
 import { forgetPersonalStorage } from './personalStorage';
 
 type User = components['schemas']['User'];

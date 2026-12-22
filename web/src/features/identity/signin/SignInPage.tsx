@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePageTitle } from '../../../app/pageTitle';
-import { afterSignIn } from './afterSignIn';
+import { afterSignIn } from '../afterSignIn';
 import { DemoVisit } from './DemoVisit';
 import { useMe, useSignIn } from '..';
 import { ErrorText } from '../../../ui/ErrorText';

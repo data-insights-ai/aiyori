@@ -26,7 +26,7 @@ import { PeopleAdminPage } from './accounts/AdminPage';
 import { DevicesPage } from './devices/DevicesPage';
 import { JoinPage } from './signin/JoinPage';
 import { ceremonies, PasskeyCancelled } from './webauthn';
-import { forgetAfterSignIn, rememberAfterSignIn } from './signin/afterSignIn';
+import { forgetAfterSignIn, rememberAfterSignIn } from './afterSignIn';
 import { SignInPage } from './signin/SignInPage';
 import { ErrorText } from '../../ui/ErrorText';
 import { ProblemError } from '../../api/problem';
