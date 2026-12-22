@@ -45,6 +45,7 @@ const (
 	RefusedGuest                   = Refusal(grants.ReasonGuest)
 	RefusedAskerNotMember          = Refusal(grants.ReasonAskerNotMember)
 	RefusedOwnerNotMember          = Refusal(grants.ReasonOwnerNotMember)
+	RefusedAskerNotOwner           = Refusal(grants.ReasonAskerNotOwner)
 	RefusedWorkspaceOff            = Refusal(grants.ReasonWorkspaceOff)
 	RefusedConversationOff         = Refusal(grants.ReasonConversationOff)
 	RefusedAssistantsOff           = Refusal(grants.ReasonAssistantsOff)

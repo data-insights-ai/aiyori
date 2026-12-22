@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { screen, waitFor, within } from '@testing-library/react';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { renderHook, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
-import { addChannel, addDirect } from '../../chat/mocks/chatState';
+import { createQueryClient } from '../../../app/queryClient';
+import { addChannel, addDirect, state } from '../../chat/mocks/chatState';
 import { channelDetailsPage, chatPages, engineering, renderChat } from '../../chat/testing';
-import { mockAccounts } from '../../identity/mocks/identity';
+import { mockAccounts, resetIdentityMock } from '../../identity/mocks/identity';
+import type { Person } from '../../people/directory';
 import { researchAgent } from '../mocks/agents';
 import { mockMentionWithoutMembership } from '../mocks/invocations';
 import { turnOverAndBack } from '../testing';
+import { mentionAgents } from './mentionable';
 
 const people = () => {
   const [ada, bob] = mockAccounts();
@@ -158,4 +162,40 @@ test('in a direct conversation each person says yes, sees who has not, and withd
   await waitFor(() => {
     expect(screen.queryByRole('list', { name: 'Who said yes' })).not.toBeInTheDocument();
   });
+});
+
+test("the mention list offers a person's outside agent only to whom its owner lets ask it", async () => {
+  mockMentionWithoutMembership(true);
+  resetIdentityMock(true);
+  const { ada, bob } = people();
+  const client = createQueryClient();
+  const room = state.channels.find((c) => c.id === engineering);
+  const offers = renderHook(() => mentionAgents(room), {
+    wrapper: (props) => <QueryClientProvider client={client} {...props} />,
+  });
+  const agent = (ownerId: string, askers?: 'owner' | 'members'): Person => ({
+    id: crypto.randomUUID(),
+    kind: 'agent',
+    displayName: 'Outside',
+    addable: false,
+    directable: true,
+    runtime: 'external',
+    askable: true,
+    ownerId,
+    ...(askers ? { askers } : {}),
+  });
+  const both = new Set([ada.id, bob.id]);
+  // Ada is signed in.
+  await waitFor(() => {
+    expect(offers.result.current(agent(ada.id, 'owner'), both)).toBe(true);
+  });
+  const offered = offers.result.current;
+  expect(offered(agent(bob.id, 'owner'), both)).toBe(false);
+  expect(offered(agent(bob.id), both)).toBe(false);
+  expect(offered(agent(bob.id, 'members'), both)).toBe(true);
+  // Its owner no member: offered to no one, whatever the owner chose.
+  expect(offered(agent(bob.id, 'members'), new Set([ada.id]))).toBe(false);
+  const organizations: Person = { ...agent(ada.id), askers: 'everyone' };
+  delete organizations.ownerId;
+  expect(offered(organizations, new Set([ada.id]))).toBe(true);
 });

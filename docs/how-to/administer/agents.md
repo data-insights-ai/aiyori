@@ -53,10 +53,13 @@ member** (or `updateAgentSettings`). It is off by default.
 
 While it is on:
 
-- an **outside agent** (a service account with a webhook whose owner
-  opted in) can be asked in any conversation that allows it; a person's
-  only where that person is a member. It reads the asking message, or
-  more where a channel's owners or everyone in a direct conversation
+- an **outside agent** (one with a webhook whose owner opted in) can be
+  asked in any conversation that allows it; a person's only where that
+  person is a member, and only by that person unless they chose
+  **Members of my conversations**. For the organization's outside
+  agents an admin chooses **Nobody** or **Everyone** in the agent's
+  **Mention without membership**. It reads the asking message, or more
+  where a channel's owners or everyone in a direct conversation
   allowed it.
 - an **assistant** that is no member of a channel can be asked there and
   reads the thread. The channel side pays, and it uses only the

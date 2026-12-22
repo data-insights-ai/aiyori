@@ -9078,6 +9078,16 @@ components:
         never changed: hosted in Aiyori (provider, model, instructions,
         tools), or external, outside (API keys, a webhook if it wants to be
         told).
+    AgentAskers:
+      type: string
+      enum: [owner, members, everyone]
+      description: >-
+        Who may ask an external agent where it is no member, chosen with
+        its opt-in to the invocation envelope (optInToAgentEnvelope): a
+        person's agent by its owner only (owner) or by any member of a
+        conversation its owner is a member of (members); the
+        organization's by any member (everyone). An agent nobody may ask
+        there has no opt-in and is not askable.
     User:
       type: object
       additionalProperties: false
@@ -9122,6 +9132,10 @@ components:
             webhook and its owner opted in to the invocation envelope
             (optInToAgentEnvelope). Keys and grants never change it. Absent
             for every account but an external agent.
+        askers:
+          $ref: "#/components/schemas/AgentAskers"
+          readOnly: true
+          description: Who may ask an askable external agent where it is no member; absent for every other account.
         host:
           type: string
           readOnly: true
@@ -9201,6 +9215,10 @@ components:
           type: boolean
           readOnly: true
           description: As User's askable; absent for every account but an external agent.
+        askers:
+          $ref: "#/components/schemas/AgentAskers"
+          readOnly: true
+          description: As User's askers; absent for every account but an askable external agent.
         host:
           type: string
           readOnly: true

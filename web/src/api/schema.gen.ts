@@ -6173,7 +6173,7 @@ export interface paths {
         get: operations["getAgentEnvelope"];
         /**
          * Opt an external agent in to the invocation envelope (accountInvoked).
-         * @description With its webhook the agent becomes askable: it can be mentioned where it is no member. 409 wrongRuntime for a hosted agent. Only from a browser session, as it gives access; the version must be the envelope's current one (422 otherwise).
+         * @description With its webhook the agent becomes askable: it can be mentioned where it is no member, by those askers names. A person's agent takes owner (the default) or members, the organization's everyone (the default); any other is 422. Narrowing members to owner ends the agent's open calls where it is no member at once, as stopped. Called again it changes the choice. 409 wrongRuntime for a hosted agent. Only from a browser session, as it gives access; the version must be the envelope's current one (422 otherwise).
          */
         put: operations["optInToAgentEnvelope"];
         post?: never;
@@ -9572,6 +9572,11 @@ export interface components {
          * @enum {string}
          */
         AgentRuntime: "hosted" | "external";
+        /**
+         * @description Who may ask an external agent where it is no member, chosen with its opt-in to the invocation envelope (optInToAgentEnvelope): a person's agent by its owner only (owner) or by any member of a conversation its owner is a member of (members); the organization's by any member (everyone). An agent nobody may ask there has no opt-in and is not askable.
+         * @enum {string}
+         */
+        AgentAskers: "owner" | "members" | "everyone";
         User: {
             /** Format: uuid */
             id: string;
@@ -9595,6 +9600,8 @@ export interface components {
             readonly runtime?: components["schemas"]["AgentRuntime"];
             /** @description An external agent can be asked where it is no member: it has a webhook and its owner opted in to the invocation envelope (optInToAgentEnvelope). Keys and grants never change it. Absent for every account but an external agent. */
             readonly askable?: boolean;
+            /** @description Who may ask an askable external agent where it is no member; absent for every other account. */
+            readonly askers?: components["schemas"]["AgentAskers"];
             /** @description The host an external agent's webhook sends to, which its badge names; absent without a webhook and for every other account. */
             readonly host?: string;
             role: components["schemas"]["Role"];
@@ -9646,6 +9653,8 @@ export interface components {
             readonly runtime?: components["schemas"]["AgentRuntime"];
             /** @description As User's askable; absent for every account but an external agent. */
             readonly askable?: boolean;
+            /** @description As User's askers; absent for every account but an askable external agent. */
+            readonly askers?: components["schemas"]["AgentAskers"];
             /** @description As User's host; absent without a webhook and for every account but an external agent. */
             readonly host?: string;
         };
@@ -13686,11 +13695,14 @@ export interface components {
             /** Format: uuid */
             agentId: string;
             version: number;
+            askers: components["schemas"]["AgentAskers"];
             /** Format: date-time */
             optedInAt: string;
         };
         AgentEnvelopeInput: {
             version: number;
+            /** @description Who may ask it where it is no member; owner for a person's agent and everyone for the organization's when absent. */
+            askers?: components["schemas"]["AgentAskers"];
         };
         ChannelAgentSwitch: {
             off: boolean;
@@ -28286,6 +28298,7 @@ export const sendKeyValues: ReadonlyArray<FlattenedDeepRequired<components>["sch
 export const agentScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentScope"]> = ["organization", "channel", "person", "agent"];
 export const kindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Kind"]> = ["person", "agent", "workflow", "system"];
 export const agentRuntimeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentRuntime"]> = ["hosted", "external"];
+export const agentAskersValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentAskers"]> = ["owner", "members", "everyone"];
 export const profileAvatarSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Profile"]["avatarSource"]> = ["upload", "signOn"];
 export const signOnProviderKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SignOnProviderKind"]> = ["oidc", "google", "entra", "saml"];
 export const inviteProblemReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InviteProblem"]["reason"]> = ["accountDisabled", "operatorRecovers", "noMail", "mailFailed", "ssoOnly"];

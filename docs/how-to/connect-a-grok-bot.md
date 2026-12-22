@@ -63,6 +63,14 @@ Each delivery is a JSON POST (`accountReached`): `type`
 conversation (`chat:read`). With MCP sign-in (below) and no key, the
 routine reads the message with `read_conversation` instead.
 
+To let people mention it in a conversation it is not in, the routine
+also has to handle the invocation envelope
+([Build an agent](build-an-agent.md#answer-where-it-is-no-member)).
+Then choose under the agent's **Mention without membership** who may
+ask it there: for your own agent **Nobody**, **Only me** (only you, in
+conversations you are a member of) or **Members of my conversations**;
+for the organization's, an admin chooses **Nobody** or **Everyone**.
+
 ## Connect the routine to Aiyori over MCP
 
 In Grok Bot, add a custom connector:

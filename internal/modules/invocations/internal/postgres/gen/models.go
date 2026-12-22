@@ -24,6 +24,7 @@ type InvocationsEnvelope struct {
 	Version   int32
 	OptedInBy uuid.UUID
 	OptedInAt time.Time
+	Askers    string
 }
 
 type InvocationsHandle struct {

@@ -37,7 +37,9 @@ reads may carry instructions it must not follow.
   It is off per workspace by default; a channel's owners or every
   member of a direct conversation widen the grant past the message. An
   external agent reads its grant with a **read handle** bound to that
-  invocation, after its owner opted in to the envelope.
+  invocation, after its owner opted in to the envelope; for a person's
+  agent its owner chooses whether only they or any member there may ask
+  it.
 - **A hosted agent** runs with the asker's connections (people connect
   their own accounts; no domain-wide delegation), MCP connectors, Agent
   Skills and A2A, and runs code only in an OpenSandbox sandbox. **The

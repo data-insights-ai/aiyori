@@ -127,16 +127,17 @@ test('the account the tool acts as shows where it runs and its owner’s envelop
   await within(account).findByRole('option', { name: 'Notes' });
   await userEvent.selectOptions(account, 'Notes');
   expect(await screen.findByText('Reached only where it is a member.')).toBeInTheDocument();
-  const optIn = await screen.findByRole('switch', {
-    name: /People may ask this agent where it is no member/,
-  });
+  const askers = within(
+    await screen.findByRole('group', { name: 'Who may ask it where it is no member' }),
+  );
+  const onlyMe = askers.getByRole('radio', { name: /Only me/ });
   await waitFor(() => {
-    expect(optIn).toBeEnabled();
+    expect(onlyMe).toBeEnabled();
   });
-  expect(optIn).toHaveAttribute('aria-checked', 'false');
-  await userEvent.click(optIn);
+  expect(askers.getByRole('radio', { name: /Nobody/ })).toBeChecked();
+  await userEvent.click(onlyMe);
   await waitFor(() => {
-    expect(optIn).toHaveAttribute('aria-checked', 'true');
+    expect(onlyMe).toBeChecked();
   });
 });
 

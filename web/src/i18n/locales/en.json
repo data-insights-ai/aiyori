@@ -2241,8 +2241,26 @@
     },
     "envelope": {
       "title": "Mention without membership",
-      "switch": "People may ask this agent where it is no member",
-      "hint": "Aiyori then sends its webhook an invocation for each such mention, with a handle to read what the conversation allows. Turning it off ends its open calls.",
+      "legend": "Who may ask it where it is no member",
+      "hint": "Aiyori sends its webhook an invocation for each such mention, with a handle to read what the conversation allows. Nobody, or a narrower choice, ends its open calls.",
+      "askers": {
+        "nobody": "Nobody",
+        "nobodyRule": "No one can ask it in a conversation it is not a member of.",
+        "owner": "Only me",
+        "ownerRule": "Only you can ask it, in conversations you are a member of.",
+        "members": "Members of my conversations",
+        "membersRule": "Anyone in a conversation you are a member of can ask it there.",
+        "everyone": "Everyone",
+        "everyoneRule": "Any member of a conversation can ask it there.",
+        "others": {
+          "nobody": "Nobody",
+          "nobodyRule": "No one can ask it in a conversation it is not a member of.",
+          "owner": "Only its owner",
+          "ownerRule": "Only its owner can ask it, in conversations they are a member of.",
+          "members": "Members of its owner's conversations",
+          "membersRule": "Anyone in a conversation its owner is a member of can ask it there."
+        }
+      },
       "needsWebhook": "Opted in. It is asked once it has a webhook.",
       "log": "Invocations of {{name}}"
     },

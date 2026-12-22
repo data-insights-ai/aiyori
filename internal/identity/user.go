@@ -272,11 +272,13 @@ const (
 // Described is an account as the API shows what it is: its party and,
 // for an agent, its runtime; an external agent is Askable where it is no
 // member once it has a webhook (sending to Host) and its owner's opt-in
-// to the invocation envelope.
+// to the invocation envelope; Askers is then who may ask it there (owner,
+// members or everyone, the invocations module's choice), empty otherwise.
 type Described struct {
 	Party   Party
 	Runtime Runtime
 	Askable bool
+	Askers  string
 	Host    string
 }
 

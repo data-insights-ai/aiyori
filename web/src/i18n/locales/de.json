@@ -2241,8 +2241,26 @@
     },
     "envelope": {
       "title": "Erwähnung ohne Mitgliedschaft",
-      "switch": "Dieser Agent darf gefragt werden, wo er nicht Mitglied ist",
-      "hint": "Aiyori sendet seinem Webhook dann zu jeder solchen Erwähnung einen Aufruf mit einem Zugriff, der liest, was die Unterhaltung erlaubt. Ausschalten beendet seine offenen Aufrufe.",
+      "legend": "Wer ihn fragen darf, wo er nicht Mitglied ist",
+      "hint": "Aiyori sendet seinem Webhook zu jeder solchen Erwähnung einen Aufruf mit einem Zugriff, der liest, was die Unterhaltung erlaubt. Niemand oder eine engere Wahl beendet seine offenen Aufrufe.",
+      "askers": {
+        "nobody": "Niemand",
+        "nobodyRule": "Niemand kann ihn in einer Unterhaltung fragen, in der er nicht Mitglied ist.",
+        "owner": "Nur ich",
+        "ownerRule": "Nur Sie können ihn fragen, in Unterhaltungen, in denen Sie Mitglied sind.",
+        "members": "Mitglieder meiner Unterhaltungen",
+        "membersRule": "Jedes Mitglied einer Unterhaltung, in der Sie Mitglied sind, kann ihn dort fragen.",
+        "everyone": "Alle",
+        "everyoneRule": "Jedes Mitglied einer Unterhaltung kann ihn dort fragen.",
+        "others": {
+          "nobody": "Niemand",
+          "nobodyRule": "Niemand kann ihn in einer Unterhaltung fragen, in der er nicht Mitglied ist.",
+          "owner": "Nur sein Eigentümer",
+          "ownerRule": "Nur sein Eigentümer kann ihn fragen, in Unterhaltungen, in denen dieser Mitglied ist.",
+          "members": "Mitglieder der Unterhaltungen seines Eigentümers",
+          "membersRule": "Jedes Mitglied einer Unterhaltung, in der sein Eigentümer Mitglied ist, kann ihn dort fragen."
+        }
+      },
       "needsWebhook": "Zugestimmt. Er wird gefragt, sobald er einen Webhook hat.",
       "log": "Aufrufe von {{name}}"
     },

@@ -79,6 +79,27 @@ func (e AgentAnswerPreviewDecision) Valid() bool {
 	}
 }
 
+// Defines values for AgentAskers.
+const (
+	AgentAskersEveryone AgentAskers = "everyone"
+	AgentAskersMembers  AgentAskers = "members"
+	AgentAskersOwner    AgentAskers = "owner"
+)
+
+// Valid indicates whether the value is a known member of the AgentAskers enum.
+func (e AgentAskers) Valid() bool {
+	switch e {
+	case AgentAskersEveryone:
+		return true
+	case AgentAskersMembers:
+		return true
+	case AgentAskersOwner:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentConfirmationState.
 const (
 	AgentConfirmationStateConfirmed AgentConfirmationState = "confirmed"
@@ -5580,6 +5601,9 @@ type AgentAnswerReview struct {
 	TextHash string `json:"textHash"`
 }
 
+// AgentAskers Who may ask an external agent where it is no member, chosen with its opt-in to the invocation envelope (optInToAgentEnvelope): a person's agent by its owner only (owner) or by any member of a conversation its owner is a member of (members); the organization's by any member (everyone). An agent nobody may ask there has no opt-in and is not askable.
+type AgentAskers string
+
 // AgentCapabilities defines model for AgentCapabilities.
 type AgentCapabilities struct {
 	// External What an external agent reads and may post; absent for a hosted agent.
@@ -5695,14 +5719,19 @@ type AgentDestinationKind string
 
 // AgentEnvelope defines model for AgentEnvelope.
 type AgentEnvelope struct {
-	AgentId   openapi_types.UUID `json:"agentId"`
-	OptedInAt time.Time          `json:"optedInAt"`
-	Version   int                `json:"version"`
+	AgentId openapi_types.UUID `json:"agentId"`
+
+	// Askers Who may ask an external agent where it is no member, chosen with its opt-in to the invocation envelope (optInToAgentEnvelope): a person's agent by its owner only (owner) or by any member of a conversation its owner is a member of (members); the organization's by any member (everyone). An agent nobody may ask there has no opt-in and is not askable.
+	Askers    AgentAskers `json:"askers"`
+	OptedInAt time.Time   `json:"optedInAt"`
+	Version   int         `json:"version"`
 }
 
 // AgentEnvelopeInput defines model for AgentEnvelopeInput.
 type AgentEnvelopeInput struct {
-	Version int `json:"version"`
+	// Askers Who may ask it where it is no member; owner for a person's agent and everyone for the organization's when absent.
+	Askers  *AgentAskers `json:"askers,omitempty"`
+	Version int          `json:"version"`
 }
 
 // AgentEventRuleKind What fires the rule: a matching message, a message with a file, a person who joins; or, without a model call, an open question of the channel's record still unanswered, or an action item past its due date, after afterMinutes. message fires on a new message of a person or a service account, never an assistant's, that matches each of words, pattern and senderId that is set (at least one is); file takes senderId too. question reminds only the person the question is asked to, actionItem only the item's owner.
@@ -8411,6 +8440,9 @@ type DirectoryEntry struct {
 
 	// Askable As User's askable; absent for every account but an external agent.
 	Askable *bool `json:"askable,omitempty"`
+
+	// Askers As User's askers; absent for every account but an askable external agent.
+	Askers *AgentAskers `json:"askers,omitempty"`
 
 	// AvatarVersion Absent without an avatar; name it in getAvatar's v.
 	AvatarVersion *string `json:"avatarVersion,omitempty"`
@@ -13737,10 +13769,13 @@ type TypingRequest struct {
 // User defines model for User.
 type User struct {
 	// Askable An external agent can be asked where it is no member: it has a webhook and its owner opted in to the invocation envelope (optInToAgentEnvelope). Keys and grants never change it. Absent for every account but an external agent.
-	Askable     *bool     `json:"askable,omitempty"`
-	CreatedAt   time.Time `json:"createdAt"`
-	Disabled    bool      `json:"disabled"`
-	DisplayName string    `json:"displayName"`
+	Askable *bool `json:"askable,omitempty"`
+
+	// Askers Who may ask an askable external agent where it is no member; absent for every other account.
+	Askers      *AgentAskers `json:"askers,omitempty"`
+	CreatedAt   time.Time    `json:"createdAt"`
+	Disabled    bool         `json:"disabled"`
+	DisplayName string       `json:"displayName"`
 
 	// Email Absent for every account but a person.
 	Email *openapi_types.Email `json:"email,omitempty"`

@@ -37,6 +37,11 @@ type Request struct {
 	// OwnerMember: the agent's owner is a member; asked only of a
 	// person's external agent.
 	OwnerMember bool
+	// Askers is who the owner of a person's external agent lets ask it
+	// (runtime.Askers): anything but members lets only its owner, so an
+	// unset choice asks no more; AskerOwner: the asker is that owner.
+	Askers     runtime.Askers
+	AskerOwner bool
 	// Workspace: the workspace's switch for mention without membership is
 	// on (off by default); SwitchedOff: the conversation turned it off.
 	Workspace, SwitchedOff bool
@@ -73,6 +78,7 @@ const (
 	ReasonGuest           Reason = "guestAsker"
 	ReasonAskerNotMember  Reason = "askerNotMember"
 	ReasonOwnerNotMember  Reason = "ownerNotMember"
+	ReasonAskerNotOwner   Reason = "askerNotOwner"
 	ReasonWorkspaceOff    Reason = "workspaceOff"
 	ReasonConversationOff Reason = "conversationOff"
 	ReasonAssistantsOff   Reason = "assistantsOff"
@@ -101,7 +107,8 @@ func refuse(r Reason) Decision { return Decision{Refused: r} }
 // member is reached as today. Without membership: an encrypted
 // conversation, an agent of runtime none and a guest asker are refused;
 // the asker must be a member. An external agent needs integrations on,
-// a person's its owner as a member, the workspace's switch on and the
+// a person's its owner as a member and, unless its owner lets members
+// ask it, the owner as the asker, the workspace's switch on and the
 // conversation's not off, and reads the message unless the channel's
 // policy or every member's yes says more. A hosted agent reads a direct
 // or group conversation as today; in a channel it needs the assistant
@@ -151,6 +158,8 @@ func external(r Request) Decision {
 		return refuse(ReasonModuleOff)
 	case r.PersonsAgent && !r.OwnerMember:
 		return refuse(ReasonOwnerNotMember)
+	case r.PersonsAgent && r.Askers != runtime.AskersMembers && !r.AskerOwner:
+		return refuse(ReasonAskerNotOwner)
 	}
 	if d := switches(r); !d.Admitted() {
 		return d

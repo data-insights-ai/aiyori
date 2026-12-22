@@ -29,6 +29,7 @@ const (
 	OwnerLeft        Reason = "ownerLeft"
 	IntegrationsOff  Reason = "integrationsOff"
 	RuntimeNone      Reason = "runtimeNone"
+	AskersNarrowed   Reason = "askersNarrowed"
 )
 
 // Scope is which open handles an event ends: those of invocations that
@@ -72,6 +73,7 @@ var needs = map[Reason]need{
 	AccessRevoked:    {agent: true},
 	OwnerChanged:     {agent: true},
 	RuntimeNone:      {agent: true},
+	AskersNarrowed:   {agent: true},
 	OwnerLeft:        {agent: true, channel: true},
 	WorkspaceOff:     {every: true},
 	IntegrationsOff:  {every: true},
