@@ -9,7 +9,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 
-import { api } from '../../api/client';
+import { api, everyPage } from '../../api/client';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 import { channelKey, channelQuery, markedHere, mineKey, plainOrRefuse } from './encryptedHere';
@@ -75,17 +75,20 @@ export function savedKeys(channelId?: string, messageId?: string): QueryKey[] {
   return keys;
 }
 
-/** The caller's conversations; with readableBy only those that account reads too. */
+/** Every conversation of the caller; with readableBy only those that account reads too. */
 export function useMyChannels(readableBy?: string) {
   return useQuery({
     queryKey: readableBy ? [...chatKeys.mine, readableBy] : chatKeys.mine,
     queryFn: async ({ client }: { client: QueryClient }) => {
       const marked = markedHere(client);
-      const { data, error, response } = await api.GET('/channels', {
-        params: { query: { limit: 200, ...(readableBy ? { readableBy } : {}) } },
+      const all = await everyPage(async (cursor) => {
+        const { data, error, response } = await api.GET('/channels', {
+          params: { query: { limit: 200, ...(readableBy ? { readableBy } : {}), ...cursor } },
+        });
+        if (error) fail(error, response);
+        return data;
       });
-      if (error) fail(error, response);
-      return markedAsHere(data.items, await marked);
+      return markedAsHere(all, await marked);
     },
   });
 }
