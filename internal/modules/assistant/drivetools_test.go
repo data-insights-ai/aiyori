@@ -370,3 +370,28 @@ func TestANULByteInARoundKeepsTheAnswerWaiting(t *testing.T) {
 		t.Errorf("the model read %q", r.Content)
 	}
 }
+
+// A call too large to wait for the person is refused, and the model told
+// how to go on: the answer it was paid for does not fail.
+func TestACallTooLargeToAskAboutIsRefused(t *testing.T) {
+	a := newAnswers(t)
+	drive := &driveTools{person: a.adaID, writes: true}
+	a.modules = drive
+	j := a.ask(mention(a.helper.ID)+" create the minutes", uuid.UUID{})
+	a.writer = &assistanttest.Writer{
+		Pieces: []string{"It is too long for one file."}, Usage: runs.Usage{Model: "claude-sonnet-5-5"},
+		Rounds: []assistanttest.Round{
+			loading("drive_create_file"),
+			{Calls: []runs.ToolCall{dispatching("w", "drive_create_file", map[string]any{"name": "Minutes", "text": strings.Repeat("line\n", 6000)})}},
+		},
+	}
+	a.answer(j)
+	got := a.reply(j)
+	calls := a.writer.Calls()
+	if got.Answer.State != chat.AnswerDone || len(calls) != 3 || len(drive.called) != 0 {
+		t.Fatalf("answer %+v after %d model calls, %d tool calls", got.Answer, len(calls), len(drive.called))
+	}
+	if r := calls[2].Turns[1].Results[0]; !r.IsError || !strings.Contains(r.Content, "too large") {
+		t.Errorf("the model read %+v", r)
+	}
+}

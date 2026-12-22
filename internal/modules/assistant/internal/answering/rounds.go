@@ -236,19 +236,6 @@ func (r *looping) flush(ctx context.Context) error {
 	return err
 }
 
-// The results the model reads when a call did not run.
-const (
-	resultDenied     = "A rule of this workspace does not allow this call. Do not try it again; tell the person if it matters."
-	resultRefused    = "The person refused this call; it did not run."
-	resultUnknown    = "There is no such tool."
-	resultUnloaded   = "This tool is not loaded. Load it with load_tools first; you can call it with call_tool from your next step on."
-	resultUnfound    = "This tool is not loaded. Find it with find_tools first; you can call it by its name from your next step on."
-	resultRepeated   = "Calls of one step must have different ids; none of this step's calls ran."
-	resultTooMany    = "This answer has made as many tool calls as it may; answer with what you have."
-	resultLoadersOut = "This answer has searched and loaded tools as often as it may; go on with the tools you have."
-	resultNoAnswer   = "The call needs the person's confirmation, which cannot be asked for here."
-)
-
 // usedCall is how one call went: the call that ran (the tool a call_tool
 // call names), the result the model reads, the request phase's verdict
 // and the targets it matched; wait says a hook asks the person to
@@ -302,6 +289,8 @@ func (r *looping) run(ctx context.Context, c *runs.ToolCall, confirmed bool) use
 		// Nobody waits on the run: a write runs only as a trust rule
 		// marked "also unattended" lifted it, never because no rule asks.
 		return refuse(resultNoAnswer, "denied", verdict)
+	case verdict.Outcome == runs.OutcomeConfirm && !storable(*c, verdict.Ask):
+		return refuse(resultTooLarge, "failed", verdict)
 	case verdict.Outcome == runs.OutcomeConfirm:
 		return usedCall{verdict: verdict, targets: hc.Targets, wait: true, asksRead: p.AsksRead, hc: hc, trace: tr}
 	}
@@ -311,6 +300,9 @@ func (r *looping) run(ctx context.Context, c *runs.ToolCall, confirmed bool) use
 	r.show(ctx, trust.Receipt(c.Name, verdict.Trust, hc))
 	out, err := t.Run(ctx, p)
 	if queued := (*tools.ScriptQueued)(nil); errors.As(err, &queued) {
+		if !storable(*c, verdict.Ask) {
+			return refuse(resultTooLarge, "failed", verdict)
+		}
 		return usedCall{verdict: verdict, targets: hc.Targets, wait: true, queued: &queued.Run, hc: hc, trace: tr}
 	}
 	if err != nil {

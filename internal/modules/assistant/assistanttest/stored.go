@@ -5,6 +5,7 @@ package assistanttest
 import (
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
@@ -14,7 +15,7 @@ import (
 var errNUL = errors.New("assistanttest: a NUL byte no column takes")
 
 // takes refuses the confirmation the database would: a NUL or bytes that
-// are no UTF-8 in its call or its rounds.
+// are no UTF-8, or more than its columns hold.
 func takes(c runs.Confirmation) error {
 	raw, err := json.Marshal([]any{c.Call, c.Turns, c.Ask})
 	if err != nil {
@@ -23,6 +24,12 @@ func takes(c runs.Confirmation) error {
 	// An escaped backslash before u0000 is text about a NUL, not one.
 	if strings.Contains(strings.ReplaceAll(string(raw), `\\`, ""), `\u0000`) {
 		return errNUL
+	}
+	if n := max(runs.StoredBytes(c.Call), runs.StoredBytes(c.Ask)); n > runs.MaxStoredCall {
+		return fmt.Errorf("assistanttest: a call of %d bytes", n)
+	}
+	if n := runs.StoredBytes(c.Turns); n > runs.MaxStoredTurns {
+		return fmt.Errorf("assistanttest: rounds of %d bytes", n)
 	}
 	return nil
 }

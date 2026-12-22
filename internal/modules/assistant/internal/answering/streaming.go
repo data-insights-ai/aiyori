@@ -84,31 +84,6 @@ func (a *Answerer) stream(
 	return Done(withSources(r.Text.String(), readIn(r.Call.Turns)), r.Usage)
 }
 
-// keptResults is how many characters of earlier results a confirmation
-// keeps; past them a result says it was left out, so the stored rounds
-// stay small while the model still knows what ran.
-const keptResults = 200_000
-
-// leftOut is what the model reads of a result a confirmation did not keep.
-const leftOut = "(This result was not kept while the answer waited; call the tool again if you need it.)"
-
-// kept are turns as a confirmation stores them.
-func kept(turns []runs.Turn) []runs.Turn {
-	out := make([]runs.Turn, len(turns))
-	budget := keptResults
-	for i := len(turns) - 1; i >= 0; i-- {
-		out[i] = turns[i]
-		out[i].Results = slices.Clone(turns[i].Results)
-		for k, res := range out[i].Results {
-			budget -= len(res.Content)
-			if budget < 0 {
-				out[i].Results[k].Content = leftOut
-			}
-		}
-	}
-	return out
-}
-
 // hold ends this part of the run on a call that waits: for its
 // sandbox, or for the person to confirm it.
 func (a *Answerer) hold(ctx context.Context, r *looping, j chat.AnswerJob, p *pending) RunOutcome {
