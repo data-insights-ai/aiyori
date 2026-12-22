@@ -31,10 +31,10 @@ export function useMyThreads(unread = false) {
   });
 }
 
-/** How many followed threads have new replies, from the first page of
+/** How many followed threads have new replies, from the loaded pages of
  * those (listMyThreads?unread=true). */
 export function useUnreadThreads(): number {
-  return useMyThreads(true).data?.pages[0]?.items.length ?? 0;
+  return useMyThreads(true).data?.pages.flatMap((p) => p.items).length ?? 0;
 }
 
 /** Marks every followed thread read up to its newest reply
