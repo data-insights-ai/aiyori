@@ -51,9 +51,12 @@ export function useActivityItems(me: string) {
   const [cleared, setCleared] = useState(false);
   return {
     items: inbox.data ? itemsOf(inbox.data) : [],
-    pending: !inbox.data,
+    pending: inbox.isPending,
+    loaded: inbox.isSuccess,
     marking: done.isPending,
-    error: done.error,
+    // An inbox that could not be read says so, with Try again, instead of
+    // loading for ever.
+    error: done.error ?? inbox.error,
     cleared,
     /** "Mark all done": the items shown. */
     markAll: (items: Item[]) => {
@@ -101,7 +104,7 @@ export function ActivityList({
       label={t('inbox.listLabel')}
       pending={activity.pending}
       error={<ErrorText error={activity.error} />}
-      empty={!activity.pending && items.length === 0 && <CaughtUp focus={activity.cleared} />}
+      empty={activity.loaded && items.length === 0 && <CaughtUp focus={activity.cleared} />}
     >
       {items.map((item) => (
         <ActivityRow
