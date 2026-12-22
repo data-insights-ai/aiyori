@@ -84,3 +84,23 @@ func TestWhatHasNoPreview(t *testing.T) {
 		t.Errorf("http: %v, want refused for good", err)
 	}
 }
+
+// A page that is not in UTF-8 keeps its letters, whether its header, its
+// meta tag or nothing names the encoding; a page in UTF-8 that names none
+// is read as such.
+func TestAPagesEncodingIsTheOneItNames(t *testing.T) {
+	const latin, title = "Gr\xfc\xdfe aus K\xf6ln", "Grüße aus Köln"
+	for name, tc := range map[string]struct{ contentType, body, want string }{
+		"header":    {"text/html; charset=ISO-8859-1", "<head><title>" + latin + "</title></head>", title},
+		"meta":      {"text/html", `<head><meta charset="windows-1252"><title>` + latin + "</title></head>", title},
+		"unnamed":   {"text/html", "<head><title>" + latin + "</title></head>", title},
+		"shift jis": {"text/html; charset=Shift_JIS", "<head><title>\x93\xfa\x96\x7b &amp; more</title></head>", "日本 & more"},
+		"utf-8":     {"text/html", "<head><!--" + strings.Repeat("x", 2000) + "--><title>" + title + "</title></head>", title},
+	} {
+		srv, f := pageServer(t, tc.contentType, tc.body, http.StatusOK)
+		p, _, err := f.Fetch(t.Context(), srv.URL)
+		if err != nil || p.Title != tc.want {
+			t.Errorf("%s: %q %v", name, p.Title, err)
+		}
+	}
+}

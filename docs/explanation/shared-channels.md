@@ -35,7 +35,8 @@ webhook (ADR 0013).
   carry a token are skipped: a query parameter whose name contains
   token, sig, code, key, secret or auth (and a few more), or a path
   segment, query value or dot-separated part of one that is a long run
-  of letters and digits once encoding characters are left out. A link
+  of letters and digits once encoding characters are left out. Words
+  between hyphens, as in an article's address, are no such run. A link
   in backticks is never fetched.
 - Only the title, description and site name are kept, as plain text. No
   image is fetched: it would be a second fetch of a URL the page chose,

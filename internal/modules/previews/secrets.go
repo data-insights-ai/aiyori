@@ -44,8 +44,11 @@ func secretLink(u *url.URL) bool {
 
 // holdsToken reports whether s, or one of its dot-separated parts (a
 // JWT's), is token-like once the padding and separators of base64,
-// percent and similar encodings are left out.
+// percent and similar encodings are left out. An article's slug is none.
 func holdsToken(s string) bool {
+	if slug(s) {
+		return false
+	}
 	if tokenLike(withoutSeparators(s)) {
 		return true
 	}
@@ -55,6 +58,53 @@ func holdsToken(s string) bool {
 		}
 	}
 	return false
+}
+
+// Of a slug: the longest number that is a year or a version, the longest
+// one at all (an article's id), the longest mix of letters and digits
+// (v2, mp3, 26th), and the words from which a title may carry an id.
+const (
+	maxVersion   = 4
+	maxArticleID = 10
+	maxMix       = 4
+	minTitle     = 4
+)
+
+// slug reports whether s reads as words between separators, as an
+// article's title in its address does (10-things-to-know-in-2026.html): at
+// least two words, more of them than anything else, and numbers and mixes
+// no longer than those of a title. Parts that all have one length are the
+// groups of a code, and a part of mixed case is a piece of base64.
+func slug(s string) bool {
+	parts := strings.FieldsFunc(s, func(r rune) bool { return r == '-' || r == '_' || r == '.' })
+	words, number := 0, 0
+	for _, p := range parts {
+		switch digits := digitsIn(p); {
+		case digits == 0 && word(p):
+			words++
+		case digits == len(p) && digits <= maxArticleID:
+			number = max(number, digits)
+		case digits == 0 || digits == len(p) || len(p) > maxMix:
+			return false
+		}
+	}
+	mixedLengths := slices.ContainsFunc(parts, func(p string) bool { return len(p) != len(parts[0]) })
+	return mixedLengths && words >= 2 && 2*words >= len(parts) && (number <= maxVersion || words >= minTitle)
+}
+
+// digitsIn is how many digits s has.
+func digitsIn(s string) int {
+	return len(s) - len(strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return -1
+		}
+		return r
+	}, s))
+}
+
+// word reports whether s is lower case after its first letter.
+func word(s string) bool {
+	return strings.IndexFunc(s[1:], func(r rune) bool { return r < 'a' || r > 'z' }) < 0
 }
 
 // withoutSeparators leaves out '=', '+', '.', '~', ':' and '%'.
