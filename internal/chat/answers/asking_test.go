@@ -268,3 +268,20 @@ func TestNoAskOnASystemLineOrInAReadOnlyConversation(t *testing.T) {
 		t.Errorf("asking in a direct conversation with a deactivated person: %v", err)
 	}
 }
+
+// A removal that commits after the ask's checks, and before it writes,
+// refuses it: who was taken out of the channel starts no run there.
+func TestAMemberRemovedMeanwhileAsksNoAssistant(t *testing.T) {
+	a := assistants.NewAnswers(t)
+	m := a.Post(t, a.Ada, a.General, "What does "+chattest.Mention(a.Other)+" think?", uuid.UUID{})
+	if _, err := a.Channels.AddMember(a.Ada, a.General, a.Other); err != nil {
+		t.Fatal(err)
+	}
+	a.Store.RemoveOnWrite(t, a.General, a.AdaID)
+	if _, err := a.Writing.Ask(a.Ada, m.ID, a.Other); !errors.Is(err, chat.ErrForbidden) {
+		t.Errorf("ada, removed, asks: %v, want ErrForbidden", err)
+	}
+	if jobs := a.Store.Jobs(); len(jobs) != 0 {
+		t.Errorf("jobs %+v, want none", jobs)
+	}
+}

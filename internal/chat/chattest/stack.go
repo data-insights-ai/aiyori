@@ -254,16 +254,21 @@ func (s *Store) OnLock(fn func(tx chat.Store, channelID uuid.UUID)) {
 	s.data.onLock = fn
 }
 
+// RemoveOnWrite is Store.RemoveOnWrite.
+func (s *Stack) RemoveOnWrite(channelID, userID uuid.UUID) {
+	s.Store.RemoveOnWrite(s.T, channelID, userID)
+}
+
 // RemoveOnWrite removes userID from the channel as the next write there
 // holds it (Store.OnLock): a removal that commits after the write's
 // checks outside its transaction, which the write must still see.
-func (s *Stack) RemoveOnWrite(channelID, userID uuid.UUID) {
-	s.Store.OnLock(func(tx chat.Store, id uuid.UUID) {
+func (s *Store) RemoveOnWrite(t testing.TB, channelID, userID uuid.UUID) {
+	s.OnLock(func(tx chat.Store, id uuid.UUID) {
 		if id != channelID {
 			return
 		}
-		if err := tx.(*Store).DeleteMember(s.T.Context(), channelID, userID); err != nil && !errors.Is(err, chat.ErrNotFound) {
-			s.T.Error(err)
+		if err := tx.(*Store).DeleteMember(t.Context(), channelID, userID); err != nil && !errors.Is(err, chat.ErrNotFound) {
+			t.Error(err)
 		}
 	})
 }
