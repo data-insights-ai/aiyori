@@ -216,6 +216,61 @@ func runNotesStep(t *testing.T, script, version, notes, signature string) {
 	}
 }
 
+// A version is released once, but an attempt that failed between its image
+// tags and its GitHub release can be run again: the tags are then on this
+// run's own images. Another run's image, a release and an answer that is
+// no answer stop it. The step runs here with a gh and a docker that answer
+// as GitHub and the registry do.
+func TestReleaseGoesOnAfterAFailedAttempt(t *testing.T) {
+	var script string
+	for _, step := range loadRelease(t).Jobs["publish"].Steps {
+		if step.Name == "The version is not released yet" {
+			script = step.Run
+		}
+	}
+	if script == "" {
+		t.Fatal("publish has no step The version is not released yet")
+	}
+	const noRelease, noTag = "echo 'release not found' >&2; exit 1", "echo 'ERROR: ghcr.io/o/image:v1.0.0: not found' >&2; exit 1"
+	const own = `case "$4" in *aiyori-web:*) echo sha256:web ;; *aiyori-postgres:*) echo sha256:postgres ;; *) echo sha256:api ;; esac`
+	for name, c := range map[string]struct {
+		release, tag string
+		ok           bool
+	}{
+		"first attempt":          {noRelease, noTag, true},
+		"images tagged by it":    {noRelease, own, true},
+		"another run's images":   {noRelease, "echo sha256:other", false},
+		"released":               {"echo v1.0.0", own, false},
+		"GitHub does not answer": {"echo 'HTTP 502' >&2; exit 1", noTag, false},
+		"no registry answer":     {noRelease, "echo timeout >&2; exit 1", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			bin := t.TempDir()
+			for tool, answer := range map[string]string{"gh": c.release, "docker": c.tag} {
+				if err := os.WriteFile(filepath.Join(bin, tool), []byte("#!/bin/sh\n"+answer+"\n"), 0o700); err != nil { // #nosec G306 -- a test's stand-in, run by the test
+					t.Fatal(err)
+				}
+			}
+			cmd := exec.CommandContext(t.Context(), "bash", "-e", "-c", script)
+			cmd.Env = append(os.Environ(), "VERSION=v1.0.0", "GITHUB_REPOSITORY=o/aiyori",
+				"API=ghcr.io/o/aiyori@sha256:api", "WEB=ghcr.io/o/aiyori-web@sha256:web", "POSTGRES=ghcr.io/o/aiyori-postgres@sha256:postgres",
+				"REGISTRY=ghcr.io/o", "PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+			out, err := cmd.CombinedOutput()
+			if (err == nil) != c.ok {
+				t.Errorf("%v, want ok %v\n%s", err, c.ok, out)
+			}
+		})
+	}
+}
+
+// CI compares every generated file, by the Makefile's one list of them.
+func TestCIChecksWhatMakeGenerates(t *testing.T) {
+	commands := runs(loadWorkflow(t, ".github/workflows/ci.yml").Jobs["go-test"])
+	if !strings.Contains(commands, "make check-generated-go") || strings.Contains(commands, "git diff") {
+		t.Errorf("the Go job does not check generated code by the Makefile's list:\n%s", commands)
+	}
+}
+
 // githubFilter is a tag filter of a workflow as GitHub matches it
 // against the whole tag: * any characters but /, ** any characters, + and
 // ? one or more and at most one of the character before, [...] a class,

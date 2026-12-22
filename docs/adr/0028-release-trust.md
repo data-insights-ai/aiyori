@@ -25,8 +25,11 @@ trusted by the same checks with its own tag in the pins. Before reading anything
 
 The workflow builds only a commit on which CI passed (for a hotfix, CI
 runs on its branch before the tag), and publishes a version once: an
-existing release or version tag in the registry stops it, so a re-run
-never signs other images under the same tag. Hosts deploy by digest
+existing release, or a version tag in the registry on another run's
+image, stops it, so no run signs other images under the same tag. An
+attempt that failed between the image tags and the GitHub release goes
+on with "Re-run failed jobs", which keeps the run's images, within the
+day its build files are kept. Hosts deploy by digest
 (`images.env`), never by the version tag; GitHub's immutable releases
 keep a published release's assets. The workflow also attests build
 provenance.
