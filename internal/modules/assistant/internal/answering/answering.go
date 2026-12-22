@@ -181,9 +181,8 @@ func NewAnswerer(p AnswererPorts, limits runs.Limits) *Answerer {
 	return a
 }
 
-// Timeout is the longest a job of the Answerer runs: its model call and
-// the writes around it.
-func (a *Answerer) Timeout() time.Duration { return a.limits.RunTimeout + time.Minute }
+// Timeout is the longest a job of the Answerer runs (runs.Limits.AnswerTime).
+func (a *Answerer) Timeout() time.Duration { return a.limits.AnswerTime() }
 
 // Answer writes the answer of job j. An answer that is closed already is
 // left as it is, so a job that runs again answers once. ErrBusy says the
@@ -226,6 +225,9 @@ func (a *Answerer) Answer(ctx context.Context, j chat.AnswerJob) error {
 	if errors.Is(ctx.Err(), context.Canceled) {
 		return a.interrupted(context.WithoutCancel(ctx), run, out)
 	}
+	// What it used is recorded and the answer closed although the job's
+	// time ran out.
+	ctx = context.WithoutCancel(ctx)
 	if err := a.finish(ctx, run, out); err != nil || trigger != runs.TriggerObserveReply {
 		return err
 	}

@@ -378,12 +378,17 @@ type Limits struct {
 	StaleAnswerAfter time.Duration
 }
 
+// AnswerTime is the longest an answer's job takes: the summaries it may
+// write first, its own rounds, each within RunTimeout, and the writes
+// around them.
+func (l Limits) AnswerTime() time.Duration { return 2*l.RunTimeout + time.Minute }
+
 // DefaultLimits are the limits unless configured otherwise.
 var DefaultLimits = Limits{
 	MaxOutputTokens: 1024, ContextTokens: 64000, ContextMessages: 1000,
 	RunTimeout: 2 * time.Minute, PerPerson: 2, PerPersonPerHour: 30, EvaluationsPerHour: 3, SearchesPerHour: 120,
 	ObserveDecisionsPerHour: 1000, ObserveAnswersPerHour: 60, EventRuleRunsPerHour: 30, FlushEvery: 700 * time.Millisecond,
-	MaxToolCalls: 8, ConfirmFor: 24 * time.Hour, StaleAnswerAfter: 12 * time.Minute,
+	MaxToolCalls: 8, ConfirmFor: 24 * time.Hour, StaleAnswerAfter: 18 * time.Minute,
 }
 
 // OrEstimate is u, or est when the provider reported neither tokens nor a
