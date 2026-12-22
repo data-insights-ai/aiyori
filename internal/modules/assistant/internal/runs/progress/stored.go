@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package runs
+package progress
 
 import (
 	"encoding/json/jsontext"

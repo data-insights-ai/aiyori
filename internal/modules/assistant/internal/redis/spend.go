@@ -77,5 +77,5 @@ func (s *Spend) Add(ctx context.Context, account string, cost billing.Micros) er
 }
 
 // RunsPrefix leads the keys of the model calls running per person or
-// channel (runs.SharedSlots): one sorted set of leases each.
+// channel (admission.SharedSlots): one sorted set of leases each.
 const RunsPrefix = "assistant:runs:"

@@ -15,7 +15,7 @@ import (
 	"github.com/riverqueue/river"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/queue"
-	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 )
 
 // EvaluationQueue enqueues evaluations on the shared River client.
@@ -77,7 +77,7 @@ func NewEvaluationWorker(evaluations Evaluations) *EvaluationWorker {
 // Work implements river.Worker.
 func (w *EvaluationWorker) Work(ctx context.Context, job *river.Job[evaluationArgs]) error {
 	err := w.evaluations.Evaluate(ctx, job.Args.EvaluationID)
-	if runs.Interrupted(ctx, err) {
+	if admission.Interrupted(ctx, err) {
 		// A stop of the work role, not an attempt that failed: the next
 		// client answers what is missing.
 		return river.JobSnooze(0)

@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/commands"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/feedback"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 )
 
@@ -24,7 +25,7 @@ type Runs interface {
 	commands.CommandRuns
 	sandbox.RunHistory
 	feedback.OpenRuns
-	runs.Progresses
+	progress.Store
 	module.RunCosts
 	Run(ctx context.Context, id uuid.UUID) (runs.Run, error)
 }
@@ -330,7 +331,7 @@ func keptProgress(t *testing.T, s Stores) {
 		Results: []runs.ToolResult{{CallID: "1", Content: "done"}}, JudgeStreak: 2,
 	}
 	began := runs.Turn{Calls: []runs.ToolCall{{ID: "2", Name: "react"}}}
-	p := runs.Progress{
+	p := progress.Kept{
 		RunID: r.ID, RequestedBy: ada, Turns: []runs.Turn{first}, Text: "Let me see.",
 		Usage: runs.Usage{Model: "m", CostUSD: 0.5, Tools: []string{"react"}}, At: at(2),
 	}

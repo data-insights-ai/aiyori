@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package runs
+// Package progress is how far a run got that is not over, kept so that the
+// job that goes on with it repeats nothing, and the bounds of what is
+// stored of a run.
+package progress
 
 import (
 	"context"
 	"time"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
-// Progress is how far a run got that is not over. The job that goes on
+// Kept is how far a run got that is not over. The job that goes on
 // with it after a deploy or a crash starts from here, so no tool that
 // acted runs twice.
-type Progress struct {
+type Kept struct {
 	RunID       uuid.UUID
 	RequestedBy uuid.UUID
 	// Confirmation is the decision the run last went on after; zero when
@@ -20,23 +25,23 @@ type Progress struct {
 	// Turns are the rounds whose tools ran. The last call of the last round
 	// has no result when Began, as it was let run and nobody knows whether
 	// it did, and while it waits to run as Confirmation decided.
-	Turns []Turn
+	Turns []runs.Turn
 	Began bool
 	// Text is the answer so far.
 	Text string
 	// Usage is what the run used and its row does not hold yet.
-	Usage Usage
+	Usage runs.Usage
 	At    time.Time
 }
 
 // Undecided reports whether the last call still waits to run as the
 // decision id says: the job that took it was cut off before the call.
-func (p Progress) Undecided(id uuid.UUID) bool {
+func (p Kept) Undecided(id uuid.UUID) bool {
 	return p.Confirmation == id && !p.Began && p.Unanswered()
 }
 
 // Unanswered reports whether the last call has no result.
-func (p Progress) Unanswered() bool {
+func (p Kept) Unanswered() bool {
 	if len(p.Turns) == 0 {
 		return false
 	}
@@ -44,14 +49,14 @@ func (p Progress) Unanswered() bool {
 	return len(last.Results) < len(last.Calls)
 }
 
-// Progresses keep the progress of the runs that are not over;
+// Store keeps the progress of the runs that are not over;
 // internal/modules/assistant/internal/postgres implements it. FinishRun
-// takes over the usage kept with a run (Runs).
-type Progresses interface {
+// takes over the usage kept with a run (runs.Runs).
+type Store interface {
 	// KeepProgress keeps p in place of what was kept of its run.
-	KeepProgress(ctx context.Context, p Progress) error
+	KeepProgress(ctx context.Context, p Kept) error
 	// Progress is what is kept of a run; assistant.ErrNotFound for nothing.
-	Progress(ctx context.Context, runID uuid.UUID) (Progress, error)
+	Progress(ctx context.Context, runID uuid.UUID) (Kept, error)
 	// DropProgress forgets what is kept of a run, if anything.
 	DropProgress(ctx context.Context, runID uuid.UUID) error
 	// PruneProgress forgets what was kept before a time.

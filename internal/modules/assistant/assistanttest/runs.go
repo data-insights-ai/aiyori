@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 )
 
 // Runs is an in-memory assistant.Runs.
@@ -22,7 +23,7 @@ type Runs struct {
 	mu   sync.Mutex
 	runs map[uuid.UUID]runs.Run
 	// progress is what is kept of the runs that are not over (progress.go).
-	progress map[uuid.UUID]runs.Progress
+	progress map[uuid.UUID]progress.Kept
 	// ProgressErr, when set, fails KeepProgress.
 	ProgressErr error
 	// Starts counts StartRun calls.

@@ -34,6 +34,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/answering"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 	searchtools "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools/searching"
@@ -67,8 +68,8 @@ type rig struct {
 	longJobs  runs.LongJobQueue   // nil follows no long job
 	summaries *assistanttest.Summaries
 	limits    runs.Limits
-	slots     *runs.Slots            // shared by the answerer and the commands when set
-	stops     *runs.Stops            // nil stops a run only at its next write
+	slots     *admission.Slots       // shared by the answerer and the commands when set
+	stops     *admission.Stops       // nil stops a run only at its next write
 	stored    *assistanttest.Answers // the commands' answers, on the clock now
 	live      *assistanttest.Live
 	queue     *assistanttest.Queue

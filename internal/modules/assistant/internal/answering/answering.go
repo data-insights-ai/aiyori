@@ -15,6 +15,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/reading"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/summaries"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
@@ -125,7 +127,7 @@ type SpendPorts struct {
 	Spent func(ctx context.Context, reply uuid.UUID, cost float64) error
 	// Slots bound the calls at once, shared with the other kind of run;
 	// nil gives this one its own, unbounded (tests).
-	Slots *runs.Slots
+	Slots *admission.Slots
 }
 
 // WaitPorts keep what an answer waits for and what stops it.
@@ -135,14 +137,14 @@ type WaitPorts struct {
 	Confirmations runs.Confirmations
 	// Progress keeps how far each run got until it is over; nil has a job
 	// that runs again start anew (tests).
-	Progress runs.Progresses
+	Progress progress.Store
 	// SandboxRuns queue skills' scripts and browsers within Sandbox; nil
 	// offers neither.
 	SandboxRuns sandbox.SandboxRuns
 	Sandbox     sandbox.SandboxLimits
 	// Stops let a stopped answer end its model call at once; nil leaves it
 	// to stop at its next write.
-	Stops *runs.Stops
+	Stops *admission.Stops
 	// Held keeps the text of an answer the api held for its person
 	// (heldText); nil fails such an answer.
 	Held HeldAnswers
@@ -162,7 +164,7 @@ func NewAnswerer(p AnswererPorts, limits runs.Limits) *Answerer {
 	if p.Turn.Summaries == nil {
 		p.Turn.Summaries = summaries.NoSummaries{}
 	}
-	p.Spend.Slots = runs.SlotsOr(p.Spend.Slots, limits)
+	p.Spend.Slots = admission.SlotsOr(p.Spend.Slots, limits)
 	a := &Answerer{turn: p.Turn, spend: p.Spend, waits: p.Waits, limits: limits, now: p.Now, log: assistant.LogOr(p.Log)}
 	t, w := p.Turn, p.Waits
 	a.reader = &reading.Reader{

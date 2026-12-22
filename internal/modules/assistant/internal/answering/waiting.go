@@ -13,6 +13,7 @@ import (
 	chatanswers "github.com/data-insights-ai/aiyori/internal/chat/answers"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 )
@@ -22,7 +23,7 @@ import (
 // rounds an attempt that was cut off kept.
 type resumption struct {
 	confirmation *runs.Confirmation
-	progress     runs.Progress
+	progress     progress.Kept
 }
 
 // resumable says what a job does with an answer that is open: run it
@@ -113,7 +114,7 @@ func (a *Answerer) take(ctx context.Context, c runs.Confirmation, by runs.Resume
 	if len(c.Turns) == 0 {
 		c.Turns = []runs.Turn{{Calls: []runs.ToolCall{c.Call}}}
 	}
-	p := runs.Progress{
+	p := progress.Kept{
 		RunID: reply.ID, RequestedBy: c.Job.RequestedBy, Confirmation: c.ID, Turns: c.Turns, Text: strings.TrimSpace(reply.Markdown), At: a.now(),
 	}
 	if a.waits.Progress != nil {

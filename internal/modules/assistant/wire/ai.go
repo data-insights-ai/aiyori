@@ -28,6 +28,7 @@ import (
 	assistantpostgres "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres"
 	assistantredis "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/redis"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/skills"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/skills/proposals"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
@@ -59,10 +60,10 @@ type aiConfig struct {
 	// slots bound the model calls at once, maxRuns in this process and the
 	// limit per person across the work replicas, for answers and commands
 	// together; the work role builds them on its Redis (runSlots).
-	slots *runs.Slots
+	slots *admission.Slots
 	// stops end the work role's runs of an answer someone stopped: its
 	// model call and its sandbox runs.
-	stops *runs.Stops
+	stops *admission.Stops
 	// runs records the work role's runs; every finished run tells the
 	// admins and who asked of its usage (workRuns).
 	runs *assistantpostgres.Store
@@ -109,7 +110,7 @@ func loadAIConfig(env *module.Env, key bool) aiConfig {
 	c.answerTTL = env.Duration("AI_COMMAND_ANSWER_TTL", defaultAnswerTTL)
 	c.searchWait = env.Duration("AI_SEARCH_WAIT", embeddings.DefaultSearchWait)
 	c.embedBatch = env.PositiveInt("AI_EMBED_BATCH", embeddings.DefaultEmbedBatch)
-	c.stops = runs.NewStops()
+	c.stops = admission.NewStops()
 	c.limits.StaleAnswerAfter = env.Duration("AI_STALE_ANSWER_AFTER", answerjobs.StaleAfter(c.limits.AnswerTime()))
 	if config.Get("AI_FAKE_DELAY", "") != "" {
 		c.fakeDelay = env.Duration("AI_FAKE_DELAY", 0)
@@ -263,13 +264,13 @@ func demoOf(core module.Core) demoMode {
 // runSlots are the model calls' slots: AI_MAX_RUNS in this process and
 // AI_MAX_RUNS_PER_PERSON per person or observed channel across every work
 // replica, as leases in the work role's Redis.
-func runSlots(redis goredis.UniversalClient, c aiConfig, logger *slog.Logger) *runs.Slots {
-	var shared runs.SharedSlots
+func runSlots(redis goredis.UniversalClient, c aiConfig, logger *slog.Logger) *admission.Slots {
+	var shared admission.SharedSlots
 	if redis != nil {
 		shared = redislock.NewSlots(redis, max(c.limits.PerPerson, 1),
 			redislock.WithSlotsPrefix(assistantredis.RunsPrefix), redislock.WithSlotsLogger(logger))
 	}
-	return runs.NewSlots(c.maxRuns, c.limits.PerPerson, shared)
+	return admission.NewSlots(c.maxRuns, c.limits.PerPerson, shared)
 }
 
 // runProposals keeps what the work role's runs propose of skills: stored

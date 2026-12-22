@@ -10,11 +10,12 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 )
 
-// KeepProgress implements runs.Progresses; it keeps what the database
+// KeepProgress implements progress.Store; it keeps what the database
 // would read back and refuses what it would.
-func (r *Runs) KeepProgress(_ context.Context, p runs.Progress) error {
+func (r *Runs) KeepProgress(_ context.Context, p progress.Kept) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if err := r.ProgressErr; err != nil {
@@ -32,24 +33,24 @@ func (r *Runs) KeepProgress(_ context.Context, p runs.Progress) error {
 		return err
 	}
 	if r.progress == nil {
-		r.progress = map[uuid.UUID]runs.Progress{}
+		r.progress = map[uuid.UUID]progress.Kept{}
 	}
 	r.progress[p.RunID] = p
 	return nil
 }
 
-// Progress implements runs.Progresses.
-func (r *Runs) Progress(_ context.Context, runID uuid.UUID) (runs.Progress, error) {
+// Progress implements progress.Store.
+func (r *Runs) Progress(_ context.Context, runID uuid.UUID) (progress.Kept, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	p, ok := r.progress[runID]
 	if !ok {
-		return runs.Progress{}, assistant.ErrNotFound
+		return progress.Kept{}, assistant.ErrNotFound
 	}
 	return p, nil
 }
 
-// DropProgress implements runs.Progresses.
+// DropProgress implements progress.Store.
 func (r *Runs) DropProgress(_ context.Context, runID uuid.UUID) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -57,7 +58,7 @@ func (r *Runs) DropProgress(_ context.Context, runID uuid.UUID) error {
 	return nil
 }
 
-// PruneProgress implements runs.Progresses.
+// PruneProgress implements progress.Store.
 func (r *Runs) PruneProgress(_ context.Context, before time.Time) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()

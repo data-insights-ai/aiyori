@@ -6,6 +6,7 @@ import (
 	"slices"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 )
 
 // The bytes of an answer's earlier rounds that are kept with it, the
@@ -27,7 +28,7 @@ const (
 // storable says a call that waits fits its confirmation, with what the
 // person is asked.
 func storable(c runs.ToolCall, ask runs.Ask) bool {
-	return max(runs.StoredBytes(c), runs.StoredBytes(ask)) <= runs.MaxStoredCall
+	return max(progress.StoredBytes(c), progress.StoredBytes(ask)) <= progress.MaxStoredCall
 }
 
 // kept are turns as they are stored with an answer.
@@ -38,16 +39,16 @@ func kept(turns []runs.Turn) []runs.Turn {
 		out[i] = turns[i]
 		out[i].Results = slices.Clone(turns[i].Results)
 		for k, res := range out[i].Results {
-			if results -= runs.StoredBytes(res); results < 0 {
+			if results -= progress.StoredBytes(res); results < 0 {
 				out[i].Results[k].Content = leftOut
 			}
 		}
-		if calls -= runs.StoredBytes(turns[i].Text); calls < 0 {
+		if calls -= progress.StoredBytes(turns[i].Text); calls < 0 {
 			out[i].Text = ""
 		}
 		out[i].Calls = slices.Clone(turns[i].Calls)
 		for k, c := range out[i].Calls {
-			if calls -= runs.StoredBytes(c); calls < 0 {
+			if calls -= progress.StoredBytes(c); calls < 0 {
 				out[i].Calls[k].Input = map[string]any{"note": leftOutInput}
 			}
 		}
