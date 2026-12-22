@@ -100,7 +100,8 @@ function About({ profile: p }: { profile: Profile }) {
         {p.pronouns}
       </Fact>
     ),
-    p.timeZone && (
+    // One's own page shows what others see of it.
+    p.timeZone && !p.timeZoneHidden && (
       <Fact key="time" label={t('profile.time')}>
         <LocalTime timeZone={p.timeZone} labelled />
       </Fact>

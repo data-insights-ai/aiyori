@@ -1630,8 +1630,7 @@
         "phoneHint": "Für alle im Workspace sichtbar. Optional."
       },
       "timeZone": "Zeitzone",
-      "timeZoneHint": "Andere sehen Ihre Ortszeit.",
-      "noTimeZone": "Nicht anzeigen",
+      "timeZoneHint": "Aiyori zeigt alle Zeiten in dieser Zeitzone.",
       "emailVisible": "Meine E-Mail-Adresse zeigen",
       "emailVisibleHint": "Alle im Workspace sehen {{email}} in Ihrem Profil.",
       "invalid": "Bitte prüfen Sie Ihre Angaben: Name und Funktion sind eine Zeile ohne unsichtbare Zeichen oder Zeichen für die Schreibrichtung, die Zeitzone muss aus der Liste stammen, eine Telefonnummer enthält nur Ziffern, Leerzeichen und + - ( ) . /.",
@@ -1651,7 +1650,9 @@
       "avatarUploaded": "Von Ihnen hochgeladen",
       "avatarInvalid": "Dieses Bild kann nicht verwendet werden: Es muss ein PNG, JPEG, GIF oder WebP mit höchstens 2048 Pixeln Breite und Höhe sein.",
       "managed": "Ihr Name wird von {{name}} verwaltet; ändern Sie ihn dort.",
-      "managedTitle": "Ihr Name und Ihre Funktion werden von {{name}} verwaltet; ändern Sie sie dort."
+      "managedTitle": "Ihr Name und Ihre Funktion werden von {{name}} verwaltet; ändern Sie sie dort.",
+      "timeZoneVisible": "Meine Ortszeit zeigen",
+      "timeZoneVisibleHint": "Andere sehen in Ihrem Profil, wie spät es bei Ihnen ist. Ohne diese Angabe sieht niemand Ihre Zeitzone."
     },
     "unknownPerson": "Jemand",
     "removedAccount": "Entferntes Konto",

@@ -8997,9 +8997,10 @@ type ExportedAccount struct {
 	Pronouns     string             `json:"pronouns"`
 
 	// Role A guest is a person from outside the organization who reads and writes only in the channels it was invited to and reaches only the operations marked x-guests (docs/explanation/guests.md). Compliance is a member who also places, changes and releases legal holds and exports what they keep (the holds operations, docs/explanation/legal-holds.md); an admin is never one by being admin.
-	Role     Role   `json:"role"`
-	TimeZone string `json:"timeZone"`
-	Title    string `json:"title"`
+	Role           Role   `json:"role"`
+	TimeZone       string `json:"timeZone"`
+	TimeZoneHidden *bool  `json:"timeZoneHidden,omitempty"`
+	Title          string `json:"title"`
 }
 
 // ExportedAccountWebhook defines model for ExportedAccountWebhook.
@@ -12452,8 +12453,11 @@ type Profile struct {
 	Phone    string              `json:"phone"`
 	Pronouns string              `json:"pronouns"`
 
-	// TimeZone An IANA time zone such as Europe/Vienna, empty when not given; show the local time from it.
+	// TimeZone An IANA time zone such as Europe/Vienna, empty when not given or when the account hides it from the caller; show the local time from it.
 	TimeZone string `json:"timeZone"`
+
+	// TimeZoneHidden Whether the time zone is hidden from others; only on the caller's own profile, whose times still follow it.
+	TimeZoneHidden *bool `json:"timeZoneHidden,omitempty"`
 
 	// Title The role or job title; empty when not given.
 	Title string `json:"title"`
@@ -12472,7 +12476,10 @@ type ProfileChange struct {
 	Phone        *string `json:"phone,omitempty"`
 	Pronouns     *string `json:"pronouns,omitempty"`
 	TimeZone     *string `json:"timeZone,omitempty"`
-	Title        *string `json:"title,omitempty"`
+
+	// TimeZoneHidden Shows others no time zone; the caller's own times still follow it.
+	TimeZoneHidden *bool   `json:"timeZoneHidden,omitempty"`
+	Title          *string `json:"title,omitempty"`
 }
 
 // Proposal Something an agent or a workflow left for the caller's yes: who proposed it, where, since when, and the kind's own description.

@@ -1630,8 +1630,7 @@
         "phoneHint": "Shown to everyone in the workspace. Optional."
       },
       "timeZone": "Time zone",
-      "timeZoneHint": "Others see your local time.",
-      "noTimeZone": "Not shown",
+      "timeZoneHint": "Aiyori shows every time in it.",
       "emailVisible": "Show my email address",
       "emailVisibleHint": "Everyone in the workspace sees {{email}} on your profile.",
       "invalid": "Please check your entries: name and title are one line without invisible or text-direction characters, the time zone must be one of the list, and a phone number has digits, spaces and + - ( ) . / only.",
@@ -1651,7 +1650,9 @@
       "avatarUploaded": "Uploaded by you",
       "avatarInvalid": "This image cannot be used: it must be a PNG, JPEG, GIF or WebP of at most 2048 pixels wide and high.",
       "managed": "Your name is managed by {{name}}; change it there.",
-      "managedTitle": "Your name and title are managed by {{name}}; change them there."
+      "managedTitle": "Your name and title are managed by {{name}}; change them there.",
+      "timeZoneVisible": "Show my local time",
+      "timeZoneVisibleHint": "Others see on your profile what time it is for you. Without it, nobody sees your time zone."
     },
     "unknownPerson": "Someone",
     "removedAccount": "Removed account",

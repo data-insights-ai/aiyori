@@ -19,6 +19,7 @@ export function SettingsSection({
   onEdit,
   onSave,
   saving,
+  kept,
   children,
 }: {
   title: string;
@@ -31,13 +32,18 @@ export function SettingsSection({
   onEdit: () => void;
   onSave: (done: () => void) => void;
   saving: boolean;
+  /** Edits kept beyond this page (useKeptState): whether there are any,
+   * which shows the fields, and how to forget them. */
+  kept?: { editing: boolean; forget: () => void };
   /** The fields and the error of the last attempt. */
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const [editing, setEditing] = useState(false);
+  const [open, setOpen] = useState(false);
+  const editing = kept ? kept.editing : open;
   const done = () => {
-    setEditing(false);
+    if (kept) kept.forget();
+    else setOpen(false);
   };
   return (
     <DetailSection
@@ -47,7 +53,7 @@ export function SettingsSection({
       editing={editing}
       onEdit={() => {
         onEdit();
-        setEditing(true);
+        setOpen(true);
       }}
     >
       {facts}
