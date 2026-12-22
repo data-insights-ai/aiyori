@@ -165,9 +165,15 @@ const context = (external: boolean): ComposerContext => ({
   insertion: () => ({ set: () => undefined, end: () => undefined }),
   alsoInChannel: false,
   priority: undefined,
-  clear: () => undefined,
   external,
   localCommand: () => undefined,
+  sending: false,
+  kept: {
+    text: () => '',
+    replace: () => undefined,
+    unsent: () => '',
+    settled: () => Promise.resolve(),
+  },
 });
 
 test('"Poll…" is not offered while Send sends an email, which leaves Aiyori', async () => {

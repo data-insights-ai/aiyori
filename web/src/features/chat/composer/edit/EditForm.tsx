@@ -4,8 +4,10 @@ import type { Editor } from '@tiptap/core';
 import { type RefObject, useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { composing } from '../../../../ui/composing';
 import { ErrorText } from '../../../../ui/ErrorText';
 import { frameOf } from '../../../../ui/frames';
+import { readKept, useKeptState, writeKept } from '../../../../ui/keptState';
 import { MentionField, writingOn } from '../lazyParts';
 import { Markdown } from '../../markdown';
 import { type Message, useEditMessage } from '../..';
@@ -17,20 +19,37 @@ import './edit.css';
  * Shift+Enter adds a line, Escape cancels. Mentions read `@Name` and stay
  * their tokens. Of a quote or forward only one's own comment is edited:
  * the quoted words stay as their author wrote them (the server refuses
- * else). */
+ * else). What was changed is kept while the person looks at another
+ * conversation, and the focus goes back to where the edit started. */
 export function EditForm({ message, onDone }: { message: Message; onDone: () => void }) {
   const { t } = useTranslation();
   const id = useId();
   const edit = useEditMessage(message.channelId);
   const [quoted, comment] = splitQuote(message);
-  const [text, setText] = useState(comment);
+  const kept = `edit:${message.id}`;
+  const [text = comment, setText] = useKeptState<string>(kept);
   const form = useRef<HTMLFormElement>(null);
   const { editor, onEditor } = useStartHere(form);
+  const done = () => {
+    focusBack(form.current, message.id);
+    setText(undefined);
+    onDone();
+  };
   const save = () => {
+    // One after the other: the later text must not arrive first.
+    if (edit.isPending) return;
     const markdown =
       quoted === undefined ? text : text.trim() === '' ? quoted : `${quoted}\n\n${text}`;
     if (markdown.trim() === '') return;
-    edit.mutate({ messageId: message.id, markdown }, { onSuccess: onDone });
+    // Also once the person left the conversation, or it would be offered
+    // again. What they typed meanwhile is still to be saved: the form stays.
+    edit.mutateAsync({ messageId: message.id, markdown }).then(
+      () => {
+        const now = readKept(kept) as string | undefined;
+        if (now === undefined || now === text) done();
+      },
+      () => undefined,
+    );
   };
   return (
     <form
@@ -56,11 +75,11 @@ export function EditForm({ message, onDone }: { message: Message; onDone: () => 
         onEditor={onEditor}
         onChange={setText}
         onKeyDown={(event) => {
-          if (event.key === 'Escape') onDone();
+          if (composing(event)) return;
+          if (event.key === 'Escape') done();
           if (
             event.key === 'Enter' &&
             !event.shiftKey &&
-            !event.isComposing &&
             !(writingOn(editor) && !event.ctrlKey && !event.metaKey)
           ) {
             event.preventDefault();
@@ -69,7 +88,7 @@ export function EditForm({ message, onDone }: { message: Message; onDone: () => 
         }}
       />
       <Toolbar align="end">
-        <Button variant="secondary" size="sm" type="button" onClick={onDone}>
+        <Button variant="secondary" size="sm" type="button" onClick={done}>
           {t('chat.message.cancel')}
         </Button>
         <Button size="sm" type="submit" loading={edit.isPending}>
@@ -80,6 +99,27 @@ export function EditForm({ message, onDone }: { message: Message; onDone: () => 
       <ErrorText error={edit.error} forbidden={t('chat.mention.refused')} />
     </form>
   );
+}
+
+const startedAt = (messageId: string) => `edit-from:${messageId}`;
+
+/** Notes the field an edit was started from (the up arrow in the
+ * composer), which gets the focus back. */
+export function editFrom(messageId: string, fieldId: string) {
+  writeKept(startedAt(messageId), fieldId);
+}
+
+/** Gives the focus back as an edit ends: to the field it started from,
+ * else to its message. A person whose focus is elsewhere keeps it there;
+ * one on the page's body lost it to a button that was disabled. */
+function focusBack(form: HTMLFormElement | null, messageId: string) {
+  const from = readKept(startedAt(messageId)) as string | undefined;
+  writeKept(startedAt(messageId), undefined);
+  const at = document.activeElement;
+  if (!form || !(form.contains(at) || at === document.body)) return;
+  const field = from === undefined ? null : document.getElementById(from);
+  const back = field ?? form.closest<HTMLElement>('article, li');
+  back?.focus({ preventScroll: true });
 }
 
 /** The edit starts where the person chose to edit: once the menu or the

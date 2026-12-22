@@ -137,11 +137,11 @@ func profiles(t *testing.T, s Store) {
 	if err := s.ChangeProfile(ctx, ada.ID, people.ProfileChange{Title: new("Founder"), TimeZone: new("Europe/London")}, At(3)); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.ChangeProfile(ctx, ada.ID, people.ProfileChange{Pronouns: new("she/her"), EmailVisible: new(true)}, At(4)); err != nil {
+	if err := s.ChangeProfile(ctx, ada.ID, people.ProfileChange{Pronouns: new("she/her"), EmailVisible: new(true), TimeZoneHidden: new(true)}, At(4)); err != nil {
 		t.Fatal(err)
 	}
 	got := Must(s.ProfileOf(ctx, ada.ID))(t)
-	if got.UserID != ada.ID || got.Title != "Founder" || got.TimeZone != "Europe/London" || got.Pronouns != "she/her" || !got.EmailVisible ||
+	if got.UserID != ada.ID || got.Title != "Founder" || got.TimeZone != "Europe/London" || got.Pronouns != "she/her" || !got.EmailVisible || !got.TimeZoneHidden ||
 		got.Phone != "" || !got.UpdatedAt.Equal(At(4)) {
 		t.Errorf("profile %+v", got)
 	}

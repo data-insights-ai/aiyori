@@ -26,7 +26,7 @@ export function useQuoteMessage() {
       if (error) fail(error, response);
       return data;
     },
-    onSuccess: (m) => changed(m.channelId, m.threadRootId, m.threadRootId === undefined),
+    onSuccess: (m) => changed(m.channelId, m.threadRootId, true),
   });
 }
 
@@ -77,6 +77,14 @@ function subscribe(listener: () => void) {
  * for a reply, the channel's otherwise. */
 export function quoteInComposer(message: Message) {
   quoting.set(composerPlace(message.channelId, message.threadRootId), message);
+  changed();
+}
+
+/** Gives the quote of a message that was not sent back to its composer,
+ * unless the person chose another since. */
+export function returnQuote(place: string, message: Message) {
+  if (quoting.has(place)) return;
+  quoting.set(place, message);
   changed();
 }
 

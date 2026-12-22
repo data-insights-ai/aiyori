@@ -12,6 +12,7 @@ import { type TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { useTimeZone } from '../people';
 import { Collection } from '../../ui/lists/collection';
 import { zoned } from '../../ui/when';
@@ -96,7 +97,7 @@ function ConnectionRecord({
   const disconnect = useDisconnect(connection?.id ?? '');
   const action = actionOf(server, connection);
   const since = connection
-    ? new Date(connection.connectedAt).toLocaleDateString(i18n.language, zoned(zone))
+    ? new Date(connection.connectedAt).toLocaleDateString(regional(i18n.language), zoned(zone))
     : undefined;
   return (
     <RecordCard layout="row" title={server.title} heading={3}>

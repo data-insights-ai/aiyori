@@ -3,6 +3,7 @@ import { Button, Stack, Toolbar } from '@data-insights-ai/ui';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { DangerPanel, SideDialog } from '../../ui/page/dialogs';
 import { zoned } from '../../ui/when';
 import { ErrorText } from '../../ui/ErrorText';
@@ -32,7 +33,7 @@ export function useEntryFacts(e: ChannelEntry): string[] {
   if (e.dueAt)
     parts.push(
       t('memory.record.due', {
-        when: new Intl.DateTimeFormat(i18n.language, {
+        when: new Intl.DateTimeFormat(regional(i18n.language), {
           ...zoned(zone),
           dateStyle: 'medium',
         }).format(new Date(e.dueAt)),

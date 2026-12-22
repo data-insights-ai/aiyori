@@ -34,11 +34,21 @@ export function SealedGate({ channelId, children }: { channelId: string; childre
   useStateAfterStall(channelId);
   if (status.isPending || state.isPending) return null;
   const s = status.data;
-  if (!s?.keys || !s.device)
+  if (s === undefined)
+    return (
+      <Blocked title={t('encryption.gate.cannotWrite')}>
+        <Unavailable
+          onRetry={() => {
+            void status.refetch();
+          }}
+        />
+      </Blocked>
+    );
+  if (!s.keys || !s.device)
     return (
       <Blocked title={t('encryption.gate.cannotWrite')}>
         <TextLink render={<Link to="/settings/encryption" />}>
-          {t(s?.keys ? 'encryption.gate.restore' : 'encryption.gate.setUp')}
+          {t(s.keys ? 'encryption.gate.restore' : 'encryption.gate.setUp')}
         </TextLink>
       </Blocked>
     );

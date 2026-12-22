@@ -152,8 +152,10 @@ func target(userID uuid.UUID) string { return "users/" + userID.String() }
 
 // SetUp stores the caller's identity key and backup key, wrapped by their
 // recovery code and their first passkey. Doing it again resets them: the
-// old backup and every device go (a person who lost both ways in).
-func (s *Service) SetUp(ctx context.Context, identityKey, recovery []byte, pk Passkey) (Keys, error) {
+// old backup and every device go (a person who lost both ways in). With
+// firstOnly it is refused (ErrConflict) for a person who has keys: a page
+// that took them for new, as it could not read their keys, resets nothing.
+func (s *Service) SetUp(ctx context.Context, identityKey, recovery []byte, pk Passkey, firstOnly bool) (Keys, error) {
 	p, err := inSession(ctx)
 	if err != nil {
 		return Keys{}, err
@@ -171,6 +173,8 @@ func (s *Service) SetUp(ctx context.Context, identityKey, recovery []byte, pk Pa
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		_, err := tx.Keys(ctx, p.UserID)
 		switch {
+		case err == nil && firstOnly:
+			return fmt.Errorf("%w: reset: the person has keys", encryption.ErrConflict)
 		case err == nil:
 			reset = true
 		case !errors.Is(err, encryption.ErrNotFound):

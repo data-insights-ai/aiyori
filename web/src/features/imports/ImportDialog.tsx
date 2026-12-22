@@ -13,6 +13,7 @@ import {
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { ErrorText } from '../../ui/ErrorText';
 import { type PeopleChoices, ImportPeople } from './ImportPeople';
 import { type Import, startable, useDeleteImport, useStartImport } from './importQueries';
@@ -177,7 +178,7 @@ function ImportActions({ run, atPeople, pending, onBack, removing, onDelete }: F
 /** The counts and the first lines skipped, with why. */
 function ImportFacts({ run }: { run: Import }) {
   const { t, i18n } = useTranslation();
-  const count = new Intl.NumberFormat(i18n.language);
+  const count = new Intl.NumberFormat(regional(i18n.language));
   if (run.state === 'uploading' || run.state === 'analyzing' || run.state === 'ready') return null;
   return (
     <>

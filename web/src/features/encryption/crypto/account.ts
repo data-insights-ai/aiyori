@@ -84,7 +84,7 @@ const wrapPasskey = async (key: Uint8Array, prf: Prf): Promise<PasskeyWrap> => (
 
 /** Sets up (or resets) the person's keys; it returns the recovery code to
  * show once, and what a device needs. A reset revokes every device. */
-export async function setUp(server: Server, prf: Prf) {
+export async function setUp(server: Server, prf: Prf, reset: boolean) {
   const identity = await newIdentity();
   const key = backup.newBackupKey();
   const code = backup.newRecoveryCode();
@@ -92,6 +92,7 @@ export async function setUp(server: Server, prf: Prf) {
     identityKey: identity.publicKey,
     recovery: await backup.wrapWithCode(key, code),
     passkey: await wrapPasskey(key, prf),
+    reset,
   });
   const b = { key, generation: 1 };
   await add(server, b, {

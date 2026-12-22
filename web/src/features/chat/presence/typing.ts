@@ -83,10 +83,13 @@ export function useTypingSender(channelId: string, threadRootId?: string) {
     const now = Date.now();
     if (now - last.current < typingInterval) return;
     last.current = now;
-    void api.POST('/channels/{channelId}/typing', {
-      params: { path: { channelId } },
-      body: threadRootId === undefined ? {} : { threadRootId },
-    });
+    // A signal that did not get through is not worth telling anyone.
+    api
+      .POST('/channels/{channelId}/typing', {
+        params: { path: { channelId } },
+        body: threadRootId === undefined ? {} : { threadRootId },
+      })
+      .catch(() => undefined);
   }, [channelId, threadRootId]);
   return typing;
 }

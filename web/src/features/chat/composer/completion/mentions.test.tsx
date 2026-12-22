@@ -130,7 +130,7 @@ test('a refused @channel keeps the draft and says why', async () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Only the owners and admins may notify everyone in a channel this large.',
     );
-    expect(composer).toHaveTextContent('all of you <@channel>');
+    expect(composer).toHaveTextContent('all of you @channel');
   } finally {
     ada.role = 'admin';
   }

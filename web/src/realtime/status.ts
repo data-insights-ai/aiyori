@@ -11,7 +11,8 @@
 // timer: the browser does not poll.
 import { type QueryClient, focusManager, onlineManager } from '@tanstack/react-query';
 
-import { Unreachable } from '../api/problem';
+import { tryNow } from '../api/keepTrying';
+import { unanswered } from '../api/problem';
 
 /** How long the connection may be lost before the page counts realtime
  * as down, read at every loss (tests move a fake clock past it). A Wi-Fi
@@ -89,6 +90,7 @@ export function connectionUp() {
   stopClock();
   set(false);
   for (const listener of upListeners) listener();
+  tryNow();
 }
 
 /** The client stopped for good (its token refused, or closed): nothing
@@ -108,7 +110,7 @@ export function resetRealtimeStatus() {
 /** Keeps the page's queries current while realtime cannot: while it is
  * down a return to the tab or online refetches them, as no event will;
  * and when the connection comes up or the browser online, the reads that
- * failed for want of a connection run again, whose error would otherwise
+ * got no answer meanwhile run again, whose error would otherwise
  * stay on the page until a reload (a read the server refused stays). */
 export function keepQueriesCurrent(queryClient: QueryClient): () => void {
   const refresh = () => {
@@ -118,7 +120,7 @@ export function keepQueriesCurrent(queryClient: QueryClient): () => void {
   // a page shows them again.
   const unreached = {
     predicate: (q: { state: { status: string; error: unknown } }) =>
-      q.state.status === 'error' && q.state.error instanceof Unreachable,
+      q.state.status === 'error' && unanswered(q.state.error),
   };
   const retryUnreached = () => {
     if (queryClient.getQueryCache().findAll(unreached).length > 0)

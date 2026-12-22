@@ -110,6 +110,7 @@ class PersonServer implements Server {
   }
 
   setUpKeys(k: Parameters<Server['setUpKeys']>[0]) {
+    if (!k.reset && this.w.keys.has(this.me)) return Promise.reject(new Conflict('keys exist'));
     this.w.keys.set(this.me, {
       identityKey: k.identityKey,
       recovery: k.recovery,
@@ -370,7 +371,7 @@ export async function person(w: World, name: string) {
   const userId = crypto.randomUUID();
   const server = w.as(userId);
   const prf = prfOf();
-  const keys = await account.setUp(server, prf);
+  const keys = await account.setUp(server, prf, false);
   const store = new MemoryStore();
   const device = await enroll(server, {
     userId,

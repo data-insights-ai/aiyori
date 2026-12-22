@@ -60,6 +60,20 @@ test('an admin changes the logo with the name, and removes it the same way', asy
   expect(await within(general).findByText('No logo')).toBeInTheDocument();
 });
 
+/** Writes a number over the one a field has. */
+async function write(label: string, value: string) {
+  const field = screen.getByLabelText(label);
+  await userEvent.clear(field);
+  await userEvent.type(field, value);
+}
+
+/** Saves the rules, which then show `text`; what the server holds. */
+async function saved(rules: HTMLElement, text: string) {
+  await userEvent.click(within(rules).getByRole('button', { name: 'Save' }));
+  expect(await within(rules).findByText(text)).toBeInTheDocument();
+  return (await api.GET('/workspace/settings')).data;
+}
+
 test('an admin changes the rules within the server bounds', async () => {
   renderPage(<WorkspaceAdminPage />);
   const rules = await screen.findByRole('region', { name: 'Rules' });
@@ -67,22 +81,16 @@ test('an admin changes the rules within the server bounds', async () => {
   expect(screen.getByLabelText('Largest file (MB)')).toHaveAttribute('max', '25');
   const channels = await within(rules).findByRole('group', { name: 'Who may create channels' });
   await userEvent.click(within(channels).getByRole('radio', { name: 'Admins only' }));
-  const edit = screen.getByLabelText('Editing allowed for (minutes)');
-  await userEvent.clear(edit);
-  await userEvent.type(edit, '15');
+  await write('Editing allowed for (minutes)', '15');
   await userEvent.click(screen.getByRole('checkbox', { name: /End-to-end encrypted channels/ }));
-  const notify = screen.getByLabelText('Notify a whole channel (@channel) up to (members)');
-  await userEvent.clear(notify);
-  await userEvent.type(notify, '50');
+  await write('Notify a whole channel (@channel) up to (members)', '50');
   const polls = within(rules).getByRole('group', { name: 'Who may create polls' });
   await userEvent.click(within(polls).getByRole('radio', { name: 'Admins only' }));
   const options = screen.getByLabelText('Options per poll');
   expect(options).toHaveAttribute('max', '20');
   await userEvent.clear(options);
   await userEvent.type(options, '6');
-  await userEvent.click(within(rules).getByRole('button', { name: 'Save' }));
-  expect(await within(rules).findByText('15')).toBeInTheDocument();
-  const { data } = await api.GET('/workspace/settings');
+  const data = await saved(rules, 'For 15 minutes after posting');
   expect(data).toMatchObject({
     channelCreation: 'admins',
     editWindowMinutes: 15,
@@ -115,6 +123,14 @@ test('an admin sets the channels’ default autonomy and holds every channel to 
   expect(data).toMatchObject({ defaultAutonomy: 'propose', autonomyHeld: true });
 });
 
+test('windows and sizes read as what they mean: 0 is always', async () => {
+  renderPage(<WorkspaceAdminPage />);
+  const rules = within(await screen.findByRole('region', { name: 'Rules' }));
+  const fact = async (label: string) => (await rules.findByText(label)).nextElementSibling;
+  expect(await fact('Editing one’s messages')).toHaveTextContent('Always');
+  expect(await fact('Deleting one’s messages')).toHaveTextContent('Always');
+});
+
 test('a refused change is explained', async () => {
   server.use(
     http.patch('/workspace/settings', ({ response }) =>
@@ -127,6 +143,7 @@ test('a refused change is explained', async () => {
   renderPage(<WorkspaceAdminPage />);
   const general = await screen.findByRole('region', { name: 'Name and logo' });
   await userEvent.click(await within(general).findByRole('button', { name: 'Edit' }));
+  await userEvent.type(within(general).getByLabelText('Name'), '!');
   await userEvent.click(within(general).getByRole('button', { name: 'Save' }));
   expect(await within(general).findByRole('alert')).toHaveTextContent('within the server’s bounds');
 });
@@ -179,4 +196,14 @@ test('an admin lets only tools of listed hosts connect over MCP', async () => {
     mcpOAuthHosts: ['claude.ai', 'desk.example.org'],
     mcpOwnerReading: false,
   });
+});
+
+test('two admins changing different rules at once keep both changes', async () => {
+  renderPage(<WorkspaceAdminPage />);
+  const rules = await screen.findByRole('region', { name: 'Rules' });
+  await userEvent.click(await within(rules).findByRole('button', { name: 'Edit' }));
+  await api.PATCH('/workspace/settings', { body: { invitations: 'admins', pollOptions: 4 } });
+  await write('Editing allowed for (minutes)', '15');
+  const data = await saved(rules, 'For 15 minutes after posting');
+  expect(data).toMatchObject({ invitations: 'admins', pollOptions: 4, editWindowMinutes: 15 });
 });

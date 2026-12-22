@@ -5,6 +5,7 @@ import { api, rawBody } from '../../api/client';
 import { fail, ProblemError } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 import { useWorkspaceSettings } from '../workspace';
+import { quietChange } from '../../ui/failedChanges';
 
 export type Attachment = components['schemas']['Attachment'];
 
@@ -79,24 +80,30 @@ export async function fetchContent(
   return new Uint8Array(data);
 }
 
-/** Uploads one file to a channel; the result is attached when the message is sent. */
+/** Uploads one file to a channel; the result is attached when the message
+ * is sent. It ends with `account` (accountSignal). */
 export async function uploadFile(
   channelId: string,
   file: File,
   maxSize: number,
+  account: AbortSignal,
 ): Promise<Attachment> {
+  account.throwIfAborted();
   if (file.size > maxSize) throw new ProblemError(413, 'Content Too Large');
   const { data, error, response } = await api.POST('/channels/{channelId}/attachments', {
     params: { path: { channelId }, query: { name: file.name } },
     ...rawBody(file),
+    signal: account,
   });
   if (error) fail(error, response);
+  account.throwIfAborted();
   return data;
 }
 
 /** Removes an upload the person took out of the composer again. */
 export function useDeleteUpload() {
   return useMutation({
+    meta: quietChange,
     mutationFn: async (attachmentId: string) => {
       const { error, response } = await api.DELETE('/attachments/{attachmentId}', {
         params: { path: { attachmentId } },

@@ -5,6 +5,7 @@
 import {
   type DeviceForgotten,
   type LossAnswer,
+  accountSignal,
   onForgetAccount,
   onForgetDevice,
 } from '../identity';
@@ -32,11 +33,13 @@ import {
 } from './forgottenDevice';
 
 /** An engine and how to let it go: its worker ends, which closes its
- * IndexedDB, and what it was still asked fails. */
+ * IndexedDB, and what it was still asked fails with `why`. */
 interface Running {
   ops: EngineOps;
-  close: () => void;
+  close: (why?: Error) => void;
 }
+
+const nobody = 'nobody is signed in';
 
 function inWorker(userId: string, lost: () => void): Running {
   // The name tells the worker whose store to open; Vite finds the worker
@@ -50,7 +53,10 @@ function inWorker(userId: string, lost: () => void): Running {
   };
   const waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
   let nextId = 0;
+  let closed = false;
   worker.onmessage = (event: MessageEvent<FromWorker>) => {
+    // What it asked for before it was ended would go out as the next person.
+    if (closed) return;
     const m = event.data;
     if (m.kind === 'vanished') {
       lost();
@@ -73,7 +79,6 @@ function inWorker(userId: string, lost: () => void): Running {
       },
     );
   };
-  let closed = false;
   const ops = new Proxy({} as EngineOps, {
     get:
       (_, op: keyof EngineOps) =>
@@ -81,7 +86,7 @@ function inWorker(userId: string, lost: () => void): Running {
         new Promise((resolve, reject) => {
           // An engine held across the end of its session: its worker is gone.
           if (closed) {
-            reject(new Error('nobody is signed in'));
+            reject(new Error(nobody));
             return;
           }
           const id = nextId++;
@@ -91,10 +96,10 @@ function inWorker(userId: string, lost: () => void): Running {
   });
   return {
     ops,
-    close: () => {
+    close: (why = new Error(nobody)) => {
       closed = true;
       worker.terminate();
-      for (const w of waiting.values()) w.reject(new Error('nobody is signed in'));
+      for (const w of waiting.values()) w.reject(why);
       waiting.clear();
     },
   };
@@ -130,12 +135,17 @@ watchForgotten(lose);
 /** Drops an engine whose store vanished, or one whose device another tab
  * forgot; the next engineOf starts anew, or refuses. */
 function lose(userId: string) {
+  if (stop(userId)) changed();
+}
+
+/** Stops a person's engine; what is stored of them stays. */
+function stop(userId: string, why?: Error): boolean {
   const e = engines.get(userId);
-  if (!e) return;
-  e.close();
+  if (!e) return false;
+  e.close(why);
   engines.delete(userId);
   if (last === e.ops) last = undefined;
-  changed();
+  return true;
 }
 
 function changed() {
@@ -192,6 +202,11 @@ export function engineOf(userId: string, server: Server = apiServer): EngineOps 
             lose(userId);
           });
     engines.set(userId, e);
+    // However the account ends, its keys, commits and messages must not go
+    // out with the next session.
+    accountSignal().addEventListener('abort', () => {
+      stop(userId, new DOMException(nobody, 'AbortError'));
+    });
   }
   last = e.ops;
   return e.ops;
@@ -200,7 +215,7 @@ export function engineOf(userId: string, server: Server = apiServer): EngineOps 
 /** The engine the page asked for last, for what runs outside React (the
  * sealing slot's post and upload, from the composer it gates). */
 export function activeEngine(): EngineOps {
-  if (!last) throw new Error('nobody is signed in');
+  if (!last) throw new Error(nobody);
   return last;
 }
 

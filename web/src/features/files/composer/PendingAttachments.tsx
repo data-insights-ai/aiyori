@@ -4,6 +4,7 @@ import { FileText, X } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { formatSize } from '../format';
 import type { Draft, DraftFile } from './useDraftAttachments';
 import '../files.css';
@@ -14,6 +15,7 @@ const tones: Record<DraftFile['status'], NonNullable<ComponentProps<typeof Statu
   ready: 'ok',
   scanning: 'neutral',
   blocked: 'danger',
+  plain: 'danger',
   tooLarge: 'danger',
   failed: 'danger',
 };
@@ -21,6 +23,7 @@ const tones: Record<DraftFile['status'], NonNullable<ComponentProps<typeof Statu
 /** The files chosen for the next message, each with its state and a way to take it out. */
 export function PendingAttachments({ draft }: { draft: Draft }) {
   const { t, i18n } = useTranslation();
+  const plain = draft.files.filter((f) => f.status === 'plain').map((f) => f.name);
   return (
     <>
       {draft.files.length > 0 && (
@@ -29,7 +32,9 @@ export function PendingAttachments({ draft }: { draft: Draft }) {
             <li key={file.key} className="att-chip">
               <FileText className="att-chip-icon" aria-hidden />
               <span className="att-chip-name">{file.name}</span>
-              <span className="att-chip-size">{formatSize(file.size, t, i18n.language)}</span>
+              <span className="att-chip-size">
+                {formatSize(file.size, t, regional(i18n.language))}
+              </span>
               <StatusPill tone={tones[file.status]}>
                 {t(`attachments.status.${file.status}`)}
               </StatusPill>
@@ -50,8 +55,22 @@ export function PendingAttachments({ draft }: { draft: Draft }) {
           ))}
         </ul>
       )}
+      {draft.held && (
+        <div role="alert" className="att-note">
+          <Notice tone="danger" variant="line">
+            <NoticeText>
+              {plain.length > 0
+                ? t('attachments.heldPlain', {
+                    count: plain.length,
+                    files: new Intl.ListFormat(regional(i18n.language)).format(plain),
+                  })
+                : t('attachments.held')}
+            </NoticeText>
+          </Notice>
+        </div>
+      )}
       {draft.tooMany && (
-        <div role="alert">
+        <div role="alert" className="att-note">
           <Notice tone="warn" variant="line">
             <NoticeText>{t('attachments.tooMany', { max: draft.maxFiles })}</NoticeText>
           </Notice>

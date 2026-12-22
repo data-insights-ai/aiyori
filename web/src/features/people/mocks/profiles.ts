@@ -14,11 +14,13 @@ import {
 } from '../../identity/mocks/identity';
 import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
+import { pageInOrder } from '../../../mocks/keyset';
 
 type Profile = components['schemas']['Profile'];
 type User = components['schemas']['User'];
 type Details = Pick<Profile, 'title' | 'pronouns' | 'timeZone' | 'phone'> & {
   emailVisible: boolean;
+  timeZoneHidden?: boolean;
   /** The upload, shown over the picture a Google sign-in took. */
   avatar?: Picture;
   google?: Picture;
@@ -90,10 +92,16 @@ function avatarOf(id: string, self: boolean): Pick<Profile, 'avatarVersion' | 'a
   };
 }
 
+/** The time zone, which one may hide from others. */
+function zoneOf(id: string, self: boolean): Pick<Profile, 'timeZone' | 'timeZoneHidden'> {
+  const { timeZone, timeZoneHidden = false } = detailsOf(id);
+  return self ? { timeZone, timeZoneHidden } : { timeZone: timeZoneHidden ? '' : timeZone };
+}
+
 function profileOf(id: string): Profile | undefined {
   const user = mockAllAccounts().find((u) => u.id === id && !u.disabled);
   if (!user || seenByGuest()?.has(id) === false) return undefined;
-  const { title, pronouns, timeZone, phone, emailVisible } = detailsOf(id);
+  const { title, pronouns, phone, emailVisible } = detailsOf(id);
   const self = id === me();
   return {
     id,
@@ -104,7 +112,7 @@ function profileOf(id: string): Profile | undefined {
     ...(user.role === 'guest' ? { guest: true } : {}),
     title,
     pronouns,
-    timeZone,
+    ...zoneOf(id, self),
     phone,
     ...(user.initials === undefined ? {} : { initials: user.initials }),
     ...(user.managedBy === undefined ? {} : { managedBy: user.managedBy }),
@@ -251,14 +259,11 @@ export const profileHandlers = [
       }),
     );
   }),
-  http.get('/users/{userId}/shared-channels', ({ params, response }) =>
-    response(200).json({
-      items: chat.channels.filter((c) => {
-        const members = chat.members.get(c.id);
-        return (
-          c.kind !== 'direct' && !c.archived && members?.has(me()) && members.has(params.userId)
-        );
-      }),
-    }),
-  ),
+  http.get('/users/{userId}/shared-channels', ({ params, query, response }) => {
+    const shared = chat.channels.filter((c) => {
+      const members = chat.members.get(c.id);
+      return c.kind !== 'direct' && !c.archived && members?.has(me()) && members.has(params.userId);
+    });
+    return response(200).json(pageInOrder(shared, (c) => c.id, query));
+  }),
 ];

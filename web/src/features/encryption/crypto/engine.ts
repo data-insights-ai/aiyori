@@ -189,11 +189,12 @@ export class Engine {
     await this.client.trust.pinSelf(this.userId, opened.identity.publicKey);
   }
 
-  /** Sets up (or resets) the person's keys with this device; it returns
-   * the recovery code to show once. */
-  async setUp(prf: account.Prf, name: string): Promise<string> {
+  /** Sets up the person's keys with this device, or with `reset` replaces
+   * the ones they have; it returns the recovery code to show once. Without
+   * `reset` keys that exist stay, and it fails (Conflict). */
+  async setUp(prf: account.Prf, name: string, reset = false): Promise<string> {
     await this.ready;
-    const k = await account.setUp(this.server, prf);
+    const k = await account.setUp(this.server, prf, reset);
     await this.enroll({ identity: k.identity, backup: k.backup, name });
     return k.code;
   }

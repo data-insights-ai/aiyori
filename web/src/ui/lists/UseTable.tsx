@@ -12,6 +12,7 @@ import {
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { ErrorText } from '../ErrorText';
 
 /** One person's, conversation's or workflow's use of a limit. */
@@ -41,7 +42,7 @@ export function UseTable({
   none: string;
 }) {
   const { t, i18n } = useTranslation();
-  const count = new Intl.NumberFormat(i18n.language);
+  const count = new Intl.NumberFormat(regional(i18n.language));
   if (rows.length === 0) return <p className="hint">{none}</p>;
   return (
     <DataTable narrow="stack" caption={caption}>

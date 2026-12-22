@@ -87,12 +87,14 @@ test('an admin shortens the retention, within its bounds', async () => {
 test('a channel owner shortens the channel’s retention in its details', async () => {
   const channel = { id: 'c1', kind: 'public', role: 'owner' } as never;
   renderPage(<ChannelRetentionTab channel={channel} />);
+  // 0 days would read as nothing kept.
+  expect(await screen.findByText('None, as the workspace')).toBeInTheDocument();
   await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
   const days = await screen.findByLabelText('Keep messages (days)');
   await userEvent.clear(days);
   await userEvent.type(days, '7');
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-  expect(await screen.findByText('7 days')).toBeInTheDocument();
+  expect(await screen.findAllByText('7 days')).toHaveLength(2);
 });
 
 test('an admin deletes another person after a confirmation', async () => {

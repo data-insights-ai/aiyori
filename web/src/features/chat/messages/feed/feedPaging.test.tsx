@@ -3,13 +3,15 @@ import type { InfiniteData } from '@tanstack/react-query';
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
+import { api } from '../../../../api/client';
 import { setMockPageSize } from '../../mocks/chat';
 import { mockMessageFromBob } from '../../mocks/fromBob';
 import { addMessage, me, state } from '../../mocks/chatState';
 import { http } from '../../../../mocks/http';
 import { server } from '../../../../mocks/server';
 import { signal } from '../../../../test/requests';
-import { type Message, withNewest } from '../../queries';
+import { withNewest } from '../../pages';
+import type { Message } from '../../queries';
 import { engineering, general, jumpToFirstUnread, releaseThread, renderChat } from '../../testing';
 
 // How the feed pages: a new message costs one request, and a link to a
@@ -66,8 +68,18 @@ test('a fresh newest page goes in front of the loaded ones', () => {
     { items: [message('1')] },
   );
   const merged = withNewest(old, { items: [message('4'), message('3')], nextCursor: '3' });
-  expect(merged?.pages.map((p) => p.items.map((m) => m.id))).toEqual([['4', '3', '2'], ['1']]);
-  expect(merged?.pages[0]?.nextCursor).toBe('2');
+  // What it pushed out goes into the page behind it, or while that is full
+  // into one of its own, so a refetch of as many pages has them all.
+  expect(merged?.pages.map((p) => p.items.map((m) => m.id))).toEqual([
+    ['4', '3'],
+    ['2', '1'],
+  ]);
+  expect(merged?.pageParams).toEqual([undefined, { cursor: '3' }]);
+  const more =
+    merged && withNewest(merged, { items: [message('5'), message('4')], nextCursor: '4' });
+  expect(more?.pages.map((p) => p.items.map((m) => m.id))).toEqual([['5', '4'], ['3'], ['2', '1']]);
+  expect(more?.pages.map((p) => p.nextCursor)).toEqual(['4', '3', undefined]);
+  expect(more?.pageParams).toEqual([undefined, { cursor: '4' }, { cursor: '3' }]);
   // A gap between the fresh page and the loaded ones: every page loads again.
   expect(withNewest(old, { items: [message('9'), message('8')] })).toBeUndefined();
 });
@@ -95,6 +107,27 @@ test('a new message refetches only the newest page, however many are loaded', as
   await waitFor(() => {
     expect(seen).toEqual([null]);
   });
+});
+
+test('what a page left open has loaded stays after a reaction reads the list anew', async () => {
+  setMockPageSize(10);
+  renderChat(`/channels/${general}`);
+  const feed = await screen.findByRole('feed', { name: 'Messages' });
+  await within(feed).findAllByRole('article');
+  const loaded = () => within(feed).getAllByRole('article').at(-1)?.getAttribute('aria-posinset');
+  for (let i = 0; i < 25; i++) {
+    mockMessageFromBob(general, `News ${String(i)}`);
+    await within(feed).findByText(`News ${String(i)}`);
+  }
+  const before = Number(loaded());
+  const newest = state.messages.filter((m) => m.channelId === general).at(-1);
+  await api.PUT('/messages/{messageId}/reactions/{emoji}', {
+    params: { path: { messageId: newest?.id ?? '', emoji: '👍' } },
+  });
+  expect(
+    await within(feed).findByRole('button', { name: '1 person reacted with thumbs up' }),
+  ).toBeInTheDocument();
+  expect(Number(loaded())).toBeGreaterThanOrEqual(before);
 });
 
 test('a new message while an older page loads stays', async () => {

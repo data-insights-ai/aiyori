@@ -14,6 +14,7 @@ import { mockAccounts, resetIdentityMock } from '../../identity/mocks/identity';
 import { mockAway } from '../mocks/notify';
 import { notifyMe, notifyState } from '../mocks/notifyState';
 import { SignedInTopics } from '../../../realtime/useTopic';
+import { scrollToEnds } from '../../../test/intersection';
 import { recordGets } from '../../../test/requests';
 import { server } from '../../../mocks/server';
 import {
@@ -650,5 +651,47 @@ test('An inbox that could not be read says so, and Try again reads it again', as
     await screen.findByRole('link', {
       name: /^Mention:\s*Carla Reyes wrote one of your keywords/,
     }),
+  ).toBeInTheDocument();
+});
+
+test('nobody is caught up while the unread threads cannot be read', async () => {
+  server.use(
+    http.get('/api/v1/inbox', () =>
+      HttpResponse.json({
+        channels: [],
+        directMessages: [],
+        mentions: [],
+        threads: [],
+        notifications: [],
+        reactions: [],
+      }),
+    ),
+    http.get('/api/v1/channels', () => HttpResponse.json({ items: [] })),
+    http.get('/api/v1/threads', () => HttpResponse.json({ status: 500 }, { status: 500 })),
+  );
+  renderAt('/');
+  expect(await screen.findByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  expect(screen.queryByText("You're all caught up")).toBeNull();
+});
+
+test('Activity goes on to the next page of unread threads', async () => {
+  const known = (await (await fetch('/api/v1/threads?unread=true')).json()) as {
+    items: { root: { id: string } }[];
+  };
+  server.use(
+    http.get('/api/v1/threads', ({ request }) => {
+      const more = new URL(request.url).searchParams.has('cursor');
+      return HttpResponse.json(
+        more
+          ? { items: known.items.slice(1) }
+          : { items: known.items.slice(0, 1), nextCursor: 'p2' },
+      );
+    }),
+  );
+  renderAt('/');
+  expect(await screen.findByRole('tab', { name: 'Threads 1' })).toBeInTheDocument();
+  scrollToEnds();
+  expect(
+    await screen.findByRole('tab', { name: `Threads ${String(known.items.length)}` }),
   ).toBeInTheDocument();
 });

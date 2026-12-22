@@ -5,5 +5,5 @@
    from its name in its header, holds the same (Move to, notifications). */
 
 .nav-section-add {
-  padding: var(--di-space-4) var(--di-gap-4);
+  padding-block: var(--di-space-4);
 }

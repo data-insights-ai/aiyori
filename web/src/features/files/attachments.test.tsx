@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import i18next from 'i18next';
 import { http as mswHttp } from 'msw';
@@ -22,7 +22,9 @@ import { formatSize } from './format';
 import { createQueryClient } from '../../app/queryClient';
 import { preloadSlots, slot } from '../slots';
 import { useDraftAttachments } from './composer';
-import type { ReactNode } from 'react';
+import { PendingAttachments } from './composer/PendingAttachments';
+import type { Draft } from './composer/useDraftAttachments';
+import { type ReactNode, useEffect } from 'react';
 
 import { loadPdf } from './pdf/document';
 import { pdfTask } from '../../test/pdf';
@@ -273,7 +275,7 @@ test('in an encrypted channel a file the draft lets go drops its key', async () 
   if (!sealing) throw new Error('no sealing');
   const forget = vi.spyOn(sealing, 'forget');
   const client = createQueryClient();
-  const { result, unmount } = renderHook(() => useDraftAttachments(general, true), {
+  const { result } = renderHook(() => useDraftAttachments(general, undefined, true), {
     wrapper: ({ children }: { children: ReactNode }) => (
       <QueryClientProvider client={client}>{children}</QueryClientProvider>
     ),
@@ -292,12 +294,44 @@ test('in an encrypted channel a file the draft lets go drops its key', async () 
     result.current.remove(result.current.files[0]?.key ?? '');
   });
   expect(forget).toHaveBeenCalledWith(removed);
-  act(() => {
-    result.current.add([new File(['also secret'], 'b.txt', { type: 'text/plain' })]);
-  });
-  const left = await ready();
-  unmount();
-  expect(forget).toHaveBeenCalledWith(left);
+});
+
+test('a file uploaded before the channel became encrypted is named, to be attached again', async () => {
+  const queries = createQueryClient();
+  let draft: Draft | undefined;
+  function Files({ sealed }: { sealed: boolean }) {
+    const files = useDraftAttachments(general, undefined, sealed);
+    useEffect(() => {
+      draft = files;
+    });
+    return <PendingAttachments draft={files} />;
+  }
+  const at = (sealed: boolean) => (
+    <QueryClientProvider client={queries}>
+      <Files key={String(sealed)} sealed={sealed} />
+    </QueryClientProvider>
+  );
+  const attach = async () => {
+    act(() => draft?.add([new File(['plan'], 'plan.txt', { type: 'text/plain' })]));
+    expect(await screen.findByText('ready')).toBeInTheDocument();
+    expect(draft?.refused).toBe(false);
+  };
+  const { rerender } = render(at(false));
+  await attach();
+  // The channel becomes encrypted: another composer, the same files.
+  rerender(at(true));
+  expect(screen.getByText('not encrypted: attach it again')).toBeInTheDocument();
+  expect(draft?.ids).toEqual([]);
+  expect(draft?.refused).toBe(true);
+  act(() => draft?.hold());
+  expect(
+    screen.getByText(
+      'Not sent: the channel is encrypted now, and plan.txt was attached before that. Remove it and attach it again.',
+    ),
+  ).toBeInTheDocument();
+  // Attached again, it is encrypted and goes.
+  await userEvent.click(screen.getByRole('button', { name: 'Remove plan.txt' }));
+  await attach();
 });
 
 // Uploads while the workspace scans for malware, on the mocks: each waits

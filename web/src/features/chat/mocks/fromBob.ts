@@ -35,16 +35,21 @@ export function mockMessageFromBob(
  * Bob, and by the caller through the API, whose composer writes its own
  * into the cache anyway. */
 export function emitPosted(m: ReturnType<typeof addMessage>) {
+  emitMessage('message.posted', m);
+}
+
+/** The event of a message that was posted, edited, deleted or pinned. */
+export function emitMessage(type: string, m: ReturnType<typeof addMessage>) {
   mockRealtime.emit(
     `channel:${m.channelId}`,
     {
-      type: 'message.posted',
+      type,
       channelId: m.channelId,
       messageId: m.id,
       userId: m.authorId,
       ...(m.threadRootId === undefined ? {} : { threadRootId: m.threadRootId }),
     },
-    mockHint('message.posted', m),
+    mockHint(type, m),
   );
 }
 

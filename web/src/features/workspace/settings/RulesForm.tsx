@@ -9,11 +9,10 @@ import {
   Stack,
   TextField,
 } from '@data-insights-ai/ui';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { WorkspaceChange, WorkspaceSettings } from '..';
-import { WorkspaceSettingsSection } from './SettingsForm';
+import { useWorkspaceDraft, WorkspaceSettingsSection } from './SettingsForm';
 
 type Who = WorkspaceSettings['channelCreation'];
 
@@ -82,20 +81,17 @@ function changeOf(d: Draft): WorkspaceChange {
  * limits within the server's bounds. */
 export function RulesForm({ settings }: { settings: WorkspaceSettings }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState(() => draftOf(settings));
+  const { draft, set: patch, section } = useWorkspaceDraft(settings, draftOf, changeOf);
   const set =
     <K extends keyof Draft>(key: K) =>
     (value: Draft[K]) => {
-      setDraft((d) => ({ ...d, [key]: value }));
+      patch({ [key]: value });
     };
   return (
     <WorkspaceSettingsSection
       title={t('workspace.rules.title')}
       facts={<RuleFacts settings={settings} />}
-      onEdit={() => {
-        setDraft(draftOf(settings));
-      }}
-      change={() => changeOf(draft)}
+      {...section}
     >
       <RuleFields draft={draft} set={set} limits={settings.limits} />
     </WorkspaceSettingsSection>
@@ -106,6 +102,9 @@ export function RulesForm({ settings }: { settings: WorkspaceSettings }) {
 function RuleFacts({ settings }: { settings: WorkspaceSettings }) {
   const { t } = useTranslation();
   const who = (value: Who) => t(`workspace.rules.${value}`);
+  // 0 means no limit, which a bare "0 minutes" would deny.
+  const within = (minutes: number) =>
+    minutes === 0 ? t('workspace.rules.always') : t('workspace.rules.within', { count: minutes });
   return (
     <FactList layout="stacked">
       <Fact label={t('workspace.rules.channelCreation')}>{who(settings.channelCreation)}</Fact>
@@ -118,8 +117,8 @@ function RuleFacts({ settings }: { settings: WorkspaceSettings }) {
       <Fact label={t('workspace.rules.pollCreation')}>{who(settings.pollCreation)}</Fact>
       <Fact label={t('workspace.rules.pollOptions')}>{settings.pollOptions}</Fact>
       <Fact label={t('workspace.rules.notifyAll')}>{settings.notifyAllMembers}</Fact>
-      <Fact label={t('workspace.rules.editWindow')}>{settings.editWindowMinutes}</Fact>
-      <Fact label={t('workspace.rules.deleteWindow')}>{settings.deleteWindowMinutes}</Fact>
+      <Fact label={t('workspace.rules.editing')}>{within(settings.editWindowMinutes)}</Fact>
+      <Fact label={t('workspace.rules.deleting')}>{within(settings.deleteWindowMinutes)}</Fact>
       <Fact label={t('workspace.rules.linkPreviews')}>
         {t(settings.linkPreviews ? 'chat.settings.yes' : 'chat.settings.no')}
       </Fact>

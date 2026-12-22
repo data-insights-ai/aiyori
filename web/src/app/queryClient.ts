@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { toast } from '@data-insights-ai/ui';
 import { QueryCache, QueryClient, onlineManager } from '@tanstack/react-query';
+import i18next from 'i18next';
 
 import { ProblemError, Unreachable } from '../api/problem';
 import { identityKeys } from '../features/identity';
+import { unsaidText } from '../ui/ErrorText';
+import { onUnsaidFailure } from '../ui/failedChanges';
 
 // Data stays fresh until a realtime message invalidates it
 // (docs/explanation/architecture.md, Realtime), so queries do not refetch
@@ -43,6 +47,11 @@ export function createQueryClient(): QueryClient {
         retry: import.meta.env.MODE === 'test' ? false : retryRead,
       },
     },
+  });
+  // A change that failed never does so without a word.
+  onUnsaidFailure(queryClient, (error) => {
+    const title = unsaidText(error, (key) => i18next.t(key));
+    if (title !== undefined) toast({ title });
   });
   return queryClient;
 }

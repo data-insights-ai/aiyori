@@ -17,7 +17,6 @@ import type { components } from '../../../api/schema.gen';
 import { usePageTitle } from '../../../app/pageTitle';
 import { ErrorText } from '../../../ui/ErrorText';
 import { leaveFor } from '../../../ui/navigation/leave';
-import { forgetAfterSignIn } from '../signin';
 import { useStartOAuthRequest } from './queries';
 
 type Refused = NonNullable<components['schemas']['OAuthStarted']['refused']>;
@@ -39,7 +38,6 @@ export function ConnectStartPage() {
     // Once: a second start would open a second request.
     if (started.current) return;
     started.current = true;
-    forgetAfterSignIn();
     start.mutate(window.location.search.replace(/^\?/, ''), {
       onSuccess: (to) => {
         if (to.request)

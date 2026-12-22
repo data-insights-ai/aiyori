@@ -49,7 +49,8 @@ func (h *Handlers) GetProfile(ctx context.Context, r api.GetProfileRequestObject
 func (h *Handlers) UpdateMyProfile(ctx context.Context, r api.UpdateMyProfileRequestObject) (api.UpdateMyProfileResponseObject, error) {
 	b := r.Body
 	p, err := h.parts.People.UpdateProfile(ctx, people.ProfileChange{
-		DisplayName: b.DisplayName, Title: b.Title, Pronouns: b.Pronouns, TimeZone: b.TimeZone, Phone: b.Phone, EmailVisible: b.EmailVisible,
+		DisplayName: b.DisplayName, Title: b.Title, Pronouns: b.Pronouns, TimeZone: b.TimeZone, TimeZoneHidden: b.TimeZoneHidden,
+		Phone: b.Phone, EmailVisible: b.EmailVisible,
 	})
 	if err != nil {
 		return nil, err
@@ -127,7 +128,7 @@ func knownVersion(header *string) uuid.UUID {
 	return uuid.UUID{}
 }
 
-// toProfile shows emailVisible only to the account itself. ownerId is an
+// toProfile shows emailVisible and timeZoneHidden only to the account itself. ownerId is an
 // assistant's owner, as on User; a service account's creator is no owner.
 func toProfile(ctx context.Context, p identity.Person) api.Profile {
 	out := api.Profile{
@@ -146,7 +147,7 @@ func toProfile(ctx context.Context, p identity.Person) api.Profile {
 	}
 	out.AvatarVersion = avatarVersion(p)
 	if caller, err := identity.PrincipalFrom(ctx); err == nil && caller.UserID == p.ID {
-		out.EmailVisible = new(p.EmailVisible)
+		out.EmailVisible, out.TimeZoneHidden = new(p.EmailVisible), new(p.TimeZoneHidden)
 		if out.AvatarVersion != nil {
 			out.AvatarSource = new(avatarSources[p.AvatarSource])
 		}

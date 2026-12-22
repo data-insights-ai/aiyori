@@ -7,6 +7,8 @@ import { state as chat } from '../chat/mocks/chatState';
 import { mockAccounts } from '../identity/mocks/identity';
 import { mockSchedulerTick } from '../scheduledmessages/mocks/laterState';
 import { mockRealtime } from '../../mocks/realtime';
+import { http } from '../../mocks/http';
+import { server } from '../../mocks/server';
 import { chatPages, chooseMessageAction, general, send, renderChat } from '../chat/testing';
 import { LaterLayout, composer, laterPages } from '../scheduledmessages/testing';
 
@@ -119,4 +121,41 @@ test('the reminders page follows the conversations of the messages it shows, onc
   // One subscription for the page, not one per list: together the lists
   // stay within what a connection may subscribe to.
   expect(follows.mock.calls.filter(([followed]) => followed === topic)).toHaveLength(1);
+});
+
+test('a reminder opens at its message, a reply in its thread', async () => {
+  const reply = chat.messages.find((m) => m.threadRootId && !m.deleted);
+  if (!reply?.threadRootId) throw new Error('the seed has no reply');
+  const { id, channelId, threadRootId } = reply;
+  const remindAt = new Date(Date.now() + 3_600_000).toISOString();
+  await api.POST('/reminders', { body: { messageId: id, remindAt } });
+  renderLater('/reminders');
+  await waitFor(() => {
+    const links = screen
+      .getAllByRole('link', { name: 'Open message' })
+      .map((a) => a.getAttribute('href'));
+    expect(links).toContain(`/channels/${channelId}?thread=${threadRootId}&message=${id}`);
+  });
+});
+
+test('a reminder that could not be marked done or snoozed says so', async () => {
+  const broken = { type: 'about:blank', title: 'Internal Server Error', status: 500 };
+  server.use(
+    http.delete('/reminders/{reminderId}', ({ response }) =>
+      response('default').json(broken, { status: 500 }),
+    ),
+    http.patch('/reminders/{reminderId}', ({ response }) =>
+      response('default').json({ ...broken, status: 403 }, { status: 403 }),
+    ),
+  );
+  renderLater('/reminders');
+  const [done] = await screen.findAllByRole('button', { name: 'Mark done' });
+  if (!done) throw new Error('no reminder');
+  await userEvent.click(done);
+  expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
+  const [snooze] = screen.getAllByRole('button', { name: 'Snooze' });
+  if (!snooze) throw new Error('no snooze');
+  await userEvent.click(snooze);
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'In 1 hour' }));
+  expect(await screen.findByText('You are not allowed to do this.')).toBeInTheDocument();
 });

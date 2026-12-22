@@ -29,10 +29,19 @@ export function setChannelLimitsManageable(manageable: boolean) {
   state.manageable = manageable;
 }
 
-/** Changes the version stored, as another owner's change would. */
-export function bumpChannelLimitsMock(channelId: string) {
+/** Another owner's change of a limit: the next version, and its event. */
+export function changeChannelLimitsMock(channelId: string, limits: Values) {
   const own = state.own.get(channelId) ?? { version: 0, limits: {} };
-  state.own.set(channelId, { ...own, version: own.version + 1 });
+  state.own.set(channelId, {
+    ...own,
+    version: own.version + 1,
+    limits: { ...own.limits, ...limits },
+  });
+  changed(channelId);
+}
+
+function changed(channelId: string) {
+  mockRealtime.emit(`channel:${channelId}`, { type: 'workflow.changed', channelId });
 }
 
 const names = (l: Limits) => Object.keys(l) as (keyof Limits)[];
@@ -85,10 +94,7 @@ export const channelLimitsHandlers = [
       limits: body.limits,
       ...(body.retentionDays !== undefined ? { retentionDays: body.retentionDays } : {}),
     });
-    mockRealtime.emit(`channel:${params.channelId}`, {
-      type: 'workflow.changed',
-      channelId: params.channelId,
-    });
+    changed(params.channelId);
     return response(200).json({ ...view(params.channelId), updatedAt: new Date().toISOString() });
   }),
 ];

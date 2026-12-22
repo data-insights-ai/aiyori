@@ -5,6 +5,7 @@ import { http } from '../../../mocks/http';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { emitMessageEvent } from './reactions';
 import { problem } from '../../../mocks/problem';
+import { pageInOrder } from '../../../mocks/keyset';
 
 // Messages with buttons and forms in the chat mock, as the server answers
 // them; the events go out as the server's would.
@@ -49,13 +50,13 @@ export const formHandlers = [
     if (!isAnonymous(forms.get(m.id))) emitMessageEvent('interaction.answered', m.id, me());
     return response(200).json(viewMessage(m));
   }),
-  http.get('/messages/{messageId}/interaction/answers', ({ params, response }) => {
+  http.get('/messages/{messageId}/interaction/answers', ({ params, query, response }) => {
     const f = forms.get(params.messageId);
     if (isAnonymous(f)) return response('default').json(problem(403), { status: 403 });
     const open = f?.poll?.ballot === 'open';
     const s = open ? readForm(params.messageId) : sentForm(params.messageId);
     if ('refused' in s) return response('default').json(problem(s.refused), { status: s.refused });
-    return response(200).json({ items: s.f.answers });
+    return response(200).json(pageInOrder(s.f.answers, (answer) => answer.userId, query));
   }),
   http.patch('/messages/{messageId}/interaction', async ({ params, request, response }) => {
     const body = await request.json();

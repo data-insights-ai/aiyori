@@ -7,6 +7,7 @@ import { ProblemError } from '../../../../api/problem';
 import { useMe } from '../../../identity';
 import { useRemoveMember } from '../members';
 import { failedChange, failureText } from '../../../../ui/ErrorText';
+import { saysError } from '../../../../ui/failedChanges';
 import { useUpdateChannel } from './settingsQueries';
 import type { Channel } from '../..';
 
@@ -26,6 +27,7 @@ export function LeaveChannelDialog({
   const remove = useRemoveMember(channel.id);
   const navigate = useNavigate();
   const conflict = remove.error instanceof ProblemError && remove.error.status === 409;
+  if (conflict) saysError(remove.error);
   return (
     <ConfirmDialog
       open

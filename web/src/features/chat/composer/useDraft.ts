@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { Editor } from '@tiptap/core';
 import type { Transaction } from '@tiptap/pm/state';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 
 import { onForgetAccount } from '../../identity';
 import { useSendKey } from '../../people/preferences';
@@ -14,40 +14,57 @@ import {
 import { rememberNotAsked } from '../answers';
 import { useTypingSender } from '../presence';
 import type { MessagePriority } from '../priority';
-import { useOutgoing, useReplyField } from './outgoing';
 import { useEditLast } from './edit';
 import { writingOn } from './lazyParts';
+import {
+  insteadOf,
+  removeText,
+  useHeldSend,
+  useKeptText,
+  useOutgoing,
+  useReplyField,
+  useUnknownCommand,
+} from './sending';
 import { useTouchLayout } from '../../../ui/media';
+import { composerPlace } from '../actions';
 import { useChannel } from '..';
-import { resetKept, useKeptState } from '../../../ui/keptState';
+import { readKept, resetKept, useKeptState, writeKept } from '../../../ui/keptState';
 
-// What the composers keep for the next message (the time to send later,
-// the priority) belongs to the account: signing out drops it. It stays
-// apart from the saved draft, which holds the text alone and goes with an
-// empty text, while a time or a priority is often chosen before typing.
+// What the composers keep for the next message (the text, its files, the
+// time to send later, the priority) belongs to the account: signing out
+// drops it. It stays apart from the saved draft, which holds the text
+// alone and goes with an empty text, while a time or a priority is often
+// chosen before typing.
 onForgetAccount(resetKept);
+
+interface DraftOf {
+  channelId: string;
+  threadRootId: string | undefined;
+  fieldId: string;
+  /** What the place is called. */
+  name: string;
+}
 
 /** The composer's draft: its text (Markdown, mentions as tokens), the
  * message it quotes, where it goes, and what the composer actions add
  * (their views, in the features' order). */
-export function useDraft(channelId: string, threadRootId: string | undefined, fieldId: string) {
+export function useDraft(p: DraftOf) {
+  const { channelId, threadRootId, fieldId } = p;
+  const place = composerPlace(channelId, threadRootId);
   const sendKey = useSendKey(useTouchLayout());
   const [text, setText, setDraftText] = useTypedText(channelId, threadRootId);
-  const out = useOutgoing(channelId, threadRootId, fieldId);
-  const [alsoInChannel, setAlsoInChannel] = useState(false);
-  const [priority, setPriority] = usePriority(channelId, threadRootId);
-  // The assistants the last message did not ask, for the status line.
-  const [unanswered, setUnanswered] = useState<string[]>([]);
-  const editLast = useEditLast(channelId, threadRootId);
+  const out = useOutgoing(p);
+  const [alsoInChannel = false, setAlsoInChannel] = useKeptState<boolean>(`also:${place}`);
+  const [priority, setPriority] = usePriority(place, threadRootId);
+  const editLast = useEditLast(channelId, threadRootId, fieldId);
   // The text field's editor, once it is there (MentionField's onEditor).
   const [editor, setEditor] = useState<Editor>();
   useReplyField(threadRootId, editor);
   const [external, follow] = useSendsOut();
   // The context's callbacks run later, once every action gave its view.
   const late: { views: readonly ComposerView[]; text: string } = { views: [], text };
-  const clear = () => {
-    setDraftText('');
-    setAlsoInChannel(false);
+  const reset = () => {
+    setAlsoInChannel(undefined);
     setPriority(undefined);
     for (const v of late.views) v.onClear?.();
   };
@@ -60,36 +77,36 @@ export function useDraft(channelId: string, threadRootId: string | undefined, fi
     ...revising(editor, setText, late),
     alsoInChannel,
     priority,
-    clear,
     external,
     localCommand: (name) => localIn(late.views, name),
+    sending: out.sending,
+    kept: out.kept,
   };
   const { sealed, views } = useViews(context, follow);
   late.views = views;
-  const busy = out.busy || views.some((v) => v.busy === true);
+  const busy = views.some((v) => v.busy === true);
   const attachmentIds = views.flatMap((v) => v.attachmentIds ?? []);
   const markdown = withAdded(text, views);
   const instead = insteadOf(views, { text, markdown, files: attachmentIds.length }, !!out.quoting);
-  const sendNow = () => {
-    if (busy || (markdown.trim() === '' && attachmentIds.length === 0 && !out.quoting)) return;
-    // A command's answer is its own; files stay in the draft for the next message.
-    if (!out.quoting && views.some((v) => v.intercept?.(text, clear) === true)) return;
-    const sent = sentWith(clear, views);
-    if (instead.took({ markdown, attachmentIds }, sent)) return;
-    const body = {
-      markdown,
-      attachmentIds,
-      ...(threadRootId === undefined ? {} : { threadRootId, alsoInChannel }),
-      ...(priority && !sealed ? { priority } : {}),
-    };
-    out.send(body, (m) => {
-      rememberNotAsked(m);
-      setUnanswered((m.notAsked ?? []).map((n) => n.agentId));
-      sent();
-    });
-  };
-  const send = useHeldSend(views, sendNow);
+  const { send, unknown, unanswered } = useSending({
+    place,
+    threadRootId,
+    text,
+    markdown,
+    attachmentIds,
+    alsoInChannel,
+    // An encrypted message takes none: the server would read it.
+    priority: sealed ? undefined : priority,
+    views,
+    instead,
+    out,
+    busy,
+    setDraftText,
+    reset,
+  });
   return {
+    /** The question before a text that looks like a command goes out. */
+    unknown,
     views,
     sealed,
     files: attachmentIds.length,
@@ -98,6 +115,7 @@ export function useDraft(channelId: string, threadRootId: string | undefined, fi
     unanswered,
     busy,
     sendAs: instead.sendAs,
+    sending: out.sending,
     sendBlocked: instead.why,
     text,
     /** The text with what the actions add (a GIF), as it would be sent. */
@@ -115,6 +133,80 @@ export function useDraft(channelId: string, threadRootId: string | undefined, fi
   };
 }
 
+/** How the draft leaves as it stands now: an action may run it (a
+ * command), send it instead or hold it back, and what looks like a
+ * command that nothing ran is asked about first. */
+function useSending(d: {
+  place: string;
+  threadRootId: string | undefined;
+  text: string;
+  markdown: string;
+  attachmentIds: string[];
+  alsoInChannel: boolean;
+  priority: MessagePriority | undefined;
+  views: readonly ComposerView[];
+  instead: ReturnType<typeof insteadOf>;
+  out: ReturnType<typeof useOutgoing>;
+  busy: boolean;
+  setDraftText: (text: string) => void;
+  /** Forgets what was chosen for the message besides its text. */
+  reset: () => void;
+}) {
+  const { markdown, attachmentIds, threadRootId, alsoInChannel, priority, out } = d;
+  const { sendAs, blocked } = d.instead;
+  // The assistants the last message did not ask, for the status line.
+  const [unanswered, setUnanswered] = useState<string[]>([]);
+  const unknown = useUnknownCommand(d.text);
+  const empty = markdown.trim() === '' && attachmentIds.length === 0 && !out.quoting;
+  const post = () => {
+    // The draft empties as the message leaves, so what is written while it
+    // is on its way is the next one's.
+    const giveBack = restoring(d.place, { alsoInChannel, priority }, d.views);
+    const message = { text: d.text, giveBack };
+    d.setDraftText('');
+    d.reset();
+    for (const v of d.views) v.onSent?.();
+    if (sendAs) {
+      out.run({ ...message, deliver: () => sendAs.send({ markdown, attachmentIds }) });
+      return;
+    }
+    const body = {
+      markdown,
+      attachmentIds,
+      ...(threadRootId === undefined ? {} : { threadRootId, alsoInChannel }),
+      ...(priority ? { priority } : {}),
+    };
+    out.post(body, message, (m) => {
+      rememberNotAsked(m);
+      setUnanswered((m.notAsked ?? []).map((n) => n.agentId));
+    });
+  };
+  // Takes a command that ran out of the draft.
+  const ran = () => {
+    removeText(d.place, d.text);
+    d.reset();
+  };
+  const sendNow = () => {
+    if (d.busy || empty) return;
+    // A command's answer is its own; files stay in the draft for the next message.
+    if (!out.quoting && d.views.some((v) => v.intercept?.(d.text, ran) === true)) return;
+    if (blocked || (!sendAs?.external && unknown.ask())) return;
+    post();
+  };
+  return {
+    send: useHeldSend(d.views, sendNow),
+    unanswered,
+    /** The question before a text that looks like a command goes out. */
+    unknown: {
+      ...unknown,
+      send: () => {
+        unknown.close();
+        post();
+      },
+    },
+  };
+}
+
 /** Whether Send sends out of Aiyori (an email), as the views said last:
  * the actions read it before they give their views
  * (ComposerContext.external); `follow` takes it from this render's. */
@@ -125,25 +217,6 @@ function useSendsOut() {
     if (now !== external) setExternal(now);
   };
   return [external, follow] as const;
-}
-
-/** Sending, after what an action does first (beforeSend): 'hold' keeps
- * the message back, 'later' sends it after the next render, once the
- * action's change of the text is in; without one it goes at once. */
-function useHeldSend(views: readonly ComposerView[], now: () => void) {
-  const [asked, setAsked] = useState(0);
-  const latest = useRef(now);
-  useEffect(() => {
-    latest.current = now;
-  });
-  useEffect(() => {
-    if (asked > 0) latest.current();
-  }, [asked]);
-  return () => {
-    const first = views.find((v) => v.beforeSend)?.beforeSend?.();
-    if (first === 'later') setAsked((n) => n + 1);
-    else if (first === undefined) now();
-  };
 }
 
 /** The command an action runs itself by that name, null while it
@@ -169,18 +242,35 @@ function useViews(context: ComposerContext, follow: (views: readonly ComposerVie
 /** The priority chosen for the next message, kept beyond the composer,
  * which the phone and desk layouts mount anew; a reply takes none (the
  * API refuses it). */
-function usePriority(channelId: string, threadRootId: string | undefined) {
-  const [chosen, set] = useKeptState<MessagePriority>(
-    `priority:${channelId}:${threadRootId ?? ''}`,
-  );
+function usePriority(place: string, threadRootId: string | undefined) {
+  const [chosen, set] = useKeptState<MessagePriority>(priorityKey(place));
   return [threadRootId === undefined ? chosen : undefined, set] as const;
+}
+
+const priorityKey = (place: string) => `priority:${place}`;
+
+/** What gives back what a message took besides its text, should it not be
+ * sent: whether it went to the channel too, its priority unless another
+ * is chosen since, and what the actions added. */
+function restoring(
+  place: string,
+  was: { alsoInChannel: boolean; priority: MessagePriority | undefined },
+  views: readonly ComposerView[],
+) {
+  const restores = views.flatMap((v) => (v.restore ? [v.restore()] : []));
+  return () => {
+    if (was.alsoInChannel) writeKept(`also:${place}`, true);
+    if (was.priority && readKept(priorityKey(place)) === undefined)
+      writeKept(priorityKey(place), was.priority);
+    for (const restore of restores) restore();
+  };
 }
 
 /** The draft's text. Writing tells the others that one types (the
  * second setter); clearing the draft and bringing back the saved one (the
  * third) do not. */
 function useTypedText(channelId: string, threadRootId: string | undefined) {
-  const [text, setDraftText] = useState('');
+  const [text, setDraftText] = useKeptText(composerPlace(channelId, threadRootId));
   const typing = useTypingSender(channelId, threadRootId);
   const setText = (value: string) => {
     setDraftText(value);
@@ -195,53 +285,6 @@ function withAdded(text: string, views: readonly ComposerView[]) {
   const added = views.flatMap((v) => (v.markdown ? [v.markdown] : []));
   if (added.length === 0) return text;
   return [text.trimEnd(), ...added].filter((part) => part.trim() !== '').join('\n\n');
-}
-
-/** After a message was sent or scheduled: the draft empties, then each
- * action hears it (the files go). */
-function sentWith(clear: () => void, views: readonly ComposerView[]) {
-  return () => {
-    clear();
-    for (const v of views) v.onSent?.();
-  };
-}
-
-/** Why Schedule or Send email is off: the draft quotes a message, has
- * what only Aiyori shows (a GIF) for an email, or files without text. */
-type BlockedBy = 'quote' | 'added' | 'text';
-
-/** What the action button does instead of sending now (Schedule, Send
- * email), and why a draft with something in it is what that cannot take:
- * a quote, what an action adds (a GIF, which an email would carry as raw
- * Markdown), or files without text (a scheduled message has text);
- * `took` does it, true when there is such a thing. */
-function insteadOf(
-  views: readonly ComposerView[],
-  draft: { text: string; markdown: string; files: number },
-  quoting: boolean,
-) {
-  const sendAs = views.find((v) => v.sendAs)?.sendAs;
-  const blank = draft.markdown.trim() === '';
-  const added = sendAs?.external === true && draft.markdown !== draft.text;
-  const blocked = sendAs !== undefined && (quoting || added || blank);
-  const why: BlockedBy | undefined =
-    sendAs === undefined
-      ? undefined
-      : quoting
-        ? 'quote'
-        : added
-          ? 'added'
-          : blank && draft.files > 0
-            ? 'text'
-            : undefined;
-  return {
-    sendAs,
-    why,
-    took: (sent: { markdown: string; attachmentIds: string[] }, done: () => void) => {
-      if (sendAs && !blocked) sendAs.send(sent, done);
-      return sendAs !== undefined;
-    },
-  };
 }
 
 /** Edits the newest own message on the up arrow in an empty text, sends

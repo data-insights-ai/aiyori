@@ -3,6 +3,7 @@ import { StatusPill } from '@data-insights-ai/ui';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { entryOf } from '../../../i18n/i18n';
 import { useChannel, useTitle } from '../../chat';
 import { useLabels } from '../../chat/labels';
@@ -127,7 +128,7 @@ export function useReason() {
 /** What a run cost, in US dollars as the server estimates it. */
 export function useCost() {
   const { i18n } = useTranslation();
-  const format = new Intl.NumberFormat(i18n.language, {
+  const format = new Intl.NumberFormat(regional(i18n.language), {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 4,

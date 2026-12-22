@@ -77,7 +77,7 @@ export function useInboxItems(me: string): (inbox: Inbox) => Item[] {
     return item;
   };
   const unread = useUnreadConversations();
-  const threads = useMyThreads(true).data?.pages[0]?.items ?? [];
+  const threads = useMyThreads(true).data?.pages.flatMap((p) => p.items) ?? [];
   const fromConversation = (c: Channel): Item => ({
     key: c.id,
     kind: c.kind === 'direct' ? 'direct' : 'channel',
@@ -106,6 +106,20 @@ export function useInboxItems(me: string): (inbox: Inbox) => Item[] {
         };
       }),
     ].sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** The reads Activity is made of besides the inbox: without one of them
+ * its items are not all there, and nobody is caught up yet. The threads
+ * come by pages. */
+export function useItemReads() {
+  const threads = useMyThreads(true);
+  const reads = [useMyChannels(), useNotificationSettings(), threads];
+  return {
+    pending: reads.some((r) => r.isPending),
+    // Without data only: a refetch that fails keeps what there is.
+    error: reads.find((r) => r.isError && r.data === undefined)?.error ?? null,
+    threads,
+  };
 }
 
 /** The id of the newest message of a conversation or a thread. */

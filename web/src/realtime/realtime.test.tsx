@@ -68,7 +68,7 @@ test('each event makes exactly its queries stale', () => {
     ['chat', 'files', c],
     ['chat', 'positions'],
     ['chat', 'message', 'r1'],
-    ['chat', 'replies', 'm1'],
+    ['chat', 'replies', 'm1', 'newest'],
     ['chat', 'message', 'm1'],
   ]);
   // An edit changes no unread count, so the costly list stays; it may

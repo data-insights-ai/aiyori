@@ -12,6 +12,8 @@ import { type ReactNode, type SyntheticEvent, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
+import { useBackCloses } from '../navigation/backCloses';
+
 /**
  * A record opened from its row, or a create or edit form: the design
  * system's side `Dialog`, which docks in the page's side column where the
@@ -71,6 +73,7 @@ function useSideHead({
  * one action that commits. `error` shows why the last attempt failed.
  * `done` replaces the form once its work is done, such as a secret shown
  * once, in the same dialog, so the focus still returns to what opened it.
+ * On a phone, Back closes it.
  */
 export function FormDialog({
   title,
@@ -102,6 +105,7 @@ export function FormDialog({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  useBackCloses(onClose);
   return (
     <Dialog
       {...useSideHead({ title, eyebrow, lede, size, onClose })}

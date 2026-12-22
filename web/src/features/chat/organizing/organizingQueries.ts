@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
@@ -34,18 +34,20 @@ export function useSetPinned(channelId: string) {
   });
 }
 
-/** The caller's newest saves: one page of 200, which is what the list and
- * the save buttons show. */
+/** The caller's saves, last saved first, a page at a time. */
 export function useSaved() {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: chatKeys.saved,
-    queryFn: async () => {
+    initialPageParam: undefined as string | undefined,
+    queryFn: async ({ pageParam }) => {
       const { data, error, response } = await api.GET('/saved-messages', {
-        params: { query: { limit: 200 } },
+        params: { query: pageParam === undefined ? {} : { cursor: pageParam } },
       });
       if (error) fail(error, response);
-      return data.items;
+      return data;
     },
+    getNextPageParam: (page) => page.nextCursor,
+    select: (data) => data.pages.flatMap((page) => page.items),
   });
 }
 

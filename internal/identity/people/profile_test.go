@@ -73,6 +73,37 @@ func TestTheAddressStaysHiddenUnlessShown(t *testing.T) {
 	}
 }
 
+// Hidden is not cleared: the person's own times, and an assistant's for
+// them, still follow the zone.
+func TestAHiddenTimeZoneIsShownToNobodyElse(t *testing.T) {
+	h := newHarness(t)
+	ada := h.Admin()
+	bob := h.Member()
+	own, err := h.People.UpdateProfile(h.As(bob.Token), people.ProfileChange{TimeZone: new("Europe/Vienna"), TimeZoneHidden: new(true)})
+	if err != nil || own.TimeZone != "Europe/Vienna" || !own.TimeZoneHidden {
+		t.Fatalf("own profile %+v, %v", own, err)
+	}
+	seen, err := h.People.Profile(h.As(ada.Token), bob.User.ID)
+	if err != nil || seen.TimeZone != "" {
+		t.Errorf("seen by ada: %q, %v", seen.TimeZone, err)
+	}
+	entries, err := h.People.Directory(h.As(ada.Token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(entries, func(p identity.Person) bool { return p.ID == bob.User.ID })
+	if i < 0 || entries[i].TimeZone != "Europe/Vienna" {
+		t.Errorf("the server's own reading: entry %d of %+v", i, entries)
+	}
+	if _, err := h.People.UpdateProfile(h.As(bob.Token), people.ProfileChange{TimeZoneHidden: new(false)}); err != nil {
+		t.Fatal(err)
+	}
+	seen, err = h.People.Profile(h.As(ada.Token), bob.User.ID)
+	if err != nil || seen.TimeZone != "Europe/Vienna" {
+		t.Errorf("shown again: %q, %v", seen.TimeZone, err)
+	}
+}
+
 func TestAProfileChangeIsChecked(t *testing.T) {
 	h := newHarness(t)
 	bob := h.Member()

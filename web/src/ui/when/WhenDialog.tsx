@@ -3,6 +3,7 @@ import { Button, DateField, Dialog, DialogFooter, Stack, TimeField } from '@data
 import { type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { fromFields, toFields } from './when';
 
 /**
@@ -66,7 +67,7 @@ export function WhenDialog({
           label={t('schedule.when.day')}
           value={day}
           onChange={setDay}
-          locale={i18n.language}
+          locale={regional(i18n.language)}
           min={today}
           weekStartsOn={1}
           required
@@ -76,7 +77,7 @@ export function WhenDialog({
           label={t('schedule.when.time')}
           value={time}
           onChange={setTime}
-          locale={i18n.language}
+          locale={regional(i18n.language)}
           required
           hint={past ? t('schedule.when.past') : t('schedule.when.zone', { zone })}
           {...(past ? { hintTone: 'error' as const } : {})}

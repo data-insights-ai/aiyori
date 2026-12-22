@@ -23,8 +23,9 @@ import { entryOf } from '../../../i18n/i18n';
 import { ErrorText } from '../../../ui/ErrorText';
 import { useInbox } from '..';
 import { useShortWhen } from '../../people/preferences';
+import { AutoLoad } from '../../../ui/lists/LoadMore';
 import { ItemList } from '../../../ui/lists/listStates';
-import { type Item, type Kind, useInboxItems, useMarkDone } from './inboxItems';
+import { type Item, type Kind, useInboxItems, useItemReads, useMarkDone } from './inboxItems';
 
 const icons: Record<Kind, ReactNode> = {
   mention: <AtSign />,
@@ -44,6 +45,7 @@ const icons: Record<Kind, ReactNode> = {
  * count, its panel and the page never differ. */
 export function useActivityItems(me: string) {
   const inbox = useInbox();
+  const reads = useItemReads();
   const itemsOf = useInboxItems(me);
   const done = useMarkDone();
   // Whether the caught-up line takes the focus when it shows: the list,
@@ -51,12 +53,14 @@ export function useActivityItems(me: string) {
   const [cleared, setCleared] = useState(false);
   return {
     items: inbox.data ? itemsOf(inbox.data) : [],
-    pending: inbox.isPending,
-    loaded: inbox.isSuccess,
+    pending: inbox.isPending || reads.pending,
+    // Unread threads on a further page are waiting too.
+    loaded: inbox.isSuccess && !reads.pending && !reads.error && !reads.threads.hasNextPage,
+    threads: reads.threads,
     marking: done.isPending,
-    // A failed read of the inbox is the list's error too: the query has no
-    // data then, so waiting for data alone would never end.
-    error: done.error ?? inbox.error,
+    // A failed read is the list's error too: the query has no data then,
+    // so waiting for data alone would never end.
+    error: done.error ?? inbox.error ?? reads.error,
     cleared,
     /** "Mark all done": the items shown. */
     markAll: (items: Item[]) => {
@@ -100,23 +104,26 @@ export function ActivityList({
 }) {
   const { t } = useTranslation();
   return (
-    <ItemList
-      label={t('inbox.listLabel')}
-      pending={activity.pending}
-      error={<ErrorText error={activity.error} />}
-      empty={activity.loaded && items.length === 0 && <CaughtUp focus={activity.cleared} />}
-    >
-      {items.map((item) => (
-        <ActivityRow
-          key={`${item.kind}-${item.key}`}
-          item={item}
-          onOpen={onOpen}
-          onDone={(row) => {
-            activity.markOne(item, row);
-          }}
-        />
-      ))}
-    </ItemList>
+    <>
+      <ItemList
+        label={t('inbox.listLabel')}
+        pending={activity.pending}
+        error={<ErrorText error={activity.error} />}
+        empty={activity.loaded && items.length === 0 && <CaughtUp focus={activity.cleared} />}
+      >
+        {items.map((item) => (
+          <ActivityRow
+            key={`${item.kind}-${item.key}`}
+            item={item}
+            onOpen={onOpen}
+            onDone={(row) => {
+              activity.markOne(item, row);
+            }}
+          />
+        ))}
+      </ItemList>
+      <AutoLoad list={activity.threads} />
+    </>
   );
 }
 

@@ -5,6 +5,7 @@ import { http } from '../../../mocks/http';
 import { seen } from '../../notify/mocks/notifyState';
 import { mockRealtime } from '../../../mocks/realtime';
 import { problem } from '../../../mocks/problem';
+import { pageInOrder } from '../../../mocks/keyset';
 
 // Followed threads in the chat mock, as the server answers them: the
 // list with its unread filter, reading a thread, and following or
@@ -86,7 +87,7 @@ export const threadHandlers = [
       : [...extraState.threadReads]
           .flatMap(([rootId, read]) => followedThread(rootId, read, false))
           .sort((a, b) => b.lastReplyId.localeCompare(a.lastReplyId));
-    return response(200).json({ items });
+    return response(200).json(pageInOrder(items, (thread) => thread.root.id, query));
   }),
   // Every followed thread with unread replies is read to its newest one.
   http.post('/threads/read', ({ response }) => {

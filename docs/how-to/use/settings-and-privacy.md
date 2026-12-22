@@ -25,6 +25,11 @@ a trip, a notice offers to switch:
 - **Keep …** leaves the profile as it is. The notice does not come back
   for that pair of zones.
 
+Others see on your profile what time it is for you. To keep your time
+zone off your profile, clear **Show my local time**. Your own times still
+follow it, and so do the assistants and agents that work for you: they
+are told your time zone.
+
 ## Set a status
 
 1. Open the menu under your name in the sidebar and choose **Set a

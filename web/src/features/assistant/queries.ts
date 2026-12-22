@@ -5,6 +5,7 @@ import { api } from '../../api/client';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 import { everyAgent, identityKeys, useIsGuest } from '../identity';
+import { quietChange } from '../../ui/failedChanges';
 
 export type Assistant = components['schemas']['HostedAgent'];
 type Agent = components['schemas']['Agent'];
@@ -215,6 +216,7 @@ export function useCommandAnswer(answerId: string | undefined) {
  * gone already is no error. */
 export function useDismissCommandAnswer() {
   return useMutation({
+    meta: quietChange,
     mutationFn: async (answerId: string) => {
       const { error, response } = await api.DELETE('/command-answers/{answerId}', {
         params: { path: { answerId } },
