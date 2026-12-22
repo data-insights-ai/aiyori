@@ -346,8 +346,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # A version is released once: a re-run would sign other images under
-      # the same tag. Hosts deploy by digest (images.env), never by tag.
+      # A version is released once: another run's images under its tag stop
+      # this one. This run's own, tagged by an attempt that failed before its
+      # GitHub release, are what "Re-run failed jobs" goes on from. Hosts
+      # deploy by digest (images.env), never by tag.
       - name: The version is not released yet
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -361,12 +363,15 @@ jobs:
             echo "::error::cannot tell whether release $VERSION exists: $out" >&2
             exit 1
           fi
-          for image in aiyori aiyori-web aiyori-postgres; do
-            if out=$(docker buildx imagetools inspect "$REGISTRY/$image:$VERSION" 2>&1); then
-              echo "::error::$REGISTRY/$image:$VERSION exists; a fix is a new version" >&2
-              exit 1
+          for ref in "$API" "$WEB" "$POSTGRES"; do
+            tag=${ref%@*}:$VERSION
+            if out=$(docker buildx imagetools inspect "$tag" --format '{{.Manifest.Digest}}' 2>&1); then
+              if [ "$out" != "${ref#*@}" ]; then
+                echo "::error::$tag is another run's image; re-run that run's failed jobs, or release a new version" >&2
+                exit 1
+              fi
             elif [[ "$out" != *"not found"* ]]; then
-              echo "::error::cannot tell whether $REGISTRY/$image:$VERSION exists: $out" >&2
+              echo "::error::cannot tell whether $tag exists: $out" >&2
               exit 1
             fi
           done

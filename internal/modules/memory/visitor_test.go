@@ -29,7 +29,7 @@ func TestErasingAVisitorsEntries(t *testing.T) {
 	inOwn := h.Post(visitor, own.ID, "in its channel")
 	h.Propose(ada, own.ID, memory.NewEntry{Kind: memory.KindDecision, Text: "In the visitor's channel", MessageID: inOwn.ID})
 
-	demo := memory.NewService(h.Store, h.ChatParts, h.Accounts, h.Reminders, memory.WithDemo())
+	demo := memory.NewService(h.Store, h.ChatParts, h.Accounts, h.Reminders, memory.WithDemo(), memory.WithHolds(h.Records))
 	demoRecord := memorytest.PartsOf(demo).Record
 	text := "changed"
 	if _, err := demoRecord.Update(visitor, kept.ID, memory.Change{Text: &text}); !errors.Is(err, memory.ErrForbidden) {
@@ -79,7 +79,8 @@ func TestAVisitorsErasureKeepsOthersEntries(t *testing.T) {
 	visitor, visitorID := h.Person()
 	general := h.Channel(ada, "general", visitorID)
 	said := h.Post(ada, general.ID, "ada says")
-	demo := memory.NewService(h.Store, h.ChatParts, h.Accounts, h.Reminders, memory.WithClock(func() time.Time { return h.Now }), memory.WithDemo())
+	demo := memory.NewService(h.Store, h.ChatParts, h.Accounts, h.Reminders,
+		memory.WithClock(func() time.Time { return h.Now }), memory.WithDemo(), memory.WithHolds(h.Records))
 	demoRecord := memorytest.PartsOf(demo).Record
 
 	confirmed := h.Propose(ada, general.ID, memory.NewEntry{Kind: memory.KindDecision, Text: "Ada's decision", MessageID: said.ID})

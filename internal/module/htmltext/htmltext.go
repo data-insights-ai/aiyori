@@ -16,11 +16,13 @@ var blocks = map[string]bool{
 	"blockquote": true, "table": true, "pre": true, "section": true, "article": true, "header": true, "footer": true, "ul": true, "ol": true,
 }
 
-// skipped are the elements whose text a reader never sees.
-var skipped = map[string]bool{"script": true, "style": true, "head": true, "noscript": true, "template": true, "svg": true, "iframe": true}
+// skipped are the elements whose text a reader never sees. The head is
+// none of them: its only text is the title's, and a page may leave out
+// both </head> and <body>, so skipping it to its end would skip the page.
+var skipped = map[string]bool{"script": true, "style": true, "noscript": true, "template": true, "svg": true, "iframe": true}
 
-// Text is an HTML page's text, a line per block, without scripts,
-// styles or the head, and its title.
+// Text is an HTML page's text, a line per block, without scripts and
+// styles, and its title.
 func Text(page string) (text, title string) {
 	z := html.NewTokenizer(strings.NewReader(page))
 	var r reader

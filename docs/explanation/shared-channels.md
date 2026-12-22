@@ -12,7 +12,12 @@ webhook (ADR 0013).
 
 - A channel is shared with one other instance, connected by a one-time
   invitation code that an admin creates and the other side's admin
-  enters. A direct or end-to-end encrypted conversation is never shared.
+  enters. When one side cannot store the connection, it tells the other
+  and sharing ends on both; a new code connects them. Should the inviting
+  side's answer get lost on the way, only that side is connected: its
+  deliveries fail, which the channel's settings show, until an admin
+  there stops sharing and makes a new code. A direct or end-to-end
+  encrypted conversation is never shared.
 - Every event is signed with the share's secret, as webhooks are, and
   taken once.
 - Each side posts the other's messages as the share's service account,
@@ -35,8 +40,13 @@ webhook (ADR 0013).
   carry a token are skipped: a query parameter whose name contains
   token, sig, code, key, secret or auth (and a few more), or a path
   segment, query value or dot-separated part of one that is a long run
-  of letters and digits once encoding characters are left out. A link
-  in backticks is never fetched.
+  of letters and digits once encoding characters are left out. The
+  title in an article's address is no such run when the address shows
+  that it is one: a date in the path, the ending `.html` or `.htm`, a
+  folder such as `blog`, `news`, `wiki` or `docs`, or a year in the
+  title. An address that names an action (confirm, reset, invite, claim,
+  cancel, also in German and Spanish) is never taken for an article's. A
+  link in backticks is never fetched.
 - Only the title, description and site name are kept, as plain text. No
   image is fetched: it would be a second fetch of a URL the page chose,
   and a tracking pixel in browsers.
@@ -47,7 +57,10 @@ webhook (ADR 0013).
 
 - Each instance reaches internet addresses its people type in; an
   allow-list firewall turns previews off in effect.
-- A shared channel's history before the share stays on its side.
+- A shared channel's history before the share stays on its side, also
+  when a message of it is edited or deleted, or an answer in it changes,
+  later. 0.5.0 and older sent such a message once it was edited; the
+  other side has it, so its later edits and its deletion still reach it.
 - A compromised other instance can post into the shared channel as its
   service account and nothing else.
 - A partner older than 0.2.0, or a modified one, may still fetch

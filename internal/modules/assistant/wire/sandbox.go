@@ -21,6 +21,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	assistantpostgres "github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox/opensandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox/proxy"
@@ -143,7 +144,7 @@ func (c sandboxConfig) workers() int {
 // admits what fits, on registry; nothing without a sandbox.
 func (c sandboxConfig) startScripts(registry *periodic.Registry, pool *pgxbackend.Pool, queue *jobQueue, chats chatParts,
 	skillsOf runs.Skills, rules runs.Hooks, audits assistant.Audit, inputs *runfiles.Client,
-	stops *runs.Stops, workspaces sandbox.Workspaces, maxWorkspace int64,
+	stops *admission.Stops, workspaces sandbox.Workspaces, maxWorkspace int64,
 ) {
 	if len(c.servers) == 0 {
 		return

@@ -76,6 +76,7 @@ func Run(t *testing.T, open func(t *testing.T) Store) {
 		{"settings", settingsCases},
 		{"pictures", picturesCases},
 		{"records", recordsCases},
+		{"ended access", endedCases},
 		{"sign-on", signOnCases},
 		{"provisioning", provisioningCases},
 		{"emergency", emergencyCases},

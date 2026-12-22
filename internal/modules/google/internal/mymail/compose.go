@@ -296,14 +296,17 @@ func replyTo(m google.Mail, address string, in Outgoing, now time.Time) (google.
 	return o, nil
 }
 
-// reply is the answer to m from the person at address: to whom m came
-// from (to its recipients when they sent it themselves), with everyone
-// else it went to as copies when all are answered, never the person.
+// reply is the answer to m from the person at address: to where m wants
+// its answers (Reply-To), else to whom it came from (to its recipients
+// when they sent it themselves), with everyone else it went to as copies
+// when all are answered, never the person.
 func reply(m google.Mail, address, text string, all bool, now time.Time) google.OutgoingMail {
 	self := func(a google.MailAddress) bool { return strings.EqualFold(a.Email, address) }
 	to := []google.MailAddress{m.From}
 	if self(m.From) {
 		to = slices.Clone(m.To)
+	} else if wanted := slices.DeleteFunc(slices.Clone(m.ReplyTo), self); len(wanted) > 0 {
+		to = unique(wanted)
 	}
 	var cc []google.MailAddress
 	if all {

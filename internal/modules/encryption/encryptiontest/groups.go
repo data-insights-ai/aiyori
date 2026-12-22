@@ -257,9 +257,33 @@ func (g groupStore) InsertCommit(_ context.Context, c mlsgroups.Commit) error {
 }
 
 // CommitsSince implements mlsgroups.Store: by epoch, a page at most
-// MaxCommitPage.
+// MaxCommitPage and MaxCommitPageBytes, but always the first.
 func (g groupStore) CommitsSince(_ context.Context, channelID uuid.UUID, generation int32, epoch int64, limit int) ([]mlsgroups.Commit, error) {
 	defer g.lock()()
+	out, size := g.commitsFrom(channelID, generation, epoch), 0
+	out = out[:min(limit, mlsgroups.MaxCommitPage, len(out))]
+	for i, c := range out {
+		size += len(c.Data) + len(c.GroupInfo)
+		if i > 0 && size > mlsgroups.MaxCommitPageBytes {
+			return out[:i], nil
+		}
+	}
+	return out, nil
+}
+
+// CommitChanges implements mlsgroups.Store.
+func (g groupStore) CommitChanges(_ context.Context, channelID uuid.UUID, generation int32, epoch int64) ([]mlsgroups.Commit, error) {
+	defer g.lock()()
+	out := g.commitsFrom(channelID, generation, epoch)
+	for i := range out {
+		out[i].Data, out[i].GroupInfo = nil, nil
+	}
+	return out, nil
+}
+
+// commitsFrom are copies of the generation's commits made from epoch on,
+// by epoch. The caller holds the lock.
+func (g groupStore) commitsFrom(channelID uuid.UUID, generation int32, epoch int64) []mlsgroups.Commit {
 	var out []mlsgroups.Commit
 	for _, c := range g.data().commits {
 		if c.ChannelID == channelID && c.Generation == generation && c.Epoch >= epoch {
@@ -267,7 +291,7 @@ func (g groupStore) CommitsSince(_ context.Context, channelID uuid.UUID, generat
 		}
 	}
 	slices.SortFunc(out, func(a, b mlsgroups.Commit) int { return cmp.Compare(a.Epoch, b.Epoch) })
-	return out[:min(limit, mlsgroups.MaxCommitPage, len(out))], nil
+	return out
 }
 
 // InsertWelcome implements mlsgroups.Store: into a group, for a device

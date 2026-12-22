@@ -96,7 +96,8 @@ func (g groupStore) InsertCommit(ctx context.Context, c mlsgroups.Commit) error 
 
 func (g groupStore) CommitsSince(ctx context.Context, channelID uuid.UUID, generation int32, epoch int64, limit int) ([]mlsgroups.Commit, error) {
 	rows, err := g.q(ctx).CommitsSince(ctx, gen.CommitsSinceParams{
-		ChannelID: channelID, Generation: generation, Epoch: epoch, Limit: safecast.IntToInt32(min(limit, mlsgroups.MaxCommitPage)),
+		ChannelID: channelID, Generation: generation, Epoch: epoch,
+		RowLimit: safecast.IntToInt32(min(limit, mlsgroups.MaxCommitPage)), MaxBytes: mlsgroups.MaxCommitPageBytes,
 	})
 	if err != nil {
 		return nil, err
@@ -105,6 +106,21 @@ func (g groupStore) CommitsSince(ctx context.Context, channelID uuid.UUID, gener
 	for i, r := range rows {
 		out[i] = mlsgroups.Commit{
 			ChannelID: r.ChannelID, Generation: r.Generation, Epoch: r.Epoch, UserID: r.UserID, DeviceID: r.DeviceID, Data: r.Data, GroupInfo: r.GroupInfo,
+			Added: r.Added, Removed: r.Removed, External: r.External, CreatedAt: r.CreatedAt,
+		}
+	}
+	return out, nil
+}
+
+func (g groupStore) CommitChanges(ctx context.Context, channelID uuid.UUID, generation int32, epoch int64) ([]mlsgroups.Commit, error) {
+	rows, err := g.q(ctx).CommitChanges(ctx, gen.CommitChangesParams{ChannelID: channelID, Generation: generation, Epoch: epoch})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]mlsgroups.Commit, len(rows))
+	for i, r := range rows {
+		out[i] = mlsgroups.Commit{
+			ChannelID: channelID, Generation: generation, Epoch: r.Epoch, UserID: r.UserID, DeviceID: r.DeviceID,
 			Added: r.Added, Removed: r.Removed, External: r.External, CreatedAt: r.CreatedAt,
 		}
 	}

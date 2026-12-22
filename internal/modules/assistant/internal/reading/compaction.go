@@ -50,6 +50,8 @@ const maxFolds = 4
 type Compacted struct {
 	Usage  runs.Usage
 	Failed bool
+	// until is when the run's compactions end, however many it needs.
+	until time.Time
 }
 
 // foldTokens is the most one fold reads besides the summary so far, so
@@ -66,7 +68,8 @@ func foldTokens(budget int) int { return budget * 5 / 8 }
 // as it was and the answer goes on with it; only a canceled context ends
 // it.
 func (rd *Reader) Compact(ctx context.Context, j chat.AnswerJob, call runs.Call, m Material, budget int) (Material, Compacted, error) {
-	var out Compacted
+	// All folds share the time of one call: the answer has its own after them.
+	out := Compacted{until: time.Now().Add(rd.Limits.RunTimeout)}
 	goOn, folds := true, 0
 	for ; goOn && !m.caughtUp && folds < maxFolds; folds++ {
 		var root []runs.Line
@@ -132,7 +135,9 @@ func (rd *Reader) foldInto(
 		m.Summary.Through = last
 		return true, nil
 	}
-	text, used, err := rd.fold(ctx, call, *m, chunk, budget)
+	foldCtx, cancel := context.WithDeadline(ctx, out.until)
+	defer cancel()
+	text, used, err := rd.fold(foldCtx, call, *m, chunk, budget)
 	out.Usage = out.Usage.Plus(used)
 	if err != nil {
 		if ctx.Err() != nil {
@@ -206,8 +211,6 @@ func (rd *Reader) stale(ctx context.Context, chunk []runs.Line) map[string]bool 
 // fold has the model write the summary of m extended by folded.
 func (rd *Reader) fold(ctx context.Context, call runs.Call, m Material, folded []runs.Line, budget int) (string, runs.Usage, error) {
 	limit := summaryTokens(budget)
-	runCtx, cancel := context.WithTimeout(ctx, rd.Limits.RunTimeout)
-	defer cancel()
 	c := runs.Call{
 		Provider: call.Provider, Model: call.Model, Secret: call.Secret, MaxTokens: limit,
 		System:   fmt.Sprintf(summarize, m.Name, limit*3/4),
@@ -216,12 +219,15 @@ func (rd *Reader) fold(ctx context.Context, call runs.Call, m Material, folded [
 	c.Messages = append(c.Messages, m.People.PeopleOf(folded, c.Messages, budget/runs.PeopleShare)...)
 	var text strings.Builder
 	var used runs.Usage
-	for d, err := range rd.Writer.Stream(runCtx, c) {
+	for d, err := range rd.Writer.Stream(ctx, c) {
 		if d.Usage != nil {
 			used = used.Plus(*d.Usage)
 		}
 		if err != nil {
-			return "", used.OrEstimate(rd.Writer.Estimate(c, text.String())), err
+			if ctx.Err() != nil {
+				used = used.OrEstimate(rd.Writer.Estimate(c, text.String()))
+			}
+			return "", used, err
 		}
 		text.WriteString(d.Text)
 	}

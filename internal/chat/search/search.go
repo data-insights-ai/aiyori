@@ -14,7 +14,6 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
-	"github.com/data-insights-ai/aiyori/internal/chat/rich"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/paging"
 )
@@ -263,8 +262,7 @@ func (s *Service) results(ctx context.Context, page *SearchPage, hits []SearchHi
 	}
 	for _, h := range hits {
 		if v, ok := views[h.ID]; ok {
-			text := strings.TrimSpace(v.Markdown + "\n" + rich.CardsText(v.Cards))
-			page.Items = append(page.Items, SearchResult{MessageView: v, Rank: h.Rank, Snippet: snippet(text, words)})
+			page.Items = append(page.Items, SearchResult{MessageView: v, Rank: h.Rank, Snippet: snippet(shown(v), words)})
 		}
 	}
 	return nil

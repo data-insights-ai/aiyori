@@ -111,7 +111,7 @@ func passkeySessions(t *testing.T, s Store) {
 	if got := must(s.SessionByID(ctx, live.ID))(t); !got.Revoked || got.Passkey != nil {
 		t.Errorf("the ended session after its passkey went: %+v", got)
 	}
-	left := must(s.SessionsOfUser(ctx, ada.ID, at(9)))(t)
+	left := must(s.SessionsOfUser(ctx, ada.ID, at(9), time.Time{}))(t)
 	if !slices.Equal(sessionIDs(left), []uuid.UUID{kept.ID}) {
 		t.Errorf("live sessions %v, want %v", sessionIDs(left), kept.ID)
 	}

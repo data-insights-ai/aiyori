@@ -101,7 +101,8 @@ type spec struct {
 		Organizations []string `yaml:"organizations"`
 	} `yaml:"subject"`
 	// Service
-	ClusterIP string `yaml:"clusterIP"`
+	ClusterIP                string `yaml:"clusterIP"`
+	PublishNotReadyAddresses bool   `yaml:"publishNotReadyAddresses"`
 	// ExternalSecret
 	SecretStoreRef struct {
 		Kind string `yaml:"kind"`
@@ -149,6 +150,7 @@ type spec struct {
 }
 
 type podSpec struct {
+	RestartPolicy                 string      `yaml:"restartPolicy"`
 	AutomountServiceAccountToken  *bool       `yaml:"automountServiceAccountToken"`
 	ServiceAccountName            string      `yaml:"serviceAccountName"`
 	HostNetwork                   bool        `yaml:"hostNetwork"`

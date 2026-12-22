@@ -5,6 +5,7 @@ package definition
 import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"maps"
 	"regexp"
 	"strings"
 )
@@ -34,9 +35,9 @@ func TypeOf(values map[string]ValueType, ref string) (ValueType, bool) {
 	return "", false
 }
 
-// results are the values a kind gives under prefix, its open ones as
+// Results are the values a kind gives under prefix, its open ones as
 // "<prefix><open>*".
-func results(prefix string, k Kind) map[string]ValueType {
+func Results(prefix string, k Kind) map[string]ValueType {
 	out := prefixed(prefix, k.Results)
 	for _, o := range k.Open {
 		out[prefix+o+"*"] = ValueText
@@ -72,6 +73,36 @@ func OpenValues(prefix string, raw []byte) map[string]string {
 		}
 		_ = v.Compact() // valid, since the object parsed
 		out[prefix+"."+name] = string(v)
+	}
+	return out
+}
+
+// TextOf is what ref names the text of (its prefix), when that is a
+// message or an entry the engine wrote into the run: a result the kind
+// declares, never a name under an open one (Kind.Open), whose
+// ids an outside service chose. Such an id would have it pick which
+// message of the owner the workflow reads.
+func TextOf(types map[string]ValueType, ref string) (string, bool) {
+	prefix, ok := strings.CutSuffix(ref, ".text")
+	return prefix, ok && types[ref] == ValueText
+}
+
+// TypesOf are the value types of the references a trigger's kind and the
+// kinds of steps, by id, give, the names from outside by their prefix
+// (TypeOf).
+func TypesOf(trigger string, steps map[string]string) map[string]ValueType {
+	out := map[string]ValueType{}
+	for _, k := range Triggers {
+		if k.Name == trigger {
+			maps.Copy(out, Results("trigger.", k))
+		}
+	}
+	for id, kind := range steps {
+		for _, k := range Steps {
+			if k.Name == kind {
+				maps.Copy(out, Results("steps."+id+".", k))
+			}
+		}
 	}
 	return out
 }

@@ -159,7 +159,7 @@ func TestAHoldsRangeEndsBeforeTo(t *testing.T) {
 func heldExport(t *testing.T, h *harness, hold chat.Hold) []records.HeldMessage {
 	t.Helper()
 	var out []records.HeldMessage
-	for m, err := range h.service.HeldMessages(t.Context(), hold, uuid.UUID{}) {
+	for m, err := range h.service.HeldMessages(t.Context(), hold, uuid.UUID{}, uuid.UUID{}) {
 		if err != nil {
 			t.Fatal(err)
 		}

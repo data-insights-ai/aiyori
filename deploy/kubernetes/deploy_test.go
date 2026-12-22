@@ -3,244 +3,19 @@
 package kubernetes_test
 
 import (
-	"bytes"
-	"cmp"
-	"compress/gzip"
-	"encoding/base64"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 )
-
-// testUpgradeEnv is what the release v0.2.0 the tests deploy asks of an
-// upgrade, fixed so that a real release's deploy/upgrade.env does not
-// change what they check.
-const testUpgradeEnv = "FROM=v0.1.35\nSTOP=v0.2.0\n"
-
-// testCluster is the oldest release of the cluster's part the release
-// v0.2.0 the tests deploy runs on, its deploy/kubernetes/upgrade.env.
-const testCluster = "v0.2.0"
-
-// releaseTree lays out the repository's deploy.sh, upgrade.sh, compose/
-// and tools/ under dir with testUpgradeEnv as deploy/upgrade.env, and
-// testCluster as deploy/kubernetes/upgrade.env, and returns the path of
-// its deploy.sh.
-func releaseTree(t *testing.T, dir string) string {
-	t.Helper()
-	root := filepath.Join(dir, "release")
-	writeTestFile(t, filepath.Join(root, "deploy", "upgrade.env"), testUpgradeEnv)
-	writeTestFile(t, filepath.Join(root, "deploy", "kubernetes", "upgrade.env"), "CLUSTER="+testCluster+"\n")
-	for _, p := range []string{"deploy/kubernetes/deploy.sh", "deploy/upgrade.sh", "deploy/compose", "tools"} {
-		src, err := filepath.Abs(filepath.Join("../..", p))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.MkdirAll(filepath.Dir(filepath.Join(root, p)), 0o750); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.Symlink(src, filepath.Join(root, p)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	return filepath.Join(root, "deploy", "kubernetes", "deploy.sh")
-}
-
-// deployRun is deploy.sh on the example instance with version against a
-// cluster that kubectl fakes: the namespace runs running (none when
-// empty) with the manifests previous, and the Job failJob fails. It
-// returns what kubectl was asked, one call a line, and the output.
-type deployRun struct {
-	running, previous, failJob string
-	wantOK                     bool
-	// noBackup takes the Job backup out of the overlay, as the production
-	// overlay has none.
-	noBackup bool
-	// tenant is what the instance's own ConfigMap release holds, version
-	// and manifests, which the tenant may have written.
-	tenantRunning, tenantPrevious string
-	// noPlatform deploys the instance as a namespace of its own, without
-	// platform/; image is its running api's image.
-	noPlatform bool
-	image      string
-	// noIdentity runs without BACKUP_IDENTITY, noRecipient with the
-	// example overlay's backup-recipients, which holds no key.
-	noIdentity, noRecipient bool
-	// ageFails: the backup does not decrypt; identityKey is the public key
-	// of BACKUP_IDENTITY, by default the test overlay's recipient.
-	ageFails    bool
-	identityKey string
-	// noAttach: the credential may not attach in the instance's namespace.
-	noAttach bool
-	// attachDrops: the attach to the Job restore fails after the whole dump
-	// was sent, as an idle connection cut while pg_restore builds indexes.
-	attachDrops bool
-	// restoreNotReady: the Job restore's pod does not start; restoreTimesOut:
-	// it does not complete in time; signalAtReset: deploy.sh is stopped
-	// (TERM) during the reset; leftoverRestore: a Job restore of an earlier
-	// deploy is still running.
-	restoreNotReady, restoreTimesOut, signalAtReset, leftoverRestore bool
-	// cluster is the release the cluster's record names, testCluster when
-	// empty, none when "-" and unreadable when "forbidden"; clusterPart
-	// puts the cluster's part (sandbox/cluster) into the overlay's
-	// sandbox/, as a cluster of one instance has it.
-	cluster     string
-	clusterPart bool
-	// version is the release deployed, v0.2.0 when empty; failClose fails
-	// the Job close-anonymous-polls.
-	version   string
-	failClose bool
-}
-
-// gzipped is s gzipped and base64-encoded, as a ConfigMap's binaryData.
-func gzipped(s string) string {
-	if s == "" {
-		return ""
-	}
-	var b bytes.Buffer
-	w := gzip.NewWriter(&b)
-	_, _ = w.Write([]byte(s))
-	_ = w.Close()
-	return base64.StdEncoding.EncodeToString(b.Bytes())
-}
-
-// fakeKubectl answers as the cluster of d, logs each call to log and
-// appends every manifest it is given to applied.
-func (d deployRun) fakeKubectl(log, applied string) string {
-	record := "-n aiyori-platform get configmap release-example"
-	if d.noPlatform {
-		record = "-n aiyori-example get configmap release"
-	}
-	cluster := cmp.Or(d.cluster, testCluster)
-	return `#!/bin/sh
-echo "$*" >>` + log + `
-case "$*" in *" -f -"*) cat >>` + applied + ` ;; esac
-case "$*" in
-"` + record + ` -o jsonpath={.data.version}") [ -n "` + d.running + `" ] && echo "` + d.running + `" ;;
-"` + record + ` -o jsonpath={.binaryData.manifests\.gz}") [ -n "` + gzipped(d.previous) + `" ] && echo "` + gzipped(d.previous) + `" ;;
-"` + record + ` -o jsonpath={.metadata.name}") [ -n "` + d.running + `" ] && echo release ;;
-*"-n aiyori-example get configmap release -o jsonpath={.data.version}") echo "` + d.tenantRunning + `" ;;
-*"-n aiyori-example get configmap release -o jsonpath={.binaryData.manifests\.gz}") echo "` + gzipped(d.tenantPrevious) + `" ;;
-"-n aiyori-platform get configmap cluster-release --ignore-not-found -o jsonpath={.data.version}")
-	case "` + cluster + `" in -) ;; forbidden) echo "` + forbidden + `" >&2; exit 1 ;; *) echo "` + cluster + `" ;; esac ;;
-*"get configmap"*) exit 1 ;;
-*"get deployment/api -o jsonpath={.spec.template.spec.containers[0].image}") echo "` + d.image + `" ;;
-*"get deployment/"*" -o jsonpath={.spec.replicas}") echo 2 ;;
-*"logs job/audit-verify") echo head-1 ;;
-*"wait --for=condition=complete job/` + d.failJob + ` "*) exit 1 ;;
-*"wait --for=condition=complete job/close-anonymous-polls "*) [ -z "` + map[bool]string{true: "fail"}[d.failClose] + `" ] || exit 1 ;;
-*"get pod "*) ;;
-*"get secret redis-users-acl"*) echo acl ;;
-*"exec job/restore"*" -- cat /backups/last/database.dump.age") echo dump ;;
-*"wait --for=jsonpath={.status.ready}=1 job/restore --timeout"*) [ -z "` + map[bool]string{true: "no"}[d.restoreNotReady] + `" ] || exit 1 ;;
-*"wait --for=condition=complete job/restore --timeout"*) [ -z "` + map[bool]string{true: "no"}[d.restoreTimesOut] + `" ] || exit 1 ;;
-*"wait --for=condition=complete job -l aiyori.io/job=reset"*) [ -z "` + map[bool]string{true: "kill"}[d.signalAtReset] + `" ] || kill -TERM $PPID ;;
-*"get job restore --ignore-not-found -o name") [ -z "` + map[bool]string{true: "left"}[d.leftoverRestore] + `" ] || echo job.batch/restore ;;
-*"get job restore -o jsonpath="*) [ -z "` + map[bool]string{true: "left"}[d.leftoverRestore] + `" ] || echo 1// ;;
-*"attach -i job/restore -c restore") cat >/dev/null; [ -z "` + map[bool]string{true: "drop"}[d.attachDrops] + `" ] || exit 1 ;;
-*"attach -i job/restore"*) cat >/dev/null ;;
-*"auth can-i "*" pods/attach "*) [ -z "` + map[bool]string{true: "no"}[d.noAttach] + `" ] || exit 1 ;;
-esac
-exit 0
-`
-}
-
-func (d deployRun) run(t *testing.T) (calls, out string) {
-	calls, out, _ = d.runApplying(t)
-	return calls, out
-}
-
-// runApplying is run that also returns every manifest kubectl was given.
-func (d deployRun) runApplying(t *testing.T) (calls, out, applied string) {
-	t.Helper()
-	dir, err := filepath.EvalSymlinks(t.TempDir())
-	if err != nil {
-		t.Fatal(err)
-	}
-	overlay := filepath.Join(dir, "overlay")
-	writeTestOverlay(t, overlay, d.noBackup, d.noPlatform, d.noRecipient)
-	if d.clusterPart {
-		withClusterPart(t, overlay)
-	}
-	log, appliedFile := filepath.Join(dir, "kubectl.log"), filepath.Join(dir, "applied")
-	kubectl := filepath.Join(dir, "kubectl")
-	writeTestFile(t, kubectl, d.fakeKubectl(log, appliedFile))
-	if err := os.Chmod(kubectl, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	cmd := exec.CommandContext(t.Context(), releaseTree(t, dir), overlay, cmp.Or(d.version, "v0.2.0"))
-	cmd.Dir = "../.."
-	// age decrypts here as the identity's holder would: the fake dump is
-	// plaintext.
-	identity, bin := filepath.Join(dir, "identity"), filepath.Join(dir, "bin")
-	writeTestFile(t, identity, "AGE-SECRET-KEY-TEST\n")
-	key := cmp.Or(d.identityKey, "age1test")
-	decrypt := map[bool]string{false: "cat", true: "exit 1"}[d.ageFails]
-	for name, script := range map[string]string{"age": decrypt, "age-keygen": "echo " + key} {
-		writeTestFile(t, filepath.Join(bin, name), "#!/bin/sh\n"+script+"\n")
-		if err := os.Chmod(filepath.Join(bin, name), 0o700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	cmd.Env = append(os.Environ(), "KUBECTL="+kubectl, "PATH="+bin+":"+os.Getenv("PATH"))
-	if !d.noIdentity {
-		cmd.Env = append(cmd.Env, "BACKUP_IDENTITY="+identity)
-	}
-	b, err := cmd.CombinedOutput()
-	if (err == nil) != d.wantOK {
-		t.Fatalf("deploy.sh: %v, want success %v:\n%s", err, d.wantOK, b)
-	}
-	c, err := os.ReadFile(log)
-	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
-	a, err := os.ReadFile(appliedFile)
-	if err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
-	return string(c), string(b), string(a)
-}
-
-func writeTestFile(t *testing.T, path, content string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
-// appendTestFile adds content to the end of the file at path.
-func appendTestFile(t *testing.T, path, content string) {
-	t.Helper()
-	b, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	writeTestFile(t, path, string(b)+content)
-}
-
-// inOrder fails unless each step is in calls after the one before.
-func inOrder(t *testing.T, calls string, steps ...string) {
-	t.Helper()
-	at := 0
-	for _, s := range steps {
-		i := strings.Index(calls[at:], s)
-		if i < 0 {
-			t.Fatalf("no %q after the steps before it in:\n%s", s, calls)
-		}
-		at += i + len(s)
-	}
-}
 
 // An upgrade across STOP runs the whole sequence as Jobs: the keys the
 // store lacks, provisioning in the platform's namespace, the stop, the backup, migrate, rekey, the
 // Deployments, the audit chain against the kept head, the first admin,
 // and the record of the release.
 func TestDeployRunsTheUpgradeSequence(t *testing.T) {
-	calls, _ := deployRun{running: "v0.1.35", wantOK: true}.run(t)
+	t.Parallel()
+	calls, _, applied := deployRun{running: "v0.1.35", previous: previousRelease, wantOK: true}.runApplying(t)
 	inOrder(t, calls,
 		"-n aiyori-platform get configmap release-example -o jsonpath={.data.version}",
 		"apply --server-side -f -", "-n aiyori-example-sandbox-system rollout status deployment/opensandbox-controller",
@@ -255,12 +30,22 @@ func TestDeployRunsTheUpgradeSequence(t *testing.T) {
 		"apply --server-side --force-conflicts -l !aiyori.io/job -f -",
 		"rollout status deployment/web",
 		"wait --for=condition=complete job/audit-verify", "logs job/audit-verify",
-		"wait --for=condition=complete job/first-admin",
-		"-n aiyori-platform create configmap release-example --from-literal=version=v0.2.0 --from-literal=audit-head=head-1")
+		"wait --for=condition=complete job/first-admin")
+	record := lastRecord(t, applied)
+	for key, want := range map[string]string{"version": "v0.2.0", "audit-head": "7:1:ab01:1", "previous-version": "v0.1.35", "previous-stopped": "yes"} {
+		if record.Data[key] != want {
+			t.Errorf("recorded %s %q, want %q", key, record.Data[key], want)
+		}
+	}
+	if record.Metadata.Name != "release-example" || record.Metadata.Namespace != "aiyori-platform" ||
+		record.unzipped(t, "previous-manifests.gz") != previousRelease || !strings.Contains(record.unzipped(t, "manifests.gz"), "kind: Deployment") {
+		t.Errorf("record %+v", record.Metadata)
+	}
 }
 
 // A namespace that runs STOP or later keeps its roles running.
 func TestDeployKeepsTheRolesRunningPastStop(t *testing.T) {
+	t.Parallel()
 	calls, _ := deployRun{running: "v0.3.0", wantOK: true}.run(t)
 	if strings.Contains(calls, "scale") {
 		t.Errorf("stopped the roles:\n%s", calls)
@@ -269,6 +54,7 @@ func TestDeployKeepsTheRolesRunningPastStop(t *testing.T) {
 
 // A namespace older than FROM is refused before anything is applied.
 func TestDeployRefusesAReleaseTooOld(t *testing.T) {
+	t.Parallel()
 	calls, out := deployRun{running: "v0.1.9"}.run(t)
 	if !strings.Contains(out, "older than") || strings.Contains(calls, "apply") {
 		t.Errorf("not refused before applying:\n%s\n%s", out, calls)
@@ -280,6 +66,7 @@ func TestDeployRefusesAReleaseTooOld(t *testing.T) {
 // CLUSTER names a release that a cluster's part at its pre-release does
 // not satisfy. It is refused before anything is read or applied.
 func TestDeployRefusesAPreRelease(t *testing.T) {
+	t.Parallel()
 	for _, version := range []string{"v0.2.0-beta.1", "v0.2.0-rc.1"} {
 		calls, out := deployRun{version: version}.run(t)
 		if !strings.Contains(out, "usage:") || calls != "" {
@@ -301,6 +88,7 @@ func TestDeployRefusesAPreRelease(t *testing.T) {
 // and the whole dump, decrypted here, and the Job restore is ready before
 // the reset drops the database; then the dump is streamed into it.
 func TestDeployGoesBackWhenAJobFails(t *testing.T) {
+	t.Parallel()
 	calls, out := deployRun{running: "v0.1.35", previous: previousRelease, failJob: "rekey"}.run(t)
 	inOrder(t, calls, "wait --for=condition=complete job/rekey",
 		"apply --server-side -l aiyori.io/job=restore-check -f -", "attach -i job/restore-check -c restore-check",
@@ -320,6 +108,7 @@ func TestDeployGoesBackWhenAJobFails(t *testing.T) {
 // it. After a restore the database holds none of the failed release's,
 // and a release before that knows them keeps them open.
 func TestDeployGoesBackClosingAnonymousPolls(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		d     deployRun
 		close bool
@@ -354,6 +143,7 @@ func TestDeployGoesBackClosingAnonymousPolls(t *testing.T) {
 // closes every open one first, with the running release's recorded Job,
 // before the stop and migrate.
 func TestDeployToAReleaseBeforeAnonymousPollsClosesThemFirst(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		d     deployRun
 		close bool
@@ -379,6 +169,7 @@ func TestDeployToAReleaseBeforeAnonymousPollsClosesThemFirst(t *testing.T) {
 // An attach cut after the whole dump was sent leaves the restore at work:
 // the Job is waited for, not deleted, and the way back goes on.
 func TestDeployWaitsForARestoreWhoseAttachEnded(t *testing.T) {
+	t.Parallel()
 	calls, out := deployRun{running: "v0.1.35", previous: previousRelease, failJob: "rekey", attachDrops: true}.run(t)
 	inOrder(t, calls, "attach -i job/restore -c restore", "wait --for=condition=complete job/restore --timeout=30m",
 		"apply --server-side --force-conflicts -l !aiyori.io/job -f -")
@@ -393,6 +184,7 @@ func TestDeployWaitsForARestoreWhoseAttachEnded(t *testing.T) {
 // created, and restore-check is deleted rather than left waiting on the
 // volume.
 func TestDeployKeepsTheDatabaseWhenTheBackupDoesNotDecrypt(t *testing.T) {
+	t.Parallel()
 	calls, out := deployRun{running: "v0.1.35", previous: previousRelease, failJob: "rekey", ageFails: true}.run(t)
 	inOrder(t, calls, "exec job/restore-check -c restore-check -- cat", "delete job restore-check restore --ignore-not-found")
 	if strings.Contains(calls, "aiyori.io/job=reset") || strings.Contains(calls, "aiyori.io/job=restore -f") || !strings.Contains(out, "the restore failed") {
@@ -406,6 +198,7 @@ func TestDeployKeepsTheDatabaseWhenTheBackupDoesNotDecrypt(t *testing.T) {
 // a credential that may not attach to the restore, or while a restore of an
 // earlier deploy is unfinished; all before anything changes.
 func TestDeployRefusesABackupItCouldNotRestore(t *testing.T) {
+	t.Parallel()
 	calls, out := deployRun{running: "v0.1.35", noRecipient: true}.run(t)
 	if !strings.Contains(out, "no age public key") || strings.Contains(calls, "apply") {
 		t.Errorf("not refused without a key:\n%s\n%s", out, calls)
@@ -433,12 +226,12 @@ func TestDeployRefusesABackupItCouldNotRestore(t *testing.T) {
 // operator states the database's backup was taken; a failure after the
 // stop then leaves the roles stopped for its restore.
 func TestDeployAcrossStopWithoutTheBackupJob(t *testing.T) {
+	t.Parallel()
 	calls, out := deployRun{running: "v0.1.35", noBackup: true}.run(t)
 	if !strings.Contains(out, "BACKUP_TAKEN=yes") || strings.Contains(calls, "scale") {
 		t.Errorf("not refused before the stop:\n%s\n%s", out, calls)
 	}
-	t.Setenv("BACKUP_TAKEN", "yes")
-	calls, out = deployRun{running: "v0.1.35", previous: previousRelease, failJob: "migrate", noBackup: true}.run(t)
+	calls, out = deployRun{running: "v0.1.35", previous: previousRelease, failJob: "migrate", noBackup: true, env: []string{"BACKUP_TAKEN=yes"}}.run(t)
 	if !strings.Contains(out, "stay stopped") || strings.Contains(calls, "--force-conflicts") {
 		t.Errorf("went back onto the newer schema:\n%s\n%s", out, calls)
 	}
@@ -457,6 +250,7 @@ const knowing = previousRelease + "---\nkind: Job\nmetadata:\n  name: close-anon
 // write, steers neither the plan nor the way back: the record is the
 // platform's, and what the tenant planted is never applied.
 func TestDeployTrustsOnlyThePlatformsRecord(t *testing.T) {
+	t.Parallel()
 	planted := "kind: Pod\nmetadata:\n  name: planted\n  namespace: aiyori-platform\n"
 	calls, out, applied := deployRun{running: "v0.1.35", previous: previousRelease, failJob: "rekey",
 		tenantRunning: "v0.2.0", tenantPrevious: planted}.runApplying(t)
@@ -473,6 +267,7 @@ func TestDeployTrustsOnlyThePlatformsRecord(t *testing.T) {
 // whose version is no vX.Y.Z, is refused: the first is never applied,
 // the second stops the deploy before anything is.
 func TestDeployRefusesARecordItCannotTrust(t *testing.T) {
+	t.Parallel()
 	escaping := previousRelease + "---\nkind: ClusterRoleBinding\nmetadata:\n  name: escaping\n"
 	_, out, applied := deployRun{running: "v0.1.35", previous: escaping, failJob: "rekey"}.runApplying(t)
 	if strings.Contains(applied, "escaping") || !strings.Contains(out, "the recorded release before is refused") {
@@ -487,6 +282,7 @@ func TestDeployRefusesARecordItCannotTrust(t *testing.T) {
 // A failure after the stop but before migrate leaves the database as it
 // was: the api and the work role start again at their replicas.
 func TestDeployStartsTheRolesAgainWhenTheBackupFails(t *testing.T) {
+	t.Parallel()
 	calls, out := deployRun{running: "v0.1.35", failJob: "backup"}.run(t)
 	inOrder(t, calls, "scale deployment/api deployment/work --replicas=0", "wait --for=condition=complete job/backup",
 		"scale deployment/api --replicas=2", "scale deployment/work --replicas=2")
@@ -499,6 +295,7 @@ func TestDeployStartsTheRolesAgainWhenTheBackupFails(t *testing.T) {
 // image is tagged with: 0.3.0, which testUpgradeEnv's STOP=v0.2.0 does
 // not stop.
 func TestDeployReadsTheReleaseOfAnUnrecordedNamespaceFromItsImage(t *testing.T) {
+	t.Parallel()
 	image := "ghcr.io/data-insights-ai/aiyori:v0.3.0@sha256:" + strings.Repeat("1", 64)
 	calls, _ := deployRun{noPlatform: true, image: image, wantOK: true}.run(t)
 	if strings.Contains(calls, "scale") {
@@ -512,51 +309,15 @@ func TestDeployReadsTheReleaseOfAnUnrecordedNamespaceFromItsImage(t *testing.T) 
 // Without it the upgrade takes the safe side and stops the release
 // before; nothing the release writes itself decides that.
 func TestDeployTakesTheReleaseOfADigestPinnedNamespaceFromTheOperator(t *testing.T) {
+	t.Parallel()
 	image := "ghcr.io/data-insights-ai/aiyori@sha256:" + strings.Repeat("1", 64)
-	t.Setenv("RUNNING", "")
-	calls, _ := deployRun{noPlatform: true, image: image, wantOK: true}.run(t)
+	calls, _ := deployRun{noPlatform: true, image: image, wantOK: true, env: []string{"RUNNING="}}.run(t)
 	if !strings.Contains(calls, "scale deployment/api deployment/work --replicas=0") {
 		t.Errorf("did not stop a namespace of an unknown release:\n%s", calls)
 	}
-	t.Setenv("RUNNING", "v0.3.0")
-	calls, _ = deployRun{noPlatform: true, image: image, wantOK: true}.run(t)
+	calls, _ = deployRun{noPlatform: true, image: image, wantOK: true, env: []string{"RUNNING=v0.3.0"}}.run(t)
 	if strings.Contains(calls, "scale") {
 		t.Errorf("stopped a namespace that runs v0.3.0:\n%s", calls)
-	}
-}
-
-// writeTestOverlay writes the instance's overlay at overlay with an API
-// server address of its own, which deploy.sh asks for, and without the
-// Job backup when noBackup.
-func writeTestOverlay(t *testing.T, overlay string, noBackup, noPlatform, noRecipient bool) {
-	t.Helper()
-	subs := []string{"", "sandbox", "platform"}
-	if noPlatform {
-		subs = subs[:2]
-	}
-	for _, sub := range subs {
-		target, err := filepath.Abs(filepath.Join("overlays/instance", sub))
-		if err != nil {
-			t.Fatal(err)
-		}
-		rel, err := filepath.Rel(filepath.Join(overlay, sub), target)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if sub == "platform" {
-			writeTestFile(t, filepath.Join(overlay, sub, "kustomization.yaml"), "resources: ["+rel+"]\n")
-			continue
-		}
-		cidr := map[string]string{"": "/spec/egress/1/to/0/ipBlock/cidr", "sandbox": "/spec/egress/0/to/0/ipBlock/cidr"}[sub]
-		name := map[string]string{"": "^sandboxes-(offline|internet)-execd-egress$", "sandbox": "kubernetes-api-egress"}[sub]
-		writeTestFile(t, filepath.Join(overlay, sub, "kustomization.yaml"), "resources: ["+rel+"]\npatches:\n"+
-			"  - patch: |-\n      - { op: replace, path: "+cidr+", value: 10.0.0.11/32 }\n    target: { kind: NetworkPolicy, name: '"+name+"' }\n"+
-			map[bool]string{true: "  - patch: '{ apiVersion: batch/v1, kind: Job, metadata: { name: backup }, $patch: delete }'\n"}[noBackup && sub == ""])
-		if sub == "" && !noRecipient {
-			writeTestFile(t, filepath.Join(overlay, "backup-recipients.txt"), "# the operator's key\nage1test\n")
-			appendTestFile(t, filepath.Join(overlay, "kustomization.yaml"),
-				"configMapGenerator:\n  - { name: backup-recipients, behavior: replace, files: [backup-recipients.txt] }\n")
-		}
 	}
 }
 
@@ -574,6 +335,7 @@ func afterReset(t *testing.T, calls string) string {
 // in time, or an interrupted deploy.sh, leaves the Jobs reset and restore
 // as they are and says how to follow the restore; nothing deletes them.
 func TestDeployLeavesTheRestoreOnceTheDatabaseIsDropped(t *testing.T) {
+	t.Parallel()
 	for want, d := range map[string]deployRun{
 		"the restore did not complete": {running: "v0.1.35", previous: previousRelease, failJob: "rekey", restoreTimesOut: true},
 		"deploy.sh was interrupted":    {running: "v0.1.35", previous: previousRelease, failJob: "rekey", signalAtReset: true},
@@ -589,6 +351,7 @@ func TestDeployLeavesTheRestoreOnceTheDatabaseIsDropped(t *testing.T) {
 // A restore whose pod does not start fails the way back before the reset:
 // nothing is dropped and both Jobs are deleted.
 func TestDeployDropsNothingWhenTheRestoreDoesNotStart(t *testing.T) {
+	t.Parallel()
 	calls, out := deployRun{running: "v0.1.35", previous: previousRelease, failJob: "rekey", restoreNotReady: true}.run(t)
 	inOrder(t, calls, "wait --for=jsonpath={.status.ready}=1 job/restore --timeout", "delete job restore-check restore --ignore-not-found")
 	if strings.Contains(calls, "aiyori.io/job=reset") || !strings.Contains(out, "nothing was dropped") {
@@ -602,6 +365,7 @@ func TestDeployDropsNothingWhenTheRestoreDoesNotStart(t *testing.T) {
 // deploys on a cluster that is newer. A record it may not read is refused
 // with kubectl's error, not as a cluster that cluster.sh has to bring up.
 func TestDeployNeedsTheClusterPartOfItsRelease(t *testing.T) {
+	t.Parallel()
 	for _, cluster := range []string{"v0.1.35", "-", "v0.2;x", "v0.1.35\nv0.3.0"} {
 		calls, out := deployRun{running: "v0.1.35", cluster: cluster}.run(t)
 		if !strings.Contains(out, "deploy/kubernetes/cluster.sh <cluster overlay> v0.2.0") || strings.Contains(calls, "apply") {
@@ -619,6 +383,7 @@ func TestDeployNeedsTheClusterPartOfItsRelease(t *testing.T) {
 // A cluster of one instance, whose overlay holds the cluster's part,
 // applies it itself and needs no record.
 func TestDeployAppliesTheClusterPartItHolds(t *testing.T) {
+	t.Parallel()
 	calls, _, applied := deployRun{running: "v0.3.0", noPlatform: true, cluster: "-", clusterPart: true, wantOK: true}.runApplying(t)
 	if strings.Contains(calls, "cluster-release") || !strings.Contains(applied, "name: batchsandboxes.sandbox.opensandbox.io") {
 		t.Errorf("read the cluster's record or did not apply the CRDs:\n%s", calls)

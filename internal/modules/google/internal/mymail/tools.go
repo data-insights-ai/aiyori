@@ -64,6 +64,7 @@ type shownMail struct {
 	ID      string    `json:"id"`
 	Thread  string    `json:"threadId"`
 	From    party     `json:"from"`
+	ReplyTo []party   `json:"replyTo,omitzero"`
 	To      []party   `json:"to,omitzero"`
 	Cc      []party   `json:"cc,omitzero"`
 	Subject string    `json:"subject"`
@@ -89,6 +90,9 @@ func shown(m Mail) shownMail {
 		ID: m.ID, Thread: m.ThreadID, From: party(m.From), To: parties(m.To), Cc: parties(m.Cc),
 		Subject: m.Subject, Date: m.Date, Snippet: m.Snippet, Link: m.Link,
 		Account: m.Account,
+	}
+	if len(m.ReplyTo) > 0 {
+		out.ReplyTo = parties(m.ReplyTo)
 	}
 	for _, a := range m.Attachments {
 		out.Files = append(out.Files, file{ID: a.ID, Name: a.Name, Type: a.Type, Size: a.Size})

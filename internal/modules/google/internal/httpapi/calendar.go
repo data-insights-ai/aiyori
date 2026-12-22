@@ -3,6 +3,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -44,10 +45,33 @@ func toEvents(ev calendar.Events) api.CalendarEventList {
 	for i, e := range ev.Events {
 		out.Items[i] = api.CalendarEvent{
 			Id: e.ID, Link: maybe.Of(e.Link), CalendarId: e.CalendarID, Title: e.Title, Location: maybe.Of(e.Location), Start: e.Start.UTC(), End: e.End.UTC(),
-			AllDay: e.AllDay, Free: e.Free, Response: maybe.Of(e.Response), Attendees: append([]string{}, e.Attendees...),
+			AllDay: e.AllDay, Free: e.Free, Response: maybe.Of(e.Response), Attendees: attendeeNames(e), AttendeeAddresses: attendeeAddresses(e),
 		}
 	}
 	return out
+}
+
+// attendeeNames are how an event's attendees are called: their names, or
+// addresses where they have none.
+func attendeeNames(e google.CalendarEvent) []string {
+	out := make([]string, len(e.Attendees))
+	for i, a := range e.Attendees {
+		out[i] = cmp.Or(a.Name, a.Email)
+	}
+	return out
+}
+
+// attendeeAddresses are the addresses of attendeeNames, in its order;
+// nil without attendees.
+func attendeeAddresses(e google.CalendarEvent) *[]string {
+	if len(e.Attendees) == 0 {
+		return nil
+	}
+	out := make([]string, len(e.Attendees))
+	for i, a := range e.Attendees {
+		out[i] = a.Email
+	}
+	return &out
 }
 
 // eventInput is the event a request names.
@@ -70,7 +94,8 @@ func toWritten(w calendar.Written) api.CalendarEventWritten {
 	e := w.Event
 	return api.CalendarEventWritten{Account: w.Account, Event: api.CalendarEvent{
 		Id: e.ID, Link: maybe.Of(e.Link), CalendarId: e.CalendarID, Title: e.Title, Location: maybe.Of(e.Location),
-		Start: e.Start.UTC(), End: e.End.UTC(), AllDay: e.AllDay, Free: e.Free, Response: maybe.Of(e.Response), Attendees: append([]string{}, e.Attendees...),
+		Start: e.Start.UTC(), End: e.End.UTC(), AllDay: e.AllDay, Free: e.Free, Response: maybe.Of(e.Response),
+		Attendees: attendeeNames(e), AttendeeAddresses: attendeeAddresses(e),
 	}}
 }
 

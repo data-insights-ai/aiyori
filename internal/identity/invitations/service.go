@@ -65,10 +65,26 @@ type Service struct {
 	core   *identity.Service
 	kernel identity.Kernel
 	store  Store
+	// byMember bounds a member's invitations (WithMemberLimit).
+	byMember identity.Limiter
+}
+
+// Option changes how the part is built.
+type Option func(*Service)
+
+// WithMemberLimit bounds how many invitations someone who is no admin
+// issues, keyed by the person (a day's worth): each may go by mail to any
+// address they name. Past it an invitation is identity.ErrRateLimited.
+func WithMemberLimit(perPerson identity.Limiter) Option {
+	return func(s *Service) { s.byMember = perPerson }
 }
 
 // New issues invitations on core's Kernel and store, the core's store
 // with the part's port.
-func New(core *identity.Service, store Store) *Service {
-	return &Service{core: core, kernel: core.Kernel(), store: store}
+func New(core *identity.Service, store Store, opts ...Option) *Service {
+	s := &Service{core: core, kernel: core.Kernel(), store: store}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
 }

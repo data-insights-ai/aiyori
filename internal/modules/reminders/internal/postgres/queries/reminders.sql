@@ -46,7 +46,8 @@ WHERE id IN (
 RETURNING *;
 
 -- name: CountRemindersSetBy :one
-SELECT count(*)::integer FROM reminders.reminders WHERE set_by = $1;
+-- Pending ones only: a due one stays until its person deals with it.
+SELECT count(*)::integer FROM reminders.reminders WHERE set_by = $1 AND due_at IS NULL;
 
 -- name: CountDueReminders :one
 -- channels, when set, counts only a key's channels (ADR 0009); a text

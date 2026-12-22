@@ -122,7 +122,8 @@ var ErrHasAdmin = errors.New("the workspace has an admin")
 // adds a passkey to it (recovery), whose link goes by mail to the account's
 // address and never to the admin (recoverable). An admin's or compliance
 // account is granted only from a session signed in within
-// identity.FreshSession, as a role change is.
+// identity.FreshSession, as a role change is. Anyone but an admin has a
+// day's worth of invitations (WithMemberLimit), refused ones included.
 func (s *Service) inviteAs(ctx context.Context, caller identity.Principal, adminsOnly bool, row InviteRequest) (IssuedInvite, error) {
 	if !caller.ActsAsAdmin() && row.Role.NeedsAdminToGrant() {
 		return IssuedInvite{}, identity.ErrForbidden
@@ -135,6 +136,11 @@ func (s *Service) inviteAs(ctx context.Context, caller identity.Principal, admin
 	terms, err := s.guestTerms(ctx, caller, row)
 	if err != nil {
 		return IssuedInvite{}, err
+	}
+	if !caller.ActsAsAdmin() {
+		if err := identity.Allow(ctx, s.byMember, caller.UserID.String()); err != nil {
+			return IssuedInvite{}, err
+		}
 	}
 	from := issuer{by: &caller.UserID, key: caller.KeyID, admin: caller.ActsAsAdmin(), adminsOnly: adminsOnly, mail: row.Mail}
 	return s.issueInvite(ctx, row.Email, row.Role, from, terms)

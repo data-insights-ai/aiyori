@@ -190,9 +190,14 @@ type RunStore interface {
 	// its move refused, and the new job acts with what woke the run. False
 	// when no open run's current step has that effect.
 	WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time) (bool, error)
-	// Confirm stores that by confirmed a version's calls in a browser
-	// session and wakes the version's waiting runs, as WakeStep wakes one.
-	Confirm(ctx context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error
+	// Confirm stores that a person confirmed a version's calls in a
+	// browser session, takes what this and earlier versions waited for, and
+	// wakes the version's waiting runs, as WakeStep wakes one. It compares
+	// the version under the workflow's lock, so none is written between:
+	// ErrStale when another is current, and with Asked ErrUnseen unless the
+	// person was asked about this version, or confirmed it already, and no
+	// earlier version still waits for an answer.
+	Confirm(ctx context.Context, c Confirmation) error
 	// ConfirmedBy lists who confirmed a version, by id.
 	ConfirmedBy(ctx context.Context, workflowID uuid.UUID, version int) ([]uuid.UUID, error)
 	// EnablerOf is who last wrote or enabled a version (Insert, and Update
@@ -243,7 +248,8 @@ type RunStore interface {
 	// waiting, most first, at most n; a person's own are not among them.
 	BusiestWorkflows(ctx context.Context, since time.Time, n int) ([]RunUse, error)
 	// FailedInARow counts how many of the workflow's last ended runs in a
-	// channel, up to n, failed, since it was last enabled or resumed.
+	// channel, up to n, failed, since it was last enabled or resumed; one
+	// that met a limit of its agent (ErrorAgentLimit) is passed over.
 	FailedInARow(ctx context.Context, workflowID, channelID uuid.UUID, n int) (int, error)
 	// DueSchedule claims one enabled workflow with a schedule trigger whose
 	// next time is unknown, of an older version or due at now, under the
@@ -252,8 +258,10 @@ type RunStore interface {
 	// was enabled. It stores the next time fire returns and inserts each
 	// run it returns within that run's limits, as InsertRun does (one per
 	// labeled channel for a workspace workflow, each its own job),
-	// returning those that were added. False when none was due.
-	DueSchedule(ctx context.Context, now time.Time, fire Fire) (bool, []Run, error)
+	// returning those that were added. It returns the workflow claimed, zero
+	// when none was due but those of skip; with an error the one that
+	// failed, whose schedule stays due, so the caller goes on past it.
+	DueSchedule(ctx context.Context, now time.Time, skip []uuid.UUID, fire Fire) (uuid.UUID, []Run, error)
 	// SetAccount gives the workflow its service account unless it has one,
 	// and returns the one it has; ErrNotFound when the workflow is gone.
 	SetAccount(ctx context.Context, workflowID, accountID uuid.UUID) (uuid.UUID, error)
@@ -296,12 +304,17 @@ type Chat interface {
 	// MayCreatePolls is nil when the workspace lets the caller post polls,
 	// ErrForbidden otherwise.
 	MayCreatePolls(ctx context.Context) error
+	// OwnerIDs lists a channel's owners, checking no caller: who hears
+	// that a workflow there lost its owner.
+	OwnerIDs(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
 }
 
 // Accounts tells what accounts are and which are enabled; identity
 // answers it.
 type Accounts interface {
 	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
+	// AccountsOf are the accounts of ids that exist, erased ones too.
+	AccountsOf(ctx context.Context, ids []uuid.UUID) ([]identity.User, error)
 	ActiveOf(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 	// PrincipalOf is the account as it would authenticate now: whether a
 	// workspace workflow's enabler is still an admin, an owner still one.
@@ -363,25 +376,6 @@ type Ports struct {
 	// Held reads the legal holds for a deletion or an erasure, which keep
 	// what they cover; nil refuses both (ErrNoHolds).
 	Held Holds
-}
-
-// Sealer seals a value bound to its use, so the caller can neither read
-// nor make it: rho-kit's envelope.Box under SECRETS_KEK answers it.
-type Sealer interface {
-	Seal(ctx context.Context, plain []byte, binding ...string) ([]byte, error)
-	Open(ctx context.Context, sealed []byte, binding ...string) ([]byte, error)
-}
-
-// Fire is what a due schedule does: given the workflow, the time due and
-// whether it is the current version's and passed while the workflow was
-// enabled, the schedule's next time and the runs to start, each with the
-// limits of its channel's runs.
-type Fire func(w Workflow, due time.Time, current bool) (next time.Time, starts []Start, err error)
-
-// Start is a run to insert within the limits of its channel's runs.
-type Start struct {
-	Run    Run
-	Limits RunLimits
 }
 
 // Holds reads the legal holds in force (chat's records.HeldScope); the

@@ -34,4 +34,10 @@ export {
 } from './queries';
 export { ForgetDeviceDialog, type LossAnswer } from './ForgetDeviceDialog';
 export { confirmItsYou, freshly } from './confirm';
-export { type DeviceForgotten, onForgetDevice, useSignOut } from './signOut';
+export {
+  type DeviceForgotten,
+  onForgetDevice,
+  onSignOut,
+  type SignOutStep,
+  useSignOut,
+} from './signOut';

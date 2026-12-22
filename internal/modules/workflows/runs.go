@@ -221,3 +221,15 @@ type Armed struct {
 	Workflow
 	Since time.Time
 }
+
+// Fire is what a due schedule does: given the workflow, the time due and
+// whether it is the current version's and passed while the workflow was
+// enabled, the schedule's next time and the runs to start, each with the
+// limits of its channel's runs.
+type Fire func(w Workflow, due time.Time, current bool) (next time.Time, starts []Start, err error)
+
+// Start is a run to insert within the limits of its channel's runs.
+type Start struct {
+	Run    Run
+	Limits RunLimits
+}

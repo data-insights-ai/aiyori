@@ -1691,7 +1691,8 @@ components:
       type: string
       enum: [allow, deny, confirm, trust, redact, cap]
       description: >-
-        On the request: allow passes only the tools and targets it names,
+        On the request: allow passes only the tools and targets it names (a
+        call that sends to several places only when it names each of them),
         deny fails those it names (a destination target such as
         mail:@example.com fails a call that sends there), confirm makes the
         call wait for the person who asked. A writing tool, and a call that

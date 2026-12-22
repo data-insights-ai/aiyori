@@ -17,10 +17,13 @@ type ComplianceChannelPolicy struct {
 }
 
 type ComplianceErasure struct {
-	UserID      uuid.UUID
-	RequestedAt time.Time
-	Visitor     bool
-	Kept        []byte
+	UserID       uuid.UUID
+	RequestedAt  time.Time
+	Visitor      bool
+	Kept         []byte
+	RequestedBy  *uuid.UUID
+	RequestedKey *uuid.UUID
+	AuditedAt    *time.Time
 }
 
 type CompliancePolicy struct {

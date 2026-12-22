@@ -409,6 +409,27 @@ test('an invitation that would change a role is explained', async () => {
   expect(await form.findByRole('alert')).toHaveTextContent('must name the account’s current role');
 });
 
+test('an invitation past the daily limit says to go on tomorrow', async () => {
+  resetIdentityMock(true);
+  server.use(
+    http.post('/invites', ({ response }) =>
+      response(200).json({
+        items: [
+          {
+            email: 'bob@example.org',
+            problem: { type: 'about:blank', title: 'Too Many Requests', status: 429 },
+          },
+        ],
+      }),
+    ),
+  );
+  openPeople();
+  const form = await openNew('Invite people');
+  await userEvent.type(form.getByLabelText('Email addresses'), 'bob@example.org');
+  await userEvent.click(form.getByRole('button', { name: 'Create 1 invitation' }));
+  expect(await form.findByText(/try again tomorrow or ask an admin/)).toBeInTheDocument();
+});
+
 test('the sign-in page offers each single sign-on provider and explains a refusal', async () => {
   window.history.replaceState({}, '', '/sign-in?signOn=unverified');
   renderAt(SignInPage, '/sign-in');

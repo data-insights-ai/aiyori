@@ -39,6 +39,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) Stores) {
 	t.Run("devices: KeyPackages handed out oldest first, then the last resort", func(t *testing.T) { keyPackages(t, open(t)) })
 	t.Run("groups: inserted once, set, seated by device", func(t *testing.T) { seatedGroups(t, open(t)) })
 	t.Run("groups: commits by generation and epoch, rolled back, expired", func(t *testing.T) { commits(t, open(t)) })
+	t.Run("groups: pages of commits by bytes, changes whole", func(t *testing.T) { commitPages(t, open(t)) })
 	t.Run("groups: welcomes by device, gone with a revocation or a rollback", func(t *testing.T) { welcomes(t, open(t)) })
 	t.Run("groups: skips and reports of a commit", func(t *testing.T) { skipsAndReports(t, open(t)) })
 	t.Run("events only in a transaction, which keeps nothing when it fails", func(t *testing.T) { transactions(t, open(t)) })

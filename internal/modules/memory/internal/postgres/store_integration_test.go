@@ -13,7 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/internal/postgres"
-	"github.com/data-insights-ai/aiyori/internal/modules/memory/internal/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory/memorytest"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
@@ -41,7 +41,7 @@ func TestAnEntryWrittenWhileTheHoldsAreCheckedStays(t *testing.T) {
 		_, err := pool.Querier(ctx).Exec(ctx, `SELECT pg_advisory_xact_lock($1)`, raceLock)
 		return nil, err
 	}
-	service := memory.NewService(s, nil, nil, nil, memory.WithHolds(held))
+	service := memory.NewService(s, nil, nil, nil, memory.WithHolds(memorytest.HeldMessages(held)))
 	blocking, err := pool.Pool().Begin(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -69,25 +69,5 @@ func TestAnEntryWrittenWhileTheHoldsAreCheckedStays(t *testing.T) {
 	}
 	if _, err := s.Entry(ctx, late.ID); err != nil {
 		t.Errorf("the entry written in between went: %v", err)
-	}
-}
-
-// The query itself expires an entry no hold keeps whether keep comes as
-// NULL or empty: a nil list never keeps every entry (over-retention).
-func TestExpiryTakesANilOrEmptyKeep(t *testing.T) {
-	pool, _ := testdb.New(t)
-	s := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), nil))
-	q := gen.New(pool.Pool())
-	for name, keep := range map[string][]uuid.UUID{"nil": nil, "empty": {}} {
-		e := oldEntry()
-		if err := s.InsertEntry(t.Context(), e); err != nil {
-			t.Fatal(err)
-		}
-		rows, err := q.ExpireEntries(t.Context(), gen.ExpireEntriesParams{
-			Before: time.Now().Add(-time.Hour), InChannel: &e.ChannelID, Checked: []uuid.UUID{e.MessageID}, Keep: keep, RowLimit: 10,
-		})
-		if err != nil || len(rows) != 1 {
-			t.Errorf("%s keep expired %d, %v", name, len(rows), err)
-		}
 	}
 }

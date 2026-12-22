@@ -226,15 +226,46 @@ func resetQueue(t *testing.T, s Stores, w searchWorld, blank chat.Message) {
 	if got := queuedIDs(afterReset); !sameSet(got, []uuid.UUID{w.launch.ID, w.plan.ID, w.secret.ID, w.reply.ID, blank.ID}) {
 		t.Errorf("queued after the reset, the one without text too: %v", got)
 	}
-	for _, q := range afterReset {
-		if q.MessageID == blank.ID {
-			if err := s.Work.DropQueued(ctx, []uuid.UUID{blank.ID}, q.QueuedAt); err != nil {
-				t.Fatal(err)
-			}
+	dropBlanks(t, s, w, blank)
+}
+
+// dropBlanks: messages without text leave the queue together, each as it was
+// read, whenever it was queued; one queued again since stays.
+func dropBlanks(t *testing.T, s Stores, w searchWorld, first chat.Message) {
+	ctx := t.Context()
+	second := post(t, s.API, w.public.ID, w.ada, uuid.UUID{}, 8)
+	if err := s.API.ResetEmbeddings(ctx, at(41)); err != nil {
+		t.Fatal(err)
+	}
+	blanks := func() []search.Queued {
+		return slices.DeleteFunc(must(s.Work.QueuedEmbeddings(ctx, nil, 10))(t), func(q search.Queued) bool {
+			return q.MessageID != first.ID && q.MessageID != second.ID
+		})
+	}
+	read := blanks()
+	if len(read) != 2 {
+		t.Fatalf("queued without text: %+v", read)
+	}
+	// As if the second had been queued before this pass read it again: its
+	// entry is newer than what was read.
+	stale := slices.Clone(read)
+	for i := range stale {
+		if stale[i].MessageID == second.ID {
+			stale[i].QueuedAt = stale[i].QueuedAt.Add(-time.Minute)
 		}
 	}
-	if got := queuedIDs(must(s.Work.QueuedEmbeddings(ctx, nil, 10))(t)); slices.Contains(got, blank.ID) {
-		t.Errorf("the one without text, dropped: %v", got)
+	if err := s.Work.DropQueued(ctx, stale); err != nil {
+		t.Fatal(err)
+	}
+	left := blanks()
+	if len(left) != 1 || left[0].MessageID != second.ID {
+		t.Fatalf("after dropping one as read and one read before it was queued again: %+v", left)
+	}
+	if err := s.Work.DropQueued(ctx, left); err != nil {
+		t.Fatal(err)
+	}
+	if got := blanks(); len(got) != 0 {
+		t.Errorf("the ones without text, dropped: %+v", got)
 	}
 }
 

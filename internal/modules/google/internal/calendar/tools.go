@@ -103,12 +103,22 @@ func shown(v any) any {
 			events[i] = map[string]any{
 				"id": e.ID, "calendarId": e.CalendarID, "calendar": names[e.CalendarID], "link": e.Link, "title": e.Title,
 				"start": e.Start, "end": e.End, "allDay": e.AllDay,
-				"free": e.Free, "location": e.Location, "attendees": e.Attendees, "response": e.Response,
+				"free": e.Free, "location": e.Location, "attendees": attendeesOf(e), "response": e.Response,
 			}
 		}
 		return map[string]any{"account": r.Account, "timeZone": r.TimeZone, "events": events}
 	}
 	return v
+}
+
+// attendeesOf are an event's attendees as the model reads them: with the
+// address a change names each by.
+func attendeesOf(e google.CalendarEvent) []map[string]string {
+	out := make([]map[string]string, len(e.Attendees))
+	for i, a := range e.Attendees {
+		out[i] = map[string]string{"name": a.Name, "address": a.Email}
+	}
+	return out
 }
 
 // eventIn is a writing tool's input.

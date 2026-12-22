@@ -3,19 +3,15 @@
 package shares
 
 import (
+	"cmp"
 	"context"
-	"encoding/json/v2"
 	"errors"
 	"time"
 	"uuid"
 
-	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
-
-	"github.com/bds421/rho-kit/runtime/v2/batchworker"
-
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
 	"github.com/data-insights-ai/aiyori/internal/egress"
-
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
@@ -93,8 +89,9 @@ type shareEnvelope struct {
 // MessageChanged queues a message of a shared channel for the other side:
 // the outbox relay hands it every message posted, edited or deleted and
 // every answer that changed, at least once. Messages that came from the
-// other side, and answers still being written, are not sent; a change
-// while one is pending sends the newest state once.
+// other side, history from before the share (crosses) and answers still
+// being written are not sent; a change while one is pending sends the
+// newest state once.
 func (s *Service) MessageChanged(ctx context.Context, channelID, messageID uuid.UUID) error {
 	sh, err := s.p.Store.ShareOfChannel(ctx, channelID)
 	if errors.Is(err, ErrNotFound) || err == nil && sh.State != ShareActive {
@@ -112,6 +109,9 @@ func (s *Service) MessageChanged(ctx context.Context, channelID, messageID uuid.
 	}
 	if m.Relayed() || m.AuthorID == sh.AccountID || m.Answer.Open() {
 		return nil
+	}
+	if ok, err := s.crosses(ctx, sh, m); err != nil || !ok {
+		return err
 	}
 	return s.queueShare(ctx, sh.ID, ShareMessage, messageID)
 }
@@ -146,124 +146,10 @@ func (s *Service) queueShare(ctx context.Context, shareID uuid.UUID, kind ShareD
 	return nil
 }
 
-// The worker's bounds: a claim leases one delivery for its attempt (a
-// request takes at most 10 seconds, the egress client's), and a call
-// claims at most deliveryBatch.
-const (
-	lease         = time.Minute
-	deliveryBatch = 20
-)
-
-// DeliverDue sends up to deliveryBatch due deliveries, each claimed alone
-// with a lease for one attempt (batchworker.DrainLeased), and returns how
-// many it took.
-func (s *Service) DeliverDue(ctx context.Context) (int, error) {
-	claim := func(ctx context.Context, now, until time.Time) (ShareDelivery, bool, error) {
-		return s.p.Store.ClaimShareDelivery(ctx, now, until)
-	}
-	attempt := func(ctx context.Context, d ShareDelivery) attempted {
-		d, channelID := s.attemptShare(ctx, d)
-		return attempted{d, channelID}
-	}
-	finish := func(ctx context.Context, claimed ShareDelivery, a attempted, until time.Time) error {
-		if egress.Unchanged(claimed.Attempt, a.delivery.Attempt) {
-			a.channelID = uuid.UUID{} // a pause that changes nothing seen tells no one
-		}
-		return s.finishShare(ctx, a.delivery, a.channelID, until)
-	}
-	return batchworker.DrainLeased(ctx, batchworker.Lease{Duration: lease, Batch: deliveryBatch, Now: s.p.Now}, claim, attempt, finish)
-}
-
-// attempted is a delivery with its outcome and its share's channel, zero
-// when the share is gone.
-type attempted struct {
-	delivery  ShareDelivery
-	channelID uuid.UUID
-}
-
-// finishShare stores the outcome while the lease holds, with an event to
-// the share's channel, whose view counts the failed deliveries; a share
-// gone has no channel to tell. When the lease ran out and another worker
-// took the delivery, that outcome counts.
-func (s *Service) finishShare(ctx context.Context, d ShareDelivery, channelID uuid.UUID, lease time.Time) error {
-	d.UpdatedAt = s.now()
-	store := func(ctx context.Context, tx Store) error { return tx.FinishShareDelivery(ctx, d, lease) }
-	if channelID == (uuid.UUID{}) {
-		return store(ctx, s.p.Store)
-	}
-	return s.emit(ctx, channelID, store)
-}
-
-// attemptShare sends a delivery once and returns it with its outcome and
-// the share's channel, zero when the share is gone.
-func (s *Service) attemptShare(ctx context.Context, d ShareDelivery) (ShareDelivery, uuid.UUID) {
-	sh, err := s.p.Store.ShareByID(ctx, d.ShareID)
-	if err != nil {
-		d.Attempt = s.outcome(d.Attempt, d.CreatedAt, 0, err)
-		return d, sh.ChannelID
-	}
-	if !knows(sh, kindEvents[d.Kind]) {
-		// Waiting is no attempt: the claim counted one, given back so the
-		// retries stay for failures once the other side has updated.
-		next := s.now().Add(waitForUpdate)
-		d.Attempts, d.Status, d.NextAttemptAt, d.StatusCode, d.Error = d.Attempts-1, egress.DeliveryPending, &next, 0, WaitingForUpdate
-		return d, sh.ChannelID
-	}
-	ev, err := s.eventOf(ctx, sh, d)
-	if notFound(err) {
-		d.Status, d.NextAttemptAt, d.Error = egress.DeliverySkipped, nil, "nothing to send"
-		return d, sh.ChannelID
-	}
-	if err != nil {
-		d.Attempt = s.outcome(d.Attempt, d.CreatedAt, 0, err)
-		return d, sh.ChannelID
-	}
-	resp, err := s.sendEvent(ctx, sh, ev, d.ID)
-	if resp.Status == 409 {
-		// The other side waits for the thread's first message, or for an
-		// update that knows this event's version; a retry may find it.
-		d.Attempt = s.outcome(d.Attempt, d.CreatedAt, 0, ErrUnavailable)
-		d.StatusCode, d.Error = resp.Status, "the other side asks to send it again later"
-		return d, sh.ChannelID
-	}
-	d.Attempt = s.outcome(d.Attempt, d.CreatedAt, resp.Status, err)
-	if d.Status == egress.DeliveryDelivered {
-		_ = s.learnVersion(ctx, sh, resp.Body) // a failure is learned again from the next answer
-	}
-	return d, sh.ChannelID
-}
-
-// sendEvent signs ev with the share's secret and POSTs it to the other
-// side through the egress client, public https only, in the version both
-// sides speak; errUnknownToPeer when the other side's is too old for it.
-func (s *Service) sendEvent(ctx context.Context, sh Share, ev shareEvent, deliveryID uuid.UUID) (egress.Response, error) {
-	version := spoken(sh)
-	if !knows(sh, ev.Type) {
-		return egress.Response{}, errUnknownToPeer
-	}
-	secret, err := s.shareSecret(ctx, sh)
-	if err != nil {
-		return egress.Response{}, err
-	}
-	ev.ID, ev.Version = uuid.NewV7(), version
-	event, err := json.Marshal(ev)
-	if err != nil {
-		return egress.Response{}, err
-	}
-	body, err := json.Marshal(shareEnvelope{ShareID: sh.PeerShareID, Event: string(event)})
-	if err != nil {
-		return egress.Response{}, err
-	}
-	headers, err := egress.Signed(secret, event, s.now, deliveryID.String())
-	if err != nil {
-		return egress.Response{}, err
-	}
-	return s.deliver(ctx, egress.Request{URL: sh.PeerURL + eventsPath, Body: body, Headers: headers, Receiver: sh.ID.String()})
-}
-
 // eventOf builds what d sends, reading the message as the share's
 // account, so one that lost the channel sends nothing; ErrNotFound when
-// there is nothing to send (the message is gone or has no text).
+// there is nothing to send (the message is gone, has no text or is
+// history from before the share).
 func (s *Service) eventOf(ctx context.Context, sh Share, d ShareDelivery) (shareEvent, error) {
 	if d.Kind == ShareAuthor {
 		return shareEvent{Type: eventAuthorRemoved, AuthorID: d.SubjectID}, nil
@@ -272,6 +158,9 @@ func (s *Service) eventOf(ctx context.Context, sh Share, d ShareDelivery) (share
 	m, err := s.p.Chat.Message(as, d.SubjectID)
 	if err != nil {
 		return shareEvent{}, err
+	}
+	if ok, err := s.crosses(ctx, sh, m); err != nil || !ok {
+		return shareEvent{}, cmp.Or(err, ErrNotFound)
 	}
 	out := relayedMessage{ID: m.ID, AuthorID: m.AuthorID, Deleted: m.Deleted(), ChangedAt: changedAt(m.Message)}
 	if !out.Deleted {
@@ -306,8 +195,9 @@ func (s *Service) relayed(ctx context.Context, sh Share, m chat.MessageView, out
 			return out, err
 		}
 		switch {
-		case root.Relayed():
+		case root.Relayed() && root.AuthorID == sh.AccountID:
 			out.ThreadRootID, out.ThreadRootHere = root.Origin.ID, true
+		case root.Relayed(): // of a former share: this other side never had it
 		case crossed(sh, root):
 			out.ThreadRootID = root.ID
 		}
@@ -315,12 +205,28 @@ func (s *Service) relayed(ctx context.Context, sh Share, m chat.MessageView, out
 	return out, nil
 }
 
+// crosses reports whether a change of m goes to the other side: m was
+// written after the share connected, or the other side has it already.
+// Everything else is history, which stays on its side whatever happens to
+// it (docs/explanation/shared-channels.md).
+func (s *Service) crosses(ctx context.Context, sh Share, m chat.MessageView) (bool, error) {
+	if since(sh, m) {
+		return true, nil
+	}
+	return s.p.Store.ShareMessageSent(ctx, sh.ID, m.ID)
+}
+
+// since reports whether m was written after the share connected.
+func since(sh Share, m chat.MessageView) bool {
+	return sh.ConnectedAt != nil && !m.CreatedAt.Before(*sh.ConnectedAt)
+}
+
 // crossed reports whether the thread's first message went to the other
 // side: written here after the share connected, with text, not deleted.
 // A reply to one that did not (an older thread, a message of files only)
 // goes there as a message of its own, not into a thread it has not got.
 func crossed(sh Share, root chat.MessageView) bool {
-	return root.Markdown != "" && !root.Deleted() && sh.ConnectedAt != nil && !root.CreatedAt.Before(*sh.ConnectedAt)
+	return root.Markdown != "" && !root.Deleted() && since(sh, root)
 }
 
 // changedAt is when m was posted, last edited or deleted.
@@ -356,7 +262,8 @@ func (s *Service) Hears() map[module.CoreEvent]module.Hear {
 	return out
 }
 
-// Sweep drops the delivery log older than keep and the receipts past
+// Sweep drops the delivery log older than keep (except what tells which
+// history crossed, Store.DeleteShareDeliveriesBefore) and the receipts past
 // twice the signature's window, for the worker's round.
 func (s *Service) Sweep(ctx context.Context) error {
 	_, err := s.p.Store.DeleteShareDeliveriesBefore(ctx, s.now().Add(-keep))

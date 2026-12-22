@@ -3,6 +3,7 @@
 package runs
 
 import (
+	"cmp"
 	"context"
 	"log/slog"
 	"slices"
@@ -118,6 +119,37 @@ func BilledAs(r Run) Trigger {
 		return TriggerDirect
 	}
 	return TriggerMention
+}
+
+// Usage is what a run used and cost, as the provider reported it.
+type Usage struct {
+	// Model is the model that answered.
+	Model            string
+	InputTokens      int
+	OutputTokens     int
+	CacheReadTokens  int
+	CacheWriteTokens int
+	// CostUSD is rho-llm's estimate from its price list; 0 for an
+	// unpriced model.
+	CostUSD float64
+	// CutOff says the answer reached MaxTokens.
+	CutOff bool
+	// Tools and Skills name what the run called and read, once each, so
+	// a rating belongs to what produced the answer.
+	Tools  []string
+	Skills []string
+}
+
+// OrEstimate is u, or est when the provider reported neither tokens nor a
+// cost for a call that was stopped at its time: such a call is never settled at
+// nothing. A model the provider named is kept.
+func (u Usage) OrEstimate(est Usage) Usage {
+	if u.InputTokens+u.OutputTokens+u.CacheReadTokens+u.CacheWriteTokens > 0 || u.CostUSD > 0 {
+		return u
+	}
+	est.Model = cmp.Or(u.Model, est.Model)
+	est.Tools, est.Skills = u.Tools, u.Skills
+	return est
 }
 
 // Plus is u and v together: two calls of one run.

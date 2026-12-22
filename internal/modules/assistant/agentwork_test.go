@@ -16,10 +16,11 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 )
 
-func progress(id, step string) runs.ToolCall {
+func reportStep(id, step string) runs.ToolCall {
 	return runs.ToolCall{ID: id, Name: runs.ProgressTool, Input: map[string]any{"step": step}}
 }
 
@@ -33,7 +34,7 @@ func TestTheRunShowsItsStepsOnTheAnswer(t *testing.T) {
 	a := newAnswers(t)
 	j := a.askIn(a.general, "please react")
 	a.writer.Rounds = []assistanttest.Round{
-		{Calls: []runs.ToolCall{progress("p1", "  Looking at the message ")}},
+		{Calls: []runs.ToolCall{reportStep("p1", "  Looking at the message ")}},
 		{Calls: []runs.ToolCall{{ID: "r1", Name: "react", Input: map[string]any{"message": j.MessageID.String(), "emoji": "👍"}}}},
 		{Pieces: []string{"Done."}},
 	}
@@ -143,11 +144,11 @@ func TestCancelingAWaitingAnswerEndsItsRun(t *testing.T) {
 // to the person: the steps stay, and the run records it.
 func TestTakingOverStopsTheModelCallAtOnce(t *testing.T) {
 	a := newAnswers(t)
-	a.stops = runs.NewStops()
+	a.stops = admission.NewStops()
 	j := a.askIn(a.general, "convert the report")
 	service := assistant.NewService(a.store, a.identities, a.models, a.billing, assistant.WithAudit(a.audit), assistant.WithAnswerStopper(a.chats))
 	var handover assistant.Handover
-	a.writer.Rounds = []assistanttest.Round{{Calls: []runs.ToolCall{progress("p1", "Converting")}}, {Pieces: []string{"Half ", "way"}}}
+	a.writer.Rounds = []assistanttest.Round{{Calls: []runs.ToolCall{reportStep("p1", "Converting")}}, {Pieces: []string{"Half ", "way"}}}
 	a.writer.OnCall = func(c runs.Call) error {
 		if len(c.Turns) == 0 {
 			return nil
@@ -227,7 +228,7 @@ func TestAScriptsResultFilesArriveOnTheAnswer(t *testing.T) {
 // ends as canceled and nothing resumes the answer.
 func TestStoppingEndsARunningSandbox(t *testing.T) {
 	s := newScripts(t, 2000)
-	stops := runs.NewStops()
+	stops := admission.NewStops()
 	s.runner = sandbox.NewScriptRunner(sandbox.ScriptRunnerPorts{
 		Runs: s.runs, Sandbox: s.box, Skills: s.skills, Chat: s.chats, Inputs: s.inputs, Audit: s.audit, Stops: stops,
 	}, s.sandbox)
@@ -277,7 +278,7 @@ func (r *stoppingRuns) Run(ctx context.Context, id uuid.UUID) (sandbox.SandboxRu
 // watches the answer still keeps the script from running.
 func TestAStopBeforeTheScriptsJobKeepsItFromRunning(t *testing.T) {
 	s := newScripts(t, 2000)
-	stops := runs.NewStops()
+	stops := admission.NewStops()
 	s.stops = stops
 	runs := &stoppingRuns{Sandboxes: s.runs}
 	s.runner = sandbox.NewScriptRunner(sandbox.ScriptRunnerPorts{

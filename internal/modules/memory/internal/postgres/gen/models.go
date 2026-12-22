@@ -34,6 +34,33 @@ type MemoryEntry struct {
 	ForeignInput []byte
 }
 
+type MemoryKeptEntry struct {
+	ID           uuid.UUID
+	EntryID      uuid.UUID
+	ChannelID    uuid.UUID
+	Kind         string
+	State        string
+	Text         string
+	MessageID    *uuid.UUID
+	MessageAt    time.Time
+	OwnerID      *uuid.UUID
+	DueAt        *time.Time
+	ProposedBy   *uuid.UUID
+	RequestedBy  *uuid.UUID
+	ConfirmedBy  *uuid.UUID
+	ConfirmedAt  *time.Time
+	ClosedAt     *time.Time
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	ByKind       *string
+	ByRun        *uuid.UUID
+	Acting       bool
+	ForeignInput []byte
+	ReplacedAt   time.Time
+	ReplacedBy   *uuid.UUID
+	Removed      bool
+}
+
 type MemoryNote struct {
 	ID          uuid.UUID
 	UserID      uuid.UUID

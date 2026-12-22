@@ -22,11 +22,11 @@ func (s *Service) Messages(ctx context.Context, channelID, before uuid.UUID, lim
 		before = uuid.Max()
 	}
 	limit = paging.Limit(limit)
-	messages, err := s.store.MessagesOfChannel(ctx, channelID, before, limit+1)
+	messages, err := s.store.MessagesOfChannel(ctx, channelID, before, limit+1, a.Bounds())
 	if err != nil {
 		return chat.Page[chat.MessageView]{}, err
 	}
-	return s.k.Page(ctx, a.Channel, a.Within(messages), limit)
+	return s.k.Page(ctx, a.Channel, messages, limit)
 }
 
 // History lists every version of a message, oldest first; none for a
@@ -57,9 +57,9 @@ func (s *Service) Replies(ctx context.Context, rootID, before uuid.UUID, limit i
 		before = uuid.Max()
 	}
 	limit = paging.Limit(limit)
-	replies, err := s.store.RepliesOf(ctx, rootID, before, limit+1)
+	replies, err := s.store.RepliesOf(ctx, rootID, before, limit+1, a.Bounds())
 	if err != nil {
 		return chat.Page[chat.MessageView]{}, err
 	}
-	return s.k.Page(ctx, a.Channel, a.Within(replies), limit)
+	return s.k.Page(ctx, a.Channel, replies, limit)
 }

@@ -15,12 +15,21 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 )
 
 // Runs is an in-memory assistant.Runs.
 type Runs struct {
 	mu   sync.Mutex
 	runs map[uuid.UUID]runs.Run
+	// progress is what is kept of the runs that are not over (progress.go).
+	progress map[uuid.UUID]progress.Kept
+	// ProgressErr, when set, fails KeepProgress.
+	ProgressErr error
+	// Decisions are the confirmations TakeDecided takes from.
+	Decisions runs.Confirmations
+	// OnFinish, when set, runs before FinishRun records anything.
+	OnFinish func()
 	// Starts counts StartRun calls.
 	Starts int
 	// StartErr, when set, fails the next StartRun.
@@ -73,8 +82,14 @@ func (r *Runs) WorkflowRunCosts(_ context.Context, ids []uuid.UUID) (map[uuid.UU
 
 // FinishRun implements assistant.Runs: usage adds up.
 func (r *Runs) FinishRun(_ context.Context, run runs.Run) error {
+	if r.OnFinish != nil {
+		r.OnFinish()
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if run.Usage.Model != "" {
+		r.settled(run.ID)
+	}
 	before := r.runs[run.ID]
 	old, u := before.Usage, run.Usage
 	// An attempt no key paid keeps the key of one before, and one billing
@@ -92,6 +107,17 @@ func (r *Runs) FinishRun(_ context.Context, run runs.Run) error {
 		Tools: union(old.Tools, u.Tools), Skills: union(old.Skills, u.Skills),
 	}
 	r.runs[run.ID] = run
+	return nil
+}
+
+// EndRun implements assistant.Runs.
+func (r *Runs) EndRun(_ context.Context, run runs.Run) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if old, ok := r.runs[run.ID]; ok && old.State == chat.AnswerWriting {
+		old.State, old.Problem, old.FinishedAt = run.State, run.Problem, run.FinishedAt
+		r.runs[run.ID] = old
+	}
 	return nil
 }
 

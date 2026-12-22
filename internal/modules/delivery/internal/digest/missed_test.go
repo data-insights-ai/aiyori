@@ -5,6 +5,7 @@ package digest_test
 import (
 	"context"
 	"regexp"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -121,6 +122,30 @@ func TestReadOrSeenMentionsAreNotMailed(t *testing.T) {
 	h.Now = h.Now.Add(time.Hour)
 	if h.sendDigests() != 1 || mentions(t, o) != 1 {
 		t.Error("the mention after they left is not mailed alone")
+	}
+}
+
+// A direct conversation with a message every few minutes is mailed once
+// one of them stayed unread for the interval, not only when the talk
+// pauses; the ones after it are the next mail's.
+func TestABusyDirectConversationIsMailed(t *testing.T) {
+	h := newHarness(t)
+	o := h.Outside()
+	p := h.missedPerson(o)
+	dm := h.Channel(p.me, p.ben)
+	var sent []int
+	for minute := range 40 {
+		if minute%5 == 0 {
+			o.Talk[dm] = append(o.Talk[dm], h.Now)
+			h.Conversations.Pending = []notify.Conversation{{ChannelID: dm, Direct: true, Unread: len(o.Talk[dm]), LastMessageAt: h.Now}}
+		}
+		if h.sendDigests() == 1 {
+			sent = append(sent, minute)
+		}
+		h.Now = h.Now.Add(time.Minute)
+	}
+	if !slices.Equal(sent, []int{15, 30}) {
+		t.Errorf("mailed at minutes %v, want 15 and 30", sent)
 	}
 }
 

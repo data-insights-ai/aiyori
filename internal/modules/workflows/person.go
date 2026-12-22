@@ -138,6 +138,20 @@ func (s *Service) PersonalData(ctx context.Context, userID uuid.UUID) (PersonalD
 // without owner acts for nobody until a manager enables it again and
 // becomes its owner.
 func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) error {
+	// Paused first as those of a disabled account, so the channels' other
+	// owners hear that a workflow waits for one of them.
+	owned, err := s.p.Store.OwnedBy(ctx, userID)
+	if err != nil {
+		return err
+	}
+	for _, w := range owned {
+		if w.Personal() {
+			continue
+		}
+		if err := s.Pause(ctx, w, ErrorOwnerLost, s.p.Now()); err != nil {
+			return err
+		}
+	}
 	paused, deleted, err := s.p.Store.ErasePerson(ctx, userID, s.p.Now(), s.p.Held)
 	if err != nil {
 		return err

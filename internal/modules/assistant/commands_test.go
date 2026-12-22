@@ -21,6 +21,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/assistanttest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/commands"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 )
 
 // newCommands is the mention world on the real clock, since chat stamps
@@ -326,7 +327,7 @@ func TestCommandsShareTheSlotsOfAnswers(t *testing.T) {
 	a := newCommands(t)
 	a.markDefault(a.admin, a.helper.ID, true)
 	a.post(a.ada, a.general, "hello")
-	a.slots, a.hold = runs.NewSlots(4, 2, nil), true
+	a.slots, a.hold = admission.NewSlots(4, 2, nil), true
 	var held []func()
 	for range 2 {
 		release, ok, _ := a.slots.TryAcquire(t.Context(), a.adaID)

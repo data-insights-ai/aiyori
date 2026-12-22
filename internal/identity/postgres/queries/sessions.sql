@@ -10,7 +10,7 @@ UPDATE identity.sessions SET last_seen_at = $2 WHERE id = $1;
 
 -- name: SessionsOfUser :many
 SELECT * FROM identity.sessions
-WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > $2
+WHERE user_id = @user_id AND revoked_at IS NULL AND expires_at > sqlc.arg(now)::timestamptz AND last_seen_at > sqlc.arg(live_since)::timestamptz
 ORDER BY last_seen_at DESC, id;
 
 -- name: RevokeSession :execrows

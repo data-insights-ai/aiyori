@@ -33,6 +33,9 @@ type DeliveryView struct {
 	// MissedEvery is how soon a mail lists the mentions and direct
 	// messages left unread; 0 when off.
 	MissedEvery time.Duration
+	// MailRefusedAt is when the mail server last refused the account's
+	// address, which gets no digest that day; zero while mail goes.
+	MailRefusedAt time.Time
 }
 
 // The intervals of the missed mail by their names in the API.

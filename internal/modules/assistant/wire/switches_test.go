@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 )
 
@@ -41,7 +42,7 @@ func (runtime) Call(context.Context, connectors.Run, connectors.Tool, map[string
 // connectors module is off.
 func TestTheAssistantsPartsFollowTheirSwitches(t *testing.T) {
 	for _, off := range []offSwitches{{}, {"assistant.runs": true}, {"assistant": true}} {
-		slots := runs.NewSlots(1, 1, nil)
+		slots := admission.NewSlots(1, 1, nil)
 		slots.HoldWhile(runsHeld(off.core()))
 		release, ok, err := slots.TryAcquire(t.Context(), uuid.NewV7())
 		if want := len(off) == 0; ok != want || err != nil {

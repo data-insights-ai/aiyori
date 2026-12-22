@@ -37,7 +37,7 @@ follow it.
 3. Choose **Save status**. **Clear status** removes it.
 
 The same menu holds the theme, **Sign out** and **Sign out and forget
-this device**. Use the second on a device you do not keep: it also
+this device**. Both end push notifications in this browser. Use the second on a device you do not keep: it also
 deletes the encrypted messages and keys stored there and removes it from
 your devices. If your key backup is not up to date, Aiyori asks first:
 messages kept only on this device would be lost, and the device stays

@@ -38,6 +38,45 @@ export function onForgetDevice(forget: DeviceForgetter): () => void {
   };
 }
 
+/** What a feature ends at a sign-out, begun while the session still
+ * allows it: signedOut finishes it once the person is signed out,
+ * stillSignedIn takes it back when the sign-out failed. */
+export interface SignOutStep {
+  signedOut: () => Promise<unknown>;
+  stillSignedIn: () => Promise<unknown>;
+}
+type SignOutStarter = (everywhere: boolean) => Promise<SignOutStep>;
+const signOutStarters = new Set<SignOutStarter>();
+
+/** Registers what a feature ends at every sign-out of this browser, or of
+ * every session (everywhere): web push. It never holds up the sign-out,
+ * whether it fails or gets no answer. Returns how to take it back. */
+export function onSignOut(start: SignOutStarter): () => void {
+  signOutStarters.add(start);
+  return () => {
+    signOutStarters.delete(start);
+  };
+}
+
+/** How long a sign-out waits for what the features end (onSignOut). */
+export const signOutWait = { ms: 3000 };
+
+/** Begins what the features end at a sign-out and waits for it at most
+ * signOutWait; one that fails or takes longer is left behind. Returns how
+ * to finish each. */
+async function endFeatures(everywhere: boolean) {
+  const steps = [...signOutStarters].map((start) => start(everywhere));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(resolve, signOutWait.ms);
+  });
+  await Promise.race([Promise.allSettled(steps), late]);
+  clearTimeout(timer);
+  return (how: keyof SignOutStep) => {
+    for (const step of steps) void step.then((s) => s[how]()).catch(() => undefined);
+  };
+}
+
 // A guest's device is never kept: what only it holds goes without a
 // question, so a guest cannot leave the encrypted stores behind.
 const guestForgets = () => Promise.resolve<LossAnswer>('forget');
@@ -66,7 +105,8 @@ async function goBack(queryClient: QueryClient, back: GoBack[]) {
   if (now) for (const b of back) b(now.id, at);
 }
 
-/** Signs out of this browser, or with everywhere of every session. With
+/** Signs out of this browser, or with everywhere of every session, and
+ * ends what the features keep for a signed-in browser (onSignOut). With
  * forgetDevice the browser forgets the person first (onForgetDevice),
  * asking before it loses what only this device holds (cancelled there,
  * nobody is signed out); a guest's always, without asking. Otherwise
@@ -89,15 +129,18 @@ export function useSignOut() {
       const me = queryClient.getQueryData<User | null>(identityKeys.me);
       const back = me && (forgetting || me.role === 'guest') ? await forgetDevice(me) : [];
       if (!back) return false;
+      const finish = await endFeatures(everywhere);
       try {
         const { error, response } = everywhere
           ? await api.DELETE('/me/sessions')
           : await api.POST('/logout');
         if (error) fail(error, response);
       } catch (e) {
+        finish('stillSignedIn');
         await goBack(queryClient, back);
         throw e;
       }
+      finish('signedOut');
       return true;
     },
     onSuccess: async (signedOut) => {

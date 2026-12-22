@@ -93,9 +93,26 @@ func TestDeploySmokeFailsWhenATargetIsDown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scraped := strings.Index(string(calls), "count(up) == count(timestamp(up) > ")
-	if scraped < 0 || scraped > strings.Index(string(calls), "up == 0") {
+	scraped := strings.Index(string(calls), `count(up{job!="audit-verify"}) == count(timestamp(up{job!="audit-verify"}) > `)
+	if scraped < 0 || scraped > strings.Index(string(calls), `up{job!="audit-verify"} == 0`) {
 		t.Errorf("smoke asked for the down targets before every target was scraped:\n%s", calls)
+	}
+}
+
+// A dead Alertmanager sends no alert, its own included, so the smoke test
+// names it and fails; within a release, which holds the host's lock, it
+// only names it, as a wrong mail setting is no reason to roll back.
+func TestDeploySmokeNamesADeadAlertmanager(t *testing.T) {
+	for name, locked := range map[string]string{"by hand": "", "in a release": "1"} {
+		t.Run(name, func(t *testing.T) {
+			host := smokeHost(t)
+			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "smoke")
+			cmd.Env = append(hostEnv(releaseShims(t, "", nil)), "TARGET_DOWN=alertmanager", "AIYORI_LOCKED="+locked)
+			out, err := cmd.CombinedOutput()
+			if (err == nil) != (locked != "") || !strings.Contains(string(out), "NO ALERT IS SENT") {
+				t.Errorf("smoke: %v\n%s", err, out)
+			}
+		})
 	}
 }
 

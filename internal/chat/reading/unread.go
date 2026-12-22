@@ -28,7 +28,7 @@ func (s *Service) MarkUnread(ctx context.Context, messageID uuid.UUID) error {
 	}
 	return chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
 		if inChannel && a.Joined() {
-			before, err := tx.MessagesOfChannel(ctx, m.ChannelID, m.ID, 1)
+			before, err := tx.MessagesOfChannel(ctx, m.ChannelID, m.ID, 1, nil)
 			if err != nil {
 				return err
 			}
@@ -40,7 +40,7 @@ func (s *Service) MarkUnread(ctx context.Context, messageID uuid.UUID) error {
 		if !m.Reply() {
 			return nil
 		}
-		before, err := tx.RepliesOf(ctx, m.ThreadRootID, m.ID, 1)
+		before, err := tx.RepliesOf(ctx, m.ThreadRootID, m.ID, 1, nil)
 		if err != nil {
 			return err
 		}

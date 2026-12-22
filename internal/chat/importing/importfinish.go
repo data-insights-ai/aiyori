@@ -4,9 +4,7 @@ package importing
 
 import (
 	"context"
-	"encoding/binary"
 	"fmt"
-	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -54,7 +52,7 @@ func (s *Service) FinishImport(ctx context.Context, channelIDs []uuid.UUID) erro
 }
 
 func (s *Service) finishImported(ctx context.Context, id uuid.UUID) error {
-	now := idAfter(s.k.Now())
+	now := chat.IDAfter(s.k.Now())
 	return chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
 		members, err := tx.MembersOfChannel(ctx, id)
 		if err != nil {
@@ -93,12 +91,4 @@ func importedReadTo(ctx context.Context, tx Store, channelID, from, limit uuid.U
 		return uuid.UUID{}, false, err
 	}
 	return to, true, nil
-}
-
-// idAfter is the least UUIDv7 of the millisecond after t: every message
-// id made up to t sorts before it.
-func idAfter(t time.Time) uuid.UUID {
-	var id uuid.UUID
-	binary.BigEndian.PutUint64(id[:8], uint64(t.UnixMilli()+1)<<16)
-	return id
 }

@@ -644,6 +644,200 @@ func (q *Queries) MessagesOfChannelAfter(ctx context.Context, arg MessagesOfChan
 	return items, nil
 }
 
+const messagesOfChannelAfterWithin = `-- name: MessagesOfChannelAfterWithin :many
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run, read_grant, read_grant_documents, automation FROM chat.messages
+WHERE channel_id = $1 AND id > $2 AND (thread_root_id IS NULL OR also_in_channel)
+    AND id BETWEEN $3 AND $4
+    AND (id = ANY($5::uuid[])
+        OR id <= $6::uuid
+        OR EXISTS (SELECT 1 FROM unnest($7::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest($8::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (chat.messages.id = r.root OR chat.messages.thread_root_id = r.root) AND chat.messages.id <= u.up_to))
+ORDER BY id LIMIT $9
+`
+
+type MessagesOfChannelAfterWithinParams struct {
+	ChannelID   uuid.UUID
+	CursorID    uuid.UUID
+	ReadFrom    uuid.UUID
+	ReadTo      uuid.UUID
+	ReadIds     []uuid.UUID
+	ReadUpTo    *uuid.UUID
+	ThreadRoots []uuid.UUID
+	ThreadUpTos []uuid.UUID
+	RowLimit    int32
+}
+
+func (q *Queries) MessagesOfChannelAfterWithin(ctx context.Context, arg MessagesOfChannelAfterWithinParams) ([]ChatMessage, error) {
+	rows, err := q.db.Query(ctx, messagesOfChannelAfterWithin,
+		arg.ChannelID,
+		arg.CursorID,
+		arg.ReadFrom,
+		arg.ReadTo,
+		arg.ReadIds,
+		arg.ReadUpTo,
+		arg.ThreadRoots,
+		arg.ThreadUpTos,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChatMessage{}
+	for rows.Next() {
+		var i ChatMessage
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.AuthorID,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+			&i.ThreadRootID,
+			&i.AlsoInChannel,
+			&i.AnswerState,
+			&i.AnswerProblem,
+			&i.AnswerFor,
+			&i.AnswerTo,
+			&i.QuoteOf,
+			&i.QuoteAuthorID,
+			&i.QuoteCreatedAt,
+			&i.AnswerWaitingFor,
+			&i.AnswerPlace,
+			&i.AnswerSteps,
+			&i.AnswerClosedAt,
+			&i.AnswerStoppedBy,
+			&i.AnswerEventRule,
+			&i.AgentDepth,
+			&i.OriginID,
+			&i.OriginAuthorID,
+			&i.OriginAuthorName,
+			&i.OriginChangedAt,
+			&i.Imported,
+			&i.Priority,
+			&i.RequestAck,
+			&i.System,
+			&i.Persona,
+			&i.Cards,
+			&i.LastReplyID,
+			&i.AnswerHeldFor,
+			&i.Seq,
+			&i.NoPreviews,
+			&i.AnswerWorkflowRun,
+			&i.ReadGrant,
+			&i.ReadGrantDocuments,
+			&i.Automation,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const messagesOfChannelWithin = `-- name: MessagesOfChannelWithin :many
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run, read_grant, read_grant_documents, automation FROM chat.messages
+WHERE channel_id = $1 AND id < $2 AND (thread_root_id IS NULL OR also_in_channel)
+    AND id BETWEEN $3 AND $4
+    AND (id = ANY($5::uuid[])
+        OR id <= $6::uuid
+        OR EXISTS (SELECT 1 FROM unnest($7::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest($8::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (chat.messages.id = r.root OR chat.messages.thread_root_id = r.root) AND chat.messages.id <= u.up_to))
+ORDER BY id DESC LIMIT $9
+`
+
+type MessagesOfChannelWithinParams struct {
+	ChannelID   uuid.UUID
+	CursorID    uuid.UUID
+	ReadFrom    uuid.UUID
+	ReadTo      uuid.UUID
+	ReadIds     []uuid.UUID
+	ReadUpTo    *uuid.UUID
+	ThreadRoots []uuid.UUID
+	ThreadUpTos []uuid.UUID
+	RowLimit    int32
+}
+
+// MessagesOfChannel of what an invocation's grant reads (chat.ReadBounds,
+// as in FilesOfChannelByName), so an agent that is no member gets a full
+// page while more follows; read_from and read_to are the ends of what it
+// reads (Span), so the index is walked nowhere else.
+func (q *Queries) MessagesOfChannelWithin(ctx context.Context, arg MessagesOfChannelWithinParams) ([]ChatMessage, error) {
+	rows, err := q.db.Query(ctx, messagesOfChannelWithin,
+		arg.ChannelID,
+		arg.CursorID,
+		arg.ReadFrom,
+		arg.ReadTo,
+		arg.ReadIds,
+		arg.ReadUpTo,
+		arg.ThreadRoots,
+		arg.ThreadUpTos,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChatMessage{}
+	for rows.Next() {
+		var i ChatMessage
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.AuthorID,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+			&i.ThreadRootID,
+			&i.AlsoInChannel,
+			&i.AnswerState,
+			&i.AnswerProblem,
+			&i.AnswerFor,
+			&i.AnswerTo,
+			&i.QuoteOf,
+			&i.QuoteAuthorID,
+			&i.QuoteCreatedAt,
+			&i.AnswerWaitingFor,
+			&i.AnswerPlace,
+			&i.AnswerSteps,
+			&i.AnswerClosedAt,
+			&i.AnswerStoppedBy,
+			&i.AnswerEventRule,
+			&i.AgentDepth,
+			&i.OriginID,
+			&i.OriginAuthorID,
+			&i.OriginAuthorName,
+			&i.OriginChangedAt,
+			&i.Imported,
+			&i.Priority,
+			&i.RequestAck,
+			&i.System,
+			&i.Persona,
+			&i.Cards,
+			&i.LastReplyID,
+			&i.AnswerHeldFor,
+			&i.Seq,
+			&i.NoPreviews,
+			&i.AnswerWorkflowRun,
+			&i.ReadGrant,
+			&i.ReadGrantDocuments,
+			&i.Automation,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const openAnswersBefore = `-- name: OpenAnswersBefore :many
 SELECT id, author_id FROM chat.messages
 WHERE answer_state IN ('queued', 'writing') AND deleted_at IS NULL AND created_at < $1
@@ -819,6 +1013,196 @@ type RepliesOfAfterParams struct {
 // A thread's replies, oldest first, newer than the cursor id.
 func (q *Queries) RepliesOfAfter(ctx context.Context, arg RepliesOfAfterParams) ([]ChatMessage, error) {
 	rows, err := q.db.Query(ctx, repliesOfAfter, arg.ThreadRootID, arg.ID, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChatMessage{}
+	for rows.Next() {
+		var i ChatMessage
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.AuthorID,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+			&i.ThreadRootID,
+			&i.AlsoInChannel,
+			&i.AnswerState,
+			&i.AnswerProblem,
+			&i.AnswerFor,
+			&i.AnswerTo,
+			&i.QuoteOf,
+			&i.QuoteAuthorID,
+			&i.QuoteCreatedAt,
+			&i.AnswerWaitingFor,
+			&i.AnswerPlace,
+			&i.AnswerSteps,
+			&i.AnswerClosedAt,
+			&i.AnswerStoppedBy,
+			&i.AnswerEventRule,
+			&i.AgentDepth,
+			&i.OriginID,
+			&i.OriginAuthorID,
+			&i.OriginAuthorName,
+			&i.OriginChangedAt,
+			&i.Imported,
+			&i.Priority,
+			&i.RequestAck,
+			&i.System,
+			&i.Persona,
+			&i.Cards,
+			&i.LastReplyID,
+			&i.AnswerHeldFor,
+			&i.Seq,
+			&i.NoPreviews,
+			&i.AnswerWorkflowRun,
+			&i.ReadGrant,
+			&i.ReadGrantDocuments,
+			&i.Automation,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const repliesOfAfterWithin = `-- name: RepliesOfAfterWithin :many
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run, read_grant, read_grant_documents, automation FROM chat.messages
+WHERE thread_root_id = $1 AND id > $2
+    AND id BETWEEN $3 AND $4
+    AND (id = ANY($5::uuid[])
+        OR id <= $6::uuid
+        OR EXISTS (SELECT 1 FROM unnest($7::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest($8::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (chat.messages.id = r.root OR chat.messages.thread_root_id = r.root) AND chat.messages.id <= u.up_to))
+ORDER BY id LIMIT $9
+`
+
+type RepliesOfAfterWithinParams struct {
+	RootID      *uuid.UUID
+	CursorID    uuid.UUID
+	ReadFrom    uuid.UUID
+	ReadTo      uuid.UUID
+	ReadIds     []uuid.UUID
+	ReadUpTo    *uuid.UUID
+	ThreadRoots []uuid.UUID
+	ThreadUpTos []uuid.UUID
+	RowLimit    int32
+}
+
+func (q *Queries) RepliesOfAfterWithin(ctx context.Context, arg RepliesOfAfterWithinParams) ([]ChatMessage, error) {
+	rows, err := q.db.Query(ctx, repliesOfAfterWithin,
+		arg.RootID,
+		arg.CursorID,
+		arg.ReadFrom,
+		arg.ReadTo,
+		arg.ReadIds,
+		arg.ReadUpTo,
+		arg.ThreadRoots,
+		arg.ThreadUpTos,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ChatMessage{}
+	for rows.Next() {
+		var i ChatMessage
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.AuthorID,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+			&i.ThreadRootID,
+			&i.AlsoInChannel,
+			&i.AnswerState,
+			&i.AnswerProblem,
+			&i.AnswerFor,
+			&i.AnswerTo,
+			&i.QuoteOf,
+			&i.QuoteAuthorID,
+			&i.QuoteCreatedAt,
+			&i.AnswerWaitingFor,
+			&i.AnswerPlace,
+			&i.AnswerSteps,
+			&i.AnswerClosedAt,
+			&i.AnswerStoppedBy,
+			&i.AnswerEventRule,
+			&i.AgentDepth,
+			&i.OriginID,
+			&i.OriginAuthorID,
+			&i.OriginAuthorName,
+			&i.OriginChangedAt,
+			&i.Imported,
+			&i.Priority,
+			&i.RequestAck,
+			&i.System,
+			&i.Persona,
+			&i.Cards,
+			&i.LastReplyID,
+			&i.AnswerHeldFor,
+			&i.Seq,
+			&i.NoPreviews,
+			&i.AnswerWorkflowRun,
+			&i.ReadGrant,
+			&i.ReadGrantDocuments,
+			&i.Automation,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const repliesOfWithin = `-- name: RepliesOfWithin :many
+SELECT id, channel_id, author_id, created_at, edited_at, deleted_at, thread_root_id, also_in_channel, answer_state, answer_problem, answer_for, answer_to, quote_of, quote_author_id, quote_created_at, answer_waiting_for, answer_place, answer_steps, answer_closed_at, answer_stopped_by, answer_event_rule, agent_depth, origin_id, origin_author_id, origin_author_name, origin_changed_at, imported, priority, request_ack, system, persona, cards, last_reply_id, answer_held_for, seq, no_previews, answer_workflow_run, read_grant, read_grant_documents, automation FROM chat.messages
+WHERE thread_root_id = $1 AND id < $2
+    AND id BETWEEN $3 AND $4
+    AND (id = ANY($5::uuid[])
+        OR id <= $6::uuid
+        OR EXISTS (SELECT 1 FROM unnest($7::uuid[]) WITH ORDINALITY AS r(root, n)
+            JOIN unnest($8::uuid[]) WITH ORDINALITY AS u(up_to, n) USING (n)
+            WHERE (chat.messages.id = r.root OR chat.messages.thread_root_id = r.root) AND chat.messages.id <= u.up_to))
+ORDER BY id DESC LIMIT $9
+`
+
+type RepliesOfWithinParams struct {
+	RootID      *uuid.UUID
+	CursorID    uuid.UUID
+	ReadFrom    uuid.UUID
+	ReadTo      uuid.UUID
+	ReadIds     []uuid.UUID
+	ReadUpTo    *uuid.UUID
+	ThreadRoots []uuid.UUID
+	ThreadUpTos []uuid.UUID
+	RowLimit    int32
+}
+
+func (q *Queries) RepliesOfWithin(ctx context.Context, arg RepliesOfWithinParams) ([]ChatMessage, error) {
+	rows, err := q.db.Query(ctx, repliesOfWithin,
+		arg.RootID,
+		arg.CursorID,
+		arg.ReadFrom,
+		arg.ReadTo,
+		arg.ReadIds,
+		arg.ReadUpTo,
+		arg.ThreadRoots,
+		arg.ThreadUpTos,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

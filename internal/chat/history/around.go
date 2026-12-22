@@ -33,7 +33,7 @@ func (s *Service) MessagesAround(ctx context.Context, channelID, around uuid.UUI
 	if err != nil {
 		return chat.Page[chat.MessageView]{}, err
 	}
-	return s.aroundIn(ctx, a, s.channelList(channelID), m, limit)
+	return s.aroundIn(ctx, a, s.channelList(a), m, limit)
 }
 
 // MessagesAfter lists the limit messages of a channel's list that follow
@@ -45,7 +45,7 @@ func (s *Service) MessagesAfter(ctx context.Context, channelID, after uuid.UUID,
 	if err != nil {
 		return chat.Page[chat.MessageView]{}, err
 	}
-	return s.afterIn(ctx, a, s.channelList(channelID), after, limit)
+	return s.afterIn(ctx, a, s.channelList(a), after, limit)
 }
 
 // RepliesAround is [Service.MessagesAround] for a thread's replies: the
@@ -59,13 +59,13 @@ func (s *Service) RepliesAround(ctx context.Context, rootID, around uuid.UUID, l
 		return chat.Page[chat.MessageView]{}, err
 	}
 	m, err := s.store.MessageByID(ctx, around)
-	if errors.Is(err, chat.ErrNotFound) || err == nil && m.ThreadRootID != rootID {
+	if errors.Is(err, chat.ErrNotFound) || err == nil && (m.ThreadRootID != rootID || !a.Reads(m)) {
 		return chat.Page[chat.MessageView]{}, fmt.Errorf("%w: around: no reply in this thread", chat.ErrNotFound)
 	}
 	if err != nil {
 		return chat.Page[chat.MessageView]{}, err
 	}
-	return s.aroundIn(ctx, a, s.threadList(rootID), m, limit)
+	return s.aroundIn(ctx, a, s.threadList(a, rootID), m, limit)
 }
 
 // RepliesAfter is [Service.MessagesAfter] for a thread's replies.
@@ -74,7 +74,7 @@ func (s *Service) RepliesAfter(ctx context.Context, rootID, after uuid.UUID, lim
 	if err != nil {
 		return chat.Page[chat.MessageView]{}, err
 	}
-	return s.afterIn(ctx, a, s.threadList(rootID), after, limit)
+	return s.afterIn(ctx, a, s.threadList(a, rootID), after, limit)
 }
 
 // thread is the caller's access to a thread it may read, by its first
@@ -91,29 +91,30 @@ func (s *Service) thread(ctx context.Context, rootID uuid.UUID) (chat.Access, er
 }
 
 // list reads one list, a channel's or a thread's, away from a cursor:
-// older messages newest first, newer ones oldest first.
+// older messages newest first, newer ones oldest first, of those the
+// caller reads (chat.Access.Bounds).
 type list struct {
 	older, newer func(ctx context.Context, cursor uuid.UUID, limit int) ([]chat.Message, error)
 }
 
-func (s *Service) channelList(channelID uuid.UUID) list {
+func (s *Service) channelList(a chat.Access) list {
 	return list{
 		older: func(ctx context.Context, c uuid.UUID, n int) ([]chat.Message, error) {
-			return s.store.MessagesOfChannel(ctx, channelID, c, n)
+			return s.store.MessagesOfChannel(ctx, a.Channel.ID, c, n, a.Bounds())
 		},
 		newer: func(ctx context.Context, c uuid.UUID, n int) ([]chat.Message, error) {
-			return s.store.MessagesOfChannelAfter(ctx, channelID, c, n)
+			return s.store.MessagesOfChannelAfter(ctx, a.Channel.ID, c, n, a.Bounds())
 		},
 	}
 }
 
-func (s *Service) threadList(rootID uuid.UUID) list {
+func (s *Service) threadList(a chat.Access, rootID uuid.UUID) list {
 	return list{
 		older: func(ctx context.Context, c uuid.UUID, n int) ([]chat.Message, error) {
-			return s.store.RepliesOf(ctx, rootID, c, n)
+			return s.store.RepliesOf(ctx, rootID, c, n, a.Bounds())
 		},
 		newer: func(ctx context.Context, c uuid.UUID, n int) ([]chat.Message, error) {
-			return s.store.RepliesOfAfter(ctx, rootID, c, n)
+			return s.store.RepliesOfAfter(ctx, rootID, c, n, a.Bounds())
 		},
 	}
 }
@@ -168,12 +169,12 @@ func (s *Service) stretchPage(ctx context.Context, a chat.Access, w stretch) (ch
 		items = append(items, *w.middle)
 	}
 	items = append(items, older...)
-	page, err := s.k.Page(ctx, a.Channel, a.Within(items), len(items)+1)
+	page, err := s.k.Page(ctx, a.Channel, items, len(items)+1)
 	if err != nil {
 		return chat.Page[chat.MessageView]{}, err
 	}
 	if len(page.Items) == 0 {
-		return page, nil // an agent's grant reads none of them
+		return page, nil
 	}
 	if more {
 		page.Prev = page.Items[0].ID

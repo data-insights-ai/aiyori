@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/google"
@@ -203,11 +204,7 @@ func (i eventItem) event(id string, loc *time.Location) google.CalendarEvent {
 			e.Response = at.Response
 			continue
 		}
-		name := at.DisplayName
-		if name == "" {
-			name = at.Email
-		}
-		e.Attendees = append(e.Attendees, name)
+		e.Attendees = append(e.Attendees, google.MailAddress{Name: at.DisplayName, Email: strings.ToLower(at.Email)})
 	}
 	return e
 }

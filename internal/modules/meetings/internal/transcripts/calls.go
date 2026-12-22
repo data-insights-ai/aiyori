@@ -17,8 +17,7 @@ import (
 // ReceiveCallTranscript queues a transcript a tool announced for the
 // call at its space, or else of its subscription, once; a call nobody
 // follows is nothing to do. The transcript is read later with the
-// person's grant and checked to be of the call's space, never taken from
-// the event.
+// person's grant and checked to be of the call, never taken from the event.
 func (s *Service) ReceiveCallTranscript(ctx context.Context, ev meetings.CallEvent) error {
 	c, err := s.Store.CallBySpace(ctx, ev.Tool, ev.Space)
 	if errors.Is(err, meetings.ErrNotFound) && ev.Subscription != "" {

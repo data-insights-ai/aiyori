@@ -174,3 +174,13 @@ func (noLabels) Places(context.Context, uuid.UUID) ([]uuid.UUID, error)      { r
 type discard struct{}
 
 func (discard) Record(context.Context, audit.Entry) {}
+
+// AccountsOf implements workflows.Accounts: every account exists, none is
+// erased.
+func (*People) AccountsOf(_ context.Context, ids []uuid.UUID) ([]identity.User, error) {
+	out := make([]identity.User, len(ids))
+	for i, id := range ids {
+		out[i] = identity.User{ID: id, Kind: identity.KindPerson, Email: "someone@example.org"}
+	}
+	return out, nil
+}

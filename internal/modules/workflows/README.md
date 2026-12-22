@@ -12,6 +12,7 @@ versions, checks them against the catalog of kinds, and runs them.
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
 | `internal/workspace/` | `Part`, the root's port `Workspaces` on chat's labels: the workspace workflows a channel's labels bring, what one may name and who pays, storing it with its own account, and its event to every labeled channel |
 | `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`), first the workspace workflows whose command works everywhere, not paused where it is typed, which run in the request until their `answer` post (`answerCommand`) answers, each an invocation of their account (port `Invocations`); `history.go`: `List`/`ListIn`, `Get`; `workspace.go`: a workspace workflow's actor, triggers and schedule in each labeled channel, and `PlaceChanged`), the triggers (`triggers.go`: `MessagePosted`, `MemberAdded`, `Round` for waits, schedules and overdue entries; `recordchanged.go`: `EntryChanged` on memory's `channel-entries.changed`, and the round's overdue entries through the port `Entries`; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`; `webhook.go`: `WebhookReceived`, the webhook message's post and `PostCopied`, a copied incoming webhook's leading post in the request, on a held run), the job's steps (`advance.go`: `Advance`; `job.go`: a move of the run at each position) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `remind.go`, `parallel.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record`, `Entries` |
+| `internal/orphans/` | `Service`: pauses the workflows whose owner may no longer act for them, on the owner's events and in a round (`PauseOrphaned`); it asks `internal/runs` who acts for a workflow. What it does to runs is tested with them (`internal/runs/orphans_test.go`) |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
 | `internal/postgres/` | `Store` on the schema `workflows`; migrations, the login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/workflows.yaml` (tag `workflow`), what waits for a person in notify's `/proposals` (`asks.go`): the asks as kind `ask` (the root's `Asking`, on the table `asks` the ask step keeps) and the versions whose calls wait as kind `callConfirm` (the root's `Unconfirming`, on the table `unconfirmed` a run's move keeps and `Confirm` empties), and a person's own copy paused for review as kind `workflowReview` (the root's `Reviewing`, on the workflows themselves; each change of one tells the list, `Event.Review`) and the module's personal data (`Personal`: `workflows`, `workflowVersions`, `workflowRuns`, `StageActing`) |
@@ -193,7 +194,11 @@ versions, checks them against the catalog of kinds, and runs them.
   the owner can no longer reach the workflow's channel (`ownerLost`) the
   notice is of no conversation, since notify tells a person of a
   conversation only while they may read it, and names neither the
-  channel nor the workflow.
+  channel nor the workflow; the channel's other owners get one in the
+  channel. An owner whose account is disabled or who leaves the channel
+  pauses the workflow at once (`account.disabled`, `member.removed`), a
+  round every 15 minutes catches what the events missed
+  (`internal/orphans/`).
 - A run's history links each step that posted (`post`, `ask`, `poll`,
   `record`, `agent`) to its message, whose id is the step's effect id
   (`StepRun.MessageID`), and tells its managers what its agent steps
@@ -311,8 +316,9 @@ versions, checks them against the catalog of kinds, and runs them.
   closes (chat's `answer.updated`, which wakes the run only once the
   answer closed: `RunAtStep` finds the run, the owner reads the
   answer), at most an hour, and gives the message, whose text a later
-  step reads through chat. An answer a cap, the hour's runs or billing
-  refused pauses the workflow as `agentLimit`, one the assistant may
+  step reads through chat. An answer a spending limit or billing
+  refused pauses the workflow as `agentLimit`, one past the hour's runs
+  only fails its step so, and one the assistant may
   no longer give as `agentLost`, whatever the step's `onFailure`;
   another problem fails the step. Whenever the step or its run ends
   other than by the answer closing (the owner lost the place, the
@@ -416,8 +422,11 @@ versions, checks them against the catalog of kinds, and runs them.
   wrote waits at its first call until its owner (for a workspace
   workflow the admin who last wrote or enabled the version,
   `workflows.enablers`, while still an admin) confirms it in a session
-  (`confirmWorkflow`, `workflows.confirmations`), and asks them once per
-  version (notify source `workflowConfirm`). Each attempt of a call to an
+  (`confirmWorkflow`, `workflows.confirmations`; the version they
+  saw, else 409, compared under the workflow's lock; a client that names
+  none confirms only what its person was asked about, `Confirmation`), and asks them once per version (notify source
+  `workflowConfirm`); saving a newer version hides the request and
+  cancels the waiting runs. Each attempt of a call to an
   internal host asks again whether the workflow may reach it
   (`PrivilegedNow`, which integrations asks); a retry after the owner
   lost admin fails. A `post` with `message: webhook` posts the

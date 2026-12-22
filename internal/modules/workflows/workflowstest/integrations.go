@@ -27,6 +27,8 @@ type Integrations struct {
 	bearers  map[uuid.UUID]map[string]bool
 	received map[uuid.UUID]integrations.Received
 	calls    map[uuid.UUID]SentCall
+	// order are the calls' ids as they came.
+	order    []uuid.UUID
 	outcomes map[uuid.UUID]integrations.CallOutcome
 	removed  []uuid.UUID
 	// Answer is what a call sent at once answers (CallNow).
@@ -148,16 +150,17 @@ func (f *Integrations) Call(ctx context.Context, c integrations.Call) error {
 	defer f.lock()()
 	if _, ok := f.calls[c.ID]; !ok {
 		f.calls[c.ID] = SentCall{Call: c, Body: body}
+		f.order = append(f.order, c.ID)
 	}
 	return nil
 }
 
-// Calls are the calls queued so far.
+// Calls are the calls queued so far, in their order.
 func (f *Integrations) Calls() []SentCall {
 	defer f.lock()()
 	out := make([]SentCall, 0, len(f.calls))
-	for _, c := range f.calls {
-		out = append(out, c)
+	for _, id := range f.order {
+		out = append(out, f.calls[id])
 	}
 	return out
 }

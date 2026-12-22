@@ -284,7 +284,7 @@ func (h *harness) votersAudited() []uuid.UUID {
 // held is m as the hold's export has it.
 func (h *harness) held(hold chat.Hold, m chat.MessageView) records.HeldMessage {
 	h.T.Helper()
-	for hm, err := range records.New(h.Service, h.Store).HeldMessages(h.T.Context(), hold, h.channel) {
+	for hm, err := range records.New(h.Service, h.Store).HeldMessages(h.T.Context(), hold, h.channel, uuid.UUID{}) {
 		if err != nil {
 			h.T.Fatal(err)
 		}

@@ -15,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -209,10 +210,17 @@ func archived(t *testing.T, archive []byte) map[string]string {
 }
 
 // backupHost runs backup.sh against a state directory holding secrets,
-// changed by prepare when not nil,
+// changed by prepare when not nil, with a dump that FAIL_DUMP fails (yes)
+// or stops (a signal),
 // with a docker that answers the dump and has no attachments volume, and
 // returns the backup directory and what it printed.
 func backupHost(t *testing.T, prepare func(state string), env ...string) (string, string, error) {
+	t.Helper()
+	return backupOf(t, ".", prepare, env...)
+}
+
+// backupOf is backupHost with the backup.sh of the deploy/compose given.
+func backupOf(t *testing.T, compose string, prepare func(state string), env ...string) (string, string, error) {
 	t.Helper()
 	state := t.TempDir()
 	writeFile(t, filepath.Join(state, "secrets", "secrets_kek"), "kek-0123456789abcdef")
@@ -225,15 +233,17 @@ func backupHost(t *testing.T, prepare func(state string), env ...string) (string
 	bin := t.TempDir()
 	ageShim(t, bin)
 	writeScript(t, filepath.Join(bin, "docker"), `case "$*" in
-*pg_dump*) [ -z "${FAIL_DUMP:-}" ] || exit 1; echo dump ;;
+*pg_dump*) case "${FAIL_DUMP:-}" in '') echo dump ;; yes) exit 1 ;; *) kill -s "$FAIL_DUMP" 0 ;; esac ;;
 *psql*) cat >/dev/null; echo "public.goose_migrations 7" ;;
 "volume inspect"*) exit 1 ;;
 esac
 `)
 	out := filepath.Join(t.TempDir(), "backup")
-	cmd := exec.CommandContext(t.Context(), "./backup.sh", out)
+	cmd := exec.CommandContext(t.Context(), compose+"/backup.sh", out)
 	cmd.Env = append(os.Environ(), append([]string{"PATH=" + bin + ":" + os.Getenv("PATH"),
 		"AIYORI_STATE=" + state, "BACKUP_RECIPIENTS=" + recipients, "BACKUP_UNENCRYPTED="}, env...)...)
+	// FAIL_DUMP names a signal for all the backup runs, not for the test.
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	b, err := cmd.CombinedOutput()
 	return out, string(b), err
 }
@@ -636,5 +646,45 @@ func TestRestoreSecretsRefusesACraftedPart(t *testing.T) {
 	state, printed, err := restoreSecrets(t, sealed(craftedArchive(t, &tar.Header{Name: "secrets", Typeflag: tar.TypeSymlink, Linkname: outside})), nil)
 	if _, lerr := os.Lstat(filepath.Join(state, "secrets")); err == nil || lerr == nil {
 		t.Errorf("installed a crafted part on an empty host: %v\n%s", err, printed)
+	}
+}
+
+// A backup carries what belongs to its database and is no secret: the
+// release, the head of the audit chain and the schedule's settings.
+func TestBackupCarriesTheReleaseTheAuditHeadAndTheSchedule(t *testing.T) {
+	compose := t.TempDir()
+	for _, script := range []string{"backup.sh", "compose.sh"} {
+		writeScript(t, filepath.Join(compose, script), readFile(t, script))
+	}
+	writeFile(t, filepath.Join(compose, ".env"), "BACKUP_COPY_TO=backup-host:aiyori/\nBACKUP_KEEP_DAYS=30\nBACKUP_ROOT=/srv/backups\n")
+	out, printed, err := backupOf(t, compose, func(state string) {
+		writeFile(t, filepath.Join(state, "release"), "v1.0.0\n")
+		writeFile(t, filepath.Join(state, "audit-head"), "12:key:ab01:1\n")
+	})
+	if err != nil {
+		t.Fatalf("backup: %v\n%s", err, printed)
+	}
+	assertFile(t, filepath.Join(out, "release"), "v1.0.0\n")
+	assertFile(t, filepath.Join(out, "audit-head"), "12:key:ab01:1\n")
+	assertFile(t, filepath.Join(out, "schedule.env"), "BACKUP_KEEP_DAYS=30\nBACKUP_COPY_TO=backup-host:aiyori/\n")
+	sums := readFile(t, filepath.Join(out, "SHA256SUMS"))
+	for _, name := range []string{"release", "audit-head", "schedule.env"} {
+		if !strings.Contains(sums, "  "+name+"\n") && !strings.Contains(sums, "  ./"+name+"\n") {
+			t.Errorf("SHA256SUMS leaves out %s:\n%s", name, sums)
+		}
+	}
+}
+
+// A backup that fails or that a signal stops leaves nothing where a
+// complete one would lie, so the next one of the day can take its place.
+func TestAStoppedBackupLeavesNothingBehind(t *testing.T) {
+	for _, how := range []string{"yes", "HUP", "INT", "TERM"} {
+		t.Run(how, func(t *testing.T) {
+			out, printed, err := backupHost(t, nil, "FAIL_DUMP="+how)
+			if err == nil {
+				t.Fatalf("a stopped backup passed:\n%s", printed)
+			}
+			absent(t, out)
+		})
 	}
 }

@@ -43,7 +43,7 @@ func (s *Service) Sessions(ctx context.Context) ([]SessionView, error) {
 	if err != nil {
 		return nil, err
 	}
-	sessions, err := s.store.SessionsOfUser(ctx, p.UserID, s.kernel.Now())
+	sessions, err := s.kernel.LiveSessions(ctx, s.store, p.UserID)
 	if err != nil {
 		return nil, fmt.Errorf("list sessions: %w", err)
 	}

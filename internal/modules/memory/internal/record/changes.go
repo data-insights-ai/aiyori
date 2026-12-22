@@ -115,6 +115,7 @@ func (s *Service) edited(ctx context.Context, e memory.Entry, edit memory.Change
 }
 
 // Delete removes an entry: rejects a proposal, or forgets a confirmed one.
+// A legal hold that covers it keeps it (memory.Service.Keep).
 func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	p, err := s.Person(ctx)
 	if err != nil {
@@ -125,11 +126,17 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 	var gone memory.Entry
 	err = s.InTx(ctx, func(ctx context.Context, tx memory.Store, events *memory.Emitter) error {
+		if err := tx.LockHolds(ctx); err != nil {
+			return err
+		}
 		e, err := tx.EntryForUpdate(ctx, id)
 		if err != nil {
 			return err
 		}
 		gone = e
+		if err := s.Keep(ctx, tx, p.UserID, true, e); err != nil {
+			return err
+		}
 		if err := tellOwner(ctx, tx, p.UserID, e, memory.Entry{}); err != nil {
 			return err
 		}

@@ -79,6 +79,16 @@ const (
 	OwnerRequestWindow  = 24 * time.Hour
 )
 
+// The invitations of someone who is no admin, a day per person
+// (invitations.WithMemberLimit), where the workspace lets everyone invite:
+// each may be mailed to any address they name. It lets one full request
+// through (invitations.MaxInvites).
+const (
+	MemberInviteLimiter = "invitations-per-member"
+	MemberInviteRate    = invitations.MaxInvites
+	MemberInviteWindow  = 24 * time.Hour
+)
+
 // OAuthRegistrations counts Dynamic Client Registrations, on the default
 // registry (OAuthRegistrationsHigh in deploy/compose/prometheus/rules.yml):
 // registration is open to anyone, so a flood is seen there.
@@ -178,9 +188,10 @@ type IdentityStore interface {
 
 // IdentityOptions are the options of identity's parts.
 type IdentityOptions struct {
-	SignOn   []signon.Option
-	Pictures []pictures.Option
-	OAuth    []oauth.Option
+	SignOn      []signon.Option
+	Pictures    []pictures.Option
+	Invitations []invitations.Option
+	OAuth       []oauth.Option
 }
 
 // IdentityParts builds identity's parts (internal/identity/<part>) on its
@@ -196,7 +207,7 @@ func IdentityParts(core *identity.Service, store IdentityStore, opts IdentityOpt
 		Records:         records.New(core, store),
 		Visitors:        visitors.New(core, store),
 		Accounts:        accounts.New(core, store),
-		Invitations:     invitations.New(core, store),
+		Invitations:     invitations.New(core, store, opts.Invitations...),
 		Sessions:        sessions.New(core, store),
 		Keys:            keys.New(core, store),
 		Settings:        settings.New(core, store),

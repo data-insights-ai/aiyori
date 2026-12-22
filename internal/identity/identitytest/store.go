@@ -50,8 +50,10 @@ type data struct {
 	invites   map[uuid.UUID]identity.Invite
 	sessions  map[uuid.UUID]identity.Session
 	apiKeys   map[uuid.UUID]identity.APIKey
-	prefs     map[uuid.UUID]identity.Preferences
-	profiles  map[uuid.UUID]identity.Profile
+	// endedAt is when each revoked session and key was revoked.
+	endedAt  map[uuid.UUID]time.Time
+	prefs    map[uuid.UUID]identity.Preferences
+	profiles map[uuid.UUID]identity.Profile
 	// pictureVersions are the versions of the stored sign-on pictures.
 	pictureVersions map[uuid.UUID]uuid.UUID
 	guests          map[uuid.UUID]identity.Guest
@@ -91,6 +93,7 @@ func NewStore() *Store {
 		refusedAt: map[uuid.UUID]time.Time{}, passkeys: map[uuid.UUID]identity.Passkey{},
 		invites: map[uuid.UUID]identity.Invite{}, sessions: map[uuid.UUID]identity.Session{},
 		apiKeys:  map[uuid.UUID]identity.APIKey{},
+		endedAt:  map[uuid.UUID]time.Time{},
 		prefs:    map[uuid.UUID]identity.Preferences{},
 		profiles: map[uuid.UUID]identity.Profile{}, pictureVersions: map[uuid.UUID]uuid.UUID{},
 		guests: map[uuid.UUID]identity.Guest{}, acceptedBy: map[uuid.UUID]uuid.UUID{},
@@ -108,7 +111,8 @@ func (d *data) clone() *data {
 		users: maps.Clone(d.users), disabledAt: maps.Clone(d.disabledAt), claimable: maps.Clone(d.claimable),
 		refusedAt: maps.Clone(d.refusedAt), passkeys: maps.Clone(d.passkeys),
 		invites: maps.Clone(d.invites), sessions: maps.Clone(d.sessions),
-		apiKeys: maps.Clone(d.apiKeys), prefs: maps.Clone(d.prefs), profiles: maps.Clone(d.profiles), pictureVersions: maps.Clone(d.pictureVersions),
+		apiKeys: maps.Clone(d.apiKeys), endedAt: maps.Clone(d.endedAt),
+		prefs: maps.Clone(d.prefs), profiles: maps.Clone(d.profiles), pictureVersions: maps.Clone(d.pictureVersions),
 		guests: maps.Clone(d.guests), acceptedBy: maps.Clone(d.acceptedBy),
 		erased: maps.Clone(d.erased),
 		events: slices.Clone(d.events), workspace: d.workspace, logo: d.logo, signOn: d.signOn.clone(), demo: slices.Clone(d.demo),

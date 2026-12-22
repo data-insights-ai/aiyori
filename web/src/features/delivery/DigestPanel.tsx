@@ -4,6 +4,7 @@ import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../ui/ErrorText';
+import { zoned } from '../../ui/when';
 import { type DigestChoice, useConfirmDigest, useDeliveryOptions, useDigest } from './delivery';
 import type { NotificationSettings } from '../notify';
 
@@ -85,13 +86,25 @@ export function DigestPanel({ settings }: { settings: NotificationSettings }) {
         </Select>
         {on && (
           <p role="status">
-            {state.confirmed ? t('notify.digest.confirmed') : t('notify.digest.pending')}
+            <AddressStatus state={state} zone={settings.timeZone} />
           </p>
         )}
         <ErrorText error={digest.error ?? confirm.error} />
       </Stack>
     </Panel>
   );
+}
+
+/** Whether mail reaches the person's address: confirmed, waiting for the
+ * link, or refused by the mail server, and since when. */
+function AddressStatus({ state, zone }: { state: NotificationSettings['digest']; zone: string }) {
+  const { t, i18n } = useTranslation();
+  if (state.refusedAt === undefined)
+    return state.confirmed ? t('notify.digest.confirmed') : t('notify.digest.pending');
+  const date = new Date(state.refusedAt).toLocaleDateString(i18n.language, zoned(zone));
+  return state.confirmed
+    ? t('notify.digest.refused', { date })
+    : t('notify.digest.refusedLink', { date });
 }
 
 /** Confirms the address with the token in the page's fragment, once, and

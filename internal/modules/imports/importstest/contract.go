@@ -26,6 +26,7 @@ type Told func() (updated, queued int)
 func StoreContract(t *testing.T, open func(t *testing.T) (imports.Store, Told)) {
 	t.Run("a run stored as it starts, one holding an archive, listed newest first", func(t *testing.T) { s, _ := open(t); runs(t, s) })
 	t.Run("a save writes all but the id, creation and problems", func(t *testing.T) { s, _ := open(t); saved(t, s) })
+	t.Run("an upload that goes on", func(t *testing.T) { s, _ := open(t); uploading(t, s) })
 	t.Run("problems once each, by line, gone with their run", func(t *testing.T) { s, _ := open(t); problems(t, s) })
 	t.Run("objects keep their first target and outlive their run", func(t *testing.T) { s, _ := open(t); objects(t, s) })
 	t.Run("what imports gave: kept once, paged by message, forgotten", func(t *testing.T) { s, _ := open(t); given(t, s) })
@@ -47,6 +48,28 @@ func insert(t *testing.T, s imports.Store, rs ...imports.Run) {
 	for _, r := range rs {
 		if err := s.InsertRun(t.Context(), r); err != nil {
 			t.Fatal(err)
+		}
+	}
+}
+
+// uploading: only a run that uploads takes the time it went on.
+func uploading(t *testing.T, s imports.Store) {
+	r, later := newRun(imports.StateUploading, false), at.Add(time.Minute)
+	insert(t, s, r)
+	if err := s.Uploading(t.Context(), r.ID, later); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Run(t.Context(), r.ID)
+	if err != nil || !got.UpdatedAt.Equal(later) || got.State != imports.StateUploading {
+		t.Errorf("while it uploads: %+v, %v", got, err)
+	}
+	r.State = imports.StateAnalyzing
+	if err := s.SaveRun(t.Context(), r); err != nil {
+		t.Fatal(err)
+	}
+	for name, id := range map[string]uuid.UUID{"read": r.ID, "gone": uuid.NewV7()} {
+		if err := s.Uploading(t.Context(), id, later); !errors.Is(err, imports.ErrNotFound) {
+			t.Errorf("a run that is %s: %v", name, err)
 		}
 	}
 }

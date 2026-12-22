@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/compliance"
 	"github.com/data-insights-ai/aiyori/internal/identity/guests"
 	"github.com/data-insights-ai/aiyori/internal/identity/oauth"
+	"github.com/data-insights-ai/aiyori/internal/identity/records"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/notify/availability"
 )
@@ -95,6 +96,12 @@ func (c Retention) SweepGuests(logger *slog.Logger, sweeper *guests.Service) fun
 // grants that ended by their end date (docs/explanation/mcp-oauth.md).
 func (c Retention) SweepOAuth(logger *slog.Logger, server *oauth.Service) func(context.Context) error {
 	return c.sweep(logger, "oauth sweep", "clients", server.Sweep)
+}
+
+// SweepAccess deletes, every retention interval until ctx ends, the
+// sessions, API keys and invitations that ended records.KeptEnded ago.
+func (c Retention) SweepAccess(logger *slog.Logger, sweeper *records.Service) func(context.Context) error {
+	return c.sweep(logger, "ended access sweep", "deleted", sweeper.SweepEnded)
 }
 
 // sweep runs round every retention interval until ctx ends and logs it as

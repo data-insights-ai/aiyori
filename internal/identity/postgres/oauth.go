@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"context"
+	"slices"
 	"time"
 	"uuid"
 
@@ -276,10 +277,11 @@ func (s *Store) WaitingOwnerAccessOf(ctx context.Context, owner uuid.UUID, after
 	return mapAll(rows, toOwnerAccess), err
 }
 
-// EndOwnerAccessOfKey implements oauth.Store.
-func (s *Store) EndOwnerAccessOfKey(ctx context.Context, keyID uuid.UUID, at time.Time) error {
-	_, err := s.q(ctx).EndOwnerAccessOfKey(ctx, gen.EndOwnerAccessOfKeyParams{KeyID: keyID, Until: &at})
-	return err
+// EndOwnerAccessOfKey implements identity.Store.
+func (s *Store) EndOwnerAccessOfKey(ctx context.Context, keyID uuid.UUID, at time.Time) ([]uuid.UUID, error) {
+	owners, err := s.q(ctx).EndOwnerAccessOfKey(ctx, gen.EndOwnerAccessOfKeyParams{KeyID: keyID, Until: &at})
+	slices.SortFunc(owners, uuid.UUID.Compare)
+	return slices.Compact(owners), err
 }
 
 // EndMentionAccess implements oauth.Store.

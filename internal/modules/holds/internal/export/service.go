@@ -4,12 +4,9 @@ package export
 
 import (
 	"context"
-	"crypto/sha256"
 	"encoding/base64"
-	"encoding/hex"
 	"errors"
 	"fmt"
-	"io"
 	"strconv"
 	"time"
 	"uuid"
@@ -35,8 +32,8 @@ const (
 	StateExpired State = "expired"
 )
 
-// Keep is how long a ready export waits for its download; a running one
-// that long is taken for crashed.
+// Keep is how long a ready export waits for its download; one that
+// began no step for that long is given up.
 const Keep = 7 * 24 * time.Hour
 
 // Export is one export of a hold.
@@ -54,6 +51,22 @@ type Export struct {
 	Summary      Summary
 	DownloadedBy uuid.UUID
 	DownloadedAt time.Time
+	// Steps are the steps saved of a running export, Failures those begun
+	// since the last and not ended well, ProgressedAt when it last began or
+	// saved one (run.go).
+	Steps, Failures int
+	ProgressedAt    time.Time
+}
+
+// unfinished reports whether the export is still being written.
+func (e Export) unfinished() bool { return e.State == StateQueued || e.State == StateRunning }
+
+// progressed is when the export last began or saved a step, or was asked for.
+func (e Export) progressed() time.Time {
+	if e.ProgressedAt.IsZero() {
+		return e.RequestedAt
+	}
+	return e.ProgressedAt
 }
 
 // Store keeps the exports in the schema holds.
@@ -67,10 +80,13 @@ type Store interface {
 	ExportForUpdate(ctx context.Context, id uuid.UUID) (Export, error)
 	ExportsOf(ctx context.Context, holdID uuid.UUID, limit int) ([]Export, error)
 	SaveExport(ctx context.Context, e Export) error
-	// Stale lists the exports ready, queued or running since before t,
-	// those downloaded then whose file is still there, and ended ones
+	// Stale lists the exports ready since before t, those queued or
+	// running that began or saved no step since, those downloaded then whose file is still there, and ended ones
 	// whose file a failed deletion left.
 	Stale(ctx context.Context, before time.Time) ([]Export, error)
+	// Stalled lists the exports queued or running that began or
+	// saved no step since before t.
+	Stalled(ctx context.Context, before time.Time) ([]uuid.UUID, error)
 	// Enqueue queues the job that writes an export; in InTx.
 	Enqueue(ctx context.Context, id uuid.UUID) error
 	// Changed tells the compliance accounts that a hold or its exports
@@ -98,6 +114,8 @@ type Ports struct {
 	Recipients Recipients
 	Audit      holds.Audit
 	Now        func() time.Time
+	// Budget is how long a step writes; zero for Budget.
+	Budget time.Duration
 }
 
 // Service is the export part.
@@ -107,6 +125,9 @@ type Service struct{ p Ports }
 func NewService(p Ports) *Service {
 	if p.Now == nil {
 		p.Now = time.Now
+	}
+	if p.Budget == 0 {
+		p.Budget = Budget
 	}
 	return &Service{p: p}
 }
@@ -185,40 +206,51 @@ func (s *Service) Export(ctx context.Context, holdID, id uuid.UUID) (Export, err
 	return e, err
 }
 
-// dropParts removes an export's file and records that it has none.
-func (s *Service) dropParts(ctx context.Context, e Export) error {
-	if err := deleteAll(ctx, s.p.Blobs, partKey(e.ID), e.Parts); err != nil {
+// dropParts removes an ended export's file and what its steps kept, and
+// records that it has none unless a step that was still writing named more
+// meanwhile (interrupted).
+func (s *Service) dropParts(ctx context.Context, id uuid.UUID) error {
+	e, err := s.p.Store.Export(ctx, id)
+	if err != nil {
+		return err
+	}
+	if err := deleteAll(ctx, s.p.Blobs, partKey(id), e.Parts); err != nil {
+		return err
+	}
+	if err := s.deleteProgress(ctx, e); err != nil {
 		return err
 	}
 	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		cur, err := tx.ExportForUpdate(ctx, e.ID)
-		if err != nil {
+		cur, err := tx.ExportForUpdate(ctx, id)
+		if err != nil || cur.Parts != e.Parts || cur.Steps != e.Steps {
 			return err
 		}
-		cur.Parts = 0
+		cur.Parts, cur.Steps = 0, 0
 		return tx.SaveExport(ctx, cur)
 	})
 }
 
-// deleteAll removes the first n parts and any beyond, which a crashed job
-// may have stored without recording them.
+// deleteAll removes the first n objects of key and any that follow, which a
+// step that did not end may have stored without recording them. It removes
+// the last first and stops at a failure, so what is left begins at the
+// first and has no gap that would hide the rest from the next try.
 func deleteAll(ctx context.Context, blobs blobparts.Blobs, key blobparts.Key, n int) error {
-	if err := blobparts.Delete(ctx, blobs, key, n); err != nil {
-		return err
-	}
-	for i := n; ; i++ {
-		r, _, err := blobs.Get(ctx, key(i))
+	for ; ; n++ {
+		r, _, err := blobs.Get(ctx, key(n))
 		if errors.Is(err, storage.ErrObjectNotFound) {
-			return nil
+			break
 		}
 		if err != nil {
 			return err
 		}
 		_ = r.Close()
+	}
+	for i := n - 1; i >= 0; i-- {
 		if err := blobs.Delete(ctx, key(i)); err != nil && !errors.Is(err, storage.ErrObjectNotFound) {
 			return err
 		}
 	}
+	return nil
 }
 
 // changed runs write in a transaction that tells the compliance accounts.
@@ -235,11 +267,8 @@ func (s *Service) changed(ctx context.Context, holdID uuid.UUID, write func(cont
 	})
 }
 
-// finished records how a job ended and audits it.
-func (s *Service) finished(ctx context.Context, e Export) error {
-	if err := s.changed(ctx, e.HoldID, func(ctx context.Context, tx Store) error { return tx.SaveExport(ctx, e) }); err != nil {
-		return err
-	}
+// auditEnd records in the audit log how an export ended.
+func (s *Service) auditEnd(ctx context.Context, e Export) {
 	outcome := audit.OutcomeSuccess
 	if e.State == StateFailed {
 		outcome = audit.OutcomeFailure
@@ -249,58 +278,11 @@ func (s *Service) finished(ctx context.Context, e Export) error {
 			"export": e.ID.String(), "state": string(e.State), "sha256": e.SHA256, "keyId": e.KeyID,
 			"messages": strconv.Itoa(e.Summary.Messages), "files": strconv.Itoa(e.Summary.Files), "conversations": strconv.Itoa(e.Summary.Conversations),
 		}})
-	return nil
-}
-
-// Run writes a queued export (the job): the zip goes into the blob store
-// in parts while it is written, with its SHA-256. A failure leaves no
-// file.
-func (s *Service) Run(ctx context.Context, id uuid.UUID) error {
-	var e Export
-	err := s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		var err error
-		if e, err = tx.ExportForUpdate(ctx, id); err != nil || e.State != StateQueued {
-			return err
-		}
-		e.State = StateRunning
-		return tx.SaveExport(ctx, e)
-	})
-	if err != nil || e.State != StateRunning {
-		return err // a job run again after it ran: nothing to do
-	}
-	h, err := s.p.Store.Hold(ctx, e.HoldID)
-	if err != nil {
-		return err
-	}
-	w := blobparts.NewWriter(ctx, s.p.Blobs, partKey(id))
-	sum := sha256.New()
-	summary, werr := Write(ctx, io.MultiWriter(w, sum), s.p.Source, requestOf(e, h, s.p.Now()), s.p.Signer)
-	if werr == nil {
-		werr = w.Close()
-	}
-	e.FinishedAt, e.KeyID, e.Summary = s.p.Now(), s.p.Signer.KeyID(), summary
-	if werr != nil {
-		e.State, e.Failure = StateFailed, "write"
-		werr = errors.Join(werr, deleteAll(context.WithoutCancel(ctx), s.p.Blobs, partKey(id), w.Parts()))
-		return errors.Join(werr, s.finished(context.WithoutCancel(ctx), e))
-	}
-	e.State, e.Size, e.Parts, e.SHA256 = StateReady, w.Size(), w.Parts(), hex.EncodeToString(sum.Sum(nil))
-	return s.finished(ctx, e)
-}
-
-func requestOf(e Export, h holds.Hold, now time.Time) Request {
-	r := Request{ExportID: e.ID, CreatedAt: now, Hold: Hold{
-		ID: h.ID, Matter: h.Matter, Description: h.Description, Channels: h.Channels, From: h.From, To: h.To, CreatedAt: h.CreatedAt, ReleasedAt: h.ReleasedAt,
-	}}
-	for _, c := range h.Custodians {
-		r.Hold.Custodians = append(r.Hold.Custodians, Person{ID: c.PersonID, Name: c.Name, Email: c.Email, Kind: "person"})
-	}
-	return r
 }
 
 // Expire removes the file of every export ready for longer than Keep, or
-// downloaded then and still there, and fails those whose job has not
-// ended in that time. It checks no caller; the retention sweep runs it.
+// downloaded then and still there, and fails those that began no step
+// in that time. It checks no caller; the retention sweep runs it.
 func (s *Service) Expire(ctx context.Context, now time.Time) (int, error) {
 	stale, err := s.p.Store.Stale(ctx, now.Add(-Keep))
 	if err != nil {
@@ -314,9 +296,9 @@ func (s *Service) Expire(ctx context.Context, now time.Time) (int, error) {
 }
 
 // expire ends one stale export: it locks the export and skips it when it
-// moved since Stale read it (a download at the edge of Keep wins), marks
-// it ended, and only then deletes its parts, which no download can claim
-// any more. Parts left by a failed deletion bring it back (Stale).
+// moved since Stale read it (a download at the edge of Keep wins, and so
+// does a step that began), marks it ended, and only then deletes its parts,
+// which no download can claim any more. Parts left by a failed deletion bring it back (Stale).
 func (s *Service) expire(ctx context.Context, e Export, now time.Time) error {
 	moved := false
 	err := s.changed(ctx, e.HoldID, func(ctx context.Context, tx Store) error {
@@ -324,12 +306,13 @@ func (s *Service) expire(ctx context.Context, e Export, now time.Time) error {
 		if err != nil {
 			return err
 		}
-		if moved = cur.State != e.State || cur.Parts != e.Parts; moved {
+		if moved = cur.State != e.State || cur.Parts != e.Parts || cur.Steps != e.Steps || !cur.progressed().Equal(e.progressed()); moved {
 			return nil
 		}
 		switch cur.State {
 		case StateQueued, StateRunning:
 			cur.State, cur.Failure, cur.FinishedAt = StateFailed, "interrupted", now
+			cur.Parts = max(cur.Parts, 1) // brings it back when the deletion fails
 		case StateReady:
 			cur.State = StateExpired
 		}
@@ -339,7 +322,7 @@ func (s *Service) expire(ctx context.Context, e Export, now time.Time) error {
 	if err != nil || moved {
 		return err
 	}
-	return s.dropParts(ctx, e)
+	return s.dropParts(ctx, e.ID)
 }
 
 // ErasePerson drops the person from the exports they asked for or

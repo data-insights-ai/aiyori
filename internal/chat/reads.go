@@ -5,10 +5,12 @@ package chat
 import (
 	"context"
 	"encoding/base64"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 	"uuid"
 
@@ -367,4 +369,12 @@ func (s *Service) withFollowing(ctx context.Context, views []MessageView, roots 
 		views[i].Following = following || (!ok && views[i].AuthorID == p.UserID)
 	}
 	return nil
+}
+
+// IDAfter is the least UUIDv7 of the millisecond after t: every message
+// id made up to t sorts before it.
+func IDAfter(t time.Time) uuid.UUID {
+	var id uuid.UUID
+	binary.BigEndian.PutUint64(id[:8], uint64(t.UnixMilli()+1)<<16)
+	return id
 }

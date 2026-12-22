@@ -2,7 +2,7 @@
 
 // Package records is what identity keeps of a person for compliance and
 // imports: the export of an account's data and its ways in, the erasure
-// of an account (ADR 0016), and the people and bots an import brings. It
+// of an account and of access that ended (ADR 0016), and the people and bots an import brings. It
 // is a part of identity's core on its Kernel; compliance asks it with
 // the root.
 package records
@@ -32,6 +32,13 @@ type Store interface {
 	ErasedIDs(ctx context.Context) ([]uuid.UUID, error)
 	// ErasedIDsAfter lists up to limit of them by id after the cursor.
 	ErasedIDsAfter(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	// DeleteEndedAccess deletes at most limit each of the sessions, API
+	// keys and invitations that ended by before, and of the sessions last
+	// used by idleBefore, and returns how many it deleted. An invitation
+	// ends when it is accepted, revoked or expires; the ones a guest
+	// accepted stay while they are one, as they name its channels
+	// (GuestChannels).
+	DeleteEndedAccess(ctx context.Context, before, idleBefore time.Time, limit int) (int, error)
 }
 
 // Service exports, erases and imports accounts.

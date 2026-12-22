@@ -58,13 +58,18 @@ func (s *Store) MessageForUpdate(ctx context.Context, id uuid.UUID) (chat.Messag
 }
 
 // MessagesOfChannel implements chat.Store.
-func (s *Store) MessagesOfChannel(_ context.Context, channelID, before uuid.UUID, limit int) ([]chat.Message, error) {
-	return s.listed(inList(channelID), limit, -1, before), nil
+func (s *Store) MessagesOfChannel(_ context.Context, channelID, before uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error) {
+	return s.listed(read(within, inList(channelID)), limit, -1, before), nil
 }
 
 // MessagesOfChannelAfter implements chat.Store.
-func (s *Store) MessagesOfChannelAfter(_ context.Context, channelID, after uuid.UUID, limit int) ([]chat.Message, error) {
-	return s.listed(inList(channelID), limit, 1, after), nil
+func (s *Store) MessagesOfChannelAfter(_ context.Context, channelID, after uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error) {
+	return s.listed(read(within, inList(channelID)), limit, 1, after), nil
+}
+
+// read is in for the messages within reads, all for nil.
+func read(within *chat.ReadBounds, in func(chat.Message) bool) func(chat.Message) bool {
+	return func(m chat.Message) bool { return in(m) && (within == nil || within.Reads(m)) }
 }
 
 // inList is whether a message shows in a channel's list: a reply only when
@@ -257,13 +262,13 @@ func (a WithGuests) Guests(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, err
 }
 
 // RepliesOf implements chat.Store.
-func (s *Store) RepliesOf(_ context.Context, rootID, before uuid.UUID, limit int) ([]chat.Message, error) {
-	return s.listed(inThread(rootID), limit, -1, before), nil
+func (s *Store) RepliesOf(_ context.Context, rootID, before uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error) {
+	return s.listed(read(within, inThread(rootID)), limit, -1, before), nil
 }
 
 // RepliesOfAfter implements chat.Store.
-func (s *Store) RepliesOfAfter(_ context.Context, rootID, after uuid.UUID, limit int) ([]chat.Message, error) {
-	return s.listed(inThread(rootID), limit, 1, after), nil
+func (s *Store) RepliesOfAfter(_ context.Context, rootID, after uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error) {
+	return s.listed(read(within, inThread(rootID)), limit, 1, after), nil
 }
 
 func inThread(rootID uuid.UUID) func(chat.Message) bool {

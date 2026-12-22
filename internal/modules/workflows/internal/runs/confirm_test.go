@@ -78,7 +78,7 @@ func TestOnlyTheEnablingAdminConfirmsAWorkspaceWorkflow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = w.defs.Confirm(session(other), wf.ID)
+	_, err = w.defs.Confirm(session(other), wf.ID, &wf.Version)
 	if !errors.Is(err, workflows.ErrForbidden) {
 		t.Errorf("another admin confirmed: %v", err)
 	}
@@ -117,7 +117,7 @@ func TestAnotherAdminWhoEnablesAWorkspaceWorkflowConfirmsIt(t *testing.T) {
 	if err != nil || confirmer != other {
 		t.Fatalf("confirmer %v, %v", confirmer, err)
 	}
-	_, err = w.defs.Confirm(session(w.admin), wf.ID)
+	_, err = w.defs.Confirm(session(w.admin), wf.ID, &wf.Version)
 	if !errors.Is(err, workflows.ErrForbidden) {
 		t.Errorf("the admin who no longer enabled it confirmed: %v", err)
 	}
@@ -155,7 +155,7 @@ func TestAnUnconfirmedVersionWaitsForItsOwnerUntilConfirmed(t *testing.T) {
 	if _, err := w.defs.UnconfirmedOne(w.as(w.member), waits[0].ID); !errors.Is(err, workflows.ErrNotFound) {
 		t.Errorf("a member reads the owner's: %v", err)
 	}
-	if _, err := w.defs.Confirm(w.as(w.owner), wf.ID); err != nil {
+	if _, err := w.defs.Confirm(w.as(w.owner), wf.ID, &wf.Version); err != nil {
 		t.Fatal(err)
 	}
 	waits, err = w.defs.Unconfirming(w.as(w.owner), uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)

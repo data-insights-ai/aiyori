@@ -39,3 +39,17 @@ func TestAResultsImagesGoWithItsText(t *testing.T) {
 		t.Errorf("parts %+v", parts)
 	}
 }
+
+// Aiyori's own part of a call's id stays here: the provider reads the id
+// it made, on the call, its result and the note on it.
+func TestTheProviderReadsTheIdItMade(t *testing.T) {
+	calls := runs.Owned([]runs.ToolCall{{ID: "toolu_1", Name: "find_tools"}})
+	msgs := roundOf(runs.Turn{Calls: calls, Results: []runs.ToolResult{
+		{CallID: calls[0].ID, Content: "{}", References: []string{"mail_send"}, RunNote: "found"},
+	}}, map[string]bool{"mail_send": true})
+	result := msgs[1].Content
+	if msgs[0].Content[0].ToolUseID != "toolu_1" || len(result) != 2 || result[0].ToolResultID != "toolu_1" ||
+		result[1].Text != "The result of call toolu_1: found" {
+		t.Errorf("messages %+v", msgs)
+	}
+}

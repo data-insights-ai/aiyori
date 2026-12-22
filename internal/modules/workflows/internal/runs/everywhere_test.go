@@ -28,7 +28,7 @@ func (w *world) deploy(visibility string) workflows.Workflow {
 	w.accounts.admins = map[uuid.UUID]bool{w.admin: true}
 	w.accounts.mu.Unlock()
 	wf := w.workspace(deployCommand(visibility))
-	if _, err := w.defs.Confirm(w.as(w.admin), wf.ID); err != nil {
+	if _, err := w.defs.Confirm(w.as(w.admin), wf.ID, &wf.Version); err != nil {
 		w.t.Fatal(err)
 	}
 	return wf

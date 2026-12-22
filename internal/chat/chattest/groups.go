@@ -5,6 +5,7 @@ package chattest
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -61,13 +62,25 @@ func (g Groups) locked(ids []uuid.UUID, creators map[uuid.UUID]uuid.UUID) map[uu
 	return out
 }
 
-// GroupsBy are Groups with their creators, who manage them, and a hook
-// that runs as a lock begins, before it reads the groups: the change a
+// FollowLater implements chat.Groups; a plain fake follows nobody later.
+func (g Groups) FollowLater(context.Context, uuid.UUID, []uuid.UUID) error {
+	return errors.New("chattest: Groups follow nobody later; use GroupsBy")
+}
+
+// GroupsBy are Groups with their creators, who manage them, those a
+// change leaves to a later follow (Later), and a hook that runs as a lock begins, before it reads the groups: the change a
 // concurrent writer commits just then (a race forced to one order).
 type GroupsBy struct {
 	Groups
 	Creators   map[uuid.UUID]uuid.UUID
 	BeforeLock func()
+	Later      []uuid.UUID
+}
+
+// FollowLater implements chat.Groups: it keeps people in Later.
+func (g *GroupsBy) FollowLater(_ context.Context, _ uuid.UUID, people []uuid.UUID) error {
+	g.Later = append(g.Later, people...)
+	return nil
 }
 
 // LockGroups implements chat.Groups.
@@ -182,6 +195,20 @@ func (s *Store) MembersThroughGroup(_ context.Context, channelID, groupID uuid.U
 	return s.throughs(func(k [3]uuid.UUID) bool { return k[0] == channelID && k[2] == groupID }, 1), nil
 }
 
+// ChannelsThroughGroup implements grouplinks.Store.
+func (s *Store) ChannelsThroughGroup(_ context.Context, groupID, userID uuid.UUID) ([]uuid.UUID, error) {
+	return s.throughs(func(k [3]uuid.UUID) bool { return k[1] == userID && k[2] == groupID }, 0), nil
+}
+
+// ForgetHandRemovals implements grouplinks.Store.
+func (s *Store) ForgetHandRemovals(_ context.Context, channelID uuid.UUID, userIDs []uuid.UUID) error {
+	defer s.lock()()
+	for _, id := range userIDs {
+		delete(s.data.removals, [2]uuid.UUID{channelID, id})
+	}
+	return nil
+}
+
 // throughs are the part at of the noted groups that keep holds, of
 // members who still are.
 func (s *Store) throughs(keep func([3]uuid.UUID) bool, at int) []uuid.UUID {
@@ -209,11 +236,15 @@ func (s *Store) MarkRemovedByHand(_ context.Context, channelID, userID uuid.UUID
 }
 
 // MarkAddedByHand implements channels.Store.
-func (s *Store) MarkAddedByHand(_ context.Context, channelID, userID uuid.UUID) error {
+func (s *Store) MarkAddedByHand(_ context.Context, channelID, userID uuid.UUID) (bool, error) {
 	defer s.lock()()
 	delete(s.data.removals, [2]uuid.UUID{channelID, userID})
+	through := false
+	for k := range s.data.through {
+		through = through || k[0] == channelID && k[1] == userID && s.member(channelID, userID)
+	}
 	s.forgetThrough(channelID, userID)
-	return nil
+	return through, nil
 }
 
 // RemovedByHand implements grouplinks.Store.

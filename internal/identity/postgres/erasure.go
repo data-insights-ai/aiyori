@@ -4,6 +4,7 @@ package postgres
 
 import (
 	"context"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -52,4 +53,22 @@ func (s *Store) ErasedIDs(ctx context.Context) ([]uuid.UUID, error) {
 // ErasedIDsAfter implements identity.Store.
 func (s *Store) ErasedIDsAfter(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	return s.q(ctx).ErasedUserIDsAfter(ctx, gen.ErasedUserIDsAfterParams{After: after, RowLimit: safecast.IntToInt32(limit)})
+}
+
+// DeleteEndedAccess implements records.Store.
+func (s *Store) DeleteEndedAccess(ctx context.Context, before, idleBefore time.Time, limit int) (int, error) {
+	q, most := s.q(ctx), safecast.IntToInt32(limit)
+	sessions, err := q.DeleteEndedSessions(ctx, gen.DeleteEndedSessionsParams{Before: before, IdleBefore: idleBefore, RowLimit: most})
+	if err != nil {
+		return 0, fmt.Errorf("delete ended sessions: %w", err)
+	}
+	keys, err := q.DeleteEndedAPIKeys(ctx, gen.DeleteEndedAPIKeysParams{Before: before, RowLimit: most})
+	if err != nil {
+		return int(sessions), fmt.Errorf("delete ended API keys: %w", err)
+	}
+	invites, err := q.DeleteEndedInvites(ctx, gen.DeleteEndedInvitesParams{Before: before, RowLimit: most})
+	if err != nil {
+		return int(sessions + keys), fmt.Errorf("delete ended invitations: %w", err)
+	}
+	return int(sessions + keys + invites), nil
 }

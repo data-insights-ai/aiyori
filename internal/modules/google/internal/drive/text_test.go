@@ -14,12 +14,13 @@ import (
 // extractor answers as the role: the kind and the content.
 type extractor struct{}
 
-func (extractor) Text(_ context.Context, content []byte, kind extract.Kind, _ int) (string, error) {
-	return string(kind) + ":" + string(content), nil
+func (extractor) Text(_ context.Context, content []byte, kind extract.Kind, _ int) (string, bool, error) {
+	return string(kind) + ":" + string(content), strings.HasPrefix(string(content), "part of"), nil
 }
 
 // Text files are read as they are and cut at MaxText; PDFs and Office
-// files go to the extractor, none without it; other types have no text.
+// files go to the extractor, none without it, which says itself where it
+// stopped; other types have no text.
 func TestTheTextOfAFile(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("x", MaxText+5)
@@ -33,8 +34,13 @@ func TestTheTextOfAFile(t *testing.T) {
 		t.Errorf("a PDF without its reader: %v", err)
 	}
 	sheet := "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-	if text, _, err := TextOf(t.Context(), []byte("zip"), sheet, extractor{}); err != nil || text != "xlsx:zip" {
-		t.Errorf("xlsx %q %v", text, err)
+	text, cut, err := TextOf(t.Context(), []byte("zip"), sheet, extractor{})
+	if err != nil || cut || text != "xlsx:zip" {
+		t.Errorf("xlsx %q %v %v", text, cut, err)
+	}
+	text, cut, err = TextOf(t.Context(), []byte("part of a zip"), sheet, extractor{})
+	if err != nil || !cut || text != "xlsx:part of a zip" {
+		t.Errorf("a part of an xlsx %q %v %v", text, cut, err)
 	}
 	if !Readable(sheet) || !Readable("application/pdf") || Readable("application/zip") {
 		t.Error("readable")

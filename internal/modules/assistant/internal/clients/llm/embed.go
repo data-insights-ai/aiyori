@@ -58,7 +58,7 @@ func embeddingModels() []assistant.Model {
 // embeddings with the key of the call's payer. Its cost is rho-llm's
 // price of the input tokens the provider reports, or, when it reports
 // none, of an estimate at estimateRunes a token, so a call is never paid
-// short.
+// short; a request the provider refused costs nothing (refused).
 func (p *Provider) Embed(ctx context.Context, c embeddings.EmbedCall) ([][]float32, runs.Usage, error) {
 	if c.Provider == Fake {
 		return fakeEmbed(c.Inputs), fakeEmbedUsage(c.Inputs), nil
@@ -71,6 +71,9 @@ func (p *Provider) Embed(ctx context.Context, c embeddings.EmbedCall) ([][]float
 	}
 	defer func() { _ = client.Close() }()
 	resp, err := client.GenerateEmbeddings(ctx, llm.EmbeddingRequest{Model: c.Model, Input: c.Inputs})
+	if refused(err) {
+		return nil, runs.Usage{Model: c.Model}, mapErr(err)
+	}
 	if err != nil {
 		return nil, estimateEmbed(c), mapErr(err)
 	}

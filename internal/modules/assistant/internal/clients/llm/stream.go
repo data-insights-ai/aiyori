@@ -29,7 +29,7 @@ const streamIdle = 30 * time.Second
 // once the request ended. rho-llm retries a request that fails before its
 // first bytes; a failure after them ends the answer. The usage is the
 // round's; one stopped or failed before the provider reported its usage
-// counts as estimated (paidFor).
+// counts as estimated, one the provider refused as nothing (paidFor).
 func (p *Provider) Stream(ctx context.Context, c runs.Call) iter.Seq2[runs.Delta, error] {
 	return func(yield func(runs.Delta, error) bool) {
 		client, err := p.client(llm.Config{
@@ -37,7 +37,7 @@ func (p *Provider) Stream(ctx context.Context, c runs.Call) iter.Seq2[runs.Delta
 			BlockPrivateBaseURL: true, MaxRetries: 3,
 		})
 		if err != nil {
-			yield(runs.Delta{}, fmt.Errorf("rho-llm client: %w", mapErr(err)))
+			yield(runs.Delta{Usage: &runs.Usage{Model: c.Model}}, fmt.Errorf("rho-llm client: %w", mapErr(err)))
 			return
 		}
 		defer func() { _ = client.Close() }()
@@ -46,7 +46,7 @@ func (p *Provider) Stream(ctx context.Context, c runs.Call) iter.Seq2[runs.Delta
 		if !ok {
 			return
 		}
-		used := paidFor(c, req, resp, err != nil)
+		used := paidFor(c, req, resp, err)
 		if err == nil {
 			for i := range resp.ToolCalls {
 				if !yield(runs.Delta{Call: toolCall(&resp.ToolCalls[i])}, nil) {
@@ -66,7 +66,7 @@ func (p *Provider) round(ctx context.Context, client llm.Client, req llm.Request
 		if err != nil {
 			return folded.Response(), true, err
 		}
-		if ev.Type == llm.EventContent && ev.Text != "" && !yield(runs.Delta{Text: ev.Text}, nil) {
+		if ev.Type == llm.EventContent && ev.Text != "" && !yield(runs.Delta{Text: runs.Storable(ev.Text)}, nil) {
 			return folded.Response(), false, nil
 		}
 	}
@@ -97,14 +97,17 @@ func (p *Provider) Estimate(c runs.Call, text string) runs.Usage {
 	return estimate(c, utf8.RuneCountInString(req.System)+jsonRunes(req.Messages)+jsonRunes(req.Tools), utf8.RuneCountInString(text))
 }
 
-// paidFor is a round's usage as the provider reported it. A round
+// paidFor is the usage of a round that ended with err, as the provider
+// reported it. A refused request (refused) costs nothing, a round
 // stopped before it reported any is paid at the estimate; one stopped
 // after the input count but before the final output count pays at least
 // for what it streamed.
-func paidFor(c runs.Call, req llm.Request, resp *llm.Response, stopped bool) runs.Usage {
+func paidFor(c runs.Call, req llm.Request, resp *llm.Response, err error) runs.Usage {
 	paid := *usageOf(c, resp)
 	switch {
-	case !stopped:
+	case err == nil:
+		return paid
+	case !reported(paid) && refused(err) && resp.Content == "" && resp.Thinking == "" && len(resp.ToolCalls) == 0:
 		return paid
 	case !reported(paid):
 		return estimateRound(c, req, resp)

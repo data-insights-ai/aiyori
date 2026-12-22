@@ -53,3 +53,28 @@ DELETE FROM identity.sign_on_links WHERE user_id = $1;
 
 -- name: DeleteEmergencyAccountOf :exec
 DELETE FROM identity.emergency_accounts WHERE user_id = $1;
+
+-- name: DeleteEndedSessions :execrows
+-- A batch of the sessions revoked, expired or idle too long since before.
+DELETE FROM identity.sessions WHERE id IN (
+    SELECT id FROM identity.sessions
+    WHERE revoked_at <= sqlc.arg(before)::timestamptz OR expires_at <= sqlc.arg(before)::timestamptz
+       OR last_seen_at <= sqlc.arg(idle_before)::timestamptz
+    LIMIT sqlc.arg(row_limit));
+
+-- name: DeleteEndedAPIKeys :execrows
+-- A batch of the keys, grants among them, revoked or expired since before.
+DELETE FROM identity.api_keys WHERE id IN (
+    SELECT id FROM identity.api_keys
+    WHERE revoked_at <= sqlc.arg(before)::timestamptz OR expires_at <= sqlc.arg(before)::timestamptz
+    LIMIT sqlc.arg(row_limit));
+
+-- name: DeleteEndedInvites :execrows
+-- A batch of the invitations accepted, revoked or expired since before,
+-- but those a guest accepted: GuestChannels reads the last of them.
+DELETE FROM identity.invites WHERE id IN (
+    SELECT i.id FROM identity.invites i
+    WHERE (i.revoked_at <= sqlc.arg(before)::timestamptz OR i.accepted_at <= sqlc.arg(before)::timestamptz
+           OR i.expires_at <= sqlc.arg(before)::timestamptz)
+      AND NOT EXISTS (SELECT 1 FROM identity.guests g WHERE i.role = 'guest' AND g.user_id = i.accepted_by)
+    LIMIT sqlc.arg(row_limit));

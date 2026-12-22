@@ -97,31 +97,56 @@ func membersThroughGroups(t *testing.T, s Store) {
 	if got := must(s.MembersThroughGroup(ctx, c.ID, devs))(t); !sameSet(got, []uuid.UUID{bob, eve}) {
 		t.Errorf("through devs: %v", got)
 	}
+	if got := must(s.ChannelsThroughGroup(ctx, devs, bob))(t); !sameSet(got, []uuid.UUID{c.ID}) {
+		t.Errorf("bob came through devs to %v", got)
+	}
+	if got := must(s.ChannelsThroughGroup(ctx, devs, ada))(t); len(got) != 0 {
+		t.Errorf("ada came through devs to %v", got)
+	}
 	if got := must(s.MemberGroupsOfChannel(ctx, c.ID))(t); len(got) != 2 || !sameSet(got[bob], []uuid.UUID{devs, ops}) || !sameSet(got[eve], []uuid.UUID{devs}) {
 		t.Errorf("the channel's member groups: %v", got)
 	}
-	if dropped := must(s.DropMemberGroup(ctx, c.ID, bob, ops))(t); !dropped {
+	membersByHand(t, s, c.ID, ada, bob, eve, ops)
+}
+
+// membersByHand is membersThroughGroups on: bob leaves one group, and eve
+// is taken out and added by hand.
+func membersByHand(t *testing.T, s Store, channelID, ada, bob, eve, ops uuid.UUID) {
+	ctx := t.Context()
+	if dropped := must(s.DropMemberGroup(ctx, channelID, bob, ops))(t); !dropped {
 		t.Error("dropped")
 	}
-	if dropped := must(s.DropMemberGroup(ctx, c.ID, bob, ops))(t); dropped {
+	if dropped := must(s.DropMemberGroup(ctx, channelID, bob, ops))(t); dropped {
 		t.Error("dropped again")
 	}
-	if _, removed, err := s.RemovedByHand(ctx, c.ID, eve); err != nil || removed {
+	if _, removed, err := s.RemovedByHand(ctx, channelID, eve); err != nil || removed {
 		t.Errorf("eve was not taken out: %v, %v", removed, err)
 	}
-	if err := s.MarkRemovedByHand(ctx, c.ID, eve, at(5)); err != nil {
+	if err := s.MarkRemovedByHand(ctx, channelID, eve, at(5)); err != nil {
 		t.Fatal(err)
 	}
-	if when, removed, err := s.RemovedByHand(ctx, c.ID, eve); err != nil || !removed || !when.Equal(at(5)) {
+	if when, removed, err := s.RemovedByHand(ctx, channelID, eve); err != nil || !removed || !when.Equal(at(5)) {
 		t.Errorf("eve taken out by hand: %v, %v, %v", when, removed, err)
 	}
-	if err := s.MarkAddedByHand(ctx, c.ID, eve); err != nil {
+	if err := s.ForgetHandRemovals(ctx, channelID, []uuid.UUID{ada, eve}); err != nil {
 		t.Fatal(err)
 	}
-	if _, removed, err := s.RemovedByHand(ctx, c.ID, eve); err != nil || removed {
+	if _, removed, err := s.RemovedByHand(ctx, channelID, eve); err != nil || removed {
+		t.Errorf("eve's removal, forgotten: %v, %v", removed, err)
+	}
+	if err := s.MarkRemovedByHand(ctx, channelID, eve, at(5)); err != nil {
+		t.Fatal(err)
+	}
+	if through := must(s.MarkAddedByHand(ctx, channelID, eve))(t); !through {
+		t.Error("eve came through a group before she was added by hand")
+	}
+	if through := must(s.MarkAddedByHand(ctx, channelID, eve))(t); through {
+		t.Error("eve is in by hand already")
+	}
+	if _, removed, err := s.RemovedByHand(ctx, channelID, eve); err != nil || removed {
 		t.Errorf("eve added by hand since: %v, %v", removed, err)
 	}
-	if got := must(s.MemberGroups(ctx, c.ID, eve))(t); len(got) != 0 {
+	if got := must(s.MemberGroups(ctx, channelID, eve))(t); len(got) != 0 {
 		t.Errorf("added by hand forgets the groups: %v", got)
 	}
 }

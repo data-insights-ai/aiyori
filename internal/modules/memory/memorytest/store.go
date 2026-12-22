@@ -23,13 +23,14 @@ type data struct {
 	entries    map[uuid.UUID]memory.Entry
 	notes      map[uuid.UUID]memory.Note
 	rejections map[uuid.UUID]memory.Rejection
+	kept       []memory.KeptEntry
 	events     []memory.Event
 	notices    []notify.Message
 }
 
 func (d data) clone() data {
 	return data{
-		entries: maps.Clone(d.entries), notes: maps.Clone(d.notes), rejections: maps.Clone(d.rejections),
+		entries: maps.Clone(d.entries), notes: maps.Clone(d.notes), rejections: maps.Clone(d.rejections), kept: slices.Clone(d.kept),
 		events: slices.Clone(d.events), notices: slices.Clone(d.notices),
 	}
 }
@@ -198,19 +199,25 @@ func (s *Store) FollowUpsDue(_ context.Context, channelID uuid.UUID, kind memory
 	return out[:min(limit, len(out))], nil
 }
 
-// ExpireEntries implements memory.Store: the earliest messages' first.
-func (s *Store) ExpireEntries(_ context.Context, x memory.Expiry, held memory.HeldCheck, limit int) ([]memory.Entry, error) {
+// ExpiringEntries implements memory.Store: in a transaction only.
+func (s *Store) ExpiringEntries(_ context.Context, x memory.Expiry, after uuid.UUID, limit int) ([]memory.Entry, error) {
+	if !s.m.InTx() {
+		return nil, moduletest.ErrOutsideTx
+	}
 	defer s.lock()()
 	out := s.sorted(func(e memory.Entry) bool {
-		free := slices.Contains(held.Checked, e.MessageID) && !slices.Contains(held.Keep, e.MessageID)
-		return expiring(e, x) && (e.MessageID == (uuid.UUID{}) || free)
+		return e.ID.Compare(after) > 0 && e.MessageAt.Before(x.Before) && (x.Channel == (uuid.UUID{}) || e.ChannelID == x.Channel)
 	})
-	slices.SortStableFunc(out, func(a, b memory.Entry) int { return a.MessageAt.Compare(b.MessageAt) })
-	out = out[:min(limit, len(out))]
-	for _, e := range out {
-		delete(s.data().entries, e.ID)
+	return out[:min(limit, len(out))], nil
+}
+
+// DeleteEntries implements memory.Store.
+func (s *Store) DeleteEntries(_ context.Context, ids []uuid.UUID) error {
+	defer s.lock()()
+	for _, id := range ids {
+		delete(s.data().entries, id)
 	}
-	return out, nil
+	return nil
 }
 
 // InsertNote implements memory.Store.
@@ -278,13 +285,13 @@ func (s *Store) PersonalData(_ context.Context, userID uuid.UUID) (memory.Person
 	return memory.PersonalData{
 		Notes: s.notes(func(n memory.Note) bool { return n.UserID == userID }),
 		Entries: s.sorted(func(e memory.Entry) bool {
-			return slices.Contains([]uuid.UUID{e.OwnerID, e.ProposedBy, e.RequestedBy, e.ConfirmedBy}, userID)
+			return slices.Contains(e.People(), userID)
 		}),
 	}, nil
 }
 
 // ErasePerson implements memory.Store: in a transaction only.
-func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, held memory.HeldCheck) (int, error) {
+func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, unheld []uuid.UUID) (int, error) {
 	if !s.m.InTx() {
 		return 0, moduletest.ErrOutsideTx
 	}
@@ -294,32 +301,31 @@ func (s *Store) ErasePerson(_ context.Context, userID uuid.UUID, held memory.Hel
 			delete(s.data().notes, id)
 		}
 	}
-	s.forgetNames([]uuid.UUID{userID}, held)
+	s.forgetNames([]uuid.UUID{userID}, unheld)
 	return len(s.sorted(func(e memory.Entry) bool {
-		return slices.Contains([]uuid.UUID{e.OwnerID, e.ProposedBy, e.RequestedBy, e.ConfirmedBy}, userID)
+		return slices.Contains(e.People(), userID)
 	})), nil
 }
 
 // ForgetErased implements memory.Store: in a transaction only.
-func (s *Store) ForgetErased(_ context.Context, people []uuid.UUID, held memory.HeldCheck) error {
+func (s *Store) ForgetErased(_ context.Context, people, unheld []uuid.UUID) error {
 	if !s.m.InTx() {
 		return moduletest.ErrOutsideTx
 	}
 	defer s.lock()()
-	s.forgetNames(people, held)
+	s.forgetNames(people, unheld)
 	return nil
 }
 
-// forgetNames makes the entries name people no more, but those of a
-// message held keeps or did not check; the caller holds the lock.
-func (s *Store) forgetNames(people []uuid.UUID, held memory.HeldCheck) {
+// forgetNames makes those of the entries in unheld name people no more;
+// the caller holds the lock.
+func (s *Store) forgetNames(people, unheld []uuid.UUID) {
 	for id, e := range s.data().entries {
-		free := e.MessageID == (uuid.UUID{}) || slices.Contains(held.Checked, e.MessageID) && !slices.Contains(held.Keep, e.MessageID)
 		if slices.Contains(people, e.OwnerID) {
 			e.ReminderID = uuid.UUID{}
 		}
 		for _, field := range []*uuid.UUID{&e.OwnerID, &e.ProposedBy, &e.RequestedBy, &e.ConfirmedBy} {
-			if free && slices.Contains(people, *field) {
+			if slices.Contains(unheld, id) && slices.Contains(people, *field) {
 				*field = uuid.UUID{}
 			}
 		}
@@ -327,19 +333,12 @@ func (s *Store) forgetNames(people []uuid.UUID, held memory.HeldCheck) {
 	}
 }
 
-// NamingMessages implements memory.Store.
-func (s *Store) NamingMessages(_ context.Context, people []uuid.UUID) ([]uuid.UUID, error) {
+// NamingEntries implements memory.Store.
+func (s *Store) NamingEntries(_ context.Context, people []uuid.UUID) ([]memory.Entry, error) {
 	defer s.lock()()
-	var out []uuid.UUID
-	for _, e := range s.sorted(func(e memory.Entry) bool {
-		names := []uuid.UUID{e.OwnerID, e.ProposedBy, e.RequestedBy, e.ConfirmedBy}
-		return e.MessageID != (uuid.UUID{}) && slices.ContainsFunc(names, func(id uuid.UUID) bool { return slices.Contains(people, id) })
-	}) {
-		if !slices.Contains(out, e.MessageID) {
-			out = append(out, e.MessageID)
-		}
-	}
-	return out, nil
+	return s.sorted(func(e memory.Entry) bool {
+		return slices.ContainsFunc(e.People(), func(id uuid.UUID) bool { return id != (uuid.UUID{}) && slices.Contains(people, id) })
+	}), nil
 }
 
 // ForgetMessage implements memory.Store.
@@ -358,21 +357,10 @@ func (s *Store) ForgetMessage(_ context.Context, messageID uuid.UUID, at time.Ti
 	return dropped, unlinked, nil
 }
 
-// expiring is whether x considers e.
-func expiring(e memory.Entry, x memory.Expiry) bool {
-	return e.MessageAt.Before(x.Before) && (x.Channel == (uuid.UUID{}) || e.ChannelID == x.Channel)
-}
-
-// ExpiringMessages implements memory.Store.
-func (s *Store) ExpiringMessages(_ context.Context, x memory.Expiry) ([]uuid.UUID, error) {
+// EntriesOfMessage implements memory.Store.
+func (s *Store) EntriesOfMessage(_ context.Context, messageID uuid.UUID) ([]memory.Entry, error) {
 	defer s.lock()()
-	var out []uuid.UUID
-	for _, e := range s.sorted(func(e memory.Entry) bool { return expiring(e, x) && e.MessageID != (uuid.UUID{}) }) {
-		if !slices.Contains(out, e.MessageID) {
-			out = append(out, e.MessageID)
-		}
-	}
-	return out, nil
+	return s.sorted(func(e memory.Entry) bool { return e.MessageID == messageID }), nil
 }
 
 // LockHolds implements memory.Store: in a transaction only, which already

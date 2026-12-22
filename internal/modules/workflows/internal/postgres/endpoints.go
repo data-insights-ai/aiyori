@@ -16,26 +16,82 @@ import (
 )
 
 // Confirm implements workflows.Store: the confirmation and the wake of
-// the version's waiting runs, each with its job, commit together.
-func (s *Store) Confirm(ctx context.Context, workflowID uuid.UUID, version int, by uuid.UUID, at time.Time) error {
+// the version's waiting runs, each with its job, commit together, under
+// the locks a write of a version takes, in its order.
+func (s *Store) Confirm(ctx context.Context, c workflows.Confirmation) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		err := q.InsertConfirmation(ctx, gen.InsertConfirmationParams{WorkflowID: workflowID, Version: version32(version), ConfirmedBy: by, ConfirmedAt: at})
+		if err := s.confirmable(ctx, q, c); err != nil {
+			return err
+		}
+		version := version32(c.Version)
+		err := q.InsertConfirmation(ctx, gen.InsertConfirmationParams{WorkflowID: c.WorkflowID, Version: version, ConfirmedBy: c.By, ConfirmedAt: c.At})
 		if err != nil {
 			return err
 		}
-		woken, err := q.WakeVersion(ctx, gen.WakeVersionParams{Now: at, WorkflowID: workflowID, Version: version32(version)})
+		woken, err := q.WakeVersion(ctx, gen.WakeVersionParams{Now: c.At, WorkflowID: c.WorkflowID, Version: version})
 		if err != nil {
 			return err
 		}
-		tx, _ := pgxbackend.TxFromContext(ctx)
-		for _, id := range woken {
-			if err := s.queue.EnqueueTx(ctx, tx, id); err != nil {
-				return err
-			}
+		if err := s.enqueue(ctx, woken); err != nil {
+			return err
 		}
-		return s.dropUnconfirmed(ctx, q, workflowID, version)
+		return s.dropUnconfirmed(ctx, q, c.WorkflowID, c.Version)
 	})
+}
+
+// confirmable locks c's workflow and checks that c still holds for it.
+func (s *Store) confirmable(ctx context.Context, q *gen.Queries, c workflows.Confirmation) error {
+	if err := q.LockWorkflowRuns(ctx, c.WorkflowID); err != nil {
+		return err
+	}
+	at, err := q.WorkflowForUpdate(ctx, c.WorkflowID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return workflows.ErrNotFound
+	case err != nil:
+		return err
+	case int(at.Version) != c.Version:
+		return workflows.ErrStale
+	case !c.Asked:
+		return nil
+	}
+	asked, err := q.AskedOnlyFor(ctx, gen.AskedOnlyForParams{WorkflowID: c.WorkflowID, Version: at.Version, PersonID: c.By})
+	if err == nil && !asked {
+		return workflows.ErrUnseen
+	}
+	return err
+}
+
+// enqueue gives each run a job, in ctx's transaction.
+func (s *Store) enqueue(ctx context.Context, runs []uuid.UUID) error {
+	tx, _ := pgxbackend.TxFromContext(ctx)
+	for _, id := range runs {
+		if err := s.queue.EnqueueTx(ctx, tx, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// supersede ends, with the save of w's new version, what its other
+// versions' calls waited for: it tells each person and wakes the runs,
+// which end at a call nobody can confirm any more.
+func (s *Store) supersede(ctx context.Context, q *gen.Queries, w workflows.Workflow) error {
+	rows, err := q.Superseded(ctx, gen.SupersededParams{WorkflowID: w.ID, Version: version32(w.Version)})
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		if err := s.tellChanged(ctx, r.ID, []uuid.UUID{r.PersonID}); err != nil {
+			return err
+		}
+	}
+	woken, err := q.WakeSuperseded(ctx, gen.WakeSupersededParams{Now: w.UpdatedAt, WorkflowID: w.ID, Version: version32(w.Version)})
+	if err != nil {
+		return err
+	}
+	return s.enqueue(ctx, woken)
 }
 
 // ConfirmedBy implements workflows.Store.
@@ -89,14 +145,17 @@ func dropConfirmations(ctx context.Context, q *gen.Queries, id uuid.UUID) error 
 }
 
 // saveVersion stores a new version of w and who wrote or enabled it, in
-// the update's transaction.
-func saveVersion(ctx context.Context, q *gen.Queries, w workflows.Workflow, newVersion bool, by uuid.UUID, enables bool) error {
+// the update's transaction, and ends what older ones waited for.
+func (s *Store) saveVersion(ctx context.Context, q *gen.Queries, w workflows.Workflow, newVersion bool, by uuid.UUID, enables bool) error {
 	if newVersion {
 		err := q.InsertVersion(ctx, gen.InsertVersionParams{
 			WorkflowID: w.ID, Version: version32(w.Version), Definition: w.Definition,
 			CreatedBy: nullable(by), CreatedAt: w.UpdatedAt,
 		})
 		if err != nil {
+			return err
+		}
+		if err := s.supersede(ctx, q, w); err != nil {
 			return err
 		}
 	}

@@ -73,6 +73,7 @@ export const calendarHandlers = [
         allDay: false,
         free: false,
         attendees: ['Bob'],
+        attendeeAddresses: ['bob@example.org'],
       })),
     }));
     if (a.status === 409 || a.status === 422)

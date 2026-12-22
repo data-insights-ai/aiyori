@@ -324,6 +324,13 @@ type Store interface {
 	// InsertImport stores i; false when the feed asked for that meeting
 	// before.
 	InsertImport(ctx context.Context, i Import) (bool, error)
+	// ImportOf is the import of meeting the feed asked for; ErrNotFound
+	// for none.
+	ImportOf(ctx context.Context, feedID uuid.UUID, meeting string) (Import, error)
+	// RequeueImport queues an import that ended with an error again, due
+	// at at with its attempts counted anew, for keyID; false when it is
+	// pending or did all it should. It keeps its message id.
+	RequeueImport(ctx context.Context, id, keyID uuid.UUID, at time.Time) (bool, error)
 	// ClaimDueImport takes one pending import due at now, counts an
 	// attempt, leases it until leaseUntil (its NextAttemptAt) and gives it
 	// messageID unless it has one.

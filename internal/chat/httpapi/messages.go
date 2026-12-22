@@ -80,7 +80,7 @@ func pageOf(ctx context.Context, id uuid.UUID, p seek, list pager) (chat.Page[ch
 func (h *Handlers) PostMessage(ctx context.Context, r api.PostMessageRequestObject) (api.PostMessageResponseObject, error) {
 	in := chat.NewMessage{
 		Markdown: r.Body.Markdown, AlsoInChannel: r.Body.AlsoInChannel != nil && *r.Body.AlsoInChannel,
-		AttachmentIDs: attachmentIDs(r.Body.AttachmentIds),
+		AttachmentIDs: attachmentIDs(r.Body.AttachmentIds), Once: api.PostingOf(ctx),
 	}
 	if r.Body.ThreadRootId != nil {
 		in.ThreadRootID = uuid.UUID(*r.Body.ThreadRootId)

@@ -14,6 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/trust"
@@ -48,6 +49,10 @@ type Rounds struct {
 	// Uses count the calls trust rules let run, for their rate caps; nil
 	// counts none.
 	Uses runs.TrustUses
+	// Progress keeps how far the run got, for the job that goes on with it
+	// after a deploy or a crash; nil keeps nothing, as a command's, whose
+	// tools only propose what a person accepts.
+	Progress progress.Store
 	// Asking is the text the person asked with (the message, a command's
 	// arguments), their own words the destination check and the judge
 	// read (trust.Words). Foreign names what of the run's context they did
@@ -60,11 +65,13 @@ type Rounds struct {
 	// propose_entries hands the record, which checks entries for foreign
 	// input against it (docs/explanation/documents-and-polls.md).
 	Read []memory.Material
-	// The rest is an answer's; a command leaves it zero. asked is who asked
+	// The rest is an answer's; a command leaves it zero. after is the
+	// decision the run went on after (progress.Kept.Confirmation); asked is who asked
 	// for the answer; canAsk says a call may wait for its person, else a
 	// rule that asks for a confirmation refuses the call; step shows a
 	// tool the run uses on its answer, and a step that cannot be shown is
 	// only missing.
+	after  uuid.UUID
 	asked  chat.Asking
 	canAsk bool
 	step   func(ctx context.Context, s chat.AnswerStep)
@@ -88,6 +95,9 @@ type RunState struct {
 	// far, whose loads a load_tools call after them sees.
 	loaders int
 	inRound runs.Turn
+	// current are the rounds up to and with the call that is made now,
+	// which has no result yet.
+	current []runs.Turn
 	// streak is how many calls the judge denied in a row in this answer
 	// (trust.Guard), kept with each round (runs.Turn.JudgeStreak).
 	streak int
@@ -97,6 +107,9 @@ type RunState struct {
 	// yes is the confirmation the run resumes after with the person's yes;
 	// zero otherwise.
 	yes uuid.UUID
+	// decidedBy is who decided the call the run resumes with
+	// (trust.Trace.DecidedBy).
+	decidedBy string
 	// reply is the person's answer to the question (ask_person) the run
 	// resumes after; empty otherwise.
 	reply string
@@ -163,18 +176,11 @@ func (r *looping) loop(ctx, runCtx context.Context) Ending {
 			r.Call.Turns = append(r.Call.Turns, r.repeated(runCtx, turn, calls))
 			continue
 		}
-		for _, c := range calls {
-			r.inRound = turn
-			u := r.use(runCtx, &c, false)
-			turn.Calls = append(turn.Calls, c)
-			if u.wait {
-				turn.JudgeStreak = r.streak
-				return Ending{wait: &pending{call: u.call, used: u, turns: append(slices.Clone(r.Call.Turns), turn)}}
-			}
-			turn.Results = append(turn.Results, u.result)
+		if turn, end, stop = r.calls(runCtx, turn, runs.Owned(calls)); stop {
+			return end
 		}
-		turn.JudgeStreak = r.streak
 		r.Call.Turns = append(r.Call.Turns, turn)
+		r.ran(runCtx, r.Call.Turns)
 		r.load(r.Call.Turns)
 		r.Call.NoMoreTools = r.used >= r.Limits.MaxToolCalls
 	}
@@ -233,19 +239,6 @@ func (r *looping) flush(ctx context.Context) error {
 	return err
 }
 
-// The results the model reads when a call did not run.
-const (
-	resultDenied     = "A rule of this workspace does not allow this call. Do not try it again; tell the person if it matters."
-	resultRefused    = "The person refused this call; it did not run."
-	resultUnknown    = "There is no such tool."
-	resultUnloaded   = "This tool is not loaded. Load it with load_tools first; you can call it with call_tool from your next step on."
-	resultUnfound    = "This tool is not loaded. Find it with find_tools first; you can call it by its name from your next step on."
-	resultRepeated   = "Calls of one step must have different ids; none of this step's calls ran."
-	resultTooMany    = "This answer has made as many tool calls as it may; answer with what you have."
-	resultLoadersOut = "This answer has searched and loaded tools as often as it may; go on with the tools you have."
-	resultNoAnswer   = "The call needs the person's confirmation, which cannot be asked for here."
-)
-
 // usedCall is how one call went: the call that ran (the tool a call_tool
 // call names), the result the model reads, the request phase's verdict
 // and the targets it matched; wait says a hook asks the person to
@@ -256,6 +249,8 @@ type usedCall struct {
 	verdict runs.Verdict
 	targets []string
 	wait    bool
+	// wrote says a tool that writes ran.
+	wrote bool
 	// queued is the sandbox run the call waits for, with wait.
 	queued *sandbox.SandboxRun
 	// asksRead says the confirmation it waits for also asks whether its
@@ -290,28 +285,33 @@ func (r *looping) run(ctx context.Context, c *runs.ToolCall, confirmed bool) use
 	}
 	hc = r.described(hc, *c, t, p, &tr)
 	verdict := r.requestFor(ctx, c, hc, t, &p, &tr)
-	switch {
-	case verdict.Outcome == runs.OutcomeDeny:
-		return refuse(resultDenied, "denied", verdict)
-	case verdict.Outcome == runs.OutcomeConfirm && (!r.canAsk || r.asked.Unasked()):
-		return refuse(resultNoAnswer, "denied", verdict)
-	case hc.Writes && r.asked.Unasked() && verdict.Trust == nil:
-		// Nobody waits on the run: a write runs only as a trust rule
-		// marked "also unattended" lifted it, never because no rule asks.
-		return refuse(resultNoAnswer, "denied", verdict)
-	case verdict.Outcome == runs.OutcomeConfirm:
+	if content, how := r.refused(*c, hc, verdict); content != "" {
+		return refuse(content, how, verdict)
+	}
+	if verdict.Outcome == runs.OutcomeConfirm {
 		return usedCall{verdict: verdict, targets: hc.Targets, wait: true, asksRead: p.AsksRead, hc: hc, trace: tr}
 	}
 	// A call a rule lets run was counted against its caps as it was let
 	// through (countered), whether it then fails, queues or runs.
 	r.trusted(hc, &tr)
+	if err := r.begin(ctx, t.Writes); err != nil {
+		return refuse(tools.ResultFailed, "failed", verdict)
+	}
 	r.show(ctx, trust.Receipt(c.Name, verdict.Trust, hc))
 	out, err := t.Run(ctx, p)
 	if queued := (*tools.ScriptQueued)(nil); errors.As(err, &queued) {
+		if !storable(*c, verdict.Ask) {
+			return refuse(resultTooLarge, "failed", verdict)
+		}
 		return usedCall{verdict: verdict, targets: hc.Targets, wait: true, queued: &queued.Run, hc: hc, trace: tr}
 	}
 	if err != nil {
-		return refuse(tools.ToolError(err), "failed", verdict)
+		failed := refuse(tools.ToolError(err), "failed", verdict)
+		failed.wrote = t.Writes
+		return failed
+	}
+	for i, text := range out.Texts {
+		out.Texts[i] = runs.Storable(text)
 	}
 	texts, applied := r.Chain.Response(hc, out.Texts)
 	text, err := out.Encode(texts)
@@ -323,8 +323,26 @@ func (r *looping) run(ctx context.Context, c *runs.ToolCall, confirmed bool) use
 	if out.Usage != nil {
 		r.Usage = r.Usage.Plus(*out.Usage)
 	}
-	result := runs.ToolResult{CallID: c.ID, Content: text, Read: out.Read, Images: out.Images, References: out.References, RunNote: out.RunNote}
-	return usedCall{result: result, verdict: verdict, targets: hc.Targets}
+	result := runs.ToolResult{CallID: c.ID, Content: text, Read: out.Read, Images: out.Images, References: out.References, RunNote: out.RunNote}.Storable()
+	return usedCall{result: result, verdict: verdict, targets: hc.Targets, wrote: t.Writes}
+}
+
+// refused is why a call does not run after the request phase, as the model
+// reads it and the audit records it; "" when it runs or asks the person.
+func (r *looping) refused(c runs.ToolCall, hc runs.HookCall, v runs.Verdict) (content, how string) {
+	switch asks := v.Outcome == runs.OutcomeConfirm; {
+	case v.Outcome == runs.OutcomeDeny:
+		return resultDenied, "denied"
+	case asks && (!r.canAsk || r.asked.Unasked()):
+		return resultNoAnswer, "denied"
+	case hc.Writes && r.asked.Unasked() && v.Trust == nil:
+		// Nobody waits on the run: a write runs only as a trust rule
+		// marked "also unattended" lifted it, never because no rule asks.
+		return resultNoAnswer, "denied"
+	case asks && !storable(c, v.Ask):
+		return resultTooLarge, "failed"
+	}
+	return "", ""
 }
 
 // prepared counts c and prepares its arguments (prepare): a tool the run
@@ -370,16 +388,4 @@ func (r *looping) unrun(name string, t tools.Tool, known bool) (content, how str
 		return resultTooMany, "limited"
 	}
 	return "", ""
-}
-
-// repeated refuses every call of a round whose calls repeat an id: a
-// result could not be tied to one call, so none runs (Turn.CallOf).
-func (r *looping) repeated(ctx context.Context, turn runs.Turn, calls []runs.ToolCall) runs.Turn {
-	for _, c := range calls {
-		n := tools.Named(c)
-		r.audit(ctx, runs.HookCall{Tool: n.Name, Writes: r.Tools[n.Name].Writes}, "denied", nil)
-		turn.Calls = append(turn.Calls, c)
-		turn.Results = append(turn.Results, runs.ToolResult{CallID: c.ID, Content: resultRepeated, IsError: true})
-	}
-	return turn
 }

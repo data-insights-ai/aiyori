@@ -136,6 +136,11 @@ func managedAccounts(t *testing.T, s Store) {
 		got.RemovedAt == nil || !got.RemovedAt.Equal(at(7)) || !got.UpdatedAt.Equal(at(7)) {
 		t.Errorf("changed %+v", got)
 	}
+	taken := must(s.ManagedAccount(ctx, eli.ID))(t)
+	taken.ExternalID = "00u9"
+	if err := s.UpdateManagedAccount(ctx, taken); !errors.Is(err, identity.ErrConflict) {
+		t.Errorf("an external id of a removed account: %v, want ErrConflict", err)
+	}
 	if err := s.ClearDisabledByProvider(ctx, dana.ID); err != nil || must(s.ManagedAccount(ctx, dana.ID))(t).DisabledByProvider {
 		t.Errorf("not cleared: %v", err)
 	}

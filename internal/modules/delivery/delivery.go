@@ -9,6 +9,7 @@
 package delivery
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -34,7 +35,7 @@ var (
 	// mail, a recipient not on MAIL_RECIPIENT_ALLOWLIST) or the account
 	// lacks what it needs (an address).
 	ErrConflict = errors.New("delivery: conflict")
-	// ErrRefused: the address is refused for good: not on
+	// ErrRefused: the address is refused for good: no address, not on
 	// MAIL_RECIPIENT_ALLOWLIST, or the mail server answered that the mailbox does not exist.
 	// Sending it again does not help.
 	ErrRefused = errors.New("delivery: the address is refused")
@@ -64,7 +65,8 @@ type Presence interface {
 	Attending(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
-// Messages is what a push asks chat of a new message.
+// Messages is what a push asks chat of a new message, and a missed mail
+// of a conversation.
 type Messages interface {
 	// Posted is when the message became news, its post or for an
 	// assistant's answer its closing, its priority and its author; an
@@ -74,6 +76,9 @@ type Messages interface {
 	// conversation or, for a reply, in the thread of threadRootID; false
 	// when they are no member.
 	Unread(ctx context.Context, userID, channelID, threadRootID, messageID uuid.UUID) (bool, error)
+	// UnreadIn tells whether the caller, userID, has not read a message
+	// that someone else posted in the conversation in (since, until].
+	UnreadIn(ctx context.Context, userID, channelID uuid.UUID, since, until time.Time) (bool, error)
 }
 
 // Later runs a push again at a time, for the person's other devices: a
@@ -103,7 +108,7 @@ func (unlimited) Allow(context.Context, string) (bool, time.Duration, error) { r
 
 // Mailer sends a mail through the operator's SMTP server.
 type Mailer interface {
-	// Send fails with ErrConflict for an address the server may not mail.
+	// Send fails with ErrRefused for an address no other attempt reaches.
 	Send(ctx context.Context, m Mail) error
 }
 
@@ -213,6 +218,19 @@ type Choice struct {
 	// pushed to all the person's browsers, even while they use Aiyori
 	// elsewhere: one of notify.PushDelayOf's.
 	PushDelay time.Duration
+	// RefusedAt is when the mail server last refused an address of theirs,
+	// RefusedAddress its SHA-256 (AddressHash); zero while mail goes.
+	RefusedAt      time.Time
+	RefusedAddress []byte
+}
+
+// Refused is when the mail server refused address; zero when it did not,
+// or refused another they had before.
+func (c Choice) Refused(address string) time.Time {
+	if address == "" || !bytes.Equal(c.RefusedAddress, AddressHash(address)) {
+		return time.Time{}
+	}
+	return c.RefusedAt
 }
 
 // DefaultChoice is a person's until they change it: no push, no digest.

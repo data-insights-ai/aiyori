@@ -14,6 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 )
@@ -107,13 +108,13 @@ func TestAKeysVersionCallsOnlyOnceConfirmedInASession(t *testing.T) {
 	if r := w.onlyRun(wf); r.State != workflows.RunWaiting {
 		t.Fatalf("the run is %s", r.State)
 	}
-	if _, err := w.defs.Confirm(key, wf.ID); err == nil {
+	if _, err := w.defs.Confirm(key, wf.ID, &wf.Version); err == nil {
 		t.Error("a key confirmed the calls")
 	}
-	if _, err := w.defs.Confirm(w.as(w.member), wf.ID); err == nil {
+	if _, err := w.defs.Confirm(w.as(w.member), wf.ID, &wf.Version); err == nil {
 		t.Error("someone other than the owner confirmed the calls")
 	}
-	if _, err := w.defs.Confirm(w.as(w.owner), wf.ID); err != nil {
+	if _, err := w.defs.Confirm(w.as(w.owner), wf.ID, &wf.Version); err != nil {
 		t.Fatal(err)
 	}
 	w.work()
@@ -145,5 +146,46 @@ func TestAWebhooksMessageIsPostedAsData(t *testing.T) {
 	posts := w.chat.posted()
 	if len(posts) != 1 || mentions.OfChannel(posts[0].text) || !strings.Contains(posts[0].text, "build failed") || posts[0].root != (uuid.UUID{}) {
 		t.Errorf("posts %+v", posts)
+	}
+}
+
+// Data from outside never names a message the workflow reads: a body or
+// an answer with a message's id gives the id as text, and a .text it has
+// not got stays empty, whatever the owner may read. A mention it holds
+// pages nobody.
+func TestDataFromOutsideNamesNoMessageToRead(t *testing.T) {
+	w := newWorld(t)
+	secret := w.chat.message(w.second, w.owner, "SECRET", identity.KindPerson)
+	wf := w.create(`{"trigger":{"kind":"webhook"},"steps":[
+	  {"id":"p","kind":"post","text":"Alert: {{trigger.body.text}} {{trigger.body.who}}"},
+	  {"id":"c","kind":"call","url":"https://erp.example.org/a","fields":{"a":"b"}},
+	  {"id":"d","kind":"call","url":"https://erp.example.org/b","fields":{"a":"{{steps.c.answer.text}}"}},
+	  {"id":"e","kind":"record","entryKind":"decision","text":"{{trigger.body.who}}"}]}`)
+	w.received(wf, `{"message":"`+secret.String()+`","who":"<!channel>"}`)
+	first := w.integrations.Calls()[0].ID
+	w.integrations.Settle(first, integrations.CallOutcome{
+		Settled: true, Delivered: true, StatusCode: 200, Answer: []byte(`{"message":"` + secret.String() + `"}`),
+	})
+	if err := w.runs.Delivered(t.Context(), first); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	second := w.integrations.Calls()[1]
+	if string(second.Body) != `{"a":""}` {
+		t.Errorf("the answer chose the message to send out: %s", second.Body)
+	}
+	w.integrations.Settle(second.ID, integrations.CallOutcome{Settled: true, Delivered: true, StatusCode: 200})
+	if err := w.runs.Delivered(t.Context(), second.ID); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	posts := w.chat.posted()
+	if len(posts) != 2 || strings.Contains(posts[0].text, "SECRET") || mentions.OfChannel(posts[0].text) {
+		t.Fatalf("posts %+v; want no message's text and no mention of the channel", posts)
+	}
+	for _, m := range w.record.last().Material {
+		if m.Origin.Kind == memory.OriginMessage && m.Origin.ID == secret.String() {
+			t.Error("the record counts the message the body named as what the run read")
+		}
 	}
 }

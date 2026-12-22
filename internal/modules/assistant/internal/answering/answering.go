@@ -15,6 +15,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/reading"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/sandbox"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/summaries"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
@@ -125,7 +127,7 @@ type SpendPorts struct {
 	Spent func(ctx context.Context, reply uuid.UUID, cost float64) error
 	// Slots bound the calls at once, shared with the other kind of run;
 	// nil gives this one its own, unbounded (tests).
-	Slots *runs.Slots
+	Slots *admission.Slots
 }
 
 // WaitPorts keep what an answer waits for and what stops it.
@@ -133,13 +135,16 @@ type WaitPorts struct {
 	// Confirmations keep the calls that wait for the person; nil makes
 	// a hook that asks for one refuse the call.
 	Confirmations runs.Confirmations
+	// Progress keeps how far each run got until it is over; nil has a job
+	// that runs again start anew (tests).
+	Progress progress.Store
 	// SandboxRuns queue skills' scripts and browsers within Sandbox; nil
 	// offers neither.
 	SandboxRuns sandbox.SandboxRuns
 	Sandbox     sandbox.SandboxLimits
 	// Stops let a stopped answer end its model call at once; nil leaves it
 	// to stop at its next write.
-	Stops *runs.Stops
+	Stops *admission.Stops
 	// Held keeps the text of an answer the api held for its person
 	// (heldText); nil fails such an answer.
 	Held HeldAnswers
@@ -159,7 +164,7 @@ func NewAnswerer(p AnswererPorts, limits runs.Limits) *Answerer {
 	if p.Turn.Summaries == nil {
 		p.Turn.Summaries = summaries.NoSummaries{}
 	}
-	p.Spend.Slots = runs.SlotsOr(p.Spend.Slots, limits)
+	p.Spend.Slots = admission.SlotsOr(p.Spend.Slots, limits)
 	a := &Answerer{turn: p.Turn, spend: p.Spend, waits: p.Waits, limits: limits, now: p.Now, log: assistant.LogOr(p.Log)}
 	t, w := p.Turn, p.Waits
 	a.reader = &reading.Reader{
@@ -181,9 +186,8 @@ func NewAnswerer(p AnswererPorts, limits runs.Limits) *Answerer {
 	return a
 }
 
-// Timeout is the longest a job of the Answerer runs: its model call and
-// the writes around it.
-func (a *Answerer) Timeout() time.Duration { return a.limits.RunTimeout + time.Minute }
+// Timeout is the longest a job of the Answerer runs (runs.Limits.AnswerTime).
+func (a *Answerer) Timeout() time.Duration { return a.limits.AnswerTime() }
 
 // Answer writes the answer of job j. An answer that is closed already is
 // left as it is, so a job that runs again answers once. ErrBusy says the
@@ -211,7 +215,7 @@ func (a *Answerer) Answer(ctx context.Context, j chat.AnswerJob) error {
 		return err
 	}
 	if err := runs.AskerDoing(ctx, a.turn.Callers, j, identity.ScopeChatRead); errors.Is(err, runs.ErrAskerGone) || errors.Is(err, identity.ErrForbidden) {
-		return a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemNoAccess).Answer)
+		return a.end(ctx, j, chat.ProblemNoAccess)
 	} else if err != nil {
 		return err
 	}
@@ -220,27 +224,28 @@ func (a *Answerer) Answer(ctx context.Context, j chat.AnswerJob) error {
 		return err
 	}
 	if !started {
-		return a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemRateLimited).Answer)
+		return a.end(ctx, j, chat.ProblemRateLimited)
+	}
+	after, err := a.payKept(context.WithoutCancel(ctx), run, resume)
+	if err != nil {
+		return err
 	}
 	out := a.answer(ctx, j, run, resume)
 	if errors.Is(ctx.Err(), context.Canceled) {
-		return a.interrupted(context.WithoutCancel(ctx), run, out)
+		out.err = nil
+		return a.interrupted(context.WithoutCancel(ctx), run, out, runs.ErrInterrupted)
 	}
-	if err := a.finish(ctx, run, out); err != nil || trigger != runs.TriggerObserveReply {
+	// What it used is recorded and the answer closed although the job's
+	// time ran out.
+	ctx = context.WithoutCancel(ctx)
+	if out.err != nil {
+		return a.interrupted(ctx, run, out, out.err)
+	}
+	if err := a.finish(ctx, run, out, after); err != nil || trigger != runs.TriggerObserveReply {
 		return err
 	}
 	// An observer whose answer billing refused pauses, as for a decision.
 	return a.pauseForBilling(ctx, j.ChannelID, out.Answer.Problem, run.StartedAt)
-}
-
-// Abandon closes the answer of a job that will not run again, so its
-// thread shows that it failed.
-func (a *Answerer) Abandon(ctx context.Context, j chat.AnswerJob) error {
-	err := a.turn.Chat.WriteAnswer(assistant.AsAssistant(ctx, j.AssistantID), j.ReplyID, "", Failed(chat.ProblemFailed).Answer)
-	if errors.Is(err, chat.ErrAnswerClosed) || errors.Is(err, chat.ErrNotFound) {
-		return nil
-	}
-	return err
 }
 
 // open reports whether the answer still waits to be written. One the
@@ -252,32 +257,36 @@ func (a *Answerer) open(ctx context.Context, j chat.AnswerJob) (*resumption, boo
 	reply, err := a.turn.Chat.Message(ctx, j.ReplyID)
 	switch {
 	case errors.Is(err, chat.ErrNotFound):
-		return nil, false, errors.Join(a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemNoAccess).Answer), a.dropTurns(ctx, j))
+		return nil, false, errors.Join(a.closeQuietly(ctx, j.ReplyID, Failed(chat.ProblemNoAccess).Answer), a.dropTurns(ctx, j), a.forgetLeft(ctx, j))
 	case err != nil:
 		return nil, false, err
 	case !reply.Answer.Open() || reply.Deleted():
-		return nil, false, a.dropTurns(ctx, j)
-	case a.waits.Confirmations == nil:
-		return nil, reply.Answer.State != chat.AnswerWaiting, nil
+		return nil, false, errors.Join(a.dropTurns(ctx, j), a.forgetLeft(ctx, j))
+	case a.waits.Confirmations == nil && reply.Answer.State == chat.AnswerWaiting:
+		return nil, false, nil
 	}
-	return a.resumable(ctx, j, reply)
-}
-
-func (a *Answerer) closeQuietly(ctx context.Context, replyID uuid.UUID, answer chat.Answer) error {
-	err := a.turn.Chat.WriteAnswer(ctx, replyID, "", answer)
-	if errors.Is(err, chat.ErrAnswerClosed) {
-		return nil
+	if a.waits.Confirmations != nil {
+		resume, run, err := a.resumable(ctx, j, reply)
+		if err != nil || !run || resume != nil {
+			return resume, run, err
+		}
 	}
-	return err
+	// No decision to go on after: after what an attempt before kept.
+	resume, err := a.goingOn(ctx, j.ReplyID)
+	return resume, err == nil, err
 }
 
 // answer runs the model for j, unless the assistant cannot answer: then
 // the outcome says why (disabled, no access, no key or limit that lets it).
+// An error of the infrastructure ends the attempt, not the answer.
 // The tools are those the run's hooks offer.
 func (a *Answerer) answer(ctx context.Context, j chat.AnswerJob, run runs.Run, resume *resumption) RunOutcome {
 	settings, problem, err := a.ready(ctx, j.AssistantID)
-	if err != nil || problem != "" {
-		return Failed(cmp.Or(problem, chat.ProblemFailed))
+	if err != nil {
+		return again(err)
+	}
+	if problem != "" {
+		return Failed(problem)
 	}
 	limit := reading.Budget(a.turn.Models.Catalog(), a.limits, settings.Provider, settings.Model)
 	m, direct, err := a.reader.Readable(ctx, j, limit)
@@ -286,7 +295,7 @@ func (a *Answerer) answer(ctx context.Context, j chat.AnswerJob, run runs.Run, r
 		// An encrypted conversation is never sent to a model (ADR 0006).
 		return Failed(chat.ProblemNoAccess)
 	case err != nil:
-		return Failed(chat.ProblemFailed)
+		return again(err)
 	}
 	model, _ := a.turn.Models.Catalog().Model(settings.Provider, settings.Model)
 	charge, problem, err := a.spend.Billing.Charge(ctx, runs.Bill{
@@ -295,14 +304,14 @@ func (a *Answerer) answer(ctx context.Context, j chat.AnswerJob, run runs.Run, r
 		Personal: run.Trigger == runs.TriggerWorkflow && run.Payer == runs.PayerPersonal,
 	})
 	if err != nil {
-		return Failed(chat.ProblemFailed)
+		return again(err)
 	}
 	if problem != "" {
 		out := Failed(problem)
 		out.payer = charge.Payer
 		return out
 	}
-	run.Payer = charge.Payer
+	run.Payer, run.KeyID, run.KeyScope = charge.Payer, charge.KeyID, charge.KeyScope
 	out := a.compose(ctx, j, run, settings, charge, m, limit, resume)
 	out.charge, out.payer, out.provider, out.version = &charge, charge.Payer, settings.Provider, settings.Version
 	return out

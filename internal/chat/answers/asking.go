@@ -218,6 +218,10 @@ func (s Asker) Ask(ctx context.Context, messageID, assistantID uuid.UUID) (chat.
 	var replies []chat.Message
 	var notAsked []chat.NotAsked
 	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
+		// A removal may commit after the checks before the transaction.
+		if err := chat.StillMember(ctx, tx, a); err != nil {
+			return err
+		}
 		replies, notAsked, err = Open(ctx, s.k, tx, events, a, m, asked, s.k.Now())
 		return err
 	})

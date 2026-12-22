@@ -141,7 +141,7 @@ func (c *Client) SearchMail(ctx context.Context, access, user, query string, lim
 	// Each mail's headers are one call; a few at a time, in the order found.
 	out := make([]google.Mail, len(found.Messages))
 	errs := make([]error, len(found.Messages))
-	meta := url.Values{"format": {"metadata"}, "metadataHeaders": {"From", "To", "Cc", "Subject", "Date", "Message-ID"}}
+	meta := url.Values{"format": {"metadata"}, "metadataHeaders": {"From", "Reply-To", "To", "Cc", "Subject", "Date", "Message-ID"}}
 	slots := make(chan struct{}, metadataReads)
 	var wg sync.WaitGroup
 	for i, f := range found.Messages {

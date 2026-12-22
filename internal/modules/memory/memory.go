@@ -57,10 +57,9 @@ type Service struct {
 	demo bool
 	// sweepPage is how many ids ForgetErased reads and clears at once.
 	sweepPage int
-	// held says which messages legal holds keep (chat's
-	// records.Service.HeldAmong, WithHolds); retention and a deletion
-	// keep their entries.
-	held   func(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	// holds says what legal holds keep (WithHolds): a removal leaves those
+	// entries, and a change keeps what they were.
+	holds  Holds
 	record Record
 }
 
@@ -70,11 +69,9 @@ type Option func(*Service)
 // WithClock makes the service read the time from now.
 func WithClock(now func() time.Time) Option { return func(s *Service) { s.p.Now = now } }
 
-// WithHolds sets which messages legal holds keep; without it retention
-// and a deletion fail rather than remove what a hold may keep.
-func WithHolds(held func(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)) Option {
-	return func(s *Service) { s.held = held }
-}
+// WithHolds sets who says what legal holds keep; without it a change, a
+// removal and retention fail rather than lose what a hold may keep.
+func WithHolds(holds Holds) Option { return func(s *Service) { s.holds = holds } }
 
 // NewService builds the service: chats checks access to channels and
 // messages, accounts tells people from assistants, reminders reminds an

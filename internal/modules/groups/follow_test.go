@@ -73,11 +73,13 @@ func TestMemberChangesAreEventsThatChannelsFollow(t *testing.T) {
 		t.Fatalf("events %v, want %v", got, want)
 	}
 
-	// The first event heard late: the group is gone, so its links go.
+	// The first event heard late: the group is gone, so its links go, and
+	// Ada leaves the channels she came to through it.
 	if err := h.service.Follow(context.Background(), g.ID, ada); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.forgotten, []uuid.UUID{g.ID}) || len(f.told) != 0 {
+	left := groupstest.Event(g.ID, ada, false)
+	if !slices.Equal(f.forgotten, []uuid.UUID{g.ID}) || !slices.Equal(f.told, []groupstest.MemberEvent{left}) {
 		t.Errorf("told %v, forgot %v", f.told, f.forgotten)
 	}
 	other, err := h.service.Create(admin, groups.New{Handle: "dev", DisplayName: "Dev", Members: []uuid.UUID{ada}})
@@ -87,7 +89,7 @@ func TestMemberChangesAreEventsThatChannelsFollow(t *testing.T) {
 	if err := h.service.Follow(context.Background(), other.ID, ada); err != nil {
 		t.Fatal(err)
 	}
-	if !slices.Equal(f.told, []groupstest.MemberEvent{groupstest.Event(other.ID, ada, true)}) {
+	if !slices.Equal(f.told, []groupstest.MemberEvent{left, groupstest.Event(other.ID, ada, true)}) {
 		t.Errorf("told %v", f.told)
 	}
 }

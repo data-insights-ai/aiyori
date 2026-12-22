@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
@@ -81,6 +82,44 @@ func TestSignOutEverywhere(t *testing.T) {
 	for _, token := range []string{laptop.Token, phone.Token} {
 		if _, err := h.Service.Authenticate(context.Background(), token); !errors.Is(err, identity.ErrUnauthenticated) {
 			t.Errorf("a session survived: %v", err)
+		}
+	}
+}
+
+// A session idle for too long signs in no more, so the device list leaves
+// it out like a revoked one.
+func TestTheDeviceListLeavesOutIdleSessions(t *testing.T) {
+	h := identitytest.NewStack(t)
+	invite, _ := h.Invitations.Bootstrap(context.Background(), "bob@example.org", identity.RoleMember)
+	laptop, credentialID := h.Register(invite.Link, "Bob")
+	h.Now = h.Now.Add(h.Service.Kernel().Settings().IdleTimeout)
+	phone, _ := h.Login(credentialID, laptop.User.Handle)
+	if _, err := h.Service.Authenticate(context.Background(), laptop.Token); !errors.Is(err, identity.ErrUnauthenticated) {
+		t.Fatalf("the idle laptop: %v, want ErrUnauthenticated", err)
+	}
+
+	listed, err := sessions.New(h.Service, h.Store).Sessions(h.As(phone.Token))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(listed) != 1 || listed[0].ID != phone.SessionID {
+		t.Errorf("listed %+v, want the phone alone", listed)
+	}
+}
+
+// Every way of signing in starts its session here with the account it
+// read before: one disabled or deleted since gets none.
+func TestNoSessionStartsForAnAccountThatEnded(t *testing.T) {
+	h := identitytest.NewStack(t)
+	bob, ctx := h.Member(), context.Background()
+	at := h.Now
+	if err := h.Store.SetUserDisabled(ctx, bob.User.ID, &at); err != nil {
+		t.Fatal(err)
+	}
+	for _, user := range []identity.User{bob.User, {ID: uuid.New()}} {
+		_, err := sessions.Start(ctx, h.Service.Kernel(), h.Store, user, identity.Session{}, identity.Principal{})
+		if !errors.Is(err, sessions.ErrAccountEnded) {
+			t.Errorf("account %v: %v, want ErrAccountEnded", user.ID, err)
 		}
 	}
 }

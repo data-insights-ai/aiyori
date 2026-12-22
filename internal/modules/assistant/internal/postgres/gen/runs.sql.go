@@ -45,6 +45,30 @@ func (q *Queries) CountRunsOfRequester(ctx context.Context, requestedBy uuid.UUI
 	return count, err
 }
 
+const endRun = `-- name: EndRun :execrows
+UPDATE assistant.runs SET state = $1, problem = $2, finished_at = $3 WHERE id = $4 AND state = 'writing'
+`
+
+type EndRunParams struct {
+	State      string
+	Problem    *string
+	FinishedAt *time.Time
+	ID         uuid.UUID
+}
+
+func (q *Queries) EndRun(ctx context.Context, arg EndRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, endRun,
+		arg.State,
+		arg.Problem,
+		arg.FinishedAt,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const extendToolGrant = `-- name: ExtendToolGrant :exec
 UPDATE assistant.run_tool_grants SET expires_at = greatest(expires_at, $1) WHERE run_id = $2
 `

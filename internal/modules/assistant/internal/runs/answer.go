@@ -7,7 +7,6 @@
 package runs
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"iter"
@@ -94,25 +93,6 @@ type Delta struct {
 	Text  string
 	Call  *ToolCall
 	Usage *Usage
-}
-
-// Usage is what a run used and cost, as the provider reported it.
-type Usage struct {
-	// Model is the model that answered.
-	Model            string
-	InputTokens      int
-	OutputTokens     int
-	CacheReadTokens  int
-	CacheWriteTokens int
-	// CostUSD is rho-llm's estimate from its price list; 0 for an
-	// unpriced model.
-	CostUSD float64
-	// CutOff says the answer reached MaxTokens.
-	CutOff bool
-	// Tools and Skills name what the run called and read, once each, so
-	// a rating belongs to what produced the answer.
-	Tools  []string
-	Skills []string
 }
 
 // The errors a model call ends with, besides the context's; Writer
@@ -309,8 +289,12 @@ type Runs interface {
 	StartRun(ctx context.Context, r Run, perHour int) (started bool, err error)
 	// FinishRun records r's state, problem, end and the side that pays, and
 	// adds its usage to the run's: each attempt of a retried job is a paid
-	// call. An empty Payer, KeyScope or Provider keeps the run's.
+	// call. It takes over the usage kept with its progress (progress.Store). An
+	// empty Payer, KeyScope or Provider keeps the run's.
 	FinishRun(ctx context.Context, r Run) error
+	// EndRun records r's state, problem and end if it is still writing: its
+	// answer closed without it. A run that ended stays as it is.
+	EndRun(ctx context.Context, r Run) error
 	// ObserveWindow counts the runs of trigger, an observe trigger, in the
 	// channel after since, and says when the oldest of them started.
 	ObserveWindow(ctx context.Context, channelID uuid.UUID, trigger Trigger, since time.Time) (n int, oldest time.Time, err error)
@@ -333,7 +317,7 @@ type Limits struct {
 	RunTimeout time.Duration
 	// PerPerson is how many runs one person has going at once, answers to
 	// their mentions and their commands together, or one observed channel,
-	// across every work replica ([Slots]); a further answer waits, a
+	// across every work replica (admission.Slots); a further answer waits, a
 	// command answers rateLimited.
 	PerPerson int
 	// PerPersonPerHour is how many runs one person's mentions start in an
@@ -378,22 +362,15 @@ type Limits struct {
 	StaleAnswerAfter time.Duration
 }
 
+// AnswerTime is the longest an answer's job takes: the summaries it may
+// write first, its own rounds, each within RunTimeout, and the writes
+// around them.
+func (l Limits) AnswerTime() time.Duration { return 2*l.RunTimeout + time.Minute }
+
 // DefaultLimits are the limits unless configured otherwise.
 var DefaultLimits = Limits{
 	MaxOutputTokens: 1024, ContextTokens: 64000, ContextMessages: 1000,
 	RunTimeout: 2 * time.Minute, PerPerson: 2, PerPersonPerHour: 30, EvaluationsPerHour: 3, SearchesPerHour: 120,
 	ObserveDecisionsPerHour: 1000, ObserveAnswersPerHour: 60, EventRuleRunsPerHour: 30, FlushEvery: 700 * time.Millisecond,
-	MaxToolCalls: 8, ConfirmFor: 24 * time.Hour, StaleAnswerAfter: 12 * time.Minute,
-}
-
-// OrEstimate is u, or est when the provider reported neither tokens nor a
-// cost for a call that was stopped: a stopped call is never settled at
-// nothing. A model the provider named is kept.
-func (u Usage) OrEstimate(est Usage) Usage {
-	if u.InputTokens+u.OutputTokens+u.CacheReadTokens+u.CacheWriteTokens > 0 || u.CostUSD > 0 {
-		return u
-	}
-	est.Model = cmp.Or(u.Model, est.Model)
-	est.Tools, est.Skills = u.Tools, u.Skills
-	return est
+	MaxToolCalls: 8, ConfirmFor: 24 * time.Hour, StaleAnswerAfter: 18 * time.Minute,
 }

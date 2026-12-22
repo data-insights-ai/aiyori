@@ -112,8 +112,11 @@ func (s Source) own(ctx context.Context, at module.AssistantToolContext) (bool, 
 		return false, nil //nolint:nilerr // no assistant of the person's own: nothing to offer
 	}
 	p, err := s.Accounts.PrincipalOf(ctx, at.PersonID, at.KeyID)
+	if identity.Refused(err) {
+		return false, nil // a person who may no longer sign in is offered nothing
+	}
 	if err != nil {
-		return false, nil //nolint:nilerr // a person who may no longer sign in is offered nothing
+		return false, err
 	}
 	c, err := s.Channels.Channel(identity.WithPrincipal(ctx, p), at.ChannelID)
 	if err != nil {
@@ -151,8 +154,11 @@ func (s Source) Call(ctx context.Context, at module.AssistantToolContext, name s
 		return module.ToolResult{}, orElse(err, module.ErrUnknownTool)
 	}
 	p, err := s.Accounts.PrincipalOf(ctx, at.PersonID, at.KeyID)
-	if err != nil {
+	if identity.Refused(err) {
 		return module.ToolResult{}, &module.ToolProblem{Err: errors.New("your owner may no longer set up a workflow")}
+	}
+	if err != nil {
+		return module.ToolResult{}, err
 	}
 	asPerson := identity.WithPrincipal(ctx, p)
 	r := workflows.Request{Scope: workflows.ScopePerson, Definition: definition.Scheduled(t)}

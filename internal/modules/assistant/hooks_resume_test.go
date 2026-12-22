@@ -161,7 +161,7 @@ func TestAFailedWaitAfterADecisionResumesOnce(t *testing.T) {
 	if !a.reacted(j.MessageID) || len(a.writer.Calls()) != 2 {
 		t.Errorf("reacted %v after %d model calls", a.reacted(j.MessageID), len(a.writer.Calls()))
 	}
-	if turn := a.writer.Calls()[1].Turns[0]; turn.Calls[0].ID != "call-1" || turn.Results[0].IsError {
+	if turn := a.writer.Calls()[1].Turns[0]; runs.ProviderCallID(turn.Calls[0].ID) != "call-1" || turn.Results[0].IsError {
 		t.Errorf("resumed %+v", turn)
 	}
 }
@@ -185,8 +185,8 @@ func TestAResumedAnswerKnowsWhatAlreadyRan(t *testing.T) {
 	}
 	a.answer(a.rules.Resumed()[0])
 	turns := a.writer.Calls()[2].Turns
-	if len(turns) != 2 || turns[0].Calls[0].ID != "read-1" || len(turns[0].Results) != 1 ||
-		len(turns[1].Calls) != 2 || len(turns[1].Results) != 2 || turns[1].Results[1].CallID != "react-1" || turns[1].Results[1].IsError {
+	if len(turns) != 2 || runs.ProviderCallID(turns[0].Calls[0].ID) != "read-1" || len(turns[0].Results) != 1 ||
+		len(turns[1].Calls) != 2 || len(turns[1].Results) != 2 || runs.ProviderCallID(turns[1].Results[1].CallID) != "react-1" || turns[1].Results[1].IsError {
 		t.Errorf("turns %+v", turns)
 	}
 	if !a.reacted(j.MessageID) {
@@ -323,8 +323,8 @@ func (a *rig) called(tool string) int {
 	return n
 }
 
-// A decision's job that failed after its call ran, run again, closes the
-// answer as failed: the call runs once.
+// A decision's job that failed after its call ran, run again, goes on after
+// the call: it runs once.
 func TestAResumeRunAgainAfterItsCallRanDoesNotRunItTwice(t *testing.T) {
 	a := newAnswers(t)
 	a.rule(hooks.ScopeOrganization, uuid.UUID{}, hooks.ActionConfirm, "react")
@@ -347,16 +347,16 @@ func TestAResumeRunAgainAfterItsCallRanDoesNotRunItTwice(t *testing.T) {
 		t.Errorf("taken %+v: once taken it keeps no rounds", c)
 	}
 	a.answer(resume)
-	if n := a.called("react"); n != 1 || len(a.writer.Calls()) != 2 {
+	if n := a.called("react"); n != 1 || len(a.writer.Calls()) != 3 {
 		t.Errorf("react ran %d times after %d model calls", n, len(a.writer.Calls()))
 	}
-	if got := a.reply(j); got.Answer.State != chat.AnswerFailed {
+	if got := a.reply(j); got.Answer.State != chat.AnswerDone {
 		t.Errorf("answer %+v", got.Answer)
 	}
 }
 
 // The answer's own job, run again twice after the decision came before
-// the answer could wait, resumes once and then closes the answer.
+// the answer could wait, resumes once and then goes on after the call.
 func TestTheAskingJobRunAgainTwiceResumesOnce(t *testing.T) {
 	a := newAnswers(t)
 	a.rule(hooks.ScopeOrganization, uuid.UUID{}, hooks.ActionConfirm, "react")
@@ -371,10 +371,10 @@ func TestTheAskingJobRunAgainTwiceResumesOnce(t *testing.T) {
 	}
 	a.answer(j)
 	a.answer(a.rules.Resumed()[0])
-	if n := a.called("react"); n != 1 || len(a.writer.Calls()) != 2 {
+	if n := a.called("react"); n != 1 || len(a.writer.Calls()) != 3 {
 		t.Errorf("react ran %d times after %d model calls", n, len(a.writer.Calls()))
 	}
-	if got := a.reply(j); got.Answer.State != chat.AnswerFailed {
+	if got := a.reply(j); got.Answer.State != chat.AnswerDone {
 		t.Errorf("answer %+v", got.Answer)
 	}
 }

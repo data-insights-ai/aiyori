@@ -146,7 +146,7 @@ func (q *Queries) EraseCustodian(ctx context.Context, personID uuid.UUID) error 
 }
 
 const export = `-- name: Export :one
-SELECT id, hold_id, state, failure, requested_by, requested_at, finished_at, size, parts, sha256, key_id, messages, files, conversations, downloaded_by, downloaded_at FROM holds.exports WHERE id = $1
+SELECT id, hold_id, state, failure, requested_by, requested_at, finished_at, size, parts, sha256, key_id, messages, files, conversations, downloaded_by, downloaded_at, steps, failures, progressed_at FROM holds.exports WHERE id = $1
 `
 
 func (q *Queries) Export(ctx context.Context, id uuid.UUID) (HoldsExport, error) {
@@ -169,12 +169,15 @@ func (q *Queries) Export(ctx context.Context, id uuid.UUID) (HoldsExport, error)
 		&i.Conversations,
 		&i.DownloadedBy,
 		&i.DownloadedAt,
+		&i.Steps,
+		&i.Failures,
+		&i.ProgressedAt,
 	)
 	return i, err
 }
 
 const exportForUpdate = `-- name: ExportForUpdate :one
-SELECT id, hold_id, state, failure, requested_by, requested_at, finished_at, size, parts, sha256, key_id, messages, files, conversations, downloaded_by, downloaded_at FROM holds.exports WHERE id = $1 FOR UPDATE
+SELECT id, hold_id, state, failure, requested_by, requested_at, finished_at, size, parts, sha256, key_id, messages, files, conversations, downloaded_by, downloaded_at, steps, failures, progressed_at FROM holds.exports WHERE id = $1 FOR UPDATE
 `
 
 func (q *Queries) ExportForUpdate(ctx context.Context, id uuid.UUID) (HoldsExport, error) {
@@ -197,12 +200,15 @@ func (q *Queries) ExportForUpdate(ctx context.Context, id uuid.UUID) (HoldsExpor
 		&i.Conversations,
 		&i.DownloadedBy,
 		&i.DownloadedAt,
+		&i.Steps,
+		&i.Failures,
+		&i.ProgressedAt,
 	)
 	return i, err
 }
 
 const exportsOf = `-- name: ExportsOf :many
-SELECT id, hold_id, state, failure, requested_by, requested_at, finished_at, size, parts, sha256, key_id, messages, files, conversations, downloaded_by, downloaded_at FROM holds.exports WHERE hold_id = $1 ORDER BY id DESC LIMIT $2
+SELECT id, hold_id, state, failure, requested_by, requested_at, finished_at, size, parts, sha256, key_id, messages, files, conversations, downloaded_by, downloaded_at, steps, failures, progressed_at FROM holds.exports WHERE hold_id = $1 ORDER BY id DESC LIMIT $2
 `
 
 type ExportsOfParams struct {
@@ -236,6 +242,9 @@ func (q *Queries) ExportsOf(ctx context.Context, arg ExportsOfParams) ([]HoldsEx
 			&i.Conversations,
 			&i.DownloadedBy,
 			&i.DownloadedAt,
+			&i.Steps,
+			&i.Failures,
+			&i.ProgressedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -248,7 +257,7 @@ func (q *Queries) ExportsOf(ctx context.Context, arg ExportsOfParams) ([]HoldsEx
 }
 
 const exportsOfPerson = `-- name: ExportsOfPerson :many
-SELECT id, hold_id, state, failure, requested_by, requested_at, finished_at, size, parts, sha256, key_id, messages, files, conversations, downloaded_by, downloaded_at FROM holds.exports WHERE requested_by = $1 OR downloaded_by = $1 ORDER BY id
+SELECT id, hold_id, state, failure, requested_by, requested_at, finished_at, size, parts, sha256, key_id, messages, files, conversations, downloaded_by, downloaded_at, steps, failures, progressed_at FROM holds.exports WHERE requested_by = $1 OR downloaded_by = $1 ORDER BY id
 `
 
 func (q *Queries) ExportsOfPerson(ctx context.Context, requestedBy *uuid.UUID) ([]HoldsExport, error) {
@@ -277,6 +286,9 @@ func (q *Queries) ExportsOfPerson(ctx context.Context, requestedBy *uuid.UUID) (
 			&i.Conversations,
 			&i.DownloadedBy,
 			&i.DownloadedAt,
+			&i.Steps,
+			&i.Failures,
+			&i.ProgressedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -633,7 +645,8 @@ func (q *Queries) ReleaseHold(ctx context.Context, arg ReleaseHoldParams) (int64
 
 const saveExport = `-- name: SaveExport :exec
 UPDATE holds.exports SET state = $2, failure = $3, finished_at = $4, size = $5, parts = $6, sha256 = $7, key_id = $8,
-    messages = $9, files = $10, conversations = $11, downloaded_by = $12, downloaded_at = $13
+    messages = $9, files = $10, conversations = $11, downloaded_by = $12, downloaded_at = $13,
+    steps = $14, failures = $15, progressed_at = $16
 WHERE id = $1
 `
 
@@ -651,6 +664,9 @@ type SaveExportParams struct {
 	Conversations int32
 	DownloadedBy  *uuid.UUID
 	DownloadedAt  *time.Time
+	Steps         int32
+	Failures      int32
+	ProgressedAt  *time.Time
 }
 
 func (q *Queries) SaveExport(ctx context.Context, arg SaveExportParams) error {
@@ -668,6 +684,9 @@ func (q *Queries) SaveExport(ctx context.Context, arg SaveExportParams) error {
 		arg.Conversations,
 		arg.DownloadedBy,
 		arg.DownloadedAt,
+		arg.Steps,
+		arg.Failures,
+		arg.ProgressedAt,
 	)
 	return err
 }
@@ -764,16 +783,16 @@ func (q *Queries) SettingsSteps(ctx context.Context, limit int32) ([]HoldsStep, 
 }
 
 const staleExports = `-- name: StaleExports :many
-SELECT id, hold_id, state, failure, requested_by, requested_at, finished_at, size, parts, sha256, key_id, messages, files, conversations, downloaded_by, downloaded_at FROM holds.exports
+SELECT id, hold_id, state, failure, requested_by, requested_at, finished_at, size, parts, sha256, key_id, messages, files, conversations, downloaded_by, downloaded_at, steps, failures, progressed_at FROM holds.exports
 WHERE (state = 'ready' AND finished_at < $1)
-   OR (state IN ('queued', 'running') AND requested_at < $1)
+   OR (state IN ('queued', 'running') AND coalesce(progressed_at, requested_at) < $1)
    OR (state = 'downloaded' AND parts > 0 AND downloaded_at < $1)
    OR (state IN ('expired', 'failed') AND parts > 0)
 ORDER BY id
 `
 
 // Exports ready since before the cut and never downloaded, those whose
-// job never ended, downloaded ones whose file is still there and ended
+// job began no step since, downloaded ones whose file is still there and ended
 // ones whose file a failed deletion left.
 func (q *Queries) StaleExports(ctx context.Context, finishedAt *time.Time) ([]HoldsExport, error) {
 	rows, err := q.db.Query(ctx, staleExports, finishedAt)
@@ -801,10 +820,39 @@ func (q *Queries) StaleExports(ctx context.Context, finishedAt *time.Time) ([]Ho
 			&i.Conversations,
 			&i.DownloadedBy,
 			&i.DownloadedAt,
+			&i.Steps,
+			&i.Failures,
+			&i.ProgressedAt,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const stalledExports = `-- name: StalledExports :many
+SELECT id FROM holds.exports
+WHERE state IN ('queued', 'running') AND coalesce(progressed_at, requested_at) < $1::timestamptz
+ORDER BY id
+`
+
+func (q *Queries) StalledExports(ctx context.Context, before time.Time) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, stalledExports, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

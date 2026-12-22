@@ -21,7 +21,8 @@ import (
 // what released holds recorded of them and drops them as the one who
 // acted on a hold or an export; an active hold keeps them as custodian,
 // which the erasure names (compliance.Hold.CustodianIn). Retention removes
-// exports nobody downloaded within export.Keep, and copies the membership
+// exports nobody downloaded within export.Keep, queues again those whose
+// job ended before them, and copies the membership
 // history of what the holds cover from the audit log before it prunes it,
 // dropping what no hold covers any more (docs/explanation/legal-holds.md). It records the person and
 // acts in nobody's name, so it erases after the core (StageData).
@@ -37,8 +38,9 @@ func Personal(h *holds.Service, e *export.Service, m *members.Service) module.Pe
 		},
 		Retain: func(ctx context.Context, r module.Retention) (module.Removed, error) {
 			n, err := e.Expire(ctx, r.Now)
+			resumeErr := e.Resume(ctx, r.Now)
 			dropped, keepErr := m.Keep(ctx)
-			return module.Removed{"holdExports": n, "holdMemberChanges": dropped}, errors.Join(err, keepErr)
+			return module.Removed{"holdExports": n, "holdMemberChanges": dropped}, errors.Join(err, resumeErr, keepErr)
 		},
 	}
 }

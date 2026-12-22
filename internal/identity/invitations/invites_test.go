@@ -4,11 +4,13 @@ package invitations_test
 
 import (
 	"errors"
+	"fmt"
 	"slices"
 	"testing"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
+	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/identity/settings"
 )
 
@@ -91,5 +93,39 @@ func TestUnderSSOOnlyAMemberLearnsNothingAboutAccounts(t *testing.T) {
 	_, unknown := h.Invitations.Invite(h.As(member.Token), "dan@example.org", identity.RoleMember)
 	if existing == nil || unknown == nil || existing.Error() != unknown.Error() {
 		t.Errorf("an address with an account: %v; one without: %v; want the same refusal", existing, unknown)
+	}
+}
+
+// Where everyone may invite, a member has a day's worth of invitations,
+// so nobody mails links to addresses without end; an admin has no limit.
+func TestAMemberInvitesOnlySoManyPeopleADay(t *testing.T) {
+	h := identitytest.NewStack(t)
+	admin := h.Admin()
+	if _, err := settings.New(h.Service, h.Store).UpdateWorkspace(h.As(admin.Token), settings.Change{Invitations: new(identity.WhoEveryone)}); err != nil {
+		t.Fatal(err)
+	}
+	limited := invitations.New(h.Service, h.Store, invitations.WithMemberLimit(identitytest.NewBudget(2)))
+	rows := func(who string) []invitations.InviteRequest {
+		out := make([]invitations.InviteRequest, 3)
+		for i := range out {
+			out[i] = invitations.InviteRequest{Email: fmt.Sprintf("%s-%d@example.org", who, i), Role: identity.RoleMember, Mail: true}
+		}
+		return out
+	}
+	got, err := limited.Invites(h.As(h.Member().Token), rows("member"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].Err != nil || got[1].Err != nil || !errors.Is(got[2].Err, identity.ErrRateLimited) {
+		t.Errorf("a member's three invitations: %v, %v, %v; want the third ErrRateLimited", got[0].Err, got[1].Err, got[2].Err)
+	}
+	got, err = limited.Invites(h.As(admin.Token), rows("admin"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range got {
+		if row.Err != nil {
+			t.Errorf("an admin's invitation of %s: %v", row.Email, row.Err)
+		}
 	}
 }

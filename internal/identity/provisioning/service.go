@@ -10,6 +10,7 @@ package provisioning
 
 import (
 	"context"
+	"fmt"
 	"time"
 	"uuid"
 
@@ -65,6 +66,30 @@ type Store interface {
 type Service struct {
 	kernel identity.Kernel
 	store  Store
+	// groups is nil until the groups module sets it.
+	groups Groups
+}
+
+// Groups are the groups providers manage; the groups module answers it.
+type Groups interface {
+	// LeaveManaged takes the account out of the provider's groups, in ctx's
+	// transaction.
+	LeaveManaged(ctx context.Context, providerID, userID uuid.UUID) error
+}
+
+// SetGroups sets the groups an account leaves when its provider removes
+// it.
+func (s *Service) SetGroups(g Groups) { s.groups = g }
+
+// leaveGroups ends the memberships the provider gave the account.
+func (s *Service) leaveGroups(ctx context.Context, m identity.Managed) error {
+	if s.groups == nil {
+		return nil
+	}
+	if err := s.groups.LeaveManaged(ctx, m.ProviderID, m.UserID); err != nil {
+		return fmt.Errorf("leave the provider's groups: %w", err)
+	}
+	return nil
 }
 
 // New builds the part on core's Kernel and store.

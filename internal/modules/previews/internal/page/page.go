@@ -7,6 +7,7 @@
 package page
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -20,6 +21,7 @@ import (
 	"github.com/bds421/rho-kit/security/v2/netutil"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
+	"golang.org/x/net/html/charset"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/previews"
@@ -69,7 +71,7 @@ func (f *Fetcher) Fetch(ctx context.Context, raw string) (chat.LinkPreview, int,
 	if !htmlType(resp.Header.Get("Content-Type")) {
 		return chat.LinkPreview{}, resp.StatusCode, fmt.Errorf("%w: not HTML", previews.ErrNoPreview)
 	}
-	p := headOf(io.LimitReader(resp.Body, maxPreviewRead))
+	p := previewOf(io.LimitReader(resp.Body, maxPreviewRead), resp.Header.Get("Content-Type"))
 	if p.Title == "" {
 		return chat.LinkPreview{}, resp.StatusCode, fmt.Errorf("%w: no title", previews.ErrNoPreview)
 	}
@@ -79,6 +81,24 @@ func (f *Fetcher) Fetch(ctx context.Context, raw string) (chat.LinkPreview, int,
 func htmlType(contentType string) bool {
 	t, _, err := mime.ParseMediaType(contentType)
 	return err == nil && (t == "text/html" || t == "application/xhtml+xml")
+}
+
+// previewOf is the preview of a page sent as contentType, in the encoding
+// its header, a byte order mark or a meta tag names, as a browser finds it.
+// The head is read once to know where it ends, so nothing after it is
+// waited for, and again when it is not in UTF-8.
+func previewOf(r io.Reader, contentType string) chat.LinkPreview {
+	var raw bytes.Buffer
+	p := headOf(io.TeeReader(r, &raw))
+	enc, name, named := charset.DetermineEncoding(raw.Bytes(), contentType)
+	// It judges the first kilobyte alone and takes windows-1252 for what
+	// names nothing: a head that is all UTF-8 is UTF-8. A character may be
+	// cut at the end of what was read, never before the last tag's.
+	tags := raw.Bytes()[:bytes.LastIndexByte(raw.Bytes(), '>')+1]
+	if name == "utf-8" || !named && name == "windows-1252" && utf8.Valid(tags) {
+		return p
+	}
+	return headOf(enc.NewDecoder().Reader(&raw))
 }
 
 // head collects what a page's head says of it.

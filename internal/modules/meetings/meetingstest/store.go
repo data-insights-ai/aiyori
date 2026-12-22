@@ -235,6 +235,29 @@ func (s *Store) InsertImport(_ context.Context, i meetings.Import) (bool, error)
 	return true, nil
 }
 
+// ImportOf implements meetings.Store.
+func (s *Store) ImportOf(_ context.Context, feedID uuid.UUID, meeting string) (meetings.Import, error) {
+	defer s.lock()()
+	for _, i := range s.data().imports {
+		if i.FeedID == feedID && i.MeetingID == meeting {
+			return i, nil
+		}
+	}
+	return meetings.Import{}, meetings.ErrNotFound
+}
+
+// RequeueImport implements meetings.Store.
+func (s *Store) RequeueImport(_ context.Context, id, keyID uuid.UUID, at time.Time) (bool, error) {
+	defer s.lock()()
+	i, ok := s.data().imports[id]
+	if !ok || i.Status == meetings.ImportPending || i.Error == "" {
+		return false, nil
+	}
+	i.Status, i.Attempts, i.Error, i.KeyID, i.NextAttemptAt, i.UpdatedAt = meetings.ImportPending, 0, "", keyID, &at, at
+	s.data().imports[id] = i
+	return true, nil
+}
+
 // ClaimDueImport implements meetings.Store.
 func (s *Store) ClaimDueImport(_ context.Context, now, leaseUntil time.Time, messageID uuid.UUID) (meetings.Import, bool, error) {
 	defer s.lock()()
