@@ -9,6 +9,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest/contract"
+	"github.com/data-insights-ai/aiyori/internal/identity/identitytest/contract/oauthgrants"
 	"github.com/data-insights-ai/aiyori/internal/identity/postgres"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
@@ -16,8 +17,10 @@ import (
 // The store holds the contracts the fake holds, as the app login: every
 // query, constraint and grant they need.
 func TestTheStoreHoldsTheStoreContracts(t *testing.T) {
-	contract.Run(t, func(t *testing.T) contract.Store {
+	open := func(t *testing.T) contract.Store {
 		pool, _ := testdb.New(t)
 		return postgres.NewStore(pool, postgres.WithOutbox(outbox.NewWriter(outbox.Table(pool), nil)))
-	})
+	}
+	contract.Run(t, open)
+	t.Run("oauth", func(t *testing.T) { oauthgrants.Run(t, open) })
 }

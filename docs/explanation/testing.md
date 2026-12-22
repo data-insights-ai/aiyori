@@ -46,7 +46,8 @@ Spanish. A failure names the rule it enforces (AGENTS.md).
 
 Each store port has one contract test: `<name>test.StoreContract` in a
 module, the `contract` package of a core (`chattest/contract`,
-`identitytest/contract`) or of the assistant. It runs against the
+`identitytest/contract`), with a sub-package for a large part of it, or
+of the assistant. It runs against the
 in-memory fake in the unit tests and against PostgreSQL in the
 integration tests, so a fake cannot drift from the real store
 unnoticed.

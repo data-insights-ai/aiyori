@@ -348,9 +348,9 @@ linters:
         linters: [gosec]
       # A test is one path: cyclop would count its assertions (each err check
       # and ||) as branches. gocognit still measures a test's nesting.
-      # A store contract (<name>test/contract*.go, chattest/contract/) is
+      # A store contract (<name>test/contract*.go, chattest/contract/ and below) is
       # test code another package runs.
-      - path: (_test|test/contract[a-z]*|test/contract/[a-z]+)\.go$
+      - path: (_test|test/contract[a-z]*|test/contract/[a-z/]+)\.go$
         linters: [cyclop]
       # The comment rule asks that a doc comment exists. revive also wants
       # it to start with the name; Aiyori writes "ErrX: when it happens" for

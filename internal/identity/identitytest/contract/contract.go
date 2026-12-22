@@ -59,7 +59,8 @@ type cases []struct {
 	run  func(t *testing.T, s Store)
 }
 
-// Run runs every part's contract; open returns an empty store.
+// Run runs every part's contract but that of OAuth (oauthgrants); open
+// returns an empty store.
 func Run(t *testing.T, open func(t *testing.T) Store) {
 	for _, part := range []struct {
 		name  string
@@ -82,7 +83,6 @@ func Run(t *testing.T, open func(t *testing.T) Store) {
 		{"emergency", emergencyCases},
 		{"visitors", visitorsCases},
 		{"notices", noticesCases},
-		{"oauth", oauthCases},
 	} {
 		t.Run(part.name, func(t *testing.T) {
 			for _, c := range part.cases {
@@ -92,39 +92,40 @@ func Run(t *testing.T, open func(t *testing.T) Store) {
 	}
 }
 
-// at is minute of the contract's day, as PostgreSQL keeps times.
-func at(minute int) time.Time {
+// At is minute of the contract's day, as PostgreSQL keeps times.
+func At(minute int) time.Time {
 	return time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC).Add(time.Duration(minute) * time.Minute)
 }
 
-// handle is a new WebAuthn user handle.
-func handle() []byte { return []byte(rand.Text() + rand.Text())[:32] }
+// Handle is a new WebAuthn user handle.
+func Handle() []byte { return []byte(rand.Text() + rand.Text())[:32] }
 
 // newPerson is a member named name, created at minute.
 func newPerson(name string, minute int) identity.User {
 	return identity.User{
 		ID: uuid.NewV7(), Kind: identity.KindPerson, Email: strings.ToLower(name) + "@example.org", DisplayName: name,
-		Role: identity.RoleMember, Handle: handle(), CreatedAt: at(minute),
+		Role: identity.RoleMember, Handle: Handle(), CreatedAt: At(minute),
 	}
 }
 
-// person stores a member named name, created at minute.
-func person(t *testing.T, s Store, name string, minute int) identity.User {
+// Person stores a member named name, created at minute.
+func Person(t *testing.T, s Store, name string, minute int) identity.User {
 	t.Helper()
-	return insert(t, s, newPerson(name, minute))
+	return Insert(t, s, newPerson(name, minute))
 }
 
 // assistant stores an assistant named name that creator made, of owner
 // (nil: the organization's).
 func assistant(t *testing.T, s Store, name string, creator uuid.UUID, owner *uuid.UUID, minute int) identity.User {
 	t.Helper()
-	return insert(t, s, identity.User{
+	return Insert(t, s, identity.User{
 		ID: uuid.NewV7(), Kind: identity.KindAssistant, DisplayName: name, Initials: name[:1], Role: identity.RoleMember,
-		Handle: handle(), CreatedAt: at(minute), CreatedBy: &creator, OwnerID: owner,
+		Handle: Handle(), CreatedAt: At(minute), CreatedBy: &creator, OwnerID: owner,
 	})
 }
 
-func insert(t *testing.T, s Store, u identity.User) identity.User {
+// Insert stores u and returns it.
+func Insert(t *testing.T, s Store, u identity.User) identity.User {
 	t.Helper()
 	if err := s.InsertUser(t.Context(), u); err != nil {
 		t.Fatal(err)
@@ -132,8 +133,8 @@ func insert(t *testing.T, s Store, u identity.User) identity.User {
 	return u
 }
 
-// must fails the test on err and returns v.
-func must[T any](v T, err error) func(*testing.T) T {
+// Must fails the test on err and returns v.
+func Must[T any](v T, err error) func(*testing.T) T {
 	return func(t *testing.T) T {
 		t.Helper()
 		if err != nil {
@@ -143,8 +144,8 @@ func must[T any](v T, err error) func(*testing.T) T {
 	}
 }
 
-// notFound fails the test unless err is identity.ErrNotFound.
-func notFound(t *testing.T, what string, err error) {
+// NotFound fails the test unless err is identity.ErrNotFound.
+func NotFound(t *testing.T, what string, err error) {
 	t.Helper()
 	if !errors.Is(err, identity.ErrNotFound) {
 		t.Errorf("%s: %v, want ErrNotFound", what, err)

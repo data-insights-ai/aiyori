@@ -3,9 +3,11 @@
 package keys_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
@@ -73,4 +75,69 @@ func TestOnlyAConnectionsKeyCarriesTheProvisioningScopes(t *testing.T) {
 			}
 		}
 	}
+}
+
+// Whoever is demoted, disabled or deleted while their request for a key
+// or a grant runs gets none: the revocation that came with it has passed
+// already, so the key would work again once the rights return.
+func TestAKeyIsRefusedOnceItsOwnerLostWhatItNeeds(t *testing.T) {
+	admin, member := []string{identity.ScopeIdentityAdminRead}, []string{identity.ScopeIdentityRead}
+	for name, c := range map[string]struct {
+		change func(h *identitytest.Stack, id uuid.UUID) error
+		scopes []string
+		want   error
+	}{
+		"demoted, admin scopes": {demoted, admin, identity.ErrInvalidInput},
+		"demoted, own scopes":   {demoted, member, nil},
+		"disabled":              {disabled, member, identity.ErrForbidden},
+		"deleted":               {deleted, member, identity.ErrForbidden},
+	} {
+		req := identity.NewAPIKey{Name: "CI", Scopes: c.scopes}
+		for kind, issue := range map[string]func(*identitytest.Stack, identity.SignedIn) func() error{
+			"key": func(h *identitytest.Stack, bob identity.SignedIn) func() error {
+				asBob := h.As(bob.Token) // read before the change
+				return func() error {
+					_, err := keys.New(h.Service, h.Store).CreateMyAPIKey(asBob, req)
+					return err
+				}
+			},
+			"grant": func(h *identitytest.Stack, bob identity.SignedIn) func() error {
+				return func() error {
+					_, err := keys.IssueGrant(t.Context(), h.Service.Kernel(), identity.Principal{UserID: bob.User.ID}, bob.User, req, "client",
+						func(context.Context, identity.Store, identity.APIKey) error { return nil })
+					return err
+				}
+			},
+		} {
+			t.Run(kind+", "+name, func(t *testing.T) {
+				h := identitytest.NewStack(t)
+				h.Admin()
+				bob := h.Admin()
+				create := issue(h, bob)
+				if err := c.change(h, bob.User.ID); err != nil {
+					t.Fatal(err)
+				}
+				if err := create(); !errors.Is(err, c.want) {
+					t.Errorf("%v, want %v", err, c.want)
+				}
+				live, err := h.Store.APIKeysOfUser(t.Context(), bob.User.ID, h.Now)
+				if err != nil || (len(live) == 1) != (c.want == nil) {
+					t.Errorf("live keys %+v, %v", live, err)
+				}
+			})
+		}
+	}
+}
+
+func demoted(h *identitytest.Stack, id uuid.UUID) error {
+	return h.Store.SetUserRole(context.Background(), id, identity.RoleMember)
+}
+
+func disabled(h *identitytest.Stack, id uuid.UUID) error {
+	return h.Store.SetUserDisabled(context.Background(), id, &h.Now)
+}
+
+func deleted(h *identitytest.Stack, id uuid.UUID) error {
+	_, err := h.Store.EraseUser(context.Background(), id, h.Now)
+	return err
 }

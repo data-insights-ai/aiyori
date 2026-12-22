@@ -8,9 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"uuid"
 
@@ -169,35 +167,6 @@ func (s *Service) CreateManaged(ctx context.Context, by identity.ProvisioningAcc
 	}
 	s.recordBy(ctx, by, audit.GroupCreated, g.ID, map[string]string{"provider": by.ProviderID.String()})
 	return s.ManagedGroup(ctx, by, g.ID)
-}
-
-// insertFree inserts g under the first free handle its name gives.
-func insertFree(ctx context.Context, tx Store, g *Group) error {
-	base := handleOf(g.DisplayName)
-	for n := 1; n <= 9; n++ {
-		g.Handle = base
-		if n > 1 {
-			g.Handle = base[:min(len(base), 37)] + "-" + strconv.Itoa(n)
-		}
-		err := tx.Insert(ctx, *g)
-		if !errors.Is(err, identity.ErrConflict) || strings.Contains(err.Error(), "externalId") {
-			return err
-		}
-	}
-	return fmt.Errorf("%w: displayName: other groups have the handles it gives", identity.ErrConflict)
-}
-
-var notHandle = regexp.MustCompile(`[^a-z0-9._-]+`)
-
-// handleOf is a group's handle made of its name: lower case, other
-// characters as "-", a letter or digit first, at most 40 characters.
-func handleOf(name string) string {
-	h := strings.Trim(notHandle.ReplaceAllString(strings.ToLower(name), "-"), "-._")
-	h = strings.TrimRight(h[:min(len(h), 40)], "-._")
-	if h == "" || slices.Contains(reservedHandles, h) {
-		h = "group-" + h
-	}
-	return strings.TrimRight(h[:min(len(h), 40)], "-._")
 }
 
 // checkManaged cleans what the provider sent for a group with the members

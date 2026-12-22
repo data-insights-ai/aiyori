@@ -21,7 +21,7 @@ var endedCases = cases{
 // 100, or for a session was last used by minute 50.
 func sweepEnded(t *testing.T, s Store) {
 	t.Helper()
-	for must(s.DeleteEndedAccess(t.Context(), at(100), at(50), 1))(t) > 0 {
+	for Must(s.DeleteEndedAccess(t.Context(), At(100), At(50), 1))(t) > 0 {
 	}
 }
 
@@ -42,9 +42,9 @@ func goneOrKept[T any](t *testing.T, get func(context.Context, uuid.UUID) (T, er
 
 func endedSessionsAndKeys(t *testing.T, s Store) {
 	ctx := t.Context()
-	ada := person(t, s, "Ada", 1)
+	ada := Person(t, s, "Ada", 1)
 	newSession := func(seen, expires int) uuid.UUID {
-		x := identity.Session{ID: uuid.NewV7(), TokenHash: handle(), UserID: ada.ID, CreatedAt: at(1), LastSeenAt: at(seen), ExpiresAt: at(expires)}
+		x := identity.Session{ID: uuid.NewV7(), TokenHash: Handle(), UserID: ada.ID, CreatedAt: At(1), LastSeenAt: At(seen), ExpiresAt: At(expires)}
 		if err := s.InsertSession(ctx, x); err != nil {
 			t.Fatal(err)
 		}
@@ -52,8 +52,8 @@ func endedSessionsAndKeys(t *testing.T, s Store) {
 	}
 	newKey := func(expires int) uuid.UUID {
 		k := identity.APIKey{
-			ID: uuid.NewV7(), UserID: ada.ID, Name: "key", SecretHash: handle(), Scopes: []string{identity.ScopeIdentityRead},
-			CreatedAt: at(1), ExpiresAt: at(expires),
+			ID: uuid.NewV7(), UserID: ada.ID, Name: "key", SecretHash: Handle(), Scopes: []string{identity.ScopeIdentityRead},
+			CreatedAt: At(1), ExpiresAt: At(expires),
 		}
 		if err := s.InsertAPIKey(ctx, k); err != nil {
 			t.Fatal(err)
@@ -62,8 +62,8 @@ func endedSessionsAndKeys(t *testing.T, s Store) {
 	}
 	early, late, earlyKey, lateKey := newSession(60, 900), newSession(60, 900), newKey(900), newKey(900)
 	for _, err := range []error{
-		s.RevokeSession(ctx, early, ada.ID, at(100)), s.RevokeSession(ctx, late, ada.ID, at(101)),
-		s.RevokeAPIKey(ctx, earlyKey, ada.ID, at(100)), s.RevokeAPIKey(ctx, lateKey, ada.ID, at(101)),
+		s.RevokeSession(ctx, early, ada.ID, At(100)), s.RevokeSession(ctx, late, ada.ID, At(101)),
+		s.RevokeAPIKey(ctx, earlyKey, ada.ID, At(100)), s.RevokeAPIKey(ctx, lateKey, ada.ID, At(101)),
 	} {
 		if err != nil {
 			t.Fatal(err)
@@ -80,16 +80,16 @@ func endedSessionsAndKeys(t *testing.T, s Store) {
 
 func endedInvitations(t *testing.T, s Store) {
 	ctx := t.Context()
-	ada, gus := person(t, s, "Ada", 1), person(t, s, "Gus", 1)
+	ada, gus := Person(t, s, "Ada", 1), Person(t, s, "Gus", 1)
 	accepted, revoked := invite(t, s, ada.Email, nil, 2, 900), invite(t, s, "cy@example.org", nil, 2, 900)
 	guests := identity.Invite{
-		ID: uuid.NewV7(), Email: gus.Email, Role: identity.RoleGuest, TokenHash: handle(), CreatedBy: &ada.ID,
-		CreatedAt: at(2), ExpiresAt: at(90), ChannelIDs: []uuid.UUID{uuid.NewV7()}, GuestUntil: new(at(9000)),
+		ID: uuid.NewV7(), Email: gus.Email, Role: identity.RoleGuest, TokenHash: Handle(), CreatedBy: &ada.ID,
+		CreatedAt: At(2), ExpiresAt: At(90), ChannelIDs: []uuid.UUID{uuid.NewV7()}, GuestUntil: new(At(9000)),
 	}
 	for _, err := range []error{
-		s.AcceptInvite(ctx, accepted.ID, ada.ID, at(100)), s.RevokePendingInvites(ctx, revoked.Email, at(100)),
-		s.InsertInvite(ctx, guests), s.AcceptInvite(ctx, guests.ID, gus.ID, at(3)),
-		s.AdmitGuest(ctx, identity.Guest{UserID: gus.ID, ExpiresAt: at(9000), InvitedBy: &ada.ID, CreatedAt: at(3)}),
+		s.AcceptInvite(ctx, accepted.ID, ada.ID, At(100)), s.RevokePendingInvites(ctx, revoked.Email, At(100)),
+		s.InsertInvite(ctx, guests), s.AcceptInvite(ctx, guests.ID, gus.ID, At(3)),
+		s.AdmitGuest(ctx, identity.Guest{UserID: gus.ID, ExpiresAt: At(9000), InvitedBy: &ada.ID, CreatedAt: At(3)}),
 	} {
 		if err != nil {
 			t.Fatal(err)

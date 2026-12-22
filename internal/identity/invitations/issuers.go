@@ -4,13 +4,14 @@ package invitations
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 // admitted runs the checks of an invitation in tx, in the lock order:
-// who invites (issuerAllows), the address's account (invitable), and
+// who invites (issuerAllows, stillIssues), the address's account (invitable), and
 // under "SSO only" that it is a guest's, the operator's or an admin's
 // recovery of a member (ssoOnlyLimits). It returns the account it
 // recovers.
@@ -23,6 +24,9 @@ func (s *Service) admitted(ctx context.Context, tx Store, invite *identity.Invit
 	// address, so the answer does not tell whether it has an account.
 	if ssoOnly && !from.admin {
 		return nil, errSSOOnly
+	}
+	if err := stillIssues(ctx, tx, *invite, from); err != nil {
+		return nil, err
 	}
 	recovered, err := s.invitable(ctx, tx, invite, from)
 	if err != nil {
@@ -41,6 +45,24 @@ func issuerAllows(ctx context.Context, tx Store, invite identity.Invite, from is
 		return false, err
 	}
 	return ssoOnlyLimits(ctx, tx, invite, from)
+}
+
+// stillIssues locks the account that invites until tx ends and checks
+// that it may still (IssuerAllows): a demotion or a disabling revokes the
+// invitations it finds, so one stored behind it would be good again once
+// the rights return.
+func stillIssues(ctx context.Context, tx Store, invite identity.Invite, from issuer) error {
+	if from.by == nil {
+		return nil
+	}
+	err := tx.LockUser(ctx, *from.by)
+	if err == nil {
+		err = IssuerAllows(ctx, tx, invite, from.admin)
+	}
+	if errors.Is(err, identity.ErrNotFound) || errors.Is(err, identity.ErrInviteInvalid) {
+		return identity.ErrForbidden
+	}
+	return err
 }
 
 // firstAdminAllows refuses the first admin's invitation once the
