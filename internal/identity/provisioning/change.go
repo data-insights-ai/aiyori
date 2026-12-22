@@ -179,10 +179,11 @@ func (s *Service) apply(ctx context.Context, tx Store, p Provisioned, a Account,
 // the deactivation: a leaver's access ends whatever else the request
 // changes. The provider's id stays, and is taken from a later request that
 // keeps the account active; so does the address of an admin's or a
-// compliance account (refusePrivileged), and any with keepAddress.
+// compliance account (refusePrivileged), any when the request has none
+// (normalizeChange), and any with keepAddress.
 func leaving(p Provisioned, a Account, keepAddress bool) Account {
 	a.ExternalID = p.Managed.ExternalID
-	if keepAddress || privileged(p.User) {
+	if keepAddress || a.Email == "" || privileged(p.User) {
 		a.Email = p.User.Email
 	}
 	return a

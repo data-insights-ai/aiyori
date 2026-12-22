@@ -298,6 +298,33 @@ func TestADeactivationIsNeverRefusedForWhatItChangesBeside(t *testing.T) {
 	}
 }
 
+// A provider may leave out what it does not change, or send a userName
+// that is no address, when it deactivates someone; a create and an account
+// to stay need both.
+func TestADeactivationNeedsNoIDOrAddress(t *testing.T) {
+	const user = `{"schemas":["urn:ietf:params:scim:schemas:core:2.0:User"]`
+	for name, c := range map[string]struct{ method, body string }{
+		"PUT without externalId":           {http.MethodPut, user + `,"userName":"eva@example.org","active":false}`},
+		"PUT with a userName of no mail":   {http.MethodPut, user + `,"userName":"eva","externalId":"u1","active":false}`},
+		"PUT of active alone":              {http.MethodPut, user + `,"active":"False"}`},
+		"PATCH that removes the id":        {http.MethodPatch, patchOp + `{"op":"remove","path":"externalId"},{"op":"replace","path":"active","value":false}]}`},
+		"PATCH to a userName of no mail":   {http.MethodPatch, patchOp + `{"op":"replace","value":{"userName":"eva","active":false}}]}`},
+		"PATCH to an address and no value": {http.MethodPatch, patchOp + `{"op":"replace","value":{"userName":"","active":false}}]}`},
+	} {
+		t.Run(name, func(t *testing.T) { sentForEva(t, identity.RoleMember, c.method, c.body, http.StatusOK) })
+	}
+	for name, body := range map[string]string{
+		"no externalId":       user + `,"userName":"eva@example.org","active":true}`,
+		"a userName, no mail": user + `,"userName":"eva","externalId":"u1"}`,
+	} {
+		t.Run("to stay, "+name, func(t *testing.T) { sentForEva(t, identity.RoleMember, http.MethodPut, body, http.StatusBadRequest) })
+	}
+	w := newWorld(t)
+	if status, out := w.do(w.token)(http.MethodPost, "/Users", []byte(user+`,"userName":"eva@example.org","active":false}`)); status != http.StatusBadRequest {
+		t.Errorf("a create without externalId: %d %s", status, out)
+	}
+}
+
 // sentForEva sends the request for Eva, who has role, and checks that she
 // is disabled when it goes, and that her address and link stay.
 func sentForEva(t *testing.T, role identity.Role, method, body string, want int) {

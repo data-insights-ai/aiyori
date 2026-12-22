@@ -37,11 +37,14 @@ and removes access (ADR 0009).
   security notices go there. An admin makes it a member first. Any other
   account's old address is told.
 - **Each new link is mailed** to the person, as every new way in is.
-- `active: false` and DELETE disable the account and end its sessions;
-  nothing sent with `active: false` stops that. A new `externalId` is
-  then left for a request that keeps the account active, and so is a new
-  address of an admin's or a compliance account, or one another account
-  has.
+- `active: false` and DELETE disable the account and end its sessions
+  and keys. Refused are only the last admin, an emergency account while
+  the workspace is SSO only, and a request that cannot be read. Whatever
+  else comes with `active: false` for an existing account does not stop
+  it: its `externalId` is ignored, also a missing one, and a new one is
+  left for a request that keeps the account active; the address stays
+  when `userName` is missing, no e-mail address or another account's, and
+  for an admin or a compliance account.
   DELETE also hides it until a later create and takes it out of the
   provider's groups in the same transaction, so whoever gets the address
   next does not start in them. `active: true` enables only

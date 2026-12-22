@@ -31,19 +31,37 @@ func normalize(a Account) (Account, error) {
 	if err != nil {
 		return Account{}, fmt.Errorf("%w: userName: an email address", identity.ErrInvalidInput)
 	}
-	a.Email = email
-	// The name is cleaned where it is stored (accounts.PersonName), cut
-	// only after what it may not have is dropped.
-	if a.Title != nil {
-		// A title is cleaned, never refused, as a name is; an empty one is
-		// none: the provider clears what it managed.
-		t := identity.CleanText(*a.Title, maxTitle)
-		a.Title = &t
-		if t == "" {
-			a.Title = nil
-		}
-	}
+	a.Email, a.Title = email, cleanTitle(a.Title)
 	return a, nil
+}
+
+// normalizeChange is normalize for an account that exists. One that is
+// deactivated needs neither an id nor an address: the id stays, and so
+// does the address for one that is none, left empty here (leaving).
+func normalizeChange(a Account) (Account, error) {
+	if a.Active {
+		return normalize(a)
+	}
+	email, err := identity.NormalizeEmail(a.Email)
+	if err != nil {
+		email = ""
+	}
+	a.ExternalID, a.Email, a.Title = "", email, cleanTitle(a.Title)
+	return a, nil
+}
+
+// cleanTitle is a title as stored: cleaned, never refused, as a name is
+// (accounts.PersonName, where it is stored). An empty one is none: the
+// provider clears what it managed.
+func cleanTitle(title *string) *string {
+	if title == nil {
+		return nil
+	}
+	t := identity.CleanText(*title, maxTitle)
+	if t == "" {
+		return nil
+	}
+	return &t
 }
 
 // normalizeExternal checks a provider's id for a person.
@@ -218,7 +236,7 @@ func (s *Service) UpdateUser(ctx context.Context, id uuid.UUID, a Account) (Prov
 	if err != nil {
 		return Provisioned{}, err
 	}
-	if a, err = normalize(a); err != nil {
+	if a, err = normalizeChange(a); err != nil {
 		return Provisioned{}, err
 	}
 	return s.change(ctx, c, id, to(a), !a.Active, false)
@@ -238,7 +256,7 @@ func (s *Service) ChangeUser(ctx context.Context, id uuid.UUID, change func(Prov
 		if err != nil {
 			return Account{}, err
 		}
-		return normalize(a)
+		return normalizeChange(a)
 	}, true, false)
 }
 

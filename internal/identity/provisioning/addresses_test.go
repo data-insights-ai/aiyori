@@ -212,6 +212,36 @@ func TestALeaverLosesTheirAccessWhateverElseTheRequestSends(t *testing.T) {
 	}
 }
 
+// A deactivation without an id, or with an address that is none, is one
+// all the same, and leaves both as they are; the last admin and an
+// account to stay are refused.
+func TestADeactivationNeedsNeitherIDNorAddress(t *testing.T) {
+	for name, a := range map[string]provisioning.Account{
+		"no id":               {Email: dana.Email, DisplayName: "Dana"},
+		"an id too long":      {ExternalID: strings.Repeat("x", 256), Email: dana.Email, DisplayName: "Dana"},
+		"no address":          {ExternalID: dana.ExternalID, DisplayName: "Dana"},
+		"a userName, no mail": {ExternalID: dana.ExternalID, Email: "dana", DisplayName: "Dana"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			p := h.create(dana)
+			stays := a
+			stays.Active = true
+			if _, err := h.scim.UpdateUser(h.asConn, p.User.ID, stays); !errors.Is(err, identity.ErrInvalidInput) {
+				t.Errorf("an account to stay: %v, want ErrInvalidInput", err)
+			}
+			got, err := h.scim.UpdateUser(h.asConn, p.User.ID, a)
+			if err != nil || got.Active() || got.User.Email != p.User.Email || got.Managed.ExternalID != p.Managed.ExternalID {
+				t.Errorf("deactivated: %+v, %v", got, err)
+			}
+			a.Email, a.ExternalID = "new@example.org", ""
+			if _, err := h.scim.CreateUser(h.asConn, a); !errors.Is(err, identity.ErrInvalidInput) {
+				t.Errorf("created without an id: %v, want ErrInvalidInput", err)
+			}
+		})
+	}
+}
+
 // removedWithoutLink is Rex, whom the provider removed and whose link is
 // gone: only the mark of his account still has the id 00u-rex.
 func (h *harness) removedWithoutLink(t *testing.T) {
