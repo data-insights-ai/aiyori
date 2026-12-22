@@ -473,3 +473,28 @@ func TestASignOnReturnsOnlyToAPathOfItsOwn(t *testing.T) {
 		t.Errorf("a path of its own: %v", err)
 	}
 }
+
+// Unlinking counts passkeys as ways in, which turning "SSO only" on
+// deletes: it holds the rules before anything else (the lock order), so
+// one waits for the other.
+func TestUnlinkingHoldsTheSignOnRulesFirst(t *testing.T) {
+	s := newSignOnHarness(t)
+	if _, err := s.signOns.StartSignOnLink(s.admin, nil, s.provider.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.signOns.FinishSignOn(context.Background(), nil, "Firefox"); err != nil {
+		t.Fatal(err)
+	}
+	links, err := s.signOns.SignOnLinks(s.admin)
+	if err != nil || len(links) != 1 {
+		t.Fatalf("links %+v, %v", links, err)
+	}
+	var calls []string
+	s.Store.TraceLocks(func(call string) { calls = append(calls, call) })
+	if err := s.signOns.Unlink(s.admin, links[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) < 2 || calls[0] != "ShareSignOnRules" || calls[1] != "LockUser" {
+		t.Errorf("calls %v, want the rules, then the account, first", calls)
+	}
+}

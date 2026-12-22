@@ -110,19 +110,8 @@ func (s *Service) EraseAccount(ctx context.Context, userID uuid.UUID) error {
 	now := s.kernel.Now()
 	var released []uuid.UUID
 	err = identity.InTxAs(ctx, s.kernel, func(ctx context.Context, tx Store) error {
-		// The passkeys it deletes first, then the admins: the lock order
-		// of turning "SSO only" on (emergency.TurnOn), which would
-		// otherwise wait on these passkeys while this waits on the admins.
-		if err := tx.LockPasskeysOf(ctx, userID); err != nil {
-			return fmt.Errorf("lock the passkeys: %w", err)
-		}
-		if err := waysin.KeepsAnotherAdmin(ctx, tx, u); err != nil {
+		if err := lockErased(ctx, tx, userID); err != nil {
 			return err
-		}
-		// Then the account, which a sign-in locks before it stores a
-		// session: this one's rows are deleted before the account ends.
-		if err := tx.LockUser(ctx, userID); err != nil {
-			return fmt.Errorf("lock the account: %w", err)
 		}
 		if err := tx.RevokeInvitesIssuedBy(ctx, userID, now); err != nil {
 			return fmt.Errorf("revoke invitations: %w", err)
@@ -143,6 +132,33 @@ func (s *Service) EraseAccount(ctx context.Context, userID uuid.UUID) error {
 		s.kernel.AccessEnded(ctx, id)
 	}
 	return s.kernel.DropAvatar(ctx, userID, false)
+}
+
+// lockErased locks what an erasure changes and refuses to take the last
+// admin away. The passkeys it deletes come first, then the admins: the
+// lock order of turning "SSO only" on (emergency.TurnOn), which would
+// otherwise wait on these passkeys while this waits on the admins. Then
+// the account, which a sign-in locks before it stores a session: this
+// one's rows are deleted before the account ends.
+func lockErased(ctx context.Context, tx Store, userID uuid.UUID) error {
+	if err := tx.LockPasskeysOf(ctx, userID); err != nil {
+		return fmt.Errorf("lock the passkeys: %w", err)
+	}
+	if _, err := tx.LockAdmins(ctx); err != nil {
+		return fmt.Errorf("lock the admins: %w", err)
+	}
+	// The role as it is now: they may have been made an admin since.
+	u, err := tx.UserByID(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if err := waysin.KeepsAnotherAdmin(ctx, tx, u); err != nil {
+		return err
+	}
+	if err := tx.LockUser(ctx, userID); err != nil {
+		return fmt.Errorf("lock the account: %w", err)
+	}
+	return nil
 }
 
 // RemovedAccounts lists the deleted accounts for everyone signed in, so a
