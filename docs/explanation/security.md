@@ -718,6 +718,10 @@ Annex A 8.1, 8.12.
   backup or the server's confirmation a member is asked before the
   deletion; a guest's databases go regardless
   ([Encryption, In the browser](./encryption.md#in-the-browser)).
+- Every sign-out ends web push in that browser, and "Sign out
+  everywhere" in all of them: the server deletes the subscription and the
+  browser unsubscribes. A server that does not answer does not hold up
+  the sign-out; the browser unsubscribes all the same.
 - localStorage holds choices, never message content; the person's
   entries go at sign-out (`web/src/features/identity/signin/personalStorage.ts`).
   sessionStorage holds only reload and sign-in flags.

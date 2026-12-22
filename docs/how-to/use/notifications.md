@@ -52,7 +52,9 @@ and 2 at once; **Not now** hides it on that device for 14 days, **Do not
 show again** for good.
 
 **Browsers that receive push** lists your devices. **Remove** stops push
-to one.
+to one. Signing out stops push in that browser, and **Sign out
+everywhere** in all of them: after the next sign-in, choose **Receive
+push in this browser** again.
 
 | When | Push |
 |---|---|

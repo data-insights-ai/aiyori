@@ -5,7 +5,8 @@ import { userEvent } from '@testing-library/user-event';
 
 import { general } from '../features/chat/testing';
 import { ceremonies } from '../features/identity/webauthn';
-import { onForgetDevice } from '../features/identity';
+import { onForgetDevice, onSignOut } from '../features/identity';
+import { signOutWait } from '../features/identity/signOut';
 import { mockAccounts, mockMeAs } from '../features/identity/mocks/identity';
 import { server } from '../mocks/server';
 import { renderApp } from './testing';
@@ -137,6 +138,33 @@ test('a guest’s sign-out forgets the device without asking, even when it was n
   stop();
 });
 
+test.each(['Sign out', 'Sign out and forget this device'])(
+  '%s ends what a feature keeps for a signed-in browser, and waits for no answer',
+  async (item) => {
+    const [ada] = mockAccounts();
+    if (!ada) throw new Error('no mock account');
+    refuseWithoutSession();
+    deletedDatabases();
+    const { ms } = signOutWait;
+    signOutWait.ms = 1;
+    onTestFinished(() => {
+      signOutWait.ms = ms;
+    });
+    const ended: string[] = [];
+    const step = (name: string) => ({
+      signedOut: () => Promise.resolve(ended.push(name)),
+      stillSignedIn: () => Promise.reject(new Error('still signed in')),
+    });
+    onTestFinished(onSignOut(() => Promise.resolve(step('push'))));
+    onTestFinished(onSignOut(() => Promise.reject(new Error('unreachable'))));
+    onTestFinished(onSignOut(() => new Promise(() => undefined)));
+    renderApp(`/channels/${general}`);
+    await signOut(ada.displayName, item);
+    await screen.findByRole('button', { name: 'Sign in with a passkey' });
+    expect(ended).toEqual(['push']);
+  },
+);
+
 /** Ada asks to sign out and forget this device, whose device was not
  * revoked, so she is asked; whose device was deleted, as it happened. */
 async function askLoss() {
@@ -231,6 +259,22 @@ test('a sign-out that fails while the server says nobody is signed in keeps the 
     expect(deleted).toEqual([...stores, ...stores]);
   });
   expect(localStorage.getItem('aiyori.forgottenDevice')).not.toBeNull();
+});
+
+test('a sign-out that fails takes back what a feature ended', async () => {
+  const back: string[] = [];
+  onTestFinished(
+    onSignOut(() =>
+      Promise.resolve({
+        signedOut: () => Promise.reject(new Error('signed out')),
+        stillSignedIn: () => Promise.resolve(back.push('push')),
+      }),
+    ),
+  );
+  await failedSignOut();
+  await waitFor(() => {
+    expect(back).toEqual(['push']);
+  });
 });
 
 test('a sign-out that fails while the server cannot be asked keeps the device forgotten', async () => {
