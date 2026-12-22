@@ -479,7 +479,7 @@ unattended() {
 	trap '' HUP INT PIPE TERM
 	case $1 in
 	129 | 141) ;;
-	*) ! { echo "deploy.sh: the release did not finish (status $1)" >&2; } 2>/dev/null || return 0 ;;
+	*) if echo "deploy.sh: the release did not finish (status $1)" >&2; then return 0; fi ;;
 	esac
 	exec >>"$state/release.log" 2>&1
 	echo "deploy.sh: $(date): the release was cut off (status $1)"
@@ -1043,9 +1043,12 @@ trusted() {
 # promtool in its container, as operators do (deploy/OPERATIONS.md,
 # Monitoring); SMOKE_PROMTOOL names another promtool command (k8s-smoke's
 # in the prometheus pod). It waits up to SMOKE_SCRAPE_WAIT seconds
-# (default 120, four scrape intervals).
+# (default 120, four scrape intervals). An Alertmanager that is down
+# (alertmanager.sh refused a setting) is named always and fails a smoke
+# test run by hand, but not a release or rollback, which holds the lock:
+# the app runs, and the setting is the host's, not the release's.
 targets_up() {
-	local since waited=0 down
+	local since waited=0 down own
 	since=$(date +%s)
 	until [[ $(prom "count(up) == count(timestamp(up) > $since)" 2>/dev/null) == *'=>'* ]]; do
 		[ "$waited" -lt "${SMOKE_SCRAPE_WAIT:-120}" ] ||
@@ -1054,9 +1057,15 @@ targets_up() {
 		waited=$((waited + 5))
 	done
 	down=$(prom 'up == 0')
-	if [ -n "$down" ]; then
+	own=$(printf '%s\n' "$down" | grep -v 'job="alertmanager"') || true
+	if [ -n "$own" ]; then
 		printf 'deploy.sh: Prometheus targets down (deploy/OPERATIONS.md, Monitoring):\n%s\n' "$down" >&2
 		exit 1
+	fi
+	if [ -n "$down" ]; then
+		echo "deploy.sh: Alertmanager is down, so NO ALERT IS SENT; its log names the setting it refuses: deploy/compose/compose logs --since 5m alertmanager (deploy/OPERATIONS.md, Monitoring)" >&2
+		[ -n "${AIYORI_LOCKED:-}" ] || exit 1
+		return 0
 	fi
 	echo "monitoring: every Prometheus target is up"
 }

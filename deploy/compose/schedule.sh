@@ -485,23 +485,42 @@ run_audit() {
 # deploy/OPERATIONS.md) over a minute ago, read out of the container,
 # encrypted to the backup key on the host, removed from the volume, then
 # moved to WAL_ARCHIVE_TO. It takes no lock: it only reads finished
-# segments, and every 5 minutes must not wait for a release.
+# segments, and every 5 minutes must not wait for a release. A run
+# succeeds, and records its time, only when everything archived was
+# shipped and PostgreSQL archives (archiving): a run that finds nothing
+# to ship because no segment arrives is a failure too.
 run_wal() {
-	local dest rcpt out path name
-	dest=$(destination WAL_ARCHIVE_TO)
-	[ -n "$dest" ] || { echo "schedule.sh: WAL_ARCHIVE_TO is not set in $here/.env" >&2; exit 1; }
-	rcpt=$(recipients)
-	out=$(backup_root -wal)
-	(umask 077 && mkdir -p "$out")
-	for path in $(compose exec -T postgres find /var/lib/postgresql/wal-archive -maxdepth 1 -type f -mmin +1 ! -name '*.age'); do
+	local status=0
+	[ -n "$(compose_setting WAL_ARCHIVE_TO)" ] || { echo "schedule.sh: WAL_ARCHIVE_TO is not set in $here/.env" >&2; exit 1; }
+	{ ship_wal && archiving; } || status=1
+	record_wal "$status"
+	exit "$status"
+}
+
+# ship_wal runs where errexit is off: every step returns by hand.
+ship_wal() {
+	local dest rcpt out found path name
+	dest=$(destination WAL_ARCHIVE_TO) && rcpt=$(recipients) && out=$(backup_root -wal) && (umask 077 && mkdir -p "$out") || return 1
+	found=$(compose exec -T postgres find /var/lib/postgresql/wal-archive -maxdepth 1 -type f -mmin +1 ! -name '*.age') ||
+		{ echo "schedule.sh: could not list wal-archive in the postgres volume" >&2; return 1; }
+	for path in $found; do
 		name=${path##*/}
 		[[ $name =~ ^[0-9A-Za-z][0-9A-Za-z._-]*$ ]] || { echo "schedule.sh: skipped $path in wal-archive" >&2; continue; }
 		compose exec -T postgres cat "/var/lib/postgresql/wal-archive/$name" |
-			age --encrypt --recipients-file "$rcpt" >"$out/.$name.part"
-		mv "$out/.$name.part" "$out/$name.age"
-		compose exec -T postgres rm -f "/var/lib/postgresql/wal-archive/$name"
+			age --encrypt --recipients-file "$rcpt" >"$out/.$name.part" &&
+			mv "$out/.$name.part" "$out/$name.age" &&
+			compose exec -T postgres rm -f "/var/lib/postgresql/wal-archive/$name" ||
+			{ echo "schedule.sh: could not encrypt $path" >&2; return 1; }
 	done
-	rsync -a --remove-source-files --include '*.age' --exclude '*' "$out/" "$dest" 9>&-
+	rsync -a --remove-source-files --include '*.age' --exclude '*' "$out/" "$dest" 9>&- ||
+		{ echo "schedule.sh: could not move the WAL archive to $dest" >&2; return 1; }
+}
+
+# archiving: PostgreSQL's archiver is on and its last attempt succeeded.
+archiving() {
+	local ok
+	ok=$(compose exec -T postgres psql -U postgres -Atc "SELECT current_setting('archive_mode') <> 'off' AND (last_failed_time IS NULL OR coalesce(last_archived_time > last_failed_time, false)) FROM pg_stat_archiver") || return 1
+	[ "$ok" = t ] || { echo "schedule.sh: PostgreSQL does not archive its log: archive_mode is off or archive_command fails (pg_stat_archiver; deploy/OPERATIONS.md, Backup and restore)" >&2; return 1; }
 }
 
 # base: the weekly base backup the archived segments replay onto, into
@@ -531,6 +550,7 @@ run_base() {
 	mv "$file.tar.gz.age.part" "$file.tar.gz.age"
 	touch -r "$file.tar.gz.age" "$file.wal.part"
 	mv "$file.wal.part" "$file.wal"
+	record_base 0
 	prune_wal "$base" "$keep" || pruned=1
 	record_prune "$pruned"
 	[ "$pruned" = 0 ] || exit 1
@@ -942,6 +962,9 @@ install_schedule() {
 	destination BACKUP_COPY_TO >/dev/null
 	wal=$(destination WAL_ARCHIVE_TO)
 	[ -z "$wal" ] || backup_root -wal >/dev/null
+	# From here on the age of both counts, also of a run that never comes.
+	record_wal 1
+	record_base 1
 	if is_root && command -v systemctl >/dev/null 2>&1 && [ -d "$systemd_run" ]; then
 		systemd_install
 		for user in $(cron_tables); do cron_write "$user" ""; done

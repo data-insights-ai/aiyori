@@ -1,0 +1,114 @@
+# promtool test rules (rules_integration_test.go, make test-integration):
+# the alerts on what is missing, since a rule that compares a series that is
+# not there stays silent. Each case is a series that ends, stands still or
+# never was.
+rule_files: [rules.yml]
+evaluation_interval: 1m
+tests:
+  - name: a healthy Compose host is quiet
+    interval: 1m
+    input_series:
+      - { series: 'up{job="api",instance="api:9090"}', values: 1x180 }
+      - { series: 'up{job="work",instance="work:9090"}', values: 1x180 }
+      - { series: 'up{job="node-exporter",instance="node"}', values: 1x180 }
+      - { series: 'up{job="alertmanager",instance="alertmanager"}', values: 1x180 }
+      - { series: 'aiyori_compose_host{job="node-exporter",instance="node"}', values: 1x180 }
+      - { series: 'aiyori_backup_scheduled_timestamp_seconds{job="node-exporter",instance="node"}', values: 0x180 }
+      - { series: 'aiyori_backup_scheduled_max_age_seconds{job="node-exporter",instance="node"}', values: 93600x180 }
+      - { series: 'aiyori_backup_last_success_timestamp_seconds{job="node-exporter",instance="node"}', values: 0+60x180 }
+      - { series: 'aiyori_backup_max_age_seconds{job="node-exporter",instance="node"}', values: 93600x180 }
+      - { series: 'aiyori_wal_archive_last_success_timestamp_seconds{job="node-exporter",instance="node"}', values: 0+60x180 }
+      - { series: 'aiyori_wal_base_last_success_timestamp_seconds{job="node-exporter",instance="node"}', values: 0+60x180 }
+      - { series: 'aiyori_audit_verify_failed{job="node-exporter",instance="node"}', values: 0x180 }
+      - { series: 'aiyori_audit_verify_last_success_timestamp_seconds{job="node-exporter",instance="node"}', values: 0+60x180 }
+      - { series: 'alertmanager_notifications_failed_total{job="alertmanager",instance="alertmanager",integration="email"}', values: 3x180 }
+    promql_expr_test:
+      - { expr: 'count(ALERTS)', eval_time: 3h, exp_samples: [] }
+
+  - name: a role whose pods are all gone, and an exporter's
+    interval: 1m
+    input_series:
+      - { series: 'up{job="api",instance="10.0.0.1:9090"}', values: 1x10 stale }
+      - { series: 'up{job="work",instance="10.0.0.2:9090"}', values: 1x10 stale }
+      - { series: 'up{job="node-exporter",instance="10.0.0.3:9100"}', values: 1x10 stale }
+    promql_expr_test:
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 30m
+        exp_samples:
+          - { labels: '{alertname="ApiDown"}', value: 1 }
+          - { labels: '{alertname="WorkDown"}', value: 1 }
+          - { labels: '{alertname="ExporterDown"}', value: 1 }
+
+  - name: a host without a schedule
+    interval: 1m
+    input_series:
+      - { series: 'up{job="api",instance="a"}', values: 1x120 }
+      - { series: 'up{job="work",instance="w"}', values: 1x120 }
+      - { series: 'up{job="node-exporter",instance="node"}', values: 1x120 }
+      - { series: 'aiyori_compose_host{job="node-exporter",instance="node"}', values: 1x120 }
+    promql_expr_test:
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing"})'
+        eval_time: 90m
+        exp_samples: [{ labels: '{alertname="BackupNotScheduled"}', value: 1 }]
+
+  - name: a cluster, which has none of a host's series
+    interval: 1m
+    input_series:
+      - { series: 'up{job="api",instance="a"}', values: 1x120 }
+      - { series: 'up{job="work",instance="w"}', values: 1x120 }
+      - { series: 'up{job="node-exporter",instance="node"}', values: 1x120 }
+      - { series: 'up{job="audit-verify",instance="10.0.0.9:9090"}', values: 0x20 stale }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertstate="firing"})', eval_time: 90m, exp_samples: [] }
+
+  # promtool's clock starts at 0, so a time in the past is negative.
+  - name: a scheduled host on which nothing ever ran
+    interval: 1m
+    input_series:
+      - { series: 'aiyori_compose_host{job="node-exporter",instance="node"}', values: 1x90 }
+      - { series: 'aiyori_backup_scheduled_timestamp_seconds{job="node-exporter",instance="node"}', values: -3110400x90 }
+      - { series: 'aiyori_backup_scheduled_max_age_seconds{job="node-exporter",instance="node"}', values: 93600x90 }
+      - { series: 'aiyori_wal_archive_last_success_timestamp_seconds{job="node-exporter",instance="node"}', values: -3110400x90 }
+    promql_expr_test:
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing",alertname=~"Audit.*|Backup.*|WAL.*"})'
+        eval_time: 80m
+        exp_samples:
+          - { labels: '{alertname="AuditVerifyTooOld"}', value: 1 }
+          - { labels: '{alertname="BackupTooOld"}', value: 1 }
+          - { labels: '{alertname="WALArchiveFailing"}', value: 1 }
+
+  - name: a WAL archive whose shipping, or whose weekly base backup, stopped
+    interval: 1m
+    input_series:
+      - { series: 'aiyori_wal_archive_last_success_timestamp_seconds{job="node-exporter",instance="shipping"}', values: 0x90 }
+      - { series: 'aiyori_wal_base_last_success_timestamp_seconds{job="node-exporter",instance="shipping"}', values: 0x90 }
+      - { series: 'aiyori_wal_archive_last_success_timestamp_seconds{job="node-exporter",instance="base"}', values: 0+60x90 }
+      - { series: 'aiyori_wal_base_last_success_timestamp_seconds{job="node-exporter",instance="base"}', values: -691200x90 }
+    promql_expr_test:
+      - expr: 'count by (instance) (ALERTS{alertstate="firing",alertname="WALArchiveFailing"})'
+        eval_time: 20m
+        exp_samples: [{ labels: '{instance="base"}', value: 1 }]
+      - expr: 'count by (instance) (ALERTS{alertstate="firing",alertname="WALArchiveFailing"})'
+        eval_time: 50m
+        exp_samples: [{ labels: '{instance="base"}', value: 1 }, { labels: '{instance="shipping"}', value: 1 }]
+
+  - name: an audit chain that does not verify, on a host and in a cluster
+    interval: 1m
+    input_series:
+      - { series: 'aiyori_audit_verify_failed{job="node-exporter",instance="node"}', values: 0x10 1x200 }
+      - { series: 'up{job="audit-verify",instance="10.0.0.9:9090"}', values: 0x200 }
+    promql_expr_test:
+      - { expr: 'count(ALERTS{alertname="AuditVerifyFailing",alertstate="firing"})', eval_time: 30m, exp_samples: [] }
+      - { expr: 'count(ALERTS{alertname="AuditVerifyFailing",alertstate="firing"})', eval_time: 90m, exp_samples: [{ labels: '{}', value: 2 }] }
+
+  - name: alerts that do not go out
+    interval: 1m
+    input_series:
+      - { series: 'up{job="alertmanager",instance="alertmanager"}', values: 1x20 0x60 }
+      - { series: 'alertmanager_notifications_failed_total{job="alertmanager",instance="alertmanager",integration="email"}', values: 0x5 0+1x80 }
+    promql_expr_test:
+      - expr: 'count by (alertname) (ALERTS{alertstate="firing",alertname=~"Alert.*"})'
+        eval_time: 40m
+        exp_samples:
+          - { labels: '{alertname="AlertmanagerDown"}', value: 1 }
+          - { labels: '{alertname="AlertsNotDelivered"}', value: 1 }

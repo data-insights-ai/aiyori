@@ -1,6 +1,6 @@
 # Prometheus scrapes the internal port of the api and the work role and the
 # exporters of PostgreSQL, Redis, the host and the public certificate, and
-# sends its alerts to Alertmanager, each over mutual TLS with the monitor
+# sends its alerts to Alertmanager, which it scrapes too, each over mutual TLS with the monitor
 # workload's certificate, verified under the target's own name; certs-renew
 # renews it and Prometheus re-reads it when it changes (ADR 0004). It
 # listens only on loopback inside its container; operators query it with
@@ -70,6 +70,15 @@ scrape_configs:
       server_name: node-exporter
     static_configs:
       - targets: ["node-exporter:9100"]
+
+  # A dead Alertmanager mails nothing about itself (AlertmanagerDown).
+  - job_name: alertmanager
+    scheme: https
+    tls_config:
+      <<: *mtls
+      server_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
 
   # The public certificate, read through web on edge (blackbox.yml).
   - job_name: blackbox-exporter

@@ -422,7 +422,9 @@ certificate check. Once Prometheus has scraped every target after that,
 it fails if one is down (`up == 0`, asked with `promtool` in the
 Prometheus container, waiting up to `SMOKE_SCRAPE_WAIT` seconds, default
 120): an exporter that restarts in a loop counts as started for
-`up --wait`. Both waits are whole seconds from 0 to 86400 without a
+`up --wait`. An Alertmanager that is down fails a smoke test run by
+hand; a release or rollback names it and goes on, since the app runs
+and the mail setting it refuses is the host's. Both waits are whole seconds from 0 to 86400 without a
 leading zero; `install`, `release` and `smoke` refuse any other value
 before they change anything, and `rollback` warns and uses the default,
 so the way back never stops on it. It ends with `deploy.sh audit`:
@@ -987,7 +989,8 @@ which `node-exporter` reads; a failed one leaves the last good time.
 of slack). A host that backs up less often raises it. The schedule
 records when it was first installed (`.state/metrics/schedule.prom`):
 a host that has recorded no backup by `BACKUP_MAX_AGE_HOURS` after that
-fires as well, while a new host stays quiet for that long.
+fires as well, while a new host stays quiet for that long. A host
+without a schedule at all fires `BackupNotScheduled`.
 `q 'time() - aiyori_backup_last_success_timestamp_seconds'` (Monitoring)
 shows the age. `BackupCopyFailing` watches the copy to
 `BACKUP_COPY_TO` (`.state/metrics/backup-copy.prom`), `WALArchivePruneFailing`
@@ -1074,10 +1077,17 @@ deploy/compose/deploy.sh schedule
 `pg_basebackup` connects over the container's socket as `postgres`
 (`pg_hba.conf`: `local replication postgres peer`). `ALTER SYSTEM`
 writes `postgresql.auto.conf` in the data directory, so a deploy keeps
-the setting; `failed_count` above 0 or a growing `wal-archive` is an
-archive that stopped, and PostgreSQL keeps every segment until it works
-again (the disk alert fires). To restore to a point in time, decrypt
-(`age -d -i aiyori-backup.key`) and unpack the base backup into an empty `postgres` volume (`18/docker`), put the
+the setting. An archive that stopped fires `WALArchiveFailing`: the run
+every 5 minutes counts as done only when every segment was encrypted
+and moved and PostgreSQL's last attempt to archive succeeded. PostgreSQL
+keeps every segment until it works again. To restore
+to a point in time, first restore the last daily backup before it
+("Restore" below), which brings the secrets, the attachments and the
+schedule. When a key was rotated between that backup and the target, add
+the next backup's keys as well: its current key in front, the one before
+among the older keys. Then `$COMPOSE down`, empty the `postgres` volume,
+decrypt (`age -d -i aiyori-backup.key`) and unpack the base backup into
+it (`18/docker`), put the
 segments into `wal-archive`, decrypted, create `18/docker/recovery.signal`, add
 `restore_command = 'cp /var/lib/postgresql/wal-archive/%f %p'` (and
 `recovery_target_time` for a moment before the last segment) to
@@ -1567,7 +1577,8 @@ and keeps 35 days:
 | `api`, `work` | the roles' internal port 9090 | requests, service levels, audit drops; the api also the oldest waiting job per queue, the jobs River discarded in the last hour, the oldest outbox entry, the uploads and the stored files waiting for the malware scanner, the workflow runs (started, ended, their steps, the workflows paused, those not ended and the oldest idle one) and the end of its own certificate and the CA's |
 | `postgres-exporter` | PostgreSQL, as the login `aiyori_monitor` (`pg_monitor`, no table) | connections, sizes, activity |
 | `redis-exporter` | Redis, as the ACL user `redis-exporter` (INFO only), on the network `redis-metrics` | memory, clients, commands |
-| `node-exporter` | the host, from inside its container; its only mount of the host is `.state/metrics`, read-only | CPU, memory, load; the file system of Docker's data root, where every volume lies; the time of the last complete `backup.sh` |
+| `node-exporter` | the host, from inside its container; its only mount of the host is `.state/metrics`, read-only | CPU, memory, load; the file system of Docker's data root, where every volume lies; what the host's scripts record there: the last complete `backup.sh`, the schedule, the copy, the WAL archive and the last audit check |
+| `alertmanager` | Alertmanager | that it runs, and the notifications it could not deliver |
 | `blackbox-exporter` | web on `edge`, asking for `PUBLIC_HOST` | the public certificate's end date |
 
 Alertmanager and each exporter admit only Prometheus's certificate, but
@@ -1644,7 +1655,7 @@ working day. Look at the firing alerts after every deploy.
 #### A role is down
 
 `ApiDown` (`page`, 2 minutes) and `WorkDown` (`page`, 5 minutes): the role
-does not answer the scrape. `$COMPOSE ps` shows whether it runs and is
+does not answer the scrape, or on Kubernetes no pod of it is left. `$COMPOSE ps` shows whether it runs and is
 healthy; `$COMPOSE logs --since 30m api` (or `work`) why it stopped or
 fails its health check. A role that cannot reach PostgreSQL or Redis
 fires `PostgresDown` or `RedisDown` too: start there. Then
@@ -1695,6 +1706,43 @@ on stays 30 days in the handover outbox:
 ```sh
 $COMPOSE exec postgres psql -U postgres -d aiyori -c "SELECT id, created_at, last_error FROM audit_handover.outbox_entries WHERE status = 'failed'"
 ```
+
+#### Audit chain not verified
+
+`AuditVerifyFailing` (`page`, after an hour): the last `deploy.sh audit`
+did not verify the audit chain, or in a cluster the monthly CronJob
+`audit-verify` fails and starts again.
+Read why, on a host or in a cluster:
+
+```sh
+deploy/compose/deploy.sh audit
+kubectl -n <namespace> logs -l app.kubernetes.io/name=audit-verify --tail=-1
+```
+
+A connection or a missing key is repaired, and the next check ends the
+alert. A chain that does not match the kept head, with no restore that
+explains it, is an incident: entries were changed or removed outside
+Aiyori ("Audit log"). Keep the old head and a backup of the database, and
+do not replace the head to end the alert.
+
+`AuditVerifyTooOld` (`ticket`): on a Compose host no check has verified the
+chain for 35 days, so the monthly run of the schedule does not come.
+Look at `systemctl list-timers 'aiyori-*'` or `crontab -l`, install it with
+`deploy/compose/deploy.sh schedule` and run `deploy/compose/deploy.sh audit`.
+
+#### Alerts not delivered
+
+`AlertmanagerDown` (`page`, 10 minutes) and `AlertsNotDelivered` (`page`):
+Alertmanager does not run, or could not hand over a notification in the
+last hour. While no mail goes out these two reach nobody by mail either:
+`deploy.sh smoke` fails on a dead Alertmanager and every release names it,
+`q 'ALERTS{alertstate="firing"}'` shows both. Who needs to hear of
+an outage of the whole host, its mail included, watches
+`https://PUBLIC_HOST/api/v1/health` from elsewhere.
+`$COMPOSE logs --since 1h alertmanager` names the setting it refuses
+(`alertmanager.sh: …`) or the SMTP server's answer; correct `SMTP_*`,
+`ALERT_MAIL_TO` or the allowlist in `.env`, then
+`$COMPOSE up -d alertmanager`.
 
 #### OAuth registrations high
 
@@ -1815,8 +1863,10 @@ another disk ("Backup and restore").
 `BackupTooOld` (`ticket`, 15 minutes): the last complete `backup.sh`
 backup, scheduled or before a deploy, is older than
 `BACKUP_MAX_AGE_HOURS` (default 26), or none was recorded in that time
-since the schedule was installed. Look at the schedule and the output
-of its last run ("Backup and restore", The schedule):
+since the schedule was installed. `BackupNotScheduled` (`ticket`, an
+hour): the host has no schedule and has recorded no backup, as one
+restored by hand or never deployed with `deploy.sh`. Look at the schedule
+and the output of its last run ("Backup and restore", The schedule):
 
 ```sh
 systemctl list-timers 'aiyori-*'; journalctl -u aiyori-backup -n 50   # root with systemd
@@ -1857,6 +1907,25 @@ with systemd timers, whose SSH key and `known_hosts` must reach the
 destination (`sudo ssh <host>` once to accept its key), otherwise the
 operator. Fix it and run `deploy/compose/schedule.sh run backup` again;
 the alert ends at the next scrape after a copy that succeeds.
+
+#### WAL archive failing
+
+`WALArchiveFailing` (`ticket`, 5 minutes): for 30 minutes no run shipped
+the WAL archive to `WAL_ARCHIVE_TO`, or for 8 days no base backup was
+taken ("A smaller RPO"). A restore then loses up to a day, and the
+segments that wait fill the disk. Run what fails by hand as the user the
+schedule runs as; it names the step:
+
+```sh
+deploy/compose/schedule.sh run wal    # or: run base
+$COMPOSE exec -T postgres psql -U postgres -xc "SELECT * FROM pg_stat_archiver"
+```
+
+"PostgreSQL does not archive its log" is `archive_mode` off (as after a
+restore into a new data directory) or an `archive_command` that fails:
+its error is in `$COMPOSE logs postgres`, often a full disk or a missing
+`wal-archive`. The other steps fail as the copy does (above). The alert
+ends at the next run that ships everything.
 
 #### WAL archive prune failing
 
@@ -2716,7 +2785,8 @@ kubectl -n aiyori delete job/audit-prune configmap/audit-prune-cut
 Monitoring is the Compose host's ("Monitoring"), with these differences:
 
 - Prometheus scrapes every api and work pod (the headless Services
-  `api-pods` and `work`) and every node through `node-exporter`, a
+  `api-pods` and `work`, which name pods that are not ready too, and
+  `audit-verify` while the check runs) and every node through `node-exporter`, a
   DaemonSet whose pods see their node as the container on a Compose host
   does: CPU, memory, load and the file system of the container runtime.
   The `restricted` standard lets no pod read more of a node; the
