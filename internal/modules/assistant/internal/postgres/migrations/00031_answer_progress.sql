@@ -3,7 +3,8 @@
 -- a crash resumes from them and no tool that acted runs twice. began says
 -- the last call, without a result, was let run and may have acted;
 -- without it that call waits for the decision confirmation_id took. usage
--- is what the run's row does not hold yet, NULL once it does (FinishRun).
+-- is what the run's row does not hold yet, with what paid it, NULL once
+-- it does (FinishRun).
 -- The row goes when the run ends. The work role writes it; the api drops
 -- an erased person's. The release before reads nothing of it.
 

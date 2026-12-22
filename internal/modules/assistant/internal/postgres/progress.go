@@ -12,11 +12,29 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/postgres/gen"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
 )
+
+// unrecorded is what the usage column holds: what the run's row does not
+// yet, and what paid it.
+type unrecorded struct {
+	runs.Usage
+	Paid paid `json:"paid,omitzero"`
+}
+
+// paid is a runs.Charge without its Secret.
+type paid struct {
+	Payer    runs.Payer    `json:"payer"`
+	KeyID    uuid.UUID     `json:"keyId"`
+	KeyScope runs.KeyScope `json:"keyScope"`
+	PersonID uuid.UUID     `json:"personId"`
+	At       time.Time     `json:"at"`
+}
 
 // KeepProgress implements progress.Store.
 func (s *Store) KeepProgress(ctx context.Context, p progress.Kept) error {
@@ -24,7 +42,8 @@ func (s *Store) KeepProgress(ctx context.Context, p progress.Kept) error {
 	if err != nil {
 		return fmt.Errorf("encode the turns: %w", err)
 	}
-	usage, err := json.Marshal(p.Usage)
+	c := p.Paid
+	usage, err := json.Marshal(unrecorded{p.Usage, paid{c.Payer, c.KeyID, c.KeyScope, c.PersonID, c.At}})
 	if err != nil {
 		return fmt.Errorf("encode the usage: %w", err)
 	}
@@ -51,16 +70,30 @@ func (s *Store) Progress(ctx context.Context, runID uuid.UUID) (progress.Kept, e
 		return progress.Kept{}, fmt.Errorf("progress of %s: %w", runID, err)
 	}
 	if len(row.Usage) > 0 {
-		if err := json.Unmarshal(row.Usage, &p.Usage); err != nil {
+		var u unrecorded
+		if err := json.Unmarshal(row.Usage, &u); err != nil {
 			return progress.Kept{}, fmt.Errorf("progress of %s: %w", runID, err)
 		}
+		c := u.Paid
+		p.Usage = u.Usage
+		p.Paid = runs.Charge{Payer: c.Payer, KeyID: c.KeyID, KeyScope: c.KeyScope, PersonID: c.PersonID, At: c.At}
 	}
 	return p, nil
 }
 
 // DropProgress implements progress.Store.
-func (s *Store) DropProgress(ctx context.Context, runID uuid.UUID) error {
-	return s.q(ctx).DropProgress(ctx, runID)
+func (s *Store) DropProgress(ctx context.Context, runID, confirmation uuid.UUID) error {
+	return s.q(ctx).DropProgress(ctx, gen.DropProgressParams{ReplyID: runID, ConfirmationID: nullable(confirmation)})
+}
+
+// LeftProgress implements progress.Store.
+func (s *Store) LeftProgress(ctx context.Context, before time.Time) ([]chat.AnswerJob, error) {
+	rows, err := s.q(ctx).LeftProgress(ctx, before)
+	out := make([]chat.AnswerJob, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, chat.AnswerJob{ReplyID: r.ReplyID, AssistantID: r.AssistantID, RequestedBy: r.RequestedBy})
+	}
+	return out, err
 }
 
 // PruneProgress implements progress.Store.

@@ -73,8 +73,11 @@ func (s *Store) FinishRun(ctx context.Context, r runs.Run) error {
 	}
 	u := r.Usage
 	return s.changes.inTx(ctx, s.usageChanged(ctx, r), func(q *gen.Queries) error {
-		if err := q.SettleProgress(ctx, r.ID); err != nil {
-			return err
+		// An end without usage took none over: another records it.
+		if u.Model != "" {
+			if err := q.SettleProgress(ctx, r.ID); err != nil {
+				return err
+			}
 		}
 		return q.FinishRun(ctx, gen.FinishRunParams{
 			ID: r.ID, State: string(r.State), Problem: problem, Model: u.Model,

@@ -5,9 +5,11 @@ package assistanttest
 import (
 	"context"
 	"encoding/json/v2"
+	"slices"
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/progress"
@@ -51,11 +53,31 @@ func (r *Runs) Progress(_ context.Context, runID uuid.UUID) (progress.Kept, erro
 }
 
 // DropProgress implements progress.Store.
-func (r *Runs) DropProgress(_ context.Context, runID uuid.UUID) error {
+func (r *Runs) DropProgress(_ context.Context, runID, confirmation uuid.UUID) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	delete(r.progress, runID)
+	if r.progress[runID].Confirmation == confirmation {
+		delete(r.progress, runID)
+	}
 	return nil
+}
+
+// LeftProgress implements progress.Store.
+func (r *Runs) LeftProgress(_ context.Context, before time.Time) ([]chat.AnswerJob, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var left []progress.Kept
+	for id, p := range r.progress {
+		if _, ok := r.runs[id]; ok && p.At.Before(before) {
+			left = append(left, p)
+		}
+	}
+	slices.SortFunc(left, func(a, b progress.Kept) int { return a.At.Compare(b.At) })
+	var out []chat.AnswerJob
+	for _, p := range left {
+		out = append(out, chat.AnswerJob{ReplyID: p.RunID, AssistantID: r.runs[p.RunID].AssistantID, RequestedBy: p.RequestedBy})
+	}
+	return out, nil
 }
 
 // PruneProgress implements progress.Store.
@@ -73,7 +95,7 @@ func (r *Runs) PruneProgress(_ context.Context, before time.Time) error {
 // settled takes over the usage kept with run id; r.mu is held.
 func (r *Runs) settled(id uuid.UUID) {
 	if p, ok := r.progress[id]; ok {
-		p.Usage = runs.Usage{}
+		p.Usage, p.Paid = runs.Usage{}, runs.Charge{}
 		r.progress[id] = p
 	}
 }

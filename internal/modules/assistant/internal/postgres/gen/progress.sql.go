@@ -23,11 +23,19 @@ func (q *Queries) DeleteProgressOf(ctx context.Context, requestedBy uuid.UUID) e
 }
 
 const dropProgress = `-- name: DropProgress :exec
-DELETE FROM assistant.answer_progress WHERE reply_id = $1
+DELETE FROM assistant.answer_progress
+WHERE reply_id = $1 AND confirmation_id IS NOT DISTINCT FROM $2::uuid
 `
 
-func (q *Queries) DropProgress(ctx context.Context, replyID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, dropProgress, replyID)
+type DropProgressParams struct {
+	ReplyID        uuid.UUID
+	ConfirmationID *uuid.UUID
+}
+
+// Only what the attempt after that confirmation kept: a decision's job may
+// have replaced it with its own.
+func (q *Queries) DropProgress(ctx context.Context, arg DropProgressParams) error {
+	_, err := q.db.Exec(ctx, dropProgress, arg.ReplyID, arg.ConfirmationID)
 	return err
 }
 
@@ -61,6 +69,39 @@ func (q *Queries) KeepProgress(ctx context.Context, arg KeepProgressParams) erro
 		arg.KeptAt,
 	)
 	return err
+}
+
+const leftProgress = `-- name: LeftProgress :many
+SELECT p.reply_id, p.requested_by, r.assistant_id
+FROM assistant.answer_progress p JOIN assistant.runs r ON r.id = p.reply_id
+WHERE p.kept_at < $1::timestamptz
+ORDER BY p.kept_at
+`
+
+type LeftProgressRow struct {
+	ReplyID     uuid.UUID
+	RequestedBy uuid.UUID
+	AssistantID uuid.UUID
+}
+
+func (q *Queries) LeftProgress(ctx context.Context, before time.Time) ([]LeftProgressRow, error) {
+	rows, err := q.db.Query(ctx, leftProgress, before)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LeftProgressRow{}
+	for rows.Next() {
+		var i LeftProgressRow
+		if err := rows.Scan(&i.ReplyID, &i.RequestedBy, &i.AssistantID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const progress = `-- name: Progress :one
