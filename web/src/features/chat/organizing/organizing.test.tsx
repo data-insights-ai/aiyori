@@ -8,7 +8,8 @@ import { mockAccounts } from '../../identity/mocks/identity';
 import { mockTypingFrom } from '../mocks/organizing';
 import { api } from '../../../api/client';
 import { server } from '../../../mocks/server';
-import { state } from '../mocks/chatState';
+import { scrollToEnds } from '../../../test/intersection';
+import { addMessage, state } from '../mocks/chatState';
 import { isolated } from '../place';
 import { chooseMessageAction, general, offersMessageAction, renderChat } from '../testing';
 import { typingEvent, typingShownFor, useTyping } from '../presence/typing';
@@ -76,6 +77,18 @@ test('typing ends by itself after a few seconds', () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+test('saved messages go on past the first page', async () => {
+  for (let i = 0; i < 60; i++) {
+    const m = addMessage(general, bob().id, `Keep ${String(i)}`);
+    await api.PUT('/saved-messages/{messageId}', { params: { path: { messageId: m.id } } });
+  }
+  renderChat('/saved');
+  expect(await screen.findByText('Keep 59')).toBeInTheDocument();
+  expect(screen.queryByText('Keep 0')).not.toBeInTheDocument();
+  scrollToEnds();
+  expect(await screen.findByText('Keep 0')).toBeInTheDocument();
 });
 
 test('a message is pinned to its channel and saved for later', async () => {
