@@ -104,6 +104,41 @@ test('a message sent before the person leaves is not offered again', async () =>
   expect(await drafts()).not.toContain('sent once');
 });
 
+test('a draft saved before its message was sent goes with it when the person left meanwhile', async () => {
+  const posts = heldPosts();
+  await api.PUT('/drafts', { body: { channelId: general, markdown: 'saved before' } });
+  const router = renderChat(`/channels/${general}`);
+  const field = await box();
+  await waitFor(() => {
+    expect(fieldText(field)).toBe('saved before');
+  });
+  await userEvent.click(field);
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => {
+    expect(posts.posted).toEqual(['saved before']);
+  });
+  await router.navigate({ to: '/channels/$channelId', params: { channelId: engineering } });
+  await box('engineering');
+  await posts.answer();
+  await waitFor(async () => {
+    expect(await drafts()).not.toContain('saved before');
+  });
+});
+
+test('a message on its way from a place the person left is a draft when the page closes', async () => {
+  const posts = heldPosts();
+  const router = renderChat(`/channels/${general}`);
+  await send(await box(), 'not there yet');
+  await router.navigate({ to: '/channels/$channelId', params: { channelId: engineering } });
+  await userEvent.click(await box('engineering'));
+  await userEvent.paste('and this one');
+  window.dispatchEvent(new Event('pagehide'));
+  await waitFor(async () => {
+    expect(await drafts()).toEqual(expect.arrayContaining(['not there yet', 'and this one']));
+  });
+  await posts.answer();
+});
+
 test('a message that fails after the person left says so and waits in its field', async () => {
   const posts = heldPosts();
   render(<Toasts dismissLabel="Dismiss" />);

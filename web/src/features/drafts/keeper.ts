@@ -6,7 +6,14 @@ import type { QueryClient } from '@tanstack/react-query';
 import { keepTrying } from '../../api/keepTrying';
 import { readKept, writeKept } from '../../ui/keptState';
 import type { ComposerContext } from '../slots';
-import { draftKey, readDraft, saveDraft } from './queries';
+import {
+  draftKey,
+  draftSize,
+  keepaliveLimit,
+  readDraft,
+  saveDraft,
+  saveDraftOnExit,
+} from './queries';
 
 /** How long the composer waits after the last keystroke before it saves
  * the draft; tests set it. */
@@ -112,7 +119,55 @@ async function saveOnce(client: QueryClient, p: DraftPlace): Promise<boolean> {
   return true;
 }
 
-export const bodyOf = (p: DraftPlace, text: string) => ({
+/** The places whose composer opened in this page, the last opened at the
+ * end. They stay once it is gone: a message sent from there may still be
+ * on its way, and a save of its text wait for it. */
+const places = new Map<string, { client: QueryClient; place: DraftPlace }>();
+
+/** Has the text of a place saved when the page goes away. */
+export function watch(client: QueryClient, place: DraftPlace) {
+  const key = storedKey(place);
+  places.delete(key);
+  places.set(key, { client, place });
+  // The same two listeners each time, which the browser adds once.
+  window.addEventListener('pagehide', onPageHide);
+  document.addEventListener('visibilitychange', onHidden);
+}
+
+/** The places with a text, sent or not, that the server does not hold, the
+ * last opened first, and whether it fits what a page may still send as it
+ * goes away, which is one limit for all of them. */
+function leftUnsaved() {
+  let room = keepaliveLimit;
+  return [...places].reverse().flatMap(([key, { client, place }]) => {
+    if (place.account.aborted) {
+      places.delete(key);
+      return [];
+    }
+    const text = place.kept.unsent();
+    if (!unsaved(text, storedAt(place))) return [];
+    const body = bodyOf(place, text);
+    const size = draftSize(body);
+    const fits = size <= room;
+    if (fits) room -= size;
+    return [{ client, place, body, fits }];
+  });
+}
+
+/** The page is closed, reloaded or left: what fits is sent so that it
+ * outlives the page. */
+function onPageHide() {
+  for (const { client, body, fits } of leftUnsaved()) if (fits) saveDraftOnExit(client, body);
+}
+
+/** The rest is saved as the page is hidden, which comes first, while the
+ * page still runs. */
+function onHidden() {
+  if (document.visibilityState !== 'hidden') return;
+  for (const { client, place, fits } of leftUnsaved()) if (!fits) void save(client, place);
+}
+
+const bodyOf = (p: DraftPlace, text: string) => ({
   channelId: p.channelId,
   markdown: text,
   ...(p.threadRootId === undefined ? {} : { threadRootId: p.threadRootId }),

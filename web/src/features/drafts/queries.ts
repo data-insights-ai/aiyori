@@ -42,15 +42,14 @@ export async function readDraft(
 
 export type DraftRequest = components['schemas']['DraftRequest'];
 
-// Browsers refuse keepalive bodies above 64 KiB in all, so a draft
-// keeps some room below that.
-const keepaliveLimit = 60 * 1024;
+/** The bytes of drafts a page sends with keepalive as it goes away:
+ * browsers refuse such bodies above 64 KiB in all, so some room is kept. */
+export const keepaliveLimit = 60 * 1024;
 
-/** Whether a draft is small enough to be sent with keepalive as the page
- * goes away. Its 40,000 characters can be up to 160 KB of UTF-8. */
-export function fitsKeepalive(body: DraftRequest) {
-  return new TextEncoder().encode(JSON.stringify(body)).length <= keepaliveLimit;
-}
+/** The bytes a draft takes of it: its 40,000 characters can be up to
+ * 160 KB of UTF-8. */
+export const draftSize = (body: DraftRequest) =>
+  new TextEncoder().encode(JSON.stringify(body)).length;
 
 /** Saves a draft as the page goes away: keepalive lets the request
  * outlive the page, which a mutation would not; with no time to ask the

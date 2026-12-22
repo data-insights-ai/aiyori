@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from 'react';
 import { accountSignal } from '../identity';
 import type { ComposerContext } from '../slots';
 import {
-  bodyOf,
   draftTiming,
   type DraftPlace,
   merged,
@@ -14,8 +13,9 @@ import {
   setStoredAt,
   storedAt,
   unsaved,
+  watch,
 } from './keeper';
-import { draftKey, fitsKeepalive, readDraft, saveDraftOnExit } from './queries';
+import { draftKey, readDraft } from './queries';
 
 /**
  * Keeps the composer's text as the person's draft for this place on the
@@ -23,11 +23,9 @@ import { draftKey, fitsKeepalive, readDraft, saveDraftOnExit } from './queries';
  * the composer, also anew when it changed elsewhere while nothing was
  * written here, and the text is saved a moment after typing stops (an
  * empty text removes the draft, as after sending). While a message is on
- * its way the draft waits: its text comes back should it fail. A text not
- * saved yet when the composer goes away is saved at once (keeper.ts), and
- * one still waiting when the page goes away (closed, reloaded, left) is
- * sent so that it outlives the page. A draft too large for that is saved
- * as the page is hidden, which comes first while the page still runs.
+ * its way the draft waits: its text comes back should it fail. When the
+ * composer goes away its text is saved at once, and when the page does,
+ * the text of every place not saved yet (keeper.ts).
  */
 export function useSavedDraft(context: ComposerContext) {
   const { channelId, threadRootId, text, replaceText, sending } = context;
@@ -68,29 +66,11 @@ export function useSavedDraft(context: ComposerContext) {
   }, [text, sending, client]);
 
   useEffect(() => {
-    const waiting = () => {
-      const p = place.current;
-      if (p.account.aborted) return undefined;
-      const all = p.kept.unsent();
-      return unsaved(all, storedAt(p)) ? bodyOf(p, all) : undefined;
-    };
-    const onPageHide = () => {
-      const body = waiting();
-      if (body && fitsKeepalive(body)) saveDraftOnExit(client, body);
-    };
-    const onHidden = () => {
-      if (document.visibilityState !== 'hidden') return;
-      const body = waiting();
-      if (body && !fitsKeepalive(body)) void save(client, place.current);
-    };
-    window.addEventListener('pagehide', onPageHide);
-    document.addEventListener('visibilitychange', onHidden);
+    watch(client, place.current);
     return () => {
-      window.removeEventListener('pagehide', onPageHide);
-      document.removeEventListener('visibilitychange', onHidden);
-      // A message still on its way may yet give its text back.
-      const p = place.current;
-      if (unsaved(p.kept.unsent(), storedAt(p))) void save(client, p);
+      // Also when nothing is unsaved yet: a message still on its way takes
+      // the stored draft with it, or gives its text back.
+      void save(client, place.current);
     };
   }, [client]);
 }
