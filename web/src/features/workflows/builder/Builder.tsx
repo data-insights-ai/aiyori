@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ProblemError } from '../../../api/problem';
 import { ErrorText } from '../../../ui/ErrorText';
+import { saysError } from '../../../ui/failedChanges';
 import { usePhoneLayout } from '../../../ui/media';
 import { EditingContext, type Path, useEditing, useKindLabel, useSaveWorkflow } from '../editor';
 import type { Workflow } from '../queries';
@@ -121,6 +122,7 @@ function useSaveVersion(draft: Draft, onSaved: (saved: Workflow) => void) {
   const save = useSaveWorkflow(draft.base);
   const [saved, setSaved] = useState('');
   const nameTaken = save.error instanceof ProblemError && save.error.is('name-taken');
+  if (nameTaken) saysError(save.error);
   const submit = () => {
     if (!draft.request) return;
     save.mutate(draft.request, {

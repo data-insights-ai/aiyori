@@ -7,6 +7,7 @@ import { fail } from '../../../api/problem';
 import { closeReadAlerts } from '../../../worker/register';
 import type { components } from '../../../api/schema.gen';
 import { chatKeys } from '..';
+import { quietChange } from '../../../ui/failedChanges';
 
 export type FollowedThread = components['schemas']['FollowedThread'];
 type Message = components['schemas']['Message'];
@@ -54,6 +55,7 @@ export function useMarkAllThreadsRead() {
 function useMarkThreadRead(channelId: string, rootId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: quietChange,
     mutationFn: async (messageId: string) => {
       const { error, response } = await api.POST('/messages/{messageId}/read', {
         params: { path: { messageId: rootId } },

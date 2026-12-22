@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ProblemError } from '../../../api/problem';
 import { failureText } from '../../../ui/ErrorText';
+import { saysError } from '../../../ui/failedChanges';
 import { useConfirmSignIn } from '../queries';
 import { useMyPasskeys } from '../passkeys';
 import { useSignOnLinks, useSignOnOptions, useStartSignOn } from '../signon';
@@ -114,6 +115,7 @@ function NoWayDialog({ onClose }: { onClose: () => void }) {
  * (400) is the person's to fix by choosing another. */
 function errorOf(error: Error | null, t: (key: string) => string): { error?: string } {
   if (!error) return {};
+  saysError(error);
   if (error instanceof PasskeyCancelled) return { error: t('identity.error.cancelled') };
   if (error instanceof ProblemError && error.status === 400)
     return { error: t('identity.confirm.failed') };

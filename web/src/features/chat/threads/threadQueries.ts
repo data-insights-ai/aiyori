@@ -12,6 +12,7 @@ import { fail } from '../../../api/problem';
 import { closeReadAlerts } from '../../../worker/register';
 import { notifyKeys } from '../../notify';
 import { bothWays, openPagesAt, type PageParam, chatKeys } from '..';
+import { quietChange } from '../../../ui/failedChanges';
 
 /** One message, the first of a thread. */
 export function useMessage(messageId: string) {
@@ -64,6 +65,7 @@ export function openNewestReplies(queryClient: QueryClient, rootId: string) {
 export function useMarkRead(channelId: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: quietChange,
     mutationFn: async (messageId: string) => {
       const { error, response } = await api.POST('/channels/{channelId}/read', {
         params: { path: { channelId } },

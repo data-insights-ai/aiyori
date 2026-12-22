@@ -7,6 +7,7 @@ import type { components } from '../../api/schema.gen';
 import { plainCached, plainOnly } from '../chat';
 
 import { useLaterPages, refreshLater, scheduleKeys } from '../scheduledmessages';
+import { quietChange } from '../../ui/failedChanges';
 
 export type Draft = components['schemas']['Draft'];
 
@@ -60,6 +61,7 @@ export function saveDraftOnExit(client: QueryClient, body: DraftRequest) {
 export function useSaveDraft() {
   const queryClient = useQueryClient();
   return useMutation({
+    meta: quietChange,
     mutationFn: async (body: DraftRequest) => {
       // The server reads a draft: only of a channel known to be plain.
       await plainOnly(queryClient, body.channelId);

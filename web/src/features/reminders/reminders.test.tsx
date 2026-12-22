@@ -7,6 +7,8 @@ import { state as chat } from '../chat/mocks/chatState';
 import { mockAccounts } from '../identity/mocks/identity';
 import { mockSchedulerTick } from '../scheduledmessages/mocks/laterState';
 import { mockRealtime } from '../../mocks/realtime';
+import { http } from '../../mocks/http';
+import { server } from '../../mocks/server';
 import { chatPages, chooseMessageAction, general, send, renderChat } from '../chat/testing';
 import { LaterLayout, composer, laterPages } from '../scheduledmessages/testing';
 
@@ -136,3 +138,24 @@ test('a reminder opens at its message, a reply in its thread', async () => {
   });
 });
 
+test('a reminder that could not be marked done or snoozed says so', async () => {
+  const broken = { type: 'about:blank', title: 'Internal Server Error', status: 500 };
+  server.use(
+    http.delete('/reminders/{reminderId}', ({ response }) =>
+      response('default').json(broken, { status: 500 }),
+    ),
+    http.patch('/reminders/{reminderId}', ({ response }) =>
+      response('default').json({ ...broken, status: 403 }, { status: 403 }),
+    ),
+  );
+  renderLater('/reminders');
+  const [done] = await screen.findAllByRole('button', { name: 'Mark done' });
+  if (!done) throw new Error('no reminder');
+  await userEvent.click(done);
+  expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
+  const [snooze] = screen.getAllByRole('button', { name: 'Snooze' });
+  if (!snooze) throw new Error('no snooze');
+  await userEvent.click(snooze);
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'In 1 hour' }));
+  expect(await screen.findByText('You are not allowed to do this.')).toBeInTheDocument();
+});
