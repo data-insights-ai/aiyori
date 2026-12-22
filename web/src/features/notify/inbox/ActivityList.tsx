@@ -54,8 +54,8 @@ export function useActivityItems(me: string) {
     pending: inbox.isPending,
     loaded: inbox.isSuccess,
     marking: done.isPending,
-    // An inbox that could not be read says so, with Try again, instead of
-    // loading for ever.
+    // A failed read of the inbox is the list's error too: the query has no
+    // data then, so waiting for data alone would never end.
     error: done.error ?? inbox.error,
     cleared,
     /** "Mark all done": the items shown. */

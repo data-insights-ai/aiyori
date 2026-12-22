@@ -636,9 +636,7 @@ test('Mark done on an entry replaced meanwhile shows no error, and the new one s
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
-// An inbox that could not be read left Activity loading for ever: the
-// list waited for the inbox's data and showed only the error of Mark done.
-test('an inbox that could not be read says so, and Try again reads it again', async () => {
+test('An inbox that could not be read says so, and Try again reads it again', async () => {
   server.use(http.get('/api/v1/inbox', () => HttpResponse.error()));
   renderAt('/');
   const retry = await screen.findByRole('button', { name: 'Try again' });
