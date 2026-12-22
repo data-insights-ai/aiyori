@@ -12743,6 +12743,7 @@ export interface components {
             account?: string;
             attachment: components["schemas"]["MyMailAttachment"];
             text: string;
+            /** @description The file holds more than text gives, as DriveFileText says. */
             cut: boolean;
         };
         MyMailThread: {
@@ -12795,7 +12796,7 @@ export interface components {
             account: string;
             file: components["schemas"]["DriveFile"];
             text: string;
-            /** @description The text was cut at 200,000 characters. */
+            /** @description The file holds more than text gives: it was cut at 200,000 characters, or a PDF or Office file at 500 pages, slides or sheets, at 32 MiB of its content unpacked, or a page was not readable. */
             cut: boolean;
         };
         CalendarFreeBusy: {

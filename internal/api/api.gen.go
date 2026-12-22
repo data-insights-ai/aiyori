@@ -8753,7 +8753,7 @@ type DriveFileText struct {
 	// Account The caller's Google account read.
 	Account string `json:"account"`
 
-	// Cut The text was cut at 200,000 characters.
+	// Cut The file holds more than text gives: it was cut at 200,000 characters, or a PDF or Office file at 500 pages, slides or sheets, at 32 MiB of its content unpacked, or a page was not readable.
 	Cut bool `json:"cut"`
 
 	// File A file in Google Drive as its card shows it.
@@ -11416,8 +11416,10 @@ type MyMailAttachmentText struct {
 	// Account The mailbox read.
 	Account    *string          `json:"account,omitempty"`
 	Attachment MyMailAttachment `json:"attachment"`
-	Cut        bool             `json:"cut"`
-	Text       string           `json:"text"`
+
+	// Cut The file holds more than text gives, as DriveFileText says.
+	Cut  bool   `json:"cut"`
+	Text string `json:"text"`
 }
 
 // MyMailComposed defines model for MyMailComposed.

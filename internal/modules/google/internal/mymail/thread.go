@@ -13,13 +13,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/google"
 	"github.com/data-insights-ai/aiyori/internal/modules/google/internal/drive"
+	"github.com/data-insights-ai/aiyori/internal/modules/google/internal/drive/extract"
 )
 
 // MaxThread is the most mails of a thread read, its newest.
 const MaxThread = 50
 
 // MaxAttachment bounds an attachment read, in bytes: about a long report.
-const MaxAttachment = 20 << 20
+const MaxAttachment = extract.MaxFile
 
 // Attachment is the text of a mail's file, cut at drive.MaxText (Cut).
 type Attachment struct {

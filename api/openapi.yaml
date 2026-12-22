@@ -22040,6 +22040,7 @@ components:
           type: string
         cut:
           type: boolean
+          description: The file holds more than text gives, as DriveFileText says.
     MyMailThread:
       type: object
       additionalProperties: false
@@ -22144,7 +22145,8 @@ components:
           type: string
         cut:
           type: boolean
-          description: The text was cut at 200,000 characters.
+          description: >-
+            The file holds more than text gives: it was cut at 200,000 characters, or a PDF or Office file at 500 pages, slides or sheets, at 32 MiB of its content unpacked, or a page was not readable.
     CalendarFreeBusy:
       type: object
       additionalProperties: false
