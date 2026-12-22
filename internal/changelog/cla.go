@@ -69,8 +69,9 @@ func signedOffBySigner(text string, signers map[string]bool) bool {
 
 // dependencyUpdate reports a commit of Dependabot's that only updates
 // dependencies. The author can be set by anyone, so the exemption rests on
-// the change itself: a non-breaking build(deps), build(deps-dev) or ci
-// subject, only the files its ecosystems in .github/dependabot.yml change,
+// the change itself: a non-breaking build or chore (deps, deps-dev) or ci subject
+// (a security update has no prefix of its group: Dependabot picks one from
+// the history), only the files its ecosystems in .github/dependabot.yml change,
 // and in those other than a lock file only lines that differ from their
 // old line in a version or digest (versionOnly). A version bump adds no
 // work of the author's that the agreement would have to cover; anything
@@ -85,7 +86,7 @@ func dependencyUpdate(c Commit) bool {
 		return false
 	}
 	switch {
-	case msg.Type == "build" && (msg.Scope == "deps" || msg.Scope == "deps-dev"):
+	case (msg.Type == "build" || msg.Type == "chore") && (msg.Scope == "deps" || msg.Scope == "deps-dev"):
 	case msg.Type == "ci" && msg.Scope == "":
 	default:
 		return false

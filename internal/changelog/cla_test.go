@@ -72,6 +72,8 @@ func TestCheckSignedOffExemptsOnlyDependabotsDependencyUpdates(t *testing.T) {
 	}{
 		{"build(deps) of go.mod", changelog.Commit{Author: bot, Files: gomod, Patches: bumped("go.mod"),
 			Text: "build(deps): bump golang.org/x/net from 0.40.0 to 0.41.0\n"}, true},
+		{"chore(deps) of a security update", changelog.Commit{Author: bot, Files: gomod, Patches: bumped("go.mod"),
+			Text: "chore(deps): bump golang.org/x/net from 0.40.0 to 0.41.0\n"}, true},
 		{"build(deps-dev) of the web app", changelog.Commit{Author: bot, Files: []string{"web/package.json", "web/pnpm-lock.yaml"},
 			Patches: npmBump, Manifests: npmManifests, Text: "build(deps-dev): bump vitest from 4.0.0 to 4.1.0\n"}, true},
 		{"build(deps-dev) of the web app without its manifests", changelog.Commit{Author: bot, Files: []string{"web/package.json"},
