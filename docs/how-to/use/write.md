@@ -154,7 +154,8 @@ button. **More actions** holds the rest:
 
 1. Open the message's **More actions** and choose **Edit** or **Delete**.
 2. For an edit, change the text and choose **Save**. The message shows
-   **(edited)**.
+   **(edited)**. An edit you have not saved waits for you when you look at
+   another conversation in between.
 
 The workspace decides how long after posting you may edit or delete. A
 deleted message shows as **This message was deleted.**

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, EmptyState, Loading } from '@data-insights-ai/ui';
 import type { VirtualItem } from '@tanstack/react-virtual';
-import { type RefObject, useEffect, useMemo, useRef } from 'react';
+import { type RefObject, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -12,10 +12,10 @@ import {
   type Newer,
   type Older,
   useMessageFeed,
+  useEditRequests,
 } from './feed';
 import { SystemLine, useShownMessages, useSystemText } from './SystemLine';
 import { dayLabel } from './grouping';
-import { takeEditRequest, useEditRequest } from '../actions';
 import { EditInView } from '../composer';
 import { MessageItem, useMessageNaming } from './MessageItem';
 import { JumpToUnread, NewMessagesLine } from './unread';
@@ -82,7 +82,13 @@ export function MessageList({
 }: MessageListProps) {
   const rows = useFeedRows(items, older?.has === true ? undefined : lead);
   const frame = useRef<HTMLDivElement>(null);
-  const { feed, place, loading } = useListFeed(frame, rows, { target, older, newer, newLine });
+  const { feed, place, loading } = useListFeed(frame, rows, {
+    target,
+    older,
+    newer,
+    newLine,
+    place: composer ?? '',
+  });
   const { virtualizer } = feed;
   useReadingNewest(reading, feed.atEnd && !newer?.has);
   useEditRequests(composer, rows, feed.edit);
@@ -170,7 +176,9 @@ function useListFeed(
     older,
     newer,
     newLine,
+    place,
   }: {
+    place: string;
     target: string | undefined;
     older?: Older | undefined;
     newer?: Newer | undefined;
@@ -181,6 +189,7 @@ function useListFeed(
   // pages still to load, earlier unread messages are above it.
   const feed = useMessageFeed(frame, rows, {
     target,
+    place,
     ...(older && { older }),
     ...(newer && { newer }),
     ...(newLine?.loaded && { watch: newLine.before }),
@@ -384,15 +393,4 @@ function FeedArticle({
       {row.after !== undefined && <p className="msg-divider">{row.after}</p>}
     </article>
   );
-}
-
-/** Edits the message the composer at `place` asks for, once it is listed. */
-function useEditRequests(place: string | undefined, rows: FeedRow[], edit: (key: string) => void) {
-  const request = useEditRequest(place);
-  const listed = request !== undefined && rows.some((r) => r.key === request);
-  useEffect(() => {
-    if (place === undefined || request === undefined || !listed) return;
-    takeEditRequest(place);
-    edit(request);
-  }, [place, request, listed, edit]);
 }

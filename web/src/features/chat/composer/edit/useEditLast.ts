@@ -6,6 +6,7 @@ import { useMe } from '../../../identity';
 import { useWorkspaceSettings } from '../../../workspace';
 import { composerPlace, requestEdit, authorRights } from '../../actions';
 import { chatKeys } from '../..';
+import { editFrom } from './EditForm';
 
 type Pages = InfiniteData<components['schemas']['MessageList']>;
 
@@ -14,9 +15,10 @@ type Pages = InfiniteData<components['schemas']['MessageList']>;
  * person's newest message there, the channel's or the thread's, from what
  * is loaded. Nothing happens (false) when that message is deleted, has no
  * text, is an assistant's answer or is past the workspace's edit window,
- * so the key moves the caret as usual.
+ * so the key moves the caret as usual. `fieldId` is the composer's text,
+ * which gets the focus back.
  */
-export function useEditLast(channelId: string, threadRootId: string | undefined) {
+export function useEditLast(channelId: string, threadRootId: string | undefined, fieldId: string) {
   const queryClient = useQueryClient();
   const me = useMe().data?.id;
   const settings = useWorkspaceSettings().data;
@@ -28,6 +30,7 @@ export function useEditLast(channelId: string, threadRootId: string | undefined)
     const last = newestFirst.find((m) => m.authorId === me && m.system === undefined);
     if (!last || last.deleted || last.markdown === '' || last.answer !== undefined) return false;
     if (settings && !authorRights(last, settings, false).edit) return false;
+    editFrom(last.id, fieldId);
     requestEdit(composerPlace(channelId, threadRootId), last.id);
     return true;
   };
