@@ -96,8 +96,11 @@ func (s *Service) RemindFor(ctx context.Context, person, keyID uuid.UUID, in New
 	if err == nil {
 		p, err = p.Doing(identity.ScopeScheduleWrite)
 	}
-	if err != nil {
+	if identity.Refused(err) {
 		return Reminder{}, fmt.Errorf("%w: the person may not sign in, or the key they asked with may not set reminders", ErrForbidden)
+	}
+	if err != nil {
+		return Reminder{}, err
 	}
 	return s.remind(identity.WithPrincipal(ctx, p), person, setter{id: a.ID, assistant: true}, in)
 }
@@ -113,8 +116,11 @@ func (s *Service) RemindOf(ctx context.Context, person uuid.UUID, in NewReminder
 		return Reminder{}, err
 	}
 	p, err := s.accounts.PrincipalOf(ctx, person, uuid.UUID{})
-	if err != nil {
+	if identity.Refused(err) {
 		return Reminder{}, fmt.Errorf("%w: the person may not sign in", ErrForbidden)
+	}
+	if err != nil {
+		return Reminder{}, err
 	}
 	by := setter{item: true}
 	if c.UserID != person {
@@ -138,8 +144,11 @@ func (s *Service) RemindFromWorkflow(ctx context.Context, person uuid.UUID, in N
 		return Reminder{}, err
 	}
 	p, err := s.accounts.PrincipalOf(ctx, person, uuid.UUID{})
-	if err != nil {
+	if identity.Refused(err) {
 		return Reminder{}, fmt.Errorf("%w: the person may not sign in", ErrForbidden)
+	}
+	if err != nil {
+		return Reminder{}, err
 	}
 	return s.remind(identity.WithPrincipal(ctx, p), person, setter{id: c.UserID, workflow: true}, in)
 }

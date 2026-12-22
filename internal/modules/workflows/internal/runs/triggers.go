@@ -293,7 +293,10 @@ func (s *Service) fire(ctx context.Context, w workflows.Workflow, due time.Time,
 		return next, starts, err
 	}
 	if _, err := s.owner(ctx, w); err != nil {
-		return next, nil, nil //nolint:nilerr // as placeOfOwner
+		if refused(err) {
+			return next, nil, nil // as placeOfOwner
+		}
+		return next, nil, err // the next round fires it
 	}
 	// The channel's runs are counted with its own limits.
 	pol, err := s.policyIn(ctx, w, w.ChannelID)

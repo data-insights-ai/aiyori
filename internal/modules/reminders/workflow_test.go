@@ -3,10 +3,13 @@
 package reminders_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
+	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders/reminderstest"
 )
@@ -61,5 +64,30 @@ func TestAWorkflowsRemindersAreBounded(t *testing.T) {
 	_, someone := h.Person()
 	if _, err := h.Service.RemindFromWorkflow(flow, someone, reminders.NewReminder{Text: "x", RemindAt: at}); !errors.Is(err, reminders.ErrConflict) {
 		t.Errorf("past the workflow's bound: %v, want ErrConflict", err)
+	}
+}
+
+// awayAccounts cannot say who may act now, as while the database is away.
+type awayAccounts struct{ reminders.Accounts }
+
+func (awayAccounts) PrincipalOf(context.Context, uuid.UUID, uuid.UUID) (identity.Principal, error) {
+	return identity.Principal{}, errors.New("connection lost")
+}
+
+// A person who could not be looked up is not refused: whoever set the
+// reminder tries again.
+func TestAFailedLookupIsNoRefusal(t *testing.T) {
+	h := reminderstest.NewHarness(t)
+	flow, _ := h.Person()
+	_, ada := h.Person()
+	s := reminders.NewService(h.Store, h.Chats.Chats, awayAccounts{h.Accounts}, reminders.WithClock(h.Clock))
+	in := reminders.NewReminder{Text: "x", RemindAt: h.Now.Add(time.Hour)}
+	for name, remind := range map[string]func(context.Context, uuid.UUID, reminders.NewReminder) (reminders.Reminder, error){
+		"workflow": s.RemindFromWorkflow, "item": s.RemindOf,
+	} {
+		_, err := remind(flow, ada, in)
+		if err == nil || errors.Is(err, reminders.ErrForbidden) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

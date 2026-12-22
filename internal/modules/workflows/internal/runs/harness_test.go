@@ -5,6 +5,7 @@ package runs_test
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"testing"
@@ -361,11 +362,17 @@ type fakeAccounts struct {
 	created func()
 	// disableFails, when set, is what disabling an account returns.
 	disableFails error
+	// fails is how many lookups fail next, as a database that is away.
+	fails int
 }
 
 func (a *fakeAccounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.fails > 0 {
+		a.fails--
+		return identity.Principal{}, errors.New("connection lost")
+	}
 	if a.disabled[userID] {
 		return identity.Principal{}, identity.ErrNotFound
 	}

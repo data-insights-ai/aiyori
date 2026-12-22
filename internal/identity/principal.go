@@ -358,6 +358,13 @@ func (s *Service) PrincipalOf(ctx context.Context, userID, keyID uuid.UUID) (Pri
 	return keyPrincipal(owner, key), nil
 }
 
+// Refused reports whether err is a refusal of PrincipalOf or Doing (the
+// account or key may no longer act) and no failure that may pass, such as
+// a lost connection: work that runs later gives up only on a refusal.
+func Refused(err error) bool {
+	return errors.Is(err, ErrNotFound) || errors.Is(err, ErrForbidden) || errors.Is(err, ErrUnauthenticated)
+}
+
 func verify(key APIKey, secret string, now time.Time) error {
 	record := apikey.Key{ExpiresAt: key.ExpiresAt}
 	copy(record.Hash[:], key.SecretHash)

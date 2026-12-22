@@ -272,7 +272,7 @@ func (s *Service) PrivilegedNow(ctx context.Context, id uuid.UUID) (bool, error)
 // erased account is not.
 func (s *Service) actsAsAdmin(ctx context.Context, userID uuid.UUID) (bool, error) {
 	p, err := s.p.Accounts.PrincipalOf(ctx, userID, uuid.UUID{})
-	if errors.Is(err, identity.ErrNotFound) || errors.Is(err, identity.ErrForbidden) || errors.Is(err, identity.ErrUnauthenticated) {
+	if identity.Refused(err) {
 		return false, nil
 	}
 	return err == nil && p.ActsAsAdmin(), err

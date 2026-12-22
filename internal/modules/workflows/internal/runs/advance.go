@@ -46,7 +46,7 @@ func (s *Service) Advance(ctx context.Context, runID uuid.UUID) error {
 	}
 	prog, steps, err := s.stepsOf(ctx, r)
 	if err != nil {
-		return s.end(ctx, w, r, nil, workflows.ErrorVersionGone)
+		return s.unreadable(ctx, w, r, err)
 	}
 	owner, lost, err := s.actor(ctx, w, r.ChannelID)
 	if err != nil || lost != "" {
@@ -122,22 +122,39 @@ func (s *Service) cannotAct(ctx context.Context, w workflows.Workflow, r workflo
 	return s.lost(ctx, w, r, nil, lost)
 }
 
-// stepsOf reads the run's version and the steps at its positions.
+// errUnreadable is a run whose version is gone or that the engine cannot
+// go on in.
+var errUnreadable = errors.New("workflows: the run's version cannot be read")
+
+// unreadable ends a run whose steps stepsOf could not read, or returns
+// err, which may pass.
+func (s *Service) unreadable(ctx context.Context, w workflows.Workflow, r workflows.Run, err error) error {
+	if errors.Is(err, errUnreadable) {
+		return s.end(ctx, w, r, nil, workflows.ErrorVersionGone)
+	}
+	return err
+}
+
+// stepsOf reads the run's version and the steps at its positions,
+// errUnreadable when there are none to go on with.
 func (s *Service) stepsOf(ctx context.Context, r workflows.Run) (engine.Program, []engine.Step, error) {
 	def, err := s.p.Store.VersionOf(ctx, r.WorkflowID, r.Version)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return engine.Program{}, nil, errUnreadable
+	}
 	if err != nil {
 		return engine.Program{}, nil, err
 	}
 	prog, err := engine.Parse(def)
 	if err != nil {
-		return engine.Program{}, nil, err
+		return engine.Program{}, nil, errUnreadable
 	}
 	positions := r.Positions()
 	steps := make([]engine.Step, 0, len(positions))
 	for _, at := range positions {
 		step, err := prog.Step(at)
 		if err != nil {
-			return engine.Program{}, nil, err
+			return engine.Program{}, nil, errUnreadable
 		}
 		steps = append(steps, step)
 	}
