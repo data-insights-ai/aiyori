@@ -28,7 +28,7 @@ func (a *Answerer) compose(
 	limit -= listed
 	org, err := a.turn.Store.OrganizationInstructions(ctx)
 	if err != nil {
-		return Failed(chat.ProblemFailed)
+		return again(err)
 	}
 	trigger, _ := runs.TriggerOf(j)
 	system := runs.System(m.Name, runs.Instructions{Organization: org, Owner: s.Instructions}, trigger)
@@ -45,7 +45,7 @@ func (a *Answerer) compose(
 	call.Messages = append(call.Messages, m.People.PeopleOf(m.Turns, call.Messages, listed)...)
 	call, chain, offered, err := a.tools.toolsOf(ctx, j, run, s, call, m.People)
 	if err != nil {
-		out := Failed(chat.ProblemFailed)
+		out := again(err)
 		out.Usage, out.compactionFailed = folded.Usage, folded.Failed
 		return out
 	}

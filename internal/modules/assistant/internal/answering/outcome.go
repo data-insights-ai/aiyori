@@ -11,7 +11,9 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/reading"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
@@ -23,6 +25,9 @@ type RunOutcome struct {
 	Answer chat.Answer
 	Usage  runs.Usage
 	closed bool
+	// err is the infrastructure's error that ended the attempt: the answer
+	// stays open and the job runs again.
+	err error
 	// charge is the key that paid, nil when no model was called.
 	charge *runs.Charge
 	// payer is the side billing settled, paid or refused; empty when
@@ -53,6 +58,21 @@ func Done(text string, usage runs.Usage) RunOutcome {
 	case usage.CutOff:
 		out.Answer.Problem = chat.ProblemCutOff
 	}
+	return out
+}
+
+// again is a run that err ended before it answered: the job runs it
+// again, unless err is a refusal that would only repeat.
+func again(err error) RunOutcome {
+	out := Failed(chat.ProblemFailed)
+	for _, refusal := range []error{
+		reading.ErrNoTrigger, runs.ErrAskerGone, identity.ErrForbidden, assistant.ErrNotFound, chat.ErrNotFound, chat.ErrForbidden,
+	} {
+		if errors.Is(err, refusal) {
+			return out
+		}
+	}
+	out.err = err
 	return out
 }
 
@@ -200,12 +220,15 @@ func (a *Answerer) closedAs(ctx context.Context, replyID uuid.UUID) chat.Answer 
 }
 
 // interrupted keeps the answer of a run open that a stop of the work role
-// canceled (internal/app/work.go), as a crash would, so its job goes on after what the run kept; the calls
+// canceled (internal/app/work.go) or the infrastructure's error ended, as
+// a crash would, so its job goes on after what the run kept; the calls
 // made so far are recorded and paid, as every attempt's are.
 func (a *Answerer) interrupted(ctx context.Context, run runs.Run, out RunOutcome, why error) error {
 	state, problem := run.State, run.Problem
 	run = a.ended(run, out, nil)
-	run.State, run.Problem = state, problem
+	if out.err == nil {
+		run.State, run.Problem = state, problem
+	}
 	return errors.Join(why, a.settle(ctx, run, out))
 }
 

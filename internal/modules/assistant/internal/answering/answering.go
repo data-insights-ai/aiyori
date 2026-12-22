@@ -235,11 +235,15 @@ func (a *Answerer) Answer(ctx context.Context, j chat.AnswerJob) error {
 	out := a.answer(ctx, j, run, resume)
 	out.Usage = run.Usage.Plus(out.Usage)
 	if errors.Is(ctx.Err(), context.Canceled) {
+		out.err = nil
 		return a.interrupted(context.WithoutCancel(ctx), run, out, runs.ErrInterrupted)
 	}
 	// What it used is recorded and the answer closed although the job's
 	// time ran out.
 	ctx = context.WithoutCancel(ctx)
+	if out.err != nil {
+		return a.interrupted(ctx, run, out, out.err)
+	}
 	if err := a.finish(ctx, run, out, after); err != nil || trigger != runs.TriggerObserveReply {
 		return err
 	}
@@ -288,11 +292,12 @@ func (a *Answerer) open(ctx context.Context, j chat.AnswerJob) (*resumption, boo
 
 // answer runs the model for j, unless the assistant cannot answer: then
 // the outcome says why (disabled, no access, no key or limit that lets it).
+// An error of the infrastructure ends the attempt, not the answer.
 // The tools are those the run's hooks offer.
 func (a *Answerer) answer(ctx context.Context, j chat.AnswerJob, run runs.Run, resume *resumption) RunOutcome {
 	settings, problem, err := a.ready(ctx, j.AssistantID)
 	if err != nil {
-		return Failed(chat.ProblemFailed)
+		return again(err)
 	}
 	if problem != "" {
 		return Failed(problem)
@@ -304,7 +309,7 @@ func (a *Answerer) answer(ctx context.Context, j chat.AnswerJob, run runs.Run, r
 		// An encrypted conversation is never sent to a model (ADR 0006).
 		return Failed(chat.ProblemNoAccess)
 	case err != nil:
-		return Failed(chat.ProblemFailed)
+		return again(err)
 	}
 	model, _ := a.turn.Models.Catalog().Model(settings.Provider, settings.Model)
 	charge, problem, err := a.spend.Billing.Charge(ctx, runs.Bill{
@@ -313,7 +318,7 @@ func (a *Answerer) answer(ctx context.Context, j chat.AnswerJob, run runs.Run, r
 		Personal: run.Trigger == runs.TriggerWorkflow && run.Payer == runs.PayerPersonal,
 	})
 	if err != nil {
-		return Failed(chat.ProblemFailed)
+		return again(err)
 	}
 	if problem != "" {
 		out := Failed(problem)

@@ -114,6 +114,66 @@ func (a *rig) latest(j chat.AnswerJob) runs.Confirmation {
 	return c
 }
 
+// unpayable cannot say who pays, once.
+type unpayable struct {
+	runs.Billing
+	err error
+}
+
+func (u *unpayable) Charge(ctx context.Context, b runs.Bill) (runs.Charge, chat.AnswerProblem, error) {
+	if err := u.err; err != nil {
+		u.err = nil
+		return runs.Charge{}, "", err
+	}
+	return u.Billing.Charge(ctx, b)
+}
+
+// unreadable cannot read the members of a channel, once.
+type unreadable struct {
+	chatParts
+	err *error
+}
+
+func (u unreadable) Members(ctx context.Context, id uuid.UUID) ([]chat.Member, error) {
+	if err := *u.err; err != nil {
+		*u.err = nil
+		return nil, err
+	}
+	return u.chatParts.Members(ctx, id)
+}
+
+// A database that is gone for a moment after a yes was taken does not end
+// the answer: the job runs again and makes the call.
+func TestAMomentWithoutTheDatabaseKeepsTheYes(t *testing.T) {
+	gone := errors.New("database gone")
+	for name, broken := range map[string]func(a *rig, resume chat.AnswerJob) error{
+		"billing": func(a *rig, resume chat.AnswerJob) error {
+			bills := a.billing
+			defer func() { a.billing = bills }()
+			a.billing = &unpayable{bills, gone}
+			return a.answerer().Answer(a.t.Context(), resume)
+		},
+		"reading": func(a *rig, resume chat.AnswerJob) error {
+			err := gone
+			return a.answererOn(unreadable{a.chats, &err}).Answer(a.t.Context(), resume)
+		},
+	} {
+		a := newAnswers(t)
+		j, spy := a.asksAfterReading()
+		a.answer(j)
+		a.confirm(j)
+		resume := a.rules.Resumed()[0]
+		if err := broken(a, resume); !errors.Is(err, gone) || !a.reply(j).Answer.Open() {
+			t.Fatalf("%s: %v, answer %+v", name, err, a.reply(j).Answer)
+		}
+		a.answer(resume)
+		a.cost(j, spy, 0.75)
+		if got := a.reply(j).Answer; got.State != chat.AnswerDone || a.called("react") != 1 {
+			t.Errorf("%s: answer %+v, react ran %d times", name, got, a.called("react"))
+		}
+	}
+}
+
 // However an answer ends whose run a crash cut off as it began to wait,
 // what it used is recorded and charged once and its rounds go.
 func TestEveryEndOfACutOffAnswerIsPaid(t *testing.T) {

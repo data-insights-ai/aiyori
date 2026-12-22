@@ -140,7 +140,8 @@ channel's connectors only. The answer closes `done` or `failed` with a
 `chat.AnswerProblem`, which closes its invocation; the run goes to
 `assistant.runs` with usage and cost, the audit gets `assistant.answered`.
 
-A job that a deploy or a crash cut off runs again and goes on where it
+A job that a deploy, a crash or a database that is gone for a moment
+cut off runs again and goes on where it
 was: `assistant.answer_progress` keeps each round once its tools ran,
 with the text and the cost so far, until the answer ends. However it
 ends, that cost is recorded and charged once; a sweep does it for a run
