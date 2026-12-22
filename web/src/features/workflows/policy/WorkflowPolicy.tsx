@@ -67,19 +67,17 @@ function outside(p: Policy, n: WorkflowLimitName, raw: string) {
   return raw.trim() === '' || !Number.isInteger(v) || v < lo || v > hi ? { lo, hi } : undefined;
 }
 
-function changeOf(stored: Policy) {
-  return (d: Draft): WorkflowPolicyChange => {
-    const limits = { ...stored.limits };
-    for (const n of limitNames) limits[n] = Number(d.limits[n]);
-    return {
-      version: stored.version,
-      creators: d.creators,
-      ...(d.stepKinds ? { stepKinds: d.stepKinds } : {}),
-      limits,
-      retentionDays: Number(d.retentionDays || '0'),
-      personWorkflows: d.personWorkflows,
-      workflowsPerPerson: Number(d.workflowsPerPerson),
-    };
+function changeOf(d: Draft, base: Policy): WorkflowPolicyChange {
+  const limits = { ...base.limits };
+  for (const n of limitNames) limits[n] = Number(d.limits[n]);
+  return {
+    version: base.version,
+    creators: d.creators,
+    ...(d.stepKinds ? { stepKinds: d.stepKinds } : {}),
+    limits,
+    retentionDays: Number(d.retentionDays || '0'),
+    personWorkflows: d.personWorkflows,
+    workflowsPerPerson: Number(d.workflowsPerPerson),
   };
 }
 
@@ -112,7 +110,7 @@ function PolicyForm({
 }) {
   const { t } = useTranslation();
   const save = useSetWorkflowPolicy();
-  const { draft, set, section } = useSettingsDraft(stored, draftOf, changeOf(stored), save);
+  const { draft, set, restart, section } = useSettingsDraft(stored, draftOf, changeOf, save);
   const invalid =
     limitNames.some((n) => outside(stored, n, draft.limits[n])) ||
     perPersonOutside(draft.workflowsPerPerson) !== undefined;
@@ -133,10 +131,7 @@ function PolicyForm({
         conflict={t('workflows.policy.conflict')}
         invalid={t('workflows.policy.invalid')}
         reload={reload}
-        restart={(data) => {
-          set(draftOf(data));
-          save.reset();
-        }}
+        restart={restart}
       />
     </SettingsSection>
   );

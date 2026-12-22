@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Checkbox, Fact, FactList, Stack } from '@data-insights-ai/ui';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ModeChoice } from '../../../ui/page/settings';
-import type { WorkspaceSettings } from '..';
-import { WorkspaceSettingsSection } from './SettingsForm';
+import type { WorkspaceChange, WorkspaceSettings } from '..';
+import { useWorkspaceDraft, WorkspaceSettingsSection } from './SettingsForm';
 
 type Autonomy = WorkspaceSettings['defaultAutonomy'];
 
@@ -13,11 +12,16 @@ const modes: readonly Autonomy[] = ['act', 'propose'];
 
 const draftOf = (s: WorkspaceSettings) => ({ mode: s.defaultAutonomy, held: s.autonomyHeld });
 
+const changeOf = (d: ReturnType<typeof draftOf>): WorkspaceChange => ({
+  defaultAutonomy: d.mode,
+  autonomyHeld: d.held,
+});
+
 /** The autonomy of channels whose owners chose none, and whether every
  * channel proposes whatever its owners chose (docs/explanation/documents-and-polls.md, "Autonomy"). */
 export function AutonomyForm({ settings }: { settings: WorkspaceSettings }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState(() => draftOf(settings));
+  const { draft, set, section } = useWorkspaceDraft(settings, draftOf, changeOf);
   return (
     <WorkspaceSettingsSection
       title={t('workspace.autonomy.title')}
@@ -31,10 +35,7 @@ export function AutonomyForm({ settings }: { settings: WorkspaceSettings }) {
           </Fact>
         </FactList>
       }
-      onEdit={() => {
-        setDraft(draftOf(settings));
-      }}
-      change={() => ({ defaultAutonomy: draft.mode, autonomyHeld: draft.held })}
+      {...section}
     >
       <Stack variant="form">
         <ModeChoice
@@ -45,7 +46,7 @@ export function AutonomyForm({ settings }: { settings: WorkspaceSettings }) {
           modes={modes}
           value={draft.mode}
           onChange={(mode) => {
-            setDraft((d) => ({ ...d, mode }));
+            set({ mode });
           }}
         />
         <Checkbox
@@ -54,7 +55,7 @@ export function AutonomyForm({ settings }: { settings: WorkspaceSettings }) {
           description={t('workspace.autonomy.heldHint')}
           checked={draft.held}
           onChange={(event) => {
-            setDraft((d) => ({ ...d, held: event.target.checked }));
+            set({ held: event.target.checked });
           }}
         />
       </Stack>

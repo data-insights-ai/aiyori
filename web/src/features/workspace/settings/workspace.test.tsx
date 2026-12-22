@@ -127,6 +127,7 @@ test('a refused change is explained', async () => {
   renderPage(<WorkspaceAdminPage />);
   const general = await screen.findByRole('region', { name: 'Name and logo' });
   await userEvent.click(await within(general).findByRole('button', { name: 'Edit' }));
+  await userEvent.type(within(general).getByLabelText('Name'), '!');
   await userEvent.click(within(general).getByRole('button', { name: 'Save' }));
   expect(await within(general).findByRole('alert')).toHaveTextContent('within the server’s bounds');
 });
@@ -179,4 +180,18 @@ test('an admin lets only tools of listed hosts connect over MCP', async () => {
     mcpOAuthHosts: ['claude.ai', 'desk.example.org'],
     mcpOwnerReading: false,
   });
+});
+
+test('two admins changing different rules at once keep both changes', async () => {
+  renderPage(<WorkspaceAdminPage />);
+  const rules = await screen.findByRole('region', { name: 'Rules' });
+  await userEvent.click(await within(rules).findByRole('button', { name: 'Edit' }));
+  await api.PATCH('/workspace/settings', { body: { invitations: 'admins', pollOptions: 4 } });
+  const edit = screen.getByLabelText('Editing allowed for (minutes)');
+  await userEvent.clear(edit);
+  await userEvent.type(edit, '15');
+  await userEvent.click(within(rules).getByRole('button', { name: 'Save' }));
+  expect(await within(rules).findByText('15')).toBeInTheDocument();
+  const { data } = await api.GET('/workspace/settings');
+  expect(data).toMatchObject({ invitations: 'admins', pollOptions: 4, editWindowMinutes: 15 });
 });

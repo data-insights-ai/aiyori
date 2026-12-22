@@ -133,15 +133,13 @@ function LimitFacts({ limits }: { limits: ChannelWorkflowLimits }) {
   );
 }
 
-function changeOf(stored: ChannelWorkflowLimits) {
-  return (draft: Draft): ChannelWorkflowLimitsChange => {
-    const limits: ChannelWorkflowLimitsChange['limits'] = {};
-    for (const n of names) if (draft[n].trim() !== '') limits[n] = Number(draft[n]);
-    return {
-      version: stored.version,
-      limits,
-      ...(draft.retentionDays.trim() !== '' ? { retentionDays: Number(draft.retentionDays) } : {}),
-    };
+function changeOf(draft: Draft, base: ChannelWorkflowLimits): ChannelWorkflowLimitsChange {
+  const limits: ChannelWorkflowLimitsChange['limits'] = {};
+  for (const n of names) if (draft[n].trim() !== '') limits[n] = Number(draft[n]);
+  return {
+    version: base.version,
+    limits,
+    ...(draft.retentionDays.trim() !== '' ? { retentionDays: Number(draft.retentionDays) } : {}),
   };
 }
 
@@ -154,7 +152,7 @@ function LimitsForm({
 }) {
   const { t } = useTranslation();
   const save = useSetChannelWorkflowLimits(stored.channelId);
-  const { draft, set, section } = useSettingsDraft(stored, draftOf, changeOf(stored), save);
+  const { draft, set, restart, section } = useSettingsDraft(stored, draftOf, changeOf, save);
   const invalid =
     names.some((n) => beyond(stored, n, draft[n])) || retentionBeyond(stored, draft.retentionDays);
   return (
@@ -175,10 +173,7 @@ function LimitsForm({
         conflict={t('workflows.limits.conflict')}
         invalid={t('workflows.limits.invalid')}
         reload={reload}
-        restart={(data) => {
-          set(draftOf(data));
-          save.reset();
-        }}
+        restart={restart}
       />
     </SettingsSection>
   );

@@ -3,7 +3,7 @@ import { ChoiceGroup, Fact, FactList, Stack, TextField } from '@data-insights-ai
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ModeChoice, SettingsSection, useSettingsDraft } from '../../ui/page/settings';
+import { ModeChoice, SettingsSection, onlyEdited, useSettingsDraft } from '../../ui/page/settings';
 import { ErrorText } from '../../ui/ErrorText';
 import {
   type ScanningMode,
@@ -70,12 +70,14 @@ function changeOf(d: Draft): ScanningSettingsChange {
   };
 }
 
+const edited = onlyEdited(draftOf, changeOf);
+
 /** The mode and, for a scanner, its address and rules, changed with Edit. */
 function ScanningSection({ settings }: { settings: Settings }) {
   const { t } = useTranslation();
   const id = useId();
   const update = useUpdateScanningSettings();
-  const { draft, set, section } = useSettingsDraft(settings, draftOf, changeOf, update);
+  const { draft, set, section } = useSettingsDraft(settings, draftOf, edited, update);
   return (
     <SettingsSection
       title={t('scanning.admin.section')}

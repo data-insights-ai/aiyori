@@ -4,6 +4,9 @@ import { userEvent } from '@testing-library/user-event';
 import { renderPage } from '../../chat/testing';
 
 import { http } from '../../../mocks/http';
+import { api } from '../../../api/client';
+import { SignedInTopics } from '../../../realtime/useTopic';
+import { mockUpdateHosted } from '../mocks/assistants';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { server } from '../../../mocks/server';
 import { openNewAgent, openRecord } from '../../../test/dialogs';
@@ -286,4 +289,24 @@ test('a skill and a rule of the agent itself say they are this agent’s', async
   expect(within(skills).getByText(/this agent/)).toBeInTheDocument();
   expect(within(rules).getByText(/allows · this agent/)).toBeInTheDocument();
   expect(aid.queryByText(/capabilities\.scope/)).not.toBeInTheDocument();
+});
+
+test('a change someone made while an assistant is edited is a conflict, not overwritten', async () => {
+  renderPage(AgentsSettingsPage, <SignedInTopics me={mockAccounts()[0]?.id ?? ''} />);
+  const aid = await openRecord('Research Aid');
+  await userEvent.click(aid.getByRole('button', { name: 'Edit' }));
+  await userEvent.type(aid.getByLabelText('Instructions'), ' Be brief.');
+  const { data } = await api.GET('/agents');
+  const id = data?.items.find((a) => a.displayName === 'Research Aid')?.id ?? '';
+  const theirs = (await api.GET('/agents/{agentId}', { params: { path: { agentId: id } } })).data;
+  mockUpdateHosted(id, {
+    displayName: 'Research Buddy',
+    instructions: `${theirs?.hosted?.instructions ?? ''} Name your sources.`,
+  });
+  // The event brought their change into the open dialog.
+  expect(await screen.findByRole('dialog', { name: /Research Buddy/ })).toBeInTheDocument();
+  await userEvent.click(aid.getByRole('button', { name: 'Save changes' }));
+  expect(
+    await aid.findByText(/Someone else changed this agent in the meantime/),
+  ).toBeInTheDocument();
 });

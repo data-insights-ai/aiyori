@@ -36,6 +36,13 @@ type Field = (typeof fields)[number];
 
 const limits: Record<Field, number> = { displayName: 100, title: 100, pronouns: 40, phone: 40 };
 
+const typedOf = (p: Profile): Record<Field, string> => ({
+  displayName: p.displayName,
+  title: p.title,
+  pronouns: p.pronouns,
+  phone: p.phone,
+});
+
 /** The change to send: only what was edited, so a name stored before a
  * stricter check never stops saving the rest, and never the name, or the
  * title, the identity provider manages (the server answers 409). */
@@ -62,13 +69,9 @@ function ProfileForm({ profile }: { profile: Profile }) {
   const editable = fields.filter(
     (f) => !(f === 'displayName' && profile.managedBy) && !(f === 'title' && profile.titleManaged),
   );
-  const stored = () => ({
-    displayName: profile.displayName,
-    title: profile.title,
-    pronouns: profile.pronouns,
-    phone: profile.phone,
-  });
-  const [values, setValues] = useState<Record<Field, string>>(stored);
+  // The change is what differs from here, not from a profile changed since.
+  const [base, setBase] = useState(profile);
+  const [values, setValues] = useState(() => typedOf(profile));
   const [timeZone, setTimeZone] = useState(profile.timeZone);
   const [emailVisible, setEmailVisible] = useState(profile.emailVisible ?? false);
   return (
@@ -92,13 +95,14 @@ function ProfileForm({ profile }: { profile: Profile }) {
         </FactList>
       }
       onEdit={() => {
-        setValues(stored());
+        setBase(profile);
+        setValues(typedOf(profile));
         setTimeZone(profile.timeZone);
         setEmailVisible(profile.emailVisible ?? false);
         update.reset();
       }}
       onSave={(done) => {
-        const change = changeOf(profile, values, timeZone, emailVisible);
+        const change = changeOf(base, values, timeZone, emailVisible);
         if (Object.keys(change).length === 0) done();
         else update.mutate(change, { onSuccess: done });
       }}

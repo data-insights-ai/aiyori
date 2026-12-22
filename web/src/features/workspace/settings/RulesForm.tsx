@@ -9,11 +9,10 @@ import {
   Stack,
   TextField,
 } from '@data-insights-ai/ui';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { WorkspaceChange, WorkspaceSettings } from '..';
-import { WorkspaceSettingsSection } from './SettingsForm';
+import { useWorkspaceDraft, WorkspaceSettingsSection } from './SettingsForm';
 
 type Who = WorkspaceSettings['channelCreation'];
 
@@ -82,20 +81,17 @@ function changeOf(d: Draft): WorkspaceChange {
  * limits within the server's bounds. */
 export function RulesForm({ settings }: { settings: WorkspaceSettings }) {
   const { t } = useTranslation();
-  const [draft, setDraft] = useState(() => draftOf(settings));
+  const { draft, set: patch, section } = useWorkspaceDraft(settings, draftOf, changeOf);
   const set =
     <K extends keyof Draft>(key: K) =>
     (value: Draft[K]) => {
-      setDraft((d) => ({ ...d, [key]: value }));
+      patch({ [key]: value });
     };
   return (
     <WorkspaceSettingsSection
       title={t('workspace.rules.title')}
       facts={<RuleFacts settings={settings} />}
-      onEdit={() => {
-        setDraft(draftOf(settings));
-      }}
-      change={() => changeOf(draft)}
+      {...section}
     >
       <RuleFields draft={draft} set={set} limits={settings.limits} />
     </WorkspaceSettingsSection>
