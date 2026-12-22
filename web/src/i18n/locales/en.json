@@ -1450,6 +1450,12 @@
         "agents": "Agents (A2A, AG-UI)",
         "mcp": "MCP server",
         "templates": "Agent templates"
+      },
+      "confirm": {
+        "title": "Switch “{{name}}” off?",
+        "body": "It stops at once for everyone, on every server: its requests are refused and it starts no new work until an admin switches it on again.",
+        "off": "Switch off",
+        "cancel": "Cancel"
       }
     },
     "autonomy": {

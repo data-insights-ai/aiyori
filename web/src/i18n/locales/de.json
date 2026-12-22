@@ -1450,6 +1450,12 @@
         "agents": "Agenten (A2A, AG-UI)",
         "mcp": "MCP-Server",
         "templates": "Agentenvorlagen"
+      },
+      "confirm": {
+        "title": "„{{name}}“ ausschalten?",
+        "body": "Es wird sofort für alle und auf jedem Server angehalten: Anfragen werden abgelehnt, und es beginnt nichts Neues, bis ein Admin es wieder einschaltet.",
+        "off": "Ausschalten",
+        "cancel": "Abbrechen"
       }
     },
     "autonomy": {

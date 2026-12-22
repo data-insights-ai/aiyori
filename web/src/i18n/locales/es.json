@@ -1450,6 +1450,12 @@
         "agents": "Agentes (A2A, AG-UI)",
         "mcp": "Servidor MCP",
         "templates": "Plantillas de agentes"
+      },
+      "confirm": {
+        "title": "¿Desactivar «{{name}}»?",
+        "body": "Se detiene de inmediato para todos y en todos los servidores: se rechazan sus solicitudes y no inicia ningún trabajo nuevo hasta que un administrador lo active de nuevo.",
+        "off": "Desactivar",
+        "cancel": "Cancelar"
       }
     },
     "autonomy": {
