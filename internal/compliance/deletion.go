@@ -190,7 +190,26 @@ func (s *Service) beginErasure(ctx context.Context, userID uuid.UUID, visitor bo
 		}
 		e.Kept[part.Module] = kept
 	}
-	return e, s.deps.Store.AddErasure(ctx, e, e.RequestedAt)
+	if visitor {
+		return e, s.deps.Store.AddErasure(ctx, e, e.RequestedAt)
+	}
+	return e, s.recordRequest(ctx, e)
+}
+
+// recordRequest records a person's deletion unless another request ended
+// the account since this one was checked: that is no longer this one's to
+// audit, and the record, or its absence, stays as the other left it.
+func (s *Service) recordRequest(ctx context.Context, e Erasure) error {
+	return s.deps.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		if err := tx.AddErasure(ctx, e, e.RequestedAt); err != nil {
+			return err
+		}
+		ended, err := s.deps.Accounts.Erased(ctx, e.UserID)
+		if err == nil && ended {
+			err = identity.ErrNotFound
+		}
+		return err
+	})
 }
 
 // eraseIdentity ends the account and reports whether the erasure goes on.
