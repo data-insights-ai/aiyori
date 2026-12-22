@@ -30,7 +30,7 @@ func (q *Queries) AddDefaultChoice(ctx context.Context, arg AddDefaultChoicePara
 }
 
 const choiceForUpdate = `-- name: ChoiceForUpdate :one
-SELECT user_id, push, digest_hour, digest_address_hash, digest_token_hash, digest_token_address, digest_token_sent_at, digest_sent_on, updated_at, missed_minutes, missed_sent_at, push_delay_seconds FROM delivery.choices WHERE user_id = $1 FOR UPDATE
+SELECT user_id, push, digest_hour, digest_address_hash, digest_token_hash, digest_token_address, digest_token_sent_at, digest_sent_on, updated_at, missed_minutes, missed_sent_at, push_delay_seconds, mail_refused_at, mail_refused_address FROM delivery.choices WHERE user_id = $1 FOR UPDATE
 `
 
 func (q *Queries) ChoiceForUpdate(ctx context.Context, userID uuid.UUID) (DeliveryChoice, error) {
@@ -49,12 +49,14 @@ func (q *Queries) ChoiceForUpdate(ctx context.Context, userID uuid.UUID) (Delive
 		&i.MissedMinutes,
 		&i.MissedSentAt,
 		&i.PushDelaySeconds,
+		&i.MailRefusedAt,
+		&i.MailRefusedAddress,
 	)
 	return i, err
 }
 
 const choiceOf = `-- name: ChoiceOf :one
-SELECT user_id, push, digest_hour, digest_address_hash, digest_token_hash, digest_token_address, digest_token_sent_at, digest_sent_on, updated_at, missed_minutes, missed_sent_at, push_delay_seconds FROM delivery.choices WHERE user_id = $1
+SELECT user_id, push, digest_hour, digest_address_hash, digest_token_hash, digest_token_address, digest_token_sent_at, digest_sent_on, updated_at, missed_minutes, missed_sent_at, push_delay_seconds, mail_refused_at, mail_refused_address FROM delivery.choices WHERE user_id = $1
 `
 
 func (q *Queries) ChoiceOf(ctx context.Context, userID uuid.UUID) (DeliveryChoice, error) {
@@ -73,12 +75,14 @@ func (q *Queries) ChoiceOf(ctx context.Context, userID uuid.UUID) (DeliveryChoic
 		&i.MissedMinutes,
 		&i.MissedSentAt,
 		&i.PushDelaySeconds,
+		&i.MailRefusedAt,
+		&i.MailRefusedAddress,
 	)
 	return i, err
 }
 
 const choicesOf = `-- name: ChoicesOf :many
-SELECT user_id, push, digest_hour, digest_address_hash, digest_token_hash, digest_token_address, digest_token_sent_at, digest_sent_on, updated_at, missed_minutes, missed_sent_at, push_delay_seconds FROM delivery.choices WHERE user_id = ANY($1::uuid[])
+SELECT user_id, push, digest_hour, digest_address_hash, digest_token_hash, digest_token_address, digest_token_sent_at, digest_sent_on, updated_at, missed_minutes, missed_sent_at, push_delay_seconds, mail_refused_at, mail_refused_address FROM delivery.choices WHERE user_id = ANY($1::uuid[])
 `
 
 func (q *Queries) ChoicesOf(ctx context.Context, userIds []uuid.UUID) ([]DeliveryChoice, error) {
@@ -103,6 +107,8 @@ func (q *Queries) ChoicesOf(ctx context.Context, userIds []uuid.UUID) ([]Deliver
 			&i.MissedMinutes,
 			&i.MissedSentAt,
 			&i.PushDelaySeconds,
+			&i.MailRefusedAt,
+			&i.MailRefusedAddress,
 		); err != nil {
 			return nil, err
 		}
@@ -229,7 +235,7 @@ func (q *Queries) DeletePushedOf(ctx context.Context, userID uuid.UUID) error {
 }
 
 const digestsOn = `-- name: DigestsOn :many
-SELECT user_id, push, digest_hour, digest_address_hash, digest_token_hash, digest_token_address, digest_token_sent_at, digest_sent_on, updated_at, missed_minutes, missed_sent_at, push_delay_seconds FROM delivery.choices
+SELECT user_id, push, digest_hour, digest_address_hash, digest_token_hash, digest_token_address, digest_token_sent_at, digest_sent_on, updated_at, missed_minutes, missed_sent_at, push_delay_seconds, mail_refused_at, mail_refused_address FROM delivery.choices
 WHERE (digest_hour IS NOT NULL OR missed_minutes IS NOT NULL) AND digest_address_hash IS NOT NULL
 `
 
@@ -256,6 +262,8 @@ func (q *Queries) DigestsOn(ctx context.Context) ([]DeliveryChoice, error) {
 			&i.MissedMinutes,
 			&i.MissedSentAt,
 			&i.PushDelaySeconds,
+			&i.MailRefusedAt,
+			&i.MailRefusedAddress,
 		); err != nil {
 			return nil, err
 		}
@@ -393,7 +401,8 @@ func (q *Queries) RestartMissed(ctx context.Context, arg RestartMissedParams) er
 const saveChoice = `-- name: SaveChoice :exec
 UPDATE delivery.choices SET
     push = $2, digest_hour = $3, digest_address_hash = $4, digest_token_hash = $5, digest_token_address = $6,
-    digest_token_sent_at = $7, digest_sent_on = $8, updated_at = $9, missed_minutes = $10, push_delay_seconds = $11
+    digest_token_sent_at = $7, digest_sent_on = $8, updated_at = $9, missed_minutes = $10, push_delay_seconds = $11,
+    mail_refused_at = $12, mail_refused_address = $13
 WHERE user_id = $1
 `
 
@@ -409,6 +418,8 @@ type SaveChoiceParams struct {
 	UpdatedAt          time.Time
 	MissedMinutes      pgtype.Int2
 	PushDelaySeconds   int16
+	MailRefusedAt      *time.Time
+	MailRefusedAddress []byte
 }
 
 func (q *Queries) SaveChoice(ctx context.Context, arg SaveChoiceParams) error {
@@ -424,6 +435,8 @@ func (q *Queries) SaveChoice(ctx context.Context, arg SaveChoiceParams) error {
 		arg.UpdatedAt,
 		arg.MissedMinutes,
 		arg.PushDelaySeconds,
+		arg.MailRefusedAt,
+		arg.MailRefusedAddress,
 	)
 	return err
 }

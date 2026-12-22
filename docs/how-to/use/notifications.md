@@ -177,7 +177,9 @@ and shown when the pause ends.
    No digest comes before that.
 
 The digest holds no message text and skips days with nothing unread. If
-it says **This server sends no mail**, ask an admin.
+it says **This server sends no mail**, ask an admin. If it says that the
+mail server refused your address, check the address in your profile:
+Aiyori tries a refused one at most once a day.
 
 ## Get an email about unread mentions
 

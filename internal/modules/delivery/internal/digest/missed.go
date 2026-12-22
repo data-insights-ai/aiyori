@@ -4,7 +4,6 @@ package digest
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"slices"
@@ -48,11 +47,8 @@ func (s *Service) missed(ctx context.Context, d delivery.Choice, st notify.Setti
 	if !due || st.Status(now).Active {
 		return false, nil
 	}
-	c, err := s.Directory.Contact(ctx, d.UserID)
-	if errors.Is(err, delivery.ErrNotFound) || err == nil && subtle.ConstantTimeCompare(delivery.AddressHash(c.Email), d.AddressHash) != 1 {
-		return false, nil
-	}
-	if err != nil {
+	c, ok, err := s.confirmed(ctx, d, st)
+	if err != nil || !ok {
 		return false, err
 	}
 	as := identity.WithPrincipal(ctx, identity.Principal{UserID: d.UserID, Role: c.Role})
@@ -68,13 +64,10 @@ func (s *Service) missed(ctx context.Context, d delivery.Choice, st notify.Setti
 		return false, err
 	}
 	err = s.sendMissed(ctx, d, st, c, news)
-	switch {
-	case errors.Is(err, delivery.ErrConflict): // the server may not mail them
-		return false, nil
-	case err != nil:
-		return false, errors.Join(err, s.Store.ReleaseMissed(ctx, d.UserID, until, d.MissedUntil))
+	if sent := err == nil; sent || errors.Is(err, delivery.ErrRefused) {
+		return sent, s.mailed(ctx, &d, c, err)
 	}
-	return true, nil
+	return false, errors.Join(err, s.Store.ReleaseMissed(ctx, d.UserID, until, d.MissedUntil))
 }
 
 // away is who of those with a missed mail on does not use Aiyori right

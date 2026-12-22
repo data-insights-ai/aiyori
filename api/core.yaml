@@ -5804,6 +5804,13 @@ components:
         confirmed:
           type: boolean
           description: The account's current address is confirmed; a digest goes only then.
+        refusedAt:
+          type: string
+          format: date-time
+          description: >-
+            When the mail server last refused the account's current address:
+            no digest, missed mail or confirmation link goes to it again that
+            day. Absent once a mail went through or the address changed.
         missed:
           $ref: "#/components/schemas/MissedMail"
     PushDelay:

@@ -9,6 +9,7 @@
 package delivery
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"errors"
@@ -103,7 +104,7 @@ func (unlimited) Allow(context.Context, string) (bool, time.Duration, error) { r
 
 // Mailer sends a mail through the operator's SMTP server.
 type Mailer interface {
-	// Send fails with ErrConflict for an address the server may not mail.
+	// Send fails with ErrRefused for an address no other attempt reaches.
 	Send(ctx context.Context, m Mail) error
 }
 
@@ -213,6 +214,19 @@ type Choice struct {
 	// pushed to all the person's browsers, even while they use Aiyori
 	// elsewhere: one of notify.PushDelayOf's.
 	PushDelay time.Duration
+	// RefusedAt is when the mail server last refused an address of theirs,
+	// RefusedAddress its SHA-256 (AddressHash); zero while mail goes.
+	RefusedAt      time.Time
+	RefusedAddress []byte
+}
+
+// Refused is when the mail server refused address; zero when it did not,
+// or refused another they had before.
+func (c Choice) Refused(address string) time.Time {
+	if address == "" || !bytes.Equal(c.RefusedAddress, AddressHash(address)) {
+		return time.Time{}
+	}
+	return c.RefusedAt
 }
 
 // DefaultChoice is a person's until they change it: no push, no digest.

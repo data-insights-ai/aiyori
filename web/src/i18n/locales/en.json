@@ -2604,6 +2604,8 @@
       "hour": "Send at",
       "confirmed": "Your address is confirmed; the digest goes to it.",
       "pending": "We sent a link to your address. Open it to confirm the address; no digest goes before that.",
+      "refused": "The mail server refused your address on {{date}}, so no email comes. Check your address in your profile, or ask an admin. Aiyori tries this address again tomorrow at the earliest.",
+      "refusedLink": "The mail server refused your address on {{date}}, so the link to confirm it did not arrive. Check your address in your profile, or ask an admin. For a new link to the same address, change a setting here tomorrow.",
       "missed": "Email me about unread mentions and direct messages",
       "missedHint": "When one stays unread that long, outside do not disturb, without message text, to your confirmed address.",
       "interval": {

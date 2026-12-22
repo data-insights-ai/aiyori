@@ -8429,6 +8429,9 @@ type DigestStatus struct {
 
 	// Missed How soon a mail lists the mentions and direct messages the person left unread (Mattermost's email notifications, Slack's emails while away): once one stayed unread that long, at most that often, outside do not disturb, to the confirmed address of the digest, and only while the person is away: what came before they last used Aiyori in a tab in front is left out, as are mentions that mute or do not disturb silenced, which web push leaves out too. Off when absent.
 	Missed *MissedMail `json:"missed,omitempty"`
+
+	// RefusedAt When the mail server last refused the account's current address: no digest, missed mail or confirmation link goes to it again that day. Absent once a mail went through or the address changed.
+	RefusedAt *time.Time `json:"refusedAt,omitempty"`
 }
 
 // DirectChannelRequest defines model for DirectChannelRequest.
@@ -9181,6 +9184,9 @@ type ExportedDeliveryChoice struct {
 
 	// DigestHour The hour the digest goes at; absent when off.
 	DigestHour *int `json:"digestHour,omitempty"`
+
+	// MailRefusedAt When the mail server last refused the account's address; absent while mail goes.
+	MailRefusedAt *time.Time `json:"mailRefusedAt,omitempty"`
 
 	// Missed How soon a mail lists the mentions and direct messages the person left unread (Mattermost's email notifications, Slack's emails while away): once one stayed unread that long, at most that often, outside do not disturb, to the confirmed address of the digest, and only while the person is away: what came before they last used Aiyori in a tab in front is left out, as are mentions that mute or do not disturb silenced, which web push leaves out too. Off when absent.
 	Missed *MissedMail `json:"missed,omitempty"`

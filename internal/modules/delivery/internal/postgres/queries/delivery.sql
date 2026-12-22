@@ -15,7 +15,8 @@ SELECT * FROM delivery.choices WHERE user_id = $1 FOR UPDATE;
 -- name: SaveChoice :exec
 UPDATE delivery.choices SET
     push = $2, digest_hour = $3, digest_address_hash = $4, digest_token_hash = $5, digest_token_address = $6,
-    digest_token_sent_at = $7, digest_sent_on = $8, updated_at = $9, missed_minutes = $10, push_delay_seconds = $11
+    digest_token_sent_at = $7, digest_sent_on = $8, updated_at = $9, missed_minutes = $10, push_delay_seconds = $11,
+    mail_refused_at = $12, mail_refused_address = $13
 WHERE user_id = $1;
 
 -- name: DigestsOn :many

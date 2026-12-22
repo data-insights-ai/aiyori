@@ -42,6 +42,8 @@ digest of their inbox and the mail about their account. A feature module
   commit repeats it.
 - The digest is counts and links, never message text; one replica sends
   each (`ClaimDigest`, `ClaimMissed`).
+- An address the mail server refuses for good is tried once a day of the
+  person's zone; their settings (`digest.refusedAt`) and the log say why.
 - A dropped push is logged with its reason, never its text.
 - No request waits for the SMTP server: an invitation's link goes when
   the module hears `invite_mail.queued` and, after a failed attempt,

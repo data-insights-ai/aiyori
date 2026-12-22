@@ -71,6 +71,16 @@ func choices(t *testing.T, s delivery.Store) {
 	if all, err := s.ChoicesOf(ctx, []uuid.UUID{ada, bob, uuid.NewV7()}); err != nil || len(all) != 1 || !all[ada].Push {
 		t.Errorf("the stored ones of three: %+v, %v", all, err)
 	}
+	want.RefusedAt, want.RefusedAddress = now, []byte("refused")
+	save(t, s, want)
+	if got, err := s.ChoiceOf(ctx, ada); err != nil || !got.RefusedAt.Equal(now) || string(got.RefusedAddress) != "refused" {
+		t.Errorf("a refused address: %+v, %v", got, err)
+	}
+	want.RefusedAt, want.RefusedAddress = time.Time{}, nil
+	save(t, s, want)
+	if got, err := s.ChoiceOf(ctx, ada); err != nil || !got.RefusedAt.IsZero() || got.RefusedAddress != nil {
+		t.Errorf("a refusal that is over: %+v, %v", got, err)
+	}
 	save(t, s, delivery.Choice{UserID: bob, Push: true, DigestHour: -1, MissedEvery: time.Hour, AddressHash: []byte("bob")})
 	save(t, s, delivery.Choice{UserID: uuid.NewV7(), DigestHour: 7})
 	if on, err := s.DigestsOn(ctx); err != nil || len(on) != 2 {

@@ -1902,7 +1902,9 @@ mails of the last 30 minutes failed, at least 3 of them
 about 10 minutes after the failures start, and clears once half of the
 mails of the last 30 minutes go. A recipient the server refuses (5xx,
 result `refused`) is a wrong address, not a failing server, and counts
-for neither side. While it fires, invitations, recoveries, notices and
+for neither side: a digest tries it again the next day at the earliest,
+the person reads why in their notification settings, and the api logs
+`the mail server refused an address` with their id and the answer. While it fires, invitations, recoveries, notices and
 digests do not arrive; Alertmanager's own mail may go through the same
 server, so look at the alerts after you change the mail settings.
 

@@ -4353,7 +4353,7 @@ export interface paths {
         get?: never;
         /**
          * Turn on the daily email digest at an hour of the caller's time zone, or change the hour.
-         * @description The digest goes to the account's address once it is confirmed; until then this sends a confirmation link, at most every 10 minutes. 409 when the server sends no mail or the account has no address.
+         * @description The digest goes to the account's address once it is confirmed; until then this sends a confirmation link, at most every 10 minutes. 409 when the server sends no mail or the account has no address. An address the mail server refused today (digest.refusedAt) gets no link that day.
          */
         put: operations["setDigest"];
         post?: never;
@@ -7821,6 +7821,11 @@ export interface components {
             hour?: number;
             /** @description The account's current address is confirmed; a digest goes only then. */
             confirmed: boolean;
+            /**
+             * Format: date-time
+             * @description When the mail server last refused the account's current address: no digest, missed mail or confirmation link goes to it again that day. Absent once a mail went through or the address changed.
+             */
+            refusedAt?: string;
             missed?: components["schemas"]["MissedMail"];
         };
         /**
@@ -12132,6 +12137,11 @@ export interface components {
             /** @description The account's address was confirmed for the digest (the address itself is in account). */
             digestConfirmed: boolean;
             missed?: components["schemas"]["MissedMail"];
+            /**
+             * Format: date-time
+             * @description When the mail server last refused the account's address; absent while mail goes.
+             */
+            mailRefusedAt?: string;
         };
         /**
          * @description off: no dictation. browser: the browser's speech recognition. service: the speech-to-text service the server calls.

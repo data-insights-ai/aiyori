@@ -131,14 +131,15 @@ func Caller(ctx context.Context) (uuid.UUID, error) {
 }
 
 // Of implements notify.Delivery: it tells the person whether the address
-// of their account now is the one they confirmed.
+// of their account now is the one they confirmed, and when the mail server
+// refused it.
 func (s *Service) Of(ctx context.Context, userID uuid.UUID) (notify.DeliveryView, error) {
 	c, err := s.Store.ChoiceOf(ctx, userID)
 	if err != nil {
 		return notify.DeliveryView{}, err
 	}
 	v := notify.DeliveryView{Push: c.Push, PushDelay: c.PushDelay, DigestHour: c.DigestHour, MissedEvery: c.MissedEvery}
-	if c.AddressHash == nil {
+	if c.AddressHash == nil && c.RefusedAt.IsZero() {
 		return v, nil
 	}
 	contact, err := s.Directory.Contact(ctx, userID)
@@ -146,6 +147,7 @@ func (s *Service) Of(ctx context.Context, userID uuid.UUID) (notify.DeliveryView
 		return v, err
 	}
 	v.DigestConfirmed = contact.Email != "" && string(AddressHash(contact.Email)) == string(c.AddressHash)
+	v.MailRefusedAt = c.Refused(contact.Email)
 	return v, nil
 }
 

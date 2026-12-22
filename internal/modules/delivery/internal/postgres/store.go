@@ -103,6 +103,9 @@ func toChoice(r gen.DeliveryChoice) delivery.Choice {
 		c.MissedUntil = *r.MissedSentAt
 	}
 	c.PushDelay = time.Duration(r.PushDelaySeconds) * time.Second
+	if r.MailRefusedAt != nil {
+		c.RefusedAt, c.RefusedAddress = *r.MailRefusedAt, r.MailRefusedAddress
+	}
 	return c
 }
 
@@ -158,6 +161,9 @@ func (s *Store) SaveChoice(ctx context.Context, d delivery.Choice, at time.Time)
 	}
 	if !d.TokenSentAt.IsZero() {
 		p.DigestTokenSentAt = &d.TokenSentAt
+	}
+	if !d.RefusedAt.IsZero() {
+		p.MailRefusedAt, p.MailRefusedAddress = &d.RefusedAt, d.RefusedAddress
 	}
 	return s.q(ctx).SaveChoice(ctx, p)
 }
