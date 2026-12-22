@@ -21,11 +21,22 @@ function subscribe(listener: () => void) {
 export function useKeptState<T>(key: string): [T | undefined, (value: T | undefined) => void] {
   const value = useSyncExternalStore(subscribe, () => kept.get(key) as T | undefined);
   const set = (next: T | undefined) => {
-    if (next === undefined) kept.delete(key);
-    else kept.set(key, next);
-    for (const listener of listeners) listener();
+    keepAt(key, next);
   };
   return [value, set];
+}
+
+/** What is kept by `key` now: for what goes on after its component is
+ * gone, such as the end of a save. */
+export function keptAt(key: string): unknown {
+  return kept.get(key);
+}
+
+/** Keeps `next` by `key`; undefined forgets what was kept. */
+export function keepAt(key: string, next: unknown): void {
+  if (next === undefined) kept.delete(key);
+  else kept.set(key, next);
+  for (const listener of listeners) listener();
 }
 
 /** Forgets everything kept: when the account is forgotten (the composer

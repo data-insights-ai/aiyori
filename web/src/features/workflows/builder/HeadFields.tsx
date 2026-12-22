@@ -69,7 +69,7 @@ export function NameFields({
   const taken = nameTaken ? t('workflows.editor.nameTaken') : '';
   const nameProblems = [...editing.problemsAt('/name'), ...(taken ? [taken] : [])];
   const listProblems = editing.problemsAt('/definition/steps');
-  const count = draft.validation.data?.problems.length ?? 0;
+  const count = draft.problemCount;
   const takesOver = draft.base !== undefined && changesDefinition(draft.base, editing.definition);
   return (
     <>

@@ -63,8 +63,12 @@ export function changesDefinition(workflow: Workflow, definition: Definition): b
 /** Creates the workflow, or changes `workflow` from the version read,
  * sending its definition only when it changed: a 409 of type
  * version-stale when someone changed it meanwhile, name-taken for a name
- * another workflow of the channel has. */
-export function useSaveWorkflow(workflow: Workflow | undefined) {
+ * another workflow of the channel has. `onStored` gets what was sent and
+ * what is stored now, also when the page that saved is gone. */
+export function useSaveWorkflow(
+  workflow: Workflow | undefined,
+  onStored: (sent: WorkflowRequest, saved: Workflow) => void,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (request: WorkflowRequest) => {
@@ -86,9 +90,10 @@ export function useSaveWorkflow(workflow: Workflow | undefined) {
       if (error) fail(error, response);
       return data;
     },
-    onSuccess: (saved) => {
+    onSuccess: (saved, sent) => {
       // The builder drops its draft at once and reads the saved version.
       client.setQueryData(workflowKeys.workflow(saved.id), saved);
+      onStored(sent, saved);
       return Promise.all([
         // A workspace workflow is on the lists of every labelled channel.
         client.invalidateQueries({

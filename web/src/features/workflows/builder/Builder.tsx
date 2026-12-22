@@ -115,11 +115,12 @@ export function Builder({
 }
 
 /** "Save version": the draft as a new version, or a new workflow; the
- * draft then starts from it, and a status line says which version. A
+ * draft is then done with but for what was changed meanwhile
+ * (draftState), and a status line says which version was saved. A
  * taken name is the name field's problem, and the draft stays. */
 function useSaveVersion(draft: Draft, onSaved: (saved: Workflow) => void) {
   const { t } = useTranslation();
-  const save = useSaveWorkflow(draft.base);
+  const save = useSaveWorkflow(draft.base, draft.settle);
   const [saved, setSaved] = useState('');
   const nameTaken = save.error instanceof ProblemError && save.error.is('name-taken');
   if (nameTaken) saysError(save.error);
@@ -127,9 +128,6 @@ function useSaveVersion(draft: Draft, onSaved: (saved: Workflow) => void) {
     if (!draft.request) return;
     save.mutate(draft.request, {
       onSuccess: (w) => {
-        // The draft is done with: the page shows the saved version, and
-        // what others save later.
-        draft.forget();
         setSaved(t('workflows.builder.saved', { version: w.version }));
         onSaved(w);
       },
