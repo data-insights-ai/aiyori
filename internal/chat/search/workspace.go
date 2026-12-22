@@ -176,7 +176,7 @@ func (s *Service) audienceResults(ctx context.Context, page *SearchPage, hits []
 	}
 	for _, h := range hits {
 		if v, ok := views[h.ID]; ok {
-			page.Items = append(page.Items, SearchResult{MessageView: v, Rank: h.Rank, Snippet: snippet(v.Markdown, words)})
+			page.Items = append(page.Items, SearchResult{MessageView: v, Rank: h.Rank, Snippet: snippet(shown(v), words)})
 		}
 	}
 	return nil
