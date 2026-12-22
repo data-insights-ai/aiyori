@@ -29,9 +29,9 @@ Annex A 5.16, 5.17, 5.18, 8.2, 8.5. Code: `internal/identity`.
   one a member registered with an invitation link they were handed for a
   colleague's address. The directory shows every address nobody
   confirmed (`emailConfirmed`).
-  SCIM never moves an admin's or compliance account's link to a new
-  subject (an admin adopts it again); moving any other account's
-  link ends its sessions and keys.
+  SCIM never links an admin's or compliance account to a subject, not
+  by an admin's adoption either; moving any other account's link ends
+  its sessions and keys.
 - **Sessions** are server-side and hashed, last 30 days or 7 idle days,
   and are revocable. A new sign-in in a browser ends the session it
   held; a provider's back-channel logout ends the sessions it started.

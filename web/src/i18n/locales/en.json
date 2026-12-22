@@ -3755,13 +3755,13 @@
     "removeConfirm": "Remove",
     "cancel": "Cancel",
     "adopt": "Hand over an existing account",
-    "adoptBody": "An account that exists before the provider creates it is refused until you hand it over under the provider's id for the person.",
+    "adoptBody": "An account that exists before the provider creates it is refused until you hand it over under the provider's id for the person. Make an admin or a compliance account a member first.",
     "adoptPerson": "Account",
     "externalId": "The provider's id for the person (externalId)",
     "externalIdHint": "Okta: the user id. Entra ID: the object id.",
     "adoptSubmit": "Hand over",
     "adopted": "The account is now managed by the provider.",
-    "adoptConflict": "A provider manages this account already, or the id belongs to another account.",
+    "adoptConflict": "It is an admin or a compliance account, a provider manages it already, or the id belongs to another account.",
     "removeTitle": "Remove the provisioning of {{name}}?"
   },
   "holds": {

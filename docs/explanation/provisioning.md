@@ -23,13 +23,17 @@ and removes access (ADR 0009).
   without an invitation; `identity.managed_accounts` marks them, and
   their name and address change only through the provider (409).
 - An existing account with the address is 409 until an admin adopts it
-  (`adoptScimAccount`, fresh session).
+  (`adoptScimAccount`, fresh session). An admin's or a compliance
+  account is never adopted (409), as no admin recovers one: whoever
+  holds the subject at the provider would sign in as it. An admin makes
+  it a member first and gives the role back afterwards; both are
+  audited.
 - **A new `externalId` moves the link**, so whoever signs in as the new
   subject is the account. For an admin or a compliance account it is
-  409: an admin adopts the account again under the new id. Any other
-  account's sessions and keys end, audited as `scim.user_relinked` with
-  both subjects; so do an admin's, when it is adopted again under a new
-  id.
+  409. Any other account's sessions and keys end, audited as
+  `scim.user_relinked` with both subjects, also when an admin adopts it
+  again under a new id.
+- **Each new link is mailed** to the person, as every new way in is.
 - `active: false` and DELETE disable the account and end its sessions;
   DELETE also hides it until a later create. `active: true` enables only
   an account the provider disabled and no admin enabled or disabled by

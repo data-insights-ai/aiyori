@@ -6873,7 +6873,7 @@ export interface paths {
         put?: never;
         /**
          * Hand an existing account to a provider's provisioning.
-         * @description No account is linked by its address alone: the provider's create of an address that has an account is 409 until an admin adopts it. Adopting links the account to the provider's subject. Adopting an account the same provider manages moves its link to the new subject, the only way an admin's or a compliance account's link moves. It is 409 for an account another provider manages or an emergency account under SSO only. Needs an admin's browser session signed in within the last 10 minutes (403 otherwise; sign in again). Audited.
+         * @description No account is linked by its address alone: the provider's create of an address that has an account is 409 until an admin adopts it. Adopting links the account to the provider's subject. Adopting an account the same provider manages moves its link to the new subject. The person gets a mail about a new link. It is 409 for an admin's or a compliance account (make it a member first), an account another provider manages or an emergency account under SSO only. Needs an admin's browser session signed in within the last 10 minutes (403 otherwise; sign in again). Audited.
          */
         post: operations["adoptScimAccount"];
         delete?: never;

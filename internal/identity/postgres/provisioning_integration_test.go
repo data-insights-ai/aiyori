@@ -71,13 +71,16 @@ func newProvisioningFixture(t *testing.T) (*provisioningFixture, signon.SignOnPr
 func TestADeactivationRacingTheOtherAdminsDisablingKeepsAnAdmin(t *testing.T) {
 	f, _ := newProvisioningFixture(t)
 	ctx := context.Background()
-	invite, err := invitations.New(f.service, f.store).Bootstrap(ctx, "bob@example.org", identity.RoleAdmin)
+	invite, err := invitations.New(f.service, f.store).Bootstrap(ctx, "bob@example.org", identity.RoleMember)
 	if err != nil {
 		t.Fatal(err)
 	}
 	bob, _ := register(t, accounts.New(f.service, f.store), invite.Link, "Bob")
 	connections, _ := f.scim.Connections(f.asAda)
 	if _, err := f.scim.Adopt(f.asAda, connections[0].ProviderID, bob.User.ID, "00u-bob"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := accounts.New(f.service, f.store).SetRole(f.asAda, bob.User.ID, identity.RoleAdmin); err != nil {
 		t.Fatal(err)
 	}
 	ada, err := identity.PrincipalFrom(f.asAda)

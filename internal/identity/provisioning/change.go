@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
 	"github.com/data-insights-ai/aiyori/internal/identity/people"
+	"github.com/data-insights-ai/aiyori/internal/identity/signon"
 	"github.com/data-insights-ai/aiyori/internal/identity/waysin"
 )
 
@@ -91,8 +92,9 @@ type changes struct {
 	fields      []string
 	deactivated bool
 	ended       accounts.Disabled
-	// replaced is the notice to the address the provider replaced.
-	replaced *identity.Notice
+	// notices are what the person is told: a link to a new subject, an
+	// address the provider replaced.
+	notices []identity.Notice
 	// relinked names the subjects of a moved link.
 	relinked map[string]string
 }
@@ -121,7 +123,7 @@ func (s *Service) change(ctx context.Context, c identity.ProvisioningAccount, id
 		if err != nil {
 			return err
 		}
-		return s.apply(ctx, tx, p, a, provider.Issuer, &done)
+		return s.apply(ctx, tx, p, a, provider, &done)
 	})
 	if err != nil {
 		return Provisioned{}, err
@@ -132,12 +134,14 @@ func (s *Service) change(ctx context.Context, c identity.ProvisioningAccount, id
 
 // apply writes what differs between the account p and a, and notes it in
 // done.
-func (s *Service) apply(ctx context.Context, tx Store, p Provisioned, a Account, issuer string, done *changes) error {
+func (s *Service) apply(ctx context.Context, tx Store, p Provisioned, a Account, provider signon.SignOnProvider, done *changes) error {
 	m := p.Managed
 	if a.ExternalID != m.ExternalID {
-		if err := relink(ctx, tx, p.User, issuer, m, a.ExternalID, s.kernel); err != nil {
+		linked, err := s.relink(ctx, tx, p.User, provider, m, a.ExternalID)
+		if err != nil {
 			return err
 		}
+		done.notices = append(done.notices, *linked)
 		done.relinked = map[string]string{"previous": m.ExternalID, "externalId": a.ExternalID}
 		m.ExternalID, done.fields = a.ExternalID, append(done.fields, "externalId")
 	}
@@ -171,31 +175,43 @@ func (s *Service) recordChange(ctx context.Context, id uuid.UUID, revive bool, d
 		s.record(ctx, audit.ScimUserDeactivated, id, nil)
 	}
 	accounts.Ended(ctx, s.kernel, principal(ctx), done.ended)
-	if done.replaced != nil {
-		s.kernel.Unsent(ctx, principal(ctx), *done.replaced)
+	for _, n := range done.notices {
+		s.kernel.Unsent(ctx, principal(ctx), n)
 	}
 }
 
-// relink moves the account's link of the provider to its new id for
-// them. Whoever signs in as that subject is the account from then on, so
-// an admin's or a compliance account's link never moves by the
-// provider's token: a leaked token would otherwise take it over with a
-// subject of its choosing (docs/explanation/provisioning.md); an admin re-adopts it. Any other
-// account's sessions and keys end, as they came from the old subject.
-func relink(ctx context.Context, tx Store, u identity.User, issuer string, m identity.Managed, external string, k identity.Kernel) error {
+// relink moves the account's link of the provider to its new id for them
+// and returns the notice of it. Whoever signs in as that subject is the
+// account from then on, so an admin's or a compliance account's link never
+// moves (refusePrivileged). Any other account's sessions and keys end, as
+// they came from the old subject.
+func (s *Service) relink(
+	ctx context.Context, tx Store, u identity.User, p signon.SignOnProvider, m identity.Managed, external string,
+) (*identity.Notice, error) {
+	if err := refusePrivileged(u, "externalId"); err != nil {
+		return nil, err
+	}
+	if err := leaveSubject(ctx, tx, u, m, s.kernel.Now()); err != nil {
+		return nil, err
+	}
+	return s.link(ctx, tx, u.ID, p, external)
+}
+
+// refusePrivileged refuses to give an admin's or a compliance account a way
+// in through provisioning: one admin, or a leaked token, would otherwise
+// take the account over with a subject of its choosing
+// (docs/explanation/provisioning.md). An admin makes it a member first,
+// which takes from the account what its role held.
+func refusePrivileged(u identity.User, field string) error {
 	if u.Role == identity.RoleAdmin || u.Role == identity.RoleCompliance {
-		return fmt.Errorf("%w: externalId: the account is an admin's or a compliance account; an admin re-adopts it", identity.ErrConflict)
+		return fmt.Errorf("%w: %s: the account is an admin's or a compliance account; an admin makes it a member first", identity.ErrConflict, field)
 	}
-	if err := leaveSubject(ctx, tx, u, m, k.Now()); err != nil {
-		return err
-	}
-	link := identity.SignOnLink{ID: uuid.New(), UserID: u.ID, ProviderID: m.ProviderID, Issuer: issuer, Subject: external, CreatedAt: k.Now()}
-	return taken(tx.InsertSignOnLink(ctx, link))
+	return nil
 }
 
 // leaveSubject removes the account's link to its provider's id for them,
 // if it has it, and ends the sessions and keys it may have given: the
-// caller links a new subject (relink, an admin's adoption). The caller
+// caller links a new subject (relink, an adoption). The caller
 // tells the api after the commit (Kernel.SessionsEnded).
 func leaveSubject(ctx context.Context, tx Store, u identity.User, m identity.Managed, now time.Time) error {
 	id := u.ID
@@ -234,7 +250,7 @@ func (s *Service) rename(ctx context.Context, tx Store, u identity.User, a Accou
 		if err := s.kernel.Notify(ctx, tx, notice); err != nil {
 			return err
 		}
-		done.replaced = &notice
+		done.notices = append(done.notices, notice)
 		for _, email := range []string{u.Email, a.Email} {
 			if err := tx.RevokePendingInvites(ctx, email, s.kernel.Now()); err != nil {
 				return fmt.Errorf("revoke invitations: %w", err)

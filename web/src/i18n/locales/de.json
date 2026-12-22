@@ -3755,13 +3755,13 @@
     "removeConfirm": "Entfernen",
     "cancel": "Abbrechen",
     "adopt": "Bestehendes Konto übergeben",
-    "adoptBody": "Ein Konto, das schon besteht, bevor der Anbieter es anlegt, wird abgelehnt, bis Sie es unter der ID des Anbieters für die Person übergeben.",
+    "adoptBody": "Ein Konto, das schon besteht, bevor der Anbieter es anlegt, wird abgelehnt, bis Sie es unter der ID des Anbieters für die Person übergeben. Ein Admin- oder Compliance-Konto machen Sie zuerst zum Mitglied.",
     "adoptPerson": "Konto",
     "externalId": "ID des Anbieters für die Person (externalId)",
     "externalIdHint": "Okta: die Benutzer-ID. Entra ID: die Objekt-ID.",
     "adoptSubmit": "Übergeben",
     "adopted": "Das Konto wird jetzt vom Anbieter verwaltet.",
-    "adoptConflict": "Ein Anbieter verwaltet dieses Konto bereits, oder die ID gehört zu einem anderen Konto.",
+    "adoptConflict": "Es ist ein Admin- oder Compliance-Konto, ein Anbieter verwaltet es bereits, oder die ID gehört zu einem anderen Konto.",
     "removeTitle": "Bereitstellung von {{name}} entfernen?"
   },
   "holds": {
