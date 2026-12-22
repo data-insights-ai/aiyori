@@ -62,7 +62,9 @@ type Harness struct {
 	Service      *memory.Service
 	// Holds are the legal holds chat keeps, which the service asks.
 	Holds *chattest.HeldNow
-	Now   time.Time
+	// Records is chat's part that answers what they cover.
+	Records *records.Service
+	Now     time.Time
 }
 
 // NewHarness builds the harness.
@@ -75,9 +77,10 @@ func NewHarness(t *testing.T) *Harness {
 	h.ChatParts = chattest.WithParts(h.Chats, chatStore)
 	h.Holds = &chattest.HeldNow{}
 	h.Chats.SetHolds(h.Holds)
+	h.Records = records.New(h.Chats, chatStore)
 	h.Reminders = reminders.NewService(reminderstest.NewStore(clock), h.ChatParts, h.Accounts.Accounts, reminders.WithClock(clock))
 	h.Service = memory.NewService(h.Store, h.ChatParts, h.Accounts, h.Reminders, memory.WithClock(clock),
-		memory.WithHolds(records.New(h.Chats, chatStore).HeldAmong))
+		memory.WithHolds(h.Records))
 	h.Parts = PartsOf(h.Service)
 	return h
 }

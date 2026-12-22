@@ -10,7 +10,7 @@ This module implements both (`Ports.Holds`); neither core imports it.
 | Path | Holds |
 |---|---|
 | `*.go` | `Service`: `Create`, `Update`, `Release`, `Hold`, `Holds`, `SearchChannels`, `Settings`, `SetSettings`, `Steps`, `Held` (chat's port), `CustodianIn` (compliance's), `ForbidsEncryptedChannels`, `Custodies` and `ErasePerson`; `Caller`, `CheckReason`, `Target`, which the export part shares; the ports `Store`, `Chats`, `Accounts`, `Audit` |
-| `internal/export/` | the export part: `Service` (`Request`, `Exports`, `Export`, `Run`, the job's work, `Download`, `Key`, `Expire`), the zip's writer (`Write`: JSON Lines, files, `rsmf.go`'s RSMF 2.0 rendering), the signed manifest (`Signer`, `Verify`) and `Sources`, its reader of chat, identity and the kept membership history |
+| `internal/export/` | the export part: `Service` (`Request`, `Exports`, `Export`, `Run`, the job's work, `Download`, `Key`, `Expire`), the zip's writer (`Write`: JSON Lines, files, `rsmf.go`'s RSMF 2.0 rendering), the signed manifest (`Signer`, `Verify`) and `Sources`, its reader of chat, identity, the kept membership history and what modules keep of conversations (`module.Held`) |
 | `internal/postgres/` | the schema `holds` (`holds`, `custodians`, `channels`, `settings`, `exports`, `member_changes`), `Store`, `Exports` and `Members`, and the api's and work role's rights |
 | `internal/members/` | the membership history holds keep: `Service` (`Keep`, which the sweep runs, and `History`, which the export reads), copied from the audit log into `holds.member_changes` before its retention prunes it (docs/explanation/legal-holds.md) |
 | `internal/jobs/` | the River queue `holds`, which writes one export at a time in the api |

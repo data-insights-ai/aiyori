@@ -159,6 +159,18 @@ func builtinsOf(built []module.Built) []module.Builtin {
 	return out
 }
 
+// heldOf is Core.Held: what every module keeps of held conversations,
+// whether it is on or not.
+func heldOf(built []module.Built) []module.Held {
+	var out []module.Held
+	for _, b := range built {
+		if b.Held != nil {
+			out = append(out, b.Held)
+		}
+	}
+	return out
+}
+
 // workSkillsOf is Core.Skills in the work role, as skillsOf in the api.
 func workSkillsOf(works []module.BuiltWork) module.Skills {
 	for _, w := range works {

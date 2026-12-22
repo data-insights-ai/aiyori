@@ -31,17 +31,21 @@ func (s *Service) RefuseOthersInDemo(p identity.Principal, e Entry) error {
 // ErasePerson would keep. Others' entries the visitor only confirmed or
 // owns stay; ErasePerson, which runs after, drops its id and reminder. Each
 // channel is told (channel-entries.changed), and an action item's
-// reminder goes. It runs before chat removes the messages and the
-// account's deletion drops the ids; it checks no caller.
+// reminder goes. What a legal hold covers of them is kept for it (Keep).
+// It runs before chat removes the messages and the account's deletion
+// drops the ids; it checks no caller.
 func (s *Service) EraseVisitor(ctx context.Context, visitorID uuid.UUID, messages, channels []uuid.UUID) error {
 	var gone []Entry
 	err := s.InTx(ctx, func(ctx context.Context, tx Store, events *Emitter) error {
+		if err := tx.LockHolds(ctx); err != nil {
+			return err
+		}
 		var err error
 		if gone, err = tx.DeleteVisitorEntries(ctx, visitorID, messages, channels); err != nil {
 			return err
 		}
 		tellChannels(events, gone)
-		return nil
+		return s.Keep(ctx, tx, uuid.UUID{}, true, gone...)
 	})
 	if err != nil {
 		return err

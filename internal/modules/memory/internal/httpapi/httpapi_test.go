@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/internal/httpapi"
@@ -78,7 +79,8 @@ func newClient(t *testing.T, now time.Time, accounts memorytest.Accounts, runtim
 	chatStore := chattest.NewStore()
 	chats := chat.NewService(chatStore, known, membackend.New(), chat.WithClock(clock))
 	remindersService := reminders.NewService(reminderstest.NewStore(clock), chats, accounts.Accounts, reminders.WithClock(clock))
-	service := memory.NewService(memorytest.NewStore(), chattest.WithParts(chats, chatStore), accounts, remindersService, memory.WithClock(clock))
+	service := memory.NewService(memorytest.NewStore(), chattest.WithParts(chats, chatStore), accounts, remindersService,
+		memory.WithClock(clock), memory.WithHolds(records.New(chats, chatStore)))
 	parts := memorytest.PartsOf(service)
 	problem := func(w http.ResponseWriter, _ *http.Request, err error) { apitest.Error(w, err, statusOf(err)) }
 	h := httpapi.NewHandlers(parts.Record, parts.Notes, teller(runtimes))

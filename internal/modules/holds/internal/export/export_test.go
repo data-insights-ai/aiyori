@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/holds/internal/export"
 )
 
@@ -34,6 +35,7 @@ type source struct {
 	files    map[uuid.UUID]string
 	people   []export.Person
 	history  []export.MemberChange
+	kept     []export.KeptFile
 }
 
 func (s source) Conversations(context.Context, chat.Hold) ([]uuid.UUID, error) {
@@ -56,6 +58,10 @@ func (s source) Messages(context.Context, chat.Hold, uuid.UUID) iter.Seq2[record
 
 func (s source) OpenFile(_ context.Context, a chat.Attachment) (io.ReadCloser, error) {
 	return io.NopCloser(strings.NewReader(s.files[a.ID])), nil
+}
+
+func (s source) Kept(context.Context, chat.Hold, uuid.UUID) ([]export.KeptFile, error) {
+	return s.kept, nil
 }
 
 func (s source) People(_ context.Context, ids []uuid.UUID) ([]export.Person, error) {
@@ -149,6 +155,31 @@ func TestAnExportVerifiesAgainstItsSignedManifest(t *testing.T) {
 	}
 	if other := export.NewSigner("another secret"); verify(body, other) == nil {
 		t.Error("another key verifies the export")
+	}
+}
+
+// What the modules keep of a conversation outside its messages is one file
+// beside them, and the people it names are among the export's; a hold of
+// a conversation no message is held in, or that is gone, has it too.
+func TestAnExportHoldsWhatTheModulesKeep(t *testing.T) {
+	s, req := newSource()
+	carol := export.Person{ID: uuid.NewV7(), Name: "Carol"}
+	s.people = append(s.people, carol)
+	s.kept = []export.KeptFile{{Name: "record.jsonl", Items: []module.HeldItem{
+		{Value: map[string]string{"text": "Ship on Friday"}, People: []uuid.UUID{carol.ID, {}}}, {Value: map[string]string{"text": "Ship on Monday"}},
+	}}}
+	signer := export.NewSigner("integration secret")
+	body := write(t, s, req, signer)
+	if err := verify(body, signer); err != nil {
+		t.Fatal(err)
+	}
+	zr := mustZip(t, body)
+	lines := readLines(t, zr, "conversations/"+s.channel.ID.String()+"/record.jsonl")
+	if len(lines) != 2 || string(lines[0]) != `{"text":"Ship on Friday"}` {
+		t.Errorf("record %s", lines)
+	}
+	if people := readFile(t, zr, "people.jsonl"); !strings.Contains(people, "Carol") {
+		t.Errorf("people %s", people)
 	}
 }
 

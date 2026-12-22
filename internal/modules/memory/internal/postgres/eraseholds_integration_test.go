@@ -14,6 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/internal/postgres"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory/memorytest"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
@@ -30,18 +31,18 @@ func TestAHoldPlacedWhileAnErasureWaitsKeepsTheNames(t *testing.T) {
 	if err := s.InsertEntry(ctx, e); err != nil {
 		t.Fatal(err)
 	}
-	var heldMessages atomic.Pointer[[]uuid.UUID]
-	heldMessages.Store(&[]uuid.UUID{})
+	var covered atomic.Pointer[[]uuid.UUID]
+	covered.Store(&[]uuid.UUID{})
 	held := func(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 		var keep []uuid.UUID
 		for _, id := range ids {
-			if slices.Contains(*heldMessages.Load(), id) {
+			if slices.Contains(*covered.Load(), id) {
 				keep = append(keep, id)
 			}
 		}
 		return keep, nil
 	}
-	service := memory.NewService(s, nil, nil, nil, memory.WithHolds(held))
+	service := memory.NewService(s, nil, nil, nil, memory.WithHolds(memorytest.HeldMessages(held)))
 
 	// The holds module takes the lock exclusively while it places a hold.
 	placing, err := pool.Pool().Begin(ctx)
@@ -62,7 +63,7 @@ func TestAHoldPlacedWhileAnErasureWaitsKeepsTheNames(t *testing.T) {
 		done <- result{kept, err}
 	}()
 	testdb.AwaitLockWait(t, pool, 1)
-	heldMessages.Store(&[]uuid.UUID{e.MessageID})
+	covered.Store(&[]uuid.UUID{e.MessageID})
 	if err := placing.Commit(ctx); err != nil {
 		t.Fatal(err)
 	}

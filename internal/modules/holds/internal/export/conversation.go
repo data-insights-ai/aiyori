@@ -3,7 +3,6 @@
 package export
 
 import (
-	"encoding/json/v2"
 	"fmt"
 	"io"
 	"maps"
@@ -167,7 +166,8 @@ type part struct {
 	messages []records.HeldMessage
 }
 
-// conversation writes one conversation: its record, then its messages
+// conversation writes one conversation: its channel.json, what modules keep
+// of it, then its messages
 // and files in parts, each with its RSMF file.
 func (x *writer) conversation(id uuid.UUID) error {
 	c, members, err := x.src.Conversation(x.ctx, id)
@@ -180,6 +180,9 @@ func (x *writer) conversation(id uuid.UUID) error {
 	}
 	x.sum.Conversations++
 	if err := x.jsonEntry(fmt.Sprintf("conversations/%s/channel.json", id), conversationOf(c, members, history)); err != nil {
+		return err
+	}
+	if err := x.kept(id); err != nil {
 		return err
 	}
 	p := part{conv: c, members: members, history: history}
@@ -254,10 +257,7 @@ func (p part) people() []uuid.UUID {
 // writeMessages writes the part's messages as JSON Lines.
 func (p part) writeMessages(w io.Writer) error {
 	for _, m := range p.messages {
-		if err := json.MarshalWrite(w, messageOf(m)); err != nil {
-			return err
-		}
-		if _, err := io.WriteString(w, "\n"); err != nil {
+		if err := writeLine(w, messageOf(m)); err != nil {
 			return err
 		}
 	}

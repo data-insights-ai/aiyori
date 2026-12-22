@@ -63,7 +63,12 @@ func build(core module.Core, store memory.Store) (module.Provides, error) {
 		return module.Provides{}, err
 	}
 	handlers := httpapi.NewHandlers(p.record, p.notes, core.Runtimes())
+	var held module.Held
+	if core.ChatParts.Records != nil {
+		held = record.NewHeld(p.Service, core.ChatParts.Records)
+	}
 	return module.Provides{
+		Held:      held,
 		API:       api.MemoryPart{MemoryOperations: handlers},
 		Proposals: handlers.Proposals(),
 		Status:    httpapi.Status,
@@ -91,7 +96,7 @@ func service(core module.Core, store memory.Store) (parts, error) {
 	}
 	var opts []memory.Option
 	if core.ChatParts.Records != nil {
-		opts = append(opts, memory.WithHolds(core.ChatParts.Records.HeldAmong))
+		opts = append(opts, memory.WithHolds(core.ChatParts.Records))
 	}
 	if core.Identity != nil && core.Identity.Demo() {
 		opts = append(opts, memory.WithDemo())

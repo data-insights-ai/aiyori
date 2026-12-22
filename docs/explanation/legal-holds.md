@@ -14,8 +14,8 @@ does not ask, or asks outside its transaction, is no hold.
 - **A hold names** a matter, custodians, channels and an optional time
   range, never a search query. It keeps their messages with versions,
   reactions, acknowledgements, answers to buttons and forms, poll
-  votes, and files, and the documents and record of their
-  conversations ([Record, documents and polls](../explanation/documents-and-polls.md)).
+  votes, and files, and the record of their
+  conversations: decisions, action items and questions ([Record, documents and polls](../explanation/documents-and-polls.md)).
   A reaction or acknowledgement taken back from a message a hold covers
   leaves the chat as any other and stays for the hold, so the chat shows
   no one that a hold exists; deleting the message moves them and its
@@ -36,12 +36,13 @@ does not ask, or asks outside its transaction, is no hold.
   this way.
 - **Other modules' content.** A module that keeps content of a
   conversation outside its messages answers the slot `module.Held` with
-  what it keeps of a held conversation: `documents` its documents with
-  every version and update, `memory` the record's entries with their
-  history. A hold by custodians or a time range keeps a whole document
-  when it covers one of its updates (one a custodian sent, or one
-  written in the range): an update means nothing without the state it
-  applies to.
+  what it keeps of a held conversation: `memory` the record's entries
+  with their history. An entry is held with its message, when a
+  custodian proposed, asked for or confirmed it, and, once its message
+  is deleted, when the hold names its conversation. Before a held entry
+  changes or leaves the record, `memory` copies what it was to
+  `memory.kept_entries` in the same transaction, so the channel works as
+  without a hold and shows no one that one exists.
 - **The compliance role** acts on holds and nothing else. An admin is
   not compliance by being admin; only an admin grants the role.
 - **Every removal for good** takes the advisory lock `chat.holds`
@@ -53,8 +54,8 @@ does not ask, or asks outside its transaction, is no hold.
   holds schema, which only compliance accounts read; the audit log,
   which admins read, records the step by its id without the reason.
 - **The export** is one zip: JSON Lines per conversation, with
-  `documents.jsonl` (versions as Markdown, updates with their `by` and
-  time) and `record.jsonl` beside the messages, the files, the same
+  `record.jsonl` (each entry with every state it had, who changed or
+  removed it and when) beside the messages, the files, the same
   conversations as RSMF 2.0 (what review platforms import for chat), and
   a manifest of SHA-256 sums signed with Ed25519. It is downloaded once.
   An anonymous poll is exported with its counts and its voters without
@@ -68,7 +69,8 @@ does not ask, or asks outside its transaction, is no hold.
 - Every new removal for good must take the lock shared and ask the holds
   in its transaction; a review checks it.
 - Memory entries and summaries a hold kept stay until their own
-  retention after the release.
+  retention after the release; the former states of entries go with the
+  next retention sweep.
 - Changing `INTEGRATION_KEY` changes the signing key; earlier exports
   verify with the old public key, which counsel keeps with them.
 

@@ -32,6 +32,9 @@ type Source interface {
 	Conversation(ctx context.Context, id uuid.UUID) (chat.Channel, []chat.Member, error)
 	Messages(ctx context.Context, hold chat.Hold, channelID uuid.UUID) iter.Seq2[records.HeldMessage, error]
 	OpenFile(ctx context.Context, a chat.Attachment) (io.ReadCloser, error)
+	// Kept lists the files of what the modules keep of the conversation
+	// outside its messages (its record), those with content only.
+	Kept(ctx context.Context, hold chat.Hold, channelID uuid.UUID) ([]KeptFile, error)
 	People(ctx context.Context, ids []uuid.UUID) ([]Person, error)
 	// MemberHistory lists who was added to or removed from a channel and
 	// when, oldest first, as the audit log keeps it.
@@ -172,6 +175,15 @@ func (x *writer) jsonEntry(name string, v any) error {
 	return x.entry(name, func(w io.Writer) error { return json.MarshalWrite(w, v) })
 }
 
+// writeLine writes v as one line of JSON.
+func writeLine(w io.Writer, v any) error {
+	if err := json.MarshalWrite(w, v); err != nil {
+		return err
+	}
+	_, err := io.WriteString(w, "\n")
+	return err
+}
+
 // sign writes the manifest and its signature, which the manifest does not
 // list.
 func (x *writer) sign(signer Signer) error {
@@ -218,10 +230,7 @@ func (x *writer) known(ids []uuid.UUID) error {
 func (x *writer) peopleEntry() error {
 	return x.entry("people.jsonl", func(w io.Writer) error {
 		for _, id := range sortedIDs(x.people) {
-			if err := json.MarshalWrite(w, x.people[id]); err != nil {
-				return err
-			}
-			if _, err := io.WriteString(w, "\n"); err != nil {
+			if err := writeLine(w, x.people[id]); err != nil {
 				return err
 			}
 		}

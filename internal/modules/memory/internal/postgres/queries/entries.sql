@@ -74,18 +74,21 @@ WHERE owner_id = sqlc.arg(user_id)::uuid OR proposed_by = sqlc.arg(user_id)::uui
    OR requested_by = sqlc.arg(user_id)::uuid OR confirmed_by = sqlc.arg(user_id)::uuid
 ORDER BY id;
 
--- name: NamingMessages :many
--- The messages of the entries that name any of the people, for chat to
--- say which a legal hold keeps before their names go. One branch per
--- name column, so each reads its own index.
-SELECT message_id::uuid AS message_id FROM memory.entries WHERE owner_id = ANY(sqlc.arg(user_ids)::uuid[]) AND message_id IS NOT NULL
-UNION SELECT message_id FROM memory.entries WHERE proposed_by = ANY(sqlc.arg(user_ids)::uuid[]) AND message_id IS NOT NULL
-UNION SELECT message_id FROM memory.entries WHERE requested_by = ANY(sqlc.arg(user_ids)::uuid[]) AND message_id IS NOT NULL
-UNION SELECT message_id FROM memory.entries WHERE confirmed_by = ANY(sqlc.arg(user_ids)::uuid[]) AND message_id IS NOT NULL;
+-- name: NamingEntries :many
+-- The entries that name any of the people, for chat to say which a legal
+-- hold keeps before their names go. One branch per name column, so each
+-- reads its own index.
+SELECT * FROM memory.entries WHERE id IN (
+    SELECT id FROM memory.entries WHERE owner_id = ANY(sqlc.arg(user_ids)::uuid[])
+    UNION SELECT id FROM memory.entries WHERE proposed_by = ANY(sqlc.arg(user_ids)::uuid[])
+    UNION SELECT id FROM memory.entries WHERE requested_by = ANY(sqlc.arg(user_ids)::uuid[])
+    UNION SELECT id FROM memory.entries WHERE confirmed_by = ANY(sqlc.arg(user_ids)::uuid[])
+)
+ORDER BY id FOR UPDATE;
 
--- The Forget queries make the entries name deleted accounts no more,
--- but those of a message a legal hold keeps (keep) or chat was not asked
--- about (checked), as ExpireEntries: they keep the name (docs/explanation/legal-holds.md).
+-- The Forget queries make the entries name deleted accounts no more, but
+-- only those in unheld: the others keep the name for a legal hold
+-- (docs/explanation/legal-holds.md).
 
 -- name: ForgetOwner :exec
 -- A deleted owner's action items keep their text without an owner; their
@@ -93,23 +96,20 @@ UNION SELECT message_id FROM memory.entries WHERE confirmed_by = ANY(sqlc.arg(us
 -- Only a row that changes is written: the hourly sweep meets the held
 -- items again and again.
 UPDATE memory.entries SET reminder_id = NULL,
-    owner_id = CASE WHEN message_id IS NULL OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}')))
-        THEN NULL ELSE owner_id END
-WHERE owner_id = ANY(sqlc.arg(user_ids)::uuid[])
-    AND (reminder_id IS NOT NULL OR message_id IS NULL
-        OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}'))));
+    owner_id = CASE WHEN id = ANY(sqlc.arg(unheld)::uuid[]) THEN NULL ELSE owner_id END
+WHERE owner_id = ANY(sqlc.arg(user_ids)::uuid[]) AND (reminder_id IS NOT NULL OR id = ANY(sqlc.arg(unheld)::uuid[]));
 
 -- name: ForgetProposer :exec
-UPDATE memory.entries SET proposed_by = NULL WHERE proposed_by = ANY(sqlc.arg(user_ids)::uuid[])
-    AND (message_id IS NULL OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}'))));
+UPDATE memory.entries SET proposed_by = NULL
+WHERE proposed_by = ANY(sqlc.arg(user_ids)::uuid[]) AND id = ANY(sqlc.arg(unheld)::uuid[]);
 
 -- name: ForgetRequester :exec
-UPDATE memory.entries SET requested_by = NULL WHERE requested_by = ANY(sqlc.arg(user_ids)::uuid[])
-    AND (message_id IS NULL OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}'))));
+UPDATE memory.entries SET requested_by = NULL
+WHERE requested_by = ANY(sqlc.arg(user_ids)::uuid[]) AND id = ANY(sqlc.arg(unheld)::uuid[]);
 
 -- name: ForgetConfirmer :exec
-UPDATE memory.entries SET confirmed_by = NULL WHERE confirmed_by = ANY(sqlc.arg(user_ids)::uuid[])
-    AND (message_id IS NULL OR (message_id = ANY(sqlc.arg(checked)::uuid[]) AND message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}'))));
+UPDATE memory.entries SET confirmed_by = NULL
+WHERE confirmed_by = ANY(sqlc.arg(user_ids)::uuid[]) AND id = ANY(sqlc.arg(unheld)::uuid[]);
 
 -- name: NamedPeople :many
 -- The accounts the entries still name, by id after a cursor, for a demo
@@ -128,28 +128,19 @@ SELECT count(*) FROM memory.entries WHERE sqlc.arg(user_id)::uuid IN (owner_id, 
 -- Shared, around a removal that keeps what legal holds cover (chat.HoldsLock).
 SELECT pg_advisory_xact_lock_shared(hashtextextended('chat.holds', 0));
 
--- name: ExpiringMessages :many
--- The messages of the entries ExpireEntries would consider, for chat to
--- say which a hold keeps.
-SELECT DISTINCT x.message_id::uuid AS message_id FROM memory.entries x
-WHERE x.message_at < sqlc.arg(before)::timestamptz AND x.message_id IS NOT NULL
-  AND (sqlc.narg(in_channel)::uuid IS NULL OR x.channel_id = sqlc.narg(in_channel)::uuid);
-
--- name: ExpireEntries :many
+-- name: ExpiringEntries :many
 -- An entry follows its channel's retention from when its message was
 -- written, which is never after the entry was proposed.
--- The entries of messages a legal hold keeps stay (keep), and so does
--- one of a message chat was not asked about (checked): written after
--- ExpiringMessages read, it waits for the next sweep.
-DELETE FROM memory.entries
-WHERE id IN (
-    SELECT x.id FROM memory.entries x
-    WHERE x.message_at < sqlc.arg(before)::timestamptz
-      AND (sqlc.narg(in_channel)::uuid IS NULL OR x.channel_id = sqlc.narg(in_channel)::uuid)
-      AND (x.message_id IS NULL OR (x.message_id = ANY(sqlc.arg(checked)::uuid[]) AND x.message_id <> ALL(coalesce(sqlc.arg(keep)::uuid[], '{}'))))
-    ORDER BY x.message_at LIMIT sqlc.arg(row_limit)
-)
-RETURNING *;
+SELECT * FROM memory.entries
+WHERE message_at < sqlc.arg(before)::timestamptz AND id > sqlc.arg(after)::uuid
+  AND (sqlc.narg(in_channel)::uuid IS NULL OR channel_id = sqlc.narg(in_channel)::uuid)
+ORDER BY id LIMIT sqlc.arg(row_limit) FOR UPDATE;
+
+-- name: DeleteEntries :exec
+DELETE FROM memory.entries WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
+-- name: EntriesOfMessage :many
+SELECT * FROM memory.entries WHERE message_id = $1 ORDER BY id FOR UPDATE;
 
 -- name: DropProposalsOf :many
 -- A deleted message takes the proposals linked to it that are not in

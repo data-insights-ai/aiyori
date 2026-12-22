@@ -3,6 +3,7 @@
 package assistant_test
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -36,7 +37,9 @@ func newRemembering(t *testing.T) *remembering {
 	a := newAnswers(t)
 	clock := func() time.Time { return a.now }
 	remind := reminders.NewService(reminderstest.NewStore(clock), a.chats, a.identities, reminders.WithClock(clock))
-	r := &remembering{rig: a, memories: memory.NewService(memorytest.NewStore(), a.chats, a.identities, remind, memory.WithClock(clock))}
+	noHolds := memorytest.HeldMessages(func(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, nil })
+	r := &remembering{rig: a, memories: memory.NewService(memorytest.NewStore(), a.chats, a.identities, remind,
+		memory.WithClock(clock), memory.WithHolds(noHolds))}
 	r.parts = memorytest.PartsOf(r.memories)
 	a.memory = r.memories
 	return r

@@ -20,7 +20,8 @@ import (
 // channels; retention removes the entries with their channel's messages.
 // An erasure logs to log how many entries a legal hold keeps naming the
 // person; the retention sweep erases those names once no hold keeps them,
-// asking people which accounts are erased.
+// asking people which accounts are erased, and removes what the holds kept
+// of changed and removed entries.
 func Personal(s *memory.Service, log *slog.Logger, people memory.Identity) module.Personal {
 	return module.Personal{
 		Stage: module.StageData,
@@ -52,6 +53,8 @@ func Personal(s *memory.Service, log *slog.Logger, people memory.Identity) modul
 				errs = append(errs, err)
 			}
 			err := s.ForgetErased(ctx, people)
+			errs = append(errs, err)
+			err = s.ReleaseKept(ctx)
 			errs = append(errs, err)
 			// Apart from the expiries: a host without a retention period
 			// has none, and its rejections must go all the same.

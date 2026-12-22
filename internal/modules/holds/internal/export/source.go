@@ -4,13 +4,16 @@ package export
 
 import (
 	"context"
+	"errors"
 	"io"
 	"iter"
+	"slices"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/holds/internal/members"
 )
 
@@ -33,21 +36,62 @@ type Members interface {
 	History(ctx context.Context, channelID uuid.UUID) ([]members.Change, error)
 }
 
-// Sources is the Source on chat, identity and the kept membership history.
+// Sources is the Source on chat, identity, the kept membership history and
+// what the modules keep of conversations (module.Core.Held, nil for none).
 type Sources struct {
 	Chats    Chats
 	Accounts Accounts
 	Members  Members
+	Modules  func() []module.Held
 }
 
-// Conversations implements Source.
+// Conversations implements Source: those of chat and of the modules.
 func (s Sources) Conversations(ctx context.Context, hold chat.Hold) ([]uuid.UUID, error) {
-	return s.Chats.HeldConversations(ctx, hold)
+	ids, err := s.Chats.HeldConversations(ctx, hold)
+	if err != nil {
+		return nil, err
+	}
+	for _, m := range s.modules() {
+		more, err := m.HeldConversations(ctx, hold)
+		if err != nil {
+			return nil, err
+		}
+		ids = append(ids, more...)
+	}
+	slices.SortFunc(ids, uuid.UUID.Compare)
+	return slices.Compact(ids), nil
 }
 
-// Conversation implements Source.
+// Conversation implements Source. Of one that is gone the export still
+// holds what a module kept, under its id.
 func (s Sources) Conversation(ctx context.Context, id uuid.UUID) (chat.Channel, []chat.Member, error) {
-	return s.Chats.HeldConversation(ctx, id)
+	c, members, err := s.Chats.HeldConversation(ctx, id)
+	if errors.Is(err, chat.ErrNotFound) {
+		return chat.Channel{ID: id}, nil, nil
+	}
+	return c, members, err
+}
+
+// Kept implements Source.
+func (s Sources) Kept(ctx context.Context, hold chat.Hold, channelID uuid.UUID) ([]KeptFile, error) {
+	var out []KeptFile
+	for _, m := range s.modules() {
+		items, err := m.HeldItems(ctx, hold, channelID)
+		if err != nil {
+			return nil, err
+		}
+		if len(items) > 0 {
+			out = append(out, KeptFile{Name: m.HeldFile(), Items: items})
+		}
+	}
+	return out, nil
+}
+
+func (s Sources) modules() []module.Held {
+	if s.Modules == nil {
+		return nil
+	}
+	return s.Modules()
 }
 
 // Messages implements Source.
