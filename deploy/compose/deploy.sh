@@ -568,16 +568,19 @@ rollback() {
 		mounted
 		restore_secrets "$backup" "$state"
 		compose stop api work
+		# The head goes back with the database here, so this rollback
+		# explains no chain that lacks it later (restored_before).
+		: >"$backup/head.settled"
 		restore_database "$backup"
 		restored_head "$backup"
 		remount
 	else
 		close_anonymous_polls "$backup"
 	fi
-	# Only now: it says that this backup was gone back to (restored_before,
-	# unfinished), which a refused one was not.
-	check_images "$backup/images.env.previous" >"$backup/images.checked"
 	unpack "$backup/deploy.previous.tar.gz"
+	# Only now: it says that deploy/ is this backup's again (unfinished),
+	# which a refused or cut off rollback did not get to.
+	check_images "$backup/images.env.previous" >"$backup/images.checked"
 	use_images "$backup/images.checked"
 	if [ -f "$backup/release.previous" ]; then cp "$backup/release.previous" "$state/release"; else rm -f "$state/release"; fi
 	"$here/deploy.sh" start
@@ -1039,7 +1042,9 @@ restored_head() {
 # stop from the release that runs again (stopped, release.previous), before
 # the kept head, and rolled back to since (images.checked, then the record
 # of the release). A release that failed and went back by itself kept no
-# head after its backup, so there the kept one still holds. It counts once,
+# head after its backup, so there the kept one still holds. This script's
+# own rollback settles the head itself (head.settled), and a backup that
+# holds a head is none those releases took. It counts once,
 # as the new head is younger than that rollback, and never for a head the
 # chain has failed against. Backups outside BACKUP_ROOT are not looked for.
 restored_before() {
@@ -1051,8 +1056,8 @@ restored_before() {
 	[ "$(cat "$head.refused" 2>/dev/null)" != "$(cat "$head")" ] &&
 		running=$(running_release) && [ -n "$running" ] && older "$running" v0.5.0 || return 1
 	while IFS= read -r dir; do
-		[ -f "$dir/stopped" ] && [ "$(cat "$dir/release.previous" 2>/dev/null)" = "$running" ] &&
-			[ -f "$dir/SHA256SUMS" ] && [ "$head" -nt "$dir/SHA256SUMS" ] &&
+		[ -f "$dir/stopped" ] && [ ! -e "$dir/head.settled" ] && [ ! -e "$dir/audit-head" ] &&
+			[ "$(cat "$dir/release.previous" 2>/dev/null)" = "$running" ] && [ -f "$dir/SHA256SUMS" ] && [ "$head" -nt "$dir/SHA256SUMS" ] &&
 			[ "$dir/images.checked" -nt "$head" ] && [ ! "$dir/images.checked" -nt "$state/release" ] || continue
 		echo "the rollback to $running restored the database of $dir and left the newer head"
 		return

@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -203,6 +204,91 @@ func TestDeployNeverWaivesTheAnchorOfATruncatedChain(t *testing.T) {
 			before(t, state, backups)
 			needsTheWord(t, h, state)
 		})
+	}
+}
+
+// This script's own rollback settles the head with the database, so what it
+// leaves on the host explains no chain that lacks that head afterwards:
+// whatever the backup held, whichever of the two was younger, and whether
+// or not the chain verified right after it.
+func TestDeployRollbackIsNoReasonToWaiveTheAnchor(t *testing.T) {
+	for _, carries := range []string{"", "7:backup:ab01:1\n"} {
+		for name, kept := range map[string]time.Duration{"head older": 3 * time.Hour, "head newer": 90 * time.Minute} {
+			for _, refuses := range []string{"none", "all"} {
+				t.Run(name+" carries "+strings.TrimSpace(carries)+" refuses "+refuses, func(t *testing.T) {
+					t.Parallel()
+					ownRollback(t, carries, kept, refuses)
+				})
+			}
+		}
+	}
+}
+
+// ownRollback rolls a host back to v0.4.9 with this script and a backup
+// that carries that head, on a host whose head was kept so long ago, and
+// releases twice onto a chain that lacks the head it left.
+func ownRollback(t *testing.T, carries string, kept time.Duration, refuses string) {
+	t.Helper()
+	backups := physical(t, t.TempDir())
+	h := upgrade{running: "v0.4.9", upgradeEnv: stops049, backups: backups}.host(t)
+	writeScript(t, filepath.Join(h.bin, "flock"), "exit 0\n")
+	state := filepath.Join(h.compose, ".state")
+	writeFile(t, filepath.Join(state, "secrets", "secrets_kek"), "x")
+	backup := backupOf050(t, state, backups, kept)
+	if err := os.Remove(filepath.Join(backup, "images.checked")); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(backup, "images.env.previous"), imagesEnv("old"))
+	writeFile(t, filepath.Join(backup, "database.dump"), testDump)
+	if carries != "" {
+		writeFile(t, filepath.Join(backup, "audit-head"), carries)
+	}
+	run(t, h.root, "tar", "-czf", filepath.Join(backup, "deploy.previous.tar.gz"), "--exclude", ".state", "--exclude", ".env", "deploy")
+	out, err := h.deploy(t, []string{"AUDIT_REFUSES=" + refuses}, "rollback", backup)
+	if err != nil {
+		t.Fatalf("rollback: %v\n%s", err, out)
+	}
+	path := filepath.Join(state, "audit-head")
+	if _, err := os.Stat(path); os.IsNotExist(err) && carries == "" && refuses == "all" {
+		return // it lost its head, which every later check says
+	}
+	head := readFile(t, path)
+	spread(t, path, filepath.Join(backup, "images.checked"), filepath.Join(state, "release"))
+	for range 2 {
+		// The bar of the first failure must not be what stops the second.
+		if err := os.RemoveAll(path + ".refused"); err != nil {
+			t.Fatal(err)
+		}
+		out, err := h.deploy(t, []string{"AUDIT_REFUSES=" + strings.TrimSpace(head), "BACKUP_OF_050=1"}, "release", "v1.0.0")
+		if err == nil || strings.Contains(out, "WITHOUT AN ANCHOR") || !strings.Contains(out, "DATABASE_RESTORED=yes") {
+			t.Fatalf("release: %v, want the operator's word asked for\n%s", err, out)
+		}
+		assertFile(t, path, head)
+	}
+}
+
+// spread puts the files' times a minute apart in the order they were
+// written, as macOS' bash compares whole seconds. A file that is as old as
+// it was stays before all others.
+func spread(t *testing.T, paths ...string) {
+	t.Helper()
+	written := map[string]time.Time{}
+	for _, path := range paths {
+		info, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		written[path] = info.ModTime()
+	}
+	slices.SortFunc(paths, func(a, b string) int { return written[a].Compare(written[b]) })
+	for i, path := range paths {
+		at := time.Now().Add(time.Duration(i-len(paths)) * time.Minute)
+		if time.Since(written[path]) > time.Hour {
+			at = written[path]
+		}
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 

@@ -170,6 +170,38 @@ func TestDeployGoesOnFromAReleaseStoppedBeforeItsImages(t *testing.T) {
 	h.asBefore(t)
 }
 
+// A rollback cut off once the database is back, before deploy/ is, leaves
+// the release unfinished as it was, wherever that release was cut off: the
+// next one goes on with the same backup and takes none of the half-made host.
+func TestDeployGoesOnAfterARollbackCutOffAtTheDatabase(t *testing.T) {
+	for name, images := range map[string]string{"new images": "new", "old images": "old"} {
+		t.Run(name, func(t *testing.T) {
+			h := upgrade{running: "v0.9.3", upgradeEnv: stopping}.host(t)
+			out, err := h.deploy(t, []string{signalAt(t, "KILL", "NEW up -d --wait")}, "release", "v1.0.0")
+			if err == nil {
+				t.Fatalf("the killed release passed:\n%s", out)
+			}
+			writeFile(t, filepath.Join(h.compose, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv(images))
+			script := filepath.Join(h.compose, "deploy.sh")
+			whole := readFile(t, script)
+			const unpacks = "\tunpack \"$backup/deploy.previous.tar.gz\"\n"
+			if strings.Count(whole, unpacks) != 1 {
+				t.Fatal("rollback does not unpack deploy.previous.tar.gz")
+			}
+			writeScript(t, script, strings.Replace(whole, unpacks, "\tkill -s KILL 0\n", 1))
+			out, err = h.deploy(t, nil, "rollback", h.backup)
+			if err == nil || !strings.Contains(composeCalls(t, h.root), "DROP DATABASE") {
+				t.Fatalf("rollback: %v\n%s", err, out)
+			}
+			writeScript(t, script, whole)
+			out, err = h.deploy(t, nil, "release", "v1.0.0")
+			if err != nil || !strings.Contains(out, "with "+h.backup+" as its way back") {
+				t.Fatalf("release again: %v\n%s", err, out)
+			}
+		})
+	}
+}
+
 // A rollback or restore stopped after the backup's secrets took the
 // host's place, and before the stack went down for it, takes it down when
 // it runs again: the containers still mount the secrets before.
