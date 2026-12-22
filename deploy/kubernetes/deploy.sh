@@ -563,6 +563,8 @@ head=$($kubectl -n "$ns" logs job/audit-verify | tail -n 1)
 ! has first-admin || run_job first-admin || echo "deploy.sh: the first admin was not invited; the release runs, the next deploy tries again" >&2
 
 gzip -9n <"$manifests" >"$previous"
+# On stdin: $kubectl may run where this file is not (make k8s-smoke runs it
+# in the cluster's node).
 $kubectl -n "$state_ns" create configmap "$state_cm" --from-literal=version="$version" --from-literal=audit-head="$head" --from-literal=redis-acl="${acl:-}" \
-	--from-file=manifests.gz="$previous" --dry-run=client -o yaml | $kubectl apply --server-side --force-conflicts -f -
+	--from-file=manifests.gz=/dev/stdin --dry-run=client -o yaml <"$previous" | $kubectl apply --server-side --force-conflicts -f -
 echo "deployed: ${version:-$overlay} into $ns; audit chain verified, head kept in the ConfigMap $state_cm of $state_ns"
