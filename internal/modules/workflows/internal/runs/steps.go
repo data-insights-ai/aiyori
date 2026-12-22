@@ -127,7 +127,11 @@ func (s *Service) postStep(ctx context.Context, a act, field string, with func(*
 func (s *Service) postText(ctx context.Context, a act, text func() (string, error), with func(*chat.NewMessage)) (posted, *outcome, error) {
 	place, msg, failed, err := s.ownerPosts(a, text)
 	if failed != nil && failed.lost {
-		// The owner lost the place: the workflow's account leaves it.
+		// The owner lost the place: the workflow's account leaves it, once it
+		// closed what the step posted there, which only a member may.
+		if err := s.closeForm(ctx, a.w, a.r.ID, a.claim); err != nil {
+			return posted{}, nil, err
+		}
 		s.leave(ctx, a.w.AccountID, place)
 	}
 	if err != nil || failed != nil {

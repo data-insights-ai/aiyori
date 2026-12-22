@@ -49,9 +49,25 @@ func (s *Service) Answered(ctx context.Context, messageID uuid.UUID) error {
 // workflow's account, which sent the message: once done it closes the
 // buttons and gives who answered first and with which action, or that it
 // timed out. Past remindMinutes those who have not answered get a
-// reminder of the message, once.
+// reminder of the message, once. Who can no longer read the place is not
+// waited for; an answer they gave stays. A step that fails after it asked
+// closes its buttons: nothing waits for them any more.
 func (s *Service) ask(ctx context.Context, a act) (outcome, error) {
-	people, failed, err := s.askable(ctx, a)
+	out, err := s.askPeople(ctx, a)
+	if err != nil || out.failed == "" {
+		return out, err
+	}
+	if err := s.closeForm(ctx, a.w, a.r.ID, a.claim); err != nil {
+		return outcome{}, err
+	}
+	if err := s.p.Store.SetAsked(ctx, workflows.Asked{MessageID: a.claim.EffectID, RunID: a.r.ID}, nil); err != nil {
+		return outcome{}, err
+	}
+	return out, nil
+}
+
+func (s *Service) askPeople(ctx context.Context, a act) (outcome, error) {
+	people, able, failed, err := s.askable(ctx, a)
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
@@ -70,9 +86,14 @@ func (s *Service) ask(ctx context.Context, a act) (outcome, error) {
 		return outcome{}, err
 	}
 	deadline := deadlineOf(a)
-	done := len(page.Items) > 0 && (!all || len(page.Items) >= len(people))
-	waiting := yetToAnswer(people, page.Items)
-	if done || !a.now.Before(deadline) {
+	waiting := yetToAnswer(able, page.Items)
+	done := len(page.Items) > 0 && (!all || len(waiting) == 0)
+	late := !a.now.Before(deadline)
+	if !done && !late && len(waiting) == 0 {
+		// Everyone it asked is gone, and nobody answered.
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	}
+	if done || late {
 		waiting = nil
 	}
 	// Whom it waits for find it among what waits for them (listProposals).
@@ -86,7 +107,7 @@ func (s *Service) ask(ctx context.Context, a act) (outcome, error) {
 	if waiting == nil {
 		return s.asked(ctx, a, p, page.Items, !done)
 	}
-	return s.waitForAnswers(a, p, people, page.Items, deadline)
+	return s.waitForAnswers(a, p, waiting, deadline)
 }
 
 // yetToAnswer are those of people who gave no answer yet; nil for none.
@@ -104,34 +125,54 @@ func yetToAnswer(people []uuid.UUID, answers []chat.InteractionAnswer) []uuid.UU
 // definition.MaxAnswerers.
 const maxAnswers = 100
 
-// askable is the people an ask names, once each, each of whom must read
-// its place: a person outside it could never answer, so the step fails
-// rather than wait for nothing.
-func (s *Service) askable(ctx context.Context, a act) ([]uuid.UUID, *outcome, error) {
-	failed := &outcome{failed: workflows.ErrorStepFailed}
+// askable is the people an ask names, once each, and those of them who
+// read its place. Before the question is posted that must be everyone: a
+// person outside the place could never answer, so the step fails rather
+// than wait for nothing. Once it is, somebody who left takes nobody
+// else's answer with them.
+func (s *Service) askable(ctx context.Context, a act) (people, able []uuid.UUID, failed *outcome, err error) {
+	failed = &outcome{failed: workflows.ErrorStepFailed}
 	place, err := s.place(a)
 	if err != nil {
-		return nil, failed, nil //nolint:nilerr // a place the engine cannot read fails the step
+		return nil, nil, failed, nil //nolint:nilerr // a place the engine cannot read fails the step
 	}
+	if people, err = named(a); err != nil {
+		return nil, nil, failed, nil //nolint:nilerr // a person the run does not hold fails the step
+	}
+	for _, id := range people {
+		err := s.p.Chat.Readable(ctx, id, place)
+		if err != nil && !refused(err) {
+			return nil, nil, nil, err
+		}
+		if err == nil {
+			able = append(able, id)
+		}
+	}
+	if len(able) == len(people) {
+		return people, able, nil, nil
+	}
+	_, err = s.p.Chat.Message(a.owner, a.claim.EffectID)
+	if refused(err) {
+		return nil, nil, failed, nil // not asked yet
+	}
+	return people, able, nil, err
+}
+
+// named are the people an ask names, once each.
+func named(a act) ([]uuid.UUID, error) {
 	listed, _ := a.step.Fields["people"].([]any)
 	people := make([]uuid.UUID, 0, len(listed))
 	for _, item := range listed {
 		v, _ := item.(string)
 		id, err := uuid.Parse(resolved(a, v))
 		if err != nil {
-			return nil, failed, nil //nolint:nilerr // a person the run does not hold fails the step
-		}
-		switch err := s.p.Chat.Readable(ctx, id, place); {
-		case refused(err):
-			return nil, failed, nil
-		case err != nil:
-			return nil, nil, err
+			return nil, err
 		}
 		if !slices.Contains(people, id) {
 			people = append(people, id)
 		}
 	}
-	return people, nil, nil
+	return people, nil
 }
 
 // buttons is a button per action of the step, in a row; an answer's
@@ -184,7 +225,7 @@ func actionLabel(a act, action string) string {
 // waitForAnswers waits until the reminder's time, when it is still to
 // come, else until the deadline; past the reminder's time it reminds
 // those who have not answered, once per run, which the run keeps.
-func (s *Service) waitForAnswers(a act, p posted, people []uuid.UUID, answers []chat.InteractionAnswer, deadline time.Time) (outcome, error) {
+func (s *Service) waitForAnswers(a act, p posted, waiting []uuid.UUID, deadline time.Time) (outcome, error) {
 	until := deadline
 	minutes, ok := a.step.Fields["remindMinutes"].(float64)
 	if !ok {
@@ -196,7 +237,7 @@ func (s *Service) waitForAnswers(a act, p posted, people []uuid.UUID, answers []
 	case a.now.Before(remindAt) && remindAt.Before(deadline):
 		until = remindAt
 	case a.r.Data[reminded] == "" && a.now.Before(deadline):
-		if err := s.remindToAnswer(a, p, people, answers); err != nil {
+		if err := s.remindToAnswer(a, p, waiting); err != nil {
 			return outcome{}, err
 		}
 		p.values[reminded] = "true"
@@ -204,18 +245,10 @@ func (s *Service) waitForAnswers(a act, p posted, people []uuid.UUID, answers []
 	return outcome{waitUntil: until, values: p.values}, nil
 }
 
-// remindToAnswer reminds each person who has not answered of the ask's
-// message, as the workflow's account. A reminder a bound refuses is left
+// remindToAnswer reminds each person the ask waits for of its message, as the workflow's account. A reminder a bound refuses is left
 // out: the ask still waits for its deadline.
-func (s *Service) remindToAnswer(a act, p posted, people []uuid.UUID, answers []chat.InteractionAnswer) error {
-	answered := map[uuid.UUID]bool{}
-	for _, ans := range answers {
-		answered[ans.UserID] = true
-	}
-	for _, person := range people {
-		if answered[person] {
-			continue
-		}
+func (s *Service) remindToAnswer(a act, p posted, waiting []uuid.UUID) error {
+	for _, person := range waiting {
 		in := reminders.NewReminder{
 			ID: notify.DerivedID(a.claim.EffectID, "workflows.ask.remind", person), MessageID: p.m.ID, RemindAt: a.now.Add(time.Minute),
 		}
