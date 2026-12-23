@@ -20,7 +20,9 @@ Done when:
   reload.
 - A snapshot at each epoch and at half the retention period, never
   replaced; objections, one per member and snapshot; the document is read
-  only until a commit settles them.
+  only until a settling commit names the chosen text. Tests: a late
+  objection, a split, a wrong hash and an epoch change meanwhile all end
+  with one text on every device.
 - Comments' ranges move on the device; versions are the snapshots. Live
   blocks that need the server's reading say they are not available.
 - `make lint test` passes; a reviewer's SHIP.

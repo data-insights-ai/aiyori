@@ -17,8 +17,10 @@ Done when:
   age and last failure; live by event. The dialog that connects a source
   says who will see the result.
 - Setting `own`: nothing is called before the reader agreed.
-- Widening by anyone but the filling workflow's owner deletes the rows and
-  detaches the workflow; a test that its next run writes nothing.
+- Each row keeps whose rights wrote it; widening keeps only those of the
+  person who widens. Tests: an owner outside `chosen` who takes the filling
+  workflow over and widens sees no earlier row, and a detached workflow's
+  next run writes nothing.
 - Tests that a reader outside `chosen` gets no name and no row in the
   browser, by the API, in search and through an assistant.
 - Texts en/de/es; `make lint test` passes; a reviewer's SHIP.

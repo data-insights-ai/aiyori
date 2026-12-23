@@ -49,10 +49,13 @@ state of a server. A data set brings them in. Planned for 0.6.0
 A setting of each data set, which its creator and the channel's owners
 change. Narrowing takes effect at once. Widening it, which adding someone to
 `chosen` is too, shows more people what someone's connection read. So
-unless the person who widens it owns the workflow that fills it, the rows
-are deleted and the workflow is detached: its writes are refused and count
-as failed until its owner agrees to the new readers. Rows the API wrote are
-deleted the same way unless the person widening wrote them all.
+each row keeps whose rights wrote it: the person's who called the API, or
+those of the workflow's owner at that run. Widening keeps only the rows
+written with the rights of the person who widens and deletes the others.
+The workflow that fills the set is detached unless they own it, and so it
+is whenever it gets a new owner: its writes are refused and count as failed
+until its owner agrees to the readers. Changing a set to `own` deletes its
+rows and detaches the workflow; changed back, it starts empty.
 
 | Setting | Who reads the rows |
 |---|---|

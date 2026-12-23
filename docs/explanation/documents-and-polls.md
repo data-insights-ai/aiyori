@@ -164,14 +164,15 @@ into a document; anonymous sealed polls follow an outside review
   document and where their cursor is goes the way typing does, outside
   the outbox (ADR 0007).
 - **Versions a person sees.** The server keeps the whole state when
-  edits pause, every 200 commits and right before an assistant's or a
-  workflow's commit, and tells modules so once
-  (`document.saved`; `document.changed` is for screens alone). `listDocumentVersions` names each
+  edits pause and every 200 commits, and tells modules so once
+  (`document.saved`; `document.changed` is for screens alone), with the
+  highest run depth of the commits in it. With an assistant's or a
+  workflow's commit it keeps the blocks it touched as they were, for undo. `listDocumentVersions` names each
   with its time and the `by` of what changed since.
   `restoreDocumentVersion` writes the old content as a new commit, so a
   restore is itself in the history. Undoing one change of an assistant
-  or a workflow puts the blocks it touched back to the version kept right
-  before it, as long as that version is there. When someone else changed one of those blocks since, the undo is
+  or a workflow puts the blocks it touched back as they were kept with its
+  commit, as long as the server keeps commits. When someone else changed one of those blocks since, the undo is
   refused and names the blocks; the person then restores a version or
   edits by hand.
 - **Comments** are replies in the thread of the document's message,
@@ -528,12 +529,14 @@ members' devices, with the server storing and bounding ciphertext.
   device was trusted then, and the epoch is not older than that of the
   version before.
 - **Everyone has the same document, or sees that they do not.** Each
-  commit also authenticates the hash of what came right before it (a
-  commit or a snapshot) and the hash of the document it was made on. A
+  commit also authenticates the hash of what came right before it (the
+  ciphertext of a commit or a snapshot), and holds, inside its ciphertext,
+  the hash of the document it was made on: in clear that one would let the
+  server test guesses of the text. A
   server that showed two halves of the members different commits as the
   same version is found out at the next commit that reaches the other
-  half: the hashes differ, the device applies nothing, stops sending and
-  says that the document has split.
+  half: the hashes differ, the device applies nothing, stops sending, says
+  that the document has split and asks for a new snapshot ("Settling").
 - **The server orders.** It stores ciphertext with the document's id and
   version in clear, only in the current epoch, and bounds its size and
   rate; it applies nothing. It cannot move steps it cannot read, so it
@@ -547,7 +550,9 @@ members' devices, with the server storing and bounding ciphertext.
   number is also in clear: the server refuses a commit above or below its
   own, and a device below a commit's number stops and asks to reload,
   rather than drop what it does not know. One that breaks a rule
-  is dropped as a whole by everyone and named with its sender. No time
+  is dropped as a whole by everyone and named with its sender; it keeps its
+  version, the next commit follows it in the chain, and the document's hash
+  stays as it was. No time
   limit applies there: devices would decide differently.
 - **History across epochs.** A member added in epoch N cannot open
   commits sealed before it. So at each epoch change the server marks
@@ -564,15 +569,26 @@ members' devices, with the server storing and bounding ciphertext.
   they are not, it seals an objection with its own state: the server keeps
   the first snapshot, which nobody can replace, and one objection per
   member and snapshot. While a snapshot has objections, a device shows who
-  sealed which text and only reads. Whoever may post chooses: their device
-  sends a commit on the snapshot that sets the chosen text and names the
-  objections it settles, and from it everyone goes on with one text.
+  sealed which text and only reads.
+- **Settling.** Whoever may post chooses one of the texts. Their device
+  sends a settling commit on the newest version, which names the chosen
+  snapshot or objection by its hash and carries no text. It is the one
+  commit a device takes although its own state differs: it checks the
+  sender as always, takes the named text and goes on from there. Before
+  choosing, the person sees which edits made since are not in that text,
+  and may keep them as a new document. A split ends the same way: the
+  device that finds one asks for a snapshot at the newest version, others
+  object, someone settles; so neither a faulty browser nor one wrong commit
+  ends a document. When the epoch changes before that, the devices that
+  sealed the snapshot and the objections seal them again in the new epoch;
+  a text nobody sealed again can no longer be chosen by who joined since.
 - **Comments and versions** are the devices' work: a comment's range is
   sealed with its reply and every device moves it; the versions a person
   sees are the snapshots they can open. Automation does not
   edit there.
 - **Retention** deletes sealed commits and snapshots older than the period
-  once a later snapshot covers them. So that one always does, the server
+  once a later snapshot without open objections covers them. So that one
+  always does, the server
   also marks a document as waiting when half the period has passed since
   its last snapshot and it was changed since; that snapshot is made and
   objected to like one of a new epoch. A hold keeps them and the export contains them
