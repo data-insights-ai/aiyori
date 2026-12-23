@@ -22,8 +22,8 @@ workflows; the triggers `schedule`, `message`, `member`, `command`,
 as workflows, copied by the upgrade. Open: a post for the person who
 started the run alone (WF-13), `recordChanged` on documents (WF-15),
 the kinds of 0.6.0 (`quiet`, `form`, `poll`; `document`, `connector`,
-`repeat`, `start`; upkeep) WF-18, `propose_workflow` and asking an
-agent that runs outside WF-19.
+`repeat`, `start`; upkeep) WF-18, `dataset` CDOC-6, `propose_workflow`
+WF-20 and asking an agent that runs outside WF-19.
 
 ## Words
 
@@ -81,7 +81,7 @@ read the same catalog.
 | `command` | a person starts it in the workflow's own channel: a slash command the workflow registers there, the web app's button or `startWorkflowRun`, with a form for its inputs. Its place is always that channel, so a run starts only where the owner's rights were checked, and a key limited to channels starts only a workflow whose every place is one of them | `Provides.SlashCommands`, the API |
 | `webhook` | a POST to the workflow's own URL, which holds a secret token (stored as SHA-256, shown once, rotatable); the body's JSON fields are values of the run, as text, never targets. A channel's workflow may let a `post` of the webhook's message show under the `username` and `icon_emoji` the body names (`overrides`), as an incoming webhook did; it posts as the workflow's own account, which stays beside it. A person's own may not: it posts as them | `integrations` emits `webhook.received`; it keeps the body for the run |
 | `poll` | a poll in a place closed | `poll.closed` ([Record, documents and polls](../explanation/documents-and-polls.md)) |
-| `recordChanged` | an entry of the record was written, changed, confirmed or done, or is overdue by N minutes; or a document of the place got an update | `memory` emits `channel-entries.changed`, `documents` emits `document.changed` ([Record, documents and polls](../explanation/documents-and-polls.md)); the round |
+| `recordChanged` | an entry of the record was written, changed, confirmed or done, or is overdue by N minutes; or a document of the place got an update | `memory` emits `channel-entries.changed`, `documents` emits `document.saved` ([Record, documents and polls](../explanation/documents-and-polls.md)); the round |
 
 **Steps**
 
@@ -92,7 +92,8 @@ read the same catalog.
 | `poll` | "ask the channel": a `post` with a poll that waits for `poll.closed` | options, counts, winner or tie |
 | `post` | posts a message in a place, a thread of the run, to a person the trigger names, or in the place for the person who started the run alone (a private command's answer); its text, buttons and form are written in the step or are the message a `webhook` trigger's body describes in today's incoming webhook payload; the answers to its buttons and form may go to a URL written in the step, sent as a `call` sends; it may carry a poll and goes on without waiting | the message |
 | `record` | writes an entry of the channel's record (a decision, an open question or an action item) or a change of one (`memory`), in effect or as a proposal by the autonomy that applies | the entry, or the proposal and, if the step waits, accepted or rejected; at the step's deadline neither, and the proposal stays open for people to decide |
-| `document` | creates a document in a place, or edits one through `documents`' `editDocument`, which names blocks and Markdown and has the server write the document update (clients send theirs with `sendDocumentUpdates`), in effect or as a suggestion by the autonomy that applies | the document, its message and position |
+| `document` | creates a document in a place, or edits one through `documents`' `editDocument`, which names blocks and Markdown and has the server write the commit (clients send theirs with `sendDocumentCommit`), in effect or as a suggestion by the autonomy that applies | the document, its message and position |
+| `dataset` | writes rows of a data set of the place from the results of steps before it ([Data sets](../explanation/data-sets.md)) | how many rows |
 | `remind` | sets a reminder for a person the trigger or an entry names | |
 | `connector` | calls one tool of a connector with fixed arguments | the tool's result |
 | `call` | sends a signed request to the URL written in the step, with the workflow's signing secret (derived from `INTEGRATION_KEY`, the workflow's id and a stored generation that rotating counts up) and, if the receiver wants one, a bearer token sealed to that URL; a body of fields, or the trigger's event in the payload outgoing webhooks and slash commands send today. A host admins listed as internal only from a channel's workflow an admin owns or a workspace workflow, never a person's own. Retries as deliveries do | status and JSON answer |
@@ -140,7 +141,7 @@ widen it.
 
 | Scope | Created and changed by | Belongs to | Seen by |
 |---|---|---|---|
-| `channel` | the channel's owners and admins, as its event rules | the channel: its side pays for its runs, it is listed there | the channel's members read name, steps and run states; its managers read run data |
+| `channel` | the channel's owners and admins, as its event rules | the channel: its side pays for its runs, it is listed there | the channel's members read name, steps and run states; its managers read run data; where a run fills a `chosen` data set, only those of them who are chosen ([Data sets](../explanation/data-sets.md)) |
 | `person` | every account for itself | the person | only the person, admins included (as reminders); what it posts is seen where it is posted |
 | `workspace` | admins | the workspace | admins; each place's members see that it runs there |
 
@@ -254,7 +255,9 @@ undoes them, from the item itself.
   `workflows` read ([Record, documents and polls](../explanation/documents-and-polls.md)): its owners choose, admins set the
   workspace's default. A workflow's own is set by its managers;
   `propose` on either wins. Under `propose` a `record` step writes a
-  proposal and a `document` step a suggestion, which a person accepts;
+  proposal and a `document` step a suggestion, which a person accepts,
+  and a `dataset` step waits before its first write until someone who may
+  read the data set accepts it, again after its target or columns change;
   a message is posted either way, since it is how a proposal reaches
   people. Under `act` too, an entry or a document change from foreign
   input is a proposal, as [Record, documents and polls](../explanation/documents-and-polls.md) defines it ("Foreign input does not
@@ -399,8 +402,8 @@ server is protected by its lower bound, not its upper one.
 - **Loops** are the one thing limits cannot be configured away from.
   A message of a workflow, or of an assistant answering for one, fires
   no `message` or `quiet` trigger of the same workflow. Every effect
-  carries its run's depth: an entry it wrote, a form it posted, a
-  message another workflow hears and a workflow it started fire at
+  carries its run's depth: an entry it wrote, a document it changed, a
+  form it posted, a message another workflow hears and a workflow it started fire at
   depth + 1, and past the depth limit nothing fires. A definition that
   starts itself, directly or around, is refused.
 - Whom a step may address is the owner's right: a group, a whole

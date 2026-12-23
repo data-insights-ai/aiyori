@@ -1,0 +1,120 @@
+# Data sets
+
+A document shows Aiyori's own data through live blocks
+([Record, documents and polls](../explanation/documents-and-polls.md)).
+Teams also want numbers from elsewhere in it: open tickets, revenue, the
+state of a server. A data set brings them in. Planned for 0.6.0
+(CDOC-6).
+
+## Words
+
+| Word | Means |
+|---|---|
+| data set | a small named table that belongs to a channel, with typed columns (`text`, `number`, `time`) |
+| row | one line of it, with the time it was written |
+| key column | a column whose value names a row: writing the same key again replaces the row. Without one every write adds rows |
+
+## How it works
+
+- **A module `datasets`** with its schema, contract fragment and switch.
+  Documents know only the live block `data` it brings; a channel without
+  documents can use data sets through the API.
+- **Filled by a workflow**: a schedule or a webhook, then a `connector`
+  or `call` step, then the step `dataset` ("Update data set"), which maps
+  fields of the answer to columns. Or with the API (`writeDataSetRows`) by
+  whoever may write it ("Who sees it"). The data set keeps the last failure
+  of the workflow that fills it. A step whose workflow or channel is set to
+  `propose` waits, for its first write alone, until a person who may post
+  and may read the rows accepts what it writes and where; a step with
+  another data set or other columns asks again.
+- **Its cells are foreign text.** They are shown as plain text, never as
+  a link, a mention or formatting, and an assistant reads them as foreign
+  material, so nothing in them acts unseen
+  ([Trust rules](../explanation/trust-rules.md)).
+- **Operations**: `listDataSets`, `createDataSet`, `getDataSet`,
+  `updateDataSet`, `deleteDataSet`, `listDataSetRows`, `writeDataSetRows`
+  and `setDataSetPolicy` for the admins' limits, under the scopes
+  `datasets:read` and `datasets:write`. Whoever may post in the channel
+  creates one; its creator, the channel's owners and admins delete it.
+- **The live block `data`** shows it as a number with its trend, a table,
+  or a line or bar chart with the design system's charts. The block
+  stores the data set's id, the kind and which columns, never rows or a
+  tool's arguments. It
+  says when the data was last written and when the last update failed.
+- **It updates by itself**: `data_set.changed` with the data set's id goes
+  to the channel, and open documents fetch it again.
+
+## Who sees it
+
+A setting of each data set, which its creator and the channel's owners
+change. Narrowing takes effect at once. Widening it, which adding someone to
+`chosen` is too, shows more people what someone's connection read. So
+each row keeps whose rights wrote it: the person's who called the API, or
+those of the workflow's owner at that run. Widening keeps only the rows
+written with the rights of the person who widens and deletes the others.
+The workflow that fills the set is detached unless they own it, and so it
+is whenever it gets a new owner: its writes are refused and count as failed
+until its owner agrees to the readers. Changing a set to `own` deletes its
+rows and detaches the workflow; changed back, it starts empty.
+
+| Setting | Who reads the rows |
+|---|---|
+| `channel` (default) | everyone who reads the channel. The dialog that connects a source says before saving that the result is shared with them, since it was read with one person's or the admins' connection |
+| `chosen` | the people and groups chosen, as long as they read the channel. Everyone else sees that the block is restricted, not its name or data |
+| `own` | there are no stored rows: the data set names a connector's reading tool and its arguments, and it is called with each reader's own connection, once the reader agreed to this tool with these arguments. Anyone who may post can create such a data set, so nothing is called before, for an assistant answering them neither, and a changed tool or argument asks again. Only reading tools the admins released for this, limited per reader and audited. Who is not connected sees "Connect". No history, so no trend |
+
+The service answers by the reader it authenticated, so the same rule
+holds in the browser, in search, in an export and for an assistant,
+which reads only what the person asking may see. An assistant answering
+where others read along uses a `chosen` data set only where all of them
+may read it. A legal hold's export contains the rows whatever the
+setting.
+
+**Who writes**: whoever may post and may read the rows, and the workflow
+its creator chose. The run history of a workflow that fills a `chosen`
+data set shows its steps' results only to those managers of the channel
+who are also chosen; being chosen alone shows the rows, never a run.
+
+## Agents build dashboards
+
+Asked for a dashboard, an agent writes the document with its live blocks
+and proposes the workflow that fills the data set (`propose_workflow`). A
+proposed workflow is disabled: a person checks in the builder what it
+calls and whom it shows the result, and enables it. Until then the block
+says that it has no data yet. A dashboard is a document, not a second
+kind of page.
+
+## Limits
+
+| Limit | Default | Ceiling |
+|---|---|---|
+| data sets per channel | 50 | `DATASETS_MAX_PER_CHANNEL` |
+| rows per data set | 10,000 | `DATASETS_MAX_ROWS` |
+| columns, bytes per row | 20, 4 KiB | fixed |
+| writes per data set and minute | 60 | `DATASETS_MAX_WRITES_PER_MINUTE` |
+
+At its limit the oldest rows go. A schedule runs at most every 5
+minutes, as for every workflow; a webhook brings data sooner. Rows follow
+the channel's retention period from when they were last written, with a
+key or without: a source that stops writing a row lets it go. A data set
+with a key holds the present and has no trend. A row a legal hold covers is
+copied for the hold in the transaction that replaces or removes it, as the
+record's entries are ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
+A person's export lists the data sets they created and the rows they wrote;
+erasure drops the name.
+
+## Not planned for 0.6.0
+
+Formulas, SQL, embedded pages from outside, data sets across channels,
+and data sets in end-to-end encrypted channels, whose server may not read
+them.
+
+## Alternatives weighed
+
+- **Rows inside the document**: every refresh would be an edit in its
+  history, and everyone who reads the document would read them.
+- **Blocks that call a source directly when read**: slow, no history, and
+  the source sees one call per reader. It is what `own` does, where each
+  reader's rights matter more.
+- **A dashboard page of its own**: a second editor, second permissions
+  and a second place to look.

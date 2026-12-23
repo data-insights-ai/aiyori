@@ -2,7 +2,7 @@
 id: WF-18
 title: The workflow kinds of 0.6.0 and the document's upkeep
 status: open
-depends: [CDOC-1]
+depends: [CDOC-7]
 ---
 
 `docs/explanation/workflows.md` ("Definition", "Templates and the
@@ -19,5 +19,6 @@ Done when:
   its schema and in the builder.
 - Upkeep is a built-in workflow (`quiet`, then one `agent` step of the
   run kind `upkeep`) that a channel's owners switch on in its list of
-  workflows; the live block `recent` shows its digest.
+  workflows; the module brings the live block `recent`, which shows its
+  digest (`getChannelDigest`).
 - Texts en/de/es; `make lint test` passes.
