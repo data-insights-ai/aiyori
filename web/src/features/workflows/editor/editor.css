@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
 /* The list editor (docs/explanation/workflows.md, "Authoring"): the trigger and the steps as
  * cards in one column; a step's own steps indented under their heading,
- * as the run view shows them (record.css). */
+ * also in a run's view (run/RunSteps.tsx). */
 .workflow-editor-card {
   min-width: 0;
   background: var(--di-bg-surface);

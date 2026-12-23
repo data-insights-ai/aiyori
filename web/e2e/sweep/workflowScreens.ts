@@ -56,6 +56,14 @@ async function labelGeneral(page: Page, general: string) {
   }, general);
 }
 
+/** A workflow's latest run with its steps. */
+async function openLatestRun(page: Page, workflow: string) {
+  await page.getByRole('button', { name: workflow }).click();
+  const runs = page.getByRole('region', { name: de('Latest runs') });
+  await runs.getByRole('button').first().click();
+  await expect(page.getByRole('list', { name: de('Steps') })).toBeVisible();
+}
+
 export const workflowScreens: Screen[] = [
   { name: 'details-workflows', path: generalWorkflows },
   {
@@ -110,12 +118,13 @@ export const workflowScreens: Screen[] = [
   {
     name: 'dialog-workflow-run',
     path: generalWorkflows,
-    open: async (page) => {
-      await page.getByRole('button', { name: 'Daily standup' }).click();
-      const runs = page.getByRole('region', { name: de('Latest runs') });
-      await runs.getByRole('button').first().click();
-      await expect(page.getByRole('list', { name: de('Steps') })).toBeVisible();
-    },
+    open: (page) => openLatestRun(page, 'Daily standup'),
+  },
+  {
+    // A run through a condition: the branch taken, and what did not run.
+    name: 'dialog-workflow-run-branches',
+    path: generalWorkflows,
+    open: (page) => openLatestRun(page, 'Welcome new members'),
   },
   {
     // The standup's builder: its list, the trigger's form beside it.

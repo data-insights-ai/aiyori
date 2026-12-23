@@ -5,7 +5,7 @@ import { type ReactNode, useLayoutEffect, useRef, useState } from 'react';
 import { builderLink } from '../builderLink';
 import type { Workflow } from '../queries';
 import { useOpenedWorkflow } from './link';
-import { RunView } from './RunView';
+import { RunView } from '../run';
 import { StartRun } from './StartRun';
 import { type Back, WorkflowDialog } from './WorkflowDialog';
 

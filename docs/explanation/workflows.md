@@ -19,11 +19,11 @@ workflows; the triggers `schedule`, `message`, `member`, `command`,
 `webhook` and `recordChanged` on the record; the steps `agent`, `post`,
 `ask`, `poll`, `wait`, `condition`, `parallel`, `record`, `remind` and
 `call`; the builder; and integrations, event rules and recurring tasks
-as workflows, copied by the upgrade. Open: the builder's run view
-(WF-12), a post for the person who started the run alone (WF-13),
-`recordChanged` on documents (WF-15), the kinds of 0.6.0 (`quiet`,
-`form`, `poll`; `document`, `connector`, `repeat`, `start`; upkeep)
-WF-18, `propose_workflow` and asking an agent that runs outside WF-19.
+as workflows, copied by the upgrade. Open: a post for the person who
+started the run alone (WF-13), `recordChanged` on documents (WF-15),
+the kinds of 0.6.0 (`quiet`, `form`, `poll`; `document`, `connector`,
+`repeat`, `start`; upkeep) WF-18, `propose_workflow` and asking an
+agent that runs outside WF-19.
 
 ## Words
 
@@ -583,8 +583,9 @@ never in the channel's side panel; the channel's Workflows tab, Settings
   design-system fields; values of earlier steps come from a picker, and
   `validateWorkflow` marks problems on the step in the graph and on the
   field. Changes are a draft until "Save version".
-- **The run view is the same graph and list** with each step's state,
-  the branches a run took, and its waits.
+- **The run view is the same graph and list** of the version the run
+  runs, with each step's state, the branches it took, its waits and what
+  did not run.
 - **The graph is the design system's**: a flow editor built on its
   `NetworkGraph` (layout, pan and zoom, keyboard navigation), released
   there first; Aiyori adds only the catalog and the forms.

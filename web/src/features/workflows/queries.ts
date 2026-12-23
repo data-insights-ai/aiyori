@@ -24,6 +24,9 @@ export const workflowKeys = {
   /** Every workflow read alone. */
   anyWorkflow: ['workflows', 'workflow'] as const,
   workflow: (workflowId: string) => ['workflows', 'workflow', workflowId] as const,
+  /** One version of a workflow, which never changes. */
+  version: (workflowId: string, version: number) =>
+    ['workflows', 'version', workflowId, version] as const,
   allRuns: ['workflows', 'runs'] as const,
   runs: (workflowId: string) => ['workflows', 'runs', workflowId] as const,
   anyRun: ['workflows', 'run'] as const,
@@ -135,4 +138,30 @@ export function useWorkflowRun(runId: string) {
       return data;
     },
   });
+}
+
+/** The trigger and steps a run runs: the workflow's own while it is at
+ * the run's version, else that version's, looked up in its versions a
+ * page at a time; null when the reader's list does not hold it. */
+export function useRunDefinition(workflow: Workflow, version: number | undefined) {
+  const current = version === workflow.version;
+  const stored = useQuery({
+    queryKey: workflowKeys.version(workflow.id, version ?? 0),
+    enabled: version !== undefined && !current,
+    staleTime: Infinity,
+    queryFn: async () => {
+      let cursor: string | undefined;
+      do {
+        const { data, error, response } = await api.GET('/workflows/{workflowId}/versions', {
+          params: { path: { workflowId: workflow.id }, query: cursor ? { cursor } : {} },
+        });
+        if (error) fail(error, response);
+        const found = data.items.find((v) => v.version === version);
+        if (found) return found.definition;
+        cursor = data.nextCursor;
+      } while (cursor);
+      return null;
+    },
+  });
+  return current ? { data: workflow.definition, isPending: false } : stored;
 }

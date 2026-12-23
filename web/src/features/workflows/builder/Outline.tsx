@@ -16,6 +16,7 @@ import {
   useEditing,
   useKindLabel,
 } from '../editor';
+import { useListTitle } from '../graph';
 import { afterRemoval, afterSwap, useSelection } from './selection';
 import { StepRow } from './StepRow';
 
@@ -129,33 +130,12 @@ export function StepList({ list, depth }: { list: Path; depth: number }) {
   );
 }
 
-/** The title of a step's list: a parallel step's "Branch 1 of 3", a
- * condition's "Branch 1 of 2: If it holds", or the field's name of the
- * steps that recover. The list and the graph name it alike. */
-export function useListTitle() {
-  const { t } = useTranslation();
-  const { kinds } = useEditing();
-  return (node: WorkflowNode, field: string, branch?: number) => {
-    if (branch !== undefined) {
-      const count = ((node.branches as unknown[] | undefined) ?? []).length;
-      return t('workflows.builder.branchOf', { n: branch + 1, count });
-    }
-    const branches = listsOf(node, kinds).filter(
-      (f) => f.name !== 'recover' && f.control === 'steps',
-    );
-    const index = branches.findIndex((f) => f.name === field);
-    const name = t(`workflows.field.${field}`);
-    if (index < 0) return name;
-    return t('workflows.editor.branch', { n: index + 1, count: branches.length, name });
-  };
-}
-
 /** A step's lists of steps, indented under their headings: a condition's
  * branches, a parallel step's (added and removed in its form), and the
  * steps that run when it fails. */
 function Lists({ path, node, depth }: { path: Path; node: WorkflowNode; depth: number }) {
   const { kinds, problemsAt } = useEditing();
-  const title = useListTitle();
+  const title = useListTitle(kinds);
   return listsOf(node, kinds).flatMap((f) => {
     if (f.control !== 'branches')
       return [

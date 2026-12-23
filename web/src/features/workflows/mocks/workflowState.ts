@@ -8,6 +8,7 @@ import { seedWorkflows } from './seed';
 
 type Workflow = components['schemas']['Workflow'];
 type WorkflowRun = components['schemas']['WorkflowRun'];
+type WorkflowVersion = components['schemas']['WorkflowVersion'];
 
 // The workflows and their runs as the server keeps them. The mock's
 // caller manages every channel's workflows, as an owner or admin would,
@@ -17,15 +18,18 @@ type WorkflowRun = components['schemas']['WorkflowRun'];
 export const state: {
   workflows: Workflow[];
   runs: WorkflowRun[];
+  /** The versions before each workflow's current one, by its id. */
+  versions: Map<string, WorkflowVersion[]>;
   manageable: boolean;
   seeded: boolean;
-} = { workflows: [], runs: [], manageable: true, seeded: false };
+} = { workflows: [], runs: [], versions: new Map(), manageable: true, seeded: false };
 
 /** Starts the mock with the seed, or with the workflows and runs given;
  * the caller manages them. */
 export function resetWorkflowsMock(workflows?: Workflow[], runs: WorkflowRun[] = []) {
   state.workflows = [...(workflows ?? [])];
   state.runs = [...runs];
+  state.versions = new Map();
   state.manageable = true;
   state.seeded = workflows !== undefined;
 }
@@ -35,13 +39,29 @@ export function setWorkflowsManageable(manageable: boolean) {
   state.manageable = manageable;
 }
 
+const versionOf = (w: Workflow): WorkflowVersion => ({
+  version: w.version,
+  definition: w.definition,
+  createdAt: w.updatedAt,
+});
+
+/** Keeps the workflow's version once a new one takes its place. */
+export function keepVersion(w: Workflow) {
+  state.versions.set(w.id, [versionOf(w), ...(state.versions.get(w.id) ?? [])]);
+}
+
+/** Every version of a workflow, the newest first. */
+export const versionsOf = (w: Workflow) => [versionOf(w), ...(state.versions.get(w.id) ?? [])];
+
 /** Someone else writes a new version of the workflow named `name`: a
  * change from the version read before is a conflict. */
-export function bumpWorkflowMock(name: string) {
+export function bumpWorkflowMock(name: string, definition?: Workflow['definition']) {
   const { workflows } = current();
   const i = workflows.findIndex((x) => x.name === name);
   const w = workflows[i];
-  if (w) workflows[i] = { ...w, version: w.version + 1 };
+  if (!w) return;
+  keepVersion(w);
+  workflows[i] = { ...w, version: w.version + 1, definition: definition ?? w.definition };
 }
 
 /** A workspace workflow on the label named `label`, with a command as

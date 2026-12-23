@@ -9,11 +9,12 @@ import {
   Heading,
   at,
   pointer,
+  samePath,
   targetsOf,
   useEditing,
   useKindLabel,
 } from '../editor';
-import { samePath, useSelection } from './selection';
+import { useSelection } from './selection';
 
 /**
  * A step in the list: its title, which opens its form in the panel, a

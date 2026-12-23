@@ -25,8 +25,6 @@ export function useSelection(): Selection {
   return selection;
 }
 
-export const samePath = (a: Path, b: Path) => a.join('/') === b.join('/');
-
 /** The index in `list` of the step the selection is or lies within. */
 function indexIn(selected: Path, list: Path): number | undefined {
   if (selected.length <= list.length || !list.every((p, i) => selected[i] === p)) return undefined;
