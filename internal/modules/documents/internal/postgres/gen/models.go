@@ -40,6 +40,7 @@ type DocumentsDocument struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	SavedVersion int32
+	UnsavedBytes int64
 }
 
 type DocumentsPolicy struct {

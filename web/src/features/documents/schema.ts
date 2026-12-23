@@ -2,6 +2,7 @@
 import { type Extensions, getSchema, mergeAttributes, Node, wrappingInputRule } from '@tiptap/core';
 import { OrderedList, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
+import type { Node as ModelNode } from '@tiptap/pm/model';
 import StarterKit from '@tiptap/starter-kit';
 
 import { numbered, safeHref } from './accepted';
@@ -111,3 +112,12 @@ export const documentSchema = getSchema(documentNodes);
 
 /** The empty document, which the server starts every one from. */
 export const emptyDocument = { type: 'doc', content: [{ type: 'paragraph' }] };
+
+/** The words between two positions as the server quotes them: a space
+ * between blocks, a mention as its token. */
+export const wordsBetween = (doc: ModelNode, from: number, to: number): string =>
+  doc
+    .textBetween(from, to, ' ', (leaf) =>
+      leaf.type.name === DocumentMention.name ? `<@${String(leaf.attrs.id)}>` : ' ',
+    )
+    .trim();

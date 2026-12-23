@@ -20,6 +20,13 @@ func (s *Service) MentionWithin(ctx context.Context, messageID, by uuid.UUID, to
 	if err != nil {
 		return err
 	}
+	active, err := s.k.Accounts().ActiveOf(ctx, []uuid.UUID{by})
+	if err != nil {
+		return err
+	}
+	if len(active) == 0 { // disabled since they wrote it
+		return chat.ErrForbidden
+	}
 	m, a, err := s.k.Message(ctx, messageID)
 	if err != nil {
 		return err

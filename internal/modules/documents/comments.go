@@ -7,11 +7,13 @@ import (
 	"encoding/json/jsontext"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/engine"
 )
 
@@ -52,12 +54,18 @@ type NewComment struct {
 }
 
 // Comment posts a reply in the document's thread that stays on the words of
-// the range.
+// the range. It is a message of the caller's, so their API key needs the
+// scope to write messages as well.
 func (s *Service) Comment(ctx context.Context, id uuid.UUID, in NewComment) (CommentView, error) {
-	if _, err := s.editable(ctx, id); err != nil {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
 		return CommentView{}, err
 	}
-	if err := s.roomForComment(ctx, id); err != nil {
+	poster, err := p.Doing(identity.ScopeChatWrite)
+	if err != nil {
+		return CommentView{}, err
+	}
+	if _, err := s.editable(ctx, id); err != nil {
 		return CommentView{}, err
 	}
 	d, tree, err := s.read(ctx, id)
@@ -80,7 +88,15 @@ func (s *Service) Comment(ctx context.Context, id uuid.UUID, in NewComment) (Com
 		return CommentView{}, fmt.Errorf("%w: from: there are no words in this range of the document", ErrInvalidInput)
 	}
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		m, err := s.chat.Post(ctx, d.ChannelID, chat.NewMessage{Markdown: in.Markdown, ThreadRootID: d.MessageID})
+		// The document before its message, as Delete takes them; and one
+		// comment at a time, so that they stop at the most there may be.
+		if err := tx.Lock(ctx, id); err != nil {
+			return err
+		}
+		if err := s.roomForComment(ctx, tx, id); err != nil {
+			return err
+		}
+		m, err := s.chat.Post(identity.WithPrincipal(ctx, poster), d.ChannelID, chat.NewMessage{Markdown: in.Markdown, ThreadRootID: d.MessageID})
 		if err != nil {
 			return err
 		}
@@ -95,8 +111,8 @@ func (s *Service) Comment(ctx context.Context, id uuid.UUID, in NewComment) (Com
 
 // roomForComment is ErrConflict at the most comments; those whose message
 // was deleted make room first.
-func (s *Service) roomForComment(ctx context.Context, id uuid.UUID) error {
-	all, err := s.store.Comments(ctx, id)
+func (s *Service) roomForComment(ctx context.Context, tx Store, id uuid.UUID) error {
+	all, err := tx.Comments(ctx, id)
 	if err != nil || len(all) < MaxComments {
 		return err
 	}
@@ -107,7 +123,7 @@ func (s *Service) roomForComment(ctx context.Context, id uuid.UUID) error {
 	if len(gone) == 0 {
 		return fmt.Errorf("%w: the document has %d comments, the most it may have", ErrConflict, MaxComments)
 	}
-	return s.store.DeleteComments(ctx, gone)
+	return tx.DeleteComments(ctx, gone)
 }
 
 // messagesOf are the comments' messages by id, and the ids of those that
@@ -221,22 +237,14 @@ func move(comments []Comment, commits []Commit, until int) error {
 	return nil
 }
 
-// moveComments stores where the document's comments stand at its version.
-func moveComments(ctx context.Context, tx Store, d Document) error {
-	all, err := tx.Comments(ctx, d.ID)
-	if err != nil {
-		return err
-	}
-	now, err := moved(ctx, tx, d, all)
-	if err != nil {
-		return err
-	}
-	return tx.MoveComments(ctx, d.Version, now)
-}
-
+// quote is the start of words, never with half a mention at its end.
 func quote(words string) string {
 	if utf8.RuneCountInString(words) <= quoteRunes {
 		return words
 	}
-	return string([]rune(words)[:quoteRunes]) + "…"
+	start := string([]rune(words)[:quoteRunes])
+	if at := strings.LastIndex(start, "<@"); at >= 0 && !strings.Contains(start[at:], ">") {
+		start = start[:at]
+	}
+	return start + "…"
 }
