@@ -3,7 +3,7 @@ import { Fact, FactList, Panel, Stack } from '@data-insights-ai/ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { SaveProblem } from '../conflict';
+import { SaveProblem } from '../../../ui/page/conflict';
 import { ErrorText } from '../../../ui/ErrorText';
 import { SettingsSection, useSettingsDraft } from '../../../ui/page/settings';
 import type { Channel } from '../../chat';

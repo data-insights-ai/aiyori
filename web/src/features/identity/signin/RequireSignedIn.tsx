@@ -18,7 +18,7 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { clearShellCaches } from '../../../worker/register';
 import { forgetAccount, useAgreeWithTabs, useMe } from '..';
 import { forgetAfterSignIn, rememberAfterSignIn } from '../afterSignIn';
-import { forgetPersonalStorage } from './personalStorage';
+import { forgetEntriesOf, forgetPersonalStorage } from './personalStorage';
 
 type User = components['schemas']['User'];
 
@@ -140,6 +140,7 @@ function useSwitched(account: string | undefined) {
   useEffect(() => {
     if (!switched) return;
     let current = true;
+    forgetEntriesOf(shown);
     void forgetAccount(queryClient, true)
       .then(() => navigate({ to: '/', replace: true }))
       .then(() => {
@@ -148,6 +149,6 @@ function useSwitched(account: string | undefined) {
     return () => {
       current = false;
     };
-  }, [switched, account, queryClient, navigate]);
+  }, [switched, shown, account, queryClient, navigate]);
   return { switched, last: shown };
 }

@@ -1,0 +1,25 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.document-card {
+  display: flex;
+  gap: var(--di-gap-12);
+  align-items: center;
+  max-inline-size: 60ch;
+  margin-block-start: var(--di-space-4);
+  padding: var(--di-space-8) var(--di-space-12);
+  border: 1px solid var(--di-rule);
+  border-radius: var(--di-radius-control);
+}
+
+.document-card > svg {
+  flex: none;
+  inline-size: var(--di-icon-md);
+  block-size: var(--di-icon-md);
+  color: var(--di-text-muted);
+}
+
+.document-card-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-inline-size: 0;
+}

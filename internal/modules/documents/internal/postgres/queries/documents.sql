@@ -39,10 +39,12 @@ RETURNING id, channel_id, message_id, title, version, created_by, updated_by, cr
 DELETE FROM documents.documents WHERE id = sqlc.arg(id);
 
 -- name: AdvanceDocument :execrows
--- The state a commit leads to, only while no other came first.
+-- The state a commit leads to, only while no other came first, nor the
+-- same one, sent twice at once.
 UPDATE documents.documents SET version = sqlc.arg(version), tree_schema = sqlc.arg(tree_schema), tree = sqlc.arg(tree),
     updated_by = sqlc.arg(updated_by), updated_at = sqlc.arg(updated_at)
-WHERE id = sqlc.arg(id) AND version = sqlc.arg(version)::integer - 1;
+WHERE id = sqlc.arg(id) AND version = sqlc.arg(version)::integer - 1
+    AND NOT EXISTS (SELECT FROM documents.commits c WHERE c.document_id = sqlc.arg(id) AND c.ref = sqlc.arg(ref));
 
 -- name: InsertCommit :exec
 INSERT INTO documents.commits (document_id, version, ref, steps, sent_by, sent_at)

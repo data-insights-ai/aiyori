@@ -939,6 +939,7 @@
       "numbered": "Nummerierte Liste",
       "emoji": "Emoji einfügen",
       "linkAddress": "Adresse",
+      "linkInvalid": "Geben Sie eine vollständige Adresse ein, zum Beispiel https://example.org.",
       "linkSave": "Link speichern",
       "codeBlock": "Codeblock"
     },
@@ -3717,6 +3718,7 @@
     "remove": "Entfernen",
     "delete": "Löschen",
     "retry": "Erneut versuchen",
+    "reload": "Neu laden",
     "danger": "Gefahrenbereich",
     "failure": {
       "title": "Dieser Teil konnte nicht angezeigt werden",
@@ -4716,7 +4718,6 @@
       "retentionAbove": "Länger als die Frist des Arbeitsbereichs von {{value}} Tagen.",
       "invalid": "Ein Wert liegt außerhalb der Grenzen des Arbeitsbereichs.",
       "conflict": "Jemand hat diese Grenzen inzwischen geändert. Laden Sie sie neu und nehmen Sie Ihre Änderung erneut vor.",
-      "reload": "Neu laden",
       "dataPerRunSize": "Daten je Lauf"
     },
     "tab": "Workflows",
@@ -5671,6 +5672,101 @@
       "failed": "Die Nachricht konnte nicht übersetzt werden.",
       "translate": "Übersetzen",
       "translateThread": "Thread übersetzen"
+    }
+  },
+  "documents": {
+    "kind": "Dokument",
+    "action": "Dokument…",
+    "plural": "Dokumente",
+    "new": "Neues Dokument",
+    "newLede": "Alle, die in dieser Unterhaltung schreiben, können es bearbeiten. Es wird als Nachricht gesendet.",
+    "create": "Erstellen",
+    "title": "Titel",
+    "text": "Text von {{title}}",
+    "placeholder": "Schreiben Sie, oder erwähnen Sie jemanden mit @",
+    "empty": "Dieses Dokument ist leer.",
+    "open": "Öffnen",
+    "openNamed": "{{title}} öffnen",
+    "edited": "Bearbeitet am {{date}}",
+    "editedBy": "Bearbeitet am {{date}} von {{name}}",
+    "intro": "Was die Personen hier gemeinsam schreiben. Jedes Dokument gehört zu dieser Unterhaltung, und alle, die sie lesen, können es lesen.",
+    "none": "Noch keine Dokumente",
+    "noneBody": "Erstellen Sie eines hier oder mit + neben dem Nachrichtenfeld.",
+    "more": "Ältere Dokumente anzeigen",
+    "missing": "Dokument nicht gefunden",
+    "missingBody": "Es wurde gelöscht, oder Sie können seine Unterhaltung nicht lesen.",
+    "back": "Zurück zu {{name}}",
+    "menu": "Aktionen zum Dokument",
+    "rename": "Umbenennen",
+    "renameSave": "Speichern",
+    "delete": "Dokument löschen",
+    "deleteTitle": "„{{title}}“ löschen?",
+    "deleteBody": "Der Text und die Nachricht werden für alle gelöscht. Das lässt sich nicht rückgängig machen.",
+    "alsoHere": "Auch hier: {{names}}",
+    "standing": {
+      "saved": "Gespeichert",
+      "saving": "Wird gespeichert…",
+      "offline": "Noch nicht gespeichert. Ihre Änderungen werden gesendet, sobald der Server antwortet.",
+      "outdated": "Aiyori wurde aktualisiert. Laden Sie neu, um weiterzuschreiben.",
+      "behind": "Ihre letzten Änderungen passen nicht mehr zum Dokument und sind nicht gespeichert.",
+      "refused": "Ihre letzten Änderungen wurden nicht angenommen und sind nicht gespeichert.",
+      "gone": "Dieses Dokument wurde gelöscht, oder Sie können es nicht mehr lesen.",
+      "copy": "Text kopieren",
+      "startAgain": "Gespeichertes Dokument laden"
+    },
+    "tools": {
+      "label": "Formatierung",
+      "undo": "Rückgängig",
+      "redo": "Wiederholen",
+      "heading1": "Überschrift 1",
+      "heading2": "Überschrift 2",
+      "heading3": "Überschrift 3",
+      "bold": "Fett",
+      "italic": "Kursiv",
+      "strike": "Durchgestrichen",
+      "code": "Code",
+      "list": "Aufzählung",
+      "numbered": "Nummerierte Liste",
+      "tasks": "Aufgabenliste",
+      "quote": "Zitat",
+      "codeBlock": "Codeblock",
+      "callout": "Hinweiskasten",
+      "divider": "Trennlinie",
+      "link": "Link",
+      "table": "Tabelle",
+      "insertTable": "Tabelle einfügen",
+      "addRow": "Zeile darunter einfügen",
+      "addColumn": "Spalte danach einfügen",
+      "deleteRow": "Zeile löschen",
+      "deleteColumn": "Spalte löschen",
+      "deleteTable": "Tabelle löschen"
+    },
+    "policy": {
+      "title": "Dokument-Richtlinie",
+      "intro": "Dokumente gehören zu einer Unterhaltung, und wer dort schreibt, bearbeitet sie.",
+      "creators": "Wer Dokumente erstellt",
+      "creatorsMode": {
+        "members": "Alle, die in der Unterhaltung schreiben",
+        "managers": "Kanalbesitzer und Admins"
+      },
+      "creatorsHint": {
+        "members": "Mitglieder fügen ihren Unterhaltungen Dokumente hinzu.",
+        "managers": "Andere bearbeiten weiterhin die vorhandenen Dokumente."
+      },
+      "limits": {
+        "perConversation": "Dokumente je Unterhaltung",
+        "blocks": "Blöcke je Dokument",
+        "stateBytes": "Größe eines Dokuments (KiB)",
+        "commitBytes": "Größe einer Änderung, etwa beim Einfügen (KiB)"
+      },
+      "between": "1 bis {{hi}}",
+      "conflict": "Ein anderer Admin hat die Richtlinie inzwischen geändert.",
+      "invalid": "Ein Wert liegt außerhalb seines Bereichs."
+    },
+    "leaving": {
+      "title": "Ohne Speichern verlassen?",
+      "body": "Ihre letzten Änderungen sind nicht gespeichert, und dieses Gerät kann sie nicht behalten. Wenn Sie jetzt gehen, sind sie verloren.",
+      "leave": "Verlassen"
     }
   }
 }

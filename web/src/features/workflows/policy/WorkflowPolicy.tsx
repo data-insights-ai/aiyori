@@ -7,7 +7,7 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { ModeChoice, SettingsSection, useSettingsDraft } from '../../../ui/page/settings';
 import { useDays } from '../../compliance';
 import { NumberField } from '../../workspace/settings';
-import { SaveProblem } from '../conflict';
+import { SaveProblem } from '../../../ui/page/conflict';
 import {
   type WorkflowLimitName,
   isFloor,

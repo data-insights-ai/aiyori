@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { type Extensions, getSchema, mergeAttributes, Node } from '@tiptap/core';
-import { TaskItem, TaskList } from '@tiptap/extension-list';
+import { type Extensions, getSchema, mergeAttributes, Node, wrappingInputRule } from '@tiptap/core';
+import { OrderedList, TaskItem, TaskList } from '@tiptap/extension-list';
 import { TableKit } from '@tiptap/extension-table';
 import StarterKit from '@tiptap/starter-kit';
+
+import { numbered, safeHref } from './accepted';
 
 /** A block set apart: a note, a warning. */
 const Callout = Node.create({
@@ -37,16 +39,35 @@ export const DocumentMention = Node.create({
   ],
 });
 
+/** A numbered list as typed: only from a number the server takes. */
+const NumberedList = OrderedList.extend({
+  addInputRules() {
+    return [
+      wrappingInputRule({
+        find: numbered,
+        type: this.type,
+        getAttributes: (match) => ({ start: Number(match[1]) }),
+        joinPredicate: (match, node) =>
+          node.childCount + Number(node.attrs.start) === Number(match[1]),
+      }),
+    ];
+  },
+});
+
 /** What a document can hold. The server's copy of this schema
  * (internal/modules/documents/internal/engine/schema.json) is written from it
  * by together/together.test.ts; a node or mark is only ever added (ADR 0038). */
 export const documentNodes: Extensions = [
   StarterKit.configure({
     undoRedo: false,
+    // Every browser would add its own last line to an edit of someone else.
+    trailingNode: false,
     underline: false,
+    orderedList: false,
     heading: { levels: [1, 2, 3] },
-    link: { openOnClick: false, protocols: ['http', 'https', 'mailto'] },
+    link: { openOnClick: false, isAllowedUri: (url) => safeHref(url) },
   }),
+  NumberedList,
   TaskList,
   TaskItem.configure({ nested: true }),
   TableKit,

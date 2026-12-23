@@ -66,6 +66,36 @@ func TestACommitSentTwiceCountsOnce(t *testing.T) {
 	}
 }
 
+// Its first sending may end while the second is still worked out, even at
+// the last try: the second is answered with it, not told it is behind,
+// after which the client would send the steps as a new commit.
+func TestACommitWhoseTwinGetsInAtTheLastTryIsThatOne(t *testing.T) {
+	f := newTeam(t)
+	d := f.Document(f.ada, f.channel, "Plan")
+	twin := documentstest.Typing(0, "once")
+	var overtake func(n int) func()
+	overtake = func(n int) func() {
+		return func() {
+			if n == 1 {
+				f.Send(f.ada, d.ID, twin)
+				return
+			}
+			f.Send(f.ben, d.ID, documentstest.Typing(0, "x"))
+			f.BeforeStoring = overtake(n - 1)
+		}
+	}
+	const tries = 5
+	f.BeforeStoring = overtake(tries)
+	c := f.Send(f.ada, d.ID, twin)
+	if c.Version != tries || c.Ref != twin.Ref {
+		t.Errorf("answered with %+v", c)
+	}
+	got, err := f.Service.Get(f.ada, d.ID)
+	if err != nil || got.Version != tries {
+		t.Errorf("the document: %+v %v", got.Document, err)
+	}
+}
+
 func TestWhatACommitIsRefusedFor(t *testing.T) {
 	f := newTeam(t)
 	d := f.Document(f.ada, f.channel, "Plan")

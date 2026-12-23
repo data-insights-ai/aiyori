@@ -260,7 +260,7 @@
     },
     {
       "name": "mocks-know-only-the-contracts",
-      "comment": "Mocks play the server: they know the API and realtime contracts and each other, not the app. The list of handlers reads the module list for the features' mocks. How a document's steps are put in order (schema.ts, steps.ts) is part of its contract: browser and server run the same rule.",
+      "comment": "Mocks play the server: they know the API and realtime contracts and each other, not the app. The list of handlers reads the module list for the features' mocks. What a document takes and how its steps are put in order (accepted.ts, schema.ts, steps.ts) is part of its contract: browser and server run the same rule.",
       "severity": "error",
       "from": {
         "path": "^src/(mocks/|features/.+/mocks/)",
@@ -271,7 +271,7 @@
         "pathNot": [
           "^src/(mocks|api)/",
           "^src/features/.+/mocks/",
-          "^src/features/documents/(schema|steps)\\.ts$",
+          "^src/features/documents/(accepted|schema|steps)\\.ts$",
           "^src/realtime/contract\\.ts$",
           "^src/features/slots/"
         ]

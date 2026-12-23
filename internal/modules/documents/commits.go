@@ -63,11 +63,20 @@ func (s *Service) Send(ctx context.Context, id uuid.UUID, in NewCommit) (Commit,
 	if err != nil {
 		return Commit{}, err
 	}
-	for range maxTries {
-		c, err := s.try(ctx, p.UserID, id, in, pol.Limits)
-		if !errors.Is(err, errMoved) {
-			return c, err
+	err = errMoved
+	for try := 0; try < maxTries && errors.Is(err, errMoved); try++ {
+		var c Commit
+		if c, err = s.try(ctx, p.UserID, id, in, pol.Limits); err == nil {
+			return c, nil
 		}
+	}
+	if !errors.Is(err, errMoved) && !errors.Is(err, ErrBehind) {
+		return Commit{}, err
+	}
+	// The same commit, sent before, may have got in meanwhile: the client
+	// would send its steps once more in a new one.
+	if known, e := s.store.CommitByRef(ctx, id, in.Ref); e == nil && known.By == p.UserID {
+		return known, nil
 	}
 	return Commit{}, ErrBehind
 }

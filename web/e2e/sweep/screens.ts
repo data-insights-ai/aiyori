@@ -45,6 +45,7 @@ const admin = [
   'agents',
   'limits',
   'retention',
+  'documents',
   'labels',
   'workflows',
   'imports',
@@ -111,6 +112,23 @@ async function newPoll(page: Page) {
   await page.getByRole('button', { name: de('Post poll') }).click();
 }
 
+/** A new document with a heading, a list, a callout and a table. */
+async function newDocument(page: Page) {
+  await page.getByRole('button', { name: de('Add'), exact: true }).click();
+  await page.getByRole('button', { name: de('Document…') }).click();
+  await page.getByRole('dialog').getByRole('textbox').fill('Release 0.6');
+  await page.keyboard.press('Enter');
+  await page
+    .getByRole('textbox', { name: de('Text of {{title}}', { title: 'Release 0.6' }) })
+    .click();
+  await page.keyboard.type('## Agenda\n- Review\nRelease\n\n> Before Friday\n\n');
+  await page.getByRole('button', { name: de('Callout') }).click();
+  await page.keyboard.type('Ask first\n\n');
+  await page.getByRole('button', { name: de('Table') }).click();
+  await page.getByRole('menuitem', { name: de('Insert a table') }).click();
+  await page.keyboard.type('Step');
+}
+
 /** Every route, every tab and every dialog, in German. */
 export const screens: Screen[] = [
   { name: 'sign-in', path: () => '/sign-in', signedOut: true },
@@ -160,6 +178,7 @@ export const screens: Screen[] = [
   ...templateScreens,
   { name: 'details-meetings', path: detailsTab('meetings') },
   { name: 'details-agents', path: detailsTab('agents') },
+  { name: 'details-documents', path: detailsTab('documents') },
   { name: 'details-retention', path: detailsTab('retention') },
   { name: 'details-direct', path: direct, ready: feedReady, open: directDetails },
   { name: 'agent-badges', path: (ids) => `/channels/${ids.agents}`, ready: feedReady },
@@ -264,6 +283,7 @@ export const screens: Screen[] = [
       await page.getByRole('menuitem', { name: de('Choose a time…') }).click();
     },
   },
+  { name: 'document', path: channel, ready: feedReady, open: newDocument },
   { name: 'polls', path: (ids) => `/channels/${ids.polls}`, ready: feedReady },
   {
     name: 'dialog-poll',

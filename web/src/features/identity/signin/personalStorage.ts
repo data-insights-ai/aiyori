@@ -29,6 +29,19 @@ export function forgetPersonalStorage(storage: Storage | undefined = localStorag
     if (key?.startsWith('aiyori.') && !deviceChoices.has(key)) storage.removeItem(key);
 }
 
+/** Removes the entries that name a person, once another one is found
+ * signed in: the rest is the next person's by then. */
+export function forgetEntriesOf(
+  person: string,
+  storage: Storage | undefined = localStorageOrNone(),
+) {
+  if (!storage) return;
+  const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
+  for (const key of keys)
+    if (key?.startsWith('aiyori.') && key.includes(`.${person}`) && !deviceChoices.has(key))
+      storage.removeItem(key);
+}
+
 function localStorageOrNone(): Storage | undefined {
   try {
     return localStorage;

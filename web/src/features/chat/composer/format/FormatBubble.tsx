@@ -18,7 +18,7 @@ import {
 import { type KeyboardEvent, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { LinkForm } from './LinkForm';
+import { emptyAddress, LinkForm } from './LinkForm';
 import { useTouchLayout } from '../../../../ui/media';
 import '../composer.css';
 import './format.css';
@@ -74,6 +74,30 @@ export function useLinkForm() {
   };
 }
 
+/** The link form while it is asked for (useLinkForm). */
+export function AskedLink({
+  editor,
+  link,
+  allowed,
+}: {
+  editor: Editor;
+  link: ReturnType<typeof useLinkForm>;
+  allowed?: (href: string) => boolean;
+}) {
+  if (link.address === undefined) return null;
+  return (
+    <LinkForm
+      editor={editor}
+      address={link.address ?? String(editor.getAttributes('link').href ?? emptyAddress)}
+      allowed={allowed}
+      onChange={link.setAddress}
+      onClose={() => {
+        link.setAddress(undefined);
+      }}
+    />
+  );
+}
+
 /**
  * The format bar of a message field: it appears while text is selected,
  * as in Notion or Apple Notes, so no toolbar stands there all the time.
@@ -96,14 +120,7 @@ export function FormatBubble({
   const linking = link.address !== undefined;
   const linked = useEditorState({ editor, selector: ({ editor: e }) => e.isActive('link') });
   const content = linking ? (
-    <LinkForm
-      editor={editor}
-      address={link.address ?? String(editor.getAttributes('link').href ?? 'https://')}
-      onChange={link.setAddress}
-      onClose={() => {
-        link.setAddress(undefined);
-      }}
-    />
+    <AskedLink editor={editor} link={link} />
   ) : (
     <Bar editor={editor} linked={linked} onLink={link.ask} />
   );
@@ -250,7 +267,7 @@ function Bar({ editor, linked, onLink }: { editor: Editor; linked: boolean; onLi
 }
 
 /** The arrows, Home and End move along the bar; Escape goes back to the text. */
-function moveAlong(event: KeyboardEvent<HTMLDivElement>, editor: Editor) {
+export function moveAlong(event: KeyboardEvent<HTMLDivElement>, editor: Editor) {
   const buttons = [...event.currentTarget.querySelectorAll('button')];
   const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
   const next = {
