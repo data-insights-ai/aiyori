@@ -23,3 +23,17 @@ CREATE TABLE documents.versions (
 CREATE INDEX versions_authors ON documents.versions USING gin (authors);
 CREATE INDEX versions_saved_at ON documents.versions (saved_at);
 GRANT SELECT, INSERT, UPDATE (authors) ON documents.versions TO aiyori_app;
+
+-- The comments on a document: a reply in the thread of its message and the
+-- range of the text it is about, by the editor's positions in the
+-- document's version. The service moves the range over the commits since; an
+-- empty one lost its words.
+CREATE TABLE documents.comments (
+    message_id  uuid PRIMARY KEY,
+    document_id uuid NOT NULL REFERENCES documents.documents (id) ON DELETE CASCADE,
+    version     integer NOT NULL CHECK (version >= 0),
+    range_from  integer NOT NULL CHECK (range_from >= 0),
+    range_to    integer NOT NULL CHECK (range_to >= range_from)
+);
+CREATE INDEX comments_document ON documents.comments (document_id);
+GRANT SELECT, INSERT, DELETE, UPDATE (version, range_from, range_to) ON documents.comments TO aiyori_app;

@@ -73,6 +73,9 @@ func (s *Service) save(ctx context.Context, id uuid.UUID) (bool, error) {
 		if err != nil || !first {
 			return err
 		}
+		if err := moveComments(ctx, tx, d); err != nil {
+			return err
+		}
 		after, before, err := latest(ctx, tx, id)
 		if err != nil {
 			return err
@@ -84,7 +87,10 @@ func (s *Service) save(ctx context.Context, id uuid.UUID) (bool, error) {
 		if err := tx.InsertVersion(ctx, Version{DocumentID: id, Version: d.Version, At: d.UpdatedAt}, state, after); err != nil {
 			return err
 		}
-		return s.mention(ctx, tx, d, state, after, before)
+		if err := s.mention(ctx, tx, d, state, after, before); err != nil {
+			return err
+		}
+		return tx.Emit(ctx, d.event(Saved))
 	})
 	return kept && err == nil, err
 }
@@ -133,7 +139,7 @@ func (s *Service) mention(ctx context.Context, tx Store, d Document, state State
 	}
 	for _, by := range authors {
 		err := s.chat.MentionWithin(ctx, d.MessageID, by, tokens[by])
-		if err != nil && !chat.Unreadable(err) && !errors.Is(err, chat.ErrConflict) {
+		if err != nil && !chat.Unreadable(err) && !errors.Is(err, chat.ErrConflict) && !errors.Is(err, chat.ErrEncrypted) {
 			return err
 		}
 	}

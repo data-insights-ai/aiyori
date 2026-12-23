@@ -25,6 +25,12 @@ export const documentKeys = {
   all: ['documents'] as const,
   list: (channelId: string) => ['documents', 'list', channelId] as const,
   text: (documentId: string) => ['documents', 'text', documentId] as const,
+  comments: (channelId: string) => ['documents', 'comments', channelId] as const,
+  commentsOn: (d: { id: string; channelId: string }) =>
+    ['documents', 'comments', d.channelId, d.id] as const,
+  versions: (documentId: string) => ['documents', 'versions', documentId] as const,
+  version: (documentId: string, version: number) =>
+    ['documents', 'versions', documentId, version] as const,
   policy: ['documents', 'policy'] as const,
 };
 

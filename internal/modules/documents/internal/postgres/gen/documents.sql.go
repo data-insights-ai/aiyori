@@ -79,6 +79,36 @@ func (q *Queries) AuthorsBetween(ctx context.Context, arg AuthorsBetweenParams) 
 	return items, nil
 }
 
+const commentsOf = `-- name: CommentsOf :many
+SELECT message_id, document_id, version, range_from, range_to FROM documents.comments WHERE document_id = $1 ORDER BY message_id
+`
+
+func (q *Queries) CommentsOf(ctx context.Context, documentID uuid.UUID) ([]DocumentsComment, error) {
+	rows, err := q.db.Query(ctx, commentsOf, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DocumentsComment{}
+	for rows.Next() {
+		var i DocumentsComment
+		if err := rows.Scan(
+			&i.MessageID,
+			&i.DocumentID,
+			&i.Version,
+			&i.RangeFrom,
+			&i.RangeTo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const commitByRef = `-- name: CommitByRef :one
 SELECT document_id, version, ref, steps, sent_by, sent_at FROM documents.commits WHERE document_id = $1 AND ref = $2
 `
@@ -200,6 +230,15 @@ func (q *Queries) CommitsBy(ctx context.Context, arg CommitsByParams) ([]Documen
 		return nil, err
 	}
 	return items, nil
+}
+
+const deleteComments = `-- name: DeleteComments :exec
+DELETE FROM documents.comments WHERE message_id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteComments(ctx context.Context, messageIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteComments, messageIds)
+	return err
 }
 
 const deleteDocument = `-- name: DeleteDocument :execrows
@@ -469,6 +508,30 @@ func (q *Queries) HasMessage(ctx context.Context, messageID uuid.UUID) (bool, er
 	return exists, err
 }
 
+const insertComment = `-- name: InsertComment :exec
+INSERT INTO documents.comments (message_id, document_id, version, range_from, range_to)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type InsertCommentParams struct {
+	MessageID  uuid.UUID
+	DocumentID uuid.UUID
+	Version    int32
+	RangeFrom  int32
+	RangeTo    int32
+}
+
+func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) error {
+	_, err := q.db.Exec(ctx, insertComment,
+		arg.MessageID,
+		arg.DocumentID,
+		arg.Version,
+		arg.RangeFrom,
+		arg.RangeTo,
+	)
+	return err
+}
+
 const insertCommit = `-- name: InsertCommit :exec
 INSERT INTO documents.commits (document_id, version, ref, steps, sent_by, sent_at)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -629,6 +692,32 @@ func (q *Queries) MarkSaved(ctx context.Context, arg MarkSavedParams) (int64, er
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const moveComments = `-- name: MoveComments :exec
+UPDATE documents.comments AS c SET version = $1, range_from = m.range_from, range_to = m.range_to
+FROM (SELECT unnest($2::uuid[]) AS message_id,
+             unnest($3::integer[]) AS range_from,
+             unnest($4::integer[]) AS range_to) AS m
+WHERE c.message_id = m.message_id AND c.version < $1
+`
+
+type MoveCommentsParams struct {
+	Version    int32
+	MessageIds []uuid.UUID
+	RangeFroms []int32
+	RangeTos   []int32
+}
+
+// Where comments stand at a later version; one that is there already stays.
+func (q *Queries) MoveComments(ctx context.Context, arg MoveCommentsParams) error {
+	_, err := q.db.Exec(ctx, moveComments,
+		arg.Version,
+		arg.MessageIds,
+		arg.RangeFroms,
+		arg.RangeTos,
+	)
+	return err
 }
 
 const policy = `-- name: Policy :many

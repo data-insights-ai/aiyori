@@ -67,6 +67,15 @@ type Store interface {
 	Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]Version, error)
 	VersionState(ctx context.Context, id uuid.UUID, version int) (Version, State, error)
 
+	// Comments are a document's comments, the oldest first. InsertComment and
+	// MoveComments store a new one and where some stand at a later version;
+	// one that is there already stays. Both only inside InTx. DeleteComments drops
+	// those of messages that are gone.
+	Comments(ctx context.Context, id uuid.UUID) ([]Comment, error)
+	InsertComment(ctx context.Context, c Comment) error
+	MoveComments(ctx context.Context, version int, comments []Comment) error
+	DeleteComments(ctx context.Context, messageIDs []uuid.UUID) error
+
 	// Policy is the workspace's policy, the default until an admin set one.
 	Policy(ctx context.Context) (Policy, error)
 	// SetPolicy stores p while the stored one is at version from, else
@@ -98,6 +107,9 @@ type Chat interface {
 	// CanPost checks a post there: who may post writes documents.
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
 	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
+	// MessagesByID are the messages of ids the caller reads, and the ids of
+	// the others, at most chat.MaxMessagesByID.
+	MessagesByID(ctx context.Context, ids []uuid.UUID) (views []chat.MessageView, unavailable []uuid.UUID, err error)
 	// MentionWithin tells those whom by mentioned in the document of the
 	// message, in the caller's transaction and for no caller of its own.
 	MentionWithin(ctx context.Context, messageID, by uuid.UUID, tokens string) error

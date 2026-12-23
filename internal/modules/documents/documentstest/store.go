@@ -25,6 +25,7 @@ type kept struct {
 	// saved is the version MarkSaved noted last.
 	saved    int
 	versions []keptVersion
+	comments []documents.Comment
 }
 
 // Store is a documents.Store in memory.

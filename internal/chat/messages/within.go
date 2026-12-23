@@ -24,7 +24,10 @@ func (s *Service) MentionWithin(ctx context.Context, messageID, by uuid.UUID, to
 	if err != nil {
 		return err
 	}
-	if err := s.k.MayAct(ctx, a, chat.ActOf(m.ThreadRootID, m.AlsoInChannel)); err != nil {
+	if !a.Joined() { // reads a public channel it left
+		return chat.ErrForbidden
+	}
+	if err := s.k.Postable(ctx, a, chat.ActOf(m.ThreadRootID, m.AlsoInChannel)); err != nil {
 		return err
 	}
 	set, err := s.mentions.Mentioned(ctx, a, tokens, "")
@@ -32,6 +35,9 @@ func (s *Service) MentionWithin(ctx context.Context, messageID, by uuid.UUID, to
 		return err
 	}
 	return s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
+		if err := chat.StillMember(ctx, tx, a); err != nil {
+			return err
+		}
 		locked, err := tx.MessageForUpdate(ctx, messageID)
 		if err != nil || locked.Deleted() {
 			return err

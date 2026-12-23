@@ -154,7 +154,7 @@ func TestALargeRestoreCountsByItsSize(t *testing.T) {
 	f.Limiter.Left = -1
 	f.Send(f.ada, d.ID, documentstest.Typing(4, "more "))
 
-	f.Limiter.Left = 60 // the text now and the step are 800 KiB each
+	f.Limiter.Left = 40 // the text it keeps is 800 KiB, 50 commits' worth
 	if _, err := f.Service.Restore(f.ada, d.ID, 4); !errors.Is(err, documents.ErrTooMany) {
 		t.Errorf("past the rate: %v", err)
 	}

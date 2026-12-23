@@ -105,6 +105,10 @@ func (c chats) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage
 	return c.messages.Post(ctx, channelID, in)
 }
 
+func (c chats) MessagesByID(ctx context.Context, ids []uuid.UUID) ([]chat.MessageView, []uuid.UUID, error) {
+	return c.core.MessagesByID(ctx, ids)
+}
+
 func (c chats) MentionWithin(ctx context.Context, messageID, by uuid.UUID, tokens string) error {
 	return c.messages.MentionWithin(ctx, messageID, by, tokens)
 }

@@ -38,6 +38,8 @@ const (
 	Renamed   Change = "renamed"
 	TextMoved Change = "text"
 	Deleted   Change = "deleted"
+	Commented Change = "comments"
+	Saved     Change = "version"
 )
 
 // Topic is the realtime channel the event goes to.

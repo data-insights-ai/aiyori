@@ -5,5 +5,14 @@ export { caretLeft, caretNews, carets, peopleIn } from './carets';
 export { Session, type Standing, type Wire } from './session';
 export { sendLeft } from './left';
 export { forgetDocument, type Shelf, takeShelf } from './shelf';
-export { fromServer, type Kept, ownEditsOnly, resume, standingOf, together } from './state';
+export {
+  fromServer,
+  type Kept,
+  ownEditsOnly,
+  resume,
+  standingOf,
+  toConfirmed,
+  together,
+  toScreen,
+} from './state';
 export { shownFor, Telling } from './telling';

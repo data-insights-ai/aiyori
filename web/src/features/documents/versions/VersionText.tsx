@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { EditorContent, useEditor } from '@tiptap/react';
+import { useState } from 'react';
+
+import { useMentionNames } from '../../chat/composer/completion';
+import { useNames } from '../../people/directory';
+import { readingExtensions } from '../editor';
+
+/** A version's text as the document shows it, to read. */
+export function VersionText({
+  content,
+  label,
+}: {
+  content: Record<string, unknown>;
+  label: string;
+}) {
+  const nameOf = useNames();
+  const mentionName = useMentionNames();
+  const [extensions] = useState(() => readingExtensions((id) => mentionName(id) ?? nameOf(id)));
+  const editor = useEditor({
+    extensions,
+    content,
+    editable: false,
+    // The base rules come from editor.css: the CSP refuses inline <style>.
+    injectCSS: false,
+    editorProps: {
+      attributes: {
+        class: 'document-text md',
+        role: 'article',
+        'aria-label': label,
+        tabindex: '0',
+      },
+    },
+  });
+  return <EditorContent editor={editor} className="document-page" />;
+}

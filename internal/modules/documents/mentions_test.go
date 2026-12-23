@@ -9,6 +9,8 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
@@ -93,7 +95,34 @@ func TestWhomAMentionDoesNotTell(t *testing.T) {
 	}
 }
 
-// Someone who left tells nobody any more, and the version is kept.
+// Who left a public channel reads it on, but tells nobody in it any more;
+// nor does anyone in an archived one. The version is kept.
+func TestAMentionWhereItsWriterMayNotPostTellsNobody(t *testing.T) {
+	f := newTeam(t)
+	for name, end := range map[string]func(channel uuid.UUID) error{
+		"left": func(channel uuid.UUID) error { return f.Channels.RemoveMember(f.ada, channel, f.benID) },
+		"archived": func(channel uuid.UUID) error {
+			_, err := f.Channels.UpdateChannel(f.ada, channel, channels.ChannelChange{Archived: new(true)})
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			channel := f.Channel(f.ada, "public-"+name, chat.KindPublic).ID
+			f.Joined(f.ada, channel, f.benID)
+			d := f.Document(f.ada, channel, "Plan")
+			f.Send(f.ben, d.ID, mentioning(0, f.adaID.String()))
+			if err := end(channel); err != nil {
+				t.Fatal(err)
+			}
+			f.paused()
+			if got := f.told(); len(got) != 0 || len(f.versions(d.ID)) != 1 {
+				t.Errorf("ada hears %+v", got)
+			}
+		})
+	}
+}
+
+// Someone who left a private channel tells nobody either.
 func TestAMentionOfSomeoneWhoLeftTellsNobody(t *testing.T) {
 	f := newTeam(t)
 	d := f.Document(f.ada, f.channel, "Plan")

@@ -152,3 +152,21 @@ SELECT sent_by FROM documents.commits
 WHERE document_id = sqlc.arg(document_id) AND version > sqlc.arg(after) AND position(sqlc.arg(text)::text IN steps) > 0
 ORDER BY version
 LIMIT 1;
+
+-- name: CommentsOf :many
+SELECT * FROM documents.comments WHERE document_id = sqlc.arg(document_id) ORDER BY message_id;
+
+-- name: InsertComment :exec
+INSERT INTO documents.comments (message_id, document_id, version, range_from, range_to)
+VALUES (sqlc.arg(message_id), sqlc.arg(document_id), sqlc.arg(version), sqlc.arg(range_from), sqlc.arg(range_to));
+
+-- name: MoveComments :exec
+-- Where comments stand at a later version; one that is there already stays.
+UPDATE documents.comments AS c SET version = sqlc.arg(version), range_from = m.range_from, range_to = m.range_to
+FROM (SELECT unnest(sqlc.arg(message_ids)::uuid[]) AS message_id,
+             unnest(sqlc.arg(range_froms)::integer[]) AS range_from,
+             unnest(sqlc.arg(range_tos)::integer[]) AS range_to) AS m
+WHERE c.message_id = m.message_id AND c.version < sqlc.arg(version);
+
+-- name: DeleteComments :exec
+DELETE FROM documents.comments WHERE message_id = ANY(sqlc.arg(message_ids)::uuid[]);

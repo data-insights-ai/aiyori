@@ -14,6 +14,7 @@ import {
   ListChecks,
   ListOrdered,
   type LucideIcon,
+  MessageSquarePlus,
   MessageSquareWarning,
   Minus,
   Quote,
@@ -72,7 +73,16 @@ const tools: readonly Tool[] = [
 
 /** The document's tools above its text: one tab stop, the arrows move
  * along, Escape goes back to the text. */
-export function DocumentToolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
+export function DocumentToolbar({
+  editor,
+  onLink,
+  onComment,
+}: {
+  editor: Editor;
+  onLink: () => void;
+  /** Comments on what is selected. */
+  onComment: () => void;
+}) {
   const { t } = useTranslation();
   const on = useEditorState({
     editor,
@@ -123,6 +133,18 @@ export function DocumentToolbar({ editor, onLink }: { editor: Editor; onLink: ()
         onClick={onLink}
       >
         <Link aria-hidden />
+      </Button>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        iconOnly
+        tabIndex={-1}
+        aria-label={t('documents.tools.comment')}
+        title={t('documents.tools.comment')}
+        onClick={onComment}
+      >
+        <MessageSquarePlus aria-hidden />
       </Button>
       <TableMenu editor={editor} />
     </div>

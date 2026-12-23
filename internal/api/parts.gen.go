@@ -359,6 +359,8 @@ type DocumentsOperations interface {
 	ListDocumentVersions(ctx context.Context, request ListDocumentVersionsRequestObject) (ListDocumentVersionsResponseObject, error)
 	GetDocumentVersion(ctx context.Context, request GetDocumentVersionRequestObject) (GetDocumentVersionResponseObject, error)
 	RestoreDocumentVersion(ctx context.Context, request RestoreDocumentVersionRequestObject) (RestoreDocumentVersionResponseObject, error)
+	ListDocumentComments(ctx context.Context, request ListDocumentCommentsRequestObject) (ListDocumentCommentsResponseObject, error)
+	CommentOnDocument(ctx context.Context, request CommentOnDocumentRequestObject) (CommentOnDocumentResponseObject, error)
 	ShowDocumentCaret(ctx context.Context, request ShowDocumentCaretRequestObject) (ShowDocumentCaretResponseObject, error)
 	GetDocumentPolicy(ctx context.Context, request GetDocumentPolicyRequestObject) (GetDocumentPolicyResponseObject, error)
 	SetDocumentPolicy(ctx context.Context, request SetDocumentPolicyRequestObject) (SetDocumentPolicyResponseObject, error)

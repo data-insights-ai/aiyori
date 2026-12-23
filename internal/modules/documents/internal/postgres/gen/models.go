@@ -10,6 +10,14 @@ import (
 	"uuid"
 )
 
+type DocumentsComment struct {
+	MessageID  uuid.UUID
+	DocumentID uuid.UUID
+	Version    int32
+	RangeFrom  int32
+	RangeTo    int32
+}
+
 type DocumentsCommit struct {
 	DocumentID uuid.UUID
 	Version    int32

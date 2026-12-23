@@ -2,31 +2,21 @@
 import { Button } from '@data-insights-ai/ui';
 import { Link } from '@tanstack/react-router';
 import { FileText } from 'lucide-react';
-import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { Message } from '../../chat';
 import { documentLink } from './documentLink';
-import { useDocuments } from '../queries';
+import { useDocumentOf } from './useDocumentOf';
 import { useEdited } from './useEdited';
 import './documents.css';
 
 /** The document a message stands for, under it: its title now and a way to
- * open it. All messages of a conversation share its list of documents; an
- * older page of it is read only for a message older than those listed,
- * whose ids, like the messages', grow with time. */
+ * open it. */
 export function DocumentCard({ message }: { message: Message }) {
   const { t } = useTranslation();
   const edited = useEdited();
   const own = message.threadRootId === undefined && message.ciphertext === undefined;
-  const { data, hasNextPage, isFetching, fetchNextPage } = useDocuments(message.channelId, own);
-  const all = data?.pages.flatMap((p) => p.items) ?? [];
-  const document = own ? all.find((d) => d.messageId === message.id) : undefined;
-  const oldest = all.at(-1)?.messageId;
-  const older = own && hasNextPage && !isFetching && oldest !== undefined && message.id < oldest;
-  useEffect(() => {
-    if (older) void fetchNextPage();
-  }, [older, fetchNextPage]);
+  const document = useDocumentOf(message.channelId, own ? message.id : undefined);
   if (!document || message.deleted) return null;
   return (
     <div className="document-card">

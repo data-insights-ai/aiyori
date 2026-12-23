@@ -5739,7 +5739,8 @@
       "addColumn": "Añadir una columna después",
       "deleteRow": "Eliminar la fila",
       "deleteColumn": "Eliminar la columna",
-      "deleteTable": "Eliminar la tabla"
+      "deleteTable": "Eliminar la tabla",
+      "comment": "Comentar la selección"
     },
     "policy": {
       "title": "Política de documentos",
@@ -5767,6 +5768,27 @@
       "title": "¿Salir sin guardar?",
       "body": "Sus últimos cambios no están guardados y este dispositivo no puede conservarlos. Si sale ahora, se perderán.",
       "leave": "Salir"
+    },
+    "comments": {
+      "title": "Comentarios",
+      "new": "Comentar el texto",
+      "text": "Comentario",
+      "post": "Publicar comentario",
+      "nothing": "Aquí no hay texto. Seleccione a qué se refiere su comentario.",
+      "unsaved": "Este texto aún no está guardado. Inténtelo de nuevo en un momento.",
+      "wordsGone": "El texto al que se refería se eliminó.",
+      "show": "Mostrar en el documento: {{words}}"
+    },
+    "versions": {
+      "title": "Versiones",
+      "all": "Todas las versiones",
+      "none": "Aún no hay versiones",
+      "noneBody": "Se guarda una cuando nadie ha escrito durante dos minutos.",
+      "by": "Modificado por {{names}}",
+      "byNobody": "Modificado por una cuenta eliminada",
+      "text": "Texto del {{date}}",
+      "restore": "Restaurar esta versión",
+      "restoreHint": "El texto actual se conserva entre las versiones."
     }
   }
 }

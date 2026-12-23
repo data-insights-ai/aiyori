@@ -8622,6 +8622,36 @@ type DocumentChange struct {
 	Title DocumentTitle `json:"title"`
 }
 
+// DocumentComment defines model for DocumentComment.
+type DocumentComment struct {
+	// By Who wrote it.
+	By        *openapi_types.UUID `json:"by,omitempty"`
+	CreatedAt time.Time           `json:"createdAt"`
+
+	// MessageId The reply that holds the comment's text.
+	MessageId openapi_types.UUID `json:"messageId"`
+
+	// Quote The words the comment is about as they read now, up to 200 characters. Without range and quote they were deleted.
+	Quote *string `json:"quote,omitempty"`
+
+	// Range A part of the document by the editor's positions.
+	Range *DocumentRange `json:"range,omitempty"`
+
+	// Version The version of the document the range is in.
+	Version int `json:"version"`
+}
+
+// DocumentCommentList defines model for DocumentCommentList.
+type DocumentCommentList struct {
+	Items []DocumentComment `json:"items"`
+
+	// NextCursor Not set while all comments fit one page, as they do now.
+	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Version The version of the document every range is in.
+	Version int `json:"version"`
+}
+
 // DocumentCommit defines model for DocumentCommit.
 type DocumentCommit struct {
 	// By Who sent it; absent once the account is erased.
@@ -8735,6 +8765,12 @@ type DocumentPolicyChange struct {
 
 	// Version The version it replaces.
 	Version int `json:"version"`
+}
+
+// DocumentRange A part of the document by the editor's positions.
+type DocumentRange struct {
+	From int `json:"from"`
+	To   int `json:"to"`
 }
 
 // DocumentStep One step as ProseMirror writes it (stepType and its fields).
@@ -11809,6 +11845,18 @@ type NewCommit struct {
 // NewDocument defines model for NewDocument.
 type NewDocument struct {
 	Title DocumentTitle `json:"title"`
+}
+
+// NewDocumentComment defines model for NewDocumentComment.
+type NewDocumentComment struct {
+	// Markdown The comment, as a message's text.
+	Markdown string `json:"markdown"`
+
+	// Range A part of the document by the editor's positions.
+	Range DocumentRange `json:"range"`
+
+	// Version The version of the document the range is in.
+	Version int `json:"version"`
 }
 
 // NewDocumentCommit defines model for NewDocumentCommit.
@@ -16420,6 +16468,9 @@ type UpdateDocumentJSONRequestBody = DocumentChange
 // ShowDocumentCaretJSONRequestBody defines body for ShowDocumentCaret for application/json ContentType.
 type ShowDocumentCaretJSONRequestBody = DocumentCaret
 
+// CommentOnDocumentJSONRequestBody defines body for CommentOnDocument for application/json ContentType.
+type CommentOnDocumentJSONRequestBody = NewDocumentComment
+
 // SendDocumentCommitJSONRequestBody defines body for SendDocumentCommit for application/json ContentType.
 type SendDocumentCommitJSONRequestBody = NewDocumentCommit
 
@@ -17513,6 +17564,12 @@ type ServerInterface interface {
 	// ShowDocumentCaret Show the others in a document where the caller is.
 	// (POST /channel-documents/{documentId}/caret)
 	ShowDocumentCaret(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ShowDocumentCaretParams)
+	// ListDocumentComments List the comments on a document, the oldest first.
+	// (GET /channel-documents/{documentId}/comments)
+	ListDocumentComments(w http.ResponseWriter, r *http.Request, documentId DocumentId)
+	// CommentOnDocument Comment on a range of a document's text.
+	// (POST /channel-documents/{documentId}/comments)
+	CommentOnDocument(w http.ResponseWriter, r *http.Request, documentId DocumentId)
 	// ListDocumentCommits List the commits of a document after a version, in order.
 	// (GET /channel-documents/{documentId}/commits)
 	ListDocumentCommits(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ListDocumentCommitsParams)
@@ -21815,6 +21872,58 @@ func (siw *ServerInterfaceWrapper) ShowDocumentCaret(w http.ResponseWriter, r *h
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ShowDocumentCaret(w, r, documentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDocumentComments operation middleware
+func (siw *ServerInterfaceWrapper) ListDocumentComments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", r.PathValue("documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDocumentComments(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommentOnDocument operation middleware
+func (siw *ServerInterfaceWrapper) CommentOnDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", r.PathValue("documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommentOnDocument(w, r, documentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33790,6 +33899,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/versions", wrapper.ListDocumentVersions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/versions/{version}", wrapper.GetDocumentVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/versions/{version}/restore", wrapper.RestoreDocumentVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/comments", wrapper.ListDocumentComments)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/comments", wrapper.CommentOnDocument)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/caret", wrapper.ShowDocumentCaret)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/document-policy", wrapper.GetDocumentPolicy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/document-policy", wrapper.SetDocumentPolicy)
@@ -42739,6 +42850,171 @@ type ShowDocumentCaretdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ShowDocumentCaretdefaultApplicationProblemPlusJSONResponse) VisitShowDocumentCaretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDocumentCommentsRequestObject struct {
+	DocumentId DocumentId `json:"documentId"`
+}
+
+type ListDocumentCommentsResponseObject interface {
+	VisitListDocumentCommentsResponse(w http.ResponseWriter) error
+}
+
+type ListDocumentComments200JSONResponse DocumentCommentList
+
+func (response ListDocumentComments200JSONResponse) VisitListDocumentCommentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDocumentComments429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListDocumentComments429ApplicationProblemPlusJSONResponse) VisitListDocumentCommentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDocumentCommentsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListDocumentCommentsdefaultApplicationProblemPlusJSONResponse) VisitListDocumentCommentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommentOnDocumentRequestObject struct {
+	DocumentId DocumentId `json:"documentId"`
+	Body       *CommentOnDocumentJSONRequestBody
+}
+
+type CommentOnDocumentResponseObject interface {
+	VisitCommentOnDocumentResponse(w http.ResponseWriter) error
+}
+
+type CommentOnDocument201JSONResponse DocumentComment
+
+func (response CommentOnDocument201JSONResponse) VisitCommentOnDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommentOnDocument429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CommentOnDocument429ApplicationProblemPlusJSONResponse) VisitCommentOnDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommentOnDocumentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CommentOnDocumentdefaultApplicationProblemPlusJSONResponse) VisitCommentOnDocumentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -77348,6 +77624,12 @@ type StrictServerInterface interface {
 	// ShowDocumentCaret Show the others in a document where the caller is.
 	// (POST /channel-documents/{documentId}/caret)
 	ShowDocumentCaret(ctx context.Context, request ShowDocumentCaretRequestObject) (ShowDocumentCaretResponseObject, error)
+	// ListDocumentComments List the comments on a document, the oldest first.
+	// (GET /channel-documents/{documentId}/comments)
+	ListDocumentComments(ctx context.Context, request ListDocumentCommentsRequestObject) (ListDocumentCommentsResponseObject, error)
+	// CommentOnDocument Comment on a range of a document's text.
+	// (POST /channel-documents/{documentId}/comments)
+	CommentOnDocument(ctx context.Context, request CommentOnDocumentRequestObject) (CommentOnDocumentResponseObject, error)
 	// ListDocumentCommits List the commits of a document after a version, in order.
 	// (GET /channel-documents/{documentId}/commits)
 	ListDocumentCommits(ctx context.Context, request ListDocumentCommitsRequestObject) (ListDocumentCommitsResponseObject, error)
@@ -81284,6 +81566,65 @@ func (sh *strictHandler) ShowDocumentCaret(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ShowDocumentCaretResponseObject); ok {
 		if err := validResponse.VisitShowDocumentCaretResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDocumentComments operation middleware
+func (sh *strictHandler) ListDocumentComments(w http.ResponseWriter, r *http.Request, documentId DocumentId) {
+	var request ListDocumentCommentsRequestObject
+
+	request.DocumentId = documentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDocumentComments(ctx, request.(ListDocumentCommentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDocumentComments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDocumentCommentsResponseObject); ok {
+		if err := validResponse.VisitListDocumentCommentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CommentOnDocument operation middleware
+func (sh *strictHandler) CommentOnDocument(w http.ResponseWriter, r *http.Request, documentId DocumentId) {
+	var request CommentOnDocumentRequestObject
+
+	request.DocumentId = documentId
+
+	var body CommentOnDocumentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CommentOnDocument(ctx, request.(CommentOnDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CommentOnDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CommentOnDocumentResponseObject); ok {
+		if err := validResponse.VisitCommentOnDocumentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
