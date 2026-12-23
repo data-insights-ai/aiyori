@@ -99,7 +99,8 @@ func pagesThroughTheCommits(t *testing.T, handlers *httpapi.Handlers, h *documen
 		cursor = page.NextCursor
 	}
 	bad := "x"
-	_, err = handlers.ListDocumentCommits(ada, api.ListDocumentCommitsRequestObject{DocumentId: id, Params: api.ListDocumentCommitsParams{Cursor: &bad}})
+	refused, err := handlers.ListDocumentCommits(ada, api.ListDocumentCommitsRequestObject{DocumentId: id, Params: api.ListDocumentCommitsParams{Cursor: &bad}})
+	apitest.Answer(t, refused)
 	if status, _ := httpapi.Status(err); status != http.StatusUnprocessableEntity {
 		t.Errorf("a cursor of another list: %v", err)
 	}
