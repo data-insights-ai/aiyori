@@ -7,7 +7,16 @@ import { http } from '../../../mocks/http';
 import { nameTaken, problem, versionStale } from '../../../mocks/problem';
 import { mockAllowance, mockPersonPolicy } from './policy';
 import { mockKinds, mockProblems } from './validation';
-import { changed, current, ownedByCaller, state, viewed, viewedHere } from './workflowState';
+import {
+  changed,
+  current,
+  keepVersion,
+  ownedByCaller,
+  state,
+  versionsOf,
+  viewed,
+  viewedHere,
+} from './workflowState';
 import { reviewChangedMock } from './asks';
 
 type Workflow = components['schemas']['Workflow'];
@@ -232,6 +241,7 @@ export const workflowsHandlers = [
     if (change.name !== undefined && workflows.some((o) => taken(o) && o.name === change.name))
       return response('default').json(nameTaken(), { status: 409 });
     const next = applied(w, change);
+    if (next.version !== w.version) keepVersion(w);
     workflows[i] = next;
     changed(next);
     reviewChangedMock(w);
@@ -265,11 +275,16 @@ export const workflowsHandlers = [
     }
     return response(200).json(inChannel(w, channelId));
   }),
-  http.get('/workflows/{workflowId}/versions', ({ params, response }) => {
+  http.get('/workflows/{workflowId}/versions', ({ params, query, response }) => {
     const w = current().workflows.find((x) => x.id === params.workflowId);
     if (!w) return response('default').json(problem(404), { status: 404 });
+    const before = Number(query.get('cursor') ?? Infinity);
+    const older = versionsOf(w).filter((v) => v.version < before);
+    const items = older.slice(0, Number(query.get('limit') ?? 50));
+    const last = items.at(-1);
     return response(200).json({
-      items: [{ version: w.version, definition: w.definition, createdAt: w.updatedAt }],
+      items,
+      ...(last && items.length < older.length ? { nextCursor: String(last.version) } : {}),
     });
   }),
 ];

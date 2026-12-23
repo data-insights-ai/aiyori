@@ -15,6 +15,8 @@ export type Path = readonly (string | number)[];
 /** A path as validateWorkflow's problems name it. */
 export const pointer = (path: Path) => ['/definition', ...path].join('/');
 
+export const samePath = (a: Path, b: Path) => a.join('/') === b.join('/');
+
 export function at(value: unknown, path: Path): unknown {
   let here = value;
   for (const part of path) {

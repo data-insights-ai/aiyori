@@ -21,9 +21,8 @@ import './run.css';
 /**
  * One run of a workflow: its state, then the workflow's steps as the
  * builder shows them, each with its state, times, why it failed and the
- * message it posted. Its managers
- * cancel a run that has not ended and retry one that failed; its cost
- * and data are theirs to read.
+ * message it posted. Its managers cancel a run that has not ended and
+ * retry one that failed; its cost and data are theirs to read.
  */
 export function RunView({
   workflow,

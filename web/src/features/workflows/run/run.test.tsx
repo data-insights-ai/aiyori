@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { channelDetailsPage, chatPages, general, renderChat } from '../../chat/testing';
-import { bumpWorkflowMock, setWorkflowsManageable } from '../mocks/workflowState';
+import { bumpWorkflowMock, setWorkflowsManageable, state } from '../mocks/workflowState';
 
 // A run of #general's standup on the mocks, signed in as Ada: one went
 // through, asking and summing up with an assistant; the latest failed.
@@ -83,8 +83,40 @@ test('a run whose version is gone still lists the steps it reached', async () =>
   renderChat(`/channels/${general}/details/workflows`, [...chatPages, channelDetailsPage]);
   await screen.findByRole('region', { name: 'Workflows' });
   bumpWorkflowMock('Daily standup');
+  state.versions.clear();
   const run = await openRun('Succeeded');
   const steps = within(await within(run).findByRole('list', { name: 'Steps' }));
   expect(steps.getByText('sum')).toBeInTheDocument();
   expect(within(run).queryByText('Not run')).not.toBeInTheDocument();
+});
+
+test('a run of an older version shows the steps of that version', async () => {
+  renderChat(`/channels/${general}/details/workflows`, [...chatPages, channelDetailsPage]);
+  await screen.findByRole('region', { name: 'Workflows' });
+  // The run's version is on the second page of the workflow's versions.
+  for (let i = 0; i < 51; i++)
+    bumpWorkflowMock('Daily standup', {
+      trigger: { kind: 'schedule', everyMinutes: 1440 },
+      steps: [{ id: 'new', kind: 'post', text: 'Good morning' }],
+    });
+  const run = await openRun('Failed');
+  const [ask, sum] = stepsIn(await within(run).findByRole('list', { name: 'Steps' }));
+  expect(ask).toHaveTextContent(/^ask.*Failed/);
+  expect(sum).toHaveTextContent(/^sum.*Not run/);
+  expect(within(run).queryByText('new')).not.toBeInTheDocument();
+});
+
+test('a waiting run says in the list which step it waits for', async () => {
+  renderChat(`/channels/${general}/details/workflows`, [...chatPages, channelDetailsPage]);
+  await screen.findByRole('region', { name: 'Workflows' });
+  const last = state.runs.find((r) => r.state === 'failed' && r.trigger === 'schedule');
+  const open = last?.steps[0];
+  if (!last || !open) throw new Error('no run to wait');
+  delete last.endedAt;
+  Object.assign(last, { state: 'waiting' });
+  Object.assign(open, { state: 'running' });
+  const run = await openRun('Waiting');
+  const [ask, sum] = stepsIn(await within(run).findByRole('list', { name: 'Steps' }));
+  expect(ask).toHaveTextContent(/^ask.*Waiting/);
+  expect(sum).toHaveTextContent(/^sum.*Not run yet/);
 });

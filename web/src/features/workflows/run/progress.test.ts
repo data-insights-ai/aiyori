@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { WorkflowRun } from '../queries';
-import { type Definition, branchTaken, flowState, reached } from './progress';
+import { type Definition, branchTaken, flowState, passedBy, reached, stepState } from './progress';
 
 const definition: Definition = {
   trigger: { kind: 'schedule' },
@@ -37,8 +37,12 @@ test('a branch is taken once a step in it ran', () => {
   ).toBe(true);
 });
 
-test('a branch passed by is said only when the run went through', () => {
+test('a branch is passed by once the run is past its condition', () => {
   expect(branchTaken(run('succeeded', step('/steps/0')), definition, then)).toBe(false);
+  const later = run('running', step('/steps/0'), step('/steps/1', 'running'));
+  expect(branchTaken(later, definition, then)).toBe(false);
+  expect(passedBy(later, definition, [...then, 0])).toBe(true);
+  expect(passedBy(later, definition, ['steps', 1, 'branches', 0, 'steps', 0])).toBe(false);
   expect(branchTaken(run('canceled', step('/steps/0')), definition, then)).toBeUndefined();
   expect(branchTaken(run('running'), definition, then)).toBeUndefined();
 });
@@ -46,6 +50,28 @@ test('a branch passed by is said only when the run went through', () => {
 test('the branches of a parallel step all start, so none is said to be taken', () => {
   const branch = ['steps', 1, 'branches', 0, 'steps'];
   expect(branchTaken(run('succeeded', step('/steps/1')), definition, branch)).toBeUndefined();
+});
+
+test('a branch of a condition a join cut off is not said to be passed by', () => {
+  const inside = (join?: string): Definition => ({
+    trigger: { kind: 'schedule' },
+    steps: [
+      {
+        id: 'all',
+        kind: 'parallel',
+        ...(join ? { join } : {}),
+        branches: [{ steps: [{ id: 'if', kind: 'condition', then: [{ id: 'a', kind: 'post' }] }] }],
+      },
+      { id: 'after', kind: 'post' },
+    ],
+  });
+  const list = ['steps', 0, 'branches', 0, 'steps', 0, 'then'];
+  const ended = run('succeeded', step('/steps/0/branches/0/steps/0'), step('/steps/1'));
+  expect(branchTaken(ended, inside('any'), list)).toBeUndefined();
+  expect(branchTaken(ended, inside(), list)).toBe(false);
+  // The run went on, so it no longer reaches the step either way.
+  const open = run('running', step('/steps/0/branches/0/steps/0'), step('/steps/1', 'running'));
+  expect(passedBy(open, inside('any'), [...list, 0])).toBe(true);
 });
 
 test('a step is found by its whole path, not by the start of another', () => {
@@ -60,4 +86,11 @@ test('a step that runs while its run waits is what it waits for', () => {
   expect(flowState(run('waiting', open), open)).toBe('waiting');
   expect(flowState(run('running', open), open)).toBe('running');
   expect(flowState(run('running'), undefined)).toBeUndefined();
+});
+
+test('a step still open when its run ended was cut off', () => {
+  const open = step('/steps/0', 'running');
+  const canceled = { ...run('canceled', open), endedAt: '2026-12-14T09:01:00Z' };
+  expect(stepState(canceled, open)).toBe('skipped');
+  expect(flowState(canceled, open)).toBe('skipped');
 });

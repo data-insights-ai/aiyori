@@ -7,13 +7,20 @@ import { ProblemError } from '../../../api/problem';
 import { ErrorText } from '../../../ui/ErrorText';
 import { saysError } from '../../../ui/failedChanges';
 import { usePhoneLayout } from '../../../ui/media';
-import { EditingContext, type Path, useEditing, useKindLabel, useSaveWorkflow } from '../editor';
+import {
+  EditingContext,
+  type Path,
+  samePath,
+  useEditing,
+  useKindLabel,
+  useSaveWorkflow,
+} from '../editor';
 import type { Workflow } from '../queries';
 import { type Draft, useDraft } from './draftState';
 import { BuilderGraph } from './Graph';
 import { BuilderHead, NameFields, SaveError } from './HeadFields';
 import { StepList } from './Outline';
-import { type Selection, SelectionContext, samePath, useSelection } from './selection';
+import { type Selection, SelectionContext, useSelection } from './selection';
 import { AddStepDialog, MoveToBranchDialog } from './StepDialogs';
 import { StepPanel } from './StepPanel';
 import './builder.css';

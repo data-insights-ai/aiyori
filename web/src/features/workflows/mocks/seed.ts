@@ -8,10 +8,11 @@ type Workflow = components['schemas']['Workflow'];
 type WorkflowRun = components['schemas']['WorkflowRun'];
 
 // #general's workflows: a standup on a schedule with a run that went
-// through and one that failed, a welcome with a condition the engine paused after
-// failed runs, and a command anyone there starts; and the admins' workspace
-// workflow on the label customer, which a channel with it lists, paused
-// in #general alone; and Ada's own digest, beside another person's own.
+// through and one that failed, a welcome with a condition the engine paused
+// after failed runs, and a command anyone there starts; and the admins'
+// workspace workflow on the label customer, which a channel with it lists,
+// paused in #general alone; and Ada's own digest, beside another person's
+// own.
 
 const at = (minutes: number) => new Date(Date.UTC(2026, 11, 14, 9, minutes)).toISOString();
 
@@ -155,7 +156,7 @@ export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } 
         {
           id: 'topic',
           kind: 'condition',
-          all: [{ value: '{{trigger.member}}', is: 'empty' }],
+          all: [{ value: '{{trigger.member}}', op: 'empty' }],
           then: [{ id: 'later', kind: 'wait', minutes: 60 }],
           otherwise: [{ id: 'hi', kind: 'post', text: 'Welcome {{trigger.member}}!' }],
         },

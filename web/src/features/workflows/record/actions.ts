@@ -5,8 +5,8 @@ import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import { type Workflow, workflowKeys } from '../queries';
 
-// What a workflow's managers do with it. Each refreshes what
-// it changed at once; other screens hear of it (workflow.changed).
+// What a workflow's managers do with it. Each refreshes what it changed
+// at once; other screens hear of it (workflow.changed).
 
 function useRefresh() {
   const client = useQueryClient();

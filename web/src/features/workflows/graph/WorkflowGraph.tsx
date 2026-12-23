@@ -4,10 +4,8 @@ import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { pickLanguage } from '../../../i18n/i18n';
-import { type Definition, type Path, useKindLabel } from '../editor';
+import { type Definition, type Path, samePath, useKindLabel } from '../editor';
 import { type Flow, TRIGGER } from './flow';
-
-const samePath = (a: Path, b: Path) => a.join('/') === b.join('/');
 
 /** A workflow drawn as a flow, its trigger first, in the reader's
  * language; what is selected goes by its path. The builder adds what

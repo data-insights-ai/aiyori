@@ -13,11 +13,27 @@ import { useTranslation } from 'react-i18next';
 
 import { usePhoneLayout } from '../../../ui/media';
 import { useListTime } from '../../people/preferences';
-import { type Path, type WorkflowNode, Heading, at, stepListsOf, useKindLabel } from '../editor';
+import {
+  type Path,
+  type WorkflowNode,
+  Heading,
+  at,
+  samePath,
+  stepListsOf,
+  useKindLabel,
+} from '../editor';
 import { WorkflowGraph, flowOf, useListTitle } from '../graph';
 import type { WorkflowKind, WorkflowRun } from '../queries';
 import { RunState, useReason } from './describe';
-import { type Definition, type ReachedStep, branchTaken, flowState, reached } from './progress';
+import {
+  type Definition,
+  type ReachedStep,
+  branchTaken,
+  flowState,
+  passedBy,
+  reached,
+  stepState,
+} from './progress';
 
 /** What the graph and the list of a run show: the version it runs, and
  * the step picked in the graph. */
@@ -27,8 +43,6 @@ interface Shown {
   kinds: readonly WorkflowKind[];
   picked: Path | undefined;
 }
-
-const key = (path: Path) => path.join('/');
 
 /**
  * A run's steps as the builder shows the workflow (docs/explanation/workflows.md,
@@ -122,7 +136,7 @@ function Step({
   const title = useListTitle(kinds);
   const taken = useTaken();
   const ref = useRef<HTMLLIElement>(null);
-  const picked = shown.picked !== undefined && key(shown.picked) === key(path);
+  const picked = shown.picked !== undefined && samePath(shown.picked, path);
   useEffect(() => {
     if (picked) ref.current?.scrollIntoView({ block: 'nearest' });
   }, [picked]);
@@ -132,13 +146,14 @@ function Step({
         <StepRow
           stepId={typeof node.id === 'string' ? node.id : String(Number(path[path.length - 1]) + 1)}
           kind={node.kind}
+          run={run}
           step={reached(run, path)}
-          ended={run.endedAt !== undefined}
+          passed={passedBy(run, definition, path)}
         />
         {stepListsOf(node, path, kinds).map((l) => {
           const name = taken(title(node, l.field, l.branch), branchTaken(run, definition, l.list));
           return (
-            <section key={key(l.list)} className="workflow-editor-branch" aria-label={name}>
+            <section key={l.list.join('/')} className="workflow-editor-branch" aria-label={name}>
               <Heading level={4 + depth}>{name}</Heading>
               <Steps {...shown} list={l.list} depth={depth + 1} />
             </section>
@@ -156,7 +171,7 @@ export function ReachedSteps({ run, labelledBy }: { run: WorkflowRun; labelledBy
     <ol className="workflow-steps" aria-labelledby={labelledBy}>
       {run.steps.map((s) => (
         <li key={s.path}>
-          <StepRow stepId={s.stepId} kind={s.kind} step={s} ended={run.endedAt !== undefined} />
+          <StepRow stepId={s.stepId} kind={s.kind} run={run} step={s} />
         </li>
       ))}
     </ol>
@@ -168,13 +183,16 @@ export function ReachedSteps({ run, labelledBy }: { run: WorkflowRun; labelledBy
 function StepRow({
   stepId,
   kind,
+  run,
   step,
-  ended,
+  passed = false,
 }: {
   stepId: string;
   kind: string;
+  run: WorkflowRun;
   step: ReachedStep | undefined;
-  ended: boolean;
+  /** Whether the run can no longer reach a step it did not. */
+  passed?: boolean;
 }) {
   const { t } = useTranslation();
   const label = useKindLabel();
@@ -189,10 +207,10 @@ function StepRow({
     <RecordCard layout="row" heading={false} title={stepId}>
       <RecordStatus>
         {step ? (
-          <RunState state={step.state} />
+          <RunState state={stepState(run, step)} />
         ) : (
           <StatusPill tone="neutral">
-            {t(ended ? 'workflows.run.notRun' : 'workflows.run.notYetRun')}
+            {t(passed ? 'workflows.run.notRun' : 'workflows.run.notYetRun')}
           </StatusPill>
         )}
       </RecordStatus>
