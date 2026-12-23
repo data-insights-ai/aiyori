@@ -72,11 +72,12 @@ func TestWhatADocumentIsRefusedFor(t *testing.T) {
 		title   string
 		want    error
 	}{
-		"no title":                  {f.ada, f.channel, " \n ", documents.ErrInvalidInput},
-		"a title too long":          {f.ada, f.channel, strings.Repeat("ä", documents.MaxTitle+1), documents.ErrInvalidInput},
-		"someone outside":           {f.eve, f.channel, "Plan", chat.ErrNotFound},
-		"an encrypted conversation": {f.ada, sealed, "Plan", documents.ErrConflict},
-		"no caller":                 {t.Context(), f.channel, "Plan", identity.ErrUnauthenticated},
+		"no title":                   {f.ada, f.channel, " \n ", documents.ErrInvalidInput},
+		"a title too long":           {f.ada, f.channel, strings.Repeat("ä", documents.MaxTitle+1), documents.ErrInvalidInput},
+		"a title PostgreSQL refuses": {f.ada, f.channel, "a\x00b", documents.ErrInvalidInput},
+		"someone outside":            {f.eve, f.channel, "Plan", chat.ErrNotFound},
+		"an encrypted conversation":  {f.ada, sealed, "Plan", documents.ErrConflict},
+		"no caller":                  {t.Context(), f.channel, "Plan", identity.ErrUnauthenticated},
 	} {
 		_, err := f.Service.Create(c.ctx, c.channel, c.title)
 		if !errors.Is(err, c.want) {
@@ -202,9 +203,9 @@ func TestAPersonsDocumentsAreExportedAndErased(t *testing.T) {
 	d := f.Document(f.ada, f.channel, "Plan")
 	f.Send(f.ada, d.ID, documentstest.Typing(0, "hello"))
 	f.Send(f.ben, d.ID, documentstest.Typing(1, "oh "))
-	data, err := f.Service.AllOf(t.Context(), f.adaID)
-	if err != nil || len(data.Documents) != 1 || len(data.Commits) != 1 || data.Commits[0].Version != 1 {
-		t.Errorf("export: %+v %v", data, err)
+	created, err := f.Service.CreatedBy(t.Context(), f.adaID)
+	if err != nil || len(created) != 1 || created[0].ID != d.ID {
+		t.Errorf("export: %+v %v", created, err)
 	}
 	if err := f.Service.ErasePerson(t.Context(), f.adaID); err != nil {
 		t.Fatal(err)

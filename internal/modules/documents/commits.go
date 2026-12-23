@@ -16,18 +16,27 @@ import (
 
 const (
 	// CommitLimiter is the api's keyed limiter of the commits each person
-	// sends, CommitsPerMinute at most.
-	CommitLimiter    = "document-commits"
+	// sends.
+	CommitLimiter = "document-commits"
+	// CommitsPerMinute is how many it lets through.
 	CommitsPerMinute = 600
 	// commitCost is how much applying time counts as one commit more, and
 	// maxCost how many one commit counts as at most.
 	commitCost = 50 * time.Millisecond
 	maxCost    = 20
+	// commitWeight is how many bytes of steps count as one commit more, so
+	// large commits fill the database no faster than many small ones.
+	commitWeight = 16 << 10
 	// maxTries is how often a commit is worked out anew because another
 	// came first, before its sender is asked to catch up itself.
 	maxTries = 5
 	// commitPage is how many commits one read answers at most.
 	commitPage = 200
+	// commitsBytes ends a read of commits once their steps reach it, however
+	// few they are: decoded they take many times that.
+	commitsBytes = 2 << 20
+	// exportPage is how many of a person's commits their export reads at once.
+	exportPage = 8
 )
 
 // Send applies a commit to a document and answers it as stored. It is
@@ -65,6 +74,7 @@ func (s *Service) Send(ctx context.Context, id uuid.UUID, in NewCommit) (Commit,
 
 // try is one attempt of Send; errMoved when another commit came first.
 func (s *Service) try(ctx context.Context, by, id uuid.UUID, in NewCommit, l Limits) (Commit, error) {
+	start := time.Now()
 	known, err := s.store.CommitByRef(ctx, id, in.Ref)
 	if err == nil {
 		if known.By != by {
@@ -83,7 +93,7 @@ func (s *Service) try(ctx context.Context, by, id uuid.UUID, in NewCommit, l Lim
 	if err != nil {
 		return Commit{}, err
 	}
-	c, state, err := s.apply(ctx, by, d, tree, since, in, l)
+	c, state, err := s.apply(ctx, start, by, d, tree, since, in, l)
 	if err != nil {
 		return Commit{}, err
 	}
@@ -100,15 +110,16 @@ func (s *Service) try(ctx context.Context, by, id uuid.UUID, in NewCommit, l Lim
 	return c, err
 }
 
-// apply moves in over since and applies it to tree, the document d. What it
-// took counts against the sender's rate also when it is refused.
+// apply moves in over since and applies it to tree, the document d. The
+// time since start and its size count against the sender's rate also when
+// it is refused.
 func (s *Service) apply(
-	ctx context.Context, by uuid.UUID, d Document, tree engine.Doc, since []jsontext.Value, in NewCommit, l Limits,
+	ctx context.Context, start time.Time, by uuid.UUID, d Document, tree engine.Doc, since []jsontext.Value, in NewCommit, l Limits,
 ) (Commit, State, error) {
-	start := time.Now()
 	next, steps, err := tree.Commit(ctx, since, in.Steps, engine.Limits{Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes})
 	// The next commit is the one refused: this one is worked out already.
-	if limited := s.count(ctx, by, min(maxCost, int(time.Since(start)/commitCost))); limited != nil && !errors.Is(limited, ErrTooMany) {
+	cost := int(time.Since(start)/commitCost) + len(in.Steps)/commitWeight
+	if limited := s.count(ctx, by, min(maxCost, cost)); limited != nil && !errors.Is(limited, ErrTooMany) {
 		return Commit{}, State{}, limited
 	}
 	switch {
@@ -127,7 +138,8 @@ func (s *Service) apply(
 	return c, State{Schema: SchemaVersion, Tree: raw}, nil
 }
 
-// since are the steps of every commit after version up to d's.
+// since are the steps of every commit after version up to d's; ErrBehind
+// when they are too many or too large to move over.
 func (s *Service) since(ctx context.Context, d Document, version int) ([]jsontext.Value, error) {
 	behind := d.Version - version
 	switch {
@@ -138,12 +150,12 @@ func (s *Service) since(ctx context.Context, d Document, version int) ([]jsontex
 	case behind > MaxBehind:
 		return nil, ErrBehind
 	}
-	commits, err := s.store.Commits(ctx, d.ID, version, behind)
+	commits, err := s.store.Commits(ctx, d.ID, version, behind, commitsBytes)
 	if err != nil {
 		return nil, err
 	}
 	if len(commits) < behind {
-		return nil, ErrBehind // kept no longer
+		return nil, ErrBehind // kept no longer, or too large
 	}
 	out := make([]jsontext.Value, len(commits))
 	for i, c := range commits {
@@ -169,7 +181,7 @@ func (s *Service) count(ctx context.Context, person uuid.UUID, n int) error {
 	return nil
 }
 
-// Commits lists up to limit commits after a version for a caller who reads
+// Commits lists up to limit commits, fewer when they are large, after a version for a caller who reads
 // the document, and whether others follow; ErrBehind when the one after it
 // is no longer kept.
 func (s *Service) Commits(ctx context.Context, id uuid.UUID, after, limit int) ([]Commit, bool, error) {
@@ -180,7 +192,7 @@ func (s *Service) Commits(ctx context.Context, id uuid.UUID, after, limit int) (
 	if after > d.Version || after < 0 {
 		return nil, false, fmt.Errorf("%w: the document has no version %d", ErrInvalidInput, after)
 	}
-	commits, err := s.store.Commits(ctx, id, after, min(max(limit, 1), commitPage))
+	commits, err := s.store.Commits(ctx, id, after, min(max(limit, 1), commitPage), commitsBytes)
 	if err != nil {
 		return nil, false, err
 	}

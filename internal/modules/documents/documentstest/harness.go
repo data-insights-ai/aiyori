@@ -80,7 +80,8 @@ func NewHarness(t *testing.T, opts ...documents.Option) *Harness {
 		}
 		return h.Now
 	}
-	h.Service = documents.NewService(h.Store, chats{h.Stack.Service, h.Messages, presence.New(h.Stack.Service, h.Stack.Store, presence.WithLive(h.Presence, h.Live))}, h, h.Audit,
+	live := presence.New(h.Stack.Service, h.Stack.Store, presence.WithLive(h.Presence, h.Live))
+	h.Service = documents.NewService(h.Store, chats{h.Stack.Service, h.Messages, live}, h, h.Audit,
 		append([]documents.Option{documents.WithClock(clock), documents.WithLimiter(h.Limiter)}, opts...)...)
 	h.Stack.Service.SetAttached(h.Service)
 	return h

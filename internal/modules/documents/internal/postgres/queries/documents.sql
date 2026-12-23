@@ -52,10 +52,18 @@ VALUES (sqlc.arg(document_id), sqlc.arg(version), sqlc.arg(ref), sqlc.arg(steps)
 SELECT * FROM documents.commits WHERE document_id = sqlc.arg(document_id) AND ref = sqlc.arg(ref);
 
 -- name: CommitsAfter :many
-SELECT * FROM documents.commits
-WHERE document_id = sqlc.arg(document_id) AND version > sqlc.arg(after)
-ORDER BY version
-LIMIT sqlc.arg(row_limit);
+-- Up to row_limit commits after a version, ending with the one whose steps
+-- bring their size to max_bytes; the sizes are read without the steps.
+SELECT c.* FROM documents.commits c
+JOIN (
+    SELECT s.version, sum(octet_length(s.steps)) OVER (ORDER BY s.version) - octet_length(s.steps) AS bytes_before
+    FROM documents.commits s
+    WHERE s.document_id = sqlc.arg(document_id) AND s.version > sqlc.arg(after)
+    ORDER BY s.version
+    LIMIT sqlc.arg(row_limit)
+) w ON w.version = c.version
+WHERE c.document_id = sqlc.arg(document_id) AND w.bytes_before < sqlc.arg(max_bytes)::bigint
+ORDER BY c.version;
 
 -- name: Policy :many
 -- The workspace's policy: no row while the defaults hold.
@@ -80,7 +88,10 @@ SELECT id, channel_id, message_id, title, version, created_by, updated_by, creat
 FROM documents.documents WHERE created_by = sqlc.arg(person)::uuid ORDER BY id;
 
 -- name: CommitsBy :many
-SELECT * FROM documents.commits WHERE sent_by = sqlc.arg(person)::uuid ORDER BY sent_at, document_id, version;
+SELECT * FROM documents.commits
+WHERE sent_by = sqlc.arg(person)::uuid AND (document_id, version) > (sqlc.arg(after_document)::uuid, sqlc.arg(after_version)::integer)
+ORDER BY document_id, version
+LIMIT sqlc.arg(row_limit);
 
 -- name: ForgetCreator :exec
 UPDATE documents.documents SET created_by = NULL WHERE created_by = sqlc.arg(person)::uuid;

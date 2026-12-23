@@ -67,20 +67,34 @@ func (q *Queries) CommitByRef(ctx context.Context, arg CommitByRefParams) (Docum
 }
 
 const commitsAfter = `-- name: CommitsAfter :many
-SELECT document_id, version, ref, steps, sent_by, sent_at FROM documents.commits
-WHERE document_id = $1 AND version > $2
-ORDER BY version
-LIMIT $3
+SELECT c.document_id, c.version, c.ref, c.steps, c.sent_by, c.sent_at FROM documents.commits c
+JOIN (
+    SELECT s.version, sum(octet_length(s.steps)) OVER (ORDER BY s.version) - octet_length(s.steps) AS bytes_before
+    FROM documents.commits s
+    WHERE s.document_id = $1 AND s.version > $2
+    ORDER BY s.version
+    LIMIT $3
+) w ON w.version = c.version
+WHERE c.document_id = $1 AND w.bytes_before < $4::bigint
+ORDER BY c.version
 `
 
 type CommitsAfterParams struct {
 	DocumentID uuid.UUID
 	After      int32
 	RowLimit   int32
+	MaxBytes   int64
 }
 
+// Up to row_limit commits after a version, ending with the one whose steps
+// bring their size to max_bytes; the sizes are read without the steps.
 func (q *Queries) CommitsAfter(ctx context.Context, arg CommitsAfterParams) ([]DocumentsCommit, error) {
-	rows, err := q.db.Query(ctx, commitsAfter, arg.DocumentID, arg.After, arg.RowLimit)
+	rows, err := q.db.Query(ctx, commitsAfter,
+		arg.DocumentID,
+		arg.After,
+		arg.RowLimit,
+		arg.MaxBytes,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -107,11 +121,26 @@ func (q *Queries) CommitsAfter(ctx context.Context, arg CommitsAfterParams) ([]D
 }
 
 const commitsBy = `-- name: CommitsBy :many
-SELECT document_id, version, ref, steps, sent_by, sent_at FROM documents.commits WHERE sent_by = $1::uuid ORDER BY sent_at, document_id, version
+SELECT document_id, version, ref, steps, sent_by, sent_at FROM documents.commits
+WHERE sent_by = $1::uuid AND (document_id, version) > ($2::uuid, $3::integer)
+ORDER BY document_id, version
+LIMIT $4
 `
 
-func (q *Queries) CommitsBy(ctx context.Context, person uuid.UUID) ([]DocumentsCommit, error) {
-	rows, err := q.db.Query(ctx, commitsBy, person)
+type CommitsByParams struct {
+	Person        uuid.UUID
+	AfterDocument uuid.UUID
+	AfterVersion  int32
+	RowLimit      int32
+}
+
+func (q *Queries) CommitsBy(ctx context.Context, arg CommitsByParams) ([]DocumentsCommit, error) {
+	rows, err := q.db.Query(ctx, commitsBy,
+		arg.Person,
+		arg.AfterDocument,
+		arg.AfterVersion,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

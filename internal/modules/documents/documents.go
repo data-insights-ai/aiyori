@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 	"uuid"
 
@@ -74,8 +75,9 @@ type NewCommit struct {
 // title is raw without space around it and in one line.
 func title(raw string) (string, error) {
 	t := strings.Join(strings.Fields(raw), " ")
-	if n := utf8.RuneCountInString(t); n == 0 || n > MaxTitle {
-		return "", fmt.Errorf("%w: title: 1 to %d characters", ErrInvalidInput, MaxTitle)
+	n := utf8.RuneCountInString(t)
+	if n == 0 || n > MaxTitle || !utf8.ValidString(t) || strings.ContainsFunc(t, unicode.IsControl) {
+		return "", fmt.Errorf("%w: title: 1 to %d characters, no control characters", ErrInvalidInput, MaxTitle)
 	}
 	return t, nil
 }

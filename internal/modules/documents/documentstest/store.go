@@ -140,8 +140,8 @@ func (s *Store) CommitByRef(ctx context.Context, id, ref uuid.UUID) (documents.C
 }
 
 // Commits implements documents.Store.
-func (s *Store) Commits(ctx context.Context, id uuid.UUID, after, limit int) ([]documents.Commit, error) {
-	return locked(ctx, s, func(t tx) ([]documents.Commit, error) { return t.Commits(ctx, id, after, limit) })
+func (s *Store) Commits(ctx context.Context, id uuid.UUID, after, limit, bytes int) ([]documents.Commit, error) {
+	return locked(ctx, s, func(t tx) ([]documents.Commit, error) { return t.Commits(ctx, id, after, limit, bytes) })
 }
 
 // Policy implements documents.Store.
@@ -161,8 +161,8 @@ func (s *Store) CreatedBy(ctx context.Context, person uuid.UUID) ([]documents.Do
 }
 
 // CommitsBy implements documents.Store.
-func (s *Store) CommitsBy(ctx context.Context, person uuid.UUID) ([]documents.Commit, error) {
-	return locked(ctx, s, func(t tx) ([]documents.Commit, error) { return t.CommitsBy(ctx, person) })
+func (s *Store) CommitsBy(ctx context.Context, person uuid.UUID, after documents.Commit, limit int) ([]documents.Commit, error) {
+	return locked(ctx, s, func(t tx) ([]documents.Commit, error) { return t.CommitsBy(ctx, person, after, limit) })
 }
 
 // ErasePerson implements documents.Store.
@@ -277,13 +277,18 @@ func (t tx) CommitByRef(_ context.Context, id, ref uuid.UUID) (documents.Commit,
 	return documents.Commit{}, documents.ErrNotFound
 }
 
-func (t tx) Commits(_ context.Context, id uuid.UUID, after, limit int) ([]documents.Commit, error) {
+func (t tx) Commits(_ context.Context, id uuid.UUID, after, limit, bytes int) ([]documents.Commit, error) {
 	all := t.s.docs[id].commits
 	i := slices.IndexFunc(all, func(c documents.Commit) bool { return c.Version == after+1 })
 	if i < 0 {
 		return nil, nil
 	}
-	return slices.Clone(all[i:min(i+limit, len(all))]), nil
+	var out []documents.Commit
+	for size := 0; i < len(all) && len(out) < limit && size < bytes; i++ {
+		size += len(all[i].Steps)
+		out = append(out, all[i])
+	}
+	return out, nil
 }
 
 func (t tx) Policy(context.Context) (documents.Policy, error) { return t.s.policy, nil }
@@ -300,19 +305,20 @@ func (t tx) CreatedBy(_ context.Context, person uuid.UUID) ([]documents.Document
 	return t.where(func(d documents.Document) bool { return d.CreatedBy == person }), nil
 }
 
-func (t tx) CommitsBy(_ context.Context, person uuid.UUID) ([]documents.Commit, error) {
+func (t tx) CommitsBy(_ context.Context, person uuid.UUID, after documents.Commit, limit int) ([]documents.Commit, error) {
+	order := func(a, b documents.Commit) int {
+		return cmp.Or(a.DocumentID.Compare(b.DocumentID), cmp.Compare(a.Version, b.Version))
+	}
 	out := []documents.Commit{}
 	for _, d := range t.s.docs {
 		for _, c := range d.commits {
-			if c.By == person {
+			if c.By == person && order(c, after) > 0 {
 				out = append(out, c)
 			}
 		}
 	}
-	slices.SortFunc(out, func(a, b documents.Commit) int {
-		return cmp.Or(a.DocumentID.Compare(b.DocumentID), cmp.Compare(a.Version, b.Version))
-	})
-	return out, nil
+	slices.SortFunc(out, order)
+	return out[:min(limit, len(out))], nil
 }
 
 func (t tx) ErasePerson(_ context.Context, person uuid.UUID) error {

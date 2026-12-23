@@ -4,6 +4,7 @@ package httpapi
 
 import (
 	"context"
+	"iter"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
@@ -20,15 +21,29 @@ func Personal(s *documents.Service) module.Personal {
 		Stage: module.StageData,
 		Erase: func(ctx context.Context, e module.Erasure) error { return s.ErasePerson(ctx, e.Person) },
 		Export: func(ctx context.Context, me uuid.UUID) (func(module.ExportWriter), error) {
-			kept, err := s.AllOf(ctx, me)
+			created, err := s.CreatedBy(ctx, me)
 			if err != nil {
 				return nil, err
 			}
-			changes, err := toCommits(kept.Commits)
 			return func(w module.ExportWriter) {
-				w.Items("documents", module.All(kept.Documents, toDocument))
-				w.Items("documentChanges", module.All(changes, func(c api.DocumentCommit) api.DocumentCommit { return c }))
-			}, err
+				w.Items("documents", module.All(created, toDocument))
+				w.Items("documentChanges", changes(s.CommitsBy(ctx, me)))
+			}, nil
 		},
+	}
+}
+
+// changes writes each commit as the API has it, one at a time.
+func changes(commits iter.Seq2[documents.Commit, error]) iter.Seq2[any, error] {
+	return func(yield func(any, error) bool) {
+		for c, err := range commits {
+			var out api.DocumentCommit
+			if err == nil {
+				out, err = toCommit(c)
+			}
+			if !yield(out, err) || err != nil {
+				return
+			}
+		}
 	}
 }

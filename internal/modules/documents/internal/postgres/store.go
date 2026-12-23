@@ -186,9 +186,9 @@ func (s *Store) CommitByRef(ctx context.Context, id, ref uuid.UUID) (documents.C
 }
 
 // Commits implements documents.Store.
-func (s *Store) Commits(ctx context.Context, id uuid.UUID, after, limit int) ([]documents.Commit, error) {
+func (s *Store) Commits(ctx context.Context, id uuid.UUID, after, limit, bytes int) ([]documents.Commit, error) {
 	rows, err := s.q(ctx).CommitsAfter(ctx, gen.CommitsAfterParams{
-		DocumentID: id, After: safecast.IntToInt32(after), RowLimit: safecast.IntToInt32(limit),
+		DocumentID: id, After: safecast.IntToInt32(after), RowLimit: safecast.IntToInt32(limit), MaxBytes: int64(bytes),
 	})
 	// Retention removes the oldest: a list that starts later has a gap.
 	if err != nil || len(rows) == 0 || int(rows[0].Version) != after+1 {
@@ -247,8 +247,10 @@ func (s *Store) CreatedBy(ctx context.Context, person uuid.UUID) ([]documents.Do
 }
 
 // CommitsBy implements documents.Store.
-func (s *Store) CommitsBy(ctx context.Context, person uuid.UUID) ([]documents.Commit, error) {
-	rows, err := s.q(ctx).CommitsBy(ctx, person)
+func (s *Store) CommitsBy(ctx context.Context, person uuid.UUID, after documents.Commit, limit int) ([]documents.Commit, error) {
+	rows, err := s.q(ctx).CommitsBy(ctx, gen.CommitsByParams{
+		Person: person, AfterDocument: after.DocumentID, AfterVersion: safecast.IntToInt32(after.Version), RowLimit: safecast.IntToInt32(limit),
+	})
 	return commitsOf(rows), err
 }
 

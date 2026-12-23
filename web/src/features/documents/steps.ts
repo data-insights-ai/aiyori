@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // The rule that moves steps over others' (docs/explanation/documents-and-polls.md,
-// "Writing together"), the same as the server's (engine.Rebase in
-// internal/modules/documents). After @stepwisehq/prosemirror-collab-commit
+// "Writing together"), the same as the server's (engine.Doc.Commit
+// in internal/modules/documents). After @stepwisehq/prosemirror-collab-commit
 // (MIT, Stepwise), which is after prosemirror-collab (MIT, Marijn Haverbeke
 // and others).
 import type { Node, Schema } from '@tiptap/pm/model';

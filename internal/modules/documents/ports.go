@@ -45,8 +45,9 @@ type Store interface {
 	// CommitByRef is the commit a client knows by ref; ErrNotFound for none.
 	CommitByRef(ctx context.Context, id, ref uuid.UUID) (Commit, error)
 	// Commits lists up to limit commits after a version, in order, without
-	// a gap: none when the one right after it is gone.
-	Commits(ctx context.Context, id uuid.UUID, after, limit int) ([]Commit, error)
+	// a gap: none when the one right after it is gone. The first is always
+	// there; the list ends with the one whose steps bring it to bytes.
+	Commits(ctx context.Context, id uuid.UUID, after, limit, bytes int) ([]Commit, error)
 
 	// Policy is the workspace's policy, the default until an admin set one.
 	Policy(ctx context.Context) (Policy, error)
@@ -54,10 +55,11 @@ type Store interface {
 	// ErrStale.
 	SetPolicy(ctx context.Context, p Policy, from int) error
 
-	// CreatedBy and CommitsBy read what a person made, for their export;
-	// ErasePerson makes documents and commits name them no more.
+	// CreatedBy and CommitsBy read what a person made, for their export, the
+	// commits by document and version, up to limit behind after (the zero
+	// Commit for the first); ErasePerson makes documents and commits name them no more.
 	CreatedBy(ctx context.Context, person uuid.UUID) ([]Document, error)
-	CommitsBy(ctx context.Context, person uuid.UUID) ([]Commit, error)
+	CommitsBy(ctx context.Context, person uuid.UUID, after Commit, limit int) ([]Commit, error)
 	ErasePerson(ctx context.Context, person uuid.UUID) error
 }
 

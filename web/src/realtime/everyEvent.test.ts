@@ -374,7 +374,7 @@ const without: Record<string, string> = {
   'availability.changed': 'for the server: the relay sends the whole state to who watches them',
   'status.changed': 'for the server: the relay sends the whole state to who watches them',
   'typing.started': 'the whole news; chat/presence/typing.ts keeps it',
-  'document.caret': 'the whole news; documents/together/carets.ts keeps it',
+  'document.caret': 'the whole news; the open document keeps it',
   'channel.private': 'the channel.updated beside it refetches',
   'account.disabled': 'its own topic, which nobody hears any more',
   'account.enabled': 'its own topic; its direct partners hear channels.changed',

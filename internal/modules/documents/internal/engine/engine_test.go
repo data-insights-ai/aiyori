@@ -132,12 +132,13 @@ func TestCommitRefusesWhatBreaksARule(t *testing.T) {
 		"language with spaces": insert(0, `{"type":"codeBlock","attrs":{"language":"a b"}}`),
 		"unknown callout":      insert(0, `{"type":"callout","attrs":{"kind":"x"},"content":[`+para("x")+`]}`),
 		"list start is text":   insert(0, `{"type":"orderedList","attrs":{"start":"1"},"content":[{"type":"listItem","content":[`+para("x")+`]}]}`),
-		"huge cell":            insert(0, `{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableCell","attrs":{"colspan":1e9},"content":[`+para("x")+`]}]}]}`),
-		"too deep":             insert(0, deep),
-		"past any stack":       insert(0, strings.Repeat(`{"type":"blockquote","content":[`, 100000)),
-		"too large":            insert(1, `{"type":"text","text":"`+strings.Repeat("x", DefaultCommitBytes)+`"}`),
-		"too many names":       `{"stepType":"addMark",` + strings.Repeat(`"a":1,`, maxKeys) + `"from":1,"to":3}`,
-		"too many steps":       strings.TrimSuffix(strings.Repeat(insert(1, `{"type":"text","text":"x"}`)+",", MaxSteps+1), ","),
+		"huge cell": insert(0, `{"type":"table","content":[
+			{"type":"tableRow","content":[{"type":"tableCell","attrs":{"colspan":1e9},"content":[`+para("x")+`]}]}]}`),
+		"too deep":       insert(0, deep),
+		"past any stack": insert(0, strings.Repeat(`{"type":"blockquote","content":[`, 100000)),
+		"too large":      insert(1, `{"type":"text","text":"`+strings.Repeat("x", DefaultCommitBytes)+`"}`),
+		"too many names": `{"stepType":"addMark",` + strings.Repeat(`"a":1,`, maxKeys) + `"from":1,"to":3}`,
+		"too many steps": strings.TrimSuffix(strings.Repeat(insert(1, `{"type":"text","text":"x"}`)+",", MaxSteps+1), ","),
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, _, err := doc.Commit(t.Context(), nil, jsontext.Value(`[`+steps+`]`), roomy)
@@ -206,7 +207,8 @@ func TestCommitHoldsEveryStepToTheClock(t *testing.T) {
 func TestMarkdownKeepsTextInItsBlock(t *testing.T) {
 	for name, c := range map[string]struct{ doc, want string }{
 		"code with an empty line": {`{"type":"paragraph","content":[{"type":"text","marks":[{"type":"code"}],"text":"a\n\n# b"}]}`, "`a  # b`"},
-		"code in a quote":         {`{"type":"callout","attrs":{"kind":"info"},"content":[{"type":"codeBlock","content":[{"type":"text","text":"a\r# b"}]}]}`, "> [!INFO]\n> ```\n> a # b\n> ```"},
+		"code in a quote": {`{"type":"callout","attrs":{"kind":"info"},"content":[
+			{"type":"codeBlock","content":[{"type":"text","text":"a\r# b"}]}]}`, "> [!INFO]\n> ```\n> a # b\n> ```"},
 	} {
 		if got := read(t, `{"type":"doc","content":[`+c.doc+`]}`).Markdown(); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
@@ -218,16 +220,22 @@ func TestMarkdown(t *testing.T) {
 	const id = "00000000-0000-7000-8000-000000000001"
 	doc := read(t, `{"type":"doc","content":[
 {"type":"heading","attrs":{"level":2},"content":[{"type":"text","text":"Plan *A*"}]},
-{"type":"paragraph","content":[{"type":"text","text":"1. no list "},{"type":"text","marks":[{"type":"bold"}],"text":"bold "},{"type":"mention","attrs":{"id":"`+id+`"}},{"type":"hardBreak"},{"type":"text","marks":[{"type":"code"}],"text":"a`+"`"+`b"}]},
-{"type":"bulletList","content":[{"type":"listItem","content":[`+para("one")+`,{"type":"orderedList","attrs":{"start":3},"content":[{"type":"listItem","content":[`+para("deep")+`]}]}]},{"type":"listItem","content":[`+para("two")+`]}]},
+{"type":"paragraph","content":[{"type":"text","text":"1. no list "},{"type":"text","marks":[{"type":"bold"}],"text":"bold "},
+	{"type":"mention","attrs":{"id":"`+id+`"}},{"type":"hardBreak"},{"type":"text","marks":[{"type":"code"}],"text":"a`+"`"+`b"}]},
+{"type":"bulletList","content":[{"type":"listItem","content":[`+para("one")+`,
+	{"type":"orderedList","attrs":{"start":3},"content":[{"type":"listItem","content":[`+para("deep")+`]}]}]},
+	{"type":"listItem","content":[`+para("two")+`]}]},
 {"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true},"content":[`+para("done")+`]}]},
 {"type":"callout","attrs":{"kind":"warning"},"content":[`+para("careful")+`]},
 {"type":"codeBlock","attrs":{"language":"go"},"content":[{"type":"text","text":"a := 1\n- b"}]},
-{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableHeader","content":[`+para("k|v")+`]},{"type":"tableHeader","content":[{"type":"paragraph"}]}]},{"type":"tableRow","content":[{"type":"tableCell","content":[`+para("1")+`,`+para("2")+`]},{"type":"tableCell","content":[`+para("3")+`]}]}]},
+{"type":"table","content":[
+	{"type":"tableRow","content":[{"type":"tableHeader","content":[`+para("k|v")+`]},{"type":"tableHeader","content":[{"type":"paragraph"}]}]},
+	{"type":"tableRow","content":[{"type":"tableCell","content":[`+para("1")+`,`+para("2")+`]},{"type":"tableCell","content":[`+para("3")+`]}]}]},
 {"type":"paragraph","content":[{"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.org/a_(b)"}}],"text":"here"}]}]}`)
 	want := strings.Join([]string{
 		`## Plan \*A\*`, "", `1\. no list **bold** <@` + id + `>`, "`` a`b ``", "", "- one", "", "  3. deep", "- two", "", "- [x] done", "",
-		"> [!WARNING]", "> careful", "", "```go", "a := 1", "- b", "```", "", `| k\|v |  |`, "| --- | --- |", "| 1 2 | 3 |", "", "[here](<https://example.org/a_(b)>)",
+		"> [!WARNING]", "> careful", "", "```go", "a := 1", "- b", "```", "", `| k\|v |  |`, "| --- | --- |", "| 1 2 | 3 |", "",
+		"[here](<https://example.org/a_(b)>)",
 	}, "\n")
 	if got := doc.Markdown(); got != want {
 		t.Errorf("got:\n%s\n\nwant:\n%s", got, want)

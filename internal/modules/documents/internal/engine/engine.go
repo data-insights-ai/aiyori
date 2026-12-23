@@ -14,6 +14,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	prosemirror "github.com/zweiundeins/prosemirror-go"
@@ -126,8 +127,8 @@ func (d Doc) Commit(ctx context.Context, since []jsontext.Value, steps jsontext.
 		return Doc{}, nil, refuse(fmt.Sprintf("a commit has 1 to %d steps", MaxSteps))
 	}
 	maps := make([]*prosemirror.StepMap, 0, len(own)+len(since))
-	for i := len(own) - 1; i >= 0; i-- {
-		maps = append(maps, own[i].StepMap().Invert())
+	for _, s := range slices.Backward(own) {
+		maps = append(maps, s.StepMap().Invert())
 	}
 	for _, raw := range since {
 		if err := c.check(); err != nil {
@@ -194,31 +195,36 @@ func move(c clock, doc prosemirror.Doc, own []prosemirror.Step, mapping *prosemi
 	return doc, applied, nil
 }
 
+// moveSet is moveStep of a set of marks, which undo makes: it holds any
+// number of steps, so each of them is held to the clock; the set fits as a
+// whole or not at all, as in MarkSetStep.Apply.
+func moveSet(c clock, doc prosemirror.Doc, set *prosemirror.MarkSetStep, over *prosemirror.Mapping) (prosemirror.Doc, prosemirror.Step, error) {
+	out := make([]prosemirror.Step, 0, len(set.Steps))
+	for _, one := range set.Steps {
+		if err := c.check(); err != nil {
+			return nil, nil, err
+		}
+		moved := one.Map(over)
+		if moved == nil {
+			continue
+		}
+		next, err := applyStep(doc, moved)
+		if err != nil || next == nil {
+			return nil, nil, err
+		}
+		doc, out = next, append(out, moved)
+	}
+	if len(out) == 0 {
+		return nil, nil, nil
+	}
+	return doc, &prosemirror.MarkSetStep{Steps: out}, nil
+}
+
 // moveStep moves s and applies it; it returns no step when s no longer
-// fits. A set of marks, which undo makes, holds any number of steps, so
-// each of them is held to the clock; the set fits as a whole or not at all,
-// as in MarkSetStep.Apply.
+// fits.
 func moveStep(c clock, doc prosemirror.Doc, s prosemirror.Step, over *prosemirror.Mapping) (prosemirror.Doc, prosemirror.Step, error) {
 	if set, ok := s.(*prosemirror.MarkSetStep); ok {
-		out := make([]prosemirror.Step, 0, len(set.Steps))
-		for _, one := range set.Steps {
-			if err := c.check(); err != nil {
-				return nil, nil, err
-			}
-			moved := one.Map(over)
-			if moved == nil {
-				continue
-			}
-			next, err := applyStep(doc, moved)
-			if err != nil || next == nil {
-				return nil, nil, err
-			}
-			doc, out = next, append(out, moved)
-		}
-		if len(out) == 0 {
-			return nil, nil, nil
-		}
-		return doc, &prosemirror.MarkSetStep{Steps: out}, nil
+		return moveSet(c, doc, set, over)
 	}
 	if err := c.check(); err != nil {
 		return nil, nil, err

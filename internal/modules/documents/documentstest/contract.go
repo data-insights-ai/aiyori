@@ -81,7 +81,8 @@ func holdsDocuments(t *testing.T, s documents.Store) {
 		t.Errorf("one more than the limit: %v", err)
 	}
 	got, st, err := s.State(ctx, first.ID)
-	if err != nil || got.MessageID != first.MessageID || got.Title != "Plan" || got.CreatedBy != by || !got.CreatedAt.Equal(at) || st.Schema != 1 || len(st.Tree) == 0 {
+	if err != nil || got.MessageID != first.MessageID || got.Title != "Plan" || got.CreatedBy != by || !got.CreatedAt.Equal(at) ||
+		st.Schema != 1 || len(st.Tree) == 0 {
 		t.Errorf("state: %+v %+v %v", got, st, err)
 	}
 	page, err := s.Of(ctx, channel, uuid.UUID{}, 1)
@@ -163,10 +164,12 @@ func holdsCommits(t *testing.T, s documents.Store) {
 	if err != nil || got.Version != 2 || got.By != by || !got.At.Equal(at) || len(got.Steps) == 0 {
 		t.Errorf("by ref: %+v %v", got, err)
 	}
-	for _, c := range []struct{ after, limit, first, n int }{{0, 2, 1, 2}, {1, 5, 2, 2}, {3, 5, 0, 0}} {
-		list, err := s.Commits(ctx, d.ID, c.after, c.limit)
+	for _, c := range []struct{ after, limit, bytes, first, n int }{
+		{0, 2, 1 << 20, 1, 2}, {1, 5, 1 << 20, 2, 2}, {3, 5, 1 << 20, 0, 0}, {0, 5, 1, 1, 1}, {0, 5, len(sent[0].Steps) + 1, 1, 2},
+	} {
+		list, err := s.Commits(ctx, d.ID, c.after, c.limit, c.bytes)
 		if err != nil || len(list) != c.n || c.n > 0 && list[0].Version != c.first {
-			t.Errorf("after %d: %+v %v", c.after, list, err)
+			t.Errorf("%+v: %+v %v", c, list, err)
 		}
 	}
 	now, st, err := s.State(ctx, d.ID)
@@ -221,9 +224,13 @@ func holdsPersonal(t *testing.T, s documents.Store) {
 	if err != nil || !slices.Equal(ids(created), []uuid.UUID{mine.ID}) {
 		t.Errorf("created: %v %v", ids(created), err)
 	}
-	sent, err := s.CommitsBy(ctx, ada)
+	sent, err := s.CommitsBy(ctx, ada, documents.Commit{}, 5)
 	if err != nil || len(sent) != 2 || sent[0].By != ada || sent[1].By != ada {
 		t.Errorf("sent: %+v %v", sent, err)
+	}
+	next, err := s.CommitsBy(ctx, ada, sent[0], 1)
+	if err != nil || len(next) != 1 || next[0].DocumentID != sent[1].DocumentID {
+		t.Errorf("sent, the second page: %+v %v", next, err)
 	}
 	if err := s.ErasePerson(ctx, ada); err != nil {
 		t.Fatal(err)
@@ -232,7 +239,7 @@ func holdsPersonal(t *testing.T, s documents.Store) {
 	if err != nil || len(created) != 0 {
 		t.Errorf("created once erased: %v %v", ids(created), err)
 	}
-	left, err := s.Commits(ctx, mine.ID, 0, 5)
+	left, err := s.Commits(ctx, mine.ID, 0, 5, 1<<20)
 	if err != nil || len(left) != 2 || left[0].By != (uuid.UUID{}) || left[1].By != ben {
 		t.Errorf("commits once erased: %+v %v", left, err)
 	}

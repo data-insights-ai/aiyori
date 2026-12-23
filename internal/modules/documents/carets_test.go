@@ -26,8 +26,9 @@ func TestACaretIsShownToTheConversation(t *testing.T) {
 	show(documents.Caret{Version: 3, Anchor: 2, Head: 2})
 	show(documents.Caret{Version: 3, Left: true})
 	sent := f.Live.Sent()
-	where := `{"anchor":1,"channelId":"` + f.channel.String() + `","documentId":"` + d.ID.String() + `","head":5,"type":"document.caret","userId":"` + f.adaID.String() + `","version":3}`
-	left := `{"channelId":"` + f.channel.String() + `","documentId":"` + d.ID.String() + `","type":"document.caret","userId":"` + f.adaID.String() + `","version":3}`
+	place := `"channelId":"` + f.channel.String() + `","documentId":"` + d.ID.String() + `",`
+	person := `"type":"document.caret","userId":"` + f.adaID.String() + `","version":3}`
+	where, left := `{"anchor":1,`+place+`"head":5,`+person, `{`+place+person
 	if len(sent) != 2 || sent[0].Topic != chat.ChannelTopic(f.channel) || sent[0].Payload != where || sent[1].Payload != left {
 		t.Errorf("sent %+v", sent)
 	}

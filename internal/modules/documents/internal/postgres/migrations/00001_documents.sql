@@ -48,7 +48,7 @@ CREATE TABLE documents.commits (
     PRIMARY KEY (document_id, version)
 );
 CREATE UNIQUE INDEX commits_ref ON documents.commits (document_id, ref);
-CREATE INDEX commits_sent_by ON documents.commits (sent_by) WHERE sent_by IS NOT NULL;
+CREATE INDEX commits_sent_by ON documents.commits (sent_by, document_id, version) WHERE sent_by IS NOT NULL;
 CREATE INDEX commits_sent_at ON documents.commits (sent_at);
 GRANT SELECT, INSERT, DELETE, UPDATE (sent_by) ON documents.commits TO aiyori_app;
 
