@@ -50,6 +50,7 @@ var apiRecords = map[audit.Action]string{
 	audit.InteractionUpdated:     "workflows advance queue (api): an ask closes its buttons",
 	audit.ImportFinished:         "imports steps queue (api)",
 	audit.MeetingFeedDeleted:     "meetings transcripts (api Background)",
+	audit.MessageDeleted:         "documents (api requests): deleting a document removes its message",
 	audit.MessageProposalSent:    "scheduled messages round (api Background) settles a proposal's lost send",
 	audit.PollVoted:              "chat's poll round (api) and workflows advance queue (api) close an anonymous poll, as InteractionUpdated",
 	audit.OAuthGrantEnded:        "meetings transcripts (api Background): a disabled account's grants end with it",
