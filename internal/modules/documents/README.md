@@ -7,7 +7,7 @@ own, whose thread is where people talk about it.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the policy (`policy.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
+| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), who is where in a document (`carets.go`), the policy (`policy.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
 | `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's) and writes Markdown; knows no person and no store |
 | `internal/postgres/` | `Store` on the schema `documents`; migrations, the api login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `StageData`) |
@@ -24,7 +24,9 @@ own, whose thread is where people talk about it.
   takes in documents and reaches its message (`chat.DocumentChannel`).
 - Chat refuses to delete a live document's message (`chat.Attached`,
   which the service implements); deleting the document takes it along.
-- Every change sends `document.changed` with identifiers and the version
-  to the conversation's topic; a client fetches the commits after its own.
+- Every change sends `document.changed` with identifiers, the version and
+  what changed to the conversation's topic; a client fetches the commits
+  after its own. `document.caret` goes the way typing does
+  (`presence.Tell`): at once, not stored, once a second at most.
 - Erasing a person drops their name from documents and commits; the text
   stays, as a channel's messages do.

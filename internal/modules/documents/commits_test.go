@@ -29,7 +29,7 @@ func TestTwoCommitsOfOneVersionBothCount(t *testing.T) {
 	if text := got.Tree.Markdown(); text != "worldhello " && text != "hello world" {
 		t.Errorf("text %q lost something", text)
 	}
-	if e := f.Store.Events(); e[len(e)-1] != (documents.Event{ChannelID: f.channel, DocumentID: d.ID, Version: 2}) {
+	if e := f.Store.Events(); e[len(e)-1] != (documents.Event{ChannelID: f.channel, DocumentID: d.ID, Version: 2, Change: documents.TextMoved}) {
 		t.Errorf("events: %+v", e)
 	}
 }

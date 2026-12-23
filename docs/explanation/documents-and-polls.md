@@ -113,8 +113,8 @@ into a document; anonymous sealed polls follow an outside review
   can be switched off. It imports no feature module. `memory` keeps the
   record and nothing of documents.
 - **A document belongs to one conversation** and is created by a
-  message there, in the channel or a thread, which shows it as a card
-  and opens it. Its permissions are the conversation's: who reads the
+  message there, never a reply (its comments are the message's own
+  thread), which shows it as a card and opens it. Its permissions are the conversation's: who reads the
   conversation reads it, who may post edits it. People, assistants
   (tools `create_document`, `edit_document`), workflows (a step) and
   templates (a part) create one through the same operation.

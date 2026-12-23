@@ -51,7 +51,7 @@ func TestADocumentIsCreatedWithItsMessage(t *testing.T) {
 	if err != nil || m.AuthorID != f.adaID || m.ChannelID != f.channel || m.Markdown != mentions.Escape(d.Title) || m.Markdown == d.Title {
 		t.Errorf("its message: %+v %v", m, err)
 	}
-	if e := f.Store.Events(); len(e) != 1 || e[0] != (documents.Event{ChannelID: f.channel, DocumentID: d.ID}) {
+	if e := f.Store.Events(); len(e) != 1 || e[0] != (documents.Event{ChannelID: f.channel, DocumentID: d.ID, Change: documents.Created}) {
 		t.Errorf("events: %+v", e)
 	}
 	recorded := slices.ContainsFunc(f.Audit.Entries(), func(e audit.Entry) bool {

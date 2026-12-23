@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
+	"github.com/data-insights-ai/aiyori/internal/chat/presence"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 )
@@ -35,10 +36,12 @@ type Harness struct {
 type (
 	core  = chat.Service
 	posts = messages.Service
-	// chats is the core with the part that posts.
+	tells = presence.Service
+	// chats is the core with the parts that post and tell.
 	chats struct {
 		*core
 		*posts
+		*tells
 	}
 )
 
@@ -77,7 +80,7 @@ func NewHarness(t *testing.T, opts ...documents.Option) *Harness {
 		}
 		return h.Now
 	}
-	h.Service = documents.NewService(h.Store, chats{h.Stack.Service, h.Messages}, h, h.Audit,
+	h.Service = documents.NewService(h.Store, chats{h.Stack.Service, h.Messages, presence.New(h.Stack.Service, h.Stack.Store, presence.WithLive(h.Presence, h.Live))}, h, h.Audit,
 		append([]documents.Option{documents.WithClock(clock), documents.WithLimiter(h.Limiter)}, opts...)...)
 	h.Stack.Service.SetAttached(h.Service)
 	return h

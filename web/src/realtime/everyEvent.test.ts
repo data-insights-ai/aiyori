@@ -134,6 +134,7 @@ const updates: Record<string, QueryKey[]> = {
     ['assistant', 'models'],
   ],
   'channel-entries.changed': [['memory', 'entries', 'c1']],
+  'document.changed': [['documents', 'list', 'c1']],
   // The list and the inbox follow the positions (positionsKey): one
   // syncChanges, and the entries that moved by id.
   'channel.advanced': [['chat', 'positions']],
@@ -373,6 +374,7 @@ const without: Record<string, string> = {
   'availability.changed': 'for the server: the relay sends the whole state to who watches them',
   'status.changed': 'for the server: the relay sends the whole state to who watches them',
   'typing.started': 'the whole news; chat/presence/typing.ts keeps it',
+  'document.caret': 'the whole news; documents/together/carets.ts keeps it',
   'channel.private': 'the channel.updated beside it refetches',
   'account.disabled': 'its own topic, which nobody hears any more',
   'account.enabled': 'its own topic; its direct partners hear channels.changed',
@@ -397,6 +399,7 @@ const event = (type: string): RealtimeEvent => ({
   ownerId: 'o1',
   skillId: 's1',
   attachmentId: 'at1',
+  documentId: 'd1',
 });
 
 test('every event of the server has a row', () => {
@@ -426,6 +429,7 @@ test('a conversation nobody shows any more is stale in every feature that showed
     ['chat', 'replies'],
     ['chat', 'message'],
     ['memory', 'entries', 'c1'],
+    ['documents', 'list', 'c1'],
     ['billing', 'keys'],
     ['assistant', 'models'],
     ['invocations', 'access', 'c1'],

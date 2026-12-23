@@ -147,6 +147,13 @@ func (p *Live) Allow(_ context.Context, key string, window time.Duration) (bool,
 type Publisher struct {
 	mu     sync.Mutex
 	events []chat.Event
+	sent   []Sent
+}
+
+// Sent is a module's own event the Publisher was given.
+type Sent struct {
+	Topic   string
+	Payload string
 }
 
 // Publish implements presence.Publisher.
@@ -155,6 +162,23 @@ func (p *Publisher) Publish(_ context.Context, e chat.Event) error {
 	defer p.mu.Unlock()
 	p.events = append(p.events, e)
 	return nil
+}
+
+// Send implements presence.Publisher.
+func (p *Publisher) Send(_ context.Context, topic string, payload []byte) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.sent = append(p.sent, Sent{topic, string(payload)})
+	return nil
+}
+
+// Sent returns the modules' events and forgets them.
+func (p *Publisher) Sent() []Sent {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := p.sent
+	p.sent = nil
+	return out
 }
 
 // Events returns the published events and forgets them.

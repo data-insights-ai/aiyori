@@ -356,6 +356,7 @@ type DocumentsOperations interface {
 	DeleteDocument(ctx context.Context, request DeleteDocumentRequestObject) (DeleteDocumentResponseObject, error)
 	ListDocumentCommits(ctx context.Context, request ListDocumentCommitsRequestObject) (ListDocumentCommitsResponseObject, error)
 	SendDocumentCommit(ctx context.Context, request SendDocumentCommitRequestObject) (SendDocumentCommitResponseObject, error)
+	ShowDocumentCaret(ctx context.Context, request ShowDocumentCaretRequestObject) (ShowDocumentCaretResponseObject, error)
 	GetDocumentPolicy(ctx context.Context, request GetDocumentPolicyRequestObject) (GetDocumentPolicyResponseObject, error)
 	SetDocumentPolicy(ctx context.Context, request SetDocumentPolicyRequestObject) (SetDocumentPolicyResponseObject, error)
 }

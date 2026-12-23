@@ -46,8 +46,8 @@ type Document struct {
 	UpdatedAt time.Time
 }
 
-func (d Document) event() Event {
-	return Event{ChannelID: d.ChannelID, DocumentID: d.ID, Version: d.Version}
+func (d Document) event(c Change) Event {
+	return Event{ChannelID: d.ChannelID, DocumentID: d.ID, Version: d.Version, Change: c}
 }
 
 // Commit is the steps one sender sent together, as applied.

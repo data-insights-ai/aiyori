@@ -2,10 +2,10 @@
 // Edits at random, by a seed: what people do to a document, for the tests
 // of writing together.
 import type { Node } from '@tiptap/pm/model';
-import { EditorState } from '@tiptap/pm/state';
+import { EditorState, type Transaction } from '@tiptap/pm/state';
 import type { Step } from '@tiptap/pm/transform';
 
-import { documentSchema as schema } from '../editor/schema';
+import { documentSchema as schema } from '../schema';
 
 /** Numbers from 0 to 1 that a seed repeats (mulberry32). */
 export const seeded = (seed: number) => {
@@ -61,57 +61,72 @@ function cuts(doc: Node, step: Step): boolean {
   });
 }
 
+interface Line {
+  at: number;
+  size: number;
+  code: boolean;
+}
+
+/** Where an edit happens and what it draws from. */
+interface Place {
+  tr: Transaction;
+  doc: Node;
+  random: () => number;
+  below: (n: number) => number;
+  /** The places between the document's blocks. */
+  gaps: readonly number[];
+  line: Line;
+  /** A caret and a stretch in the line. */
+  into: number;
+  from: number;
+  to: number;
+}
+
+const pick = <T>(p: Place, of: readonly T[]) => of[p.below(of.length)] as T;
+
+const typing = (p: Place) => p.tr.insertText(pick(p, words), p.into);
+
+/** What people do, each as often as it stands here. */
+const edits: readonly ((p: Place) => unknown)[] = [
+  typing,
+  typing,
+  typing,
+  ({ tr, line, from, to }) => line.size > 1 && tr.delete(from, to),
+  (p) => {
+    const mark = pick(p, marks(p.below(9)));
+    if (p.line.size <= 1 || p.line.code) return;
+    if (p.random() < 0.7) p.tr.addMark(p.from, p.to, mark);
+    else p.tr.removeMark(p.from, p.to, mark.type);
+  },
+  (p) => p.tr.insert(pick(p, p.gaps), pick(p, blocks(pick(p, words)))),
+  ({ tr, doc, below, gaps }) => {
+    const i = below(doc.childCount);
+    if (doc.childCount > 3) tr.delete(gaps[i] as number, gaps[i + 1] as number);
+  },
+  ({ tr, line, into, below }) =>
+    !line.code && tr.insert(into, node('mention', { id: `u${String(below(5))}` })),
+  ({ tr, line, into }) => line.size > 0 && tr.split(into),
+  ({ tr, line, below }) =>
+    tr.setBlockType(line.at, line.at, node('heading', null).type, { level: 1 + below(3) }),
+];
+
 /** The steps of one edit; none when it did not fit this document. */
 export function randomEdit(doc: Node, random: () => number): readonly Step[] {
   const below = (n: number) => Math.floor(random() * n);
-  const pick = <T>(of: readonly T[]) => of[below(of.length)] as T;
   const { tr } = EditorState.create({ schema, doc });
-  const lines: { at: number; size: number; code: boolean }[] = [];
+  const lines: Line[] = [];
   doc.descendants((n, pos) => {
     if (n.isTextblock)
       lines.push({ at: pos + 1, size: n.content.size, code: n.type.name === 'codeBlock' });
   });
   const gaps = [0];
   doc.forEach((n, offset) => gaps.push(offset + n.nodeSize));
-  const line = pick(lines);
+  const line = lines[below(lines.length)] as Line;
   const from = line.at + below(line.size);
   const to = from + 1 + below(line.at + line.size - from);
   const into = line.at + below(line.size + 1);
   try {
-    switch (below(10)) {
-      case 0:
-      case 1:
-      case 2:
-        tr.insertText(pick(words), into);
-        break;
-      case 3:
-        if (line.size > 1) tr.delete(from, to);
-        break;
-      case 4: {
-        const mark = pick(marks(below(9)));
-        if (line.size > 1 && !line.code) {
-          if (random() < 0.7) tr.addMark(from, to, mark);
-          else tr.removeMark(from, to, mark.type);
-        }
-        break;
-      }
-      case 5:
-        tr.insert(pick(gaps), pick(blocks(pick(words))));
-        break;
-      case 6: {
-        const i = below(doc.childCount);
-        if (doc.childCount > 3) tr.delete(gaps[i] as number, gaps[i + 1] as number);
-        break;
-      }
-      case 7:
-        if (!line.code) tr.insert(into, node('mention', { id: `u${String(below(5))}` }));
-        break;
-      case 8:
-        if (line.size > 0) tr.split(into);
-        break;
-      case 9:
-        tr.setBlockType(line.at, line.at, node('heading', null).type, { level: 1 + below(3) });
-    }
+    edits[below(edits.length)]?.({ tr, doc, random, below, gaps, line, into, from, to });
     tr.doc.check();
   } catch {
     return [];

@@ -5,6 +5,8 @@
 -- document (the service refuses it).
 
 -- +goose Up
+SET LOCAL lock_timeout = '5s';
+
 CREATE SCHEMA documents;
 GRANT USAGE ON SCHEMA documents TO aiyori_app;
 

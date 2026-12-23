@@ -200,6 +200,34 @@ paths:
                 $ref: "#/components/schemas/DocumentCommit"
         default:
           $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}/caret:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    post:
+      operationId: showDocumentCaret
+      summary: Show the others in a document where the caller is.
+      description: >-
+        Publishes document.caret (channelId, documentId, userId, version,
+        anchor, head) on channel:<id>; it is not stored. Without a
+        selection the caller left the document. Send it at most once a
+        second; calls in between publish nothing. As with typing, nothing
+        is sent in a conversation of 100 members or more or for a person
+        who appears offline.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentCaret"
+      responses:
+        "204":
+          description: Accepted.
+        default:
+          $ref: "#/components/responses/Problem"
   /document-policy:
     get:
       operationId: getDocumentPolicy
@@ -353,6 +381,27 @@ components:
           maxItems: 200
           items:
             $ref: "#/components/schemas/DocumentStep"
+    DocumentCaret:
+      type: object
+      required: [version]
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The version the positions are of.
+        selection:
+          type: object
+          required: [anchor, head]
+          additionalProperties: false
+          description: The selection's ends as positions in the editor's tree, the same for a caret; absent once the caller left.
+          properties:
+            anchor:
+              type: integer
+              minimum: 0
+            head:
+              type: integer
+              minimum: 0
     DocumentCommit:
       type: object
       required: [version, ref, steps, createdAt]

@@ -428,6 +428,7 @@ The documents of a conversation, which several people write at once; a person's 
 - `listDocuments` (GET /api/v1/channels/{channelId}/documents, channel-documents:read): List a conversation's documents, the newest first.
 - `sendDocumentCommit` (POST /api/v1/channel-documents/{documentId}/commits, channel-documents:write): Change a document's text by the editor's steps.
 - `setDocumentPolicy` (PUT /api/v1/document-policy, channel-documents:admin-write): Replace the workspace's policy for documents.
+- `showDocumentCaret` (POST /api/v1/channel-documents/{documentId}/caret, channel-documents:write): Show the others in a document where the caller is.
 - `updateDocument` (PATCH /api/v1/channel-documents/{documentId}, channel-documents:write): Rename a document.
 
 ## API: encryption

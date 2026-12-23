@@ -50,6 +50,11 @@ func (p LivePublisher) Publish(_ context.Context, e chat.Event) error {
 	return p.Node.PublishLive(e.Topic, payload)
 }
 
+// Send implements presence.Publisher.
+func (p LivePublisher) Send(_ context.Context, topic string, payload []byte) error {
+	return p.Node.PublishLive(topic, payload)
+}
+
 // liveConnections are the realtime connections of this replica, and
 // those whose connect the presence missed (miss).
 type liveConnections struct {

@@ -162,6 +162,8 @@ function exported(): Export {
     agentEnvelopeOptIns: [],
     workflows: [],
     workflowVersions: [],
+    documents: [],
+    documentChanges: [],
     workflowRuns: [],
     appliedTemplates: [],
     agentNotes: [],

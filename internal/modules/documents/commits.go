@@ -95,7 +95,7 @@ func (s *Service) try(ctx context.Context, by, id uuid.UUID, in NewCommit, l Lim
 		if !stored {
 			return errMoved
 		}
-		return tx.Emit(ctx, Event{ChannelID: d.ChannelID, DocumentID: id, Version: c.Version})
+		return tx.Emit(ctx, Event{ChannelID: d.ChannelID, DocumentID: id, Version: c.Version, Change: TextMoved})
 	})
 	return c, err
 }

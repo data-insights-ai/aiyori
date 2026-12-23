@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -37,36 +38,63 @@ func (s *Service) Typing(ctx context.Context, channelID, threadRootID uuid.UUID)
 			return err
 		}
 	}
-	// A large conversation (chat.LargeFrom) shows nobody typing, as Teams
-	// does above 20 people: it would be one frame to every reader for each
-	// writer. The call still succeeds, so a client needs no rule of its own.
-	large, err := s.store.Large(ctx, channelID)
-	if err != nil {
-		return fmt.Errorf("conversation size: %w", err)
-	}
-	if large {
-		return nil
-	}
-	// Typing would show someone who appears offline as active; they type
-	// unseen, and the call still succeeds so nothing tells them apart.
-	hidden, err := s.appearingOffline(ctx, []uuid.UUID{a.Caller.UserID})
-	if err != nil {
+	tell, err := s.shown(ctx, a, "typing", s.times.typing)
+	if err != nil || !tell {
 		return err
-	}
-	if len(hidden) > 0 {
-		return nil
-	}
-	ok, err := s.live.Allow(ctx, "typing:"+a.Caller.UserID.String()+":"+channelID.String(), s.times.typing)
-	if err != nil {
-		return fmt.Errorf("typing interval: %w", err)
-	}
-	if !ok {
-		return nil
 	}
 	ev := chat.ChannelEvent(chat.TypingStarted, channelID)
 	ev.UserID = a.Caller.UserID
 	ev.ThreadRootID = threadRootID
 	return s.publisher.Publish(ctx, ev)
+}
+
+// Tell sends a module's event of what the caller, a member, does in the
+// conversation just now (where their caret is in a document) to its
+// readers, by typing's rules: at once, not stored, at most once per every
+// for the same key, and to nobody where typing shows nobody.
+func (s *Service) Tell(ctx context.Context, channelID uuid.UUID, key string, every time.Duration, payload []byte) error {
+	a, err := s.k.AccessTo(ctx, channelID)
+	if err != nil {
+		return err
+	}
+	if err := s.tracked(); err != nil {
+		return err
+	}
+	if !a.Joined() {
+		return chat.ErrForbidden
+	}
+	tell, err := s.shown(ctx, a, key, every)
+	if err != nil || !tell {
+		return err
+	}
+	return s.publisher.Send(ctx, chat.ChannelTopic(channelID), payload)
+}
+
+// shown reports whether the conversation's readers are to see now what
+// the caller of a does there, once per every for the same key.
+func (s *Service) shown(ctx context.Context, a chat.Access, key string, every time.Duration) (bool, error) {
+	channelID := a.Channel.ID
+	// A large conversation (chat.LargeFrom) shows nobody typing, as Teams
+	// does above 20 people: it would be one frame to every reader for each
+	// writer. The call still succeeds, so a client needs no rule of its own.
+	large, err := s.store.Large(ctx, channelID)
+	if err != nil {
+		return false, fmt.Errorf("conversation size: %w", err)
+	}
+	if large {
+		return false, nil
+	}
+	// Typing would show someone who appears offline as active; they type
+	// unseen, and the call still succeeds so nothing tells them apart.
+	hidden, err := s.appearingOffline(ctx, []uuid.UUID{a.Caller.UserID})
+	if err != nil || len(hidden) > 0 {
+		return false, err
+	}
+	ok, err := s.live.Allow(ctx, key+":"+a.Caller.UserID.String()+":"+channelID.String(), every)
+	if err != nil {
+		return false, fmt.Errorf("%s interval: %w", key, err)
+	}
+	return ok, nil
 }
 
 // typingThread checks that a thread exists in the channel to type in.

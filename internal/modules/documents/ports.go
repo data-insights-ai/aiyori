@@ -81,6 +81,10 @@ type Chat interface {
 	// Remove deletes the message of a document that is gone in the
 	// caller's transaction, whoever wrote it.
 	Remove(ctx context.Context, messageID uuid.UUID) error
+	// Tell sends the conversation's readers an event of what the caller
+	// does there just now, by typing's rules: not stored, at most once per
+	// every for the same key.
+	Tell(ctx context.Context, channelID uuid.UUID, key string, every time.Duration, payload []byte) error
 }
 
 // Limiter counts a person's commits (module.Limiter, CommitLimiter).

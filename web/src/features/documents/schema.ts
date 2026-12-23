@@ -39,7 +39,7 @@ export const DocumentMention = Node.create({
 
 /** What a document can hold. The server's copy of this schema
  * (internal/modules/documents/internal/engine/schema.json) is written from it
- * by schema.test.ts; a node or mark is only ever added (ADR 0038). */
+ * by together/together.test.ts; a node or mark is only ever added (ADR 0038). */
 export const documentNodes: Extensions = [
   StarterKit.configure({
     undoRedo: false,

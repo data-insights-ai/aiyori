@@ -10,7 +10,7 @@ import {
 import { type Mapping, ReplaceStep, Step } from '@tiptap/pm/transform';
 import type { Node } from '@tiptap/pm/model';
 
-import { applySteps, type Commit, type CommitJson, moveOver, readCommit } from './steps';
+import { applySteps, type Commit, type CommitJson, moveOver, readCommit } from '../steps';
 
 /** A step of this browser that the server has not confirmed. */
 export interface Unconfirmed {
@@ -55,7 +55,7 @@ export function together(start: { version: number; confirmed: Node }): Plugin<St
     },
     // Undo must move its steps over others', so it may not merge them.
     historyPreserveItems: true,
-  } as ConstructorParameters<typeof Plugin<Standing>>[0]);
+  });
 }
 
 export const standingOf = (state: EditorState): Standing => {
@@ -195,14 +195,19 @@ function keepCaretBefore(state: EditorState, tr: Transaction) {
   tr.setSelection(TextSelection.between(at(selection.anchor), at(selection.head), -1));
 }
 
+/** Whether the mapped selection is one; reading one that is none throws. */
+function hasSelection(tr: Transaction): boolean {
+  try {
+    return tr.selection.from >= 0;
+  } catch {
+    return false;
+  }
+}
+
 /** Keeps a selection that is one: a selected block (a divider) the steps
  * took away and did not put back leaves none, and reading it throws. */
 function selectSomething(tr: Transaction) {
-  try {
-    void tr.selection;
-  } catch {
-    tr.setSelection(Selection.near(tr.doc.resolve(0)));
-  }
+  if (!hasSelection(tr)) tr.setSelection(Selection.near(tr.doc.resolve(0)));
 }
 
 /** Replaces what differs between the screen and the document it must show. */
@@ -227,9 +232,9 @@ export function keep(state: EditorState): Kept {
   const { version, confirmed, unconfirmed, sending } = standingOf(state);
   return {
     version,
-    confirmed: confirmed.toJSON(),
-    steps: unconfirmed.map((u) => ({ step: u.step.toJSON(), ref: u.ref })),
-    sending: sending && { ...sending, steps: sending.steps.map((s) => s.toJSON() as unknown) },
+    confirmed: confirmed.toJSON() as unknown,
+    steps: unconfirmed.map((u) => ({ step: u.step.toJSON() as unknown, ref: u.ref })),
+    sending: sending && { ...sending, steps: sending.steps.map((s) => s.toJSON() as object) },
   };
 }
 

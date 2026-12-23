@@ -3,8 +3,10 @@
 package httpapi_test
 
 import (
+	"encoding/json/v2"
 	"fmt"
 	"net/http"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -154,5 +156,28 @@ func TestTheModulesErrorsMapToTheirStatus(t *testing.T) {
 		if !ok || status != want.status || typed != want.typed || httpapi.Detail(wrapped) != want.detail {
 			t.Errorf("%v: %d %v %v", err, status, typed, httpapi.Detail(wrapped))
 		}
+	}
+}
+
+// A caret without a selection is a person who left.
+func TestTheCaretOperation(t *testing.T) {
+	h := documentstest.NewHarness(t)
+	handlers := httpapi.NewHandlers(h.Service)
+	ada, _ := h.Member()
+	d := h.Document(ada, h.Channel(ada, "plans", chat.KindPrivate).ID, "Plan")
+	for _, body := range []string{`{"version":0,"selection":{"anchor":1,"head":2}}`, `{"version":0}`} {
+		var in api.ShowDocumentCaretJSONRequestBody
+		if err := json.Unmarshal([]byte(body), &in); err != nil {
+			t.Fatal(err)
+		}
+		res, err := handlers.ShowDocumentCaret(ada, api.ShowDocumentCaretRequestObject{DocumentId: types.UUID(d.ID), Body: &in})
+		apitest.Answer(t, res)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	sent := h.Live.Sent()
+	if len(sent) != 2 || !strings.Contains(sent[0].Payload, `"head":2`) || strings.Contains(sent[1].Payload, "head") {
+		t.Errorf("sent %+v", sent)
 	}
 }

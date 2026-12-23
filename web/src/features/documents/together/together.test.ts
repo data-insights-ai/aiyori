@@ -7,10 +7,10 @@ import { EditorState } from '@tiptap/pm/state';
 import type { Step } from '@tiptap/pm/transform';
 import { expect, test } from 'vitest';
 
-import { documentSchema as schema, emptyDocument } from '../editor/schema';
+import { documentSchema as schema, emptyDocument } from '../schema';
 import { randomEdit, seeded } from './edits.testutil';
 import { keep, receive, resume, sendable, standingOf, together } from './state';
-import { applySteps, type Commit, moveOver } from './steps';
+import { applySteps, type Commit, moveOver } from '../steps';
 
 const empty = PMNode.fromJSON(schema, emptyDocument);
 
@@ -87,7 +87,13 @@ function session(seed: number, ordersOnly: boolean) {
     else if (x < 0.77) b.reload();
     else b.hear(1 + Math.floor(random() * 4));
   }
-  for (let k = 0; k < 60; k++) for (const b of all) (b.hear(), b.send(), b.hear());
+  for (let k = 0; k < 60; k++) {
+    for (const b of all) {
+      b.hear();
+      b.send();
+      b.hear();
+    }
+  }
   return { server, all };
 }
 

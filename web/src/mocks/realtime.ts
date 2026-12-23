@@ -67,10 +67,10 @@ function ids(event: RealtimeEvent) {
 }
 
 /** Keeps an event of a channel's own topic at the channel's next position,
- * and one of a person's own topic for that person; typing is kept
- * nowhere. */
+ * and one of a person's own topic for that person; typing and
+ * a caret in a document are kept nowhere. */
 function kept(topic: string, event: RealtimeEvent): RealtimeEvent {
-  if (event.type === 'typing.started') return event;
+  if (event.type === 'typing.started' || event.type === 'document.caret') return event;
   if (topic.startsWith('user:')) {
     const change = { kind: event.type, ...(event.channelId && { channelId: event.channelId }) };
     log.personal.push({

@@ -172,6 +172,18 @@ func (h *Handlers) SendDocumentCommit(ctx context.Context, r api.SendDocumentCom
 	return api.SendDocumentCommit200JSONResponse(out), err
 }
 
+// ShowDocumentCaret implements api.DocumentsOperations.
+func (h *Handlers) ShowDocumentCaret(ctx context.Context, r api.ShowDocumentCaretRequestObject) (api.ShowDocumentCaretResponseObject, error) {
+	c := documents.Caret{Version: r.Body.Version, Left: r.Body.Selection == nil}
+	if sel := r.Body.Selection; sel != nil {
+		c.Anchor, c.Head = sel.Anchor, sel.Head
+	}
+	if err := h.service.Show(ctx, uuid.UUID(r.DocumentId), c); err != nil {
+		return nil, err
+	}
+	return api.ShowDocumentCaret204Response{}, nil
+}
+
 // GetDocumentPolicy implements api.DocumentsOperations.
 func (h *Handlers) GetDocumentPolicy(ctx context.Context, _ api.GetDocumentPolicyRequestObject) (api.GetDocumentPolicyResponseObject, error) {
 	p, err := h.service.Policy(ctx)

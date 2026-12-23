@@ -8587,6 +8587,18 @@ type Document struct {
 	Version int `json:"version"`
 }
 
+// DocumentCaret defines model for DocumentCaret.
+type DocumentCaret struct {
+	// Selection The selection's ends as positions in the editor's tree, the same for a caret; absent once the caller left.
+	Selection *struct {
+		Anchor int `json:"anchor"`
+		Head   int `json:"head"`
+	} `json:"selection,omitempty"`
+
+	// Version The version the positions are of.
+	Version int `json:"version"`
+}
+
 // DocumentChange defines model for DocumentChange.
 type DocumentChange struct {
 	Title DocumentTitle `json:"title"`
@@ -15358,6 +15370,12 @@ type GetDocumentParams struct {
 // GetDocumentParamsFormat defines parameters for GetDocument.
 type GetDocumentParamsFormat string
 
+// ShowDocumentCaretParams defines parameters for ShowDocumentCaret.
+type ShowDocumentCaretParams struct {
+	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Should the server be lost before it kept the answer, the key is free again after 2 minutes: a retry of a post (postMessage, quoteMessage, an incoming webhook) then gets the message the first request posted and never posts another, and any other operation runs again. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListDocumentCommitsParams defines parameters for ListDocumentCommits.
 type ListDocumentCommitsParams struct {
 	// After The version the client holds; cursor goes on from there.
@@ -16322,6 +16340,9 @@ type UpdateCalendarEventJSONRequestBody = CalendarEventRequest
 
 // UpdateDocumentJSONRequestBody defines body for UpdateDocument for application/json ContentType.
 type UpdateDocumentJSONRequestBody = DocumentChange
+
+// ShowDocumentCaretJSONRequestBody defines body for ShowDocumentCaret for application/json ContentType.
+type ShowDocumentCaretJSONRequestBody = DocumentCaret
 
 // SendDocumentCommitJSONRequestBody defines body for SendDocumentCommit for application/json ContentType.
 type SendDocumentCommitJSONRequestBody = NewDocumentCommit
@@ -17413,6 +17434,9 @@ type ServerInterface interface {
 	// UpdateDocument Rename a document.
 	// (PATCH /channel-documents/{documentId})
 	UpdateDocument(w http.ResponseWriter, r *http.Request, documentId DocumentId)
+	// ShowDocumentCaret Show the others in a document where the caller is.
+	// (POST /channel-documents/{documentId}/caret)
+	ShowDocumentCaret(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ShowDocumentCaretParams)
 	// ListDocumentCommits List the commits of a document after a version, in order.
 	// (GET /channel-documents/{documentId}/commits)
 	ListDocumentCommits(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ListDocumentCommitsParams)
@@ -21656,6 +21680,56 @@ func (siw *ServerInterfaceWrapper) UpdateDocument(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateDocument(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ShowDocumentCaret operation middleware
+func (siw *ServerInterfaceWrapper) ShowDocumentCaret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", r.PathValue("documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ShowDocumentCaretParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ShowDocumentCaret(w, r, documentId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33487,6 +33561,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/channel-documents/{documentId}", wrapper.UpdateDocument)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/commits", wrapper.ListDocumentCommits)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/commits", wrapper.SendDocumentCommit)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/caret", wrapper.ShowDocumentCaret)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/document-policy", wrapper.GetDocumentPolicy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/document-policy", wrapper.SetDocumentPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/drafts", wrapper.ListDrafts)
@@ -42325,6 +42400,116 @@ type UpdateDocumentdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateDocumentdefaultApplicationProblemPlusJSONResponse) VisitUpdateDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShowDocumentCaretRequestObject struct {
+	DocumentId DocumentId `json:"documentId"`
+	Params     ShowDocumentCaretParams
+	Body       *ShowDocumentCaretJSONRequestBody
+}
+
+type ShowDocumentCaretResponseObject interface {
+	VisitShowDocumentCaretResponse(w http.ResponseWriter) error
+}
+
+type ShowDocumentCaret204Response struct {
+}
+
+func (response ShowDocumentCaret204Response) VisitShowDocumentCaretResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type ShowDocumentCaret409ApplicationProblemPlusJSONResponse struct {
+	IdempotencyKeyInFlightApplicationProblemPlusJSONResponse
+}
+
+func (response ShowDocumentCaret409ApplicationProblemPlusJSONResponse) VisitShowDocumentCaretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.IdempotencyKeyInFlightApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShowDocumentCaret422ApplicationProblemPlusJSONResponse struct {
+	IdempotencyKeyReusedApplicationProblemPlusJSONResponse
+}
+
+func (response ShowDocumentCaret422ApplicationProblemPlusJSONResponse) VisitShowDocumentCaretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.IdempotencyKeyReusedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShowDocumentCaret429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ShowDocumentCaret429ApplicationProblemPlusJSONResponse) VisitShowDocumentCaretResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ShowDocumentCaretdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ShowDocumentCaretdefaultApplicationProblemPlusJSONResponse) VisitShowDocumentCaretResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -76681,6 +76866,9 @@ type StrictServerInterface interface {
 	// UpdateDocument Rename a document.
 	// (PATCH /channel-documents/{documentId})
 	UpdateDocument(ctx context.Context, request UpdateDocumentRequestObject) (UpdateDocumentResponseObject, error)
+	// ShowDocumentCaret Show the others in a document where the caller is.
+	// (POST /channel-documents/{documentId}/caret)
+	ShowDocumentCaret(ctx context.Context, request ShowDocumentCaretRequestObject) (ShowDocumentCaretResponseObject, error)
 	// ListDocumentCommits List the commits of a document after a version, in order.
 	// (GET /channel-documents/{documentId}/commits)
 	ListDocumentCommits(ctx context.Context, request ListDocumentCommitsRequestObject) (ListDocumentCommitsResponseObject, error)
@@ -80574,6 +80762,40 @@ func (sh *strictHandler) UpdateDocument(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateDocumentResponseObject); ok {
 		if err := validResponse.VisitUpdateDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ShowDocumentCaret operation middleware
+func (sh *strictHandler) ShowDocumentCaret(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ShowDocumentCaretParams) {
+	var request ShowDocumentCaretRequestObject
+
+	request.DocumentId = documentId
+	request.Params = params
+
+	var body ShowDocumentCaretJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ShowDocumentCaret(ctx, request.(ShowDocumentCaretRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ShowDocumentCaret")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ShowDocumentCaretResponseObject); ok {
+		if err := validResponse.VisitShowDocumentCaretResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

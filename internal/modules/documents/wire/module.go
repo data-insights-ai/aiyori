@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
+	"github.com/data-insights-ai/aiyori/internal/chat/presence"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/httpapi"
@@ -67,7 +68,7 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 	if limiter != nil { // a nil module.Limiter would be a limiter that is set
 		opts = append(opts, documents.WithLimiter(limiter))
 	}
-	service := documents.NewService(store, chats{core.Chat, core.ChatParts.Messages}, core.Accounts(), core.Audit, opts...)
+	service := documents.NewService(store, chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Presence}, core.Accounts(), core.Audit, opts...)
 	return module.Provides{
 		API:      api.DocumentsPart{DocumentsOperations: httpapi.NewHandlers(service)},
 		Status:   httpapi.Status,
@@ -79,11 +80,12 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 	}, nil
 }
 
-// chats is chat's core with the part that posts: the module's
+// chats is chat's core with the parts that post and tell: the module's
 // documents.Chat port.
 type chats struct {
 	core     *chat.Service
 	messages *messages.Service
+	presence *presence.Service
 }
 
 func (c chats) DocumentsChannel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
@@ -104,4 +106,8 @@ func (c chats) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage
 
 func (c chats) Remove(ctx context.Context, messageID uuid.UUID) error {
 	return c.messages.Remove(ctx, messageID)
+}
+
+func (c chats) Tell(ctx context.Context, channelID uuid.UUID, key string, every time.Duration, payload []byte) error {
+	return c.presence.Tell(ctx, channelID, key, every, payload)
 }

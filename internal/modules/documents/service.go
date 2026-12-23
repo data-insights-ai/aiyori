@@ -84,7 +84,7 @@ func (s *Service) Create(ctx context.Context, channelID uuid.UUID, raw string) (
 		if err := tx.Insert(ctx, d, State{Schema: SchemaVersion, Tree: tree}, pol.Limits.PerConversation); err != nil {
 			return err
 		}
-		return tx.Emit(ctx, d.event())
+		return tx.Emit(ctx, d.event(Created))
 	})
 	if err != nil {
 		return Text{}, err
@@ -213,7 +213,7 @@ func (s *Service) Rename(ctx context.Context, id uuid.UUID, raw string) (Documen
 		if d, err = tx.Rename(ctx, id, name, p.UserID, s.now()); err != nil {
 			return err
 		}
-		return tx.Emit(ctx, d.event())
+		return tx.Emit(ctx, d.event(Renamed))
 	})
 	return d, err
 }
@@ -246,7 +246,7 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		if err := s.chat.Remove(ctx, d.MessageID); err != nil && !errors.Is(err, chat.ErrNotFound) {
 			return err
 		}
-		return tx.Emit(ctx, d.event())
+		return tx.Emit(ctx, d.event(Deleted))
 	})
 	if err != nil {
 		return err
