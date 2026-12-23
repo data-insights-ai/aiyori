@@ -4527,6 +4527,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/channel-documents/{documentId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions kept of a document, the newest first.
+         * @description The server keeps one once nobody wrote for two minutes, after 200 commits in a row and before a restore; never one that reads as the version before.
+         */
+        get: operations["listDocumentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channel-documents/{documentId}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+                /** @description The version the document had. */
+                version: components["parameters"]["DocumentVersionNumber"];
+            };
+            cookie?: never;
+        };
+        /** Get a kept version of a document with its text. */
+        get: operations["getDocumentVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channel-documents/{documentId}/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+                /** @description The version the document had. */
+                version: components["parameters"]["DocumentVersionNumber"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a kept version the document's text again.
+         * @description Writes the version's text as a new commit of the caller; the text before it is kept as a version first. Nothing changes when the document reads like the version already. It counts against the commits a minute by the size of both texts, one for every 16 KiB.
+         */
+        post: operations["restoreDocumentVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/channel-documents/{documentId}/caret": {
         parameters: {
             query?: never;
@@ -12302,6 +12369,31 @@ export interface components {
             /** @description What the service heard, trimmed; empty when it heard nothing. */
             text: string;
         };
+        DocumentVersion: {
+            /** @description The version the document had. */
+            version: number;
+            /** @description Who changed the text since the version kept before; without erased accounts. */
+            authors: string[];
+            /**
+             * Format: date-time
+             * @description When the last of these changes was made.
+             */
+            createdAt: string;
+        };
+        DocumentVersionWithText: components["schemas"]["DocumentVersion"] & {
+            /** @description The number of the schema the server reads and writes. */
+            schema: number;
+            /** @description The editor's tree (ProseMirror's JSON); with format json. */
+            content?: {
+                [key: string]: unknown;
+            };
+            /** @description The text as Markdown; with format markdown. */
+            markdown?: string;
+        };
+        DocumentVersionList: {
+            items: components["schemas"]["DocumentVersion"][];
+            nextCursor?: string;
+        };
         Document: {
             /** Format: uuid */
             id: string;
@@ -15838,6 +15930,8 @@ export interface components {
         ConnectionId: string;
         ConnectorAppId: string;
         DocumentId: string;
+        /** @description The version the document had. */
+        DocumentVersionNumber: number;
         DraftId: string;
         /** @description The emoji's name, without colons; lower-case letters, digits, "_" and "-". */
         EmojiName: string;
@@ -23362,6 +23456,89 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listDocumentVersions: {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page; nextCursor leads to the next. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentVersionList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDocumentVersion: {
+        parameters: {
+            query?: {
+                /** @description json (the default) answers content, markdown answers markdown. */
+                format?: "json" | "markdown";
+            };
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+                /** @description The version the document had. */
+                version: components["parameters"]["DocumentVersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentVersionWithText"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    restoreDocumentVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+                /** @description The version the document had. */
+                version: components["parameters"]["DocumentVersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     showDocumentCaret: {
         parameters: {
             query?: never;
@@ -28807,6 +28984,7 @@ export const pathsAuditEventsExportGetParametersQueryFormatValues: ReadonlyArray
 export const pathsAgentModelsGetParametersQueryPurposeValues: ReadonlyArray<FlattenedDeepRequired<paths>["/agent-models"]["get"]["parameters"]["query"]["purpose"]> = ["chat", "search"];
 export const pathsAiUsageGetParametersQueryByValues: ReadonlyArray<FlattenedDeepRequired<paths>["/ai-usage"]["get"]["parameters"]["query"]["by"]> = ["person", "channel", "model"];
 export const pathsChannelDocumentsDocumentIdGetParametersQueryFormatValues: ReadonlyArray<FlattenedDeepRequired<paths>["/channel-documents/{documentId}"]["get"]["parameters"]["query"]["format"]> = ["json", "markdown"];
+export const pathsChannelDocumentsDocumentIdVersionsVersionGetParametersQueryFormatValues: ReadonlyArray<FlattenedDeepRequired<paths>["/channel-documents/{documentId}/versions/{version}"]["get"]["parameters"]["query"]["format"]> = ["json", "markdown"];
 export const pathsEmojiNameImageGetResponses200HeadersXContentTypeOptionsValues: ReadonlyArray<FlattenedDeepRequired<paths>["/emoji/{name}/image"]["get"]["responses"]["200"]["headers"]["X-Content-Type-Options"]> = ["nosniff"];
 export const pathsEncryptionKeysRecoveredPostRequestBodyContentApplicationJsonMethodValues: ReadonlyArray<FlattenedDeepRequired<paths>["/encryption/keys/recovered"]["post"]["requestBody"]["content"]["application/json"]["method"]> = ["passkey", "recoveryCode"];
 export const pathsGifsGifIdImageGetResponses200HeadersXContentTypeOptionsValues: ReadonlyArray<FlattenedDeepRequired<paths>["/gifs/{gifId}/image"]["get"]["responses"]["200"]["headers"]["X-Content-Type-Options"]> = ["nosniff"];

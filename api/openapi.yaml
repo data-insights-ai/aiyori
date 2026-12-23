@@ -7354,6 +7354,87 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}/versions:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      operationId: listDocumentVersions
+      summary: List the versions kept of a document, the newest first.
+      description: >-
+        The server keeps one once nobody wrote for two minutes, after 200 commits in a row and before a restore; never one that reads as the version before.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentVersionList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}/versions/{version}:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+      - $ref: "#/components/parameters/DocumentVersionNumber"
+    get:
+      operationId: getDocumentVersion
+      summary: Get a kept version of a document with its text.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      parameters:
+        - name: format
+          in: query
+          required: false
+          description: json (the default) answers content, markdown answers markdown.
+          schema:
+            type: string
+            enum: [json, markdown]
+      responses:
+        "200":
+          description: The version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentVersionWithText"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}/versions/{version}/restore:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+      - $ref: "#/components/parameters/DocumentVersionNumber"
+    post:
+      operationId: restoreDocumentVersion
+      summary: Make a kept version the document's text again.
+      description: >-
+        Writes the version's text as a new commit of the caller; the text before it is kept as a version first. Nothing changes when the document reads like the version already. It counts against the commits a minute by the size of both texts, one for every 16 KiB.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      x-idempotent: false
+      responses:
+        "200":
+          description: The document now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /channel-documents/{documentId}/caret:
     parameters:
       - $ref: "#/components/parameters/DocumentId"
@@ -12641,6 +12722,14 @@ components:
       schema:
         type: string
         format: uuid
+    DocumentVersionNumber:
+      name: version
+      in: path
+      required: true
+      description: The version the document had.
+      schema:
+        type: integer
+        minimum: 1
     DraftId:
       name: draftId
       in: path
@@ -21275,6 +21364,49 @@ components:
         text:
           type: string
           description: What the service heard, trimmed; empty when it heard nothing.
+    DocumentVersion:
+      type: object
+      required: [version, authors, createdAt]
+      properties:
+        version:
+          type: integer
+          description: The version the document had.
+        authors:
+          type: array
+          description: Who changed the text since the version kept before; without erased accounts.
+          items:
+            type: string
+            format: uuid
+        createdAt:
+          type: string
+          format: date-time
+          description: When the last of these changes was made.
+    DocumentVersionWithText:
+      allOf:
+        - $ref: "#/components/schemas/DocumentVersion"
+        - type: object
+          required: [schema]
+          properties:
+            schema:
+              type: integer
+              description: The number of the schema the server reads and writes.
+            content:
+              type: object
+              additionalProperties: true
+              description: The editor's tree (ProseMirror's JSON); with format json.
+            markdown:
+              type: string
+              description: The text as Markdown; with format markdown.
+    DocumentVersionList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentVersion"
+        nextCursor:
+          type: string
     Document:
       type: object
       required: [id, channelId, messageId, title, version, createdAt, updatedAt]

@@ -22,6 +22,9 @@ type kept struct {
 	documents.Document
 	state   documents.State
 	commits []documents.Commit
+	// saved is the version MarkSaved noted last.
+	saved    int
+	versions []keptVersion
 }
 
 // Store is a documents.Store in memory.
@@ -334,6 +337,10 @@ func (t tx) ErasePerson(_ context.Context, person uuid.UUID) error {
 		d.commits = slices.Clone(d.commits)
 		for i := range d.commits {
 			forget(&d.commits[i].By)
+		}
+		d.versions = slices.Clone(d.versions)
+		for i, v := range d.versions {
+			d.versions[i].Authors = slices.DeleteFunc(slices.Clone(v.Authors), func(a uuid.UUID) bool { return a == person })
 		}
 		t.s.docs[id] = d
 	}

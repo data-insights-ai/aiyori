@@ -49,6 +49,21 @@ type Store interface {
 	// there; the list ends with the one whose steps bring it to bytes.
 	Commits(ctx context.Context, id uuid.UUID, after, limit, bytes int) ([]Commit, error)
 
+	// Unsaved lists up to limit documents with commits MarkSaved has not
+	// seen: unchanged since quietSince, or with at least many of them.
+	Unsaved(ctx context.Context, quietSince time.Time, many, limit int) ([]uuid.UUID, error)
+	// MarkSaved notes that a version was looked at for keeping; false when
+	// that one or a later one was already. Only inside InTx.
+	MarkSaved(ctx context.Context, id uuid.UUID, version int) (bool, error)
+	// InsertVersion keeps the text of a version, with who sent the commits
+	// after the version named after as its authors. Only inside InTx.
+	InsertVersion(ctx context.Context, v Version, state State, after int) error
+	// Versions lists up to limit versions, the newest first, before one
+	// (zero for the first page); VersionState reads one with its text,
+	// ErrNotFound for none.
+	Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]Version, error)
+	VersionState(ctx context.Context, id uuid.UUID, version int) (Version, State, error)
+
 	// Policy is the workspace's policy, the default until an admin set one.
 	Policy(ctx context.Context) (Policy, error)
 	// SetPolicy stores p while the stored one is at version from, else

@@ -47,6 +47,38 @@ func (q *Queries) AdvanceDocument(ctx context.Context, arg AdvanceDocumentParams
 	return result.RowsAffected(), nil
 }
 
+const authorsBetween = `-- name: AuthorsBetween :many
+SELECT DISTINCT sent_by::uuid AS author FROM documents.commits
+WHERE document_id = $1 AND version > $2 AND version <= $3 AND sent_by IS NOT NULL
+ORDER BY author
+`
+
+type AuthorsBetweenParams struct {
+	DocumentID uuid.UUID
+	After      int32
+	UpTo       int32
+}
+
+func (q *Queries) AuthorsBetween(ctx context.Context, arg AuthorsBetweenParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, authorsBetween, arg.DocumentID, arg.After, arg.UpTo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var author uuid.UUID
+		if err := rows.Scan(&author); err != nil {
+			return nil, err
+		}
+		items = append(items, author)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const commitByRef = `-- name: CommitByRef :one
 SELECT document_id, version, ref, steps, sent_by, sent_at FROM documents.commits WHERE document_id = $1 AND ref = $2
 `
@@ -217,7 +249,7 @@ func (q *Queries) Document(ctx context.Context, id uuid.UUID) (DocumentRow, erro
 }
 
 const documentState = `-- name: DocumentState :one
-SELECT id, channel_id, message_id, title, version, tree_schema, tree, created_by, updated_by, created_at, updated_at FROM documents.documents WHERE id = $1
+SELECT id, channel_id, message_id, title, version, tree_schema, tree, created_by, updated_by, created_at, updated_at, saved_version FROM documents.documents WHERE id = $1
 `
 
 func (q *Queries) DocumentState(ctx context.Context, id uuid.UUID) (DocumentsDocument, error) {
@@ -235,6 +267,7 @@ func (q *Queries) DocumentState(ctx context.Context, id uuid.UUID) (DocumentsDoc
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SavedVersion,
 	)
 	return i, err
 }
@@ -343,6 +376,16 @@ func (q *Queries) DocumentsOf(ctx context.Context, arg DocumentsOfParams) ([]Doc
 		return nil, err
 	}
 	return items, nil
+}
+
+const forgetAuthor = `-- name: ForgetAuthor :exec
+UPDATE documents.versions SET authors = array_remove(authors, $1::uuid)
+WHERE authors @> ARRAY[$1::uuid]
+`
+
+func (q *Queries) ForgetAuthor(ctx context.Context, person uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetAuthor, person)
+	return err
 }
 
 const forgetCreator = `-- name: ForgetCreator :exec
@@ -498,6 +541,32 @@ func (q *Queries) InsertPolicy(ctx context.Context, arg InsertPolicyParams) (int
 	return result.RowsAffected(), nil
 }
 
+const insertVersion = `-- name: InsertVersion :exec
+INSERT INTO documents.versions (document_id, version, tree_schema, tree, authors, saved_at)
+VALUES ($1, $2, $3, $4, $5::uuid[], $6)
+`
+
+type InsertVersionParams struct {
+	DocumentID uuid.UUID
+	Version    int32
+	TreeSchema int32
+	Tree       string
+	Authors    []uuid.UUID
+	SavedAt    time.Time
+}
+
+func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) error {
+	_, err := q.db.Exec(ctx, insertVersion,
+		arg.DocumentID,
+		arg.Version,
+		arg.TreeSchema,
+		arg.Tree,
+		arg.Authors,
+		arg.SavedAt,
+	)
+	return err
+}
+
 const lockConversation = `-- name: LockConversation :exec
 SELECT pg_advisory_xact_lock(hashtextextended('documents.create:' || $1::uuid::text, 0))
 `
@@ -507,6 +576,25 @@ SELECT pg_advisory_xact_lock(hashtextextended('documents.create:' || $1::uuid::t
 func (q *Queries) LockConversation(ctx context.Context, channelID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockConversation, channelID)
 	return err
+}
+
+const markSaved = `-- name: MarkSaved :execrows
+UPDATE documents.documents SET saved_version = $1
+WHERE id = $2 AND saved_version < $1
+`
+
+type MarkSavedParams struct {
+	Version int32
+	ID      uuid.UUID
+}
+
+// None when another took this version, or a later one, already.
+func (q *Queries) MarkSaved(ctx context.Context, arg MarkSavedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markSaved, arg.Version, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const policy = `-- name: Policy :many
@@ -591,6 +679,42 @@ func (q *Queries) RenameDocument(ctx context.Context, arg RenameDocumentParams) 
 	return i, err
 }
 
+const unsavedDocuments = `-- name: UnsavedDocuments :many
+SELECT id FROM documents.documents
+WHERE version > saved_version
+  AND (updated_at <= $1 OR version - saved_version >= $2::integer)
+ORDER BY updated_at
+LIMIT $3
+`
+
+type UnsavedDocumentsParams struct {
+	QuietSince time.Time
+	Many       int32
+	RowLimit   int32
+}
+
+// Documents with commits since the version kept last: those nobody changed
+// after quiet_since and those with many of them.
+func (q *Queries) UnsavedDocuments(ctx context.Context, arg UnsavedDocumentsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, unsavedDocuments, arg.QuietSince, arg.Many, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updatePolicy = `-- name: UpdatePolicy :execrows
 UPDATE documents.policy SET version = $1, creators = $2, per_conversation = $3,
     blocks = $4, state_bytes = $5, commit_bytes = $6,
@@ -627,4 +751,69 @@ func (q *Queries) UpdatePolicy(ctx context.Context, arg UpdatePolicyParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const versionState = `-- name: VersionState :one
+SELECT document_id, version, tree_schema, tree, authors, saved_at FROM documents.versions WHERE document_id = $1 AND version = $2
+`
+
+type VersionStateParams struct {
+	DocumentID uuid.UUID
+	Version    int32
+}
+
+func (q *Queries) VersionState(ctx context.Context, arg VersionStateParams) (DocumentsVersion, error) {
+	row := q.db.QueryRow(ctx, versionState, arg.DocumentID, arg.Version)
+	var i DocumentsVersion
+	err := row.Scan(
+		&i.DocumentID,
+		&i.Version,
+		&i.TreeSchema,
+		&i.Tree,
+		&i.Authors,
+		&i.SavedAt,
+	)
+	return i, err
+}
+
+const versionsBefore = `-- name: VersionsBefore :many
+SELECT version, authors, saved_at FROM documents.versions
+WHERE document_id = $1
+  AND ($2::integer = 0 OR version < $2::integer)
+ORDER BY version DESC
+LIMIT $3
+`
+
+type VersionsBeforeParams struct {
+	DocumentID uuid.UUID
+	Before     int32
+	RowLimit   int32
+}
+
+type VersionsBeforeRow struct {
+	Version int32
+	Authors []uuid.UUID
+	SavedAt time.Time
+}
+
+// The versions of a document, the newest first, before one (0 for the
+// first page).
+func (q *Queries) VersionsBefore(ctx context.Context, arg VersionsBeforeParams) ([]VersionsBeforeRow, error) {
+	rows, err := q.db.Query(ctx, versionsBefore, arg.DocumentID, arg.Before, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VersionsBeforeRow{}
+	for rows.Next() {
+		var i VersionsBeforeRow
+		if err := rows.Scan(&i.Version, &i.Authors, &i.SavedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

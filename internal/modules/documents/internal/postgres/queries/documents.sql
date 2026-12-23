@@ -106,3 +106,42 @@ UPDATE documents.commits SET sent_by = NULL WHERE sent_by = sqlc.arg(person)::uu
 
 -- name: ForgetPolicySetter :exec
 UPDATE documents.policy SET updated_by = NULL WHERE updated_by = sqlc.arg(person)::uuid;
+
+-- name: UnsavedDocuments :many
+-- Documents with commits since the version kept last: those nobody changed
+-- after quiet_since and those with many of them.
+SELECT id FROM documents.documents
+WHERE version > saved_version
+  AND (updated_at <= sqlc.arg(quiet_since) OR version - saved_version >= sqlc.arg(many)::integer)
+ORDER BY updated_at
+LIMIT sqlc.arg(row_limit);
+
+-- name: MarkSaved :execrows
+-- None when another took this version, or a later one, already.
+UPDATE documents.documents SET saved_version = sqlc.arg(version)
+WHERE id = sqlc.arg(id) AND saved_version < sqlc.arg(version);
+
+-- name: AuthorsBetween :many
+SELECT DISTINCT sent_by::uuid AS author FROM documents.commits
+WHERE document_id = sqlc.arg(document_id) AND version > sqlc.arg(after) AND version <= sqlc.arg(up_to) AND sent_by IS NOT NULL
+ORDER BY author;
+
+-- name: InsertVersion :exec
+INSERT INTO documents.versions (document_id, version, tree_schema, tree, authors, saved_at)
+VALUES (sqlc.arg(document_id), sqlc.arg(version), sqlc.arg(tree_schema), sqlc.arg(tree), sqlc.arg(authors)::uuid[], sqlc.arg(saved_at));
+
+-- name: VersionsBefore :many
+-- The versions of a document, the newest first, before one (0 for the
+-- first page).
+SELECT version, authors, saved_at FROM documents.versions
+WHERE document_id = sqlc.arg(document_id)
+  AND (sqlc.arg(before)::integer = 0 OR version < sqlc.arg(before)::integer)
+ORDER BY version DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: VersionState :one
+SELECT * FROM documents.versions WHERE document_id = sqlc.arg(document_id) AND version = sqlc.arg(version);
+
+-- name: ForgetAuthor :exec
+UPDATE documents.versions SET authors = array_remove(authors, sqlc.arg(person)::uuid)
+WHERE authors @> ARRAY[sqlc.arg(person)::uuid];
