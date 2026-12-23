@@ -152,7 +152,7 @@ into a document; anonymous sealed polls follow an outside review
 - **The server holds the document.** It stores every commit with who
   sent it and when, applies it to its own copy, and so searches,
   exports and holds documents and lets the API, assistants and
-  workflows edit them: an `editDocument` call names blocks and
+  workflows edit them: an `editDocumentBlocks` call names blocks and
   Markdown, and the server makes the change a commit of its own, with
   its `by`. A commit's `by` is the sender the server authenticated.
 - **Realtime.** A client sends its steps with `sendDocumentCommit`,
@@ -183,7 +183,7 @@ into a document; anonymous sealed polls follow an outside review
   notifications, search and holds of comments are chat's; their
   retention is the document's (below).
 - **Proposals in a document.** A proposal is stored as the
-  `editDocument` request (blocks and Markdown), not as steps, since the
+  `editDocumentBlocks` request (blocks and Markdown), not as steps, since the
   text it was made on changes until someone decides. The editor shows
   the proposal as a suggestion. A person who may post accepts it, and
   only then the server writes the commit against the current state, with
@@ -731,7 +731,8 @@ with `setDocumentPolicy`.
 | blocks per document, size of a document's state | 2,000, 2 MiB | `DOCUMENTS_MAX_BLOCKS`, `DOCUMENTS_MAX_STATE_BYTES` |
 | steps of one commit, depth of blocks in each other | 200, 32 | fixed |
 | time to apply one commit, versions it may be behind | 1 s, 1,000 | fixed |
-| size of one commit, commits per person and minute | 256 KiB, 600 | `DOCUMENTS_MAX_COMMIT_BYTES`, `DOCUMENTS_MAX_COMMITS_PER_MINUTE` |
+| size of one commit | 256 KiB | `DOCUMENTS_MAX_COMMIT_BYTES` |
+| commits per person and minute | 600 | fixed |
 
 `setDocumentPolicy` also narrows who creates documents (default:
 whoever may post). Who creates polls (the same default) and the
@@ -740,13 +741,14 @@ default autonomy are chat's workspace settings.
 ## API, compatibility and rollback
 
 Every function is an operation, usable with an API key and through MCP
-`call_api`, among them `getDocument`, `editDocument`,
+`call_api`, among them `getDocument`, `editDocumentBlocks`,
 `sendDocumentCommit`, `listDocumentCommits`, `listDocumentVersions`,
 `restoreDocumentVersion`, `setChannelDocument`, `setDocumentPolicy` and
 `deleteDocument`; the MCP task tools `create_document`, `edit_document` and
-`create_poll` are the assistants' tools declared once. Tag `documents`
-with the scopes `documents:read` and `documents:write`, within a key's
-channels.
+`create_poll` are the assistants' tools declared once. Tag
+`channel-documents` with the scopes `channel-documents:read` and
+`channel-documents:write`, within a key's channels: `documents:read` is a
+person's own Google files, and a key that holds it must not gain these.
 
 All of it is additive (ADR 0033): new operations, fields, events and
 a request flag; `state` of entries and the 409 of a second answer keep

@@ -23,6 +23,10 @@ type Ports struct {
 	// Previews shows link previews (previews module); chat shows none
 	// without it.
 	Previews chat.Previews
+	// Attached says which messages something of the module lives by
+	// (documents module), which chat then does not delete; none do without
+	// it.
+	Attached chat.Attached
 	// Answers enqueues chat's answers, observers and stops in the
 	// transaction of the message that asks for them (assistant module, in
 	// the api and the work role); without it a mention of an assistant

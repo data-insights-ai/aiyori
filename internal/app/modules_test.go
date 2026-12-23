@@ -49,6 +49,7 @@ func TestNoModuleQueueBuildsNoClient(t *testing.T) {
 // core port adds its line here, and the coverage test fails until it does.
 var fakePorts = map[string]func(*module.Ports){
 	"Previews":         func(p *module.Ports) { p.Previews = &recordedPreviews{} },
+	"Attached":         func(p *module.Ports) { p.Attached = nothingAttached{} },
 	"EmojiNames":       func(p *module.Ports) { p.EmojiNames = knownEmoji{} },
 	"Answers":          func(p *module.Ports) { p.Answers = noQueue{} },
 	"WorkspaceSearch":  func(p *module.Ports) { p.WorkspaceSearch = &askedSearch{} },
@@ -64,6 +65,11 @@ var fakePorts = map[string]func(*module.Ports){
 	"Invocations":      func(p *module.Ports) { p.Invocations = chat.NoInvocations{} },
 	"Runtimes":         func(p *module.Ports) { p.Runtimes = noRuntimes{} },
 }
+
+// nothingAttached lives by no message.
+type nothingAttached struct{}
+
+func (nothingAttached) To(context.Context, uuid.UUID) (bool, error) { return false, nil }
 
 // noRuntimes describes none.
 type noRuntimes struct{}

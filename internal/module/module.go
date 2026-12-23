@@ -269,9 +269,10 @@ type Provides struct {
 	Detail func(error) bool
 	// Types are the problem types of the module's errors a client acts on
 	// in a way of their own (a taken name, a stale version): no core type
-	// and none another module declares. Type names one of them for an
-	// error of the module, with the status Status gives it; the others
-	// get the general type of their status.
+	// and none another module declares, unless modules share it
+	// (api.SharedProblemTypes). Type names one of them for an error of
+	// the module, with the status Status gives it; the others get the
+	// general type of their status.
 	Types []api.ProblemType
 	Type  func(error) (api.ProblemType, bool)
 	// Jobs are the River queues the api works for the module.

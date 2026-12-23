@@ -1,0 +1,7 @@
+columns documents.commits: UPDATE (sent_by)
+columns documents.documents: UPDATE (created_by, title, tree, tree_schema, updated_at, updated_by, version)
+columns documents.policy: UPDATE (blocks, commit_bytes, creators, per_conversation, state_bytes, updated_at, updated_by, version)
+schema documents: USAGE
+table documents.commits: DELETE, INSERT, SELECT
+table documents.documents: DELETE, INSERT, SELECT
+table documents.policy: INSERT, SELECT

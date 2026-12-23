@@ -27,11 +27,31 @@ func (s *Service) Delete(ctx context.Context, messageID uuid.UUID) error {
 	if err := s.mayDelete(ctx, m, a); err != nil {
 		return err
 	}
+	return s.remove(ctx, m, a)
+}
+
+// Remove deletes the message something of a module lived by, which the
+// caller may delete by that module's rule and which is gone in the caller's
+// transaction (chat.Attached).
+func (s *Service) Remove(ctx context.Context, messageID uuid.UUID) error {
+	m, a, err := s.k.Message(ctx, messageID)
+	if err != nil {
+		return err
+	}
+	return s.remove(ctx, m, a)
+}
+
+// remove is Delete once the caller may.
+func (s *Service) remove(ctx context.Context, m chat.Message, a chat.Access) error {
+	messageID := m.ID
+	if err := s.k.CheckAttached(ctx, messageID); err != nil {
+		return err
+	}
 	// The lock waits for an edit in flight, so its version is committed
 	// and deleted too, and no edit starts after the delete.
 	deleted := false
 	var voters []uuid.UUID
-	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
+	err := s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
 		locked, err := tx.MessageForUpdate(ctx, messageID)
 		if err != nil || locked.Deleted() {
 			return err

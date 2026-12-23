@@ -51,6 +51,8 @@ const (
 	ScopeHoldsRead                  = "holds:read"
 	ScopeHoldsWrite                 = "holds:write"
 	ScopeMeetingsWrite              = "meetings:write"
+	ScopeChannelDocumentsRead       = "channel-documents:read"
+	ScopeChannelDocumentsWrite      = "channel-documents:write"
 	ScopeMemoryRead                 = "memory:read"
 	ScopeMemoryWrite                = "memory:write"
 	ScopeScheduleRead               = "schedule:read"

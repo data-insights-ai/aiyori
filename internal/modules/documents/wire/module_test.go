@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package wire_test
+
+import (
+	"testing"
+
+	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents/wire"
+)
+
+// The module answers its operations, keeps a document's message for chat
+// and declares its personal data and the limiter it asks for.
+func TestTheModuleProvidesItsParts(t *testing.T) {
+	m := wire.Module()
+	p, err := m.Configure(&module.Env{})(moduletest.Core(t))
+	if err != nil || p.API == nil || p.Ports.Attached == nil || !p.Personal.Keeps() {
+		t.Errorf("provides %+v, %v", p, err)
+	}
+	if len(m.Limits) != 1 || m.Limits[0].Name != documents.CommitLimiter || m.Limits[0].Count != documents.CommitsPerMinute {
+		t.Errorf("limits %+v", m.Limits)
+	}
+}

@@ -331,12 +331,15 @@ func (noPreviews) Of(context.Context, []uuid.UUID) (map[uuid.UUID][]LinkPreview,
 func (s *Service) SetPreviews(p Previews) { s.previews = p }
 
 // Check reports a port the service needs that is unset; every role calls
-// it before it serves. Previews and Groups are optional and default to
+// it before it serves. Previews, Attached and Groups are optional and default to
 // no-ops, so only a nil one set by mistake fails.
 func (s *Service) Check() error {
 	var errs []error
 	if s.previews == nil {
 		errs = append(errs, errors.New("chat: the Previews port is nil"))
+	}
+	if s.attached == nil {
+		errs = append(errs, errors.New("chat: the Attached port is nil"))
 	}
 	if s.workspace.groups == nil {
 		errs = append(errs, errors.New("chat: the Groups port is nil"))

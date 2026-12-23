@@ -16,6 +16,7 @@ import (
 	delivery "github.com/data-insights-ai/aiyori/internal/modules/delivery/wire"
 	demo "github.com/data-insights-ai/aiyori/internal/modules/demo/wire"
 	dictation "github.com/data-insights-ai/aiyori/internal/modules/dictation/wire"
+	documents "github.com/data-insights-ai/aiyori/internal/modules/documents/wire"
 	drafts "github.com/data-insights-ai/aiyori/internal/modules/drafts/wire"
 	emoji "github.com/data-insights-ai/aiyori/internal/modules/emoji/wire"
 	encryption "github.com/data-insights-ai/aiyori/internal/modules/encryption/wire"
@@ -71,6 +72,7 @@ func List() []module.Module {
 		encryption.Module(),
 		workflows.Module(),
 		templates.Module(),
+		documents.Module(),
 		agents.Module(),
 		mcp.Module(),
 	}

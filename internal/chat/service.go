@@ -38,6 +38,8 @@ type Service struct {
 	workspace workspacePorts
 	// previews queues and shows link previews (SetPreviews); a no-op without them.
 	previews Previews
+	// attached is what modules keep by a message (SetAttached).
+	attached Attached
 	// authors says whose links get no previews (WithAuthors); nil: nobody's.
 	authors Authors
 	// invocations admits agents that are no member and logs every call
@@ -90,6 +92,7 @@ func NewService(store Store, accounts Accounts, blobs BlobStore, opts ...Option)
 		presence:    presencePorts{online: noPresence{}, ignorers: noIgnorers{}},
 		workspace:   workspacePorts{rules: noRules{}, groups: noGroups{}},
 		previews:    noPreviews{},
+		attached:    noAttached{},
 		invocations: NoInvocations{},
 	}
 	for _, opt := range opts {

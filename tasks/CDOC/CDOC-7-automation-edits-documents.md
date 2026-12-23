@@ -10,7 +10,7 @@ for 0.6.0.
 
 Done when:
 
-- `editDocument` by blocks and Markdown, and the tools
+- `editDocumentBlocks` by blocks and Markdown, and the tools
   `create_document` and `edit_document`, in effect or as a suggestion by
   the channel's autonomy and the foreign-input rule.
 - A suggestion is shown in the editor, accepted or rejected there; one

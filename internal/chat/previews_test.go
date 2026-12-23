@@ -84,6 +84,7 @@ func TestChatChecksItsPorts(t *testing.T) {
 	}
 	for name, unset := range map[string]func(*chat.Service){
 		"Previews": func(s *chat.Service) { s.SetPreviews(nil) },
+		"Attached": func(s *chat.Service) { s.SetAttached(nil) },
 		"Groups":   func(s *chat.Service) { s.SetGroups(nil) },
 		"Holds":    func(s *chat.Service) { s.SetHolds(nil) },
 	} {

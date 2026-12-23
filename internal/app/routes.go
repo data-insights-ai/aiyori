@@ -247,8 +247,8 @@ type errorPart struct {
 }
 
 // problemsOf are the core's problems and the features'. A feature that
-// declares a core type, or one another feature declares, is refused: a
-// type means one thing to a client.
+// declares a core type, or one another feature declares that is not shared
+// (api.SharedProblemTypes), is refused: a type means one thing to a client.
 func problemsOf(features []module.Built) (problems, error) {
 	p := problems{
 		details: []func(error) bool{
@@ -266,7 +266,7 @@ func problemsOf(features []module.Built) (problems, error) {
 	}
 	for _, f := range features {
 		for _, t := range f.Types {
-			if by, ok := declared[t.Name]; ok {
+			if by, ok := declared[t.Name]; ok && !slices.Contains(api.SharedProblemTypes(), t) {
 				return problems{}, fmt.Errorf("module %s declares the problem type %s of %s", f.Name, t.Name, by)
 			}
 			declared[t.Name] = "module " + f.Name

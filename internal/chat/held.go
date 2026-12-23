@@ -5,6 +5,7 @@ package chat
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"time"
 	"uuid"
@@ -112,4 +113,38 @@ func (k Kernel) CoveredNow(ctx context.Context, tx HoldStore, messageID uuid.UUI
 		return false, err
 	}
 	return tx.Covered(ctx, messageID, held)
+}
+
+// ErrAttached refuses deleting a message something of a module lives by: a
+// document, which is deleted itself and takes its message with it
+// (docs/adr/0038-documents.md). It is an ErrConflict.
+var ErrAttached = fmt.Errorf("%w: a document belongs to the message; delete the document", ErrConflict)
+
+// Attached is what modules keep that lives by a message; the documents
+// module implements it. It is optional: without the module nothing does.
+type Attached interface {
+	// To reports whether something lives by the message, as the
+	// transaction in ctx sees it.
+	To(ctx context.Context, messageID uuid.UUID) (bool, error)
+}
+
+type noAttached struct{}
+
+func (noAttached) To(context.Context, uuid.UUID) (bool, error) { return false, nil }
+
+// SetAttached makes the service ask a before a person deletes a message.
+// internal/app calls it from its table of core ports, before the role
+// serves.
+func (s *Service) SetAttached(a Attached) { s.attached = a }
+
+// CheckAttached is ErrAttached while something lives by the message.
+func (k Kernel) CheckAttached(ctx context.Context, messageID uuid.UUID) error {
+	lives, err := k.s.attached.To(ctx, messageID)
+	if err != nil {
+		return fmt.Errorf("chat: what lives by the message: %w", err)
+	}
+	if lives {
+		return ErrAttached
+	}
+	return nil
 }

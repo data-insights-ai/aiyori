@@ -376,14 +376,14 @@ func TestARefusedExternalInvocationStillPosts(t *testing.T) {
 // conversation of people reads that conversation up to its wake, as
 // before invocations (ADR 0040: hosted direct conversations stay as they
 // are), set in a browser session or with an API key that may read chat;
-// documents only with documents:read too. A key that may not read chat
+// documents only with channel-documents:read too. A key that may not read chat
 // never read it, and gives ids alone.
 func TestAFollowUpInADirectConversationReadsWhatItsPersonReads(t *testing.T) {
 	key := uuid.NewV7()
 	keyed := func(scopes ...string) identity.Principal {
 		return identity.Principal{UserID: uuid.UUID{}, Role: identity.RoleMember, KeyID: key, Scopes: scopes}
 	}
-	limited := keyed(identity.ScopeChatRead, identity.ScopeDocumentsRead)
+	limited := keyed(identity.ScopeChatRead, identity.ScopeChannelDocumentsRead)
 	limited.Channels = []uuid.UUID{uuid.NewV7()}
 	all := chat.Grant{Reach: chat.ReachConversation, Documents: true}
 	conversation, ids := chat.Grant{Reach: chat.ReachConversation}, chat.Grant{Reach: chat.ReachIDs}
@@ -393,9 +393,9 @@ func TestAFollowUpInADirectConversationReadsWhatItsPersonReads(t *testing.T) {
 		want   chat.Grant
 	}{
 		"a browser session":        {want: all},
-		"a key that reads all":     {key: key, person: keyed(identity.ScopeChatRead, identity.ScopeDocumentsRead), want: all},
+		"a key that reads all":     {key: key, person: keyed(identity.ScopeChatRead, identity.ScopeChannelDocumentsRead), want: all},
 		"a key without documents":  {key: key, person: keyed(identity.ScopeChatRead), want: conversation},
-		"a key that may not read":  {key: key, person: keyed(identity.ScopeChatWrite, identity.ScopeDocumentsRead), want: ids},
+		"a key that may not read":  {key: key, person: keyed(identity.ScopeChatWrite, identity.ScopeChannelDocumentsRead), want: ids},
 		"a key nobody rebuilt":     {key: key, want: ids},
 		"a key for other channels": {key: key, person: limited, want: ids},
 	} {

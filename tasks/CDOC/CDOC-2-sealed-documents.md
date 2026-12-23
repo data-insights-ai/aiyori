@@ -26,3 +26,13 @@ Done when:
 - Comments' ranges move on the device; versions are the snapshots. Live
   blocks that need the server's reading say they are not available.
 - `make lint test` passes; a reviewer's SHIP.
+
+To settle in the text while building:
+
+- After a split the hash of the previous ciphertext differs too, so the
+  exception for a settling commit, and for the snapshot asked for before
+  it, names both hashes. A device that cannot find the named text among
+  the snapshot and its objections stops and does not guess.
+- A device that stopped at a split does not hold the newest version. It
+  may object with the last text it accepted, or its half's text could not
+  be chosen.

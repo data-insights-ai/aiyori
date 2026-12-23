@@ -1,0 +1,95 @@
+-- name: LockConversation :exec
+-- One create in a conversation at a time, so two at once cannot both take
+-- its last place (InsertDocument); until the transaction ends.
+SELECT pg_advisory_xact_lock(hashtextextended('documents.create:' || sqlc.arg(channel_id)::uuid::text, 0));
+
+-- name: InsertDocument :execrows
+-- None when the conversation holds document_limit already.
+INSERT INTO documents.documents (id, channel_id, message_id, title, version, tree_schema, tree, created_by, updated_by, created_at, updated_at)
+SELECT sqlc.arg(id), sqlc.arg(channel_id), sqlc.arg(message_id), sqlc.arg(title), sqlc.arg(version), sqlc.arg(tree_schema), sqlc.arg(tree),
+    sqlc.narg(created_by), sqlc.narg(updated_by), sqlc.arg(created_at), sqlc.arg(updated_at)
+WHERE (SELECT count(*) FROM documents.documents d WHERE d.channel_id = sqlc.arg(channel_id)) < sqlc.arg(document_limit)::bigint;
+
+-- name: Document :one
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+FROM documents.documents WHERE id = sqlc.arg(id);
+
+-- name: DocumentState :one
+SELECT * FROM documents.documents WHERE id = sqlc.arg(id);
+
+-- name: HasMessage :one
+SELECT EXISTS (SELECT 1 FROM documents.documents WHERE message_id = sqlc.arg(message_id));
+
+-- name: DocumentsOf :many
+-- A conversation's documents, the newest first, behind the cursor before
+-- (NULL for the first page).
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+FROM documents.documents
+WHERE channel_id = sqlc.arg(channel_id)
+  AND (sqlc.narg(before)::uuid IS NULL OR id < sqlc.narg(before)::uuid)
+ORDER BY id DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: RenameDocument :one
+UPDATE documents.documents SET title = sqlc.arg(title), updated_by = sqlc.arg(updated_by), updated_at = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id)
+RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at;
+
+-- name: DeleteDocument :execrows
+DELETE FROM documents.documents WHERE id = sqlc.arg(id);
+
+-- name: AdvanceDocument :execrows
+-- The state a commit leads to, only while no other came first.
+UPDATE documents.documents SET version = sqlc.arg(version), tree_schema = sqlc.arg(tree_schema), tree = sqlc.arg(tree),
+    updated_by = sqlc.arg(updated_by), updated_at = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id) AND version = sqlc.arg(version)::integer - 1;
+
+-- name: InsertCommit :exec
+INSERT INTO documents.commits (document_id, version, ref, steps, sent_by, sent_at)
+VALUES (sqlc.arg(document_id), sqlc.arg(version), sqlc.arg(ref), sqlc.arg(steps), sqlc.arg(sent_by), sqlc.arg(sent_at));
+
+-- name: CommitByRef :one
+SELECT * FROM documents.commits WHERE document_id = sqlc.arg(document_id) AND ref = sqlc.arg(ref);
+
+-- name: CommitsAfter :many
+SELECT * FROM documents.commits
+WHERE document_id = sqlc.arg(document_id) AND version > sqlc.arg(after)
+ORDER BY version
+LIMIT sqlc.arg(row_limit);
+
+-- name: Policy :many
+-- The workspace's policy: no row while the defaults hold.
+SELECT * FROM documents.policy;
+
+-- name: InsertPolicy :execrows
+-- The first policy an admin sets; of two at once one wins.
+INSERT INTO documents.policy (id, version, creators, per_conversation, blocks, state_bytes, commit_bytes, updated_by, updated_at)
+VALUES (true, sqlc.arg(version), sqlc.arg(creators), sqlc.arg(per_conversation), sqlc.arg(blocks), sqlc.arg(state_bytes),
+    sqlc.arg(commit_bytes), sqlc.arg(updated_by), sqlc.arg(updated_at))
+ON CONFLICT (id) DO NOTHING;
+
+-- name: UpdatePolicy :execrows
+-- A later policy, only while the stored one is still at from_version.
+UPDATE documents.policy SET version = sqlc.arg(version), creators = sqlc.arg(creators), per_conversation = sqlc.arg(per_conversation),
+    blocks = sqlc.arg(blocks), state_bytes = sqlc.arg(state_bytes), commit_bytes = sqlc.arg(commit_bytes),
+    updated_by = sqlc.arg(updated_by), updated_at = sqlc.arg(updated_at)
+WHERE version = sqlc.arg(from_version);
+
+-- name: DocumentsCreatedBy :many
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+FROM documents.documents WHERE created_by = sqlc.arg(person)::uuid ORDER BY id;
+
+-- name: CommitsBy :many
+SELECT * FROM documents.commits WHERE sent_by = sqlc.arg(person)::uuid ORDER BY sent_at, document_id, version;
+
+-- name: ForgetCreator :exec
+UPDATE documents.documents SET created_by = NULL WHERE created_by = sqlc.arg(person)::uuid;
+
+-- name: ForgetUpdater :exec
+UPDATE documents.documents SET updated_by = NULL WHERE updated_by = sqlc.arg(person)::uuid;
+
+-- name: ForgetSender :exec
+UPDATE documents.commits SET sent_by = NULL WHERE sent_by = sqlc.arg(person)::uuid;
+
+-- name: ForgetPolicySetter :exec
+UPDATE documents.policy SET updated_by = NULL WHERE updated_by = sqlc.arg(person)::uuid;

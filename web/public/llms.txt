@@ -416,6 +416,20 @@ Dictation in the message field: how the workspace turns speech into text (off, t
 - `transcribeAudio` (POST /api/v1/transcriptions, dictation:write): Turn a recording into text through the workspace's speech-to-text service.
 - `updateDictationSettings` (PATCH /api/v1/dictation-settings, dictation:admin-write): Choose how dictation works, and the speech-to-text service.
 
+## API: channel-documents
+
+The documents of a conversation, which several people write at once; a person's own Google files are the tag documents.
+
+- `createDocument` (POST /api/v1/channels/{channelId}/documents, channel-documents:write): Create an empty document in a conversation.
+- `deleteDocument` (DELETE /api/v1/channel-documents/{documentId}, channel-documents:write): Delete a document with its message.
+- `getDocument` (GET /api/v1/channel-documents/{documentId}, channel-documents:read): Get a document with its text, as the editor's tree or as Markdown.
+- `getDocumentPolicy` (GET /api/v1/document-policy, channel-documents:admin-read): Get the workspace's policy for documents, with the operator's ceilings.
+- `listDocumentCommits` (GET /api/v1/channel-documents/{documentId}/commits, channel-documents:read): List the commits of a document after a version, in order.
+- `listDocuments` (GET /api/v1/channels/{channelId}/documents, channel-documents:read): List a conversation's documents, the newest first.
+- `sendDocumentCommit` (POST /api/v1/channel-documents/{documentId}/commits, channel-documents:write): Change a document's text by the editor's steps.
+- `setDocumentPolicy` (PUT /api/v1/document-policy, channel-documents:admin-write): Replace the workspace's policy for documents.
+- `updateDocument` (PATCH /api/v1/channel-documents/{documentId}, channel-documents:write): Rename a document.
+
 ## API: encryption
 
 End-to-end encrypted channels (MLS, RFC 9420): a person's identity key and key backup, their devices and KeyPackages, and each encrypted channel's group, commits and welcomes. The server orders and keeps; it never sees a private key or a message's text.

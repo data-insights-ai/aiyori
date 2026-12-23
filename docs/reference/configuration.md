@@ -81,6 +81,8 @@ holds the value of `NAME`. `secrets.sh` creates what this page marks
 | `WORKFLOWS_MAX_STEPS`, `WORKFLOWS_MAX_BRANCHES` | ceilings of the steps a workflow definition holds, nested ones included (default `500`, at most `1000`), and of the branches of a parallel step (default `20`, `2` to `20`) |
 | `WORKFLOWS_MIN_INTERVAL_MINUTES` | floor of the policy's shortest interval of a schedule, in minutes (default `1`, at most `1440`); a policy value below it counts as the floor |
 | `WORKFLOWS_MAX_DATA_PER_RUN` | ceiling of a workflow run's data in bytes, the names and values its trigger and steps gave (default `8388608`, 8 MiB; `1024` to `1073741824`); a run that would pass the policy's value fails as `dataLimit` |
+| `DOCUMENTS_MAX_PER_CONVERSATION`, `DOCUMENTS_MAX_BLOCKS` | ceilings of the documents policy's documents per conversation (default `1000`) and blocks per document (default `10000`); a policy value above one counts as the ceiling |
+| `DOCUMENTS_MAX_STATE_BYTES`, `DOCUMENTS_MAX_COMMIT_BYTES` | ceilings of a document's size in bytes (default `8388608`, 8 MiB; `1024` to `16777216`) and of one change sent to it (default `1048576`, 1 MiB; `1024` to `1048576`) |
 | `ALLOWED_PEERS` | comma-separated SPIFFE IDs that may call the public port |
 | `TRUSTED_PROXIES` | comma-separated networks whose `X-Forwarded-For` is believed |
 | `PUBLIC_URL` | https origin people open (`https://chat.example.org`) |

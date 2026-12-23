@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package documents
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+)
+
+// Store keeps the documents and their commits; internal/postgres
+// implements it.
+type Store interface {
+	// InTx runs fn with a Store whose writes commit together or not at all.
+	InTx(ctx context.Context, fn func(context.Context, Store) error) error
+	// Emit writes a realtime event; only inside InTx, as its last write.
+	Emit(ctx context.Context, e Event) error
+
+	// Insert stores a new document unless its conversation holds limit
+	// already: then ErrConflict, also when two are created at once.
+	Insert(ctx context.Context, d Document, state State, limit int) error
+	// Document reads one without its text; ErrNotFound for none.
+	Document(ctx context.Context, id uuid.UUID) (Document, error)
+	// State reads one with its text, both of the same version.
+	State(ctx context.Context, id uuid.UUID) (Document, State, error)
+	// ByMessage reports whether a document has this message.
+	ByMessage(ctx context.Context, messageID uuid.UUID) (bool, error)
+	// Of lists up to limit of a conversation's documents, the newest first,
+	// behind the cursor before (zero for the first page).
+	Of(ctx context.Context, channelID, before uuid.UUID, limit int) ([]Document, error)
+	// Rename stores the title, by and at.
+	Rename(ctx context.Context, id uuid.UUID, title string, by uuid.UUID, at time.Time) (Document, error)
+	// Delete removes a document with its commits; only inside InTx.
+	Delete(ctx context.Context, id uuid.UUID) error
+
+	// Append stores c with the state it leads to, if the document is still
+	// at c.Version-1; false when another commit came first. Only inside
+	// InTx.
+	Append(ctx context.Context, c Commit, state State) (bool, error)
+	// CommitByRef is the commit a client knows by ref; ErrNotFound for none.
+	CommitByRef(ctx context.Context, id, ref uuid.UUID) (Commit, error)
+	// Commits lists up to limit commits after a version, in order, without
+	// a gap: none when the one right after it is gone.
+	Commits(ctx context.Context, id uuid.UUID, after, limit int) ([]Commit, error)
+
+	// Policy is the workspace's policy, the default until an admin set one.
+	Policy(ctx context.Context) (Policy, error)
+	// SetPolicy stores p while the stored one is at version from, else
+	// ErrStale.
+	SetPolicy(ctx context.Context, p Policy, from int) error
+
+	// CreatedBy and CommitsBy read what a person made, for their export;
+	// ErasePerson makes documents and commits name them no more.
+	CreatedBy(ctx context.Context, person uuid.UUID) ([]Document, error)
+	CommitsBy(ctx context.Context, person uuid.UUID) ([]Commit, error)
+	ErasePerson(ctx context.Context, person uuid.UUID) error
+}
+
+// State is a document's text as stored: the editor's tree and the schema
+// it is written in.
+type State struct {
+	Schema int
+	Tree   jsontext.Value
+}
+
+// Chat is what the module needs of conversations. Each method acts for the
+// caller in the context.
+type Chat interface {
+	// DocumentsChannel is a conversation whose documents the caller lists,
+	// DocumentChannel that of a document, by its message, they read.
+	DocumentsChannel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+	DocumentChannel(ctx context.Context, messageID uuid.UUID) (chat.ChannelView, error)
+	// CanPost checks a post there: who may post writes documents.
+	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
+	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
+	// Remove deletes the message of a document that is gone in the
+	// caller's transaction, whoever wrote it.
+	Remove(ctx context.Context, messageID uuid.UUID) error
+}
+
+// Limiter counts a person's commits (module.Limiter, CommitLimiter).
+type Limiter interface {
+	Allow(ctx context.Context, key string) (allowed bool, retryAfter time.Duration, err error)
+}
+
+// Accounts tells people from agents; *identity.Service is one.
+type Accounts interface {
+	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
+}
+
+// Audit records what people and admins do; *audit.Service is one.
+type Audit interface {
+	Record(ctx context.Context, e audit.Entry)
+}

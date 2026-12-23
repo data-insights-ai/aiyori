@@ -17,6 +17,7 @@ import (
 	connectors "github.com/data-insights-ai/aiyori/internal/modules/connectors/wire/wiretest"
 	delivery "github.com/data-insights-ai/aiyori/internal/modules/delivery/wire/wiretest"
 	dictation "github.com/data-insights-ai/aiyori/internal/modules/dictation/wire/wiretest"
+	documents "github.com/data-insights-ai/aiyori/internal/modules/documents/wire/wiretest"
 	drafts "github.com/data-insights-ai/aiyori/internal/modules/drafts/wire/wiretest"
 	emoji "github.com/data-insights-ai/aiyori/internal/modules/emoji/wire/wiretest"
 	encryption "github.com/data-insights-ai/aiyori/internal/modules/encryption/wire/wiretest"
@@ -62,6 +63,7 @@ func inMemory() []module.Module {
 		assistant.Module(),
 		workflows.Module(),
 		templates.Module(),
+		documents.Module(),
 	}
 }
 

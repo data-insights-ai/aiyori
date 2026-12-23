@@ -184,6 +184,11 @@ const (
 	// records its entry beside it (docs/explanation/templates.md).
 	AssistantTemplateApplied Action = "assistant_template.applied"
 	AssistantTemplateRemoved Action = "assistant_template.removed"
+	// A document was created or deleted (docs/adr/0038-documents.md), and an
+	// admin changed the workspace's policy for them.
+	DocumentCreated       Action = "document.created"
+	DocumentDeleted       Action = "document.deleted"
+	DocumentPolicyUpdated Action = "document_policy.updated"
 	// An admin changed the workspace's policy for workflows.
 	WorkflowPolicyUpdated Action = "workflow_policy.updated"
 	// A channel's owner or an admin changed the channel's own workflow

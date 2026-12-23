@@ -10,6 +10,8 @@ data). Planned for 0.6.0.
 
 Done when:
 
+- `deleteDocument` takes the thread with it and is refused while a hold
+  covers the document.
 - Chat's search port for texts outside messages, filled by `documents`
   and `memory`; a hit opens the block.
 - Retention of commits, versions and whole documents with their message
