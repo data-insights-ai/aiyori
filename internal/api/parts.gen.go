@@ -347,6 +347,25 @@ type DictationPart struct{ DictationOperations }
 
 func (DictationPart) fragment() string { return "api/modules/dictation.yaml" }
 
+// DocumentsOperations are the operations of api/modules/documents.yaml.
+type DocumentsOperations interface {
+	ListDocuments(ctx context.Context, request ListDocumentsRequestObject) (ListDocumentsResponseObject, error)
+	CreateDocument(ctx context.Context, request CreateDocumentRequestObject) (CreateDocumentResponseObject, error)
+	GetDocument(ctx context.Context, request GetDocumentRequestObject) (GetDocumentResponseObject, error)
+	UpdateDocument(ctx context.Context, request UpdateDocumentRequestObject) (UpdateDocumentResponseObject, error)
+	DeleteDocument(ctx context.Context, request DeleteDocumentRequestObject) (DeleteDocumentResponseObject, error)
+	ListDocumentCommits(ctx context.Context, request ListDocumentCommitsRequestObject) (ListDocumentCommitsResponseObject, error)
+	SendDocumentCommit(ctx context.Context, request SendDocumentCommitRequestObject) (SendDocumentCommitResponseObject, error)
+	ShowDocumentCaret(ctx context.Context, request ShowDocumentCaretRequestObject) (ShowDocumentCaretResponseObject, error)
+	GetDocumentPolicy(ctx context.Context, request GetDocumentPolicyRequestObject) (GetDocumentPolicyResponseObject, error)
+	SetDocumentPolicy(ctx context.Context, request SetDocumentPolicyRequestObject) (SetDocumentPolicyResponseObject, error)
+}
+
+// DocumentsPart answers the operations of api/modules/documents.yaml.
+type DocumentsPart struct{ DocumentsOperations }
+
+func (DocumentsPart) fragment() string { return "api/modules/documents.yaml" }
+
 // DraftsOperations are the operations of api/modules/drafts.yaml.
 type DraftsOperations interface {
 	ListDrafts(ctx context.Context, request ListDraftsRequestObject) (ListDraftsResponseObject, error)
@@ -732,6 +751,7 @@ var PersonalFields = map[string][]string{
 	"delivery":          {"deliveryChoice", "pushSubscriptions"},
 	"demo":              {},
 	"dictation":         {},
+	"documents":         {"documents", "documentChanges"},
 	"drafts":            {"drafts"},
 	"emoji":             {"customEmoji"},
 	"encryption":        {"encryption"},
@@ -767,6 +787,7 @@ type assembled struct {
 	DeliveryOperations
 	DemoOperations
 	DictationOperations
+	DocumentsOperations
 	DraftsOperations
 	EmojiOperations
 	EncryptionOperations
@@ -826,6 +847,11 @@ func Assemble(parts ...Part) (StrictServerInterface, error) {
 				errs = append(errs, fmt.Errorf("api: api/modules/dictation.yaml needs exactly one part"))
 			}
 			s.DictationOperations = p.DictationOperations
+		case DocumentsPart:
+			if s.DocumentsOperations != nil || p.DocumentsOperations == nil {
+				errs = append(errs, fmt.Errorf("api: api/modules/documents.yaml needs exactly one part"))
+			}
+			s.DocumentsOperations = p.DocumentsOperations
 		case DraftsPart:
 			if s.DraftsOperations != nil || p.DraftsOperations == nil {
 				errs = append(errs, fmt.Errorf("api: api/modules/drafts.yaml needs exactly one part"))
@@ -945,6 +971,9 @@ func Assemble(parts ...Part) (StrictServerInterface, error) {
 	}
 	if s.DictationOperations == nil {
 		errs = append(errs, errors.New("api: no part answers api/modules/dictation.yaml"))
+	}
+	if s.DocumentsOperations == nil {
+		errs = append(errs, errors.New("api: no part answers api/modules/documents.yaml"))
 	}
 	if s.DraftsOperations == nil {
 		errs = append(errs, errors.New("api: no part answers api/modules/drafts.yaml"))

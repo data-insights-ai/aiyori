@@ -94,4 +94,9 @@ func TestAModuleDeclaresTypesNoOtherPartHas(t *testing.T) {
 			t.Errorf("%s: taken", name)
 		}
 	}
+	stale := typing(http.StatusConflict, api.ProblemVersionStale)
+	_, err := problemsOf([]module.Built{stale, stale})
+	if err != nil {
+		t.Errorf("a type modules share: %v", err)
+	}
 }

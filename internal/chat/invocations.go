@@ -316,7 +316,7 @@ func (k Kernel) AgentDepth(ctx context.Context, kind identity.Kind, m Message) (
 // AskerReadsOf is what p reads of the conversation channelID for an
 // invocation's grant (Invoke.AskerReads): as a member (member), the
 // conversation where p may read chat there (a key's chat:read scope and
-// channel limit) and its documents only with documents:read too, else
+// channel limit) and its documents only with channel-documents:read too, else
 // ids; nothing but ids (the zero Grant) for anyone else. A browser
 // session may do both.
 func AskerReadsOf(p identity.Principal, member bool, channelID uuid.UUID) Grant {
@@ -326,7 +326,7 @@ func AskerReadsOf(p identity.Principal, member bool, channelID uuid.UUID) Grant 
 	if !p.Allows(identity.ScopeChatRead) || !p.Reaches(channelID) {
 		return Grant{Reach: ReachIDs}
 	}
-	return Grant{Reach: ReachConversation, Documents: p.Allows(identity.ScopeDocumentsRead)}
+	return Grant{Reach: ReachConversation, Documents: p.Allows(identity.ScopeChannelDocumentsRead)}
 }
 
 // MembersFor is the conversation's members as tx reads them, for an
@@ -360,4 +360,30 @@ func (k Kernel) StillInvoked(ctx context.Context, a Access, replyID uuid.UUID) e
 		return ErrForbidden
 	}
 	return nil
+}
+
+// DocumentsChannel is Channel for whoever lists its documents: who reads
+// the conversation, never an agent there by an invocation alone.
+func (s *Service) DocumentsChannel(ctx context.Context, id uuid.UUID) (ChannelView, error) {
+	a, err := s.accessTo(ctx, id)
+	if err != nil {
+		return ChannelView{}, err
+	}
+	return a.View(), nil
+}
+
+// DocumentChannel is the conversation of the document whose message this
+// is, for whoever reads the document: who reads the conversation, and an
+// agent that is no member only by an invocation whose grant reads the
+// message and takes in documents (ADR 0040).
+func (s *Service) DocumentChannel(ctx context.Context, messageID uuid.UUID) (ChannelView, error) {
+	m, a, err := s.readMessage(ctx, messageID)
+	if err != nil {
+		return ChannelView{}, err
+	}
+	granted := func(i Invocation) bool { return i.Grant.Documents && i.Reads(m) }
+	if !a.CanRead() && !slices.ContainsFunc(a.Invocations, granted) {
+		return ChannelView{}, ErrNotFound
+	}
+	return a.View(), nil
 }

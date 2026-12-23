@@ -103,6 +103,25 @@ channel). Send the request again with another name.
 409. The resource changed since the `version` the request names. Read it
 again and decide whether the change still applies.
 
+### document-behind
+
+409. A commit was made too far back (more than 1,000 commits or 2 MiB of
+steps came since, or moving over them takes too long), or the commits
+after the version asked for are no longer kept. Fetch the commits since with
+listDocumentCommits, move your own steps over them and send again; where
+that answers the same, read the document anew with getDocument.
+
+### document-outdated
+
+409. The commit names an older schema than the server's. Reload the app or
+update the program; reading as Markdown still works.
+
+### document-newer
+
+409. A later release wrote the document, or the commit names a later
+schema than the server's. Nothing changed; it works again once the server
+is updated.
+
 ### idempotency-key-in-flight
 
 409. A request with the same `Idempotency-Key` is still being answered.

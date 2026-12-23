@@ -129,6 +129,7 @@ func TestAKeyLimitedToAChannelReachesNoOtherThroughAnyOperation(t *testing.T) {
 	w.withSchedule(t, ids, bodies)
 	w.withMemory(t, ids, bodies)
 	w.withWorkflows(t, ids, bodies)
+	w.withDocuments(t, ids, bodies)
 	// Open to the key but naming no channel: the listings are checked
 	// below, a new direct conversation is refused.
 	unscoped := map[string]int{
@@ -424,6 +425,7 @@ func queryOf(operationID string, ids map[string]string) string {
 		"ListCalendarEvents":       "?from=2026-12-01T09:00:00Z&to=2026-12-02T09:00:00Z",
 		"ReadDocument":             "?kind=document",
 		"ListCommits":              "?since=0",
+		"ListDocumentCommits":      "?after=0",
 		"PruneBackupEntries":       "?before=1",
 	}[operationID]
 }

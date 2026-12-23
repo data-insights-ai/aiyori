@@ -39,6 +39,14 @@ export interface RealtimeEvent {
    * to it: written, confirmed, done, changed or removed. */
   entryId?: string;
   change?: string;
+  /** The document that changed (document.changed, with the version it has
+   * and as change what happened: created, renamed, text or deleted), or
+   * that a person is in (document.caret, with their selection's ends at a
+   * version; without them they left). */
+  documentId?: string;
+  version?: number;
+  anchor?: number;
+  head?: number;
   /** The assistant whose notes changed, and the note (agent-notes.changed);
    * or whose results changed (agent_results.updated). */
   agentId?: string;
@@ -124,6 +132,10 @@ const kinds: { [K in keyof RealtimeEvent]-?: 'string' | 'number' | 'list' } = {
   labelId: 'string',
   entryId: 'string',
   change: 'string',
+  documentId: 'string',
+  version: 'number',
+  anchor: 'number',
+  head: 'number',
   agentId: 'string',
   noteId: 'string',
   webhookId: 'string',

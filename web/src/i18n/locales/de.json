@@ -2046,7 +2046,9 @@
         "updated": "Datei in eigenem Drive geändert"
       },
       "document": {
-        "edited": "Dokument, Tabelle oder Präsentation bearbeitet"
+        "edited": "Dokument, Tabelle oder Präsentation bearbeitet",
+        "created": "Dokument erstellt",
+        "deleted": "Dokument gelöscht"
       },
       "connector_app": {
         "added": "Eigene Google-App hinzugefügt",
@@ -2083,6 +2085,9 @@
       },
       "scanning_settings": {
         "updated": "Einstellungen der Malware-Prüfung geändert"
+      },
+      "document_policy": {
+        "updated": "Dokument-Richtlinie geändert"
       }
     },
     "removedAccount": "Entferntes Konto",

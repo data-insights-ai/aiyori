@@ -2046,7 +2046,9 @@
         "updated": "File changed in own Drive"
       },
       "document": {
-        "edited": "Document, spreadsheet or presentation edited"
+        "edited": "Document, spreadsheet or presentation edited",
+        "created": "Document created",
+        "deleted": "Document deleted"
       },
       "connector_app": {
         "added": "Own Google app added",
@@ -2083,6 +2085,9 @@
       },
       "scanning_settings": {
         "updated": "Malware scanning settings changed"
+      },
+      "document_policy": {
+        "updated": "Document policy changed"
       }
     },
     "removedAccount": "Removed account",

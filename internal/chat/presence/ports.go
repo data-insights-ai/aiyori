@@ -34,6 +34,8 @@ type Store interface {
 // on the Centrifuge node.
 type Publisher interface {
 	Publish(ctx context.Context, e chat.Event) error
+	// Send is Publish of a module's own event (Service.Tell).
+	Send(ctx context.Context, topic string, payload []byte) error
 }
 
 // Connection is one realtime connection of an account.

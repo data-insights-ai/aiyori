@@ -164,6 +164,7 @@ type coreServices struct {
 // module.Ports.
 var corePorts = []corePort{
 	{"Previews", func(p module.Ports) bool { return p.Previews != nil }, func(s coreServices, p module.Ports) { s.chat.SetPreviews(p.Previews) }},
+	{"Attached", func(p module.Ports) bool { return p.Attached != nil }, func(s coreServices, p module.Ports) { s.chat.SetAttached(p.Attached) }},
 	{"Answers", func(p module.Ports) bool { return p.Answers != nil }, func(s coreServices, p module.Ports) { s.chatStore.SetAnswerQueue(p.Answers) }},
 	{"WorkspaceSearch", func(p module.Ports) bool { return p.WorkspaceSearch != nil }, func(s coreServices, p module.Ports) {
 		s.chatParts.Search.SetWorkspaceSearch(p.WorkspaceSearch)

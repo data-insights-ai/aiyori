@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package documents
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"errors"
+	"fmt"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/engine"
+)
+
+const (
+	// CommitLimiter is the api's keyed limiter of the commits each person
+	// sends.
+	CommitLimiter = "document-commits"
+	// CommitsPerMinute is how many it lets through.
+	CommitsPerMinute = 600
+	// commitCost is how much applying time counts as one commit more, and
+	// maxCost how many one commit counts as at most.
+	commitCost = 50 * time.Millisecond
+	maxCost    = 20
+	// commitWeight is how many bytes of steps count as one commit more, so
+	// large commits fill the database no faster than many small ones.
+	commitWeight = 16 << 10
+	// maxTries is how often a commit is worked out anew because another
+	// came first, before its sender is asked to catch up itself.
+	maxTries = 5
+	// commitPage is how many commits one read answers at most.
+	commitPage = 200
+	// commitsBytes ends a read of commits once their steps reach it, however
+	// few they are: decoded they take many times that.
+	commitsBytes = 2 << 20
+	// exportPage is how many of a person's commits their export reads at once.
+	exportPage = 8
+)
+
+// Send applies a commit to a document and answers it as stored. It is
+// worked out before the transaction, which only stores it if no other came
+// first, so nobody waits for a slow one.
+func (s *Service) Send(ctx context.Context, id uuid.UUID, in NewCommit) (Commit, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return Commit{}, err
+	}
+	if _, err := s.editable(ctx, id); err != nil {
+		return Commit{}, err
+	}
+	if err := checkSchema(in.Schema); err != nil {
+		return Commit{}, err
+	}
+	if in.Ref == (uuid.UUID{}) || in.Version < 0 {
+		return Commit{}, fmt.Errorf("%w: a commit names its version and an id of its own", ErrInvalidInput)
+	}
+	if err := s.count(ctx, p.UserID, 1); err != nil {
+		return Commit{}, err
+	}
+	pol, err := s.effective(ctx)
+	if err != nil {
+		return Commit{}, err
+	}
+	for range maxTries {
+		c, err := s.try(ctx, p.UserID, id, in, pol.Limits)
+		if !errors.Is(err, errMoved) {
+			return c, err
+		}
+	}
+	return Commit{}, ErrBehind
+}
+
+// try is one attempt of Send; errMoved when another commit came first.
+func (s *Service) try(ctx context.Context, by, id uuid.UUID, in NewCommit, l Limits) (Commit, error) {
+	start := time.Now()
+	known, err := s.store.CommitByRef(ctx, id, in.Ref)
+	if err == nil {
+		if known.By != by {
+			return Commit{}, fmt.Errorf("%w: the ref is another commit's", ErrConflict)
+		}
+		return known, nil
+	}
+	if !errors.Is(err, ErrNotFound) {
+		return Commit{}, err
+	}
+	d, tree, err := s.read(ctx, id)
+	if err != nil {
+		return Commit{}, err
+	}
+	since, err := s.since(ctx, d, in.Version)
+	if err != nil {
+		return Commit{}, err
+	}
+	c, state, err := s.apply(ctx, start, by, d, tree, since, in, l)
+	if err != nil {
+		return Commit{}, err
+	}
+	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		stored, err := tx.Append(ctx, c, state)
+		if err != nil {
+			return err
+		}
+		if !stored {
+			return errMoved
+		}
+		return tx.Emit(ctx, Event{ChannelID: d.ChannelID, DocumentID: id, Version: c.Version, Change: TextMoved})
+	})
+	return c, err
+}
+
+// apply moves in over since and applies it to tree, the document d. The
+// time since start and its size count against the sender's rate also when
+// it is refused.
+func (s *Service) apply(
+	ctx context.Context, start time.Time, by uuid.UUID, d Document, tree engine.Doc, since []jsontext.Value, in NewCommit, l Limits,
+) (Commit, State, error) {
+	next, steps, err := tree.Commit(ctx, since, in.Steps, engine.Limits{Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes})
+	// The next commit is the one refused: this one is worked out already.
+	if limited := s.count(ctx, by, costOf(time.Since(start), len(in.Steps))); limited != nil && !errors.Is(limited, ErrTooMany) {
+		return Commit{}, State{}, limited
+	}
+	switch {
+	case errors.Is(err, engine.ErrBehind):
+		return Commit{}, State{}, ErrBehind
+	case errors.Is(err, engine.ErrRefused):
+		return Commit{}, State{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
+	case err != nil:
+		return Commit{}, State{}, err
+	}
+	raw, err := next.JSON()
+	if err != nil {
+		return Commit{}, State{}, fmt.Errorf("documents: write the document: %w", err)
+	}
+	c := Commit{DocumentID: d.ID, Version: d.Version + 1, Ref: in.Ref, Steps: steps, By: by, At: s.now()}
+	return c, State{Schema: SchemaVersion, Tree: raw}, nil
+}
+
+// costOf is how many commits more one counts as that took this long and
+// has this many bytes of steps.
+func costOf(took time.Duration, size int) int {
+	return min(maxCost, int(took/commitCost)+size/commitWeight)
+}
+
+// since are the steps of every commit after version up to d's; ErrBehind
+// when they are too many or too large to move over.
+func (s *Service) since(ctx context.Context, d Document, version int) ([]jsontext.Value, error) {
+	behind := d.Version - version
+	switch {
+	case behind < 0:
+		return nil, fmt.Errorf("%w: the document has no version %d yet", ErrInvalidInput, version)
+	case behind == 0:
+		return nil, nil
+	case behind > MaxBehind:
+		return nil, ErrBehind
+	}
+	commits, err := s.store.Commits(ctx, d.ID, version, behind, commitsBytes)
+	if err != nil {
+		return nil, err
+	}
+	if len(commits) < behind {
+		return nil, ErrBehind // kept no longer, or too large
+	}
+	out := make([]jsontext.Value, len(commits))
+	for i, c := range commits {
+		out[i] = c.Steps
+	}
+	return out, nil
+}
+
+// count takes n commits from the person's minute.
+func (s *Service) count(ctx context.Context, person uuid.UUID, n int) error {
+	if s.commits == nil {
+		return nil
+	}
+	for range n {
+		ok, _, err := s.commits.Allow(ctx, person.String())
+		if err != nil {
+			return err
+		}
+		if !ok {
+			return ErrTooMany
+		}
+	}
+	return nil
+}
+
+// Commits lists up to limit commits, fewer when they are large, after a version for a caller who reads
+// the document, and whether others follow; ErrBehind when the one after it
+// is no longer kept.
+func (s *Service) Commits(ctx context.Context, id uuid.UUID, after, limit int) ([]Commit, bool, error) {
+	d, _, err := s.readable(ctx, id)
+	if err != nil {
+		return nil, false, err
+	}
+	if after > d.Version || after < 0 {
+		return nil, false, fmt.Errorf("%w: the document has no version %d", ErrInvalidInput, after)
+	}
+	commits, err := s.store.Commits(ctx, id, after, min(max(limit, 1), commitPage), commitsBytes)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(commits) == 0 {
+		if after < d.Version {
+			return nil, false, ErrBehind
+		}
+		return nil, false, nil
+	}
+	return commits, commits[len(commits)-1].Version < d.Version, nil
+}

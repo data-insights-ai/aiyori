@@ -4,7 +4,8 @@
 // does, by limit and nextCursor.
 import contract from '../../../api/openapi.yaml?raw';
 import { everyPage } from '../api/client';
-import { state as chat } from '../features/chat/mocks/chatState';
+import { me, state as chat } from '../features/chat/mocks/chatState';
+import { mockCommitFrom, mockDocument } from '../features/documents/mocks/documents';
 import { mockReadImport, resetImportsMock } from '../features/imports/mocks/imports';
 
 /** The paths whose GET takes a limit, as the contract has them. */
@@ -35,13 +36,26 @@ async function read(path: string, query: Record<string, string>): Promise<Page> 
 const firstOf = async (path: string) => (await read(path, {})).items[0]?.id ?? '';
 
 /** The queries a list needs besides its page. */
-const needed: Record<string, Record<string, string>> = { '/search/messages': { q: 'e' } };
+const needed: Record<string, Record<string, string>> = {
+  '/search/messages': { q: 'e' },
+  '/channel-documents/{documentId}/commits': { after: '0' },
+};
 
 /** A reply of the demo's, whose thread and channel have several messages. */
 function thread() {
   const reply = chat.messages.find((m) => m.threadRootId !== undefined);
   if (!reply) throw new Error('the demo has no thread');
   return reply;
+}
+
+/** A document with two commits: the demo starts without one. */
+async function writtenDocument() {
+  const { id } = mockDocument(thread().channelId, 'Plan');
+  for (const text of ['a', 'b'])
+    await mockCommitFrom(me(), id, [
+      { stepType: 'replace', from: 1, to: 1, slice: { content: [{ type: 'text', text }] } },
+    ]);
+  return id;
 }
 
 /** What stands for a path's parameters: the demo's own. */
@@ -52,6 +66,7 @@ const ids: Record<string, (before: string) => string | Promise<string>> = {
   agentId: () => firstOf('/agents'),
   importId: () => firstOf('/imports'),
   workflowId: () => firstOf('/workflows'),
+  documentId: writtenDocument,
 };
 
 /** Lists the demo's admin has none of, or may not read. */
@@ -71,7 +86,7 @@ test.each(pagedPaths().filter((path) => !without.has(path)))('%s', async (templa
   let path = template;
   for (const [, name = ''] of template.matchAll(/\{(\w+)\}/g))
     path = path.replace(`{${name}}`, (await ids[name]?.(path)) ?? '');
-  const more = needed[path] ?? {};
+  const more = needed[template] ?? {};
   const all = await read(path, { ...more, limit: '200' });
   const first = await read(path, { ...more, limit: '1' });
   expect(first.items.length).toBeLessThanOrEqual(1);

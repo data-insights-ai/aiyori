@@ -54,6 +54,7 @@ var erasureOrder = []stagedPart{
 	{"encryption", module.StageData},
 	{"workflows", module.StageActing},
 	{"templates", module.StageActing},
+	{"documents", module.StageData},
 }
 
 func TestTheModulesErasureOrderIsPinned(t *testing.T) {

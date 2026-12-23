@@ -1,0 +1,515 @@
+# The documents module's part of the contract (internal/modules/documents,
+# docs/adr/0018-feature-modules.md); make generate bundles it into
+# api/openapi.yaml.
+tags:
+  - name: channel-documents
+    description: The documents of a conversation, which several people write at once; a person's own Google files are the tag documents.
+    x-scope-group: conversations
+paths:
+  /channels/{channelId}/documents:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: listDocuments
+      summary: List a conversation's documents, the newest first.
+      description: >-
+        Their titles and who changed them last, never their text. Changes
+        reach channel:<id> as document.changed.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createDocument
+      summary: Create an empty document in a conversation.
+      description: >-
+        Posts the document's message as the caller, whose thread is where
+        people talk about it. 403 when the policy lets only the
+        conversation's owners and admins create one
+        (getDocumentPolicy); 409 at the policy's limit of documents, and in
+        an archived or an end-to-end encrypted conversation.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      x-idempotent: get getDocument
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDocument"
+      responses:
+        "201":
+          description: The document, with its empty text as content.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentWithText"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      operationId: getDocument
+      summary: Get a document with its text, as the editor's tree or as Markdown.
+      description: >-
+        The tree (`content`) comes with the number of the schema it is
+        written in (`schema`), which a commit names. 409 of type
+        document-newer when a later release wrote it with blocks this one
+        does not know.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      parameters:
+        - name: format
+          in: query
+          required: false
+          description: json (the default) answers content, markdown answers markdown.
+          schema:
+            type: string
+            enum: [json, markdown]
+      responses:
+        "200":
+          description: The document as it is now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentWithText"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateDocument
+      summary: Rename a document.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentChange"
+      responses:
+        "200":
+          description: The renamed document.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteDocument
+      summary: Delete a document with its message.
+      description: >-
+        For whoever created it, the conversation's owners and admins; never
+        an agent. Deleting the message alone is 409 while the document
+        lives.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: creator, channel owner or admin
+      x-channels: true
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}/commits:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      operationId: listDocumentCommits
+      summary: List the commits of a document after a version, in order.
+      description: >-
+        What a client that holds the document at version `after` applies to
+        reach the newest. A page ends early once its steps reach 2 MiB:
+        others follow while nextCursor is there, however few came. 409 of
+        type document-behind when the server no
+        longer keeps the commit after it: the client then gets the
+        document anew.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      parameters:
+        - name: after
+          in: query
+          required: true
+          description: The version the client holds; cursor goes on from there.
+          schema:
+            type: integer
+            minimum: 0
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The next commits.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentCommitList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: sendDocumentCommit
+      summary: Change a document's text by the editor's steps.
+      description: >-
+        The steps are ProseMirror's, made on the document at `version`. The
+        server moves them over the commits since, applies what still fits
+        and answers the commit as it is stored, which every other client
+        gets too. The same `ref` sent again answers the commit stored
+        first. 409 of type document-behind: more than 1,000 commits or 2 MiB
+        of steps came since, or moving over them takes too long; the client fetches them, moves its
+        steps itself and sends again. 409 of type document-outdated: the
+        client's schema is older than the server's; document-newer: it is
+        later. 422 for steps the editor does not make or a document past
+        its limits, which leaves the document as it is. 429 past 600
+        commits a minute; one counts as another for every 16 KiB of steps
+        and every 50 ms it took to apply, as 21 at most.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      x-body-limit: 1114112
+      x-idempotent: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDocumentCommit"
+      responses:
+        "200":
+          description: The commit as stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentCommit"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}/caret:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    post:
+      operationId: showDocumentCaret
+      summary: Show the others in a document where the caller is.
+      description: >-
+        Publishes document.caret (channelId, documentId, userId, version,
+        anchor, head) on channel:<id>; it is not stored. Without a
+        selection the caller left the document. Send it at most once a
+        second; calls in between publish nothing. As with typing, nothing
+        is sent in a conversation of 100 members or more or for a person
+        who appears offline.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentCaret"
+      responses:
+        "204":
+          description: Accepted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /document-policy:
+    get:
+      operationId: getDocumentPolicy
+      summary: Get the workspace's policy for documents, with the operator's ceilings.
+      tags: [channel-documents]
+      x-permission: admin
+      responses:
+        "200":
+          description: The policy; until an admin sets one, the defaults.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentPolicy"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setDocumentPolicy
+      summary: Replace the workspace's policy for documents.
+      description: >-
+        409 of type version-stale when the policy is no longer at `version`;
+        422 for a limit above its ceiling. A document past a lowered limit
+        stays, and people can still shorten it.
+      tags: [channel-documents]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentPolicyChange"
+      responses:
+        "200":
+          description: The policy now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentPolicy"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    DocumentId:
+      name: documentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    Document:
+      type: object
+      required: [id, channelId, messageId, title, version, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+          description: The document's message; its thread is where people talk about it.
+        title:
+          type: string
+        version:
+          type: integer
+          description: How many commits the document has had.
+        createdBy:
+          type: string
+          format: uuid
+          description: Absent once the account is erased.
+        updatedBy:
+          type: string
+          format: uuid
+          description: Who sent the last commit or renamed it; absent once the account is erased.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    DocumentWithText:
+      allOf:
+        - $ref: "#/components/schemas/Document"
+        - type: object
+          required: [schema]
+          properties:
+            schema:
+              type: integer
+              description: The number of the schema the server reads and writes.
+            content:
+              type: object
+              additionalProperties: true
+              description: The editor's tree (ProseMirror's JSON); with format json.
+            markdown:
+              type: string
+              description: The text as Markdown; with format markdown.
+    DocumentList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Document"
+        nextCursor:
+          type: string
+    NewDocument:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title:
+          $ref: "#/components/schemas/DocumentTitle"
+    DocumentChange:
+      type: object
+      required: [title]
+      additionalProperties: false
+      properties:
+        title:
+          $ref: "#/components/schemas/DocumentTitle"
+    DocumentTitle:
+      type: string
+      minLength: 1
+      maxLength: 200
+    DocumentStep:
+      type: object
+      additionalProperties: true
+      description: One step as ProseMirror writes it (stepType and its fields).
+    NewDocumentCommit:
+      type: object
+      required: [version, ref, schema, steps]
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The version the steps were made on.
+        ref:
+          type: string
+          format: uuid
+          description: The client's own id of the commit, by which it knows it again.
+        schema:
+          type: integer
+          minimum: 1
+          description: The number of the schema the client writes.
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/DocumentStep"
+    DocumentCaret:
+      type: object
+      required: [version]
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The version the positions are of.
+        selection:
+          type: object
+          required: [anchor, head]
+          additionalProperties: false
+          description: The selection's ends as positions in the editor's tree, the same for a caret; absent once the caller left.
+          properties:
+            anchor:
+              type: integer
+              minimum: 0
+            head:
+              type: integer
+              minimum: 0
+    DocumentCommit:
+      type: object
+      required: [version, ref, steps, createdAt]
+      properties:
+        version:
+          type: integer
+          description: The version the document has with it.
+        ref:
+          type: string
+          format: uuid
+        steps:
+          type: array
+          description: The steps as applied; empty when none fitted any more.
+          items:
+            $ref: "#/components/schemas/DocumentStep"
+        by:
+          type: string
+          format: uuid
+          description: Who sent it; absent once the account is erased.
+        createdAt:
+          type: string
+          format: date-time
+    DocumentCommitList:
+      type: object
+      required: [items, schema]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentCommit"
+        nextCursor:
+          type: string
+          description: Present while more commits follow.
+        schema:
+          type: integer
+          description: The number of the schema the server reads and writes.
+    DocumentCreators:
+      type: string
+      enum: [members, managers]
+      description: Who creates documents. members, whoever may post in the conversation; managers, its owners and the admins.
+    DocumentLimits:
+      type: object
+      required: [perConversation, blocks, stateBytes, commitBytes]
+      additionalProperties: false
+      properties:
+        perConversation:
+          type: integer
+          minimum: 1
+          description: Documents of one conversation.
+        blocks:
+          type: integer
+          minimum: 1
+          description: Blocks of one document.
+        stateBytes:
+          type: integer
+          minimum: 1024
+          description: Bytes of one document's tree.
+        commitBytes:
+          type: integer
+          minimum: 1024
+          description: Bytes of one commit's steps.
+    DocumentPolicy:
+      type: object
+      required: [version, creators, limits, ceilings]
+      properties:
+        version:
+          type: integer
+          description: How often it was set; 0 is the default.
+        creators:
+          $ref: "#/components/schemas/DocumentCreators"
+        limits:
+          $ref: "#/components/schemas/DocumentLimits"
+        ceilings:
+          $ref: "#/components/schemas/DocumentLimits"
+        updatedBy:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+    DocumentPolicyChange:
+      type: object
+      required: [version, creators, limits]
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The version it replaces.
+        creators:
+          $ref: "#/components/schemas/DocumentCreators"
+        limits:
+          $ref: "#/components/schemas/DocumentLimits"
+x-audit-actions:
+  document.created: a document was created (target the conversation; details hold its id, never its title or text).
+  document.deleted: a document was deleted with its message (target the conversation; details hold its id).
+  document_policy.updated: an admin changed the workspace's policy for documents (details hold version, creators and the limits).
+x-personal-data:
+  documents:
+    type: array
+    description: The documents the person created.
+    items:
+      $ref: "#/components/schemas/Document"
+  documentChanges:
+    type: array
+    description: The commits the person sent that are still kept, with their steps.
+    items:
+      $ref: "#/components/schemas/DocumentCommit"

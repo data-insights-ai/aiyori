@@ -4197,10 +4197,13 @@ paths:
         meeting_import.updated (feedId), share.changed, workflow.changed
         (workflowId: listWorkflows, getWorkflow; without it the channel's
         limits changed: getChannelWorkflowLimits), workflow_run.changed
-        (workflowId, runId: listWorkflowRuns, getWorkflowRun), and typing.started
-        (channelId, userId, threadRootId), which is not stored, is the
-        whole news (sendTyping) and is not sent in a conversation of 100
-        members or more.
+        (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed
+        (documentId, version, change: created, renamed, text or deleted:
+        listDocuments, getDocument, listDocumentCommits), and
+        typing.started (channelId, userId, threadRootId) and
+        document.caret (documentId, userId, version, anchor, head), which
+        are not stored, are the whole news (sendTyping, showDocumentCaret)
+        and are not sent in a conversation of 100 members or more.
         On user:<id>: account_webhook.changed and delivery.updated
         (accountId, webhookId) of your own service accounts' webhooks, and
         for an admin of the workspace's service accounts' webhooks,

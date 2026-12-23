@@ -53,7 +53,7 @@ Every core and module has a `README.md` with its parts. Cores: `audit`,
 `chat`, `compliance`, `identity`, `notify`, `realtime`. Modules under
 `internal/modules/`: `agents` (A2A, AG-UI), `assistant`, `connectors`
 ([Connectors](../explanation/connectors.md)), `delivery` (web push, email digest), `demo`, `dictation`,
-`drafts`, `emoji`, `encryption` (MLS, ADR 0006), `gifs`, `groups`,
+`documents` (written together, ADR 0038), `drafts`, `emoji`, `encryption` (MLS, ADR 0006), `gifs`, `groups`,
 `google` (a person's calendars, Drive, documents, mail), `holds`,
 `imports`, `integrations`, `invocations` (the log and grants of agent calls, ADR 0040), `mcp` (MCP endpoint, `llms.txt`), `meetings`,
 `memory`, `previews`, `reminders`, `scanning` (malware scanning of uploads over ICAP), `scheduledmessages`, `scim`

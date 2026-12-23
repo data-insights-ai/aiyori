@@ -81,6 +81,16 @@ var (
 	// ProblemVersionStale is a change of a resource that changed since the
 	// version the request names: the client reads it again.
 	ProblemVersionStale = ProblemType{"version-stale", http.StatusConflict, "Version stale"}
+	// ProblemDocumentBehind is a commit made too many versions back, or a
+	// read after a version whose commits are gone: the client fetches what
+	// it can, moves its own steps and sends again, or reads the document
+	// anew.
+	ProblemDocumentBehind = ProblemType{"document-behind", http.StatusConflict, "Document behind"}
+	// ProblemDocumentOutdated is a commit of a client whose schema is older
+	// than the server's: it reloads.
+	ProblemDocumentOutdated = ProblemType{"document-outdated", http.StatusConflict, "Document schema outdated"}
+	// ProblemDocumentNewer is a document, or a commit, of a later release.
+	ProblemDocumentNewer = ProblemType{"document-newer", http.StatusConflict, "Document newer"}
 	// ProblemSwitchedOff is an operation of a module an admin or the
 	// operator switched off (listSwitches): retry once it is on again.
 	ProblemSwitchedOff = ProblemType{"switched-off", http.StatusServiceUnavailable, "Switched off"}
@@ -92,8 +102,12 @@ var (
 
 // ProblemTypes are every problem type, for the handbook's check.
 func ProblemTypes() []ProblemType {
-	return append(CoreProblemTypes(), ProblemNameTaken, ProblemVersionStale)
+	return append(CoreProblemTypes(), ProblemNameTaken, ProblemVersionStale, ProblemDocumentBehind, ProblemDocumentOutdated, ProblemDocumentNewer)
 }
+
+// SharedProblemTypes mean the same for every module's resources, so any
+// module declares them; every other type is one module's.
+func SharedProblemTypes() []ProblemType { return []ProblemType{ProblemVersionStale} }
 
 // CoreProblemTypes are the types the core answers with; a module declares
 // none of them for its errors (module.Provides.Types), only the others.

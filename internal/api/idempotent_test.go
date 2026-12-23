@@ -97,14 +97,21 @@ func answersAbout(op *openapi3.Operation, about string) bool {
 			continue
 		}
 		for _, media := range r.Value.Content {
-			s := media.Schema.Value
-			field := s.Properties[about]
-			if field == nil || field.Value.Format != "uuid" || !slices.Contains(s.Required, about) {
+			if !names(media.Schema.Value, about) {
 				return false
 			}
 		}
 	}
 	return true
+}
+
+// names reports whether s, or a schema it is composed of, has the required
+// uuid field about.
+func names(s *openapi3.Schema, about string) bool {
+	if field := s.Properties[about]; field != nil && field.Value.Format == "uuid" && slices.Contains(s.Required, about) {
+		return true
+	}
+	return slices.ContainsFunc(s.AllOf, func(part *openapi3.SchemaRef) bool { return names(part.Value, about) })
 }
 
 // answerSecret is the first field of a 2xx answer of op that holds a
