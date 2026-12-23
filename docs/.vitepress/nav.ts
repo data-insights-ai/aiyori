@@ -91,6 +91,7 @@ const howItWorks: [string, string][] = [
   ['workflows', 'Workflows'],
   ['templates', 'Templates'],
   ['documents-and-polls', 'Record, documents and polls'],
+  ['data-sets', 'Data sets'],
   ['notifications', 'Notifications'],
   ['system-messages', 'System messages'],
   ['realtime', 'Realtime and sync'],

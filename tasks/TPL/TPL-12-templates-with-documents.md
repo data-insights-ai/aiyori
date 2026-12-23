@@ -2,7 +2,7 @@
 id: TPL-12
 title: Templates with documents, the incident companion and the weekly digest
 status: open
-depends: [TPL-2, WF-18, CDOC-1]
+depends: [TPL-2, WF-18, CDOC-6]
 ---
 
 `docs/explanation/templates.md` ("Shipped templates"). Planned for
@@ -16,5 +16,6 @@ Done when:
 - Support triage and Onboarding buddy draw on the channel's document;
   Onboarding buddy writes the channel's purpose when its section is
   empty.
-- Incident companion and Weekly digest are shipped in en/de/es and pass
+- Incident companion, Weekly digest and Dashboard (a document with a data
+  set and the workflow that fills it) are shipped in en/de/es and pass
   `validateAgentTemplate` in `make test`.

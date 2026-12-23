@@ -26,8 +26,10 @@ Four principles hold for the record, documents and polls, for workflows (ADR 003
   nothing stands in for it.
 
 Polls, the record and its autonomy are built. Documents, the channel
-document, upkeep and sealed documents are planned (tickets CDOC-1 and
-CDOC-2); anonymous sealed polls follow an outside review (POLL-9).
+document, upkeep and sealed documents are planned (the tickets CDOC);
+[data sets](../explanation/data-sets.md) bring numbers from outside
+into a document; anonymous sealed polls follow an outside review
+(POLL-9).
 
 ## Words
 
@@ -38,6 +40,8 @@ CDOC-2); anonymous sealed polls follow an outside review (POLL-9).
 | document | a page of blocks that belongs to a conversation |
 | channel document | the one document a channel shows first; every channel has one |
 | block | one part of a document: text, or a live block that shows data kept elsewhere |
+| step | one change of a document as the editor makes it: text replaced, a mark set, an attribute changed (ProseMirror's step) |
+| commit | the steps a sender sends together. The server gives each its place in the document's order, the document's version |
 | section | a heading block and the blocks under it, up to the next heading of its level |
 | by | who made a change: a person, or an assistant or workflow, named with its run. Every change of an entry or a document carries it |
 | autonomy | a channel's setting for automation: `act` (default) or `propose` |
@@ -114,71 +118,79 @@ CDOC-2); anonymous sealed polls follow an outside review (POLL-9).
   conversation reads it, who may post edits it. People, assistants
   (tools `create_document`, `edit_document`), workflows (a step) and
   templates (a part) create one through the same operation.
-- **Content.** A document is a Yjs document whose content is the
-  tree Tiptap edits: blocks (heading, paragraph, list, table, code,
-  quote, callout) with text, marks and the same mentions as a message.
-  For the API, search, exports and assistants the server reads that
-  tree and writes it as Markdown, with an allow-list of nodes: what the
-  schema does not know is dropped on reading. A mention in a block
-  notifies as one in a message.
-- **Live blocks are references, never copies.** `entries` (a channel's
-  entries by kind and state), `poll` (a poll's question and results),
-  `query` (a `searchWorkspace` call whose parameters the block stores)
-  and `recent` (upkeep's digest). The reader's
-  client resolves a live block through the operation it names, with the
-  reader's own rights; `getDocument` with `format=markdown` writes each
-  as a link with that operation's name, for agents. So a document shows
-  no one what they may not read, and nothing goes stale.
-- **Editing is a CRDT: Yjs** ("Collaboration engine" below). The
-  editor is Tiptap, already the composer's, with its collaboration
-  extension. Two people typing in one paragraph merge letter by letter,
-  and edits made offline merge when the device is back.
-- **The server holds the document.** It stores every update with who
-  sent it and when, applies it to its own copy through a Go
-  implementation of Yjs, and so searches, exports and holds documents
-  and lets the API, assistants and workflows edit them: an
-  `editDocument` call names blocks and Markdown, and the server writes
-  the change as a Yjs update of its own, with its `by`. Yjs does not
-  authenticate who wrote what inside an update, so `by` is the sender
-  the server authenticated, kept beside the update.
-- **Realtime.** A client sends its updates with `sendDocumentUpdates`.
-  `document.changed` with the document's id and position goes to the
-  conversation's topic, and clients fetch what they miss by their state
-  vector (`listDocumentUpdates`). The browser never polls and the event
-  carries no content. Who is in a document and where their cursor is
-  (Yjs awareness) goes the way typing does, outside the outbox
-  (ADR 0007).
-- **Versions.** The server keeps a version, the merged state at that
-  point, when edits pause and every 200 updates. `listDocumentVersions`
-  names each with its time and the `by` of what changed since.
-  `restoreDocumentVersion` writes the old content as a new update, so a
+- **Content.** A document is the tree Tiptap edits, kept as its JSON:
+  blocks (heading, paragraph, list, table, code, quote, callout) with
+  text, marks and the same mentions as a message. One schema file says
+  which nodes and marks exist and how they nest; the web app's editor
+  and the server both use it, and a test holds the editor to it. What
+  the schema does not know is refused. For the API, search, exports and
+  assistants the server writes the tree as Markdown. A mention in a
+  block notifies as one in a message.
+- **Live blocks are references, never copies**, and **each module
+  brings its own**: a block names an operation and its parameters, and
+  `documents` knows no more of it. The module that owns the data
+  gives the block's kind, its parameters' schema and, in its web
+  feature, the component that shows it (a slot, ADR 0018), so a new
+  module adds blocks without a change to documents. From 0.6.0:
+  `entries` (memory: a channel's entries by kind and state), `poll`
+  (chat: a poll's question and results), `query` (chat: a
+  `searchWorkspace` call whose parameters the block stores), `recent`
+  (upkeep's digest) and `data` (a data set). The reader's client
+  resolves a live block through the operation it names, with the
+  reader's own rights; `getDocument` with `format=markdown` writes
+  each as a link with that operation's name, for agents. So a document
+  shows no one what they may not read, and nothing goes stale. A block
+  whose module is switched off says so.
+- **People write together, the server orders** ("Writing together"
+  below). The editor is Tiptap, already the composer's. Everyone's own
+  typing shows at once; what others changed meanwhile moves it to its
+  new place. Edits made offline are kept on the device, also over a
+  reload, and go out when it is back.
+- **The server holds the document.** It stores every commit with who
+  sent it and when, applies it to its own copy, and so searches,
+  exports and holds documents and lets the API, assistants and
+  workflows edit them: an `editDocument` call names blocks and
+  Markdown, and the server makes the change a commit of its own, with
+  its `by`. A commit's `by` is the sender the server authenticated.
+- **Realtime.** A client sends its steps with `sendDocumentCommit`,
+  naming the version it made them on and an id of its own, so one sent
+  again after a lost answer counts once. `document.changed` with the
+  document's id and version goes to the conversation's topic, and
+  clients fetch the commits after theirs (`listDocumentCommits`). The
+  browser never polls and the event carries no content. Who is in a
+  document and where their cursor is goes the way typing does, outside
+  the outbox (ADR 0007).
+- **Versions a person sees.** The server keeps the whole state when
+  edits pause and every 200 commits. `listDocumentVersions` names each
+  with its time and the `by` of what changed since.
+  `restoreDocumentVersion` writes the old content as a new commit, so a
   restore is itself in the history. Undoing one change of an assistant
   or a workflow puts the blocks it touched back to the version before
   it. When someone else changed one of those blocks since, the undo is
   refused and names the blocks; the person then restores a version or
   edits by hand.
 - **Comments** are replies in the thread of the document's message,
-  each anchored to a place in the document by a Yjs relative position,
-  which stays the same place while people edit around it. Mentions,
+  each anchored to a range of the document. The server moves the range
+  with every commit, so it stays on its words while people edit around
+  it and turn the paragraph into a heading or a list; when its words are
+  deleted, the comment stays in the thread and says so. Mentions,
   notifications, search and holds of comments are chat's; their
   retention is the document's (below).
 - **Proposals in a document.** A proposal is stored as the
-  `editDocument` request (blocks and Markdown), not as a Yjs update:
-  the updates of one Yjs client follow each other, so a deleted update
-  would block every later one. The editor shows the proposal as a
-  suggestion. A person who may post accepts it, and only then the
-  server writes the update against the current state, with the
-  automation's `by` and the person who accepted; or rejects it, and the
-  request is deleted. A proposal whose blocks are gone is refused on
+  `editDocument` request (blocks and Markdown), not as steps, since the
+  text it was made on changes until someone decides. The editor shows
+  the proposal as a suggestion. A person who may post accepts it, and
+  only then the server writes the commit against the current state, with
+  the automation's `by` and the person who accepted; or rejects it, and
+  the request is deleted. A proposal whose blocks are gone is refused on
   accepting and says which.
 - **Search.** Chat's search defines a narrow port for texts a
   conversation keeps outside messages; `documents` fills it with text
   blocks and titles, `memory` with entries. The search filters by the
   audience's conversations before it asks, and a hit links to the block.
-- **Retention.** A document's stored updates and versions follow the
-  conversation's period from when each was written: older ones are
-  merged into one state, which holds the current content and none of
-  the text deleted since (Yjs frees deleted content). The document's
+- **Retention.** A document's stored commits and versions follow the
+  conversation's period from when each was written: older ones go, and
+  the current state, which holds none of the text deleted since, stays. The document's
   message and its comment thread are kept while the document lives. A
   document whose last change is older than the period goes as a whole,
   with its message and thread. The channel document is the exception
@@ -190,83 +202,83 @@ CDOC-2); anonymous sealed polls follow an outside review (POLL-9).
   document's creator, the channel's owners and admins delete one; no
   assistant tool or workflow step deletes a document.
 - **Legal holds and eDiscovery** follow [Legal holds and eDiscovery](../explanation/legal-holds.md): a held document is
-  kept with every version and update, each removal takes the holds lock
+  kept with every version and commit, each removal takes the holds lock
   shared and asks in its transaction, and `documents` answers the slot
   `module.Held` with what it keeps of a held conversation, as `memory`
   does for the record (`record.jsonl`), so the export holds it too.
 - **Personal data.** A person's export lists the documents they
-  created and the updates they sent (`documentChanges`); erasure drops
+  created and the commits they sent (`documentChanges`); erasure drops
   the name and keeps the text, as for messages of a channel.
 - **Not an assistant's workspace file** ([Agent tools and sandbox](../explanation/agent-tools.md#the-workspace)): that stays a file
   of one conversation's sandbox. An assistant that wants people to edit
   its result creates a document.
 
-## Collaboration engine
+## Writing together
 
-The choice was between Yjs and operations the server orders (insert,
-move, delete or replace a block, each given the document's next
-position; a second writer of one block answers 409 and replays).
+**The way.** Tiptap stands on ProseMirror, which has a way of its own to
+write together: changes are steps, and one authority puts them in order.
+Aiyori's server is that authority. It takes a commit made on an older
+version, moves its steps over the commits since, applies what still fits
+and stores it as the next version. A browser that receives a commit
+moves its own unsent steps over it by the same rule, so everyone ends
+with the same document. A step that no longer fits (someone deleted the
+paragraph it was in) is dropped by everyone alike.
 
-| | Yjs | Ordered operations |
+**Why not Yjs**, which this page chose first: both ran in the same trial
+on 2026-12-23, with the web app's editor in Chromium and WebKit against
+a server in Go.
+
+| | ProseMirror's steps, ordered | Yjs |
 |---|---|---|
-| Two people in one paragraph | merge letter by letter | take turns |
-| Editor | Tiptap's own collaboration extension (`@tiptap/extension-collaboration`, `@tiptap/y-tiptap`, MIT) | a binding of our own from editor steps to operations, whose convergence we would have to prove |
-| Server reads and writes | through a Go implementation of Yjs, a dependency | natively |
-| Who changed what | per update, by the authenticated sender | per block |
-| Undo of one change | the touched blocks, from the version before | exact |
-| Offline edits | merge | are refused or replayed |
-| Encrypted channels | updates commute: devices merge them in any order, a snapshot is one update, and a device that holds more than a snapshot sends the difference | needs the server's order on ciphertext, and a wrong snapshot loses edits |
-| Format | Yjs's, with three independent implementations | ours alone |
+| Server in Go against the original in JavaScript | equal in 3,000 random histories (165,000 commits) with [prosemirror-go](https://github.com/zweiundeins/prosemirror-go) | equal in 12,000 with [Deln0r/ygo](https://github.com/Deln0r/ygo); [reearth/ygo](https://github.com/reearth/ygo) differed in 6 and placed 78 of 300 anchors wrongly |
+| Several people type at the very same caret position | their words can mix, up to a third of them on a bad connection; no letter is lost | words stay whole, but for 2 in 1 of 14 runs |
+| A person joins a paragraph with the line above while another types in it | nothing lost | letters lost in 6 of 6 tries: the binding deletes the paragraph and writes it anew |
+| A commented paragraph becomes a heading or a list | the server moves the range | the anchor is lost, for the same reason |
+| Undo beside others, long offline work, lost answers | pass | pass |
+| The costliest hostile update found, about 256 KiB | 2.7 s, and it can be stopped between two steps | 84 s (reearth 6 s), and nothing stops it inside |
+| What the server stores | the document's JSON | Yjs's binary format |
+| Size of the Go code | 8,000 lines, no dependency | 49,000 lines, one dependency |
 
-Yjs wins on everything people feel while writing and in encrypted
-channels. Its one cost is the dependency in the api, and that cost is
-real but bounded.
+Words that mix are seen and put right at once; letters and comments that
+vanish are not. Yjs would be the better choice without a server, which
+Aiyori always has.
 
-**Go implementations**, as found on 2026-12-14; conformance, fuzzing
-and speed are each project's own statements, read from its repository
-and not yet measured by us:
+**The rules that hold it.**
 
-| | Kind | Activity | Formats and types | Tests | Untrusted input |
-|---|---|---|---|---|---|
-| [Deln0r/ygo](https://github.com/Deln0r/ygo) | pure Go, MIT, one dependency in the core (a WebSocket library) | since May 2026, v1.71, about 580 commits, one maintainer, no open issue | updates V1 and V2, y-protocols sync and awareness, Text with formatting, Map, Array, XmlFragment/Element/Text, snapshots, GC, undo, relative positions | 1,022 fixtures from `yjs@13.6.33` in both directions, fixtures from `y-prosemirror` and Hocuspocus's Tiptap transformer, a differential fuzzer against yjs (300 seeds per push, 30,000 nightly) | every count in the decoders bounded by the input's length; decode and apply fuzzed nightly |
-| [reearth/ygo](https://github.com/reearth/ygo) | pure Go, MIT; the one module also requires Redis, SQLite and WebSocket packages | since March 2026, v1.61, about 590 commits, one main author of six, an organization that says it runs it in production; 33 open issues, 7 of them bugs | the same set | fixtures from `yjs@13.6.30`, a differential fuzzer; open: 2 of 1,000 fuzz seeds differ from yjs with GC on ([#444](https://github.com/reearth/ygo/issues/444)), a quadratic step on applying ([#273](https://github.com/reearth/ygo/issues/273)) | documented caps (update size, items per update, pending queue, recursion depth), a security contact |
-| [ttab/goyjs](https://github.com/ttab/goyjs) | [yrs](https://github.com/y-crdt/y-crdt) (Rust, MIT, v0.28) compiled to WebAssembly and run by wazero: no cgo | September 2026, v0.1, one author | what yrs has; reads and batched writes of all types | a Node harness against `yjs` | a panic in yrs is a trap that returns an error |
-| [antst/go-yjs](https://github.com/antst/go-yjs), [skyterra/y-crdt](https://github.com/skyterra/y-crdt) | pure Go, MIT | v0.1, quiet since September 2026; no release, V2 missing | partial | compatibility tests | not stated |
-| [boourns/yjsgo](https://github.com/boourns/yjsgo), yrs through cgo ([caisy-io/ygo](https://github.com/caisy-io/ygo), [dbesio/ygo](https://github.com/dbesio/ygo)) | yjs in V8, or Rust through cgo | proofs of concept, the cgo ones without a license | | | |
-
-Both pure-Go ports are on the Yjs project's own
-[list of ports](https://docs.yjs.dev/ecosystem/ports-to-other-languages).
-Both are months old, move fast and depend on one person; neither has an
-outside audit. Deln0r/ygo measures the B4 editing trace (260,000
-edits) at 0.9 s to apply and 223 KB encoded, the same size as yjs.
-
-- **The engine sits behind a port.** `documents` defines what it needs
-  (apply an update, merge, diff by state vector, read the tree, write
-  blocks, relative positions) and one adapter fills it. Because the
-  format is Yjs's, the adapter can change to the other port or to yrs
-  on wazero without touching stored documents.
-- **The engine is Deln0r/ygo, once a spike confirms it**, as the first
-  step of the documents phase: both pure-Go ports run our own
-  cross-test, in which the web app's real `yjs` and `@tiptap/y-tiptap`
-  and the Go side exchange updates of our schema and compare bytes and
-  content, plus our own fuzz targets on decode and apply. A port holds
-  when it passes both and meets the bounds below inside the engine. If
-  both hold, Deln0r/ygo is taken for its single dependency and its
-  Tiptap fixtures; if only reearth/ygo holds, that one; if neither, yrs
-  on wazero with its memory capped.
-- **Applying is bounded inside the engine.** A Go deadline does not stop
-  a decoder that never checks it, and `recover` catches neither a stack
-  overflow nor running out of memory. So the spike accepts a port only
-  with caps on recursion depth, items per update and the pending queue,
-  and with cancellation checked inside apply. An update is also limited
-  in size before it is parsed, and a document in size and blocks after
-  it; an update that fails is refused and the stored document
-  untouched. The dependency is pinned, updated by a reviewed diff, and
-  the cross-test and fuzz corpus run in `make test`.
-- **A Yjs client id belongs to one sender.** The server records which
-  sender first used a client id in a document and refuses another
-  sender's update under it, so nobody writes inside the CRDT under
-  someone else's id.
+- **One rule moves steps, on both sides.** Go's `Rebase` and the
+  browser's must agree on every commit. The cross-test runs the web app's
+  real editor schema and random histories through both and compares the
+  documents and the steps kept; it runs in `make test` with the damaged
+  and hostile inputs of the trial.
+- **The browser never rests on undoing its own steps.** The usual plugin
+  takes them back, applies the others' and puts them on again; in heavy
+  editing that failed in 16 of 6,000 simulated sessions, stuck or with
+  another text, since taking a step back does not always restore what
+  was there. So the web app keeps the document as the server confirmed
+  it beside the one on screen, works out each commit's result from it,
+  and corrects the screen where the two differ. Sent steps are known by
+  their commit's id, never by their number. No session of 24,000 failed.
+  The part is ours, in the web feature `documents`, after the MIT-licensed
+  `@stepwisehq/prosemirror-collab-commit`.
+- **The package sits behind a port.** `documents` defines what it needs
+  (read and check a tree, move and apply steps, move a range, write
+  Markdown) and one adapter fills it. prosemirror-go is young and rests
+  on one person; it is MIT, small and pinned, a new version is a
+  reviewed diff, and Aiyori can keep it alone.
+- **Applying is bounded.** A commit is limited in bytes and steps before
+  it is read, a tree in depth, and a document in size and blocks after
+  it. The time limit is checked between two steps. A commit that fails is
+  refused and the stored document untouched. Restoring a version or
+  replacing the text is one step, whatever its size.
+- **How long a device may be away.** The server moves steps over the
+  commits since, so it needs them: it keeps a document's commits for 90
+  days, or the conversation's retention period where that is shorter. A
+  device that comes back later is told so and offers its text as a new
+  document beside the current one; nothing is thrown away unasked.
+- **One release, one schema.** The api and the web app ship together, and
+  a tab of the release before reloads before it edits (ADR 0033), so no
+  editor sends what the server does not know. A node or mark is only ever
+  added.
 
 ## The channel document
 
@@ -478,31 +490,35 @@ members' devices, with the server storing and bounding ciphertext.
 
 **Documents, sealed.**
 
-- Every Yjs update is an MLS application message of the channel's
+- Every commit is an MLS application message of the channel's
   group, sealed by the editing device; the title is part of the
-  content. The server stores it with the document's id in clear and a
-  position, only in the current epoch, as for sealed messages, and
-  bounds its size and rate; it applies nothing. Devices merge updates
-  in whatever order they arrive, which is what a CRDT is for.
+  content. The server stores it with the document's id in clear and its
+  version, only in the current epoch, as for sealed messages, and
+  bounds its size and rate; it applies nothing. It cannot move steps it
+  cannot read, so it takes a commit only on the newest version and
+  refuses another (409); the device then moves its steps itself, seals
+  them anew and sends again. Every device drops a step that does not fit
+  by the same rule, also one a member sent on purpose. The trial ran
+  this way too: typing, undo and offline work passed.
 - **History across epochs.** A member added in epoch N cannot open
   updates sealed before it. So at each epoch change the server marks
   the channel's documents as waiting, and the first device of a member
-  that holds a document seals its whole state, which in Yjs is one
-  update, in the new epoch. The server takes one such snapshot per
-  document and epoch. A new member starts from it; what was before
+  that holds a document seals its whole state at the newest version in
+  the new epoch. The server takes one such snapshot per document and
+  epoch. A new member starts from it; what was before
   stays closed to them, as messages do ("from when you joined"). A
   person's own new device reads history from their key backup, as for
   messages.
 - **A snapshot cannot lose edits.** Its author is a member who could
   have left something out, by fault or on purpose. Every other device
-  that holds the document compares the snapshot's state vector with its
-  own, sends what the snapshot lacks as a new sealed update, and tells
-  the channel when content it holds was missing.
-- Retention deletes sealed updates a snapshot covers once they are
+  that holds the document at that version compares the two, which must
+  be equal, and where they are not tells the channel and seals its own
+  state in its place.
+- Retention deletes sealed commits a snapshot covers once they are
   older than the period. A hold keeps them and the export contains them
   as ciphertext. Search over them is the device's local index.
-- Live blocks: `poll` works, tallied on the device. `entries`, `query`
-  and `recent` need the server's reading and show that they are not
+- Live blocks: `poll` works, tallied on the device. `entries`, `query`,
+  `recent` and `data` need the server's reading and show that they are not
   available here.
 - An assistant in an encrypted channel, and so upkeep there, is not
   decided here; that comes after the outside review and rewrites ADR
@@ -637,7 +653,7 @@ with `setDocumentPolicy`.
 | options of a poll | 20 | 20 (the form's catalog) |
 | documents per conversation | 200 | `DOCUMENTS_MAX_PER_CONVERSATION` |
 | blocks per document, size of a document's state | 2,000, 2 MiB | `DOCUMENTS_MAX_BLOCKS`, `DOCUMENTS_MAX_STATE_BYTES` |
-| size of one update, updates per person and minute | 256 KiB, 600 | `DOCUMENTS_MAX_UPDATE_BYTES`, `DOCUMENTS_MAX_UPDATES_PER_MINUTE` |
+| size of one commit, commits per person and minute | 256 KiB, 600 | `DOCUMENTS_MAX_COMMIT_BYTES`, `DOCUMENTS_MAX_COMMITS_PER_MINUTE` |
 
 `setDocumentPolicy` also narrows who creates documents (default:
 whoever may post). Who creates polls (the same default) and the
@@ -647,7 +663,7 @@ default autonomy are chat's workspace settings.
 
 Every function is an operation, usable with an API key and through MCP
 `call_api`, among them `getDocument`, `editDocument`,
-`sendDocumentUpdates`, `listDocumentUpdates`, `listDocumentVersions`,
+`sendDocumentCommit`, `listDocumentCommits`, `listDocumentVersions`,
 `restoreDocumentVersion`, `setChannelDocument`, `setDocumentPolicy` and
 `deleteDocument`; the MCP task tools `create_document`, `edit_document` and
 `create_poll` are the assistants' tools declared once. Tag `documents`
@@ -678,26 +694,33 @@ closing that fails warns and never stops the rollback.
   the gate carried.
 - `module.Held`, the search port and the channel's autonomy are new
   parts of the core, which ADR 0037 and [Templates](../explanation/templates.md) use too.
-- The api gets a Yjs implementation as a dependency that parses what
-  clients send. The ports that exist are young and rest on one person
-  each; the port in `documents`, our own cross-test and fuzzing, and
-  yrs as a third implementation of the same format are what bound that.
-- The web app gets `yjs`, `@tiptap/y-tiptap` and Tiptap's collaboration
-  extensions, all MIT.
+- The api gets a young package that reads what clients send, resting on
+  one person; the port in `documents`, the cross-test, the bounds and
+  its small size are what bound that.
+- The web app gets a small part of its own for writing together, whose
+  mistakes would cost people text; the simulated sessions and the
+  scenarios of the trial are its tests.
+- People who type at the very same place at the same moment may see
+  their words mix.
 - Undoing one change is as fine as a block, not as a keystroke, and
   refused where someone changed the block since.
 - Anonymous sealed polls wait for a review we must commission.
 
 ## Alternatives weighed
 
-- **Operations ordered by the server instead of Yjs** (the second
-  second draft, on the wrong belief that Go had no Yjs): see the
-  comparison under "Collaboration engine".
-- **Yjs with the server storing updates it cannot read**, trusting a
-  rendering each browser sends: search, exports and holds would rest
-  on what a client claims.
-- **A Node sidecar (Hocuspocus) or yjs in V8**: a second runtime
-  beside the api, or inside it.
+- **Yjs**: see the comparison under "Writing together".
+- **Operations on whole blocks**, of our own making: people would take
+  turns in a paragraph, and the binding to the editor would be ours to
+  prove.
+- **Another editor**: Lexical, Slate, Plate and BlockNote write together
+  through Yjs too; CKEditor 5 does so in its paid product.
+- **Another format**: Loro's and Automerge's bindings to ProseMirror and
+  their pure Go ports are little used.
+- **A server that stores what it cannot read**, trusting a rendering
+  each browser sends: search, exports and holds would rest on what a
+  client claims.
+- **A second runtime** beside the api (Hocuspocus, ShareDB, Etherpad) or
+  inside it (JavaScript in V8).
 - **The channel document as sections in `memory`** (the first
   draft): a second kind of page beside the documents people ask for
   anyway.

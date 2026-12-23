@@ -222,13 +222,14 @@ Members' devices do what the server does elsewhere ([Record, documents and polls
   device keeps an epoch's ballot secret until 7 days after a later
   epoch, none once it left the channel, and opened ballots go to the key
   backup ([Record, documents and polls](../explanation/documents-and-polls.md), "Polls, sealed").
-- **Documents** (0.6.0): every Yjs update is a sealed application
-  message, stored with the document's id and a position in the current
-  epoch; the server applies nothing. After an epoch change the first
+- **Documents** (0.6.0): every commit is a sealed application
+  message, stored with the document's id and its version in the current
+  epoch; the server orders them, applies nothing and refuses one made on
+  an older version, which the device moves itself and seals anew. After an epoch change the first
   device of a member that holds a document seals its whole state anew,
   one snapshot per document and epoch, from which a new member reads,
-  as messages read "from when you joined". Other devices send what a
-  snapshot lacks. Live blocks that need the server's reading are not
+  as messages read "from when you joined". Other devices compare
+  the snapshot with their own state. Live blocks that need the server's reading are not
   available.
 - **Anonymous polls** come only after an outside review of their
   design: ballots carry blind signatures (RFC 9474) instead of the
