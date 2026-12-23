@@ -1,0 +1,248 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import {
+  type EditorState,
+  Plugin,
+  PluginKey,
+  Selection,
+  TextSelection,
+  type Transaction,
+} from '@tiptap/pm/state';
+import { type Mapping, ReplaceStep, Step } from '@tiptap/pm/transform';
+import type { Node } from '@tiptap/pm/model';
+
+import { applySteps, type Commit, type CommitJson, moveOver, readCommit } from './steps';
+
+/** A step of this browser that the server has not confirmed. */
+export interface Unconfirmed {
+  step: Step;
+  /** Undoes it, on the document it made. */
+  inverted: Step;
+  /** The commit that carried it to the server, once one did. */
+  ref?: string | undefined;
+}
+
+/** Where this browser stands: the last version it has, the document as
+ * the server confirmed it there, and its own steps on top of it, which
+ * make the document on screen. */
+export interface Standing {
+  version: number;
+  confirmed: Node;
+  unconfirmed: readonly Unconfirmed[];
+  /** The commit under way: sent again as it is until it comes back, since
+   * an answer that got lost may have been a yes. */
+  sending?: Commit | undefined;
+}
+
+const key = new PluginKey<Standing>('together');
+
+/** The plugin that keeps the standing. Typing adds unconfirmed steps; only
+ * receive and sendable replace the standing as a whole. */
+export function together(start: { version: number; confirmed: Node }): Plugin<Standing> {
+  return new Plugin<Standing>({
+    key,
+    state: {
+      init: () => ({ ...start, unconfirmed: [] }),
+      apply(tr, standing) {
+        const next = tr.getMeta(key) as Standing | undefined;
+        if (next) return next;
+        if (!tr.docChanged) return standing;
+        const added = tr.steps.map((step, i) => ({
+          step,
+          inverted: step.invert(tr.docs[i] as Node),
+        }));
+        return { ...standing, unconfirmed: [...standing.unconfirmed, ...added] };
+      },
+    },
+    // Undo must move its steps over others', so it may not merge them.
+    historyPreserveItems: true,
+  } as ConstructorParameters<typeof Plugin<Standing>>[0]);
+}
+
+export const standingOf = (state: EditorState): Standing => {
+  const s = key.getState(state);
+  if (!s) throw new Error('the editor does not write together');
+  return s;
+};
+
+/** Sets the standing without changing the document. */
+const restand = (tr: Transaction, standing: Standing) =>
+  tr.setMeta(key, standing).setMeta('addToHistory', false);
+
+/** The most steps of one commit. */
+export const maxSteps = 100;
+
+/** The commit to send now, and the transaction that remembers it as sent;
+ * undefined when everything is confirmed. */
+export function sendable(
+  state: EditorState,
+  ref: () => string,
+): { commit: Commit; tr?: Transaction } | undefined {
+  const at = standingOf(state);
+  if (at.sending) return { commit: at.sending };
+  if (at.unconfirmed.length === 0) return undefined;
+  const steps = at.unconfirmed.slice(0, maxSteps);
+  const commit = { version: at.version, ref: ref(), steps: steps.map((u) => u.step) };
+  const unconfirmed = at.unconfirmed.map((u, i) =>
+    i < steps.length ? { ...u, ref: commit.ref } : u,
+  );
+  return { commit, tr: restand(state.tr, { ...at, unconfirmed, sending: commit }) };
+}
+
+/**
+ * Takes the next commit of the server into the editor.
+ *
+ * The document that must result is worked out from the confirmed one, by
+ * the server's rule (moveOver). The screen gets there by undoing the own
+ * steps, applying the others' and redoing the own ones, which keeps the
+ * caret and the undo history in place; since undoing a step does not
+ * always restore what was there, the result is compared with the right one
+ * and the difference corrected.
+ *
+ * In a sealed document the server cannot move steps and refused the commit
+ * under way as soon as another came first (ordersOnly): it is made anew.
+ */
+export function receive(state: EditorState, commit: Commit, ordersOnly = false): Transaction {
+  const at = standingOf(state);
+  if (commit.version !== at.version + 1) return state.tr;
+  const confirmed = applySteps(at.confirmed, commit.steps);
+  const own = commit.ref === at.sending?.ref;
+  // By the commit's ref, never by their number: the server may have
+  // dropped another of them than this browser did meanwhile.
+  const sent = own ? at.unconfirmed.filter((u) => u.ref === commit.ref) : [];
+  const rest = own ? at.unconfirmed.filter((u) => u.ref !== commit.ref) : at.unconfirmed;
+  const moved =
+    own && sameSteps(sent, commit.steps)
+      ? {
+          doc: applySteps(
+            confirmed,
+            rest.map((u) => u.step),
+          ),
+          unconfirmed: [...rest],
+        }
+      : moveRest(confirmed, sent, rest, commit.steps);
+  let { unconfirmed } = moved;
+  if (ordersOnly && !own) unconfirmed = unconfirmed.map((u) => ({ ...u, ref: undefined }));
+  const tr = onScreen(state, at, commit, own);
+  correct(tr, moved.doc);
+  selectSomething(tr);
+  const sending = own || ordersOnly ? undefined : at.sending;
+  return tr.setMeta(key, {
+    version: commit.version,
+    confirmed,
+    unconfirmed,
+    sending,
+  } satisfies Standing);
+}
+
+const sameSteps = (a: readonly Unconfirmed[], b: readonly Step[]) =>
+  a.length === b.length && a.every((u, i) => JSON.stringify(u.step) === JSON.stringify(b[i]));
+
+/** Moves the steps after the sent ones over what the server made of those,
+ * or over someone else's commit when none came back. */
+function moveRest(
+  confirmed: Node,
+  sent: readonly Unconfirmed[],
+  rest: readonly Unconfirmed[],
+  others: readonly Step[],
+): { doc: Node; unconfirmed: Unconfirmed[] } {
+  const steps = (us: readonly Unconfirmed[]) => us.map((u) => u.step);
+  const { doc, kept } = moveOver(confirmed, steps(rest), others, steps(sent));
+  return {
+    doc,
+    unconfirmed: kept.map(({ index, step, before }) => ({
+      step,
+      inverted: step.invert(before),
+      ref: rest[index]?.ref,
+    })),
+  };
+}
+
+/** The mapping's method that pairs a step with its undoing, which
+ * prosemirror-collab uses as well and the types leave out. */
+type MirroredMapping = Mapping & { setMirror: (n: number, m: number) => void };
+
+/** The transaction that shows a commit: nothing for the own one, which is
+ * on screen; for another the own steps undone, its steps, and the own ones
+ * again, as the undo history expects it ("rebased"). */
+function onScreen(state: EditorState, at: Standing, commit: Commit, own: boolean): Transaction {
+  const tr = state.tr.setMeta('addToHistory', false);
+  if (own) return tr;
+  const { unconfirmed } = at;
+  try {
+    for (const u of [...unconfirmed].reverse()) tr.step(u.inverted);
+    for (const s of commit.steps) tr.step(s);
+    unconfirmed.forEach((u, i) => {
+      const back = unconfirmed.length - i;
+      const moved = u.step.map(tr.mapping.slice(back));
+      if (moved && !tr.maybeStep(moved).failed)
+        (tr.mapping as MirroredMapping).setMirror(back - 1, tr.steps.length - 1);
+    });
+  } catch {
+    // An own step that cannot be undone here: the correction does it all.
+    return state.tr.setMeta('addToHistory', false);
+  }
+  if (unconfirmed.length === 0) keepCaretBefore(state, tr);
+  return tr.setMeta('rebased', unconfirmed.length);
+}
+
+/** Leaves a caret where it is when someone else types right at it: their
+ * text goes behind it. Not with own steps under way, whose text the caret
+ * must stay behind. */
+function keepCaretBefore(state: EditorState, tr: Transaction) {
+  const { selection } = state;
+  if (!(selection instanceof TextSelection)) return;
+  const at = (pos: number) => tr.doc.resolve(tr.mapping.map(pos, -1));
+  tr.setSelection(TextSelection.between(at(selection.anchor), at(selection.head), -1));
+}
+
+/** Keeps a selection that is one: a selected block (a divider) the steps
+ * took away and did not put back leaves none, and reading it throws. */
+function selectSomething(tr: Transaction) {
+  try {
+    void tr.selection;
+  } catch {
+    tr.setSelection(Selection.near(tr.doc.resolve(0)));
+  }
+}
+
+/** Replaces what differs between the screen and the document it must show. */
+function correct(tr: Transaction, doc: Node) {
+  const from = tr.doc.content.findDiffStart(doc.content);
+  const to = tr.doc.content.findDiffEnd(doc.content);
+  if (from === null || to === null) return;
+  // The same text can count for the start and for the end: apart again.
+  const overlap = Math.max(0, from - Math.min(to.a, to.b));
+  tr.step(new ReplaceStep(from, to.a + overlap, doc.slice(from, to.b + overlap)));
+}
+
+/** The standing as this device keeps it, over a reload and offline. */
+export interface Kept {
+  version: number;
+  confirmed: unknown;
+  steps: { step: unknown; ref?: string | undefined }[];
+  sending?: CommitJson | undefined;
+}
+
+export function keep(state: EditorState): Kept {
+  const { version, confirmed, unconfirmed, sending } = standingOf(state);
+  return {
+    version,
+    confirmed: confirmed.toJSON(),
+    steps: unconfirmed.map((u) => ({ step: u.step.toJSON(), ref: u.ref })),
+    sending: sending && { ...sending, steps: sending.steps.map((s) => s.toJSON() as unknown) },
+  };
+}
+
+/** Puts the kept steps back on an editor started from the kept version. */
+export function resume(state: EditorState, kept: Kept): Transaction {
+  const { schema } = state;
+  const tr = state.tr;
+  for (const s of kept.steps) tr.step(Step.fromJSON(schema, s.step));
+  const unconfirmed = tr.steps.map((step, i) => ({
+    step,
+    inverted: step.invert(tr.docs[i] as Node),
+    ref: kept.steps[i]?.ref,
+  }));
+  const sending = kept.sending && readCommit(schema, kept.sending);
+  return restand(tr, { ...standingOf(state), unconfirmed, sending });
+}
