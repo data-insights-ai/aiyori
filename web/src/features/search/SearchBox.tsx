@@ -22,9 +22,7 @@ export function SearchBox() {
   });
   const sort = useRouterState({
     select: (s) =>
-      s.location.pathname === '/search'
-        ? searchParams(s.location.search as Record<string, unknown>).sort
-        : undefined,
+      s.location.pathname === '/search' ? searchParams(s.location.search).sort : undefined,
   });
   // A new key starts the field over with the search that is open.
   return <SearchForm key={open} open={open} sort={sort} />;
