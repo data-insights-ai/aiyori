@@ -30,6 +30,21 @@ func (s *Store) InsertVersion(context.Context, documents.Version, documents.Stat
 	return errNoTx
 }
 
+// Causes implements documents.Store.
+func (s *Store) Causes(ctx context.Context, id uuid.UUID, after, upTo int) ([]documents.Cause, error) {
+	return locked(ctx, s, func(t tx) ([]documents.Cause, error) { return t.Causes(ctx, id, after, upTo) })
+}
+
+func (t tx) Causes(_ context.Context, id uuid.UUID, after, upTo int) ([]documents.Cause, error) {
+	out := []documents.Cause{}
+	for _, c := range t.s.docs[id].commits {
+		if c.Version > after && c.Version <= upTo && !slices.Contains(out, c.Cause) {
+			out = append(out, c.Cause)
+		}
+	}
+	return out, nil
+}
+
 // Versions implements documents.Store.
 func (s *Store) Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]documents.Version, error) {
 	return locked(ctx, s, func(t tx) ([]documents.Version, error) { return t.Versions(ctx, id, before, limit) })

@@ -61,7 +61,7 @@ deleted.
 | `member` | **When someone joins** | once for each person who joins the **Channel** |
 | `command` | **When started with a command** | when a person types its **Command** in this channel or starts it (below) |
 | `webhook` | **When an outside system posts to it** | when an outside system posts a JSON object to the workflow's webhook URL (below) |
-| `recordChanged` | **When the record changes** | when an entry of the **Channel**'s record (a decision, an open question, an action item) is **Written** (proposed or written in effect), **Changed** (its text, owner or due date, or reopened), **Confirmed** by a person, or **Done or answered**; or, with **Overdue**, when a question or action item that names a person is still open **Overdue after … minutes** past its due date or after the question took effect. **Kind of entry** limits it to one kind |
+| `recordChanged` | **When the record or a document changes** | when, for an entry of the **Channel**'s record (a decision, an open question, an action item), **An entry is written** (proposed or in effect), **changed** (its text, owner or due date, or reopened), **confirmed** by a person, or **done or answered**; or, with **An entry is overdue**, when a question or action item that names a person is still open **Overdue after … minutes** past its due date or after the question took effect. **Kind of entry** limits it to one kind. **A document is updated** is about the channel's [documents](documents.md) instead |
 
 A schedule fires at most as often as the channel's shortest interval
 allows. After downtime it fires its missed times once, not once per
@@ -83,8 +83,18 @@ agent** step gets the entry's id, not its text, and reads the channel's
 record itself. An entry a workflow wrote, or an assistant answering for
 one, starts the next workflow one level deeper, and past the policy's
 depth nothing starts. To remind people of overdue action items, as an
-event rule of kind `actionItem` did, use **Overdue** with a **Remind
+event rule of kind `actionItem` did, use **An entry is overdue** with a **Remind
 someone** step for `{{trigger.owner}}` with the text `{{trigger.text}}`.
+
+**A document is updated** starts one run per version of the document: once
+nobody wrote in it for two minutes, and after 200 changes while people go
+on writing. A version that reads as the one before starts nothing.
+`{{trigger.document}}` is the document's id, `{{trigger.message}}` its
+message and `{{trigger.text}}` its title when the step acts; an **Ask an
+agent** step gets the ids and that message. The values of an entry, such as
+`{{trigger.owner}}`, stay empty. A version workflows wrote in starts the
+next workflow one level deeper, as an entry does, and never the workflow
+that alone changed it.
 :::
 
 ## Steps

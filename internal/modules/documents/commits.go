@@ -142,7 +142,7 @@ func (s *Service) apply(
 	if err != nil {
 		return Commit{}, State{}, fmt.Errorf("documents: write the document: %w", err)
 	}
-	c := Commit{DocumentID: d.ID, Version: d.Version + 1, Ref: in.Ref, Steps: steps, By: by, At: s.now()}
+	c := Commit{DocumentID: d.ID, Version: d.Version + 1, Ref: in.Ref, Steps: steps, By: by, At: s.now(), Cause: in.Cause}
 	return c, State{Schema: SchemaVersion, Tree: raw}, nil
 }
 

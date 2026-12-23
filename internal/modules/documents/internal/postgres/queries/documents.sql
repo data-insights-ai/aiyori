@@ -47,8 +47,9 @@ WHERE id = sqlc.arg(id) AND version = sqlc.arg(version)::integer - 1
     AND NOT EXISTS (SELECT FROM documents.commits c WHERE c.document_id = sqlc.arg(id) AND c.ref = sqlc.arg(ref));
 
 -- name: InsertCommit :exec
-INSERT INTO documents.commits (document_id, version, ref, steps, sent_by, sent_at)
-VALUES (sqlc.arg(document_id), sqlc.arg(version), sqlc.arg(ref), sqlc.arg(steps), sqlc.arg(sent_by), sqlc.arg(sent_at));
+INSERT INTO documents.commits (document_id, version, ref, steps, sent_by, sent_at, workflow_id, run_depth)
+VALUES (sqlc.arg(document_id), sqlc.arg(version), sqlc.arg(ref), sqlc.arg(steps), sqlc.arg(sent_by), sqlc.arg(sent_at),
+    sqlc.arg(workflow_id), sqlc.arg(run_depth));
 
 -- name: CommitByRef :one
 SELECT * FROM documents.commits WHERE document_id = sqlc.arg(document_id) AND ref = sqlc.arg(ref);
@@ -125,6 +126,10 @@ WHERE id = sqlc.arg(id) AND saved_version < sqlc.arg(version);
 SELECT DISTINCT sent_by::uuid AS author FROM documents.commits
 WHERE document_id = sqlc.arg(document_id) AND version > sqlc.arg(after) AND version <= sqlc.arg(up_to) AND sent_by IS NOT NULL
 ORDER BY author;
+
+-- name: CausesBetween :many
+SELECT DISTINCT workflow_id, run_depth FROM documents.commits
+WHERE document_id = sqlc.arg(document_id) AND version > sqlc.arg(after) AND version <= sqlc.arg(up_to);
 
 -- name: InsertVersion :exec
 INSERT INTO documents.versions (document_id, version, tree_schema, tree, authors, saved_at)

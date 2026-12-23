@@ -27,7 +27,7 @@ var moduleEdges = map[string][]string{
 	"scheduledmessages": {"drafts", "reminders"},
 	"scim":              {"groups"},
 	"templates":         {"assistant", "workflows"},
-	"workflows":         {"integrations", "memory", "reminders"},
+	"workflows":         {"documents", "integrations", "memory", "reminders"},
 }
 
 // genericModules serve every provider through a port and never know one;

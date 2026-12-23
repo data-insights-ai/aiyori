@@ -90,7 +90,7 @@ func (s *Service) save(ctx context.Context, id uuid.UUID) (bool, error) {
 		if err := s.mention(ctx, tx, d, state, after, before); err != nil {
 			return err
 		}
-		return tx.Emit(ctx, d.event(Saved))
+		return tellSaved(ctx, tx, d, after)
 	})
 	return kept && err == nil, err
 }
