@@ -146,6 +146,9 @@ test('the composer completes :short codes, shows emoticons, formats a selection 
   const picker = await openPicker(page);
   await picker.getByRole('searchbox', { name: 'Search emoji' }).fill('rocket');
   await picker.getByRole('searchbox', { name: 'Search emoji' }).press('Enter');
-  await page.keyboard.press('Enter');
   await expect(composer).toHaveText('🚀');
+  await send(page, composer);
+  await page.keyboard.press('Enter');
+  await expect(composer).toHaveText('');
+  await expect(last).toContainText('🚀');
 });
