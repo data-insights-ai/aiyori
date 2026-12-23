@@ -5,7 +5,8 @@ package engine
 import (
 	"bufio"
 	"bytes"
-	"encoding/json"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"os"
@@ -13,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	prosemirror "github.com/zweiundeins/prosemirror-go"
 )
 
 var roomy = Limits{Bytes: 2 << 20, Blocks: 2000, Time: time.Minute}
@@ -38,10 +41,10 @@ type history struct {
 	Seed    int
 	Commits []struct {
 		Version int
-		Steps   json.RawMessage
+		Steps   jsontext.Value
 		Kept    int
 	}
-	Doc json.RawMessage
+	Doc jsontext.Value
 }
 
 func histories(t testing.TB) []history {
@@ -55,7 +58,7 @@ func histories(t testing.TB) []history {
 	sc.Buffer(nil, 1<<24)
 	for sc.Scan() {
 		var h history
-		if err := json.Unmarshal(sc.Bytes(), &h); err != nil {
+		if err := json.Unmarshal(sc.Bytes(), &h, json.MatchCaseInsensitiveNames(true)); err != nil {
 			t.Fatal(err)
 		}
 		out = append(out, h)
@@ -71,13 +74,13 @@ func histories(t testing.TB) []history {
 func TestCommitMovesStepsAsTheBrowserDoes(t *testing.T) {
 	for _, h := range histories(t) {
 		doc := Empty()
-		var log []json.RawMessage
+		var log []jsontext.Value
 		for i, c := range h.Commits {
 			next, applied, err := doc.Commit(t.Context(), log[c.Version:], anyMention(c.Steps), roomy)
 			if err != nil {
 				t.Fatalf("seed %d, commit %d: %v", h.Seed, i, err)
 			}
-			var kept []json.RawMessage
+			var kept []jsontext.Value
 			if err := json.Unmarshal(applied, &kept); err != nil || len(kept) != c.Kept {
 				t.Fatalf("seed %d, commit %d: kept %d steps (%v), the browser %d", h.Seed, i, len(kept), err, c.Kept)
 			}
@@ -94,7 +97,7 @@ func TestCommitMovesStepsAsTheBrowserDoes(t *testing.T) {
 }
 
 // anyMention gives the histories' short mention ids the form of real ones.
-func anyMention(raw json.RawMessage) json.RawMessage {
+func anyMention(raw jsontext.Value) jsontext.Value {
 	for i := range 5 {
 		raw = bytes.ReplaceAll(raw, fmt.Appendf(nil, `"id":"u%d"`, i), fmt.Appendf(nil, `"id":"00000000-0000-7000-8000-00000000000%d"`, i))
 	}
@@ -132,10 +135,12 @@ func TestCommitRefusesWhatBreaksARule(t *testing.T) {
 		"huge cell":            insert(0, `{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableCell","attrs":{"colspan":1e9},"content":[`+para("x")+`]}]}]}`),
 		"too deep":             insert(0, deep),
 		"past any stack":       insert(0, strings.Repeat(`{"type":"blockquote","content":[`, 100000)),
+		"too large":            insert(1, `{"type":"text","text":"`+strings.Repeat("x", DefaultCommitBytes)+`"}`),
+		"too many names":       `{"stepType":"addMark",` + strings.Repeat(`"a":1,`, maxKeys) + `"from":1,"to":3}`,
 		"too many steps":       strings.TrimSuffix(strings.Repeat(insert(1, `{"type":"text","text":"x"}`)+",", MaxSteps+1), ","),
 	} {
 		t.Run(name, func(t *testing.T) {
-			_, _, err := doc.Commit(t.Context(), nil, json.RawMessage(`[`+steps+`]`), roomy)
+			_, _, err := doc.Commit(t.Context(), nil, jsontext.Value(`[`+steps+`]`), roomy)
 			if !errors.Is(err, ErrRefused) {
 				t.Fatalf("got %v, want refused", err)
 			}
@@ -145,7 +150,7 @@ func TestCommitRefusesWhatBreaksARule(t *testing.T) {
 
 func TestCommitKeepsADocumentInItsLimits(t *testing.T) {
 	doc := read(t, `{"type":"doc","content":[`+para("one")+`,`+para("two")+`]}`)
-	add := json.RawMessage(`[` + insert(0, para("three")) + `]`)
+	add := jsontext.Value(`[` + insert(0, para("three")) + `]`)
 	if _, _, err := doc.Commit(t.Context(), nil, add, Limits{Bytes: 1 << 20, Blocks: 2}); !errors.Is(err, ErrRefused) {
 		t.Errorf("a third block of two: %v", err)
 	}
@@ -153,7 +158,7 @@ func TestCommitKeepsADocumentInItsLimits(t *testing.T) {
 		t.Errorf("past its size: %v", err)
 	}
 	// An admin lowered the limit: people can still shorten it.
-	shorter, _, err := doc.Commit(t.Context(), nil, json.RawMessage(`[{"stepType":"replace","from":0,"to":5}]`), Limits{Bytes: 50, Blocks: 1})
+	shorter, _, err := doc.Commit(t.Context(), nil, jsontext.Value(`[{"stepType":"replace","from":0,"to":5}]`), Limits{Bytes: 50, Blocks: 1})
 	if err != nil || shorter.Markdown() != "two" {
 		t.Errorf("shortening: %q, %v", shorter.Markdown(), err)
 	}
@@ -165,9 +170,47 @@ func TestCommitStopsAHostileOne(t *testing.T) {
 	doc := read(t, `{"type":"doc","content":[`+strings.TrimSuffix(strings.Repeat(para("Zeile")+",", 2000), ",")+`]}`)
 	whole := fmt.Sprintf(`"from":0,"to":%d,"mark":{"type":"bold"}}`, doc.node.Content().Size())
 	pair := `{"stepType":"addMark",` + whole + `,{"stepType":"removeMark",` + whole
-	steps := json.RawMessage(`[` + strings.TrimSuffix(strings.Repeat(pair+",", MaxSteps/2), ",") + `]`)
+	steps := jsontext.Value(`[` + strings.TrimSuffix(strings.Repeat(pair+",", MaxSteps/2), ",") + `]`)
 	if _, _, err := doc.Commit(t.Context(), nil, steps, Limits{Bytes: 2 << 20, Blocks: 4000, Time: time.Nanosecond}); !errors.Is(err, ErrRefused) {
 		t.Fatalf("got %v, want refused by the clock", err)
+	}
+}
+
+// One step that holds many, and one made on an older version.
+func TestCommitHoldsEveryStepToTheClock(t *testing.T) {
+	doc := read(t, `{"type":"doc","content":[`+para("Hallo")+`]}`)
+	bold := `{"stepType":"addMark","from":1,"to":3,"mark":{"type":"bold"}}`
+	gone := `{"stepType":"addMark","from":1,"to":3,"mark":{"type":"italic"}}`
+	set := jsontext.Value(`[{"stepType":"markSet","steps":[` + bold + `,` + gone + `]}]`)
+	next, applied, err := doc.Commit(t.Context(), nil, set, roomy)
+	if err != nil || next.Markdown() != "***Ha***llo" || !same(t, applied, set) {
+		t.Fatalf("a set of marks: %q, %s, %v", next.Markdown(), applied, err)
+	}
+	tight := Limits{Bytes: 2 << 20, Blocks: 2000, Time: time.Nanosecond}
+	if _, _, err := doc.Commit(t.Context(), nil, set, tight); !errors.Is(err, ErrRefused) {
+		t.Errorf("a slow set on the newest version: %v, want refused", err)
+	}
+	if _, _, err := doc.Commit(t.Context(), []jsontext.Value{jsontext.Value(`[]`)}, set, tight); !errors.Is(err, ErrBehind) {
+		t.Errorf("a slow set on an older version: %v, want behind", err)
+	}
+	c := clock{ctx: t.Context(), deadline: time.Now().Add(-time.Second), late: ErrBehind}
+	steps, err := schema.ParseSteps(set)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := moveStep(c, doc.node, steps[0], prosemirror.NewMapping(nil)); !errors.Is(err, ErrBehind) {
+		t.Errorf("within a set: %v", err)
+	}
+}
+
+func TestMarkdownKeepsTextInItsBlock(t *testing.T) {
+	for name, c := range map[string]struct{ doc, want string }{
+		"code with an empty line": {`{"type":"paragraph","content":[{"type":"text","marks":[{"type":"code"}],"text":"a\n\n# b"}]}`, "`a  # b`"},
+		"code in a quote":         {`{"type":"callout","attrs":{"kind":"info"},"content":[{"type":"codeBlock","content":[{"type":"text","text":"a\r# b"}]}]}`, "> [!INFO]\n> ```\n> a # b\n> ```"},
+	} {
+		if got := read(t, `{"type":"doc","content":[`+c.doc+`]}`).Markdown(); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
 	}
 }
 

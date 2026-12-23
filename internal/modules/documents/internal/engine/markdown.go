@@ -16,8 +16,12 @@ type (
 )
 
 // Markdown is the document for the API, search, exports and agents. A
-// mention stays the token a message has.
-func (d Doc) Markdown() string { return strings.TrimRight(markdown.Render(d.node, struct{}{}), "\n") }
+// mention stays the token a message has. A carriage return would end a line
+// for whoever reads it and leave the block's quote or list with it.
+func (d Doc) Markdown() string {
+	out := markdown.Render(d.node, struct{}{})
+	return strings.TrimRight(strings.ReplaceAll(out, "\r", " "), "\n")
+}
 
 // lineStart is text at the start of a line that Markdown would read as
 // another block; what may stand anywhere the package escapes.
@@ -68,11 +72,14 @@ var markdown = &prosemirror.Markdown[struct{}]{
 		"italic": func(_ *writer, _ *prosemirror.Mark, _ *node, s string) string { return "*" + s + "*" },
 		"strike": func(_ *writer, _ *prosemirror.Mark, _ *node, s string) string { return "~~" + s + "~~" },
 		"code": func(_ *writer, _ *prosemirror.Mark, n *node, _ string) string {
-			ticks := fence(n.Text(), 1)
+			// An empty line would end the paragraph, and with it the code,
+			// whose text is not escaped.
+			text := oneLine(n.Text())
+			ticks := fence(text, 1)
 			if len(ticks) > 1 {
-				return ticks + " " + n.Text() + " " + ticks
+				return ticks + " " + text + " " + ticks
 			}
-			return ticks + n.Text() + ticks
+			return ticks + text + ticks
 		},
 		"link": func(_ *writer, m *prosemirror.Mark, _ *node, s string) string {
 			href, _ := m.Attr("href").(string)
