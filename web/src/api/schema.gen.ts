@@ -4512,13 +4512,13 @@ export interface paths {
         };
         /**
          * List the commits of a document after a version, in order.
-         * @description What a client that holds the document at version `after` applies to reach the newest. 409 of type document-behind when the server no longer keeps the commit after it: the client then gets the document anew.
+         * @description What a client that holds the document at version `after` applies to reach the newest. A page ends early once its steps reach 2 MiB: others follow while nextCursor is there, however few came. 409 of type document-behind when the server no longer keeps the commit after it: the client then gets the document anew.
          */
         get: operations["listDocumentCommits"];
         put?: never;
         /**
          * Change a document's text by the editor's steps.
-         * @description The steps are ProseMirror's, made on the document at `version`. The server moves them over the commits since, applies what still fits and answers the commit as it is stored, which every other client gets too. The same `ref` sent again answers the commit stored first. 409 of type document-behind: too many commits came since, or moving over them takes too long; the client fetches them, moves its steps itself and sends again. 409 of type document-outdated: the client's schema is older than the server's; document-newer: it is later. 422 for steps the editor does not make or a document past its limits, which leaves the document as it is. 429 past 600 commits a minute; one that took long to apply counts as several.
+         * @description The steps are ProseMirror's, made on the document at `version`. The server moves them over the commits since, applies what still fits and answers the commit as it is stored, which every other client gets too. The same `ref` sent again answers the commit stored first. 409 of type document-behind: more than 1,000 commits or 2 MiB of steps came since, or moving over them takes too long; the client fetches them, moves its steps itself and sends again. 409 of type document-outdated: the client's schema is older than the server's; document-newer: it is later. 422 for steps the editor does not make or a document past its limits, which leaves the document as it is. 429 past 600 commits a minute; one counts as another for every 16 KiB of steps and every 50 ms it took to apply, as 21 at most.
          */
         post: operations["sendDocumentCommit"];
         delete?: never;

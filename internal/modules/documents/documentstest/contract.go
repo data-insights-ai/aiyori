@@ -220,17 +220,21 @@ func holdsPersonal(t *testing.T, s documents.Store) {
 		appended(ctx, t, s, d.ID, ada, 1)
 		appended(ctx, t, s, d.ID, ben, 2)
 	}
+	appended(ctx, t, s, theirs.ID, ada, 3)
 	created, err := s.CreatedBy(ctx, ada)
 	if err != nil || !slices.Equal(ids(created), []uuid.UUID{mine.ID}) {
 		t.Errorf("created: %v %v", ids(created), err)
 	}
 	sent, err := s.CommitsBy(ctx, ada, documents.Commit{}, 5)
-	if err != nil || len(sent) != 2 || sent[0].By != ada || sent[1].By != ada {
+	if err != nil || len(sent) != 3 || sent[0].By != ada || sent[1].By != ada {
 		t.Errorf("sent: %+v %v", sent, err)
 	}
-	next, err := s.CommitsBy(ctx, ada, sent[0], 1)
-	if err != nil || len(next) != 1 || next[0].DocumentID != sent[1].DocumentID {
-		t.Errorf("sent, the second page: %+v %v", next, err)
+	// The next page starts in the next document, or later in the same one.
+	for i, after := range sent[:2] {
+		next, err := s.CommitsBy(ctx, ada, after, 1)
+		if err != nil || len(next) != 1 || next[0].Ref != sent[i+1].Ref {
+			t.Errorf("sent, page %d: %+v %v", i+2, next, err)
+		}
 	}
 	if err := s.ErasePerson(ctx, ada); err != nil {
 		t.Fatal(err)

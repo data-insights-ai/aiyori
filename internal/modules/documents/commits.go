@@ -118,8 +118,7 @@ func (s *Service) apply(
 ) (Commit, State, error) {
 	next, steps, err := tree.Commit(ctx, since, in.Steps, engine.Limits{Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes})
 	// The next commit is the one refused: this one is worked out already.
-	cost := int(time.Since(start)/commitCost) + len(in.Steps)/commitWeight
-	if limited := s.count(ctx, by, min(maxCost, cost)); limited != nil && !errors.Is(limited, ErrTooMany) {
+	if limited := s.count(ctx, by, costOf(time.Since(start), len(in.Steps))); limited != nil && !errors.Is(limited, ErrTooMany) {
 		return Commit{}, State{}, limited
 	}
 	switch {
@@ -136,6 +135,12 @@ func (s *Service) apply(
 	}
 	c := Commit{DocumentID: d.ID, Version: d.Version + 1, Ref: in.Ref, Steps: steps, By: by, At: s.now()}
 	return c, State{Schema: SchemaVersion, Tree: raw}, nil
+}
+
+// costOf is how many commits more one counts as that took this long and
+// has this many bytes of steps.
+func costOf(took time.Duration, size int) int {
+	return min(maxCost, int(took/commitCost)+size/commitWeight)
 }
 
 // since are the steps of every commit after version up to d's; ErrBehind

@@ -105,8 +105,9 @@ again and decide whether the change still applies.
 
 ### document-behind
 
-409. A commit was made too many versions back, or the commits after the
-version asked for are no longer kept. Fetch the commits since with
+409. A commit was made too far back (more than 1,000 commits or 2 MiB of
+steps came since, or moving over them takes too long), or the commits
+after the version asked for are no longer kept. Fetch the commits since with
 listDocumentCommits, move your own steps over them and send again; where
 that answers the same, read the document anew with getDocument.
 

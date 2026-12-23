@@ -278,15 +278,15 @@ Aiyori always has.
   reviewed diff, and Aiyori can keep it alone.
 - **Applying is bounded** ("Limits"). A commit is limited in bytes, steps
   and depth before it is applied, a document in size and blocks after it,
-  and the time limit is checked between two steps. A commit that took
-  long counts as several against its sender's rate. A commit that fails
+  and the time limit is checked between two steps. A commit that is
+  large or took long counts as several against its sender's rate. A commit that fails
   is refused as a whole and the stored document untouched; the browser
   then stops sending, says why, keeps the text and offers it as a new
   document. Running out of time while moving an older commit is no such
   failure: it is answered as one too far behind (next point). Restoring a version or replacing the text is one step,
   whatever its size.
 - **The one behind catches up.** A commit may be made at most 1,000
-  versions back. A device further behind, or whose commit takes too long
+  versions and 2 MiB of steps back. A device further behind, or whose commit takes too long
   to move (409 `behind`), fetches the commits, moves its own steps over them itself, as it does for every
   commit it receives, and sends again.
 - **How long a device may be away**: as long as the server keeps commits,
@@ -730,9 +730,9 @@ with `setDocumentPolicy`.
 | documents per conversation | 200 | `DOCUMENTS_MAX_PER_CONVERSATION` |
 | blocks per document, size of a document's state | 2,000, 2 MiB | `DOCUMENTS_MAX_BLOCKS`, `DOCUMENTS_MAX_STATE_BYTES` |
 | steps of one commit, depth of blocks in each other | 200, 32 | fixed |
-| time to apply one commit, versions it may be behind | 1 s, 1,000 | fixed |
+| time to apply one commit, versions and steps it may be behind | 1 s, 1,000, 2 MiB | fixed |
 | size of one commit | 256 KiB | `DOCUMENTS_MAX_COMMIT_BYTES` |
-| commits per person and minute | 600 | fixed |
+| commits per person and minute | 600, one more for every 16 KiB and 50 ms of one | fixed |
 
 `setDocumentPolicy` also narrows who creates documents (default:
 whoever may post). Who creates polls (the same default) and the
