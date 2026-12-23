@@ -278,6 +278,26 @@
      "tag": "span[data-mention]"
     }
    ]
+  },
+  {
+   "name": "liveBlock",
+   "group": "block",
+   "atom": true,
+   "attrs": {
+    "kind": {
+     "default": "",
+     "validate": "string"
+    },
+    "params": {
+     "default": {},
+     "validate": "object"
+    }
+   },
+   "parseDOM": [
+    {
+     "tag": "div[data-live-block]"
+    }
+   ]
   }
  ],
  "marks": [

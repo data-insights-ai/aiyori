@@ -25,6 +25,7 @@ type Service struct {
 	accounts Accounts
 	commits  Limiter
 	audit    Audit
+	live     *LiveBlocks
 	ceilings Limits
 	now      func() time.Time
 }
@@ -41,10 +42,14 @@ func WithCeilings(l Limits) Option { return func(s *Service) { s.ceilings = l } 
 // WithLimiter bounds each person's commits; without it nothing does.
 func WithLimiter(l Limiter) Option { return func(s *Service) { s.commits = l } }
 
+// WithLiveBlocks sets the kinds of live block documents hold; without it
+// they hold none.
+func WithLiveBlocks(b *LiveBlocks) Option { return func(s *Service) { s.live = b } }
+
 // NewService builds the service on its store, chat, the accounts and the
 // audit log.
 func NewService(store Store, chats Chat, accounts Accounts, log Audit, opts ...Option) *Service {
-	s := &Service{store: store, chat: chats, accounts: accounts, audit: log, ceilings: DefaultCeilings, now: time.Now}
+	s := &Service{store: store, chat: chats, accounts: accounts, audit: log, ceilings: DefaultCeilings, live: NewLiveBlocks(nil), now: time.Now}
 	for _, opt := range opts {
 		opt(s)
 	}

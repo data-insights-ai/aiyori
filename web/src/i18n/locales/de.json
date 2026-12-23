@@ -5789,6 +5789,14 @@
       "text": "Text vom {{date}}",
       "restore": "Diese Version wiederherstellen",
       "restoreHint": "Der jetzige Text bleibt als Version erhalten."
+    },
+    "live": {
+      "insert": "Live-Daten einfügen",
+      "change": "{{name}} ändern",
+      "remove": "{{name}} entfernen",
+      "off": "Dieser Teil von Aiyori ist abgeschaltet. Die Daten erscheinen wieder, sobald ihn die Administration einschaltet.",
+      "unknown": "Live-Daten",
+      "unknownBody": "Diese Version von Aiyori kann diesen Block nicht anzeigen. Laden Sie die Seite neu, um die aktuelle Version zu erhalten."
     }
   }
 }

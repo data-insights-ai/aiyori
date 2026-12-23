@@ -4642,6 +4642,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/live-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the kinds of live block a document may hold.
+         * @description A live block shows data of Aiyori in a document and holds none of it: it is a node `liveBlock` with the attributes `kind` and `params`, and each reader gets the data by calling `operation` with their own rights. In Markdown it is a link named after that operation, `aiyori:live/<kind>?<params>`. A commit that adds one of another kind, or with parameters its schema does not take, is 422.
+         */
+        get: operations["listLiveBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/document-policy": {
         parameters: {
             query?: never;
@@ -12394,6 +12414,25 @@ export interface components {
         Transcription: {
             /** @description What the service heard, trimmed; empty when it heard nothing. */
             text: string;
+        };
+        LiveBlock: {
+            /** @description Its name in a document. */
+            kind: string;
+            /** @description The operationId that answers its data. */
+            operation: string;
+            /** @description What it shows, in English. */
+            description: string;
+            /** @description The JSON Schema of its parameters. */
+            params: {
+                [key: string]: unknown;
+            };
+            /** @description Whether its module is switched on; the operation of one that is off answers 503. */
+            on: boolean;
+        };
+        LiveBlockList: {
+            items: components["schemas"]["LiveBlock"][];
+            /** @description Not set while all kinds fit one page, as they do now. */
+            nextCursor?: string;
         };
         /** @description A part of the document by the editor's positions. */
         DocumentRange: {
@@ -23682,6 +23721,28 @@ export interface operations {
             };
             409: components["responses"]["IdempotencyKeyInFlight"];
             422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listLiveBlocks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All of them, also those whose module is switched off. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LiveBlockList"];
+                };
+            };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };

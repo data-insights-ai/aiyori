@@ -77,8 +77,8 @@ func TestAVersionIsRestored(t *testing.T) {
 		t.Fatalf("restored: %+v %v", now, err)
 	}
 	text, err := f.Service.Get(f.ada, d.ID)
-	if err != nil || text.Tree.Markdown() != "first" {
-		t.Errorf("reads %q, %v", text.Tree.Markdown(), err)
+	if err != nil || text.Tree.Markdown(nil) != "first" {
+		t.Errorf("reads %q, %v", text.Tree.Markdown(nil), err)
 	}
 	if again, err := f.Service.Restore(f.ada, d.ID, 1); err != nil || again.Version != 3 {
 		t.Errorf("restored again: %+v %v", again, err)
@@ -93,8 +93,8 @@ func TestAVersionIsRestored(t *testing.T) {
 		t.Errorf("versions %v", kept)
 	}
 	before, err := f.Service.VersionOf(f.ada, d.ID, 2)
-	if err != nil || before.Tree.Markdown() != "not first" {
-		t.Errorf("version 2 reads %q, %v", before.Tree.Markdown(), err)
+	if err != nil || before.Tree.Markdown(nil) != "not first" {
+		t.Errorf("version 2 reads %q, %v", before.Tree.Markdown(nil), err)
 	}
 }
 
@@ -111,8 +111,8 @@ func TestAVersionIsRestoredBesideSomeoneWriting(t *testing.T) {
 		t.Fatal(err)
 	}
 	text, err := f.Service.Get(f.ada, d.ID)
-	if err != nil || text.Tree.Markdown() != "first" {
-		t.Errorf("reads %q, %v", text.Tree.Markdown(), err)
+	if err != nil || text.Tree.Markdown(nil) != "first" {
+		t.Errorf("reads %q, %v", text.Tree.Markdown(nil), err)
 	}
 }
 

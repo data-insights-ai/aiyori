@@ -8,6 +8,7 @@ import { mayPost } from '../../chat/mocks/channelSettings';
 import { addMessage, me, reads, state as chat } from '../../chat/mocks/chatState';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { emitMessage, emitPosted } from '../../chat/mocks/fromBob';
+import { schemaNumber } from '../schemaNumber';
 import { type KeptComment, type KeptVersion, moveComments } from './kept';
 
 type Document = components['schemas']['Document'];
@@ -17,7 +18,7 @@ type Policy = components['schemas']['DocumentPolicy'];
 type Tree = Record<string, unknown>;
 
 /** The schema the mock's server reads and writes. */
-export const schema = 1;
+export const schema = schemaNumber;
 const empty = (): Tree => ({ type: 'doc', content: [{ type: 'paragraph' }] });
 const ceilings = {
   perConversation: 1000,
@@ -275,6 +276,10 @@ export function mockTextOf(documentId: string): string | undefined {
   const k = state.documents.find((d) => d.document.id === documentId);
   return k && words(k.content);
 }
+
+/** The stored tree of a document. */
+export const mockContentOf = (documentId: string): Tree | undefined =>
+  state.documents.find((d) => d.document.id === documentId)?.content;
 
 export const mockPolicy = () => state.policy;
 

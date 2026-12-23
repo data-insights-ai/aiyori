@@ -137,6 +137,7 @@ function Tools({
     <>
       <DocumentToolbar
         editor={editor}
+        channelId={document.channelId}
         onLink={link.ask}
         onComment={() => {
           ask(true);

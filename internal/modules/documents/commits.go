@@ -125,7 +125,7 @@ func (s *Service) try(ctx context.Context, by, id uuid.UUID, in NewCommit, l Lim
 func (s *Service) apply(
 	ctx context.Context, start time.Time, by uuid.UUID, d Document, tree engine.Doc, since []jsontext.Value, in NewCommit, l Limits,
 ) (Commit, State, error) {
-	next, steps, err := tree.Commit(ctx, since, in.Steps, engine.Limits{Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes})
+	next, steps, err := tree.Commit(ctx, since, in.Steps, engine.Limits{Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes, LiveBlock: s.live.check})
 	// The next commit is the one refused: this one is worked out already.
 	if limited := s.count(ctx, by, costOf(time.Since(start), len(in.Steps))); limited != nil && !errors.Is(limited, ErrTooMany) {
 		return Commit{}, State{}, limited

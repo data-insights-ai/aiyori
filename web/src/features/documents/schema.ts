@@ -39,6 +39,37 @@ export const DocumentMention = Node.create({
   ],
 });
 
+/** A block that shows a module's data (LiveBlockPart): its kind and
+ * parameters, never the data. */
+export const LiveBlock = Node.create({
+  name: 'liveBlock',
+  group: 'block',
+  atom: true,
+  addAttributes: () => ({
+    kind: { default: '', validate: 'string', rendered: false },
+    params: { default: {}, validate: 'object', rendered: false },
+  }),
+  parseHTML: () => [{ tag: 'div[data-live-block]', getAttrs: writtenLive }],
+  renderHTML: ({ node }) => [
+    'div',
+    {
+      'data-live-block': String(node.attrs.kind),
+      'data-params': JSON.stringify(node.attrs.params),
+    },
+  ],
+});
+
+/** A live block as copied; nothing for parameters that are no JSON object. */
+function writtenLive(el: HTMLElement) {
+  try {
+    const params: unknown = JSON.parse(el.dataset.params ?? '');
+    if (params === null || typeof params !== 'object' || Array.isArray(params)) return false;
+    return { kind: el.dataset.liveBlock, params };
+  } catch {
+    return false;
+  }
+}
+
 /** A numbered list as typed: only from a number the server takes. */
 const NumberedList = OrderedList.extend({
   addInputRules() {
@@ -73,6 +104,7 @@ export const documentNodes: Extensions = [
   TableKit,
   Callout,
   DocumentMention,
+  LiveBlock,
 ];
 
 export const documentSchema = getSchema(documentNodes);
