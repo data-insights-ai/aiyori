@@ -6,6 +6,7 @@ import { problem, versionStale } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
 import { mayPost } from '../../chat/mocks/channelSettings';
 import { addMessage, me, reads, state as chat } from '../../chat/mocks/chatState';
+import { mockAccounts } from '../../identity/mocks/identity';
 import { emitMessage, emitPosted } from '../../chat/mocks/fromBob';
 
 type Document = components['schemas']['Document'];
@@ -48,7 +49,7 @@ const documentOf = (id: string) =>
   state.documents.find((d) => d.document.id === id && channelOf(d.document.channelId));
 const mayWrite = (k: Kept) => {
   const c = channelOf(k.document.channelId);
-  return c !== undefined && mayPost(c);
+  return c !== undefined && mayPost(c) && !c.archived;
 };
 
 function changed(d: Document, change: 'created' | 'renamed' | 'text' | 'deleted') {
@@ -88,14 +89,18 @@ export function mockDocument(channelId: string, title: string, by = me(), conten
   return kept.document;
 }
 
-/** Stores a commit by the server's rule: moved over the commits since, a
+/** Stores a commit by the server's rule, one sent twice once: moved over the commits since, a
  * step that no longer fits dropped. Undefined when it does not apply. */
 async function stored(k: Kept, body: NewCommit, by: string): Promise<Commit | undefined> {
   // The editor's code, which only an open document needs.
-  const [{ documentSchema }, { moveOver, readCommit }] = await Promise.all([
+  const [{ documentSchema }, { takes }, { moveOver, readCommit }] = await Promise.all([
     import('../schema'),
+    import('../accepted'),
     import('../steps'),
   ]);
+  // Looked for only now: from here to its storing nothing else runs.
+  const known = k.commits.find((c) => c.ref === body.ref);
+  if (known) return known;
   try {
     const own = readCommit(documentSchema, body).steps;
     const others = k.commits
@@ -103,6 +108,7 @@ async function stored(k: Kept, body: NewCommit, by: string): Promise<Commit | un
       .flatMap((c) => readCommit(documentSchema, c).steps);
     const { doc, kept } = moveOver(documentSchema.nodeFromJSON(k.content), own, others);
     doc.check();
+    if (!takes(doc)) return undefined;
     const createdAt = new Date().toISOString();
     const version = k.document.version + 1;
     const commit: Commit = {
@@ -214,8 +220,6 @@ export const documentHandlers = [
       return response('default').json(conflict('document-outdated', 'Document schema outdated'), {
         status: 409,
       });
-    const known = k.commits.find((c) => c.ref === body.ref);
-    if (known) return response(200).json(known);
     const commit = await stored(k, body, me());
     if (!commit) return response('default').json(problem(422), { status: 422 });
     return response(200).json(commit);
@@ -254,3 +258,40 @@ export const documentHandlers = [
     return response(200).json(state.policy);
   }),
 ];
+
+/** The stored text of a document; undefined once it is deleted. */
+export function mockTextOf(documentId: string): string | undefined {
+  const words = (n: Tree): string =>
+    typeof n.text === 'string' ? n.text : ((n.content ?? []) as Tree[]).map(words).join('');
+  const k = state.documents.find((d) => d.document.id === documentId);
+  return k && words(k.content);
+}
+
+export const mockPolicy = () => state.policy;
+
+/** Bob writes in the open document while the caller does: at its start,
+ * with his caret behind his words. For the browser tests
+ * (window.mockBobWrites). */
+export async function mockBobWrites(title: string, text: string) {
+  const k = state.documents.find((d) => d.document.title === title);
+  const bob = mockAccounts()[1]?.id ?? '';
+  if (!k) throw new Error(`no document ${title}`);
+  const c = await mockCommitFrom(bob, k.document.id, [
+    {
+      stepType: 'replace',
+      from: 1,
+      to: 1,
+      slice: { content: [{ type: 'text', text }] },
+    },
+  ]);
+  const at = 1 + text.length;
+  mockRealtime.emit(`channel:${k.document.channelId}`, {
+    type: 'document.caret',
+    channelId: k.document.channelId,
+    documentId: k.document.id,
+    userId: bob,
+    version: c.version,
+    anchor: at,
+    head: at,
+  });
+}

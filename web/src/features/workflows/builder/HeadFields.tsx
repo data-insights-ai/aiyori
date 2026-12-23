@@ -14,7 +14,7 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { usePhoneLayout } from '../../../ui/media';
 import { TopBar } from '../../../ui/page/TopBar';
 import { useLabels } from '../../chat/labels';
-import { SaveProblem } from '../conflict';
+import { SaveProblem } from '../../../ui/page/conflict';
 import { changesDefinition, useEditing, useStoredWorkflow } from '../editor';
 import type { Workflow } from '../queries';
 import type { Draft } from './draftState';

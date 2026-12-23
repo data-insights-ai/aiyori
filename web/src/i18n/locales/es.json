@@ -939,6 +939,7 @@
       "numbered": "Lista numerada",
       "emoji": "Insertar un emoji",
       "linkAddress": "Dirección",
+      "linkInvalid": "Escriba una dirección completa, por ejemplo https://example.org.",
       "linkSave": "Guardar enlace",
       "codeBlock": "Bloque de código"
     },
@@ -3717,6 +3718,7 @@
     "remove": "Quitar",
     "delete": "Eliminar",
     "retry": "Intentar de nuevo",
+    "reload": "Volver a cargar",
     "danger": "Zona de peligro",
     "failure": {
       "title": "Esta parte no se pudo mostrar",
@@ -4716,7 +4718,6 @@
       "retentionAbove": "Más largo que el plazo del espacio de trabajo de {{value}} días.",
       "invalid": "Un valor queda fuera de los límites del espacio de trabajo.",
       "conflict": "Alguien ha cambiado estos límites mientras tanto. Vuelva a cargarlos y haga su cambio de nuevo.",
-      "reload": "Volver a cargar",
       "dataPerRunSize": "Datos por ejecución"
     },
     "tab": "Flujos de trabajo",
@@ -5671,6 +5672,101 @@
       "failed": "No se pudo traducir el mensaje.",
       "translate": "Traducir",
       "translateThread": "Traducir el hilo"
+    }
+  },
+  "documents": {
+    "kind": "Documento",
+    "action": "Documento…",
+    "plural": "Documentos",
+    "new": "Nuevo documento",
+    "newLede": "Todas las personas que escriben en esta conversación pueden editarlo. Se publica como mensaje.",
+    "create": "Crear",
+    "title": "Título",
+    "text": "Texto de {{title}}",
+    "placeholder": "Escriba, o mencione a alguien con @",
+    "empty": "Este documento está vacío.",
+    "open": "Abrir",
+    "openNamed": "Abrir {{title}}",
+    "edited": "Editado el {{date}}",
+    "editedBy": "Editado el {{date}} por {{name}}",
+    "intro": "Lo que las personas escriben aquí en común. Cada documento pertenece a esta conversación, y quien la lee puede leerlo.",
+    "none": "Aún no hay documentos",
+    "noneBody": "Cree uno aquí o con + junto al campo de mensaje.",
+    "more": "Mostrar documentos anteriores",
+    "missing": "Documento no encontrado",
+    "missingBody": "Se eliminó, o usted no puede leer su conversación.",
+    "back": "Volver a {{name}}",
+    "menu": "Acciones del documento",
+    "rename": "Cambiar el nombre",
+    "renameSave": "Guardar",
+    "delete": "Eliminar el documento",
+    "deleteTitle": "¿Eliminar «{{title}}»?",
+    "deleteBody": "Su texto y su mensaje se eliminan para todos. No se puede deshacer.",
+    "alsoHere": "También aquí: {{names}}",
+    "standing": {
+      "saved": "Guardado",
+      "saving": "Guardando…",
+      "offline": "Aún no guardado. Sus cambios se envían en cuanto el servidor responda.",
+      "outdated": "Aiyori se actualizó. Vuelva a cargar la página para seguir escribiendo.",
+      "behind": "Sus últimos cambios ya no encajan en el documento y no están guardados.",
+      "refused": "Sus últimos cambios no se aceptaron y no están guardados.",
+      "gone": "Este documento se eliminó, o usted ya no puede leerlo.",
+      "copy": "Copiar el texto",
+      "startAgain": "Cargar el documento guardado"
+    },
+    "tools": {
+      "label": "Formato",
+      "undo": "Deshacer",
+      "redo": "Rehacer",
+      "heading1": "Título 1",
+      "heading2": "Título 2",
+      "heading3": "Título 3",
+      "bold": "Negrita",
+      "italic": "Cursiva",
+      "strike": "Tachado",
+      "code": "Código",
+      "list": "Lista con viñetas",
+      "numbered": "Lista numerada",
+      "tasks": "Lista de tareas",
+      "quote": "Cita",
+      "codeBlock": "Bloque de código",
+      "callout": "Recuadro",
+      "divider": "Separador",
+      "link": "Enlace",
+      "table": "Tabla",
+      "insertTable": "Insertar una tabla",
+      "addRow": "Añadir una fila debajo",
+      "addColumn": "Añadir una columna después",
+      "deleteRow": "Eliminar la fila",
+      "deleteColumn": "Eliminar la columna",
+      "deleteTable": "Eliminar la tabla"
+    },
+    "policy": {
+      "title": "Política de documentos",
+      "intro": "Los documentos pertenecen a una conversación, y quien escribe en ella los edita.",
+      "creators": "Quién crea documentos",
+      "creatorsMode": {
+        "members": "Todas las personas que escriben en la conversación",
+        "managers": "Propietarios del canal y administradores"
+      },
+      "creatorsHint": {
+        "members": "Los miembros añaden documentos a sus conversaciones.",
+        "managers": "Los demás siguen editando los documentos existentes."
+      },
+      "limits": {
+        "perConversation": "Documentos por conversación",
+        "blocks": "Bloques por documento",
+        "stateBytes": "Tamaño de un documento (KiB)",
+        "commitBytes": "Tamaño de un cambio, por ejemplo al pegar (KiB)"
+      },
+      "between": "De 1 a {{hi}}",
+      "conflict": "Otro administrador cambió la política mientras tanto.",
+      "invalid": "Un valor está fuera de su intervalo."
+    },
+    "leaving": {
+      "title": "¿Salir sin guardar?",
+      "body": "Sus últimos cambios no están guardados y este dispositivo no puede conservarlos. Si sale ahora, se perderán.",
+      "leave": "Salir"
     }
   }
 }

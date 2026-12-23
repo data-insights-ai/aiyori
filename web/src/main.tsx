@@ -34,6 +34,7 @@ async function start(): Promise<void> {
     // And play a server whose inbox this build cannot read. A mock page
     // runs as "dev", which no server's release forces to reload, so the
     // required update is asked for as ServerRelease would on a breaking one.
+    const { mockBobWrites } = await import('./features/documents/mocks/documents');
     const { mockUnreadableInbox } = await import('./mocks/unreadable');
     const { mockServerAway } = await import('./mocks/away');
     const { requireServerRelease } = await import('./worker/register');
@@ -41,6 +42,7 @@ async function start(): Promise<void> {
     const { clientErrors } = await import('./mocks/clientErrors');
     Object.assign(window, {
       mockMessageFromBob,
+      mockBobWrites,
       mockUnreadableInbox,
       // The realtime connection goes and comes back with the server, as
       // Centrifuge's does; the browser stays online.

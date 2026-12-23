@@ -8,7 +8,7 @@ these pages, in the version your workspace runs.
 
 For everyone who works in an Aiyori workspace:
 [get started](how-to/use/get-started.md), [write and
-organize](how-to/use/write.md), [drafts, scheduled messages and
+organize](how-to/use/write.md), [documents](how-to/use/documents.md), [drafts, scheduled messages and
 reminders](how-to/use/later.md), [search](how-to/use/search.md),
 [notifications](how-to/use/notifications.md),
 [assistants](how-to/use/assistants.md), [agents](how-to/use/agents.md),

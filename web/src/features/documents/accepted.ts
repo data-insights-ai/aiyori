@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// What the server takes in a document beyond its schema (rules.go in
+// internal/modules/documents/internal/engine), so nothing pasted makes it
+// refuse the edit.
+import { Fragment, type Mark, type Node, Slice } from '@tiptap/pm/model';
+
+const mentioned = /^((group:)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|channel|here)$/;
+const language = /^[A-Za-z0-9+#._-]{1,40}$/;
+const callouts = ['info', 'success', 'warning', 'danger'];
+const listTypes = ['1', 'a', 'A', 'i', 'I'];
+const aligns = ['left', 'center', 'right'];
+
+/** How deep blocks nest at most (engine.go, MaxDepth). */
+export const maxDepth = 32;
+
+/** How deep the blocks of a node nest. */
+export function depth(n: Node): number {
+  let deepest = 0;
+  n.forEach((child) => {
+    if (child.isBlock) deepest = Math.max(deepest, 1 + depth(child));
+  });
+  return deepest;
+}
+
+/** The start of a numbered list as it is typed: a number the server takes
+ * as its first; a longer one is text. */
+export const numbered = /^(\d{1,9})\.\s$/;
+
+/** Whether an address may be a link: http, https or mailto, with a host or
+ * an address, without spaces and well escaped. */
+export function safeHref(href: string): boolean {
+  if (new TextEncoder().encode(href).length > 2048) return false;
+  if (/[\u0000- \u007f]|%(?![0-9a-fA-F]{2})/.test(href)) return false;
+  if (/^mailto:[^?/#]/i.test(href)) return true;
+  const parts = /^https?:\/\/(?:([^/?#]*)@)?([^/?#@]+)/i.exec(href);
+  // Go reads these more strictly than the browser: no escape and no such
+  // sign in a host, plain letters in a user's name.
+  if (!parts || /[%\\"`{}<>^|]/.test(parts[2] ?? '')) return false;
+  return /^[\w.~!$&'()*+,;=:%-]*$/.test(parts[1] ?? '') && URL.canParse(href);
+}
+
+/** Whether the server takes the text as it is: how deep it nests, and
+ * where its links lead. */
+export function takes(doc: Node): boolean {
+  const strange: Node[] = [];
+  doc.descendants((n) => {
+    if (n.marks.some((m) => m.type.name === 'link' && !safeHref(String(m.attrs.href))))
+      strange.push(n);
+  });
+  return strange.length === 0 && depth(doc) <= maxDepth;
+}
+
+const whole = (v: unknown, from: number, to: number, otherwise: number) =>
+  Number.isInteger(v) && (v as number) >= from && (v as number) <= to ? v : otherwise;
+const oneOf = (v: unknown, of: readonly string[], otherwise: string | null) =>
+  of.includes(v as string) ? v : otherwise;
+
+const cell = (a: Node['attrs']) => ({
+  ...a,
+  colspan: whole(a.colspan, 1, 100, 1),
+  rowspan: whole(a.rowspan, 1, 1000, 1),
+  colwidth: null,
+  align: oneOf(a.align, aligns, null),
+});
+
+/** The attributes a block keeps; what the server would refuse falls back. */
+const attributes: Record<string, (a: Node['attrs']) => Node['attrs']> = {
+  codeBlock: (a) => ({
+    ...a,
+    language: language.test(String(a.language)) ? String(a.language) : null,
+  }),
+  orderedList: (a) => ({ start: whole(a.start, 0, 1e9, 1), type: oneOf(a.type, listTypes, null) }),
+  callout: (a) => ({ kind: oneOf(a.kind, callouts, 'info') }),
+  tableCell: cell,
+  tableHeader: cell,
+};
+
+/** A link keeps its address alone: its title, class and target are not
+ * the writer's. */
+function acceptedMarks(marks: readonly Mark[]): Mark[] {
+  return marks.flatMap((m) => {
+    if (m.type.name !== 'link') return [m];
+    const href = String(m.attrs.href);
+    return safeHref(href) ? [m.type.create({ href })] : [];
+  });
+}
+
+function acceptedNodes(content: Fragment): Fragment {
+  const out: Node[] = [];
+  content.forEach((n) => {
+    if (n.type.name === 'mention' && !mentioned.test(String(n.attrs.id))) return;
+    const marks = acceptedMarks(n.marks);
+    if (n.isText) {
+      out.push(n.mark(marks));
+      return;
+    }
+    const attrs = attributes[n.type.name]?.(n.attrs) ?? n.attrs;
+    out.push(n.type.create(attrs, acceptedNodes(n.content), marks));
+  });
+  return Fragment.fromArray(out);
+}
+
+/** What is pasted, as the server takes it. */
+export const acceptedSlice = (slice: Slice): Slice =>
+  new Slice(acceptedNodes(slice.content), slice.openStart, slice.openEnd);

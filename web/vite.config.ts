@@ -44,7 +44,9 @@ export default defineConfig(({ mode, isPreview }) => ({
           ? [
               '../internal/chat/mentions/testdata',
               '../internal/app/features',
-              '../api/openapi.yaml',
+              // The folder: the file alone is refused as openapi.yaml?raw
+              // once the test cache holds the test that imports it.
+              '../api',
             ]
           : []),
       ],

@@ -72,7 +72,15 @@ test('the pill holds "+", the text, the picker and the action; "+" only adds thi
   const sheet = await openSheet();
   expect(
     sheet.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent),
-  ).toEqual(['Close', 'Attach files', 'Poll…', 'Send later…', 'Priority…', 'Revise with agent…']);
+  ).toEqual([
+    'Close',
+    'Attach files',
+    'Poll…',
+    'Document…',
+    'Send later…',
+    'Priority…',
+    'Revise with agent…',
+  ]);
 });
 
 test('a reply in a thread has the same pill, without a priority', async () => {

@@ -939,6 +939,7 @@
       "numbered": "Numbered list",
       "emoji": "Insert an emoji",
       "linkAddress": "Address",
+      "linkInvalid": "Write a full address, such as https://example.org.",
       "linkSave": "Save link",
       "codeBlock": "Code block"
     },
@@ -3717,6 +3718,7 @@
     "remove": "Remove",
     "delete": "Delete",
     "retry": "Try again",
+    "reload": "Reload",
     "danger": "Danger zone",
     "failure": {
       "title": "This part could not be shown",
@@ -4716,7 +4718,6 @@
       "retentionAbove": "Longer than the workspace's period of {{value}} days.",
       "invalid": "A value lies outside the workspace's limits.",
       "conflict": "Someone changed these limits meanwhile. Reload them and make your change again.",
-      "reload": "Reload",
       "dataPerRunSize": "Data per run"
     },
     "tab": "Workflows",
@@ -5671,6 +5672,101 @@
       "failed": "The message could not be translated.",
       "translate": "Translate",
       "translateThread": "Translate thread"
+    }
+  },
+  "documents": {
+    "kind": "Document",
+    "action": "Document…",
+    "plural": "Documents",
+    "new": "New document",
+    "newLede": "Everyone who writes in this conversation can edit it. It is posted as a message.",
+    "create": "Create",
+    "title": "Title",
+    "text": "Text of {{title}}",
+    "placeholder": "Write, or type @ to mention someone",
+    "empty": "This document is empty.",
+    "open": "Open",
+    "openNamed": "Open {{title}}",
+    "edited": "Edited {{date}}",
+    "editedBy": "Edited {{date}} by {{name}}",
+    "intro": "What the people here write together. Each document belongs to this conversation, and everyone who reads it can read them.",
+    "none": "No documents yet",
+    "noneBody": "Create one here or with + beside the message field.",
+    "more": "Show older documents",
+    "missing": "Document not found",
+    "missingBody": "It was deleted, or you cannot read its conversation.",
+    "back": "Back to {{name}}",
+    "menu": "Document actions",
+    "rename": "Rename",
+    "renameSave": "Save",
+    "delete": "Delete document",
+    "deleteTitle": "Delete “{{title}}”?",
+    "deleteBody": "Its text and its message go for everyone. This cannot be undone.",
+    "alsoHere": "Also here: {{names}}",
+    "standing": {
+      "saved": "Saved",
+      "saving": "Saving…",
+      "offline": "Not saved yet. Your changes are sent as soon as the server answers.",
+      "outdated": "Aiyori was updated. Reload to go on writing.",
+      "behind": "Your last changes no longer fit the document and are not saved.",
+      "refused": "Your last changes were not accepted and are not saved.",
+      "gone": "This document was deleted, or you can no longer read it.",
+      "copy": "Copy the text",
+      "startAgain": "Load the saved document"
+    },
+    "tools": {
+      "label": "Formatting",
+      "undo": "Undo",
+      "redo": "Redo",
+      "heading1": "Heading 1",
+      "heading2": "Heading 2",
+      "heading3": "Heading 3",
+      "bold": "Bold",
+      "italic": "Italic",
+      "strike": "Strikethrough",
+      "code": "Code",
+      "list": "Bulleted list",
+      "numbered": "Numbered list",
+      "tasks": "Task list",
+      "quote": "Quote",
+      "codeBlock": "Code block",
+      "callout": "Callout",
+      "divider": "Divider",
+      "link": "Link",
+      "table": "Table",
+      "insertTable": "Insert a table",
+      "addRow": "Add a row below",
+      "addColumn": "Add a column after",
+      "deleteRow": "Delete the row",
+      "deleteColumn": "Delete the column",
+      "deleteTable": "Delete the table"
+    },
+    "policy": {
+      "title": "Document policy",
+      "intro": "Documents belong to a conversation, and whoever writes there edits them.",
+      "creators": "Who creates documents",
+      "creatorsMode": {
+        "members": "Everyone who writes in the conversation",
+        "managers": "Channel owners and admins"
+      },
+      "creatorsHint": {
+        "members": "Members add documents to their conversations.",
+        "managers": "Others still edit the documents there are."
+      },
+      "limits": {
+        "perConversation": "Documents per conversation",
+        "blocks": "Blocks per document",
+        "stateBytes": "Size of a document (KiB)",
+        "commitBytes": "Size of one change, such as a paste (KiB)"
+      },
+      "between": "1 to {{hi}}",
+      "conflict": "Another admin changed the policy meanwhile.",
+      "invalid": "A value is outside its range."
+    },
+    "leaving": {
+      "title": "Leave without saving?",
+      "body": "Your last changes are not saved, and this device cannot keep them. If you leave now, they are lost.",
+      "leave": "Leave"
     }
   }
 }

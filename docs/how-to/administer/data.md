@@ -21,6 +21,18 @@ and who asked an assistant; you cannot change those here. Drafts
 nobody saved for 90 days are deleted; the server's `DRAFT_MAX_AGE`
 changes that.
 
+## Documents
+
+1. Go to **Administration → Documents** and choose **Edit**.
+2. Under **Who creates documents**, choose everyone who writes in a
+   conversation, or its channel owners and admins. Whoever writes there
+   edits the documents there are, either way.
+3. Set how many documents a conversation may have and how large one may
+   get. The page shows the highest value your operator allows.
+4. Choose **Save**.
+
+[Documents](../use/documents.md) says how people write them.
+
 ## Import from Mattermost
 
 Brings the history of one Mattermost team into Aiyori.

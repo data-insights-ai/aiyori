@@ -3,8 +3,8 @@ import { Button, Notice, NoticeAction, NoticeTitle } from '@data-insights-ai/ui'
 import { useTranslation } from 'react-i18next';
 
 import { ProblemError } from '../../api/problem';
-import { ErrorText } from '../../ui/ErrorText';
-import { saysError } from '../../ui/failedChanges';
+import { ErrorText } from '../ErrorText';
+import { saysError } from '../failedChanges';
 
 /** Why a save of settings failed: someone changed them since they were
  * read (a 409), said with Reload, which reads them again and starts the
@@ -46,7 +46,7 @@ function ConflictNotice({ title, onReload }: { title: string; onReload: () => vo
       <NoticeTitle>{title}</NoticeTitle>
       <NoticeAction>
         <Button variant="secondary" size="sm" onClick={onReload}>
-          {t('workflows.limits.reload')}
+          {t('ui.reload')}
         </Button>
       </NoticeAction>
     </Notice>

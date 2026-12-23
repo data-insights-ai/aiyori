@@ -118,6 +118,10 @@
    ]
   },
   {
+   "name": "text",
+   "group": "inline"
+  },
+  {
    "name": "orderedList",
    "content": "listItem+",
    "group": "block list",
@@ -134,10 +138,6 @@
      "tag": "ol"
     }
    ]
-  },
-  {
-   "name": "text",
-   "group": "inline"
   },
   {
    "name": "taskList",

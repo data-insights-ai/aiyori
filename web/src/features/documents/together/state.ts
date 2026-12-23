@@ -7,8 +7,8 @@ import {
   TextSelection,
   type Transaction,
 } from '@tiptap/pm/state';
-import { type Mapping, ReplaceStep, Step } from '@tiptap/pm/transform';
-import type { Node } from '@tiptap/pm/model';
+import { Mapping, ReplaceStep, Step } from '@tiptap/pm/transform';
+import type { Node, Schema } from '@tiptap/pm/model';
 
 import { applySteps, type Commit, type CommitJson, moveOver, readCommit } from '../steps';
 
@@ -64,6 +64,37 @@ export const standingOf = (state: EditorState): Standing => {
   return s;
 };
 
+/** Whether a transaction came from the session, not from the person. */
+export const fromServer = (tr: Transaction): boolean => tr.getMeta(key) !== undefined;
+
+/** A plugin that corrects the text after an edit (a table's missing cell),
+ * for this browser's own edits alone: every browser would correct an edit
+ * of someone else, each with a step of its own, and then those. */
+export function ownEditsOnly(plugin: Plugin): Plugin {
+  const append = plugin.spec.appendTransaction;
+  if (!append) return plugin;
+  return new Plugin({
+    ...plugin.spec,
+    appendTransaction: (trs, old, state) =>
+      trs.some(fromServer) ? null : append.call(plugin, trs, old, state),
+  });
+}
+
+/** Where a position of the screen is in the confirmed document, and back:
+ * what a caret of this browser and of others is told in. */
+export function toConfirmed(state: EditorState, pos: number): number {
+  const undone = new Mapping(
+    [...standingOf(state).unconfirmed].reverse().map((u) => u.step.getMap().invert()),
+  );
+  return undone.map(pos, -1);
+}
+
+export function toScreen(state: EditorState, pos: number): number {
+  const { unconfirmed, confirmed } = standingOf(state);
+  const own = new Mapping(unconfirmed.map((u) => u.step.getMap()));
+  return own.map(Math.min(pos, confirmed.content.size), -1);
+}
+
 /** Sets the standing without changing the document. */
 const restand = (tr: Transaction, standing: Standing) =>
   tr.setMeta(key, standing).setMeta('addToHistory', false);
@@ -88,6 +119,13 @@ export function sendable(
   return { commit, tr: restand(state.tr, { ...at, unconfirmed, sending: commit }) };
 }
 
+/** Gives up the commit under way: its steps go in a new one, unless it
+ * comes back after all (they keep its ref until then). */
+export function unsend(state: EditorState): Transaction {
+  const at = standingOf(state);
+  return restand(state.tr, { ...at, sending: undefined });
+}
+
 /**
  * Takes the next commit of the server into the editor.
  *
@@ -105,7 +143,7 @@ export function receive(state: EditorState, commit: Commit, ordersOnly = false):
   const at = standingOf(state);
   if (commit.version !== at.version + 1) return state.tr;
   const confirmed = applySteps(at.confirmed, commit.steps);
-  const own = commit.ref === at.sending?.ref;
+  const own = commit.ref === at.sending?.ref || at.unconfirmed.some((u) => u.ref === commit.ref);
   // By the commit's ref, never by their number: the server may have
   // dropped another of them than this browser did meanwhile.
   const sent = own ? at.unconfirmed.filter((u) => u.ref === commit.ref) : [];
@@ -126,7 +164,8 @@ export function receive(state: EditorState, commit: Commit, ordersOnly = false):
   correct(tr, moved.doc);
   selectSomething(tr);
   const sending = own || ordersOnly ? undefined : at.sending;
-  return tr.setMeta(key, {
+  // The link rule makes links of the person's own words only.
+  return tr.setMeta('preventAutolink', true).setMeta(key, {
     version: commit.version,
     confirmed,
     unconfirmed,
@@ -236,6 +275,23 @@ export function keep(state: EditorState): Kept {
     steps: unconfirmed.map((u) => ({ step: u.step.toJSON() as unknown, ref: u.ref })),
     sending: sending && { ...sending, steps: sending.steps.map((s) => s.toJSON() as object) },
   };
+}
+
+/** Whether this release can go on from what was kept: another one may
+ * have kept nodes or steps this one does not know. */
+export function readable(schema: Schema, kept: Kept): boolean {
+  try {
+    const confirmed = schema.nodeFromJSON(kept.confirmed);
+    confirmed.check();
+    applySteps(
+      confirmed,
+      kept.steps.map((s) => Step.fromJSON(schema, s.step)),
+    );
+    if (kept.sending) readCommit(schema, kept.sending);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** Puts the kept steps back on an editor started from the kept version. */

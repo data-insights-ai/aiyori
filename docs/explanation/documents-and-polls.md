@@ -25,8 +25,9 @@ Four principles hold for the record, documents and polls, for workflows (ADR 003
 - **One engine.** The upkeep of documents runs on the workflow engine;
   nothing stands in for it.
 
-Polls, the record and its autonomy are built. Documents, the channel
-document, upkeep and sealed documents are planned (the tickets CDOC);
+Polls, the record and its autonomy are built, and documents people write
+together; their versions and comments, the channel document, upkeep and
+sealed documents are planned (the tickets CDOC);
 [data sets](../explanation/data-sets.md) bring numbers from outside
 into a document; anonymous sealed polls follow an outside review
 (POLL-9).
@@ -281,8 +282,8 @@ Aiyori always has.
   and the time limit is checked between two steps. A commit that is
   large or took long counts as several against its sender's rate. A commit that fails
   is refused as a whole and the stored document untouched; the browser
-  then stops sending, says why, keeps the text and offers it as a new
-  document. Running out of time while moving an older commit is no such
+  then stops sending, says why, keeps the text on screen and on the
+  device, and offers it to be copied. Running out of time while moving an older commit is no such
   failure: it is answered as one too far behind (next point). Restoring a version or replacing the text is one step,
   whatever its size.
 - **The one behind catches up.** A commit may be made at most 1,000
@@ -291,8 +292,8 @@ Aiyori always has.
   commit it receives, and sends again.
 - **How long a device may be away**: as long as the server keeps commits,
   90 days, or the conversation's retention period where that is shorter. A
-  device that comes back later is told so and offers its text as a new
-  document beside the current one; nothing is thrown away unasked.
+  device that comes back later is told so and offers its text to be copied
+  before it loads the current one; nothing is thrown away unasked.
 - **The schema has a number**, which `getDocument` answers and every
   commit names. A node or mark is only ever added, only in a new minor,
   and raises it; that release marks it as a break of the API (ADR 0033),

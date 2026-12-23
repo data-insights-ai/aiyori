@@ -6,8 +6,9 @@ import { Plugin } from '@tiptap/pm/state';
  * to the caret, which block that is, and how to write over the end of it. */
 export interface CaretText {
   before: string;
-  /** Where the block starts in the document: a dismissed list stays
-   * closed for its word, and opens again in another block. */
+  /** Which block it is, the same while others write before it: a
+   * dismissed list stays closed for its word, and opens again in another
+   * block. */
   block: number;
   /** Writes content over the last `length` characters before the caret,
    * which ends up behind it. */
@@ -24,16 +25,26 @@ interface CompletionOptions {
   onKey: (event: KeyboardEvent) => boolean;
 }
 
+/** The block the caret was in last: where it starts now, and its number. */
+interface Blocks {
+  start: number;
+  id: number;
+}
+
 /** Reads the text before the caret in its block; a mention counts as one
  * character that is no space. */
-export function caretText(editor: Editor): CaretText | undefined {
+function caretText(editor: Editor, blocks: Blocks): CaretText | undefined {
   const { selection } = editor.state;
   if (!editor.isFocused || !selection.empty) return undefined;
   const { $from } = selection;
-  const block = $from.start();
+  const start = $from.start();
+  if (start !== blocks.start) {
+    blocks.start = start;
+    blocks.id += 1;
+  }
   return {
-    before: editor.state.doc.textBetween(block, $from.pos, '\n', '￼'),
-    block,
+    before: editor.state.doc.textBetween(start, $from.pos, '\n', '￼'),
+    block: blocks.id,
     replace: (length, content) => {
       const to = editor.state.selection.from;
       editor
@@ -52,7 +63,7 @@ export function caretText(editor: Editor): CaretText | undefined {
  * the editor does (arrows, Enter, Tab, Escape), and the field after them
  * (sending on Enter).
  */
-export const Completion = Extension.create<CompletionOptions>({
+export const Completion = Extension.create<CompletionOptions, Blocks>({
   name: 'completion',
   // Before the editor's own keys (Enter splits a block).
   priority: 1000,
@@ -61,14 +72,22 @@ export const Completion = Extension.create<CompletionOptions>({
     return { onCaret: () => undefined, onKey: () => false };
   },
 
-  onSelectionUpdate() {
-    this.options.onCaret(caretText(this.editor), false);
+  addStorage: () => ({ start: -1, id: 0 }),
+
+  onTransaction({ transaction }) {
+    if (transaction.docChanged && this.storage.start >= 0)
+      this.storage.start = transaction.mapping.map(this.storage.start, -1);
   },
-  onUpdate() {
-    this.options.onCaret(caretText(this.editor), true);
+  onSelectionUpdate() {
+    this.options.onCaret(caretText(this.editor, this.storage), false);
+  },
+  onUpdate({ transaction }) {
+    // What someone else wrote is not in this person's undo history.
+    const typed = transaction.getMeta('addToHistory') !== false;
+    this.options.onCaret(caretText(this.editor, this.storage), typed);
   },
   onFocus() {
-    this.options.onCaret(caretText(this.editor), false);
+    this.options.onCaret(caretText(this.editor, this.storage), false);
   },
   onBlur() {
     this.options.onCaret(undefined, false);

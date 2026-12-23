@@ -259,7 +259,8 @@ func (t tx) Delete(_ context.Context, id uuid.UUID) error {
 
 func (t tx) Append(_ context.Context, c documents.Commit, state documents.State) (bool, error) {
 	d, ok := t.s.docs[c.DocumentID]
-	if !ok || d.Version != c.Version-1 {
+	sent := slices.ContainsFunc(d.commits, func(k documents.Commit) bool { return k.Ref == c.Ref })
+	if !ok || d.Version != c.Version-1 || sent {
 		return false, nil
 	}
 	d.Version, d.UpdatedBy, d.UpdatedAt, d.state = c.Version, c.By, c.At, state

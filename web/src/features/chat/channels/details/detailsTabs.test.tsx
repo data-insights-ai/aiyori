@@ -7,11 +7,12 @@ import { channelDetailsPage, chatPages, engineering, renderChat } from '../../te
 // Each tab of #engineering's details as Ada, an admin, sees them: the tab
 // is the current place and shows its own content. The features' tests
 // cover what each does.
-const tabs: [string, { role: 'heading' | 'list' | 'region'; name: string }][] = [
+const tabs: [string, { role: 'button' | 'heading' | 'list' | 'region'; name: string }][] = [
   ['About', { role: 'heading', name: 'Name, topic and description' }],
   ['Members', { role: 'list', name: 'Members' }],
   ['Files', { role: 'list', name: 'Files' }],
   ['Record', { role: 'heading', name: 'Decisions' }],
+  ['Documents', { role: 'button', name: 'New document' }],
   ['Agents', { role: 'heading', name: 'Rules of #engineering' }],
   ['Meetings', { role: 'heading', name: 'Meeting transcripts' }],
   ['Retention', { role: 'heading', name: 'Message retention' }],

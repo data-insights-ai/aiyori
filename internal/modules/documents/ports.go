@@ -39,8 +39,8 @@ type Store interface {
 	Delete(ctx context.Context, id uuid.UUID) error
 
 	// Append stores c with the state it leads to, if the document is still
-	// at c.Version-1; false when another commit came first. Only inside
-	// InTx.
+	// at c.Version-1 and has no commit of c.Ref; false when another commit
+	// or the same one came first. Only inside InTx.
 	Append(ctx context.Context, c Commit, state State) (bool, error)
 	// CommitByRef is the commit a client knows by ref; ErrNotFound for none.
 	CommitByRef(ctx context.Context, id, ref uuid.UUID) (Commit, error)

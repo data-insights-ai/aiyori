@@ -81,6 +81,7 @@ test('the administration opens at People, and the sidebar names only its two pag
         'Kill switches',
         'Provisioning (SCIM)',
         'Channel labels',
+        'Documents',
         'Retention',
         'Workflows',
         'Import from Mattermost',

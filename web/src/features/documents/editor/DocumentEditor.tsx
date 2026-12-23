@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { ConfirmDialog } from '@data-insights-ai/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import type { Editor } from '@tiptap/core';
+import { EditorContent, useEditorState } from '@tiptap/react';
+import { type CSSProperties, type ReactNode, useId } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import { useNames } from '../../people/directory';
+import { meQuery, useMe } from '../../identity';
+import { AskedLink, useLinkForm } from '../../chat/composer/format';
+import {
+  type CompletionList,
+  OptionList,
+  useListAttributes,
+  useMentionList,
+  useMentionNames,
+} from '../../chat/composer/completion';
+import { safeHref } from '../accepted';
+import type { DocumentWithText } from '../queries';
+import { peopleIn, type Shelf } from '../together';
+import { DocumentToolbar } from './Toolbar';
+import { Ended, Standing } from './Standing';
+import { useDocumentEditor } from './useDocumentEditor';
+import './document.css';
+
+/**
+ * A document's text with its tools, written together with everyone who has
+ * it open: their edits and cursors show as they happen. `head` places what
+ * the page's head shows of it: who else is there and whether everything is
+ * saved.
+ */
+export function DocumentEditor({
+  document,
+  title,
+  shelf,
+  editable,
+  onStartAgain,
+  head,
+}: {
+  document: DocumentWithText;
+  /** Its title now; the text is read once. */
+  title: string;
+  shelf: Shelf;
+  editable: boolean;
+  /** Drops what is unsent and reads the stored text. */
+  onStartAgain: () => void;
+  head: (people: ReactNode, standing: ReactNode) => ReactNode;
+}) {
+  const { t } = useTranslation();
+  const id = useId();
+  const nameOf = useNames();
+  const mentionName = useMentionNames();
+  const me = useMe().data?.id ?? '';
+  const client = useQueryClient();
+  const link = useLinkForm();
+  const keys: { list?: CompletionList } = {};
+  const {
+    editor,
+    standing,
+    caret,
+    editable: writes,
+    leaving,
+  } = useDocumentEditor({
+    document,
+    shelf,
+    me,
+    editable,
+    label: t('documents.text', { title }),
+    placeholder: editable ? t('documents.placeholder') : t('documents.empty'),
+    nameOf: (mentioned) => mentionName(mentioned) ?? nameOf(mentioned),
+    onKey: (event) => keys.list?.open === true && keys.list.key(event),
+    onLink: link.ask,
+    signedIn: () => client.getQueryData(meQuery.queryKey)?.id,
+  });
+  const list = useMentionList({ id, channelId: document.channelId, caret });
+  keys.list = list;
+  useListAttributes(editor, list);
+  const people = useEditorState({ editor, selector: ({ editor: e }) => peopleIn(e.state).join() });
+  return (
+    <>
+      {head(
+        <People ids={people === '' ? [] : people.split(',')} nameOf={nameOf} />,
+        <Standing standing={standing} />,
+      )}
+      <Ended standing={standing} editor={editor} onStartAgain={onStartAgain} />
+      {writes && <DocumentToolbar editor={editor} onLink={link.ask} />}
+      {writes && link.address !== undefined && (
+        <div className="document-link">
+          <AskedLink editor={editor} link={link} allowed={safeHref} />
+        </div>
+      )}
+      <div className="document-scroll">
+        <EditorContent editor={editor} className="document-page" />
+      </div>
+      {leaving.status === 'blocked' && (
+        <ConfirmDialog
+          open
+          tone="danger"
+          cancelLabel={t('ui.cancel')}
+          title={t('documents.leaving.title')}
+          body={t('documents.leaving.body')}
+          confirmLabel={t('documents.leaving.leave')}
+          onConfirm={leaving.proceed}
+          onClose={leaving.reset}
+        />
+      )}
+      {list.open && <OptionList list={list} style={atCaret(editor)} />}
+      <span className="sr-only" role="status">
+        {list.open ? list.count : ''}
+      </span>
+    </>
+  );
+}
+
+/** Under the caret, or above it in the lower half of the window. */
+function atCaret(editor: Editor): CSSProperties {
+  const { left, top, bottom } = editor.view.coordsAtPos(editor.state.selection.head);
+  const below = bottom < window.innerHeight / 2;
+  return {
+    position: 'fixed',
+    inset: 'auto',
+    left: Math.max(8, Math.min(left, window.innerWidth - 328)),
+    inlineSize: 320,
+    ...(below ? { top: bottom } : { bottom: window.innerHeight - top }),
+  };
+}
+
+/** Who else is in the document, named; colours tell their cursors apart. */
+function People({ ids, nameOf }: { ids: string[]; nameOf: (id: string) => string }) {
+  const { t } = useTranslation();
+  const names = ids.map(nameOf).join(', ');
+  return (
+    <span className="document-people" role="status">
+      {ids.length > 0 && t('documents.alsoHere', { names })}
+    </span>
+  );
+}

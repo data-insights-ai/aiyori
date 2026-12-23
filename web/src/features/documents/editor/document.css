@@ -1,0 +1,150 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.document-tools {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--di-gap-2);
+  padding: var(--di-space-4) var(--di-space-12);
+  border-block: 1px solid var(--di-rule);
+}
+
+/* On a touch screen each tool has a target of its own, in one row that
+ * scrolls. */
+@media (pointer: coarse), (max-width: 720px) {
+  .document-tools {
+    flex-wrap: nowrap;
+    gap: var(--di-space-16);
+    padding: var(--di-space-8) var(--di-space-16);
+    overflow-x: auto;
+  }
+
+  .document-tools > * {
+    flex: none;
+  }
+}
+
+.document-link {
+  flex: none;
+  padding-inline: var(--di-space-12);
+  border-block-end: 1px solid var(--di-rule);
+}
+
+.document-scroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* The whole sheet takes the click that puts the caret into the text. */
+.document-page {
+  display: flex;
+  flex: 1 0 auto;
+  flex-direction: column;
+  inline-size: 100%;
+  max-inline-size: 80ch;
+  margin-inline: auto;
+}
+
+.document-text {
+  flex: 1 0 auto;
+  padding: var(--di-space-24) var(--di-space-16) var(--di-space-32);
+  outline: none;
+}
+
+.document-text > p.is-editor-empty:first-child::before {
+  float: inline-start;
+  block-size: 0;
+  color: var(--di-text-muted);
+  content: attr(data-placeholder);
+  pointer-events: none;
+}
+
+.document-text aside[data-callout] {
+  padding: var(--di-space-12) var(--di-space-16);
+  background: var(--di-bg-subtle);
+  border-inline-start: 3px solid var(--di-border-strong);
+  border-radius: var(--di-radius-control);
+}
+
+.document-text ul[data-type='taskList'] {
+  padding-inline-start: 0;
+  list-style: none;
+}
+
+.document-text ul[data-type='taskList'] > li {
+  display: flex;
+  gap: var(--di-gap-8);
+  align-items: baseline;
+}
+
+.document-text ul[data-type='taskList'] > li > div {
+  flex: 1;
+  min-inline-size: 0;
+}
+
+.document-text .selectedCell {
+  background: var(--di-bg-selected);
+}
+
+.document-people {
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-300);
+}
+
+/* Where the others are: a line in their colour with their name on it. */
+.caret {
+  position: relative;
+  margin-inline-end: calc(-1 * var(--di-space-2));
+  border-inline-start: 2px solid var(--caret);
+  pointer-events: none;
+}
+
+.caret-name {
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: -2px;
+  padding-inline: var(--di-space-4);
+  color: var(--di-text);
+  font-size: var(--di-font-size-200);
+  line-height: 1.4;
+  white-space: nowrap;
+  background: var(--di-bg-surface);
+  border: 1px solid var(--caret);
+  border-radius: var(--di-radius-micro);
+  user-select: none;
+}
+
+.caret-range {
+  background: color-mix(in srgb, var(--caret) 20%, transparent);
+}
+
+.caret-1 {
+  --caret: var(--di-chart-category-1);
+}
+
+.caret-2 {
+  --caret: var(--di-chart-category-2);
+}
+
+.caret-3 {
+  --caret: var(--di-chart-category-3);
+}
+
+.caret-4 {
+  --caret: var(--di-chart-category-4);
+}
+
+.caret-5 {
+  --caret: var(--di-chart-category-5);
+}
+
+.caret-6 {
+  --caret: var(--di-chart-category-6);
+}
+
+.document-title {
+  overflow-wrap: anywhere;
+}

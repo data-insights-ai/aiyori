@@ -31,9 +31,9 @@ func insert(ctx context.Context, t *testing.T, s documents.Store, d documents.Do
 	return s.InTx(ctx, func(ctx context.Context, tx documents.Store) error { return tx.Insert(ctx, d, state("empty"), limit) })
 }
 
-func appended(ctx context.Context, t *testing.T, s documents.Store, id, by uuid.UUID, version int) (documents.Commit, bool) {
+func appended(ctx context.Context, t *testing.T, s documents.Store, id, by, ref uuid.UUID, version int) (documents.Commit, bool) {
 	t.Helper()
-	c := documents.Commit{DocumentID: id, Version: version, Ref: uuid.NewV7(), Steps: jsontext.Value(`[{"stepType":"replace"}]`), By: by, At: at}
+	c := documents.Commit{DocumentID: id, Version: version, Ref: ref, Steps: jsontext.Value(`[{"stepType":"replace"}]`), By: by, At: at}
 	var stored bool
 	err := s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
 		var err error
@@ -147,13 +147,16 @@ func holdsCommits(t *testing.T, s documents.Store) {
 	}
 	var sent []documents.Commit
 	for v := 1; v <= 3; v++ {
-		c, stored := appended(ctx, t, s, d.ID, by, v)
+		c, stored := appended(ctx, t, s, d.ID, by, uuid.NewV7(), v)
 		if !stored {
 			t.Fatalf("commit %d refused", v)
 		}
 		sent = append(sent, c)
 	}
-	late, stored := appended(ctx, t, s, d.ID, by, 3)
+	if _, again := appended(ctx, t, s, d.ID, by, sent[2].Ref, 4); again {
+		t.Error("the same commit stored twice")
+	}
+	late, stored := appended(ctx, t, s, d.ID, by, uuid.NewV7(), 3)
 	if stored {
 		t.Error("a second commit of version 3 stored")
 	}
@@ -217,10 +220,10 @@ func holdsPersonal(t *testing.T, s documents.Store) {
 		if err := insert(ctx, t, s, d, 5); err != nil {
 			t.Fatal(err)
 		}
-		appended(ctx, t, s, d.ID, ada, 1)
-		appended(ctx, t, s, d.ID, ben, 2)
+		appended(ctx, t, s, d.ID, ada, uuid.NewV7(), 1)
+		appended(ctx, t, s, d.ID, ben, uuid.NewV7(), 2)
 	}
-	appended(ctx, t, s, theirs.ID, ada, 3)
+	appended(ctx, t, s, theirs.ID, ada, uuid.NewV7(), 3)
 	created, err := s.CreatedBy(ctx, ada)
 	if err != nil || !slices.Equal(ids(created), []uuid.UUID{mine.ID}) {
 		t.Errorf("created: %v %v", ids(created), err)

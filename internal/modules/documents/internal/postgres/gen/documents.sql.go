@@ -16,6 +16,7 @@ const advanceDocument = `-- name: AdvanceDocument :execrows
 UPDATE documents.documents SET version = $1, tree_schema = $2, tree = $3,
     updated_by = $4, updated_at = $5
 WHERE id = $6 AND version = $1::integer - 1
+    AND NOT EXISTS (SELECT FROM documents.commits c WHERE c.document_id = $6 AND c.ref = $7)
 `
 
 type AdvanceDocumentParams struct {
@@ -25,9 +26,11 @@ type AdvanceDocumentParams struct {
 	UpdatedBy  *uuid.UUID
 	UpdatedAt  time.Time
 	ID         uuid.UUID
+	Ref        uuid.UUID
 }
 
-// The state a commit leads to, only while no other came first.
+// The state a commit leads to, only while no other came first, nor the
+// same one, sent twice at once.
 func (q *Queries) AdvanceDocument(ctx context.Context, arg AdvanceDocumentParams) (int64, error) {
 	result, err := q.db.Exec(ctx, advanceDocument,
 		arg.Version,
@@ -36,6 +39,7 @@ func (q *Queries) AdvanceDocument(ctx context.Context, arg AdvanceDocumentParams
 		arg.UpdatedBy,
 		arg.UpdatedAt,
 		arg.ID,
+		arg.Ref,
 	)
 	if err != nil {
 		return 0, err

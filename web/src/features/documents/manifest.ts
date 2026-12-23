@@ -1,9 +1,44 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-// Documents people of a conversation write together.
+// Documents people of a conversation write together: their page, their
+// card under the message each came with, the conversation's list of them,
+// and the workspace's policy. None in an end-to-end encrypted one.
+import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
+
+import { adminRoute, signedInRoute } from '../../app/baseRoutes';
 import type { FeatureManifest } from '../slots';
 import { documentEventKeys } from './realtime';
 
+const documentRoute = createRoute({
+  getParentRoute: () => signedInRoute,
+  path: '/channels/$channelId/documents/$documentId',
+  staticData: { fillsPage: true },
+  component: lazyRouteComponent(() => import('./page/DocumentPage'), 'DocumentPage'),
+});
+
+const policyRoute = createRoute({
+  getParentRoute: () => adminRoute,
+  path: 'documents',
+  component: lazyRouteComponent(() => import('./policy/DocumentPolicy'), 'DocumentPolicy'),
+});
+
 export const documents = {
+  routes: [documentRoute],
+  admin: [{ group: 'organization', label: 'documents.plural', route: policyRoute }],
+  channelTabs: [
+    {
+      id: 'documents',
+      label: 'documents.plural',
+      shown: (channel) => !channel.encrypted,
+      Tab: lazyRouteComponent(() => import('./channel/ChannelDocuments'), 'ChannelDocumentsTab'),
+    },
+  ],
+  messageParts: [
+    {
+      place: 'extras',
+      Part: lazyRouteComponent(() => import('./channel/DocumentCard'), 'DocumentCard'),
+    },
+  ],
+  composerActions: [() => import('./channel/composerAction').then((m) => m.documentAction)],
   realtime: { keys: documentEventKeys },
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
 } satisfies FeatureManifest;

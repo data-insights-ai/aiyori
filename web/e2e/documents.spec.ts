@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import type { Page } from '@playwright/test';
+
+import { expect, test } from './test';
+
+import { expectAccessible } from './accessibility';
+import { openConversation } from './navigation';
+import { join } from './passkeys';
+
+// A document written with real keys: what the editor makes of them, which
+// jsdom cannot show. How several people's edits come together is in
+// src/features/documents/editor/writing.test.ts.
+
+/** Creates a document from the composer and returns its text. */
+async function newDocument(page: Page, title: string) {
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  await page.getByRole('button', { name: 'Document…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New document' });
+  await dialog.getByRole('textbox', { name: 'Title' }).fill(title);
+  await page.keyboard.press('Enter');
+  const text = page.getByRole('textbox', { name: `Text of ${title}` });
+  await expect(text).toBeVisible();
+  return text;
+}
+
+test('a document is created in a channel, written by keyboard and found again there', async ({
+  page,
+}) => {
+  await join(page, 'Ada');
+  await openConversation(page, /^general/);
+  const text = await newDocument(page, 'Offsite plan');
+  await expect(page.getByRole('heading', { level: 1, name: 'Offsite plan' })).toBeVisible();
+  await text.click();
+  await page.keyboard.type('## Agenda\n- Arrive\nTalk about **2027**\n\nWho brings food? @Bo');
+  const people = page.getByRole('listbox', { name: 'People to mention' });
+  await expect(people.getByRole('option', { name: /Bob/ })).toBeVisible();
+  await expectAccessible(page);
+  await page.keyboard.press('Enter');
+  await expect(people).toBeHidden();
+  await expect(text.getByRole('heading', { level: 2 })).toHaveText('Agenda');
+  await expect(text.getByRole('listitem')).toHaveCount(2);
+  await expect(text.locator('strong')).toHaveText('2027');
+  await expect(text).toContainText('Who brings food? @Bob');
+
+  // A click below the text goes on writing at its end.
+  const tools = page.getByRole('toolbar', { name: 'Formatting' });
+  await tools.getByRole('button', { name: 'Table' }).click();
+  await page.getByRole('menuitem', { name: 'Insert a table' }).click();
+  await expect(text).toBeFocused();
+  await page.keyboard.type('Day');
+  await page.keyboard.press('Tab');
+  await page.keyboard.type('Who');
+  await expect(text.getByRole('columnheader', { name: 'Who' })).toBeVisible();
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect(text.getByRole('columnheader', { name: 'Who' })).toHaveCount(0);
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
+  await expectAccessible(page);
+
+  // Turning a tablet lays the page out anew, as a page of its own: what
+  // was just written, saved or not, is there.
+  await page.keyboard.type('Just now');
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  await page.setViewportSize(
+    size.width > 720 ? { width: 390, height: 844 } : { width: 1024, height: 768 },
+  );
+  await expect(text).toContainText('Just now');
+  await expect(text).toContainText('Who brings food?');
+  await page.setViewportSize(size);
+  await expect(text).toContainText('Just now');
+
+  await page.getByRole('link', { name: 'Back to #general' }).click();
+  await page.getByRole('link', { name: 'Open Offsite plan' }).click();
+  await expect(text.getByRole('heading', { level: 2 })).toHaveText('Agenda');
+});
+
+/** Calls one of the mock's helpers on the page (main.tsx). */
+const mock = (page: Page, name: string, ...args: unknown[]) =>
+  page.evaluate(
+    ([helper, given]) =>
+      (window as unknown as Record<string, (...a: unknown[]) => unknown>)[helper]?.(...given),
+    [name, args] as const,
+  );
+
+test.describe(() => {
+  // The calls made while the server is away fail on purpose.
+  test.use({ failingRequests: [/\/api\/v1\//] });
+
+  test('two people write at once, also while one is without a connection', async ({ page }) => {
+    await join(page, 'Ada');
+    await openConversation(page, /^general/);
+    const text = await newDocument(page, 'Shared notes');
+    await text.click();
+    await Promise.all([
+      page.keyboard.type('Ada writes a whole sentence.', { delay: 15 }),
+      mock(page, 'mockBobWrites', 'Shared notes', 'Bob: hello! '),
+    ]);
+    await expect(text).toHaveText('Bob: hello! BobAda writes a whole sentence.');
+    await expect(page.getByText('Also here: Bob')).toBeVisible();
+    await expectAccessible(page);
+
+    // Away: she goes on, leaves the page and comes back to her words.
+    await mock(page, 'mockServerAway', true);
+    await page.keyboard.type(' More.');
+    await expect(page.getByText(/^Not saved yet/).first()).toBeVisible();
+    await mock(page, 'mockBobWrites', 'Shared notes', 'And more. ');
+    await page.getByRole('link', { name: 'Back to #general' }).click();
+    await mock(page, 'mockServerAway', false);
+    await page.getByRole('link', { name: 'Open Shared notes' }).click();
+    await expect(text).toHaveText(
+      /^And more\. .*Bob: hello! .*Ada writes a whole sentence\. More\.$/,
+    );
+    await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
+  });
+});
+
+test('a word composed by an input method stays whole while someone else writes', async ({
+  page,
+}) => {
+  await join(page, 'Ada');
+  await openConversation(page, /^general/);
+  const text = await newDocument(page, 'Composed');
+  await text.click();
+  const keys = await page.context().newCDPSession(page);
+  const compose = (word: string) =>
+    keys.send('Input.imeSetComposition', {
+      text: word,
+      selectionStart: word.length,
+      selectionEnd: word.length,
+    });
+  await compose('に');
+  await mock(page, 'mockBobWrites', 'Composed', 'Bob ');
+  await compose('にほん');
+  await expect(text).toHaveText('にほん');
+  await keys.send('Input.insertText', { text: '日本' });
+  await expect(text).toHaveText(/^Bob .*日本$/);
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
+});
