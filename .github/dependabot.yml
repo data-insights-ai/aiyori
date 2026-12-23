@@ -35,6 +35,8 @@ updates:
     # for them (GitHub, Troubleshooting Dependabot errors); their alerts
     # still appear and are fixed through the design system.
     # jsdom 31.3.0 hangs the web tests that upload a file.
+    # typescript-eslint does not lint with TypeScript 7.0; it plans to from
+    # 7.1 (typescript-eslint#10940). The docs, not linted by it, are on 7.0.
     ignore:
       - dependency-name: "@types/node"
         versions: [">= 27"]
@@ -42,6 +44,8 @@ updates:
       - dependency-name: "@tanstack/react-virtual"
       - dependency-name: "jsdom"
         versions: ["31.3.0"]
+      - dependency-name: "typescript"
+        versions: ["7.0.x"]
     cooldown:
       default-days: 7
 
