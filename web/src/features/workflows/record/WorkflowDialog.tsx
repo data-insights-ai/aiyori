@@ -16,17 +16,16 @@ import { Collection, RecordRow } from '../../../ui/lists/collection';
 import { ConfirmedRemoval, SideDialog } from '../../../ui/page/dialogs';
 import { useListTime } from '../../people/preferences';
 import { type Workflow, useWorkflowRuns } from '../queries';
+import { RunState, useReason } from '../run';
 import { useDeleteWorkflow, useResumeIn, useSetEnabled } from './actions';
 import { ChannelPauses } from './ChannelPauses';
 import {
-  RunState,
   WorkflowState,
   stateOf,
   useCommandShadowed,
   useCommandTaken,
   useLabelOf,
   useOwner,
-  useReason,
   useTrigger,
 } from './describe';
 import { WorkflowEndpoints } from '../endpoints';

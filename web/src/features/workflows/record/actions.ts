@@ -3,11 +3,10 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
-import { type Workflow, type WorkflowRun, workflowKeys } from '../queries';
+import { type Workflow, workflowKeys } from '../queries';
 
-// What a workflow's managers do with it and its runs. Each refreshes what
-// it changed at once; other screens hear of it (workflow.changed,
-// workflow_run.changed).
+// What a workflow's managers do with it. Each refreshes what
+// it changed at once; other screens hear of it (workflow.changed).
 
 function useRefresh() {
   const client = useQueryClient();
@@ -107,25 +106,5 @@ export function useStartRun(w: Workflow) {
       return data;
     },
     onSuccess: () => refresh(w),
-  });
-}
-
-/** Cancels a run that has not ended, or lets a failed one go on. */
-export function useRunAction(run: WorkflowRun, action: 'cancel' | 'retry') {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: async () => {
-      const path = { params: { path: { workflowRunId: run.id } } };
-      const { data, error, response } =
-        action === 'cancel'
-          ? await api.POST('/workflow-runs/{workflowRunId}/cancel', path)
-          : await api.POST('/workflow-runs/{workflowRunId}/retry', path);
-      if (error) fail(error, response);
-      return data;
-    },
-    onSuccess: (data) => {
-      client.setQueryData(workflowKeys.run(run.id), data);
-      return client.invalidateQueries({ queryKey: workflowKeys.runs(run.workflowId) });
-    },
   });
 }

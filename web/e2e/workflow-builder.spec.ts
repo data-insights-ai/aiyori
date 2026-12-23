@@ -2,7 +2,7 @@
 import { expect, test } from './test';
 
 import { openDetails } from './chat';
-import { openConversation } from './navigation';
+import { onPhone, openConversation } from './navigation';
 import { expectAccessible } from './accessibility';
 import { join } from './passkeys';
 import { addWorkflowStep, closeStepForm, openStepForm } from './workflows';
@@ -61,5 +61,26 @@ test('a workflow is built on its own page and saved as a version', async ({ page
   await expect(page.getByRole('heading', { name: 'Welcome check', level: 1 })).toBeVisible();
   await expect(page).toHaveURL(/\/workflows\/[0-9a-f-]{36}$/);
   await expect(page.getByRole('button', { name: 'Save version' })).toBeDisabled();
+  await expectAccessible(page);
+});
+
+test('a run shows each step of the workflow and the branch it took', async ({ page }) => {
+  await join(page, 'Ada');
+  await openConversation(page, /^general/);
+  await openDetails(page, 'Workflows');
+  await page.getByRole('button', { name: 'Welcome new members' }).click();
+  await page.getByRole('region', { name: 'Latest runs' }).getByRole('button').first().click();
+  const taken = page.getByRole('region', { name: /^Branch 2 of 2.*\(taken\)$/ });
+  await expect(taken.getByText('Failed', { exact: true })).toBeVisible();
+  const other = page.getByRole('region', { name: /^Branch 1 of 2.*\(not taken\)$/ });
+  await expect(other.getByText('Not run', { exact: true })).toBeVisible();
+  // The graph is the desk's; a step picked in it is marked in the list.
+  const graph = page.getByRole('group', { name: 'Graph of the run' });
+  if (onPhone(page)) {
+    await expect(graph).toBeHidden();
+  } else {
+    await graph.getByRole('button', { name: /^hi/ }).click();
+    await expect(taken.locator('[aria-current="step"]')).toBeVisible();
+  }
   await expectAccessible(page);
 });

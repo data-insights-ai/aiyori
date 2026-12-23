@@ -8,8 +8,8 @@ type Workflow = components['schemas']['Workflow'];
 type WorkflowRun = components['schemas']['WorkflowRun'];
 
 // #general's workflows: a standup on a schedule with a run that went
-// through and one that failed, a welcome the engine paused after failed
-// runs, and a command anyone there starts; and the admins' workspace
+// through and one that failed, a welcome with a condition the engine paused after
+// failed runs, and a command anyone there starts; and the admins' workspace
 // workflow on the label customer, which a channel with it lists, paused
 // in #general alone; and Ada's own digest, beside another person's own.
 
@@ -96,6 +96,43 @@ function standupRuns(w: Workflow, message: string): WorkflowRun[] {
   return [succeeded, failed];
 }
 
+/** The welcome's last run: the condition did not hold, and the post in its
+ * other branch failed. */
+function welcomeRun(w: Workflow): WorkflowRun {
+  return {
+    id: crypto.randomUUID(),
+    workflowId: w.id,
+    version: 1,
+    ...(w.channelId ? { channelId: w.channelId } : {}),
+    trigger: 'member',
+    state: 'failed',
+    error: 'stepFailed',
+    steps: [
+      {
+        path: '/steps/0',
+        stepId: 'topic',
+        kind: 'condition',
+        state: 'succeeded',
+        startedAt: at(89),
+        endedAt: at(89),
+      },
+      {
+        path: '/steps/0/otherwise/0',
+        stepId: 'hi',
+        kind: 'post',
+        state: 'failed',
+        error: 'stepFailed',
+        startedAt: at(89),
+        endedAt: at(90),
+      },
+    ],
+    costUsd: 0,
+    createdAt: at(89),
+    updatedAt: at(90),
+    endedAt: at(90),
+  };
+}
+
 /** The seed, in #general when chat's mock has it. */
 export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } {
   const general = chat.channels.find((c) => c.name === 'general');
@@ -114,7 +151,15 @@ export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } 
     'Welcome new members',
     {
       trigger: { kind: 'member' },
-      steps: [{ id: 'hi', kind: 'post', text: 'Welcome {{trigger.member}}!' }],
+      steps: [
+        {
+          id: 'topic',
+          kind: 'condition',
+          all: [{ value: '{{trigger.member}}', is: 'empty' }],
+          then: [{ id: 'later', kind: 'wait', minutes: 60 }],
+          otherwise: [{ id: 'hi', kind: 'post', text: 'Welcome {{trigger.member}}!' }],
+        },
+      ],
     },
   );
   const help = workflow(place, 'Ask for help', {
@@ -167,6 +212,6 @@ export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } 
     : [];
   return {
     workflows: [standup, welcome, help, checkIn, digest, theirs, report, ...copies],
-    runs: standupRuns(standup, newestIn(general.id)),
+    runs: [...standupRuns(standup, newestIn(general.id)), welcomeRun(welcome)],
   };
 }

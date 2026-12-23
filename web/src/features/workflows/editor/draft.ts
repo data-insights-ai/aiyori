@@ -166,23 +166,33 @@ export function stepLists(def: Definition, kinds: readonly WorkflowKind[]): Step
   const walk = (list: Path) => {
     listAt(def, list).forEach((step, i) => {
       const owner = [...list, i];
-      for (const f of listsOf(step, kinds)) {
-        if (f.control === 'branches') {
-          branchesAt(def, owner).forEach((_, b) => {
-            const inner = [...owner, 'branches', b, 'steps'];
-            out.push({ list: inner, owner, field: f.name, branch: b });
-            walk(inner);
-          });
-        } else {
-          out.push({ list: [...owner, f.name], owner, field: f.name });
-          walk([...owner, f.name]);
-        }
+      for (const l of stepListsOf(step, owner, kinds)) {
+        out.push({ ...l, owner });
+        walk(l.list);
       }
     });
   };
   out.push({ list: ['steps'] });
   walk(['steps']);
   return out;
+}
+
+/** The lists of steps the step at `path` holds: one for each such field,
+ * and one for each branch of a parallel step. */
+export function stepListsOf(
+  step: WorkflowNode,
+  path: Path,
+  kinds: readonly WorkflowKind[],
+): { list: Path; field: string; branch?: number }[] {
+  return listsOf(step, kinds).flatMap((f) => {
+    if (f.control !== 'branches') return [{ list: [...path, f.name], field: f.name }];
+    const branches = (step.branches as unknown[] | undefined) ?? [];
+    return branches.map((_, b) => ({
+      list: [...path, f.name, b, 'steps'],
+      field: f.name,
+      branch: b,
+    }));
+  });
 }
 
 /** The fields of a step that hold steps, as its list shows them. */
@@ -233,7 +243,3 @@ export function moveStepTo(
   steps.splice(place, 0, step);
   return [setAt(left, shifted, steps), [...shifted, place]];
 }
-
-/** A parallel step's branches, each a list of steps. */
-const branchesAt = (def: Definition, path: Path) =>
-  (at(def, [...path, 'branches']) as unknown[] | undefined) ?? [];

@@ -15,6 +15,7 @@ export {
   moveStepTo,
   pointer,
   removeStep,
+  stepListsOf,
   targetsOf,
 } from './draft';
 export {

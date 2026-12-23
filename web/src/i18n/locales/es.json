@@ -4845,7 +4845,12 @@
       "openMessageOf": "Abrir mensaje del paso {{step}}",
       "cancel": "Cancelar ejecución",
       "retry": "Reintentar",
-      "conflict": "La ejecución ha cambiado mientras tanto."
+      "conflict": "La ejecución ha cambiado mientras tanto.",
+      "graph": "Gráfico de la ejecución",
+      "branchTaken": "{{branch}} (tomada)",
+      "branchNotTaken": "{{branch}} (no tomada)",
+      "notRun": "No ejecutado",
+      "notYetRun": "Aún no ejecutado"
     },
     "start": {
       "title": "Iniciar {{name}}",

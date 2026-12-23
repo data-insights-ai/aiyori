@@ -1,37 +1,27 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import {
-  Button,
-  Fact,
-  FactList,
-  RecordActions,
-  RecordCard,
-  RecordDetail,
-  RecordStatus,
-  Stack,
-  Toolbar,
-} from '@data-insights-ai/ui';
-import { Link } from '@tanstack/react-router';
+import { Button, Fact, FactList, Loading, Stack, Toolbar } from '@data-insights-ai/ui';
 import { ArrowLeft } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
 import { SideDialog } from '../../../ui/page/dialogs';
 import { useListTime } from '../../people/preferences';
-import { type Workflow, type WorkflowRun, useWorkflowRun } from '../queries';
+import {
+  type Workflow,
+  type WorkflowRun,
+  useRunDefinition,
+  useWorkflowKinds,
+  useWorkflowRun,
+} from '../queries';
 import { useRunAction } from './actions';
 import { RunState, useCost, useReason } from './describe';
-import './record.css';
-
-type Step = WorkflowRun['steps'][number];
-
-/** How deep a step sits: /steps/1 is the list's, /steps/1/then/0 a
- * condition's. */
-const depthOf = (path: string) => Math.min(3, Math.max(0, (path.split('/').length - 3) / 2));
+import { ReachedSteps, RunSteps } from './RunSteps';
+import './run.css';
 
 /**
- * One run of a workflow as the list of its steps, each with its state,
- * times, why it failed and the message it posted: the same list as the
- * editor's, so it reads at 320 px and in reading order. Its managers
+ * One run of a workflow: its state, then the workflow's steps as the
+ * builder shows them, each with its state, times, why it failed and the
+ * message it posted. Its managers
  * cancel a run that has not ended and retry one that failed; its cost
  * and data are theirs to read.
  */
@@ -63,13 +53,13 @@ export function RunView({
           </Button>
         </div>
         <ErrorText error={run.error} />
-        {run.data && <RunDetail run={run.data} manage={workflow.manageable} />}
+        {run.data && <RunDetail run={run.data} workflow={workflow} />}
       </Stack>
     </SideDialog>
   );
 }
 
-function RunDetail({ run, manage }: { run: WorkflowRun; manage: boolean }) {
+function RunDetail({ run, workflow }: { run: WorkflowRun; workflow: Workflow }) {
   const { t } = useTranslation();
   const when = useListTime();
   const reason = useReason();
@@ -88,57 +78,38 @@ function RunDetail({ run, manage }: { run: WorkflowRun; manage: boolean }) {
         {cost && <Fact label={t('workflows.run.cost')}>{cost}</Fact>}
         <Fact label={t('workflows.run.version')}>{run.version}</Fact>
       </FactList>
-      {manage && <RunActions run={run} />}
+      {workflow.manageable && <RunActions run={run} />}
       <section aria-labelledby={`steps-${run.id}`}>
         <Stack gap={8}>
           <h3 id={`steps-${run.id}`}>{t('workflows.run.steps')}</h3>
-          {run.steps.length === 0 ? (
-            <p className="hint">{t('workflows.run.noSteps')}</p>
-          ) : (
-            <ol className="workflow-steps" aria-labelledby={`steps-${run.id}`}>
-              {run.steps.map((s) => (
-                <li key={s.path} data-depth={depthOf(s.path)}>
-                  <StepRow step={s} />
-                </li>
-              ))}
-            </ol>
-          )}
+          {run.steps.length === 0 && <p className="hint">{t('workflows.run.noSteps')}</p>}
+          <StepsOfVersion run={run} workflow={workflow} labelledBy={`steps-${run.id}`} />
         </Stack>
       </section>
     </Stack>
   );
 }
 
-/** A step: its id and kind, its state, when it ran, why it failed and the
- * message it posted. */
-function StepRow({ step }: { step: Step }) {
+/** The steps of the version the run runs; only those it reached when that
+ * version cannot be read. */
+function StepsOfVersion({
+  run,
+  workflow,
+  labelledBy,
+}: {
+  run: WorkflowRun;
+  workflow: Workflow;
+  labelledBy: string;
+}) {
   const { t } = useTranslation();
-  const when = useListTime();
-  const reason = useReason();
-  const detail = [
-    t(`workflows.kind.${step.kind}`),
-    when(step.startedAt),
-    step.error ? reason(step.error) : '',
-  ].filter(Boolean);
-  return (
-    <RecordCard layout="row" heading={false} title={step.stepId}>
-      <RecordStatus>
-        <RunState state={step.state} />
-      </RecordStatus>
-      <RecordDetail>{detail.join(' · ')}</RecordDetail>
-      {step.messageId && (
-        <RecordActions>
-          <Link
-            to="/messages/$messageId"
-            params={{ messageId: step.messageId }}
-            aria-label={t('workflows.run.openMessageOf', { step: step.stepId })}
-          >
-            {t('workflows.run.openMessage')}
-          </Link>
-        </RecordActions>
-      )}
-    </RecordCard>
-  );
+  const definition = useRunDefinition(workflow, run.version);
+  const kinds = useWorkflowKinds();
+  if (definition.data && kinds.data)
+    return (
+      <RunSteps run={run} definition={definition.data} kinds={kinds.data} labelledBy={labelledBy} />
+    );
+  if (definition.isPending || kinds.isPending) return <Loading label={t('ui.loading')} />;
+  return <ReachedSteps run={run} labelledBy={labelledBy} />;
 }
 
 /** Cancel a run that has not ended; retry one that failed. */

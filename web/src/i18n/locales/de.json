@@ -4845,7 +4845,12 @@
       "openMessageOf": "Nachricht öffnen (Schritt {{step}})",
       "cancel": "Lauf abbrechen",
       "retry": "Erneut versuchen",
-      "conflict": "Der Lauf hat sich inzwischen geändert."
+      "conflict": "Der Lauf hat sich inzwischen geändert.",
+      "graph": "Graph des Laufs",
+      "branchTaken": "{{branch}} (genommen)",
+      "branchNotTaken": "{{branch}} (nicht genommen)",
+      "notRun": "Nicht gelaufen",
+      "notYetRun": "Noch nicht gelaufen"
     },
     "start": {
       "title": "{{name}} starten",

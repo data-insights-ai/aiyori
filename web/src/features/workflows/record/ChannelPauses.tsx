@@ -7,7 +7,8 @@ import { Collection } from '../../../ui/lists/collection';
 import { useListTime } from '../../people/preferences';
 import type { Workflow } from '../queries';
 import { useResumeIn } from './actions';
-import { useChannelName, useReason } from './describe';
+import { useReason } from '../run';
+import { useChannelName } from './describe';
 
 type Pause = NonNullable<Workflow['pauses']>[number];
 

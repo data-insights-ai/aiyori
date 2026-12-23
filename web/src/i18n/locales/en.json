@@ -4845,7 +4845,12 @@
       "openMessageOf": "Open message of step {{step}}",
       "cancel": "Cancel run",
       "retry": "Retry",
-      "conflict": "The run changed meanwhile."
+      "conflict": "The run changed meanwhile.",
+      "graph": "Graph of the run",
+      "branchTaken": "{{branch}} (taken)",
+      "branchNotTaken": "{{branch}} (not taken)",
+      "notRun": "Not run",
+      "notYetRun": "Not run yet"
     },
     "start": {
       "title": "Start {{name}}",
