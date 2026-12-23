@@ -21,9 +21,20 @@ state of a server. A data set brings them in. Planned for 0.6.0
   documents can use data sets through the API.
 - **Filled by a workflow**: a schedule or a webhook, then a `connector`
   or `call` step, then the step `dataset` ("Update data set"), which maps
-  fields of the answer to columns. Or by anyone who may post, with the
-  API (`writeDataSetRows`). The data set keeps the last failure of the
-  workflow that fills it.
+  fields of the answer to columns. Or with the API (`writeDataSetRows`) by
+  whoever may write it ("Who sees it"). The data set keeps the last failure
+  of the workflow that fills it. A step whose workflow or channel is set to
+  `propose` waits, for its first write alone, until a person who may post
+  accepts what it writes and where.
+- **Its cells are foreign text.** They are shown as plain text, never as
+  a link, a mention or formatting, and an assistant reads them as foreign
+  material, so nothing in them acts unseen
+  ([Trust rules](../explanation/trust-rules.md)).
+- **Operations**: `listDataSets`, `createDataSet`, `getDataSet`,
+  `updateDataSet`, `deleteDataSet`, `listDataSetRows`, `writeDataSetRows`
+  and `setDataSetPolicy` for the admins' limits, under the scopes
+  `datasets:read` and `datasets:write`. Whoever may post in the channel
+  creates one; its creator, the channel's owners and admins delete it.
 - **The live block `data`** shows it as a number with its trend, a table,
   or a line or bar chart with the design system's charts. The block
   stores the data set's id, the kind and which columns, never rows. It
@@ -33,14 +44,15 @@ state of a server. A data set brings them in. Planned for 0.6.0
 
 ## Who sees it
 
-A setting of each data set, changed by its creator and the channel's
-owners:
+A setting of each data set. Its creator changes it freely. The channel's
+owners may narrow it; when they widen it, its rows are deleted first, since
+someone else's connection may have read them:
 
 | Setting | Who reads the rows |
 |---|---|
 | `channel` (default) | everyone who reads the channel. The dialog that connects a source says before saving that the result is shared with them, since it was read with one person's or the admins' connection |
 | `chosen` | the people and groups chosen, as long as they read the channel. Everyone else sees that the block is restricted, not its name or data |
-| `own` | nobody reads stored rows: the block names a connector's reading tool and its arguments, and each reader's client has it called with that reader's own connection. Who is not connected sees "Connect". No history, so no trend |
+| `own` | nobody reads stored rows: the block names a connector's reading tool and its arguments, and it is called with each reader's own connection, once the reader agreed to this tool with these arguments. Anyone who may post can write such a block, so nothing is called before, and a changed tool or argument asks again. Only reading tools the admins released for this, limited per reader and audited. Who is not connected sees "Connect". No history, so no trend |
 
 The service answers by the reader it authenticated, so the same rule
 holds in the browser, in search, in an export and for an assistant,
@@ -48,6 +60,11 @@ which reads only what the person asking may see. An assistant answering
 where others read along uses a `chosen` data set only where all of them
 may read it. A legal hold's export contains the rows whatever the
 setting.
+
+**Who writes**: whoever may post and may read the rows, and the workflow
+its creator chose. The run history of a workflow that fills a `chosen`
+data set shows its steps' results only to those chosen, not to the
+channel's other managers.
 
 ## Agents build dashboards
 
@@ -63,14 +80,19 @@ kind of page.
 | Limit | Default | Ceiling |
 |---|---|---|
 | data sets per channel | 50 | `DATASETS_MAX_PER_CHANNEL` |
-| rows per data set, columns, bytes per row | 10,000, 20, 4 KiB | `DATASETS_MAX_ROWS` |
+| rows per data set | 10,000 | `DATASETS_MAX_ROWS` |
+| columns, bytes per row | 20, 4 KiB | fixed |
 | writes per data set and minute | 60 | `DATASETS_MAX_WRITES_PER_MINUTE` |
 
 At its limit the oldest rows go. A schedule runs at most every 5
 minutes, as for every workflow; a webhook brings data sooner. Rows follow
-the channel's retention period from when they were written, except a row
-with a key, which is current until it is replaced. Legal holds, a
-person's export and erasure work as for documents.
+the channel's retention period from when they were last written, with a
+key or without: a source that stops writing a row lets it go. A data set
+with a key holds the present and has no trend. A row a legal hold covers is
+copied for the hold in the transaction that replaces or removes it, as the
+record's entries are ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
+A person's export lists the data sets they created and the rows they wrote;
+erasure drops the name.
 
 ## Not planned for 0.6.0
 

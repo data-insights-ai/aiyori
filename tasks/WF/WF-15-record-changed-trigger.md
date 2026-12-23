@@ -8,11 +8,11 @@ depends: [CDOC-3]
 docs/explanation/workflows.md, "Triggers" (`recordChanged`): "or a document of the place got
 an update". The record's part ships (memory's `channel-entries.changed`,
 the overdue round); no `documents` module exists yet to emit
-`document.changed`.
+it.
 
 Done when:
 
-- `documents` emits `document.changed` as an event modules hear;
+- `documents` emits `document.saved` as an event modules hear;
   `workflows` hears it and imports nothing back.
 - Trigger `recordChanged` gets a change `documentUpdated`: a document of
   the place got an update, once per document version.

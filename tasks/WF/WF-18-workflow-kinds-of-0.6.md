@@ -19,5 +19,6 @@ Done when:
   its schema and in the builder.
 - Upkeep is a built-in workflow (`quiet`, then one `agent` step of the
   run kind `upkeep`) that a channel's owners switch on in its list of
-  workflows; the live block `recent` shows its digest.
+  workflows; the module brings the live block `recent`, which shows its
+  digest (`getChannelDigest`).
 - Texts en/de/es; `make lint test` passes.

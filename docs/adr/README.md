@@ -31,5 +31,5 @@ numbers; its number is not used again. Release plans live in tickets
 | [0034](0034-many-instances-on-one-platform.md) | Many instances on one platform, each with its own namespace, keys and database |
 | [0036](0036-encrypted-backups-carry-their-secrets.md) | Encrypted backups carry the secrets their data needs; only the age identity is kept apart |
 | [0037](0037-workflows.md) | Workflows run on their own, doing exactly what their owner may, directly where it can be undone; templates bundle them |
-| [0038](../explanation/documents-and-polls.md) | People write documents together through ProseMirror steps the server orders |
+| [0038](0038-documents.md) | People write documents together through ProseMirror steps the server orders |
 | [0040](0040-agents.md) | Agents are asked and workflows run on their own; an agent is one thing, hosted or external, with one addressing and a context grant per invocation |

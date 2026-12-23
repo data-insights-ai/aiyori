@@ -1,6 +1,6 @@
 # Record, documents and polls
 
-The decision is [Record, documents and polls](../explanation/documents-and-polls.md) for documents and [ADR 0037](../adr/0037-workflows.md) for autonomy; this page holds how it works and why.
+The decision is [ADR 0038](../adr/0038-documents.md) for documents and [ADR 0037](../adr/0037-workflows.md) for autonomy; this page holds how it works and why.
 
 A channel's state is spread over its messages. The record (decisions,
 open questions, action items; `internal/modules/memory`) holds single
@@ -123,7 +123,9 @@ into a document; anonymous sealed polls follow an outside review
   text, marks and the same mentions as a message. One schema file says
   which nodes and marks exist and how they nest; the web app's editor
   and the server both use it, and a test holds the editor to it. What
-  the schema does not know is refused. For the API, search, exports and
+  the schema does not know is refused, and so is an attribute's value
+  outside what it allows: a link that is not `http`, `https` or
+  `mailto`, a live block's parameters its module does not take. For the API, search, exports and
   assistants the server writes the tree as Markdown. A mention in a
   block notifies as one in a message.
 - **Live blocks are references, never copies**, and **each module
@@ -135,7 +137,8 @@ into a document; anonymous sealed polls follow an outside review
   `entries` (memory: a channel's entries by kind and state), `poll`
   (chat: a poll's question and results), `query` (chat: a
   `searchWorkspace` call whose parameters the block stores), `recent`
-  (upkeep's digest) and `data` (a data set). The reader's client
+  (workflows: the digest its upkeep run wrote, `getChannelDigest`) and
+  `data` (a data set). The reader's client
   resolves a live block through the operation it names, with the
   reader's own rights; `getDocument` with `format=markdown` writes
   each as a link with that operation's name, for agents. So a document
@@ -161,12 +164,13 @@ into a document; anonymous sealed polls follow an outside review
   document and where their cursor is goes the way typing does, outside
   the outbox (ADR 0007).
 - **Versions a person sees.** The server keeps the whole state when
-  edits pause and every 200 commits. `listDocumentVersions` names each
+  edits pause and every 200 commits, and tells modules so once
+  (`document.saved`; `document.changed` is for screens alone). `listDocumentVersions` names each
   with its time and the `by` of what changed since.
   `restoreDocumentVersion` writes the old content as a new commit, so a
   restore is itself in the history. Undoing one change of an assistant
   or a workflow puts the blocks it touched back to the version before
-  it. When someone else changed one of those blocks since, the undo is
+  it, as long as that version is kept. When someone else changed one of those blocks since, the undo is
   refused and names the blocks; the person then restores a version or
   edits by hand.
 - **Comments** are replies in the thread of the document's message,
@@ -188,9 +192,11 @@ into a document; anonymous sealed polls follow an outside review
   conversation keeps outside messages; `documents` fills it with text
   blocks and titles, `memory` with entries. The search filters by the
   audience's conversations before it asks, and a hit links to the block.
-- **Retention.** A document's stored commits and versions follow the
-  conversation's period from when each was written: older ones go, and
-  the current state, which holds none of the text deleted since, stays. The document's
+- **Retention.** Versions follow the conversation's period from when each
+  was written. Commits go after 90 days, or after that period where it is
+  shorter: the versions are the history, commits only bring devices up to
+  date. The current state, which holds none of the text deleted since,
+  stays. A legal hold keeps both. The document's
   message and its comment thread are kept while the document lives. A
   document whose last change is older than the period goes as a whole,
   with its message and thread. The channel document is the exception
@@ -209,6 +215,10 @@ into a document; anonymous sealed polls follow an outside review
 - **Personal data.** A person's export lists the documents they
   created and the commits they sent (`documentChanges`); erasure drops
   the name and keeps the text, as for messages of a channel.
+- **What automation wrote** keeps its visible mark as ranges the server
+  stores beside the text and moves like a comment's. It sets them when an
+  assistant or a workflow writes and takes away what a person rewrites.
+  They are no part of the document, so no commit can forge or remove one.
 - **Not an assistant's workspace file** ([Agent tools and sandbox](../explanation/agent-tools.md#the-workspace)): that stays a file
   of one conversation's sandbox. An assistant that wants people to edit
   its result creates a document.
@@ -224,8 +234,7 @@ moves its own unsent steps over it by the same rule, so everyone ends
 with the same document. A step that no longer fits (someone deleted the
 paragraph it was in) is dropped by everyone alike.
 
-**Why not Yjs**, which this page chose first: both ran in the same trial
-on 2026-12-23, with the web app's editor in Chromium and WebKit against
+**Why not Yjs**: both ran in the same trial on 2026-12-23, with the web app's editor in Chromium and WebKit against
 a server in Go.
 
 | | ProseMirror's steps, ordered | Yjs |
@@ -265,20 +274,29 @@ Aiyori always has.
   Markdown) and one adapter fills it. prosemirror-go is young and rests
   on one person; it is MIT, small and pinned, a new version is a
   reviewed diff, and Aiyori can keep it alone.
-- **Applying is bounded.** A commit is limited in bytes and steps before
-  it is read, a tree in depth, and a document in size and blocks after
-  it. The time limit is checked between two steps. A commit that fails is
-  refused and the stored document untouched. Restoring a version or
-  replacing the text is one step, whatever its size.
-- **How long a device may be away.** The server moves steps over the
-  commits since, so it needs them: it keeps a document's commits for 90
-  days, or the conversation's retention period where that is shorter. A
+- **Applying is bounded** ("Limits"). A commit is limited in bytes, steps
+  and depth before it is applied, a document in size and blocks after it,
+  and the time limit is checked between two steps. A commit that took
+  long counts as several against its sender's rate. A commit that fails
+  is refused as a whole and the stored document untouched; the browser
+  then stops sending, says why, keeps the text and offers it as a new
+  document. Restoring a version or replacing the text is one step,
+  whatever its size.
+- **The one behind catches up.** A commit may be made at most 1,000
+  versions back. A device further behind (409 `behind`) fetches the
+  commits, moves its own steps over them itself, as it does for every
+  commit it receives, and sends again.
+- **How long a device may be away**: as long as the server keeps commits,
+  90 days, or the conversation's retention period where that is shorter. A
   device that comes back later is told so and offers its text as a new
   document beside the current one; nothing is thrown away unasked.
-- **One release, one schema.** The api and the web app ship together, and
-  a tab of the release before reloads before it edits (ADR 0033), so no
-  editor sends what the server does not know. A node or mark is only ever
-  added.
+- **The schema has a number**, which `getDocument` answers and every
+  commit names. A node or mark is only ever added, only in a new minor,
+  and raises it. A client with a lower number than the server's (an open
+  tab, an installed app, an API client) may read Markdown but gets 409
+  `outdated` for a commit, and the web app asks to reload. A server rolled
+  back to the release before answers a document with nodes it does not know
+  with 409 `newer` and leaves it as it is.
 
 ## The channel document
 
@@ -299,7 +317,7 @@ Aiyori always has.
   answers are possible: the current text of a section expires 90 days
   after it was last edited, like a message, so a purpose nobody touched
   disappears; or the current text stays while the channel exists and
-  only its history (older versions and updates) expires after 90
+  only its history (older versions and commits) expires after 90
   days. Aiyori takes the second: the document is the channel's
   description, like its name and topic, which retention does not
   touch, and a page that empties itself helps no new member. A person
@@ -490,30 +508,47 @@ members' devices, with the server storing and bounding ciphertext.
 
 **Documents, sealed.**
 
-- Every commit is an MLS application message of the channel's
-  group, sealed by the editing device; the title is part of the
-  content. The server stores it with the document's id in clear and its
-  version, only in the current epoch, as for sealed messages, and
-  bounds its size and rate; it applies nothing. It cannot move steps it
-  cannot read, so it takes a commit only on the newest version and
-  refuses another (409); the device then moves its steps itself, seals
-  them anew and sends again. Every device drops a step that does not fit
-  by the same rule, also one a member sent on purpose. The trial ran
-  this way too: typing, undo and offline work passed.
+- **How a commit is sealed.** As a ballot is ("Polls, sealed"), not as an
+  MLS application message: those share the sender's message ratchet, so a
+  member who reads the chat and not the document would soon fail to open
+  that sender's next message. A commit is sealed with AES-256-GCM under
+  the epoch's MLS-Exporter("aiyori document") secret and signed by the
+  sender's leaf. The channel, the group's generation, the epoch, the
+  document, the version it was made on and its ref are authenticated with
+  it, so the server cannot show it in another place; a device refuses one
+  that does not match. A device keeps the secret as long as a ballot's.
+  The title is part of the content.
+- **The server orders.** It stores ciphertext with the document's id and
+  version in clear, only in the current epoch, and bounds its size and
+  rate; it applies nothing. It cannot move steps it cannot read, so it
+  takes a commit only on the newest version and refuses another (409); the
+  device then moves its steps itself, seals them anew and sends again. The
+  trial ran this way too: typing, undo and offline work passed.
+- **Devices hold a commit to the same rules**, since the server cannot: the
+  schema with its values, and the limits on steps, depth, blocks and size,
+  which are counts, so every device decides alike. One that breaks a rule
+  is dropped as a whole by everyone and named with its sender. No time
+  limit applies there: devices would decide differently.
 - **History across epochs.** A member added in epoch N cannot open
-  updates sealed before it. So at each epoch change the server marks
+  commits sealed before it. So at each epoch change the server marks
   the channel's documents as waiting, and the first device of a member
-  that holds a document seals its whole state at the newest version in
-  the new epoch. The server takes one such snapshot per document and
-  epoch. A new member starts from it; what was before
-  stays closed to them, as messages do ("from when you joined"). A
+  that holds a document at its newest version seals its whole state, bound
+  like a commit, in the new epoch. A new member starts from it; what was
+  before stays closed to them, as messages do ("from when you joined"). A
   person's own new device reads history from their key backup, as for
   messages.
-- **A snapshot cannot lose edits.** Its author is a member who could
-  have left something out, by fault or on purpose. Every other device
-  that holds the document at that version compares the two, which must
-  be equal, and where they are not tells the channel and seals its own
-  state in its place.
+- **A wrong snapshot shows.** Its author is a member who could have left
+  something out, by fault or on purpose. Every other device that holds the
+  document at that version compares the two, which must be equal. Where
+  they are not, it seals an objection with its own state: the server keeps
+  the first snapshot, which nobody can replace, and one objection per
+  member and epoch. A device that starts from a snapshot with objections
+  shows who sealed which text and lets the person choose; it never decides
+  silently.
+- **Comments and versions** are the devices' work: a comment's range is
+  sealed with its reply and every device moves it; the versions a person
+  sees are the snapshots of the epochs they can open. Automation does not
+  edit there.
 - Retention deletes sealed commits a snapshot covers once they are
   older than the period. A hold keeps them and the export contains them
   as ciphertext. Search over them is the device's local index.
@@ -653,6 +688,8 @@ with `setDocumentPolicy`.
 | options of a poll | 20 | 20 (the form's catalog) |
 | documents per conversation | 200 | `DOCUMENTS_MAX_PER_CONVERSATION` |
 | blocks per document, size of a document's state | 2,000, 2 MiB | `DOCUMENTS_MAX_BLOCKS`, `DOCUMENTS_MAX_STATE_BYTES` |
+| steps of one commit, depth of blocks in each other | 200, 32 | fixed |
+| time to apply one commit, versions it may be behind | 1 s, 1,000 | fixed |
 | size of one commit, commits per person and minute | 256 KiB, 600 | `DOCUMENTS_MAX_COMMIT_BYTES`, `DOCUMENTS_MAX_COMMITS_PER_MINUTE` |
 
 `setDocumentPolicy` also narrows who creates documents (default:
