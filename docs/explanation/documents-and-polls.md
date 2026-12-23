@@ -164,13 +164,14 @@ into a document; anonymous sealed polls follow an outside review
   document and where their cursor is goes the way typing does, outside
   the outbox (ADR 0007).
 - **Versions a person sees.** The server keeps the whole state when
-  edits pause and every 200 commits, and tells modules so once
+  edits pause, every 200 commits and right before an assistant's or a
+  workflow's commit, and tells modules so once
   (`document.saved`; `document.changed` is for screens alone). `listDocumentVersions` names each
   with its time and the `by` of what changed since.
   `restoreDocumentVersion` writes the old content as a new commit, so a
   restore is itself in the history. Undoing one change of an assistant
-  or a workflow puts the blocks it touched back to the version before
-  it, as long as that version is kept. When someone else changed one of those blocks since, the undo is
+  or a workflow puts the blocks it touched back to the version kept right
+  before it, as long as that version is there. When someone else changed one of those blocks since, the undo is
   refused and names the blocks; the person then restores a version or
   edits by hand.
 - **Comments** are replies in the thread of the document's message,
@@ -280,11 +281,12 @@ Aiyori always has.
   long counts as several against its sender's rate. A commit that fails
   is refused as a whole and the stored document untouched; the browser
   then stops sending, says why, keeps the text and offers it as a new
-  document. Restoring a version or replacing the text is one step,
+  document. Running out of time while moving an older commit is no such
+  failure: it is answered as one too far behind (next point). Restoring a version or replacing the text is one step,
   whatever its size.
 - **The one behind catches up.** A commit may be made at most 1,000
-  versions back. A device further behind (409 `behind`) fetches the
-  commits, moves its own steps over them itself, as it does for every
+  versions back. A device further behind, or whose commit takes too long
+  to move (409 `behind`), fetches the commits, moves its own steps over them itself, as it does for every
   commit it receives, and sends again.
 - **How long a device may be away**: as long as the server keeps commits,
   90 days, or the conversation's retention period where that is shorter. A
@@ -292,11 +294,13 @@ Aiyori always has.
   document beside the current one; nothing is thrown away unasked.
 - **The schema has a number**, which `getDocument` answers and every
   commit names. A node or mark is only ever added, only in a new minor,
-  and raises it. A client with a lower number than the server's (an open
+  and raises it; that release marks it as a break of the API (ADR 0033),
+  since a program that sends commits has to follow. A client with a lower number than the server's (an open
   tab, an installed app, an API client) may read Markdown but gets 409
   `outdated` for a commit, and the web app asks to reload. A server rolled
   back to the release before answers a document with nodes it does not know
-  with 409 `newer` and leaves it as it is.
+  with 409 `newer` and leaves it as it is, and so a commit that names a
+  higher number than its own.
 
 ## The channel document
 
@@ -514,10 +518,22 @@ members' devices, with the server storing and bounding ciphertext.
   that sender's next message. A commit is sealed with AES-256-GCM under
   the epoch's MLS-Exporter("aiyori document") secret and signed by the
   sender's leaf. The channel, the group's generation, the epoch, the
-  document, the version it was made on and its ref are authenticated with
-  it, so the server cannot show it in another place; a device refuses one
-  that does not match. A device keeps the secret as long as a ballot's.
+  document, the version it was made on, its ref and the schema number are
+  authenticated with it, so the server cannot show it in another place; a
+  device refuses one that does not match. A device keeps the secret as long as a ballot's.
   The title is part of the content.
+- **What a device checks before it applies one**, as for a ballot ("What a
+  device counts"): the signature is that of the leaf it names in that
+  epoch, the leaf's credential names the sender the server lists, that
+  device was trusted then, and the epoch is not older than that of the
+  version before.
+- **Everyone has the same document, or sees that they do not.** Each
+  commit also authenticates the hash of what came right before it (a
+  commit or a snapshot) and the hash of the document it was made on. A
+  server that showed two halves of the members different commits as the
+  same version is found out at the next commit that reaches the other
+  half: the hashes differ, the device applies nothing, stops sending and
+  says that the document has split.
 - **The server orders.** It stores ciphertext with the document's id and
   version in clear, only in the current epoch, and bounds its size and
   rate; it applies nothing. It cannot move steps it cannot read, so it
@@ -525,15 +541,20 @@ members' devices, with the server storing and bounding ciphertext.
   device then moves its steps itself, seals them anew and sends again. The
   trial ran this way too: typing, undo and offline work passed.
 - **Devices hold a commit to the same rules**, since the server cannot: the
-  schema with its values, and the limits on steps, depth, blocks and size,
-  which are counts, so every device decides alike. One that breaks a rule
+  schema with its values, and the limits on steps, depth, blocks and size.
+  Here these are the defaults below, whatever the admins set, and only a
+  new schema number changes them, so every device decides alike. The
+  number is also in clear: the server refuses a commit above or below its
+  own, and a device below a commit's number stops and asks to reload,
+  rather than drop what it does not know. One that breaks a rule
   is dropped as a whole by everyone and named with its sender. No time
   limit applies there: devices would decide differently.
 - **History across epochs.** A member added in epoch N cannot open
   commits sealed before it. So at each epoch change the server marks
   the channel's documents as waiting, and the first device of a member
   that holds a document at its newest version seals its whole state, bound
-  like a commit, in the new epoch. A new member starts from it; what was
+  and chained like a commit, in the new epoch. The snapshot is a version
+  of the document of its own, which the next commit follows. A new member starts from it; what was
   before stays closed to them, as messages do ("from when you joined"). A
   person's own new device reads history from their key backup, as for
   messages.
@@ -542,15 +563,19 @@ members' devices, with the server storing and bounding ciphertext.
   document at that version compares the two, which must be equal. Where
   they are not, it seals an objection with its own state: the server keeps
   the first snapshot, which nobody can replace, and one objection per
-  member and epoch. A device that starts from a snapshot with objections
-  shows who sealed which text and lets the person choose; it never decides
-  silently.
+  member and snapshot. While a snapshot has objections, a device shows who
+  sealed which text and only reads. Whoever may post chooses: their device
+  sends a commit on the snapshot that sets the chosen text and names the
+  objections it settles, and from it everyone goes on with one text.
 - **Comments and versions** are the devices' work: a comment's range is
   sealed with its reply and every device moves it; the versions a person
-  sees are the snapshots of the epochs they can open. Automation does not
+  sees are the snapshots they can open. Automation does not
   edit there.
-- Retention deletes sealed commits a snapshot covers once they are
-  older than the period. A hold keeps them and the export contains them
+- **Retention** deletes sealed commits and snapshots older than the period
+  once a later snapshot covers them. So that one always does, the server
+  also marks a document as waiting when half the period has passed since
+  its last snapshot and it was changed since; that snapshot is made and
+  objected to like one of a new epoch. A hold keeps them and the export contains them
   as ciphertext. Search over them is the device's local index.
 - Live blocks: `poll` works, tallied on the device. `entries`, `query`,
   `recent` and `data` need the server's reading and show that they are not

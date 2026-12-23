@@ -25,7 +25,8 @@ state of a server. A data set brings them in. Planned for 0.6.0
   whoever may write it ("Who sees it"). The data set keeps the last failure
   of the workflow that fills it. A step whose workflow or channel is set to
   `propose` waits, for its first write alone, until a person who may post
-  accepts what it writes and where.
+  and may read the rows accepts what it writes and where; a step with
+  another data set or other columns asks again.
 - **Its cells are foreign text.** They are shown as plain text, never as
   a link, a mention or formatting, and an assistant reads them as foreign
   material, so nothing in them acts unseen
@@ -37,22 +38,27 @@ state of a server. A data set brings them in. Planned for 0.6.0
   creates one; its creator, the channel's owners and admins delete it.
 - **The live block `data`** shows it as a number with its trend, a table,
   or a line or bar chart with the design system's charts. The block
-  stores the data set's id, the kind and which columns, never rows. It
+  stores the data set's id, the kind and which columns, never rows or a
+  tool's arguments. It
   says when the data was last written and when the last update failed.
 - **It updates by itself**: `data_set.changed` with the data set's id goes
   to the channel, and open documents fetch it again.
 
 ## Who sees it
 
-A setting of each data set. Its creator changes it freely. The channel's
-owners may narrow it; when they widen it, its rows are deleted first, since
-someone else's connection may have read them:
+A setting of each data set, which its creator and the channel's owners
+change. Narrowing takes effect at once. Widening it, which adding someone to
+`chosen` is too, shows more people what someone's connection read. So
+unless the person who widens it owns the workflow that fills it, the rows
+are deleted and the workflow is detached: its writes are refused and count
+as failed until its owner agrees to the new readers. Rows the API wrote are
+deleted the same way unless the person widening wrote them all.
 
 | Setting | Who reads the rows |
 |---|---|
 | `channel` (default) | everyone who reads the channel. The dialog that connects a source says before saving that the result is shared with them, since it was read with one person's or the admins' connection |
 | `chosen` | the people and groups chosen, as long as they read the channel. Everyone else sees that the block is restricted, not its name or data |
-| `own` | nobody reads stored rows: the block names a connector's reading tool and its arguments, and it is called with each reader's own connection, once the reader agreed to this tool with these arguments. Anyone who may post can write such a block, so nothing is called before, and a changed tool or argument asks again. Only reading tools the admins released for this, limited per reader and audited. Who is not connected sees "Connect". No history, so no trend |
+| `own` | there are no stored rows: the data set names a connector's reading tool and its arguments, and it is called with each reader's own connection, once the reader agreed to this tool with these arguments. Anyone who may post can create such a data set, so nothing is called before, for an assistant answering them neither, and a changed tool or argument asks again. Only reading tools the admins released for this, limited per reader and audited. Who is not connected sees "Connect". No history, so no trend |
 
 The service answers by the reader it authenticated, so the same rule
 holds in the browser, in search, in an export and for an assistant,
@@ -63,8 +69,8 @@ setting.
 
 **Who writes**: whoever may post and may read the rows, and the workflow
 its creator chose. The run history of a workflow that fills a `chosen`
-data set shows its steps' results only to those chosen, not to the
-channel's other managers.
+data set shows its steps' results only to those managers of the channel
+who are also chosen; being chosen alone shows the rows, never a run.
 
 ## Agents build dashboards
 

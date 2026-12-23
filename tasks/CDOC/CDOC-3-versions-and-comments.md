@@ -9,7 +9,8 @@ depends: [CDOC-1]
 
 Done when:
 
-- Versions when edits pause and every 200 commits; `listDocumentVersions`
+- Versions when edits pause, every 200 commits and before automation
+  writes; `listDocumentVersions`
   and `restoreDocumentVersion`; the page shows a version beside the
   current text.
 - Comments as replies in the document's thread with a range the server

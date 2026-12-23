@@ -15,6 +15,6 @@ Done when:
 - `documents` emits `document.saved` as an event modules hear;
   `workflows` hears it and imports nothing back.
 - Trigger `recordChanged` gets a change `documentUpdated`: a document of
-  the place got an update, once per document version.
+  the place got an update, once per saved version.
 - The catalog, the editor (en/de/es), the mocks and the handbook
   follow; `make lint test` passes.

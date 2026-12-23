@@ -81,7 +81,7 @@ read the same catalog.
 | `command` | a person starts it in the workflow's own channel: a slash command the workflow registers there, the web app's button or `startWorkflowRun`, with a form for its inputs. Its place is always that channel, so a run starts only where the owner's rights were checked, and a key limited to channels starts only a workflow whose every place is one of them | `Provides.SlashCommands`, the API |
 | `webhook` | a POST to the workflow's own URL, which holds a secret token (stored as SHA-256, shown once, rotatable); the body's JSON fields are values of the run, as text, never targets. A channel's workflow may let a `post` of the webhook's message show under the `username` and `icon_emoji` the body names (`overrides`), as an incoming webhook did; it posts as the workflow's own account, which stays beside it. A person's own may not: it posts as them | `integrations` emits `webhook.received`; it keeps the body for the run |
 | `poll` | a poll in a place closed | `poll.closed` ([Record, documents and polls](../explanation/documents-and-polls.md)) |
-| `recordChanged` | an entry of the record was written, changed, confirmed or done, or is overdue by N minutes; or a document of the place got an update | `memory` emits `channel-entries.changed`, `documents` emits `document.changed` ([Record, documents and polls](../explanation/documents-and-polls.md)); the round |
+| `recordChanged` | an entry of the record was written, changed, confirmed or done, or is overdue by N minutes; or a document of the place got an update | `memory` emits `channel-entries.changed`, `documents` emits `document.saved` ([Record, documents and polls](../explanation/documents-and-polls.md)); the round |
 
 **Steps**
 
@@ -141,7 +141,7 @@ widen it.
 
 | Scope | Created and changed by | Belongs to | Seen by |
 |---|---|---|---|
-| `channel` | the channel's owners and admins, as its event rules | the channel: its side pays for its runs, it is listed there | the channel's members read name, steps and run states; its managers read run data |
+| `channel` | the channel's owners and admins, as its event rules | the channel: its side pays for its runs, it is listed there | the channel's members read name, steps and run states; its managers read run data; where a run fills a `chosen` data set, only those of them who are chosen ([Data sets](../explanation/data-sets.md)) |
 | `person` | every account for itself | the person | only the person, admins included (as reminders); what it posts is seen where it is posted |
 | `workspace` | admins | the workspace | admins; each place's members see that it runs there |
 
@@ -255,7 +255,9 @@ undoes them, from the item itself.
   `workflows` read ([Record, documents and polls](../explanation/documents-and-polls.md)): its owners choose, admins set the
   workspace's default. A workflow's own is set by its managers;
   `propose` on either wins. Under `propose` a `record` step writes a
-  proposal and a `document` step a suggestion, which a person accepts;
+  proposal and a `document` step a suggestion, which a person accepts,
+  and a `dataset` step waits before its first write until someone who may
+  read the data set accepts it, again after its target or columns change;
   a message is posted either way, since it is how a proposal reaches
   people. Under `act` too, an entry or a document change from foreign
   input is a proposal, as [Record, documents and polls](../explanation/documents-and-polls.md) defines it ("Foreign input does not
