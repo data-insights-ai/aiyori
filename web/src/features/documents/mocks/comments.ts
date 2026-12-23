@@ -4,6 +4,7 @@ import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 import { addMessage, me, state as chat } from '../../chat/mocks/chatState';
 import { emitPosted } from '../../chat/mocks/fromBob';
+import { wordsBetween } from '../comments/words';
 import { changed, documentOf, type Kept, mayWrite } from './documents';
 import { type KeptComment, moveComments } from './kept';
 
@@ -14,8 +15,7 @@ async function shown(k: Kept, c: KeptComment): Promise<Comment> {
   const { documentSchema } = await import('../schema');
   const doc = documentSchema.nodeFromJSON(k.content);
   const { messageId, by, createdAt, from, to } = c;
-  const quote =
-    from < to && to <= doc.content.size ? doc.textBetween(from, to, ' ', ' ').trim() : '';
+  const quote = from < to && to <= doc.content.size ? wordsBetween(doc, from, to) : '';
   return {
     messageId,
     by,

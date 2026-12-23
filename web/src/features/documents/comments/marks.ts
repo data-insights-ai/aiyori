@@ -4,6 +4,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 import type { DocumentCommentList } from './queries';
 import { standingOf, toConfirmed, toScreen } from '../together';
+import { wordsBetween } from './words';
 
 interface Range {
   from: number;
@@ -50,7 +51,7 @@ export function askComment(state: EditorState, ask: boolean): Transaction {
 export function asked(state: EditorState): { words: string } | undefined {
   const range = marksOf(state).asked;
   if (!range) return undefined;
-  const words = state.doc.textBetween(range.from, range.to, ' ', ' ').trim();
+  const words = wordsBetween(state.doc, range.from, range.to);
   return words === '' ? undefined : { words };
 }
 

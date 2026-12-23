@@ -35,6 +35,9 @@ type Store interface {
 	Of(ctx context.Context, channelID, before uuid.UUID, limit int) ([]Document, error)
 	// Rename stores the title, by and at.
 	Rename(ctx context.Context, id uuid.UUID, title string, by uuid.UUID, at time.Time) (Document, error)
+	// Lock keeps others from changing or deleting a document until the
+	// transaction ends; ErrNotFound for none. Only inside InTx.
+	Lock(ctx context.Context, id uuid.UUID) error
 	// Delete removes a document with its commits; only inside InTx.
 	Delete(ctx context.Context, id uuid.UUID) error
 
@@ -50,8 +53,9 @@ type Store interface {
 	Commits(ctx context.Context, id uuid.UUID, after, limit, bytes int) ([]Commit, error)
 
 	// Unsaved lists up to limit documents with commits MarkSaved has not
-	// seen: unchanged since quietSince, or with at least many of them.
-	Unsaved(ctx context.Context, quietSince time.Time, many, limit int) ([]uuid.UUID, error)
+	// seen: unchanged since quietSince, with at least many of them, or with
+	// steps of at least bytes.
+	Unsaved(ctx context.Context, quietSince time.Time, many, bytes, limit int) ([]uuid.UUID, error)
 	// MarkSaved notes that a version was looked at for keeping; false when
 	// that one or a later one was already. Only inside InTx.
 	MarkSaved(ctx context.Context, id uuid.UUID, version int) (bool, error)

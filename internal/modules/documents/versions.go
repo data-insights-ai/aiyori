@@ -25,6 +25,9 @@ const (
 	pause = 2 * time.Minute
 	// manyCommits keeps one also while people go on writing.
 	manyCommits = 200
+	// manyBytes keeps one once the steps since the last take as much: whoever
+	// reads the comments moves them over these steps.
+	manyBytes = commitsBytes
 	// savedPerRound bounds one round; the next goes on.
 	savedPerRound = 100
 )
@@ -42,7 +45,7 @@ type Version struct {
 // many, and answers how many it kept. It acts for nobody: a round of the
 // module calls it. One document that fails does not hold up the others.
 func (s *Service) SaveVersions(ctx context.Context) (int, error) {
-	ids, err := s.store.Unsaved(ctx, s.now().Add(-pause), manyCommits, savedPerRound)
+	ids, err := s.store.Unsaved(ctx, s.now().Add(-pause), manyCommits, manyBytes, savedPerRound)
 	if err != nil {
 		return 0, err
 	}
@@ -66,33 +69,65 @@ func (s *Service) save(ctx context.Context, id uuid.UUID) (bool, error) {
 	kept := false
 	err := s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		d, state, err := tx.State(ctx, id)
-		if err != nil || d.Version == 0 {
-			return err
-		}
-		first, err := tx.MarkSaved(ctx, id, d.Version)
-		if err != nil || !first {
-			return err
-		}
-		if err := moveComments(ctx, tx, d); err != nil {
-			return err
-		}
-		after, before, err := latest(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		if bytes.Equal(before.Tree, state.Tree) {
-			return nil
-		}
-		kept = true
-		if err := tx.InsertVersion(ctx, Version{DocumentID: id, Version: d.Version, At: d.UpdatedAt}, state, after); err != nil {
-			return err
-		}
-		if err := s.mention(ctx, tx, d, state, after, before); err != nil {
+		kept, err = s.keep(ctx, tx, d, state)
+		if err != nil || !kept {
 			return err
 		}
 		return tx.Emit(ctx, d.event(Saved))
 	})
 	return kept && err == nil, err
+}
+
+// keep keeps d with its text as a version in the caller's transaction, who
+// emits Saved when it did.
+func (s *Service) keep(ctx context.Context, tx Store, d Document, state State) (bool, error) {
+	if d.Version == 0 {
+		return false, nil
+	}
+	// Before MarkSaved locks the document: moving many comments over many
+	// commits must not hold up who writes.
+	comments, err := tx.Comments(ctx, d.ID)
+	if err != nil {
+		return false, err
+	}
+	if comments, err = moved(ctx, tx, d, comments); err != nil {
+		return false, err
+	}
+	first, err := tx.MarkSaved(ctx, d.ID, d.Version)
+	if err != nil || !first {
+		return false, err
+	}
+	if err := tx.MoveComments(ctx, d.Version, comments); err != nil {
+		return false, err
+	}
+	after, before, err := latest(ctx, tx, d.ID)
+	if err != nil || bytes.Equal(before.Tree, state.Tree) {
+		return false, err
+	}
+	if err := tx.InsertVersion(ctx, Version{DocumentID: d.ID, Version: d.Version, At: d.UpdatedAt}, state, after); err != nil {
+		return false, err
+	}
+	return true, s.mention(ctx, tx, d, state, after, before)
+}
+
+// keepReplaced keeps the text that c, a restore, is about to replace, so
+// that it can be found again whoever wrote last.
+func (s *Service) keepReplaced(ctx context.Context, tx Store, c Commit) ([]Event, error) {
+	d, state, err := tx.State(ctx, c.DocumentID)
+	if err != nil {
+		return nil, err
+	}
+	if d.Version != c.Version-1 {
+		return nil, errMoved
+	}
+	kept, err := s.keep(ctx, tx, d, state)
+	if err != nil || !kept {
+		return nil, err
+	}
+	return []Event{d.event(Saved)}, nil
 }
 
 // latest is the version kept last with its text; none is version 0.
@@ -217,15 +252,11 @@ func (s *Service) Restore(ctx context.Context, id uuid.UUID, version int) (Docum
 	if err := s.countRestore(ctx, p.UserID, tree, len(steps)); err != nil {
 		return Document{}, err
 	}
-	// What is there now has to be found again.
-	if _, err := s.save(ctx, id); err != nil {
-		return Document{}, err
-	}
 	return s.replace(ctx, p.UserID, id, old.Tree)
 }
 
 // replace makes to the document's text as a commit of by, also when others
-// write meanwhile.
+// write meanwhile; the text it replaces is kept with it.
 func (s *Service) replace(ctx context.Context, by, id uuid.UUID, to engine.Doc) (Document, error) {
 	pol, err := s.effective(ctx)
 	if err != nil {
@@ -242,7 +273,7 @@ func (s *Service) replace(ctx context.Context, by, id uuid.UUID, to engine.Doc) 
 		}
 		l := pol.Limits
 		l.CommitBytes = max(l.CommitBytes, len(steps)) // one step, whatever its size
-		_, err = s.try(ctx, by, id, NewCommit{Version: d.Version, Ref: uuid.NewV7(), Schema: SchemaVersion, Steps: steps}, l)
+		_, err = s.try(ctx, by, id, NewCommit{Version: d.Version, Ref: uuid.NewV7(), Schema: SchemaVersion, Steps: steps}, l, s.keepReplaced)
 		if err == nil {
 			return s.store.Document(ctx, id)
 		}

@@ -35,6 +35,9 @@ UPDATE documents.documents SET title = sqlc.arg(title), updated_by = sqlc.arg(up
 WHERE id = sqlc.arg(id)
 RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at;
 
+-- name: LockDocument :one
+SELECT id FROM documents.documents WHERE id = sqlc.arg(id) FOR NO KEY UPDATE;
+
 -- name: DeleteDocument :execrows
 DELETE FROM documents.documents WHERE id = sqlc.arg(id);
 
@@ -42,7 +45,7 @@ DELETE FROM documents.documents WHERE id = sqlc.arg(id);
 -- The state a commit leads to, only while no other came first, nor the
 -- same one, sent twice at once.
 UPDATE documents.documents SET version = sqlc.arg(version), tree_schema = sqlc.arg(tree_schema), tree = sqlc.arg(tree),
-    updated_by = sqlc.arg(updated_by), updated_at = sqlc.arg(updated_at)
+    updated_by = sqlc.arg(updated_by), updated_at = sqlc.arg(updated_at), unsaved_bytes = unsaved_bytes + sqlc.arg(bytes)::bigint
 WHERE id = sqlc.arg(id) AND version = sqlc.arg(version)::integer - 1
     AND NOT EXISTS (SELECT FROM documents.commits c WHERE c.document_id = sqlc.arg(id) AND c.ref = sqlc.arg(ref));
 
@@ -109,16 +112,19 @@ UPDATE documents.policy SET updated_by = NULL WHERE updated_by = sqlc.arg(person
 
 -- name: UnsavedDocuments :many
 -- Documents with commits since the version kept last: those nobody changed
--- after quiet_since and those with many of them.
+-- after quiet_since, those with many of them and those with large ones.
 SELECT id FROM documents.documents
 WHERE version > saved_version
-  AND (updated_at <= sqlc.arg(quiet_since) OR version - saved_version >= sqlc.arg(many)::integer)
+  AND (updated_at <= sqlc.arg(quiet_since) OR version - saved_version >= sqlc.arg(many)::integer
+    OR unsaved_bytes >= sqlc.arg(bytes)::bigint)
 ORDER BY updated_at
 LIMIT sqlc.arg(row_limit);
 
 -- name: MarkSaved :execrows
 -- None when another took this version, or a later one, already.
-UPDATE documents.documents SET saved_version = sqlc.arg(version)
+UPDATE documents.documents SET saved_version = sqlc.arg(version), unsaved_bytes = (
+    SELECT coalesce(sum(octet_length(c.steps)), 0) FROM documents.commits c WHERE c.document_id = sqlc.arg(id) AND c.version > sqlc.arg(version)
+)
 WHERE id = sqlc.arg(id) AND saved_version < sqlc.arg(version);
 
 -- name: AuthorsBetween :many
