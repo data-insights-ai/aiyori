@@ -69,6 +69,11 @@ test('a branch of a condition a join cut off is not said to be passed by', () =>
   const ended = run('succeeded', step('/steps/0/branches/0/steps/0'), step('/steps/1'));
   expect(branchTaken(ended, inside('any'), list)).toBeUndefined();
   expect(branchTaken(ended, inside(), list)).toBe(false);
+  // Another branch waits: the condition is through, unless the join came.
+  const waits = (all: 'running' | 'succeeded') =>
+    run('waiting', step('/steps/0', all), step('/steps/0/branches/0/steps/0'));
+  expect(branchTaken(waits('running'), inside('any'), list)).toBe(false);
+  expect(branchTaken(waits('succeeded'), inside('any'), list)).toBeUndefined();
   // The run went on, so it no longer reaches the step either way.
   const open = run('running', step('/steps/0/branches/0/steps/0'), step('/steps/1', 'running'));
   expect(passedBy(open, inside('any'), [...list, 0])).toBe(true);
@@ -88,9 +93,12 @@ test('a step that runs while its run waits is what it waits for', () => {
   expect(flowState(run('running'), undefined)).toBeUndefined();
 });
 
-test('a step still open when its run ended was cut off', () => {
+test('a step still open when its run ended stopped with it', () => {
   const open = step('/steps/0', 'running');
   const canceled = { ...run('canceled', open), endedAt: '2026-12-14T09:01:00Z' };
   expect(stepState(canceled, open)).toBe('skipped');
   expect(flowState(canceled, open)).toBe('skipped');
+  // It ran out of time.
+  const failed = { ...run('failed', open), endedAt: '2026-12-14T09:01:00Z' };
+  expect(stepState(failed, open)).toBe('failed');
 });

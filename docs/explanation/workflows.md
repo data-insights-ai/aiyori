@@ -20,9 +20,10 @@ workflows; the triggers `schedule`, `message`, `member`, `command`,
 `ask`, `poll`, `wait`, `condition`, `parallel`, `record`, `remind` and
 `call`; the builder; and integrations, event rules and recurring tasks
 as workflows, copied by the upgrade. Open: a post for the person who
-started the run alone (WF-13), `recordChanged` on documents (WF-15), the kinds of 0.6.0 (`quiet`, `form`, `poll`; `document`,
-`connector`, `repeat`, `start`; upkeep) WF-18, `propose_workflow` and
-asking an agent that runs outside WF-19.
+started the run alone (WF-13), `recordChanged` on documents (WF-15),
+the kinds of 0.6.0 (`quiet`, `form`, `poll`; `document`, `connector`,
+`repeat`, `start`; upkeep) WF-18, `propose_workflow` and asking an
+agent that runs outside WF-19.
 
 ## Words
 

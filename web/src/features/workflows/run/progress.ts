@@ -51,6 +51,17 @@ function wentPast(run: WorkflowRun, definition: Definition, path: Path): boolean
   return wentPast(run, definition, holder.step);
 }
 
+/** Whether the step at `path` ended without going into a list of its own,
+ * though nothing after it says so: a run waits only once every step it
+ * can go to has started. Not where a join around the step may have cut it
+ * off before it went on. */
+function restsAfter(run: WorkflowRun, path: Path): boolean {
+  if (run.state !== 'waiting' || reached(run, path)?.state !== 'succeeded') return false;
+  for (let h = holderOf(path); h; h = holderOf(h.step))
+    if (h.branch && reached(run, h.step)?.state !== 'running') return false;
+  return true;
+}
+
 /**
  * Whether the run went into a list of a step's that not every run enters,
  * a condition's branch or the steps that recover: undefined for a
@@ -69,7 +80,7 @@ export function branchTaken(
   const owner = list.slice(0, -1);
   const other = field === 'then' ? 'otherwise' : 'then';
   if (field !== 'recover' && entered(run, [...owner, other])) return false;
-  return wentPast(run, definition, owner) ? false : undefined;
+  return restsAfter(run, owner) || wentPast(run, definition, owner) ? false : undefined;
 }
 
 /** Whether the run can no longer reach the step at `path`, which it did
@@ -85,11 +96,12 @@ export function passedBy(run: WorkflowRun, definition: Definition, path: Path): 
 }
 
 /** A step's state as a run shows it. One that runs while its run waits is
- * what it waits for; one still open when its run ended was cut off, which
- * the server keeps as running. */
+ * what it waits for; one still open when its run ended stopped with it,
+ * as the server settles the ones that left a form open: skipped when the
+ * run was canceled, else failed. */
 export function stepState(run: WorkflowRun, step: ReachedStep): string {
   if (step.state !== 'running') return step.state;
-  if (run.endedAt !== undefined) return 'skipped';
+  if (run.endedAt !== undefined) return run.state === 'canceled' ? 'skipped' : 'failed';
   return run.state === 'waiting' ? 'waiting' : 'running';
 }
 
