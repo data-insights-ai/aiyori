@@ -4,7 +4,7 @@ import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 import type { DocumentCommentList } from './queries';
 import { standingOf, toConfirmed, toScreen } from '../together';
-import { wordsBetween } from './words';
+import { wordsBetween } from '../schema';
 
 interface Range {
   from: number;

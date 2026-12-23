@@ -121,10 +121,12 @@ ORDER BY updated_at
 LIMIT sqlc.arg(row_limit);
 
 -- name: MarkSaved :execrows
--- None when another took this version, or a later one, already.
-UPDATE documents.documents SET saved_version = sqlc.arg(version), unsaved_bytes = (
-    SELECT coalesce(sum(octet_length(c.steps)), 0) FROM documents.commits c WHERE c.document_id = sqlc.arg(id) AND c.version > sqlc.arg(version)
-)
+-- None when another took this version, or a later one, already. What it
+-- covers is taken off, so a commit that came in meanwhile stays counted.
+UPDATE documents.documents SET saved_version = sqlc.arg(version), unsaved_bytes = greatest(0, unsaved_bytes - (
+    SELECT coalesce(sum(octet_length(c.steps)), 0) FROM documents.commits c
+    WHERE c.document_id = sqlc.arg(id) AND c.version > documents.saved_version AND c.version <= sqlc.arg(version)
+))
 WHERE id = sqlc.arg(id) AND saved_version < sqlc.arg(version);
 
 -- name: AuthorsBetween :many

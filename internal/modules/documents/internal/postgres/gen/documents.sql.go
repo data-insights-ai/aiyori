@@ -690,9 +690,10 @@ func (q *Queries) LockDocument(ctx context.Context, id uuid.UUID) (uuid.UUID, er
 }
 
 const markSaved = `-- name: MarkSaved :execrows
-UPDATE documents.documents SET saved_version = $1, unsaved_bytes = (
-    SELECT coalesce(sum(octet_length(c.steps)), 0) FROM documents.commits c WHERE c.document_id = $2 AND c.version > $1
-)
+UPDATE documents.documents SET saved_version = $1, unsaved_bytes = greatest(0, unsaved_bytes - (
+    SELECT coalesce(sum(octet_length(c.steps)), 0) FROM documents.commits c
+    WHERE c.document_id = $2 AND c.version > documents.saved_version AND c.version <= $1
+))
 WHERE id = $2 AND saved_version < $1
 `
 
@@ -701,7 +702,8 @@ type MarkSavedParams struct {
 	ID      uuid.UUID
 }
 
-// None when another took this version, or a later one, already.
+// None when another took this version, or a later one, already. What it
+// covers is taken off, so a commit that came in meanwhile stays counted.
 func (q *Queries) MarkSaved(ctx context.Context, arg MarkSavedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markSaved, arg.Version, arg.ID)
 	if err != nil {

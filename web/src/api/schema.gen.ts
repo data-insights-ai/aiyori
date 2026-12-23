@@ -4538,7 +4538,7 @@ export interface paths {
         };
         /**
          * List the versions kept of a document, the newest first.
-         * @description The server keeps one once nobody wrote for two minutes, after 200 commits in a row and before a restore; never one that reads as the version before.
+         * @description The server keeps one once nobody wrote for two minutes, after 200 commits or 2 MiB of changes in a row and before a restore; never one that reads as the version before.
          */
         get: operations["listDocumentVersions"];
         put?: never;

@@ -4,7 +4,6 @@ import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 import { addMessage, me, state as chat } from '../../chat/mocks/chatState';
 import { emitPosted } from '../../chat/mocks/fromBob';
-import { wordsBetween } from '../comments/words';
 import { changed, documentOf, type Kept, mayWrite } from './documents';
 import { type KeptComment, moveComments } from './kept';
 
@@ -12,7 +11,7 @@ type Comment = components['schemas']['DocumentComment'];
 
 /** The comment as the server answers it, with its words now. */
 async function shown(k: Kept, c: KeptComment): Promise<Comment> {
-  const { documentSchema } = await import('../schema');
+  const { documentSchema, wordsBetween } = await import('../schema');
   const doc = documentSchema.nodeFromJSON(k.content);
   const { messageId, by, createdAt, from, to } = c;
   const quote = from < to && to <= doc.content.size ? wordsBetween(doc, from, to) : '';

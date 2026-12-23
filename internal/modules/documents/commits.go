@@ -125,14 +125,18 @@ func (s *Service) try(
 		if !stored {
 			return errMoved
 		}
-		for _, e := range append(events, Event{ChannelID: d.ChannelID, DocumentID: id, Version: c.Version, Change: TextMoved}) {
-			if err := tx.Emit(ctx, e); err != nil {
-				return err
-			}
-		}
-		return nil
+		return emit(ctx, tx, append(events, Event{ChannelID: d.ChannelID, DocumentID: id, Version: c.Version, Change: TextMoved}))
 	})
 	return c, err
+}
+
+func emit(ctx context.Context, tx Store, events []Event) error {
+	for _, e := range events {
+		if err := tx.Emit(ctx, e); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // apply moves in over since and applies it to tree, the document d. The
