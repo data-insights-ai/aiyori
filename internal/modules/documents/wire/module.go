@@ -105,6 +105,10 @@ func (c chats) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage
 	return c.messages.Post(ctx, channelID, in)
 }
 
+func (c chats) MentionWithin(ctx context.Context, messageID, by uuid.UUID, tokens string) error {
+	return c.messages.MentionWithin(ctx, messageID, by, tokens)
+}
+
 func (c chats) Remove(ctx context.Context, messageID uuid.UUID) error {
 	return c.messages.Remove(ctx, messageID)
 }

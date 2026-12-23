@@ -5,6 +5,7 @@ package documentstest
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 	"uuid"
 
@@ -94,4 +95,18 @@ func (t tx) VersionState(_ context.Context, id uuid.UUID, version int) (document
 		}
 	}
 	return documents.Version{}, documents.State{}, documents.ErrNotFound
+}
+
+// Wrote implements documents.Store.
+func (s *Store) Wrote(ctx context.Context, id uuid.UUID, after int, text string) (uuid.UUID, error) {
+	return locked(ctx, s, func(t tx) (uuid.UUID, error) { return t.Wrote(ctx, id, after, text) })
+}
+
+func (t tx) Wrote(_ context.Context, id uuid.UUID, after int, text string) (uuid.UUID, error) {
+	for _, c := range t.s.docs[id].commits {
+		if c.Version > after && strings.Contains(string(c.Steps), text) {
+			return c.By, nil
+		}
+	}
+	return uuid.UUID{}, nil
 }

@@ -58,6 +58,11 @@ func holdsVersions(t *testing.T, s documents.Store) {
 	}
 	appended(ctx, t, s, d.ID, ada, uuid.NewV7(), 1)
 	appended(ctx, t, s, d.ID, ben, uuid.NewV7(), 2)
+	by, err := s.Wrote(ctx, d.ID, 1, "stepType")
+	none, noErr := s.Wrote(ctx, d.ID, 0, "written nowhere")
+	if err != nil || noErr != nil || by != ben || none != (uuid.UUID{}) {
+		t.Errorf("wrote: %v %v %v %v", by, err, none, noErr)
+	}
 	if !v.due(at, 9) || !v.due(at.Add(-time.Second), 2) || v.due(at.Add(-time.Second), 3) {
 		t.Error("due once quiet or once there are many commits, and only then")
 	}

@@ -145,3 +145,10 @@ SELECT * FROM documents.versions WHERE document_id = sqlc.arg(document_id) AND v
 -- name: ForgetAuthor :exec
 UPDATE documents.versions SET authors = array_remove(authors, sqlc.arg(person)::uuid)
 WHERE authors @> ARRAY[sqlc.arg(person)::uuid];
+
+-- name: FirstWithText :many
+-- Who sent the first commit after a version whose steps hold a text.
+SELECT sent_by FROM documents.commits
+WHERE document_id = sqlc.arg(document_id) AND version > sqlc.arg(after) AND position(sqlc.arg(text)::text IN steps) > 0
+ORDER BY version
+LIMIT 1;

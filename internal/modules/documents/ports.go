@@ -58,6 +58,9 @@ type Store interface {
 	// InsertVersion keeps the text of a version, with who sent the commits
 	// after the version named after as its authors. Only inside InTx.
 	InsertVersion(ctx context.Context, v Version, state State, after int) error
+	// Wrote is who sent the first commit after a version whose steps hold
+	// text; the zero id when none does or its sender is erased.
+	Wrote(ctx context.Context, id uuid.UUID, after int, text string) (uuid.UUID, error)
 	// Versions lists up to limit versions, the newest first, before one
 	// (zero for the first page); VersionState reads one with its text,
 	// ErrNotFound for none.
@@ -95,6 +98,9 @@ type Chat interface {
 	// CanPost checks a post there: who may post writes documents.
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
 	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
+	// MentionWithin tells those whom by mentioned in the document of the
+	// message, in the caller's transaction and for no caller of its own.
+	MentionWithin(ctx context.Context, messageID, by uuid.UUID, tokens string) error
 	// Remove deletes the message of a document that is gone in the
 	// caller's transaction, whoever wrote it.
 	Remove(ctx context.Context, messageID uuid.UUID) error

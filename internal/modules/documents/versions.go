@@ -7,10 +7,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/engine"
 	"github.com/data-insights-ai/aiyori/internal/paging"
@@ -71,25 +73,71 @@ func (s *Service) save(ctx context.Context, id uuid.UUID) (bool, error) {
 		if err != nil || !first {
 			return err
 		}
-		after := 0
-		last, err := tx.Versions(ctx, id, 0, 1)
+		after, before, err := latest(ctx, tx, id)
 		if err != nil {
 			return err
 		}
-		if len(last) > 0 {
-			after = last[0].Version
-			_, before, err := tx.VersionState(ctx, id, after)
-			if err != nil {
-				return err
-			}
-			if bytes.Equal(before.Tree, state.Tree) {
-				return nil
-			}
+		if bytes.Equal(before.Tree, state.Tree) {
+			return nil
 		}
 		kept = true
-		return tx.InsertVersion(ctx, Version{DocumentID: id, Version: d.Version, At: d.UpdatedAt}, state, after)
+		if err := tx.InsertVersion(ctx, Version{DocumentID: id, Version: d.Version, At: d.UpdatedAt}, state, after); err != nil {
+			return err
+		}
+		return s.mention(ctx, tx, d, state, after, before)
 	})
 	return kept && err == nil, err
+}
+
+// latest is the version kept last with its text; none is version 0.
+func latest(ctx context.Context, tx Store, id uuid.UUID) (int, State, error) {
+	last, err := tx.Versions(ctx, id, 0, 1)
+	if err != nil || len(last) == 0 {
+		return 0, State{}, err
+	}
+	_, state, err := tx.VersionState(ctx, id, last[0].Version)
+	return last[0].Version, state, err
+}
+
+// mention tells those the text mentions now and did not at the version
+// before, each by whoever wrote the mention; chat holds to what they
+// may. Where they may not post any more, or nobody may, it tells nobody.
+func (s *Service) mention(ctx context.Context, tx Store, d Document, state State, after int, before State) error {
+	tree, err := engine.Read(state.Tree)
+	if err != nil {
+		return err
+	}
+	var had []string
+	if after > 0 {
+		old, err := engine.Read(before.Tree)
+		if err != nil {
+			return err
+		}
+		had = old.Mentions()
+	}
+	added := slices.DeleteFunc(tree.Mentions(), func(id string) bool { return slices.Contains(had, id) })
+	added = added[:min(len(added), mentions.MaxMentions)]
+	tokens, authors := map[uuid.UUID]string{}, []uuid.UUID(nil)
+	for _, id := range added {
+		by, err := tx.Wrote(ctx, d.ID, after, engine.WrittenAs(id))
+		if err != nil {
+			return err
+		}
+		if by == (uuid.UUID{}) {
+			continue
+		}
+		if tokens[by] == "" {
+			authors = append(authors, by)
+		}
+		tokens[by] += "<@" + id + "> "
+	}
+	for _, by := range authors {
+		err := s.chat.MentionWithin(ctx, d.MessageID, by, tokens[by])
+		if err != nil && !chat.Unreadable(err) && !errors.Is(err, chat.ErrConflict) {
+			return err
+		}
+	}
+	return nil
 }
 
 // Versions pages through a document's versions, the newest first, for a

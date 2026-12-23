@@ -71,3 +71,12 @@ func (s *Store) VersionState(ctx context.Context, id uuid.UUID, version int) (do
 	return documents.Version{DocumentID: id, Version: int(r.Version), Authors: r.Authors, At: r.SavedAt},
 		documents.State{Schema: int(r.TreeSchema), Tree: jsontext.Value(r.Tree)}, nil
 }
+
+// Wrote implements documents.Store.
+func (s *Store) Wrote(ctx context.Context, id uuid.UUID, after int, text string) (uuid.UUID, error) {
+	by, err := s.q(ctx).FirstWithText(ctx, gen.FirstWithTextParams{DocumentID: id, After: safecast.IntToInt32(after), Text: text})
+	if err != nil || len(by) == 0 {
+		return uuid.UUID{}, err
+	}
+	return idOf(by[0]), nil
+}

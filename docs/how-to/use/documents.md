@@ -23,8 +23,9 @@ typed, and where the others are by a line with their name.
 - The tools above the text add headings, lists, tasks, quotes, code,
   callouts, tables and links. As you type, `## ` starts a heading, `- ` a
   list and `**two stars**` make text bold.
-- **@** mentions a person or a group. A mention in a document sends no
-  notification.
+- **@** mentions a person or a group. Those who can read the document are
+  notified once nobody has written for about two minutes, each once per
+  document. **@channel** and **@here** notify nobody here.
 - **Undo** takes back only your own changes, never someone else's.
 - Ctrl-click (⌘-click on a Mac) opens a link.
 

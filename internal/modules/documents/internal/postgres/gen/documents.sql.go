@@ -378,6 +378,40 @@ func (q *Queries) DocumentsOf(ctx context.Context, arg DocumentsOfParams) ([]Doc
 	return items, nil
 }
 
+const firstWithText = `-- name: FirstWithText :many
+SELECT sent_by FROM documents.commits
+WHERE document_id = $1 AND version > $2 AND position($3::text IN steps) > 0
+ORDER BY version
+LIMIT 1
+`
+
+type FirstWithTextParams struct {
+	DocumentID uuid.UUID
+	After      int32
+	Text       string
+}
+
+// Who sent the first commit after a version whose steps hold a text.
+func (q *Queries) FirstWithText(ctx context.Context, arg FirstWithTextParams) ([]*uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, firstWithText, arg.DocumentID, arg.After, arg.Text)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*uuid.UUID{}
+	for rows.Next() {
+		var sent_by *uuid.UUID
+		if err := rows.Scan(&sent_by); err != nil {
+			return nil, err
+		}
+		items = append(items, sent_by)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const forgetAuthor = `-- name: ForgetAuthor :exec
 UPDATE documents.versions SET authors = array_remove(authors, $1::uuid)
 WHERE authors @> ARRAY[$1::uuid]
