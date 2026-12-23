@@ -9,7 +9,7 @@ import { mockAccounts } from '../../identity/mocks/identity';
 import { addCallConfirm } from '../mocks';
 import { unconfirmWorkflowMock } from '../mocks/endpoints';
 import { seedWorkflows } from '../mocks/seed';
-import { resetWorkflowsMock } from '../mocks/workflowState';
+import { current, resetWorkflowsMock } from '../mocks/workflowState';
 
 // #general's ticket workflow on the mocks, signed in as Ada, who manages
 // it: it hears a webhook and calls the ERP.
@@ -70,6 +70,27 @@ test('the owner confirms the calls of a version an API key saved', async () => {
   await userEvent.click(panel.getByRole('button', { name: 'Confirm calls' }));
   expect(await panel.findByText('Its calls send without asking.')).toBeInTheDocument();
   expect(panel.queryByRole('button', { name: 'Confirm calls' })).not.toBeInTheDocument();
+});
+
+test('a version saved after the owner read the calls is not confirmed unseen', async () => {
+  const tickets = seedTickets();
+  unconfirmWorkflowMock(tickets.id);
+  const panel = await openTickets();
+  const confirm = await panel.findByRole('button', { name: 'Confirm calls' });
+  // A leaked key saves another URL; the page has not heard of it yet.
+  const stored = current().workflows.find((w) => w.id === tickets.id);
+  if (!stored) throw new Error('no stored workflow');
+  stored.version += 1;
+  stored.definition = {
+    trigger: { kind: 'webhook' },
+    steps: [{ id: 'c', kind: 'call', url: 'https://other.example.org/', body: 'event' }],
+  };
+  await userEvent.click(confirm);
+  expect(await panel.findByText(/Check where its calls go now/)).toBeInTheDocument();
+  expect(await panel.findByText('https://other.example.org/')).toBeInTheDocument();
+  expect(panel.getByText(/Its calls wait/)).toBeInTheDocument();
+  await userEvent.click(panel.getByRole('button', { name: 'Confirm calls' }));
+  expect(await panel.findByText('Its calls send without asking.')).toBeInTheDocument();
 });
 
 test('calls that wait for the owner are in Waiting for you, which leads to the workflow to confirm them', async () => {

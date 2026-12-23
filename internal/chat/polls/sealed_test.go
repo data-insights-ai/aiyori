@@ -286,7 +286,7 @@ func TestABallotIsBoundedAndOfTheCurrentEpoch(t *testing.T) {
 // heldBallots are the poll's ballots in the hold's export.
 func (h *sealedHarness) heldBallots(hold chat.Hold, m chat.MessageView) []chat.SealedBallot {
 	h.T.Helper()
-	for hm, err := range records.New(h.Service, h.Store).HeldMessages(h.T.Context(), hold, h.channel) {
+	for hm, err := range records.New(h.Service, h.Store).HeldMessages(h.T.Context(), hold, h.channel, uuid.UUID{}) {
 		if err != nil {
 			h.T.Fatal(err)
 		}

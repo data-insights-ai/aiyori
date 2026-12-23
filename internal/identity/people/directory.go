@@ -113,7 +113,9 @@ func (s *Service) SearchDirectory(ctx context.Context, query string, limit int) 
 }
 
 // entries are users as the directory shows them to p: name, initials,
-// title and avatar, and whether p may add each.
+// title and avatar, and whether p may add each. The time zone is for the
+// server's own use (an assistant's times for the person it works for); no
+// answer of the API shows it.
 func (s *Service) entries(ctx context.Context, p identity.Principal, users []identity.User) ([]identity.Person, error) {
 	ids := make([]uuid.UUID, len(users))
 	for i, u := range users {
@@ -132,7 +134,7 @@ func (s *Service) entries(ctx context.Context, p identity.Principal, users []ide
 		pr := byUser[u.ID]
 		out[i] = identity.Person{
 			ID: u.ID, Kind: u.Kind, DisplayName: u.DisplayName, Initials: u.Initials, Disabled: u.Disabled,
-			UserID: u.ID, Title: pr.Title, Avatar: pr.Avatar, Addable: !u.Disabled && identity.AddableBy(p, u),
+			UserID: u.ID, Title: pr.Title, TimeZone: pr.TimeZone, Avatar: pr.Avatar, Addable: !u.Disabled && identity.AddableBy(p, u),
 			Directable: !u.Disabled && identity.DirectableBy(p, u), OwnerID: u.OwnerID,
 		}
 	}

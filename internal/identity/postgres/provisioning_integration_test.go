@@ -71,13 +71,16 @@ func newProvisioningFixture(t *testing.T) (*provisioningFixture, signon.SignOnPr
 func TestADeactivationRacingTheOtherAdminsDisablingKeepsAnAdmin(t *testing.T) {
 	f, _ := newProvisioningFixture(t)
 	ctx := context.Background()
-	invite, err := invitations.New(f.service, f.store).Bootstrap(ctx, "bob@example.org", identity.RoleAdmin)
+	invite, err := invitations.New(f.service, f.store).Bootstrap(ctx, "bob@example.org", identity.RoleMember)
 	if err != nil {
 		t.Fatal(err)
 	}
 	bob, _ := register(t, accounts.New(f.service, f.store), invite.Link, "Bob")
 	connections, _ := f.scim.Connections(f.asAda)
 	if _, err := f.scim.Adopt(f.asAda, connections[0].ProviderID, bob.User.ID, "00u-bob"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := accounts.New(f.service, f.store).SetRole(f.asAda, bob.User.ID, identity.RoleAdmin); err != nil {
 		t.Fatal(err)
 	}
 	ada, err := identity.PrincipalFrom(f.asAda)
@@ -141,5 +144,41 @@ func TestAProvidersChangeWaitsOnTheAccountsLock(t *testing.T) {
 	}
 	if link, err := f.store.SignOnLinkBySubject(ctx, p.ID, "00u-carol-2"); err != nil || link.UserID != carol.User.ID {
 		t.Fatalf("the new link: %+v, %v", link, err)
+	}
+}
+
+// Two PATCHes of one person at once: the second waits from its read on
+// until the first wrote, so a new name does not undo a deactivation. The
+// race is forced: the second starts while the first works out its change;
+// were the account read without its lock, AwaitLockWait would fail.
+func TestTwoChangesOfAPersonAtOnceBothHold(t *testing.T) {
+	f, _ := newProvisioningFixture(t)
+	carol, err := f.scim.CreateUser(f.asConn, provisioning.Account{ExternalID: "00u-carol", Email: "carol@example.org", DisplayName: "Carol", Active: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	change := func(edit func(*provisioning.Account)) error {
+		_, err := f.scim.ChangeUser(racing(t, f.asConn), carol.User.ID, func(p provisioning.Provisioned) (provisioning.Account, error) {
+			a := provisioning.Account{ExternalID: p.Managed.ExternalID, Email: p.User.Email, DisplayName: p.User.DisplayName, Active: p.Active()}
+			edit(&a)
+			return a, nil
+		})
+		return err
+	}
+	renamed := make(chan error, 1)
+	err = change(func(a *provisioning.Account) {
+		go func() { renamed <- change(func(a *provisioning.Account) { a.DisplayName = "Caroline" }) }()
+		testdb.AwaitLockWait(t, f.pool, 1)
+		a.Active = false
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-renamed; err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.scim.User(f.asConn, carol.User.ID)
+	if err != nil || got.Active() || got.User.DisplayName != "Caroline" {
+		t.Errorf("after both: %+v, %v; want Caroline, deactivated", got.User, err)
 	}
 }

@@ -3,6 +3,7 @@
 package shares
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"errors"
@@ -49,7 +50,10 @@ type ShareConnected struct {
 // workspace's invitation: an admin who reads the channel enters that
 // workspace's address and code. The call goes out through the egress
 // client (public https only, docs/adr/0013-egress.md); the other side's
-// account joins the channel.
+// account joins the channel. Should this side fail once the other one has
+// connected, that one is told that sharing ended. An answer that got lost
+// leaves the other side connected alone: the event that ends a share is
+// signed with the secret of that answer.
 func (s *Service) AcceptShare(ctx context.Context, channelID uuid.UUID, in AcceptShare) (Share, error) {
 	if _, err := s.sharable(ctx, channelID); err != nil {
 		return Share{}, err
@@ -69,6 +73,9 @@ func (s *Service) AcceptShare(ctx context.Context, channelID uuid.UUID, in Accep
 	if err != nil {
 		return Share{}, err
 	}
+	// The code connects once: a caller who leaves from here on must not
+	// leave one side connected alone.
+	ctx = context.WithoutCancel(ctx)
 	now := s.now()
 	sh := Share{ID: uuid.NewV7(), ChannelID: channelID, State: ShareActive, PeerURL: base, CreatedBy: p.UserID, CreatedAt: now, ConnectedAt: &now}
 	answer, err := s.connect(ctx, base, ShareConnect{
@@ -77,30 +84,51 @@ func (s *Service) AcceptShare(ctx context.Context, channelID uuid.UUID, in Accep
 	if err != nil {
 		return Share{}, err
 	}
-	sh.PeerShareID, sh.PeerName, sh.PeerProtocolVersion = answer.ShareID, answer.Name, max(answer.ProtocolVersion, 0)
-	if sh.SealedSecret, err = s.p.Sealer.Seal(ctx, []byte(answer.Secret), sh.ID.String()); err != nil {
+	sh.PeerShareID, sh.PeerProtocolVersion = answer.ShareID, max(answer.ProtocolVersion, 0)
+	if sh, err = s.storeAccepted(ctx, sh, answer); err != nil {
+		s.tellEnded(ctx, sh, answer.Secret)
 		return Share{}, err
-	}
-	account, err := s.p.Accounts.CreateIntegrationAccount(ctx, sh.PeerName)
-	if err != nil {
-		return Share{}, err
-	}
-	sh.AccountID = account.ID
-	if err := s.storeAccepted(ctx, sh); err != nil {
-		return Share{}, errors.Join(err, s.dropAccount(ctx, channelID, account.ID))
 	}
 	s.recordShare(ctx, audit.ChannelShareConnected, sh)
 	return sh, nil
 }
 
-func (s *Service) storeAccepted(ctx context.Context, sh Share) error {
+// storeAccepted stores the share the other side has connected, with that
+// side's account in the channel, or leaves nothing of it here.
+func (s *Service) storeAccepted(ctx context.Context, sh Share, answer ShareConnected) (Share, error) {
+	name, err := peerName(answer.Name)
+	if err != nil {
+		return sh, notAiyori()
+	}
+	sh.PeerName = name
+	if sh.SealedSecret, err = s.p.Sealer.Seal(ctx, []byte(answer.Secret), sh.ID.String()); err != nil {
+		return sh, err
+	}
+	account, err := s.p.Accounts.CreateIntegrationAccount(ctx, sh.PeerName)
+	if err != nil {
+		return sh, err
+	}
+	sh.AccountID = account.ID
+	if err := s.insertAccepted(ctx, sh); err != nil {
+		return sh, errors.Join(err, s.dropAccount(ctx, sh.ChannelID, account.ID))
+	}
+	return sh, nil
+}
+
+func (s *Service) insertAccepted(ctx context.Context, sh Share) error {
 	if _, err := s.p.Chat.AddMember(ctx, sh.ChannelID, sh.AccountID); err != nil {
 		return err
 	}
 	return s.emit(ctx, sh.ChannelID, func(ctx context.Context, tx Store) error { return tx.InsertShare(ctx, sh) })
 }
 
-// connect sends the code to the inviting side and checks its answer.
+// notAiyori is an answer that no Aiyori workspace gives.
+func notAiyori() error {
+	return fmt.Errorf("%w: the other workspace's answer is not one of Aiyori", ErrUnavailable)
+}
+
+// connect sends the code to the inviting side and checks that its answer
+// names a share and its secret; storeAccepted checks the name.
 func (s *Service) connect(ctx context.Context, base string, c ShareConnect) (ShareConnected, error) {
 	body, err := json.Marshal(c)
 	if err != nil {
@@ -119,13 +147,11 @@ func (s *Service) connect(ctx context.Context, base string, c ShareConnect) (Sha
 	}
 	var answer ShareConnected
 	if err := json.Unmarshal(resp.Body, &answer); err != nil {
-		return ShareConnected{}, fmt.Errorf("%w: the other workspace's answer is not one of Aiyori", ErrUnavailable)
+		return ShareConnected{}, notAiyori()
 	}
-	name, err := peerName(answer.Name)
-	if err != nil || answer.ShareID == (uuid.UUID{}) || !strings.HasPrefix(answer.Secret, "omsec_") || len(answer.Secret) > 128 {
-		return ShareConnected{}, fmt.Errorf("%w: the other workspace's answer is not one of Aiyori", ErrUnavailable)
+	if answer.ShareID == (uuid.UUID{}) || !strings.HasPrefix(answer.Secret, "omsec_") || len(answer.Secret) > 128 {
+		return ShareConnected{}, notAiyori()
 	}
-	answer.Name = name
 	return answer, nil
 }
 
@@ -144,7 +170,11 @@ func (s *Service) VerifyCode(ctx context.Context, code string) error {
 // ConnectShare is the inviting side of AcceptShare, for a code VerifyCode
 // accepted; the first connection spends it, so a share no longer waiting
 // answers ErrBadToken. The other side's account, named after its
-// workspace, joins the channel.
+// workspace, joins the channel. When the connecting side cannot be
+// answered, or waits no more, the share ends here at once: that side knows
+// of none. An answer lost after that shows as deliveries that fail, for an
+// admin to stop sharing: that side refuses them as it does a wrong clock
+// or an event before it stored the share, so a refusal ends nothing.
 func (s *Service) ConnectShare(ctx context.Context, in ShareConnect) (ShareConnected, error) {
 	sh, err := s.invitation(ctx, in.Code)
 	if err != nil {
@@ -172,7 +202,19 @@ func (s *Service) ConnectShare(ctx context.Context, in ShareConnect) (ShareConne
 	if err := s.activate(ctx, sh); err != nil {
 		return ShareConnected{}, errors.Join(err, s.p.Accounts.DisableIntegrationAccount(by, account.ID))
 	}
-	c, err := s.p.Chat.Channel(asAccount(ctx, account.ID), sh.ChannelID)
+	answer, err := s.connectAnswer(ctx, sh)
+	if err = cmp.Or(err, ctx.Err()); err != nil {
+		ctx = context.WithoutCancel(ctx)
+		s.recordPeerShare(ctx, sh, "ended")
+		return ShareConnected{}, errors.Join(err, s.endShare(ctx, sh))
+	}
+	s.recordPeerShare(ctx, sh, "connected")
+	return answer, nil
+}
+
+// connectAnswer is what the connecting side of sh is told.
+func (s *Service) connectAnswer(ctx context.Context, sh Share) (ShareConnected, error) {
+	c, err := s.p.Chat.Channel(asAccount(ctx, sh.AccountID), sh.ChannelID)
 	if err != nil {
 		return ShareConnected{}, err
 	}
@@ -180,7 +222,6 @@ func (s *Service) ConnectShare(ctx context.Context, in ShareConnect) (ShareConne
 	if err != nil {
 		return ShareConnected{}, err
 	}
-	s.recordPeerShare(ctx, sh, "connected")
 	return ShareConnected{ShareID: sh.ID, Name: w.Name, ChannelName: c.Name, Secret: s.p.SecretOf(sh.SecretSalt), ProtocolVersion: speaks}, nil
 }
 
@@ -233,11 +274,12 @@ func (s *Service) shareSecret(ctx context.Context, sh Share) (string, error) {
 	return string(secret), nil
 }
 
-// tellEnded tells the other side that sharing ended, once and without
+// tellEnded tells the other side, in an event signed with the share's
+// secret, that sharing ended, once and without
 // waiting for long: should it not hear, its deliveries here fail and
 // its managers see it.
-func (s *Service) tellEnded(ctx context.Context, sh Share) {
+func (s *Service) tellEnded(ctx context.Context, sh Share, secret string) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	_, _ = s.sendEvent(ctx, sh, shareEvent{Type: eventEnded}, uuid.NewV7()) // best effort, said above
+	_, _ = s.sendSigned(ctx, sh, secret, shareEvent{Type: eventEnded}, uuid.NewV7()) // best effort, said above
 }

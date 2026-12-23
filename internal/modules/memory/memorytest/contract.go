@@ -25,11 +25,13 @@ func StoreContract(t *testing.T, open func(t *testing.T) memory.Store) {
 	t.Run("follow-ups by their owner's time, confirmed and open only", func(t *testing.T) { followUps(t, open(t)) })
 	t.Run("a note is its person's only, changed in its text", func(t *testing.T) { notesKept(t, open(t)) })
 	t.Run("a person's export and erasure", func(t *testing.T) { personErased(t, open(t)) })
-	t.Run("an erasure leaves the names on entries a hold keeps or it did not check", func(t *testing.T) { heldNamesKept(t, open(t)) })
+	t.Run("an erasure leaves the names on entries a hold keeps", func(t *testing.T) { heldNamesKept(t, open(t)) })
 	t.Run("the accounts the entries name", func(t *testing.T) { namedPeople(t, open(t)) })
 	t.Run("the sweep clears the names of erased accounts no hold keeps", func(t *testing.T) { erasedForgotten(t, open(t)) })
 	t.Run("a deleted message and a visitor's erasure", func(t *testing.T) { messagesForgotten(t, open(t)) })
-	t.Run("expiry by the message's time, without what a hold keeps", func(t *testing.T) { expired(t, open(t)) })
+	t.Run("the entries that expire by their message's time, and a message's", func(t *testing.T) { expired(t, open(t)) })
+	t.Run("a former state kept for a hold", func(t *testing.T) { keptStored(t, open(t)) })
+	t.Run("the channels a hold may cover", func(t *testing.T) { heldChannels(t, open(t)) })
 	t.Run("a rejection kept once, read, and forgotten by its time", func(t *testing.T) { rejections(t, open(t)) })
 	t.Run("the proposals that wait, oldest first behind a key", func(t *testing.T) { proposalsWaiting(t, open(t)) })
 	t.Run("events, notices and the holds lock only in a transaction, which keeps nothing when it fails", func(t *testing.T) {
@@ -256,36 +258,45 @@ func visited(t *testing.T, s memory.Store) {
 func expired(t *testing.T, s memory.Store) {
 	ctx := t.Context()
 	general := uuid.NewV7()
-	oldest, older, held, unchecked, recent := newEntry(general, day.Add(-3*time.Hour)), newEntry(general, day.Add(-2*time.Hour)),
-		newEntry(general, day.Add(-time.Hour)), newEntry(general, day.Add(-time.Hour)), newEntry(general, day.Add(time.Hour))
-	unlinked, elsewhere := confirmed(newEntry(general, day.Add(-time.Hour))), newEntry(uuid.NewV7(), day.Add(-time.Hour))
-	unlinked.MessageID, held.MessageID = uuid.UUID{}, older.MessageID
-	insert(t, s, recent, unchecked, held, older, oldest, unlinked, elsewhere)
-	cut := memory.Expiry{Before: day, Channel: general}
-	messages, err := s.ExpiringMessages(ctx, cut)
-	slices.SortFunc(messages, uuid.UUID.Compare)
-	want := slices.SortedFunc(slices.Values([]uuid.UUID{oldest.MessageID, older.MessageID, unchecked.MessageID}), uuid.UUID.Compare)
-	if err != nil || !slices.Equal(messages, want) {
-		t.Errorf("general's expiring messages, once each: %v, %v", messages, err)
-	}
-	if messages, _ := s.ExpiringMessages(ctx, memory.Expiry{Before: day}); len(messages) != 4 {
-		t.Errorf("every channel's expiring messages: %v", messages)
-	}
-	check := memory.HeldCheck{Checked: []uuid.UUID{oldest.MessageID, older.MessageID}, Keep: []uuid.UUID{older.MessageID}}
-	if got, err := s.ExpireEntries(ctx, cut, check, 1); err != nil || !slices.Equal(ids(got), ids([]memory.Entry{oldest})) {
-		t.Errorf("the earliest message's first: %v, %v", ids(got), err)
-	}
-	if got, err := s.ExpireEntries(ctx, cut, check, 10); err != nil || !slices.Equal(ids(got), ids([]memory.Entry{unlinked})) {
-		t.Errorf("then only the unlinked, not held, unchecked, recent or elsewhere: %v, %v", ids(got), err)
-	}
-	if got, err := s.ExpireEntries(ctx, memory.Expiry{Before: day}, memory.HeldCheck{Checked: []uuid.UUID{elsewhere.MessageID}}, 10); err != nil ||
-		!slices.Equal(ids(got), ids([]memory.Entry{elsewhere})) {
-		t.Errorf("in every channel, of a nil keep: %v, %v", ids(got), err)
-	}
-	for _, e := range []memory.Entry{older, held, unchecked, recent} {
-		if _, err := s.Entry(ctx, e.ID); err != nil {
-			t.Errorf("an entry that stays: %v", err)
+	old, unlinked, recent := newEntry(general, day.Add(-2*time.Hour)), confirmed(newEntry(general, day.Add(-time.Hour))), newEntry(general, day)
+	elsewhere := newEntry(uuid.NewV7(), day.Add(-time.Hour))
+	unlinked.MessageID = uuid.UUID{}
+	insert(t, s, recent, old, unlinked, elsewhere)
+	expiring := func(e memory.Expiry, after uuid.UUID, limit int) []memory.Entry {
+		t.Helper()
+		var out []memory.Entry
+		err := s.InTx(ctx, func(ctx context.Context, tx memory.Store) error {
+			var err error
+			out, err = tx.ExpiringEntries(ctx, e, after, limit)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
 		}
+		return out
+	}
+	cut := memory.Expiry{Before: day, Channel: general}
+	if got := ids(expiring(cut, uuid.UUID{}, 10)); !slices.Equal(got, sortedIDs(old, unlinked)) {
+		t.Errorf("general's, by id: %v", got)
+	}
+	if got := ids(expiring(memory.Expiry{Before: day}, uuid.UUID{}, 10)); !slices.Equal(got, sortedIDs(old, unlinked, elsewhere)) {
+		t.Errorf("every channel's: %v", got)
+	}
+	first := expiring(cut, uuid.UUID{}, 1)
+	if len(first) != 1 {
+		t.Fatalf("up to the limit: %v", first)
+	}
+	if got := ids(expiring(cut, first[0].ID, 10)); !slices.Equal(got, sortedIDs(old, unlinked)[1:]) {
+		t.Errorf("after the cursor: %v", got)
+	}
+	if err := s.DeleteEntries(ctx, []uuid.UUID{old.ID, uuid.NewV7()}); err != nil {
+		t.Fatal(err)
+	}
+	if got := ids(expiring(memory.Expiry{Before: day}, uuid.UUID{}, 10)); !slices.Equal(got, sortedIDs(unlinked, elsewhere)) {
+		t.Errorf("after one was deleted: %v", got)
+	}
+	if got, err := s.EntriesOfMessage(ctx, recent.MessageID); err != nil || !slices.Equal(ids(got), ids([]memory.Entry{recent})) {
+		t.Errorf("the recent message's: %v, %v", ids(got), err)
 	}
 }
 

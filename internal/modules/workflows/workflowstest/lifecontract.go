@@ -326,3 +326,38 @@ func failAgain(t *testing.T, s workflows.Store, first workflows.Run, l workflows
 		t.Fatal(err)
 	}
 }
+
+// reclaiming: a retry claims a step that failed after it acted (dataLimit)
+// with its effect id, so what it did is not done again; a step that failed
+// otherwise gets the new one.
+func reclaiming(t *testing.T, s workflows.Store) {
+	for _, c := range []struct {
+		code string
+		kept bool
+	}{{workflows.ErrorDataLimit, true}, {workflows.ErrorStepFailed, false}} {
+		w := enabledWorkflow(t, s, memberDef)
+		r, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		step := claiming(t, s, r)
+		failedStep := step
+		failedStep.State, failedStep.Error, failedStep.EndedAt = workflows.StepFailed, c.code, runAt.Add(time.Second)
+		failed := r
+		failed.State, failed.Error, failed.EndedAt, failed.UpdatedAt = workflows.RunFailed, c.code, runAt.Add(time.Second), runAt.Add(time.Second)
+		if err := s.MoveRun(t.Context(), failed, r, []workflows.StepRun{failedStep}, workflows.RunEventOf(failed)); err != nil {
+			t.Fatal(err)
+		}
+		next := failed
+		next.State, next.Error, next.EndedAt, next.UpdatedAt = workflows.RunRunning, "", time.Time{}, runAt.Add(time.Minute)
+		if _, err := s.RetryRun(t.Context(), next, failed, workflows.RunLimits{PerHour: 10, AtOnce: 10}); err != nil {
+			t.Fatal(err)
+		}
+		again := step
+		again.EffectID, again.StartedAt = uuid.NewV7(), runAt.Add(time.Minute)
+		claimed, err := s.ClaimStep(t.Context(), r.ID, again)
+		if err != nil || (claimed.EffectID == step.EffectID) != c.kept {
+			t.Errorf("%s: claimed %+v, %v; the first effect kept: %v", c.code, claimed, err, c.kept)
+		}
+	}
+}

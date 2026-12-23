@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
+import { saysError } from '../../../ui/failedChanges';
 import { archiveUpload, folderUpload, SkillRefused, type SkillUpload } from './skillQueries';
 
 /** The archive's bound, as the server's for a skill's files together. */
@@ -114,6 +115,7 @@ function FolderPicker({
 /** Why the server refused a skill, in words, or the error as anywhere. */
 export function SkillRefusal({ error }: { error: Error | null }) {
   const { t } = useTranslation();
+  saysError(error);
   if (error instanceof SkillRefused)
     return (
       <Notice variant="line" tone="danger">

@@ -132,10 +132,14 @@ func (r *looping) asks(hc runs.HookCall, v runs.Verdict, why runs.Ask) runs.Verd
 	return v
 }
 
-// trusted marks a call the person confirmed as theirs.
+// decidedByPerson is the audit's name for the person's yes.
+const decidedByPerson = "person"
+
+// trusted marks a call that was decided before it waited as theirs who
+// decided it.
 func (r *looping) trusted(hc runs.HookCall, tr *trust.Trace) {
 	if hc.Confirmed {
-		tr.DecidedBy = "person"
+		tr.DecidedBy = r.decidedBy
 	}
 }
 

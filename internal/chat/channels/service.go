@@ -42,8 +42,11 @@ type Store interface {
 	// DirectChannelsOf lists the direct conversations the account is a
 	// member of, by id.
 	DirectChannelsOf(ctx context.Context, userID uuid.UUID) ([]chat.Channel, error)
-	// DeleteMember removes the member; ErrNotFound when there is none.
-	DeleteMember(ctx context.Context, channelID, userID uuid.UUID) error
+	// DeleteMembers removes the members; ErrNotFound when one is none.
+	DeleteMembers(ctx context.Context, channelID uuid.UUID, userIDs []uuid.UUID) error
+	// InsertSystemLines stores system messages (chat.SystemLine) of one
+	// change together.
+	InsertSystemLines(ctx context.Context, lines []chat.Message) error
 	// ReadableChannels returns the channels of ids the user reads (members
 	// theirs, and public ones with publicReads: the user is no guest) with
 	// the user's role; the others are left out.
@@ -68,9 +71,10 @@ type Store interface {
 	// MarkRemovedByHand notes that the member was taken out by hand at
 	// at, so an older group membership brings them back no more (ADR
 	// 0022); MarkAddedByHand that they are in by hand: it forgets that and
-	// the linked groups they came through.
+	// the linked groups they came through, and reports whether there were
+	// any.
 	MarkRemovedByHand(ctx context.Context, channelID, userID uuid.UUID, at time.Time) error
-	MarkAddedByHand(ctx context.Context, channelID, userID uuid.UUID) error
+	MarkAddedByHand(ctx context.Context, channelID, userID uuid.UUID) (through bool, err error)
 	// LinkedGroupIDs are the groups linked to the channel, by id.
 	LinkedGroupIDs(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
 	// HoldLinksAsManager makes the owners' links of a channel made private

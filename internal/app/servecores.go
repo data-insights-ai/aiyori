@@ -24,6 +24,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	identityhttp "github.com/data-insights-ai/aiyori/internal/identity/httpapi"
+	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/identity/oauth"
 	"github.com/data-insights-ai/aiyori/internal/identity/pictures"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
@@ -115,6 +116,7 @@ func (cfg serveConfig) withCores(core module.Core, m *modules) module.Core {
 	core.Systems = systems{built: &m.features}
 	core.Skills = func() module.Skills { return skillsOf(m.features) }
 	core.Builtins = func() []module.Builtin { return builtinsOf(m.features) }
+	core.Held = func() []module.Held { return heldOf(m.features) }
 	m.notifyParts.Waiting.SetSources(func() []waiting.Source { return proposalSources(m.features, core.On) })
 	core.Identity, core.IdentityParts = m.identities, m.identityParts
 	core.Chat, core.ChatParts = m.chats, m.chatParts
@@ -126,12 +128,14 @@ func (cfg serveConfig) withCores(core module.Core, m *modules) module.Core {
 }
 
 // identityPartOptions are the options of identity's parts: sign-on, the
-// avatars sign-on brings, and the MCP clients' authorization server.
+// avatars sign-on brings, the limit of members' invitations, and the MCP
+// clients' authorization server.
 func identityPartOptions(infra kitapp.Infrastructure, signOn []signon.Option, client *egress.Client, logger *slog.Logger) cores.IdentityOptions {
 	return cores.IdentityOptions{
-		SignOn:   signOn,
-		Pictures: []pictures.Option{pictures.WithMaxAvatarDownloads(settings.MaxOpenAvatars), pictures.WithSignOnPictures(cores.FetchPicture(client), logger)},
-		OAuth:    oauthOptions(infra, client),
+		SignOn:      signOn,
+		Pictures:    []pictures.Option{pictures.WithMaxAvatarDownloads(settings.MaxOpenAvatars), pictures.WithSignOnPictures(cores.FetchPicture(client), logger)},
+		Invitations: []invitations.Option{invitations.WithMemberLimit(kitratelimit.KeyedLimiter(infra, cores.MemberInviteLimiter))},
+		OAuth:       oauthOptions(infra, client),
 	}
 }
 

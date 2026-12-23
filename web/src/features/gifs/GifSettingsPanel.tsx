@@ -27,6 +27,7 @@ function GifSection({ settings }: { settings: Settings }) {
   const { t } = useTranslation();
   const id = useId();
   const update = useUpdateGifSettings();
+  const [before, setBefore] = useState(settings.enabled);
   const [enabled, setEnabled] = useState(settings.enabled);
   const [key, setKey] = useState('');
   return (
@@ -46,13 +47,18 @@ function GifSection({ settings }: { settings: Settings }) {
         </>
       }
       onEdit={() => {
+        setBefore(settings.enabled);
         setEnabled(settings.enabled);
         setKey('');
         update.reset();
       }}
       onSave={(done) => {
         update.mutate(
-          { enabled, provider: 'giphy', ...(key.trim() === '' ? {} : { key: key.trim() }) },
+          {
+            provider: 'giphy',
+            ...(enabled === before ? {} : { enabled }),
+            ...(key.trim() === '' ? {} : { key: key.trim() }),
+          },
           { onSuccess: done },
         );
       }}

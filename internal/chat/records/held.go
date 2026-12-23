@@ -137,13 +137,13 @@ type AnonymousPoll struct {
 const heldPage = 500
 
 // HeldMessages returns every message hold covers in channelID (the zero
-// id: in every channel), oldest first, read a page at a time while the
+// id: in every channel) from the one after after on, oldest first, read a page at a time while the
 // sequence is consumed, for the hold's export. It checks no caller; the
 // holds module does.
-func (s *Service) HeldMessages(ctx context.Context, hold chat.Hold, channelID uuid.UUID) iter.Seq2[HeldMessage, error] {
+func (s *Service) HeldMessages(ctx context.Context, hold chat.Hold, channelID, after uuid.UUID) iter.Seq2[HeldMessage, error] {
 	return func(yield func(HeldMessage, error) bool) {
 		encrypted := map[uuid.UUID]bool{}
-		for after := (uuid.UUID{}); ; {
+		for after := after; ; {
 			page, err := s.heldPage(ctx, hold, channelID, after, encrypted)
 			if err != nil {
 				yield(HeldMessage{}, err)
@@ -293,20 +293,6 @@ func (s *Service) HeldOf(ctx context.Context, person uuid.UUID, held chat.Held) 
 	return s.store.HeldCountsBy(ctx, person, held)
 }
 
-// HeldAmong lists which of the messages ids the holds in force keep, for a
-// module that removes what it derived from messages (a channel's record,
-// an assistant's summary) by retention, an erasure or a person's request:
-// it keeps what this names, so one rule decides (chat.Hold.Covers). The
-// caller holds chat.HoldsLock shared in its own transaction around the
-// question and its removal. It checks no caller.
-func (s *Service) HeldAmong(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	held, err := s.k.Held(ctx)
-	if err != nil || len(held) == 0 || len(ids) == 0 {
-		return []uuid.UUID{}, err
-	}
-	return s.store.HeldAmong(ctx, ids, held)
-}
-
 // ChannelsNamed lists up to limit public and private channels, archived
 // ones too, whose name starts with text, by name: the channel picker of a
 // legal hold, which no membership limits. It checks no caller; the holds
@@ -339,44 +325,6 @@ func (s *Service) HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid
 	}
 	slices.SortFunc(ids, uuid.UUID.Compare)
 	return ids, nil
-}
-
-// HeldScope is what the holds in force keep of what a module keeps by
-// conversation and person rather than by message (an assistant's
-// workspace files): the channels a hold names, the direct conversations
-// of its custodians, and the custodians. It ignores a hold's time bounds,
-// so it keeps more rather than less. Both lists are non-nil.
-type HeldScope struct {
-	Channels, Custodians []uuid.UUID
-}
-
-// HeldScope reads the holds in force as a HeldScope. The caller holds
-// chat.HoldsLock shared in its own transaction around the question and
-// its removal. It checks no caller.
-func (s *Service) HeldScope(ctx context.Context) (HeldScope, error) {
-	out := HeldScope{Channels: []uuid.UUID{}, Custodians: []uuid.UUID{}}
-	held, err := s.k.Held(ctx)
-	if err != nil {
-		return HeldScope{}, err
-	}
-	for _, h := range held {
-		out.Channels = append(out.Channels, h.Channels...)
-		out.Custodians = append(out.Custodians, h.Custodians...)
-	}
-	slices.SortFunc(out.Custodians, uuid.UUID.Compare)
-	out.Custodians = slices.Compact(out.Custodians)
-	for _, person := range out.Custodians {
-		direct, err := s.store.DirectChannelsOf(ctx, person)
-		if err != nil {
-			return HeldScope{}, err
-		}
-		for _, c := range direct {
-			out.Channels = append(out.Channels, c.ID)
-		}
-	}
-	slices.SortFunc(out.Channels, uuid.UUID.Compare)
-	out.Channels = slices.Compact(out.Channels)
-	return out, nil
 }
 
 // withKept merges what was taken back while held into what stays,

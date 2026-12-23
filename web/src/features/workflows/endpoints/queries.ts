@@ -72,13 +72,15 @@ export function useSetBearerToken(w: Workflow) {
   });
 }
 
-/** Lets the current version's calls send without asking. */
+/** Lets the calls of the version the person saw send without asking; one
+ * saved meanwhile is refused (409), and read again. */
 export function useConfirmCalls(w: Workflow) {
   const refresh = useRefreshed(w);
   return useMutation({
-    mutationFn: async () => {
+    mutationFn: async (version: number) => {
       const { data, error, response } = await api.POST('/workflows/{workflowId}/confirm', {
         params: { path: { workflowId: w.id } },
+        body: { version },
       });
       if (error) fail(error, response);
       return data;

@@ -31,7 +31,11 @@ function ChannelRetentionForm({ channelId }: { channelId: string }) {
           title={t('compliance.channel.period')}
           facts={
             <FactList layout="stacked">
-              <Fact label={t('compliance.channel.days')}>{current.data.messageDays}</Fact>
+              <Fact label={t('compliance.channel.own')}>
+                {current.data.messageDays === 0
+                  ? t('compliance.channel.asWorkspace')
+                  : days(current.data.messageDays)}
+              </Fact>
               <Fact label={t('compliance.channel.effectiveLabel')}>
                 {days(current.data.effectiveDays)}
               </Fact>

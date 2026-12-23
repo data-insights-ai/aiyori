@@ -55,7 +55,7 @@ func (s *Service) Download(ctx context.Context, holdID, id uuid.UUID, reason str
 	s.p.Audit.Record(ctx, audit.Entry{Action: audit.HoldExportDownloaded, Target: holds.Target(holdID), Actor: p.UserID, KeyID: p.KeyID,
 		Details: map[string]string{"step": st.ID.String(), "export": id.String(), "sha256": e.SHA256}})
 	body := blobparts.Reader(context.WithoutCancel(ctx), s.p.Blobs, partKey(id), e.Size)
-	return e, &onClose{Reader: body, close: func() error { return s.dropParts(context.WithoutCancel(ctx), e) }}, nil
+	return e, &onClose{Reader: body, close: func() error { return s.dropParts(context.WithoutCancel(ctx), e.ID) }}, nil
 }
 
 // onClose runs close once, when the body is closed.

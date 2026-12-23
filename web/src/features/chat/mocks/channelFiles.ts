@@ -2,6 +2,7 @@
 import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { state } from './chatState';
+import { pageInOrder } from '../../../mocks/keyset';
 
 // A channel's files, as the server lists them: of messages that are not
 // deleted, newest first, by the kind of their type.
@@ -36,9 +37,9 @@ export const channelFileHandlers = [
       .filter((f) => kind === null || kindOf(f.attachment.contentType) === kind)
       .filter((f) => f.attachment.name.toLowerCase().includes(text))
       .reverse();
-    // The server's orders; the mock has one page.
+    // The server's orders.
     if (sort === 'name') items.sort((a, b) => (a.attachment.name < b.attachment.name ? -1 : 1));
     if (sort === 'size') items.sort((a, b) => b.attachment.size - a.attachment.size);
-    return response(200).json({ items });
+    return response(200).json(pageInOrder(items, (file) => file.attachment.id, query));
   }),
 ];

@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/billing"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 )
 
 // step is a workflow's assistant step as the workflows module asks it:
@@ -249,7 +250,7 @@ func TestAStepNoPersonAskedReadsInItsChannelAlone(t *testing.T) {
 func TestAWorkflowsStepHoldsTheSlotOfThePayingChannel(t *testing.T) {
 	a := newAnswers(t)
 	other := a.otherChannel()
-	a.slots = runs.NewSlots(4, 1, nil)
+	a.slots = admission.NewSlots(4, 1, nil)
 	release, ok, err := a.slots.TryAcquire(t.Context(), a.general)
 	if err != nil || !ok {
 		t.Fatalf("no slot: %v", err)

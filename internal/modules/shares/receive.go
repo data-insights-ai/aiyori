@@ -159,15 +159,19 @@ func (s *Service) relayNew(ctx context.Context, sh Share, msg relayedMessage) er
 }
 
 // threadRoot is the id here of the thread a relayed reply is in; none
-// when that first message was deleted here or retention took it, so the
-// reply stands alone. ErrConflict while it has not arrived yet.
+// when that first message was deleted here, retention took it or it is no
+// message of the channel written here, so the reply stands alone rather
+// than being lost. ErrConflict while it has not arrived yet.
 func (s *Service) threadRoot(ctx context.Context, sh Share, msg relayedMessage) (uuid.UUID, error) {
 	if msg.ThreadRootHere {
 		root, err := s.p.Chat.Message(ctx, msg.ThreadRootID)
-		if err != nil || root.ChannelID != sh.ChannelID || root.Relayed() {
-			return uuid.UUID{}, invalid("threadRootId", "a message of the channel")
+		if chat.Unreadable(err) {
+			return uuid.UUID{}, nil
 		}
-		if root.Deleted() {
+		if err != nil {
+			return uuid.UUID{}, err
+		}
+		if root.ChannelID != sh.ChannelID || root.Relayed() || root.Deleted() {
 			return uuid.UUID{}, nil
 		}
 		return root.ID, nil

@@ -52,7 +52,7 @@ func (s *Service) Groups(ctx context.Context) ([]Group, error) {
 	if err != nil {
 		return nil, fmt.Errorf("list groups: %w", err)
 	}
-	return s.withMembers(ctx, groups)
+	return s.withMembers(ctx, groups, s.GroupMembers)
 }
 
 // Group returns one group with its members, for everyone signed in but
@@ -65,19 +65,24 @@ func (s *Service) Group(ctx context.Context, id uuid.UUID) (Group, error) {
 	if err != nil {
 		return Group{}, err
 	}
-	out, err := s.withMembers(ctx, []Group{g})
+	out, err := s.withMembers(ctx, []Group{g}, s.GroupMembers)
 	if err != nil {
 		return Group{}, err
 	}
 	return out[0], nil
 }
 
-func (s *Service) withMembers(ctx context.Context, groups []Group) ([]Group, error) {
+// membersOf reads the members of groups: the enabled people
+// (Service.GroupMembers), or every account stored (Store.Members).
+type membersOf func(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error)
+
+// withMembers adds to groups the members list reads and who manages each.
+func (s *Service) withMembers(ctx context.Context, groups []Group, list membersOf) ([]Group, error) {
 	ids := make([]uuid.UUID, len(groups))
 	for i, g := range groups {
 		ids[i] = g.ID
 	}
-	members, err := s.GroupMembers(ctx, ids)
+	members, err := list(ctx, ids)
 	if err != nil {
 		return nil, fmt.Errorf("read group members: %w", err)
 	}

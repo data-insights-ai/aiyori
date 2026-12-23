@@ -4,6 +4,9 @@ import { userEvent } from '@testing-library/user-event';
 
 import { Outlet } from '@tanstack/react-router';
 
+import { http } from '../../mocks/http';
+import { server } from '../../mocks/server';
+import { signal } from '../../test/requests';
 import { setMockAnswerPace } from '../assistant/mocks/answers';
 import { me } from '../chat/mocks/chatState';
 import { SignedInTopics } from '../../realtime/useTopic';
@@ -25,7 +28,7 @@ import {
 /** The pages at path; with the signed-in person's realtime topics when
  * a test needs their events. */
 function renderAt(path: string, topics = false) {
-  renderChat(path, chatPages, topics ? WithTopics : undefined);
+  return renderChat(path, chatPages, topics ? WithTopics : undefined);
 }
 
 function WithTopics() {
@@ -181,15 +184,43 @@ test("an assistant's command answers only the caller and names the assistant", a
   expect(await screen.findByRole('alert')).toBeInTheDocument();
 });
 
-test('an unknown /word is posted as written; a command runs in a thread', async () => {
+test('an unknown /word asks before it is posted; a command runs in a thread', async () => {
   renderAt(`/channels/${engineering}?thread=${releaseThread}`);
   const text = await composer();
+  // A path is no command.
+  await userEvent.type(text, '/etc/hosts is wrong{Enter}');
+  expect(await within(await messages()).findByText('/etc/hosts is wrong')).toBeInTheDocument();
   await userEvent.type(text, '/nope not a command{Enter}');
+  const question = await screen.findByRole('dialog', { name: 'There is no command /nope here' });
+  await userEvent.click(within(question).getByRole('button', { name: 'Keep writing' }));
+  expect(fieldText(text)).toBe('/nope not a command');
+  expect(within(await messages()).queryByText('/nope not a command')).not.toBeInTheDocument();
+  await userEvent.type(text, '{Enter}');
+  await userEvent.click(await screen.findByRole('button', { name: 'Send as a message' }));
+  expect(fieldText(text)).toBe('');
   expect(await within(await messages()).findByText('/nope not a command')).toBeInTheDocument();
   const thread = screen.getByRole('region', { name: 'Thread' });
   await userEvent.type(within(thread).getByLabelText('Message the thread'), '/me waves{Enter}');
   const replies = within(thread).getByRole('feed', { name: 'Replies' });
   expect((await within(replies).findByText('waves')).tagName).toBe('EM');
+});
+
+test('a command that ran after the person left does not wait in the composer', async () => {
+  const held = signal();
+  server.use(
+    http.post('/channels/{channelId}/commands', async () => {
+      await held.when;
+      return undefined;
+    }),
+  );
+  const router = renderAt(`/channels/${engineering}`);
+  await userEvent.type(await composer(), '/me waves{Enter}');
+  await router.navigate({ to: '/channels/$channelId', params: { channelId: general } });
+  await screen.findByLabelText('Message #general');
+  held.done();
+  await router.navigate({ to: '/channels/$channelId', params: { channelId: engineering } });
+  expect(await within(await messages()).findByText('waves')).toBeInTheDocument();
+  expect(fieldText(await composer())).toBe('');
 });
 
 test('a webhook message shows its account with the App badge', async () => {

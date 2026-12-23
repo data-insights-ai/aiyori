@@ -298,8 +298,7 @@ func (s *Service) ComplianceIDs(ctx context.Context) ([]uuid.UUID, error) {
 }
 
 // ServiceAccountsOwnedBy returns the ids of the person's own service
-// accounts, disabled ones too; chat takes them out of a channel the person
-// leaves. It checks no caller.
+// accounts, disabled ones too. It checks no caller.
 func (s *Service) ServiceAccountsOwnedBy(ctx context.Context, ownerID uuid.UUID) ([]uuid.UUID, error) {
 	owned, err := s.store.ServiceAccountsOwnedBy(ctx, ownerID)
 	if err != nil {
@@ -310,6 +309,20 @@ func (s *Service) ServiceAccountsOwnedBy(ctx context.Context, ownerID uuid.UUID)
 		ids[i] = u.ID
 	}
 	return ids, nil
+}
+
+// ServiceAccountsOf is ServiceAccountsOwnedBy for many people, by owner, in
+// one lookup; chat takes the accounts out of a channel their owners leave.
+func (s *Service) ServiceAccountsOf(ctx context.Context, ownerIDs []uuid.UUID) (map[uuid.UUID][]uuid.UUID, error) {
+	owned, err := s.store.ServiceAccountsOwnedBy(ctx, ownerIDs...)
+	if err != nil {
+		return nil, fmt.Errorf("look up service accounts: %w", err)
+	}
+	of := map[uuid.UUID][]uuid.UUID{}
+	for _, u := range owned {
+		of[*u.OwnerID] = append(of[*u.OwnerID], u.ID)
+	}
+	return of, nil
 }
 
 // ServiceAccountOwner returns the owner of a person's service account,

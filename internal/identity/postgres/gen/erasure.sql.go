@@ -30,6 +30,74 @@ func (q *Queries) DeleteEmergencyAccountOf(ctx context.Context, userID uuid.UUID
 	return err
 }
 
+const deleteEndedAPIKeys = `-- name: DeleteEndedAPIKeys :execrows
+DELETE FROM identity.api_keys WHERE id IN (
+    SELECT id FROM identity.api_keys
+    WHERE revoked_at <= $1::timestamptz OR expires_at <= $1::timestamptz
+    LIMIT $2)
+`
+
+type DeleteEndedAPIKeysParams struct {
+	Before   time.Time
+	RowLimit int32
+}
+
+// A batch of the keys, grants among them, revoked or expired since before.
+func (q *Queries) DeleteEndedAPIKeys(ctx context.Context, arg DeleteEndedAPIKeysParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteEndedAPIKeys, arg.Before, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteEndedInvites = `-- name: DeleteEndedInvites :execrows
+DELETE FROM identity.invites WHERE id IN (
+    SELECT i.id FROM identity.invites i
+    WHERE (i.revoked_at <= $1::timestamptz OR i.accepted_at <= $1::timestamptz
+           OR i.expires_at <= $1::timestamptz)
+      AND NOT EXISTS (SELECT 1 FROM identity.guests g WHERE i.role = 'guest' AND g.user_id = i.accepted_by)
+    LIMIT $2)
+`
+
+type DeleteEndedInvitesParams struct {
+	Before   time.Time
+	RowLimit int32
+}
+
+// A batch of the invitations accepted, revoked or expired since before,
+// but those a guest accepted: GuestChannels reads the last of them.
+func (q *Queries) DeleteEndedInvites(ctx context.Context, arg DeleteEndedInvitesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteEndedInvites, arg.Before, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteEndedSessions = `-- name: DeleteEndedSessions :execrows
+DELETE FROM identity.sessions WHERE id IN (
+    SELECT id FROM identity.sessions
+    WHERE revoked_at <= $1::timestamptz OR expires_at <= $1::timestamptz
+       OR last_seen_at <= $2::timestamptz
+    LIMIT $3)
+`
+
+type DeleteEndedSessionsParams struct {
+	Before     time.Time
+	IdleBefore time.Time
+	RowLimit   int32
+}
+
+// A batch of the sessions revoked, expired or idle too long since before.
+func (q *Queries) DeleteEndedSessions(ctx context.Context, arg DeleteEndedSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteEndedSessions, arg.Before, arg.IdleBefore, arg.RowLimit)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteInvitesTo = `-- name: DeleteInvitesTo :exec
 DELETE FROM identity.invites
 WHERE email = (SELECT u.email FROM identity.users u WHERE u.id = $1::uuid) OR accepted_by = $1::uuid

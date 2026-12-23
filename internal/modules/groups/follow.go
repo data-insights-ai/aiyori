@@ -22,7 +22,7 @@ func Join(ctx context.Context, tx Store, groupID, userID uuid.UUID, at time.Time
 	if err != nil || !added {
 		return added, err
 	}
-	return true, tx.EmitMember(ctx, groupID, userID, true)
+	return true, tx.EmitMembers(ctx, groupID, true, userID)
 }
 
 // Part takes the account out of the group in tx and writes
@@ -32,7 +32,7 @@ func Part(ctx context.Context, tx Store, groupID, userID uuid.UUID) (bool, error
 	if err != nil || !removed {
 		return removed, err
 	}
-	return true, tx.EmitMember(ctx, groupID, userID, false)
+	return true, tx.EmitMembers(ctx, groupID, false, userID)
 }
 
 // emptied writes EventMemberRemoved for every member of a group about to
@@ -42,12 +42,7 @@ func emptied(ctx context.Context, tx Store, groupID uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	for _, userID := range members[groupID] {
-		if err := tx.EmitMember(ctx, groupID, userID, false); err != nil {
-			return err
-		}
-	}
-	return nil
+	return tx.EmitMembers(ctx, groupID, false, members[groupID]...)
 }
 
 // LockGroups implements chat.Groups: fn gets the groups of ids that
@@ -117,6 +112,25 @@ func (s *Service) manager(ctx context.Context, g Group) (uuid.UUID, error) {
 	return g.CreatedBy, nil
 }
 
+// FollowLater implements chat.Groups: it writes EventMemberAdded for each
+// of people in the caller's transaction, so the module follows them after
+// the commit (Follow) as after a change of the group. A link to a large
+// group brings its people in this way. It checks no caller.
+func (s *Service) FollowLater(ctx context.Context, groupID uuid.UUID, people []uuid.UUID) error {
+	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		return tx.EmitMembers(ctx, groupID, true, people...)
+	})
+}
+
+// Sweep takes out of every channel who came through a group it follows no
+// more, and returns how many left (Channels.Sweep).
+func (s *Service) Sweep(ctx context.Context) (int, error) {
+	if s.p.Channels == nil {
+		return 0, nil
+	}
+	return s.p.Channels.Sweep(ctx)
+}
+
 // Recheck has chat check the group's links made under its manager's
 // right, as the module hears that the group changed (EventUpdated): a
 // claim or a provider may manage it now. It holds the group for update,
@@ -181,7 +195,8 @@ func (s *Service) RecheckLinker(ctx context.Context, userID, channelID uuid.UUID
 // shared meanwhile, so a later change of the group waits and its own
 // event, heard after, reads what it left. The order of the events does not
 // matter, and hearing one twice changes nothing. A deleted group's links
-// go (Channels.Forget). A disabled member stays in the channels, as they
+// go (Channels.Forget), and the account leaves the channels it came to
+// through it. A disabled member stays in the channels, as they
 // stay in the group.
 func (s *Service) Follow(ctx context.Context, groupID, userID uuid.UUID) error {
 	if s.p.Channels == nil {
@@ -189,7 +204,10 @@ func (s *Service) Follow(ctx context.Context, groupID, userID uuid.UUID) error {
 	}
 	return s.p.Store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		if _, err := tx.Share(ctx, groupID); errors.Is(err, identity.ErrNotFound) {
-			return s.p.Channels.Forget(ctx, groupID)
+			if err := s.p.Channels.Forget(ctx, groupID); err != nil {
+				return err
+			}
+			return s.p.Channels.Follow(ctx, groupID, userID, false, time.Time{})
 		} else if err != nil {
 			return err
 		}

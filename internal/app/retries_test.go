@@ -160,7 +160,7 @@ func TestARetryOfWhatIsOutOfReachIsGone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := w.app.chatStore.DeleteMember(t.Context(), uuid.UUID(c.Id), caller.UserID); err != nil {
+	if err := w.app.chatStore.DeleteMembers(t.Context(), uuid.UUID(c.Id), []uuid.UUID{caller.UserID}); err != nil {
 		t.Fatal(err)
 	}
 	again, _ := w.created(t, token, "create-1")
@@ -223,5 +223,45 @@ func TestAnAnonymousVoteKeepsNoKey(t *testing.T) {
 		if voted.Code != http.StatusOK || taken.Load() != want {
 			t.Errorf("a vote on an %s poll: %d %s, %d locks taken; want %d", ballot, voted.Code, voted.Body, taken.Load(), want)
 		}
+	}
+}
+
+// lossy loses every answer it is to keep, as a server lost between the
+// commit and the store does; its lock ends with it.
+type lossy struct{ kitidem.Store }
+
+func (s lossy) Set(ctx context.Context, key, token string, _ kitidem.CachedResponse, _ time.Duration) error {
+	return s.Unlock(ctx, key, token)
+}
+
+// A post whose answer was lost after its commit, with the server, is
+// found by its retry: the channel and the webhook's have one message, and
+// the retry gets it. The key with another text stays refused.
+func TestARetryAfterALostServerFindsItsMessage(t *testing.T) {
+	t.Parallel()
+	w := newContractWorld(t)
+	w.app.kept.Store = lossy{w.app.kept.Store}
+	token := w.key(t, identity.ScopeChatWrite, identity.ScopeChatRead)
+	hook := w.app.incomingWebhook(t, w.session, w.channel)
+	u, err := url.Parse(hook.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := len(w.messages(t, token))
+	for path, as := range map[string]struct{ token, hook string }{
+		"/api/v1/channels/" + w.channel.String() + "/messages": {token: token},
+		u.Path: {hook: hook.Secret},
+	} {
+		first := w.keyed(t, path, as.token, as.hook, "build-7", `{"markdown":"build green"}`)
+		again := w.keyed(t, path, as.token, as.hook, "build-7", `{"markdown":"build green"}`)
+		if first.Code != http.StatusCreated || again.Code != http.StatusCreated || first.Body.String() != again.Body.String() {
+			t.Errorf("%s: first %d %s, again %d %s", path, first.Code, first.Body, again.Code, again.Body)
+		}
+		if other := w.keyed(t, path, as.token, as.hook, "build-7", `{"markdown":"build red"}`); other.Code != http.StatusUnprocessableEntity {
+			t.Errorf("%s: the key for another text: %d %s", path, other.Code, other.Body)
+		}
+	}
+	if got := w.messages(t, token); len(got) != before+2 {
+		t.Errorf("messages %q, want two more than %d", got, before)
 	}
 }

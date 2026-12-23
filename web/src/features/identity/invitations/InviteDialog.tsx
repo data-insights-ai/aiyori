@@ -150,5 +150,6 @@ function problemText(row: InviteResult, t: (key: string) => string): string {
   if (row.problem && isSignInAgain(row.problem)) return t('identity.error.signInAgain');
   if (row.problem?.status === 403) return t('identity.admin.inviteForbidden');
   if (row.problem?.status === 422) return t('identity.admin.inviteInvalid');
+  if (row.problem?.status === 429) return t('identity.admin.inviteLimited');
   return t('ui.error.unknown');
 }

@@ -382,6 +382,36 @@ func (q *Queries) ImportExists(ctx context.Context, id uuid.UUID) (bool, error) 
 	return exists, err
 }
 
+const importOf = `-- name: ImportOf :one
+SELECT id, feed_id, channel_id, meeting_id, status, attempts, error, message_id, instance, next_attempt_at, created_at, updated_at, key_id FROM meetings.imports WHERE feed_id = $1 AND meeting_id = $2
+`
+
+type ImportOfParams struct {
+	FeedID    uuid.UUID
+	MeetingID string
+}
+
+func (q *Queries) ImportOf(ctx context.Context, arg ImportOfParams) (MeetingsImport, error) {
+	row := q.db.QueryRow(ctx, importOf, arg.FeedID, arg.MeetingID)
+	var i MeetingsImport
+	err := row.Scan(
+		&i.ID,
+		&i.FeedID,
+		&i.ChannelID,
+		&i.MeetingID,
+		&i.Status,
+		&i.Attempts,
+		&i.Error,
+		&i.MessageID,
+		&i.Instance,
+		&i.NextAttemptAt,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.KeyID,
+	)
+	return i, err
+}
+
 const imports = `-- name: Imports :many
 SELECT id, feed_id, channel_id, meeting_id, status, attempts, error, message_id, instance, next_attempt_at, created_at, updated_at, key_id FROM meetings.imports WHERE feed_id = $1 AND id < $2 ORDER BY id DESC LIMIT $3
 `
@@ -564,6 +594,27 @@ type RefuseFeedParams struct {
 
 func (q *Queries) RefuseFeed(ctx context.Context, arg RefuseFeedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, refuseFeed, arg.ID, arg.RefusedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const requeueImport = `-- name: RequeueImport :execrows
+UPDATE meetings.imports
+SET status = 'pending', attempts = 0, error = NULL, key_id = $1, next_attempt_at = $2, updated_at = $2::timestamptz
+WHERE id = $3 AND status <> 'pending' AND error <> ''
+`
+
+type RequeueImportParams struct {
+	KeyID *uuid.UUID
+	At    *time.Time
+	ID    uuid.UUID
+}
+
+// The message id stays, so what a failed attempt posted is not posted twice.
+func (q *Queries) RequeueImport(ctx context.Context, arg RequeueImportParams) (int64, error) {
+	result, err := q.db.Exec(ctx, requeueImport, arg.KeyID, arg.At, arg.ID)
 	if err != nil {
 		return 0, err
 	}

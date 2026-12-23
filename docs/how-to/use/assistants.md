@@ -187,8 +187,9 @@ start in January". Then:
 
 1. Choose **Reply in Gmail** under the answer. If it links several
    mails, choose the one to answer.
-2. Check **To** (and **Cc**): the reply goes to the mail's sender, and
-   with **Reply to all** to everyone else the mail went to. These come
+2. Check **To** (and **Cc**): the reply goes to the mail's sender, or
+   to the address the mail names for answers, and with **Reply to all**
+   to everyone else the mail went to. These come
    from the mail itself, never from the answer's text, so nothing the
    assistant wrote or read can add a recipient.
 3. Edit the text, which starts as the answer without its sources, and

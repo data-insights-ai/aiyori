@@ -362,19 +362,21 @@ func news(m chat.Message, read uuid.UUID, at time.Time) bool {
 	return m.ID.Compare(read) > 0 || !at.IsZero() && m.Answer.ClosedAt.After(at)
 }
 
-// DeleteMember implements chat.Store.
-func (s *Store) DeleteMember(_ context.Context, channelID, userID uuid.UUID) error {
+// DeleteMembers implements channels.Store.
+func (s *Store) DeleteMembers(_ context.Context, channelID uuid.UUID, userIDs []uuid.UUID) error {
 	defer s.lock()()
-	key := [2]uuid.UUID{channelID, userID}
-	if _, ok := s.data.members[key]; !ok {
-		return chat.ErrNotFound
+	for _, userID := range userIDs {
+		key := [2]uuid.UUID{channelID, userID}
+		if _, ok := s.data.members[key]; !ok {
+			return chat.ErrNotFound
+		}
+		if err := s.deleteFails(channelID, userID); err != nil {
+			return err
+		}
+		delete(s.data.members, key)
+		delete(s.data.reads, key)
+		s.forgetThrough(channelID, userID) // the rows go with the membership
 	}
-	if err := s.deleteFails(channelID, userID); err != nil {
-		return err
-	}
-	delete(s.data.members, key)
-	delete(s.data.reads, key)
-	s.forgetThrough(channelID, userID) // the rows go with the membership
 	return nil
 }
 

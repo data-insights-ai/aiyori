@@ -5,6 +5,6 @@ import { useSavedDraft } from './useSavedDraft';
 /** Drafts in the composer: its text kept as the person's draft of that
  * place, and brought back when the person returns to it. */
 export const draftAction: ComposerAction = function useDraftAction(context) {
-  useSavedDraft(context.channelId, context.threadRootId, context.text, context.replaceText);
+  useSavedDraft(context);
   return {};
 };

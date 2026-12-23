@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -40,9 +41,21 @@ type Integrations interface {
 // its steps call or send answers to with whether a bearer token is set,
 // and whether its current version may call without asking (Confirmed).
 type Endpoints struct {
+	// Version is the current version, whose calls these are.
+	Version   int
 	HookURL   string
 	Calls     []CallURL
 	Confirmed bool
+}
+
+// Confirmation is a person's yes to the calls of a version. Asked says
+// they named none, so it holds only for the version they were asked about.
+type Confirmation struct {
+	WorkflowID uuid.UUID
+	Version    int
+	By         uuid.UUID
+	At         time.Time
+	Asked      bool
 }
 
 // CallURL is a URL a workflow's steps send to.
@@ -110,7 +123,7 @@ func (s *Service) endpoints(ctx context.Context, w Workflow) (Endpoints, error) 
 	if err != nil {
 		return Endpoints{}, err
 	}
-	out := Endpoints{HookURL: held.HookURL, Calls: []CallURL{}}
+	out := Endpoints{Version: w.Version, HookURL: held.HookURL, Calls: []CallURL{}}
 	for _, u := range definition.Check(w.Definition).URLs {
 		if !slices.ContainsFunc(out.Calls, func(c CallURL) bool { return c.URL == u.URL }) {
 			out.Calls = append(out.Calls, CallURL{URL: u.URL, BearerSet: held.BearerSet[u.URL]})
@@ -178,14 +191,18 @@ func (s *Service) SetBearerToken(ctx context.Context, id uuid.UUID, url, token s
 // Confirm lets the current version's calls send without asking, from a
 // browser session (docs/explanation/workflows.md, "Autonomy"): its owner's, for a workspace
 // workflow the admin's who enabled the version. Its runs that wait for
-// it go on.
-func (s *Service) Confirm(ctx context.Context, id uuid.UUID) (Workflow, error) {
+// it go on. version is the one they saw; nil, from a client that names
+// none, holds only for the version they were asked about (Confirmation).
+func (s *Service) Confirm(ctx context.Context, id uuid.UUID, version *int) (Workflow, error) {
 	w, p, manage, err := s.read(ctx, id)
 	if err != nil {
 		return Workflow{}, err
 	}
 	if p.ViaKey() {
 		return Workflow{}, fmt.Errorf("%w: a workflow's calls are confirmed in a browser session", ErrForbidden)
+	}
+	if version != nil && *version < 1 {
+		return Workflow{}, fmt.Errorf("%w: version: 1 or more", ErrInvalidInput)
 	}
 	confirmer, err := s.Confirmer(ctx, w, w.Version)
 	if err != nil {
@@ -194,7 +211,11 @@ func (s *Service) Confirm(ctx context.Context, id uuid.UUID) (Workflow, error) {
 	if confirmer != p.UserID || confirmer == (uuid.UUID{}) || w.Workspace() && manage != nil {
 		return Workflow{}, fmt.Errorf("%w: only its owner, or the admin who enabled a workspace workflow's version, confirms its calls", ErrForbidden)
 	}
-	if err := s.p.Store.Confirm(ctx, w.ID, w.Version, p.UserID, s.p.Now()); err != nil {
+	c := Confirmation{WorkflowID: w.ID, Version: w.Version, By: p.UserID, At: s.p.Now(), Asked: version == nil}
+	if version != nil {
+		c.Version = *version
+	}
+	if err := s.p.Store.Confirm(ctx, c); err != nil {
 		return Workflow{}, err
 	}
 	s.recordPart(ctx, p, w, "confirmed")
@@ -211,7 +232,11 @@ func (s *Service) confirmIn(ctx context.Context, p identity.Principal, w Workflo
 	if p.ViaKey() || len(definition.Check(w.Definition).URLs) == 0 {
 		return nil
 	}
-	return s.p.Store.Confirm(ctx, w.ID, w.Version, p.UserID, s.p.Now())
+	err := s.p.Store.Confirm(ctx, Confirmation{WorkflowID: w.ID, Version: w.Version, By: p.UserID, At: s.p.Now()})
+	if errors.Is(err, ErrStale) {
+		return nil // another write replaced it already: nothing is left to confirm
+	}
+	return err
 }
 
 // Confirmer is who confirms version's calls: a channel workflow's
@@ -272,7 +297,7 @@ func (s *Service) PrivilegedNow(ctx context.Context, id uuid.UUID) (bool, error)
 // erased account is not.
 func (s *Service) actsAsAdmin(ctx context.Context, userID uuid.UUID) (bool, error) {
 	p, err := s.p.Accounts.PrincipalOf(ctx, userID, uuid.UUID{})
-	if errors.Is(err, identity.ErrNotFound) || errors.Is(err, identity.ErrForbidden) || errors.Is(err, identity.ErrUnauthenticated) {
+	if identity.Refused(err) {
 		return false, nil
 	}
 	return err == nil && p.ActsAsAdmin(), err

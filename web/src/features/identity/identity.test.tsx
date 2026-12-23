@@ -391,6 +391,15 @@ test('a name the identity provider manages is not edited here', async () => {
   expect(both.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
 });
 
+/** Invites Bob on the people page; the form, which shows the answer. */
+async function inviteBob() {
+  openPeople();
+  const form = await openNew('Invite people');
+  await userEvent.type(form.getByLabelText('Email addresses'), 'bob@example.org');
+  await userEvent.click(form.getByRole('button', { name: 'Create 1 invitation' }));
+  return form;
+}
+
 test('an invitation that would change a role is explained', async () => {
   resetIdentityMock(true);
   server.use(
@@ -401,11 +410,26 @@ test('an invitation that would change a role is explained', async () => {
       ),
     ),
   );
-  openPeople();
-  const form = await openNew('Invite people');
-  await userEvent.type(form.getByLabelText('Email addresses'), 'bob@example.org');
-  await userEvent.click(form.getByRole('button', { name: 'Create 1 invitation' }));
+  const form = await inviteBob();
   expect(await form.findByRole('alert')).toHaveTextContent('must name the account’s current role');
+});
+
+test('an invitation past the daily limit says to go on tomorrow', async () => {
+  resetIdentityMock(true);
+  server.use(
+    http.post('/invites', ({ response }) =>
+      response(200).json({
+        items: [
+          {
+            email: 'bob@example.org',
+            problem: { type: 'about:blank', title: 'Too Many Requests', status: 429 },
+          },
+        ],
+      }),
+    ),
+  );
+  const form = await inviteBob();
+  expect(await form.findByText(/try again tomorrow or ask an admin/)).toBeInTheDocument();
 });
 
 test('the sign-in page offers each single sign-on provider and explains a refusal', async () => {

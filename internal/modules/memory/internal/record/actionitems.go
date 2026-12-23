@@ -18,7 +18,8 @@ import (
 // channel, and keeps an action item's owner told and reminded: a new
 // reminder is set before the change commits and the one it replaces is
 // dropped after, so a failure leaves the owner reminded of what holds.
-// An entry changed by someone else meanwhile is ErrConflict.
+// An entry changed by someone else meanwhile is ErrConflict. What a legal
+// hold covers is kept as it was (memory.Service.Keep).
 func (s *Service) change(ctx context.Context, id uuid.UUID, mutate func(identity.Principal, memory.Entry) (memory.Entry, error)) (memory.Entry, error) {
 	p, err := s.Person(ctx)
 	if err != nil {
@@ -37,12 +38,8 @@ func (s *Service) change(ctx context.Context, id uuid.UUID, mutate func(identity
 		return memory.Entry{}, err
 	}
 	err = s.InTx(ctx, func(ctx context.Context, tx memory.Store, events *memory.Emitter) error {
-		e, err := tx.EntryForUpdate(ctx, id)
-		if err != nil {
+		if err := s.replace(ctx, tx, p.UserID, read); err != nil {
 			return err
-		}
-		if !e.UpdatedAt.Equal(read.UpdatedAt) {
-			return fmt.Errorf("%w: the entry changed meanwhile; read it again", memory.ErrConflict)
 		}
 		if err := tellOwner(ctx, tx, p.UserID, read, next); err != nil {
 			return err
@@ -65,6 +62,22 @@ func (s *Service) change(ctx context.Context, id uuid.UUID, mutate func(identity
 		s.DropReminder(ctx, read)
 	}
 	return next, nil
+}
+
+// replace locks an entry by is about to change, which must still be as
+// read, and keeps what it is for a legal hold that covers it.
+func (s *Service) replace(ctx context.Context, tx memory.Store, by uuid.UUID, read memory.Entry) error {
+	if err := tx.LockHolds(ctx); err != nil {
+		return err
+	}
+	e, err := tx.EntryForUpdate(ctx, read.ID)
+	if err != nil {
+		return err
+	}
+	if !e.UpdatedAt.Equal(read.UpdatedAt) {
+		return fmt.Errorf("%w: the entry changed meanwhile; read it again", memory.ErrConflict)
+	}
+	return s.Keep(ctx, tx, by, false, e)
 }
 
 // assigns reports whether a change gives an action item to someone: it

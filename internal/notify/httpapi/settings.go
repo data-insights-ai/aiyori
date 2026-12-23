@@ -171,6 +171,9 @@ func toDigest(d notify.DeliveryView) api.DigestStatus {
 	if out.Enabled {
 		out.Hour = new(d.DigestHour)
 	}
+	if !d.MailRefusedAt.IsZero() {
+		out.RefusedAt = new(d.MailRefusedAt)
+	}
 	return out
 }
 

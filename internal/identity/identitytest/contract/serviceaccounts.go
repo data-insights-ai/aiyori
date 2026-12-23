@@ -23,74 +23,74 @@ var serviceAccountsCases = cases{
 
 func keyListing(t *testing.T, s Store) {
 	ctx := t.Context()
-	ada, bob := person(t, s, "Ada", 1), person(t, s, "Bob", 2)
+	ada, bob := Person(t, s, "Ada", 1), Person(t, s, "Bob", 2)
 	older := apiKey(t, s, ada.ID, 3)
 	run, channel := uuid.NewV7(), uuid.NewV7()
 	newer := identity.APIKey{
-		ID: uuid.NewV7(), UserID: ada.ID, Name: "run", SecretHash: handle(), Scopes: []string{
+		ID: uuid.NewV7(), UserID: ada.ID, Name: "run", SecretHash: Handle(), Scopes: []string{
 			identity.ScopeChatRead, identity.ScopeChatWrite,
 		}, Channels: []uuid.UUID{channel},
-		CreatedBy: &bob.ID, CreatedAt: at(4), ExpiresAt: at(60), RunID: &run,
+		CreatedBy: &bob.ID, CreatedAt: At(4), ExpiresAt: At(60), RunID: &run,
 	}
 	if err := s.InsertAPIKey(ctx, newer); err != nil {
 		t.Fatal(err)
 	}
 	expired := identity.APIKey{
-		ID: uuid.NewV7(), UserID: ada.ID, Name: "old", SecretHash: handle(), Scopes: []string{identity.ScopeChatRead}, CreatedAt: at(5), ExpiresAt: at(6),
+		ID: uuid.NewV7(), UserID: ada.ID, Name: "old", SecretHash: Handle(), Scopes: []string{identity.ScopeChatRead}, CreatedAt: At(5), ExpiresAt: At(6),
 	}
 	if err := s.InsertAPIKey(ctx, expired); err != nil {
 		t.Fatal(err)
 	}
 	apiKey(t, s, bob.ID, 7)
-	got := must(s.APIKeyByID(ctx, newer.ID))(t)
+	got := Must(s.APIKeyByID(ctx, newer.ID))(t)
 	if got.UserID != ada.ID || got.Name != "run" || string(got.SecretHash) != string(newer.SecretHash) || !slices.Equal(got.Scopes, newer.Scopes) ||
-		!slices.Equal(got.Channels, newer.Channels) || got.CreatedBy == nil || *got.CreatedBy != bob.ID || !got.CreatedAt.Equal(at(4)) ||
-		!got.ExpiresAt.Equal(at(60)) || got.RunID == nil || *got.RunID != run || got.Revoked || got.LastUsedAt != nil {
+		!slices.Equal(got.Channels, newer.Channels) || got.CreatedBy == nil || *got.CreatedBy != bob.ID || !got.CreatedAt.Equal(At(4)) ||
+		!got.ExpiresAt.Equal(At(60)) || got.RunID == nil || *got.RunID != run || got.Revoked || got.LastUsedAt != nil {
 		t.Errorf("by id: %+v", got)
 	}
-	if got := must(s.APIKeyByID(ctx, older.ID))(t); got.Channels != nil || got.CreatedBy != nil || got.RunID != nil {
+	if got := Must(s.APIKeyByID(ctx, older.ID))(t); got.Channels != nil || got.CreatedBy != nil || got.RunID != nil {
 		t.Errorf("a key for every channel: %+v", got)
 	}
 	_, err := s.APIKeyByID(ctx, uuid.NewV7())
-	notFound(t, "an unknown key", err)
-	if got := keyIDs(must(s.APIKeysOfUser(ctx, ada.ID, at(10)))(t)); !slices.Equal(got, []uuid.UUID{newer.ID, older.ID}) {
+	NotFound(t, "an unknown key", err)
+	if got := keyIDs(Must(s.APIKeysOfUser(ctx, ada.ID, At(10)))(t)); !slices.Equal(got, []uuid.UUID{newer.ID, older.ID}) {
 		t.Errorf("ada's live keys %v, want %v", got, []uuid.UUID{newer.ID, older.ID})
 	}
-	if err := s.TouchAPIKey(ctx, older.ID, at(11)); err != nil {
+	if err := s.TouchAPIKey(ctx, older.ID, At(11)); err != nil {
 		t.Fatal(err)
 	}
-	if got := must(s.APIKeyByID(ctx, older.ID))(t); got.LastUsedAt == nil || !got.LastUsedAt.Equal(at(11)) {
+	if got := Must(s.APIKeyByID(ctx, older.ID))(t); got.LastUsedAt == nil || !got.LastUsedAt.Equal(At(11)) {
 		t.Errorf("touched: %v", got.LastUsedAt)
 	}
 }
 
 func keyLimits(t *testing.T, s Store) {
 	ctx := t.Context()
-	ada := person(t, s, "Ada", 1)
+	ada := Person(t, s, "Ada", 1)
 	key := identity.APIKey{
-		ID: uuid.NewV7(), UserID: ada.ID, Name: "cli", SecretHash: handle(), Scopes: []string{identity.ScopeChatRead},
-		Channels: []uuid.UUID{uuid.NewV7()}, CreatedBy: &ada.ID, CreatedAt: at(2), ExpiresAt: at(60),
+		ID: uuid.NewV7(), UserID: ada.ID, Name: "cli", SecretHash: Handle(), Scopes: []string{identity.ScopeChatRead},
+		Channels: []uuid.UUID{uuid.NewV7()}, CreatedBy: &ada.ID, CreatedAt: At(2), ExpiresAt: At(60),
 	}
 	if err := s.InsertAPIKey(ctx, key); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.TouchAPIKey(ctx, key.ID, at(3)); err != nil {
+	if err := s.TouchAPIKey(ctx, key.ID, At(3)); err != nil {
 		t.Fatal(err)
 	}
-	want := identity.APIKey{ID: key.ID, UserID: ada.ID, Scopes: key.Scopes, Channels: key.Channels, ExpiresAt: at(60)}
-	got := must(s.APIKeyLimits(ctx, key.ID))(t)
+	want := identity.APIKey{ID: key.ID, UserID: ada.ID, Scopes: key.Scopes, Channels: key.Channels, ExpiresAt: At(60)}
+	got := Must(s.APIKeyLimits(ctx, key.ID))(t)
 	if !sameLimits(got, want) {
 		t.Errorf("limits: %+v, want %+v", got, want)
 	}
-	if err := s.RevokeAPIKey(ctx, key.ID, ada.ID, at(4)); err != nil {
+	if err := s.RevokeAPIKey(ctx, key.ID, ada.ID, At(4)); err != nil {
 		t.Fatal(err)
 	}
 	want.Revoked = true
-	if got := must(s.APIKeyLimits(ctx, key.ID))(t); !sameLimits(got, want) {
+	if got := Must(s.APIKeyLimits(ctx, key.ID))(t); !sameLimits(got, want) {
 		t.Errorf("revoked: %+v", got)
 	}
 	_, err := s.APIKeyLimits(ctx, uuid.NewV7())
-	notFound(t, "an unknown key's limits", err)
+	NotFound(t, "an unknown key's limits", err)
 }
 
 // sameLimits compares keys field by field: a key's times and slices do not
@@ -103,37 +103,37 @@ func sameLimits(a, b identity.APIKey) bool {
 
 func keyRevocation(t *testing.T, s Store) {
 	ctx := t.Context()
-	ada, bob := person(t, s, "Ada", 1), person(t, s, "Bob", 2)
+	ada, bob := Person(t, s, "Ada", 1), Person(t, s, "Bob", 2)
 	a1, a2, b := apiKey(t, s, ada.ID, 3), apiKey(t, s, ada.ID, 4), apiKey(t, s, bob.ID, 5)
-	notFound(t, "another's key revoked", s.RevokeAPIKey(ctx, a1.ID, bob.ID, at(6)))
-	if err := s.RevokeAPIKey(ctx, a1.ID, ada.ID, at(6)); err != nil {
+	NotFound(t, "another's key revoked", s.RevokeAPIKey(ctx, a1.ID, bob.ID, At(6)))
+	if err := s.RevokeAPIKey(ctx, a1.ID, ada.ID, At(6)); err != nil {
 		t.Fatal(err)
 	}
-	notFound(t, "a revoked key revoked again", s.RevokeAPIKey(ctx, a1.ID, ada.ID, at(7)))
-	if !must(s.APIKeyByID(ctx, a1.ID))(t).Revoked {
+	NotFound(t, "a revoked key revoked again", s.RevokeAPIKey(ctx, a1.ID, ada.ID, At(7)))
+	if !Must(s.APIKeyByID(ctx, a1.ID))(t).Revoked {
 		t.Error("not revoked")
 	}
-	if got := keyIDs(must(s.APIKeysOfUser(ctx, ada.ID, at(8)))(t)); !slices.Equal(got, []uuid.UUID{a2.ID}) {
+	if got := keyIDs(Must(s.APIKeysOfUser(ctx, ada.ID, At(8)))(t)); !slices.Equal(got, []uuid.UUID{a2.ID}) {
 		t.Errorf("live after one revocation %v", got)
 	}
-	if got := must(s.RevokeAPIKeysOfUser(ctx, ada.ID, at(9)))(t); !slices.Equal(got, []uuid.UUID{a2.ID}) {
+	if got := Must(s.RevokeAPIKeysOfUser(ctx, ada.ID, At(9)))(t); !slices.Equal(got, []uuid.UUID{a2.ID}) {
 		t.Errorf("keys revoked with all of ada's %v, want the one still live", got)
 	}
-	if got := must(s.APIKeysOfUser(ctx, ada.ID, at(10)))(t); len(got) != 0 {
+	if got := Must(s.APIKeysOfUser(ctx, ada.ID, At(10)))(t); len(got) != 0 {
 		t.Errorf("ada's keys after revoking all: %v", keyIDs(got))
 	}
-	if got := keyIDs(must(s.APIKeysOfUser(ctx, bob.ID, at(10)))(t)); !slices.Equal(got, []uuid.UUID{b.ID}) {
+	if got := keyIDs(Must(s.APIKeysOfUser(ctx, bob.ID, At(10)))(t)); !slices.Equal(got, []uuid.UUID{b.ID}) {
 		t.Errorf("bob's keys %v", got)
 	}
 }
 
 func runKeys(t *testing.T, s Store) {
 	ctx := t.Context()
-	ada := person(t, s, "Ada", 1)
+	ada := Person(t, s, "Ada", 1)
 	runKey := func(run uuid.UUID, expires int) identity.APIKey {
 		k := identity.APIKey{
-			ID: uuid.NewV7(), UserID: ada.ID, Name: "run", SecretHash: handle(), Scopes: []string{identity.ScopeChatRead},
-			CreatedAt: at(2), ExpiresAt: at(expires), RunID: &run,
+			ID: uuid.NewV7(), UserID: ada.ID, Name: "run", SecretHash: Handle(), Scopes: []string{identity.ScopeChatRead},
+			CreatedAt: At(2), ExpiresAt: At(expires), RunID: &run,
 		}
 		if err := s.InsertAPIKey(ctx, k); err != nil {
 			t.Fatal(err)
@@ -142,15 +142,15 @@ func runKeys(t *testing.T, s Store) {
 	}
 	ended, crashed, running := runKey(uuid.NewV7(), 10), runKey(uuid.NewV7(), 10), runKey(uuid.NewV7(), 60)
 	plain := apiKey(t, s, ada.ID, 3)
-	if got := must(s.DeleteRunKey(ctx, *ended.RunID))(t); got.ID != ended.ID || got.UserID != ada.ID {
+	if got := Must(s.DeleteRunKey(ctx, *ended.RunID))(t); got.ID != ended.ID || got.UserID != ada.ID {
 		t.Errorf("deleted %+v, want %v", got, ended.ID)
 	}
 	_, err := s.DeleteRunKey(ctx, *ended.RunID)
-	notFound(t, "an ended run's key deleted again", err)
-	if got := must(s.DeleteExpiredRunKeys(ctx, at(9)))(t); len(got) != 0 {
+	NotFound(t, "an ended run's key deleted again", err)
+	if got := Must(s.DeleteExpiredRunKeys(ctx, At(9)))(t); len(got) != 0 {
 		t.Errorf("deleted before their time: %v", keyIDs(got))
 	}
-	got := must(s.DeleteExpiredRunKeys(ctx, at(10)))(t)
+	got := Must(s.DeleteExpiredRunKeys(ctx, At(10)))(t)
 	if len(got) != 1 || got[0].ID != crashed.ID || got[0].UserID != ada.ID || got[0].RunID == nil || *got[0].RunID != *crashed.RunID {
 		t.Errorf("expired %+v, want %v", got, crashed.ID)
 	}
@@ -160,21 +160,21 @@ func runKeys(t *testing.T, s Store) {
 		}
 	}
 	_, err = s.APIKeyByID(ctx, crashed.ID)
-	notFound(t, "a crashed run's key", err)
+	NotFound(t, "a crashed run's key", err)
 }
 
 func assistantProfile(t *testing.T, s Store) {
 	ctx := t.Context()
-	ada := person(t, s, "Ada", 1)
+	ada := Person(t, s, "Ada", 1)
 	bot := assistant(t, s, "Bot", ada.ID, nil, 2)
 	if err := s.SetAssistantProfile(ctx, bot.ID, "Support", "SU"); err != nil {
 		t.Fatal(err)
 	}
-	if got := must(s.UserByID(ctx, bot.ID))(t); got.DisplayName != "Support" || got.Initials != "SU" {
+	if got := Must(s.UserByID(ctx, bot.ID))(t); got.DisplayName != "Support" || got.Initials != "SU" {
 		t.Errorf("the assistant: %+v", got)
 	}
-	notFound(t, "a person's profile as an assistant's", s.SetAssistantProfile(ctx, ada.ID, "Ada", "AD"))
-	notFound(t, "an unknown assistant", s.SetAssistantProfile(ctx, uuid.NewV7(), "X", "X"))
+	NotFound(t, "a person's profile as an assistant's", s.SetAssistantProfile(ctx, ada.ID, "Ada", "AD"))
+	NotFound(t, "an unknown assistant", s.SetAssistantProfile(ctx, uuid.NewV7(), "X", "X"))
 }
 
 func keyIDs(keys []identity.APIKey) []uuid.UUID {
@@ -187,15 +187,15 @@ func keyIDs(keys []identity.APIKey) []uuid.UUID {
 
 func ownedServiceAccounts(t *testing.T, s Store) {
 	ctx := t.Context()
-	ada, bob := person(t, s, "Ada", 1), person(t, s, "Bob", 2)
+	ada, bob := Person(t, s, "Ada", 1), Person(t, s, "Bob", 2)
 	grok, claude := ownServiceAccount(t, s, "Grok", ada.ID, 3), ownServiceAccount(t, s, "Claude", ada.ID, 4)
 	ownServiceAccount(t, s, "Theirs", bob.ID, 5)
 	assistant(t, s, "Helper", ada.ID, &ada.ID, 6)
-	err := s.SetUserDisabled(ctx, claude.ID, new(at(7)))
+	err := s.SetUserDisabled(ctx, claude.ID, new(At(7)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	got := must(s.ServiceAccountsOwnedBy(ctx, ada.ID))(t)
+	got := Must(s.ServiceAccountsOwnedBy(ctx, ada.ID))(t)
 	ids := make([]uuid.UUID, len(got))
 	for i, u := range got {
 		ids[i] = u.ID
@@ -203,13 +203,19 @@ func ownedServiceAccounts(t *testing.T, s Store) {
 	if !slices.Equal(ids, []uuid.UUID{grok.ID, claude.ID}) || got[0].OwnerID == nil || *got[0].OwnerID != ada.ID || !got[1].Disabled {
 		t.Errorf("Ada's service accounts %+v, want Grok and the disabled Claude, in the order made", got)
 	}
+	if got := Must(s.ServiceAccountsOwnedBy(ctx, ada.ID, bob.ID))(t); len(got) != 3 || *got[2].OwnerID != bob.ID {
+		t.Errorf("Ada's and Bob's service accounts %+v, want three, Bob's last", got)
+	}
+	if got := Must(s.ServiceAccountsOwnedBy(ctx))(t); len(got) != 0 {
+		t.Errorf("nobody's service accounts: %+v", got)
+	}
 }
 
 // ownServiceAccount stores a person's own service account named name.
 func ownServiceAccount(t *testing.T, s Store, name string, owner uuid.UUID, minute int) identity.User {
 	t.Helper()
-	return insert(t, s, identity.User{
+	return Insert(t, s, identity.User{
 		ID: uuid.NewV7(), Kind: identity.KindService, DisplayName: name, Role: identity.RoleMember,
-		Handle: handle(), CreatedAt: at(minute), CreatedBy: &owner, OwnerID: &owner,
+		Handle: Handle(), CreatedAt: At(minute), CreatedBy: &owner, OwnerID: &owner,
 	})
 }

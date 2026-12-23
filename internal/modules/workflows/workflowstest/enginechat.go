@@ -92,6 +92,23 @@ func (c *Chat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, err
 	return v, nil
 }
 
+// OwnerIDs implements workflows.Chat.
+func (c *Chat) OwnerIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return ownersOf(c.members[channelID]), nil
+}
+
+func ownersOf(members map[uuid.UUID]chat.Role) []uuid.UUID {
+	var out []uuid.UUID
+	for id, role := range members {
+		if role == chat.RoleOwner {
+			out = append(out, id)
+		}
+	}
+	return out
+}
+
 // MayCreatePolls implements workflows.Chat.
 func (c *Chat) MayCreatePolls(context.Context) error { return nil }
 

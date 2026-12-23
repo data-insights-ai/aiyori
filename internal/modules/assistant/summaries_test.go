@@ -3,8 +3,12 @@
 package assistant_test
 
 import (
+	"context"
+	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -163,4 +167,74 @@ func TestTheNextAnswerOnlyAppendsToTheCachedPrefix(t *testing.T) {
 	if !one[0].Cache || !two[1].Cache || !two[2].Cache || two[3].Cache || calls[1].Cache != runs.CacheHour {
 		t.Errorf("breakpoints %+v, cache %q", two, calls[1].Cache)
 	}
+}
+
+// A compaction the provider refused costs nothing: the answer goes on
+// without it, and nobody pays for a call that did not run.
+func TestARefusedCompactionCostsNothing(t *testing.T) {
+	d := newDirect(t)
+	d.limits.ContextTokens = 400
+	d.writer.Usage, d.writer.Estimated = runs.Usage{}, runs.Usage{InputTokens: 900, CostUSD: 0.9}
+	refused := 0
+	d.writer.OnCall = func(c runs.Call) error {
+		if compactions, _ := split([]runs.Call{c}); len(compactions) == 0 {
+			return nil
+		}
+		refused++
+		return assistant.ErrUnavailable
+	}
+	for i := 0; i < 20 && refused == 0; i++ {
+		d.say(chatter)
+	}
+	run, ok := d.runs.Recorded(d.last.ReplyID)
+	if refused == 0 || !ok || run.State != chat.AnswerDone || run.Usage.CostUSD != 0 {
+		t.Errorf("%d refused, run %+v", refused, run)
+	}
+}
+
+// A long backlog and a slow model: however many summaries an answer
+// writes first, they and it end within the job's time, and what they
+// cost is recorded.
+func TestALongBacklogIsAnsweredWithinItsJob(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		d := newDirect(t)
+		d.limits.PerPersonPerHour = 100
+		d.limits.ContextTokens = 400
+		for range 8 {
+			d.say(chatter)
+		}
+		if _, found := d.summary(); !found {
+			t.Fatal("no summary")
+		}
+		d.limits.ContextTokens = 64_000 // many more messages before the next summary
+		for range 30 {
+			d.say(chatter)
+		}
+		d.limits.ContextTokens = 400
+		before := len(d.writer.Calls())
+		if _, err := d.chats.Post(d.ada, d.channelID, chat.NewMessage{Markdown: "What did we say?"}); err != nil {
+			t.Fatal(err)
+		}
+		jobs := d.chatStore.Jobs()
+		j := jobs[len(jobs)-1]
+		// Each call takes three quarters of the time a run has.
+		d.writer.Pieces = slices.Repeat([]string{"word "}, 90)
+		d.writer.Each = func() { time.Sleep(d.limits.RunTimeout / 120) }
+		// As River's job and PostgreSQL: nothing is written past its time.
+		d.record = doneRuns{d.runs}
+		answerer := d.answerer()
+		ctx, cancel := context.WithTimeout(t.Context(), answerer.Timeout())
+		defer cancel()
+		if err := answerer.Answer(ctx, j); err != nil {
+			t.Fatal(err)
+		}
+		compactions, answers := split(d.writer.Calls()[before:])
+		run, ok := d.runs.Recorded(j.ReplyID)
+		if got := d.reply(j).Answer; got.State != chat.AnswerDone || len(compactions) < 2 || len(answers) != 1 {
+			t.Errorf("answer %+v after %d summaries and %d answers", got, len(compactions), len(answers))
+		}
+		if !ok || run.Usage.CostUSD < 2*d.writer.Usage.CostUSD {
+			t.Errorf("run %+v", run)
+		}
+	})
 }

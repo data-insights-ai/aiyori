@@ -133,6 +133,22 @@ function fieldsOf(assistant: Assistant) {
   };
 }
 
+/** What was edited: a rename moves no version on, so a name left alone
+ * would undo someone else's. The limit is audited apart. A model goes
+ * with its provider. */
+function editedOf({ connectorLimit, ...fields }: ReturnType<typeof fieldsOf>, base: Assistant) {
+  const { provider, model } = fields;
+  const typed = { ...fields, initials: fields.initials.trim() };
+  const before = fieldsOf(base);
+  return {
+    ...Object.fromEntries(
+      Object.entries(typed).filter(([key, value]) => value !== before[key as keyof typeof typed]),
+    ),
+    ...(provider === base.provider && model === base.model ? {} : { provider, model }),
+    ...(sameLimit(connectorLimit, base.connectorLimit) ? {} : { connectorLimit }),
+  };
+}
+
 /** Its model, switches and instructions; Edit switches them to the form. */
 function Settings({
   assistant,
@@ -145,6 +161,9 @@ function Settings({
 }) {
   const { t } = useTranslation();
   const update = useUpdateAssistant(assistant.id);
+  // What the form started from: an event of someone else's change moves
+  // the assistant on while it is open, and their version is not ours.
+  const [base, setBase] = useState(assistant);
   const { fields, set, reset } = useAssistantFields(fieldsOf(assistant));
   const limitText = useLimitText(assistant.connectorLimit);
   return (
@@ -176,21 +195,12 @@ function Settings({
         </>
       }
       onEdit={() => {
+        setBase(assistant);
         reset(fieldsOf(assistant));
         update.reset();
       }}
       onSave={(done) => {
-        // The limit is sent only when it changed: it is audited apart.
-        const { connectorLimit, ...rest } = fields;
-        update.mutate(
-          {
-            version: assistant.version,
-            ...rest,
-            initials: fields.initials.trim(),
-            ...(sameLimit(connectorLimit, assistant.connectorLimit) ? {} : { connectorLimit }),
-          },
-          { onSuccess: done },
-        );
+        update.mutate({ version: base.version, ...editedOf(fields, base) }, { onSuccess: done });
       }}
       saving={update.isPending}
     >

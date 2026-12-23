@@ -5,6 +5,7 @@ export {
   dropQuote,
   replyRequested,
   requestEdit,
+  returnQuote,
   takeEditRequest,
   takeReplyRequest,
   useEditRequest,

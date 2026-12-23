@@ -114,8 +114,8 @@ func TestTheShareLimitCountsVerifiedEvents(t *testing.T) {
 	}
 }
 
-// A reply that names a thread of another channel here as its own is not
-// posted anywhere.
+// A reply that names a thread of another channel here as its own goes
+// into the shared channel alone, never into that thread.
 func TestARelayedReplyStaysInItsChannel(t *testing.T) {
 	s := shared(t, nil)
 	secret := s.b.channel(s.bCtx, "secret", chat.KindPrivate)
@@ -126,8 +126,8 @@ func TestARelayedReplyStaysInItsChannel(t *testing.T) {
 	if _, _, _, err := s.send(t, message); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.b.chats.MessageByOrigin(s.bCtx, s.bChan.ID, origin); !errors.Is(err, chat.ErrNotFound) {
-		t.Errorf("a reply into another channel was posted: %v", err)
+	if m, err := s.b.chats.MessageByOrigin(s.bCtx, s.bChan.ID, origin); err != nil || m.Reply() || m.ChannelID != s.bChan.ID {
+		t.Errorf("the reply: %+v, %v; want it alone in the shared channel", m, err)
 	}
 	if replies := s.b.messages(s.bCtx, secret.ID); len(replies) != 1 || replies[0].Thread.Replies != 0 {
 		t.Errorf("#secret %+v", replies)

@@ -53,11 +53,11 @@ func (s *Service) SetRole(ctx context.Context, userID uuid.UUID, role identity.R
 	}
 	var ended emergency.Ended
 	err = s.store.InTx(ctx, func(ctx context.Context, tx identity.Store) error {
-		ended, err = s.changeRole(ctx, tx, p.UserID, target, role)
+		target, ended, err = s.changeRole(ctx, tx, p.UserID, userID, role)
 		return err
 	})
-	if err != nil {
-		return identity.User{}, err
+	if err != nil || target.Role == role {
+		return target, err
 	}
 	s.kernel.Record(ctx, p, audit.UserRoleChanged, identity.UserTarget(userID), map[string]string{"from": string(target.Role), "to": string(role)})
 	ended.Notify(ctx, s.kernel)
@@ -66,34 +66,50 @@ func (s *Service) SetRole(ctx context.Context, userID uuid.UUID, role identity.R
 }
 
 // changeRole changes the role in tx, in the lock order: the passkeys
-// under "SSO only" and the admins (emergency.Lock), then the account.
-func (s *Service) changeRole(ctx context.Context, tx identity.Store, caller uuid.UUID, target identity.User, role identity.Role) (emergency.Ended, error) {
+// under "SSO only" and the admins (emergency.Lock), then the account,
+// which it reads again: what ends with the former role follows the role
+// it had now, not the one it had before another admin's change. It
+// returns the account as it was; one that has role already stays as it is.
+func (s *Service) changeRole(ctx context.Context, tx identity.Store, caller, userID uuid.UUID, role identity.Role) (identity.User, emergency.Ended, error) {
 	h, err := emergency.Lock(ctx, tx)
 	if err != nil {
-		return emergency.Ended{}, err
+		return identity.User{}, emergency.Ended{}, err
 	}
-	if err := keepsAnAdmin(ctx, tx, caller, target.ID, role); err != nil {
-		return emergency.Ended{}, err
+	if err := keepsAnAdmin(ctx, tx, caller, userID, role); err != nil {
+		return identity.User{}, emergency.Ended{}, err
+	}
+	if err := tx.LockUser(ctx, userID); err != nil {
+		return identity.User{}, emergency.Ended{}, err
+	}
+	target, err := tx.UserByID(ctx, userID)
+	if err != nil || target.Role == role {
+		return target, emergency.Ended{}, err
 	}
 	if h.SSOOnly && target.Role == identity.RoleAdmin {
-		if err := waysin.EmergencyAccess(ctx, tx, target.ID); err != nil {
-			return emergency.Ended{}, err
+		if err := waysin.EmergencyAccess(ctx, tx, userID); err != nil {
+			return identity.User{}, emergency.Ended{}, err
 		}
 	}
+	if err := s.setRole(ctx, tx, target, role); err != nil {
+		return identity.User{}, emergency.Ended{}, err
+	}
+	ended, err := h.End(ctx, tx, s.kernel.Now())
+	return target, ended, err
+}
+
+// setRole stores the role, tells of it and ends what the former one held.
+func (s *Service) setRole(ctx context.Context, tx identity.Store, target identity.User, role identity.Role) error {
 	if err := tx.SetUserRole(ctx, target.ID, role); err != nil {
-		return emergency.Ended{}, err
+		return err
 	}
 	if err := tx.Emit(ctx, identity.RoleChangedEvent(target.ID)); err != nil {
-		return emergency.Ended{}, err
+		return err
 	}
 	// The directory too: the admins' list of people shows the role.
 	if err := tx.Emit(ctx, identity.ProfileEvent(target.ID)); err != nil {
-		return emergency.Ended{}, err
+		return err
 	}
-	if err := s.leftRole(ctx, tx, target.ID, target.Role); err != nil {
-		return emergency.Ended{}, err
-	}
-	return h.End(ctx, tx, s.kernel.Now())
+	return s.leftRole(ctx, tx, target.ID, target.Role)
 }
 
 // keepsAnAdmin locks the admins and refuses the change unless the caller

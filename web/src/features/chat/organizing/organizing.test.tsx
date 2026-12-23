@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { act, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 
 import { mockMessageFromBob } from '../mocks/fromBob';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { mockTypingFrom } from '../mocks/organizing';
-import { state } from '../mocks/chatState';
+import { api } from '../../../api/client';
+import { server } from '../../../mocks/server';
+import { scrollToEnds } from '../../../test/intersection';
+import { addMessage, state } from '../mocks/chatState';
 import { isolated } from '../place';
 import { chooseMessageAction, general, offersMessageAction, renderChat } from '../testing';
 import { typingEvent, typingShownFor, useTyping } from '../presence/typing';
@@ -40,6 +44,23 @@ test('someone typing shows under the composer until their message arrives', asyn
   });
 });
 
+test('a typing signal that does not get through is no unhandled error', async () => {
+  const unhandled = vi.fn();
+  process.on('unhandledRejection', unhandled);
+  const asked = vi.fn(() => HttpResponse.error());
+  server.use(http.post('/api/v1/channels/:channelId/typing', asked));
+  renderChat(`/channels/${general}`);
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Message #general' }), 'a');
+  await waitFor(() => {
+    expect(asked).toHaveBeenCalled();
+  });
+  // Another call and its answer: the failed one is through by then.
+  await act(() => api.GET('/channels'));
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  process.off('unhandledRejection', unhandled);
+  expect(unhandled).not.toHaveBeenCalled();
+});
+
 test('typing ends by itself after a few seconds', () => {
   vi.useFakeTimers();
   try {
@@ -56,6 +77,18 @@ test('typing ends by itself after a few seconds', () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+test('saved messages go on past the first page', async () => {
+  for (let i = 0; i < 60; i++) {
+    const m = addMessage(general, bob().id, `Keep ${String(i)}`);
+    await api.PUT('/saved-messages/{messageId}', { params: { path: { messageId: m.id } } });
+  }
+  renderChat('/saved');
+  expect(await screen.findByText('Keep 59')).toBeInTheDocument();
+  expect(screen.queryByText('Keep 0')).not.toBeInTheDocument();
+  scrollToEnds();
+  expect(await screen.findByText('Keep 0')).toBeInTheDocument();
 });
 
 test('a message is pinned to its channel and saved for later', async () => {

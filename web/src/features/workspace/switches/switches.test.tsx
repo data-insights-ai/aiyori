@@ -26,10 +26,22 @@ test('an admin switches a module off and its parts, listed under it, follow', as
   expect(parts.getAllByRole('switch')).toHaveLength(4);
   expect(screen.queryByRole('switch', { name: /Legal holds/ })).not.toBeInTheDocument();
   await userEvent.click(assistants);
+  // One slip must not stop a module for everyone: it asks first.
+  const ask = async () =>
+    within(await screen.findByRole('dialog', { name: /Switch “AI agents” off/ }));
+  await userEvent.click((await ask()).getByRole('button', { name: 'Cancel' }));
+  expect(assistants).toBeChecked();
+  await userEvent.click(assistants);
+  await userEvent.click((await ask()).getByRole('button', { name: 'Switch off' }));
   await waitFor(() => {
     expect(screen.getByRole('switch', { name: 'AI agents' })).not.toBeChecked();
   });
   expect(parts.getByRole('switch', { name: 'Agent runs' })).toHaveAccessibleDescription(
     'Off with its module',
   );
+  // On again asks nothing.
+  await userEvent.click(screen.getByRole('switch', { name: 'AI agents' }));
+  await waitFor(() => {
+    expect(screen.getByRole('switch', { name: 'AI agents' })).toBeChecked();
+  });
 });

@@ -5,6 +5,7 @@ package digest_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -308,5 +309,89 @@ func TestTheConfirmationGoesOutsideATransaction(t *testing.T) {
 	}
 	if err := h.service.ConfirmDigest(ctx, token(t, mails[0].Text)); err != nil {
 		t.Errorf("the new link: %v", err)
+	}
+}
+
+// refuse makes the mail server refuse every address for good and counts
+// the attempts.
+func refuse(o *deliverytest.Outside) *int {
+	n := 0
+	o.Mailing = func(delivery.Mail) error {
+		n++
+		return fmt.Errorf("%w: 550 5.1.1 no such user", delivery.ErrRefused)
+	}
+	return &n
+}
+
+// An address the mail server refuses is tried once a day, by the digest
+// and the missed mail together, and the person and the log say why no
+// mail comes; the next day it is tried again, and once it takes mail the
+// refusal is over.
+func TestARefusedAddressIsTriedOnceADay(t *testing.T) {
+	h := newHarness(t)
+	o := h.Outside()
+	p := h.missedPerson(o)
+	if err := h.service.SetDigest(p.ctx, 9, 15*time.Minute); err != nil {
+		t.Fatal(err)
+	}
+	h.Conversations.Pending = []notify.Conversation{{ChannelID: p.gen, Unread: 1}}
+	h.mention(p)
+	attempts := refuse(o)
+	for range 5 {
+		if h.sendDigests() != 0 {
+			t.Fatal("a refused mail counts as sent")
+		}
+		h.Now = h.Now.Add(15 * time.Minute)
+		h.mention(p)
+	}
+	if *attempts != 1 || !h.View(p.ctx).MailRefusedAt.Equal(h.Now.Add(-75*time.Minute)) || !h.View(p.ctx).DigestConfirmed {
+		t.Fatalf("%d attempts, view %+v", *attempts, h.View(p.ctx))
+	}
+	if !strings.Contains(h.Logs.String(), p.me.String()) || !strings.Contains(h.Logs.String(), "550 5.1.1") || strings.Contains(h.Logs.String(), "person@") {
+		t.Errorf("the log: %s", h.Logs)
+	}
+	h.Now = h.Now.Add(24 * time.Hour)
+	h.sendDigests()
+	if *attempts != 2 {
+		t.Fatalf("%d attempts the next day", *attempts)
+	}
+	o.Mailing = nil
+	h.Now = h.Now.Add(24 * time.Hour)
+	if h.sendDigests() == 0 || !h.View(p.ctx).MailRefusedAt.IsZero() {
+		t.Errorf("after a mail went: %+v", h.View(p.ctx))
+	}
+}
+
+// A confirmation link to a refused address ends its job; the person sees
+// it, and gets no new link that day unless their address changes.
+func TestARefusedConfirmationIsNotTriedAgain(t *testing.T) {
+	h := newHarness(t)
+	o := h.Outside()
+	ctx, me := h.Person()
+	o.Contacts[me] = delivery.Contact{Email: "gone@example.org", Language: "en", Role: identity.RoleMember}
+	attempts := refuse(o)
+	if err := h.service.SetDigest(ctx, 9, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.sendConfirmations(o); err != nil {
+		t.Fatalf("the job runs again: %v", err)
+	}
+	h.Now = h.Now.Add(time.Hour)
+	if err := h.service.SetDigest(ctx, 10, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.sendConfirmations(o); err != nil || *attempts != 1 || h.View(ctx).MailRefusedAt.IsZero() {
+		t.Fatalf("%d attempts, view %+v: %v", *attempts, h.View(ctx), err)
+	}
+	o.Mailing = nil
+	o.Contacts[me] = delivery.Contact{Email: "here@example.org", Language: "en", Role: identity.RoleMember}
+	if !h.View(ctx).MailRefusedAt.IsZero() {
+		t.Error("the new address counts as refused")
+	}
+	if err := h.service.SetDigest(ctx, 11, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.sendConfirmations(o); err != nil || len(o.Mailed()) != 1 {
+		t.Errorf("no link to the new address: %v", err)
 	}
 }

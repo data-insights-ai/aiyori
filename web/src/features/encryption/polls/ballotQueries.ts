@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { api } from '../../../api/client';
+import { api, everyPage } from '../../../api/client';
 import { Explained, fail } from '../../../api/problem';
 import { chatKeys, type Message, refetchShown } from '../../chat';
 import { Conflict, Refused } from '../crypto';
@@ -12,18 +12,14 @@ import { tally } from './tally';
 /** The most ballots one page lists (the API's). */
 const page = 200;
 
-async function listed(messageId: string) {
-  const items: { userId: string; ciphertext: string }[] = [];
-  let cursor: string | undefined;
-  do {
+function listed(messageId: string) {
+  return everyPage(async (at) => {
     const { data, error, response } = await api.GET('/messages/{messageId}/ballots', {
-      params: { path: { messageId }, query: { limit: page, ...(cursor ? { cursor } : {}) } },
+      params: { path: { messageId }, query: { limit: page, ...at } },
     });
     if (error) fail(error, response);
-    items.push(...data.items);
-    cursor = data.nextCursor;
-  } while (cursor);
-  return items;
+    return data;
+  });
 }
 
 /** A sealed poll's ballots as this device opens and tallies them, under

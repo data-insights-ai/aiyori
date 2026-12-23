@@ -44,7 +44,9 @@ paths:
         output and with one derived from a recovery code it shows once, and
         sends the public identity key and both wraps. Doing it again resets
         them: the old backup's entries and every device of the caller go,
-        as nothing the old identity key certified holds. Only in a browser
+        as nothing the old identity key certified holds. With reset false,
+        409 for a caller who has keys: a client that means to set up
+        first keys says so, and never resets by mistake. Only in a browser
         session: it restores access (ADR 0009).
       tags: [encryption]
       x-guests: true
@@ -544,7 +546,9 @@ paths:
         Of the group's current generation, or of the one a reset left, which
         the server keeps for 30 days after the reset, until the next one, for
         the members' browsers that were behind to open its messages. 404 for
-        any other generation.
+        any other generation. A page also ends at 4 MiB of commits and
+        GroupInfos, but always has the first commit; the next one is since
+        the last commit's epoch + 1, and an empty page is the end.
       tags: [encryption]
       x-guests: true
       x-channels: true
@@ -824,6 +828,11 @@ components:
           $ref: "#/components/schemas/Wrapped"
         passkey:
           $ref: "#/components/schemas/PasskeyWrap"
+        reset:
+          type: boolean
+          description: >-
+            Whether this replaces the caller's keys: false sets up first keys
+            only (409 when there are keys); true, or left out, also resets.
     EncryptionKeys:
       type: object
       additionalProperties: false

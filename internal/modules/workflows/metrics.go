@@ -67,7 +67,7 @@ func Measures() Metrics {
 	for _, st := range []RunState{RunSucceeded, RunFailed, RunCanceled, RunSkipped} {
 		m.Ended.WithLabelValues(string(st))
 	}
-	for _, reason := range []string{PauseFailures, ErrorOwnerLost, ErrorPlaceLost, ErrorAccountLost} {
+	for reason := range pausedLines {
 		m.Pauses.WithLabelValues(reason)
 	}
 	for _, st := range []RunState{RunQueued, RunRunning, RunWaiting} {

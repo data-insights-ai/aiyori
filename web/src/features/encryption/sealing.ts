@@ -3,13 +3,13 @@
 // slot): a file is encrypted before it is uploaded, under a name that says
 // nothing, and its key, name and type go into the message that attaches
 // it; the message itself is encrypted in the crypto worker (ADR 0006).
-import { api } from '../../api/client';
-import { Explained, fail } from '../../api/problem';
+import { Explained } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
+import { accountSignal, onForgetAccount } from '../identity';
 import { ClockOff, type SealedFile, sealFile } from './crypto';
 import { activeEngine } from './engineClient';
 
-type Message = components['schemas']['Message'];
+type Posted = Pick<components['schemas']['Message'], 'id' | 'threadRootId' | 'notAsked'>;
 
 /** The keys of files sealed in this page and not sent yet, by upload. */
 const sealed = new Map<string, SealedFile>();
@@ -20,10 +20,13 @@ export async function upload<A extends { id: string }>(
   file: File,
   send: (sealedFile: File) => Promise<A>,
 ): Promise<A> {
+  const account = accountSignal();
   const { bytes, key } = await sealFile(new Uint8Array(await file.arrayBuffer()));
   const uploaded = await send(
     new File([new Uint8Array(bytes)], 'file', { type: 'application/octet-stream' }),
   );
+  // Signed out meanwhile: its key is not the next account's.
+  account.throwIfAborted();
   sealed.set(uploaded.id, {
     attachmentId: uploaded.id,
     key,
@@ -33,6 +36,12 @@ export async function upload<A extends { id: string }>(
   });
   return uploaded;
 }
+
+// A draft keeps its files, and so their keys, while the person looks at
+// another conversation; signing out drops both.
+onForgetAccount(() => {
+  sealed.clear();
+});
 
 /** Drops the key of a file the draft let go unsent. */
 export function forget(uploadId: string) {
@@ -81,18 +90,17 @@ function sealedPoll(poll: components['schemas']['NewPoll'] | undefined) {
   };
 }
 
-/** Encrypts and posts a message with the files sealed for it; it answers
- * the message as the server lists it. Of the composer's choices only the
+/** Encrypts and posts a message with the files sealed for it; the lists
+ * that show it read it from the server. Of the composer's choices only the
  * thread, the files and a poll go along: the others would be text the
  * server reads. */
 export async function post(
   channelId: string,
   body: components['schemas']['NewMessage'],
-): Promise<Message> {
+): Promise<Posted> {
   const attachmentIds = body.attachmentIds ?? [];
   const files = attachmentIds.map((id) => sealed.get(id));
-  if (files.some((f) => f === undefined))
-    throw new Error('a file of this message was not encrypted in this page');
+  if (files.some((f) => f === undefined)) throw new Explained('encryption.message.plainFile');
   const poll = sealedPoll(body.poll);
   const id = await activeEngine()
     .send(
@@ -108,9 +116,5 @@ export async function post(
       throw explained(channelId, e);
     });
   for (const a of attachmentIds) sealed.delete(a);
-  const { data, error, response } = await api.GET('/messages/{messageId}', {
-    params: { path: { messageId: id } },
-  });
-  if (error) fail(error, response);
-  return data;
+  return { id, ...(body.threadRootId ? { threadRootId: body.threadRootId } : {}) };
 }

@@ -7,7 +7,11 @@
 # checksums and the migration versions the dump holds. Each backup so
 # carries the keys its own data was sealed with; only the age identity
 # is kept apart (deploy/OPERATIONS.md, Backup and restore, ADR 0036).
-# restore-test.sh checks it.
+# Beside them lies what belongs to that database and deploy.sh restore
+# and rollback put back with it, none of it a secret: the release the host
+# runs (release), the head of the audit chain verified last (audit-head)
+# and the schedule's settings (schedule.env). restore-test.sh checks it. A
+# backup that fails or is stopped leaves nothing behind.
 #
 #   deploy/compose/backup.sh /var/backups/aiyori/$(date +%F)
 #
@@ -71,7 +75,13 @@ case "$max_age" in
 esac
 
 umask 077
-mkdir -p "$out"
+mkdir -p "$(dirname "$out")"
+mkdir "$out"
+complete=""
+trap '[ -n "$complete" ] || rm -rf "$out"' EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # The highest applied migration of every set, from the goose version
 # tables in public (internal/app/migrations) and River's own.
@@ -117,27 +127,27 @@ if [ -n "$sealed" ]; then
 	tar -C "$state" -czf - secrets | seal >"$out/secrets.tar.gz$sealed"
 fi
 
+[ ! -s "$state/release" ] || cat "$state/release" >"$out/release"
+[ ! -s "$state/audit-head" ] || cat "$state/audit-head" >"$out/audit-head"
+for name in $schedule_settings; do
+	value=$(compose_setting "$name")
+	[ -z "$value" ] || printf '%s=%s\n' "$name" "$value"
+done >"$out/schedule.env"
+
 # Over what lies on the disk, the ciphertext: a copy is checked without
 # the identity.
 sums=$(cd "$out" && sha256sum -- *)
 printf "%s\n" "$sums" >"$out/SHA256SUMS"
+complete=1
 
-# Only a complete backup gets here. node-exporter (another user) reads the
-# directory read-only and only *.prom files, so the file is written under
-# another name and renamed: it never reads half of it. A backup that cannot
-# record its time is still good; it says so, and BackupTooOld fires.
-record() {
-	local dir=$state/metrics tmp=""
-	mkdir -p "$dir" && chmod 0755 "$dir" &&
-		tmp=$(mktemp "$dir/.backup.prom.XXXXXX") &&
-		printf '%s\n' \
-			"# HELP aiyori_backup_last_success_timestamp_seconds When backup.sh last completed a backup, its checksums written." \
-			"# TYPE aiyori_backup_last_success_timestamp_seconds gauge" \
-			"aiyori_backup_last_success_timestamp_seconds $(date +%s)" \
-			"# HELP aiyori_backup_max_age_seconds How old the last backup may get before BackupTooOld fires (BACKUP_MAX_AGE_HOURS)." \
-			"# TYPE aiyori_backup_max_age_seconds gauge" \
-			"aiyori_backup_max_age_seconds $((max_age * 3600))" >"$tmp" &&
-		chmod 0644 "$tmp" && mv -f "$tmp" "$dir/backup.prom" || { [ -z "$tmp" ] || rm -f "$tmp"; return 1; }
-}
-record || echo "backup.sh: the backup is complete, but its time could not be recorded in $state/metrics; BackupTooOld will fire" >&2
+# Only a complete backup gets here. One that cannot record its time is
+# still good; it says so, and BackupTooOld fires.
+printf '%s\n' \
+	"# HELP aiyori_backup_last_success_timestamp_seconds When backup.sh last completed a backup, its checksums written." \
+	"# TYPE aiyori_backup_last_success_timestamp_seconds gauge" \
+	"aiyori_backup_last_success_timestamp_seconds $(date +%s)" \
+	"# HELP aiyori_backup_max_age_seconds How old the last backup may get before BackupTooOld fires (BACKUP_MAX_AGE_HOURS)." \
+	"# TYPE aiyori_backup_max_age_seconds gauge" \
+	"aiyori_backup_max_age_seconds $((max_age * 3600))" | metrics_write backup.prom ||
+	echo "backup.sh: the backup is complete, but its time could not be recorded in $state/metrics; BackupTooOld will fire" >&2
 echo "backup.sh: $out"

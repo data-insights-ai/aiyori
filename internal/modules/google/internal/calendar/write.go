@@ -145,8 +145,8 @@ func (s *Service) writerOf(ctx context.Context, w google.Writer, in EventInput) 
 
 // Attendees are whom a change or deletion of the event in names tells:
 // none unless it notifies them, else its attendees now and those the
-// change sets, lower case, so the assistant's rules check them before it
-// runs (docs/explanation/trust-rules.md).
+// change sets, by address in lower case, so the assistant's rules check
+// them before it runs; an error when one has none, so the change asks (docs/explanation/trust-rules.md).
 func (s *Service) Attendees(ctx context.Context, w google.Writer, in EventInput) ([]string, error) {
 	if !in.Notify {
 		return []string{}, nil
@@ -165,7 +165,13 @@ func (s *Service) Attendees(ctx context.Context, w google.Writer, in EventInput)
 	if err != nil {
 		return nil, refused(err)
 	}
-	out := slices.Clone(e.Attendees)
+	out := make([]string, len(e.Attendees))
+	for i, a := range e.Attendees {
+		if a.Email == "" {
+			return nil, fmt.Errorf("%w: an attendee of the event has no address", google.ErrUnavailable)
+		}
+		out[i] = a.Email
+	}
 	if in.Attendees != nil {
 		out = append(out, *in.Attendees...)
 	}

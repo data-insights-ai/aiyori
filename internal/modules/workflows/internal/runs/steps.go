@@ -98,7 +98,7 @@ func (s *Service) post(ctx context.Context, a act) (outcome, error) {
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
-	notePosted(ctx, p.m)
+	notePosted(ctx, a.step.Path, p.m)
 	return outcome{values: p.values, acted: acted(a, p.place, map[string]string{"messageId": p.m.ID.String()})}, nil
 }
 
@@ -127,7 +127,11 @@ func (s *Service) postStep(ctx context.Context, a act, field string, with func(*
 func (s *Service) postText(ctx context.Context, a act, text func() (string, error), with func(*chat.NewMessage)) (posted, *outcome, error) {
 	place, msg, failed, err := s.ownerPosts(a, text)
 	if failed != nil && failed.lost {
-		// The owner lost the place: the workflow's account leaves it.
+		// The owner lost the place: the workflow's account leaves it, once it
+		// closed what the step posted there, which only a member may.
+		if err := s.closeForm(ctx, a.w, a.r.ID, a.claim); err != nil {
+			return posted{}, nil, err
+		}
 		s.leave(ctx, a.w.AccountID, place)
 	}
 	if err != nil || failed != nil {
@@ -137,7 +141,7 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 	if err != nil || failed != nil {
 		return posted{}, failed, err
 	}
-	msg.ID = a.claim.EffectID
+	msg.ID, msg.Once = a.claim.EffectID, onceOf(ctx, a.step.Path)
 	if with != nil {
 		with(&msg)
 	}
@@ -318,13 +322,14 @@ func (s *Service) fill(a act, name string) (string, error) {
 // mentions a whole channel; ids as they are.
 func (s *Service) shown(a act) engine.Resolve {
 	resolve := s.resolver(a)
-	types := s.types(a.prog)
+	types := definition.TypesOf(a.prog.TriggerKind(), a.prog.StepKinds())
 	return func(ref string) (string, bool, error) {
 		v, ok, err := resolve(ref)
 		if err != nil || !ok {
 			return v, ok, err
 		}
-		switch types[ref] {
+		t, _ := definition.TypeOf(types, ref)
+		switch t {
 		case definition.ValuePerson:
 			return "<@" + v + ">", true, nil
 		case definition.ValueText, definition.ValueChoice:
@@ -337,13 +342,15 @@ func (s *Service) shown(a act) engine.Resolve {
 // resolver reads a reference of the run: a value it holds, or a
 // message's text, read now as the owner through chat (docs/explanation/workflows.md,
 // "Messages are read, not copied"): an edited text is the new one, a
-// deleted one is gone.
+// deleted one is gone. Only a text the trigger or step declares is read
+// so (definition.TextOf).
 func (s *Service) resolver(a act) engine.Resolve {
+	types := definition.TypesOf(a.prog.TriggerKind(), a.prog.StepKinds())
 	return func(ref string) (string, bool, error) {
 		if v, ok := a.r.Data[ref]; ok {
 			return v, true, nil
 		}
-		prefix, ok := strings.CutSuffix(ref, ".text")
+		prefix, ok := definition.TextOf(types, ref)
 		if !ok {
 			return "", false, nil
 		}
@@ -372,27 +379,4 @@ func (s *Service) resolver(a act) engine.Resolve {
 		v, ok := bodies[id]
 		return v, ok, nil
 	}
-}
-
-// types are the value types of the references a program's trigger and
-// steps give.
-func (s *Service) types(prog engine.Program) map[string]definition.ValueType {
-	out := map[string]definition.ValueType{}
-	for _, k := range definition.Triggers {
-		if k.Name == prog.TriggerKind() {
-			for name, t := range k.Results {
-				out["trigger."+name] = t
-			}
-		}
-	}
-	for id, kind := range prog.StepKinds() {
-		for _, k := range definition.Steps {
-			if k.Name == kind {
-				for name, t := range k.Results {
-					out["steps."+id+"."+name] = t
-				}
-			}
-		}
-	}
-	return out
 }

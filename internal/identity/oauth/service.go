@@ -172,9 +172,6 @@ type Store interface {
 	// WaitingOwnerAccessOf are the requests waiting for owner since after,
 	// newest first.
 	WaitingOwnerAccessOf(ctx context.Context, owner uuid.UUID, after time.Time) ([]identity.OwnerAccess, error)
-	// EndOwnerAccessOfKey ends what is offered, waiting or granted for a
-	// grant.
-	EndOwnerAccessOfKey(ctx context.Context, keyID uuid.UUID, at time.Time) error
 	// EndMentionAccess ends what owner's messages in channelID offered or
 	// opened for the grants keys.
 	EndMentionAccess(ctx context.Context, keys []uuid.UUID, channelID, owner uuid.UUID, at time.Time) error

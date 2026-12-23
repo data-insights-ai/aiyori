@@ -3,6 +3,7 @@ import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { mockRealtime } from '../../../mocks/realtime';
 import { me, state as chat } from '../../chat/mocks/chatState';
+import { pageInOrder } from '../../../mocks/keyset';
 
 type AssistantTask = components['schemas']['AgentTask'];
 
@@ -84,7 +85,7 @@ export const assistantTaskHandlers = [
   http.get('/agent-tasks', ({ query, response }) => {
     const agentId = query.get('agentId');
     const items = state.tasks.filter((t) => (agentId ? t.agentId === agentId : t.userId === me()));
-    return response(200).json({ items });
+    return response(200).json(pageInOrder(items, (task) => task.id, query));
   }),
   http.delete('/agent-tasks/{agentTaskId}', ({ params, response }) => {
     const task = state.tasks.find((t) => t.id === params.agentTaskId);

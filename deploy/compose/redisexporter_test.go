@@ -17,6 +17,7 @@ import (
 // plain password stops it at start. secrets.sh derives that map from
 // redis_exporter_password, the password the ACL hashes, escaped for JSON.
 func TestRedisExporterReadsItsPasswordMap(t *testing.T) {
+	t.Parallel()
 	exporter := load(t).Services["redis-exporter"]
 	file, _ := exporter.Environment["REDIS_PASSWORD_FILE"].(string)
 	addr, _ := exporter.Environment["REDIS_ADDR"].(string)
@@ -31,6 +32,7 @@ func TestRedisExporterReadsItsPasswordMap(t *testing.T) {
 		"written by hand": `pa"ss\wo}rd`,
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			state := t.TempDir()
 			writeFile(t, filepath.Join(state, "secrets", "redis_exporter_password"), password)
 			out, err := runSecrets(t, state)
@@ -53,6 +55,7 @@ func TestRedisExporterReadsItsPasswordMap(t *testing.T) {
 // A password with a control character cannot be written into the map
 // safely: secrets.sh stops instead of writing a file the exporter refuses.
 func TestSecretsRefusesAnExporterPasswordWithAControlCharacter(t *testing.T) {
+	t.Parallel()
 	state := t.TempDir()
 	writeFile(t, filepath.Join(state, "secrets", "redis_exporter_password"), "pass\nword")
 	out, err := runSecrets(t, state)

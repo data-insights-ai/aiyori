@@ -206,3 +206,62 @@ func heldRun(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
 		t.Errorf("enqueued %v after the move; want the run", got)
 	}
 }
+
+func waking(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
+	w := enabledWorkflow(t, s, memberDef)
+	r, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := r
+	waiting.State, waiting.WaitUntil = workflows.RunWaiting, runAt.Add(time.Hour)
+	if err := s.MoveRun(t.Context(), waiting, r, nil, workflows.RunEventOf(waiting)); err != nil {
+		t.Fatal(err)
+	}
+	enqueued()
+	if n, err := s.WakeRuns(t.Context(), runAt.Add(time.Minute), 10); err != nil || n != 0 {
+		t.Errorf("before its time: %d %v", n, err)
+	}
+	if n, err := s.WakeRuns(t.Context(), runAt.Add(time.Hour), 10); err != nil || n != 1 {
+		t.Errorf("at its time: %d %v", n, err)
+	}
+	got, err := s.Run(t.Context(), r.ID)
+	if err != nil || got.State != workflows.RunRunning || !got.WaitUntil.IsZero() {
+		t.Errorf("woken: %+v %v", got, err)
+	}
+	if got := enqueued(); !slices.Equal(got, []uuid.UUID{r.ID}) {
+		t.Errorf("enqueued %v", got)
+	}
+}
+
+// superseded: a new version ends what an older one waited for: its
+// request goes, and its waiting run is woken with a job, to end.
+func superseded(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
+	w := enabledWorkflow(t, s, memberDef)
+	r, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	person := uuid.NewV7()
+	waiting := r
+	waiting.State, waiting.WaitUntil, waiting.UpdatedAt = workflows.RunWaiting, r.Deadline, runAt.Add(time.Second)
+	ev := workflows.RunEventOf(waiting)
+	ev.Unconfirmed = workflows.UnconfirmedOf(w, person, w.Version, runAt)
+	if err := s.MoveRun(t.Context(), waiting, r, nil, ev); err != nil {
+		t.Fatal(err)
+	}
+	enqueued()
+	next := w
+	next.Version, next.UpdatedAt = w.Version+1, runAt.Add(time.Minute)
+	if err := s.Update(t.Context(), next, w, true, w.OwnerID, workflows.Event{WorkflowID: w.ID}); err != nil {
+		t.Fatal(err)
+	}
+	list, err := s.UnconfirmedOf(t.Context(), person, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	if err != nil || len(list) != 0 {
+		t.Errorf("still waits %+v, %v", list, err)
+	}
+	woken, err := s.Run(t.Context(), r.ID)
+	if err != nil || woken.State != workflows.RunRunning || !slices.Contains(enqueued(), r.ID) {
+		t.Errorf("the run is %s, %v; want it woken with a job", woken.State, err)
+	}
+}

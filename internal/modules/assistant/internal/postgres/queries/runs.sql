@@ -28,6 +28,9 @@ SET state = $2, problem = $3, model = coalesce(nullif(@model::text, ''), model),
     tools = ARRAY(SELECT DISTINCT unnest(tools || @tools::text[]) ORDER BY 1)
 WHERE id = $1;
 
+-- name: EndRun :execrows
+UPDATE assistant.runs SET state = @state, problem = sqlc.narg(problem), finished_at = @finished_at WHERE id = @id AND state = 'writing';
+
 -- name: LockRuns :exec
 -- Serializes the start of one person's runs, or of one channel's observe
 -- runs, until the transaction ends, so counting them and adding one is a

@@ -41,7 +41,7 @@ test('the rules, statistics and people are accessible and work', async ({ page }
   await expectAccessible(page);
   await rules.getByLabel('Editing allowed for (minutes)').fill('15');
   await rules.getByRole('button', { name: 'Save' }).click();
-  await expect(rules.getByText('15', { exact: true })).toBeVisible();
+  await expect(rules.getByText('For 15 minutes after posting', { exact: true })).toBeVisible();
   await expect(rules.getByRole('button', { name: 'Edit' })).toBeFocused();
   await expect(page.getByRole('table', { name: 'Use per week, newest first' })).toBeVisible();
   await expectAccessible(page);

@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { createQueryClient } from '../../app/queryClient';
 import { http } from '../../mocks/http';
 import { server } from '../../mocks/server';
+import { state } from './mocks/chatState';
 import { useChannel, usePostMessage } from './queries';
 import { general } from './testing';
 
@@ -37,6 +38,6 @@ test('a post settles before the channel it changed is read again', async () => {
   );
   const post = renderHook(() => usePostMessage(general), { wrapper });
   const sent = await post.result.current.mutateAsync({ markdown: 'see you at noon' });
-  expect(sent.markdown).toBe('see you at noon');
+  expect(sent.id).toBe(state.messages.at(-1)?.id);
   release();
 });

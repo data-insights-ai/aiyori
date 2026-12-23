@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // world is a channel with an owner and a member, another channel only the
@@ -63,6 +64,7 @@ func newWorld(t *testing.T) world {
 			w.owner: identity.KindPerson, w.coowner: identity.KindPerson, w.member: identity.KindPerson, w.bot: identity.KindAssistant,
 		},
 		active: []uuid.UUID{w.owner, w.member, w.bot, w.account},
+		erased: map[uuid.UUID]bool{},
 		made:   w.account,
 	}
 	w.chat, w.accounts = c, accounts
@@ -224,12 +226,25 @@ func TestErasingTheOwnerPausesTheWorkflowUntilSomeoneResumesIt(t *testing.T) {
 	if err != nil || len(data.Workflows) != 1 {
 		t.Fatalf("export: %+v %v", data, err)
 	}
+	w.accounts.erased[w.owner] = true // identity erases the account first
 	if err := w.s.ErasePerson(context.Background(), w.owner); err != nil {
 		t.Fatal(err)
 	}
 	paused, err := w.s.Get(w.as(w.admin), created.ID)
 	if err != nil || paused.Enabled || paused.OwnerID != (uuid.UUID{}) {
 		t.Fatalf("after the erasure: %+v %v", paused, err)
+	}
+	told := slices.ContainsFunc(w.store.Notices(), func(r notify.Request) bool {
+		return r.Recipients[0].UserID == w.coowner && r.Subject.ID == created.ID
+	})
+	if !told {
+		t.Errorf("the channel's other owner heard nothing: %+v", w.store.Notices())
+	}
+	// A notice stored after the deletion cleared theirs would stay for good.
+	for _, r := range w.store.Notices() {
+		if slices.ContainsFunc(r.Recipients, func(to notify.Recipient) bool { return to.UserID == w.owner }) {
+			t.Errorf("the erased owner is told: %+v", r)
+		}
 	}
 	resumed, err := w.s.Update(w.as(w.admin), created.ID, workflows.Change{Version: 1, Enabled: new(true)})
 	if err != nil || resumed.OwnerID != w.admin {
@@ -308,6 +323,7 @@ func (c chats) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, err
 type accounts struct {
 	kinds  map[uuid.UUID]identity.Kind
 	active []uuid.UUID
+	erased map[uuid.UUID]bool
 	// made is the account CreateWorkflowAccount makes.
 	made uuid.UUID
 }
@@ -331,6 +347,17 @@ func (a accounts) ActiveOf(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, err
 	for _, id := range ids {
 		if slices.Contains(a.active, id) {
 			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+func (a accounts) AccountsOf(_ context.Context, ids []uuid.UUID) ([]identity.User, error) {
+	out := make([]identity.User, len(ids))
+	for i, id := range ids {
+		out[i] = identity.User{ID: id, Kind: identity.KindPerson, Email: "someone@example.org"}
+		if a.erased[id] {
+			out[i].Email = ""
 		}
 	}
 	return out, nil
@@ -416,7 +443,8 @@ func TestAKeyLimitedToChannelsSeesNoWorkflowTheCatalogCannotRead(t *testing.T) {
 }
 
 // Erasing an owner changes each of their workflows, the disabled ones
-// too, which lose their owner: every one is told to the channel.
+// too, which lose their owner: every one is told to the channel, the
+// enabled one first as it pauses.
 func TestErasingTheOwnerTellsEveryWorkflowThatLostThem(t *testing.T) {
 	w := newWorld(t)
 	on, err := w.s.Create(w.as(w.owner), w.request(w.welcome()))
@@ -434,7 +462,7 @@ func TestErasingTheOwnerTellsEveryWorkflowThatLostThem(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := w.store.Events()[before:]
-	want := []workflows.Event{{ChannelID: w.channel, WorkflowID: on.ID}, {ChannelID: w.channel, WorkflowID: off.ID}}
+	want := []workflows.Event{{ChannelID: w.channel, WorkflowID: on.ID}, {ChannelID: w.channel, WorkflowID: on.ID}, {ChannelID: w.channel, WorkflowID: off.ID}}
 	same := func(a, b workflows.Event) bool { return a.ChannelID == b.ChannelID && a.WorkflowID == b.WorkflowID }
 	if !slices.EqualFunc(got, want, same) {
 		t.Errorf("events %+v, want %+v", got, want)
@@ -563,4 +591,14 @@ func (a *auditLog) count(action audit.Action) int {
 // admin's privilege.
 func (a accounts) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
 	return identity.Principal{UserID: userID, Role: identity.RoleMember}, nil
+}
+
+func (c chats) OwnerIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	for at, v := range c {
+		if at[0] == channelID && v.Role == chat.RoleOwner {
+			out = append(out, at[1])
+		}
+	}
+	return out, nil
 }

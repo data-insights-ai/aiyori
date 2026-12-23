@@ -173,6 +173,7 @@
       "inviteAction_other": "Crear {{count}} invitaciones",
       "inviteFailed": "no invitado",
       "inviteForbidden": "No puede invitar con este rol.",
+      "inviteLimited": "Ha invitado a tantas personas como se permite por persona y día. Inténtelo de nuevo mañana o pregunte a un administrador.",
       "roleOf": "Rol de {{name}}",
       "inviteAction": "Crear invitación",
       "search": "Buscar cuentas",
@@ -309,7 +310,7 @@
       },
       "admin": {
         "title": "Inicio de sesión único",
-        "intro": "Las personas inician sesión con Google Workspace, Microsoft Entra ID, otro proveedor OpenID Connect o un proveedor de identidad SAML 2.0 de su organización, además de con llaves de acceso. Registre allí las direcciones de cada proveedor. Un proveedor en una red privada necesita su host en los hosts permitidos de las integraciones.",
+        "intro": "Las personas inician sesión con Google Workspace, Microsoft Entra ID, otro proveedor OpenID Connect o un proveedor de identidad SAML 2.0 de su organización, además de con llaves de acceso. Registre allí las direcciones de cada proveedor. Un proveedor en una red privada necesita su host en «Hosts internos».",
         "none": "Aún no hay proveedores",
         "add": "Añadir proveedor",
         "redirect": "URL de redirección:",
@@ -640,7 +641,10 @@
       "loadingNewer": "Cargando mensajes más recientes…",
       "olderFailed": "No se cargaron los mensajes anteriores.",
       "newerFailed": "No se cargaron los mensajes más recientes.",
-      "filesPlain": "Archivos"
+      "filesPlain": "Archivos",
+      "missingKind": "Conversación",
+      "missing": "Esta conversación no está disponible",
+      "missingBody": "No existe, o usted no es miembro de ella."
     },
     "composer": {
       "label": "Mensaje para {{place}}",
@@ -666,7 +670,15 @@
       },
       "picker": "Emoji y GIF",
       "emojiTab": "Emoji",
-      "waiting": "Esperando la conexión. Su mensaje se enviará cuando vuelva a estar en línea."
+      "waiting": "Esperando la conexión. Su mensaje se enviará cuando vuelva a estar en línea.",
+      "notSent": "Su mensaje a {{place}} no se ha enviado. El texto vuelve a estar allí en el campo de mensaje.",
+      "notSentOpen": "Abrir",
+      "unknownCommand": {
+        "title": "Aquí no existe el comando /{{name}}",
+        "body": "¿Desea enviar el texto como mensaje? Todas las personas de esta conversación podrán leerlo.",
+        "send": "Enviar como mensaje",
+        "back": "Seguir escribiendo"
+      }
     },
     "notAsked": {
       "title": "Solo visible para usted",
@@ -1277,7 +1289,8 @@
       "tooLarge": "demasiado grande",
       "failed": "no se pudo subir",
       "scanning": "comprobando si hay malware…",
-      "blocked": "bloqueado: se encontró malware"
+      "blocked": "bloqueado: se encontró malware",
+      "plain": "sin cifrar: adjúntelo de nuevo"
     },
     "remove": "Quitar {{name}}",
     "files": "Archivos",
@@ -1318,7 +1331,10 @@
       "tooLarge": "Sin comprobar si contiene malware: es más grande de lo que comprueba el analizador.",
       "encrypted": "Sin comprobar si contiene malware: los archivos cifrados de extremo a extremo no pueden analizarse.",
       "unavailable": "Sin comprobar si contiene malware: no se pudo contactar con el analizador."
-    }
+    },
+    "held": "No se ha enviado: un archivo no se pudo adjuntar. Quítelo para enviar el mensaje.",
+    "heldPlain_one": "No se ha enviado: el canal ahora está cifrado y {{files}} se adjuntó antes. Quítelo y adjúntelo de nuevo.",
+    "heldPlain_other": "No se ha enviado: el canal ahora está cifrado y {{files}} se adjuntaron antes. Quítelos y adjúntelos de nuevo."
   },
   "workspace": {
     "invalid": "Revise los valores; los límites de subida deben quedar dentro de los límites del servidor.",
@@ -1378,7 +1394,12 @@
       "linkPreviewsHint": "Para los mensajes nuevos, el servidor obtiene el título y la descripción de los tres primeros enlaces, también en canales privados y mensajes directos. La solicitud puede gastar un enlace de un solo uso y llega a páginas que solo admiten la dirección del servidor; se omiten los enlaces que parecen llevar un token. Un enlace escrito entre comillas invertidas no se obtiene. Al desactivarlo, las vistas previas existentes se mantienen; los canales y las personas también pueden desactivar las vistas previas de sus enlaces nuevos.",
       "encryptedChannels": "Canales cifrados de extremo a extremo",
       "encryptedChannelsHint": "Los miembros pueden cifrar de extremo a extremo un canal privado. El servidor y sus administradores no pueden leer esos canales, ni buscar, conservar o exportar su texto. Desactivarlo mantiene los canales cifrados que ya existen.",
-      "externalAgentCreation": "Quién puede crear agentes externos (cada persona los suyos)"
+      "externalAgentCreation": "Quién puede crear agentes externos (cada persona los suyos)",
+      "editing": "Editar los propios mensajes",
+      "deleting": "Eliminar los propios mensajes",
+      "always": "Siempre",
+      "within_one": "Durante {{count}} minuto tras enviarlos",
+      "within_other": "Durante {{count}} minutos tras enviarlos"
     },
     "stats": {
       "title": "Estadísticas",
@@ -1442,6 +1463,12 @@
         "agents": "Agentes (A2A, AG-UI)",
         "mcp": "Servidor MCP",
         "templates": "Plantillas de agentes"
+      },
+      "confirm": {
+        "title": "¿Desactivar «{{name}}»?",
+        "body": "Se detiene de inmediato para todos y en todos los servidores: se rechazan sus solicitudes y no inicia ningún trabajo nuevo hasta que un administrador lo active de nuevo.",
+        "off": "Desactivar",
+        "cancel": "Cancelar"
       }
     },
     "autonomy": {
@@ -1630,8 +1657,7 @@
         "phoneHint": "Visible para todos en el espacio de trabajo. Opcional."
       },
       "timeZone": "Zona horaria",
-      "timeZoneHint": "Los demás ven su hora local.",
-      "noTimeZone": "No mostrar",
+      "timeZoneHint": "Aiyori muestra todas las horas en ella.",
       "emailVisible": "Mostrar mi dirección de correo",
       "emailVisibleHint": "Todos en el espacio de trabajo ven {{email}} en su perfil.",
       "invalid": "Revise sus datos: el nombre y el cargo son una línea sin caracteres invisibles ni de dirección del texto, la zona horaria debe ser de la lista y un teléfono solo admite cifras, espacios y + - ( ) . /.",
@@ -1651,7 +1677,9 @@
       "avatarUploaded": "Subida por usted",
       "avatarInvalid": "Esta imagen no se puede usar: debe ser PNG, JPEG, GIF o WebP de como máximo 2048 píxeles de ancho y alto.",
       "managed": "Su nombre lo gestiona {{name}}; cámbielo allí.",
-      "managedTitle": "Su nombre y su cargo los gestiona {{name}}; cámbielos allí."
+      "managedTitle": "Su nombre y su cargo los gestiona {{name}}; cámbielos allí.",
+      "timeZoneVisible": "Mostrar mi hora local",
+      "timeZoneVisibleHint": "Los demás ven en su perfil qué hora es para usted. Si no lo muestra, su perfil no enseña a los demás ninguna zona horaria; los asistentes y agentes que trabajan para usted la siguen usando."
     },
     "unknownPerson": "Alguien",
     "removedAccount": "Cuenta eliminada",
@@ -1662,7 +1690,9 @@
       "body": "Aiyori muestra las horas en la zona horaria de su perfil, {{profile}}. ¿Cambiar a {{device}}?",
       "switch": "Usar {{device}}",
       "keep": "Mantener {{profile}}"
-    }
+    },
+    "missing": "Esta persona no está disponible",
+    "missingBody": "Su cuenta no existe o está desactivada, o no comparten ningún canal."
   },
   "audit": {
     "title": "Registro de auditoría",
@@ -2423,7 +2453,7 @@
       "groupUnlinked": "Su vínculo con {{group}} se quitó: ya no gestiona el grupo",
       "skillProposal": "{{name}} le propone una habilidad para revisar",
       "webhookPaused": "Un webhook está en pausa: quien lo creó perdió el acceso. Vuelve a funcionar con su flujo de trabajo.",
-      "workflowPaused": "Un flujo de trabajo suyo se pausó",
+      "workflowPaused": "Un flujo de trabajo se pausó",
       "workflowRunFailed": "Una ejecución de un flujo de trabajo suyo falló",
       "attachmentBlocked": "El analizador de malware bloqueó un archivo que usted subió",
       "storedFilesBlocked": "El analizador de malware bloqueó archivos guardados antes de comprobarlos",
@@ -2488,7 +2518,8 @@
       "hint": "Fuera de este horario, No molestar está activado.",
       "days": "Días",
       "start": "Desde",
-      "end": "Hasta"
+      "end": "Hasta",
+      "perDay": "Sus días tienen horas distintas: {{hours}}. Un cambio aquí se aplica a todos los días."
     },
     "weekday": {
       "monday": {
@@ -2604,6 +2635,8 @@
       "hour": "Enviar a las",
       "confirmed": "Su dirección está confirmada; el resumen se envía a ella.",
       "pending": "Le hemos enviado un enlace a su dirección. Ábralo para confirmarla; antes no se envía ningún resumen.",
+      "refused": "El servidor de correo rechazó su dirección el {{date}}, por lo que no le llega ningún correo. Compruebe su dirección en su perfil o pregunte a un administrador. Aiyori volverá a intentarlo con esta dirección mañana como muy pronto.",
+      "refusedLink": "El servidor de correo rechazó su dirección el {{date}}, por lo que el enlace para confirmarla no llegó. Compruebe su dirección en su perfil o pregunte a un administrador. Para recibir otro enlace en la misma dirección, cambie mañana un ajuste aquí.",
       "missed": "Enviarme por correo las menciones y los mensajes directos sin leer",
       "missedHint": "Cuando uno sigue sin leer ese tiempo, fuera de «No molestar», sin el texto del mensaje, a su dirección confirmada.",
       "interval": {
@@ -3086,7 +3119,9 @@
       "days": "Conservar mensajes (días)",
       "hint": "0 sigue al espacio de trabajo ({{workspace}}); un canal solo puede acortarlo.",
       "effectiveLabel": "Se conserva durante",
-      "period": "Conservación de los mensajes"
+      "period": "Conservación de los mensajes",
+      "own": "Plazo propio del canal",
+      "asWorkspace": "Ninguno, como el espacio de trabajo"
     },
     "days_one": "{{count}} día",
     "days_other": "{{count}} días",
@@ -3702,6 +3737,12 @@
     "use": {
       "used": "Usado",
       "ofLimit": "{{used}} de {{limit}}"
+    },
+    "missing": {
+      "title": "Página no encontrada",
+      "nothing": "No hay ninguna página en esta dirección",
+      "body": "Puede que el enlace esté incompleto o que la página se haya movido.",
+      "home": "Ir a Actividad"
     }
   },
   "emojiAdmin": {
@@ -3755,13 +3796,13 @@
     "removeConfirm": "Quitar",
     "cancel": "Cancelar",
     "adopt": "Entregar una cuenta existente",
-    "adoptBody": "Una cuenta que ya existe antes de que el proveedor la cree se rechaza hasta que usted la entregue con el identificador del proveedor para la persona.",
+    "adoptBody": "Una cuenta que ya existe antes de que el proveedor la cree se rechaza hasta que usted la entregue con el identificador del proveedor para la persona. Convierta antes en miembro una cuenta de administrador o de cumplimiento.",
     "adoptPerson": "Cuenta",
     "externalId": "Identificador del proveedor para la persona (externalId)",
     "externalIdHint": "Okta: el ID de usuario. Entra ID: el ID de objeto.",
     "adoptSubmit": "Entregar",
     "adopted": "La cuenta ahora la gestiona el proveedor.",
-    "adoptConflict": "Un proveedor ya gestiona esta cuenta, o el identificador pertenece a otra cuenta.",
+    "adoptConflict": "Es una cuenta de administrador o de cumplimiento, un proveedor ya la gestiona, o el identificador pertenece a otra cuenta.",
     "removeTitle": "¿Quitar el aprovisionamiento de {{name}}?"
   },
   "holds": {
@@ -3894,6 +3935,7 @@
       "notCompared": "Clave no comparada",
       "notEncrypted": "Sin cifrar: este mensaje no se puede verificar y no se muestra.",
       "clockOff": "El reloj de este dispositivo tiene más de 5 minutos de diferencia. Ajuste la fecha y la hora en automático y vuelva a enviar.",
+      "plainFile": "Un archivo de este mensaje se adjuntó antes de que el canal estuviera cifrado. Quítelo y adjúntelo de nuevo.",
       "notInGroup": "Este dispositivo no puede escribir ahora en el grupo cifrado del canal. El aviso de abajo indica el motivo y qué hacer."
     },
     "tab": {
@@ -3953,7 +3995,8 @@
       "resetConfirmTitle": "¿Restablecer sus claves de cifrado?",
       "resetConfirmBody": "Recibirá una clave de identidad nueva y una copia de claves nueva y vacía. Cada uno de sus dispositivos sale de los canales cifrados hasta que un miembro lo vuelva a añadir, los demás miembros verán que su clave cambió y los mensajes cifrados que podía leer hasta ahora ya no se podrán abrir.",
       "passkeyName": "Nombre de la llave de acceso",
-      "passkeyNameHint": "Para distinguir sus llaves de acceso, por ejemplo por el dispositivo en el que está."
+      "passkeyNameHint": "Para distinguir sus llaves de acceso, por ejemplo por el dispositivo en el que está.",
+      "haveKeys": "Ya tiene claves, configuradas en otro dispositivo. No se ha cambiado nada: abra su copia de seguridad en este dispositivo."
     }
   },
   "meetings": {
@@ -4063,12 +4106,13 @@
       "callback": "Conectar una herramienta de reuniones",
       "finishing": "Conectando el canal…",
       "signInFailed": "El inicio de sesión en la herramienta de reuniones falló o caducó. Vuelva a iniciarlo.",
-      "nothingToFinish": "Aquí no hay nada que finalizar. Las transcripciones de reuniones de un canal están en sus integraciones.",
+      "nothingToFinish": "Aquí no hay nada que finalizar. Las transcripciones de reuniones de un canal están en sus detalles, en Reuniones.",
       "connected": "El canal está conectado a {{name}}.",
-      "back": "Volver a las integraciones del canal",
+      "back": "Volver a las reuniones del canal",
       "agent": "Agente que resume",
       "agentHint": "Un agente que es miembro de este canal.",
-      "noAgent": "Ninguno: publicar solo la transcripción"
+      "noAgent": "Ninguno: publicar solo la transcripción",
+      "toChannels": "Ir a los canales"
     },
     "tab": "Reuniones"
   },
@@ -4667,7 +4711,8 @@
       "retentionAbove": "Más largo que el plazo del espacio de trabajo de {{value}} días.",
       "invalid": "Un valor queda fuera de los límites del espacio de trabajo.",
       "conflict": "Alguien ha cambiado estos límites mientras tanto. Vuelva a cargarlos y haga su cambio de nuevo.",
-      "reload": "Volver a cargar"
+      "reload": "Volver a cargar",
+      "dataPerRunSize": "Datos por ejecución"
     },
     "tab": "Flujos de trabajo",
     "list": {
@@ -4874,7 +4919,8 @@
       "unknownAgent": "Un agente que usted no ve",
       "newOwnTitle": "Nuevo flujo de trabajo propio",
       "fieldName": "Nombre del campo {{n}}",
-      "fieldValue": "Valor del campo {{n}}"
+      "fieldValue": "Valor del campo {{n}}",
+      "fieldTwice": "Un campo anterior ya tiene este nombre; este no se envía."
     },
     "problem": {
       "autonomy": "Actuar o proponer.",
@@ -5027,7 +5073,7 @@
       "dayOfMonth": "En lugar de días de la semana.",
       "timeZone": "Necesaria con horas, como Europe/Vienna.",
       "everyMinutes": "En lugar de horas; al menos el intervalo más corto permitido.",
-      "words": "Palabras completas; cualquiera de ellas lo inicia.",
+      "words": "Palabras o frases completas; cualquiera de ellas lo inicia.",
       "pattern": "Un patrón RE2 que el mensaje debe cumplir.",
       "command": "Sin la barra, como standup.",
       "instruction": "El único texto que da instrucciones al agente.",
@@ -5249,7 +5295,9 @@
       "move": "Mover",
       "movedTo": "Movido al final de {{list}}.",
       "stepNamed": "{{kind}} {{id}}",
-      "triggerTitle": "Qué lo inicia"
+      "triggerTitle": "Qué lo inicia",
+      "missing": "Este flujo de trabajo no está disponible",
+      "missingBody": "Se eliminó, o usted no puede abrirlo."
     },
     "endpoints": {
       "title": "Webhook y llamadas",
@@ -5261,6 +5309,7 @@
       "unconfirmed": "Sus llamadas esperan: esta versión se guardó con una clave de API. Confírmela para que sus ejecuciones puedan llamar.",
       "confirm": "Confirmar llamadas",
       "onlyOwner": "Solo el propietario del flujo de trabajo confirma sus llamadas.",
+      "conflict": "El flujo de trabajo ha cambiado mientras tanto. Compruebe adónde van ahora sus llamadas y luego confírmelas.",
       "callUrl": "Llama a",
       "saveBearer": "Guardar el token para {{url}}",
       "waiting": "{{name}} espera a que usted confirme sus llamadas",

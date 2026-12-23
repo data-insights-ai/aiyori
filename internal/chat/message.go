@@ -176,64 +176,6 @@ const MaxAgentDepth = 3
 // agent that passes it on lets the chain stop at MaxAgentDepth.
 const AgentHopsKey = "aiyori.hops"
 
-// NewMessage is what a message is posted with. A reply names its thread's
-// first message and may be shown in the channel too. Its text may be
-// empty when it attaches the caller's uploads to that channel.
-type NewMessage struct {
-	// ID, when set, is the new message's id and makes posting idempotent:
-	// a message of the caller with this id is returned as it is. The
-	// scheduler retries a send with the same id (internal/modules/schedule).
-	ID            uuid.UUID
-	Markdown      string
-	ThreadRootID  uuid.UUID
-	AlsoInChannel bool
-	AttachmentIDs []uuid.UUID
-	// Origin marks a message relayed from the other side of a shared
-	// channel; only the integrations module sets it, never the API. Its
-	// text must mention nobody (mentions.Escape).
-	Origin Origin
-	// NoPreviews is a relayed copy's Message.NoPreviews, as its origin
-	// decided; only with Origin.
-	NoPreviews bool
-	// AgentDepth is how many A2A hops led to the message, 0 to
-	// MaxAgentDepth; an outside agent's endpoint declares it, so the runs
-	// that answer hand no more to other agents than the chain allows.
-	AgentDepth int
-	// Persona is the name and icon an integration's or a channel's
-	// workflow's account posts under, set only after its webhook allowed
-	// it (a person's own workflow never does: it posts as them).
-	Persona *Persona
-	// Automation marks the message as posted by the author's own workflow
-	// on their behalf; only the workflows module sets it, for the person
-	// whose workflow it runs, never the API.
-	Automation *Automation
-	// Cards are the structured blocks under the text that an incoming
-	// webhook or an import gave it (CheckCards); nil for most messages.
-	Cards []rich.Card
-	// Interaction gives the message buttons and a form; its text may then
-	// be empty.
-	Interaction *NewInteraction
-	// Poll makes the message a poll whose question is its text; the
-	// polls part derives Interaction from it (polls.Prepare).
-	Poll *NewPoll
-	// Priority marks a thread's first message important or urgent and may
-	// ask its readers to acknowledge it; a reply takes none.
-	Priority Priority
-	// Sealed is the message of an end-to-end encrypted channel, which
-	// then has no Markdown, interaction or cards; nil elsewhere.
-	Sealed *Sealed
-	// SealedPoll makes a sealed message a poll whose question and options
-	// are in its ciphertext; only with Sealed (polls.PrepareSealed).
-	SealedPoll *NewSealedPoll
-}
-
-// Structured reports whether n carries more than text and files that the
-// server builds or shows: a form, a poll or cards. A sealed poll
-// (SealedPoll) is none: the server shows nothing of it but its modes.
-func (n NewMessage) Structured() bool {
-	return n.Interaction != nil || n.Poll != nil || len(n.Cards) > 0
-}
-
 // NormalizeMarkdown trims trailing space from a message's text and checks
 // that it is 1 to 40000 characters; other modules that keep text to post
 // later (drafts, scheduled messages) check it the same way.

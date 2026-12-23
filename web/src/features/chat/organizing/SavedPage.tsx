@@ -21,6 +21,7 @@ import { useDateTime } from '../../people/preferences';
 import { usePageTitle } from '../../../app/pageTitle';
 import { ListPageHeader } from '../../../ui/page/TopBar';
 import { useMe } from '../../identity';
+import { LoadMore } from '../../../ui/lists/LoadMore';
 import { ErrorText } from '../../../ui/ErrorText';
 import { Markdown } from '../markdown';
 import { ServerText, messageLink, useTitle, useMyChannels } from '..';
@@ -108,6 +109,7 @@ export function SavedPage() {
             })}
           </EntryList>
         )}
+        <LoadMore list={saved} shown={saved.data?.length ?? 0} />
       </Panel>
     </Page>
   );

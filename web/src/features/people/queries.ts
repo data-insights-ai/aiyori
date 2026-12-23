@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, rawBody } from '../../api/client';
 import { fail, ProblemError } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
+import { quietChange } from '../../ui/failedChanges';
 import { identityKeys } from '../identity';
 
 export type Profile = components['schemas']['Profile'];
@@ -62,10 +63,11 @@ export function useSharedChannels(userId: string) {
 
 /** A change to one's own profile refreshes it, the directory and the
  * signed-in person (the name in the sidebar). */
-function useProfileMutation<T>(fn: (input: T) => Promise<unknown>) {
+function useProfileMutation<T>(fn: (input: T) => Promise<unknown>, meta?: typeof quietChange) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: fn,
+    ...(meta && { meta }),
     onSuccess: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: profileKeys.all }),
@@ -74,12 +76,14 @@ function useProfileMutation<T>(fn: (input: T) => Promise<unknown>) {
   });
 }
 
-export function useUpdateProfile() {
+/** Changes one's own profile; with quietChange for a change the app makes
+ * by itself. */
+export function useUpdateProfile(meta?: typeof quietChange) {
   return useProfileMutation(async (body: ProfileChange) => {
     const { data, error, response } = await api.PATCH('/me/profile', { body });
     if (error) fail(error, response);
     return data;
-  });
+  }, meta);
 }
 
 /** An admin changes a person's name or title (updateUserProfile). */

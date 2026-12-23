@@ -28,6 +28,8 @@
    "status": 204},
   {"name": "the group is renamed with one member", "method": "GET", "path": "/Groups/{group}", "status": 200,
    "expect": {"displayName": "Platform"}, "count": {"members": 1}},
+  {"name": "Okta deletes the member", "method": "DELETE", "path": "/Users/{gia}", "status": 204},
+  {"name": "the group has no member left", "method": "GET", "path": "/Groups/{group}", "status": 200, "count": {"members": 0}},
   {"name": "Okta deletes the group", "method": "DELETE", "path": "/Groups/{group}", "status": 204},
   {"name": "the group is gone", "method": "GET", "path": "/Groups/{group}", "status": 404}
 ]

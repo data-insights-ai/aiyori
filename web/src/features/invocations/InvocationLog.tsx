@@ -3,6 +3,7 @@ import { Entry, EntryDetail, EntryEnd, StatusPill } from '@data-insights-ai/ui';
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { entryOf } from '../../i18n/i18n';
 import { PagedLog } from '../integrations';
 import { useTimeZone } from '../people';
@@ -60,7 +61,7 @@ function InvocationEntry({
   const people = usePeople();
   const zone = useTimeZone();
   const clock = useClock();
-  const when = new Date(i.createdAt).toLocaleString(i18n.language, {
+  const when = new Date(i.createdAt).toLocaleString(regional(i18n.language), {
     ...zoned(zone),
     ...clock,
     dateStyle: 'short',

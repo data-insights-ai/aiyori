@@ -295,7 +295,8 @@ SELECT
                        JOIN identity.sign_on_providers p ON p.id = o.provider_id AND p.issuer <> ''
                        WHERE o.user_id = l.user_id AND o.provider_id <> $1::uuid)
        AND NOT (EXISTS (SELECT FROM identity.passkeys k WHERE k.user_id = l.user_id)
-                AND (u.role = 'admin' OR NOT (SELECT sso_only FROM identity.workspace)))) AS people_without_way_in
+                AND (NOT (SELECT sso_only FROM identity.workspace) OR u.role = 'guest'
+                     OR u.role = 'admin' AND EXISTS (SELECT FROM identity.emergency_accounts e WHERE e.user_id = u.id)))) AS people_without_way_in
 `
 
 type SignOnProviderRemovalRow struct {
@@ -306,7 +307,8 @@ type SignOnProviderRemovalRow struct {
 // What removing a provider takes away: its links, and the enabled people
 // one of them is the only way in for (signon.ProviderRemoval): no other
 // provider's link that signs in, and no passkey they may sign in with
-// (under sso_only only admins may).
+// (under sso_only only a guest or an emergency account, an admin, may:
+// emergency.PasskeysAllowed).
 func (q *Queries) SignOnProviderRemoval(ctx context.Context, provider uuid.UUID) (SignOnProviderRemovalRow, error) {
 	row := q.db.QueryRow(ctx, signOnProviderRemoval, provider)
 	var i SignOnProviderRemovalRow

@@ -41,7 +41,7 @@ type Action string
 // The rule hooks. allow, deny, confirm and trust are validators of the
 // request; redact and cap are mutators of the response.
 const (
-	// ActionAllow passes only the tools and targets it names.
+	// ActionAllow passes only the tools and targets it names (Hook.admits).
 	ActionAllow Action = "allow"
 	// ActionDeny fails the tools and targets it names.
 	ActionDeny Action = "deny"

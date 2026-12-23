@@ -12,6 +12,7 @@ package signon
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 	"uuid"
@@ -196,5 +197,9 @@ func (s *Service) startSignOnSession(ctx context.Context, store Store, user iden
 	if a.fresh {
 		session.AuthenticatedAt = new(s.now())
 	}
-	return sessions.Start(ctx, s.kernel, store, user, session, a.replaced)
+	signedIn, err := sessions.Start(ctx, s.kernel, store, user, session, a.replaced)
+	if errors.Is(err, sessions.ErrAccountEnded) {
+		return identity.SignedIn{}, identity.ErrSignOnRefused
+	}
+	return signedIn, err
 }

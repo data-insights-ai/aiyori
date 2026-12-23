@@ -84,7 +84,7 @@ func (stores Stores) build(core module.Core) (module.Provides, error) {
 	kept := members.NewService(members.Ports{Store: set.Members, Log: core.Audit, Holds: service, Chats: core.ChatParts.Records})
 	exports := export.NewService(export.Ports{
 		Store: set.Exports, Blobs: core.Blobs, Signer: export.NewSigner(core.SecretOf(signingSalt)),
-		Source:     export.Sources{Chats: core.ChatParts.Records, Accounts: accounts, Members: kept},
+		Source:     export.Sources{Chats: core.ChatParts.Records, Accounts: accounts, Members: kept, Modules: core.Held},
 		Recipients: accounts, Audit: core.Audit,
 	})
 	return module.Provides{

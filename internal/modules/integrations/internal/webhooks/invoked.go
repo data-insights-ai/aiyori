@@ -29,23 +29,30 @@ func (s *Service) reachedLogged(ctx context.Context, h integrations.Integration,
 	})
 }
 
-// logged queues d and, once it is queued, logs its invocation d.InvocationID.
+// logged queues d and logs its invocation d.InvocationID in one
+// transaction: the delivery worker never finds one without the other, and
+// a job that fails between them leaves neither, so its retry does both.
 // The delivery goes first: an outbox event that comes twice queues
 // nothing the second time and logs nothing either. A delivery stored
 // failed for a full queue closes its invocation at once.
 func (s *Service) logged(ctx context.Context, d integrations.Delivery, log func(context.Context) error) (bool, error) {
-	inserted, full, err := queueOn(ctx, s.Store, d)
-	if err != nil || !inserted {
-		return inserted, err
-	}
-	if err := log(ctx); err != nil {
-		return inserted, err
-	}
-	if full {
-		return inserted, s.Invocations.Delivered(ctx, d.InvocationID, false)
-	}
-	return inserted, nil
+	queued := false
+	err := s.Store.InTx(ctx, func(ctx context.Context, tx integrations.Store) error {
+		inserted, full, err := queueOn(ctx, tx, d)
+		if err != nil || !inserted {
+			return err
+		}
+		queued = true
+		if err := log(ctx); err != nil || !full {
+			return err
+		}
+		return s.Invocations.Delivered(ctx, d.InvocationID, false)
+	})
+	return queued && err == nil, err
 }
+
+// opened logs nothing: chat opened the invocation as the message asked.
+func opened(context.Context) error { return nil }
 
 // envelopes queues the envelope of each external agent that the message
 // asked where it is no member, to its account's webhook; false when it
@@ -73,17 +80,12 @@ func (s *Service) envelopes(ctx context.Context, channelID, messageID uuid.UUID)
 			}
 			continue
 		}
-		inserted, full, err := queueOn(ctx, s.Store, integrations.Delivery{
+		inserted, err := s.logged(ctx, integrations.Delivery{
 			ID: uuid.NewV7(), IntegrationID: h.ID, ChannelID: channelID, MessageID: messageID, InvocationID: inv.ID,
 			Status: egress.DeliveryPending, NextAttemptAt: &now, CreatedAt: now, UpdatedAt: now,
-		})
+		}, opened)
 		if err != nil {
 			return queued, err
-		}
-		if inserted && full {
-			if err := s.Invocations.Delivered(ctx, inv.ID, false); err != nil {
-				return queued, err
-			}
 		}
 		queued = queued || inserted
 	}

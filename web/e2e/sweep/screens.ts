@@ -119,6 +119,8 @@ export const screens: Screen[] = [
   // Activity with Waiting for you on top; on a phone '/' is the chats.
   { name: 'activity', path: () => '/activity' },
   { name: 'channels', path: () => '/channels' },
+  { name: 'not-found', path: () => '/no-such-page' },
+  { name: 'channel-missing', path: () => '/channels/0193a5d0-0000-7000-9000-0000000000ff' },
   { name: 'channel', path: channel, ready: feedReady },
   { name: 'channel-large', path: (ids) => `/channels/${ids.company}`, ready: feedReady },
   {
@@ -328,6 +330,13 @@ export const screens: Screen[] = [
         .getByRole('button')
         .first()
         .click();
+    },
+  },
+  {
+    name: 'dialog-switch-off',
+    path: () => '/admin/switches',
+    open: async (page) => {
+      await page.locator('main').getByRole('switch', { checked: true }).first().click();
     },
   },
   {

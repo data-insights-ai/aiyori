@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { Download, ExternalLink, MessageSquareText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { FileIcon, ImagePreview, scanNote } from './AttachmentList';
 import { formatSize } from './format';
 import { isPdf, PdfButton } from './pdf';
@@ -40,7 +41,7 @@ export function FileRows({
           <span className="file-row-text">
             <span className="file-row-name">{a.name}</span>
             <span className="file-row-detail">
-              {formatSize(a.size, t, i18n.language)} · {detail}
+              {formatSize(a.size, t, regional(i18n.language))} · {detail}
             </span>
             {scanNote(a, t) && <span className="file-row-detail">{scanNote(a, t)}</span>}
           </span>

@@ -19,6 +19,8 @@ module, so one owner asks the others.
   have periods of their own in the workspace's policy or the
   configuration ([Security](../explanation/security.md#retention-export-and-deletion));
   a draft goes once it was not saved for 90 days (`DRAFT_MAX_AGE`).
+  Sessions, API keys and invitations go 90 days after they ended; from
+  then on only the audit log names them.
   What a legal hold covers is kept inside every removal ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
 - **The audit log** is never pruned by the api (ADR 0011). The operator
   signs a cut with `aiyori audit-cut`, and `audit-prune` removes entries
@@ -42,6 +44,12 @@ module, so one owner asks the others.
   leaves a system message and an audit entry. Audit entries stay until
   retention (Art. 17(3)(e)).
   The deletion is recorded first and every step may run again.
+  A refused one is over with its answer: the sweep only finishes
+  deletions whose account has ended, and drops the record of any other.
+  The audit log names every deletion once, by who asked for it; the
+  sweep writes the entry when the request stopped before it could.
+  A second request for the same account that is refused meanwhile leaves
+  the record of the one that ended it.
 - **Demo visitors** (`DEMO_MODE`) are erased the same way when their
   session ends, together with their messages and channels, and a demo
   instance keeps no audit log.

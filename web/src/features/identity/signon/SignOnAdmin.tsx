@@ -11,8 +11,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { useTimeZone } from '../../people';
-import { zoned } from '../../../ui/when';
+import { useDate } from '../../people';
 
 import { Collection, RecordRow, useCreating, useOpened } from '../../../ui/lists/collection';
 import { FormDialog, SideDialog } from '../../../ui/page/dialogs';
@@ -217,9 +216,8 @@ function ProviderDialog({ provider, onClose }: { provider: SignOnProvider; onClo
 
 /** What a SAML provider's metadata said, and where it comes from. */
 function SamlFacts({ saml }: { saml: NonNullable<SignOnProvider['saml']> }) {
-  const { t, i18n } = useTranslation();
-  const zone = useTimeZone();
-  const date = new Intl.DateTimeFormat(i18n.language, { ...zoned(zone), dateStyle: 'medium' });
+  const { t } = useTranslation();
+  const date = useDate();
   const verifies = (
     <Fact label={t('identity.signOn.admin.verifiesAddresses')}>
       {t(saml.verifiesAddresses ? 'identity.signOn.admin.yes' : 'identity.signOn.admin.no')}
@@ -244,7 +242,7 @@ function SamlFacts({ saml }: { saml: NonNullable<SignOnProvider['saml']> }) {
         {saml.idpMetadataUrl ?? t('identity.signOn.admin.metadataPasted')}
       </Fact>
       <Fact label={t('identity.signOn.admin.certificatesExpire')}>
-        {saml.certificatesExpire.map((at) => date.format(new Date(at))).join(', ')}
+        {saml.certificatesExpire.map((at) => date(at)).join(', ')}
       </Fact>
       {verifies}
     </>

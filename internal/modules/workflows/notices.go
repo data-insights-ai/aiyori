@@ -3,10 +3,13 @@
 package workflows
 
 import (
+	"context"
+	"slices"
 	"strconv"
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
@@ -15,7 +18,8 @@ import (
 // day. They go with the change that causes them, in its transaction.
 const (
 	// SourceWorkflowPaused tells the owner that the engine paused their
-	// workflow, until someone enables it again.
+	// workflow, until someone enables it again. The channel's other
+	// owners hear it too when it paused because its owner is lost.
 	SourceWorkflowPaused notify.Source = "workflowPaused"
 	// SourceWorkflowRunFailed tells the owner that a run of their workflow
 	// failed.
@@ -56,6 +60,13 @@ var pausedLines = map[string]notify.Line{
 	ErrorNotAllowed: {"en": "A workflow paused in {place}: the workspace's policy no longer allows one of its steps",
 		"de": "Ein Workflow wurde in {place} pausiert: Die Richtlinie des Arbeitsbereichs erlaubt einen seiner Schritte nicht mehr",
 		"es": "Un flujo de trabajo se pausó en {place}: la política del espacio de trabajo ya no permite uno de sus pasos"},
+}
+
+// orphanedLine is the push text of a pause to the channel's other owners.
+var orphanedLine = notify.Line{
+	"en": "A workflow paused in {place}: its owner can no longer act there",
+	"de": "Ein Workflow wurde in {place} pausiert: Die Person, der er gehört, kann dort nicht mehr handeln",
+	"es": "Un flujo de trabajo se pausó en {place}: su propietario ya no puede actuar allí",
 }
 
 var failedLine = notify.Line{
@@ -106,6 +117,44 @@ func PausedNotice(w Workflow, reason string, at time.Time) []notify.Request {
 		line = reviewLine
 	}
 	return notice(w, SourceWorkflowPaused, reason, "workflowPaused "+reason, line, at)
+}
+
+// ownerLostNotices tell the owners of w's channel but w's own, who can no
+// longer act there, that it paused and waits for one of them.
+func ownerLostNotices(w Workflow, owners []uuid.UUID, at time.Time) []notify.Request {
+	var out []notify.Request
+	for _, o := range owners {
+		if o == w.OwnerID {
+			continue
+		}
+		out = append(out, notify.Request{
+			ID:         notify.DerivedID(w.ID, "workflowPaused orphaned "+at.UTC().Format(time.DateOnly), o),
+			ChannelID:  w.ChannelID,
+			Recipients: []notify.Recipient{{UserID: o, Source: SourceWorkflowPaused}},
+			Subject:    notify.Subject{Kind: SubjectWorkflow, ID: w.ID},
+			Line:       orphanedLine,
+		})
+	}
+	return out
+}
+
+// ToLiving are the requests of notices, each to one person, whose person
+// was not erased: a deletion clears their notifications once, and a later
+// one would stay. A disabled person, who may come back, is told.
+func (s *Service) ToLiving(ctx context.Context, notices []notify.Request) ([]notify.Request, error) {
+	var ids []uuid.UUID
+	for _, n := range notices {
+		ids = append(ids, n.Recipients[0].UserID)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	known, err := s.p.Accounts.AccountsOf(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	erased := identity.ErasedAmong(ids, known)
+	return slices.DeleteFunc(notices, func(n notify.Request) bool { return slices.Contains(erased, n.Recipients[0].UserID) }), nil
 }
 
 // RunFailedNotice tells w's owner that a run of w failed with code at,

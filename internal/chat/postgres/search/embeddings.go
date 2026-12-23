@@ -142,8 +142,12 @@ func (s *Store) QueuedEmbeddings(ctx context.Context, skip []search.Pair, limit 
 }
 
 // DropQueued implements chat/search.Store.
-func (s *Store) DropQueued(ctx context.Context, ids []uuid.UUID, before time.Time) error {
-	return s.q(ctx).DropQueued(ctx, gen.DropQueuedParams{Ids: ids, Before: before})
+func (s *Store) DropQueued(ctx context.Context, queued []search.Queued) error {
+	p := gen.DropQueuedParams{Ids: make([]uuid.UUID, len(queued)), QueuedAts: make([]time.Time, len(queued))}
+	for i, q := range queued {
+		p.Ids[i], p.QueuedAts[i] = q.MessageID, q.QueuedAt
+	}
+	return s.q(ctx).DropQueued(ctx, p)
 }
 
 // SaveEmbedding implements chat/search.Store through chat.save_embedding, the

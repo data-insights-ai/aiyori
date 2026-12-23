@@ -4,6 +4,7 @@ import { Moon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { useTimeZone } from '../../people';
 import { useClock } from '../../people/preferences';
 import { addDays, atDayTime, dayIn, zoned } from '../../../ui/when';
@@ -33,7 +34,7 @@ export function DndMenu() {
   const dnd = useDoNotDisturb();
   const status = settings.data?.doNotDisturb;
   const until = status?.changesAt
-    ? new Date(status.changesAt).toLocaleTimeString(i18n.language, {
+    ? new Date(status.changesAt).toLocaleTimeString(regional(i18n.language), {
         ...zoned(zone),
         ...clock,
         hour: '2-digit',

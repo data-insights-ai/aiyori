@@ -23,18 +23,37 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 )
 
-// position takes the conversation's next position for a change told on
-// its own topic (chat.Event.Positioned) and keeps the change; a message
-// keeps the position it was posted at. The head's row is locked from
-// here to the commit, which Events.flush makes as short as it can.
-func (s *Store) position(ctx context.Context, e chat.Event) (chat.Advance, error) {
-	head, err := s.q(ctx).AdvanceChannel(ctx, gen.AdvanceChannelParams{ChannelID: e.ChannelID, News: e.News, Broadcast: e.Broadcast, Meta: e.Meta})
+// together are how many of events, from the first, take their positions at
+// once: members leaving one conversation, which keep nothing else at theirs.
+func together(events []chat.Event) int {
+	n := 1
+	for n < len(events) && events[n].Type == chat.MemberRemoved && events[n] == (chat.Event{
+		Type: events[0].Type, Topic: events[0].Topic, ChannelID: events[0].ChannelID, Meta: events[0].Meta, UserID: events[n].UserID,
+	}) {
+		n++
+	}
+	return n
+}
+
+// position takes the conversation's next positions for changes told on
+// its own topic (chat.Event.Positioned; together) and keeps the changes; a
+// message keeps the position it was posted at. It returns the head after
+// the last. The head's row is locked from here to the commit, which
+// Events.flush makes as short as it can.
+func (s *Store) position(ctx context.Context, events []chat.Event) (chat.Advance, error) {
+	e := events[0]
+	head, err := s.q(ctx).AdvanceChannel(ctx, gen.AdvanceChannelParams{
+		ChannelID: e.ChannelID, Steps: int64(len(events)), News: e.News, Broadcast: e.Broadcast, Meta: e.Meta,
+	})
 	if err != nil {
 		return chat.Advance{}, fmt.Errorf("advance the conversation: %w", err)
 	}
 	seq := head.Seq
-	err = s.q(ctx).InsertChannelChange(ctx, gen.InsertChannelChangeParams{
-		ChannelID: e.ChannelID, Seq: seq, Kind: string(e.Type), MessageID: nullable(e.MessageID), ThreadRootID: nullable(e.ThreadRootID),
+	err = inOneTrip(ctx, len(events), func(ctx context.Context, i int) error {
+		return s.q(ctx).InsertChannelChange(ctx, gen.InsertChannelChangeParams{
+			ChannelID: e.ChannelID, Seq: seq - int64(len(events)-1-i), Kind: string(e.Type),
+			MessageID: nullable(e.MessageID), ThreadRootID: nullable(e.ThreadRootID),
+		})
 	})
 	if err != nil {
 		return chat.Advance{}, fmt.Errorf("keep the change: %w", err)
@@ -96,11 +115,17 @@ func (s *Store) ChangesSince(ctx context.Context, channelID uuid.UUID, since int
 	return changes.After(since, rows[0].Head, items), nil
 }
 
-// personal keeps what chat tells a person on their own topic, for sync.
-func (s *Store) personal(ctx context.Context, userID uuid.UUID, e chat.Event) error {
-	err := s.q(ctx).InsertUserChange(ctx, gen.InsertUserChangeParams{
-		UserID: userID, Kind: string(e.Type), ChannelID: nullable(e.ChannelID), MessageID: nullable(e.MessageID), ThreadRootID: nullable(e.ThreadRootID),
-	})
+// personal keeps what chat tells people on their own topics, for sync.
+func (s *Store) personal(ctx context.Context, events []chat.Event) error {
+	var rows []gen.InsertUserChangeParams
+	for _, e := range events {
+		if userID, ok := e.Personal(); ok {
+			rows = append(rows, gen.InsertUserChangeParams{
+				UserID: userID, Kind: string(e.Type), ChannelID: nullable(e.ChannelID), MessageID: nullable(e.MessageID), ThreadRootID: nullable(e.ThreadRootID),
+			})
+		}
+	}
+	err := inOneTrip(ctx, len(rows), func(ctx context.Context, i int) error { return s.q(ctx).InsertUserChange(ctx, rows[i]) })
 	if err != nil {
 		return fmt.Errorf("keep the person's change: %w", err)
 	}
@@ -267,7 +292,7 @@ func (p positioning) Insert(ctx context.Context, entry outbox.Entry) error {
 			return fmt.Errorf("note the conversation: %w", err)
 		}
 	}
-	head, err := q.AdvanceChannel(ctx, gen.AdvanceChannelParams{ChannelID: channelID})
+	head, err := q.AdvanceChannel(ctx, gen.AdvanceChannelParams{ChannelID: channelID, Steps: 1})
 	if err != nil {
 		return fmt.Errorf("advance the conversation: %w", err)
 	}

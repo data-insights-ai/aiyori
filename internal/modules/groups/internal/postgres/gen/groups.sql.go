@@ -367,6 +367,49 @@ func (q *Queries) ListGroups(ctx context.Context) ([]GroupsGroup, error) {
 	return items, nil
 }
 
+const managedGroupsOfForUpdate = `-- name: ManagedGroupsOfForUpdate :many
+SELECT g.id, g.handle, g.display_name, g.created_by, g.created_at, g.updated_at, g.managed_by, g.external_id, g.claim_provider, g.claim FROM groups.groups g
+WHERE g.managed_by = $1 AND EXISTS (SELECT FROM groups.members m WHERE m.group_id = g.id AND m.user_id = $2)
+ORDER BY g.id FOR UPDATE OF g
+`
+
+type ManagedGroupsOfForUpdateParams struct {
+	ProviderID *uuid.UUID
+	UserID     uuid.UUID
+}
+
+// A provider's groups an account is in, locked in id order for its removal.
+func (q *Queries) ManagedGroupsOfForUpdate(ctx context.Context, arg ManagedGroupsOfForUpdateParams) ([]GroupsGroup, error) {
+	rows, err := q.db.Query(ctx, managedGroupsOfForUpdate, arg.ProviderID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []GroupsGroup{}
+	for rows.Next() {
+		var i GroupsGroup
+		if err := rows.Scan(
+			&i.ID,
+			&i.Handle,
+			&i.DisplayName,
+			&i.CreatedBy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ManagedBy,
+			&i.ExternalID,
+			&i.ClaimProvider,
+			&i.Claim,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const managedGroupsPage = `-- name: ManagedGroupsPage :many
 SELECT id, handle, display_name, created_by, created_at, updated_at, managed_by, external_id, claim_provider, claim FROM groups.groups
 WHERE managed_by = $1

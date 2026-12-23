@@ -27,6 +27,7 @@ import {
 } from './payload';
 import { Conflict, type SealedPollModes, type Server, type Skipped } from './server';
 import { type Store, getJson, putJson } from './store';
+import { UnsentMessages } from './unsent';
 import type { Change, PeopleBackup } from './groups';
 import type { PinBackup, ChannelTrust } from './trust';
 
@@ -123,6 +124,7 @@ function inOrder(o: Stored & { misplaced?: true | undefined }, last: Map<string,
 export class Client {
   private readonly groups: Membership;
   private readonly opening: Opening;
+  private readonly unsent: UnsentMessages<Extra>;
   /** A sealed poll's ballots, cast and opened in the channel's group. */
   readonly ballots: Ballots;
 
@@ -134,6 +136,7 @@ export class Client {
   ) {
     this.groups = new Membership(server, store, device, backup);
     this.opening = new Opening(store, this.groups);
+    this.unsent = new UnsentMessages(store);
     this.ballots = new Ballots({
       server,
       store,
@@ -253,20 +256,28 @@ export class Client {
   }
 
   /** Encrypts and posts a message under an id this device chose, sealed
-   * with its channel and thread; it returns the id. */
+   * with its channel and thread; it returns the id. One whose post went
+   * unanswered goes again under the id it had, as it may be posted. */
   async send(channelId: string, content: Content, extra: Extra = {}) {
-    const id = uuidV7();
     const seq = ((await getJson<number>(this.store, `seq:${channelId}`)) ?? 0) + 1;
-    await putJson(this.store, `seq:${channelId}`, seq);
     const payload: Payload = {
       v: 2,
       kind: 'message',
-      id,
+      id: uuidV7(),
       channelId,
       threadRootId: extra.threadRootId ?? null,
       seq,
       ...content,
     };
+    const before = await this.unsent.again(payload, extra, (p) => this.post(p, extra));
+    if (before) return before;
+    await putJson(this.store, `seq:${channelId}`, seq);
+    return this.post(payload, extra);
+  }
+
+  private async post(payload: Payload, extra: Extra) {
+    const { id, channelId } = payload;
+    await this.unsent.keep(payload, extra);
     for (let attempt = 0; attempt < 4; attempt++) {
       const synced = await this.synced(channelId);
       const sealed = await mls.encrypt(synced.trust.now, synced.state, encodePayload(payload));
@@ -281,13 +292,20 @@ export class Client {
           ...extra,
         });
         if (posted.id !== id) throw new Error('the server posted the message under another id');
-        await this.keep({ channelId, messageId: id, payload, sender: this.me() }, false);
+        await this.sent(payload);
         return id;
       } catch (e) {
         if (!(e instanceof Conflict)) throw e;
       }
     }
     throw new NotReady(channelId);
+  }
+
+  /** Keeps a message of this device the server is known to have. */
+  private async sent(payload: Payload) {
+    const { channelId, id } = payload;
+    await this.keep({ channelId, messageId: id, payload, sender: this.me() }, false);
+    await this.unsent.drop(channelId, id);
   }
 
   private me(): Sender {
@@ -323,7 +341,11 @@ export class Client {
     // The sending devices' messages in listing order: one that comes
     // before its sender's earlier one is out of order.
     const last = new Map<string, number>();
+    const unsent = await this.unsent.of(channelId);
     for (const m of messages) {
+      // Posted after all, though no answer said so.
+      const mine = unsent.get(m.id);
+      if (mine) await this.sent(mine);
       const opened =
         (await this.kept(channelId, m.id)) ??
         (synced ? await this.openFresh(channelId, synced.trust, state, m) : undefined);

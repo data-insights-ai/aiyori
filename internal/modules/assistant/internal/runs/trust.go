@@ -135,6 +135,10 @@ type Ask struct {
 	Group        string        `json:"group,omitzero"`
 	Levels       []Level       `json:"levels,omitempty"`
 	Destinations []Destination `json:"destinations,omitempty"`
+	// DecidedBy is who let a call run that waits for its sandbox (the
+	// person, a trust rule, or empty when nobody was asked), for the audit
+	// once it ran: the confirmation it waits with is decided by its end.
+	DecidedBy string `json:"decidedBy,omitzero"`
 }
 
 // Trusted is the trust rule that lifts a call's question: its rule, its

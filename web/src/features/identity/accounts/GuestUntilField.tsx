@@ -2,6 +2,7 @@
 import { DateField } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { dayFromNow, maxGuestDays } from './guestDays';
 import { useTimeZone } from '../../people';
 
@@ -25,7 +26,7 @@ export function GuestUntilField({
       hint={t('identity.admin.guestUntilHint')}
       value={day}
       onChange={onChange}
-      locale={i18n.language}
+      locale={regional(i18n.language)}
       weekStartsOn={1}
       min={dayFromNow(1, zone)}
       max={dayFromNow(maxGuestDays, zone)}

@@ -242,7 +242,9 @@ func (s *Service) send(ctx context.Context, pushes []push) error {
 
 // sendPush sends one push to each browser of the person, while push is
 // still on and they may still hear of the conversation, once per message
-// (ClaimPush), and deletes what the push service no longer knows.
+// (ClaimPush), and deletes what the push service no longer knows. When
+// no push service took it, the claim is given back (ReleasePush), so the
+// job that is tried again sends it.
 func (s *Service) sendPush(ctx context.Context, p push) error {
 	c, err := s.Store.ChoiceOf(ctx, p.RecipientID)
 	if err != nil || !c.Push {
@@ -265,14 +267,21 @@ func (s *Service) sendPush(ctx context.Context, p push) error {
 	if claimed, err := s.Store.ClaimPush(ctx, p.RecipientID, p.about(), s.Now()); err != nil || !claimed {
 		return err
 	}
+	taken := false
 	var errs []error
 	for _, sub := range subs {
 		err := s.Push.Send(ctx, sub, payload)
+		taken = taken || err == nil
 		if errors.Is(err, delivery.ErrPushGone) {
 			err = s.forget(ctx, sub)
 		}
 		errs = append(errs, err)
 	}
+	if err := errors.Join(errs...); err == nil || taken {
+		return err
+	}
+	// Also when the job's time is up, which is when a push service hangs.
+	errs = append(errs, s.Store.ReleasePush(context.WithoutCancel(ctx), p.RecipientID, p.about()))
 	return errors.Join(errs...)
 }
 

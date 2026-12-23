@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,6 +31,7 @@ const maxTranscript = 4 << 20
 
 // record is a conference record: one meeting held in a space.
 type record struct {
+	Name      string    `json:"name"`
 	Space     string    `json:"space"`
 	StartTime time.Time `json:"startTime"`
 	EndTime   time.Time `json:"endTime"`
@@ -62,7 +64,7 @@ type named struct {
 }
 
 // CallTranscript implements meetings.Follower: the transcript's
-// conference record, checked to be of the call's space, then its entries
+// conference record, checked to be the call (callRecord), then its entries
 // with their speakers' names as WebVTT, which the module reads as it
 // reads Zoom's. A transcript Meet still writes is ErrTranscriptPending,
 // one Google does not have ErrNoTranscript.
@@ -71,12 +73,9 @@ func (c *Client) CallTranscript(ctx context.Context, as meetings.Actor, space, n
 	if m == nil {
 		return meetings.Transcript{}, meetings.Invalid("transcript", "a Meet transcript's name")
 	}
-	var rec record
-	if err := c.read(ctx, as.Access, c.api+"/v2/"+m[1], &rec); err != nil {
+	rec, err := c.callRecord(ctx, as.Access, space, m[1])
+	if err != nil {
 		return meetings.Transcript{}, err
-	}
-	if rec.Space != space {
-		return meetings.Transcript{}, meetings.ErrOtherMeeting
 	}
 	var t transcript
 	if err := c.read(ctx, as.Access, c.api+"/v2/"+name, &t); err != nil {
@@ -98,6 +97,50 @@ func (c *Client) CallTranscript(ctx context.Context, as meetings.Actor, space, n
 		end = rec.EndTime
 	}
 	return meetings.Transcript{Meeting: m[1], Instance: name, Start: t.StartTime, Minutes: int(end.Sub(t.StartTime).Round(time.Minute).Minutes()), VTT: vtt}, nil
+}
+
+// callRecord is the conference record at name when it is the call at space:
+// the first meeting held there. A later one through the same link is
+// another meeting, of people who may not know that the link came from a
+// channel: ErrOtherMeeting, as for one of another space. Google's list of
+// the space's meetings up to its start must hold it and no other. While it
+// does not hold it, or the record has no start, nothing is confirmed:
+// ErrUnavailable, tried again, as Google may lag behind a meeting that just
+// ended.
+func (c *Client) callRecord(ctx context.Context, access, space, name string) (record, error) {
+	var rec record
+	if err := c.read(ctx, access, c.api+"/v2/"+name, &rec); err != nil {
+		return record{}, err
+	}
+	if rec.Space != space {
+		return record{}, meetings.ErrOtherMeeting
+	}
+	if rec.StartTime.IsZero() {
+		return record{}, fmt.Errorf("%w: the meeting has no start", meetings.ErrUnavailable)
+	}
+	filter := fmt.Sprintf(`space.name = %q AND start_time<=%q`, space, rec.StartTime.Format(time.RFC3339Nano))
+	var listed, other bool
+	err := pages(ctx, c, access, c.api+"/v2/conferenceRecords?pageSize=100&filter="+url.QueryEscape(filter), func(page struct {
+		Records []record `json:"conferenceRecords"`
+		Next    string   `json:"nextPageToken"`
+	},
+	) string {
+		listed = listed || slices.ContainsFunc(page.Records, func(r record) bool { return r.Name == name })
+		other = other || slices.ContainsFunc(page.Records, func(r record) bool { return r.Name != name })
+		if other {
+			return ""
+		}
+		return page.Next
+	})
+	switch {
+	case err != nil:
+		return record{}, err
+	case other:
+		return record{}, meetings.ErrOtherMeeting
+	case !listed:
+		return record{}, fmt.Errorf("%w: Google does not list the meeting yet", meetings.ErrUnavailable)
+	}
+	return rec, nil
 }
 
 // participants are the conference's participants' names, by their

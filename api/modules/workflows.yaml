@@ -379,11 +379,24 @@ paths:
         who finds it among what waits for them (listProposals, kind
         callConfirm), confirms it here, in a browser session, so a leaked
         key cannot give itself a standing pass (docs/explanation/workflows.md, "Autonomy"). Writing or enabling a version
-        in a browser session confirms it. Its runs that wait go on. 403 for
-        anyone else. Audited as workflow.changed with part confirmed.
+        in a browser session confirms it. Send the version whose calls the
+        person saw: 409 when the workflow has another by now, read it
+        again. Without one it confirms the current version only when the
+        caller was asked about it (callConfirm) and no earlier version still
+        waits for an answer, else 409: read the workflow again and send the
+        version. Its runs that
+        wait go on; the runs of a version that a newer one replaced before
+        it was confirmed are canceled at their call. 403 for anyone else.
+        Audited as workflow.changed with part confirmed.
       tags: [workflow]
       x-permission: the workflow's owner; a workspace workflow an admin
       x-api-key: false
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkflowConfirmation"
       responses:
         "200":
           description: The workflow.
@@ -1236,11 +1249,23 @@ components:
         name:
           type: string
 
+    WorkflowConfirmation:
+      type: object
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version to confirm, as getWorkflowEndpoints or the proposal names it (WorkflowCallConfirmation); 422 below 1.
     WorkflowEndpoints:
       type: object
       additionalProperties: false
-      required: [calls, callsConfirmed]
+      required: [calls, callsConfirmed, version]
       properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The current version, whose calls these are; confirmWorkflow takes it.
         webhookUrl:
           type: string
           description: Where its webhook trigger takes posts, without the token; absent until a token was issued.
@@ -1773,7 +1798,7 @@ x-audit-actions:
   workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row).
   workflow.deleted: a workflow was deleted with its versions.
   workflow_run.started: a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time.
-  workflow_run.canceled: a person canceled a workflow run.
+  workflow_run.canceled: a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced.
   workflow_run.retried: a person let a failed workflow run go on from the step that failed.
   workflow_step.acted: a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted).
   workflow_policy.updated: an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays).

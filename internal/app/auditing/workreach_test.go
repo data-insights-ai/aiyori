@@ -45,6 +45,7 @@ var apiRecords = map[audit.Action]string{
 	audit.ConnectorDisconnected:  "google connection renewal (api Background)",
 	audit.GroupMemberAdded:       "groups (api requests)",
 	audit.GroupMemberRemoved:     "groups (api requests)",
+	audit.GroupUpdated:           "groups (api requests): a provider's SCIM request or an admin's adoption takes an account out of its groups",
 	audit.HoldExportFinished:     "holds export queue (api)",
 	audit.InteractionUpdated:     "workflows advance queue (api): an ask closes its buttons",
 	audit.ImportFinished:         "imports steps queue (api)",
@@ -56,6 +57,7 @@ var apiRecords = map[audit.Action]string{
 	audit.WebhookPaused:          "integrations webhook pauses round (api Background)",
 	audit.WorkflowCreated:        "workflows copies round (api Background); the work role only follows a copy (copies.Retiring)",
 	audit.WorkflowPaused:         "workflows advance queue and round (api)",
+	audit.WorkflowRunCanceled:    "workflows advance queue (api) ends a run whose unconfirmed version was replaced",
 	audit.WorkflowRunStarted:     "workflows triggers, round and advance queue (api)",
 	audit.WorkflowStepActed:      "workflows advance queue (api)",
 }

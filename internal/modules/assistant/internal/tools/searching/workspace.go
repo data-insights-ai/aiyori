@@ -8,7 +8,9 @@ package searching
 import (
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"regexp"
+	"slices"
 	"time"
 	"uuid"
 
@@ -163,11 +165,12 @@ var citeLink = regexp.MustCompile(`\[([^\]\n]*)\]\((?:https?://[^\s)]*)?/message
 // caller in ctx, or with within everyone in that conversation) and turns
 // every other one into its plain text: the permission check at citation,
 // after the one at retrieval, so an answer never links a message that
-// became unreadable meanwhile. When the check fails, no link stays.
-func Cited(ctx context.Context, search runs.Searcher, within uuid.UUID, text string) string {
+// became unreadable meanwhile. When the check fails, no link stays and the
+// error says why: the text is still the answer.
+func Cited(ctx context.Context, search runs.Searcher, within uuid.UUID, text string) (string, error) {
 	matches := citeLink.FindAllStringSubmatch(text, -1)
 	if len(matches) == 0 || search == nil {
-		return text
+		return text, nil
 	}
 	var ids []uuid.UUID
 	for _, m := range matches {
@@ -175,19 +178,17 @@ func Cited(ctx context.Context, search runs.Searcher, within uuid.UUID, text str
 			ids = append(ids, id)
 		}
 	}
-	allowed := map[uuid.UUID]bool{}
-	if citable, err := search.Citable(ctx, within, ids); err == nil {
-		for _, id := range citable {
-			allowed[id] = true
-		}
+	citable, failed := search.Citable(ctx, within, ids)
+	if failed != nil {
+		citable, failed = nil, fmt.Errorf("check the cited messages: %w", failed)
 	}
 	return citeLink.ReplaceAllStringFunc(text, func(link string) string {
 		m := citeLink.FindStringSubmatch(link)
-		if id, err := uuid.Parse(m[2]); err == nil && allowed[id] {
+		if id, err := uuid.Parse(m[2]); err == nil && slices.Contains(citable, id) {
 			return link
 		}
 		return m[1]
-	})
+	}), failed
 }
 
 // WithSearch offers an answer search_workspace through k's ports, its

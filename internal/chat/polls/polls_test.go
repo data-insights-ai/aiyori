@@ -527,7 +527,7 @@ func TestAHoldKeepsEveryReplacedVoteWithItsTime(t *testing.T) {
 	}
 	held := records.New(h.Service, h.Store)
 	var answers []chat.InteractionAnswer
-	for hm, err := range held.HeldMessages(t.Context(), hold, h.channel) {
+	for hm, err := range held.HeldMessages(t.Context(), hold, h.channel, uuid.UUID{}) {
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -560,7 +560,7 @@ func TestWithoutAHoldAReplacedVoteIsGone(t *testing.T) {
 	}
 	hold := chat.Hold{ID: uuid.NewV7(), Channels: []uuid.UUID{h.channel}}
 	h.Holds.Now = chat.Held{hold}
-	for hm, err := range records.New(h.Service, h.Store).HeldMessages(t.Context(), hold, h.channel) {
+	for hm, err := range records.New(h.Service, h.Store).HeldMessages(t.Context(), hold, h.channel, uuid.UUID{}) {
 		if err != nil {
 			t.Fatal(err)
 		}

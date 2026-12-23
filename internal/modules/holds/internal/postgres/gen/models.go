@@ -39,6 +39,9 @@ type HoldsExport struct {
 	Conversations int32
 	DownloadedBy  *uuid.UUID
 	DownloadedAt  *time.Time
+	Steps         int32
+	Failures      int32
+	ProgressedAt  *time.Time
 }
 
 type HoldsHold struct {

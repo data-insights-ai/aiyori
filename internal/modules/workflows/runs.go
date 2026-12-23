@@ -140,6 +140,10 @@ func Limited(r Run, lastHour, open int, l RunLimits) Run {
 	switch {
 	case lastHour >= l.PerHour:
 		r.State, r.Error, r.EndedAt = RunSkipped, ErrorPerHour, r.CreatedAt
+		if r.Held {
+			// Its request is refused and may come again with its key.
+			r.TriggerKey = "skipped:" + r.ID.String()
+		}
 	case open >= l.AtOnce:
 		r.State = RunQueued
 	default:
@@ -220,4 +224,16 @@ type PostedStep struct {
 type Armed struct {
 	Workflow
 	Since time.Time
+}
+
+// Fire is what a due schedule does: given the workflow, the time due and
+// whether it is the current version's and passed while the workflow was
+// enabled, the schedule's next time and the runs to start, each with the
+// limits of its channel's runs.
+type Fire func(w Workflow, due time.Time, current bool) (next time.Time, starts []Start, err error)
+
+// Start is a run to insert within the limits of its channel's runs.
+type Start struct {
+	Run    Run
+	Limits RunLimits
 }

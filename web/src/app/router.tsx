@@ -8,7 +8,14 @@ import {
 } from '@tanstack/react-router';
 
 import type { FeatureManifest } from '../features/slots';
-import { adminRoute, rootRoute, settingsRoute, signedInRoute, youRoute } from './baseRoutes';
+import {
+  adminRoute,
+  notFoundRoute,
+  rootRoute,
+  settingsRoute,
+  signedInRoute,
+  youRoute,
+} from './baseRoutes';
 import { features } from './features';
 import { createQueryClient } from './queryClient';
 import { followEntries } from '../ui/navigation/backStack';
@@ -63,6 +70,7 @@ export const routeTree = rootRoute.addChildren([
       ...sectionRoutesOf('settings'),
     ]),
     adminRoute.addChildren([firstSection(adminRoute, 'admin'), ...sectionRoutesOf('admin')]),
+    notFoundRoute,
   ]),
   ...routesOf('standalone'),
 ]);

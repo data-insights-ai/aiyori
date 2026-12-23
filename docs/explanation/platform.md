@@ -119,13 +119,19 @@ the parser of the release it runs, which refuses unknown lines.
 Both deploy scripts run one sequence: verify, refuse a host older than
 `FROM`, stop if `STOP` says so, back up, provision, migrate, `rekey`,
 start, check health, `audit-verify` against the last head, record the
-release and head. A failure after the backup returns to the previous
-release, with the backup's database when the release stopped the one
-before; a failure before migrate restarts the stopped roles.
+release and head. A failure after the backup, or a signal that ends the
+script, returns to the previous release, with the backup's database when
+the release stopped the one before; a failure before migrate restarts the
+stopped roles. `deploy.sh rollback` goes back by hand and `deploy.sh
+restore` puts a backup back, on both platforms; each verifies the audit
+chain against the head kept with that database.
 
 The deploy record lives in `aiyori-platform`, since a record in the
 tenant's namespace would let the tenant choose what the deployer applies
-with the platform's credential. The deployer applies nothing outside the
+with the platform's credential. The new audit head comes from a Job's log
+in the tenant's namespace, so `deploy.sh` records it only in the exact
+form `audit-verify` prints, and refuses a record that holds anything but
+what it writes. The deployer applies nothing outside the
 instance's namespaces. An instance's name is never reused: its
 certificates stay valid until they expire. A 0.2.0 host has no record;
 its release is read from the api's image.

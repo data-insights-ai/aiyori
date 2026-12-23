@@ -17,6 +17,7 @@ import (
 var grouplinksCases = cases{
 	{"a link is stored once, changed, listed three ways and removed", links},
 	{"members come through groups and are taken out by hand", membersThroughGroups},
+	{"those a group alone kept in a channel leave it together", everyoneThroughAGroup},
 }
 
 func link(t *testing.T, s Store, channelID, groupID, by uuid.UUID, as grouplinks.Right, minute int) grouplinks.Link {
@@ -94,35 +95,97 @@ func membersThroughGroups(t *testing.T, s Store) {
 	if got := must(s.MemberGroups(ctx, c.ID, ada))(t); len(got) != 0 {
 		t.Errorf("ada came by hand: %v", got)
 	}
-	if got := must(s.MembersThroughGroup(ctx, c.ID, devs))(t); !sameSet(got, []uuid.UUID{bob, eve}) {
-		t.Errorf("through devs: %v", got)
+	if got := must(s.ChannelsThroughGroup(ctx, devs, bob))(t); !sameSet(got, []uuid.UUID{c.ID}) {
+		t.Errorf("bob came through devs to %v", got)
+	}
+	if got := must(s.ChannelsThroughGroup(ctx, devs, ada))(t); len(got) != 0 {
+		t.Errorf("ada came through devs to %v", got)
 	}
 	if got := must(s.MemberGroupsOfChannel(ctx, c.ID))(t); len(got) != 2 || !sameSet(got[bob], []uuid.UUID{devs, ops}) || !sameSet(got[eve], []uuid.UUID{devs}) {
 		t.Errorf("the channel's member groups: %v", got)
 	}
-	if dropped := must(s.DropMemberGroup(ctx, c.ID, bob, ops))(t); !dropped {
-		t.Error("dropped")
+	membersByHand(t, s, c.ID, ada, bob, eve, ops)
+}
+
+// membersByHand is membersThroughGroups on: bob leaves one group, and eve
+// is taken out and added by hand.
+func membersByHand(t *testing.T, s Store, channelID, ada, bob, eve, ops uuid.UUID) {
+	ctx := t.Context()
+	if leave, stay, err := s.LeaveGroup(ctx, channelID, ops, []uuid.UUID{bob}); err != nil || len(leave) != 0 || !slices.Equal(stay, []uuid.UUID{bob}) {
+		t.Errorf("bob came through another group too: %v, %v, %v", leave, stay, err)
 	}
-	if dropped := must(s.DropMemberGroup(ctx, c.ID, bob, ops))(t); dropped {
-		t.Error("dropped again")
+	if leave, stay, err := s.LeaveGroup(ctx, channelID, ops, []uuid.UUID{bob}); err != nil || len(leave)+len(stay) != 0 {
+		t.Errorf("bob left ops already: %v, %v, %v", leave, stay, err)
 	}
-	if _, removed, err := s.RemovedByHand(ctx, c.ID, eve); err != nil || removed {
+	if _, removed, err := s.RemovedByHand(ctx, channelID, eve); err != nil || removed {
 		t.Errorf("eve was not taken out: %v, %v", removed, err)
 	}
-	if err := s.MarkRemovedByHand(ctx, c.ID, eve, at(5)); err != nil {
+	if err := s.MarkRemovedByHand(ctx, channelID, eve, at(5)); err != nil {
 		t.Fatal(err)
 	}
-	if when, removed, err := s.RemovedByHand(ctx, c.ID, eve); err != nil || !removed || !when.Equal(at(5)) {
+	if when, removed, err := s.RemovedByHand(ctx, channelID, eve); err != nil || !removed || !when.Equal(at(5)) {
 		t.Errorf("eve taken out by hand: %v, %v, %v", when, removed, err)
 	}
-	if err := s.MarkAddedByHand(ctx, c.ID, eve); err != nil {
+	if err := s.ForgetHandRemovals(ctx, channelID, []uuid.UUID{ada, eve}); err != nil {
 		t.Fatal(err)
 	}
-	if _, removed, err := s.RemovedByHand(ctx, c.ID, eve); err != nil || removed {
+	if _, removed, err := s.RemovedByHand(ctx, channelID, eve); err != nil || removed {
+		t.Errorf("eve's removal, forgotten: %v, %v", removed, err)
+	}
+	if err := s.MarkRemovedByHand(ctx, channelID, eve, at(5)); err != nil {
+		t.Fatal(err)
+	}
+	if through := must(s.MarkAddedByHand(ctx, channelID, eve))(t); !through {
+		t.Error("eve came through a group before she was added by hand")
+	}
+	if through := must(s.MarkAddedByHand(ctx, channelID, eve))(t); through {
+		t.Error("eve is in by hand already")
+	}
+	if _, removed, err := s.RemovedByHand(ctx, channelID, eve); err != nil || removed {
 		t.Errorf("eve added by hand since: %v, %v", removed, err)
 	}
-	if got := must(s.MemberGroups(ctx, c.ID, eve))(t); len(got) != 0 {
+	if got := must(s.MemberGroups(ctx, channelID, eve))(t); len(got) != 0 {
 		t.Errorf("added by hand forgets the groups: %v", got)
+	}
+}
+
+// everyoneThroughAGroup: of those who came through devs, ada owns the
+// channel, bob came through ops too, and eve and kim leave.
+func everyoneThroughAGroup(t *testing.T, s Store) {
+	ctx, ada, bob, eve, kim := t.Context(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	c, other := channel(t, s, chat.KindPrivate, "team", ada, 1), channel(t, s, chat.KindPrivate, "other", ada, 1)
+	devs, ops := uuid.NewV7(), uuid.NewV7()
+	link(t, s, c.ID, ops, ada, grouplinks.RightOwner, 2)
+	for _, id := range []uuid.UUID{bob, eve, kim} {
+		join(t, s, c.ID, id, chat.RoleMember, 3)
+	}
+	join(t, s, other.ID, eve, chat.RoleMember, 3)
+	for _, through := range [][3]uuid.UUID{{c.ID, ada, devs}, {c.ID, bob, devs}, {c.ID, bob, ops}, {c.ID, eve, devs}, {c.ID, kim, devs}, {other.ID, eve, devs}} {
+		if err := s.AddMemberGroup(ctx, through[0], through[1], through[2]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want := []grouplinks.Followed{{ChannelID: c.ID, GroupID: devs}, {ChannelID: other.ID, GroupID: devs}}
+	slices.SortFunc(want, func(a, b grouplinks.Followed) int { return a.ChannelID.Compare(b.ChannelID) })
+	got := slices.DeleteFunc(must(s.Unfollowed(ctx))(t), func(f grouplinks.Followed) bool { return f.GroupID != devs && f.GroupID != ops })
+	if !slices.Equal(got, want) {
+		t.Errorf("without a link: %v, want %v", got, want)
+	}
+	leave, stay, err := s.LeaveGroup(ctx, c.ID, devs, nil)
+	if err != nil || !sameSet(leave, []uuid.UUID{eve, kim}) || !sameSet(stay, []uuid.UUID{ada, bob}) {
+		t.Fatalf("leave %v, stay %v, %v", leave, stay, err)
+	}
+	if got := must(s.MemberGroupsOfChannel(ctx, c.ID))(t); len(got) != 1 || !slices.Equal(got[bob], []uuid.UUID{ops}) {
+		t.Errorf("still through a group: %v, want bob through ops", got)
+	}
+	if err := s.DeleteMembers(ctx, c.ID, leave); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.CountMembers(ctx, c.ID); err != nil || n != 2 {
+		t.Errorf("%d members after they left, %v, want 2", n, err)
+	}
+	if n, err := s.CountMembers(ctx, other.ID); err != nil || n != 2 {
+		t.Errorf("%d members of the other channel, %v, want 2", n, err)
 	}
 }
 

@@ -147,7 +147,7 @@ func (s *Service) FinishRegistration(ctx context.Context, ceremonyID string, ans
 		if err != nil {
 			return err
 		}
-		signedIn, err = sessions.Start(ctx, s.kernel, tx, user, identity.Session{UserAgent: userAgent, Passkey: &passkey.ID}, sessions.Held(ctx))
+		signedIn, err = s.startSession(ctx, tx, user, identity.Session{UserAgent: userAgent, Passkey: &passkey.ID}, identity.ErrInviteInvalid) // as recovers answers
 		return err
 	})
 	if err != nil {

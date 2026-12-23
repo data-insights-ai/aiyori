@@ -36,6 +36,7 @@ func newExport(holdID uuid.UUID, at time.Time) export.Export {
 func finished(e export.Export, state export.State, parts int) export.Export {
 	e.State, e.Failure, e.FinishedAt, e.Size, e.Parts, e.SHA256, e.KeyID = state, "", now, 10, parts, "ab", "key"
 	e.Summary = export.Summary{Messages: 3, Files: 2, Conversations: 1}
+	e.Steps, e.Failures, e.ProgressedAt = 4, 1, now
 	return e
 }
 
@@ -108,14 +109,15 @@ func exportKept(t *testing.T, open func(t *testing.T) (export.Store, holds.Store
 
 // sameExport compares two exports by their times' instants.
 func sameExport(a, b export.Export) bool {
-	times := func(e export.Export) [3]time.Time {
-		return [3]time.Time{e.RequestedAt.UTC(), e.FinishedAt.UTC(), e.DownloadedAt.UTC()}
+	times := func(e export.Export) [4]time.Time {
+		return [4]time.Time{e.RequestedAt.UTC(), e.FinishedAt.UTC(), e.DownloadedAt.UTC(), e.ProgressedAt.UTC()}
 	}
 	if times(a) != times(b) {
 		return false
 	}
 	a.RequestedAt, a.FinishedAt, a.DownloadedAt = time.Time{}, time.Time{}, time.Time{}
 	b.RequestedAt, b.FinishedAt, b.DownloadedAt = time.Time{}, time.Time{}, time.Time{}
+	a.ProgressedAt, b.ProgressedAt = time.Time{}, time.Time{}
 	return a == b
 }
 
@@ -150,11 +152,19 @@ func stale(t *testing.T, open func(t *testing.T) (export.Store, holds.Store)) {
 	readyFresh.FinishedAt = cut.Add(time.Minute)
 	running := newExport(h.ID, cut.Add(time.Minute))
 	running.State = export.StateRunning
-	insertExports(t, x, readyLong, queuedLong, readyFresh, running,
+	progressing := newExport(h.ID, now)
+	progressing.State, progressing.ProgressedAt = export.StateRunning, cut.Add(time.Minute)
+	insertExports(t, x, readyLong, queuedLong, readyFresh, running, progressing,
 		downloadedLeft, downloaded(0), expiredLeft, finished(newExport(h.ID, now), export.StateFailed, 0))
 	got, err := x.Stale(t.Context(), cut)
 	if want := []uuid.UUID{readyLong.ID, queuedLong.ID, downloadedLeft.ID, expiredLeft.ID}; err != nil || !slices.Equal(exportIDs(got), want) {
 		t.Errorf("stale, by id: %v, %v; want %v", exportIDs(got), err, want)
+	}
+	if got, err := x.Stalled(t.Context(), cut); err != nil || !slices.Equal(got, []uuid.UUID{queuedLong.ID}) {
+		t.Errorf("stalled: %v, %v; want the one queued long", got, err)
+	}
+	if got, err := x.Stalled(t.Context(), cut.Add(time.Hour)); err != nil || !slices.Equal(got, []uuid.UUID{queuedLong.ID, running.ID, progressing.ID}) {
+		t.Errorf("stalled an hour later, by id: %v, %v", got, err)
 	}
 }
 

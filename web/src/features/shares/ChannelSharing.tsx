@@ -12,6 +12,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { useTimeZone } from '../people';
 import { zoned } from '../../ui/when';
 
@@ -91,7 +92,7 @@ function ShareState({
         <p>
           {t('shares.waiting', {
             date: new Date(share.expiresAt ?? share.createdAt).toLocaleDateString(
-              i18n.language,
+              regional(i18n.language),
               zoned(zone),
             ),
           })}

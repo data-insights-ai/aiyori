@@ -1,4 +1,6 @@
 columns assistant.answer_previews: UPDATE (decided_at, decision)
+columns assistant.answer_progress: SELECT (reply_id, requested_by)
+columns assistant.answer_progress: UPDATE (usage)
 columns assistant.assistants: UPDATE (browser, connectors, instructions, model, provider, updated_at, version, web, workspace)
 columns assistant.billing: UPDATE (policy, updated_at, updated_by)
 columns assistant.confirmations: UPDATE (answer, confirmed_by, decided_at, expires_at, key_id, read_granted, requested_by, spent_at, state, turns, wake)
@@ -20,6 +22,7 @@ columns assistant.workspace_files: UPDATE (blob, size, updated_at, written_by)
 columns assistant.workspaces: UPDATE (used_at)
 schema assistant: USAGE
 table assistant.answer_previews: DELETE, SELECT
+table assistant.answer_progress: DELETE
 table assistant.assistants: DELETE, INSERT, SELECT
 table assistant.billing: INSERT, SELECT
 table assistant.confirmations: DELETE, SELECT

@@ -23,6 +23,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs/admission"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 )
 
@@ -217,7 +218,7 @@ func (w *Worker) Work(ctx context.Context, job *river.Job[answerArgs]) error {
 		return nil
 	case errors.Is(err, runs.ErrBusy), errors.Is(err, runs.ErrNotYet):
 		return river.JobSnooze(w.busyWait)
-	case errors.Is(err, runs.ErrInterrupted):
+	case admission.Interrupted(ctx, err):
 		// Not an attempt that failed: River hands it to the next client
 		// that works the queue, without counting it.
 		return river.JobSnooze(0)

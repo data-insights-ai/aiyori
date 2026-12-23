@@ -20,10 +20,12 @@ func key(i int) string { return fmt.Sprintf("t/%06d", i) }
 func TestAFileWrittenInPartsReadsBack(t *testing.T) {
 	blobs := membackend.New()
 	body := bytes.Repeat([]byte("0123456789"), blobparts.Size/10+7)
-	w := blobparts.NewWriter(t.Context(), blobs, key)
-	if _, err := w.Write(body[:100]); err != nil {
+	first := blobparts.NewWriter(t.Context(), blobs, key)
+	if _, err := first.Write(body[:100]); err != nil {
 		t.Fatal(err)
 	}
+	// A later step goes on with what the first had not stored.
+	w := blobparts.Resume(t.Context(), blobs, key, first.Parts(), first.Tail())
 	if _, err := w.Write(body[100:]); err != nil {
 		t.Fatal(err)
 	}

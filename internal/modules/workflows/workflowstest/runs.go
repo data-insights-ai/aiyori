@@ -123,6 +123,18 @@ func (s *Store) after(r workflows.Run) {
 	s.runEvents = append(s.runEvents, workflows.RunEventOf(r))
 }
 
+// RunByTrigger implements workflows.RunStore.
+func (s *Store) RunByTrigger(_ context.Context, workflowID uuid.UUID, triggerKey string) (workflows.Run, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, r := range s.runs {
+		if r.WorkflowID == workflowID && r.TriggerKey == triggerKey {
+			return cloneRun(r), nil
+		}
+	}
+	return workflows.Run{}, workflows.ErrNotFound
+}
+
 // Run implements workflows.RunStore.
 func (s *Store) Run(_ context.Context, id uuid.UUID) (workflows.Run, error) {
 	s.mu.Lock()

@@ -247,11 +247,14 @@ func (s *Service) view(ctx context.Context, a identity.OwnerAccess) (OwnerAccess
 	if a.State == identity.OwnerAccessWaiting && expired(a.CreatedAt.Add(OwnerRequestLifetime), now) {
 		a.State = identity.OwnerAccessRefused
 	}
+	if a.State == identity.OwnerAccessWaiting && (key.Revoked || expired(key.ExpiresAt, now)) {
+		a.State = identity.OwnerAccessEnded
+	}
 	return OwnerAccessView{OwnerAccess: a, ServiceAccountID: key.UserID, Client: summary(c)}, nil
 }
 
 // WaitingForMe lists the requests waiting for the caller, a person in a
-// browser session, newest first.
+// browser session, newest first; none of a tool whose grant ended.
 func (s *Service) WaitingForMe(ctx context.Context) ([]OwnerAccessView, error) {
 	p, err := s.kernel.RequireSession(ctx)
 	if err != nil {
@@ -267,7 +270,9 @@ func (s *Service) WaitingForMe(ctx context.Context) ([]OwnerAccessView, error) {
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, v)
+		if v.State == identity.OwnerAccessWaiting {
+			out = append(out, v)
+		}
 	}
 	return out, nil
 }

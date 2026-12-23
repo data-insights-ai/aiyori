@@ -9,7 +9,15 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+)
+
+// The upgrade.env of a v1.0.0 that stops the roles of a host on v0.9.3, and
+// of one that keeps them running.
+const (
+	stopping = "FROM=v0.9.0\nSTOP=v1.0.0\n"
+	running  = "FROM=v0.9.0\nSTOP=\n"
 )
 
 // upgrade is a release tag (v1.0.0 when empty) whose bundle holds a
@@ -49,12 +57,61 @@ type upgrade struct {
 
 func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	t.Helper()
+	h := u.host(t)
+	out, err := h.deploy(t, nil, "release", u.release())
+	if (err == nil) != u.wantOK {
+		t.Fatalf("release: %v, want success %v:\n%s", err, u.wantOK, out)
+	}
+	backup = h.backup
+	if u.backups != "" {
+		backup = takenBackup(u.backups, u.release())
+	}
+	return h.root, backup, out
+}
+
+// upgradeHost is the host of an upgrade before its release: its root, its
+// deploy/compose, its tools, the backup's directory without BACKUP_ROOT,
+// and the environment deploy.sh runs in.
+type upgradeHost struct {
+	root, compose, bin, backup string
+	env                        []string
+}
+
+// deploy runs the host's deploy.sh as a terminal does, in a process group
+// of its own, with more settings.
+func (h upgradeHost) deploy(t *testing.T, settings []string, args ...string) (string, error) {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), filepath.Join(h.compose, "deploy.sh"), args...)
+	cmd.Env = append(slices.Clone(h.env), settings...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	out, err := cmd.CombinedOutput()
+	return string(out), err
+}
+
+// asBefore checks that the release before runs on the host again and
+// verified its audit chain last.
+func (h upgradeHost) asBefore(t *testing.T) {
+	t.Helper()
+	assertFile(t, filepath.Join(h.root, "deploy", "OLD"), "OLD")
+	assertFile(t, filepath.Join(h.compose, ".state", "release"), "v0.9.3\n")
+	assertFile(t, filepath.Join(h.compose, ".state", "audit-head"), "7:OLD:ab01:1\n")
+	if env := readFile(t, filepath.Join(h.compose, ".env")); !strings.HasSuffix(env, "\n"+imagesEnv("old")) {
+		t.Errorf(".env does not name the images before:\n%s", env)
+	}
+	if calls := composeCalls(t, h.root); !strings.Contains(calls[strings.LastIndex(calls, "promtool")+1:], "audit-verify -anchor ") {
+		t.Errorf("did not end with the audit chain:\n%s", calls)
+	}
+}
+
+func (u upgrade) host(t *testing.T) upgradeHost {
+	t.Helper()
 	origin, sha := originRepo(t)
 	root, host := newHost(t, "OLD")
 	u.before(t, host)
 	src := t.TempDir()
 	hostTree(t, filepath.Join(src, "deploy", "compose"), "NEW")
 	writeFile(t, filepath.Join(src, "deploy", "upgrade.env"), u.upgradeEnv)
+	writeFile(t, filepath.Join(src, "deploy", "bundle-version"), u.release()+"\n")
 	bundle := filepath.Join(t.TempDir(), "bundle.tar.gz")
 	run(t, src, "tar", "-czf", bundle, "deploy")
 	data, err := os.ReadFile(bundle)
@@ -64,7 +121,7 @@ func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	tag := u.release()
 	files := releaseFiles(tag, imagesEnv("new"), certificate(tag, sha["a"]))
 	files["deploy-"+tag+".tar.gz"] = string(data)
-	backup = filepath.Join(root, "backup")
+	backup := filepath.Join(root, "backup")
 	bin := releaseShims(t, origin, map[string]map[string]string{tag: files})
 	if u.images != "" {
 		imageStore(t, bin, u.images, "")
@@ -73,16 +130,7 @@ func (u upgrade) run(t *testing.T) (root, backup, out string) {
 	if u.backups == "" {
 		env = append(env, "BACKUP_DIR="+backup)
 	}
-	cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "release", tag)
-	cmd.Env = append(env, u.env(t)...)
-	b, err := cmd.CombinedOutput()
-	if (err == nil) != u.wantOK {
-		t.Fatalf("release: %v, want success %v:\n%s", err, u.wantOK, b)
-	}
-	if u.backups != "" {
-		backup = takenBackup(u.backups, tag)
-	}
-	return root, backup, string(b)
+	return upgradeHost{root: root, compose: host, bin: bin, backup: backup, env: append(env, u.env(t)...)}
 }
 
 // release is the tag the upgrade deploys.
@@ -109,7 +157,7 @@ func (u upgrade) before(t *testing.T, host string) {
 	if u.running != "" {
 		writeFile(t, filepath.Join(host, ".state", "release"), u.running+"\n")
 	}
-	writeFile(t, filepath.Join(host, ".state", "audit-head"), "head-before\n")
+	writeFile(t, filepath.Join(host, ".state", "audit-head"), "7:before:ab01:1\n")
 }
 
 // leaveOut takes line out of the script, which must hold it.
@@ -179,6 +227,45 @@ func (u upgrade) env(t *testing.T) []string {
 	return env
 }
 
+// A host that runs a release is marked as one whose backups are its own to
+// schedule, which BackupNotScheduled reads, also where the schedule could
+// not be installed. A stack that never ran one, as for development, is not.
+func TestDeployMarksAHostThatRunsARelease(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		running string
+		marked  bool
+	}{"runs a release": {"v0.9.3", true}, "for development": {"", false}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			h := upgrade{running: c.running, upgradeEnv: running}.host(t)
+			writeScript(t, filepath.Join(h.compose, "schedule.sh"), "exit 1\n")
+			out, err := h.deploy(t, nil, "start")
+			if err != nil {
+				t.Fatalf("start: %v\n%s", err, out)
+			}
+			mark := filepath.Join(h.compose, ".state", "metrics", "host.prom")
+			if !c.marked {
+				absent(t, mark)
+			} else if got := readFile(t, mark); !strings.HasSuffix(got, "\naiyori_compose_host 1\n") {
+				t.Errorf("host.prom:\n%s", got)
+			}
+		})
+	}
+}
+
+// auditCalls are the audit-verify runs among the compose calls.
+func auditCalls(t *testing.T, root string) string {
+	t.Helper()
+	var calls []string
+	for call := range strings.Lines(composeCalls(t, root)) {
+		if strings.Contains(call, "api audit-verify") {
+			calls = append(calls, call)
+		}
+	}
+	return strings.Join(calls, "")
+}
+
 // composeCalls is what Compose was asked since the host was made.
 func composeCalls(t *testing.T, root string) string {
 	t.Helper()
@@ -193,12 +280,13 @@ func composeCalls(t *testing.T, root string) string {
 // role of an older host before the backup, verifies the audit chain
 // against the kept head and records the release and the new head.
 func TestDeployStopsBeforeTheBackupWhenTheReleaseAsks(t *testing.T) {
+	t.Parallel()
 	root, backup, out := upgrade{running: "v0.9.3", upgradeEnv: "# a comment\nFROM=v0.9.0\nSTOP=v1.0.0\n", wantOK: true}.run(t)
 	calls := composeCalls(t, root)
 	if !strings.HasPrefix(calls, "stop api work\n") {
 		t.Errorf("did not stop api and work first:\n%s", calls)
 	}
-	if !strings.Contains(calls, "run --rm --no-deps -T api audit-verify -anchor head-before\n") {
+	if !strings.Contains(calls, "run --rm --no-deps -T api audit-verify -anchor 7:before:ab01:1\n") {
 		t.Errorf("did not verify the chain against the kept head:\n%s", calls)
 	}
 	if _, err := os.Stat(filepath.Join(backup, "stopped")); err != nil {
@@ -206,12 +294,13 @@ func TestDeployStopsBeforeTheBackupWhenTheReleaseAsks(t *testing.T) {
 	}
 	host := filepath.Join(root, "deploy", "compose")
 	assertFile(t, filepath.Join(host, ".state", "release"), "v1.0.0\n")
-	assertFile(t, filepath.Join(host, ".state", "audit-head"), "head-NEW\n")
+	assertFile(t, filepath.Join(host, ".state", "audit-head"), "7:NEW:ab01:1\n")
 }
 
 // A host that runs STOP or a later release, or a release that names no
 // STOP, keeps the api and the work role running during the migrations.
 func TestDeployKeepsTheRolesRunningWithoutAStop(t *testing.T) {
+	t.Parallel()
 	for name, u := range map[string]upgrade{
 		"at STOP":        {running: "v1.0.0", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n", wantOK: true},
 		"after STOP":     {running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v0.9.1\n", wantOK: true},
@@ -219,6 +308,7 @@ func TestDeployKeepsTheRolesRunningWithoutAStop(t *testing.T) {
 		"no upgrade.env": {running: "v0.9.3", wantOK: true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			root, backup, _ := u.run(t)
 			if calls := composeCalls(t, root); strings.Contains(calls, "stop api work") {
 				t.Errorf("stopped the roles:\n%s", calls)
@@ -233,6 +323,7 @@ func TestDeployKeepsTheRolesRunningWithoutAStop(t *testing.T) {
 // A host older than FROM, or an upgrade.env that holds anything but its
 // two settings, is refused before the host changes.
 func TestDeployRefusesAnUpgradeItCannotMake(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		u    upgrade
 		want string
@@ -241,6 +332,7 @@ func TestDeployRefusesAnUpgradeItCannotMake(t *testing.T) {
 		"a crafted setting": {upgrade{running: "v0.9.3", upgradeEnv: "FROM=$(touch /tmp/x)\n"}, "upgrade.env: refused"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			root, backup, out := c.u.run(t)
 			if !strings.Contains(out, c.want) {
 				t.Errorf("want %q:\n%s", c.want, out)
@@ -259,6 +351,7 @@ func TestDeployRefusesAnUpgradeItCannotMake(t *testing.T) {
 // and images that ran before, and, after a stop, the backup's database,
 // which the release before needs.
 func TestDeployRollsBackWhenAReleaseFails(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		u       upgrade
 		restore bool
@@ -267,6 +360,7 @@ func TestDeployRollsBackWhenAReleaseFails(t *testing.T) {
 		"after a stop":   {upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n", smokeFails: true}, true},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			root, _, out := c.u.run(t)
 			if !strings.Contains(out, "rolled back; the release before runs again") {
 				t.Fatalf("did not roll back:\n%s", out)
@@ -279,7 +373,12 @@ func TestDeployRollsBackWhenAReleaseFails(t *testing.T) {
 			assertFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("old"))
 			assertFile(t, filepath.Join(root, "deploy", "OLD"), "OLD")
 			assertFile(t, filepath.Join(host, ".state", "release"), "v0.9.3\n")
-			assertFile(t, filepath.Join(host, ".state", "audit-head"), "head-before\n")
+			// The chain of the release put back is verified against the
+			// head it was backed up with.
+			if !strings.HasSuffix(strings.TrimSpace(auditCalls(t, root)), "-anchor 7:before:ab01:1") {
+				t.Errorf("did not end with the audit chain:\n%s", calls)
+			}
+			assertFile(t, filepath.Join(host, ".state", "audit-head"), "7:OLD:ab01:1\n")
 		})
 	}
 }
@@ -290,6 +389,7 @@ func TestDeployRollsBackWhenAReleaseFails(t *testing.T) {
 // fails or times out never stops the rollback, and its container goes.
 // A release before that knows them keeps them open.
 func TestDeployRollbackClosesAnonymousPollsFirst(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		u     upgrade
 		close bool
@@ -299,6 +399,7 @@ func TestDeployRollbackClosesAnonymousPollsFirst(t *testing.T) {
 		"the release before knows them": {upgrade{}, false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			dockerLog := filepath.Join(t.TempDir(), "docker.log")
 			c.u.settings = append(slices.Clone(c.u.settings), "DOCKER_LOG="+dockerLog)
 			c.u.running, c.u.upgradeEnv, c.u.smokeFails = "v0.9.3", "FROM=v0.9.0\nSTOP=\n", true
@@ -363,6 +464,7 @@ func closedFirst(t *testing.T, root string, calls []string, at int) {
 // before smoke-tests, so behind Traefik it succeeds even when that
 // release's smoke test does not wait.
 func TestDeployRollbackWaitsForATrustedCertificate(t *testing.T) {
+	t.Parallel()
 	root, _, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=\n", smokeFails: true, previousWaitsNot: true}.run(t)
 	if !strings.Contains(out, "rolled back; the release before runs again") {
 		t.Fatalf("did not roll back:\n%s", out)
@@ -374,11 +476,13 @@ func TestDeployRollbackWaitsForATrustedCertificate(t *testing.T) {
 // the release its api's image names: Aiyori's host on v0.2.0 upgrades to
 // a release with STOP=v0.2.0 without a stop.
 func TestDeployReadsTheReleaseOfAnUnrecordedHostFromItsImage(t *testing.T) {
+	t.Parallel()
 	for name, u := range map[string]upgrade{
 		"by its label": {imageVersion: "v1.0.0"},
 		"by its tag":   {image: "ghcr.io/data-insights-ai/aiyori:v1.0.0"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			u.upgradeEnv, u.wantOK = "FROM=v0.9.0\nSTOP=v1.0.0\n", true
 			root, _, _ := u.run(t)
 			if calls := composeCalls(t, root); strings.Contains(calls, "stop api work") {
@@ -391,6 +495,7 @@ func TestDeployReadsTheReleaseOfAnUnrecordedHostFromItsImage(t *testing.T) {
 // A backup that fails after the stop leaves the host as it was: the api
 // and the work role start again.
 func TestDeployStartsTheRolesAgainWhenTheBackupFails(t *testing.T) {
+	t.Parallel()
 	root, _, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n", backupFails: true}.run(t)
 	calls := composeCalls(t, root)
 	if !strings.HasPrefix(calls, "stop api work\nstart api work\n") || !strings.Contains(out, "run again, nothing changed") {
@@ -401,6 +506,7 @@ func TestDeployStartsTheRolesAgainWhenTheBackupFails(t *testing.T) {
 // A release that stops the one before restores the backup's database on
 // a failure, so without the identity that decrypts it nothing stops.
 func TestDeployRefusesAStopWithoutTheBackupIdentity(t *testing.T) {
+	t.Parallel()
 	root, _, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n", noIdentity: true}.run(t)
 	if calls := composeCalls(t, root); calls != "" || !strings.Contains(out, "BACKUP_IDENTITY") {
 		t.Errorf("went on without the identity:\n%s\n%s", calls, out)
@@ -411,6 +517,7 @@ func TestDeployRefusesAStopWithoutTheBackupIdentity(t *testing.T) {
 // identity cannot decrypt stops the release before anything changed: the
 // database is never dropped and the roles start again.
 func TestDeployStopsWhenTheBackupDoesNotDecrypt(t *testing.T) {
+	t.Parallel()
 	root, _, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n", sealed: true}.run(t)
 	calls := composeCalls(t, root)
 	if strings.Contains(calls, "DROP DATABASE") || !strings.Contains(calls, "start api work") || !strings.Contains(out, "does not decrypt") {
@@ -423,6 +530,7 @@ func TestDeployStopsWhenTheBackupDoesNotDecrypt(t *testing.T) {
 // and then takes the stack down so every container starts on them; with
 // the host's holding the backup's, nothing of them changes.
 func TestDeployRollbackRestoresTheBackupsSecrets(t *testing.T) {
+	t.Parallel()
 	for name, c := range map[string]struct {
 		hostKEK string
 		down    bool
@@ -431,6 +539,7 @@ func TestDeployRollbackRestoresTheBackupsSecrets(t *testing.T) {
 		"unchanged":        {"old", false},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			root, host := newHost(t, "NEW")
 			writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("new"))
 			writeFile(t, filepath.Join(host, ".state", "secrets", "secrets_kek"), c.hostKEK)
@@ -476,8 +585,10 @@ func TestDeployRollbackRestoresTheBackupsSecrets(t *testing.T) {
 // A release refuses a wait of the smoke test that is not whole seconds
 // before it backs up or unpacks anything: the host runs on as it was.
 func TestDeployReleaseRefusesAnInvalidWaitBeforeItChangesAnything(t *testing.T) {
+	t.Parallel()
 	for _, setting := range []string{"SMOKE_TLS_WAIT=1m", "SMOKE_SCRAPE_WAIT=08"} {
 		t.Run(setting, func(t *testing.T) {
+			t.Parallel()
 			root, backup, out := upgrade{running: "v0.9.3", upgradeEnv: "FROM=v0.9.0\nSTOP=v1.0.0\n", settings: []string{setting}}.run(t)
 			if !strings.Contains(out, "must be whole seconds from 0 to 86400") {
 				t.Errorf("not refused for its wait:\n%s", out)

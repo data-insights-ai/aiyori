@@ -59,18 +59,21 @@ func (q *Queries) CitableMessages(ctx context.Context, arg CitableMessagesParams
 }
 
 const dropQueued = `-- name: DropQueued :exec
-DELETE FROM chat.embedding_queue WHERE message_id = ANY($1::uuid[]) AND queued_at <= $2::timestamptz
+DELETE FROM chat.embedding_queue q
+USING unnest($1::uuid[]) WITH ORDINALITY AS i(id, n)
+    JOIN unnest($2::timestamptz[]) WITH ORDINALITY AS a(queued_at, n) USING (n)
+WHERE q.message_id = i.id AND q.queued_at <= a.queued_at
 `
 
 type DropQueuedParams struct {
-	Ids    []uuid.UUID
-	Before time.Time
+	Ids       []uuid.UUID
+	QueuedAts []time.Time
 }
 
-// Takes messages that need no vector off the queue, unless they were
-// queued again after before.
+// Takes messages that need no vector off the queue, each unless it was
+// queued again after it was read (its queued_ats).
 func (q *Queries) DropQueued(ctx context.Context, arg DropQueuedParams) error {
-	_, err := q.db.Exec(ctx, dropQueued, arg.Ids, arg.Before)
+	_, err := q.db.Exec(ctx, dropQueued, arg.Ids, arg.QueuedAts)
 	return err
 }
 

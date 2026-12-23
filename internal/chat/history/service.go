@@ -20,11 +20,11 @@ import (
 type Store interface {
 	chat.Store
 	// MessagesOfChannelAfter lists the same messages newer than the cursor
-	// id, oldest first.
-	MessagesOfChannelAfter(ctx context.Context, channelID, after uuid.UUID, limit int) ([]chat.Message, error)
+	// id, oldest first; within as there.
+	MessagesOfChannelAfter(ctx context.Context, channelID, after uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error)
 	// RepliesOfAfter lists a thread's replies newer than the cursor id,
 	// oldest first.
-	RepliesOfAfter(ctx context.Context, rootID, after uuid.UUID, limit int) ([]chat.Message, error)
+	RepliesOfAfter(ctx context.Context, rootID, after uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error)
 }
 
 // Service is a conversation's history: its channel's and threads' lists

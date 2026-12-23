@@ -52,8 +52,19 @@ func (s *Service) MessageDeleted(ctx context.Context, messageID uuid.UUID) error
 // it; once closed, it gives the counts as chat has them at closing and
 // the winner or the tie. The engine counts nothing itself (docs/explanation/documents-and-polls.md). At
 // the deadline a poll chat's poll round has not closed yet the step
-// closes, as its sender.
+// closes, as its sender. A step that fails after it asked closes its poll.
 func (s *Service) poll(ctx context.Context, a act) (outcome, error) {
+	out, err := s.takePoll(ctx, a)
+	if err != nil || out.failed == "" {
+		return out, err
+	}
+	if err := s.closeForm(ctx, a.w, a.r.ID, a.claim); err != nil {
+		return outcome{}, err
+	}
+	return out, nil
+}
+
+func (s *Service) takePoll(ctx context.Context, a act) (outcome, error) {
 	deadline := deadlineOf(a)
 	p, failed, err := s.postStep(ctx, a, "question", func(m *chat.NewMessage) {
 		m.Poll = newPoll(a, deadline)

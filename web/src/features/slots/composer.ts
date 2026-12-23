@@ -48,14 +48,29 @@ export interface ComposerContext {
   alsoInChannel: boolean;
   /** The priority chosen for a new message (not a reply), if any. */
   priority: components['schemas']['MessagePriority'] | undefined;
-  /** Empties the draft after it left another way (scheduled). */
-  clear: () => void;
   /** Whether Send sends out of Aiyori now (an email, `SendAs.external`):
    * what only Aiyori shows (a GIF) is not offered then. */
   external: boolean;
   /** A command another action runs (`/remind`, `/gif`), looked up when
    * it runs; null while that action withholds it (`localCommands`). */
   localCommand: (name: string) => LocalCommand | null | undefined;
+  /** Whether messages sent from here are still on their way. */
+  sending: boolean;
+  /** What is written at this place, also once the composer is gone. */
+  kept: KeptText;
+}
+
+/** The text of a composer's place beyond the composer: the person may
+ * leave while a message is on its way, and one that fails gives its text
+ * back there. */
+export interface KeptText {
+  /** The text in the field now. */
+  text: () => string;
+  replace: (text: string) => void;
+  /** The text in the field, after what the server has not taken yet. */
+  unsent: () => string;
+  /** Resolves once no message from here is on its way. */
+  settled: () => Promise<void>;
 }
 
 /** A piece of the text an action writes as it comes (ComposerContext.insertion). */
@@ -90,8 +105,13 @@ export interface ComposerView {
    * sends); 'later' sends it on the next render, once the action settled
    * the text (dictation's guesses dropped). */
   beforeSend?: () => 'hold' | 'later';
-  /** After the message was sent, and after the draft was emptied. */
+  /** As the message leaves, after the draft was emptied: what this action
+   * added goes with it. */
   onSent?: () => void;
+  /** Asked before the draft empties: what gives this action's part back
+   * should the message not be sent, unless something newer took its place;
+   * it may run after the composer is gone. */
+  restore?: () => () => void;
   onClear?: () => void;
   /** Commands the browser runs itself, by name; null withholds one for
    * now (`/gif` while Send sends an email): it leaves the `/` menu, and a
@@ -137,15 +157,15 @@ export interface ComposerView {
 
 /** What the composer's action button does instead of sending now
  * (scheduling): its name and icon, and the sending of the text with its
- * files, which calls `sent` once it is done. It is off while the draft
- * quotes a message or has no text. */
+ * files; the draft empties as it starts and comes back when it fails. It
+ * is off while the draft quotes a message or has no text. */
 export interface SendAs {
   label: string;
   icon: ReactNode;
   /** True for a send that leaves Aiyori (an email): the button has its
    * own accent, so it is never taken for posting. */
   external?: boolean;
-  send: (draft: { markdown: string; attachmentIds: string[] }, sent: () => void) => void;
+  send: (draft: { markdown: string; attachmentIds: string[] }) => Promise<unknown>;
 }
 
 /** The action button's other job while there is nothing to send

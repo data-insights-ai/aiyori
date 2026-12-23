@@ -2,6 +2,9 @@
 import { useKeyboardInset } from '@data-insights-ai/ui';
 import { useCallback, useEffect, useRef } from 'react';
 
+import { takeEditRequest, useEditRequest } from '../../actions';
+import type { FeedRow } from './feedRows';
+
 /** What the hooks need of the virtualizer. */
 interface Scroller {
   scrollToIndex: (index: number, options: { align: 'start' | 'auto' }) => void;
@@ -65,4 +68,19 @@ export function useShowEdited(
       cancelAnimationFrame(frame);
     };
   }, [scroller, key, index, keyboard]);
+}
+
+/** Edits the message the composer at `place` asks for, once it is listed. */
+export function useEditRequests(
+  place: string | undefined,
+  rows: FeedRow[],
+  edit: (key: string) => void,
+) {
+  const request = useEditRequest(place);
+  const listed = request !== undefined && rows.some((r) => r.key === request);
+  useEffect(() => {
+    if (place === undefined || request === undefined || !listed) return;
+    takeEditRequest(place);
+    edit(request);
+  }, [place, request, listed, edit]);
 }

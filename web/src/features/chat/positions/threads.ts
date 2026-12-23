@@ -53,11 +53,17 @@ export function heldThreads(queryClient: QueryClient): Map<string, number> {
 
 /** Refetches the threads of roots and puts them into every loaded list:
  * those with unread replies alone into the unread one. */
-export async function refreshThreads(queryClient: QueryClient, roots: string[]) {
+export async function refreshThreads(
+  queryClient: QueryClient,
+  roots: string[],
+  account: AbortSignal,
+) {
   const { data, error, response } = await api.GET('/threads', {
     params: { query: { root: roots } },
+    signal: account,
   });
   if (error) fail(error, response);
+  account.throwIfAborted();
   for (const [key] of queryClient.getQueriesData<Pages>({ queryKey: chatKeys.threads })) {
     const fresh =
       key.at(-1) === 'unread' ? data.items.filter((t) => t.unreadCount > 0) : data.items;

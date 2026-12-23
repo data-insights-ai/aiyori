@@ -136,8 +136,8 @@ func (e *Endpoint) replaceGroup(r *http.Request) (int, any, error) {
 	return http.StatusOK, e.groupResource(g, true), nil
 }
 
-// patchGroup applies the operations to the Group as it is and sets the
-// result. It answers 204, as Entra and Okta take for a group.
+// patchGroup applies the operations to the Group as it is, locked, and
+// sets the result. It answers 204, as Entra and Okta take for a group.
 func (e *Endpoint) patchGroup(r *http.Request) (int, any, error) {
 	by, id, err := e.groupCall(r, true)
 	if err != nil {
@@ -151,19 +151,15 @@ func (e *Endpoint) patchGroup(r *http.Request) (int, any, error) {
 	if err != nil {
 		return 0, nil, err
 	}
-	g, err := e.groups.ManagedGroup(r.Context(), by, id)
+	_, err = e.groups.ChangeManaged(r.Context(), by, id, func(m groups.Managed) (groups.Managed, error) {
+		res := e.groupResource(groups.Group{ID: id, ExternalID: m.ExternalID, DisplayName: m.DisplayName, Members: m.Members}, true)
+		if err := protocol.Apply(res, ops); err != nil {
+			return groups.Managed{}, err
+		}
+		changed, err := protocol.GroupOf(res)
+		return managedOf(changed), err
+	})
 	if err != nil {
-		return 0, nil, err
-	}
-	res := e.groupResource(g, true)
-	if err := protocol.Apply(res, ops); err != nil {
-		return 0, nil, err
-	}
-	changed, err := protocol.GroupOf(res)
-	if err != nil {
-		return 0, nil, err
-	}
-	if _, err := e.groups.ReplaceManaged(r.Context(), by, id, managedOf(changed)); err != nil {
 		return 0, nil, err
 	}
 	return http.StatusNoContent, nil, nil

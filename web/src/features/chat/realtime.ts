@@ -218,8 +218,8 @@ function followKeys(event: RealtimeEvent): QueryKey[] {
  * the thread it replies in with the followed threads, and when edited or
  * deleted the pins and saves that show it; a new or deleted one the
  * positions, which say how the conversation and the thread stand
- * (positionsKey). A new message in the channel needs only the newest
- * page; a reply changes its head's count, which may be on any page. */
+ * (positionsKey). A new message in the channel or the thread needs only the newest
+ * page of it; a reply changes its head's count, which may be on any page. */
 function messageKeys(channel: string, event: RealtimeEvent): QueryKey[] {
   const fresh = event.type === 'message.posted' && !event.threadRootId;
   const keys: QueryKey[] = [fresh ? chatKeys.newest(channel) : chatKeys.messages(channel)];
@@ -232,7 +232,12 @@ function messageKeys(channel: string, event: RealtimeEvent): QueryKey[] {
     keys.push(chatKeys.pins(channel), chatKeys.saved, chatKeys.messagesByID, chatKeys.search);
   if (event.messageId) keys.push(chatKeys.message(event.messageId));
   if (event.threadRootId)
-    keys.push(chatKeys.replies(event.threadRootId), chatKeys.message(event.threadRootId));
+    keys.push(
+      event.type === 'message.posted'
+        ? chatKeys.newestReplies(event.threadRootId)
+        : chatKeys.replies(event.threadRootId),
+      chatKeys.message(event.threadRootId),
+    );
   return keys;
 }
 

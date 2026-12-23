@@ -4,6 +4,7 @@ import { type ComponentProps, type ReactNode, useState } from 'react';
 
 import { type Avatar } from '../../../people/profile';
 import type { CaretText } from '../editor';
+import { composing } from '../../../../ui/composing';
 
 /** One entry of a message field's completion list. `avatar` (a person's) or
  * `lead` (an emoji) leads it; `meta` follows it. */
@@ -80,7 +81,7 @@ export function listKeys({
     Escape: close,
   };
   return (event: KeyboardEvent) => {
-    const action = open && !event.isComposing ? actions[event.key] : undefined;
+    const action = open && !composing(event) ? actions[event.key] : undefined;
     if (!action) return false;
     event.preventDefault();
     event.stopPropagation();

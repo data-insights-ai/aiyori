@@ -12,6 +12,21 @@ const noPolling = {
     'The browser never polls: refetch on the realtime event that names the change (docs/explanation/frontend.md, Realtime).',
 };
 
+// TanStack Query skips the callbacks given to mutate() once the component is
+// gone, and with them what must happen for every answer.
+const callbackOfMutate =
+  'CallExpression[callee.property.name="mutate"] > ObjectExpression.arguments:last-child > Property[key.name=/^on(Success|Error|Settled)$/]';
+const outlivesThePage =
+  '/^(invalidateQueries|setQueryData|setQueriesData|removeQueries|resetQueries|cancelQueries|forget|setItem|removeItem)$/';
+const noSkippedCleanUp = {
+  selector: [
+    `${callbackOfMutate} CallExpression[callee.property.name=${outlivesThePage}]`,
+    `${callbackOfMutate} CallExpression[callee.name=/^(toast|done|writeKept)$/]`,
+  ].join(', '),
+  message:
+    "Leaving the page skips a callback given to mutate(): do this in the mutation's own callbacks or after mutateAsync() (docs/explanation/frontend.md, Server data).",
+};
+
 export default defineConfig(
   {
     ignores: [
@@ -48,7 +63,7 @@ export default defineConfig(
       // One import per module, so a list of what a file uses reads at once;
       // a type-only import of it may stand apart.
       'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
-      'no-restricted-syntax': ['error', noPolling],
+      'no-restricted-syntax': ['error', noPolling, noSkippedCleanUp],
     },
   },
   {

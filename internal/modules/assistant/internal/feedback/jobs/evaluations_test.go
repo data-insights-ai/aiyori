@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/queue"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
@@ -54,6 +55,12 @@ func TestAnEvaluationsJobAnswersItOrGivesUp(t *testing.T) {
 	}
 	if err := w.Work(t.Context(), at(queue.MaxAttempts)); err == nil || len(e.abandoned) != 1 {
 		t.Errorf("last attempt: %v, abandoned %v", err, e.abandoned)
+	}
+	// A stop of the work role is no failed attempt.
+	e.err = errors.Join(runs.ErrInterrupted, context.Canceled)
+	snooze, ok := errors.AsType[*river.JobSnoozeError](w.Work(t.Context(), at(queue.MaxAttempts)))
+	if !ok || snooze.Duration != 0 || len(e.abandoned) != 1 {
+		t.Errorf("interrupted: %v, abandoned %v", snooze, e.abandoned)
 	}
 	if w.Timeout(at(1)) != time.Hour {
 		t.Error("timeout")

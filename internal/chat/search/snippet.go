@@ -10,6 +10,9 @@ import (
 	"unicode/utf8"
 
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/rich"
 )
 
 // SnippetPart is a piece of a hit's snippet; Match marks a word the
@@ -25,6 +28,12 @@ const (
 	snippetLength = 200
 	snippetBefore = 60
 )
+
+// shown is the text of a hit its snippet is cut from: the message's and
+// its cards', which the search reads too.
+func shown(v chat.MessageView) string {
+	return strings.TrimSpace(v.Markdown + "\n" + rich.CardsText(v.Cards))
+}
 
 // token is a run of letters and digits in a text, in bytes.
 type token struct{ start, end int }

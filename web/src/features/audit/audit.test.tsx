@@ -36,6 +36,18 @@ test('an admin reads the audit log and narrows it by action', async () => {
   expect(within(screen.getByRole('table')).queryByText('Sign-in failed')).not.toBeInTheDocument();
 });
 
+test('times are written as the reader’s region writes them', async () => {
+  resetIdentityMock(true);
+  vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en-GB']);
+  render(
+    <QueryClientProvider client={createQueryClient()}>
+      <AuditPage />
+    </QueryClientProvider>,
+  );
+  expect((await screen.findAllByText(/^27 Nov 2026/)).length).toBeGreaterThan(0);
+  vi.restoreAllMocks();
+});
+
 /** The page, and the actor of each audit read it sends, until stop. */
 function renderRecordingActors() {
   const actors: (string | null)[] = [];

@@ -27,8 +27,9 @@ type ToolSpec struct {
 	Deferred bool
 }
 
-// ToolCall is the model's call of a tool. Signature is the provider's
-// token that goes back with the result (Gemini's thought signature).
+// ToolCall is the model's call of a tool. ID is unique in the answer and
+// starts with the provider's (Owned). Signature is the provider's token
+// that goes back with the result (Gemini's thought signature).
 type ToolCall struct {
 	ID        string         `json:"id"`
 	Name      string         `json:"name"`

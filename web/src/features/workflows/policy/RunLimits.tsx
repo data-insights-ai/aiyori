@@ -16,6 +16,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import { ErrorText } from '../../../ui/ErrorText';
@@ -28,7 +29,7 @@ import { useWorkflowPolicy } from './queries';
  * Limits page. Admins change the limits in the workflows' policy. */
 export function RunLimits() {
   const { t, i18n } = useTranslation();
-  const count = new Intl.NumberFormat(i18n.language);
+  const count = new Intl.NumberFormat(regional(i18n.language));
   const channel = useChannelLookup();
   const policy = useWorkflowPolicy();
   const use = useQuery({

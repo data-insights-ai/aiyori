@@ -19,15 +19,11 @@ func (r *looping) resumed(ctx context.Context, c runs.Confirmation) ([]runs.Turn
 	if len(turns) == 0 {
 		turns = []runs.Turn{{Calls: []runs.ToolCall{c.Call}}}
 	}
-	r.streak = turns[len(turns)-1].JudgeStreak
-	for _, t := range turns {
-		for _, c := range t.Calls {
-			r.count(c.Name)
-		}
-	}
+	r.goOn(turns)
 	// The decided call was made with what the rounds before it loaded.
 	r.load(turns[:len(turns)-1])
 	r.used-- // the decided call, which use counts again
+	r.current = turns
 	result, wait := r.decided(ctx, c)
 	if wait != nil {
 		wait.turns = turns
@@ -35,6 +31,9 @@ func (r *looping) resumed(ctx context.Context, c runs.Confirmation) ([]runs.Turn
 	}
 	last := &turns[len(turns)-1]
 	last.Results = append(slices.Clone(last.Results), result)
+	if ctx.Err() == nil || !result.IsError {
+		r.ran(ctx, turns)
+	}
 	r.load(turns)
 	r.Call.NoMoreTools = r.used >= r.Limits.MaxToolCalls
 	return turns, nil
@@ -57,7 +56,10 @@ func (r *looping) decided(ctx context.Context, c runs.Confirmation) (runs.ToolRe
 	if c.ReadGranted {
 		r.granted = c.ID
 	}
-	r.reply = c.Answer
+	r.reply, r.decidedBy = c.Answer, decidedByPerson
+	if c.Kind == runs.ConfirmationSandbox {
+		r.decidedBy = c.Ask.DecidedBy
+	}
 	call := c.Call
 	u := r.use(ctx, &call, true)
 	if u.wait {

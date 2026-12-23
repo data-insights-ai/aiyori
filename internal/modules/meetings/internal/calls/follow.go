@@ -14,8 +14,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/meetings"
 )
 
-// The bounds of following a call: how long after it started its
-// transcripts still come in, how long before its subscription lapses it
+// The bounds of following a call: how long after its link was made its
+// one meeting may be held and its transcripts still come in, how long before its subscription lapses it
 // is renewed (at most half its lifetime), how long a failed attempt waits
 // and how many calls a round takes.
 const (

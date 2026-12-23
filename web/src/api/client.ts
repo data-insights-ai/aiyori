@@ -68,13 +68,14 @@ export const api = createClient<paths>({ baseUrl, fetch: fetchWithTimeout });
 
 /** The client for work that holds others up while it waits: each request
  * gives up after `timeout.ms`, read at every request (tests shorten it),
- * with a TimeoutError, its answer's body included. */
-export function timedClient(timeout: { ms: number }) {
+ * with a TimeoutError, its answer's body included, and ends with the signal
+ * `until` gives as it starts. */
+export function timedClient(timeout: { ms: number }, until: () => AbortSignal) {
   return createClient<paths>({
     baseUrl,
     fetch: (request) =>
       reach(request, {
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(timeout.ms)]),
+        signal: AbortSignal.any([request.signal, until(), AbortSignal.timeout(timeout.ms)]),
       }),
   });
 }
@@ -83,6 +84,22 @@ export function timedClient(timeout: { ms: number }) {
  * and the first page send neither. */
 export function searchPage(q: string, cursor: string | undefined) {
   return { ...(q === '' ? {} : { q }), ...(cursor === undefined ? {} : { cursor }) };
+}
+
+/** Every item of a paged list, one page after the other: what a part of the
+ * page that looks through all of them needs. `read` asks for the page the
+ * query field names, the first with none. */
+export async function everyPage<T>(
+  read: (at: { cursor?: string }) => Promise<{ items: T[]; nextCursor?: string }>,
+): Promise<T[]> {
+  const out: T[] = [];
+  let at: { cursor?: string } | undefined = {};
+  while (at) {
+    const page: { items: T[]; nextCursor?: string } = await read(at);
+    out.push(...page.items);
+    at = page.nextCursor ? { cursor: page.nextCursor } : undefined;
+  }
+  return out;
 }
 
 const octetStream = 'application/octet-stream';

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../i18n/regional';
 import { formatSize } from './format';
 import { Lightbox } from './Lightbox';
 import { isPdf, PdfCard } from './pdf';
@@ -136,7 +137,7 @@ function CardFace({ attachment }: { attachment: Attachment }) {
         <span className="att-card-name">{attachment.name}</span>
         <span className="att-card-details">
           {t('attachments.details', {
-            size: formatSize(attachment.size, t, i18n.language),
+            size: formatSize(attachment.size, t, regional(i18n.language)),
             type: attachment.contentType,
           })}
         </span>

@@ -17,7 +17,7 @@ import (
 func (h *Handlers) QuoteMessage(ctx context.Context, r api.QuoteMessageRequestObject) (api.QuoteMessageResponseObject, error) {
 	in := messages.QuoteRequest{
 		ChannelID: uuid.UUID(r.Body.ChannelId), AlsoInChannel: r.Body.AlsoInChannel != nil && *r.Body.AlsoInChannel,
-		AttachmentIDs: attachmentIDs(r.Body.AttachmentIds),
+		AttachmentIDs: attachmentIDs(r.Body.AttachmentIds), Once: api.PostingOf(ctx),
 	}
 	if r.Body.Markdown != nil {
 		in.Markdown = *r.Body.Markdown

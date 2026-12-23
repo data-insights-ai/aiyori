@@ -2,6 +2,7 @@
 import { Button, Disclosure, EmptyState, Loading, Stack } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { useTimeZone } from '../../people';
 import { zoned } from '../../../ui/when';
 
@@ -97,7 +98,10 @@ function VersionRow({
   const { t, i18n } = useTranslation();
   const zone = useTimeZone();
   const usd = useUsd();
-  const date = new Intl.DateTimeFormat(i18n.language, { ...zoned(zone), dateStyle: 'medium' });
+  const date = new Intl.DateTimeFormat(regional(i18n.language), {
+    ...zoned(zone),
+    dateStyle: 'medium',
+  });
   return (
     <tr>
       <th scope="row">

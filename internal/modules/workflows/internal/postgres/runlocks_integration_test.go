@@ -160,14 +160,14 @@ func TestAWorkspaceScheduleFiresOncePerChannel(t *testing.T) {
 	}
 	first := hold(t, pool)
 	lockRuns(t, first, w.ID)
-	var claimed bool
+	var claimed uuid.UUID
 	var started []workflows.Run
 	var err error
-	waitFor(t, pool, first, func() { claimed, started, err = store.DueSchedule(ctx, runsAt.Add(time.Minute), fire) })
-	if err != nil || !claimed || len(started) != 2 || started[0].ChannelID == started[1].ChannelID {
+	waitFor(t, pool, first, func() { claimed, started, err = store.DueSchedule(ctx, runsAt.Add(time.Minute), nil, fire) })
+	if err != nil || claimed != w.ID || len(started) != 2 || started[0].ChannelID == started[1].ChannelID {
 		t.Fatalf("fired: %v %+v %v", claimed, started, err)
 	}
-	if claimed, _, err := store.DueSchedule(ctx, runsAt.Add(time.Minute), fire); err != nil || claimed {
+	if claimed, _, err := store.DueSchedule(ctx, runsAt.Add(time.Minute), nil, fire); err != nil || claimed != (uuid.UUID{}) {
 		t.Errorf("again: %v %v", claimed, err)
 	}
 }
@@ -201,16 +201,16 @@ func TestTwoRoundsFireAScheduleOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	fired := 0
-	var claimed bool
+	var claimed uuid.UUID
 	var err error
 	waitFor(t, pool, first, func() {
-		claimed, _, err = store.DueSchedule(ctx, runsAt.Add(time.Minute),
+		claimed, _, err = store.DueSchedule(ctx, runsAt.Add(time.Minute), nil,
 			func(workflows.Workflow, time.Time, bool) (time.Time, []workflows.Start, error) {
 				fired++
 				return runsAt.Add(10 * time.Minute), nil, nil
 			})
 	})
-	if err != nil || claimed || fired != 0 {
+	if err != nil || claimed != (uuid.UUID{}) || fired != 0 {
 		t.Errorf("the second round: claimed %v, fired %d, %v; want nothing", claimed, fired, err)
 	}
 }
@@ -472,5 +472,36 @@ func TestTheSweepSeesAHoldThatCommitsWhileItWaits(t *testing.T) {
 	got, err := store.Run(t.Context(), r.ID)
 	if serr != nil || n != 0 || err != nil || len(got.Data) == 0 {
 		t.Errorf("the sweep emptied %d runs (%v); the run's data %v, %v; want it kept by the hold", n, serr, got.Data, err)
+	}
+}
+
+// A confirmation waits for a write of the workflow midway, and then finds
+// the version it is of replaced: it never confirms the one just written.
+func TestAConfirmationSeesTheVersionWrittenMeanwhile(t *testing.T) {
+	pool, store := open(t)
+	w := storedWorkflow(t, store, `{"trigger":{"kind":"member"},"steps":[{"id":"a","kind":"wait","minutes":1}]}`)
+	ctx := context.Background()
+	for _, asked := range []bool{false, true} {
+		first := hold(t, pool)
+		lockRuns(t, first, w.ID)
+		if _, err := first.Exec(ctx, "INSERT INTO workflows.versions (workflow_id, version, definition, created_at) VALUES ($1, $2, '{}', $3)",
+			w.ID, w.Version+1, runsAt); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := first.Exec(ctx, "UPDATE workflows.workflows SET version = $2 WHERE id = $1", w.ID, w.Version+1); err != nil {
+			t.Fatal(err)
+		}
+		var err error
+		waitFor(t, pool, first, func() {
+			err = store.Confirm(ctx, workflows.Confirmation{WorkflowID: w.ID, Version: w.Version, By: w.OwnerID, At: runsAt, Asked: asked})
+		})
+		if !errors.Is(err, workflows.ErrStale) {
+			t.Errorf("asked %v: %v; want stale", asked, err)
+		}
+		w.Version++
+		by, err := store.ConfirmedBy(ctx, w.ID, w.Version)
+		if err != nil || len(by) != 0 {
+			t.Errorf("the version written meanwhile is confirmed by %v, %v", by, err)
+		}
 	}
 }

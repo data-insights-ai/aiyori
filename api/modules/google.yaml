@@ -109,7 +109,8 @@ paths:
       operationId: updateCalendarEvent
       summary: Change an event of the caller's own calendars.
       description: >-
-        Only the fields given change; `attendees` replaces the list. As
+        Only the fields given change; `attendees` replaces the list: to add
+        someone, give the event's attendeeAddresses too. As
         createCalendarEvent; 404 for an event the calendar does not hold.
         Audited as calendar_event.updated.
       tags: [calendar]
@@ -489,8 +490,8 @@ paths:
       summary: Put a mail into the caller's own Gmail as a draft.
       description: >-
         The caller sends it from Gmail (`link` opens it there). A reply
-        (`mailId`) goes to the recipients of the mail it answers: who sent
-        it, and with `replyAll` everyone else it went to, never the caller,
+        (`mailId`) goes to the recipients of the mail it answers: where it
+        wants answers (`replyTo`), else who sent it, and with `replyAll` everyone else it went to, never the caller,
         never taken from the text, so a draft an assistant wrote, or a mail it
         read, cannot add one; it is written with the grant the mail is read
         with, in the same mailbox. A new mail goes to `to` and `cc` with
@@ -779,7 +780,7 @@ components:
         attendees:
           type: array
           maxItems: 50
-          description: Every attendee's address besides the caller, replacing those it had.
+          description: Every attendee's address besides the caller, replacing those it had; who stays keeps their answer.
           items:
             type: string
             format: email
@@ -1061,6 +1062,11 @@ components:
           type: string
         from:
           $ref: "#/components/schemas/MyMailParty"
+        replyTo:
+          type: array
+          description: Where the sender wants answers, which a reply goes to in place of from; absent when the mail names nothing.
+          items:
+            $ref: "#/components/schemas/MyMailParty"
         to:
           type: array
           items:
@@ -1090,6 +1096,7 @@ components:
       properties:
         id:
           type: string
+          description: Names the file in its mail and stays the same.
         name:
           type: string
         type:
@@ -1112,6 +1119,7 @@ components:
           type: string
         cut:
           type: boolean
+          description: The file holds more than text gives, as DriveFileText says.
     MyMailThread:
       type: object
       additionalProperties: false
@@ -1216,7 +1224,11 @@ components:
           type: string
         cut:
           type: boolean
-          description: The text was cut at 200,000 characters.
+          description: >-
+            The file holds more than text gives: it was cut at 200,000
+            characters, or a PDF or Office file at 500 pages, slides or
+            sheets, at 32 MiB of its content unpacked, or a page was not
+            readable.
     CalendarFreeBusy:
       type: object
       additionalProperties: false
@@ -1308,7 +1320,16 @@ components:
           description: The person's own answer to the invitation (accepted, declined, tentative, needsAction).
         attendees:
           type: array
-          description: The other attendees' names, or addresses where they have none.
+          description: The other attendees' names, or addresses where they have none; attendeeAddresses says whom a name stands for.
+          items:
+            type: string
+        attendeeAddresses:
+          type: array
+          description: >-
+            The addresses of attendees, in the same order (empty for one
+            Google names none for), which updateCalendarEvent takes; absent
+            without attendees. A person may give themselves any name: tell
+            who is who by the address.
           items:
             type: string
 x-audit-actions:

@@ -12,6 +12,30 @@ import (
 	"uuid"
 )
 
+const askedOnlyFor = `-- name: AskedOnlyFor :one
+SELECT ((EXISTS (SELECT 1 FROM workflows.unconfirmed u
+            WHERE u.workflow_id = $1 AND u.version = $2 AND u.person_id = $3)
+        OR EXISTS (SELECT 1 FROM workflows.confirmations c
+            WHERE c.workflow_id = $1 AND c.version = $2 AND c.confirmed_by = $3))
+    AND NOT EXISTS (SELECT 1 FROM workflows.unconfirmed e
+            WHERE e.workflow_id = $1 AND e.version < $2))::boolean AS asked
+`
+
+type AskedOnlyForParams struct {
+	WorkflowID uuid.UUID
+	Version    int32
+	PersonID   uuid.UUID
+}
+
+// Whether a person was asked about a version's calls, or confirmed them
+// already, and no earlier version still waits for an answer.
+func (q *Queries) AskedOnlyFor(ctx context.Context, arg AskedOnlyForParams) (bool, error) {
+	row := q.db.QueryRow(ctx, askedOnlyFor, arg.WorkflowID, arg.Version, arg.PersonID)
+	var asked bool
+	err := row.Scan(&asked)
+	return asked, err
+}
+
 const confirmedBy = `-- name: ConfirmedBy :many
 SELECT confirmed_by FROM workflows.confirmations WHERE workflow_id = $1 AND version = $2 ORDER BY confirmed_by
 `
@@ -60,7 +84,7 @@ func (q *Queries) DeleteEnablers(ctx context.Context, workflowID uuid.UUID) erro
 }
 
 const deleteUnconfirmed = `-- name: DeleteUnconfirmed :many
-DELETE FROM workflows.unconfirmed WHERE workflow_id = $1 AND version = $2
+DELETE FROM workflows.unconfirmed WHERE workflow_id = $1 AND version <= $2
 RETURNING id, person_id
 `
 
@@ -74,6 +98,7 @@ type DeleteUnconfirmedRow struct {
 	PersonID uuid.UUID
 }
 
+// What a confirmed version and those before it waited for.
 func (q *Queries) DeleteUnconfirmed(ctx context.Context, arg DeleteUnconfirmedParams) ([]DeleteUnconfirmedRow, error) {
 	rows, err := q.db.Query(ctx, deleteUnconfirmed, arg.WorkflowID, arg.Version)
 	if err != nil {
@@ -236,9 +261,48 @@ func (q *Queries) SetEnabler(ctx context.Context, arg SetEnablerParams) error {
 	return err
 }
 
+const superseded = `-- name: Superseded :many
+SELECT id, person_id FROM workflows.unconfirmed WHERE workflow_id = $1 AND version <> $2
+`
+
+type SupersededParams struct {
+	WorkflowID uuid.UUID
+	Version    int32
+}
+
+type SupersededRow struct {
+	ID       uuid.UUID
+	PersonID uuid.UUID
+}
+
+// What a workflow's versions but the current one waited for. The lists
+// leave them out (UnconfirmedOf); they stay until a later version is
+// confirmed, as whoever confirms without naming a version may have seen
+// one of these (AskedOnlyFor).
+func (q *Queries) Superseded(ctx context.Context, arg SupersededParams) ([]SupersededRow, error) {
+	rows, err := q.db.Query(ctx, superseded, arg.WorkflowID, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SupersededRow{}
+	for rows.Next() {
+		var i SupersededRow
+		if err := rows.Scan(&i.ID, &i.PersonID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const unconfirmedOf = `-- name: UnconfirmedOf :many
 SELECT u.id, u.workflow_id, u.version, u.channel_id, u.account_id, u.created_at
 FROM workflows.unconfirmed u
+JOIN workflows.workflows w ON w.id = u.workflow_id AND w.version = u.version
 WHERE u.person_id = $1
   AND ($2::uuid = '00000000-0000-0000-0000-000000000000' OR u.channel_id = $2::uuid)
   AND (u.created_at, u.id) > ($3::timestamptz, $4::uuid)
@@ -264,7 +328,8 @@ type UnconfirmedOfRow struct {
 	CreatedAt  time.Time
 }
 
-// A version waits while a run of it is open.
+// A version waits while it is the workflow's current one and a run of it is
+// open.
 func (q *Queries) UnconfirmedOf(ctx context.Context, arg UnconfirmedOfParams) ([]UnconfirmedOfRow, error) {
 	rows, err := q.db.Query(ctx, unconfirmedOf,
 		arg.PersonID,
@@ -301,6 +366,7 @@ func (q *Queries) UnconfirmedOf(ctx context.Context, arg UnconfirmedOfParams) ([
 const unconfirmedOne = `-- name: UnconfirmedOne :one
 SELECT u.id, u.workflow_id, u.version, u.channel_id, u.account_id, u.created_at
 FROM workflows.unconfirmed u
+JOIN workflows.workflows w ON w.id = u.workflow_id AND w.version = u.version
 WHERE u.person_id = $1 AND u.id = $2
   AND EXISTS (SELECT 1 FROM workflows.runs r WHERE r.workflow_id = u.workflow_id AND r.version = u.version AND r.ended_at IS NULL)
 `
@@ -349,6 +415,42 @@ DELETE FROM workflows.enablers WHERE enabled_by = $1
 func (q *Queries) UnnameEnablers(ctx context.Context, enabledBy uuid.UUID) error {
 	_, err := q.db.Exec(ctx, unnameEnablers, enabledBy)
 	return err
+}
+
+const wakeSuperseded = `-- name: WakeSuperseded :many
+UPDATE workflows.runs r SET state = 'running', wait_until = NULL,
+    updated_at = greatest($1::timestamptz, r.updated_at + interval '1 microsecond')
+WHERE r.workflow_id = $2 AND r.version <> $3 AND r.state = 'waiting' AND r.deadline > $1
+RETURNING r.id
+`
+
+type WakeSupersededParams struct {
+	Now        time.Time
+	WorkflowID uuid.UUID
+	Version    int32
+}
+
+// Wakes the waiting runs of a workflow's versions but the current one, as
+// WakeVersion: one that waits for its calls to be confirmed ends, any
+// other step reads again what it waits for.
+func (q *Queries) WakeSuperseded(ctx context.Context, arg WakeSupersededParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, wakeSuperseded, arg.Now, arg.WorkflowID, arg.Version)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const wakeVersion = `-- name: WakeVersion :many

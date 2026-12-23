@@ -81,12 +81,16 @@ order, skipping those it does not need:
 3. **The admins**, by id (`LockAdmins`).
 4. **The account** (`LockUser`, `waysin.Of`): every removal of a
    way in, a passkey or sign-on link added to an existing account, a
-   provider's change of a managed account, an adoption.
+   provider's change of a managed account, an adoption, a deletion, and
+   every new session (`sessions.Start`), key, grant and invitation, which a
+   disabling or a demotion ends or stops.
 5. **A provider**: an unlinking shares the account's providers; deleting
    a provider locks it first (`LockSignOnProvider`).
 
-Groups and their channels (docs/explanation/user-groups.md) come after these, in their own
-transactions, never inside one of identity's. Legal holds' advisory lock
+Groups and their channels (docs/explanation/user-groups.md) come after these. They are
+changed in their own transactions but for one: a provider's removal of
+an account locks the provider's groups it is in last, by id
+(`provisioning.Groups`). Legal holds' advisory lock
 `chat.holds` (docs/explanation/legal-holds.md) stands outside this order. The integration tests
 in `postgres/` race the pairs that share rows.
 

@@ -35,7 +35,8 @@ func TestAProfileAndAvatarWorkWithAnAPIKey(t *testing.T) {
 	agent := c.withKey(identity.ScopeIdentityRead, identity.ScopeIdentityWrite)
 	rec := agent.do(http.MethodPatch, "/me/profile", map[string]any{"title": "Founder", "timeZone": "Europe/Vienna"})
 	p := decode[api.Profile](t, rec)
-	if p.Title != "Founder" || p.TimeZone != "Europe/Vienna" || p.EmailVisible == nil || *p.EmailVisible {
+	if p.Title != "Founder" || p.TimeZone != "Europe/Vienna" || p.EmailVisible == nil || *p.EmailVisible ||
+		p.TimeZoneHidden == nil || *p.TimeZoneHidden {
 		t.Fatalf("profile %+v", p)
 	}
 	var img bytes.Buffer

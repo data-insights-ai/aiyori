@@ -119,32 +119,55 @@ func (s *server) startRun(ctx context.Context, assistant api.DirectoryEntry, in 
 	return reply, reply.Markdown, nil
 }
 
-// streamRun follows the answer and streams what it writes after from.
+// streamRun follows the answer and streams what it writes after from. A
+// text that no longer begins with what was streamed (a link taken out at
+// the end, an interrupted answer begun anew) cannot be told as more of
+// it: once the answer settled, a second message holds it whole.
 func (s *server) streamRun(ctx context.Context, st *stream, reply api.Message, from string) {
-	messageID := reply.Id.String()
+	text := message{st: st, id: reply.Id.String()}
 	if from != "" {
-		messageID += ":" + st.runID // the text before was the run before's message
+		text.id += ":" + st.runID // the text before was the run before's message
 	}
-	sent, started := from, false
+	sent := from
 	last, err := s.follower.follow(ctx, reply, func(m api.Message) error {
-		if len(m.Markdown) > len(sent) && strings.HasPrefix(m.Markdown, sent) {
-			if !started {
-				st.emit(map[string]any{"type": "TEXT_MESSAGE_START", "messageId": messageID, "role": "assistant"})
-				started = true
-			}
-			st.emit(map[string]any{"type": "TEXT_MESSAGE_CONTENT", "messageId": messageID, "delta": m.Markdown[len(sent):]})
+		if more, ok := strings.CutPrefix(m.Markdown, sent); ok && more != "" {
+			text.write(more)
 			sent = m.Markdown
 		}
 		return st.err
 	})
-	if started {
-		st.emit(map[string]any{"type": "TEXT_MESSAGE_END", "messageId": messageID})
-	}
+	text.end()
 	if err != nil {
 		st.emit(map[string]any{"type": "RUN_ERROR", "message": s.textOf(ctx, err)})
 		return
 	}
+	if settled(last) && last.Markdown != "" && last.Markdown != strings.TrimSpace(sent) && last.Markdown != sent {
+		whole := message{st: st, id: text.id + ":final"}
+		whole.write(last.Markdown)
+		whole.end()
+	}
 	s.finish(ctx, st, last)
+}
+
+// message is a text message of the run, which starts with its first text.
+type message struct {
+	st      *stream
+	id      string
+	started bool
+}
+
+func (m *message) write(text string) {
+	if !m.started {
+		m.st.emit(map[string]any{"type": "TEXT_MESSAGE_START", "messageId": m.id, "role": "assistant"})
+		m.started = true
+	}
+	m.st.emit(map[string]any{"type": "TEXT_MESSAGE_CONTENT", "messageId": m.id, "delta": text})
+}
+
+func (m *message) end() {
+	if m.started {
+		m.st.emit(map[string]any{"type": "TEXT_MESSAGE_END", "messageId": m.id})
+	}
 }
 
 // finish ends the run by how the answer settled.

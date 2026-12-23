@@ -7,6 +7,8 @@ import (
 	"encoding/json/v2"
 	"net/http"
 	"net/url"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/google"
@@ -18,13 +20,23 @@ const eventFields = "id,htmlLink,summary,location,status,transparency,start,end,
 // CreateEvent implements google.CalendarWriter: events.insert in the
 // calendar, inviting its attendees only when e says so.
 func (c *Client) CreateEvent(ctx context.Context, access, calendarID string, e google.EventChange) (google.CalendarEvent, error) {
-	return c.writeEvent(ctx, http.MethodPost, access, c.eventsURL(calendarID, "", e.Notify), calendarID, e)
+	return c.writeEvent(ctx, http.MethodPost, access, c.eventsURL(calendarID, "", e.Notify), calendarID, e, nil)
 }
 
 // UpdateEvent implements google.CalendarWriter: events.patch with the
-// fields e sets.
+// fields e sets. The attendees Google gets replace all it had, with their
+// answers, so those e keeps go back as they are, and so does the person,
+// whom e never names.
 func (c *Client) UpdateEvent(ctx context.Context, access, calendarID, eventID string, e google.EventChange) (google.CalendarEvent, error) {
-	return c.writeEvent(ctx, http.MethodPatch, access, c.eventsURL(calendarID, eventID, e.Notify), calendarID, e)
+	var now struct {
+		Attendees []map[string]any `json:"attendees"`
+	}
+	if e.Attendees != nil {
+		if err := c.get(ctx, access, c.eventURL(calendarID, eventID, "attendees"), &now); err != nil {
+			return google.CalendarEvent{}, err
+		}
+	}
+	return c.writeEvent(ctx, http.MethodPatch, access, c.eventsURL(calendarID, eventID, e.Notify), calendarID, e, now.Attendees)
 }
 
 // DeleteEvent implements google.CalendarWriter.
@@ -46,8 +58,10 @@ func (c *Client) eventsURL(calendarID, eventID string, notify bool) string {
 	return target + "?" + url.Values{"sendUpdates": {updates}, "fields": {eventFields}}.Encode()
 }
 
-func (c *Client) writeEvent(ctx context.Context, method, access, target, calendarID string, e google.EventChange) (google.CalendarEvent, error) {
-	body, err := json.Marshal(eventBody(e))
+func (c *Client) writeEvent(
+	ctx context.Context, method, access, target, calendarID string, e google.EventChange, attending []map[string]any,
+) (google.CalendarEvent, error) {
+	body, err := json.Marshal(eventBody(e, attending))
 	if err != nil {
 		return google.CalendarEvent{}, err
 	}
@@ -63,8 +77,9 @@ func (c *Client) writeEvent(ctx context.Context, method, access, target, calenda
 }
 
 // eventBody is the fields e sets in Google's form: a whole day's dates,
-// else times; an empty list of attendees clears them.
-func eventBody(e google.EventChange) map[string]any {
+// else times; an empty list of attendees clears them. attending are the
+// event's attendees now, as Google gave them.
+func eventBody(e google.EventChange, attending []map[string]any) map[string]any {
 	b := map[string]any{}
 	set := func(name string, v *string) {
 		if v != nil {
@@ -87,13 +102,37 @@ func eventBody(e google.EventChange) map[string]any {
 		b["end"] = at(*e.End)
 	}
 	if e.Attendees != nil {
-		list := make([]map[string]string, len(*e.Attendees))
-		for i, a := range *e.Attendees {
-			list[i] = map[string]string{"email": a}
-		}
-		b["attendees"] = list
+		b["attendees"] = attendeesFor(*e.Attendees, attending)
 	}
 	return b
+}
+
+// attendeesFor are the attendees at addresses, those attending now as
+// they are, after the person's own entry.
+func attendeesFor(addresses []string, attending []map[string]any) []map[string]any {
+	list := []map[string]any{}
+	if len(addresses) == 0 {
+		return list
+	}
+	known := map[string]map[string]any{}
+	for _, a := range attending {
+		email, _ := a["email"].(string)
+		if self, _ := a["self"].(bool); self {
+			list = append(list, a)
+			// Named again, the person is on the list already.
+			addresses = slices.DeleteFunc(slices.Clone(addresses), func(to string) bool { return strings.EqualFold(to, email) })
+			continue
+		}
+		known[strings.ToLower(email)] = a
+	}
+	for _, to := range addresses {
+		if a, ok := known[strings.ToLower(to)]; ok {
+			list = append(list, a)
+			continue
+		}
+		list = append(list, map[string]any{"email": to})
+	}
+	return list
 }
 
 var _ google.CalendarWriter = (*Client)(nil)
@@ -101,11 +140,15 @@ var _ google.CalendarWriter = (*Client)(nil)
 // Event implements google.CalendarWriter: events.get, with the fields a
 // change answers with.
 func (c *Client) Event(ctx context.Context, access, calendarID, eventID string) (google.CalendarEvent, error) {
-	target := c.www + calendarAPI + "/calendars/" + url.PathEscape(calendarID) + "/events/" + url.PathEscape(eventID) +
-		"?" + url.Values{"fields": {eventFields}}.Encode()
 	var out eventItem
-	if err := c.get(ctx, access, target, &out); err != nil {
+	if err := c.get(ctx, access, c.eventURL(calendarID, eventID, eventFields), &out); err != nil {
 		return google.CalendarEvent{}, err
 	}
 	return out.event(calendarID, time.UTC), nil
+}
+
+// eventURL reads fields of an event.
+func (c *Client) eventURL(calendarID, eventID, fields string) string {
+	return c.www + calendarAPI + "/calendars/" + url.PathEscape(calendarID) + "/events/" + url.PathEscape(eventID) +
+		"?" + url.Values{"fields": {fields}}.Encode()
 }

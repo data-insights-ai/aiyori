@@ -70,7 +70,9 @@ colleague's free/busy is asked with the asker's own Calendar token
 A call started with `/meet` in a channel is followed by a Workspace
 Events subscription made with the starter's token. Google pushes the
 transcript event by Pub/Sub to `/api/v1/meeting-events/google`, and the
-transcript arrives as a thread in that channel. It needs the admin's
+transcript arrives as a thread in that channel. Only the first
+conference in the call's space counts: a link used again is another
+meeting, whose people need not know the channel. It needs the admin's
 Pub/Sub topic and push service account.
 
 ## Tools on demand

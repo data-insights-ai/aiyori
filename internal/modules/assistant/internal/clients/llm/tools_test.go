@@ -145,3 +145,20 @@ func TestARoundBrokenAfterItsInputCountPaysAtLeastForWhatItStreamed(t *testing.T
 		t.Errorf("usage %+v: the reported input, and the streamed text at least", usage)
 	}
 }
+
+// A NUL byte the model writes reaches no column that refuses it: in its
+// text and in a call's input it is the replacement character.
+func TestANULByteTheModelWroteIsReplaced(t *testing.T) {
+	mock := llm.NewMockClient("anthropic", "m").PushStream(
+		llm.StreamEvent{Type: llm.EventContent, Text: "a\x00b"},
+		llm.StreamEvent{Type: llm.EventToolUse, ToolCall: &llm.ToolCall{ID: "c", Name: "read_skill", Input: map[string]any{"name": "x\x00y"}}},
+		llm.StreamEvent{Type: llm.EventDone, InputTokens: 1, OutputTokens: 1},
+	)
+	p, _ := withMock(t, mock)
+	call := plainCall("anthropic", pricedModel(t))
+	call.Tools = []runs.ToolSpec{readSkill}
+	got, text, _ := calls(t, p, call)
+	if text != "a\uFFFDb" || len(got) != 1 || got[0].Input["name"] != "x\uFFFDy" {
+		t.Errorf("text %q, calls %+v", text, got)
+	}
+}

@@ -51,6 +51,7 @@ func composeImage(t *testing.T, input, service string) (string, error) {
 
 // compose_image prints exactly the service's own image.
 func TestComposeImageReadsOneServicesImage(t *testing.T) {
+	t.Parallel()
 	for service, want := range map[string]string{
 		"postgres": "aiyori-postgres:dev\n",
 		"migrate":  "ghcr.io/example/aiyori@sha256:0123\n",
@@ -65,6 +66,7 @@ func TestComposeImageReadsOneServicesImage(t *testing.T) {
 // Anything but one image fails: an unknown service, a service without
 // one, two images, and the list `config --images postgres` prints.
 func TestComposeImageFailsUnlessOneImage(t *testing.T) {
+	t.Parallel()
 	for name, input := range map[string]string{
 		"unknown service": strings.Replace(config, "  postgres:\n    depends_on", "  db:\n    depends_on", 1),
 		"no image":        strings.Replace(config, "    image: aiyori-postgres:dev\n", "", 1),
@@ -81,6 +83,7 @@ func TestComposeImageFailsUnlessOneImage(t *testing.T) {
 // TRAEFIK_NETWORK a value: without it, web would publish Traefik's port 443
 // itself and fail to start, as it did on a deploy. It runs in a POSIX sh.
 func TestComposeAddsTheTraefikOverlayWhereTheHostIsBehindTraefik(t *testing.T) {
+	t.Parallel()
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte("#!/bin/sh\necho \"$AIYORI_STATE $*\"\n"), 0o700); err != nil {
 		t.Fatal(err)
@@ -114,6 +117,7 @@ func TestComposeAddsTheTraefikOverlayWhereTheHostIsBehindTraefik(t *testing.T) {
 // Every script that runs Compose goes through compose, so none can leave
 // the overlay out.
 func TestScriptsRunComposeOnlyThroughCompose(t *testing.T) {
+	t.Parallel()
 	for _, script := range []string{"deploy.sh", "backup.sh", "restore-test.sh"} {
 		b, err := os.ReadFile(script)
 		if err != nil {
@@ -129,6 +133,7 @@ func TestScriptsRunComposeOnlyThroughCompose(t *testing.T) {
 // scripts' bash with errexit and pipefail, where a failed read of the
 // missing file would end the script without a word.
 func TestComposeRunsWithoutAnEnvFileUnderPipefail(t *testing.T) {
+	t.Parallel()
 	bin := t.TempDir()
 	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte("#!/bin/sh\necho \"$*\"\n"), 0o700); err != nil {
 		t.Fatal(err)
@@ -148,6 +153,7 @@ func TestComposeRunsWithoutAnEnvFileUnderPipefail(t *testing.T) {
 // the sum of its mounted files, which compose computes: a changed file
 // changes the label, and `up` recreates the service.
 func TestServicesRecreateWhenAMountedFileChanges(t *testing.T) {
+	t.Parallel()
 	f, err := composefile.Load("compose.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -218,6 +224,7 @@ func mountSum(t *testing.T, bin, here, source string, content []byte, name strin
 // checksums (aiyori.mounted-files) are the scripts' and a typed `up`
 // recreates nothing that did not change.
 func TestTypedCommandsRunComposeThroughTheWrapper(t *testing.T) {
+	t.Parallel()
 	for file, lines := range map[string]*regexp.Regexp{
 		"../../Makefile":   regexp.MustCompile(`(?m)^(?:COMPOSE|DEMO) := .*$`),
 		"../OPERATIONS.md": regexp.MustCompile(`(?m)^(?:DEMO=")?(?:AIYORI_STATE=\S+ )?\S*docker compose.*$|^\S*deploy/compose/compose\b.*$`),

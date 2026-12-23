@@ -46,18 +46,20 @@
 # failing; WorkflowsPausing the engine pausing many workflows, as when the
 # accounts or places they need went. The workflows River queue has the
 # jobs' alerts (JobsWaiting, JobsDiscarded).
+# A job found by DNS (api, work and node-exporter on Kubernetes) has no up
+# series at all once it has no pod, hence absent().
 groups:
   - name: aiyori-up
     rules:
       - alert: ApiDown
-        expr: up{job="api"} == 0
+        expr: up{job="api"} == 0 or absent(up{job="api"})
         for: 2m
         labels: { severity: page }
         annotations:
           summary: "The api does not answer Prometheus's scrape."
           runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#a-role-is-down
       - alert: WorkDown
-        expr: up{job="work"} == 0
+        expr: up{job="work"} == 0 or absent(up{job="work"})
         for: 5m
         labels: { severity: page }
         annotations:
@@ -146,6 +148,36 @@ groups:
         annotations:
           summary: "The api or the work role could not append an audit entry; its server log has the line audit entry lost or the kit's drop."
           runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#audit-entry-dropped
+      # deploy.sh audit records its result on a Compose host. In a cluster
+      # the monthly CronJob's pod is a target only while it runs and
+      # listens on nothing: one that fails is started again and again and
+      # stays down, one that verifies is gone long before the hour ends.
+      - alert: AuditVerifyFailing
+        expr: aiyori_audit_verify_failed{job="node-exporter"} == 1 or up{job="audit-verify"} == 0
+        for: 1h
+        labels: { severity: page }
+        annotations:
+          summary: "The audit chain does not verify against the kept head: entries were changed or removed, or its keys are missing."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#audit-chain-not-verified
+      # A chain verified from its start shows no entry removed from its end
+      # before; for a week, so nobody misses it (anchor_waived, deploy.sh).
+      - alert: AuditAnchorWaived
+        expr: time() - aiyori_audit_anchor_waived_timestamp_seconds{job="node-exporter"} < 7 * 86400
+        labels: { severity: ticket }
+        annotations:
+          summary: "The audit chain was verified without the head kept before, as after a restore. Check that someone restored the database, and compare a head kept off the host."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#audit-anchor-waived
+      - alert: AuditVerifyTooOld
+        expr: |
+          time() - aiyori_audit_verify_last_success_timestamp_seconds{job="node-exporter"} > 35 * 86400
+          or
+          (time() - aiyori_backup_scheduled_timestamp_seconds{job="node-exporter"} > 35 * 86400
+            unless on(job, instance) aiyori_audit_verify_last_success_timestamp_seconds{job="node-exporter"})
+        for: 15m
+        labels: { severity: ticket }
+        annotations:
+          summary: "The audit chain was last verified {{ $value | humanizeDuration }} ago; the monthly check does not run."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#audit-chain-not-verified
 
   - name: aiyori-backlog
     rules:
@@ -189,6 +221,19 @@ groups:
   # backups are the database server's or the provider's.
   - name: aiyori-backups
     rules:
+      # A host without the schedule records neither its time nor a backup's,
+      # so BackupTooOld has nothing to count from. deploy.sh marks a host
+      # that runs a release; a development stack has no mark.
+      - alert: BackupNotScheduled
+        expr: |
+          aiyori_compose_host{job="node-exporter"}
+          unless on(job, instance) aiyori_backup_scheduled_timestamp_seconds{job="node-exporter"}
+          unless on(job, instance) aiyori_backup_last_success_timestamp_seconds{job="node-exporter"}
+        for: 1h
+        labels: { severity: ticket }
+        annotations:
+          summary: "This host has no schedule and has recorded no backup: nothing backs it up."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#backup-too-old
       - alert: BackupTooOld
         expr: |
           time() - aiyori_backup_last_success_timestamp_seconds{job="node-exporter"} > aiyori_backup_max_age_seconds{job="node-exporter"}
@@ -209,6 +254,19 @@ groups:
         annotations:
           summary: "The backups were last copied to BACKUP_COPY_TO {{ $value | humanizeDuration }} ago, longer than BACKUP_MAX_AGE_HOURS: the copy off the host fails."
           runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#backup-copy-failing
+      # schedule.sh records each run that shipped the WAL archive, every 5
+      # minutes, and each weekly base backup it replays onto, both from the
+      # time the archive was scheduled.
+      - alert: WALArchiveFailing
+        expr: |
+          time() - aiyori_wal_archive_last_success_timestamp_seconds{job="node-exporter"} > 1800
+          or
+          time() - aiyori_wal_base_last_success_timestamp_seconds{job="node-exporter"} > 8 * 86400
+        for: 5m
+        labels: { severity: ticket }
+        annotations:
+          summary: "The WAL archive was last shipped, or its base backup last taken, {{ $value | humanizeDuration }} ago: a restore loses up to a day, and unshipped segments fill the disk."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#wal-archive-failing
       # schedule.sh records each prune of WAL_ARCHIVE_TO that succeeded,
       # daily, or weekly on a host whose daily backup a hand-made line
       # keeps: a week on top. A host without the WAL archive has no series.
@@ -267,13 +325,38 @@ groups:
 
   - name: aiyori-exporters
     rules:
+      # A cluster finds node-exporter's pods by DNS, so without any the
+      # series is gone. The shared platform's Prometheus, whose series carry
+      # the instance's name (OPERATIONS.md, Many instances on one platform),
+      # scrapes none: the nodes are that cluster's own monitoring's.
       - alert: ExporterDown
-        expr: up{job=~"postgres-exporter|redis-exporter|node-exporter|blackbox-exporter"} == 0
+        expr: |
+          up{job=~"postgres-exporter|redis-exporter|node-exporter|blackbox-exporter"} == 0
+          or (absent(up{job="node-exporter"}) unless on() group(up{instance_name!=""}))
         for: 10m
         labels: { severity: ticket }
         annotations:
           summary: "{{ $labels.job }} does not answer Prometheus's scrape; the alerts on what it measures cannot fire."
           runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#an-exporter-is-down
+
+  # Neither reaches anyone by mail while no mail goes out; deploy.sh smoke
+  # names a dead Alertmanager, and Prometheus shows both.
+  - name: aiyori-alerting
+    rules:
+      - alert: AlertmanagerDown
+        expr: up{job="alertmanager"} == 0
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "Alertmanager does not answer Prometheus's scrape: no alert is mailed."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#alerts-not-delivered
+      - alert: AlertsNotDelivered
+        expr: sum by (integration) (increase(alertmanager_notifications_failed_total{job="alertmanager"}[1h])) > 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Alertmanager could not deliver {{ $value | humanize }} notifications by {{ $labels.integration }} in the last hour."
+          runbook_url: https://github.com/data-insights-ai/aiyori/blob/main/deploy/OPERATIONS.md#alerts-not-delivered
 
   - name: aiyori-clients
     rules:

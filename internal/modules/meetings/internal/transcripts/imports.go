@@ -185,8 +185,8 @@ func (s *Service) importOutcome(i meetings.Import, err error) meetings.Import {
 }
 
 // outcome is where an import stands after its attempts'th attempt ended
-// with err: imported, retried later with backoff, failed for good, or
-// skipped when its feed, call or channel is gone.
+// with err: imported, retried later with backoff unless err is settled,
+// failed for good, or skipped when its feed, call or channel is gone.
 func (s *Service) outcome(attempts int, err error) (meetings.ImportStatus, *time.Time, string) {
 	switch {
 	case err == nil:
@@ -199,12 +199,30 @@ func (s *Service) outcome(attempts int, err error) (meetings.ImportStatus, *time
 		return meetings.ImportSkipped, nil, "the meeting's transcript is here already"
 	case errors.Is(err, meetings.ErrNotFound), meetings.NotReadable(err):
 		return meetings.ImportSkipped, nil, "the feed, the call or the channel is gone"
-	case (errors.Is(err, meetings.ErrUnavailable) || errors.Is(err, meetings.ErrTranscriptPending)) && attempts <= s.Retry.MaxRetries:
+	case !settled(err) && attempts <= s.Retry.MaxRetries:
 		next := s.Now().Add(s.Retry.Delay(attempts - 1))
 		return meetings.ImportPending, &next, importFailure(err)
 	default:
 		return meetings.ImportFailed, nil, importFailure(err)
 	}
+}
+
+// settled reports whether another attempt would end with err too: the tool,
+// the chat or the egress rules refused. Anything else passes, such as a
+// tool that does not answer or a database that restarts.
+func settled(err error) bool {
+	if errors.Is(err, meetings.ErrUnavailable) || errors.Is(err, meetings.ErrTranscriptPending) {
+		return false
+	}
+	for _, refusal := range []error{
+		meetings.ErrNoTranscript, meetings.ErrOtherMeeting, meetings.ErrGrantRefused, meetings.ErrInvalidInput, egress.ErrBlocked,
+		chat.ErrInvalidInput, chat.ErrConflict, chat.ErrEncrypted, chat.ErrNotPoster, chat.ErrTooLarge,
+	} {
+		if errors.Is(err, refusal) {
+			return true
+		}
+	}
+	return false
 }
 
 // importFailure says what went wrong without content.

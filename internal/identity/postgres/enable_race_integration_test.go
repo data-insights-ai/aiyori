@@ -6,12 +6,16 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/accounts"
+	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
+	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/identity/records"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
 )
@@ -66,5 +70,49 @@ func TestAnAdminsEnablingAndAProvidersChangeTakeTheAccountFirst(t *testing.T) {
 		}
 	case <-time.After(raceLimit):
 		t.Fatal("the enabling did not finish")
+	}
+}
+
+// A sign-in waits for a disabling of its account, sees it and starts no
+// session. Read without the account's lock, the session would be stored
+// after the disabling ended the others, and work once the account is
+// enabled; AwaitLockWait would fail.
+func TestASignInWaitsForADisablingAndStartsNoSession(t *testing.T) {
+	pool, store, service, _, _ := oneAdmin(t)
+	ctx := context.Background()
+	invite, err := invitations.New(service, store).Bootstrap(ctx, "bob@example.org", identity.RoleMember)
+	if err != nil {
+		t.Fatal(err)
+	}
+	signIns := accounts.New(service, store)
+	bob, key := register(t, signIns, invite.Link, "Bob")
+	start, err := signIns.BeginLogin(ctx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer := identitytest.Answer{Challenge: identitytest.Challenge(start.Options), CredentialID: key, Handle: bob.User.Handle}
+	disabling := hold(t, pool)
+	if _, err := disabling.Exec(ctx, "UPDATE identity.users SET disabled_at = now() WHERE id = $1", bob.User.ID); err != nil {
+		t.Fatal(err)
+	}
+	race := racing(t, ctx)
+	done := make(chan error, 1)
+	go func() {
+		_, err := signIns.FinishLogin(race, start.CeremonyID, answer.Encode(), "Safari")
+		done <- err
+	}()
+	testdb.AwaitLockWait(t, pool, 1)
+	if _, err := disabling.Exec(ctx, "UPDATE identity.sessions SET revoked_at = now() WHERE user_id = $1", bob.User.ID); err != nil {
+		t.Fatalf("the disabling behind the sign-in: %v", err)
+	}
+	if err := disabling.Commit(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; !errors.Is(err, identity.ErrCeremonyFailed) {
+		t.Fatalf("the sign-in after the disabling: %v, want ErrCeremonyFailed", err)
+	}
+	live, err := store.SessionsOfUser(ctx, bob.User.ID, time.Now(), time.Time{})
+	if err != nil || len(live) != 0 {
+		t.Errorf("live sessions %v (%v), want none", live, err)
 	}
 }

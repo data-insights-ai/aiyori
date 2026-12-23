@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { Declined, problemType } from '../../../api/problem';
 import { createQueryClient } from '../../../app/queryClient';
 import { http } from '../../../mocks/http';
-import { signInAgain } from '../../../mocks/problem';
+import { problem, signInAgain } from '../../../mocks/problem';
 import { server } from '../../../mocks/server';
 import { resetIdentityMock } from '../mocks/identity';
 import { useInvites } from '../queries';
@@ -162,4 +162,22 @@ test('changes asking while the question is open share it: cancel declines both, 
     void freshly(sendA).catch(() => undefined);
   });
   expect(await screen.findByRole('dialog', { name: "Confirm it's you" })).toBeInTheDocument();
+});
+
+test('ways that could not be read are an error with Try again, not "no way"', async () => {
+  withDialog();
+  passkey.getPasskey.mockResolvedValue({ id: 'credential' });
+  server.use(
+    http.get('/me/passkeys', ({ response }) =>
+      response('default').json(problem(500), { status: 500 }),
+    ),
+  );
+  act(() => {
+    void confirmItsYou();
+  });
+  expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong');
+  expect(screen.queryByText(/ask an admin/i)).toBeNull();
+  server.resetHandlers();
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(await screen.findByRole('button', { name: 'Use passkey' })).toBeInTheDocument();
 });

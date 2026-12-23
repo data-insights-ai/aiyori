@@ -3,6 +3,7 @@
 package compose_test
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -35,6 +36,7 @@ func certificate(tag, sha string) string {
 // workflow's certificate for a push of that tag at that commit, checked
 // before either is read.
 func TestDeployVerifyTrustsOnlyAReleaseOfMain(t *testing.T) {
+	t.Parallel()
 	origin, sha := originRepo(t)
 	good := imagesEnv("new")
 	signed := func(tag, cert string) map[string]string { return releaseFiles(tag, good, cert) }
@@ -58,6 +60,7 @@ func TestDeployVerifyTrustsOnlyAReleaseOfMain(t *testing.T) {
 		"a release without a signed bundle": {"v1.0.0", map[string]string{"images.env": good}, "has no signed images.env"},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			_, host := newHost(t, "OLD")
 			bin := releaseShims(t, origin, map[string]map[string]string{c.tag: c.files})
 			cmd := exec.CommandContext(t.Context(), filepath.Join(host, "deploy.sh"), "verify", c.tag, t.TempDir())
@@ -81,11 +84,15 @@ func TestDeployVerifyTrustsOnlyAReleaseOfMain(t *testing.T) {
 // way back warns and uses the default instead of leaving the host half
 // upgraded.
 func TestDeployReleaseAndRollBack(t *testing.T) {
+	t.Parallel()
 	for name, waits := range map[string][]string{
 		"with valid waits":     nil,
 		"with an invalid wait": {"SMOKE_TLS_WAIT=1m", "SMOKE_SCRAPE_WAIT=08"},
 	} {
-		t.Run(name, func(t *testing.T) { releaseAndRollBack(t, waits) })
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			releaseAndRollBack(t, waits)
+		})
 	}
 }
 
@@ -212,7 +219,7 @@ func withFile(files map[string]string, name, content string) map[string]string {
 // COSIGN_VERSION (v3.0.2 when unset) and accepting a blob whose bundle
 // holds the certificate asked for and every image; openssl for
 // secrets.sh; curl, answering GitHub's API about the tags and main of
-// the git repository origin, serving each tag's assets and, for the smoke
+// the answers in origin, serving each tag's assets and, for the smoke
 // test, failing the handshake (TLS_CODE 35) or the certificate
 // check (60, the default) as often as the file TLS_FAILS counts (or
 // always), failing once while the file SMOKE_FAILS exists (and then
@@ -221,22 +228,24 @@ func withFile(files map[string]string, name, content string) map[string]string {
 // arguments and the CAs it trusts to CURL_LOG; sleep, which returns at
 // once and writes its seconds to SLEEP_LOG; docker, which writes
 // its arguments to DOCKER_LOG, prints CADDY-CA as Caddy's local CA and a
-// head for audit-verify, an image's ID from its digest, reads a dump to its end for a restoring
+// head for audit-verify, an image's ID from its digest, AUDIT_ENTRIES (t or
+// f) for whether the database has audit entries, keeps in ATTACHMENTS what a
+// container unpacks into the volume, reads a dump to its end for a restoring
 // pg_restore and only its start for pg_restore --list, as the real one
 // does from a pipe, and answers Prometheus that every target was
 // scraped and the one TARGET_DOWN names is down; and sha256sum, which
 // fails with SUMS_FAIL.
 func releaseShims(t *testing.T, origin string, releases map[string]map[string]string) string {
 	t.Helper()
-	assets := t.TempDir()
+	bin := t.TempDir()
 	for tag, files := range releases {
 		for name, content := range files {
 			if content != "" {
-				writeFile(t, filepath.Join(assets, tag, name), content)
+				writeFile(t, filepath.Join(bin, "assets", tag, name), content)
 			}
 		}
 	}
-	bin := t.TempDir()
+	writeFile(t, filepath.Join(bin, "origin"), origin+"\n")
 	writeScript(t, filepath.Join(bin, "cosign"), `[ "$1" != version ] || { echo "GitVersion:    ${COSIGN_VERSION-v3.0.2}"; exit; }
 [ "$1" = verify-blob ] || exit 0
 while [ $# -gt 1 ]; do
@@ -257,7 +266,7 @@ dgst) cat >/dev/null; echo "00 *stdin" ;;
 *) while [ $# -gt 1 ]; do [ "$1" = -out ] && echo key >"$2"; shift; done ;;
 esac
 `)
-	writeScript(t, filepath.Join(bin, "curl"), curlShim(origin, assets))
+	writeScript(t, filepath.Join(bin, "curl"), curlShim)
 	// sleep only counts: a wait in deploy.sh takes no time in a test.
 	writeScript(t, filepath.Join(bin, "sleep"), `[ -z "$SLEEP_LOG" ] || echo "$1" >>"$SLEEP_LOG"
 `)
@@ -270,7 +279,7 @@ esac
 // "self"), so no test touches the crontab of the person running it.
 func hostShims(t *testing.T, bin string) {
 	t.Helper()
-	writeScript(t, filepath.Join(bin, "crontab"), `d='`+filepath.Join(bin, "crontabs")+`'
+	writeScript(t, filepath.Join(bin, "crontab"), `d=${0%/*}/crontabs
 mkdir -p "$d"
 u=self
 [ "$1" != -u ] || { u=$2; shift 2; }
@@ -288,13 +297,16 @@ case "$*" in
 *"exec -T web cat /data/caddy/pki/authorities/local/root.crt") echo CADDY-CA ;;
 *"exec -T postgres pg_restore --list") head -c 5 >/dev/null ;;
 *"exec -T postgres pg_restore -U "*) cat >/dev/null ;;
-*audit-verify*) echo head-docker ;;
+*"api audit-verify"*) echo 7:docker:ab01:1 ;;
+*" config") printf 'services:\n  postgres:\n    image: aiyori-postgres\n' ;;
+*"SELECT EXISTS (SELECT 1 FROM audit."*) echo "${AUDIT_ENTRIES:-}" ;;
+"run --rm -i "*) cat >"${ATTACHMENTS:-/dev/null}" ;;
 *"image inspect --format {{.Id}} -- "*) for a; do :; done; echo "sha256:${a##*@sha256:}" ;;
 *"image inspect"*) echo "${IMAGE_VERSION:-}" ;;
 *"network inspect"*) printf "%b" "${NETWORK_MEMBERS:-}" ;;
 *"info --format"*) echo "${DOCKER_CPUS:-}" ;;
-*"promtool query instant http://127.0.0.1:9090 count(up) == "*) echo "{} => 6 @[1]" ;;
-*"promtool query instant http://127.0.0.1:9090 up == 0") [ -z "$TARGET_DOWN" ] || echo "up{job=\"$TARGET_DOWN\"} => 0 @[1]" ;;
+*"promtool query instant http://127.0.0.1:9090 count(up"*) echo "{} => 6 @[1]" ;;
+*"promtool query instant http://127.0.0.1:9090 up"*" == 0") [ -z "$TARGET_DOWN" ] || echo "up{job=\"$TARGET_DOWN\"} => 0 @[1]" ;;
 esac
 `)
 }
@@ -309,29 +321,33 @@ func hostEnv(bin string) []string {
 		"AIYORI_SYSTEMD_UNITS="+filepath.Join(bin, "units"), "AIYORI_SYSTEMD_RUN="+filepath.Join(bin, "no-systemd"))
 }
 
-// originRepo is a repository whose main holds the commits a and c; v1.0.0
-// and v1.0.2 point at a, v1.0.1 at b on a branch beside main.
+// originRepo is a directory of what GitHub's API answers, by path, for a
+// repository whose main holds the commits a and c; v1.0.0 and v1.0.2 point
+// at a, v1.0.1 at b on a branch beside main. It returns the commits' hashes
+// too.
 func originRepo(t *testing.T) (string, map[string]string) {
 	t.Helper()
 	dir := t.TempDir()
-	git := func(args ...string) string {
-		return strings.TrimSpace(run(t, dir, "git", append([]string{"-c", "user.name=Ada", "-c", "user.email=ada@example.org"}, args...)...))
-	}
 	sha := map[string]string{}
-	commit := func(name string) {
-		git("commit", "-q", "--allow-empty", "-m", name)
-		sha[name] = git("rev-parse", "HEAD")
+	for _, commit := range []string{"a", "b", "c"} {
+		sha[commit] = strings.Repeat(commit, 40)
 	}
-	git("init", "-q", "-b", "main")
-	commit("a")
-	for _, tag := range []string{"v1.0.0", "v1.0.2", "v1.0.0-beta.1", "v1.0.0-beta.2", "v1.0.0-rc.1", "v1.0.0-rc.2", "v1.0.1-rc.1"} {
-		git("tag", "-a", tag, "-m", tag)
+	answer := func(path, format string, args ...any) {
+		writeFile(t, filepath.Join(dir, path), fmt.Sprintf(format, args...)+"\n")
 	}
-	git("checkout", "-q", "-b", "side")
-	commit("b")
-	git("tag", "-a", "v1.0.1", "-m", "v1.0.1")
-	git("checkout", "-q", "main")
-	commit("c")
+	answer("git/ref/heads/main", `{"object":{"type":"commit","sha":"%s"}}`, sha["c"])
+	for commit, status := range map[string]string{"a": "ahead", "b": "diverged", "c": "identical"} {
+		answer("compare/"+sha[commit]+"..."+sha["c"], `{"status":"%s"}`, status)
+	}
+	for i, tag := range []string{"v1.0.0", "v1.0.1", "v1.0.2", "v1.0.0-beta.1", "v1.0.0-beta.2", "v1.0.0-rc.1", "v1.0.0-rc.2", "v1.0.1-rc.1"} {
+		commit := "a"
+		if tag == "v1.0.1" {
+			commit = "b"
+		}
+		object := fmt.Sprintf("%040d", i+1) // an annotated tag
+		answer("git/ref/tags/"+tag, `{"object":{"type":"tag","sha":"%s"}}`, object)
+		answer("git/tags/"+object, `{"object":{"type":"commit","sha":"%s"}}`, sha[commit])
+	}
 	return dir, sha
 }
 
@@ -347,9 +363,13 @@ func newHost(t *testing.T, name string) (string, string) {
 }
 
 // hostTree is a deploy/ of one release: this deploy.sh, this compose.sh
-// whose compose() writes the release's name to composed-by, a backup.sh
+// whose compose() writes the release's name to composed-by, fails
+// audit-verify with the anchor AUDIT_REFUSES (any when "all") after
+// printing a line, and, at the call the file SIGNAL_AT holds ("<signal> <call>"), once
+// sends that signal to its process group, as a terminal does, a backup.sh
 // and a secrets.sh that only make their directories, this schedule.sh,
-// and a file naming it.
+// and a file naming it. The backup holds the kept audit head, as
+// backup.sh writes it, unless BACKUP_OF_050 is set.
 func hostTree(t *testing.T, compose, name string) {
 	t.Helper()
 	script, err := os.ReadFile("deploy.sh")
@@ -367,8 +387,16 @@ func hostTree(t *testing.T, compose, name string) {
 	writeFile(t, filepath.Join(compose, "compose.sh"), string(shared)+`compose() {
 	echo `+name+` >>"$here/../../composed-by"
 	echo "${compose_timeout:+timeout $compose_timeout }$*" >>"$here/../../compose-calls"
+	if [ -s "${SIGNAL_AT:-}" ] && [ "$(cut -d' ' -f2- "$SIGNAL_AT")" = "`+name+` $*" ]; then
+		signal=$(cut -d' ' -f1 "$SIGNAL_AT")
+		: >"$SIGNAL_AT"
+		kill -s "$signal" 0
+	fi
 	case "$*" in
-	*audit-verify*) echo "head-`+name+`" ;;
+	*"api audit-verify"*)
+		printf '%s\n' "${AUDIT_PRINTS:-7:`+name+`:ab01:1}"
+		case "${AUDIT_REFUSES:-none}" in all) return 1 ;; esac
+		case "$*" in *"-anchor ${AUDIT_REFUSES:-none}") return 1 ;; esac ;;
 	*close-anonymous-polls*) [ -z "${CLOSE_FAILS:-}" ] ;;
 	*) docker compose "$@" ;;
 	esac
@@ -380,7 +408,9 @@ func hostTree(t *testing.T, compose, name string) {
 	}
 	writeFile(t, filepath.Join(compose, "..", "upgrade.sh"), string(upgrade))
 	writeScript(t, filepath.Join(compose, "backup.sh"),
-		"[ -z \"${BACKUP_FAILS:-}\" ] && mkdir -p \"$1\" && head -c "+strconv.Itoa(len(testDump))+" /dev/zero >\"$1/database.dump${BACKUP_SEALED:+.age}\"\n")
+		"[ -z \"${BACKUP_FAILS:-}\" ] && mkdir -p \"$1\" && head -c "+strconv.Itoa(len(testDump))+
+			" /dev/zero >\"$1/database.dump${BACKUP_SEALED:+.age}\" && : >\"$1/SHA256SUMS\"\n"+
+			"head=$(dirname \"$0\")/.state/audit-head\n[ -n \"${BACKUP_OF_050:-}\" ] || [ ! -s \"$head\" ] || cp \"$head\" \"$1/audit-head\"\n")
 	writeScript(t, filepath.Join(compose, "secrets.sh"), "mkdir -p \"$1/secrets\" && touch \"$1/secrets/redis_users_acl\"\n")
 	schedule, err := os.ReadFile("schedule.sh")
 	if err != nil {
@@ -390,32 +420,11 @@ func hostTree(t *testing.T, compose, name string) {
 	writeFile(t, filepath.Join(compose, "..", name), name)
 }
 
-func writeFile(t *testing.T, path, content string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func assertFile(t *testing.T, path, want string) {
 	t.Helper()
 	got, err := os.ReadFile(path)
 	if err != nil || string(got) != want {
 		t.Errorf("%s: %q, %v; want %q", path, got, err, want)
-	}
-}
-
-func writeScript(t *testing.T, path, body string) {
-	t.Helper()
-	if !strings.HasPrefix(body, "#!") {
-		body = "#!/bin/sh\n" + body
-	}
-	writeFile(t, path, body)
-	if err := os.Chmod(path, 0o700); err != nil {
-		t.Fatal(err)
 	}
 }
 
@@ -431,10 +440,10 @@ func run(t *testing.T, dir, name string, args ...string) string {
 	return string(out)
 }
 
-// curlShim is releaseShims' curl: GitHub's API from the git repository
-// origin, release assets from assets, and the smoke test's calls.
-func curlShim(origin, assets string) string {
-	return `origin='` + origin + `'
+// curlShim is releaseShims' curl: GitHub's API from the answers in
+// the directory the file origin beside it names, release assets from
+// assets there, and the smoke test's calls.
+const curlShim = `read -r origin <"${0%/*}/origin"
 for url; do :; done
 case $url in
 https://api.github.com/repos/*)
@@ -444,21 +453,13 @@ https://api.github.com/repos/*)
 	*" -H @- "*) grep -q '^Authorization: Bearer .' || exit 2 ;;
 	*) [ ! -p /dev/stdin ] || { echo "curl: stdin is a pipe that -H @- does not read" >&2; exit 2; } ;;
 	esac
-	g() { git -C "$origin" "$@"; }
-	case $url in
-	*/git/ref/tags/*) o=$(g rev-parse -q --verify "refs/tags/${url##*/}") || exit 22; echo "{\"object\":{\"type\":\"$(g cat-file -t "$o")\",\"sha\":\"$o\"}}" ;;
-	*/git/tags/*) echo "{\"object\":{\"type\":\"commit\",\"sha\":\"$(g rev-parse "${url##*/}^{commit}")\"}}" ;;
-	*/git/ref/heads/main) echo "{\"object\":{\"sha\":\"$(g rev-parse refs/heads/main)\"}}" ;;
-	*/compare/*)
-		r=${url##*/}; b=${r%...*}; h=${r#*...}
-		if [ "$b" = "$h" ]; then s=identical; elif g merge-base --is-ancestor "$b" "$h"; then s=ahead; else s=diverged; fi
-		echo "{\"status\":\"$s\"}" ;;
-	*) exit 22 ;;
-	esac
+	asked=${url#https://api.github.com/repos/*/*/}
+	[ -f "$origin/$asked" ] || exit 22
+	cat "$origin/$asked"
 	exit ;;
 https://github.com/*/releases/download/*)
 	while [ $# -gt 1 ]; do [ "$1" = -o ] && out=$2; shift; done
-	f="` + assets + `/$(basename "$(dirname "$url")")/${url##*/}"
+	f="${0%/*}/assets/$(basename "$(dirname "$url")")/${url##*/}"
 	[ -f "$f" ] || exit 22
 	cp "$f" "$out"
 	exit ;;
@@ -482,15 +483,16 @@ if [ -n "$CURL_LOG" ]; then
 fi
 [ -n "$NO_CSP" ] || echo "content-security-policy: default-src 'self'; script-src 'self' 'sha256-x'; require-trusted-types-for 'script'"
 `
-}
 
 // A release whose secrets.sh writes another Redis ACL (a login granted new
 // keys) recreates Redis from its own start, which reads the ACL only when
 // it starts: an existing host gets the new rights from `deploy.sh release`
 // alone. One that leaves the ACL as it was recreates nothing.
 func TestDeployReleaseRestartsRedisOnANewACL(t *testing.T) {
+	t.Parallel()
 	for name, rules := range map[string]string{"a new ACL": "user work on ~new:*", "the same ACL": "user work on ~old:*"} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			origin, sha := originRepo(t)
 			root, host := newHost(t, "OLD")
 			writeFile(t, filepath.Join(host, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv("old"))

@@ -84,28 +84,27 @@ func meta(kind string, m Meta) map[string]any {
 	}
 }
 
-// UserOf reads a User resource: userName and externalId required, the
-// name from displayName, name.formatted or the given and family names,
+// UserOf reads a User resource: userName and externalId, required unless
+// it is inactive (a deactivation changes neither; a create checks them
+// itself), the name from displayName, name.formatted or the given and family names,
 // active true unless it says false (a boolean or Entra's "False").
 func UserOf(r map[string]any) (User, error) {
-	var u User
-	var err error
-	if u.UserName, err = required(r, "userName"); err != nil {
-		return User{}, err
-	}
-	if u.ExternalID, err = required(r, "externalId"); err != nil {
-		return User{}, err
-	}
-	u.DisplayName = displayName(r)
+	u := User{DisplayName: displayName(r), Active: true}
 	if v, _ := get(r, "title"); text(v) != "" {
 		t := text(v)
 		u.Title = &t
 	}
-	u.Active = true
 	if v, ok := get(r, "active"); ok && v != nil {
 		if u.Active, ok = boolean(v); !ok {
 			return User{}, refuse(InvalidValue, "active: true or false")
 		}
+	}
+	var err error
+	if u.UserName, err = required(r, "userName"); err != nil && u.Active {
+		return User{}, err
+	}
+	if u.ExternalID, err = required(r, "externalId"); err != nil && u.Active {
+		return User{}, err
 	}
 	return u, nil
 }

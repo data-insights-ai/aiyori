@@ -25,6 +25,9 @@ var (
 	ErrBadToken = errors.New("integrations: wrong webhook token")
 	// ErrRateLimited: an incoming webhook posted more than its limit.
 	ErrRateLimited = errors.New("integrations: too many messages")
+	// ErrKeyReused: an incoming webhook's request had an Idempotency-Key
+	// that another body used.
+	ErrKeyReused = fmt.Errorf("%w: the Idempotency-Key was used with another body", ErrInvalidInput)
 	// ErrUnavailable: an outside service did not answer as it should.
 	ErrUnavailable = errors.New("integrations: the outside service did not answer")
 )

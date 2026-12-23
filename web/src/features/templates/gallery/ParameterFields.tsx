@@ -3,6 +3,7 @@ import { MultiComboBox, Select, TextArea, TextField, TimeField } from '@data-ins
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { regional } from '../../../i18n/regional';
 import { ChannelField } from '../../assistant';
 import { ChannelPicker } from '../../chat/channels';
 import { useMe } from '../../identity';
@@ -172,7 +173,7 @@ function TimeControl({ id, label, problem, value, set }: ControlProps) {
       label={label}
       required
       {...hintOf(problem)}
-      locale={i18n.language}
+      locale={regional(i18n.language)}
       value={text(value)}
       onChange={set}
     />

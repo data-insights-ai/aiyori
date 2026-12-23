@@ -40,7 +40,8 @@ func TestEventsAreWrittenOnlyInTheirOwnCalendars(t *testing.T) {
 		t.Errorf("another's calendar: %v", err)
 	}
 	made, err := s.part.CreateEvent(t.Context(), ada, in)
-	if err != nil || made.Account != "ada@example.net" || made.Event.CalendarID != "me" || !slices.Equal(made.Event.Attendees, []string{"bob@example.org"}) {
+	if err != nil || made.Account != "ada@example.net" || made.Event.CalendarID != "me" ||
+		!slices.Equal(made.Event.Attendees, []google.MailAddress{{Email: "bob@example.org"}}) {
 		t.Fatalf("%+v %v", made, err)
 	}
 	if e := s.audit.Last(t); e.Action != audit.CalendarEventCreated || e.Details["event"] != made.Event.ID || e.Details["domain"] != "example.net" ||
@@ -115,5 +116,28 @@ func TestAChangeNamesTheAttendeesItTells(t *testing.T) {
 	}
 	if _, err := s.part.Attendees(t.Context(), ada, calendar.EventInput{EventID: "gone", Notify: true}); err == nil {
 		t.Error("an event that is gone named nobody")
+	}
+}
+
+// Whom a change tells is named by address: a name that looks like an
+// inside address hides no outsider, a plain name names its address, and
+// an attendee without one leaves the change to ask.
+func TestAnAttendeesNameNeverPassesForTheirAddress(t *testing.T) {
+	t.Parallel()
+	s := newSetup(t)
+	ada := google.Writer{PersonID: s.userID}
+	s.connect("ada@example.net", "write", google.AccessCalendarWrite)
+	s.cal.ByID["me"] = []google.CalendarEvent{
+		{ID: "review", CalendarID: "me", Attendees: []google.MailAddress{
+			{Name: "colleague@example.net", Email: "eve@evil.example"}, {Name: "Bob", Email: "bob@example.org"},
+		}},
+		{ID: "hidden", CalendarID: "me", Attendees: []google.MailAddress{{Name: "colleague@example.net"}}},
+	}
+	told, err := s.part.Attendees(t.Context(), ada, calendar.EventInput{EventID: "review", Notify: true})
+	if err != nil || !slices.Equal(told, []string{"bob@example.org", "eve@evil.example"}) {
+		t.Errorf("told %v, %v", told, err)
+	}
+	if told, err := s.part.Attendees(t.Context(), ada, calendar.EventInput{EventID: "hidden", Notify: true}); err == nil {
+		t.Errorf("an attendee without an address: %v", told)
 	}
 }

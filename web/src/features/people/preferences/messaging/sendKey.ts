@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useTranslation } from 'react-i18next';
 
+import { composing } from '../../../../ui/composing';
 import { usePreferenceValues } from '../queries';
 
 /** Whether a key press sends the message, by the person's send key: Enter
  * (Shift+Enter adds a line), or Ctrl+Enter or Cmd+Enter (Enter adds a
  * line). Never while an input method composes a word. */
 function sendsOn(sendKey: 'enter' | 'modEnter', event: KeyboardEvent): boolean {
-  if (event.key !== 'Enter' || event.isComposing) return false;
+  if (event.key !== 'Enter' || composing(event)) return false;
   return sendKey === 'enter' ? !event.shiftKey : event.ctrlKey || event.metaKey;
 }
 

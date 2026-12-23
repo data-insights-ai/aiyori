@@ -197,6 +197,33 @@ func commits(t *testing.T, s Stores) {
 	}
 }
 
+// commitPages: a page ends before its bytes pass MaxCommitPageBytes, which
+// is two of the largest commits; the changes are listed whole.
+func commitPages(t *testing.T, s Stores) {
+	ctx, gs := t.Context(), s.Groups()
+	g, ds := grouped(t, s, uuid.NewV7())
+	for epoch := range int64(5) {
+		c := newCommit(g, ds[0], 0, epoch)
+		c.Data, c.GroupInfo, c.Added = make([]byte, mlsgroups.MaxMessage), make([]byte, mlsgroups.MaxMessage), []uuid.UUID{ds[0].ID}
+		if err := gs.InsertCommit(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for from, want := range map[int64][]int64{0: {0, 1}, 2: {2, 3}, 3: {3, 4}, 4: {4}, 5: {}} {
+		if got := epochs(t, gs, g, 0, from, mlsgroups.MaxCommitPage); !slices.Equal(got, want) {
+			t.Errorf("the page from %d: %v, want %v", from, got, want)
+		}
+	}
+	list, err := gs.CommitChanges(ctx, g.ChannelID, 0, 1)
+	if err != nil || len(list) != 4 {
+		t.Fatalf("the changes from 1: %d, %v; want 4", len(list), err)
+	}
+	if c := list[0]; c.Epoch != 1 || c.UserID != ds[0].UserID || c.DeviceID != ds[0].ID || !slices.Equal(c.Added, []uuid.UUID{ds[0].ID}) ||
+		len(c.Removed) != 0 || c.Data != nil || c.GroupInfo != nil {
+		t.Errorf("a change: epoch %d by %s on %s, added %v, %d bytes", c.Epoch, c.UserID, c.DeviceID, c.Added, len(c.Data)+len(c.GroupInfo))
+	}
+}
+
 func welcomeID(w mlsgroups.Welcome) uuid.UUID { return w.ID }
 
 func welcomes(t *testing.T, s Stores) {

@@ -15,8 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { Collection, RecordRow, useCreating, useOpened } from '../../../ui/lists/collection';
 import { DangerPanel, FormDialog, SideDialog } from '../../../ui/page/dialogs';
 import { ErrorText } from '../../../ui/ErrorText';
-import { useTimeZone } from '../../people';
-import { zoned } from '../../../ui/when';
+import { useDate } from '../../people';
 import {
   type AssistantHook,
   type AssistantHookAction,
@@ -57,9 +56,8 @@ export function HookPanel({
   scope: AgentScope;
   ownerId?: string;
 }) {
-  const { t, i18n } = useTranslation();
-  const zone = useTimeZone();
-  const date = new Intl.DateTimeFormat(i18n.language, { ...zoned(zone), dateStyle: 'medium' });
+  const { t } = useTranslation();
+  const date = useDate();
   const { data: rules, error, isPending } = useAssistantHooks(scope, ownerId);
   const creating = useCreating();
   const opened = useOpened<string>();
@@ -95,14 +93,14 @@ export function HookPanel({
 
 /** What a hook does, to which tools and targets, and in which mode; its
  * end in the person's language and time zone. */
-function detailOf(hook: AssistantHook, t: TFunction, date: Intl.DateTimeFormat) {
+function detailOf(hook: AssistantHook, t: TFunction, date: (at: string) => string) {
   return [
     t(`hooks.action.${hook.action}`),
     hook.level ? t(`trust.level.${hook.level}`) : undefined,
     hook.tools.length > 0 ? hook.tools.join(', ') : t('hooks.everyTool'),
     hook.targets.length > 0 ? hook.targets.join(', ') : undefined,
     hook.guards?.length ? hook.guards.map((g) => t(`trust.guard.${g}`)).join(', ') : undefined,
-    hook.expiresAt ? t('trust.until', { date: date.format(new Date(hook.expiresAt)) }) : undefined,
+    hook.expiresAt ? t('trust.until', { date: date(hook.expiresAt) }) : undefined,
     hook.pattern ? t('hooks.patternOf', { pattern: hook.pattern }) : undefined,
     hook.maxChars ? t('hooks.capOf', { count: hook.maxChars }) : undefined,
     hook.mode === 'audit' ? t('hooks.auditOnly') : undefined,

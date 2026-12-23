@@ -13,23 +13,31 @@ import (
 )
 
 const addErasure = `-- name: AddErasure :exec
-INSERT INTO compliance.erasures (user_id, requested_at, kept, visitor) VALUES ($1, $2, $3, $4) ON CONFLICT (user_id) DO NOTHING
+INSERT INTO compliance.erasures (user_id, requested_at, kept, visitor, requested_by, requested_key) VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (user_id) DO UPDATE
+SET requested_at = excluded.requested_at, requested_by = excluded.requested_by, requested_key = excluded.requested_key
+WHERE erasures.audited_at IS NULL
 `
 
 type AddErasureParams struct {
-	UserID      uuid.UUID
-	RequestedAt time.Time
-	Kept        []byte
-	Visitor     bool
+	UserID       uuid.UUID
+	RequestedAt  time.Time
+	Kept         []byte
+	Visitor      bool
+	RequestedBy  *uuid.UUID
+	RequestedKey *uuid.UUID
 }
 
-// The first record of a deletion keeps what the parts read then.
+// A second request renews who asked and when, until the deletion is
+// audited; what the parts read first stays.
 func (q *Queries) AddErasure(ctx context.Context, arg AddErasureParams) error {
 	_, err := q.db.Exec(ctx, addErasure,
 		arg.UserID,
 		arg.RequestedAt,
 		arg.Kept,
 		arg.Visitor,
+		arg.RequestedBy,
+		arg.RequestedKey,
 	)
 	return err
 }
@@ -78,6 +86,36 @@ func (q *Queries) DeleteChannelPolicy(ctx context.Context, channelID uuid.UUID) 
 	return err
 }
 
+const dropErasure = `-- name: DropErasure :execrows
+DELETE FROM compliance.erasures WHERE user_id = $1 AND requested_at = $2
+`
+
+type DropErasureParams struct {
+	UserID      uuid.UUID
+	RequestedAt time.Time
+}
+
+// Only the record of the request that was read, not one that renewed it.
+func (q *Queries) DropErasure(ctx context.Context, arg DropErasureParams) (int64, error) {
+	result, err := q.db.Exec(ctx, dropErasure, arg.UserID, arg.RequestedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const erasureAudited = `-- name: ErasureAudited :one
+SELECT (audited_at IS NOT NULL)::boolean FROM compliance.erasures WHERE user_id = $1 FOR UPDATE
+`
+
+// Held until the transaction ends, so of two who audit it one waits.
+func (q *Queries) ErasureAudited(ctx context.Context, userID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, erasureAudited, userID)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const finishErasure = `-- name: FinishErasure :exec
 DELETE FROM compliance.erasures WHERE user_id = $1
 `
@@ -87,14 +125,40 @@ func (q *Queries) FinishErasure(ctx context.Context, userID uuid.UUID) error {
 	return err
 }
 
+const markErasureAudited = `-- name: MarkErasureAudited :one
+UPDATE compliance.erasures SET audited_at = $2 WHERE user_id = $1 AND audited_at IS NULL
+RETURNING requested_by, requested_key, requested_at
+`
+
+type MarkErasureAuditedParams struct {
+	UserID    uuid.UUID
+	AuditedAt *time.Time
+}
+
+type MarkErasureAuditedRow struct {
+	RequestedBy  *uuid.UUID
+	RequestedKey *uuid.UUID
+	RequestedAt  time.Time
+}
+
+func (q *Queries) MarkErasureAudited(ctx context.Context, arg MarkErasureAuditedParams) (MarkErasureAuditedRow, error) {
+	row := q.db.QueryRow(ctx, markErasureAudited, arg.UserID, arg.AuditedAt)
+	var i MarkErasureAuditedRow
+	err := row.Scan(&i.RequestedBy, &i.RequestedKey, &i.RequestedAt)
+	return i, err
+}
+
 const pendingErasures = `-- name: PendingErasures :many
-SELECT user_id, kept, visitor FROM compliance.erasures ORDER BY requested_at, user_id
+SELECT user_id, kept, visitor, requested_at, requested_by, requested_key FROM compliance.erasures ORDER BY requested_at, user_id
 `
 
 type PendingErasuresRow struct {
-	UserID  uuid.UUID
-	Kept    []byte
-	Visitor bool
+	UserID       uuid.UUID
+	Kept         []byte
+	Visitor      bool
+	RequestedAt  time.Time
+	RequestedBy  *uuid.UUID
+	RequestedKey *uuid.UUID
 }
 
 func (q *Queries) PendingErasures(ctx context.Context) ([]PendingErasuresRow, error) {
@@ -106,7 +170,14 @@ func (q *Queries) PendingErasures(ctx context.Context) ([]PendingErasuresRow, er
 	items := []PendingErasuresRow{}
 	for rows.Next() {
 		var i PendingErasuresRow
-		if err := rows.Scan(&i.UserID, &i.Kept, &i.Visitor); err != nil {
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Kept,
+			&i.Visitor,
+			&i.RequestedAt,
+			&i.RequestedBy,
+			&i.RequestedKey,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

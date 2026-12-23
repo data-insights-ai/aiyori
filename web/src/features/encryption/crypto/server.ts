@@ -121,10 +121,13 @@ export interface NewCommit {
 
 export interface Server {
   keys(): Promise<ServerKeys | undefined>;
+  /** Stores the person's first keys, or with reset replaces theirs, which
+   * drops the old backup and devices (Conflict without reset). */
   setUpKeys(k: {
     identityKey: Uint8Array;
     recovery: Uint8Array;
     passkey: PasskeyWrap;
+    reset: boolean;
   }): Promise<void>;
   /** Switches to a new backup key of generation, the one after the
    * current, whose entries are stored already (Conflict otherwise). */

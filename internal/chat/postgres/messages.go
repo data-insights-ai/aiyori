@@ -19,7 +19,18 @@ import (
 
 // InsertMessage implements chat.Store.
 func (s *Store) InsertMessage(ctx context.Context, m chat.Message) error {
-	return schema.Err(s.q(ctx).InsertMessage(ctx, gen.InsertMessageParams{
+	return schema.Err(s.q(ctx).InsertMessage(ctx, messageRow(m)))
+}
+
+// InsertSystemLines implements channels.Store.
+func (s *Store) InsertSystemLines(ctx context.Context, lines []chat.Message) error {
+	return inOneTrip(ctx, len(lines), func(ctx context.Context, i int) error {
+		return s.q(ctx).InsertMessage(ctx, messageRow(lines[i]))
+	})
+}
+
+func messageRow(m chat.Message) gen.InsertMessageParams {
+	return gen.InsertMessageParams{
 		ID: m.ID, ChannelID: m.ChannelID, AuthorID: m.AuthorID, CreatedAt: m.CreatedAt, AlsoInChannel: m.AlsoInChannel,
 		ThreadRootID: nullable(m.ThreadRootID), AnswerState: ptr(string(m.Answer.State)), AnswerProblem: ptr(string(m.Answer.Problem)),
 		AnswerFor: nullable(m.Answer.For), AnswerTo: nullable(m.Answer.To), AnswerEventRule: nullable(m.Answer.EventRule), QuoteOf: nullable(m.Quote.MessageID),
@@ -30,7 +41,7 @@ func (s *Store) InsertMessage(ctx context.Context, m chat.Message) error {
 		Cards:      cardsJSON(m.Cards), Priority: ptr(string(m.Priority.Level)), RequestAck: m.Priority.RequestAck,
 		NoPreviews: m.NoPreviews, AnswerWorkflowRun: nullable(m.Answer.WorkflowRun),
 		ReadGrant: ptr(string(m.ReadGrant.Reach)), ReadGrantDocuments: readGrantDocuments(m.ReadGrant),
-	}))
+	}
 }
 
 // readGrantDocuments is whether a reply's grant reads documents; NULL
@@ -82,17 +93,35 @@ func (s *Store) MessageForUpdate(ctx context.Context, id uuid.UUID) (chat.Messag
 }
 
 // MessagesOfChannel implements chat.Store.
-func (s *Store) MessagesOfChannel(ctx context.Context, channelID, before uuid.UUID, limit int) ([]chat.Message, error) {
-	rows, err := s.q(ctx).MessagesOfChannel(ctx, gen.MessagesOfChannelParams{ChannelID: channelID, ID: before, Limit: safecast.IntToInt32(min(limit, 1000))})
-	return schema.Messages(rows), err
+func (s *Store) MessagesOfChannel(ctx context.Context, channelID, before uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error) {
+	rows := safecast.IntToInt32(min(limit, 1000))
+	if within == nil {
+		found, err := s.q(ctx).MessagesOfChannel(ctx, gen.MessagesOfChannelParams{ChannelID: channelID, ID: before, Limit: rows})
+		return schema.Messages(found), err
+	}
+	found, err := s.q(ctx).MessagesOfChannelWithin(ctx, channelWithin(channelID, before, rows, within))
+	return schema.Messages(found), err
+}
+
+// channelWithin is a page of a channel from the message cursor on, of
+// what within reads.
+func channelWithin(channelID, cursor uuid.UUID, rows int32, within *chat.ReadBounds) gen.MessagesOfChannelWithinParams {
+	b := readBounds(within)
+	return gen.MessagesOfChannelWithinParams{
+		ChannelID: channelID, CursorID: cursor, RowLimit: rows,
+		ReadFrom: b.from, ReadTo: b.to, ReadIds: b.ids, ReadUpTo: b.upTo, ThreadRoots: b.roots, ThreadUpTos: b.upTos,
+	}
 }
 
 // MessagesOfChannelAfter implements chat.Store.
-func (s *Store) MessagesOfChannelAfter(ctx context.Context, channelID, after uuid.UUID, limit int) ([]chat.Message, error) {
-	rows, err := s.q(ctx).MessagesOfChannelAfter(ctx, gen.MessagesOfChannelAfterParams{
-		ChannelID: channelID, ID: after, Limit: safecast.IntToInt32(min(limit, 1000)),
-	})
-	return schema.Messages(rows), err
+func (s *Store) MessagesOfChannelAfter(ctx context.Context, channelID, after uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error) {
+	rows := safecast.IntToInt32(min(limit, 1000))
+	if within == nil {
+		found, err := s.q(ctx).MessagesOfChannelAfter(ctx, gen.MessagesOfChannelAfterParams{ChannelID: channelID, ID: after, Limit: rows})
+		return schema.Messages(found), err
+	}
+	found, err := s.q(ctx).MessagesOfChannelAfterWithin(ctx, gen.MessagesOfChannelAfterWithinParams(channelWithin(channelID, after, rows, within)))
+	return schema.Messages(found), err
 }
 
 // MarkEdited implements chat.Store.
@@ -144,15 +173,34 @@ func (s *Store) DeleteVersions(ctx context.Context, id uuid.UUID) error {
 }
 
 // RepliesOf implements chat.Store.
-func (s *Store) RepliesOf(ctx context.Context, rootID, before uuid.UUID, limit int) ([]chat.Message, error) {
-	rows, err := s.q(ctx).RepliesOf(ctx, gen.RepliesOfParams{ThreadRootID: &rootID, ID: before, Limit: safecast.IntToInt32(min(limit, 1000))})
-	return schema.Messages(rows), err
+func (s *Store) RepliesOf(ctx context.Context, rootID, before uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error) {
+	rows := safecast.IntToInt32(min(limit, 1000))
+	if within == nil {
+		found, err := s.q(ctx).RepliesOf(ctx, gen.RepliesOfParams{ThreadRootID: &rootID, ID: before, Limit: rows})
+		return schema.Messages(found), err
+	}
+	found, err := s.q(ctx).RepliesOfWithin(ctx, repliesWithin(rootID, before, rows, within))
+	return schema.Messages(found), err
+}
+
+// repliesWithin is channelWithin for a thread's replies.
+func repliesWithin(rootID, cursor uuid.UUID, rows int32, within *chat.ReadBounds) gen.RepliesOfWithinParams {
+	b := readBounds(within)
+	return gen.RepliesOfWithinParams{
+		RootID: &rootID, CursorID: cursor, RowLimit: rows,
+		ReadFrom: b.from, ReadTo: b.to, ReadIds: b.ids, ReadUpTo: b.upTo, ThreadRoots: b.roots, ThreadUpTos: b.upTos,
+	}
 }
 
 // RepliesOfAfter implements chat.Store.
-func (s *Store) RepliesOfAfter(ctx context.Context, rootID, after uuid.UUID, limit int) ([]chat.Message, error) {
-	rows, err := s.q(ctx).RepliesOfAfter(ctx, gen.RepliesOfAfterParams{ThreadRootID: &rootID, ID: after, Limit: safecast.IntToInt32(min(limit, 1000))})
-	return schema.Messages(rows), err
+func (s *Store) RepliesOfAfter(ctx context.Context, rootID, after uuid.UUID, limit int, within *chat.ReadBounds) ([]chat.Message, error) {
+	rows := safecast.IntToInt32(min(limit, 1000))
+	if within == nil {
+		found, err := s.q(ctx).RepliesOfAfter(ctx, gen.RepliesOfAfterParams{ThreadRootID: &rootID, ID: after, Limit: rows})
+		return schema.Messages(found), err
+	}
+	found, err := s.q(ctx).RepliesOfAfterWithin(ctx, gen.RepliesOfAfterWithinParams(repliesWithin(rootID, after, rows, within)))
+	return schema.Messages(found), err
 }
 
 // Threads implements chat.Store.

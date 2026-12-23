@@ -105,8 +105,8 @@ func (e *Endpoint) replaceUser(r *http.Request) (int, any, error) {
 	return http.StatusOK, e.userResource(p), nil
 }
 
-// patchUser applies the operations to the User as it is and sets the
-// result, so an operation on what the service keeps none of (Entra's
+// patchUser applies the operations to the User as it is, locked, and
+// sets the result, so an operation on what the service keeps none of (Entra's
 // enterprise attributes) changes nothing.
 func (e *Endpoint) patchUser(r *http.Request) (int, any, error) {
 	id, err := pathID(r)
@@ -121,19 +121,15 @@ func (e *Endpoint) patchUser(r *http.Request) (int, any, error) {
 	if err != nil {
 		return 0, nil, err
 	}
-	p, err := e.provisioning.User(r.Context(), id)
+	p, err := e.provisioning.ChangeUser(r.Context(), id, func(p provisioning.Provisioned) (provisioning.Account, error) {
+		res := e.userResource(p)
+		if err := protocol.Apply(res, ops); err != nil {
+			return provisioning.Account{}, err
+		}
+		u, err := protocol.UserOf(res)
+		return accountOf(u), err
+	})
 	if err != nil {
-		return 0, nil, err
-	}
-	res := e.userResource(p)
-	if err := protocol.Apply(res, ops); err != nil {
-		return 0, nil, err
-	}
-	u, err := protocol.UserOf(res)
-	if err != nil {
-		return 0, nil, err
-	}
-	if p, err = e.provisioning.UpdateUser(r.Context(), id, accountOf(u)); err != nil {
 		return 0, nil, err
 	}
 	return http.StatusOK, e.userResource(p), nil

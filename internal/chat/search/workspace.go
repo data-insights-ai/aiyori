@@ -176,7 +176,7 @@ func (s *Service) audienceResults(ctx context.Context, page *SearchPage, hits []
 	}
 	for _, h := range hits {
 		if v, ok := views[h.ID]; ok {
-			page.Items = append(page.Items, SearchResult{MessageView: v, Rank: h.Rank, Snippet: snippet(v.Markdown, words)})
+			page.Items = append(page.Items, SearchResult{MessageView: v, Rank: h.Rank, Snippet: snippet(shown(v), words)})
 		}
 	}
 	return nil
@@ -196,10 +196,10 @@ func (s *Service) Citable(ctx context.Context, within uuid.UUID, ids []uuid.UUID
 		return nil, nil
 	}
 	audience, a, err := s.audience(ctx, p, within)
-	if errors.Is(err, chat.ErrNotFound) || len(audience.IDs) == 0 {
+	if errors.Is(err, chat.ErrNotFound) {
 		return nil, nil
 	}
-	if err != nil {
+	if err != nil || len(audience.IDs) == 0 {
 		return nil, err
 	}
 	citable, err := s.store.CitableMessages(ctx, audience, ids)
@@ -289,15 +289,7 @@ func (s *Service) DropQueued(ctx context.Context, queued []Queued) error {
 	if len(queued) == 0 {
 		return nil
 	}
-	ids := make([]uuid.UUID, len(queued))
-	before := queued[0].QueuedAt
-	for i, q := range queued {
-		ids[i] = q.MessageID
-		if q.QueuedAt.Before(before) {
-			before = q.QueuedAt
-		}
-	}
-	return s.store.DropQueued(ctx, ids, before)
+	return s.store.DropQueued(ctx, queued)
 }
 
 // SaveEmbeddings stores vectors the work role made from texts it read

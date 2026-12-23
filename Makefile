@@ -84,13 +84,21 @@ GENERATED := '*.gen.go' '*.gen.ts' 'internal/*/postgres/gen/' 'internal/modules/
 generate: $(COREPACK) generate-go ## Regenerate code from api/openapi.yaml and the SQL queries
 	$(PNPM) generate
 
+# In this order: modgen writes sqlc.yaml, and the MCP and A2A generators
+# compile the app, whose stores call the queries sqlc generates. modgen
+# imports none of the app.
 generate-go: ## Regenerate the Go server types and the sqlc stores
-	go generate ./...
+	go generate -run modgen ./internal/api
 	$(TOOL) sqlc generate
+	go generate ./...
 
-.PHONY: check-generated
+# A generated file git does not know yet is as missing as a changed one.
+.PHONY: check-generated check-generated-go
 check-generated: generate ## Fail when generated code is not committed
-	git diff --exit-code -- $(GENERATED) || { echo "generated code is out of date: run make generate" >&2; exit 1; }
+check-generated-go: generate-go ## Fail when what Go generates is not committed (CI's Go job)
+check-generated check-generated-go:
+	@git diff --exit-code -- $(GENERATED) && new=$$(git ls-files --others --exclude-standard -- $(GENERATED)) && [ -z "$$new" ] || \
+		{ echo "generated code is out of date: run make generate and commit it $$new" >&2; exit 1; }
 
 ## Checks for every change
 
@@ -112,7 +120,8 @@ lint-commits: ## Every commit since the last release tag is a Conventional Commi
 # release) there is nothing to compare: []. api/oasdiff-levels.txt lowers
 # a value added to a response enum to WARN (clients tolerate values they
 # do not know) and raises a removed optional field of an answer or
-# payload to ERR (a client may read it; ADR 0033).
+# payload to ERR (a client may read it), and keeps a field added to one
+# at INFO (a client ignores what it does not know; ADR 0033).
 REST_CHANGES := build/api/changes.json
 SURFACE_CHANGES := build/api/surface-changes.json
 API_CHANGES := $(REST_CHANGES),$(SURFACE_CHANGES)

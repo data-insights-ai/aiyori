@@ -61,7 +61,7 @@ func newHarness(t *testing.T) *harness {
 	h.chatParts = chattest.WithParts(h.chats, h.chatStore)
 	h.remind = reminders.NewService(reminderstest.NewStore(clock), h.chatParts, h.accounts.kinds.Accounts, reminders.WithClock(clock))
 	h.memories = memory.NewService(memorytest.NewStore(), h.chatParts, h.accounts.kinds, h.remind, memory.WithClock(clock),
-		memory.WithHolds(records.New(h.chats, h.chatStore).HeldAmong))
+		memory.WithHolds(records.New(h.chats, h.chatStore)))
 	h.parts = memorytest.PartsOf(h.memories)
 	h.store = assistanttest.NewEventRules()
 	h.service = rules.NewService(rules.Ports{

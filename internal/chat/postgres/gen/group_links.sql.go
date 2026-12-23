@@ -28,6 +28,36 @@ func (q *Queries) AddMemberGroup(ctx context.Context, arg AddMemberGroupParams) 
 	return err
 }
 
+const channelsThroughGroup = `-- name: ChannelsThroughGroup :many
+SELECT channel_id FROM chat.member_groups WHERE group_id = $1 AND user_id = $2 ORDER BY channel_id
+`
+
+type ChannelsThroughGroupParams struct {
+	GroupID uuid.UUID
+	UserID  uuid.UUID
+}
+
+// The channels a person came to through the group, linked still or not.
+func (q *Queries) ChannelsThroughGroup(ctx context.Context, arg ChannelsThroughGroupParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, channelsThroughGroup, arg.GroupID, arg.UserID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var channel_id uuid.UUID
+		if err := rows.Scan(&channel_id); err != nil {
+			return nil, err
+		}
+		items = append(items, channel_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteHandRemovalsOf = `-- name: DeleteHandRemovalsOf :exec
 DELETE FROM chat.hand_removals WHERE user_id = $1
 `
@@ -46,24 +76,6 @@ func (q *Queries) DeleteMemberGroupsOf(ctx context.Context, userID uuid.UUID) er
 	return err
 }
 
-const dropMemberGroup = `-- name: DropMemberGroup :execrows
-DELETE FROM chat.member_groups WHERE channel_id = $1 AND user_id = $2 AND group_id = $3
-`
-
-type DropMemberGroupParams struct {
-	ChannelID uuid.UUID
-	UserID    uuid.UUID
-	GroupID   uuid.UUID
-}
-
-func (q *Queries) DropMemberGroup(ctx context.Context, arg DropMemberGroupParams) (int64, error) {
-	result, err := q.db.Exec(ctx, dropMemberGroup, arg.ChannelID, arg.UserID, arg.GroupID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const forgetHandRemoval = `-- name: ForgetHandRemoval :exec
 DELETE FROM chat.hand_removals WHERE channel_id = $1 AND user_id = $2
 `
@@ -78,7 +90,21 @@ func (q *Queries) ForgetHandRemoval(ctx context.Context, arg ForgetHandRemovalPa
 	return err
 }
 
-const forgetMemberGroups = `-- name: ForgetMemberGroups :exec
+const forgetHandRemovals = `-- name: ForgetHandRemovals :exec
+DELETE FROM chat.hand_removals WHERE channel_id = $1 AND user_id = ANY($2::uuid[])
+`
+
+type ForgetHandRemovalsParams struct {
+	ChannelID uuid.UUID
+	UserIds   []uuid.UUID
+}
+
+func (q *Queries) ForgetHandRemovals(ctx context.Context, arg ForgetHandRemovalsParams) error {
+	_, err := q.db.Exec(ctx, forgetHandRemovals, arg.ChannelID, arg.UserIds)
+	return err
+}
+
+const forgetMemberGroups = `-- name: ForgetMemberGroups :execrows
 DELETE FROM chat.member_groups WHERE channel_id = $1 AND user_id = $2
 `
 
@@ -87,9 +113,12 @@ type ForgetMemberGroupsParams struct {
 	UserID    uuid.UUID
 }
 
-func (q *Queries) ForgetMemberGroups(ctx context.Context, arg ForgetMemberGroupsParams) error {
-	_, err := q.db.Exec(ctx, forgetMemberGroups, arg.ChannelID, arg.UserID)
-	return err
+func (q *Queries) ForgetMemberGroups(ctx context.Context, arg ForgetMemberGroupsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, forgetMemberGroups, arg.ChannelID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const groupLink = `-- name: GroupLink :one
@@ -254,6 +283,55 @@ func (q *Queries) HoldLinksAsManager(ctx context.Context, arg HoldLinksAsManager
 	return err
 }
 
+const leaveGroup = `-- name: LeaveGroup :many
+WITH dropped AS (
+    DELETE FROM chat.member_groups d
+    WHERE d.channel_id = $2 AND d.group_id = $1
+        AND ($3::uuid[] IS NULL OR d.user_id = ANY($3::uuid[]))
+    RETURNING d.user_id
+)
+SELECT m.user_id, (m.role <> 'owner' AND NOT EXISTS (
+    SELECT 1 FROM chat.member_groups o
+    WHERE o.channel_id = m.channel_id AND o.user_id = m.user_id AND o.group_id <> $1
+))::boolean AS leaves
+FROM dropped JOIN chat.members m ON m.channel_id = $2 AND m.user_id = dropped.user_id
+ORDER BY m.user_id
+`
+
+type LeaveGroupParams struct {
+	GroupID   uuid.UUID
+	ChannelID uuid.UUID
+	People    []uuid.UUID
+}
+
+type LeaveGroupRow struct {
+	UserID uuid.UUID
+	Leaves bool
+}
+
+// Forgets that people (NULL for everyone) came to the channel through the
+// group, and says of each whether they leave it: they came through no
+// other group and do not own the channel.
+func (q *Queries) LeaveGroup(ctx context.Context, arg LeaveGroupParams) ([]LeaveGroupRow, error) {
+	rows, err := q.db.Query(ctx, leaveGroup, arg.GroupID, arg.ChannelID, arg.People)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LeaveGroupRow{}
+	for rows.Next() {
+		var i LeaveGroupRow
+		if err := rows.Scan(&i.UserID, &i.Leaves); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const linkGroup = `-- name: LinkGroup :one
 INSERT INTO chat.channel_groups (channel_id, group_id, is_default, linked_by, linked_as, linked_at)
 VALUES ($1, $2, $3, $4, $5, $6)
@@ -415,36 +493,6 @@ func (q *Queries) MemberGroupsOfUser(ctx context.Context, userID uuid.UUID) ([]M
 	return items, nil
 }
 
-const membersThroughGroup = `-- name: MembersThroughGroup :many
-SELECT user_id FROM chat.member_groups WHERE channel_id = $1 AND group_id = $2 ORDER BY user_id
-`
-
-type MembersThroughGroupParams struct {
-	ChannelID uuid.UUID
-	GroupID   uuid.UUID
-}
-
-// The members of a channel who came through the group.
-func (q *Queries) MembersThroughGroup(ctx context.Context, arg MembersThroughGroupParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, membersThroughGroup, arg.ChannelID, arg.GroupID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []uuid.UUID{}
-	for rows.Next() {
-		var user_id uuid.UUID
-		if err := rows.Scan(&user_id); err != nil {
-			return nil, err
-		}
-		items = append(items, user_id)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const removedByHand = `-- name: RemovedByHand :one
 SELECT removed_at FROM chat.hand_removals WHERE channel_id = $1 AND user_id = $2
 `
@@ -459,6 +507,38 @@ func (q *Queries) RemovedByHand(ctx context.Context, arg RemovedByHandParams) (t
 	var removed_at time.Time
 	err := row.Scan(&removed_at)
 	return removed_at, err
+}
+
+const unfollowed = `-- name: Unfollowed :many
+SELECT DISTINCT m.channel_id, m.group_id FROM chat.member_groups m
+WHERE NOT EXISTS (SELECT 1 FROM chat.channel_groups l WHERE l.channel_id = m.channel_id AND l.group_id = m.group_id)
+ORDER BY m.channel_id, m.group_id
+`
+
+type UnfollowedRow struct {
+	ChannelID uuid.UUID
+	GroupID   uuid.UUID
+}
+
+// The channels with members who came through a group not linked there.
+func (q *Queries) Unfollowed(ctx context.Context) ([]UnfollowedRow, error) {
+	rows, err := q.db.Query(ctx, unfollowed)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UnfollowedRow{}
+	for rows.Next() {
+		var i UnfollowedRow
+		if err := rows.Scan(&i.ChannelID, &i.GroupID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const unlinkGroup = `-- name: UnlinkGroup :execrows

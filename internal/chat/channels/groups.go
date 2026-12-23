@@ -12,9 +12,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 )
 
+// AtOnce is how many people of a group one transaction adds to a channel:
+// it holds the channel, and posting there waits for it.
+const AtOnce = 25
+
 // AddGroup adds the members of a group who are not in the channel yet,
 // once, as AddMember adds one; the channel keeps no link to the group. It
-// returns the members it added.
+// adds them AtOnce at a time, so a failure keeps those added before it,
+// and asking again adds the rest. It returns the members it added.
 func (s *Service) AddGroup(ctx context.Context, channelID, groupID uuid.UUID) ([]chat.Member, error) {
 	a, err := s.k.AccessTo(ctx, channelID)
 	if err != nil {
@@ -44,14 +49,18 @@ func (s *Service) AddGroup(ctx context.Context, channelID, groupID uuid.UUID) ([
 	if len(added) == 0 {
 		return []chat.Member{}, nil
 	}
-	added, err = s.insertMembers(ctx, a, added)
-	if err != nil {
-		return nil, err
+	stored := make([]chat.Member, 0, len(added))
+	for some := range slices.Chunk(added, AtOnce) {
+		in, err := s.insertMembers(ctx, a, some)
+		if err != nil {
+			return nil, err
+		}
+		for _, m := range in {
+			s.k.Record(ctx, a.Caller, audit.MemberAdded, chat.MemberTarget(channelID, m.UserID), map[string]string{"role": string(m.Role), "group": groupID.String()})
+		}
+		stored = append(stored, in...)
 	}
-	for _, m := range added {
-		s.k.Record(ctx, a.Caller, audit.MemberAdded, chat.MemberTarget(channelID, m.UserID), map[string]string{"role": string(m.Role), "group": groupID.String()})
-	}
-	return added, nil
+	return stored, nil
 }
 
 // insertMembers stores the members in one transaction, once the caller of

@@ -44,7 +44,7 @@ func (s *Service) ReceiveEvent(ctx context.Context, tool meetings.Tool, body []b
 			}
 			continue
 		}
-		if _, err := s.queueImport(ctx, f, ev.Instance, uuid.UUID{}); err != nil {
+		if _, _, err := s.queueImport(ctx, f, ev.Instance, uuid.UUID{}); err != nil {
 			errs = append(errs, err)
 		}
 	}

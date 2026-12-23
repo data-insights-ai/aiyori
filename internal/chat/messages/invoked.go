@@ -133,9 +133,12 @@ func (s *Service) insertAnswer(ctx context.Context, tx chat.Store, events *chat.
 }
 
 // settled is a post that goes no member's way: one the caller posted
-// already under in.ID (a retry), or an agent's answer into its
+// already under in.ID or with the request's key (a retry), or an agent's answer into its
 // invocation's reply.
 func (s *Service) settled(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, bool, error) {
+	if done, ok, err := s.once(ctx, channelID, in.Once); err != nil || ok {
+		return done, ok, err
+	}
 	if done, ok, err := s.posted(ctx, channelID, in.ID); err != nil || ok {
 		return done, ok, err
 	}

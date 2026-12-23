@@ -7,7 +7,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import { api } from '../../api/client';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
-import { meQuery, onForgetAccount } from '../identity';
+import { accountSignal, meQuery, onForgetAccount } from '../identity';
 import { slot } from '../slots';
 
 type Channel = components['schemas']['Channel'];
@@ -123,13 +123,17 @@ export const channelQuery = (channelId: string) => ({
  * to be plain: an encrypted one, one still loading, or one marked encrypted
  * on this browser since it was read. Only "marked" is answered from memory;
  * "not marked" is confirmed with the marks themselves, so a mark another
- * tab or the worker set that this page has not heard of yet still holds. */
-export async function plainOrRefuse(channel: Channel | undefined) {
+ * tab or the worker set that this page has not heard of yet still holds.
+ * It refuses too once the account that writes is signed in no more: what
+ * follows would be written as the next one. */
+export async function plainOrRefuse(channel: Channel | undefined, account = accountSignal()) {
+  account.throwIfAborted();
   if (channel?.encrypted !== false) throw notPlain();
   const sealing = slot('sealing')[0];
   if (!sealing || reader === undefined) return;
   if (sealing.sealedNow(reader, channel.id) === true) throw notPlain();
   if (await answered(sealing.knownSealed(reader, channel.id))) throw notPlain();
+  account.throwIfAborted();
 }
 
 /** How long a write waits for the marks to say a channel is not marked;
@@ -155,9 +159,11 @@ const notPlain = () => new Error('not known to be a channel without end-to-end e
  * when this page has not yet. Every write of person-written text (or file
  * names) the server reads into a channel passes it. */
 export async function plainOnly(client: QueryClient, channelId: string) {
+  const account = accountSignal();
   const cached = client.getQueryData<Channel>(channelKey(channelId));
   await plainOrRefuse(
     cached ?? (await client.query({ ...channelQuery(channelId), staleTime: 'static' })),
+    account,
   );
 }
 

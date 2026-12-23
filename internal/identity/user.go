@@ -144,7 +144,10 @@ type Profile struct {
 	Pronouns string
 	// TimeZone is an IANA name such as "Europe/Vienna", empty when not given.
 	TimeZone string
-	Phone    string
+	// TimeZoneHidden shows the time zone to nobody else; the account's own
+	// times still follow it.
+	TimeZoneHidden bool
+	Phone          string
 	// EmailVisible shows the account's address to everyone signed in.
 	EmailVisible bool
 	// Avatar is the version of the avatar shown, zero when there is none.

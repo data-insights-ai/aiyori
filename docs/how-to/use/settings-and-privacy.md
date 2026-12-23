@@ -25,6 +25,11 @@ a trip, a notice offers to switch:
 - **Keep …** leaves the profile as it is. The notice does not come back
   for that pair of zones.
 
+Others see on your profile what time it is for you. To keep your time
+zone off your profile, clear **Show my local time**. Your own times still
+follow it, and so do the assistants and agents that work for you: they
+are told your time zone.
+
 ## Set a status
 
 1. Open the menu under your name in the sidebar and choose **Set a
@@ -33,7 +38,7 @@ a trip, a notice offers to switch:
 3. Choose **Save status**. **Clear status** removes it.
 
 The same menu holds the theme, **Sign out** and **Sign out and forget
-this device**. Use the second on a device you do not keep: it also
+this device**. Both end push notifications in this browser. Use the second on a device you do not keep: it also
 deletes the encrypted messages and keys stored there and removes it from
 your devices. If your key backup is not up to date, Aiyori asks first:
 messages kept only on this device would be lost, and the device stays

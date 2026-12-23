@@ -232,16 +232,12 @@ recipients() {
 # alert fires when runs keep failing from the start. With nothing
 # watched (watched empty) the file goes.
 record() {
-	local dir=$state/metrics file=$state/metrics/$1 metric=$2 last="" tmp
+	local file=$state/metrics/$1 metric=$2 last=""
 	if [ -z "$4" ]; then rm -f "$file"; return; fi
 	[ ! -f "$file" ] || last=$(sed -n "s/^$metric \\([0-9][0-9]*\\)\$/\\1/p" "$file")
 	[ "$5" != 0 ] || last=""
 	last=${last:-$(date +%s)}
-	mkdir -p "$dir"
-	tmp=$(mktemp "$dir/.$1.XXXXXX")
-	printf '%s\n' "# HELP $metric $3" "# TYPE $metric gauge" "$metric $last" >"$tmp"
-	chmod 0644 "$tmp"
-	mv -f "$tmp" "$file"
+	printf '%s\n' "# HELP $metric $3" "# TYPE $metric gauge" "$metric $last" | metrics_write "$1"
 }
 
 # record_copy <destination> <rsync status>: for BackupCopyFailing.
@@ -258,12 +254,84 @@ record_prune() {
 		"When schedule.sh last pruned the WAL archive at WAL_ARCHIVE_TO." "$(compose_setting WAL_ARCHIVE_TO)" "$1"
 }
 
-# wal_dir <destination>: the destination as a directory whose entries
+# record_wal <status> and record_base <status>: the last run that shipped
+# the WAL archive and the last base backup it replays onto, for
+# WALArchiveFailing.
+record_wal() {
+	record wal-archive.prom "aiyori_wal_archive_last_success_timestamp_seconds" \
+		"When schedule.sh last shipped the WAL archive to WAL_ARCHIVE_TO, PostgreSQL archiving without a failure." "$(compose_setting WAL_ARCHIVE_TO)" "$1"
+}
+record_base() {
+	record wal-base.prom "aiyori_wal_base_last_success_timestamp_seconds" \
+		"When schedule.sh last took a base backup for the WAL archive." "$(compose_setting WAL_ARCHIVE_TO)" "$1"
+}
+
+# rsync_dir <destination>: the destination as a directory whose entries
 # rsync lists and deletes: with a trailing slash, except one that ends in
 # a colon (host:, the remote home; host::, a daemon's modules), which
 # rsync takes as it is.
-wal_dir() {
+rsync_dir() {
 	case $1 in */ | *:) printf '%s\n' "$1" ;; *) printf '%s/\n' "$1" ;; esac
+}
+
+# prune_listed <destination> <what it holds> <filter> [argument]...: the
+# entries of the destination that go. rsync lists it, the filter reads
+# the listing (its times in UTC, as when prints them) and prints the names
+# to remove, one a line, and rsync removes exactly those: --files-from
+# with --delete-missing-args (rsync 3.1, not openrsync) names them from
+# an empty directory, where none is, so the receiver removes them, on a
+# remote as on a local path; --force lets it remove a backup's directory.
+# No shell runs there, nothing is removed by a pattern, and the work grows
+# with the entries and not with their square (an include rule each would).
+# Its callers run it where errexit is off: every step that can fail
+# returns by hand.
+prune_listed() {
+	local dir what=$2 filter=$3 work n
+	dir=$(rsync_dir "$1")
+	shift 3
+	work=$(mktemp -d) && [ -d "$work" ] || { echo "schedule.sh: no temporary directory to prune $what" >&2; return 1; }
+	mkdir "$work/empty" || { rm -rf "$work"; return 1; }
+	if ! TZ=UTC rsync --list-only "$dir" >"$work/listing" 9>&-; then
+		rm -rf "$work"
+		echo "schedule.sh: could not list $dir to prune $what" >&2
+		return 1
+	fi
+	# The list is written once and checked: a short one would remove
+	# less than it says.
+	if ! "$filter" "$@" <"$work/listing" >"$work/gone"; then
+		rm -rf "$work"
+		echo "schedule.sh: could not write the list of what goes from $what" >&2
+		return 1
+	fi
+	n=$(wc -l <"$work/gone" | tr -d ' ')
+	if [ "$n" != 0 ] && ! rsync --files-from="$work/gone" --delete-missing-args --force "$work/empty/" "$dir" 9>&-; then
+		rm -rf "$work"
+		echo "schedule.sh: could not prune $what at $dir" >&2
+		return 1
+	fi
+	rm -rf "$work"
+	[ "$n" = 0 ] || echo "schedule.sh: removed $n entries of $what from $dir"
+}
+
+# prune_copy <destination> <keep>: the backups at BACKUP_COPY_TO go by
+# their own age, as those in BACKUP_ROOT do, and never because BACKUP_ROOT
+# lacks them: on a restored host it holds one backup, and the copy off the
+# host all the others.
+prune_copy() {
+	local cut
+	cut=$(when "$(($(date +%s) - ($2 + 1) * 86400))") && [ -n "$cut" ] || return 1
+	prune_listed "$1" "the copy of the backups" copy_gone "$cut"
+}
+
+# copy_gone <cut>: of the listing on stdin, the backups older than cut:
+# what run_backup removes from BACKUP_ROOT, a directory of a day (also
+# with a time or before a release) and a base backup.
+copy_gone() {
+	local day time name
+	while read -r _ _ day time name; do
+		[[ $name =~ ^([0-9]{4}-[0-9]{2}-[0-9]{2}|base-)[0-9A-Za-z._-]*$ && "$day $time" < $1 ]] || continue
+		printf '%s\n' "$name" || return 1
+	done
 }
 
 # wal_start <base> <keep>: what the base backups in base still kept need
@@ -311,19 +379,12 @@ when() {
 # before: they come from another database (one restored into a new data
 # directory starts its numbers again). Nothing else is PostgreSQL's
 # archive, and nothing else goes: the destination may be a home (host:)
-# that holds other files. rsync lists the destination and deletes exactly
-# the files named: --files-from with --delete-missing-args (rsync 3.1, not
-# openrsync) names them from an empty directory, where none is, so the
-# receiver removes them, on a remote as on a local path. No shell runs
-# there, nothing is removed by a pattern, and the work grows with the
-# files and not with their square (an include rule per file would).
-# run_backup calls it after ||, where errexit is off: every step that can
-# fail returns by hand.
+# that holds other files (prune_listed). run_backup calls it after ||,
+# where errexit is off: every step that can fail returns by hand.
 prune_wal() {
-	local base=$1 keep=$2 dest dir need start="" since="" cut work n
+	local base=$1 keep=$2 dest need start="" since="" cut
 	dest=$(destination WAL_ARCHIVE_TO) || return 1
 	[ -n "$dest" ] || return 0
-	dir=$(wal_dir "$dest")
 	need=$(wal_start "$base" "$keep") ||
 		{ echo "schedule.sh: could not read the base backups in $base to prune the WAL archive" >&2; return 1; }
 	if [ -n "$need" ]; then
@@ -331,33 +392,7 @@ prune_wal() {
 		since=$(when "$((${need#* } - 3600))") && [ -n "$since" ] || return 1
 	fi
 	cut=$(when "$(($(date +%s) - (keep + 1) * 86400))") && [ -n "$cut" ] || return 1
-	work=$(mktemp -d) && [ -d "$work" ] || { echo "schedule.sh: no temporary directory to prune the WAL archive" >&2; return 1; }
-	mkdir "$work/empty" || { rm -rf "$work"; return 1; }
-	# The listing's times in UTC, as cut and since are.
-	if ! TZ=UTC rsync --list-only "$dir" >"$work/listing" 9>&-; then
-		rm -rf "$work"
-		echo "schedule.sh: could not list $dir to prune the WAL archive" >&2
-		return 1
-	fi
-	# The list is written once and checked: a short one would remove
-	# less than it says.
-	if ! wal_gone "$start" "$since" "$cut" <"$work/listing" >"$work/gone"; then
-		rm -rf "$work"
-		echo "schedule.sh: could not write the list of the WAL files to prune" >&2
-		return 1
-	fi
-	n=$(wc -l <"$work/gone" | tr -d ' ')
-	if [ "$n" = 0 ]; then
-		rm -rf "$work"
-		return 0
-	fi
-	if ! rsync --files-from="$work/gone" --delete-missing-args "$work/empty/" "$dir" 9>&-; then
-		rm -rf "$work"
-		echo "schedule.sh: could not prune the WAL archive at $dir" >&2
-		return 1
-	fi
-	rm -rf "$work"
-	echo "schedule.sh: removed $n archived WAL files from $dir that no kept base backup needs"
+	prune_listed "$dest" "the WAL archive" wal_gone "$start" "$since" "$cut"
 }
 
 # wal_gone <start> <since> <cut>: of the listing on stdin, the names of
@@ -379,7 +414,8 @@ wal_gone() {
 
 # backup: backup.sh into a new directory of the day, then the copy off
 # the host and the end of what is older than BACKUP_KEEP_DAYS, at
-# WAL_ARCHIVE_TO too (prune_wal). A failed copy still prunes (the days
+# BACKUP_COPY_TO (prune_copy) and WAL_ARCHIVE_TO (prune_wal) too. A failed
+# copy, or a failed prune of it, still prunes the rest (the days
 # kept are a promise about personal data), is recorded
 # (BackupCopyFailing) and fails the run, so the journal or syslog shows
 # it; so does a failed prune of the WAL archive. rsync and its ssh get
@@ -397,16 +433,17 @@ run_backup() {
 	# only from the environment; they may stand in .env alone.
 	BACKUP_UNENCRYPTED=${BACKUP_UNENCRYPTED:-$(compose_setting BACKUP_UNENCRYPTED)} \
 		BACKUP_RECIPIENTS=${BACKUP_RECIPIENTS:-$(compose_setting BACKUP_RECIPIENTS)} "$here/backup.sh" "$dir"
-	[ -z "$copy" ] || rsync -a --delete "$base/" "$copy" 9>&- || copied=$?
+	[ -z "$copy" ] || rsync -a "$base/" "$copy" 9>&- || copied=$?
 	# Only what the backups put there: a directory of a day (YYYY-MM-DD,
 	# also with a time or before a release) and a base backup.
 	find -P "$base" -mindepth 1 -maxdepth 1 \( -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]*' -o -name 'base-*' \) \
 		-mtime "+$keep" -exec rm -rf {} +
 	prune_wal "$base" "$keep" || pruned=1
 	record_prune "$pruned"
+	[ "$copied" = 0 ] || echo "schedule.sh: the backup in $dir is complete, but the copy to $copy failed (rsync status $copied)" >&2
+	[ -z "$copy" ] || [ "$copied" != 0 ] || prune_copy "$copy" "$keep" || copied=1
 	record_copy "$copy" "$copied"
-	[ "$copied" = 0 ] || { echo "schedule.sh: the backup in $dir is complete, but the copy to $copy failed (rsync status $copied)" >&2; exit 1; }
-	[ "$pruned" = 0 ] || exit 1
+	[ "$copied" = 0 ] && [ "$pruned" = 0 ] || exit 1
 }
 
 # prune_releases <backup dir>: of the backups deploy.sh release took
@@ -414,8 +451,7 @@ run_backup() {
 # release that now runs; deploy.sh runs this once that release passed
 # its smoke test (a rollback removes no backup). Removed is a directory
 # directly in BACKUP_ROOT (resolved as the daily run resolves it)
-# named exactly as deploy.sh names them, <YYYY-MM-DD>-before-<tag> with
-# a tag of release_pattern (vX.Y.Z, vX.Y.Z-beta.N or vX.Y.Z-rc.N),
+# named exactly as deploy.sh names them (release_backup_pattern, upgrade.sh),
 # and nothing else: no symlink and nothing it points at, no daily backup
 # (those go by BACKUP_KEEP_DAYS), no other entry. The backup kept must be
 # complete (images.env.previous and deploy.previous.tar.gz), else nothing
@@ -432,7 +468,7 @@ prune_releases() {
 	found=$(find -P "$base" -mindepth 1 -maxdepth 1 -type d -name '*-before-v*' -print)
 	while IFS= read -r path; do
 		name=${path##*/}
-		[[ $name =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}-before-$release_pattern$ ]] || continue
+		[[ $name =~ ^$release_backup_pattern$ ]] || continue
 		path=$base/$name
 		[ "$path" != "$kept" ] && [ -d "$path" ] && [ ! -L "$path" ] || continue
 		rm -rf -- "$path"
@@ -440,32 +476,53 @@ prune_releases() {
 	done <<<"$found"
 }
 
+# audit: deploy.sh audit, named as the schedule's run, which never verifies
+# the chain without its kept head (restored_before, deploy.sh).
 run_audit() {
 	host_lock schedule.sh
-	"$here/deploy.sh" audit
+	AIYORI_SCHEDULED=1 "$here/deploy.sh" audit
 }
 
 # wal: each segment PostgreSQL archived into wal-archive (archive_command,
 # deploy/OPERATIONS.md) over a minute ago, read out of the container,
 # encrypted to the backup key on the host, removed from the volume, then
 # moved to WAL_ARCHIVE_TO. It takes no lock: it only reads finished
-# segments, and every 5 minutes must not wait for a release.
+# segments, and every 5 minutes must not wait for a release. A run
+# succeeds, and records its time, only when everything archived was
+# shipped and PostgreSQL archives (archiving): a run that finds nothing
+# to ship because no segment arrives is a failure too.
 run_wal() {
-	local dest rcpt out path name
-	dest=$(destination WAL_ARCHIVE_TO)
-	[ -n "$dest" ] || { echo "schedule.sh: WAL_ARCHIVE_TO is not set in $here/.env" >&2; exit 1; }
-	rcpt=$(recipients)
-	out=$(backup_root -wal)
-	(umask 077 && mkdir -p "$out")
-	for path in $(compose exec -T postgres find /var/lib/postgresql/wal-archive -maxdepth 1 -type f -mmin +1 ! -name '*.age'); do
+	local status=0
+	[ -n "$(compose_setting WAL_ARCHIVE_TO)" ] || { echo "schedule.sh: WAL_ARCHIVE_TO is not set in $here/.env" >&2; exit 1; }
+	{ ship_wal && archiving; } || status=1
+	record_wal "$status"
+	exit "$status"
+}
+
+# ship_wal runs where errexit is off: every step returns by hand.
+ship_wal() {
+	local dest rcpt out found path name
+	dest=$(destination WAL_ARCHIVE_TO) && rcpt=$(recipients) && out=$(backup_root -wal) && (umask 077 && mkdir -p "$out") || return 1
+	found=$(compose exec -T postgres find /var/lib/postgresql/wal-archive -maxdepth 1 -type f -mmin +1 ! -name '*.age') ||
+		{ echo "schedule.sh: could not list wal-archive in the postgres volume" >&2; return 1; }
+	for path in $found; do
 		name=${path##*/}
 		[[ $name =~ ^[0-9A-Za-z][0-9A-Za-z._-]*$ ]] || { echo "schedule.sh: skipped $path in wal-archive" >&2; continue; }
 		compose exec -T postgres cat "/var/lib/postgresql/wal-archive/$name" |
-			age --encrypt --recipients-file "$rcpt" >"$out/.$name.part"
-		mv "$out/.$name.part" "$out/$name.age"
-		compose exec -T postgres rm -f "/var/lib/postgresql/wal-archive/$name"
+			age --encrypt --recipients-file "$rcpt" >"$out/.$name.part" &&
+			mv "$out/.$name.part" "$out/$name.age" &&
+			compose exec -T postgres rm -f "/var/lib/postgresql/wal-archive/$name" ||
+			{ echo "schedule.sh: could not encrypt $path" >&2; return 1; }
 	done
-	rsync -a --remove-source-files --include '*.age' --exclude '*' "$out/" "$dest" 9>&-
+	rsync -a --remove-source-files --include '*.age' --exclude '*' "$out/" "$dest" 9>&- ||
+		{ echo "schedule.sh: could not move the WAL archive to $dest" >&2; return 1; }
+}
+
+# archiving: PostgreSQL's archiver is on and its last attempt succeeded.
+archiving() {
+	local ok
+	ok=$(compose exec -T postgres psql -U postgres -Atc "SELECT current_setting('archive_mode') <> 'off' AND (last_failed_time IS NULL OR coalesce(last_archived_time > last_failed_time, false)) FROM pg_stat_archiver") || return 1
+	[ "$ok" = t ] || { echo "schedule.sh: PostgreSQL does not archive its log: archive_mode is off or archive_command fails (pg_stat_archiver; deploy/OPERATIONS.md, Backup and restore)" >&2; return 1; }
 }
 
 # base: the weekly base backup the archived segments replay onto, into
@@ -495,6 +552,7 @@ run_base() {
 	mv "$file.tar.gz.age.part" "$file.tar.gz.age"
 	touch -r "$file.tar.gz.age" "$file.wal.part"
 	mv "$file.wal.part" "$file.wal"
+	record_base 0
 	prune_wal "$base" "$keep" || pruned=1
 	record_prune "$pruned"
 	[ "$pruned" = 0 ] || exit 1
@@ -756,11 +814,8 @@ scan() {
 		BACKUP_UNENCRYPTED) value=$adopt_unenc ;;
 		BACKUP_RECIPIENTS) value=$adopt_rcpt ;;
 		esac
-		[ -n "$value" ] && [ -z "$(compose_setting "$name")" ] || continue
 		[ "$name" != BACKUP_KEEP_DAYS ] || [ "$value" != 14 ] || continue
-		[ ! -s "$here/.env" ] || [ -z "$(tail -c 1 "$here/.env")" ] || echo >>"$here/.env"
-		printf '%s=%s\n' "$name" "$value" >>"$here/.env"
-		echo "schedule.sh: $name=$value in $here/.env, from the crontab line the schedule replaces"
+		compose_adopt "$name" "$value" "the crontab line the schedule replaces"
 	done
 }
 
@@ -811,24 +866,19 @@ cron_write() {
 # passed since the schedule came; a fresh host stays quiet for that long.
 # Written first, so a schedule that fails to install still alerts.
 mark() {
-	local dir=$state/metrics file since="" max_age tmp
-	file=$dir/schedule.prom
+	local file=$state/metrics/schedule.prom since="" max_age
 	max_age=${BACKUP_MAX_AGE_HOURS:-$(compose_setting BACKUP_MAX_AGE_HOURS)}
 	max_age=${max_age:-26}
 	[[ $max_age =~ ^[1-9][0-9]*$ ]] || { echo "schedule.sh: BACKUP_MAX_AGE_HOURS is '$max_age', want whole hours above 0" >&2; exit 1; }
 	[ ! -f "$file" ] || since=$(sed -n 's/^aiyori_backup_scheduled_timestamp_seconds \([0-9][0-9]*\)$/\1/p' "$file")
 	since=${since:-$(date +%s)}
-	mkdir -p "$dir"
-	tmp=$(mktemp "$dir/.schedule.prom.XXXXXX")
 	printf '%s\n' \
 		"# HELP aiyori_backup_scheduled_timestamp_seconds When schedule.sh first installed the daily backup on this host." \
 		"# TYPE aiyori_backup_scheduled_timestamp_seconds gauge" \
 		"aiyori_backup_scheduled_timestamp_seconds $since" \
 		"# HELP aiyori_backup_scheduled_max_age_seconds How long after that BackupTooOld fires while no backup is recorded (BACKUP_MAX_AGE_HOURS)." \
 		"# TYPE aiyori_backup_scheduled_max_age_seconds gauge" \
-		"aiyori_backup_scheduled_max_age_seconds $((max_age * 3600))" >"$tmp"
-	chmod 0644 "$tmp"
-	mv -f "$tmp" "$file"
+		"aiyori_backup_scheduled_max_age_seconds $((max_age * 3600))" | metrics_write schedule.prom
 }
 
 # unit <file> <content>: written only when it changes; changed=1 then.
@@ -914,6 +964,9 @@ install_schedule() {
 	destination BACKUP_COPY_TO >/dev/null
 	wal=$(destination WAL_ARCHIVE_TO)
 	[ -z "$wal" ] || backup_root -wal >/dev/null
+	# From here on the age of both counts, also of a run that never comes.
+	record_wal 1
+	record_base 1
 	if is_root && command -v systemctl >/dev/null 2>&1 && [ -d "$systemd_run" ]; then
 		systemd_install
 		for user in $(cron_tables); do cron_write "$user" ""; done

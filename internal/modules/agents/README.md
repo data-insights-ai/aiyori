@@ -30,7 +30,10 @@ every step is an operation of the contract called as the key.
 An answer's state (`AnswerState` in the contract) maps onto each
 protocol. An A2A task's id is the reply's, its context the conversation.
 An AG-UI run starts with `RUN_STARTED` and streams the text as it grows
-(`TEXT_MESSAGE_START`, `TEXT_MESSAGE_CONTENT`, `TEXT_MESSAGE_END`).
+(`TEXT_MESSAGE_START`, `TEXT_MESSAGE_CONTENT`, `TEXT_MESSAGE_END`). An
+answer whose text changed after it was streamed ends with a second
+message (its id ends in `:final`) that holds the whole text and replaces
+the first.
 
 | Answer | A2A task state | AG-UI run ends with |
 |---|---|---|

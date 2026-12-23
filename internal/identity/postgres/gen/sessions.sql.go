@@ -300,17 +300,18 @@ func (q *Queries) SessionByTokenHash(ctx context.Context, tokenHash []byte) (Ide
 
 const sessionsOfUser = `-- name: SessionsOfUser :many
 SELECT id, token_hash, user_id, user_agent, created_at, last_seen_at, expires_at, revoked_at, sign_on_provider_id, sign_on_link_id, sign_on_sid_hash, passkey_id, authenticated_at FROM identity.sessions
-WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > $2
+WHERE user_id = $1 AND revoked_at IS NULL AND expires_at > $2::timestamptz AND last_seen_at > $3::timestamptz
 ORDER BY last_seen_at DESC, id
 `
 
 type SessionsOfUserParams struct {
 	UserID    uuid.UUID
-	ExpiresAt time.Time
+	Now       time.Time
+	LiveSince time.Time
 }
 
 func (q *Queries) SessionsOfUser(ctx context.Context, arg SessionsOfUserParams) ([]IdentitySession, error) {
-	rows, err := q.db.Query(ctx, sessionsOfUser, arg.UserID, arg.ExpiresAt)
+	rows, err := q.db.Query(ctx, sessionsOfUser, arg.UserID, arg.Now, arg.LiveSince)
 	if err != nil {
 		return nil, err
 	}

@@ -145,8 +145,8 @@ paths:
         by mail to the address (mailed): a job sends it after the answer,
         so the answer never waits for the mail server, and the
         invitation's mailState says how it went (listInvites). Members may invite only when the
-        workspace lets them, only as members and only new addresses, and
-        get one generic problem otherwise, so they learn nothing about
+        workspace lets them, only as members and only new addresses, at most
+        100 a day (a row past that is 429), and get one generic problem otherwise, so they learn nothing about
         accounts. Inviting an admin or a compliance account needs a browser
         session signed in within the last 10 minutes (403 otherwise; sign
         in again). An admin's invitation to an existing account adds a
@@ -2449,7 +2449,8 @@ paths:
       description: >-
         Adds the group's enabled people who are not members yet. The channel
         does not follow later changes of the group; linkChannelGroup does
-        that.
+        that. A failure keeps those added before it; asking again adds the
+        rest.
       tags: [chat]
       x-permission: channel member or admin
       requestBody:
@@ -2541,7 +2542,9 @@ paths:
       x-channels: true
       summary: Make a channel follow a group.
       description: >-
-        The group's members join now and as they join the group later; who
+        The group's members join now (of a group of more than 25 people the
+        rest just after the answer, each with a member.added event) and as
+        they join the group later; who
         leaves the group leaves the channel, unless they were added by hand
         or came through another linked group. Guests never join through a
         group, and an end-to-end encrypted channel links none (409): its
@@ -2576,8 +2579,8 @@ paths:
       x-channels: true
       summary: Stop a channel following a group.
       description: >-
-        Members who came only through the group leave the channel. Only an
-        admin removes a default link.
+        Members who came only through the group leave the channel before the
+        answer. Only an admin removes a default link.
       tags: [chat]
       x-permission: channel owner or admin; default admin
       responses:
@@ -5166,7 +5169,11 @@ components:
         of doing it twice (a 429 or 5xx is not kept, so its retry runs).
         Reused on the same route with a different body it is 422
         idempotency-key-reused; while the first request is still answered,
-        409 idempotency-key-in-flight. Once the message the first request
+        409 idempotency-key-in-flight. Should the server be lost before it
+        kept the answer, the key is free again after 2 minutes: a retry of
+        a post (postMessage, quoteMessage, an incoming webhook) then gets
+        the message the first request posted and never posts another, and
+        any other operation runs again. Once the message the first request
         posted is edited, deleted or removed by retention, its retry gets 410
         message-edited or message-deleted with the message's id and none of
         its text: the message was posted, so do not send it again, not even
@@ -5367,7 +5374,7 @@ components:
       type: string
       pattern: "^[a-z][A-Za-z]{0,39}$"
       maxLength: 40
-      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (docs/explanation/assistants.md#who-pays); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (docs/explanation/user-groups.md; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook not yet copied to a workflow paused because its creator's account was disabled or left the channel, until its workflow runs again (resumeWorkflow), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
+      description: "What a notification is about: mention and keyword of a message; reaction, the one entry about the reactions to the caller's own message (reactions; actorId: the latest reactor who still counts), which a newer reaction replaces by an unread one under a new id, so it comes first, which reading the conversation does not read, and which goes once no reaction is left, the caller leaves the conversation or mutes it, or turns reactions off; any other is named by the part of Aiyori that asks for it, so the list grows with them. A direct message or a thread reply is no notification: the inbox lists its conversation or thread (directMessages, threads). Today: reminder, a reminder that is due (subject reminder); poll, a poll the person may vote on and has not, at its remindAt (once); assistant, an assistant's answer that waits for the person or failed (answer); observerPaused tells the workspace's admins that billing refused the calls of a channel's observer, which pauses observing there (docs/explanation/assistants.md#who-pays); actionItem tells a person that a confirmed action item of a channel is theirs, and is read once it is done, handed over or removed (subject actionItem); groupJoined and groupLeft tell a person that a group linked to the channel added them or took them out, and groupUnlinked tells a channel's owner that the link they made as the group's manager went with that right (docs/explanation/user-groups.md; subject group); skillProposal tells whoever may write a skill (its person, a channel's owners, an assistant's owner, else the admins) that an assistant (actorId) proposed a change to it or a new skill, which they accept or reject (listSkillProposals), of no conversation; it is read once the proposal is decided or its skill deleted (subject skillProposal); attachmentBlocked tells an uploader that the malware scanner blocked their file (subject attachment); storedFilesBlocked tells the admins how many files stored before they were scanned the malware scanner blocked (link /admin/scanning); webhookPaused tells the other owners of a channel that a webhook not yet copied to a workflow paused because its creator's account was disabled or left the channel, until its workflow runs again (resumeWorkflow), which reads it for everyone it told, owner still or not (subject webhook); workflowPaused tells a workflow's owner that the engine paused it (its runs failed 5 times in a row, or its owner lost access, a place or its account), and the channel's other owners when that owner is disabled or left the channel, and workflowRunFailed that a run of it failed, each once per cause and day (subject workflow); workflowConfirm asks whoever confirms a workflow's calls (its owner, for a workspace workflow the admin who enabled the version) to confirm a version written with an API key, whose runs wait at their first call, once per version (subject workflow); when the cause is that the owner can no longer reach the workflow's channel (ownerLost), it is of no conversation and names neither the channel nor the workflow."
     NotificationSubject:
       type: object
       additionalProperties: false
@@ -5804,6 +5811,13 @@ components:
         confirmed:
           type: boolean
           description: The account's current address is confirmed; a digest goes only then.
+        refusedAt:
+          type: string
+          format: date-time
+          description: >-
+            When the mail server last refused the account's current address:
+            no digest, missed mail or confirmation link goes to it again that
+            day. Absent once a mail went through or the address changed.
         missed:
           $ref: "#/components/schemas/MissedMail"
     PushDelay:
@@ -6145,6 +6159,8 @@ components:
           type: string
         timeZone:
           type: string
+        timeZoneHidden:
+          type: boolean
         phone:
           type: string
         emailVisible:
@@ -9248,7 +9264,10 @@ components:
           type: string
         timeZone:
           type: string
-          description: An IANA time zone such as Europe/Vienna, empty when not given; show the local time from it.
+          description: An IANA time zone such as Europe/Vienna, empty when not given or when the account hides it from the caller; show the local time from it.
+        timeZoneHidden:
+          type: boolean
+          description: Whether the time zone is hidden from others; only on the caller's own profile, whose times still follow it.
         phone:
           type: string
         email:
@@ -9301,6 +9320,9 @@ components:
         timeZone:
           type: string
           maxLength: 64
+        timeZoneHidden:
+          type: boolean
+          description: Shows others no time zone; the caller's own times still follow it.
         phone:
           type: string
           maxLength: 40

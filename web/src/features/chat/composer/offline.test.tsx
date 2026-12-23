@@ -14,13 +14,16 @@ test('a message sent offline says it waits, and goes out when the connection ret
   });
   await send(composer, 'sent from the train');
   expect(await screen.findByText(waitingText)).toBeVisible();
-  // The text stays in the field until the message went out.
-  expect(fieldText(composer)).toBe('sent from the train');
+  // The field is free for the next message, which waits behind it.
+  expect(fieldText(composer)).toBe('');
+  await send(composer, 'and from the tunnel');
   act(() => {
     onlineManager.setOnline(true);
   });
+  expect(await screen.findByText('and from the tunnel')).toBeVisible();
+  const both = screen.getAllByText(/^(sent from the train|and from the tunnel)$/);
+  expect(both.map((m) => m.textContent)).toEqual(['sent from the train', 'and from the tunnel']);
   await waitFor(() => {
-    expect(fieldText(composer)).toBe('');
+    expect(screen.queryByText(waitingText)).not.toBeInTheDocument();
   });
-  expect(screen.queryByText(waitingText)).not.toBeInTheDocument();
 });

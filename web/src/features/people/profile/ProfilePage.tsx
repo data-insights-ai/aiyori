@@ -21,6 +21,7 @@ import { GuestBadge } from './GuestBadge';
 import { avatarOf, useNames, useIsRemoved } from '../directory';
 import { useMe } from '../../identity';
 import { ErrorText } from '../../../ui/ErrorText';
+import { isMissing, MissingPage } from '../../../ui/page/missing';
 import { LocalTime } from './LocalTime';
 import { type Profile, useProfile, useSharedChannels } from '..';
 import './profiles.css';
@@ -41,6 +42,14 @@ function ProfilePage({ userId }: { userId: string }) {
   const removed = useIsRemoved()(userId);
   const p = profile.data;
   usePageTitle(p?.displayName ?? t(removed ? 'profile.removedAccount' : 'profile.title'));
+  if (!removed && isMissing(profile.error))
+    return (
+      <MissingPage
+        kind={t('profile.title')}
+        title={t('profile.missing')}
+        body={t('profile.missingBody')}
+      />
+    );
   return (
     <Page width="list">
       {p && (
@@ -100,7 +109,8 @@ function About({ profile: p }: { profile: Profile }) {
         {p.pronouns}
       </Fact>
     ),
-    p.timeZone && (
+    // One's own page shows what others see of it.
+    p.timeZone && !p.timeZoneHidden && (
       <Fact key="time" label={t('profile.time')}>
         <LocalTime timeZone={p.timeZone} labelled />
       </Fact>

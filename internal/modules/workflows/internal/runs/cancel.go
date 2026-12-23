@@ -61,11 +61,11 @@ func (s *Service) cancelAbandoned(ctx context.Context, workflowID uuid.UUID, now
 	return errors.Join(errs...)
 }
 
-// canceled closes what the run a person canceled left open at once, as a
-// join does (closeForm): an agent's answer does not run on until the
+// closeLeft closes what a run that just ended other than by its steps (a
+// person canceled it, its owner is lost) left open at once, as a join does (closeForm): an agent's answer does not run on until the
 // next round, and an ask's buttons and a poll close. The round is the
 // backstop when this fails.
-func (s *Service) canceled(ctx context.Context, r workflows.Run) {
+func (s *Service) closeLeft(ctx context.Context, r workflows.Run) {
 	steps, err := s.p.Store.RunSteps(ctx, r.ID)
 	for _, st := range steps {
 		if err == nil && slices.Contains(formKinds, st.Kind) && st.State == workflows.StepRunning {
@@ -75,7 +75,7 @@ func (s *Service) canceled(ctx context.Context, r workflows.Run) {
 		}
 	}
 	if err != nil {
-		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: what a canceled run left open could not be closed",
+		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: what an ended run left open could not be closed",
 			slog.String("run", r.ID.String()), slog.Any("error", err))
 	}
 }

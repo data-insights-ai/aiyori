@@ -146,19 +146,17 @@ func (s *Store) FollowUpsDue(
 	return entriesOf(rows), err
 }
 
-// ExpireEntries implements memory.Store.
-func (s *Store) ExpireEntries(ctx context.Context, e memory.Expiry, held memory.HeldCheck, limit int) ([]memory.Entry, error) {
-	keep, checked := held.Keep, held.Checked
-	if keep == nil {
-		keep = []uuid.UUID{} // ANY of NULL holds for no row
-	}
-	if checked == nil {
-		checked = []uuid.UUID{}
-	}
-	rows, err := s.q(ctx).ExpireEntries(ctx, gen.ExpireEntriesParams{
-		Before: e.Before, InChannel: idPtr(e.Channel), Keep: keep, Checked: checked, RowLimit: limit32(limit),
+// ExpiringEntries implements memory.Store.
+func (s *Store) ExpiringEntries(ctx context.Context, e memory.Expiry, after uuid.UUID, limit int) ([]memory.Entry, error) {
+	rows, err := s.q(ctx).ExpiringEntries(ctx, gen.ExpiringEntriesParams{
+		Before: e.Before, After: after, InChannel: idPtr(e.Channel), RowLimit: limit32(limit),
 	})
 	return entriesOf(rows), err
+}
+
+// DeleteEntries implements memory.Store.
+func (s *Store) DeleteEntries(ctx context.Context, ids []uuid.UUID) error {
+	return s.q(ctx).DeleteEntries(ctx, ids)
 }
 
 func entriesOf(rows []gen.MemoryEntry) []memory.Entry {
@@ -190,9 +188,10 @@ func (s *Store) ForgetMessage(ctx context.Context, messageID uuid.UUID, at time.
 	return entriesOf(gone), entriesOf(kept), err
 }
 
-// ExpiringMessages implements memory.Store.
-func (s *Store) ExpiringMessages(ctx context.Context, e memory.Expiry) ([]uuid.UUID, error) {
-	return s.q(ctx).ExpiringMessages(ctx, gen.ExpiringMessagesParams{Before: e.Before, InChannel: idPtr(e.Channel)})
+// EntriesOfMessage implements memory.Store.
+func (s *Store) EntriesOfMessage(ctx context.Context, messageID uuid.UUID) ([]memory.Entry, error) {
+	rows, err := s.q(ctx).EntriesOfMessage(ctx, &messageID)
+	return entriesOf(rows), err
 }
 
 // LockHolds implements memory.Store; in InTx.

@@ -3,7 +3,7 @@ import { QueryClient, QueryObserver, type QueryKey } from '@tanstack/react-query
 
 import { billingKeys } from '../features/assistant/queries';
 import { positionsOf } from '../features/chat/positions';
-import { chatKeys, newestChannelOf } from '../features/chat/queries';
+import { chatKeys, newestOf } from '../features/chat/queries';
 import { keysFor } from './events';
 import { holdingKey } from './holding';
 import { createInvalidator, invalidatorOf } from './invalidator';
@@ -120,12 +120,10 @@ test('a busy conversation costs a member a bounded number of requests a minute',
   }
   await vi.advanceTimersByTimeAsync(1000);
   const syncs = refetched.filter((k) => positionsOf(k) !== undefined).length;
-  const newest = refetched.filter((k) => newestChannelOf(k) !== undefined).length;
+  const newest = refetched.filter((k) => newestOf(k) !== undefined).length;
   // Anything else is a query that reads only while it is shown: the
   // conversation's files panel, a message by id.
-  const rest = refetched.filter(
-    (k) => positionsOf(k) === undefined && newestChannelOf(k) === undefined,
-  );
+  const rest = refetched.filter((k) => positionsOf(k) === undefined && newestOf(k) === undefined);
   expect(syncs).toBeLessThanOrEqual(61);
   expect(newest).toBeLessThanOrEqual(121);
   expect(syncs + newest).toBeLessThan(200);

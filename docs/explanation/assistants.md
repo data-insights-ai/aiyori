@@ -138,10 +138,24 @@ conversation or the thread up to the message, and writes only that
 reply. In such a channel it is paid by the channel side and offered the
 channel's connectors only. The answer closes `done` or `failed` with a
 `chat.AnswerProblem`, which closes its invocation; the run goes to
-`assistant.runs` with usage and cost, the audit gets `assistant.answered`. Stopping or taking over
-enqueues `assistant.stop`, which ends the model call and sandbox runs. A
-sweep closes answers left open past `AI_STALE_ANSWER_AFTER`. Slots and
-rate limits: `AI_MAX_RUNS`, `AI_MAX_RUNS_PER_PERSON` (Redis leases),
+`assistant.runs` with usage and cost, the audit gets `assistant.answered`.
+
+A job that a deploy, a crash or a database that is gone for a moment
+cut off runs again and goes on where it
+was: `assistant.answer_progress` keeps each round once its tools ran,
+with the text and the cost so far, until the answer ends. However it
+ends, that cost is recorded and charged once; a sweep does it for a run
+that is gone. A call that
+writes is marked before it runs, and does not run when the mark cannot
+be stored, so none runs twice. A call cut off while it ran may have
+acted or not: Aiyori does not make it again and the model is told to
+check first. A person's yes is kept the same way until its call begins.
+What a crash loses is the cost of the model call it cut off; a stop of
+the work role records that too.
+
+Stopping or taking over enqueues `assistant.stop`, which ends the model
+call and sandbox runs. A sweep closes answers left open past
+`AI_STALE_ANSWER_AFTER`. Slots and rate limits: `AI_MAX_RUNS`, `AI_MAX_RUNS_PER_PERSON` (Redis leases),
 `AI_RUNS_PER_PERSON_PER_HOUR`.
 
 ## Conversation context
@@ -405,7 +419,10 @@ model answers in its place (`wrongProvider`).
 `billing.ResolvePayer` is the only place that decides; its table test
 covers every policy, conversation and trigger. Spend lives in Redis and
 is summed from `assistant.runs` again when Redis lost it or it is older
-than ten minutes.
+than ten minutes. A run names one key, the last that paid: when the key
+changes while an answer waits or is cut off, each key is charged its own
+calls at once, but the next sum and the usage pages count the whole run
+under the last one.
 
 **Keys are sealed to the work role.** Provider keys and the remote
 connectors' tokens are write-only and envelope-encrypted with HPKE

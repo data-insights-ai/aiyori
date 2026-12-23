@@ -32,15 +32,20 @@ export default defineConfig(({ mode, isPreview }) => ({
     // which live in the page, would start over signed out.
     ...(process.env.AIYORI_E2E ? { watch: null, hmr: false } : {}),
     // The app reads the emoji short codes the server reads too
-    // (chat/emojipicker/shortcodes.ts); tests also the mention cases the Go tests
-    // read and the server's module list (src/app/features.test.ts); nothing
-    // else of the repository outside web/ is served.
+    // (chat/emojipicker/shortcodes.ts); tests also the mention cases the Go
+    // tests read, the server's module list (src/app/features.test.ts) and
+    // the API contract (src/mocks/paging.test.ts); nothing else of the
+    // repository outside web/ is served.
     fs: {
       allow: [
         '.',
         '../internal/chat/reactions/emojidata/shortcodes.json',
         ...(mode === 'test'
-          ? ['../internal/chat/mentions/testdata', '../internal/app/features']
+          ? [
+              '../internal/chat/mentions/testdata',
+              '../internal/app/features',
+              '../api/openapi.yaml',
+            ]
           : []),
       ],
     },

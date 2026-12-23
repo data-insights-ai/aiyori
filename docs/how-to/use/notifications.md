@@ -52,7 +52,9 @@ and 2 at once; **Not now** hides it on that device for 14 days, **Do not
 show again** for good.
 
 **Browsers that receive push** lists your devices. **Remove** stops push
-to one.
+to one. Signing out stops push in that browser, and **Sign out
+everywhere** in all of them: after the next sign-in, choose **Receive
+push in this browser** again.
 
 | When | Push |
 |---|---|
@@ -177,7 +179,9 @@ and shown when the pause ends.
    No digest comes before that.
 
 The digest holds no message text and skips days with nothing unread. If
-it says **This server sends no mail**, ask an admin.
+it says **This server sends no mail**, ask an admin. If it says that the
+mail server refused your address, check the address in your profile:
+Aiyori tries a refused one at most once a day.
 
 ## Get an email about unread mentions
 

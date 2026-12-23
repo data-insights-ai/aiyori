@@ -9,7 +9,7 @@ import {
   NoticeTitle,
 } from '@data-insights-ai/ui';
 import { Globe } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useMe } from '../../../identity';
@@ -35,7 +35,7 @@ function decline(difference: string) {
 
 /**
  * Times show in the profile's time zone. A profile without one takes the
- * device's at once; when the device is in another zone than the profile
+ * device's (TakeTimeZone); when the device is in another zone than the profile
  * (a trip, a move), a notice offers to switch, once per difference: "Keep"
  * is remembered on this device until the zones differ otherwise.
  */
@@ -47,10 +47,6 @@ export function TimeZoneOffer() {
   const device = deviceTimeZone();
   const [kept, setKept] = useState(declined);
   const zone = profile?.timeZone;
-  const { mutate } = update;
-  useEffect(() => {
-    if (zone === '') mutate({ timeZone: device });
-  }, [zone, device, mutate]);
   const difference = `${zone ?? ''}>${device}`;
   if (!zone || zone === device || kept === difference) return null;
   const names = {

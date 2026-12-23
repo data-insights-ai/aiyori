@@ -19,6 +19,8 @@ import (
 func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, func() []uuid.UUID)) {
 	t.Run("a trigger starts one run, within the limits", func(t *testing.T) { s, q := open(t); runLimits(t, s, q) })
 	t.Run("a run moves only from the state read", func(t *testing.T) { s, q := open(t); moving(t, s, q) })
+	t.Run("a new version ends what an older one waited for", func(t *testing.T) { s, q := open(t); superseded(t, s, q) })
+	t.Run("a confirmation holds for the version it is of", func(t *testing.T) { s, _ := open(t); confirmedAsAsked(t, s) })
 	t.Run("a held run's job waits for its first move", func(t *testing.T) { s, q := open(t); heldRun(t, s, q) })
 	t.Run("a waiting run wakes at its time", func(t *testing.T) { s, q := open(t); waking(t, s, q) })
 	t.Run("a schedule fires once per time", func(t *testing.T) { s, _ := open(t); schedules(t, s) })
@@ -51,41 +53,6 @@ func RunStoreContract(t *testing.T, open func(t *testing.T) (workflows.Store, fu
 	t.Run("a pause from before a resume comes too late", func(t *testing.T) { s, _ := open(t); workspaceLatePause(t, s) })
 	t.Run("a workspace workflow's account is found where it joined", func(t *testing.T) { s, _ := open(t); workspacePlaces(t, s) })
 	t.Run("the busiest workflows count per channel", func(t *testing.T) { s, _ := open(t); busiest(t, s) })
-}
-
-// reclaiming: a retry claims a step that failed after it acted (dataLimit)
-// with its effect id, so what it did is not done again; a step that failed
-// otherwise gets the new one.
-func reclaiming(t *testing.T, s workflows.Store) {
-	for _, c := range []struct {
-		code string
-		kept bool
-	}{{workflows.ErrorDataLimit, true}, {workflows.ErrorStepFailed, false}} {
-		w := enabledWorkflow(t, s, memberDef)
-		r, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
-		if err != nil {
-			t.Fatal(err)
-		}
-		step := claiming(t, s, r)
-		failedStep := step
-		failedStep.State, failedStep.Error, failedStep.EndedAt = workflows.StepFailed, c.code, runAt.Add(time.Second)
-		failed := r
-		failed.State, failed.Error, failed.EndedAt, failed.UpdatedAt = workflows.RunFailed, c.code, runAt.Add(time.Second), runAt.Add(time.Second)
-		if err := s.MoveRun(t.Context(), failed, r, []workflows.StepRun{failedStep}, workflows.RunEventOf(failed)); err != nil {
-			t.Fatal(err)
-		}
-		next := failed
-		next.State, next.Error, next.EndedAt, next.UpdatedAt = workflows.RunRunning, "", time.Time{}, runAt.Add(time.Minute)
-		if _, err := s.RetryRun(t.Context(), next, failed, workflows.RunLimits{PerHour: 10, AtOnce: 10}); err != nil {
-			t.Fatal(err)
-		}
-		again := step
-		again.EffectID, again.StartedAt = uuid.NewV7(), runAt.Add(time.Minute)
-		claimed, err := s.ClaimStep(t.Context(), r.ID, again)
-		if err != nil || (claimed.EffectID == step.EffectID) != c.kept {
-			t.Errorf("%s: claimed %+v, %v; the first effect kept: %v", c.code, claimed, err, c.kept)
-		}
-	}
 }
 
 var runAt = time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
@@ -227,9 +194,18 @@ func failing(t *testing.T, s workflows.Store, w workflows.Workflow, r workflows.
 	if err := s.MoveRun(t.Context(), failed, r, nil, workflows.RunEventOf(failed)); err != nil {
 		t.Fatal(err)
 	}
+	limited, _, err := s.InsertRun(t.Context(), newRun(w, "limited", runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	met := limited
+	met.State, met.Error, met.EndedAt = workflows.RunFailed, workflows.ErrorAgentLimit, runAt.Add(3*time.Minute)
+	if err := s.MoveRun(t.Context(), met, limited, nil, workflows.RunEventOf(met)); err != nil {
+		t.Fatal(err)
+	}
 	n, err := s.FailedInARow(t.Context(), w.ID, w.ChannelID, 5)
 	if err != nil || n != 1 {
-		t.Errorf("failed in a row: %d %v", n, err)
+		t.Errorf("failed in a row, a limit of its agent not counted: %d %v", n, err)
 	}
 	account, err := s.SetAccount(t.Context(), w.ID, uuid.NewV7())
 	if err != nil {
@@ -237,33 +213,6 @@ func failing(t *testing.T, s workflows.Store, w workflows.Workflow, r workflows.
 	}
 	if kept, err := s.SetAccount(t.Context(), w.ID, uuid.NewV7()); err != nil || kept != account {
 		t.Errorf("a second account: %v %v, want %v", kept, err, account)
-	}
-}
-
-func waking(t *testing.T, s workflows.Store, enqueued func() []uuid.UUID) {
-	w := enabledWorkflow(t, s, memberDef)
-	r, _, err := s.InsertRun(t.Context(), newRun(w, "member:1", runAt), workflows.RunLimits{PerHour: 10, AtOnce: 10})
-	if err != nil {
-		t.Fatal(err)
-	}
-	waiting := r
-	waiting.State, waiting.WaitUntil = workflows.RunWaiting, runAt.Add(time.Hour)
-	if err := s.MoveRun(t.Context(), waiting, r, nil, workflows.RunEventOf(waiting)); err != nil {
-		t.Fatal(err)
-	}
-	enqueued()
-	if n, err := s.WakeRuns(t.Context(), runAt.Add(time.Minute), 10); err != nil || n != 0 {
-		t.Errorf("before its time: %d %v", n, err)
-	}
-	if n, err := s.WakeRuns(t.Context(), runAt.Add(time.Hour), 10); err != nil || n != 1 {
-		t.Errorf("at its time: %d %v", n, err)
-	}
-	got, err := s.Run(t.Context(), r.ID)
-	if err != nil || got.State != workflows.RunRunning || !got.WaitUntil.IsZero() {
-		t.Errorf("woken: %+v %v", got, err)
-	}
-	if got := enqueued(); !slices.Equal(got, []uuid.UUID{r.ID}) {
-		t.Errorf("enqueued %v", got)
 	}
 }
 
@@ -307,28 +256,47 @@ func proposingSchedule(t *testing.T, s workflows.Store) workflows.Workflow {
 func schedules(t *testing.T, s workflows.Store) {
 	w := proposingSchedule(t, s)
 	var calls []fired
-	claimed, started, err := s.DueSchedule(t.Context(), runAt, firing(t, w, runAt, &calls))
-	if err != nil || !claimed || len(started) != 0 || len(calls) != 1 || calls[0].current {
+	claimed, started, err := s.DueSchedule(t.Context(), runAt, nil, firing(t, w, runAt, &calls))
+	if err != nil || claimed != w.ID || len(started) != 0 || len(calls) != 1 || calls[0].current {
 		t.Fatalf("the first round sets the time: %v %+v %v %+v", claimed, started, err, calls)
 	}
 	early := runAt.Add(time.Minute)
 	nothingDue(t, s, early, firing(t, w, early, &calls), "before the time")
 	later := runAt.Add(5 * time.Minute)
-	claimed, started, err = s.DueSchedule(t.Context(), later, firing(t, w, later, &calls))
-	if err != nil || !claimed || len(started) != 1 || started[0].State != workflows.RunRunning {
+	claimed, started, err = s.DueSchedule(t.Context(), later, nil, firing(t, w, later, &calls))
+	if err != nil || claimed != w.ID || len(started) != 1 || started[0].State != workflows.RunRunning {
 		t.Errorf("at the time: %v %+v %v", claimed, started, err)
 	}
 	if len(calls) != 2 || !calls[1].current {
 		t.Errorf("calls %+v", calls)
 	}
 	nothingDue(t, s, later, firing(t, w, later, &calls), "again at the same time")
+	failingSchedule(t, s, w, later.Add(5*time.Minute))
+}
+
+// failingSchedule: a schedule that fails to fire is named, stays due, and
+// is left out where the caller skips it.
+func failingSchedule(t *testing.T, s workflows.Store, w workflows.Workflow, at time.Time) {
+	t.Helper()
+	broken := errors.New("broken")
+	fail := func(workflows.Workflow, time.Time, bool) (time.Time, []workflows.Start, error) {
+		return time.Time{}, nil, broken
+	}
+	for range 2 {
+		if id, _, err := s.DueSchedule(t.Context(), at, nil, fail); !errors.Is(err, broken) || id != w.ID {
+			t.Errorf("a failing schedule: %v %v", id, err)
+		}
+	}
+	if id, _, err := s.DueSchedule(t.Context(), at, []uuid.UUID{w.ID}, fail); err != nil || id != (uuid.UUID{}) {
+		t.Errorf("skipped: %v %v", id, err)
+	}
 }
 
 // nothingDue checks that a round at now claims no schedule.
 func nothingDue(t *testing.T, s workflows.Store, now time.Time, fire workflows.Fire, when string) {
 	t.Helper()
-	claimed, _, err := s.DueSchedule(t.Context(), now, fire)
-	if err != nil || claimed {
+	claimed, _, err := s.DueSchedule(t.Context(), now, nil, fire)
+	if err != nil || claimed != (uuid.UUID{}) {
 		t.Errorf("%s: %v %v", when, claimed, err)
 	}
 }
@@ -395,5 +363,11 @@ func once(t *testing.T, s workflows.Store, w workflows.Workflow, first workflows
 	again, added, err := s.InsertRun(t.Context(), newRun(w, first.TriggerKey, runAt), l)
 	if err != nil || added || again.ID != first.ID {
 		t.Errorf("the same trigger again: %+v %v %v", again, added, err)
+	}
+	if got, err := s.RunByTrigger(t.Context(), w.ID, first.TriggerKey); err != nil || got.ID != first.ID {
+		t.Errorf("the run of the trigger: %+v %v", got, err)
+	}
+	if _, err := s.RunByTrigger(t.Context(), w.ID, first.TriggerKey+"x"); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("another trigger: %v, want ErrNotFound", err)
 	}
 }

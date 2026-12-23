@@ -2,12 +2,14 @@
 import type { components } from '../../../api/schema.gen';
 import { assistantAccounts } from '../../assistant/mocks/assistants';
 import { state as chat, me, viewMessage } from './chatState';
+import { emitMessage } from './fromBob';
 import { http } from '../../../mocks/http';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { mockRealtime } from '../../../mocks/realtime';
 import { connectionTopic } from '../../../realtime/contract';
 import { notifyState, viewSettings } from '../../notify/mocks/notifyState';
 import { problem } from '../../../mocks/problem';
+import { pageInOrder } from '../../../mocks/keyset';
 
 type UserStatus = components['schemas']['UserStatus'];
 type PresenceState = components['schemas']['PresenceState'];
@@ -129,36 +131,45 @@ const pinHandlers = [
     const m = findMessage(params.messageId);
     if (!m || !isMember(m.channelId))
       return response('default').json(problem(403), { status: 403 });
-    if (!organizing.pins.has(m.id))
+    if (!organizing.pins.has(m.id)) {
       organizing.pins.set(m.id, {
         channelId: m.channelId,
         pinnedBy: me(),
         pinnedAt: new Date().toISOString(),
       });
+      emitMessage('message.pinned', m);
+    }
     return response(204).empty();
   }),
   http.delete('/messages/{messageId}/pin', ({ params, response }) => {
-    organizing.pins.delete(params.messageId);
+    const m = findMessage(params.messageId);
+    if (organizing.pins.delete(params.messageId) && m) emitMessage('message.unpinned', m);
     return response(204).empty();
   }),
 ];
 
+/** A save is the caller's own: only their other pages hear of it. */
+function savedChanged(type: string, messageId: string) {
+  const channelId = findMessage(messageId)?.channelId;
+  mockRealtime.emit(`user:${me()}`, { type, messageId, ...(channelId ? { channelId } : {}) });
+}
+
 const savedHandlers = [
-  http.get('/saved-messages', ({ response }) =>
-    response(200).json({
-      items: [...chat.saved.entries()]
-        .sort(([, a], [, b]) => b.id.localeCompare(a.id))
-        .flatMap(([messageId, s]) => {
-          const m = findMessage(messageId);
-          return m && !m.deleted ? [{ id: s.id, savedAt: s.savedAt, message: viewMessage(m) }] : [];
-        }),
-    }),
-  ),
+  http.get('/saved-messages', ({ query, response }) => {
+    const saves = [...chat.saved.entries()]
+      .sort(([, a], [, b]) => b.id.localeCompare(a.id))
+      .flatMap(([messageId, s]) => {
+        const m = findMessage(messageId);
+        return m && !m.deleted ? [{ id: s.id, savedAt: s.savedAt, message: viewMessage(m) }] : [];
+      });
+    return response(200).json(pageInOrder(saves, (save) => save.id, query));
+  }),
   http.put('/saved-messages/{messageId}', ({ params, response }) => {
     if (!findMessage(params.messageId))
       return response('default').json(problem(404), { status: 404 });
     if (!chat.saved.has(params.messageId)) {
       organizing.saves += 1;
+      savedChanged('message.saved', params.messageId);
       chat.saved.set(params.messageId, {
         id: `0193a5d0-0000-7000-a000-${organizing.saves.toString().padStart(12, '0')}`,
         savedAt: new Date().toISOString(),
@@ -167,7 +178,7 @@ const savedHandlers = [
     return response(204).empty();
   }),
   http.delete('/saved-messages/{messageId}', ({ params, response }) => {
-    chat.saved.delete(params.messageId);
+    if (chat.saved.delete(params.messageId)) savedChanged('message.unsaved', params.messageId);
     return response(204).empty();
   }),
 ];

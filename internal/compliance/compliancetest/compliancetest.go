@@ -7,6 +7,7 @@ package compliancetest
 import (
 	"context"
 	"iter"
+	"slices"
 	"sync"
 	"time"
 	"uuid"
@@ -35,6 +36,8 @@ type Modules struct {
 	Refuse error
 	Fail   map[string]error
 	Calls  []string
+	// Ended are the accounts EraseAccount ended.
+	Ended []uuid.UUID
 	// Expired records each ExpireMessages, Pruned each notification prune.
 	Expired []records.Expiry
 	Pruned  []inbox.Retention
@@ -68,7 +71,22 @@ func (m *Modules) call(name string) error {
 func (m *Modules) CheckDeletion(context.Context, uuid.UUID) error { return m.Refuse }
 
 // EraseAccount implements compliance.Accounts.
-func (m *Modules) EraseAccount(context.Context, uuid.UUID) error { return m.call("identity") }
+func (m *Modules) EraseAccount(_ context.Context, id uuid.UUID) error {
+	err := m.call("identity")
+	if err == nil {
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.Ended = append(m.Ended, id)
+	}
+	return err
+}
+
+// Erased implements compliance.Accounts: whether Ended names the account.
+func (m *Modules) Erased(_ context.Context, id uuid.UUID) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return slices.Contains(m.Ended, id), m.Fail["erased"]
+}
 
 // AccountData implements compliance.Accounts.
 func (m *Modules) AccountData(_ context.Context, id uuid.UUID) (idrecords.AccountData, error) {
