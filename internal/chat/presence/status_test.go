@@ -133,3 +133,20 @@ func TestAnImportSetsAStatusOnlyWhereThereIsNone(t *testing.T) {
 		t.Errorf("the import told %v, want bob's status changed", got)
 	}
 }
+
+// A status set before it took one emoji only may hold more: its text and
+// time still change while the emoji stays as it is.
+func TestAnEarlierStatusKeepsItsEmoji(t *testing.T) {
+	h := newHarness(t)
+	ada, adaID := h.Member()
+	if err := h.Store.SetStatus(t.Context(), presence.Status{UserID: adaID, Emoji: "🎉🔥", Text: "Launch"}); err != nil {
+		t.Fatal(err)
+	}
+	st, err := h.service.SetStatus(ada, presence.NewStatus{Emoji: "🎉🔥", Text: "Launched"})
+	if err != nil || st.Emoji != "🎉🔥" || st.Text != "Launched" {
+		t.Errorf("the text changed: %+v, %v", st, err)
+	}
+	if _, err := h.service.SetStatus(ada, presence.NewStatus{Emoji: "🔥🎉"}); !errors.Is(err, chat.ErrInvalidInput) {
+		t.Errorf("two other emoji: %v, want ErrInvalidInput", err)
+	}
+}

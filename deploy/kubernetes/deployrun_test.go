@@ -141,9 +141,11 @@ func (d deployRun) fakeKubectl(log, applied string) string {
 	if d.unreadable {
 		fields = `"` + record + ` "*) echo "Error from server (Forbidden)" >&2; exit 1 ;;` + "\n"
 	}
+	// make exports its SHELLOPTS, so bash runs this with -e: grep that counts
+	// none is no failure.
 	signal := ""
 	if d.signalAt != "" {
-		signal = `case "$*" in *"` + d.signalAt + `"*) at=1 ;; *" -f -"*) at=$(grep -cF "` + d.signalAt + `" ` + log + ".in) ;; *) at=0 ;; esac\n" +
+		signal = `case "$*" in *"` + d.signalAt + `"*) at=1 ;; *" -f -"*) at=$(grep -cF "` + d.signalAt + `" ` + log + ".in || true) ;; *) at=0 ;; esac\n" +
 			`[ "$at" = 0 ] || [ -e ` + log + `.sent ] || { : >` + log + `.sent; kill -s ` + d.signal + " 0; }\n"
 	}
 	fail := ""
