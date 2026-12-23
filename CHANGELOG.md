@@ -11,6 +11,299 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-23
+
+The fixes from a full, independent review of 0.5.0: about 120 findings,
+none critical. Messages and answers survive a crash or a deploy, access
+ends when it should, and an upgrade that is cut off finds its own way
+back. No API operation is removed or renamed; a few requests that were
+wrongly accepted are now refused ("Changed").
+
+### Upgrade
+
+- **From v0.5.0 the api keeps running** while the migrations run. A host
+  on v0.4.9 or on a candidate of 0.5.0 may deploy v0.5.1 directly; it
+  then upgrades as the notes of 0.5.0 say, with the stop and the backup
+  key's identity file.
+- **On a cluster many instances share, the platform comes first.** The
+  sandbox part changed with OpenSandbox 1.3.1, so its administrator runs
+  this before any instance is upgraded; an instance is refused until then:
+
+  ```sh
+  deploy/kubernetes/cluster.sh <cluster overlay> v0.5.1
+  ```
+
+- **On Kubernetes, who deploys gets two more rights**: `get`, `create` and
+  `patch` on `cronjobs` of `batch`, for the monthly audit check, and on
+  `events`, for its warnings. Without them the deploy succeeds and names
+  what is missing. A shared platform's Prometheus also gets the scrape
+  job `audit-verify` from `deploy/OPERATIONS.md`.
+- **An audit chain that lacks its kept head fails every upgrade**, not
+  only the first. After a database was restored by hand, the operator
+  says so with `DATABASE_RESTORED=yes`. A rollback or restore by
+  `deploy.sh` needs no such word.
+- **Copying backups to another host needs rsync 3.1 or later** on both
+  ends. openrsync, which macOS brings, does not do.
+- **`AI_STALE_ANSWER_AFTER` is 18 minutes by default** (was 12), as an
+  answer now gets three attempts. A host that sets it should raise it.
+- **An open tab still runs the web app of 0.5.0** until it is reloaded.
+  "Confirm calls" on a workflow may answer there that the workflow has
+  changed; reloading the page helps.
+- **In the first minutes** a round removes people whom an earlier unlink
+  of a group left in a channel.
+- **Images:** OpenSandbox 1.3.1, Prometheus 3.17.0, redis_exporter
+  1.100.0, OpenTelemetry Collector 0.167.0.
+
+### Added
+
+- **`deploy.sh restore <backup>`** restores a whole host with one
+  command: secrets, database, attachments, audit head and the backup
+  schedule. On Kubernetes `deploy.sh rollback <overlay>` and `deploy.sh
+  restore <overlay>` do the same for an instance, and the audit chain is
+  checked every month.
+- **Alerts for what was silent before:** AlertmanagerDown,
+  AlertsNotDelivered, AuditAnchorWaived, AuditVerifyFailing,
+  AuditVerifyTooOld, BackupNotScheduled and WALArchiveFailing. The other
+  alerts also fire when what they watch is gone.
+- **A person can hide their time zone** from others. Assistants still
+  use it.
+- **A legal hold covers decisions and action items**, with what they
+  said before a change. The export has them in `record.jsonl`.
+- **A mistyped `/command` asks** before it is posted for everyone to
+  read, and switching a module off asks first.
+
+### Changed
+
+What a client, an admin or an agent's owner may notice:
+
+- **Allow rules must match every target of a call.** A rule for
+  `mail:@example.com` no longer lets a mail through that also goes to a
+  stranger, and a rule for one folder or channel covers no other. Rules
+  that name only a tool pass as before.
+- **What came from outside makes an assistant ask.** When a webhook's
+  body, a stranger's message or another person's form answer started a
+  workflow, a call that sends data out needs a yes, or a rule marked
+  "also unattended".
+- **Invitations:** a person who is no admin invites at most 100 people a
+  day; the next one is answered with 429.
+- **A retry with the same `Idempotency-Key`** gets the message its first
+  request posted, also after a crash. With another body it is 422, and
+  410 when the message was edited or deleted since. This holds for
+  posts, quotes and incoming webhooks.
+- **`confirmWorkflow` takes an optional `version`** and answers 409 when
+  the workflow has another one by now, or when it is unclear which one
+  was meant.
+- **A new status takes exactly one emoji**, keycaps included. A status
+  stored with more keeps them.
+- **SCIM:** the provider can no longer adopt an admin's or a compliance
+  account, nor move its address or sign-on link (409). A deactivation
+  always goes through, except for the last admin and an emergency account
+  under "SSO only". People get a mail when provisioning adds a sign-on
+  link to their account. Deactivated people stay in their groups; deleted
+  ones leave them.
+- **Someone removed from a channel** can no longer answer its forms,
+  acknowledge a message or ask an agent there.
+- **Workflows** pause when their owner was disabled or left the channel,
+  and the channel's other owners are told. A workflow whose agent used up
+  its runs of the hour only fails that run and goes on later.
+- **Shared channels:** edits of messages from before the share stay with
+  the organization that wrote them. A reply in a thread the other side
+  does not have arrives as a message of its own.
+- **Kept for 90 days, then deleted:** ended sessions, API keys and
+  invitations.
+- **Fewer links are opened for a preview.** An address that may hold a
+  single-use code is left alone.
+- **A message counts as read** only while its window is visible and in
+  use.
+- **Signing out ends push notifications** in that browser.
+- **`/meet`:** only the first meeting held through a link brings its
+  transcript into the channel.
+
+### Security
+
+- **workflows:** a webhook's body or a call's answer no longer picks one
+  of the owner's private messages for the workflow to read, and what it
+  holds mentions nobody
+- **workflows:** "Confirm calls" confirms the version you saw, and
+  replaced versions stop waiting
+- **identity:** a sign-in while an account is disabled leaves no session;
+  no key or invitation outlives a demotion that ran beside it; two admins
+  changing one person at once leave no access behind
+- **identity:** a disconnected tool's open request ends with its access
+- **groups:** unlinking a group takes everyone it brought out of the
+  channel at once
+- **chat:** someone who left a channel sees nothing new of their old
+  message by posting it again, and what one person was writing never
+  reaches the next one signed in at the same browser
+- **encryption:** keys that could not be read are never replaced by a
+  set-up
+- **compliance:** a refused account deletion is never carried out later,
+  and every deletion is in the audit log once, by who asked
+- **holds:** a failed, expired or downloaded export leaves no copy of
+  held messages behind
+- **audit:** a script that ran without a question is no longer recorded
+  as confirmed by the person
+- **deploy:** only the operator or the host's own files explain an audit
+  chain that lacks its head, and nothing but an audit head goes from a
+  tenant's log or a backup into what steers the next deploy
+
+### Fixed
+
+#### Messages and conversations
+
+- Nothing written or attached is lost while a message is sent, an edit is
+  saved or the conversation changes, and a message the server has taken
+  is not offered again as a draft
+- An own encrypted message shows, and goes out once, when the server's
+  answer was lost; catching up in an old encrypted channel no longer
+  loads 200 MiB at once
+- A post that had to wait stands above what was posted meanwhile, and an
+  edit answers with the message as everyone reads it
+- The sidebar lists every conversation, also beyond 200, and Saved lists
+  every saved message
+- Messages stay in a conversation that is open for long, and unread
+  counts are right again after a short failure of the server
+- Confirming a Japanese or Chinese word in Safari sends nothing
+- An edit survives a look elsewhere and gives the focus back, and Back
+  closes a poll on a phone
+- Adding someone who is in the channel already changes nothing and says
+  nothing
+- Linking a large group no longer blocks posting in the channel, and
+  deleting messages no longer reads every saved message
+- "Open message" of a reminder opens the message, in its thread for a
+  reply
+
+#### Assistants and agents
+
+- An answer that a deploy or a crash cuts off goes on without repeating
+  what it did, and your yes is not lost. A call cut off while it ran is
+  not made again; the assistant is told to check
+- A short failure of the database no longer ends an answer, and its cost
+  is recorded and charged once. A model call the provider refused costs
+  nothing
+- The second script or command of an answer runs with Gemini too, and
+  tool calls work with providers that limit the length of a call's id
+- A call too large to wait for the person is refused and the assistant
+  told to split it, where it failed the whole answer before
+- A long backlog no longer times out the answer that catches up on it,
+  and a deploy no longer spoils an evaluation or an observer's decision
+- A NUL byte in a script's output, a file or a page no longer loses the
+  result
+- An agent knows when a thread has older replies, and one asked in a
+  channel it is no member of reads its whole history
+- An AG-UI client gets the whole answer when its text changed while it
+  streamed; a long answer of an outside agent is no longer lost; every
+  message for a member agent reaches its webhook
+
+#### Workflows and reminders
+
+- One failing schedule or run no longer stops every other workflow's
+  schedule, and a short database outage neither pauses a workflow nor
+  loses its run
+- A schedule keeps every day and time when the clocks change
+- A message trigger finds phrases and words with punctuation again
+- A question goes on when one of the people it asked leaves
+- What is changed while a version is saved is not lost, and a call's
+  fields are added and renamed without losing any
+- Reminders nobody dealt with no longer stop a workflow or an assistant
+  from reminding people
+
+#### Mail, notifications, calendar and meetings
+
+- A mail the server took is not sent again when it closes the connection.
+  An address it refuses is tried once a day, and its owner sees why no
+  mail comes
+- A direct conversation that never pauses gets its missed-message email,
+  and a web push the push service refused for a moment goes with the next
+  attempt
+- Notification hours that differ by day survive a save, and "all caught
+  up" shows only when it is true
+- A reply goes to the address a mail names for answers (`replyTo`), and a
+  mail's attachment opens reliably
+- Someone added to an event leaves its other attendees on it
+  (`attendeeAddresses`)
+- A meeting's transcript that failed to arrive is tried again and can be
+  asked for again
+
+#### Search, previews and files
+
+- A hit in a card shows the words it was found by, and sources an agent
+  cites are not dropped silently when a lookup fails
+- A page that is not in UTF-8 keeps its umlauts in a preview, and one
+  whose head has no end tag keeps its text
+- Office files are read up to 32 MiB of text, and one that is not read
+  whole says so
+- A long archive upload is not shown as interrupted, and one that fails
+  leaves nothing behind
+- A legal hold's export of any size finishes, also when the server
+  restarts meanwhile
+
+#### The web app
+
+- A change that failed always says so, and saving settings never undoes
+  what someone else changed meanwhile
+- Dates, numbers and times follow the reader's region, clock and time
+  zone
+- Signing in goes on to the page that was asked for, also through single
+  sign-on, and an address that leads nowhere leads back
+- "Confirm it's you" says when it cannot be read how, and the device list
+  shows only sessions that still sign in
+- Limits read as what they mean, not as a bare 0; nothing is cut off or
+  squeezed in six places; texts and the handbook name what the app shows
+- Removing a sign-on provider counts who loses their only way in
+
+#### Running Aiyori
+
+- A release that is cut off rolls back, and an interrupted upgrade,
+  rollback or restore goes on where it stopped
+- A backup that fails leaves nothing behind. Each one carries its
+  release, audit head and schedule, and the copy on another host no
+  longer loses its older backups
+- A shared channel that connects on one side only ends on that side too
+- An API client that sends a JSON content type without a body is still
+  accepted where the body is optional
+- All dependency updates of December
+
+### API changes
+
+Against v0.5.0, from oasdiff: nothing breaks. Fields are only added.
+
+- `GET /calendar/events`: added the optional property `items/items/attendeeAddresses` to the response with the `200` status
+- `POST /calendar/events`: added the optional property `event/attendeeAddresses` to the response with the `201` status
+- `PATCH /calendar/events/{eventId}`: added the optional property `event/attendeeAddresses` to the response with the `200` status
+- `PUT /encryption/keys`: added the new optional request property `reset`
+- `DELETE /me/appear-offline`: added the optional property `digest/refusedAt` to the response with the `200` status
+- `PUT /me/appear-offline`: added the optional property `digest/refusedAt` to the response with the `200` status
+- `PUT /me/avatar`: added the optional property `timeZoneHidden` to the response with the `200` status
+- `DELETE /me/digest`: added the optional property `digest/refusedAt` to the response with the `200` status
+- `PUT /me/digest`: added the optional property `digest/refusedAt` to the response with the `200` status
+- `POST /me/digest/confirm`: added the optional property `digest/refusedAt` to the response with the `200` status
+- `DELETE /me/do-not-disturb`: added the optional property `digest/refusedAt` to the response with the `200` status
+- `PUT /me/do-not-disturb`: added the optional property `digest/refusedAt` to the response with the `200` status
+- `GET /me/export`: added the optional property `account/timeZoneHidden` to the response with the `200` status
+- `GET /me/export`: added the optional property `deliveryChoice/items/mailRefusedAt` to the response with the `200` status
+- `GET /me/notification-settings`: added the optional property `digest/refusedAt` to the response with the `200` status
+- `PUT /me/notification-settings`: added the optional property `digest/refusedAt` to the response with the `200` status
+- `PATCH /me/profile`: added the new optional request property `timeZoneHidden`
+- `PATCH /me/profile`: added the optional property `timeZoneHidden` to the response with the `200` status
+- `DELETE /me/push`: added the optional property `digest/refusedAt` to the response with the `200` status
+- `PUT /me/push`: added the optional property `digest/refusedAt` to the response with the `200` status
+- `PUT /me/push/delay`: added the optional property `digest/refusedAt` to the response with the `200` status
+- `GET /my-mail/messages`: added the optional property `items/items/replyTo` to the response with the `200` status
+- `GET /my-mail/messages/{mailId}`: added the optional property `mail/replyTo` to the response with the `200` status
+- `GET /my-mail/threads/{threadId}`: added the optional property `items/items/mail/replyTo` to the response with the `200` status
+- `GET /users/{userId}/profile`: added the optional property `timeZoneHidden` to the response with the `200` status
+- `PATCH /users/{userId}/profile`: added the optional property `timeZoneHidden` to the response with the `200` status
+- `PUT /workflows/{workflowId}/bearer-token`: added the required property `version` to the response with the `200` status
+- `POST /workflows/{workflowId}/confirm`: added optional request body
+- `GET /workflows/{workflowId}/endpoints`: added the required property `version` to the response with the `200` status
+- `POST /mcp/tools/calendar_create_event`: added the optional property `event/attendeeAddresses` to the response with the `200` status
+- `POST /mcp/tools/calendar_events`: added the optional property `items/items/attendeeAddresses` to the response with the `200` status
+- `POST /mcp/tools/calendar_update_event`: added the optional property `event/attendeeAddresses` to the response with the `200` status
+- `POST /mcp/tools/my_mail_read`: added the optional property `mail/replyTo` to the response with the `200` status
+- `POST /mcp/tools/my_mail_search`: added the optional property `items/items/replyTo` to the response with the `200` status
+- `POST /mcp/tools/my_mail_thread`: added the optional property `items/items/mail/replyTo` to the response with the `200` status
+
 ## [0.5.0] - 2026-12-22
 
 Agents become one thing, automation becomes workflows, and conversations
