@@ -1,0 +1,194 @@
+# The incident companion (docs/explanation/templates.md, "Shipped templates"):
+# /incident and what happened opens an incident in the channel, whose thread
+# asks for the state every half hour until someone presses the button, for
+# eight hours at most. Then the agent writes the timeline from the thread
+# and drafts the postmortem, which becomes a document of its own.
+id: incident-companion
+version: 1
+texts:
+  en:
+    title: Incident companion
+    summary: Anyone in the channel opens an incident with /incident and a few words. Its thread asks for the current state every 30 minutes until someone presses the button, for 8 hours at most. Then the agent writes the timeline and drafts the postmortem as a document.
+    parameters:
+      channel: Channel for incidents
+      opening: Text under a new incident
+      question: Question for the current state
+      button: Button that ends the incident
+  de:
+    title: Vorfallbegleitung
+    summary: Alle im Kanal eröffnen mit /incident und einigen Worten einen Vorfall. Im Thread wird alle 30 Minuten nach dem Stand gefragt, bis jemand die Schaltfläche drückt, höchstens 8 Stunden lang. Danach schreibt der Agent den Zeitverlauf und entwirft den Abschlussbericht als Dokument.
+    parameters:
+      channel: Kanal für Vorfälle
+      opening: Text unter einem neuen Vorfall
+      question: Frage nach dem Stand
+      button: Schaltfläche, die den Vorfall beendet
+  es:
+    title: Acompañante de incidentes
+    summary: Cualquier persona del canal abre un incidente con /incident y unas palabras. En su hilo se pregunta por el estado cada 30 minutos hasta que alguien pulse el botón, durante 8 horas como máximo. Después el agente escribe la cronología y redacta un borrador del informe posterior como documento.
+    parameters:
+      channel: Canal para los incidentes
+      opening: Texto bajo un incidente nuevo
+      question: Pregunta por el estado
+      button: Botón que cierra el incidente
+parameters:
+  - name: channel
+    type: channel
+    example: Operations channel
+  - name: opening
+    type: text
+    maxLength: 1000
+    example: >-
+      Please write what you see and what you do in this thread. Press the
+      button once everything works again.
+  - name: question
+    type: text
+    maxLength: 1000
+    example: What is the current state? What have you tried, and what comes next?
+  - name: button
+    type: text
+    maxLength: 40
+    example: Resolved
+parts:
+  - kind: agent
+    displayName: Incident companion
+    instructions: >-
+      You help a team through incidents. Write in the language of the
+      thread, briefly and without blame: name what happened, never who is
+      at fault. Use only what the messages say. Where a cause, a time or an
+      effect is not in them, write that it is not known yet; never guess.
+  - kind: membership
+    channelId: "{{params.channel}}"
+  - kind: skill
+    files:
+      - path: SKILL.md
+        content: |
+          ---
+          name: postmortem
+          description: Write the postmortem of an incident from its thread. Use when someone asks for a postmortem, an incident report or a draft of one.
+          ---
+
+          # Postmortem
+
+          Write without blame, for a reader who was not there. Take times,
+          causes and effects from the messages only. Where they say nothing,
+          keep the heading and write "Not known yet". Write the headings in
+          the language of the thread. Keep the whole text under 3000
+          characters.
+
+          Use these headings, in this order:
+
+          1. **Summary**: what happened, to whom and for how long, in three
+             sentences at most.
+          2. **Impact**: the people affected, what they could not do, what
+             data was lost or exposed, and the duration.
+          3. **Timeline**: a table of time and event, from the first sign to
+             the all-clear.
+          4. **Detection**: how and when the incident became known.
+          5. **Cause**: the chain from the trigger to the impact.
+          6. **Resolution**: what stopped the impact.
+          7. **What went well** and **What went badly**.
+          8. **Actions**: a table of action, owner and done when. Each action
+             removes a cause or shortens detection or recovery.
+  - kind: workflow
+    scope: channel
+    channelId: "{{params.channel}}"
+    name: Incident companion
+    definition:
+      trigger:
+        kind: command
+        command: incident
+        label: Open an incident
+      steps:
+        - id: opened
+          kind: post
+          text: |-
+            {{trigger.person}}: {{trigger.text}}
+
+            {{params.opening}}
+          buttons: ["{{params.button}}"]
+        # The first round starts at once: the question opens the thread.
+        - id: updates
+          kind: repeat
+          everyMinutes: 30
+          forMinutes: 480
+          untilPressed: "{{steps.opened.message}}"
+          do:
+            - id: question
+              kind: post
+              text: "{{params.question}}"
+        - id: timeline
+          kind: agent
+          agentId:
+            example: Incident companion
+          instruction: >-
+            Write the timeline of the incident in this thread: one line per
+            event with its time, from the first sign to the all-clear, then
+            one sentence on what is still open. How the questions for the
+            state ended: {{steps.updates.endedBy}}. If that is not pressed,
+            nobody marked the incident as resolved in time: say so first,
+            and that no more questions follow.
+        - id: draft
+          kind: agent
+          agentId:
+            example: Incident companion
+          instruction: >-
+            Draft the postmortem of the incident in this thread with the
+            skill postmortem. Answer with the postmortem alone, as it goes
+            into a document.
+        # What was typed after /incident may be too long for a title.
+        - id: postmortem
+          kind: document
+          write: create
+          title: "Postmortem: {{trigger.text}}"
+          text: "{{steps.draft.text}}"
+          onFailure: recover
+          recover:
+            - id: untitled
+              kind: document
+              write: create
+              title: Postmortem
+              text: "{{steps.draft.text}}"
+  - kind: document
+    channelId: "{{params.channel}}"
+    title: Postmortem outline
+    markdown: |-
+      Copy this outline for an incident that had no thread. Write without
+      blame, once everything works again.
+
+      ## Summary
+
+      What happened, to whom and for how long, in three sentences at most.
+
+      ## Impact
+
+      - People affected:
+      - What they could not do, or what data was lost or exposed:
+      - Duration, from the first effect to the last:
+
+      ## Timeline
+
+      | Time | Event |
+      |---|---|
+      | | |
+
+      ## Detection
+
+      How and when the incident became known.
+
+      ## Cause
+
+      The chain from the trigger to the impact.
+
+      ## Resolution
+
+      What stopped the impact.
+
+      ## What went well
+
+      ## What went badly
+
+      ## Actions
+
+      | Action | Owner | Done when |
+      |---|---|---|
+      | | | |

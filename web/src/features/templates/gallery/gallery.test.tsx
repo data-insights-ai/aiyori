@@ -170,6 +170,20 @@ test('a digest of two channels shows a workflow for each, which the person pays'
   expect(dialog.getAllByText('Your direct conversation with Weekly digest')).toHaveLength(2);
 });
 
+test('an incident companion shows the steps a step repeats, and a value of the run by its step', async () => {
+  renderPage(TemplatesPage);
+  const dialog = await openRecord('Incident companion');
+  const preview = within(dialog.getByRole('complementary', { name: 'What applying creates' }));
+  expect(
+    await preview.findByRole('heading', { name: 'Step 3: Post a message' }),
+  ).toBeInTheDocument();
+  expect(preview.getByText('What is the current state?')).toBeInTheDocument();
+  expect(preview.getByText('[Trigger: person]: [Trigger: text]')).toBeInTheDocument();
+  expect(preview.getByText('[Step 1: message]')).toBeInTheDocument();
+  expect(preview.getAllByText('A new document')).toHaveLength(2);
+  expect(preview.queryByText(/\{\{/)).not.toBeInTheDocument();
+});
+
 test('a retried apply, whose answer has no addresses, still invites the guests', async () => {
   server.use(
     http.post('/applied-agent-templates', async ({ request, response }) => {

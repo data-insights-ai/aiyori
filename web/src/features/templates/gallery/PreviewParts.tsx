@@ -18,10 +18,10 @@ import { useMe } from '../../identity';
 import type { Preview, PreviewPart } from '../queries';
 import { ChannelPart } from './ChannelPart';
 import { DataSetPart, DocumentPart } from './ContentParts';
+import { flatten, type Node, useNodeText } from './nodeText';
 import { useProblemText } from './values';
 import '../templates.css';
 
-type Node = Record<string, unknown> & { kind?: unknown; id?: unknown };
 type Payer = NonNullable<PreviewPart['workflow']>['payers'][number];
 
 /**
@@ -170,7 +170,7 @@ function WorkflowPart({
   const trigger: Node = workflow.definition.trigger;
   const steps = flatten(workflow.definition.steps);
   const own = workflow.scope === 'person';
-  const names: Names = { assistant, channel: channelName, own };
+  const text = useNodeText(steps, { assistant, channel: channelName, own });
   return (
     <>
       <p>
@@ -188,7 +188,7 @@ function WorkflowPart({
           }),
         })}
         node={trigger}
-        names={names}
+        text={text}
       />
       {steps.map((step, i) => (
         <NodeView
@@ -198,7 +198,8 @@ function WorkflowPart({
             kind: t(`workflows.kind.${String(step.kind)}`),
           })}
           node={step}
-          names={names}
+          text={text}
+          channelName={channelName}
           payers={workflow.payers.filter((p) => p.stepId === step.id)}
           {...(inNewChannel ? { newChannel: channel } : {})}
         />
@@ -207,38 +208,18 @@ function WorkflowPart({
   );
 }
 
-/** Steps with the steps nested in them (a condition's branches) after them. */
-function flatten(steps: readonly Node[]): Node[] {
-  return steps.flatMap((s) => [
-    s,
-    ...Object.values(s)
-      .filter((v): v is Node[] => Array.isArray(v) && v.every((x) => isNode(x)))
-      .flatMap((nested) => flatten(nested)),
-  ]);
-}
-
-const isNode = (v: unknown): v is Node =>
-  typeof v === 'object' && v !== null && 'kind' in v && typeof v.kind === 'string';
-
-/** What the ids and examples in a step are called: the template's
- * assistant, a channel, and in the applier's own workflow the direct
- * conversation with the assistant. */
-interface Names {
-  assistant: string;
-  channel: (id: string) => string;
-  own: boolean;
-}
-
 function NodeView({
   title,
   node,
-  names,
+  text,
+  channelName,
   payers = [],
   newChannel,
 }: {
   title: string;
   node: Node;
-  names: Names;
+  text: ReturnType<typeof useNodeText>;
+  channelName?: (id: string) => string;
   payers?: readonly Payer[];
   /** The channel applying creates for the workflow, which has no id a
    * payer could name. */
@@ -247,12 +228,11 @@ function NodeView({
   const { t, i18n } = useTranslation();
   const paying = (p: Payer) => {
     if (p.side === 'personal') return t('templates.preview.youPay');
-    const channel = p.channelId ? names.channel(p.channelId) : newChannel;
+    const channel = p.channelId ? channelName?.(p.channelId) : newChannel;
     return channel
       ? t('templates.preview.channelPays', { channel })
       : t('templates.preview.runChannelPays');
   };
-  const direct = t('templates.preview.directWith', { agent: names.assistant });
   const fields = Object.entries(node).filter(([name]) => name !== 'kind' && name !== 'id');
   const label = (name: string) =>
     i18n.exists(`workflows.field.${name}`) ? t(`workflows.field.${name}`) : name;
@@ -261,7 +241,7 @@ function NodeView({
       <h5 className="template-node-title">{title}</h5>
       <FactList layout="rows">
         {fields.map(([name, value]) => {
-          const shown = valueText(name, value, names, direct);
+          const shown = text(name, value);
           return shown === undefined ? null : (
             <Fact key={name} label={label(name)}>
               <span className="template-text">{shown}</span>
@@ -278,31 +258,6 @@ function NodeView({
   );
 }
 
-/** A value as words: an assistant by the template's, a channel by name,
- * a list joined, a row's cells one per line; a nested step list shows as its own steps (undefined). */
-function valueText(name: string, value: unknown, names: Names, direct: string): string | undefined {
-  // The template's assistant fills every agent step (docs/explanation/templates.md).
-  if (name === 'agentId') return names.assistant;
-  if (typeof value === 'string') return places.includes(name) ? names.channel(value) : value;
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value);
-  if (Array.isArray(value)) {
-    if (value.some((v) => isNode(v))) return undefined;
-    return value.map((v) => (typeof v === 'string' ? v : JSON.stringify(v))).join(', ');
-  }
-  if (typeof value !== 'object' || value === null) return undefined;
-  // What applying creates stands as an example with its name: a data set,
-  // a channel, or the direct conversation it opens.
-  if ('example' in value && typeof value.example === 'string') {
-    if (!places.includes(name)) return value.example;
-    return names.own ? direct : `#${value.example}`;
-  }
-  return Object.entries(value)
-    .map(([k, v]) => `${k}: ${typeof v === 'string' ? v : JSON.stringify(v)}`)
-    .join('\n');
-}
-
-/** The fields of a step that hold a channel. */
-const places = ['place', 'channelId', 'reads'];
 
 function SkillPart({ skill }: { skill: NonNullable<PreviewPart['skill']> }) {
   const { t } = useTranslation();

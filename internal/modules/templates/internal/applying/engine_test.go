@@ -105,6 +105,12 @@ func (w *engineWorld) apply(r applying.Request) applying.Applied {
 	if err != nil || !p.Applicable() {
 		w.t.Fatalf("preview %+v %v", p, err)
 	}
+	r.SkillDigests = map[int]string{}
+	for _, part := range p.Parts {
+		if part.Skill != nil {
+			r.SkillDigests[part.Index] = part.Skill.Digest
+		}
+	}
 	a, err := w.s.Apply(ctx, r)
 	if err != nil {
 		w.t.Fatal(err)

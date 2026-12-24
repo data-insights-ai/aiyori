@@ -302,19 +302,23 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 
 ## Shipped templates
 
-Daily standup, Weekly digest and Dashboard are shipped. Support triage
-and Onboarding buddy, updating, written templates, save as template,
-export and import and the policy are tickets TPL-3 to TPL-11; Incident
-companion, which needs the workflow kinds of WF-18, is TPL-12.
+Daily standup, Incident companion, Weekly digest and Dashboard are
+shipped. Support triage and Onboarding buddy, updating, written
+templates, save as template, export and import and the policy are
+tickets TPL-3 to TPL-11.
 
 | Template | Workflow | Other parts |
 |---|---|---|
 | Daily standup | `schedule` on the chosen weekdays and time: `post` the questions in the channel, `wait` until the chosen time, `agent` summarizes that thread's answers and blockers | agent, membership |
 | Support triage | `message` in the channel: `agent` classifies, names who takes it and suggests an answer from the record and the channel's document; optional `record` for an action item | agent, membership |
 | Onboarding buddy | `member`: `agent` welcomes the person with the channel's description, record and document and answers in that thread | agent, membership, `document`: the channel's purpose, when its section is empty |
-| Incident companion | `command` or `message` with the chosen words: `agent` writes the timeline from the thread; `repeat` with a status update until a button ends it; `agent` drafts the postmortem | agent, membership, skill `postmortem` (the outline of `docs/reference/postmortem-template.md`), `document`: the postmortem |
+| Incident companion | `command` `/incident`: `post` opens the thread with a button; `repeat` asks there for the state every 30 minutes until someone presses it, for 8 hours at most; `agent` writes the timeline from the thread, then drafts the postmortem, which `document` creates as a document per incident | agent, membership, skill `postmortem` (the outline of `docs/reference/postmortem-template.md`), `document`: the outline, for an incident without a thread |
 | Weekly digest | a `person` workflow per chosen channel, `schedule` weekly: `agent` reads the channel as the owner, threads included (not new replies to a thread older than what was read), and tells them its decisions, action items and risks in their direct conversation | the person's own agent |
 | Dashboard | `webhook`: `dataset` writes the figure another system posts; created disabled | agent, membership, `dataset`: time, value and note, `document`: the latest value, its course and the rows |
+
+The Incident companion starts by its command alone: a word in ordinary
+talk, or in an answer about the incident, would open another one. The
+timeline comes after the questions, as the thread is empty before.
 
 ## Consequences
 

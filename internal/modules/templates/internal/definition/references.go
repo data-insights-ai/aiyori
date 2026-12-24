@@ -133,14 +133,30 @@ func walkNode(path string, v any, kinds map[string]map[string]field, cat Catalog
 		switch {
 		case name == "kind" || name == "id":
 			out[name] = walkAny(p, item, none, f)
-		case fd.typ == "steps":
+		case fd.typ == "steps" || name == "recover":
 			out[name] = walkSteps(p, item, cat, f)
+		case fd.typ == "branches":
+			out[name] = walkBranches(p, item, cat, f)
 		case fd.typ == "comparisons":
 			// Only an operand is text; a value is a run's reference.
 			out[name] = walkObjects(p, item, "operand", f)
 		default:
 			out[name] = walkField(p, item, fd, f)
 		}
+	}
+	return out
+}
+
+// walkBranches walks a parallel step's branches, each with its steps.
+func walkBranches(path string, v any, cat Catalog, f visit) any {
+	items, ok := v.([]any)
+	if !ok {
+		return walkAny(path, v, none, f)
+	}
+	out := make([]any, len(items))
+	for i, item := range items {
+		// A branch holds its steps, as a workflow does beside its trigger.
+		out[i] = walkWorkflow(itemPath(path, i), item, cat, f)
 	}
 	return out
 }
@@ -215,6 +231,9 @@ func slotOf(fd field) slot {
 		return slot{accepts: []Type{TypePeople}}
 	case "words":
 		return slot{accepts: []Type{TypeWords}}
+	case "message", "entry", "document", "workflow", "connector":
+		// Only a run gives one: no parameter stands for it.
+		return slot{target: true}
 	}
 	return none
 }
@@ -240,8 +259,13 @@ func (c *checker) reference(params []Parameter) visit {
 			return v
 		case s.whole && (!isText || !wholeParam.MatchString(str)),
 			s.target && (!isText || !strings.Contains(str, "{{")):
-			// An id of a workspace never goes into a template.
-			c.add(path, CodeParameterType, workflows.Params{"types": joinTypes(s.accepts)})
+			// An id of a workspace never goes into a template, and what only
+			// a run gives has no parameter either.
+			if len(s.accepts) == 0 {
+				c.add(path, workflows.CodeReference, nil)
+			} else {
+				c.add(path, CodeParameterType, workflows.Params{"types": joinTypes(s.accepts)})
+			}
 			return v
 		}
 		var found []Parameter

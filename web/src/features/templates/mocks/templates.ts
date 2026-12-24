@@ -2,14 +2,15 @@
 import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
+import { incident } from './incident';
 
 type Definition = components['schemas']['AgentTemplateDefinition'];
 type Problem = components['schemas']['AgentTemplateProblem'];
 
 // The templates as the server serves them, shortened: the daily standup,
 // one with a new channel and guests, which the release ships none of yet,
-// the dashboard with a data set and a document, and the weekly digest with
-// a workflow per channel. The mock checks a definition's top-level fields
+// the dashboard with a data set and a document, the weekly digest with a
+// workflow per channel, and the incident companion (incident.ts). The mock checks a definition's top-level fields
 // only; the server checks its parameters, references and parts.
 
 const standup: Definition = {
@@ -234,7 +235,7 @@ const digest: Definition = {
   ],
 };
 
-export const shipped = [standup, project, dashboard, digest];
+export const shipped = [standup, project, dashboard, digest, incident];
 const fields = ['id', 'version', 'texts', 'parameters', 'parts'];
 
 function problems(definition: Record<string, unknown>): Problem[] {

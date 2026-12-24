@@ -264,6 +264,7 @@ data set and a document. Aiyori ships these:
 | Template | What it does |
 |---|---|
 | **Daily standup** | posts your questions in a channel and sums up the answers and blockers in that thread |
+| **Incident companion** | `/incident` opens an incident, whose thread asks for the current state until someone presses the button; then the assistant writes the timeline and drafts the postmortem as a document |
 | **Weekly digest** | once a week an assistant of yours reads the channels you choose, as you may read them, and tells you alone their decisions, action items and risks |
 | **Dashboard** | a document that shows a figure as a number, a chart and a table; another system sends the values |
 
@@ -286,6 +287,20 @@ you may not create says why in the preview, and **Apply** stays
 unavailable until you change it. If a part fails while applying, the
 parts created before it are undone. The workflow is on once applied,
 unless it fills a data set.
+
+### Open and end an incident
+
+1. In the channel of the Incident companion, type `/incident` and what
+   happened, such as `/incident The shop is down`.
+2. Write what you see and do in the thread of the new message. Every 30
+   minutes it asks for the current state.
+3. Once everything works again, press the button under the first
+   message. After 8 hours the questions end by themselves.
+
+The assistant then writes the timeline in the thread and drafts the
+postmortem from it, which opens as a document in the channel. Check
+both: the assistant knows only what the thread says. While an incident
+runs, `/incident` opens another one, with questions of its own.
 
 ### Turn on a dashboard
 

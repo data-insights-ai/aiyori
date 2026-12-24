@@ -14,7 +14,7 @@ import (
 // ("Shipped templates").
 func TestTheReleaseShipsItsTemplates(t *testing.T) {
 	names, err := fs.Glob(definitions.FS, "*.yaml")
-	if err != nil || !slices.Equal(names, []string{"daily-standup.yaml", "dashboard.yaml", "weekly-digest.yaml"}) {
+	if err != nil || !slices.Equal(names, []string{"daily-standup.yaml", "dashboard.yaml", "incident-companion.yaml", "weekly-digest.yaml"}) {
 		t.Errorf("shipped %v, %v", names, err)
 	}
 }
