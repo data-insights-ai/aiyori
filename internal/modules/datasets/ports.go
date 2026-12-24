@@ -124,13 +124,13 @@ type FillerStore interface {
 type PersonalStore interface {
 	CreatedBy(ctx context.Context, person uuid.UUID) ([]DataSet, error)
 	RowsBy(ctx context.Context, person, after uuid.UUID, limit int) ([]Row, error)
-	// Forget makes everything but the rows, written and waiting, name a
-	// person no more; ForgetWriters those outside the channels held. Only
+	// Forget makes everything but the rows, written and waiting, name
+	// people no more; ForgetWriters those outside the channels held. Only
 	// inside InTx.
-	Forget(ctx context.Context, person uuid.UUID) error
+	Forget(ctx context.Context, people []uuid.UUID) error
 	ForgetWriters(ctx context.Context, people, held []uuid.UUID) error
-	// NamedPeople lists the accounts data sets and rows, written and
-	// waiting, name, by id after the cursor.
+	// NamedPeople lists the accounts Forget and ForgetWriters look for, by
+	// id after the cursor.
 	NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	// Expiring lists rows written before a time, in one channel unless it
 	// is zero, by id after the cursor, locked.

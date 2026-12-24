@@ -97,9 +97,14 @@ WHERE f.pending_id IS NOT NULL AND (p.channel_id = ANY(sqlc.arg(channels)::uuid[
 ORDER BY channel_id;
 
 -- name: NamedPeople :many
--- The accounts the module's rows name, by id after the cursor.
+-- The accounts the module's tables name, but for the copies a hold keeps,
+-- by id after the cursor.
 SELECT person FROM (
     SELECT created_by AS person FROM datasets.data_sets WHERE created_by > sqlc.arg(after)::uuid
     UNION SELECT written_by FROM datasets.rows WHERE written_by > sqlc.arg(after)::uuid
+    UNION SELECT p FROM datasets.data_sets, unnest(people) AS p WHERE p > sqlc.arg(after)::uuid
+    UNION SELECT a.person FROM datasets.agreements a WHERE a.person > sqlc.arg(after)::uuid
+    UNION SELECT agreed_by FROM datasets.fillers WHERE agreed_by > sqlc.arg(after)::uuid
     UNION SELECT pending_by FROM datasets.fillers WHERE pending_by > sqlc.arg(after)::uuid
+    UNION SELECT updated_by FROM datasets.policy WHERE updated_by > sqlc.arg(after)::uuid
 ) p ORDER BY person LIMIT sqlc.arg(row_limit);

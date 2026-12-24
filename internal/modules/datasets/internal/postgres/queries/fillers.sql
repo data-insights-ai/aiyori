@@ -76,7 +76,7 @@ WHERE d.id = f.data_set_id AND f.pending_at < sqlc.arg(before)::timestamptz
 RETURNING d.channel_id;
 
 -- name: ForgetAgreed :exec
-UPDATE datasets.fillers SET agreed_by = NULL, attached_at = NULL WHERE agreed_by = sqlc.arg(person)::uuid;
+UPDATE datasets.fillers SET agreed_by = NULL, attached_at = NULL WHERE agreed_by = ANY(sqlc.arg(gone)::uuid[]);
 
 -- name: ForgetPendingBy :exec
 -- As ForgetWriters, on the writes that wait.

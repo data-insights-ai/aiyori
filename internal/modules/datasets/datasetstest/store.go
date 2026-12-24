@@ -254,14 +254,18 @@ func (s *Store) SetPolicy(ctx context.Context, p datasets.Policy, from int) erro
 // NamedPeople implements datasets.Store.
 func (s *Store) NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	defer s.lock(ctx)()
-	var out []uuid.UUID
+	out := []uuid.UUID{s.policy.UpdatedBy}
 	for _, d := range s.sets {
-		out = append(out, d.CreatedBy)
+		out = append(append(out, d.CreatedBy), d.People...)
+	}
+	for k := range s.agreements {
+		out = append(out, k.person)
 	}
 	for _, r := range s.rows {
 		out = append(out, r.By)
 	}
 	for _, f := range s.fillers {
+		out = append(out, f.AgreedBy)
 		if f.Pending != nil {
 			out = append(out, f.Pending.By)
 		}
@@ -276,23 +280,24 @@ func (s *Store) CreatedBy(ctx context.Context, person uuid.UUID) ([]datasets.Dat
 }
 
 // Forget implements datasets.Store.
-func (s *Store) Forget(ctx context.Context, person uuid.UUID) error {
+func (s *Store) Forget(ctx context.Context, people []uuid.UUID) error {
 	defer s.lock(ctx)()
+	gone := func(p uuid.UUID) bool { return slices.Contains(people, p) }
 	for id, d := range s.sets {
-		if d.CreatedBy == person {
+		if gone(d.CreatedBy) {
 			d.CreatedBy = uuid.UUID{}
 		}
-		d.People = slices.DeleteFunc(slices.Clone(d.People), func(p uuid.UUID) bool { return p == person })
+		d.People = slices.DeleteFunc(slices.Clone(d.People), gone)
 		s.sets[id] = d
 	}
 	for k, f := range s.fillers {
-		if f.AgreedBy == person {
+		if gone(f.AgreedBy) {
 			f.AgreedBy, f.AttachedAt = uuid.UUID{}, time.Time{}
 		}
 		s.fillers[k] = f
 	}
-	maps.DeleteFunc(s.agreements, func(k agreed, _ string) bool { return k.person == person })
-	if s.policy.UpdatedBy == person {
+	maps.DeleteFunc(s.agreements, func(k agreed, _ string) bool { return gone(k.person) })
+	if gone(s.policy.UpdatedBy) {
 		s.policy.UpdatedBy = uuid.UUID{}
 	}
 	return nil
