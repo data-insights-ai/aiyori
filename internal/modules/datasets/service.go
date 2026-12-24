@@ -4,6 +4,7 @@ package datasets
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -72,9 +73,19 @@ type New struct {
 	Columns []Column
 	Key     string
 	Settings
+	Asked Asked
+}
+
+// Asked is the assistant's run that creates a data set and the person it
+// does so for; zero for a person who creates one themselves.
+type Asked struct {
+	RunID, PersonID uuid.UUID
 }
 
 // Create keeps an empty data set in a channel, for whoever may post there.
+// A run that creates again what its assistant made there and nothing
+// filled yet gets that one: its call may be repeated, also after a commit
+// whose answer was lost.
 func (s *Service) Create(ctx context.Context, channelID uuid.UUID, in New) (View, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
@@ -99,17 +110,37 @@ func (s *Service) Create(ctx context.Context, channelID uuid.UUID, in New) (View
 	if err != nil {
 		return View{}, err
 	}
-	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		if err := tx.Insert(ctx, d, pol.Limits.PerChannel); err != nil {
+	kept, err := s.insert(ctx, d, pol.Limits.PerChannel, in.Asked)
+	if err != nil {
+		return View{}, err
+	}
+	if kept.ID == d.ID {
+		details := map[string]string{"dataSetId": d.ID.String(), "audience": string(d.Audience)}
+		if in.Asked != (Asked{}) {
+			details[audit.Run], details[audit.RequestedBy] = in.Asked.RunID.String(), in.Asked.PersonID.String()
+		}
+		s.record(ctx, p, audit.DataSetCreated, chat.ChannelTarget(channelID), details)
+	}
+	return s.view(ctx, p, c, kept)
+}
+
+// insert stores d, or answers the one a run's assistant made like it.
+func (s *Service) insert(ctx context.Context, d DataSet, limit int, asked Asked) (DataSet, error) {
+	kept := d
+	err := s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		if asked != (Asked{}) {
+			twin, err := tx.EmptyTwin(ctx, d)
+			if !errors.Is(err, ErrNotFound) {
+				kept = twin
+				return err
+			}
+		}
+		if err := tx.Insert(ctx, d, limit); err != nil {
 			return err
 		}
 		return tx.Emit(ctx, d.event())
 	})
-	if err != nil {
-		return View{}, err
-	}
-	s.record(ctx, p, audit.DataSetCreated, chat.ChannelTarget(channelID), map[string]string{"dataSetId": d.ID.String(), "audience": string(d.Audience)})
-	return s.view(ctx, p, c, d)
+	return kept, err
 }
 
 // MayCreate checks, without storing anything, that the caller may create a

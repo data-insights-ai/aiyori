@@ -93,8 +93,14 @@ func (w keyWorld) askHelper(t *testing.T) helperRun {
 	if err != nil {
 		t.Fatal(err)
 	}
-	run := helperRun{t: t, at: module.AssistantToolContext{RunID: answer.ID, PersonID: w.owner, AssistantID: helper, ChannelID: w.allowed}}
-	for _, b := range w.app.features {
+	return runWith(t, w.app.features, module.AssistantToolContext{RunID: answer.ID, PersonID: w.owner, AssistantID: helper, ChannelID: w.allowed})
+}
+
+// runWith is the run at, with the tools of the modules built.
+func runWith(t *testing.T, built []module.Built, at module.AssistantToolContext) helperRun {
+	t.Helper()
+	run := helperRun{t: t, at: at}
+	for _, b := range built {
 		if b.AssistantTools != nil {
 			run.tools = append(run.tools, b.AssistantTools)
 		}

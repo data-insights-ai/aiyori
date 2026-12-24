@@ -126,6 +126,25 @@ func (s *Store) Insert(ctx context.Context, d datasets.DataSet, limit int) error
 	return nil
 }
 
+// EmptyTwin implements datasets.Store.
+func (s *Store) EmptyTwin(ctx context.Context, d datasets.DataSet) (datasets.DataSet, error) {
+	if err := s.inTx(ctx); err != nil {
+		return datasets.DataSet{}, err
+	}
+	filled := map[uuid.UUID]bool{}
+	for _, r := range s.rows {
+		filled[r.DataSetID] = true
+	}
+	twins := byID(s.sets, func(o datasets.DataSet) bool {
+		return o.ChannelID == d.ChannelID && o.CreatedBy == d.CreatedBy && o.Name == d.Name && slices.Equal(o.Columns, d.Columns) &&
+			o.Key == d.Key && o.Audience == d.Audience && !filled[o.ID]
+	})
+	if len(twins) == 0 {
+		return datasets.DataSet{}, datasets.ErrNotFound
+	}
+	return twins[0], nil
+}
+
 // DataSet implements datasets.Store.
 func (s *Store) DataSet(ctx context.Context, id uuid.UUID) (datasets.DataSet, error) {
 	defer s.lock(ctx)()

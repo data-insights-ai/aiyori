@@ -137,6 +137,7 @@ func (s Source) create(ctx context.Context, at module.AssistantToolContext, inpu
 	}
 	d, err := s.DataSets.Create(as, at.ChannelID, datasets.New{
 		Name: in.Name, Columns: in.Columns, Key: in.KeyColumn, Audience: datasets.AudienceChannel,
+		Asked: datasets.Asked{RunID: at.RunID, PersonID: at.PersonID},
 	})
 	switch {
 	case errors.Is(err, datasets.ErrInvalidInput), errors.Is(err, datasets.ErrConflict):

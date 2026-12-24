@@ -23,6 +23,7 @@ var at = time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)
 func StoreContract(t *testing.T, open func(t *testing.T) datasets.Store) {
 	for name, holds := range map[string]func(*testing.T, datasets.Store){
 		"a channel's data sets":          holdsSets,
+		"an empty one like a new one":    holdsEmptyTwin,
 		"a failed change leaves nothing": holdsRollback,
 		"agreements to a source":         holdsAgreements,
 		"rows in the order of writing":   holdsRows,
@@ -145,6 +146,49 @@ func holdsSets(t *testing.T, s datasets.Store) {
 	in(t, s, func(ctx context.Context, tx datasets.Store) error { return tx.Delete(ctx, first.ID) })
 	if _, err := s.DataSet(ctx, first.ID); !errors.Is(err, datasets.ErrNotFound) {
 		t.Errorf("deleted: %v", err)
+	}
+}
+
+func holdsEmptyTwin(t *testing.T, s datasets.Store) {
+	channel, by := uuid.NewV7(), uuid.NewV7()
+	d := set(channel, by)
+	keyed := set(channel, by)
+	keyed.Key = "open"
+	insert(t, s, d, keyed)
+	twin := func(change func(*datasets.DataSet)) uuid.UUID {
+		t.Helper()
+		like := set(channel, by)
+		change(&like)
+		var got datasets.DataSet
+		in(t, s, func(ctx context.Context, tx datasets.Store) (err error) {
+			if got, err = tx.EmptyTwin(ctx, like); errors.Is(err, datasets.ErrNotFound) {
+				return nil
+			}
+			return err
+		})
+		return got.ID
+	}
+	for name, c := range map[string]struct {
+		change func(*datasets.DataSet)
+		want   uuid.UUID
+	}{
+		"the same":        {func(*datasets.DataSet) {}, d.ID},
+		"with a key":      {func(d *datasets.DataSet) { d.Key = "open" }, keyed.ID},
+		"another name":    {func(d *datasets.DataSet) { d.Name = "Tickets" }, uuid.UUID{}},
+		"another creator": {func(d *datasets.DataSet) { d.CreatedBy = uuid.NewV7() }, uuid.UUID{}},
+		"another channel": {func(d *datasets.DataSet) { d.ChannelID = uuid.NewV7() }, uuid.UUID{}},
+		"other readers":   {func(d *datasets.DataSet) { d.Audience = datasets.AudienceOwn }, uuid.UUID{}},
+		"other columns": {func(d *datasets.DataSet) {
+			d.Columns = []datasets.Column{{Name: "open", Type: datasets.TypeText}}
+		}, uuid.UUID{}},
+	} {
+		if got := twin(c.change); got != c.want {
+			t.Errorf("%s: %s, want %s", name, got, c.want)
+		}
+	}
+	write(t, s, row(d, by, ""))
+	if got := twin(func(*datasets.DataSet) {}); got != (uuid.UUID{}) {
+		t.Errorf("a filled one: %s", got)
 	}
 }
 

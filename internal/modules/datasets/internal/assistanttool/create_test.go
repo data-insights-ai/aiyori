@@ -12,6 +12,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
@@ -68,6 +69,14 @@ func TestAnAssistantCreatesADataSetForWhoAsked(t *testing.T) {
 	if err != nil || d.ChannelID != room || d.CreatedBy != bot || d.Audience != datasets.AudienceChannel || d.Key != "queue" || d.Rows != 0 {
 		t.Errorf("created %+v, %v", d, err)
 	}
+	i := slices.IndexFunc(h.Audit.Entries(), func(e audit.Entry) bool { return e.Action == audit.DataSetCreated })
+	if i < 0 {
+		t.Fatal("creating is not on record")
+	}
+	e := h.Audit.Entries()[i]
+	if e.Actor != bot || e.Details[audit.Run] != at.RunID.String() || e.Details[audit.RequestedBy] != adaID.String() {
+		t.Errorf("on record as %+v, want the run and who asked", e)
+	}
 	want := "[data set](<aiyori:live/data?as=number&columns=open&dataSetId=" + out.ID.String() + ">)"
 	if len(out.LiveBlocks) != 4 || out.LiveBlocks["number of open"] != want || out.LiveBlocks["table"] == "" {
 		t.Errorf("live blocks %v", out.LiveBlocks)
@@ -83,6 +92,54 @@ func TestAnAssistantCreatesADataSetForWhoAsked(t *testing.T) {
 		if !ok || !strings.Contains(problem.Error(), says) {
 			t.Errorf("%s: %v", input, err)
 		}
+	}
+}
+
+// The same call again answers the data set it made, until something filled
+// it: a repeated call leaves one, not two, and one entry on record.
+func TestTheSameCallAgainCreatesNoSecondDataSet(t *testing.T) {
+	h := datasetstest.NewHarness(t)
+	ada, adaID := h.Member()
+	botCtx, bot := h.Member()
+	room := h.Channel(ada, "room", chat.KindPrivate).ID
+	h.Joined(ada, room, bot)
+	s := assistanttool.Source{DataSets: h.Service, Accounts: accounts{h}, Chat: h.Stack.Service}
+	at := module.AssistantToolContext{PersonID: adaID, AssistantID: bot, ChannelID: room, RunID: answer(h, botCtx, room)}
+	create := func(input string) uuid.UUID {
+		t.Helper()
+		res, err := s.Call(t.Context(), at, assistanttool.CreateName, jsontext.Value(input))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out struct {
+			ID uuid.UUID `json:"dataSetId"`
+		}
+		if err := json.Unmarshal([]byte(res.Text), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out.ID
+	}
+	first, again := create(tickets), create(tickets)
+	if again != first {
+		t.Errorf("again: %s, want %s", again, first)
+	}
+	if other := create(strings.Replace(tickets, `,"keyColumn":"queue"`, "", 1)); other == first {
+		t.Error("one without the key is the first one")
+	}
+	created := 0
+	for _, e := range h.Audit.Entries() {
+		if e.Action == audit.DataSetCreated {
+			created++
+		}
+	}
+	if created != 2 {
+		t.Errorf("%d on record, want 2", created)
+	}
+	if _, err := h.Service.Write(ada, first, []map[string]any{{"queue": "a", "open": 1.0}}); err != nil {
+		t.Fatal(err)
+	}
+	if next := create(tickets); next == first {
+		t.Error("a filled data set is answered as an empty one")
 	}
 }
 

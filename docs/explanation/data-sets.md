@@ -100,6 +100,8 @@ sees its rows: whom else it could show them to is a person's choice. A
 run whose answer is held for the person who asked creates none, since the
 channel would read of their own data in its name and columns. A
 workflow's step has no such tool, as it would create one at every run.
+The same call again answers the data set it made as long as that one is
+empty. The audit log names the run and who asked.
 
 ## Limits
 
