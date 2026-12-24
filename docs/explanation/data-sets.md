@@ -46,7 +46,9 @@ for tools of connected MCP servers, and rows from the step `connector`
   or a line or bar chart with the design system's charts, which has its rows
   as a table too. The block
   stores the data set's id, the kind and which columns, never rows or a
-  tool's arguments. It
+  tool's arguments. It is titled with the data set's name, which who may not
+  read it never sees, and a chart without a chosen axis runs along the
+  first time column, else along when the rows were written. It
   says when the data was last written and when the last update failed.
 - **It updates by itself**: `data_set.changed` with the data set's id goes
   to the channel, and open documents fetch it again.

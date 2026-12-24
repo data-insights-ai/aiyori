@@ -26,7 +26,7 @@ func LiveBlock() module.LiveBlock {
 				},
 				"axis": map[string]any{
 					"type": "string", "pattern": columnName.String(),
-					"description": "The text or time column along a chart's axis; when the row was written when absent",
+					"description": "The text or time column along a chart's axis; when absent the first time column, and without one when the row was written",
 				},
 			},
 			"required":             []any{"dataSetId", "as"},

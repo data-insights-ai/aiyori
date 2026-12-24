@@ -137,6 +137,24 @@ test('a chart has its rows as a table, with the columns it has no line for', asy
   expect(table.getByRole('cell', { name: '55' })).toBeInTheDocument();
 });
 
+test('texts with a T that are no dates are drawn along the axis and in the table', async () => {
+  const kept = mockDataSet(
+    general,
+    { name: 'Teams', columns: [{ name: 'team', type: 'text' }, ...numbers] },
+    [
+      { team: 'Total', open: 7411 },
+      { team: 'Test', open: 7412 },
+    ],
+  );
+  renderPage(() => (
+    <DataSetView dataSetId={kept.dataSet.id} shown={{ as: 'line', axis: 'team' }} />
+  ));
+  await userEvent.click(await screen.findByRole('button', { name: 'Show as a table' }));
+  const table = within(screen.getByRole('table', { name: 'Teams' }));
+  expect(table.getByRole('cell', { name: 'Total' })).toBeInTheDocument();
+  expect(table.getByRole('cell', { name: 'Test' })).toBeInTheDocument();
+});
+
 test('a failed update says when and why beside the data there is', async () => {
   const kept = mockDataSet(general, { name: 'Tickets', columns: numbers }, [{ open: 3 }]);
   kept.dataSet.failure = { at: '2026-12-24T08:00:00Z', reason: 'detached' };

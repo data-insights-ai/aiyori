@@ -6188,6 +6188,7 @@
       "invalid": "Un valor está fuera de su intervalo."
     },
     "block": {
+      "title": "{{name}}: {{column}}",
       "as": "Mostrar como",
       "shape": {
         "table": "Tabla",

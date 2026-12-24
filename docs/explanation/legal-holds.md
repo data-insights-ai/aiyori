@@ -65,9 +65,9 @@ does not ask, or asks outside its transaction, is no hold.
 - **The export** is one zip: JSON Lines per conversation, with
   `record.jsonl` (each entry with every state it had, who changed or
   removed it and when), `documents-NNNNN.jsonl` (each document with its
-  versions, commits and edits by automation, in parts as the messages
-  are) and `data-sets-NNNNN.jsonl` (each row of the data sets, as it is
-  and as it was) beside the messages, the files, the same
+  versions, commits and edits by automation, in parts as the messages are)
+  and `data-sets-NNNNN.jsonl` (each row of the data sets, as it is and as
+  it was, and each write that waits) beside the messages, the files, the same
   conversations as RSMF 2.0 (what review platforms import for chat), and
   a manifest of SHA-256 sums signed with Ed25519. It is downloaded once.
   It is written in steps of a few minutes, each saved with how far the

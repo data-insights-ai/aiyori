@@ -24,12 +24,94 @@ async function emptyDocument(page: Page) {
     .click();
 }
 
+const inserting = (page: Page) => async (kind: string) => {
+  await page.getByRole('button', { name: de('Insert live data') }).click();
+  await page.getByRole('menuitem', { name: de(kind) }).click();
+};
+
+/** The data set Support: nine days in the order of their dates. */
+async function support(page: Page) {
+  await page.evaluate(async () => {
+    const send = async (path: string, body: object) => {
+      const response = await fetch(`/api/v1${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return (await response.json()) as { id: string };
+    };
+    const channel = location.pathname.split('/')[2] ?? '';
+    const { id } = await send(`/channels/${channel}/data-sets`, {
+      name: 'Support',
+      columns: [
+        { name: 'day', type: 'time' },
+        { name: 'open', type: 'number' },
+        { name: 'closed', type: 'number' },
+        { name: 'note', type: 'text' },
+      ],
+    });
+    for (let day = 1; day <= 9; day++) {
+      await send(`/data-sets/${id}/rows`, {
+        rows: [
+          {
+            day: `2026-12-0${String(day)}T09:00:00Z`,
+            open: 40 + ((day * 17) % 23),
+            closed: 20 + ((day * 11) % 19),
+            note: day % 3 === 0 ? 'After the release' : '',
+          },
+        ],
+      });
+    }
+  });
+}
+
+/** Chooses Support in the block's dialog, in this shape. */
+async function choose(page: Page, shape: string) {
+  await inserting(page)('Data set');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox').first().selectOption({ label: 'Support' });
+  await dialog.getByRole('combobox', { name: de('Show as') }).selectOption({ label: de(shape) });
+  return dialog;
+}
+
+/** A document that shows a data set in each of its shapes. */
+async function dashboard(page: Page) {
+  await support(page);
+  await emptyDocument(page);
+  for (const shape of ['Number with its trend', 'Line chart', 'Bar chart', 'Table']) {
+    const dialog = await choose(page, shape);
+    await dialog.getByRole('button', { name: de('Insert'), exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  }
+}
+
+async function dataBlock(page: Page) {
+  await support(page);
+  await emptyDocument(page);
+  await choose(page, 'Line chart');
+}
+
+const block = (n: number) => async (page: Page) => {
+  await page
+    .getByRole('region', { name: /^Support/ })
+    .nth(n)
+    .evaluate((e) => {
+      e.scrollIntoView();
+    });
+};
+
+async function newDataSet(page: Page) {
+  await emptyDocument(page);
+  await inserting(page)('Data set');
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: de('New data set') })
+    .click();
+}
+
 async function liveBlocks(page: Page) {
   await emptyDocument(page);
-  const add = async (kind: string) => {
-    await page.getByRole('button', { name: de('Insert live data') }).click();
-    await page.getByRole('menuitem', { name: de(kind) }).click();
-  };
+  const add = inserting(page);
   const show = async () => {
     const dialog = page.getByRole('dialog');
     await dialog.getByRole('button', { name: de('Show'), exact: true }).click();
@@ -128,6 +210,7 @@ async function recentDigest(page: Page) {
   await expect(page.getByText('Freitag')).toBeVisible();
 }
 
+/** A new document with a heading, a list, a callout and a table. */
 async function newDocument(page: Page) {
   await emptyDocument(page);
   await page.keyboard.type('## Agenda\n- Review\nRelease\n\n> Before Friday\n\n');
@@ -138,12 +221,14 @@ async function newDocument(page: Page) {
   await page.keyboard.type('Step');
 }
 
-/** Every route, every tab and every dialog, in German. */
-
 export const documentScreens: Screen[] = [
   { name: 'document', path: channel, ready, open: newDocument },
   { name: 'live-blocks', path: channel, ready, open: liveBlocks },
   { name: 'recent-block', path: channel, ready, open: recentDigest },
+  { name: 'dashboard', path: channel, ready, open: dashboard, shown: block(0) },
+  { name: 'dashboard-end', path: channel, ready, open: dashboard, shown: block(2) },
+  { name: 'dialog-data-block', path: channel, ready, open: dataBlock },
+  { name: 'dialog-data-set', path: channel, ready, open: newDataSet },
   { name: 'document-edits', path: channel, ready, open: edited },
   { name: 'suggestions-waiting', path: channel, ready, open: suggestionsWaiting },
 ];

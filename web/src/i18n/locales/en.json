@@ -6188,6 +6188,7 @@
       "invalid": "A value is outside its range."
     },
     "block": {
+      "title": "{{name}}: {{column}}",
       "as": "Show as",
       "shape": {
         "table": "Table",

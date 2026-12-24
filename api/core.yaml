@@ -5616,9 +5616,9 @@ components:
             message a MessageProposal, skill a SkillProposal (getProposal: a
             SkillProposalDetails, with the files to compare), toolCall an
             AgentConfirmation, recordEntry a ChannelEntry, documentEdit a
-            DocumentEditProposal, callConfirm a
-            WorkflowCallConfirmation, workflowReview a WorkflowReview,
-            dataSetWrite a DataSetWriteProposal; ask holds none.
+            DocumentEditProposal, callConfirm a WorkflowCallConfirmation,
+            workflowReview a WorkflowReview, dataSetWrite a
+            DataSetWriteProposal; ask holds none.
     ProposalList:
       type: object
       additionalProperties: false

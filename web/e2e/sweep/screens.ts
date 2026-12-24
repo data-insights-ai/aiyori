@@ -115,7 +115,7 @@ async function newPoll(page: Page) {
   await page.getByRole('button', { name: de('Post poll') }).click();
 }
 
-/** A new document with a heading, a list, a callout and a table. */
+/** Every route, every tab and every dialog, in German. */
 export const screens: Screen[] = [
   { name: 'sign-in', path: () => '/sign-in', signedOut: true },
   { name: 'join', path: () => '/join#mock-invite', signedOut: true },

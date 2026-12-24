@@ -6188,6 +6188,7 @@
       "invalid": "Ein Wert liegt außerhalb seines Bereichs."
     },
     "block": {
+      "title": "{{name}}: {{column}}",
       "as": "Anzeigen als",
       "shape": {
         "table": "Tabelle",
