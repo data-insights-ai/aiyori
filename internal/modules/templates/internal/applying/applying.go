@@ -54,13 +54,13 @@ type Channels interface {
 
 // NewChannels are chat's operations a channel part runs (createChannel,
 // addChannelMember), their checks before the channel exists, its undoing
-// (Discard) and what removing does to it (updateChannel).
+// (DiscardChannel) and what removing does to it (updateChannel).
 type NewChannels interface {
 	CheckNewChannel(ctx context.Context, req channels.NewChannel) (chat.Channel, error)
 	CheckNewMembers(ctx context.Context, userIDs, in []uuid.UUID) error
 	CreateChannel(ctx context.Context, req channels.NewChannel) (chat.ChannelView, error)
 	AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error)
-	Discard(ctx context.Context, channelID uuid.UUID) error
+	DiscardChannel(ctx context.Context, channelID uuid.UUID) error
 	UpdateChannel(ctx context.Context, id uuid.UUID, change channels.ChannelChange) (chat.ChannelView, error)
 }
 

@@ -68,10 +68,10 @@ func TestADiscardedChannelGivesItsNameBack(t *testing.T) {
 	bob, _ := h.Member()
 	name := strings.Repeat("a", 80)
 	c := h.Channel(ada, name, chat.KindPublic)
-	if err := h.Channels.Discard(bob, c.ID); !errors.Is(err, chat.ErrForbidden) {
+	if err := h.Channels.DiscardChannel(bob, c.ID); !errors.Is(err, chat.ErrForbidden) {
 		t.Errorf("another member discards it: %v", err)
 	}
-	if err := h.Channels.Discard(ada, c.ID); err != nil {
+	if err := h.Channels.DiscardChannel(ada, c.ID); err != nil {
 		t.Fatal(err)
 	}
 	got, err := h.Service.Channel(ada, c.ID)

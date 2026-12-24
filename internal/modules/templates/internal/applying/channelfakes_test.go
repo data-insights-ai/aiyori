@@ -62,7 +62,7 @@ func (c *chats) AddMember(ctx context.Context, channel, user uuid.UUID) (chat.Me
 	return m, err
 }
 
-func (c *chats) Discard(ctx context.Context, channel uuid.UUID) error {
+func (c *chats) DiscardChannel(ctx context.Context, channel uuid.UUID) error {
 	if err := c.owns(ctx, channel); err != nil {
 		return err
 	}

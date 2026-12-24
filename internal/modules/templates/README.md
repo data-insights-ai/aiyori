@@ -47,7 +47,7 @@ applied template, written templates and the policy follow.
   so that no link issued beside it is lost.
 - A part that fails after others were created undoes them in reverse:
   a channel is archived and renamed so that its name is free
-  (`channels.Service.Discard`), a workflow or skill is deleted, a membership taken back, a new
+  (`channels.Service.DiscardChannel`), a workflow or skill is deleted, a membership taken back, a new
   assistant disabled, as removing an applied template does. A
   membership is taken back only where applying created it
   (`channels.Service.AddNewMember`), by the applier through

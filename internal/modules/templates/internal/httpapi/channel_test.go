@@ -38,7 +38,7 @@ func (m members) CreateChannel(_ context.Context, r channels.NewChannel) (chat.C
 func (members) AddMember(context.Context, uuid.UUID, uuid.UUID) (chat.Member, error) {
 	return chat.Member{}, nil
 }
-func (members) Discard(context.Context, uuid.UUID) error { return nil }
+func (members) DiscardChannel(context.Context, uuid.UUID) error { return nil }
 func (members) UpdateChannel(context.Context, uuid.UUID, channels.ChannelChange) (chat.ChannelView, error) {
 	return chat.ChannelView{}, nil
 }

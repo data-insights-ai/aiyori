@@ -135,7 +135,7 @@ func (s *Service) createChannel(ctx context.Context, pl plan, st step, part Appl
 	content := maps.Clone(st.part.Fields)
 	delete(content, "guests")
 	part.ID, part.Created, part.Hash = c.ID, true, hashOf(content)
-	back := scoped(identity.ScopeChatWrite, func(ctx context.Context) error { return s.p.NewChannels.Discard(ctx, c.ID) })
+	back := scoped(identity.ScopeChatWrite, func(ctx context.Context) error { return s.p.NewChannels.DiscardChannel(ctx, c.ID) })
 	for _, id := range pl.members[st.part.Index] {
 		if _, err := s.p.NewChannels.AddMember(cctx, c.ID, id); err != nil {
 			return part, back, err

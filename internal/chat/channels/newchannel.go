@@ -123,10 +123,10 @@ func (s *Service) CheckNewMembers(ctx context.Context, userIDs, in []uuid.UUID) 
 	return nil
 }
 
-// Discard takes back a channel the caller just created: it is archived,
+// DiscardChannel takes back a channel the caller just created: it is archived,
 // as chat deletes none, and gives its name back, so that the caller can
 // create the same channel again.
-func (s *Service) Discard(ctx context.Context, channelID uuid.UUID) error {
+func (s *Service) DiscardChannel(ctx context.Context, channelID uuid.UUID) error {
 	c, err := s.store.ChannelByID(ctx, channelID)
 	if err != nil {
 		return err
