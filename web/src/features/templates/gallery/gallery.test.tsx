@@ -8,7 +8,7 @@ import { server } from '../../../mocks/server';
 import { useTopic } from '../../../realtime/useTopic';
 import { openRecord } from '../../../test/dialogs';
 import { addChannel, me } from '../../chat/mocks/chatState';
-import { renderPage } from '../../chat/testing';
+import { general, renderPage } from '../../chat/testing';
 import { TemplatesPage } from '../TemplatesPage';
 
 // Settings → AI → Templates on the mocks, signed in as Ada, an admin: the
@@ -107,6 +107,31 @@ test('applying sends an Idempotency-Key, shows what it created and lists the app
   // The channel chosen, and the assistant's membership in it.
   expect(applied.getAllByText('#general')).toHaveLength(2);
   expect(applied.getByText('Yours')).toBeInTheDocument();
+});
+
+// Its parts may be refused by now: a channel archived, a right taken.
+test('a template opened again asks anew what applying would create', async () => {
+  let asked = 0;
+  const heard = ({ request }: { request: Request }) => {
+    if (!request.url.endsWith('/agent-template-previews')) return;
+    void request
+      .clone()
+      .text()
+      .then((body) => {
+        if (body.includes(general)) asked += 1;
+      });
+  };
+  server.events.on('request:start', heard);
+  renderPage(TemplatesPage);
+  for (const times of [1, 2]) {
+    const dialog = await openRecord('Daily standup');
+    await chooseChannel(dialog, 'general');
+    await waitFor(() => {
+      expect(asked).toBe(times);
+    });
+    await userEvent.click(dialog.getByRole('button', { name: 'Close' }));
+  }
+  server.events.removeListener('request:start', heard);
 });
 
 /** Opens a template and chooses #general as its channel. */
