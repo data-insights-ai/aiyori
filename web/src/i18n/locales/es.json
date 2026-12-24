@@ -4897,6 +4897,7 @@
       "stepFailed": "Un paso ha fallado.",
       "ownerLost": "La persona en cuyo nombre actúa se ha ido o ha perdido el acceso.",
       "placeLost": "La persona en cuyo nombre actúa ya no llega a un lugar que usa.",
+      "formDeleted": "Alguien eliminó el formulario que mantiene en el canal. Actívelo para volver a publicarlo.",
       "timedOut": "Un paso ha tardado demasiado.",
       "stepUnavailable": "El tipo de un paso no está disponible.",
       "versionGone": "Su versión ya no existe.",

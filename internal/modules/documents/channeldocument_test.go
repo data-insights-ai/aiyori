@@ -71,6 +71,42 @@ func TestAChannelsDocumentIsCreatedOnFirstUse(t *testing.T) {
 	f.Send(f.ada, made.ID, documentstest.Typing(0, "x"))
 }
 
+// A release before the documents ran on the database a while and its
+// retention removed the message of the channel's document. Whoever may
+// post there opens it again as it was, under a new message.
+func TestAChannelsDocumentWhoseMessageIsGoneOpensAgain(t *testing.T) {
+	f := newTeam(t)
+	made, err := f.Service.OpenChannelDocument(f.ada, f.channel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.Send(f.ada, made.ID, documentstest.Typing(0, "kept"))
+	if free, err := f.Records.RemoveThread(t.Context(), made.MessageID); err != nil || !free {
+		t.Fatalf("remove its message: %v %v", free, err)
+	}
+	if _, err := f.Service.ChannelDocument(f.ben, f.channel); !errors.Is(err, documents.ErrNotFound) {
+		t.Errorf("read without its message: %v", err)
+	}
+	if _, err := f.Service.CheckSection(f.ben, f.channel, documents.SectionPurpose, "Plans."); err != nil {
+		t.Errorf("a section of it is checked: %v", err)
+	}
+	opened, err := f.Service.OpenChannelDocument(f.ben, f.channel)
+	if err != nil || opened.ID != made.ID || opened.MessageID == made.MessageID || !opened.ChannelDocument || opened.CreatedBy != f.adaID {
+		t.Fatalf("opened again: %+v %v", opened, err)
+	}
+	last := f.Store.Events()[len(f.Store.Events())-1]
+	if last != (documents.Event{ChannelID: f.channel, DocumentID: made.ID, Version: 1, Change: documents.ChannelSet}) {
+		t.Errorf("event: %+v", last)
+	}
+	text, err := f.Service.Get(f.ada, made.ID)
+	if err != nil || !strings.Contains(f.Service.Markdown(text.Tree), "kept") {
+		t.Errorf("its text: %v", err)
+	}
+	if again, err := f.Service.OpenChannelDocument(f.ada, f.channel); err != nil || again.MessageID != opened.MessageID {
+		t.Errorf("opened once more: %+v %v", again, err)
+	}
+}
+
 func TestWhoOpensAndSetsAChannelsDocument(t *testing.T) {
 	f := newTeam(t)
 	dm, err := f.Channels.OpenDirect(f.ada, []uuid.UUID{f.benID})

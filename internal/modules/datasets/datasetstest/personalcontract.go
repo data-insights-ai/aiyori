@@ -35,6 +35,37 @@ func holdsPersonal(t *testing.T, s datasets.Store) {
 	}
 }
 
+// NamedPeople lists everyone the tables name, and Forget, for several at
+// once, leaves the writers alone.
+func holdsNamed(t *testing.T, s datasets.Store) {
+	ctx, stays := t.Context(), uuid.NewV7()
+	creator, reader, agrees, fills, admin, writes := uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	d := set(uuid.NewV7(), creator)
+	d.Audience, d.People = datasets.AudienceChosen, []uuid.UUID{reader, stays, agrees}
+	insert(t, s, d)
+	write(t, s, row(d, writes, ""))
+	in(t, s, func(ctx context.Context, tx datasets.Store) error { return tx.Agree(ctx, d.ID, agrees, "a", at) })
+	in(t, s, func(ctx context.Context, tx datasets.Store) error {
+		return tx.Connect(ctx, uuid.NewV7(), fills, []uuid.UUID{d.ID}, at)
+	})
+	if err := s.SetPolicy(ctx, datasets.Policy{Version: 1, Tools: []string{"a"}, UpdatedBy: admin, UpdatedAt: at}, 0); err != nil {
+		t.Fatal(err)
+	}
+	named := func(want ...uuid.UUID) {
+		t.Helper()
+		slices.SortFunc(want, uuid.UUID.Compare)
+		got, err := s.NamedPeople(ctx, uuid.UUID{}, 10)
+		if err != nil || !slices.Equal(got, want) {
+			t.Errorf("named %v %v, want %v", got, err, want)
+		}
+	}
+	named(creator, reader, agrees, fills, admin, writes, stays)
+	in(t, s, func(ctx context.Context, tx datasets.Store) error {
+		return tx.Forget(ctx, []uuid.UUID{creator, reader, agrees, fills, admin, writes})
+	})
+	named(writes, stays)
+}
+
 // A person's name goes everywhere, except from the rows a hold on their
 // channel keeps.
 func holdsErased(t *testing.T, s datasets.Store) {
@@ -48,7 +79,7 @@ func holdsErased(t *testing.T, s datasets.Store) {
 		return tx.Connect(ctx, uuid.NewV7(), ada, []uuid.UUID{mine.ID}, at)
 	})
 	in(t, s, func(ctx context.Context, tx datasets.Store) error {
-		if err := tx.Forget(ctx, ada); err != nil {
+		if err := tx.Forget(ctx, []uuid.UUID{ada}); err != nil {
 			return err
 		}
 		return tx.ForgetWriters(ctx, []uuid.UUID{ada}, []uuid.UUID{theirs.ChannelID})
@@ -84,7 +115,7 @@ func holdsPersonalWaiting(t *testing.T, s datasets.Store) {
 		t.Errorf("named %v %v", named, err)
 	}
 	in(t, s, func(ctx context.Context, tx datasets.Store) error {
-		if err := tx.Forget(ctx, eve); err != nil {
+		if err := tx.Forget(ctx, []uuid.UUID{eve}); err != nil {
 			return err
 		}
 		return tx.ForgetWriters(ctx, []uuid.UUID{eve}, []uuid.UUID{held.ChannelID})

@@ -4897,6 +4897,7 @@
       "stepFailed": "Ein Schritt ist fehlgeschlagen.",
       "ownerLost": "Die Person, für die er handelt, ist gegangen oder hat den Zugang verloren.",
       "placeLost": "Die Person, für die er handelt, erreicht einen seiner Orte nicht mehr.",
+      "formDeleted": "Jemand hat das Formular gelöscht, das er im Kanal bereithält. Aktivieren Sie ihn, um es wieder zu posten.",
       "timedOut": "Ein Schritt hat zu lange gedauert.",
       "stepUnavailable": "Die Art eines Schritts ist nicht verfügbar.",
       "versionGone": "Seine Version gibt es nicht mehr.",

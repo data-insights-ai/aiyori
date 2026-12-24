@@ -176,6 +176,8 @@ type fakeChat struct {
 	messages map[uuid.UUID]chat.MessageView
 	bodies   map[uuid.UUID]string
 	posts    []post
+	// deletions counts the calls of Deletions.
+	deletions int
 	// asks are the posted messages' buttons, by message.
 	asks map[uuid.UUID]*fakeAsk
 	// updateFails are the messages whose buttons or poll cannot change,

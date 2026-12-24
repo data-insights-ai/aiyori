@@ -527,7 +527,7 @@ type SuggestionsInRow struct {
 }
 
 // The suggestions that wait in conversations, the oldest first, behind the
-// cursor. A document holds 20 at most, read through its index.
+// cursor: by edits_waiting, which holds no edit in effect.
 func (q *Queries) SuggestionsIn(ctx context.Context, arg SuggestionsInParams) ([]SuggestionsInRow, error) {
 	rows, err := q.db.Query(ctx, suggestionsIn,
 		arg.ChannelIds,

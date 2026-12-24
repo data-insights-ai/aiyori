@@ -17,19 +17,74 @@ import (
 )
 
 // ChannelDocument is the one document a channel shows first, for a caller
-// who reads the channel; ErrNotFound until someone opened it first.
+// who reads the channel; ErrNotFound until someone opened it first, and
+// while its message is gone (posted).
 func (s *Service) ChannelDocument(ctx context.Context, channelID uuid.UUID) (Document, error) {
 	if _, err := s.chat.DocumentsChannel(ctx, channelID); err != nil {
 		return Document{}, err
 	}
-	return s.store.ChannelDocument(ctx, channelID)
+	d, err := s.store.ChannelDocument(ctx, channelID)
+	if err != nil {
+		return Document{}, err
+	}
+	there, err := s.posted(ctx, d)
+	if err == nil && !there {
+		err = ErrNotFound
+	}
+	return d, err
+}
+
+// posted reports whether d's message, by which people read it, is there,
+// for a caller who reads the channel. Retention spares it, but that of a
+// release before the documents, which ran after a rollback, did not.
+func (s *Service) posted(ctx context.Context, d Document) (bool, error) {
+	_, err := s.chat.DocumentChannel(ctx, d.MessageID)
+	if chat.Unreadable(err) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// repost gives the channel's document a new message, of the caller, in
+// place of one that is gone; ErrNotFound when the channel has no document.
+// It removes nothing a legal hold may keep.
+func (s *Service) repost(ctx context.Context, channelID uuid.UUID, run Run) (Document, error) {
+	d, err := s.store.ChannelDocument(ctx, channelID)
+	if err != nil {
+		return Document{}, err
+	}
+	if _, err := s.writable(ctx, channelID); err != nil {
+		return Document{}, err
+	}
+	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		if err := tx.Lock(ctx, d.ID); err != nil {
+			return err
+		}
+		// Someone may have opened it meanwhile.
+		if d, err = tx.Document(ctx, d.ID); err != nil {
+			return err
+		}
+		if there, err := s.posted(ctx, d); err != nil || there {
+			return err
+		}
+		m, err := s.chat.Post(ctx, channelID, titleMessage(d.Title, run))
+		if err != nil {
+			return err
+		}
+		if d, err = tx.SetMessage(ctx, d.ID, m.ID); err != nil {
+			return err
+		}
+		return tx.Emit(ctx, d.event(ChannelSet))
+	})
+	return d, err
 }
 
 // errOpened is a channel document another one created first.
 var errOpened = errors.New("documents: the channel has its document already")
 
 // OpenChannelDocument is the channel's document, created with the default
-// layout, as the caller, when it has none yet.
+// layout, as the caller, when it has none yet, and under a new message of
+// the caller's when its own is gone.
 func (s *Service) OpenChannelDocument(ctx context.Context, channelID uuid.UUID) (Document, error) {
 	return s.OpenChannelDocumentIn(ctx, channelID, Run{})
 }
@@ -39,6 +94,9 @@ func (s *Service) OpenChannelDocument(ctx context.Context, channelID uuid.UUID) 
 func (s *Service) OpenChannelDocumentIn(ctx context.Context, channelID uuid.UUID, run Run) (Document, error) {
 	d, err := s.ChannelDocument(ctx, channelID)
 	if !errors.Is(err, ErrNotFound) {
+		return d, err
+	}
+	if d, err = s.repost(ctx, channelID, run); !errors.Is(err, ErrNotFound) {
 		return d, err
 	}
 	p, err := identity.PrincipalFrom(ctx)
@@ -180,7 +238,7 @@ func (s *Service) CheckSection(ctx context.Context, channelID uuid.UUID, section
 	if err != nil {
 		return false, err
 	}
-	if _, err := s.editable(ctx, d.ID); err != nil {
+	if _, err := s.writable(ctx, channelID); err != nil {
 		return false, err
 	}
 	if err := s.CheckDocument(ctx, NewDocument{Title: string(section), Markdown: markdown}); err != nil {

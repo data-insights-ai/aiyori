@@ -138,7 +138,10 @@ With **On a form's answer**, the workflow posts a form in the channel
 once it is on: its **Text**, up to ten **Questions** (each a name and the
 label people see) and one to five **Buttons** that send it. Each person
 answers once, and each answer starts a run. Saving a changed form posts a
-new one and closes the old; turning the workflow off closes it. Under its
+new one and closes the old; turning the workflow off closes it. When the
+channel's retention removes the form, the workflow posts it again; when
+someone deletes it, the workflow pauses, and enabling it posts the form
+again. Under its
 text the form says that whoever manages the workflow can read the answers.
 
 ::: v-pre

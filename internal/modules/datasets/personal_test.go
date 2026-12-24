@@ -181,6 +181,28 @@ func (e erased) ErasedAfter(_ context.Context, after uuid.UUID, _ int) ([]uuid.U
 // AccountsOf implements identity.Erasures.
 func (erased) AccountsOf(context.Context, []uuid.UUID) ([]identity.User, error) { return nil, nil }
 
+// What named a person again after their erasure, as a request still under
+// way does, goes with the next sweep, even while a hold keeps their rows.
+func TestTheSweepForgetsAllThatNamesAnErasedPerson(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ben, f.channel, datasetstest.Tickets(chosen(f.benID, f.adaID)))
+	f.flow(f.ben, f.benID, d.ID)
+	if err := f.Store.Agree(t.Context(), d.ID, f.benID, "a source", f.Now); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Store.SetPolicy(t.Context(), datasets.Policy{Version: 1, UpdatedBy: f.benID}, 0); err != nil {
+		t.Fatal(err)
+	}
+	f.Scope = records.HeldScope{Custodians: []uuid.UUID{f.benID}}
+	if err := f.Service.ForgetErased(t.Context(), erased(f.benID)); err != nil {
+		t.Fatal(err)
+	}
+	named, err := f.Store.NamedPeople(t.Context(), uuid.UUID{}, 5)
+	if err != nil || !slices.Equal(named, []uuid.UUID{f.adaID}) {
+		t.Errorf("still named: %v %v, want only %s", named, err, f.adaID)
+	}
+}
+
 // An erasure leaves a held person's name on the write that waits, so the
 // sweep finds the hold; it goes once no hold covers it.
 func TestAnErasureWaitsForTheHoldOnWhatWaits(t *testing.T) {
