@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/app/switches"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 )
@@ -220,6 +221,18 @@ func heldOf(built []module.Built) []module.Held {
 	for _, b := range built {
 		if b.Held != nil {
 			out = append(out, b.Held)
+		}
+	}
+	return out
+}
+
+// textsOf are what the modules that are on let chat's search find outside
+// messages, which it asks for at each search.
+func textsOf(built []module.Built, on func(string) bool) []search.Texts {
+	var out []search.Texts
+	for _, b := range built {
+		if b.Texts != nil && on(b.Name) {
+			out = append(out, b.Texts)
 		}
 	}
 	return out

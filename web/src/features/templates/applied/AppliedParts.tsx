@@ -11,8 +11,8 @@ import { type Applied, type Removal, useTemplate } from '../queries';
 type Part = Applied['parts'][number];
 
 /**
- * What applying created or used, part by part: the assistant by name, the
- * channel the assistant joined, each workflow and skill by the template's
+ * What applying created or used, part by part: the new channel, the
+ * assistant by name, the channel the assistant joined, each workflow and skill by the template's
  * name for it; a part that existed already (the assistant chosen, a
  * membership it had) says so, a skill whether it is approved. Once the
  * applied template is removed (`removal`), each part says what became of
@@ -45,7 +45,13 @@ export function AppliedParts({ applied, removal }: { applied: Applied; removal?:
   );
 }
 
-const outcomeTone = { removed: 'ok', disabled: 'ok', gone: 'neutral', kept: 'neutral' } as const;
+const outcomeTone = {
+  removed: 'ok',
+  disabled: 'ok',
+  archived: 'ok',
+  gone: 'neutral',
+  kept: 'neutral',
+} as const;
 
 /** What removing did to a part; one this release does not know shows as
  * itself. */
@@ -83,7 +89,7 @@ function usePartName(applied: Applied) {
   return (p: Part) => {
     if (p.kind === 'agent')
       return assistants.find((a) => a.id === p.id)?.displayName ?? t('templates.applied.anAgent');
-    if (p.kind === 'membership') return channel(p.id);
+    if (p.kind === 'membership' || p.kind === 'channel') return channel(p.id);
     const named = parts[p.part];
     const skill = named?.files?.find((f) => f.path.endsWith('SKILL.md'))?.path.split('/')[0];
     return named?.name ?? skill ?? t(`templates.applied.kind.${p.kind}`);

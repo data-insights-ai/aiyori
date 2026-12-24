@@ -42,12 +42,15 @@ func TestMarkdownReadsBackAsItWasWritten(t *testing.T) {
 			{"type":"paragraph","content":[{"type":"text","text":"1. no list "},{"type":"text","marks":[{"type":"bold"},{"type":"italic"}],"text":"both"},
 			{"type":"mention","attrs":{"id":"` + id + `"}},{"type":"hardBreak"},{"type":"text","marks":[{"type":"code"}],"text":"a` + "`" + `b"}]}`,
 		"lists": `{"type":"bulletList","content":[{"type":"listItem","content":[` + para("one") + `,
-			{"type":"orderedList","attrs":{"start":3},"content":[{"type":"listItem","content":[` + para("deep") + `]}]}]},{"type":"listItem","content":[` + para("two") + `]}]}`,
-		"tasks":   `{"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true},"content":[` + para("done") + `]},{"type":"taskItem","attrs":{"checked":false},"content":[` + para("open") + `]}]}`,
+			{"type":"orderedList","attrs":{"start":3},"content":[{"type":"listItem","content":[` + para("deep") + `]}]}]},
+			{"type":"listItem","content":[` + para("two") + `]}]}`,
+		"tasks": `{"type":"taskList","content":[{"type":"taskItem","attrs":{"checked":true},"content":[` + para("done") + `]},
+			{"type":"taskItem","attrs":{"checked":false},"content":[` + para("open") + `]}]}`,
 		"callout": `{"type":"callout","attrs":{"kind":"warning"},"content":[` + para("careful") + `,` + para("really") + `]}`,
 		"quote":   `{"type":"blockquote","content":[` + para("said") + `]},{"type":"horizontalRule"}`,
 		"code":    `{"type":"codeBlock","attrs":{"language":"go"},"content":[{"type":"text","text":"a := 1\n\n- b"}]}`,
-		"table": `{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableHeader","content":[` + para("k|v") + `]},{"type":"tableHeader","content":[{"type":"paragraph"}]}]},
+		"table": `{"type":"table","content":[{"type":"tableRow","content":[{"type":"tableHeader","content":[` + para("k|v") + `]},
+			{"type":"tableHeader","content":[{"type":"paragraph"}]}]},
 			{"type":"tableRow","content":[{"type":"tableCell","content":[` + para("1") + `]},{"type":"tableCell","content":[` + para("2") + `]}]}]}`,
 		"link":       `{"type":"paragraph","content":[{"type":"text","marks":[{"type":"link","attrs":{"href":"https://example.org/a_(b)?x=1&y=2"}}],"text":"here"}]}`,
 		"live block": `{"type":"liveBlock","attrs":{"kind":"entries","params":{"channelId":"c 1"}}}`,
@@ -93,12 +96,18 @@ func TestMarkdownTooDeepIsRefused(t *testing.T) {
 	}
 }
 
-// Markup that would take the parser minutes is refused, and a long list of
-// tasks is read once.
+// Markup that would take the parser minutes is refused; a text in many
+// pieces and a long list of tasks are read once.
 func TestCostlyMarkdownIsRefused(t *testing.T) {
-	for _, piece := range []string{">", "[", "[a](", "![]("} {
+	for _, piece := range []string{">", "[a](", "![]("} {
 		if _, err := Written(strings.Repeat(piece, 250<<10/len(piece)), nil); !errors.Is(err, ErrRefused) {
 			t.Errorf("%q: %v", piece, err)
+		}
+	}
+	for _, piece := range []string{"[", "<b>a"} {
+		text := strings.Repeat(piece, 250<<10/len(piece))
+		if words := fromText(t, text).node.Child(0).Child(0).Text(); words != text {
+			t.Errorf("%q was read as %d bytes", piece, len(words))
 		}
 	}
 	got := fromText(t, strings.Repeat("- [ ] a\n", 5000))
@@ -111,7 +120,8 @@ func TestCostlyMarkdownIsRefused(t *testing.T) {
 // parameters.
 func TestWhatADocumentSays(t *testing.T) {
 	d := fromText(t, "see [plan](https://good.example/</../evil) <@here>")
-	live, err := Read([]byte(`{"type":"doc","content":[{"type":"liveBlock","attrs":{"kind":"entries","params":{"q":"https://evil.example/","limit":5,"tags":["b"]}}}]}`))
+	live, err := Read([]byte(`{"type":"doc","content":[{"type":"liveBlock","attrs":{"kind":"entries",
+		"params":{"q":"https://evil.example/","limit":5,"tags":["b"]}}}]}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +135,10 @@ func TestWhatADocumentSays(t *testing.T) {
 // No text makes a document that a commit would refuse for its form, and
 // what one writes reads back.
 func FuzzWritten(f *testing.F) {
-	for _, s := range []string{"# a\n\n- [ ] b\n  1. c", "> [!NOTE]\n> x", "| a |\n| - |\n| b |", "a[^1]\n\n[^1]: b", "**a*b**`c`", "<@here> \\<@here>", "[a![b](c)](d)", "<br/>\nx"} {
+	for _, s := range []string{
+		"# a\n\n- [ ] b\n  1. c", "> [!NOTE]\n> x", "| a |\n| - |\n| b |",
+		"a[^1]\n\n[^1]: b", "**a*b**`c`", "<@here> \\<@here>", "[a![b](c)](d)", "<br/>\nx",
+	} {
 		f.Add(s)
 	}
 	f.Fuzz(func(t *testing.T, text string) {

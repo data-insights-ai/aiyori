@@ -9,6 +9,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -17,14 +18,12 @@ import (
 	kitapp "github.com/bds421/rho-kit/app/v2"
 	redisconn "github.com/bds421/rho-kit/infra/redis/v2"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
-	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
 	"github.com/bds421/rho-kit/runtime/v2/lifecycle"
 	goredis "github.com/redis/go-redis/v9"
 
 	"github.com/data-insights-ai/aiyori/internal/app/cores"
 	"github.com/data-insights-ai/aiyori/internal/app/keyring/keyringtest"
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
-	"github.com/data-insights-ai/aiyori/internal/realtime"
 )
 
 // The kit stops the whole service when a background task fails, and keeps
@@ -34,21 +33,7 @@ import (
 // task serve's router registers runs until the shutdown, or the service
 // would run on without it.
 func TestEveryBackgroundTaskOfServeRunsUntilTheShutdown(t *testing.T) {
-	pool, infra, tasks := roleInfrastructure(t, "aiyori_app")
-	cfg, err := loadServeConfig()
-	if err != nil {
-		t.Fatal(err)
-	}
-	newIdentity, scopes, err := cores.Identity(cfg.publicURL, origin(cfg.publicURL), cfg.demo.SessionLength())
-	if err != nil {
-		t.Fatal(err)
-	}
-	logger := slog.New(slog.DiscardHandler)
-	rt, err := realtime.NewServer(t.Context(), logger, testRealtimeSettings(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.router(logger, "test", rt, membackend.New(), newIdentity, scopes)(infra)
+	pool, tasks := serveRole(t)
 	if _, ok := tasks["audit-chain-key"]; !ok {
 		t.Fatalf("serve registered %v", tasks)
 	}
@@ -59,6 +44,17 @@ func TestEveryBackgroundTaskOfServeRunsUntilTheShutdown(t *testing.T) {
 // The same holds for the work role, whose River client creates its queue
 // once it runs, without the storage key: its purge only deletes files.
 func TestEveryBackgroundTaskOfWorkRunsUntilTheShutdown(t *testing.T) {
+	pool, tasks := workRole(t)
+	if tasks["job-queue"] == nil {
+		t.Fatalf("work started no job client, registered %v", tasks)
+	}
+	runUntilShutdown(t, tasks, exists(pool, "SELECT 1 FROM jobs.river_queue WHERE name = 'assistant'"))
+}
+
+// workRole is the work role on the test services: its database and its
+// background tasks, not started.
+func workRole(t *testing.T) (*pgxbackend.Pool, map[string]func(context.Context) error) {
+	t.Helper()
 	pool, infra, tasks := roleInfrastructure(t, "aiyori_work")
 	t.Setenv("STORAGE_ENCRYPTION_KEY", "")
 	// The api's environment holds only the AI keys' public key; work opens them.
@@ -77,10 +73,30 @@ func TestEveryBackgroundTaskOfWorkRunsUntilTheShutdown(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.wire(slog.New(slog.DiscardHandler), blobs, newIdentity, nil)(infra)
-	if tasks["job-queue"] == nil {
-		t.Fatalf("work started no job client, registered %v", tasks)
+	return pool, tasks
+}
+
+// An api killed at work leaves its jobs running in the database. The work
+// role's leading client rescues them for another api: each is tried again,
+// though no worker of the work role runs one; a kind it does not know is
+// discarded.
+func TestTheWorkRoleRescuesTheApisJobs(t *testing.T) {
+	pool, tasks := workRole(t)
+	kinds := []string{
+		"module.heard", "idempotency.expired", "workflows.advance", "workflows.retire_account", "holds.export", "imports.step",
+		"delivery.later", "delivery.confirm", "unknown",
 	}
-	runUntilShutdown(t, tasks, exists(pool, "SELECT 1 FROM jobs.river_queue WHERE name = 'assistant'"))
+	if _, err := pool.Pool().Exec(t.Context(), `INSERT INTO jobs.river_job (kind, queue, state, args, attempt, max_attempts, attempted_at, attempted_by)
+		SELECT kind, 'of_the_api', 'running', '{}', 1, 5, now() - interval '2 days', '{killed}' FROM unnest($1::text[]) kind`, kinds); err != nil {
+		t.Fatal(err)
+	}
+	runUntilShutdown(t, tasks, exists(pool, `SELECT 1 FROM jobs.river_job WHERE queue = 'of_the_api' HAVING bool_and(state <> 'running')`))
+	var discarded []string
+	err := pool.Pool().QueryRow(t.Context(), `SELECT array_agg(kind) FROM jobs.river_job WHERE queue = 'of_the_api' AND state = 'discarded'`).
+		Scan(&discarded)
+	if err != nil || !slices.Equal(discarded, []string{"unknown"}) {
+		t.Errorf("discarded %v, %v; want the unknown kind alone", discarded, err)
+	}
 }
 
 // roleInfrastructure is the kit's infrastructure on the test services,

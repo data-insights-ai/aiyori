@@ -2169,14 +2169,15 @@
     }
   },
   "search": {
-    "label": "Buscar mensajes",
+    "label": "Buscar mensajes y documentos",
     "placeholder": "Buscar",
     "title": "Búsqueda",
-    "intro": "Encuentre mensajes en los canales que puede leer.",
+    "intro": "Encuentre mensajes, documentos y entradas del registro en los canales que puede leer.",
     "searching": "Buscando…",
     "count_one": "{{count}} resultado",
     "count_other": "{{count}} resultados",
-    "none": "No se encontraron mensajes",
+    "none": "No se encontró nada",
+    "texts": "Documentos y registro",
     "noneHint": "Pruebe con menos palabras, palabras más cortas u otros filtros.",
     "inThread": "en un hilo",
     "files_one": "{{count}} archivo",
@@ -3102,7 +3103,7 @@
     "others": "Otros canales",
     "people": "Personas",
     "search": "Búsqueda",
-    "searchFor": "Buscar mensajes con «{{q}}»",
+    "searchFor": "Buscar «{{q}}»",
     "none": "Aún no hay conversaciones",
     "hintMove": "↑↓ mover",
     "hintOpen": "↵ abrir",
@@ -4650,12 +4651,21 @@
       "agent": "Agente"
     },
     "part": {
+      "channel": "Canal {{name}}",
       "membership": "Membresía en {{name}}",
       "workflow": "Flujo de trabajo {{name}}",
       "skill": "Habilidad",
       "agent": "Agente {{name}}"
     },
     "preview": {
+      "publicChannel": "Un canal público nuevo, del que usted será propietario.",
+      "privateChannel": "Un canal privado nuevo, del que usted será propietario.",
+      "topic": "Tema",
+      "labels": "Etiquetas",
+      "members": "Miembros",
+      "guests": "Invitados",
+      "invites": "Al aplicarla se invita a estas personas solo a este canal, cuando todo lo demás está creado.",
+      "adminInvites": "Al aplicarla no se invita a estas personas: un administrador las invita cuando el canal existe. Verá las direcciones de nuevo después de aplicarla.",
       "title": "Lo que crea al aplicarla",
       "updating": "Actualizando la vista previa …",
       "incomplete": "Complete los campos marcados para ver lo que crea al aplicarla.",
@@ -4688,7 +4698,8 @@
       "invalid": "Esta parte no es válida:"
     },
     "problem": {
-      "address": "Una dirección de correo, como nombre@example.com."
+      "address": "Una dirección de correo, como nombre@example.com.",
+      "unknownLabel": "El espacio de trabajo no tiene la etiqueta {{name}}. Un administrador crea las etiquetas."
     },
     "apply": {
       "submit": "Aplicar",
@@ -4703,12 +4714,14 @@
       "done": "La plantilla está quitada. Esto es lo que pasó con cada parte.",
       "parts": "Qué pasó con cada parte",
       "outcome": {
+        "archived": "Archivado",
         "removed": "Quitado",
         "disabled": "Desactivado",
         "gone": "Ya no estaba",
         "kept": "Conservado"
       },
-      "keepAgent": "Mantener activado el agente que creó"
+      "keepAgent": "Mantener activado el agente que creó",
+      "archiveChannels": "Archivar el canal que creó"
     },
     "applied": {
       "title": "Plantillas aplicadas",
@@ -4728,8 +4741,13 @@
       "noValue": "Ninguno",
       "invitations_one": "{{count}} invitación",
       "invitations_other": "{{count}} invitaciones",
+      "guests": "Invitados",
+      "inviting": "Invitando a las personas",
+      "guestLinks": "Entregue a cada invitado su enlace: solo se muestra ahora.",
+      "uninvited": "Aún sin invitar. Entregue estas direcciones a un administrador, que las invita al canal:",
       "parts": "Lo que creó",
       "kind": {
+        "channel": "Canal",
         "membership": "Membresía",
         "workflow": "Flujo de trabajo",
         "skill": "Habilidad",
@@ -5846,6 +5864,7 @@
     "text": "Texto de {{title}}",
     "placeholder": "Escriba, o mencione a alguien con @",
     "empty": "Este documento está vacío.",
+    "found": "El resultado de la búsqueda está marcado en el texto.",
     "open": "Abrir",
     "openNamed": "Abrir {{title}}",
     "edited": "Editado el {{date}}",
@@ -5980,6 +5999,12 @@
       "written": "Escrito por {{by}}",
       "replaces": "Sustituye el texto tachado de arriba:",
       "removes": "Elimina el texto tachado de arriba.",
+      "goes": "Elimina:",
+      "old": "Ahora:",
+      "new": "Después:",
+      "comes": "Añade:",
+      "comesFirst": "Añade al principio del documento:",
+      "comesBelow": "Añade debajo de «{{text}}»:",
       "gone": "El texto que esto cambiaría ya no está. Solo puede rechazar la sugerencia.",
       "accept": "Aceptar",
       "reject": "Rechazar",

@@ -3,8 +3,13 @@ import { Outlet } from '@tanstack/react-router';
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { chooseFilter } from '../../test/filters';
+import { matchOnly } from '../../test/media';
 
-import { chatPages, engineering, renderChat } from '../chat/testing';
+import { channelDetailsPage, chatPages, engineering, renderChat } from '../chat/testing';
+import { mockDocument } from '../documents/mocks/documents';
+import { documentPage } from '../documents/testing';
+import { mockAccounts, mockMeAs } from '../identity/mocks/identity';
+import { mockAutomationEntries } from '../memory/mocks/memory';
 import { SearchBox } from './SearchBox';
 import { SearchRoute } from './SearchPage';
 import { searchParams } from './searchParams';
@@ -16,6 +21,8 @@ function renderAt(path: string) {
     path,
     [
       ...chatPages,
+      channelDetailsPage,
+      documentPage,
       { path: '/', component: () => null },
       { path: '/search', component: SearchRoute, validateSearch: searchParams },
     ],
@@ -30,7 +37,7 @@ function renderAt(path: string) {
 
 test('the search of the app bar shows the results by channel', async () => {
   const router = renderAt('/');
-  const field = await screen.findByRole('searchbox', { name: 'Search messages' });
+  const field = await screen.findByRole('searchbox', { name: 'Search messages and documents' });
   await userEvent.type(field, 'migration{Enter}');
 
   const group = await screen.findByRole('region', { name: '#engineering' });
@@ -51,7 +58,7 @@ test('the search of the app bar shows the results by channel', async () => {
 // of the search: the design system's SearchField would take it.
 test('"/" does not jump to the search', async () => {
   renderAt('/');
-  const field = await screen.findByRole('searchbox', { name: 'Search messages' });
+  const field = await screen.findByRole('searchbox', { name: 'Search messages and documents' });
   expect(field).not.toHaveAttribute('aria-keyshortcuts');
   await userEvent.keyboard('/');
   expect(field).not.toHaveFocus();
@@ -86,8 +93,10 @@ test('filters narrow, and nothing found is said', async () => {
 
 test('a search without matches says so', async () => {
   renderAt('/search?q=nonexistentword');
-  expect(await screen.findByText('No messages found')).toBeInTheDocument();
-  expect(screen.getByRole('searchbox', { name: 'Search messages' })).toHaveValue('nonexistentword');
+  expect(await screen.findByText('Nothing found')).toBeInTheDocument();
+  expect(screen.getByRole('searchbox', { name: 'Search messages and documents' })).toHaveValue(
+    'nonexistentword',
+  );
 });
 
 test('a link to a message that is gone says so and focuses the channel', async () => {
@@ -117,7 +126,10 @@ test('the results are newest first, and the best match first when chosen', async
   });
 
   // A new search keeps the order.
-  await userEvent.type(screen.getByRole('searchbox', { name: 'Search messages' }), 'l{Enter}');
+  await userEvent.type(
+    screen.getByRole('searchbox', { name: 'Search messages and documents' }),
+    'l{Enter}',
+  );
   await waitFor(() => {
     expect(router.state.location.search).toEqual({ q: 'rel', sort: 'relevance' });
   });
@@ -130,4 +142,80 @@ test('a hit reads as plain text, without the marks of emphasis', async () => {
     expect(group).toHaveTextContent('Deployed v0.4 to staging');
   });
   expect(group).not.toHaveTextContent('_staging_');
+});
+
+const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+
+test('a document that matches opens at the block with the words', async () => {
+  const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+  const d = mockDocument(engineering, 'Offsite', mockAccounts()[1]?.id, {
+    type: 'doc',
+    content: [paragraph('Where we go'), paragraph('The zeppelin leaves at nine')],
+  });
+  const router = renderAt('/search?q=zeppelin');
+  const group = await screen.findByRole('region', { name: 'Documents and record' });
+  expect(screen.getAllByRole('status').some((s) => s.textContent.includes('1 result'))).toBe(true);
+  const link = await within(group).findByRole('link', {
+    name: /Offsite.*Document · #engineering.*zeppelin/,
+  });
+  expect(link.querySelector('mark')).toHaveTextContent('zeppelin');
+  await userEvent.click(link);
+
+  const text = await screen.findByRole('textbox', { name: 'Text of Offsite' });
+  expect(router.state.location.pathname).toBe(`/channels/${engineering}/documents/${d.id}`);
+  await waitFor(() => {
+    expect(text.querySelector('.is-found')).toHaveTextContent('The zeppelin leaves at nine');
+  });
+  expect(scrolled.mock.contexts).toContain(text.querySelector('.is-found'));
+  expect(text).toHaveFocus();
+  expect(screen.getByText('The search result is marked in the text.')).toHaveRole('status');
+});
+
+test('on a touch screen the block is shown without opening the keyboard', async () => {
+  matchOnly('(pointer: coarse), (max-width: 720px)');
+  const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+  mockDocument(engineering, 'Offsite', mockAccounts()[1]?.id, {
+    type: 'doc',
+    content: [paragraph('Where we go'), paragraph('The zeppelin leaves at nine')],
+  });
+  renderAt('/search?q=zeppelin');
+  const group = await screen.findByRole('region', { name: 'Documents and record' });
+  await userEvent.click(await within(group).findByRole('link', { name: /Offsite/ }));
+  const text = await screen.findByRole('textbox', { name: 'Text of Offsite' });
+  expect(await screen.findByText('The search result is marked in the text.')).toHaveRole('status');
+  expect(scrolled.mock.contexts).toContain(text.querySelector('.is-found'));
+  expect(text).not.toHaveFocus();
+});
+
+test('an entry of the record that matches opens in it', async () => {
+  mockAutomationEntries(engineering, crypto.randomUUID(), 1);
+  renderAt('/search?q=standup%20note');
+  const group = await screen.findByRole('region', { name: 'Documents and record' });
+  await userEvent.click(
+    await within(group).findByRole('link', { name: /Decision.*Standup note 1/ }),
+  );
+  expect(await screen.findByRole('dialog', { name: 'Standup note 1' })).toBeInTheDocument();
+});
+
+test('a guest opens an entry of the record too, and only reads it', async () => {
+  mockAutomationEntries(engineering, crypto.randomUUID(), 1);
+  renderAt('/search?q=standup%20note');
+  mockMeAs('guest');
+  const group = await screen.findByRole('region', { name: 'Documents and record' });
+  await userEvent.click(await within(group).findByRole('link', { name: /Standup note 1/ }));
+  const entry = await screen.findByRole('dialog', { name: 'Standup note 1' });
+  expect(within(entry).queryByRole('button', { name: /Undo|Confirm/ })).not.toBeInTheDocument();
+});
+
+test('a title and a block that match alike open the block', async () => {
+  mockDocument(engineering, 'Zeppelin', mockAccounts()[1]?.id, {
+    type: 'doc',
+    content: [paragraph('Intro'), paragraph('The zeppelin leaves at nine')],
+  });
+  renderAt('/search?q=zeppelin');
+  const group = await screen.findByRole('region', { name: 'Documents and record' });
+  expect(await within(group).findByRole('link')).toHaveAttribute(
+    'href',
+    expect.stringMatching(/block=1$/),
+  );
 });

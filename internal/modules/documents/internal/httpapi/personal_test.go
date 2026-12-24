@@ -47,7 +47,8 @@ func versioned(t *testing.T) (h *documentstest.Harness, ada uuid.UUID, d documen
 	h.Agents[botID] = true
 	h.Joined(ctx, d.ChannelID, botID)
 	if _, err := h.Service.Edit(bot, documents.NewEdit{
-		DocumentID: d.ID, Ref: uuid.NewV7(), Run: documents.Run{For: ada, Propose: true}, Edits: []documents.BlockEdit{{Op: documents.OpAppend, Markdown: "hello too"}},
+		DocumentID: d.ID, Ref: uuid.NewV7(), Run: documents.Run{For: ada, Propose: true},
+		Edits: []documents.BlockEdit{{Op: documents.OpAppend, Markdown: "hello too"}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +75,8 @@ func TestThePersonalPart(t *testing.T) {
 	if err := part.Erase(t.Context(), module.Erasure{Person: ada}); err != nil {
 		t.Fatal(err)
 	}
-	if got := moduletest.Export(t, documents.ModuleName, part, ada); len(got.Documents)+len(got.DocumentChanges)+len(got.DocumentVersions)+len(got.DocumentEdits) != 0 {
+	got = moduletest.Export(t, documents.ModuleName, part, ada)
+	if len(got.Documents)+len(got.DocumentChanges)+len(got.DocumentVersions)+len(got.DocumentEdits) != 0 {
 		t.Errorf("once erased: %+v", got)
 	}
 	h.Now = h.Now.Add(time.Hour)

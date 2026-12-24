@@ -25,8 +25,8 @@
 - `list_my_channels`: The conversations the caller is in, channels and direct ones, with unread and mention counts; paged with next_cursor.
 - `read_conversation`: Messages of a channel or direct conversation, oldest first: the newest ones, only the unread ones, or those around a message. Older pages with cursor. A long text is cut (truncated); call_api getMessage gives it whole.
 - `read_thread`: A thread: its first message and its replies, oldest first; older replies with cursor.
-- `search_messages`: Find messages by words and filters (in:#channel, from:@name, after:, before:, on:, has:file, is:thread) in the conversations the caller reads, best match first.
-- `search_workspace`: Find the messages that answer a question, by meaning and by words, in the conversations everyone who reads the answer may read; filters as in search_messages (in:#channel, from:@name, after:, before:, on:). Each result has the message's link: cite every message you use with it.
+- `search_messages`: Find messages by words and filters (in:#channel, from:@name, after:, before:, on:, has:file, is:thread) in the conversations the caller reads, best match first; texts are their documents and the entries of their record with the words.
+- `search_workspace`: Find the messages that answer a question, by meaning and by words, in the conversations everyone who reads the answer may read; filters as in search_messages (in:#channel, from:@name, after:, before:, on:). texts are the documents and entries of the record with its words. Each result has its message's link: cite every one you use with it.
 - `search_handbook`: Find the sections of Aiyori's handbook that answer a question about Aiyori itself: what it can do and how to do something in it. The handbook is in English: search with English words, and answer in the language of the person's question. Each result has the section's link: link every section you use with it.
 - `find_person`: People and assistants whose name, or a word in it, starts with the query, and groups (@backend) by handle or name; with how a message mentions each (<@id>, <@group:id>).
 - `find_channel`: Channels the caller is in, and public ones, whose name contains the query; member says whether the caller is in it.
@@ -613,7 +613,7 @@ Provisioning of accounts and groups by an identity provider over SCIM 2.0, and i
 
 ## API: template
 
-Agent templates: a definition that names, for one use, an assistant and the parts around it (its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary assistant, membership, workflow or skill.
+Agent templates: a definition that names, for one use, an assistant and the parts around it (a new channel, its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary channel, assistant, membership, workflow or skill.
 
 - `applyAgentTemplate` (POST /api/v1/applied-agent-templates, template:write): Apply a template, creating its parts as the caller.
 - `getAgentTemplate` (GET /api/v1/agent-templates/{templateId}, template:read): Get a template with its definition.

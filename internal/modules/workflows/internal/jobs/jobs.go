@@ -118,8 +118,8 @@ const RetireKind = "workflows.retire_account"
 // retireArgs names the account and the workflow it was made for,
 // nothing else.
 type retireArgs struct {
-	AccountID  uuid.UUID `json:"accountId" river:"unique"`
-	WorkflowID uuid.UUID `json:"workflowId" river:"unique"`
+	AccountID  uuid.UUID `json:"accountId"`
+	WorkflowID uuid.UUID `json:"workflowId"`
 }
 
 // Kind implements river.JobArgs.
@@ -127,9 +127,11 @@ func (retireArgs) Kind() string { return RetireKind }
 
 // InsertOpts implements river.JobArgsWithInsertOpts: retried with
 // River's backoff until the account left its places and is disabled;
-// each attempt does what is left.
+// each attempt does what is left. Not unique: one enqueued after another ran
+// (the account was the workflow's then) must run too, and repeating one
+// changes nothing.
 func (retireArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: QueueName, MaxAttempts: 25, UniqueOpts: river.UniqueOpts{ByArgs: true}}
+	return river.InsertOpts{Queue: QueueName, MaxAttempts: river.MaxAttemptsDefault}
 }
 
 // Runs is what the workers need of the runs.

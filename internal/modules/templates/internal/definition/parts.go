@@ -3,16 +3,17 @@
 package definition
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// The part kinds of this release: an assistant, its membership in the
-// chosen channels, a channel's workflow and a skill bound to the
-// assistant. The channel part and the document part follow (tickets TPL-2
-// and TPL-12).
+// The part kinds of this release: a new channel, an assistant, its
+// membership in the chosen channels, a channel's workflow and a skill
+// bound to the assistant. The document part follows (ticket TPL-12).
 const (
+	KindChannel    = "channel"
 	KindAgent      = "agent"
 	KindMembership = "membership"
 	KindWorkflow   = "workflow"
@@ -26,6 +27,10 @@ var partFields = map[string]struct {
 	required, optional []string
 	slots              map[string]slot
 }{
+	KindChannel: {
+		required: []string{"channelKind", "name"}, optional: []string{"as", "topic", "labels", "members", "guests"},
+		slots: map[string]slot{"channelKind": {accepts: []Type{TypeChoice}, values: channelKinds}, "name": textSlot, "topic": textSlot, "labels": textSlot},
+	},
 	KindAgent: {
 		required: []string{"displayName"}, optional: []string{"instructions"},
 		slots: map[string]slot{"displayName": textSlot, "instructions": textSlot},
@@ -38,7 +43,7 @@ var partFields = map[string]struct {
 	KindSkill: {required: []string{"files"}},
 }
 
-var partKinds = []string{KindAgent, KindMembership, KindWorkflow, KindSkill}
+var partKinds = []string{KindChannel, KindAgent, KindMembership, KindWorkflow, KindSkill}
 
 // maxSkillFiles is as many files as a skill holds.
 const maxSkillFiles = 200
@@ -46,8 +51,8 @@ const maxSkillFiles = 200
 // parts checks the parts: their kinds and fields and the references in
 // them. A definition names exactly one assistant.
 func (c *checker) parts(v any, present bool, params []Parameter) []map[string]any {
-	ref := c.reference(params)
 	items, ok := v.([]any)
+	ref := c.reference(slices.Concat(params, c.channelNames(items, params)))
 	if present && (!ok || len(items) < 1 || len(items) > MaxParts) {
 		c.add("/parts", workflows.CodeList, workflows.Params{"min": 1, "max": MaxParts})
 	}
@@ -60,23 +65,10 @@ func (c *checker) parts(v any, present bool, params []Parameter) []map[string]an
 			c.add(path, workflows.CodeNeeded, nil)
 			continue
 		}
-		kind, _ := m["kind"].(string)
-		spec, known := partFields[kind]
-		if !known {
-			c.add(path+"/kind", workflows.CodeOneOf, workflows.Params{"values": strings.Join(partKinds, ", ")})
-		} else {
-			c.fields(path, m, "a "+kind+" part", append([]string{"kind"}, spec.required...), spec.optional)
-		}
-		switch kind {
-		case KindAgent:
+		if m["kind"] == KindAgent {
 			assistants++
-		case KindWorkflow:
-			if s, has := m["scope"]; has && s != string(workflows.ScopeChannel) {
-				c.add(path+"/scope", workflows.CodeScope, nil)
-			}
-		case KindSkill:
-			c.files(path+"/files", m["files"])
 		}
+		c.part(path, m)
 		walkPart(path, m, c.cat, ref)
 		out = append(out, m)
 	}
@@ -84,6 +76,27 @@ func (c *checker) parts(v any, present bool, params []Parameter) []map[string]an
 		c.add("/parts", CodeAgentPart, nil)
 	}
 	return out
+}
+
+// part checks a part's kind, its fields and what only its kind has.
+func (c *checker) part(path string, m map[string]any) {
+	kind, _ := m["kind"].(string)
+	spec, known := partFields[kind]
+	if !known {
+		c.add(path+"/kind", workflows.CodeOneOf, workflows.Params{"values": strings.Join(partKinds, ", ")})
+		return
+	}
+	c.fields(path, m, "a "+kind+" part", append([]string{"kind"}, spec.required...), spec.optional)
+	switch kind {
+	case KindChannel:
+		c.channel(path, m)
+	case KindWorkflow:
+		if s, has := m["scope"]; has && s != string(workflows.ScopeChannel) {
+			c.add(path+"/scope", workflows.CodeScope, nil)
+		}
+	case KindSkill:
+		c.files(path+"/files", m["files"])
+	}
 }
 
 // files checks a skill part's files for their form; the skill format is
@@ -112,6 +125,8 @@ func walkPart(path string, part map[string]any, cat Catalog, f visit) map[string
 	for name, v := range part {
 		p := path + "/" + name
 		switch {
+		case kind == KindChannel:
+			out[name] = walkChannel(p, name, v, f)
 		case kind == KindWorkflow && name == "definition":
 			out[name] = walkWorkflow(p, v, cat, f)
 		case kind == KindSkill && name == "files":

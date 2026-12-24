@@ -571,6 +571,7 @@ func (e AgentTemplatePartScope) Valid() bool {
 // Defines values for AgentTemplatePartKind.
 const (
 	AgentTemplatePartKindAgent      AgentTemplatePartKind = "agent"
+	AgentTemplatePartKindChannel    AgentTemplatePartKind = "channel"
 	AgentTemplatePartKindMembership AgentTemplatePartKind = "membership"
 	AgentTemplatePartKindSkill      AgentTemplatePartKind = "skill"
 	AgentTemplatePartKindWorkflow   AgentTemplatePartKind = "workflow"
@@ -581,11 +582,31 @@ func (e AgentTemplatePartKind) Valid() bool {
 	switch e {
 	case AgentTemplatePartKindAgent:
 		return true
+	case AgentTemplatePartKindChannel:
+		return true
 	case AgentTemplatePartKindMembership:
 		return true
 	case AgentTemplatePartKindSkill:
 		return true
 	case AgentTemplatePartKindWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplatePreviewChannelKind.
+const (
+	AgentTemplatePreviewChannelKindPrivate AgentTemplatePreviewChannelKind = "private"
+	AgentTemplatePreviewChannelKindPublic  AgentTemplatePreviewChannelKind = "public"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplatePreviewChannelKind enum.
+func (e AgentTemplatePreviewChannelKind) Valid() bool {
+	switch e {
+	case AgentTemplatePreviewChannelKindPrivate:
+		return true
+	case AgentTemplatePreviewChannelKindPublic:
 		return true
 	default:
 		return false
@@ -605,6 +626,7 @@ const (
 	AgentTemplateProblemCodeRefused          AgentTemplateProblemCode = "refused"
 	AgentTemplateProblemCodeTemplateAgent    AgentTemplateProblemCode = "templateAgent"
 	AgentTemplateProblemCodeTemplateId       AgentTemplateProblemCode = "templateId"
+	AgentTemplateProblemCodeUnknownLabel     AgentTemplateProblemCode = "unknownLabel"
 	AgentTemplateProblemCodeUnknownParameter AgentTemplateProblemCode = "unknownParameter"
 	AgentTemplateProblemCodeUnusedParameter  AgentTemplateProblemCode = "unusedParameter"
 )
@@ -633,6 +655,8 @@ func (e AgentTemplateProblemCode) Valid() bool {
 	case AgentTemplateProblemCodeTemplateAgent:
 		return true
 	case AgentTemplateProblemCodeTemplateId:
+		return true
+	case AgentTemplateProblemCodeUnknownLabel:
 		return true
 	case AgentTemplateProblemCodeUnknownParameter:
 		return true
@@ -1062,6 +1086,7 @@ func (e AppManifestIconType) Valid() bool {
 
 // Defines values for AppliedAgentTemplateRemovedPartOutcome.
 const (
+	AppliedAgentTemplateRemovedPartOutcomeArchived AppliedAgentTemplateRemovedPartOutcome = "archived"
 	AppliedAgentTemplateRemovedPartOutcomeDisabled AppliedAgentTemplateRemovedPartOutcome = "disabled"
 	AppliedAgentTemplateRemovedPartOutcomeGone     AppliedAgentTemplateRemovedPartOutcome = "gone"
 	AppliedAgentTemplateRemovedPartOutcomeKept     AppliedAgentTemplateRemovedPartOutcome = "kept"
@@ -1071,6 +1096,8 @@ const (
 // Valid indicates whether the value is a known member of the AppliedAgentTemplateRemovedPartOutcome enum.
 func (e AppliedAgentTemplateRemovedPartOutcome) Valid() bool {
 	switch e {
+	case AppliedAgentTemplateRemovedPartOutcomeArchived:
+		return true
 	case AppliedAgentTemplateRemovedPartOutcomeDisabled:
 		return true
 	case AppliedAgentTemplateRemovedPartOutcomeGone:
@@ -4486,6 +4513,45 @@ func (e ScheduledMessageState) Valid() bool {
 	}
 }
 
+// Defines values for SearchTextEntryKind.
+const (
+	SearchTextEntryKindActionItem SearchTextEntryKind = "actionItem"
+	SearchTextEntryKindDecision   SearchTextEntryKind = "decision"
+	SearchTextEntryKindQuestion   SearchTextEntryKind = "question"
+)
+
+// Valid indicates whether the value is a known member of the SearchTextEntryKind enum.
+func (e SearchTextEntryKind) Valid() bool {
+	switch e {
+	case SearchTextEntryKindActionItem:
+		return true
+	case SearchTextEntryKindDecision:
+		return true
+	case SearchTextEntryKindQuestion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchTextKind.
+const (
+	SearchTextKindDocument SearchTextKind = "document"
+	SearchTextKindEntry    SearchTextKind = "entry"
+)
+
+// Valid indicates whether the value is a known member of the SearchTextKind enum.
+func (e SearchTextKind) Valid() bool {
+	switch e {
+	case SearchTextKindDocument:
+		return true
+	case SearchTextKindEntry:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SendKey.
 const (
 	SendKeyEnter    SendKey = "enter"
@@ -6362,16 +6428,30 @@ type AgentTemplateParameter struct {
 // AgentTemplateParameterType defines model for AgentTemplateParameter.Type.
 type AgentTemplateParameterType string
 
-// AgentTemplatePart One thing the template creates. assistant: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter.
+// AgentTemplatePart One thing the template creates. channel: a new public or private channel (channelKind) with name, topic, labels (names of the workspace's), members ({{params.<name>}} of a people parameter, or a list of person parameters) and guests ({{params.<name>}} of an addresses parameter); `as` names it, a name no parameter has, and the other parts have the channel as their place with {{params.<as>}}, as if it were a channel parameter. agent: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter, or of a channel part.
 type AgentTemplatePart struct {
-	ChannelId    *string                 `json:"channelId,omitempty"`
-	Definition   *WorkflowDefinition     `json:"definition,omitempty"`
-	DisplayName  *string                 `json:"displayName,omitempty"`
-	Files        *[]AgentTemplateFile    `json:"files,omitempty"`
-	Instructions *string                 `json:"instructions,omitempty"`
-	Kind         AgentTemplatePartKind   `json:"kind"`
-	Name         *string                 `json:"name,omitempty"`
-	Scope        *AgentTemplatePartScope `json:"scope,omitempty"`
+	As        *string `json:"as,omitempty"`
+	ChannelId *string `json:"channelId,omitempty"`
+
+	// ChannelKind public or private, or {{params.<name>}} of a choice parameter of these values.
+	ChannelKind *string              `json:"channelKind,omitempty"`
+	Definition  *WorkflowDefinition  `json:"definition,omitempty"`
+	DisplayName *string              `json:"displayName,omitempty"`
+	Files       *[]AgentTemplateFile `json:"files,omitempty"`
+
+	// Guests {{params.<name>}} of an addresses parameter.
+	Guests       *string               `json:"guests,omitempty"`
+	Instructions *string               `json:"instructions,omitempty"`
+	Kind         AgentTemplatePartKind `json:"kind"`
+
+	// Labels A list of texts, or {{params.<name>}} of a words parameter.
+	Labels any `json:"labels,omitempty"`
+
+	// Members A list of {{params.<name>}} of person parameters, or {{params.<name>}} of a people parameter.
+	Members any                     `json:"members,omitempty"`
+	Name    *string                 `json:"name,omitempty"`
+	Scope   *AgentTemplatePartScope `json:"scope,omitempty"`
+	Topic   *string                 `json:"topic,omitempty"`
 }
 
 // AgentTemplatePartScope defines model for AgentTemplatePart.Scope.
@@ -6414,6 +6494,27 @@ type AgentTemplatePreviewAgent struct {
 	Provider string `json:"provider"`
 }
 
+// AgentTemplatePreviewChannel The channel applying creates, which the caller will own.
+type AgentTemplatePreviewChannel struct {
+	// Guests The addresses to invite as guests of this channel alone.
+	Guests []string `json:"guests"`
+
+	// Invites Whether the caller may invite the guests once the template is applied (inviteAppliedAgentTemplateGuests): an admin in a browser session. Otherwise an admin does.
+	Invites bool                            `json:"invites"`
+	Kind    AgentTemplatePreviewChannelKind `json:"kind"`
+
+	// Labels The labels' names.
+	Labels []string `json:"labels"`
+
+	// Members The accounts applying adds.
+	Members []openapi_types.UUID `json:"members"`
+	Name    string               `json:"name"`
+	Topic   string               `json:"topic"`
+}
+
+// AgentTemplatePreviewChannelKind defines model for AgentTemplatePreviewChannel.Kind.
+type AgentTemplatePreviewChannelKind string
+
 // AgentTemplatePreviewPart defines model for AgentTemplatePreviewPart.
 type AgentTemplatePreviewPart struct {
 	Agent *AgentTemplatePreviewAgent `json:"agent,omitempty"`
@@ -6421,9 +6522,15 @@ type AgentTemplatePreviewPart struct {
 	// AlreadyMember A membership whose assistant is in the channel already, which applying leaves as it is.
 	AlreadyMember *bool `json:"alreadyMember,omitempty"`
 
-	// ChannelId A membership's or a workflow's channel.
-	ChannelId *openapi_types.UUID   `json:"channelId,omitempty"`
-	Kind      AgentTemplatePartKind `json:"kind"`
+	// Channel The channel applying creates, which the caller will own.
+	Channel *AgentTemplatePreviewChannel `json:"channel,omitempty"`
+
+	// ChannelId A membership's or a workflow's channel; absent for one applying creates (channelPart).
+	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
+
+	// ChannelPart The channel part whose new channel a membership or a workflow is in, by its index in the definition's parts.
+	ChannelPart *int                  `json:"channelPart,omitempty"`
+	Kind        AgentTemplatePartKind `json:"kind"`
 
 	// Part The part's index in the definition's parts.
 	Part int `json:"part"`
@@ -6484,7 +6591,7 @@ type AgentTemplateRefusal struct {
 	// Message The refusal in English.
 	Message string `json:"message"`
 
-	// Problems For invalid, a workflow's problems as validateWorkflow lists them.
+	// Problems For invalid, a workflow's problems as validateWorkflow lists them; for notFound, a channel's labels the workspace does not have.
 	Problems *[]AgentTemplateProblem `json:"problems,omitempty"`
 }
 
@@ -6977,8 +7084,19 @@ type AppliedAgentTemplate struct {
 	TemplateId      string              `json:"templateId"`
 	TemplateVersion int                 `json:"templateVersion"`
 
-	// Values The parameters' values it was applied with.
+	// Values The parameters' values it was applied with; never those of an addresses parameter.
 	Values map[string]any `json:"values"`
+}
+
+// AppliedAgentTemplateGuests defines model for AppliedAgentTemplateGuests.
+type AppliedAgentTemplateGuests struct {
+	Channels []struct {
+		// Addresses The email addresses to invite to its channel.
+		Addresses []string `json:"addresses"`
+
+		// Part The channel part's index in the definition's parts.
+		Part int `json:"part"`
+	} `json:"channels"`
 }
 
 // AppliedAgentTemplateList defines model for AppliedAgentTemplateList.
@@ -6997,12 +7115,18 @@ type AppliedAgentTemplatePart struct {
 	// Created False for an existing assistant and for a membership the assistant had already.
 	Created bool `json:"created"`
 
-	// Id The assistant, the channel of a membership, the workflow or the skill.
-	Id   openapi_types.UUID    `json:"id"`
-	Kind AgentTemplatePartKind `json:"kind"`
+	// Id The channel, the assistant, the channel of a membership, the workflow or the skill.
+	Id openapi_types.UUID `json:"id"`
+
+	// InvitationIds For a channel, the guest invitations issued with the template.
+	InvitationIds *[]openapi_types.UUID `json:"invitationIds,omitempty"`
+	Kind          AgentTemplatePartKind `json:"kind"`
 
 	// Part The part's index in the definition's parts.
 	Part int `json:"part"`
+
+	// Uninvited For a channel, the guests' addresses, for an admin to invite (inviteAppliedAgentTemplateGuests); only in applyAgentTemplate's answer.
+	Uninvited *[]string `json:"uninvited,omitempty"`
 }
 
 // AppliedAgentTemplateRemoval defines model for AppliedAgentTemplateRemoval.
@@ -7018,14 +7142,14 @@ type AppliedAgentTemplateRemovedPart struct {
 	Id   openapi_types.UUID    `json:"id"`
 	Kind AgentTemplatePartKind `json:"kind"`
 
-	// Outcome removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, or a membership the template did not create or someone else's add.
+	// Outcome archived: a channel the template created, with archiveChannels. removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, a channel without archiveChannels, or a membership the template did not create or someone else's add.
 	Outcome AppliedAgentTemplateRemovedPartOutcome `json:"outcome"`
 
 	// Part The part's index in the definition's parts.
 	Part int `json:"part"`
 }
 
-// AppliedAgentTemplateRemovedPartOutcome removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, or a membership the template did not create or someone else's add.
+// AppliedAgentTemplateRemovedPartOutcome archived: a channel the template created, with archiveChannels. removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, a channel without archiveChannels, or a membership the template did not create or someone else's add.
 type AppliedAgentTemplateRemovedPartOutcome string
 
 // AskAgentRequest defines model for AskAgentRequest.
@@ -8935,6 +9059,9 @@ type DocumentEditChange struct {
 
 	// Before The blocks it takes away, as Markdown; absent when it only inserts.
 	Before *string `json:"before,omitempty"`
+
+	// Below Where an insertion stands, by the start of the nearest text above it, without markup; empty at the start of the document, absent for a change that takes blocks away or whose place is gone.
+	Below *string `json:"below,omitempty"`
 
 	// Gone Whether its blocks are no longer there; the suggestion is refused then.
 	Gone bool `json:"gone"`
@@ -13850,7 +13977,45 @@ type SearchResults struct {
 
 	// NextCursor Leads to the next results; absent after the last.
 	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Texts Documents and entries of the record that match, in the order asked for; on the first page only, absent without any.
+	Texts *[]SearchText `json:"texts,omitempty"`
 }
+
+// SearchText A match outside messages - a document of a conversation or an entry of its record.
+type SearchText struct {
+	// At When it last changed.
+	At time.Time `json:"at"`
+
+	// Block The place, from 0, of the matching block among the document's paragraphs, headings and code blocks in their order; absent when only the title matches.
+	Block     *int               `json:"block,omitempty"`
+	ChannelId openapi_types.UUID `json:"channelId"`
+
+	// EntryKind What an entry is.
+	EntryKind *SearchTextEntryKind `json:"entryKind,omitempty"`
+
+	// Id The document's or the entry's.
+	Id   openapi_types.UUID `json:"id"`
+	Kind SearchTextKind     `json:"kind"`
+
+	// MessageId The document's message, or the one an entry came from; absent when an entry has none.
+	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
+
+	// Rank How well it matches the words, to compare with other texts only.
+	Rank float32 `json:"rank"`
+
+	// Snippet The text around the first match, as SearchResult has it; a document's beginning when only its title matches.
+	Snippet []SnippetPart `json:"snippet"`
+
+	// Title A document's title.
+	Title *string `json:"title,omitempty"`
+}
+
+// SearchTextEntryKind What an entry is.
+type SearchTextEntryKind string
+
+// SearchTextKind defines model for SearchText.Kind.
+type SearchTextKind string
 
 // SendKey What sends a message; modEnter is Ctrl+Enter, or Cmd+Enter on a Mac, and Enter then adds a line.
 type SendKey string
@@ -15257,6 +15422,9 @@ type WorkspaceSearchResults struct {
 
 	// Problem Why the search found by words alone: `off` when no embedding model is set, `rateLimited` past `AI_SEARCHES_PER_PERSON_PER_HOUR`, a billing refusal of the personal side as for an Answer, or `unavailable`, `timedOut` and `failed` when the model did not answer in time.
 	Problem *WorkspaceSearchProblem `json:"problem,omitempty"`
+
+	// Texts Documents and entries of the record that match, best first; absent without any.
+	Texts *[]SearchText `json:"texts,omitempty"`
 }
 
 // WorkspaceSettings defines model for WorkspaceSettings.
@@ -15765,6 +15933,9 @@ type ApplyAgentTemplateParams struct {
 type RemoveAppliedAgentTemplateParams struct {
 	// KeepAgent Keep an assistant the template created enabled.
 	KeepAgent *bool `form:"keepAgent,omitempty" json:"keepAgent,omitempty"`
+
+	// ArchiveChannels Archive the channels the template created.
+	ArchiveChannels *bool `form:"archiveChannels,omitempty" json:"archiveChannels,omitempty"`
 }
 
 // ListAuditEventsParams defines parameters for ListAuditEvents.
@@ -16856,6 +17027,9 @@ type RateAnswerJSONRequestBody = AnswerRatingRequest
 // ApplyAgentTemplateJSONRequestBody defines body for ApplyAgentTemplate for application/json ContentType.
 type ApplyAgentTemplateJSONRequestBody = AgentTemplateApplication
 
+// InviteAppliedAgentTemplateGuestsJSONRequestBody defines body for InviteAppliedAgentTemplateGuests for application/json ContentType.
+type InviteAppliedAgentTemplateGuestsJSONRequestBody = AppliedAgentTemplateGuests
+
 // CreateCalendarEventJSONRequestBody defines body for CreateCalendarEvent for application/json ContentType.
 type CreateCalendarEventJSONRequestBody = CalendarEventRequest
 
@@ -17922,6 +18096,9 @@ type ServerInterface interface {
 	// GetAppliedAgentTemplate Get an applied template with what each part created.
 	// (GET /applied-agent-templates/{appliedId})
 	GetAppliedAgentTemplate(w http.ResponseWriter, r *http.Request, appliedId AppliedId)
+	// InviteAppliedAgentTemplateGuests Invite the guests of the channels an applied template created.
+	// (POST /applied-agent-templates/{appliedId}/guest-invitations)
+	InviteAppliedAgentTemplateGuests(w http.ResponseWriter, r *http.Request, appliedId AppliedId)
 	// DeleteAttachment Delete one of the caller's uploads that is not attached yet.
 	// (DELETE /attachments/{attachmentId})
 	DeleteAttachment(w http.ResponseWriter, r *http.Request, attachmentId AttachmentId)
@@ -21479,6 +21656,19 @@ func (siw *ServerInterfaceWrapper) RemoveAppliedAgentTemplate(w http.ResponseWri
 		return
 	}
 
+	// ------------- Optional query parameter "archiveChannels" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "archiveChannels", r.URL.Query(), &params.ArchiveChannels, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "archiveChannels"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "archiveChannels", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemoveAppliedAgentTemplate(w, r, appliedId, params)
 	}))
@@ -21507,6 +21697,32 @@ func (siw *ServerInterfaceWrapper) GetAppliedAgentTemplate(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAppliedAgentTemplate(w, r, appliedId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// InviteAppliedAgentTemplateGuests operation middleware
+func (siw *ServerInterfaceWrapper) InviteAppliedAgentTemplateGuests(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "appliedId" -------------
+	var appliedId AppliedId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "appliedId", r.PathValue("appliedId"), &appliedId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "appliedId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.InviteAppliedAgentTemplateGuests(w, r, appliedId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34726,6 +34942,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/applied-agent-templates", wrapper.ApplyAgentTemplate)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/applied-agent-templates/{appliedId}", wrapper.RemoveAppliedAgentTemplate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/applied-agent-templates/{appliedId}", wrapper.GetAppliedAgentTemplate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/applied-agent-templates/{appliedId}/guest-invitations", wrapper.InviteAppliedAgentTemplateGuests)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflow-kinds", wrapper.ListWorkflowKinds)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflows", wrapper.ListWorkflows)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workflows", wrapper.CreateWorkflow)
@@ -41933,6 +42150,89 @@ type GetAppliedAgentTemplatedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetAppliedAgentTemplatedefaultApplicationProblemPlusJSONResponse) VisitGetAppliedAgentTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteAppliedAgentTemplateGuestsRequestObject struct {
+	AppliedId AppliedId `json:"appliedId"`
+	Body      *InviteAppliedAgentTemplateGuestsJSONRequestBody
+}
+
+type InviteAppliedAgentTemplateGuestsResponseObject interface {
+	VisitInviteAppliedAgentTemplateGuestsResponse(w http.ResponseWriter) error
+}
+
+type InviteAppliedAgentTemplateGuests200JSONResponse InviteResults
+
+func (response InviteAppliedAgentTemplateGuests200JSONResponse) VisitInviteAppliedAgentTemplateGuestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteAppliedAgentTemplateGuests429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response InviteAppliedAgentTemplateGuests429ApplicationProblemPlusJSONResponse) VisitInviteAppliedAgentTemplateGuestsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type InviteAppliedAgentTemplateGuestsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response InviteAppliedAgentTemplateGuestsdefaultApplicationProblemPlusJSONResponse) VisitInviteAppliedAgentTemplateGuestsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -78901,6 +79201,9 @@ type StrictServerInterface interface {
 	// GetAppliedAgentTemplate Get an applied template with what each part created.
 	// (GET /applied-agent-templates/{appliedId})
 	GetAppliedAgentTemplate(ctx context.Context, request GetAppliedAgentTemplateRequestObject) (GetAppliedAgentTemplateResponseObject, error)
+	// InviteAppliedAgentTemplateGuests Invite the guests of the channels an applied template created.
+	// (POST /applied-agent-templates/{appliedId}/guest-invitations)
+	InviteAppliedAgentTemplateGuests(ctx context.Context, request InviteAppliedAgentTemplateGuestsRequestObject) (InviteAppliedAgentTemplateGuestsResponseObject, error)
 	// DeleteAttachment Delete one of the caller's uploads that is not attached yet.
 	// (DELETE /attachments/{attachmentId})
 	DeleteAttachment(ctx context.Context, request DeleteAttachmentRequestObject) (DeleteAttachmentResponseObject, error)
@@ -82450,6 +82753,39 @@ func (sh *strictHandler) GetAppliedAgentTemplate(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAppliedAgentTemplateResponseObject); ok {
 		if err := validResponse.VisitGetAppliedAgentTemplateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// InviteAppliedAgentTemplateGuests operation middleware
+func (sh *strictHandler) InviteAppliedAgentTemplateGuests(w http.ResponseWriter, r *http.Request, appliedId AppliedId) {
+	var request InviteAppliedAgentTemplateGuestsRequestObject
+
+	request.AppliedId = appliedId
+
+	var body InviteAppliedAgentTemplateGuestsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.InviteAppliedAgentTemplateGuests(ctx, request.(InviteAppliedAgentTemplateGuestsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "InviteAppliedAgentTemplateGuests")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(InviteAppliedAgentTemplateGuestsResponseObject); ok {
+		if err := validResponse.VisitInviteAppliedAgentTemplateGuestsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

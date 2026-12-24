@@ -5,9 +5,13 @@ package documents
 import (
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"fmt"
 	"slices"
+	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/engine"
 )
 
@@ -155,4 +159,77 @@ func standingEdits(ctx context.Context, store Store, d Document, state State) ([
 // wrote reports whether swaps wrote a block, not only deleted some.
 func wrote(swaps []engine.Swap) bool {
 	return slices.ContainsFunc(swaps, func(w engine.Swap) bool { return !w.New.None() })
+}
+
+// viewed is e as a reader sees it, and whether there is anything to see: an
+// edit in effect whose every block someone rewrote has no mark, and its
+// undo would be refused. One that only deleted blocks may still be undone.
+func (s *Service) viewed(tree engine.Doc, e Edit) (EditView, bool, error) {
+	swaps, err := engine.ReadSwaps(e.Text, e.Places)
+	if err != nil {
+		return EditView{}, false, err
+	}
+	v := EditView{Edit: e}
+	if !e.Suggested {
+		v.Written = tree.Kept(swaps)
+		return v, len(v.Written) > 0 || !wrote(swaps), nil
+	}
+	for i, w := range swaps {
+		c := ChangeView{Range: w.At, After: s.Markdown(w.New)}
+		now, err := tree.Standing([]engine.Swap{w})
+		if c.Gone = err != nil; !c.Gone {
+			swaps[i] = now[0]
+			if c.Before = s.Markdown(now[0].Old); w.At.From == w.At.To {
+				c.Below = new(tree.TextAbove(w.At.From, belowRunes))
+			}
+		}
+		v.Changes = append(v.Changes, c)
+	}
+	if !slices.ContainsFunc(v.Changes, func(c ChangeView) bool { return c.Gone }) {
+		v.Digest, err = engine.Digest(swaps)
+	}
+	return v, true, err
+}
+
+// CaretEvery is how often a person's caret in one document is told at
+// most.
+const CaretEvery = time.Second
+
+// Caret is where a person is in a document: their selection's ends as
+// positions in the text at Version; Left when they closed it.
+type Caret struct {
+	Version      int
+	Anchor, Head int
+	Left         bool
+}
+
+// Show tells the conversation's readers where the caller is in the
+// document, as typing is told; whoever may write there is shown.
+func (s *Service) Show(ctx context.Context, id uuid.UUID, c Caret) error {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return err
+	}
+	if c.Version < 0 || c.Anchor < 0 || c.Head < 0 {
+		return fmt.Errorf("%w: a caret is at a position of a version", ErrInvalidInput)
+	}
+	d, err := s.editable(ctx, id)
+	if err != nil {
+		return err
+	}
+	event := map[string]any{
+		"type": DocumentCaret, "channelId": d.ChannelID.String(), "documentId": id.String(), "userId": p.UserID.String(), "version": c.Version,
+	}
+	// Leaving is told apart from moving, so the pace of one never drops the
+	// other.
+	key := "document-left:"
+	if !c.Left {
+		key = "document-caret:"
+		event["anchor"], event["head"] = c.Anchor, c.Head
+	}
+	payload, err := json.Marshal(event, json.Deterministic(true))
+	if err != nil {
+		return fmt.Errorf("encode event: %w", err)
+	}
+	return s.chat.Tell(ctx, d.ChannelID, key+id.String(), CaretEvery, payload)
 }

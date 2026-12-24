@@ -38,7 +38,7 @@ message text is kept apart: `docs/adr/0006-end-to-end-encryption.md`.
 | `presence/` | presence, typing and statuses |
 | `reactions/` | emoji reactions |
 | `acknowledging/` | acknowledging a message that asks for it |
-| `search/` | the search by words and the workspace search |
+| `search/` | the search by words and the workspace search, both also over the texts modules keep outside messages (`Texts`) |
 | `redis/` | `presence.Live` and the replicas' presence states |
 | `parts/` | `Parts`, the services the modules call |
 | `httpapi/` | the operations tagged `chat` |

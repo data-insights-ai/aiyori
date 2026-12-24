@@ -2,7 +2,7 @@
 id: WF-20
 title: Agents propose workflows
 status: open
-depends: [CDOC-6, CDOC-7]
+depends: [CDOC-6]
 ---
 
 `docs/explanation/workflows.md` ("API and MCP") and

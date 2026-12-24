@@ -24,6 +24,7 @@ import {
 import { emitChannelsChanged } from '../mocks/chat';
 import { mockMessageFromBob } from '../mocks/fromBob';
 import { newestIn, state } from '../mocks/chatState';
+import { HeldDialogs } from '../../../ui/page/heldDialog';
 import { SignedInTopics } from '../../../realtime/useTopic';
 import { ConversationNav } from './ConversationNav';
 import { engineering, general } from '../testing';
@@ -39,7 +40,9 @@ function renderNav(path = '/', expanded = true) {
       <SidebarProvider defaultExpanded={expanded}>
         <Sidebar label="Workspace" closeLabel="Close">
           <SidebarContent>
-            <ConversationNav me={ada.id} />
+            <HeldDialogs>
+              <ConversationNav me={ada.id} />
+            </HeldDialogs>
           </SidebarContent>
         </Sidebar>
         <SignedInTopics me={ada.id} />
@@ -195,7 +198,7 @@ test('Ctrl+K jumps to a conversation, or searches the messages', async () => {
   await userEvent.keyboard('{Control>}k{/Control}');
   const again = await screen.findByRole('dialog', { name: 'Jump to' });
   await userEvent.type(within(again).getByRole('combobox'), 'migration');
-  await userEvent.click(within(again).getByRole('option', { name: /Search messages for/ }));
+  await userEvent.click(within(again).getByRole('option', { name: /Search for/ }));
   expect(router.state.location.search).toEqual({ q: 'migration' });
 });
 
@@ -232,7 +235,7 @@ test("the switcher finds one's private channels, not archived or another's", asy
   for (const name of ['launch', 'leadership']) {
     await userEvent.clear(box);
     await userEvent.type(box, name);
-    await within(dialog).findByRole('option', { name: /Search messages for/ });
+    await within(dialog).findByRole('option', { name: /Search for/ });
     expect(within(dialog).queryByRole('option', { name: new RegExp(`^#?${name}`) })).toBeNull();
   }
 });

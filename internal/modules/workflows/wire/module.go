@@ -92,6 +92,7 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 				return build(core, newStore(core, queue), queue, ceilings)
 			}
 		},
+		JobKinds: func(r *periodic.Registry) { jobs.AddWorker(r, nil) },
 	}
 }
 

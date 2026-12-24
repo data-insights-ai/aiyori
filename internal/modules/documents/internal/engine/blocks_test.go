@@ -41,12 +41,14 @@ func TestEditsByBlocks(t *testing.T) {
 		edits []Edit
 		want  string
 	}{
-		"replace":          {[]Edit{{Replace, names[1].Name, fromText(t, "uno\n\ndue")}}, "# Plan\n\nuno\n\ndue\n\ntwo\n\nthree"},
-		"delete":           {[]Edit{{Replace, names[2].Name, Doc{}}}, "# Plan\n\none\n\nthree"},
-		"insert":           {[]Edit{{InsertAfter, names[0].Name, fromText(t, "intro")}, {InsertAfter, names[0].Name, fromText(t, "more")}}, "# Plan\n\nintro\n\nmore\n\none\n\ntwo\n\nthree"},
-		"at the start":     {[]Edit{{InsertAfter, "", fromText(t, "note")}}, "note\n\n" + text},
-		"append":           {[]Edit{{Append, "", fromText(t, "- four")}}, text + "\n\n- four"},
-		"several":          {[]Edit{{Replace, names[3].Name, fromText(t, "3")}, {InsertAfter, names[3].Name, fromText(t, "4")}, {Replace, names[0].Name, Doc{}}}, "one\n\ntwo\n\n3\n\n4"},
+		"replace": {[]Edit{{Replace, names[1].Name, fromText(t, "uno\n\ndue")}}, "# Plan\n\nuno\n\ndue\n\ntwo\n\nthree"},
+		"delete":  {[]Edit{{Replace, names[2].Name, Doc{}}}, "# Plan\n\none\n\nthree"},
+		"insert": {[]Edit{{InsertAfter, names[0].Name, fromText(t, "intro")}, {InsertAfter, names[0].Name, fromText(t, "more")}},
+			"# Plan\n\nintro\n\nmore\n\none\n\ntwo\n\nthree"},
+		"at the start": {[]Edit{{InsertAfter, "", fromText(t, "note")}}, "note\n\n" + text},
+		"append":       {[]Edit{{Append, "", fromText(t, "- four")}}, text + "\n\n- four"},
+		"several": {[]Edit{{Replace, names[3].Name, fromText(t, "3")}, {InsertAfter, names[3].Name, fromText(t, "4")}, {Replace, names[0].Name, Doc{}}},
+			"one\n\ntwo\n\n3\n\n4"},
 		"another's number": {[]Edit{{Replace, "9:" + identified(names[2].Name), fromText(t, "2")}}, "# Plan\n\none\n\n2\n\nthree"},
 		"reads as it did":  {[]Edit{{Replace, names[1].Name, fromText(t, "one")}, {Replace, names[2].Name, fromText(t, "2")}}, "# Plan\n\none\n\n2\n\nthree"},
 	} {

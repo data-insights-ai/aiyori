@@ -714,6 +714,7 @@ type TemplatesOperations interface {
 	ApplyAgentTemplate(ctx context.Context, request ApplyAgentTemplateRequestObject) (ApplyAgentTemplateResponseObject, error)
 	GetAppliedAgentTemplate(ctx context.Context, request GetAppliedAgentTemplateRequestObject) (GetAppliedAgentTemplateResponseObject, error)
 	RemoveAppliedAgentTemplate(ctx context.Context, request RemoveAppliedAgentTemplateRequestObject) (RemoveAppliedAgentTemplateResponseObject, error)
+	InviteAppliedAgentTemplateGuests(ctx context.Context, request InviteAppliedAgentTemplateGuestsRequestObject) (InviteAppliedAgentTemplateGuestsResponseObject, error)
 }
 
 // TemplatesPart answers the operations of api/modules/templates.yaml.

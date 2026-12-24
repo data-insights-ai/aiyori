@@ -27,6 +27,7 @@ func (h *Handlers) SearchWorkspace(ctx context.Context, r api.SearchWorkspaceReq
 	for i, c := range page.Channels {
 		out.Channels[i] = toChannel(c)
 	}
+	out.Texts = toTexts(page.Texts)
 	if page.Problem != "" {
 		out.Problem = new(api.WorkspaceSearchProblem(page.Problem))
 	}

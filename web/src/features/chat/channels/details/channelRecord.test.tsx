@@ -4,6 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 
 import { api } from '../../../../api/client';
 import { state } from '../../mocks/chatState';
+import { mockMeAs } from '../../../identity/mocks/identity';
 import { mockRealtime } from '../../../../mocks/realtime';
 import { channelDetailsPage, chatPages, general, renderChat } from '../../testing';
 
@@ -42,6 +43,16 @@ test('a person accepts a proposed question in its row, and later marks it answer
   const record = await openEntry('Who writes the release notes?');
   await userEvent.click(within(record).getByRole('button', { name: 'Mark answered' }));
   expect(await within(questions).findByText(/Answered/)).toBeInTheDocument();
+});
+
+test('a guest reads what is in effect, not what waits', async () => {
+  renderChat(`/channels/${general}/details`, pages);
+  mockMeAs('guest');
+  await userEvent.click(await screen.findByRole('link', { name: 'Record' }));
+  const decisions = await screen.findByRole('region', { name: 'Decisions' });
+  expect(await within(decisions).findByText('The release ships on Friday.')).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Proposed' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Who writes the release notes?')).not.toBeInTheDocument();
 });
 
 test('a rejected proposal is gone, and a done action item is reopened with a new day', async () => {

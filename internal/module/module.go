@@ -31,8 +31,10 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	chatparts "github.com/data-insights-ai/aiyori/internal/chat/parts"
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
@@ -50,7 +52,8 @@ type Module struct {
 	Configure func(env *Env) Build
 	// Work reads the settings of what the module runs in the work role and
 	// returns how that is built; nil for a module without work there.
-	Work func(env *Env) WorkBuild
+	Work     func(env *Env) WorkBuild
+	JobKinds JobKinds // those of its Provides.Jobs
 	// Commands are the roles of the binary the module adds (aiyori
 	// <Command.Name>), run outside the api and the work role.
 	Commands []Command
@@ -190,6 +193,10 @@ type Core struct {
 	// a module's operation that answers with one it posted; chat's adapter
 	// implements it.
 	Message func(context.Context, chat.MessageView) api.Message
+	// InviteResult shows an invitation's outcome as identity's own handlers
+	// do (createInvites), for a module's operation that invites guests;
+	// identity's adapter implements it.
+	InviteResult func(context.Context, invitations.InviteResult) (api.InviteResult, error)
 	// SlashCommands are the other modules' slash command sources
 	// (Provides.SlashCommands), for the integrations module's menu; bound
 	// late like EraseVisitor, as every module is built by then.
@@ -328,6 +335,8 @@ type Provides struct {
 	// Proposals are what the module keeps waiting for a person's yes,
 	// which notify lists and hands the decisions back (listProposals).
 	Proposals waiting.Source
+	// Texts are what chat's search finds outside messages; see Work.Texts.
+	Texts search.Texts
 	// Held is what it keeps of held conversations (memory's record),
 	// which Core.Held hands the holds module.
 	Held Held
@@ -382,8 +391,8 @@ func (b Built) check(known map[CoreEvent]string) error {
 		errs = append(errs, fmt.Errorf("module %s: its endpoint needs a Name and Serve", b.Name))
 	}
 	for _, j := range b.Jobs {
-		if j.Queue == "" || j.MaxWorkers < 1 || j.Register == nil || j.Use == nil {
-			errs = append(errs, fmt.Errorf("module %s: queue %q needs workers, Register and Use", b.Name, j.Queue))
+		if !j.complete() || b.JobKinds == nil {
+			errs = append(errs, fmt.Errorf("module %s: queue %q needs workers, Register, Use and the module's JobKinds", b.Name, j.Queue))
 		}
 	}
 	return errors.Join(errs...)

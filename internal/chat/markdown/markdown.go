@@ -25,7 +25,8 @@ var ErrCostly = errors.New("markdown: too much markup in one place")
 var reader = newParser()
 
 // Parse returns the document source holds. A costly text (Read) is one
-// paragraph of words: each mention in it counts, no link does.
+// paragraph of words, code included: right for who makes tokens in it
+// harmless, not for who acts on one, which calls Read.
 func Parse(source []byte) ast.Node {
 	doc, err := Read(source)
 	if err == nil {

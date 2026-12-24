@@ -14,6 +14,7 @@ export const memory = {
       id: 'record',
       label: 'chat.details.record',
       shown: (channel) => !channel.encrypted,
+      guests: true,
       Tab: lazyRouteComponent(() => import('./ChannelRecord'), 'ChannelRecordTab'),
     },
   ],

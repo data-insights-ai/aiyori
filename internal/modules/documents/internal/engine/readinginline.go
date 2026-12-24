@@ -18,6 +18,7 @@ func (r *reader) inline(n ast.Node) []tree {
 	w := &words{}
 	r.words(w, n, nil)
 	w.flush()
+	w.settle()
 	for len(w.out) > 0 && w.out[len(w.out)-1]["type"] == "hardBreak" {
 		w.out = w.out[:len(w.out)-1]
 	}
@@ -38,18 +39,6 @@ func (r *reader) words(w *words, parent ast.Node, marks []tree) {
 			w.text(oneLine(string(textOf(n, r.src))), []tree{{"type": "code"}})
 		case *ast.RawHTML:
 			w.text(oneLine(string(n.Segments.Value(r.src))), marks)
-		case *ast.Emphasis:
-			kind := "italic"
-			if n.Level == 2 {
-				kind = "bold"
-			}
-			r.words(w, n, with(marks, tree{"type": kind}))
-		case *extended.Strikethrough:
-			r.words(w, n, with(marks, tree{"type": "strike"}))
-		case *ast.Link:
-			r.words(w, n, linked(marks, address(n.Destination)))
-		case *ast.Image:
-			r.words(w, n, linked(marks, address(n.Destination)))
 		case *ast.AutoLink:
 			to := string(n.URL(r.src))
 			if n.AutoLinkType == ast.AutoLinkEmail && !strings.HasPrefix(strings.ToLower(to), "mailto:") {
@@ -62,9 +51,27 @@ func (r *reader) words(w *words, parent ast.Node, marks []tree) {
 			r.box(w, n, marks)
 		case *extended.FootnoteBacklink:
 		default:
-			r.words(w, n, marks)
+			r.words(w, n, inside(n, marks))
 		}
 	}
+}
+
+// inside are the marks of the words within n, which stands within marks.
+func inside(n ast.Node, marks []tree) []tree {
+	switch n := n.(type) {
+	case *ast.Emphasis:
+		if n.Level == 2 {
+			return with(marks, tree{"type": "bold"})
+		}
+		return with(marks, tree{"type": "italic"})
+	case *extended.Strikethrough:
+		return with(marks, tree{"type": "strike"})
+	case *ast.Link:
+		return linked(marks, address(n.Destination))
+	case *ast.Image:
+		return linked(marks, address(n.Destination))
+	}
+	return marks
 }
 
 // box writes a task's box where the list is none of tasks.
@@ -117,20 +124,35 @@ func rank(m tree) int {
 // which may cut a mention's token or an entity.
 type words struct {
 	out     []tree
-	pending string
+	pending []byte
 	marks   []tree
+	// said is the text of the last of out while more of it may come.
+	said []byte
 }
 
 func (w *words) raw(s string, marks []tree) {
 	if !sameMarks(w.marks, marks) {
 		w.flush()
 	}
-	w.pending, w.marks = w.pending+s, marks
+	w.pending, w.marks = append(w.pending, s...), marks
 }
 
 func (w *words) node(n tree) {
 	w.flush()
+	w.push(n)
+}
+
+// push adds a node behind the last text, which is whole then.
+func (w *words) push(n tree) {
+	w.settle()
 	w.out = append(w.out, n)
+}
+
+func (w *words) settle() {
+	if len(w.said) > 0 {
+		w.out[len(w.out)-1]["text"] = string(w.said)
+		w.said = nil
+	}
 }
 
 func (w *words) text(s string, marks []tree) {
@@ -142,18 +164,19 @@ func (w *words) add(s string, marks []tree) {
 	if s == "" {
 		return
 	}
-	n := tree{"type": "text", "text": s}
-	if len(marks) > 0 {
-		n["marks"] = marks
-	}
-	if last := len(w.out) - 1; last >= 0 && w.out[last]["type"] == "text" {
-		had, _ := w.out[last]["marks"].([]tree)
+	if len(w.said) > 0 {
+		had, _ := w.out[len(w.out)-1]["marks"].([]tree)
 		if sameMarks(had, marks) {
-			w.out[last]["text"] = w.out[last]["text"].(string) + s
+			w.said = append(w.said, s...)
 			return
 		}
 	}
-	w.out = append(w.out, n)
+	n := tree{"type": "text"}
+	if len(marks) > 0 {
+		n["marks"] = marks
+	}
+	w.push(n)
+	w.said = append(w.said, s...)
 }
 
 // mentionToken is a mention as a message's text has it; one behind a
@@ -161,15 +184,15 @@ func (w *words) add(s string, marks []tree) {
 var mentionToken = regexp.MustCompile(`\\.|<@((?:group:)?[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}|channel|here)>`)
 
 func (w *words) flush() {
-	raw, marks := w.pending, w.marks
-	w.pending, w.marks = "", nil
+	raw, marks := string(w.pending), w.marks
+	w.pending, w.marks = nil, nil
 	at := 0
 	for _, m := range mentionToken.FindAllStringSubmatchIndex(raw, -1) {
 		if m[2] < 0 {
 			continue
 		}
 		w.add(plainOf(raw[at:m[0]]), marks)
-		w.out = append(w.out, block("mention", tree{"id": strings.ToLower(raw[m[2]:m[3]])}, nil))
+		w.push(block("mention", tree{"id": strings.ToLower(raw[m[2]:m[3]])}, nil))
 		at = m[1]
 	}
 	w.add(plainOf(raw[at:]), marks)
