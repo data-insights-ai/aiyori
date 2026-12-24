@@ -3,13 +3,15 @@
 // its workflows, their runs and the channel's own limits; Settings →
 // Workflows with the caller's own; the admins' overview of every
 // workflow with the workspace's policy; the builder of one workflow;
-// the runs on the Limits page; the catalog of kinds and the events.
+// the runs on the Limits page; a channel's upkeep and its digest in
+// documents; the catalog of kinds and the events.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
 import { adminRoute, settingsRoute, signedInRoute } from '../../app/baseRoutes';
 import type { FeatureManifest } from '../slots';
 import { builderSearch, newWorkflowSearch } from './builderLink';
 import { workflowEventKeys } from './realtime';
+import { isRecentParams } from './upkeep/recentParams';
 
 const overviewRoute = createRoute({
   getParentRoute: () => adminRoute,
@@ -75,6 +77,16 @@ export const workflows = {
     {
       kind: 'workflowReview',
       Part: lazyRouteComponent(() => import('./own'), 'ReviewItem'),
+    },
+  ],
+  // What a channel's upkeep wrote last, in a document.
+  liveBlocks: [
+    {
+      kind: 'recent',
+      label: 'workflows.recent.name',
+      accepts: isRecentParams,
+      Block: lazyRouteComponent(() => import('./upkeep'), 'RecentBlock'),
+      Settings: lazyRouteComponent(() => import('./upkeep'), 'RecentSettings'),
     },
   ],
   realtime: { keys: workflowEventKeys },

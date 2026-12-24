@@ -3645,7 +3645,8 @@
       "emptyActionItemsBody": "Tasks with someone who does them are listed here.",
       "asked": "Asked: {{name}}",
       "removeTitle": "Remove the entry",
-      "removeBody": "It leaves the channel’s record, and agents no longer read it. The message it came from stays."
+      "removeBody": "It leaves the channel’s record, and agents no longer read it. The message it came from stays.",
+      "closedBy": "closed by agent {{name}}"
     },
     "by": {
       "workflow": "by {{name}}",
@@ -5457,7 +5458,37 @@
       "toolsHint": "One that writes asks for a yes to the call in the chat, unless the workspace's settings for “Always allow” let rules hold in workflows."
     },
     "startedBy": "Started by the event rule “{{name}}”, now a workflow",
-    "startedByRemoved": "Started by an event rule that was removed since"
+    "startedByRemoved": "Started by an event rule that was removed since",
+    "upkeep": {
+      "name": "Channel upkeep",
+      "what": "An agent keeps the channel’s record and its document up to date and writes what happened lately, whenever the channel falls quiet. It posts nothing.",
+      "how": "It adds and closes entries of the record, changes the channel document and writes the digest for “Recent in this channel”. What the channel only lets automation propose waits for a person. The channel side pays for its runs.",
+      "turnOn": "Turn on",
+      "change": "Change upkeep",
+      "save": "Save",
+      "agent": "Agent",
+      "agentHint": "It must be a member of the channel.",
+      "quietMinutes": "Minutes without a message",
+      "quietMinutesHint": "It runs once nobody wrote for this long.",
+      "minMessages": "New messages at least",
+      "minMessagesHint": "Fewer new messages of people start no run.",
+      "maxWaitMinutes": "Minutes at the latest",
+      "maxWaitMinutesHint": "So long after the first new message it runs even if people go on writing.",
+      "range": "A number from 1 to {{max}}.",
+      "waitTooShort": "At least the minutes without a message.",
+      "forbidden": "The workspace lets only admins create workflows."
+    },
+    "recent": {
+      "name": "Recent in this channel",
+      "title": "Show what happened lately",
+      "show": "Show",
+      "body": "The block shows the digest that the agent of the channel’s upkeep writes. An owner of the channel turns the upkeep on in the channel’s workflows.",
+      "writtenBy": "Written by agent {{name}}, {{when}}. Nobody checked it.",
+      "anAssistant": "of the channel",
+      "none": "No digest yet: the agent writes one after its next run.",
+      "off": "The channel has no upkeep, which writes this digest.",
+      "unreadable": "You cannot read this channel."
+    }
   },
   "agentRules": {
     "above": {

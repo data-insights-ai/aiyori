@@ -197,4 +197,5 @@ type WorkflowsWorkflow struct {
 	DeletedAt    *time.Time
 	CopyLimits   bool
 	Copied       bool
+	Builtin      string
 }

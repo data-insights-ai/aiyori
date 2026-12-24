@@ -121,13 +121,15 @@ func (s *Store) Insert(_ context.Context, w workflows.Workflow, limit int, ev wo
 	count := 0
 	for _, o := range s.workflows {
 		if holder(o) == holder(w) {
-			count++
+			if o.BuiltIn == "" {
+				count++
+			}
 			if o.Name == w.Name {
 				return workflows.ErrNameTaken
 			}
 		}
 	}
-	if count >= limit {
+	if w.BuiltIn == "" && count >= limit {
 		return fmt.Errorf("%w: the channel holds %d workflows", workflows.ErrConflict, limit)
 	}
 	w.Manageable = false

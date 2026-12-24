@@ -3645,7 +3645,8 @@
       "emptyActionItemsBody": "Aufgaben mit jemandem, der sie erledigt, stehen hier.",
       "asked": "Gefragt: {{name}}",
       "removeTitle": "Eintrag entfernen",
-      "removeBody": "Er verschwindet aus dem Protokoll des Kanals, und Agenten lesen ihn nicht mehr. Die Nachricht, aus der er stammt, bleibt."
+      "removeBody": "Er verschwindet aus dem Protokoll des Kanals, und Agenten lesen ihn nicht mehr. Die Nachricht, aus der er stammt, bleibt.",
+      "closedBy": "geschlossen von Agent {{name}}"
     },
     "by": {
       "workflow": "von {{name}}",
@@ -5457,7 +5458,37 @@
       "toolsHint": "Ein schreibendes fragt im Chat nach der Erlaubnis für den Aufruf, außer die Einstellungen des Workspace zu „Immer erlauben“ lassen Regeln in Workflows gelten."
     },
     "startedBy": "Gestartet von der Ereignisregel „{{name}}“, jetzt ein Workflow",
-    "startedByRemoved": "Gestartet von einer Ereignisregel, die inzwischen entfernt wurde"
+    "startedByRemoved": "Gestartet von einer Ereignisregel, die inzwischen entfernt wurde",
+    "upkeep": {
+      "name": "Kanalpflege",
+      "what": "Ein Agent hält das Protokoll und das Kanaldokument aktuell und fasst zusammen, was zuletzt geschah, sobald es im Kanal ruhig wird. Er schreibt keine Nachrichten.",
+      "how": "Er ergänzt und schließt Einträge im Protokoll, ändert das Kanaldokument und schreibt die Zusammenfassung für „Zuletzt in diesem Kanal“. Was Automatisierung im Kanal nur vorschlagen darf, wartet auf eine Person. Die Läufe bezahlt die Kanalseite.",
+      "turnOn": "Einschalten",
+      "change": "Pflege ändern",
+      "save": "Speichern",
+      "agent": "Agent",
+      "agentHint": "Er muss Mitglied des Kanals sein.",
+      "quietMinutes": "Minuten ohne Nachricht",
+      "quietMinutesHint": "Er läuft, sobald so lange niemand geschrieben hat.",
+      "minMessages": "Neue Nachrichten mindestens",
+      "minMessagesHint": "Weniger neue Nachrichten von Personen starten keinen Lauf.",
+      "maxWaitMinutes": "Minuten spätestens",
+      "maxWaitMinutesHint": "So lange nach der ersten neuen Nachricht läuft er auch, wenn weiter geschrieben wird.",
+      "range": "Eine Zahl von 1 bis {{max}}.",
+      "waitTooShort": "Mindestens die Minuten ohne Nachricht.",
+      "forbidden": "In diesem Arbeitsbereich legen nur Admins Workflows an."
+    },
+    "recent": {
+      "name": "Zuletzt in diesem Kanal",
+      "title": "Zeigen, was zuletzt geschah",
+      "show": "Anzeigen",
+      "body": "Der Block zeigt die Zusammenfassung, die der Agent der Kanalpflege schreibt. Kanaleigentümer schalten die Pflege unter den Workflows des Kanals ein.",
+      "writtenBy": "Vom Agenten {{name}} geschrieben, {{when}}. Niemand hat es geprüft.",
+      "anAssistant": "des Kanals",
+      "none": "Noch keine Zusammenfassung: Der Agent schreibt sie bei seinem nächsten Lauf.",
+      "off": "Der Kanal hat keine Kanalpflege, die diese Zusammenfassung schreibt.",
+      "unreadable": "Sie können diesen Kanal nicht lesen."
+    }
   },
   "agentRules": {
     "above": {

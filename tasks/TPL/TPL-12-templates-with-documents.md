@@ -2,7 +2,7 @@
 id: TPL-12
 title: Templates with documents, the incident companion and the weekly digest
 status: open
-depends: [TPL-2, WF-18, CDOC-6]
+depends: [TPL-2, CDOC-6]
 ---
 
 `docs/explanation/templates.md` ("Shipped templates"). Planned for

@@ -18,7 +18,7 @@ import (
 
 // toolOrder is the order tools are offered in.
 var toolOrder = []string{
-	"read_thread", SearchTool, HandbookTool, "react", runs.ProgressTool, runs.AskTool, showFormTool, CreatePollTool, ProposeTool,
+	"read_thread", SearchTool, HandbookTool, "react", runs.ProgressTool, runs.AskTool, showFormTool, CreatePollTool, ProposeTool, CloseTool,
 	readSkillTool, runScriptTool, runs.BrowserTool, FindTools, LoadTools, CallTool,
 	ListFilesTool, ReadFileTool, SearchFilesTool, WriteFileTool, EditFileTool, AttachFileTool, RunTool, WebSearchTool, WebFetchTool,
 }

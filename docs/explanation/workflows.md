@@ -19,9 +19,9 @@ workflows; the triggers `schedule`, `message`, `member`, `command`,
 `webhook`, `recordChanged`, `quiet`, `form` and `poll`; the steps `agent`,
 `post`, `ask`, `poll`, `wait`, `condition`, `parallel`, `repeat`, `start`,
 `record`, `document`, `remind`, `call` and `connector`;
-the builder; and integrations, event rules and recurring tasks as
-workflows, copied by the upgrade. Open: a post for the person who
-started the run alone (WF-13), the upkeep WF-18,
+the builder; a channel's upkeep; and integrations, event rules and
+recurring tasks as workflows, copied by the upgrade. Open: a post for
+the person who started the run alone (WF-13),
 `dataset` CDOC-6, `propose_workflow` WF-20 and asking an agent that runs
 outside WF-19.
 
@@ -616,14 +616,17 @@ proposal in the builder.
 - The channel document's upkeep is a built-in workflow (`quiet`, then
   one `agent` step of the run kind `upkeep`). A channel's owners
   switch it on in the channel's list of workflows by choosing its
-  assistant, set the trigger's three values there, and see the same
-  run history and cost as for their own workflows; its steps are not
-  editable ([Record, documents and polls](../explanation/documents-and-polls.md)). A
+  assistant, set the trigger's three values there (`setChannelUpkeep`),
+  and see the same run history and cost as for their own workflows;
+  `updateWorkflow` switches it off and on and refuses its name, steps
+  and autonomy, which is the channel's (`Workflow.builtIn`;
+  [Record, documents and polls](../explanation/documents-and-polls.md)). A
   built-in definition ships in the binary and does not count toward the
   workflows per channel. Its runs count toward the runs per hour, and
   its `agent` steps toward the channel's shared hourly cap and the
   channel side's billing, as any workflow's do.
-  There is no interim mechanism: upkeep ships with the `quiet` trigger.
+  Its step waits for the assistant's run, which posts no answer, and
+  looks again each minute; canceling the workflow run ends it.
 - A vote is a `poll` step, a named person's yes an `ask` step. Both are
   chat's interactions; the engine counts nothing itself.
 

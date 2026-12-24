@@ -270,8 +270,8 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 Daily standup is shipped. Support triage and Onboarding buddy (without
 documents), the `channel` part, update and remove, written templates,
 save as template, export and import and the policy are tickets TPL-2 to
-TPL-11; the `document` part and the templates that need documents or
-the workflow kinds of WF-18 are TPL-12.
+TPL-11; the `document` part and the templates that need documents are
+TPL-12.
 
 | Template | Workflow | Other parts |
 |---|---|---|

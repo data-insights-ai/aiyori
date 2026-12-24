@@ -143,9 +143,7 @@ func (p Ports) granted(ctx context.Context, at module.AssistantToolContext) (gra
 		return grantedRun{}, false
 	}
 	g, err := p.Grants.ToolGrant(ctx, run.ID)
-	// Only a place known to be private skips the hold: any other is shared.
-	shared := g.Place != runs.PlaceAnswers && g.Place != runs.PlaceCommand
-	if err != nil || !p.now().Before(g.ExpiresAt) || shared && g.MessageID == (uuid.UUID{}) && !g.Woken {
+	if err != nil || !p.now().Before(g.ExpiresAt) || g.Shared() && g.MessageID == (uuid.UUID{}) && !g.Woken {
 		return grantedRun{}, false
 	}
 	asker, err := p.Callers.PrincipalOf(ctx, g.RequestedBy, g.KeyID)
@@ -161,15 +159,15 @@ func (p Ports) granted(ctx context.Context, at module.AssistantToolContext) (gra
 	return grantedRun{
 		at: module.AssistantToolContext{
 			RunID: run.ID, PersonID: g.RequestedBy, AssistantID: g.AssistantID, ChannelID: g.ChannelID, KeyID: g.KeyID,
-			Unattended: g.Woken || g.Place == runs.PlaceCommand,
+			Unattended: g.Unattended(), NoAnswer: g.Place == runs.PlaceUpkeep,
 			WorkflowID: g.WorkflowID, RunDepth: g.RunDepth,
 		},
 		asker:  asker,
-		shared: shared,
+		shared: g.Shared(),
 		limit:  settings.Connectors,
 		scope:  scopeOf(g),
-		// A woken run and a command wait for nobody (answering.looping.canAsk).
-		unattended: g.Woken || g.Place == runs.PlaceCommand,
+		// Nobody answers its question (answering.looping.canAsk).
+		unattended: g.Unattended(),
 	}, true
 }
 
@@ -203,6 +201,7 @@ func (p Ports) tools(ctx context.Context, run grantedRun) module.ToolOffer {
 	}
 	for _, t := range offer.Tools {
 		switch {
+		case run.at.NoAnswer && !(t.Inside && slices.Contains(runs.UpkeepTools, t.Name)):
 		case limited(t.Connector):
 			miss(module.MissingTools{Group: t.Group, Reason: module.MissingRestricted, Connector: t.Connector})
 		case t.Needs != "" && !run.asker.Allows(t.Needs):

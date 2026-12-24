@@ -8,6 +8,7 @@ package workflows
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"uuid"
 
@@ -165,4 +166,21 @@ func (s *Service) checkTools(ctx context.Context, r Request, c definition.Checke
 		}
 	}
 	return out, nil
+}
+
+// BuiltInUpkeep keeps its channel's record and document up to date
+// (docs/explanation/documents-and-polls.md, "Upkeep").
+const BuiltInUpkeep = "upkeep"
+
+// mayChange refuses ch to who does not manage w (manage says why), and a
+// person's change of what a built-in workflow is: they switch it on and
+// off, and what ships it sets the rest.
+func mayChange(w Workflow, ch Change, manage error) error {
+	if manage != nil {
+		return manage
+	}
+	if w.BuiltIn != "" && !ch.BuiltIn && (ch.Name != nil || ch.Definition != nil || ch.Autonomy != nil) {
+		return fmt.Errorf("%w: a built-in workflow is switched on and off; its settings are its own operation's (setChannelUpkeep)", ErrInvalidInput)
+	}
+	return nil
 }

@@ -34,6 +34,8 @@ stays up to date by itself:
 - **Record entries**: the channel's decisions, questions or action items.
 - **Poll**: a poll by the link to its message. You can vote in the document.
 - **Answers from messages**: what a search of the messages finds.
+- **Recent in this channel**: a digest of the last days, which the agent of
+  the channel's [upkeep](workflows.md#keep-a-channel-up-to-date) writes.
 
 Everyone sees only what they may read themselves, so the same document can
 show you less than others. A document holds up to 40 of these blocks, of

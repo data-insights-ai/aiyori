@@ -141,7 +141,7 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	w := Workflow{
 		ID: uuid.NewV7(), Scope: r.Scope, ChannelID: r.ChannelID, OwnerID: p.UserID, Name: strings.TrimSpace(r.Name),
 		Enabled: r.Enabled == nil || *r.Enabled, Version: 1, Definition: r.Definition, Autonomy: identity.AutonomyAct,
-		CreatedAt: now, UpdatedAt: now, Manageable: true,
+		BuiltIn: r.BuiltIn, CreatedAt: now, UpdatedAt: now, Manageable: true,
 	}
 	if r.Scope == ScopeWorkspace {
 		w.OwnerID, w.LabelID, w.WrittenBy = uuid.UUID{}, r.LabelID, p.UserID
@@ -216,8 +216,8 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 	if err != nil {
 		return Workflow{}, err
 	}
-	if manage != nil {
-		return Workflow{}, manage
+	if err := mayChange(w, ch, manage); err != nil {
+		return Workflow{}, err
 	}
 	if ch.Version != w.Version {
 		return Workflow{}, fmt.Errorf("%w: it is at version %d", ErrStale, w.Version)

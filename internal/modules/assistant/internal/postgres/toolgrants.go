@@ -29,16 +29,18 @@ func grantParams(runID uuid.UUID, g runs.ToolGrant, at time.Time) gen.PutToolGra
 }
 
 // placeOf is the place a grant's contexts record. Only an exact
-// {answers} or {command} is private; anything else, an empty list too, is a
-// mention's, whose answer the api holds for its person (and refuses
-// without its asking message): a grant read wrong never posts what the
-// person's own data said.
+// {answers} or {command} is private, and an exact {upkeep} answers
+// nowhere; anything else, an empty list too, is a mention's, whose answer
+// the api holds for its person (and refuses without its asking message): a
+// grant read wrong never posts what the person's own data said.
 func placeOf(contexts []string) runs.GrantPlace {
 	switch {
 	case slices.Equal(contexts, []string{string(runs.PlaceAnswers)}):
 		return runs.PlaceAnswers
 	case slices.Equal(contexts, []string{string(runs.PlaceCommand)}):
 		return runs.PlaceCommand
+	case slices.Equal(contexts, []string{string(runs.PlaceUpkeep)}):
+		return runs.PlaceUpkeep
 	}
 	return runs.PlaceMentions
 }

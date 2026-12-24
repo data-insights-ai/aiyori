@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ErrorText } from '../../../ui/ErrorText';
 import { Collection, RecordRow } from '../../../ui/lists/collection';
 import type { Workflow } from '../queries';
+import { useWorkflowName } from '../workflowName';
 import {
   WorkflowState,
   useCommandShadowed,
@@ -30,6 +31,7 @@ export function WorkflowRow({
   onOpen: () => void;
 }) {
   const { t } = useTranslation();
+  const name = useWorkflowName();
   const trigger = useTrigger();
   const owner = useOwner();
   const labelOf = useLabelOf();
@@ -42,7 +44,7 @@ export function WorkflowRow({
     taken(workflow) ?? shadowed(workflow),
   ];
   return (
-    <RecordRow title={workflow.name} onOpen={onOpen}>
+    <RecordRow title={name(workflow)} onOpen={onOpen}>
       <RecordDetail>{detail.filter(Boolean).join(' · ')}</RecordDetail>
       <RecordStatus>
         <WorkflowState workflow={workflow} />

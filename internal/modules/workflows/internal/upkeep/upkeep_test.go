@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package upkeep
+
+import (
+	"context"
+	"encoding/json/v2"
+	"errors"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+)
+
+// shelf keeps the workflows of one channel; err is what it answers.
+type shelf struct {
+	list []workflows.Workflow
+	err  error
+}
+
+func (s *shelf) List(context.Context, uuid.UUID) ([]workflows.Workflow, error) { return s.list, s.err }
+
+func (s *shelf) Create(_ context.Context, r workflows.Request) (workflows.Workflow, error) {
+	w := workflows.Workflow{ID: uuid.NewV7(), Scope: r.Scope, ChannelID: r.ChannelID, Name: r.Name, Definition: r.Definition, BuiltIn: r.BuiltIn, Version: 1, Enabled: true}
+	s.list = append(s.list, w)
+	return w, s.err
+}
+
+func (s *shelf) Update(_ context.Context, id uuid.UUID, ch workflows.Change) (workflows.Workflow, error) {
+	for i, w := range s.list {
+		if w.ID == id && w.Version == ch.Version && ch.BuiltIn {
+			w.Version, w.Enabled, w.Definition = w.Version+1, *ch.Enabled, ch.Definition
+			s.list[i] = w
+			return w, nil
+		}
+	}
+	return workflows.Workflow{}, workflows.ErrNotFound
+}
+
+// written is the digest of one assistant.
+type written uuid.UUID
+
+func (d written) ChannelDigest(_ context.Context, assistant, _ uuid.UUID) (module.ChannelDigest, bool, error) {
+	if assistant != uuid.UUID(d) {
+		return module.ChannelDigest{}, false, nil
+	}
+	return module.ChannelDigest{Text: "We ship on Friday.", WrittenAt: time.Now()}, true, nil
+}
+
+// A channel has one upkeep: setting it again writes its next version and
+// turns it on, and leaves the channel's other workflows.
+func TestAChannelHasOneUpkeep(t *testing.T) {
+	channel, first, second := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	other := workflows.Workflow{ID: uuid.NewV7(), Name: "Standup", Version: 1}
+	store := &shelf{list: []workflows.Workflow{other}}
+	s := New(store, written(second))
+	if _, agent, found, err := s.Digest(t.Context(), channel); err != nil || found || agent != (uuid.UUID{}) {
+		t.Fatalf("without one: %v %v %v", agent, found, err)
+	}
+	w, err := s.Set(t.Context(), Settings{ChannelID: channel, AgentID: first, QuietMinutes: 20})
+	if err != nil || w.BuiltIn != workflows.BuiltInUpkeep || w.ChannelID != channel || w.Scope != workflows.ScopeChannel {
+		t.Fatalf("%+v %v", w, err)
+	}
+	var def struct {
+		Trigger map[string]any `json:"trigger"`
+	}
+	err = json.Unmarshal(w.Definition, &def)
+	if err != nil || len(def.Trigger) != 2 || def.Trigger["kind"] != "quiet" || def.Trigger["quietMinutes"] != 20.0 {
+		t.Errorf("trigger %v %v", def.Trigger, err)
+	}
+	if _, agent, found, err := s.Digest(t.Context(), channel); err != nil || found || agent != first {
+		t.Errorf("before a run: %v %v %v", agent, found, err)
+	}
+	store.list[1].Enabled = false
+	next, err := s.Set(t.Context(), Settings{ChannelID: channel, AgentID: second})
+	if err != nil || next.ID != w.ID || next.Version != 2 || !next.Enabled || len(store.list) != 2 {
+		t.Errorf("again: %+v %v", next, err)
+	}
+	d, agent, found, err := s.Digest(t.Context(), channel)
+	if err != nil || !found || agent != second || d.Text == "" {
+		t.Errorf("digest: %+v %v %v %v", d, agent, found, err)
+	}
+}
+
+// A problem of the definition names the request's field.
+func TestAProblemNamesTheRequestsField(t *testing.T) {
+	s := New(failing{&shelf{}}, written{})
+	_, err := s.Set(t.Context(), Settings{ChannelID: uuid.NewV7(), AgentID: uuid.NewV7()})
+	invalid, ok := errors.AsType[*workflows.Invalid](err)
+	if !ok || len(invalid.Problems) != 2 || invalid.Problems[0].Path != "/agentId" || invalid.Problems[1].Path != "/maxWaitMinutes" {
+		t.Errorf("%v", err)
+	}
+}
+
+// failing refuses to create a workflow.
+type failing struct{ *shelf }
+
+func (failing) Create(context.Context, workflows.Request) (workflows.Workflow, error) {
+	return workflows.Workflow{}, &workflows.Invalid{Problems: []workflows.Problem{
+		{Path: "/definition/steps/0/agentId"}, {Path: "/definition/trigger/maxWaitMinutes"},
+	}}
+}

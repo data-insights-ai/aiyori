@@ -12,7 +12,7 @@ SELECT * FROM memory.entries WHERE id = $1 FOR UPDATE;
 -- name: UpdateEntry :execrows
 UPDATE memory.entries
 SET state = $2, text = $3, owner_id = $4, due_at = $5, reminder_id = $6, confirmed_by = $7, confirmed_at = $8,
-    closed_at = $9, updated_at = $10
+    closed_at = $9, updated_at = $10, closed_by = $11
 WHERE id = $1;
 
 -- name: DeleteEntry :exec

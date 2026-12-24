@@ -11,11 +11,14 @@ import { workflowKeys } from './queries';
  * changed (no ids: the overview refetches); or a channel's labels
  * changed, which bring its workspace workflows; or a slash command came
  * or went, which may take a channel's workflow's command
- * (commandShadowed). Undefined for other events. */
+ * (commandShadowed); or a message was deleted, with the digest written
+ * from it. Undefined for other events. */
 export const workflowEventKeys = (event: RealtimeEvent): QueryKey[] | undefined => {
   if (event.type === 'workflow_overview.changed') return [workflowKeys.overview];
   // The event names no channel: every list and open workflow refetches.
   if (event.type === 'commands.changed') return [workflowKeys.channels, workflowKeys.anyWorkflow];
+  if (event.type === 'message.deleted' && event.channelId)
+    return [workflowKeys.digest(event.channelId)];
   // A label on or off the channel brings or takes its workspace workflows.
   if (event.type === 'channel_labels.changed' && event.channelId)
     return [workflowKeys.channel(event.channelId)];
@@ -23,6 +26,7 @@ export const workflowEventKeys = (event: RealtimeEvent): QueryKey[] | undefined 
     return [
       event.workflowId ? workflowKeys.runs(event.workflowId) : workflowKeys.allRuns,
       event.runId ? workflowKeys.run(event.runId) : workflowKeys.anyRun,
+      event.channelId ? workflowKeys.digest(event.channelId) : workflowKeys.digests,
     ];
   }
   if (event.type !== 'workflow.changed') return undefined;
@@ -34,5 +38,9 @@ export const workflowEventKeys = (event: RealtimeEvent): QueryKey[] | undefined 
   if (!event.workflowId) {
     return [workflowKeys.channel(event.channelId), workflowKeys.limits(event.channelId)];
   }
-  return [workflowKeys.channel(event.channelId), workflowKeys.workflow(event.workflowId)];
+  return [
+    workflowKeys.channel(event.channelId),
+    workflowKeys.workflow(event.workflowId),
+    workflowKeys.digest(event.channelId),
+  ];
 };

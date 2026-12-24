@@ -26,8 +26,15 @@ func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID u
 		return nil
 	}
 	m, err := s.p.Chat.CancelAnswer(ctx, step.EffectID, runID, actorID(w))
-	if errors.Is(err, chat.ErrAnswerClosed) || Refused(err) {
+	if errors.Is(err, chat.ErrAnswerClosed) {
 		return nil
+	}
+	if Refused(err) {
+		// An upkeep's step opened a run and no answer.
+		if s.p.Upkeep == nil {
+			return nil
+		}
+		return s.p.Upkeep.EndUpkeep(ctx, step.EffectID)
 	}
 	if err != nil {
 		return err

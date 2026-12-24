@@ -3645,7 +3645,8 @@
       "emptyActionItemsBody": "Las tareas con alguien que las hace aparecen aquí.",
       "asked": "Preguntado a: {{name}}",
       "removeTitle": "Quitar la entrada",
-      "removeBody": "Sale del registro del canal y los agentes ya no la leen. El mensaje del que procede se queda."
+      "removeBody": "Sale del registro del canal y los agentes ya no la leen. El mensaje del que procede se queda.",
+      "closedBy": "cerrado por el agente {{name}}"
     },
     "by": {
       "workflow": "por {{name}}",
@@ -5457,7 +5458,37 @@
       "toolsHint": "Una que escribe pide permiso para la llamada en el chat, salvo que los ajustes de «Permitir siempre» del espacio de trabajo admitan reglas en los flujos de trabajo."
     },
     "startedBy": "Iniciado por la regla de eventos «{{name}}», ahora un flujo de trabajo",
-    "startedByRemoved": "Iniciado por una regla de eventos que se ha eliminado desde entonces"
+    "startedByRemoved": "Iniciado por una regla de eventos que se ha eliminado desde entonces",
+    "upkeep": {
+      "name": "Mantenimiento del canal",
+      "what": "Un agente mantiene al día el registro y el documento del canal y resume lo ocurrido últimamente cada vez que el canal queda en calma. No publica nada.",
+      "how": "Añade y cierra entradas del registro, modifica el documento del canal y escribe el resumen de «Reciente en este canal». Lo que el canal solo permite proponer a la automatización espera a una persona. Las ejecuciones las paga el canal.",
+      "turnOn": "Activar",
+      "change": "Cambiar el mantenimiento",
+      "save": "Guardar",
+      "agent": "Agente",
+      "agentHint": "Debe ser miembro del canal.",
+      "quietMinutes": "Minutos sin mensajes",
+      "quietMinutesHint": "Se ejecuta cuando nadie ha escrito durante este tiempo.",
+      "minMessages": "Mensajes nuevos como mínimo",
+      "minMessagesHint": "Con menos mensajes nuevos de personas no se inicia ninguna ejecución.",
+      "maxWaitMinutes": "Minutos como máximo",
+      "maxWaitMinutesHint": "Pasado este tiempo desde el primer mensaje nuevo se ejecuta aunque se siga escribiendo.",
+      "range": "Un número de 1 a {{max}}.",
+      "waitTooShort": "Al menos los minutos sin mensajes.",
+      "forbidden": "En este espacio de trabajo solo los administradores crean flujos de trabajo."
+    },
+    "recent": {
+      "name": "Reciente en este canal",
+      "title": "Mostrar lo ocurrido últimamente",
+      "show": "Mostrar",
+      "body": "El bloque muestra el resumen que escribe el agente del mantenimiento del canal. Un propietario del canal activa el mantenimiento en los flujos de trabajo del canal.",
+      "writtenBy": "Escrito por el agente {{name}}, {{when}}. Nadie lo ha comprobado.",
+      "anAssistant": "del canal",
+      "none": "Todavía no hay resumen: el agente lo escribe en su próxima ejecución.",
+      "off": "El canal no tiene mantenimiento, que es quien escribe este resumen.",
+      "unreadable": "No puede leer este canal."
+    }
   },
   "agentRules": {
     "above": {

@@ -254,6 +254,41 @@ pays or shares outside, when a value of the run fills in where it goes,
 and, for a connector other than the built-in ones, when a value of the run
 fills any input of a tool that writes.
 
+## Keep a channel up to date
+
+**Channel upkeep** is a workflow that comes with Aiyori. Once the channel
+was quiet after new messages, an agent reads them and
+
+- adds decisions, questions and action items to the channel's record, and
+  closes those that are done,
+- changes the [channel document](documents.md#the-channel-document) where
+  something in it is no longer true,
+- writes a short digest of the last days, which a document shows with
+  **Insert live data → Recent in this channel**.
+
+It posts nothing. In a channel where automation only proposes
+([Autonomy](#autonomy)), entries and changes of the document wait for a
+person, and it closes nothing. The record says which agent closed an
+entry; you can reopen it. Nobody checks the digest before it shows, and
+the block says so.
+
+An owner of the channel or an admin turns it on:
+
+1. Add the agent to the channel.
+2. In the channel's **Workflows**, choose **Turn on** under **Channel
+   upkeep**.
+3. Choose the **Agent**, and when it runs: after how many **Minutes
+   without a message**, after how many **New messages at least**, and how
+   many **Minutes at the latest** after the first of them.
+4. Choose **Turn on**.
+
+It then stands in the list of workflows with its runs and their cost, and
+**Turn off** and **Delete workflow** work as for any other; **Change
+upkeep** below the list opens its settings. It acts for the person who
+turned it on or changed it last. The channel side pays for its runs, and
+they count toward the channel's runs per hour, but it takes no place among
+the workflows a channel may have.
+
 ## Use values between steps
 
 ::: v-pre

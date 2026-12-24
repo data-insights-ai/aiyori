@@ -13,6 +13,7 @@ import {
   useWorkflowKinds,
   useWorkflowRun,
 } from '../queries';
+import { useWorkflowName } from '../workflowName';
 import { useRunAction } from './actions';
 import { RunState, useCost, useReason } from './describe';
 import { ReachedSteps, RunSteps } from './RunSteps';
@@ -36,19 +37,15 @@ export function RunView({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const name = useWorkflowName()(workflow);
   const run = useWorkflowRun(runId);
   return (
-    <SideDialog
-      size="lg"
-      eyebrow={t('workflows.run.eyebrow')}
-      title={workflow.name}
-      onClose={onClose}
-    >
+    <SideDialog size="lg" eyebrow={t('workflows.run.eyebrow')} title={name} onClose={onClose}>
       <Stack gap={16}>
         <div>
           <Button variant="secondary" size="sm" onClick={onBack}>
             <ArrowLeft aria-hidden />
-            {t('workflows.run.back', { name: workflow.name })}
+            {t('workflows.run.back', { name })}
           </Button>
         </div>
         <ErrorText error={run.error} />

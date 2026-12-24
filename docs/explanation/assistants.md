@@ -409,6 +409,7 @@ The trigger decides who sees the result and which side pays:
 | Trigger | Result | Pays |
 |---|---|---|
 | mention, observe mode, an event rule or a workflow's `agent` step in a channel | a message | channel side |
+| a channel's upkeep ([Record, documents and polls](documents-and-polls.md#upkeep)) | entries of the record, edits of the channel document and a digest | channel side |
 | mention in a direct conversation of several people | a message | channel side; under `channel_and_user` the person |
 | a direct conversation of one person and one assistant | a message | personal side |
 | slash command, translation, draft revision, a person's task | private | personal side |

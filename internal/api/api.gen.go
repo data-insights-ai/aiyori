@@ -4822,6 +4822,21 @@ func (e Who) Valid() bool {
 	}
 }
 
+// Defines values for WorkflowBuiltIn.
+const (
+	WorkflowBuiltInUpkeep WorkflowBuiltIn = "upkeep"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowBuiltIn enum.
+func (e WorkflowBuiltIn) Valid() bool {
+	switch e {
+	case WorkflowBuiltInUpkeep:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WorkflowCreators.
 const (
 	WorkflowCreatorsAdmins   WorkflowCreators = "admins"
@@ -7530,6 +7545,17 @@ type ChannelChangeEntryList struct {
 	Seq int64 `json:"seq"`
 }
 
+// ChannelDigest defines model for ChannelDigest.
+type ChannelDigest struct {
+	// AgentId The assistant that keeps the channel; absent without an upkeep.
+	AgentId   *openapi_types.UUID `json:"agentId,omitempty"`
+	ChannelId openapi_types.UUID  `json:"channelId"`
+
+	// Text The digest in Markdown, as in messages.
+	Text      *string    `json:"text,omitempty"`
+	WrittenAt *time.Time `json:"writtenAt,omitempty"`
+}
+
 // ChannelDocumentChoice defines model for ChannelDocumentChoice.
 type ChannelDocumentChoice struct {
 	// DocumentId A document of the channel.
@@ -7543,8 +7569,11 @@ type ChannelEntry struct {
 	ChannelId openapi_types.UUID `json:"channelId"`
 
 	// Closed A question answered or an action item done.
-	Closed      bool                `json:"closed"`
-	ClosedAt    *time.Time          `json:"closedAt,omitempty"`
+	Closed   bool       `json:"closed"`
+	ClosedAt *time.Time `json:"closedAt,omitempty"`
+
+	// ClosedBy The assistant that closed it from what it read in the channel (a channel's upkeep); absent when a person did.
+	ClosedBy    *openapi_types.UUID `json:"closedBy,omitempty"`
 	ConfirmedAt *time.Time          `json:"confirmedAt,omitempty"`
 	ConfirmedBy *openapi_types.UUID `json:"confirmedBy,omitempty"`
 	CreatedAt   time.Time           `json:"createdAt"`
@@ -7926,6 +7955,21 @@ type ChannelShareProtocolVersion = int
 // ChannelSharing A channel's share; without `share` when the channel is not shared.
 type ChannelSharing struct {
 	Share *ChannelShare `json:"share,omitempty"`
+}
+
+// ChannelUpkeep defines model for ChannelUpkeep.
+type ChannelUpkeep struct {
+	// AgentId The assistant that keeps the record and the document, one that runs in Aiyori.
+	AgentId openapi_types.UUID `json:"agentId"`
+
+	// MaxWaitMinutes Run at the latest this long after the first of them, also while people go on writing; 120 when absent, at least quietMinutes.
+	MaxWaitMinutes *int `json:"maxWaitMinutes,omitempty"`
+
+	// MinMessages After at least this many new messages of people; 5 when absent.
+	MinMessages *int `json:"minMessages,omitempty"`
+
+	// QuietMinutes Run once nobody wrote for this long; 10 when absent.
+	QuietMinutes *int `json:"quietMinutes,omitempty"`
 }
 
 // ChannelWorkflowLimits defines model for ChannelWorkflowLimits.
@@ -14665,6 +14709,9 @@ type Workflow struct {
 	// Autonomy The workflow's own autonomy: act follows the channel a run writes in (Channel.autonomy), propose makes what it writes there a proposal whatever the channel says. act for a new workflow.
 	Autonomy Autonomy `json:"autonomy"`
 
+	// BuiltIn A workflow that ships with Aiyori: its definition, name and autonomy are not changed by updateWorkflow. upkeep: setChannelUpkeep.
+	BuiltIn *WorkflowBuiltIn `json:"builtIn,omitempty"`
+
 	// ChannelId The channel the workflow belongs to; for a workspace workflow the channel whose list showed it, absent elsewhere and for a person's own workflow.
 	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
 
@@ -14721,6 +14768,9 @@ type WorkflowBearerToken struct {
 	// Url A URL a call step or an action URL of the workflow names.
 	Url string `json:"url"`
 }
+
+// WorkflowBuiltIn A workflow that ships with Aiyori: its definition, name and autonomy are not changed by updateWorkflow. upkeep: setChannelUpkeep.
+type WorkflowBuiltIn string
 
 // WorkflowCallConfirmation A workflow's version whose calls wait for the caller to confirm them (listProposals, kind callConfirm): in a browser session, with confirmWorkflow, never through acceptProposal.
 type WorkflowCallConfirmation struct {
@@ -16890,6 +16940,9 @@ type AcceptChannelShareJSONRequestBody = ChannelShareAcceptance
 // SendTypingJSONRequestBody defines body for SendTyping for application/json ContentType.
 type SendTypingJSONRequestBody = TypingRequest
 
+// SetChannelUpkeepJSONRequestBody defines body for SetChannelUpkeep for application/json ContentType.
+type SetChannelUpkeepJSONRequestBody = ChannelUpkeep
+
 // SetChannelWorkflowLimitsJSONRequestBody defines body for SetChannelWorkflowLimits for application/json ContentType.
 type SetChannelWorkflowLimitsJSONRequestBody = ChannelWorkflowLimitsChange
 
@@ -18004,6 +18057,9 @@ type ServerInterface interface {
 	// RunCommand Run a slash command in a channel.
 	// (POST /channels/{channelId}/commands)
 	RunCommand(w http.ResponseWriter, r *http.Request, channelId ChannelId)
+	// GetChannelDigest Get what happened in a channel in the last days, as its upkeep's assistant wrote it.
+	// (GET /channels/{channelId}/digest)
+	GetChannelDigest(w http.ResponseWriter, r *http.Request, channelId ChannelId)
 	// GetChannelDocument Get the document a channel shows first.
 	// (GET /channels/{channelId}/document)
 	GetChannelDocument(w http.ResponseWriter, r *http.Request, channelId ChannelId)
@@ -18124,6 +18180,9 @@ type ServerInterface interface {
 	// SendTyping Tell the channel's readers that the caller is typing.
 	// (POST /channels/{channelId}/typing)
 	SendTyping(w http.ResponseWriter, r *http.Request, channelId ChannelId, params SendTypingParams)
+	// SetChannelUpkeep Switch a channel's upkeep on, with the assistant that keeps it and when.
+	// (PUT /channels/{channelId}/upkeep)
+	SetChannelUpkeep(w http.ResponseWriter, r *http.Request, channelId ChannelId)
 	// GetChannelWorkflowLimits Get a channel's own workflow limits and run-data retention, with the workspace's.
 	// (GET /channels/{channelId}/workflow-limits)
 	GetChannelWorkflowLimits(w http.ResponseWriter, r *http.Request, channelId ChannelId)
@@ -23237,6 +23296,32 @@ func (siw *ServerInterfaceWrapper) RunCommand(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetChannelDigest operation middleware
+func (siw *ServerInterfaceWrapper) GetChannelDigest(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "channelId" -------------
+	var channelId ChannelId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "channelId", r.PathValue("channelId"), &channelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetChannelDigest(w, r, channelId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetChannelDocument operation middleware
 func (siw *ServerInterfaceWrapper) GetChannelDocument(w http.ResponseWriter, r *http.Request) {
 
@@ -24679,6 +24764,32 @@ func (siw *ServerInterfaceWrapper) SendTyping(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SendTyping(w, r, channelId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetChannelUpkeep operation middleware
+func (siw *ServerInterfaceWrapper) SetChannelUpkeep(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "channelId" -------------
+	var channelId ChannelId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "channelId", r.PathValue("channelId"), &channelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetChannelUpkeep(w, r, channelId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -34639,6 +34750,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workflow-run-use", wrapper.GetWorkflowRunUse)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channels/{channelId}/workflow-limits", wrapper.GetChannelWorkflowLimits)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/channels/{channelId}/workflow-limits", wrapper.SetChannelWorkflowLimits)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/channels/{channelId}/upkeep", wrapper.SetChannelUpkeep)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channels/{channelId}/digest", wrapper.GetChannelDigest)
 
 	return m
 }
@@ -45777,6 +45890,88 @@ func (response RunCommanddefaultApplicationProblemPlusJSONResponse) VisitRunComm
 	return err
 }
 
+type GetChannelDigestRequestObject struct {
+	ChannelId ChannelId `json:"channelId"`
+}
+
+type GetChannelDigestResponseObject interface {
+	VisitGetChannelDigestResponse(w http.ResponseWriter) error
+}
+
+type GetChannelDigest200JSONResponse ChannelDigest
+
+func (response GetChannelDigest200JSONResponse) VisitGetChannelDigestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChannelDigest429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetChannelDigest429ApplicationProblemPlusJSONResponse) VisitGetChannelDigestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetChannelDigestdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetChannelDigestdefaultApplicationProblemPlusJSONResponse) VisitGetChannelDigestResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetChannelDocumentRequestObject struct {
 	ChannelId ChannelId `json:"channelId"`
 }
@@ -49191,6 +49386,89 @@ type SendTypingdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SendTypingdefaultApplicationProblemPlusJSONResponse) VisitSendTypingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetChannelUpkeepRequestObject struct {
+	ChannelId ChannelId `json:"channelId"`
+	Body      *SetChannelUpkeepJSONRequestBody
+}
+
+type SetChannelUpkeepResponseObject interface {
+	VisitSetChannelUpkeepResponse(w http.ResponseWriter) error
+}
+
+type SetChannelUpkeep200JSONResponse Workflow
+
+func (response SetChannelUpkeep200JSONResponse) VisitSetChannelUpkeepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetChannelUpkeep429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetChannelUpkeep429ApplicationProblemPlusJSONResponse) VisitSetChannelUpkeepResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetChannelUpkeepdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetChannelUpkeepdefaultApplicationProblemPlusJSONResponse) VisitSetChannelUpkeepResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -78758,6 +79036,9 @@ type StrictServerInterface interface {
 	// RunCommand Run a slash command in a channel.
 	// (POST /channels/{channelId}/commands)
 	RunCommand(ctx context.Context, request RunCommandRequestObject) (RunCommandResponseObject, error)
+	// GetChannelDigest Get what happened in a channel in the last days, as its upkeep's assistant wrote it.
+	// (GET /channels/{channelId}/digest)
+	GetChannelDigest(ctx context.Context, request GetChannelDigestRequestObject) (GetChannelDigestResponseObject, error)
 	// GetChannelDocument Get the document a channel shows first.
 	// (GET /channels/{channelId}/document)
 	GetChannelDocument(ctx context.Context, request GetChannelDocumentRequestObject) (GetChannelDocumentResponseObject, error)
@@ -78878,6 +79159,9 @@ type StrictServerInterface interface {
 	// SendTyping Tell the channel's readers that the caller is typing.
 	// (POST /channels/{channelId}/typing)
 	SendTyping(ctx context.Context, request SendTypingRequestObject) (SendTypingResponseObject, error)
+	// SetChannelUpkeep Switch a channel's upkeep on, with the assistant that keeps it and when.
+	// (PUT /channels/{channelId}/upkeep)
+	SetChannelUpkeep(ctx context.Context, request SetChannelUpkeepRequestObject) (SetChannelUpkeepResponseObject, error)
 	// GetChannelWorkflowLimits Get a channel's own workflow limits and run-data retention, with the workspace's.
 	// (GET /channels/{channelId}/workflow-limits)
 	GetChannelWorkflowLimits(ctx context.Context, request GetChannelWorkflowLimitsRequestObject) (GetChannelWorkflowLimitsResponseObject, error)
@@ -83447,6 +83731,32 @@ func (sh *strictHandler) RunCommand(w http.ResponseWriter, r *http.Request, chan
 	}
 }
 
+// GetChannelDigest operation middleware
+func (sh *strictHandler) GetChannelDigest(w http.ResponseWriter, r *http.Request, channelId ChannelId) {
+	var request GetChannelDigestRequestObject
+
+	request.ChannelId = channelId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetChannelDigest(ctx, request.(GetChannelDigestRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetChannelDigest")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetChannelDigestResponseObject); ok {
+		if err := validResponse.VisitGetChannelDigestResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetChannelDocument operation middleware
 func (sh *strictHandler) GetChannelDocument(w http.ResponseWriter, r *http.Request, channelId ChannelId) {
 	var request GetChannelDocumentRequestObject
@@ -84599,6 +84909,39 @@ func (sh *strictHandler) SendTyping(w http.ResponseWriter, r *http.Request, chan
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SendTypingResponseObject); ok {
 		if err := validResponse.VisitSendTypingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetChannelUpkeep operation middleware
+func (sh *strictHandler) SetChannelUpkeep(w http.ResponseWriter, r *http.Request, channelId ChannelId) {
+	var request SetChannelUpkeepRequestObject
+
+	request.ChannelId = channelId
+
+	var body SetChannelUpkeepJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetChannelUpkeep(ctx, request.(SetChannelUpkeepRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetChannelUpkeep")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetChannelUpkeepResponseObject); ok {
+		if err := validResponse.VisitSetChannelUpkeepResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

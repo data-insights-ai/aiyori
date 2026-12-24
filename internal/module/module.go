@@ -205,6 +205,9 @@ type Core struct {
 	RunCosts RunCosts
 	// Trust is the trust policy (Provides.Trust), bound late as RunCosts.
 	Trust Trust
+	// Upkeep runs a channel's upkeep (Provides.Upkeep), bound late as
+	// RunCosts.
+	Upkeep Upkeep
 	// Copies: the agents' event rules and tasks the upgrade copies into
 	// workflows (Provides.Copies), bound late even while switched off.
 	Copies Copies
@@ -309,6 +312,8 @@ type Provides struct {
 	// (assistant), for Core.RunCosts and Core.Trust.
 	RunCosts RunCosts
 	Trust    Trust
+	// Upkeep: the runs of a channel's upkeep (assistant), for Core.Upkeep.
+	Upkeep Upkeep
 	// Copies: the rules and tasks to copy (assistant), for Core.Copies.
 	Copies Copies
 	// Agents: the hosted agents (assistant), for Core.Agents.

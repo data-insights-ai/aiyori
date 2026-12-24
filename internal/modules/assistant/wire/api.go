@@ -141,7 +141,7 @@ func buildAPI(core module.Core, s settings, st APIStores) (module.Provides, erro
 		// Workflows shows its assistant steps' cost; templates checks parts by Offers;
 		// invocations lists the caller's assistants; connectors manage in skills' scopes.
 		RunCosts: st.Runs, Trust: p.rules, Offers: p.assistants, Copies: st.Copies,
-		Agents: visible{p.assistants, handlers}, Skills: skills.ForConnectors{Service: skillsService},
+		Agents: visible{p.assistants, handlers}, Skills: skills.ForConnectors{Service: skillsService}, Upkeep: newUpkeep(st, s.ai, p.billing, answers),
 	}, nil
 }
 
