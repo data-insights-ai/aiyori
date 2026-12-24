@@ -256,11 +256,7 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		rows, err := tx.RowsNotBy(ctx, id, uuid.UUID{})
-		if err != nil {
-			return err
-		}
-		if err := s.keep(ctx, tx, d, rows); err != nil {
+		if _, err := s.removeEach(ctx, tx, d, func(limit int) ([]Row, error) { return tx.RowsNotBy(ctx, id, uuid.UUID{}, limit) }); err != nil {
 			return err
 		}
 		if err := tx.Delete(ctx, id); err != nil {

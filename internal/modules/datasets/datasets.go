@@ -18,7 +18,9 @@ const ModuleName = "datasets"
 
 // The fixed bounds of a data set.
 const (
-	MaxColumns  = 20
+	MaxColumns = 20
+	// MaxKeyBytes bounds the value that names a row, which is indexed.
+	MaxKeyBytes = 512
 	MaxRowBytes = 4 << 10
 	// MaxRowsPerWrite bounds one write, as the contract does.
 	MaxRowsPerWrite = 500

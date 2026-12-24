@@ -153,14 +153,13 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	if w.Personal() {
 		limit = pol.WorkflowsPerPerson
 	}
-	w, err = s.insert(ctx, w, limit)
+	err = s.connected(ctx, w.ID, nil, w.Definition, func(ctx context.Context) error {
+		if w, err = s.insert(ctx, w, limit); err != nil {
+			return err
+		}
+		return s.confirmIn(ctx, p, w)
+	})
 	if err != nil {
-		return Workflow{}, err
-	}
-	if err := s.confirmIn(ctx, p, w); err != nil {
-		return Workflow{}, err
-	}
-	if err := s.connect(ctx, w.ID, nil, w.Definition); err != nil {
 		return Workflow{}, err
 	}
 	s.record(ctx, p, audit.WorkflowCreated, w)
@@ -245,13 +244,15 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 			return Workflow{}, err
 		}
 	}
-	if err := s.save(ctx, p, next, w, newVersion, enabling); err != nil {
-		return Workflow{}, err
+	save := func(ctx context.Context) error { return s.save(ctx, p, next, w, newVersion, enabling) }
+	if newVersion || next.OwnerID != w.OwnerID {
+		// A new owner has not agreed to who reads what it writes.
+		err = s.connected(ctx, w.ID, w.Definition, next.Definition, save)
+	} else {
+		err = save(ctx)
 	}
-	if newVersion {
-		if err := s.connect(ctx, w.ID, w.Definition, next.Definition); err != nil {
-			return Workflow{}, err
-		}
+	if err != nil {
+		return Workflow{}, err
 	}
 	s.recordChange(ctx, p, w, next)
 	next.Manageable = true
@@ -381,13 +382,14 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 	// The store retires the workflow's account in a job enqueued with the
 	// delete: it leaves its places and is disabled, retried until done.
-	if err := s.p.Store.Delete(ctx, id, s.p.Held, ev); err != nil {
-		return err
-	}
-	if s.p.DataSets != nil {
-		if err := s.p.DataSets.Disconnect(ctx, id); err != nil {
+	err = s.p.Store.InTx(ctx, func(ctx context.Context) error {
+		if err := s.p.Store.Delete(ctx, id, s.p.Held, ev); err != nil || s.p.DataSets == nil {
 			return err
 		}
+		return s.p.DataSets.Disconnect(ctx, id)
+	})
+	if err != nil {
+		return err
 	}
 	s.record(ctx, p, audit.WorkflowDeleted, w)
 	return nil

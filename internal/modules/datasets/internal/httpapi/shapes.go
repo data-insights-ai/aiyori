@@ -48,10 +48,12 @@ func toDataSet(v datasets.View) api.DataSet {
 	return out
 }
 
-// personal is a data set in its creator's export: its settings as they
-// made it, whoever may read it now.
-func personal(d datasets.DataSet) api.DataSet {
-	return toDataSet(datasets.View{DataSet: d, State: datasets.StateReady, Manages: true})
+// personal is a data set in its creator's export, as they may see it now,
+// with when they created it. Its rows and workflows are not theirs.
+func personal(v datasets.View) api.DataSet {
+	out := toDataSet(v)
+	out.CreatedAt, out.RowCount, out.Workflows = &v.CreatedAt, nil, nil
+	return out
 }
 
 func toRow(r datasets.Row) api.DataSetRow {

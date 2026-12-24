@@ -17,10 +17,13 @@ fills and that a page shows live ([Live data](../../../docs/explanation/data-set
   reads the channel and is not chosen gets the state `restricted`.
 - A row keeps whose rights wrote it. Widening keeps only the rows of who
   widens and detaches the other workflows: they write nothing until
-  their owner agrees to the readers (`Reattach`).
+  their owner agrees to the readers (`Reattach`). A run's data is shown
+  only if its owner had agreed when it began (`Filler.AttachedAt`).
 - A workflow's step writes once: the first row's id is the step's effect
   id. Its first write that waits holds all its rows: accepted, it goes
-  through only with those (`digestOf`).
+  through only with those (`digestOf`). A run that ends takes it back
+  (`Withdraw`), and nobody accepts it once no step waits
+  (`Workflows.Waits`).
 - Rows are in the order of writing by their id (UUIDv7); a row that
   replaces another of the same key gets a new one.
 - What a legal hold covers is copied to `kept_rows` before it is

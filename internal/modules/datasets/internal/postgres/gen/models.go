@@ -43,6 +43,7 @@ type DatasetsFiller struct {
 	DataSetID      uuid.UUID
 	WorkflowID     uuid.UUID
 	AgreedBy       *uuid.UUID
+	AttachedAt     *time.Time
 	Accepted       *string
 	AcceptedID     *uuid.UUID
 	AcceptedDigest *string

@@ -29,7 +29,8 @@ for tools of connected MCP servers, and rows from the step `connector`
   of the workflow that fills it. A step whose workflow or channel is set to
   `propose` waits, for its first write alone, until a person who may post
   and may read the rows accepts what it writes and where: they see every
-  row, and that write goes through with no others. A step with
+  row, and that write goes through with no others. It waits no longer than
+  its run. A step with
   another data set or other columns asks again.
 - **Its cells are foreign text.** They are shown as plain text, never as
   a link, a mention or formatting, and an assistant reads them as foreign
@@ -42,7 +43,8 @@ for tools of connected MCP servers, and rows from the step `connector`
   admins' limits and the tools they release for `own`. Whoever may post in the channel
   creates one; its creator, the channel's owners and admins delete it.
 - **The live block `data`** shows it as a number with its trend, a table,
-  or a line or bar chart with the design system's charts. The block
+  or a line or bar chart with the design system's charts, which has its rows
+  as a table too. The block
   stores the data set's id, the kind and which columns, never rows or a
   tool's arguments. It
   says when the data was last written and when the last update failed.
@@ -59,7 +61,8 @@ those of the workflow's owner at that run. Widening keeps only the rows
 written with the rights of the person who widens and deletes the others.
 The workflow that fills the set is detached unless they own it, and so it
 is whenever it gets a new owner: its writes are refused and count as failed
-until its owner agrees to the readers. Changing a set to `own` deletes its
+until its owner agrees to the readers. What a run fetched while its
+workflow was detached stays hidden in the run history afterwards. Changing a set to `own` deletes its
 rows and detaches the workflow; changed back, it starts empty.
 
 | Setting | Who reads the rows |
@@ -72,7 +75,7 @@ The service answers by the reader it authenticated, so the same rule
 holds in the browser, in search, in an export and for an assistant,
 which reads only what the person asking may see. An assistant answering
 where others read along uses a `chosen` data set only where all of them
-may read it. A legal hold's export contains the rows whatever the
+may read it, other agents in the conversation included. A legal hold's export contains the rows whatever the
 setting.
 
 **Who writes**: whoever may post and may read the rows, and the workflow
@@ -95,17 +98,19 @@ kind of page.
 |---|---|---|
 | data sets per channel | 50 | `DATASETS_MAX_PER_CHANNEL` |
 | rows per data set | 10,000 | `DATASETS_MAX_ROWS` |
-| columns, bytes per row | 20, 4 KiB | fixed |
+| columns, bytes per row, bytes of a key | 20, 4 KiB, 512 | fixed |
 | writes per data set and minute | 60 | `DATASETS_MAX_WRITES_PER_MINUTE` |
 
 At its limit the oldest rows go. A schedule runs at most every 5
 minutes, as for every workflow; a webhook brings data sooner. Rows follow
 the channel's retention period from when they were last written, with a
-key or without: a source that stops writing a row lets it go. A data set
+key or without: a source that stops writing a row lets it go. A write that
+waits for a person goes by the same period. A data set
 with a key holds the present and has no trend. A row a legal hold covers is
 copied for the hold in the transaction that replaces or removes it, as the
 record's entries are ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
-A person's export lists the data sets they created and the rows they wrote;
+A person's export lists the rows they wrote and the data sets they created,
+one they may no longer read without its name and settings;
 erasure drops the name.
 
 ## Not planned

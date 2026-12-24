@@ -1,6 +1,6 @@
 columns datasets.agreements: UPDATE (agreed_at, source)
 columns datasets.data_sets: UPDATE (audience, columns, created_by, failed_at, failure, groups, key_column, minute, name, people, source, updated_at, version, widened_at, writes, written_at)
-columns datasets.fillers: UPDATE (accepted, agreed_by, pending, pending_as, pending_at, pending_by, pending_id, rejected_id)
+columns datasets.fillers: UPDATE (accepted, accepted_digest, accepted_id, agreed_by, attached_at, pending, pending_as, pending_at, pending_by, pending_digest, pending_id, rejected_id)
 columns datasets.policy: UPDATE (per_channel, rows, tools, updated_at, updated_by, version, writes_per_minute)
 columns datasets.rows: UPDATE (written_by)
 schema datasets: USAGE

@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -20,9 +21,33 @@ const (
 	expireBatch = 500
 )
 
-// CreatedBy lists the data sets a person created, for their export.
-func (s *Service) CreatedBy(ctx context.Context, person uuid.UUID) ([]DataSet, error) {
-	return s.store.CreatedBy(ctx, person)
+// CreatedBy lists the data sets a person created, for their export, each
+// as they may see it now: restricted once they left its channel or its
+// readers.
+func (s *Service) CreatedBy(ctx context.Context, person uuid.UUID) ([]View, error) {
+	created, err := s.store.CreatedBy(ctx, person)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]View, len(created))
+	for i, d := range created {
+		out[i] = View{DataSet: d, State: StateRestricted}
+		err := s.chat.Readable(ctx, person, d.ChannelID)
+		if chat.Unreadable(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		ok, err := s.chosen(ctx, person, d)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			out[i].State, out[i].Manages = StateReady, true
+		}
+	}
+	return out, nil
 }
 
 // RowsBy goes through the rows written with a person's rights, a page at a
@@ -90,8 +115,12 @@ func (s *Service) ForgetErased(ctx context.Context, people identity.Erasures) er
 }
 
 // Expire removes the rows last written before a time, in one channel
-// unless it is zero, but for those a legal hold covers; it returns how many.
+// unless it is zero, but for those a legal hold covers, and the writes that
+// wait for a person since before it; it returns how many rows.
 func (s *Service) Expire(ctx context.Context, before time.Time, channelID uuid.UUID) (int, error) {
+	if err := s.expirePending(ctx, before, channelID); err != nil {
+		return 0, err
+	}
 	n := 0
 	for after := (uuid.UUID{}); ; {
 		page, gone, err := s.expireOnce(ctx, before, channelID, after)
@@ -101,6 +130,28 @@ func (s *Service) Expire(ctx context.Context, before time.Time, channelID uuid.U
 		}
 		after = page[len(page)-1].ID
 	}
+}
+
+func (s *Service) expirePending(ctx context.Context, before time.Time, channelID uuid.UUID) error {
+	return s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		if err := tx.LockHolds(ctx); err != nil {
+			return err
+		}
+		h, err := s.scope(ctx)
+		if err != nil {
+			return err
+		}
+		channels, err := tx.ExpirePending(ctx, before, channelID, h)
+		if err != nil {
+			return err
+		}
+		for _, c := range sorted(channels) {
+			if err := tx.Emit(ctx, Event{ChannelID: c}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 }
 
 func (s *Service) expireOnce(ctx context.Context, before time.Time, channelID, after uuid.UUID) (page []KeptRow, gone int, err error) {

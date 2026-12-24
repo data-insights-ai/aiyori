@@ -250,12 +250,13 @@ func (s *Store) Forget(ctx context.Context, person uuid.UUID) error {
 	for id, d := range s.sets {
 		if d.CreatedBy == person {
 			d.CreatedBy = uuid.UUID{}
-			s.sets[id] = d
 		}
+		d.People = slices.DeleteFunc(slices.Clone(d.People), func(p uuid.UUID) bool { return p == person })
+		s.sets[id] = d
 	}
 	for k, f := range s.fillers {
 		if f.AgreedBy == person {
-			f.AgreedBy = uuid.UUID{}
+			f.AgreedBy, f.AttachedAt = uuid.UUID{}, time.Time{}
 		}
 		if f.Pending != nil && f.Pending.By == person {
 			p := *f.Pending

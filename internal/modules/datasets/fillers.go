@@ -25,6 +25,9 @@ type Filler struct {
 	// AgreedBy is the owner who agreed to the readers. While it is not the
 	// workflow's owner, the workflow is detached: its writes are refused.
 	AgreedBy uuid.UUID
+	// AttachedAt is since when they agree without a break; zero while the
+	// workflow is detached.
+	AttachedAt time.Time
 	// Accepted is the fingerprint of the columns a person accepted for a
 	// workflow that proposes.
 	Accepted string
@@ -68,6 +71,9 @@ type Workflows interface {
 	// OwnerOf is the owner of a workflow, whose rights its steps act with;
 	// zero for none. It checks no caller.
 	OwnerOf(ctx context.Context, workflowID uuid.UUID) (uuid.UUID, error)
+	// Waits reports whether an open run's step with this effect id still
+	// waits; it checks no caller.
+	Waits(ctx context.Context, effectID uuid.UUID) (bool, error)
 	// WriteDecided wakes the step with this effect id: a person decided on
 	// its first write.
 	WriteDecided(ctx context.Context, effectID uuid.UUID) error
@@ -99,8 +105,9 @@ func (s *Service) CheckFill(ctx context.Context, id uuid.UUID, columns []string)
 }
 
 // Connect makes a workflow the caller saved as its owner fill exactly the
-// data sets ids. Saving it connects it to their readers as they are now;
-// one that was detached stays so until Reattach.
+// data sets ids, in the caller's transaction if there is one. Saving it
+// connects it to their readers as they are now; one that was detached
+// stays so until Reattach, and one of another owner becomes so.
 func (s *Service) Connect(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID) error {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
@@ -125,7 +132,7 @@ func (s *Service) refill(ctx context.Context, workflowID, owner uuid.UUID, ids [
 		return nil
 	}
 	return s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		if err := tx.Connect(ctx, workflowID, owner, ids); err != nil {
+		if err := tx.Connect(ctx, workflowID, owner, ids, s.now()); err != nil {
 			return err
 		}
 		for _, id := range touched {
@@ -176,7 +183,7 @@ func (s *Service) Reattach(ctx context.Context, id, workflowID uuid.UUID, versio
 		if now.Version != version {
 			return ErrStale
 		}
-		found, err := tx.Attach(ctx, id, workflowID, p.UserID)
+		found, err := tx.Attach(ctx, id, workflowID, p.UserID, s.now())
 		if err != nil {
 			return err
 		}
@@ -215,7 +222,7 @@ type Filled struct {
 func (s *Service) Fill(ctx context.Context, in Fill) (Filled, error) {
 	out, err := s.fill(ctx, in)
 	if reason := reasonOf(err); reason != "" {
-		err = errors.Join(err, s.fail(ctx, in.DataSetID, reason))
+		err = errors.Join(err, s.fail(ctx, in.DataSetID, reason, s.now()))
 	}
 	return out, err
 }
@@ -327,7 +334,9 @@ func (s *Service) propose(ctx context.Context, tx Store, d DataSet, f Filler, ro
 		return false, ErrRejected
 	}
 	if f.Pending != nil && f.Pending.Columns == columns {
-		return true, nil
+		if waits, err := s.waits(ctx, f.Pending.ID); err != nil || waits {
+			return waits, err
+		}
 	}
 	pending := &Pending{
 		ID: effect, Rows: cells, Count: len(cells), Digest: digest, Columns: columns, By: rows[0].By, At: rows[0].WrittenAt,
@@ -336,6 +345,34 @@ func (s *Service) propose(ctx context.Context, tx Store, d DataSet, f Filler, ro
 		return false, err
 	}
 	return true, tx.Emit(ctx, Event{ChannelID: d.ChannelID})
+}
+
+// waits reports whether a run still waits with the write id.
+func (s *Service) waits(ctx context.Context, id uuid.UUID) (bool, error) {
+	if s.workflows == nil {
+		return true, nil
+	}
+	return s.workflows.Waits(ctx, id)
+}
+
+// Withdraw takes back the first write that waits under a step's effect id:
+// its run ended without it, so nobody accepts it any more. It checks no
+// caller.
+func (s *Service) Withdraw(ctx context.Context, effectID uuid.UUID) error {
+	w, err := s.store.PendingByID(ctx, effectID)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		found, err := tx.DropPending(ctx, effectID)
+		if err != nil || !found {
+			return err
+		}
+		return tx.Emit(ctx, Event{ChannelID: w.ChannelID})
+	})
 }
 
 // digestOf names rows by all they hold.
@@ -388,7 +425,9 @@ func reasonOf(err error) Reason {
 	return ""
 }
 
-func (s *Service) fail(ctx context.Context, id uuid.UUID, reason Reason) error {
+// fail keeps why a write came to nothing, unless something else was
+// written or failed after since.
+func (s *Service) fail(ctx context.Context, id uuid.UUID, reason Reason, since time.Time) error {
 	return s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		d, err := tx.Lock(ctx, id)
 		if errors.Is(err, ErrNotFound) {
@@ -397,6 +436,9 @@ func (s *Service) fail(ctx context.Context, id uuid.UUID, reason Reason) error {
 		if err != nil {
 			return err
 		}
+		if d.WrittenAt.After(since) || d.Failure.At.After(since) {
+			return nil
+		}
 		if err := tx.MarkFailed(ctx, id, Failure{At: s.now(), Reason: reason}); err != nil {
 			return err
 		}
@@ -404,9 +446,11 @@ func (s *Service) fail(ctx context.Context, id uuid.UUID, reason Reason) error {
 	})
 }
 
-// RunFailed keeps, on the data sets a workflow fills, that its run failed
-// before it wrote. A detached one keeps its own reason. It checks no caller.
-func (s *Service) RunFailed(ctx context.Context, workflowID uuid.UUID) error {
+// RunFailed keeps, on the data sets a workflow fills, that its run which
+// began at began failed before it wrote. One written since keeps what it
+// has, one whose write was refused its reason, a detached one its own. It
+// checks no caller.
+func (s *Service) RunFailed(ctx context.Context, workflowID uuid.UUID, began time.Time) error {
 	ids, err := s.store.FilledBy(ctx, workflowID)
 	if err != nil {
 		return err
@@ -420,22 +464,27 @@ func (s *Service) RunFailed(ctx context.Context, workflowID uuid.UUID) error {
 		if detached {
 			continue
 		}
-		if err := s.fail(ctx, id, ReasonFailed); err != nil {
+		if err := s.fail(ctx, id, ReasonFailed, began); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// ReadsRun reports whether the caller may read what a run that began at
-// began wrote into the data sets ids: the history of a workflow's runs
-// shows it. More people reading a data set does not show them what was
+// ReadsRun reports whether the caller may read what a workflow's run that
+// began at began wrote into the data sets ids: the history of its runs
+// shows it. What a run read while its owner had not agreed to the readers
+// stays hidden, also once they agree, or no longer fill the set. More people reading a data set does not show them what was
 // written before, there neither; of one that is gone nobody knows who
 // might read it. A key limited to other channels, and who does not read
 // the data set's channel, reads none of it; one of AudienceOwn shares
 // nothing.
-func (s *Service) ReadsRun(ctx context.Context, ids []uuid.UUID, began time.Time) (bool, error) {
+func (s *Service) ReadsRun(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID, began time.Time) (bool, error) {
 	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	fillers, err := s.store.Fillers(ctx, ids)
 	if err != nil {
 		return false, err
 	}
@@ -447,7 +496,10 @@ func (s *Service) ReadsRun(ctx context.Context, ids []uuid.UUID, began time.Time
 		if err != nil {
 			return false, err
 		}
-		if d.Audience == AudienceOwn || began.Before(d.WidenedAt) {
+		attached := slices.ContainsFunc(fillers[id], func(f Filler) bool {
+			return f.WorkflowID == workflowID && f.AgreedBy != uuid.UUID{} && !began.Before(f.AttachedAt)
+		})
+		if !attached || d.Audience == AudienceOwn || began.Before(d.WidenedAt) {
 			return false, nil
 		}
 		ok, err := s.chosen(ctx, p.UserID, d)

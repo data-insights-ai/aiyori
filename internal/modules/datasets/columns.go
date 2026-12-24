@@ -80,6 +80,9 @@ func (d DataSet) cellsOf(raw map[string]any) (Cells, error) {
 	if d.Key != "" && out[d.Key] == nil {
 		return nil, fmt.Errorf("%w: the key column %s is empty", ErrInvalidInput, d.Key)
 	}
+	if len(d.keyOf(out)) > MaxKeyBytes {
+		return nil, fmt.Errorf("%w: the key column %s takes at most %d bytes", ErrInvalidInput, d.Key, MaxKeyBytes)
+	}
 	b, err := json.Marshal(out)
 	if err != nil {
 		return nil, fmt.Errorf("%w: a cell holds no plain text", ErrInvalidInput)

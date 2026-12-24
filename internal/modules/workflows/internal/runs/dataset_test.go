@@ -29,6 +29,10 @@ type fakeDataSets struct {
 	connected map[uuid.UUID][]uuid.UUID
 	failed    []uuid.UUID
 	unread    []uuid.UUID
+	// withdrawn are the steps whose write waits no more, began when the
+	// failed runs did.
+	withdrawn []uuid.UUID
+	began     []time.Time
 }
 
 func (f *fakeDataSets) CheckFill(_ context.Context, _ uuid.UUID, columns []string) error {
@@ -60,14 +64,19 @@ func (f *fakeDataSets) Fill(ctx context.Context, in datasets.Fill) (datasets.Fil
 	return f.answer, f.refused
 }
 
-func (f *fakeDataSets) RunFailed(_ context.Context, workflowID uuid.UUID) error {
-	f.failed = append(f.failed, workflowID)
+func (f *fakeDataSets) RunFailed(_ context.Context, workflowID uuid.UUID, began time.Time) error {
+	f.failed, f.began = append(f.failed, workflowID), append(f.began, began)
 	return nil
 }
 
-func (f *fakeDataSets) ReadsRun(ctx context.Context, ids []uuid.UUID, _ time.Time) (bool, error) {
+func (f *fakeDataSets) Withdraw(_ context.Context, effectID uuid.UUID) error {
+	f.withdrawn = append(f.withdrawn, effectID)
+	return nil
+}
+
+func (f *fakeDataSets) ReadsRun(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID, _ time.Time) (bool, error) {
 	p, err := identity.PrincipalFrom(ctx)
-	return len(ids) == 0 || !slices.Contains(f.unread, p.UserID), err
+	return len(ids) == 0 || workflowID != uuid.UUID{} && !slices.Contains(f.unread, p.UserID), err
 }
 
 const dataSetID = "0199f2a0-0000-7000-8000-000000000001"
@@ -153,14 +162,29 @@ func TestAFirstWriteWaitsForItsDecision(t *testing.T) {
 	}
 }
 
-// A write the data set refuses fails the step, which the data set keeps
-// itself; a run that failed elsewhere is told to it.
+// A run that is cancelled while its first write waits takes it back.
+func TestACancelledRunTakesItsWriteBack(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(oneRow)
+	w.sets.answer = datasets.Filled{Waits: true}
+	w.received(wf, `{"open":12}`)
+	if _, err := w.runs.Cancel(w.as(w.owner), w.onlyRun(wf).ID); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if want := []uuid.UUID{w.sets.fills[0].EffectID}; !slices.Equal(w.sets.withdrawn, want) {
+		t.Errorf("withdrawn %v, want %v", w.sets.withdrawn, want)
+	}
+}
+
+// A failed run is told to the data sets it fills with when it began: they
+// tell whether it wrote before.
 func TestAFailedRunIsToldToItsDataSets(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(oneRow)
 	w.sets.refused = datasets.ErrDetached
 	w.received(wf, `{"open":12}`)
-	if r := w.onlyRun(wf); r.State != workflows.RunFailed || len(w.sets.failed) != 0 {
+	if r := w.onlyRun(wf); r.State != workflows.RunFailed || !slices.Equal(w.sets.failed, []uuid.UUID{wf.ID}) || !w.sets.began[0].Equal(r.CreatedAt) {
 		t.Errorf("refused: run %s, told %v", r.State, w.sets.failed)
 	}
 	other := w.create(strings.Replace(ticketFlow, `{"id":"p","kind":"post","text":"{{steps.c.status}} {{steps.c.answer.id}}","thread":"none"}`,
@@ -172,7 +196,7 @@ func TestAFailedRunIsToldToItsDataSets(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.work()
-	if r := w.onlyRun(other); r.State != workflows.RunFailed || !slices.Equal(w.sets.failed, []uuid.UUID{other.ID}) {
+	if r := w.onlyRun(other); r.State != workflows.RunFailed || !slices.Equal(w.sets.failed, []uuid.UUID{wf.ID, other.ID}) {
 		t.Errorf("its source failed: run %s, told %v", r.State, w.sets.failed)
 	}
 }

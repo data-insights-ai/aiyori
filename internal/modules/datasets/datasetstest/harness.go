@@ -35,6 +35,8 @@ type Harness struct {
 	// decided.
 	Owners map[uuid.UUID]uuid.UUID
 	Woken  []uuid.UUID
+	// Ended are the steps, by effect id, whose runs ended.
+	Ended map[uuid.UUID]bool
 }
 
 type (
@@ -64,6 +66,11 @@ func (h *Harness) OwnerOf(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
 	return h.Owners[id], nil
 }
 
+// Waits implements datasets.Workflows.
+func (h *Harness) Waits(_ context.Context, effect uuid.UUID) (bool, error) {
+	return !h.Ended[effect], nil
+}
+
 // WriteDecided implements datasets.Workflows.
 func (h *Harness) WriteDecided(_ context.Context, effect uuid.UUID) error {
 	h.Woken = append(h.Woken, effect)
@@ -76,7 +83,7 @@ func (h *Harness) HeldScope(context.Context) (records.HeldScope, error) { return
 // NewHarness builds the harness with opts after its own.
 func NewHarness(t *testing.T, opts ...datasets.Option) *Harness {
 	h := &Harness{
-		Stack: chattest.NewStack(t), Store: NewStore(), Agents: map[uuid.UUID]bool{}, Groups: chattest.Groups{}, Owners: map[uuid.UUID]uuid.UUID{},
+		Stack: chattest.NewStack(t), Store: NewStore(), Agents: map[uuid.UUID]bool{}, Groups: chattest.Groups{}, Owners: map[uuid.UUID]uuid.UUID{}, Ended: map[uuid.UUID]bool{},
 		Connections: &Connections{Connected: map[uuid.UUID]bool{}, Answer: map[uuid.UUID]string{}},
 	}
 	h.Stack.Service.SetGroups(h.Groups)

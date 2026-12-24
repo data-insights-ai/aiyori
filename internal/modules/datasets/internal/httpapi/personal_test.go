@@ -4,7 +4,10 @@ package httpapi_test
 
 import (
 	"context"
+	"encoding/json/v2"
+	"iter"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -50,4 +53,64 @@ func TestAHoldsExportHasTheRowsWhateverTheSetting(t *testing.T) {
 			t.Errorf("item %d: %+v", i, items[i])
 		}
 	}
+}
+
+// export are the lists of a person's export by name.
+type export map[string][]any
+
+// Items implements module.ExportWriter.
+func (e export) Items(name string, items iter.Seq2[any, error]) {
+	for item, err := range items {
+		if err == nil {
+			e[name] = append(e[name], item)
+		}
+	}
+}
+
+// Who left the readers of a data set they created has in their export
+// that they created it, not what became of it.
+func TestAnExportShowsAsMuchAsThePersonMaySee(t *testing.T) {
+	h := datasetstest.NewHarness(t)
+	ada, adaID := h.Member()
+	ben, benID := h.Member()
+	channel := h.Channel(ada, "figures", chat.KindPrivate).ID
+	h.Joined(ada, channel, benID)
+	d := h.DataSet(ben, channel, datasetstest.Keyed())
+	exported := func() string {
+		t.Helper()
+		write, err := httpapi.Personal(h.Service, nil).Export(t.Context(), benID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := export{}
+		write(out)
+		b, err := json.Marshal(out["dataSets"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	if got := exported(); !strings.Contains(got, d.Name) || strings.Contains(got, "rowCount") || strings.Contains(got, "workflows") {
+		t.Errorf("as a reader: %s", got)
+	}
+	hidden := func(name string) {
+		t.Helper()
+		got := exported()
+		if strings.Contains(got, d.Name) || strings.Contains(got, "queue") || !strings.Contains(got, d.ID.String()) || !strings.Contains(got, "createdAt") {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+	readers := func(audience datasets.Audience, version int, people ...uuid.UUID) {
+		t.Helper()
+		if _, err := h.Service.Update(ada, d.ID, datasets.Change{Version: version, Audience: &audience, Readers: true, People: people}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	readers(datasets.AudienceChosen, 1, adaID)
+	hidden("not among the chosen")
+	readers(datasets.AudienceChannel, 2)
+	if err := h.Channels.RemoveMember(ada, channel, benID); err != nil {
+		t.Fatal(err)
+	}
+	hidden("once outside the channel")
 }

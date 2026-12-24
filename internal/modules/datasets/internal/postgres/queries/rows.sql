@@ -22,15 +22,15 @@ VALUES (sqlc.arg(id), sqlc.arg(data_set_id), sqlc.narg(key), sqlc.arg(cells), sq
 SELECT * FROM datasets.rows WHERE data_set_id = sqlc.arg(data_set_id) AND key = ANY(sqlc.arg(keys)::text[]) ORDER BY id;
 
 -- name: RowsPast :many
--- The rows beyond the newest keep.
-SELECT * FROM datasets.rows WHERE data_set_id = sqlc.arg(data_set_id) ORDER BY id DESC OFFSET sqlc.arg(keep)::bigint;
+-- The rows beyond the newest keep, up to row_limit.
+SELECT * FROM datasets.rows WHERE data_set_id = sqlc.arg(data_set_id) ORDER BY id DESC LIMIT sqlc.arg(row_limit) OFFSET sqlc.arg(keep)::bigint;
 
 -- name: RowsNotBy :many
 -- What widening removes: every row but those written with a person's
--- rights; all of them for NULL.
+-- rights, up to row_limit; all of them for NULL.
 SELECT * FROM datasets.rows
 WHERE data_set_id = sqlc.arg(data_set_id) AND (sqlc.narg(person)::uuid IS NULL OR written_by IS DISTINCT FROM sqlc.narg(person)::uuid)
-ORDER BY id;
+ORDER BY id LIMIT sqlc.arg(row_limit);
 
 -- name: DeleteRows :exec
 DELETE FROM datasets.rows WHERE id = ANY(sqlc.arg(ids)::uuid[]);

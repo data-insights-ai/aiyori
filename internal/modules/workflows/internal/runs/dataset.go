@@ -25,12 +25,15 @@ type DataSets interface {
 	// Fill writes a step's rows as the workflow's owner in ctx, or keeps
 	// them until a person accepts them (Filled.Waits).
 	Fill(ctx context.Context, in datasets.Fill) (datasets.Filled, error)
-	// RunFailed keeps on the data sets a workflow fills that its run
-	// failed before it wrote.
-	RunFailed(ctx context.Context, workflowID uuid.UUID) error
-	// ReadsRun reports whether the caller may read what a run that began
-	// at began wrote into the data sets ids.
-	ReadsRun(ctx context.Context, ids []uuid.UUID, began time.Time) (bool, error)
+	// Withdraw takes back a first write that waits under a step's effect
+	// id, whose run ended without it.
+	Withdraw(ctx context.Context, effectID uuid.UUID) error
+	// RunFailed keeps on the data sets a workflow fills that its run,
+	// begun at began, failed before it wrote; one written since is left.
+	RunFailed(ctx context.Context, workflowID uuid.UUID, began time.Time) error
+	// ReadsRun reports whether the caller may read what a workflow's run
+	// that began at began wrote into the data sets ids.
+	ReadsRun(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID, began time.Time) (bool, error)
 }
 
 // decisionRecheck is how long a first write that waits for a person looks
@@ -147,14 +150,13 @@ func textOf(v jsontext.Value) string {
 }
 
 // sourceFailed keeps a failed run on the data sets the workflow fills, so
-// their readers learn why nothing new came. A dataset step that failed
-// kept its own reason. The run has ended: an error here is only logged.
-func (s *Service) sourceFailed(ctx context.Context, w workflows.Workflow, records []workflows.StepRun) {
-	own := slices.ContainsFunc(records, func(st workflows.StepRun) bool { return st.Kind == "dataset" && st.State == workflows.StepFailed })
-	if s.p.DataSets == nil || own {
+// their readers learn why nothing new came. The run has ended: an error
+// here is only logged.
+func (s *Service) sourceFailed(ctx context.Context, w workflows.Workflow, r workflows.Run) {
+	if s.p.DataSets == nil {
 		return
 	}
-	if err := s.p.DataSets.RunFailed(ctx, w.ID); err != nil {
+	if err := s.p.DataSets.RunFailed(ctx, w.ID, r.CreatedAt); err != nil {
 		s.p.Logger.ErrorContext(ctx, "a failed run is not on its data sets", "workflowId", w.ID, "error", err)
 	}
 }
@@ -180,7 +182,7 @@ func (s *Service) hide(ctx context.Context, rs []Detail, manages bool) error {
 				filled[r.Version] = ids
 			}
 			var err error
-			if shown, err = s.p.DataSets.ReadsRun(ctx, ids, r.CreatedAt); err != nil {
+			if shown, err = s.p.DataSets.ReadsRun(ctx, r.WorkflowID, ids, r.CreatedAt); err != nil {
 				return err
 			}
 		}

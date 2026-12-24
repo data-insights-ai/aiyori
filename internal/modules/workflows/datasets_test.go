@@ -4,11 +4,13 @@ package workflows_test
 
 import (
 	"context"
+	"errors"
 	"maps"
 	"slices"
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -18,6 +20,9 @@ import (
 type dataSets struct {
 	id        uuid.UUID
 	connected map[uuid.UUID][]uuid.UUID
+	// by are who saved what Connect was called for; broken fails it.
+	by     []uuid.UUID
+	broken error
 }
 
 func (d *dataSets) CheckFill(_ context.Context, id uuid.UUID, columns []string) error {
@@ -30,7 +35,15 @@ func (d *dataSets) CheckFill(_ context.Context, id uuid.UUID, columns []string) 
 	return nil
 }
 
-func (d *dataSets) Connect(_ context.Context, workflowID uuid.UUID, ids []uuid.UUID) error {
+func (d *dataSets) Connect(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID) error {
+	if d.broken != nil {
+		return d.broken
+	}
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return err
+	}
+	d.by = append(d.by, p.UserID)
 	if d.connected == nil {
 		d.connected = map[uuid.UUID][]uuid.UUID{}
 	}
@@ -39,6 +52,9 @@ func (d *dataSets) Connect(_ context.Context, workflowID uuid.UUID, ids []uuid.U
 }
 
 func (d *dataSets) Disconnect(_ context.Context, workflowID uuid.UUID) error {
+	if d.broken != nil {
+		return d.broken
+	}
 	delete(d.connected, workflowID)
 	return nil
 }
@@ -93,5 +109,54 @@ func TestAWorkflowIsConnectedToWhatItsNewestVersionFills(t *testing.T) {
 	}
 	if err := w.s.Delete(ctx, wf.ID); err != nil || len(w.sets.connected) != 0 {
 		t.Errorf("deleted: %v, connected %v", err, w.sets.connected)
+	}
+}
+
+// Switching another's workflow on makes it one's own, also without a new
+// version: the data sets it fills learn of the new owner.
+func TestANewOwnerIsToldToTheDataSets(t *testing.T) {
+	w := newWorld(t)
+	w.sets.id = uuid.NewV7()
+	wf, err := w.s.Create(w.as(w.owner), w.request(filling(w.sets.id, "open")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, on := range []bool{false, true} {
+		if wf, err = w.s.Update(w.as(w.coowner), wf.ID, workflows.Change{Version: wf.Version, Enabled: &on}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if wf.OwnerID != w.coowner || !slices.Equal(w.sets.by, []uuid.UUID{w.owner, w.coowner}) {
+		t.Errorf("owner %s, connected by %v", wf.OwnerID, w.sets.by)
+	}
+}
+
+// A workflow is saved, changed and deleted with what it fills, or not at
+// all.
+func TestAWorkflowIsNotSavedWithoutItsDataSets(t *testing.T) {
+	w := newWorld(t)
+	w.sets.id = uuid.NewV7()
+	ctx, broken := w.as(w.owner), errors.New("no connection")
+	w.sets.broken = broken
+	if _, err := w.s.Create(ctx, w.request(filling(w.sets.id, "open"))); !errors.Is(err, broken) {
+		t.Errorf("created: %v", err)
+	}
+	if left, err := w.store.Workflows(ctx, w.channel); err != nil || len(left) != 0 {
+		t.Errorf("left %+v %v", left, err)
+	}
+	w.sets.broken = nil
+	wf, err := w.s.Create(ctx, w.request(filling(w.sets.id, "open")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.sets.broken = broken
+	if _, err := w.s.Update(ctx, wf.ID, workflows.Change{Version: 1, Definition: []byte(w.welcome())}); !errors.Is(err, broken) {
+		t.Errorf("changed: %v", err)
+	}
+	if err := w.s.Delete(ctx, wf.ID); !errors.Is(err, broken) {
+		t.Errorf("deleted: %v", err)
+	}
+	if got, err := w.s.Get(ctx, wf.ID); err != nil || got.Version != 1 {
+		t.Errorf("after both: %+v %v", got, err)
 	}
 }

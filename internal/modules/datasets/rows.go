@@ -182,11 +182,29 @@ func (s *Service) replace(ctx context.Context, tx Store, d DataSet, rows []Row, 
 	if err := tx.InsertRows(ctx, rows); err != nil {
 		return err
 	}
-	past, err := tx.RowsPast(ctx, d.ID, keep)
-	if err != nil {
-		return err
+	_, err := s.removeEach(ctx, tx, d, func(limit int) ([]Row, error) { return tx.RowsPast(ctx, d.ID, keep, limit) })
+	return err
+}
+
+// removeBatch is how many rows removeEach holds in memory at once.
+const removeBatch = 500
+
+// removeEach removes the rows next finds, up to a limit at a time, until
+// there are none; it returns how many went.
+func (s *Service) removeEach(ctx context.Context, tx Store, d DataSet, next func(limit int) ([]Row, error)) (int, error) {
+	for n := 0; ; {
+		rows, err := next(removeBatch)
+		if err != nil {
+			return n, err
+		}
+		if err := s.remove(ctx, tx, d, rows); err != nil {
+			return n, err
+		}
+		n += len(rows)
+		if len(rows) < removeBatch {
+			return n, nil
+		}
 	}
-	return s.remove(ctx, tx, d, past)
 }
 
 // remove deletes rows of d, keeping for a legal hold those it covers.

@@ -344,6 +344,15 @@ func (f fillers) OwnerOf(ctx context.Context, workflowID uuid.UUID) (uuid.UUID, 
 	return w.OwnerID, err
 }
 
+// Waits implements datasets.Workflows.
+func (f fillers) Waits(ctx context.Context, effectID uuid.UUID) (bool, error) {
+	_, err := f.store.RunAtStep(ctx, effectID)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // WriteDecided implements datasets.Workflows.
 func (f fillers) WriteDecided(ctx context.Context, effectID uuid.UUID) error {
 	return f.runs.Decided(ctx, effectID)

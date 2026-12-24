@@ -89,6 +89,27 @@ test('a number shows its trend and follows what is written', async () => {
   expect(await screen.findByText('Down 7')).toBeInTheDocument();
 });
 
+test('a chart has its rows as a table, with the columns it has no line for', async () => {
+  const names = ['a', 'b', 'c', 'd', 'e'];
+  const kept = mockDataSet(
+    general,
+    {
+      name: 'Queues',
+      columns: [
+        { name: 'day', type: 'time' },
+        ...names.map((name) => ({ name, type: 'number' as const })),
+      ],
+    },
+    [{ day: '2026-12-23', a: 1, b: 2, c: 3, d: 4, e: 55 }],
+  );
+  renderPage(() => <DataSetView dataSetId={kept.dataSet.id} shown={{ as: 'line', axis: 'day' }} />);
+  expect(await screen.findByText('1 more column is only in the table.')).toBeInTheDocument();
+  await userEvent.click(screen.getByText('Show as a table'));
+  const table = within(screen.getByRole('table', { name: 'Queues' }));
+  expect(table.getByRole('cell', { name: '12/23/26' })).toBeInTheDocument();
+  expect(table.getByRole('cell', { name: '55' })).toBeInTheDocument();
+});
+
 test('a failed update says when and why beside the data there is', async () => {
   const kept = mockDataSet(general, { name: 'Tickets', columns: numbers }, [{ open: 3 }]);
   kept.dataSet.failure = { at: '2026-12-24T08:00:00Z', reason: 'detached' };

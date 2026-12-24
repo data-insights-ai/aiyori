@@ -234,14 +234,11 @@ func (s *Service) show(ctx context.Context, tx Store, p identity.Principal, befo
 		return shown{}, nil
 	}
 	next.WidenedAt = next.UpdatedAt
-	rows, err := tx.RowsNotBy(ctx, before.ID, keeps)
+	n, err := s.removeEach(ctx, tx, before, func(limit int) ([]Row, error) { return tx.RowsNotBy(ctx, before.ID, keeps, limit) })
 	if err != nil {
 		return shown{}, err
 	}
-	if err := s.remove(ctx, tx, before, rows); err != nil {
-		return shown{}, err
-	}
-	out := shown{rows: len(rows)}
+	out := shown{rows: n}
 	if out.asked, err = dropPending(ctx, tx, before); err != nil {
 		return shown{}, err
 	}

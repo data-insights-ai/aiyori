@@ -417,18 +417,19 @@ func (q *Queries) RowsBy(ctx context.Context, arg RowsByParams) ([]DatasetsRow, 
 const rowsNotBy = `-- name: RowsNotBy :many
 SELECT id, data_set_id, key, cells, written_by, workflow_id, written_at FROM datasets.rows
 WHERE data_set_id = $1 AND ($2::uuid IS NULL OR written_by IS DISTINCT FROM $2::uuid)
-ORDER BY id
+ORDER BY id LIMIT $3
 `
 
 type RowsNotByParams struct {
 	DataSetID uuid.UUID
 	Person    *uuid.UUID
+	RowLimit  int32
 }
 
 // What widening removes: every row but those written with a person's
-// rights; all of them for NULL.
+// rights, up to row_limit; all of them for NULL.
 func (q *Queries) RowsNotBy(ctx context.Context, arg RowsNotByParams) ([]DatasetsRow, error) {
-	rows, err := q.db.Query(ctx, rowsNotBy, arg.DataSetID, arg.Person)
+	rows, err := q.db.Query(ctx, rowsNotBy, arg.DataSetID, arg.Person, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -535,17 +536,18 @@ func (q *Queries) RowsOfKeys(ctx context.Context, arg RowsOfKeysParams) ([]Datas
 }
 
 const rowsPast = `-- name: RowsPast :many
-SELECT id, data_set_id, key, cells, written_by, workflow_id, written_at FROM datasets.rows WHERE data_set_id = $1 ORDER BY id DESC OFFSET $2::bigint
+SELECT id, data_set_id, key, cells, written_by, workflow_id, written_at FROM datasets.rows WHERE data_set_id = $1 ORDER BY id DESC LIMIT $3 OFFSET $2::bigint
 `
 
 type RowsPastParams struct {
 	DataSetID uuid.UUID
 	Keep      int64
+	RowLimit  int32
 }
 
-// The rows beyond the newest keep.
+// The rows beyond the newest keep, up to row_limit.
 func (q *Queries) RowsPast(ctx context.Context, arg RowsPastParams) ([]DatasetsRow, error) {
-	rows, err := q.db.Query(ctx, rowsPast, arg.DataSetID, arg.Keep)
+	rows, err := q.db.Query(ctx, rowsPast, arg.DataSetID, arg.Keep, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}

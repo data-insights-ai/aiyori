@@ -288,7 +288,7 @@ func (s *Service) fail(ctx context.Context, w workflows.Workflow, from, at workf
 	if err := settled(s.move(ctx, next, from, records, ev)); err != nil {
 		return fmt.Errorf("fail run: %w", err)
 	}
-	s.sourceFailed(ctx, w, records)
+	s.sourceFailed(ctx, w, next)
 	return nil
 }
 

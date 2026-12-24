@@ -91,6 +91,12 @@ func (s *Store) inTx(ctx context.Context, fn func(q *gen.Queries) error, evs ...
 	})
 }
 
+// InTx implements workflows.Store: the transaction is carried by ctx, on
+// the pool every module's store shares.
+func (s *Store) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	return s.pool.InTx(ctx, fn)
+}
+
 // tell writes ev in ctx's transaction: the lists' event, its notices
 // and, for a review, the person's Waiting for you.
 func (s *Store) tell(ctx context.Context, ev workflows.Event) error {

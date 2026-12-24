@@ -90,7 +90,7 @@ func TestAPersonsDataAndErasure(t *testing.T) {
 		return n
 	}
 	created, err := f.Service.CreatedBy(t.Context(), f.benID)
-	if err != nil || len(created) != 1 || created[0].ID != d.ID || written() != 1 {
+	if err != nil || len(created) != 1 || created[0].ID != d.ID || created[0].State != datasets.StateReady || written() != 1 {
 		t.Errorf("created %+v %v, wrote %d", created, err, written())
 	}
 	f.Scope = records.HeldScope{Custodians: []uuid.UUID{f.benID}}

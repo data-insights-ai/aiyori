@@ -9,6 +9,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 )
 
@@ -55,7 +56,7 @@ func (s *Store) FilledBy(ctx context.Context, workflowID uuid.UUID) ([]uuid.UUID
 }
 
 // Connect implements datasets.Store.
-func (s *Store) Connect(ctx context.Context, workflowID, owner uuid.UUID, ids []uuid.UUID) error {
+func (s *Store) Connect(ctx context.Context, workflowID, owner uuid.UUID, ids []uuid.UUID, at time.Time) error {
 	if err := s.inTx(ctx); err != nil {
 		return err
 	}
@@ -64,9 +65,12 @@ func (s *Store) Connect(ctx context.Context, workflowID, owner uuid.UUID, ids []
 	})
 	for _, id := range ids {
 		k := fill{id, workflowID}
-		_, known := s.fillers[k]
+		f, known := s.fillers[k]
 		if _, there := s.sets[id]; there && !known {
-			s.fillers[k] = datasets.Filler{WorkflowID: workflowID, AgreedBy: owner}
+			s.fillers[k] = datasets.Filler{WorkflowID: workflowID, AgreedBy: owner, AttachedAt: at}
+		} else if known && f.AgreedBy != owner {
+			f.AgreedBy, f.AttachedAt, f.Pending = uuid.UUID{}, time.Time{}, nil
+			s.fillers[k] = f
 		}
 	}
 	return nil
@@ -85,15 +89,19 @@ func (s *Store) refill(ctx context.Context, match func(fill, datasets.Filler) bo
 }
 
 // Attach implements datasets.Store.
-func (s *Store) Attach(ctx context.Context, id, workflowID, owner uuid.UUID) (bool, error) {
-	return s.refill(ctx, func(k fill, _ datasets.Filler) bool { return k == fill{id, workflowID} }, func(f *datasets.Filler) { f.AgreedBy = owner })
+func (s *Store) Attach(ctx context.Context, id, workflowID, owner uuid.UUID, at time.Time) (bool, error) {
+	return s.refill(ctx, func(k fill, _ datasets.Filler) bool { return k == fill{id, workflowID} }, func(f *datasets.Filler) {
+		if f.AgreedBy != owner {
+			f.AgreedBy, f.AttachedAt = owner, at
+		}
+	})
 }
 
 // Detach implements datasets.Store.
 func (s *Store) Detach(ctx context.Context, id, except uuid.UUID) error {
 	_, err := s.refill(ctx, func(k fill, f datasets.Filler) bool {
 		return k.dataSet == id && (except == uuid.UUID{} || f.AgreedBy != except)
-	}, func(f *datasets.Filler) { f.AgreedBy = uuid.UUID{} })
+	}, func(f *datasets.Filler) { f.AgreedBy, f.AttachedAt = uuid.UUID{}, time.Time{} })
 	return err
 }
 
@@ -147,6 +155,26 @@ func (s *Store) PendingByID(ctx context.Context, id uuid.UUID) (datasets.Waiting
 		return datasets.Waiting{}, datasets.ErrNotFound
 	}
 	return out[0], nil
+}
+
+// DropPending implements datasets.Store.
+func (s *Store) DropPending(ctx context.Context, id uuid.UUID) (bool, error) {
+	return s.refill(ctx, func(_ fill, f datasets.Filler) bool { return f.Pending != nil && f.Pending.ID == id }, func(f *datasets.Filler) { f.Pending = nil })
+}
+
+// ExpirePending implements datasets.Store.
+func (s *Store) ExpirePending(ctx context.Context, before time.Time, channelID uuid.UUID, held records.HeldScope) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	_, err := s.refill(ctx, func(k fill, f datasets.Filler) bool {
+		in := s.sets[k.dataSet].ChannelID
+		if f.Pending == nil || !f.Pending.At.Before(before) || channelID != (uuid.UUID{}) && in != channelID ||
+			inScope(held, datasets.KeptRow{Row: datasets.Row{By: f.Pending.By}, ChannelID: in}) {
+			return false
+		}
+		out = append(out, in)
+		return true
+	}, func(f *datasets.Filler) { f.Pending = nil })
+	return out, err
 }
 
 // Decide implements datasets.Store.

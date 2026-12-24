@@ -74,10 +74,11 @@ type RowStore interface {
 	HasRow(ctx context.Context, rowID uuid.UUID) (bool, error)
 	InsertRows(ctx context.Context, rows []Row) error
 	// RowsOfKeys are the rows of those keys, RowsPast those beyond the
-	// newest keep, RowsNotBy all but those of a person's rights (zero: all).
+	// newest keep, RowsNotBy all but those of a person's rights (zero: all);
+	// the last two up to limit.
 	RowsOfKeys(ctx context.Context, id uuid.UUID, keys []string) ([]Row, error)
-	RowsPast(ctx context.Context, id uuid.UUID, keep int) ([]Row, error)
-	RowsNotBy(ctx context.Context, id, person uuid.UUID) ([]Row, error)
+	RowsPast(ctx context.Context, id uuid.UUID, keep, limit int) ([]Row, error)
+	RowsNotBy(ctx context.Context, id, person uuid.UUID, limit int) ([]Row, error)
 	DeleteRows(ctx context.Context, ids []uuid.UUID) error
 	// Keep copies rows for the legal hold that covers them.
 	Keep(ctx context.Context, rows []KeptRow) error
@@ -91,14 +92,23 @@ type FillerStore interface {
 	// FilledBy lists the data sets a workflow fills.
 	FilledBy(ctx context.Context, workflowID uuid.UUID) ([]uuid.UUID, error)
 	// Connect makes a workflow fill exactly the data sets ids; the ones it
-	// is new to with owner's agreement, the others as they are.
-	Connect(ctx context.Context, workflowID, owner uuid.UUID, ids []uuid.UUID) error
-	// Attach stores the owner's agreement; false for no such filler.
-	Attach(ctx context.Context, id, workflowID, owner uuid.UUID) (bool, error)
+	// is new to with owner's agreement from at. The others stay as they
+	// are, but for those another agreed to: they are detached, and what
+	// waits for them goes.
+	Connect(ctx context.Context, workflowID, owner uuid.UUID, ids []uuid.UUID, at time.Time) error
+	// Attach stores the owner's agreement, from at unless they agreed
+	// already; false for no such filler.
+	Attach(ctx context.Context, id, workflowID, owner uuid.UUID, at time.Time) (bool, error)
 	// Detach takes every agreement away but except's (zero: every one).
 	Detach(ctx context.Context, id, except uuid.UUID) error
 	// SetPending keeps the first write that waits, nil for none.
 	SetPending(ctx context.Context, id, workflowID uuid.UUID, p *Pending) error
+	// DropPending takes back one that waits; false when it is gone.
+	DropPending(ctx context.Context, id uuid.UUID) (bool, error)
+	// ExpirePending takes back those that wait since before a time, in one
+	// channel unless it is zero, but for what held covers. It returns the
+	// channels they were in.
+	ExpirePending(ctx context.Context, before time.Time, channelID uuid.UUID, held records.HeldScope) ([]uuid.UUID, error)
 	// Pending lists up to limit writes that wait, of one channel unless it
 	// is zero, the oldest first, behind the cursor; PendingByID is one.
 	Pending(ctx context.Context, channelID uuid.UUID, afterAt time.Time, after uuid.UUID, limit int) ([]Waiting, error)

@@ -14,8 +14,8 @@ import (
 )
 
 // The data sets a workflow's dataset steps fill
-// (docs/explanation/data-sets.md): checked as the writer, connected once
-// the workflow is saved.
+// (docs/explanation/data-sets.md): checked as the writer, connected with
+// its save.
 
 // checkDataSets checks as the caller that the steps may fill what they
 // name.
@@ -59,14 +59,20 @@ func unowned(scope Scope, c definition.Checked) []Problem {
 	return out
 }
 
-// connect makes a workflow the caller saved fill what its definition
-// names, where it did or does name any.
-func (s *Service) connect(ctx context.Context, id uuid.UUID, before, now []byte) error {
+// connected runs save, the caller's save of a workflow, and makes it fill
+// what its definition names, where it did or does name any: both or
+// neither, so no workflow is left that fills nothing.
+func (s *Service) connected(ctx context.Context, id uuid.UUID, before, now []byte, save func(ctx context.Context) error) error {
 	ids := dataSetsOf(now)
 	if s.p.DataSets == nil || len(ids) == 0 && len(dataSetsOf(before)) == 0 {
-		return nil
+		return save(ctx)
 	}
-	return s.p.DataSets.Connect(ctx, id, ids)
+	return s.p.Store.InTx(ctx, func(ctx context.Context) error {
+		if err := save(ctx); err != nil {
+			return err
+		}
+		return s.p.DataSets.Connect(ctx, id, ids)
+	})
 }
 
 func dataSetsOf(def []byte) []uuid.UUID {

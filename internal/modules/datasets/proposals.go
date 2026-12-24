@@ -54,7 +54,8 @@ func (s *Service) WaitingWrite(ctx context.Context, id uuid.UUID) (Waiting, erro
 }
 
 // decides reports whether the caller is a person who may write into the
-// data set: accepting it is letting these rows in.
+// data set, and a run still waits with the write: accepting it is letting
+// these rows in.
 func (s *Service) decides(ctx context.Context, w Waiting) (bool, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
@@ -71,7 +72,10 @@ func (s *Service) decides(ctx context.Context, w Waiting) (bool, error) {
 		return false, err
 	}
 	kinds, err := s.accounts.Kinds(ctx, []uuid.UUID{p.UserID})
-	return kinds[p.UserID] == identity.KindPerson, err
+	if err != nil || kinds[p.UserID] != identity.KindPerson {
+		return false, err
+	}
+	return s.waits(ctx, w.ID)
 }
 
 // Decide accepts or rejects a workflow's first write. Accepted, the step

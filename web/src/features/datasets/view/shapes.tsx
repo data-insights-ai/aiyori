@@ -27,12 +27,15 @@ interface Drawn {
   rows: readonly DataSetRow[];
 }
 
-/** The rows as a table, the last written first. */
-export function RowsTable({ name, columns, rows }: Drawn) {
-  const { cell } = useCells();
+/** The rows as a table, the last written first; with `dated` each has when
+ * it was written. */
+export function RowsTable({ name, columns, rows, dated = false }: Drawn & { dated?: boolean }) {
+  const { t } = useTranslation();
+  const { cell, time } = useCells();
   return (
     <DataTable caption={name} indexed={false} maxRows={12}>
       <TableHead>
+        {dated && <TableColumn>{t('dataSets.view.writtenAt')}</TableColumn>}
         {columns.map((c) => (
           <TableColumn key={c.name} align={c.type === 'number' ? 'end' : 'start'}>
             {c.name}
@@ -42,6 +45,9 @@ export function RowsTable({ name, columns, rows }: Drawn) {
       <TableBody>
         {rows.map((r) => (
           <TableRow key={r.id}>
+            {dated && (
+              <TableCell label={t('dataSets.view.writtenAt')}>{time(r.writtenAt)}</TableCell>
+            )}
             {columns.map((c) => (
               <TableCell key={c.name} align={c.type === 'number' ? 'end' : 'start'} label={c.name}>
                 {cell(c, r.cells[c.name])}
@@ -109,7 +115,8 @@ export function heights(values: readonly number[]): number[] {
 
 const tones = ['series', 'compare', 'highlight', 'muted'] as const;
 
-/** Number columns as lines or bars along the axis. */
+/** Number columns as lines or bars along the axis, as many as have a tone
+ * of their own, and the same rows as a table for who cannot see them. */
 export function RowsChart({
   name,
   columns,
@@ -117,21 +124,34 @@ export function RowsChart({
   axis,
   kind,
 }: Drawn & { axis: DataSetColumn | undefined; kind: 'line' | 'bar' }) {
+  const { t } = useTranslation();
   const { number, time } = useCells();
+  const series = tones.flatMap((tone, i) => {
+    const c = columns[i];
+    return c ? [{ key: c.name, label: c.name, kind, tone }] : [];
+  });
+  const left = columns.length - series.length;
   return (
-    <TrendChart
-      label={name}
-      data={pointsOf(rows, columns, axis)}
-      xKey={axisKey}
-      series={columns.map((c, i) => ({
-        key: c.name,
-        label: c.name,
-        kind,
-        tone: tones[i % tones.length] ?? 'series',
-      }))}
-      {...(axis?.type === 'text' ? {} : { formatX: time })}
-      formatValue={number}
-      legend={columns.length > 1}
-    />
+    <>
+      <TrendChart
+        label={name}
+        data={pointsOf(rows, columns, axis)}
+        xKey={axisKey}
+        series={series}
+        {...(axis?.type === 'text' ? {} : { formatX: time })}
+        formatValue={number}
+        legend={series.length > 1}
+      />
+      {left > 0 && <p className="hint">{t('dataSets.view.leftOut', { count: left })}</p>}
+      <details>
+        <summary>{t('dataSets.view.asTable')}</summary>
+        <RowsTable
+          name={name}
+          columns={axis ? [axis, ...columns] : columns}
+          rows={rows}
+          dated={!axis}
+        />
+      </details>
+    </>
   );
 }

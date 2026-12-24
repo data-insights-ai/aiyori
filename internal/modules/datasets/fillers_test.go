@@ -65,7 +65,7 @@ func TestTheLastFailureIsKept(t *testing.T) {
 	f := newTeam(t)
 	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{}))
 	w := f.flow(f.ada, f.adaID, d.ID)
-	if err := f.Service.RunFailed(t.Context(), w); err != nil {
+	if err := f.Service.RunFailed(t.Context(), w, f.Now); err != nil {
 		t.Fatal(err)
 	}
 	if v := f.get(f.ben, d.ID); v.Failure != (datasets.Failure{At: f.Now, Reason: datasets.ReasonFailed}) {
@@ -83,10 +83,32 @@ func TestTheLastFailureIsKept(t *testing.T) {
 	if v := f.get(f.ben, d.ID); v.Failure.Reason != "" {
 		t.Errorf("failure %+v", v.Failure)
 	}
+	// A run that wrote, or was refused, before it failed has said so.
+	began := f.Now
+	f.Now = f.Now.Add(time.Second)
+	if _, err := f.Service.Fill(f.ada, fill(d.ID, w, 1.0)); err != nil {
+		t.Fatal(err)
+	}
+	f.Now = f.Now.Add(time.Second)
+	if err := f.Service.RunFailed(t.Context(), w, began); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.get(f.ben, d.ID); v.Failure.Reason != "" {
+		t.Errorf("it wrote: failure %+v", v.Failure)
+	}
+	if _, err := f.Service.Fill(f.ada, fill(d.ID, w, "many")); !errors.Is(err, datasets.ErrInvalidInput) {
+		t.Errorf("a word for a number: %v", err)
+	}
+	if err := f.Service.RunFailed(t.Context(), w, began); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.get(f.ben, d.ID); v.Failure.Reason != datasets.ReasonInvalid {
+		t.Errorf("it was refused: failure %+v", v.Failure)
+	}
 	if err := f.Service.Disconnect(t.Context(), w); err != nil {
 		t.Fatal(err)
 	}
-	if v := f.get(f.ben, d.ID); len(v.Fillers) != 0 || v.Rows != 1 {
+	if v := f.get(f.ben, d.ID); len(v.Fillers) != 0 || v.Rows != 2 {
 		t.Errorf("once the workflow is gone: %+v", v)
 	}
 }
@@ -199,5 +221,51 @@ func TestWideningTakesBackWhatWaits(t *testing.T) {
 	f.widen(f.ada, d.ID)
 	if _, err := f.Service.WaitingWrite(f.ada, in.EffectID); !errors.Is(err, datasets.ErrNotFound) {
 		t.Errorf("still waits: %v", err)
+	}
+}
+
+// Nobody accepts a write whose run ended: later rows would pass unseen.
+// The next run's write waits in its place.
+func TestAWriteWaitsNoLongerThanItsRun(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{}))
+	w := f.flow(f.ada, f.adaID, d.ID)
+	propose := func(open float64) datasets.Fill {
+		t.Helper()
+		in := fill(d.ID, w, open)
+		in.Propose = true
+		if out, err := f.Service.Fill(f.ada, in); err != nil || !out.Waits {
+			t.Fatalf("filled %+v %v", out, err)
+		}
+		return in
+	}
+	dead := propose(1.0)
+	f.Ended[dead.EffectID] = true
+	list, err := f.Service.WaitingWrites(f.ben, uuid.UUID{}, time.Time{}, uuid.UUID{}, 5)
+	if err != nil || len(list) != 0 {
+		t.Errorf("listed %+v %v", list, err)
+	}
+	if err := f.Service.Decide(f.ben, dead.EffectID, true); !errors.Is(err, datasets.ErrNotFound) {
+		t.Errorf("accepted: %v", err)
+	}
+	next := propose(2.0)
+	if got, err := f.Service.WaitingWrite(f.ben, next.EffectID); err != nil || got.Rows[0]["open"] != 2.0 {
+		t.Errorf("the next run's: %+v %v", got, err)
+	}
+	for range 2 { // the second time there is none
+		if err := f.Service.Withdraw(t.Context(), next.EffectID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.Service.WaitingWrite(f.ben, next.EffectID); !errors.Is(err, datasets.ErrNotFound) {
+		t.Errorf("withdrawn: %v", err)
+	}
+	old := propose(3.0)
+	f.Now = f.Now.Add(time.Hour)
+	if _, err := f.Service.Expire(t.Context(), f.Now, f.channel); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Service.WaitingWrite(f.ben, old.EffectID); !errors.Is(err, datasets.ErrNotFound) {
+		t.Errorf("past the retention: %v", err)
 	}
 }

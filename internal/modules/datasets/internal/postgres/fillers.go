@@ -11,6 +11,7 @@ import (
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets/internal/postgres/gen"
 )
@@ -21,7 +22,7 @@ func (s *Store) Fillers(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]d
 	out := map[uuid.UUID][]datasets.Filler{}
 	for _, r := range rows {
 		f, err := fillerOf(gen.DatasetsFiller{
-			WorkflowID: r.WorkflowID, AgreedBy: r.AgreedBy, Accepted: r.Accepted, RejectedID: r.RejectedID,
+			WorkflowID: r.WorkflowID, AgreedBy: r.AgreedBy, AttachedAt: r.AttachedAt, Accepted: r.Accepted, RejectedID: r.RejectedID,
 			PendingID: r.PendingID, PendingAs: r.PendingAs, PendingBy: r.PendingBy, PendingAt: r.PendingAt,
 		})
 		if err != nil {
@@ -52,7 +53,7 @@ func (s *Store) FilledBy(ctx context.Context, workflowID uuid.UUID) ([]uuid.UUID
 }
 
 // Connect implements datasets.Store.
-func (s *Store) Connect(ctx context.Context, workflowID, owner uuid.UUID, ids []uuid.UUID) error {
+func (s *Store) Connect(ctx context.Context, workflowID, owner uuid.UUID, ids []uuid.UUID, at time.Time) error {
 	q, err := s.tx(ctx, "Connect")
 	if err != nil {
 		return err
@@ -61,7 +62,7 @@ func (s *Store) Connect(ctx context.Context, workflowID, owner uuid.UUID, ids []
 		return err
 	}
 	for _, id := range ids {
-		if err := q.AddFiller(ctx, gen.AddFillerParams{WorkflowID: workflowID, AgreedBy: owner, DataSetID: id}); err != nil {
+		if err := q.AddFiller(ctx, gen.AddFillerParams{WorkflowID: workflowID, AgreedBy: owner, DataSetID: id, At: at}); err != nil {
 			return err
 		}
 	}
@@ -69,8 +70,8 @@ func (s *Store) Connect(ctx context.Context, workflowID, owner uuid.UUID, ids []
 }
 
 // Attach implements datasets.Store.
-func (s *Store) Attach(ctx context.Context, id, workflowID, owner uuid.UUID) (bool, error) {
-	n, err := s.q(ctx).Attach(ctx, gen.AttachParams{AgreedBy: owner, DataSetID: id, WorkflowID: workflowID})
+func (s *Store) Attach(ctx context.Context, id, workflowID, owner uuid.UUID, at time.Time) (bool, error) {
+	n, err := s.q(ctx).Attach(ctx, gen.AttachParams{AgreedBy: owner, At: at, DataSetID: id, WorkflowID: workflowID})
 	return n > 0, err
 }
 
@@ -116,6 +117,19 @@ func (s *Store) PendingByID(ctx context.Context, id uuid.UUID) (datasets.Waiting
 	return waitingOf(gen.PendingRow(rows[0]))
 }
 
+// DropPending implements datasets.Store.
+func (s *Store) DropPending(ctx context.Context, id uuid.UUID) (bool, error) {
+	n, err := s.q(ctx).DropPending(ctx, id)
+	return n > 0, err
+}
+
+// ExpirePending implements datasets.Store.
+func (s *Store) ExpirePending(ctx context.Context, before time.Time, channelID uuid.UUID, held records.HeldScope) ([]uuid.UUID, error) {
+	return s.q(ctx).ExpirePending(ctx, gen.ExpirePendingParams{
+		Before: before, InChannel: idPtr(channelID), Channels: list(held.Channels), People: list(held.Custodians),
+	})
+}
+
 // Decide implements datasets.Store.
 func (s *Store) Decide(ctx context.Context, id uuid.UUID, accepted bool) (bool, error) {
 	decide := s.q(ctx).RejectPending
@@ -128,7 +142,7 @@ func (s *Store) Decide(ctx context.Context, id uuid.UUID, accepted bool) (bool, 
 
 func fillerOf(r gen.DatasetsFiller) (datasets.Filler, error) {
 	f := datasets.Filler{
-		WorkflowID: r.WorkflowID, AgreedBy: idOf(r.AgreedBy), Accepted: textOf(r.Accepted), Rejected: idOf(r.RejectedID),
+		WorkflowID: r.WorkflowID, AgreedBy: idOf(r.AgreedBy), AttachedAt: timeOf(r.AttachedAt), Accepted: textOf(r.Accepted), Rejected: idOf(r.RejectedID),
 		AcceptedID: idOf(r.AcceptedID), AcceptedDigest: textOf(r.AcceptedDigest),
 	}
 	if r.PendingID == nil {

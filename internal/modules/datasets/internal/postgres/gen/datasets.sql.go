@@ -238,6 +238,16 @@ func (q *Queries) ForgetPolicySetter(ctx context.Context, person uuid.UUID) erro
 	return err
 }
 
+const forgetReader = `-- name: ForgetReader :exec
+UPDATE datasets.data_sets SET people = array_remove(people, $1::uuid) WHERE $1::uuid = ANY(people)
+`
+
+// An erased person is no reader any more; the setting stays.
+func (q *Queries) ForgetReader(ctx context.Context, person uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetReader, person)
+	return err
+}
+
 const insertDataSet = `-- name: InsertDataSet :execrows
 INSERT INTO datasets.data_sets (id, channel_id, name, columns, key_column, audience, people, groups, source, version, created_by, created_at, updated_at)
 SELECT $1, $2, $3, $4, $5, $6,

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -27,6 +28,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) datasets.Store) {
 		"rows in the order of writing":   holdsRows,
 		"who fills a data set":           holdsFillers,
 		"writes that wait":               holdsPending,
+		"writes that wait no more":       holdsWithdrawn,
 		"the policy by its version":      holdsPolicy,
 		"a person's data and erasure":    holdsPersonal,
 		"what holds keep":                holdsHeld,
@@ -190,12 +192,21 @@ func holdsRows(t *testing.T, s datasets.Store) {
 	list("second page", got, err, a)
 	got, err = s.RowsOfKeys(ctx, d.ID, []string{"a", "x"})
 	list("by key", got, err, a)
-	got, err = s.RowsPast(ctx, d.ID, 2)
+	got, err = s.RowsPast(ctx, d.ID, 2, 5)
 	list("past two", got, err, a)
-	got, err = s.RowsNotBy(ctx, d.ID, ada)
+	got, err = s.RowsPast(ctx, d.ID, 0, 2)
+	list("two of all", got, err, c, b)
+	got, err = s.RowsNotBy(ctx, d.ID, ada, 5)
 	list("not ada's", got, err, b)
-	got, err = s.RowsNotBy(ctx, d.ID, uuid.UUID{})
+	got, err = s.RowsNotBy(ctx, d.ID, uuid.UUID{}, 5)
 	list("all", got, err, a, b, c)
+	got, err = s.RowsNotBy(ctx, d.ID, uuid.UUID{}, 2)
+	list("the first two", got, err, a, b)
+	long := row(d, ada, strings.Repeat("k", datasets.MaxKeyBytes))
+	write(t, s, long)
+	got, err = s.RowsOfKeys(ctx, d.ID, []string{long.Key})
+	list("by the longest key", got, err, long)
+	in(t, s, func(ctx context.Context, tx datasets.Store) error { return tx.DeleteRows(ctx, []uuid.UUID{long.ID}) })
 	if err := s.InTx(ctx, func(ctx context.Context, tx datasets.Store) error {
 		return tx.InsertRows(ctx, []datasets.Row{row(d, ada, "a")})
 	}); err == nil {
@@ -218,38 +229,98 @@ func holdsFillers(t *testing.T, s datasets.Store) {
 	ctx, ada, ben, flow := t.Context(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	d, e := set(uuid.NewV7(), ada), set(uuid.NewV7(), ada)
 	insert(t, s, d, e)
-	connect := func(owner uuid.UUID, ids ...uuid.UUID) {
+	later := at.Add(time.Hour)
+	connect := func(owner uuid.UUID, when time.Time, ids ...uuid.UUID) {
 		t.Helper()
-		in(t, s, func(ctx context.Context, tx datasets.Store) error { return tx.Connect(ctx, flow, owner, ids) })
+		in(t, s, func(ctx context.Context, tx datasets.Store) error { return tx.Connect(ctx, flow, owner, ids, when) })
 	}
-	agreed := func(want uuid.UUID) {
+	agreed := func(want uuid.UUID, since time.Time) {
 		t.Helper()
 		fillers, err := s.Fillers(ctx, []uuid.UUID{d.ID})
-		if err != nil || len(fillers[d.ID]) != 1 || fillers[d.ID][0].WorkflowID != flow || fillers[d.ID][0].AgreedBy != want {
-			t.Errorf("fillers %+v %v, want agreed by %s", fillers, err, want)
+		if err != nil || len(fillers[d.ID]) != 1 || fillers[d.ID][0].WorkflowID != flow || fillers[d.ID][0].AgreedBy != want ||
+			!fillers[d.ID][0].AttachedAt.Equal(since) {
+			t.Errorf("fillers %+v %v, want agreed by %s since %s", fillers, err, want, since)
 		}
 	}
-	connect(ada, d.ID, e.ID, uuid.NewV7()) // one that is gone counts for nothing
-	agreed(ada)
-	connect(ben, d.ID) // a new owner has agreed to nothing
-	agreed(ada)
+	attach := func(owner uuid.UUID, when time.Time) {
+		t.Helper()
+		for id, want := range map[uuid.UUID]bool{flow: true, uuid.NewV7(): false} {
+			found, err := s.Attach(ctx, d.ID, id, owner, when)
+			if err != nil || found != want {
+				t.Errorf("attach: %v %v, want %v", found, err, want)
+			}
+		}
+	}
+	connect(ada, at, d.ID, e.ID, uuid.NewV7()) // one that is gone counts for nothing
+	agreed(ada, at)
+	connect(ada, later, d.ID)
+	agreed(ada, at)
+	in(t, s, func(ctx context.Context, tx datasets.Store) error {
+		return tx.SetPending(ctx, d.ID, flow, &datasets.Pending{ID: uuid.NewV7(), Count: 1, Digest: "d", Columns: "open", By: ada, At: at})
+	})
+	connect(ben, later, d.ID) // a new owner has agreed to nothing
+	agreed(uuid.UUID{}, time.Time{})
+	fillers, err := s.Fillers(ctx, []uuid.UUID{d.ID})
+	if err != nil || fillers[d.ID][0].Pending != nil {
+		t.Errorf("what the last owner's run left: %+v %v", fillers, err)
+	}
+	attach(ada, at)
+	attach(ada, later)
+	agreed(ada, at)
 	filled, err := s.FilledBy(ctx, flow)
 	if err != nil || !slices.Equal(filled, []uuid.UUID{d.ID}) {
 		t.Errorf("filled %v %v", filled, err)
 	}
 	in(t, s, func(ctx context.Context, tx datasets.Store) error { return tx.Detach(ctx, d.ID, ada) })
-	agreed(ada)
+	agreed(ada, at)
 	in(t, s, func(ctx context.Context, tx datasets.Store) error { return tx.Detach(ctx, d.ID, ben) })
-	agreed(uuid.UUID{})
-	for id, want := range map[uuid.UUID]bool{flow: true, uuid.NewV7(): false} {
-		found, err := s.Attach(ctx, d.ID, id, ben)
+	agreed(uuid.UUID{}, time.Time{})
+	attach(ben, later)
+	agreed(ben, later)
+	in(t, s, func(ctx context.Context, tx datasets.Store) error { return tx.Detach(ctx, d.ID, uuid.UUID{}) })
+	agreed(uuid.UUID{}, time.Time{})
+}
+
+// Writes whose run ended, and those older than the retention, wait no
+// more; a hold on their channel or on whose rights they are of keeps them.
+func holdsWithdrawn(t *testing.T, s datasets.Store) {
+	ctx, ada, ben := t.Context(), uuid.NewV7(), uuid.NewV7()
+	d, e := set(uuid.NewV7(), ada), set(uuid.NewV7(), ada)
+	insert(t, s, d, e)
+	wait := func(to datasets.DataSet, by uuid.UUID, when time.Time) uuid.UUID {
+		t.Helper()
+		flow, p := uuid.NewV7(), &datasets.Pending{ID: uuid.NewV7(), Rows: []datasets.Cells{{"open": 1.0}}, Count: 1, Digest: "d", Columns: "open", By: by, At: when}
+		in(t, s, func(ctx context.Context, tx datasets.Store) error {
+			if err := tx.Connect(ctx, flow, by, []uuid.UUID{to.ID}, when); err != nil {
+				return err
+			}
+			return tx.SetPending(ctx, to.ID, flow, p)
+		})
+		return p.ID
+	}
+	withdrawn := wait(d, ada, at)
+	for _, want := range []bool{true, false} {
+		found, err := s.DropPending(ctx, withdrawn)
 		if err != nil || found != want {
-			t.Errorf("attach: %v %v, want %v", found, err, want)
+			t.Errorf("withdrawn: %v %v, want %v", found, err, want)
 		}
 	}
-	agreed(ben)
-	in(t, s, func(ctx context.Context, tx datasets.Store) error { return tx.Detach(ctx, d.ID, uuid.UUID{}) })
-	agreed(uuid.UUID{})
+	old, bens, elsewhere, young := wait(d, ada, at), wait(d, ben, at), wait(e, ada, at), wait(d, ada, at.Add(time.Hour))
+	expire := func(channel uuid.UUID, held records.HeldScope, left ...uuid.UUID) {
+		t.Helper()
+		if _, err := s.ExpirePending(ctx, at.Add(time.Minute), channel, held); err != nil {
+			t.Fatal(err)
+		}
+		for _, id := range []uuid.UUID{old, bens, elsewhere, young} {
+			_, err := s.PendingByID(ctx, id)
+			if want := slices.Contains(left, id); want && err != nil || !want && !errors.Is(err, datasets.ErrNotFound) {
+				t.Errorf("%s: %v, want it left: %v", id, err, want)
+			}
+		}
+	}
+	expire(d.ChannelID, records.HeldScope{Channels: []uuid.UUID{d.ChannelID}}, old, bens, elsewhere, young)
+	expire(d.ChannelID, records.HeldScope{Custodians: []uuid.UUID{ben}}, bens, elsewhere, young)
+	expire(uuid.UUID{}, records.HeldScope{}, young)
 }
 
 func holdsPending(t *testing.T, s datasets.Store) {
@@ -261,7 +332,7 @@ func holdsPending(t *testing.T, s datasets.Store) {
 	late := &datasets.Pending{ID: uuid.NewV7(), Rows: many[:1], Count: 1, Digest: "d2", Columns: "open", By: ada, At: at.Add(time.Minute)}
 	in(t, s, func(ctx context.Context, tx datasets.Store) error {
 		for flow, p := range map[uuid.UUID]*datasets.Pending{first: early, second: late} {
-			if err := tx.Connect(ctx, flow, ada, []uuid.UUID{d.ID}); err != nil {
+			if err := tx.Connect(ctx, flow, ada, []uuid.UUID{d.ID}, at); err != nil {
 				return err
 			}
 			if err := tx.SetPending(ctx, d.ID, flow, p); err != nil {
@@ -337,11 +408,12 @@ func holdsPolicy(t *testing.T, s datasets.Store) {
 func holdsPersonal(t *testing.T, s datasets.Store) {
 	ctx, ada, ben, flow := t.Context(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	mine, theirs := set(uuid.NewV7(), ada), set(uuid.NewV7(), ben)
+	theirs.Audience, theirs.People = datasets.AudienceChosen, []uuid.UUID{ada, ben}
 	insert(t, s, mine, theirs)
 	a, b, c := row(mine, ada, ""), row(theirs, ada, ""), row(mine, ben, "")
 	write(t, s, a, b, c)
 	in(t, s, func(ctx context.Context, tx datasets.Store) error {
-		return tx.Connect(ctx, flow, ada, []uuid.UUID{mine.ID})
+		return tx.Connect(ctx, flow, ada, []uuid.UUID{mine.ID}, at)
 	})
 	created, err := s.CreatedBy(ctx, ada)
 	if err != nil || len(created) != 1 || created[0].ID != mine.ID {
@@ -363,6 +435,10 @@ func holdsPersonal(t *testing.T, s datasets.Store) {
 		}
 		return tx.ForgetWriters(ctx, []uuid.UUID{ada}, []uuid.UUID{theirs.ChannelID})
 	})
+	left, err := s.DataSet(ctx, theirs.ID)
+	if err != nil || !slices.Equal(left.People, []uuid.UUID{ben}) || left.Audience != datasets.AudienceChosen {
+		t.Errorf("its readers: %+v %v", left, err)
+	}
 	rows, err = s.RowsBy(ctx, ada, uuid.UUID{}, 5)
 	if err != nil || !slices.Equal(rowIDs(rows), []uuid.UUID{b.ID}) {
 		t.Errorf("held: %v %v", rowIDs(rows), err)

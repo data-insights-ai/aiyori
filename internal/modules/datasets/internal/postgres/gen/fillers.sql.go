@@ -27,36 +27,53 @@ func (q *Queries) AcceptPending(ctx context.Context, id uuid.UUID) (int64, error
 }
 
 const addFiller = `-- name: AddFiller :exec
-INSERT INTO datasets.fillers (data_set_id, workflow_id, agreed_by)
-SELECT d.id, $1, $2::uuid FROM datasets.data_sets d WHERE d.id = $3
-ON CONFLICT (data_set_id, workflow_id) DO NOTHING
+INSERT INTO datasets.fillers AS f (data_set_id, workflow_id, agreed_by, attached_at)
+SELECT d.id, $1, $2::uuid, $3::timestamptz FROM datasets.data_sets d WHERE d.id = $4
+ON CONFLICT (data_set_id, workflow_id) DO UPDATE SET agreed_by = NULL, attached_at = NULL,
+    pending_id = NULL, pending = NULL, pending_digest = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
+WHERE f.agreed_by IS DISTINCT FROM EXCLUDED.agreed_by
 `
 
 type AddFillerParams struct {
 	WorkflowID uuid.UUID
 	AgreedBy   uuid.UUID
+	At         time.Time
 	DataSetID  uuid.UUID
 }
 
-// A workflow connected before keeps what its owner agreed to.
+// A workflow connected before keeps what its owner agreed to. A new owner
+// has agreed to nothing, and the write the old one's run left waiting goes.
 func (q *Queries) AddFiller(ctx context.Context, arg AddFillerParams) error {
-	_, err := q.db.Exec(ctx, addFiller, arg.WorkflowID, arg.AgreedBy, arg.DataSetID)
+	_, err := q.db.Exec(ctx, addFiller,
+		arg.WorkflowID,
+		arg.AgreedBy,
+		arg.At,
+		arg.DataSetID,
+	)
 	return err
 }
 
 const attach = `-- name: Attach :execrows
-UPDATE datasets.fillers SET agreed_by = $1::uuid
-WHERE data_set_id = $2 AND workflow_id = $3
+UPDATE datasets.fillers SET agreed_by = $1::uuid,
+    attached_at = CASE WHEN agreed_by = $1::uuid THEN attached_at ELSE $2::timestamptz END
+WHERE data_set_id = $3 AND workflow_id = $4
 `
 
 type AttachParams struct {
 	AgreedBy   uuid.UUID
+	At         time.Time
 	DataSetID  uuid.UUID
 	WorkflowID uuid.UUID
 }
 
+// Agreeing again changes nothing of since when.
 func (q *Queries) Attach(ctx context.Context, arg AttachParams) (int64, error) {
-	result, err := q.db.Exec(ctx, attach, arg.AgreedBy, arg.DataSetID, arg.WorkflowID)
+	result, err := q.db.Exec(ctx, attach,
+		arg.AgreedBy,
+		arg.At,
+		arg.DataSetID,
+		arg.WorkflowID,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -64,7 +81,7 @@ func (q *Queries) Attach(ctx context.Context, arg AttachParams) (int64, error) {
 }
 
 const detach = `-- name: Detach :exec
-UPDATE datasets.fillers SET agreed_by = NULL
+UPDATE datasets.fillers SET agreed_by = NULL, attached_at = NULL
 WHERE data_set_id = $1 AND ($2::uuid IS NULL OR agreed_by IS DISTINCT FROM $2::uuid)
 `
 
@@ -93,6 +110,62 @@ func (q *Queries) DropFillers(ctx context.Context, arg DropFillersParams) error 
 	return err
 }
 
+const dropPending = `-- name: DropPending :execrows
+UPDATE datasets.fillers SET pending_id = NULL, pending = NULL, pending_digest = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
+WHERE pending_id = $1::uuid
+`
+
+func (q *Queries) DropPending(ctx context.Context, id uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, dropPending, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const expirePending = `-- name: ExpirePending :many
+UPDATE datasets.fillers f SET pending_id = NULL, pending = NULL, pending_digest = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
+FROM datasets.data_sets d
+WHERE d.id = f.data_set_id AND f.pending_at < $1::timestamptz
+  AND ($2::uuid IS NULL OR d.channel_id = $2::uuid)
+  AND NOT d.channel_id = ANY($3::uuid[]) AND (f.pending_by IS NULL OR NOT f.pending_by = ANY($4::uuid[]))
+RETURNING d.channel_id
+`
+
+type ExpirePendingParams struct {
+	Before    time.Time
+	InChannel *uuid.UUID
+	Channels  []uuid.UUID
+	People    []uuid.UUID
+}
+
+// Drops the writes that wait since before a time, in one channel unless it
+// is NULL, but for those a legal hold covers; the channels they were in.
+func (q *Queries) ExpirePending(ctx context.Context, arg ExpirePendingParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, expirePending,
+		arg.Before,
+		arg.InChannel,
+		arg.Channels,
+		arg.People,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var channel_id uuid.UUID
+		if err := rows.Scan(&channel_id); err != nil {
+			return nil, err
+		}
+		items = append(items, channel_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const filledBy = `-- name: FilledBy :many
 SELECT data_set_id FROM datasets.fillers WHERE workflow_id = $1 ORDER BY data_set_id
 `
@@ -118,7 +191,7 @@ func (q *Queries) FilledBy(ctx context.Context, workflowID uuid.UUID) ([]uuid.UU
 }
 
 const fillersOf = `-- name: FillersOf :many
-SELECT data_set_id, workflow_id, agreed_by, accepted, rejected_id, pending_id, pending_as, pending_by, pending_at
+SELECT data_set_id, workflow_id, agreed_by, attached_at, accepted, rejected_id, pending_id, pending_as, pending_by, pending_at
 FROM datasets.fillers WHERE data_set_id = ANY($1::uuid[]) ORDER BY data_set_id, workflow_id
 `
 
@@ -126,6 +199,7 @@ type FillersOfRow struct {
 	DataSetID  uuid.UUID
 	WorkflowID uuid.UUID
 	AgreedBy   *uuid.UUID
+	AttachedAt *time.Time
 	Accepted   *string
 	RejectedID *uuid.UUID
 	PendingID  *uuid.UUID
@@ -148,6 +222,7 @@ func (q *Queries) FillersOf(ctx context.Context, ids []uuid.UUID) ([]FillersOfRo
 			&i.DataSetID,
 			&i.WorkflowID,
 			&i.AgreedBy,
+			&i.AttachedAt,
 			&i.Accepted,
 			&i.RejectedID,
 			&i.PendingID,
@@ -166,7 +241,7 @@ func (q *Queries) FillersOf(ctx context.Context, ids []uuid.UUID) ([]FillersOfRo
 }
 
 const forgetAgreed = `-- name: ForgetAgreed :exec
-UPDATE datasets.fillers SET agreed_by = NULL WHERE agreed_by = $1::uuid
+UPDATE datasets.fillers SET agreed_by = NULL, attached_at = NULL WHERE agreed_by = $1::uuid
 `
 
 func (q *Queries) ForgetAgreed(ctx context.Context, person uuid.UUID) error {
@@ -184,7 +259,7 @@ func (q *Queries) ForgetPendingBy(ctx context.Context, person uuid.UUID) error {
 }
 
 const lockFiller = `-- name: LockFiller :many
-SELECT data_set_id, workflow_id, agreed_by, accepted, accepted_id, accepted_digest, pending_id, pending, pending_digest, pending_as, pending_by, pending_at, rejected_id FROM datasets.fillers WHERE data_set_id = $1 AND workflow_id = $2 FOR UPDATE
+SELECT data_set_id, workflow_id, agreed_by, attached_at, accepted, accepted_id, accepted_digest, pending_id, pending, pending_digest, pending_as, pending_by, pending_at, rejected_id FROM datasets.fillers WHERE data_set_id = $1 AND workflow_id = $2 FOR UPDATE
 `
 
 type LockFillerParams struct {
@@ -205,6 +280,7 @@ func (q *Queries) LockFiller(ctx context.Context, arg LockFillerParams) ([]Datas
 			&i.DataSetID,
 			&i.WorkflowID,
 			&i.AgreedBy,
+			&i.AttachedAt,
 			&i.Accepted,
 			&i.AcceptedID,
 			&i.AcceptedDigest,

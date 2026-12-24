@@ -62,13 +62,13 @@ func (s *Store) RowsOfKeys(ctx context.Context, id uuid.UUID, keys []string) ([]
 }
 
 // RowsPast implements datasets.Store.
-func (s *Store) RowsPast(ctx context.Context, id uuid.UUID, keep int) ([]datasets.Row, error) {
-	return rowsOf(s.q(ctx).RowsPast(ctx, gen.RowsPastParams{DataSetID: id, Keep: int64(keep)}))
+func (s *Store) RowsPast(ctx context.Context, id uuid.UUID, keep, limit int) ([]datasets.Row, error) {
+	return rowsOf(s.q(ctx).RowsPast(ctx, gen.RowsPastParams{DataSetID: id, Keep: int64(keep), RowLimit: safecast.IntToInt32(limit)}))
 }
 
 // RowsNotBy implements datasets.Store.
-func (s *Store) RowsNotBy(ctx context.Context, id, person uuid.UUID) ([]datasets.Row, error) {
-	return rowsOf(s.q(ctx).RowsNotBy(ctx, gen.RowsNotByParams{DataSetID: id, Person: idPtr(person)}))
+func (s *Store) RowsNotBy(ctx context.Context, id, person uuid.UUID, limit int) ([]datasets.Row, error) {
+	return rowsOf(s.q(ctx).RowsNotBy(ctx, gen.RowsNotByParams{DataSetID: id, Person: idPtr(person), RowLimit: safecast.IntToInt32(limit)}))
 }
 
 // DeleteRows implements datasets.Store.
@@ -122,7 +122,7 @@ func (s *Store) Forget(ctx context.Context, person uuid.UUID) error {
 		return err
 	}
 	for _, forget := range []func(context.Context, uuid.UUID) error{
-		q.ForgetCreator, q.ForgetAgreements, q.ForgetAgreed, q.ForgetPendingBy, q.ForgetPolicySetter,
+		q.ForgetCreator, q.ForgetReader, q.ForgetAgreements, q.ForgetAgreed, q.ForgetPendingBy, q.ForgetPolicySetter,
 	} {
 		if err := forget(ctx, person); err != nil {
 			return err

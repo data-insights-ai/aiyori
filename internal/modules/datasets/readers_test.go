@@ -5,7 +5,9 @@ package datasets_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -103,7 +105,7 @@ func TestTakingAWorkflowOverAndWideningShowsNoEarlierRow(t *testing.T) {
 		t.Errorf("ada sees %v", rows)
 	}
 	// Nor in the history of the runs that wrote them.
-	reads, err := f.Service.ReadsRun(f.ada, []uuid.UUID{d.ID}, f.Now.Add(-1))
+	reads, err := f.Service.ReadsRun(f.ada, w, []uuid.UUID{d.ID}, f.Now.Add(-1))
 	if err != nil || reads {
 		t.Errorf("ada reads the run: %v %v", reads, err)
 	}
@@ -156,6 +158,94 @@ func TestADetachedWorkflowWritesNothingUntilItsOwnerAgrees(t *testing.T) {
 	}
 }
 
+// What a workflow fetches while its owner has not agreed to the readers
+// is shown to none of them, also not once the owner agrees.
+func TestADetachedRunStaysHidden(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ben, f.channel, datasetstest.Tickets(chosen(f.benID)))
+	w := f.flow(f.ben, f.benID, d.ID)
+	reads := func(name string, began time.Time, want bool) {
+		t.Helper()
+		got, err := f.Service.ReadsRun(f.ada, w, []uuid.UUID{d.ID}, began)
+		if err != nil || got != want {
+			t.Errorf("%s: %v %v, want %v", name, got, err, want)
+		}
+	}
+	if _, err := f.Service.Update(f.ada, d.ID, datasets.Change{Version: 1, Readers: true, People: []uuid.UUID{f.adaID, f.benID}}); err != nil {
+		t.Fatal(err)
+	}
+	f.Now = f.Now.Add(time.Hour)
+	detached := f.Now
+	reads("while it is detached", detached, false)
+	f.Now = f.Now.Add(time.Hour)
+	if _, err := f.Service.Reattach(f.ben, d.ID, w, 2); err != nil {
+		t.Fatal(err)
+	}
+	agreed := f.Now
+	reads("once ben agreed", detached, false)
+	reads("begun since", agreed, true)
+	f.Now = f.Now.Add(time.Hour)
+	if _, err := f.Service.Reattach(f.ben, d.ID, w, 2); err != nil {
+		t.Fatal(err)
+	}
+	reads("ben agrees again", agreed, true)
+	if err := f.Service.Disconnect(t.Context(), w); err != nil {
+		t.Fatal(err)
+	}
+	reads("the step is gone", agreed, false)
+}
+
+// Who saves another's workflow becomes its owner and has agreed to
+// nothing: the data set says so, and offers them to agree.
+func TestANewOwnerIsAskedToAgree(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{}))
+	w := f.flow(f.ben, f.benID, d.ID)
+	f.Owners[w] = f.adaID
+	if err := f.Service.Connect(f.ada, w, []uuid.UUID{d.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.get(f.ada, d.ID); len(v.Fillers) != 1 || v.Fillers[0].AgreedBy != (uuid.UUID{}) {
+		t.Errorf("fillers %+v", v.Fillers)
+	}
+	if _, err := f.Service.Fill(f.ada, fill(d.ID, w, 1.0)); !errors.Is(err, datasets.ErrDetached) {
+		t.Errorf("before ada agrees: %v", err)
+	}
+	f.Now = f.Now.Add(time.Hour)
+	if err := f.Service.RunFailed(t.Context(), w, f.Now); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.get(f.ada, d.ID); v.Failure.Reason != datasets.ReasonDetached {
+		t.Errorf("after the run failed: %+v", v.Failure)
+	}
+	if _, err := f.Service.Reattach(f.ada, d.ID, w, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Service.Fill(f.ada, fill(d.ID, w, 1.0)); err != nil {
+		t.Errorf("agreed: %v", err)
+	}
+}
+
+// Rows are removed in batches: more than one goes as well.
+func TestWideningAndDeletingTakeEveryRow(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(chosen(f.adaID, f.benID)))
+	many := slices.Repeat([]map[string]any{{"open": 1.0}}, datasets.MaxRowsPerWrite)
+	for range 2 {
+		if _, err := f.Service.Write(f.ben, d.ID, many); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.Write(f.ada, d.ID, map[string]any{"open": 2.0})
+	f.widen(f.ada, d.ID)
+	if v := f.get(f.ada, d.ID); v.Rows != 1 {
+		t.Errorf("widened: %d rows", v.Rows)
+	}
+	if err := f.Service.Delete(f.ada, d.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // A new owner of a workflow agreed to nothing yet, so it is detached.
 func TestAnotherOwnerDetachesAWorkflow(t *testing.T) {
 	f := newTeam(t)
@@ -189,6 +279,10 @@ func TestARunsDataNeedsTheChannel(t *testing.T) {
 	}
 	p.Channels = []uuid.UUID{uuid.NewV7()}
 	key := identity.WithPrincipal(t.Context(), p)
+	w := f.flow(f.ada, f.adaID, everyone)
+	if err := f.Service.Connect(f.ada, w, []uuid.UUID{everyone, named, own}); err != nil {
+		t.Fatal(err)
+	}
 	for name, c := range map[string]struct {
 		as   context.Context
 		id   uuid.UUID
@@ -201,7 +295,7 @@ func TestARunsDataNeedsTheChannel(t *testing.T) {
 		"a key limited to another channel":     {key, everyone, false},
 		"the setting own, which shares no row": {f.ada, own, false},
 	} {
-		got, err := f.Service.ReadsRun(c.as, []uuid.UUID{c.id}, f.Now)
+		got, err := f.Service.ReadsRun(c.as, w, []uuid.UUID{c.id}, f.Now)
 		if err != nil || got != c.want {
 			t.Errorf("%s: %v %v, want %v", name, got, err, c.want)
 		}

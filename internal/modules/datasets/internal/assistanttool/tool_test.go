@@ -32,8 +32,9 @@ func TestAnAssistantTellsNobodyWhatTheyMayNotRead(t *testing.T) {
 	ada, adaID := h.Member()
 	_, benID := h.Member()
 	_, eveID := h.Member()
-	bot := uuid.NewV7()
-	h.Agents[bot] = true
+	_, bot := h.Member()
+	_, agent := h.Member()
+	h.Agents[bot], h.Agents[agent] = true, true
 	room := func(name string, kind chat.Kind, people ...uuid.UUID) uuid.UUID {
 		id := h.Channel(ada, name, kind).ID
 		for _, person := range people {
@@ -42,7 +43,8 @@ func TestAnAssistantTellsNobodyWhatTheyMayNotRead(t *testing.T) {
 		return id
 	}
 	all := room("all", chat.KindPrivate, benID, eveID)
-	two, open := room("two", chat.KindPrivate, benID), room("open", chat.KindPublic)
+	two, open := room("two", chat.KindPrivate, benID, bot), room("open", chat.KindPublic)
+	outside := room("outside", chat.KindPrivate, benID, agent)
 	chosen := h.DataSet(ada, all, datasetstest.Tickets(datasets.Settings{Audience: datasets.AudienceChosen, People: []uuid.UUID{adaID, benID}}))
 	h.Write(ada, chosen.ID, map[string]any{"note": "secret"})
 	plain := datasetstest.Tickets(datasets.Settings{})
@@ -62,6 +64,7 @@ func TestAnAssistantTellsNobodyWhatTheyMayNotRead(t *testing.T) {
 		"ada before eve":              {adaID, all, chosen.ID, ""},
 		"ada with ben alone":          {adaID, two, chosen.ID, "secret"},
 		"ada where anyone may join":   {adaID, open, chosen.ID, ""},
+		"ada before another agent":    {adaID, outside, chosen.ID, ""},
 		"eve in the channel":          {eveID, all, chosen.ID, ""},
 		"eve in no conversation":      {eveID, uuid.UUID{}, chosen.ID, ""},
 		"ada, what the channel reads": {adaID, all, shared.ID, "common"},

@@ -4289,7 +4289,7 @@ export interface paths {
         put?: never;
         /**
          * Write rows into a data set.
-         * @description In a data set with a key column a row replaces the one of the same key; else each is added. All rows are written or none. At the policy's limit of rows the oldest go. 409 for a data set of the setting own, which stores none; 422 for a cell that is not of its column's type or a row over 4 KiB; 429 past the policy's writes a minute.
+         * @description In a data set with a key column a row replaces the one of the same key; else each is added. All rows are written or none. At the policy's limit of rows the oldest go. 409 for a data set of the setting own, which stores none; 422 for a cell that is not of its column's type, a key over 512 bytes or a row over 4 KiB; 429 past the policy's writes a minute.
          */
         post: operations["writeDataSetRows"];
         delete?: never;

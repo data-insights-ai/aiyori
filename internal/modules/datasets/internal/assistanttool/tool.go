@@ -38,10 +38,9 @@ type DataSets interface {
 	AllRead(ctx context.Context, d datasets.DataSet, people []uuid.UUID) (bool, error)
 }
 
-// Accounts rebuilds a person as they asked, and tells people from agents.
+// Accounts rebuilds a person as they asked.
 type Accounts interface {
 	PrincipalOf(ctx context.Context, userID, keyID uuid.UUID) (identity.Principal, error)
-	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
 }
 
 // Chat is the conversation an answer goes to.
@@ -140,19 +139,16 @@ func (s Source) shown(ctx context.Context, at module.AssistantToolContext, v dat
 	return s.DataSets.AllRead(ctx, v.DataSet, others)
 }
 
-// others are the people who read the conversation beside the one asking;
-// the assistants in it read what they are handed.
+// others are who reads the conversation beside the one asking and the
+// assistant that answers: another agent in it takes the answer elsewhere,
+// so it is a reader like any person.
 func (s Source) others(ctx context.Context, at module.AssistantToolContext) ([]uuid.UUID, error) {
 	members, err := s.Chat.MemberIDs(ctx, at.ChannelID)
 	if err != nil {
 		return nil, err
 	}
-	kinds, err := s.Accounts.Kinds(ctx, members)
-	if err != nil {
-		return nil, err
-	}
 	return slices.DeleteFunc(slices.Clone(members), func(id uuid.UUID) bool {
-		return id == at.PersonID || kinds[id] != identity.KindPerson
+		return id == at.PersonID || id == at.AssistantID
 	}), nil
 }
 

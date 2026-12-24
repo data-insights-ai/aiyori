@@ -50,6 +50,10 @@ UPDATE datasets.data_sets SET written_at = NULL, failed_at = NULL, failure = NUL
 -- name: DataSetsCreatedBy :many
 SELECT * FROM datasets.data_sets WHERE created_by = sqlc.arg(person)::uuid ORDER BY id;
 
+-- name: ForgetReader :exec
+-- An erased person is no reader any more; the setting stays.
+UPDATE datasets.data_sets SET people = array_remove(people, sqlc.arg(person)::uuid) WHERE sqlc.arg(person)::uuid = ANY(people);
+
 -- name: ForgetCreator :exec
 UPDATE datasets.data_sets SET created_by = NULL WHERE created_by = sqlc.arg(person)::uuid;
 

@@ -67,16 +67,18 @@ func (s *Store) RowsOfKeys(ctx context.Context, id uuid.UUID, keys []string) ([]
 }
 
 // RowsPast implements datasets.Store.
-func (s *Store) RowsPast(ctx context.Context, id uuid.UUID, keep int) ([]datasets.Row, error) {
+func (s *Store) RowsPast(ctx context.Context, id uuid.UUID, keep, limit int) ([]datasets.Row, error) {
 	defer s.lock(ctx)()
 	out := s.newest(id, uuid.UUID{})
-	return out[min(keep, len(out)):], nil
+	out = out[min(keep, len(out)):]
+	return out[:min(limit, len(out))], nil
 }
 
 // RowsNotBy implements datasets.Store.
-func (s *Store) RowsNotBy(ctx context.Context, id, person uuid.UUID) ([]datasets.Row, error) {
+func (s *Store) RowsNotBy(ctx context.Context, id, person uuid.UUID, limit int) ([]datasets.Row, error) {
 	defer s.lock(ctx)()
-	return byID(s.rows, func(r datasets.Row) bool { return r.DataSetID == id && (person == uuid.UUID{} || r.By != person) }), nil
+	out := byID(s.rows, func(r datasets.Row) bool { return r.DataSetID == id && (person == uuid.UUID{} || r.By != person) })
+	return out[:min(limit, len(out))], nil
 }
 
 // DeleteRows implements datasets.Store.
