@@ -125,7 +125,8 @@ type HeldLine struct {
 }
 
 // HeldEdit is an edit of automation with what it took away and put there,
-// or would, as Markdown, also one a person rejected while a hold covered it.
+// or would, as Markdown, also one rejected or removed while a hold covered
+// it.
 type HeldEdit struct {
 	Edit
 	Changes []ChangeView
@@ -190,8 +191,12 @@ func (s *Service) covers(ctx context.Context, hold chat.Hold, d Document) (bool,
 		return false, errNoRecords
 	}
 	threads, err := s.records.HeldThreadsBy(ctx, hold, []uuid.UUID{d.MessageID})
-	if err != nil || len(threads) > 0 || !overlaps(d, hold.From, hold.To) {
+	if err != nil || len(threads) > 0 {
 		return len(threads) > 0, err
+	}
+	edited, err := s.store.LastEdit(ctx, d.ID)
+	if err != nil || !overlaps(d, edited, hold.From, hold.To) {
+		return false, err
 	}
 	scope, err := s.records.ScopeOf(ctx, hold)
 	if err != nil {
@@ -201,10 +206,11 @@ func (s *Service) covers(ctx context.Context, hold chat.Hold, d Document) (bool,
 	return len(ids) > 0, err
 }
 
-// overlaps reports whether d was created before to and changed since from;
-// zero for no bound.
-func overlaps(d Document, from, to time.Time) bool {
-	return (from.IsZero() || !d.UpdatedAt.Before(from)) && (to.IsZero() || d.CreatedAt.Before(to))
+// overlaps reports whether d was created before to and changed since from,
+// or automation last edited it since, also by a suggestion, which changes no
+// text; zero for no bound.
+func overlaps(d Document, edited, from, to time.Time) bool {
+	return (from.IsZero() || !d.UpdatedAt.Before(from) || !edited.Before(from)) && (to.IsZero() || d.CreatedAt.Before(to))
 }
 
 // linesOf yields one document's lines; false once yield is done or failed.

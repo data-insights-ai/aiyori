@@ -256,7 +256,8 @@ func (q *Queries) ForgetSetters(ctx context.Context, people []uuid.UUID) error {
 
 const heldChannels = `-- name: HeldChannels :many
 SELECT DISTINCT d.channel_id FROM documents.documents d
-WHERE ($1::timestamptz IS NULL OR d.updated_at >= $1::timestamptz)
+WHERE ($1::timestamptz IS NULL OR d.updated_at >= $1::timestamptz
+    OR EXISTS (SELECT FROM documents.edits s WHERE s.document_id = d.id AND s.created_at >= $1::timestamptz))
   AND ($2::timestamptz IS NULL OR d.created_at < $2::timestamptz)
   AND (d.channel_id = ANY($3::uuid[])
     OR d.created_by = ANY($4::uuid[]) OR d.updated_by = ANY($4::uuid[])
@@ -275,7 +276,8 @@ type HeldChannelsParams struct {
 }
 
 // Conversations with a document that lived in a hold's time and is in a
-// conversation or names a person of the hold.
+// conversation or names a person of the hold. An edit of automation counts
+// by when it was made: a suggestion leaves updated_at as it is.
 func (q *Queries) HeldChannels(ctx context.Context, arg HeldChannelsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, heldChannels,
 		arg.FromAt,
@@ -365,7 +367,8 @@ WHERE d.id > $1
       WHERE v.document_id = d.id AND v.saved_at < $4::timestamptz
         AND v.version < (SELECT max(l.version) FROM documents.versions l WHERE l.document_id = d.id)
   ) OR EXISTS (
-      SELECT FROM documents.edits e WHERE e.document_id = d.id AND e.created_at < $4::timestamptz
+      SELECT FROM documents.edits e WHERE e.document_id = d.id
+        AND (e.created_at < $4::timestamptz OR e.removed OR e.rejected AND e.changes <> '[]')
   ))
 ORDER BY d.id
 LIMIT $5
@@ -380,7 +383,7 @@ type PrunableDocumentsParams struct {
 }
 
 // Documents with a commit PruneCommits, a version PruneVersions or an edit
-// PruneEdits removes.
+// PruneEdits removes, or with what a legal hold left of edits.
 func (q *Queries) PrunableDocuments(ctx context.Context, arg PrunableDocumentsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, prunableDocuments,
 		arg.After,

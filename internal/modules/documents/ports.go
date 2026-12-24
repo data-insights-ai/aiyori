@@ -166,7 +166,8 @@ type KeepStore interface {
 // InTx.
 type EditStore interface {
 	// Edits are a document's, the oldest first, without rejected ones; Edit
-	// is one, ErrNotFound for none.
+	// is one, ErrNotFound for none. Only EditsAfter and LastEdit know those
+	// DeleteEdits kept for a hold.
 	Edits(ctx context.Context, documentID uuid.UUID) ([]Edit, error)
 	Edit(ctx context.Context, id uuid.UUID) (Edit, error)
 	// InsertEdit answers ErrTaken for an id there is one of.
@@ -177,18 +178,22 @@ type EditStore interface {
 	// MoveEdits stores where edits stand at a later version; one that is
 	// there already stays.
 	MoveEdits(ctx context.Context, version int, edits []Edit) error
-	// DeleteEdits removes edits and answers how many there were.
-	DeleteEdits(ctx context.Context, ids []uuid.UUID) (int, error)
+	// DeleteEdits removes edits and answers how many there were; held, a
+	// legal hold covers their document, keeps them for its export and for
+	// whom they name until Prune.
+	DeleteEdits(ctx context.Context, ids []uuid.UUID, held bool) (int, error)
 	// RejectEdit keeps of a suggestion that a person rejected it, its text
 	// only with keepText; ErrNotFound when it was decided already.
 	RejectEdit(ctx context.Context, id uuid.UUID, keepText bool) error
 	// SuggestedIn is how many suggestions wait in a document, and how many
 	// bytes of text they have.
 	SuggestedIn(ctx context.Context, documentID uuid.UUID) (n, bytes int, err error)
-	// TrimEdits removes a document's oldest edits in effect past keep, and
-	// those behind bytes of newer ones, and its oldest rejected ones past
-	// keep, but none rejected with its text.
-	TrimEdits(ctx context.Context, documentID uuid.UUID, keep, bytes int) error
+	// EditsOver are a document's oldest edits in effect past keep, and those
+	// behind bytes of newer ones, and its oldest rejected ones past keep, but
+	// none rejected with its text.
+	EditsOver(ctx context.Context, documentID uuid.UUID, keep, bytes int) ([]uuid.UUID, error)
+	// LastEdit is when the newest edit of a document was made, zero for none.
+	LastEdit(ctx context.Context, documentID uuid.UUID) (time.Time, error)
 	// EditsAfter lists up to limit of a document, rejected ones too, by id
 	// behind after, for a hold's export; EditsBy those a person asked for or
 	// accepted, for theirs.

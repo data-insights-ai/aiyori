@@ -34,10 +34,17 @@ func (s *Store) AcceptEdit(context.Context, documents.Edit) error { return errNo
 func (s *Store) MoveEdits(context.Context, int, []documents.Edit) error { return errNoTx }
 
 // DeleteEdits implements documents.EditStore.
-func (s *Store) DeleteEdits(context.Context, []uuid.UUID) (int, error) { return 0, errNoTx }
+func (s *Store) DeleteEdits(context.Context, []uuid.UUID, bool) (int, error) { return 0, errNoTx }
 
-// TrimEdits implements documents.EditStore.
-func (s *Store) TrimEdits(context.Context, uuid.UUID, int, int) error { return errNoTx }
+// EditsOver implements documents.EditStore.
+func (s *Store) EditsOver(ctx context.Context, documentID uuid.UUID, keep, bytes int) ([]uuid.UUID, error) {
+	return locked(ctx, s, func(t tx) ([]uuid.UUID, error) { return t.EditsOver(ctx, documentID, keep, bytes) })
+}
+
+// LastEdit implements documents.EditStore.
+func (s *Store) LastEdit(ctx context.Context, documentID uuid.UUID) (time.Time, error) {
+	return locked(ctx, s, func(t tx) (time.Time, error) { return t.LastEdit(ctx, documentID) })
+}
 
 // RejectEdit implements documents.EditStore.
 func (s *Store) RejectEdit(context.Context, uuid.UUID, bool) error { return errNoTx }
@@ -67,13 +74,13 @@ func byAge(a, b documents.Edit) int { return cmp.Or(a.At.Compare(b.At), a.ID.Com
 
 func (t tx) Edits(_ context.Context, documentID uuid.UUID) ([]documents.Edit, error) {
 	all := slices.SortedFunc(slices.Values(t.s.docs[documentID].edits), byAge)
-	return slices.DeleteFunc(all, func(e documents.Edit) bool { return e.Rejected }), nil
+	return slices.DeleteFunc(all, func(e documents.Edit) bool { return e.Rejected || e.Removed }), nil
 }
 
 func (t tx) Edit(_ context.Context, id uuid.UUID) (documents.Edit, error) {
 	for _, d := range t.s.docs {
 		for _, e := range d.edits {
-			if e.ID == id {
+			if e.ID == id && !e.Removed {
 				return e, nil
 			}
 		}
@@ -91,6 +98,16 @@ func (t tx) change(documentID uuid.UUID, fn func([]documents.Edit) []documents.E
 func (t tx) InsertEdit(ctx context.Context, e documents.Edit) error {
 	if _, err := t.Edit(ctx, e.ID); err == nil {
 		return documents.ErrTaken
+	}
+	for id := range t.s.docs {
+		t.change(id, func(all []documents.Edit) []documents.Edit {
+			for i := range all {
+				if all[i].ID == e.ID {
+					all[i].ID = uuid.NewV7()
+				}
+			}
+			return all
+		})
 	}
 	e.ChannelID = t.s.docs[e.DocumentID].ChannelID
 	t.change(e.DocumentID, func(all []documents.Edit) []documents.Edit { return append(all, e) })
@@ -125,17 +142,17 @@ func (t tx) MoveEdits(_ context.Context, version int, edits []documents.Edit) er
 	return nil
 }
 
-func (t tx) DeleteEdits(_ context.Context, ids []uuid.UUID) (int, error) {
+func (t tx) DeleteEdits(_ context.Context, ids []uuid.UUID, held bool) (int, error) {
 	n := 0
 	for id := range t.s.docs {
 		t.change(id, func(all []documents.Edit) []documents.Edit {
-			return slices.DeleteFunc(all, func(e documents.Edit) bool {
-				found := slices.Contains(ids, e.ID)
-				if found {
+			for i, e := range all {
+				if slices.Contains(ids, e.ID) && !e.Removed {
+					all[i].Removed = true
 					n++
 				}
-				return found
-			})
+			}
+			return slices.DeleteFunc(all, func(e documents.Edit) bool { return !held && slices.Contains(ids, e.ID) })
 		})
 	}
 	return n, nil
@@ -150,7 +167,7 @@ func (t tx) RejectEdit(ctx context.Context, id uuid.UUID, keepText bool) error {
 		i := slices.IndexFunc(all, func(o documents.Edit) bool { return o.ID == id })
 		all[i].Suggested, all[i].Rejected = false, true
 		if !keepText {
-			all[i].Text, all[i].Places, all[i].Foreign = jsontext.Value("[]"), []documents.Range{}, nil
+			all[i] = withoutText(all[i])
 		}
 		return all
 	})
@@ -176,41 +193,60 @@ func (t tx) EditsAfter(_ context.Context, documentID, after uuid.UUID, limit int
 }
 
 func (t tx) EditsBy(_ context.Context, person, after uuid.UUID, limit int) ([]documents.Edit, error) {
-	return t.editsWhere(after, limit, func(e documents.Edit) bool { return e.For == person || e.AcceptedBy == person }), nil
+	return t.editsWhere(after, limit, func(e documents.Edit) bool { return !e.Removed && (e.For == person || e.AcceptedBy == person) }), nil
 }
 
 func (t tx) SuggestedIn(_ context.Context, documentID uuid.UUID) (n, bytes int, err error) {
 	for _, e := range t.s.docs[documentID].edits {
-		if e.Suggested {
+		if e.Suggested && !e.Removed {
 			n, bytes = n+1, bytes+len(e.Text)
 		}
 	}
 	return n, bytes, nil
 }
 
-func (t tx) TrimEdits(_ context.Context, documentID uuid.UUID, keep, bytes int) error {
-	t.change(documentID, func(all []documents.Edit) []documents.Edit {
-		old := map[uuid.UUID]bool{}
-		for _, rejected := range []bool{false, true} {
-			n, newer := 0, 0
-			for _, e := range slices.Backward(slices.SortedFunc(slices.Values(all), byAge)) {
-				if e.Suggested || e.Rejected != rejected || rejected && string(e.Text) != "[]" {
-					continue
-				}
-				old[e.ID] = n >= keep || newer >= bytes
-				n, newer = n+1, newer+len(e.Text)
+func (t tx) EditsOver(_ context.Context, documentID uuid.UUID, keep, bytes int) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	for _, rejected := range []bool{false, true} {
+		n, newer := 0, 0
+		for _, e := range slices.Backward(slices.SortedFunc(slices.Values(t.s.docs[documentID].edits), byAge)) {
+			if e.Suggested || e.Removed || e.Rejected != rejected || rejected && string(e.Text) != "[]" {
+				continue
 			}
+			if n >= keep || newer >= bytes {
+				out = append(out, e.ID)
+			}
+			n, newer = n+1, newer+len(e.Text)
 		}
-		return slices.DeleteFunc(all, func(e documents.Edit) bool { return old[e.ID] })
-	})
-	return nil
+	}
+	return out, nil
+}
+
+func (t tx) LastEdit(_ context.Context, documentID uuid.UUID) (time.Time, error) {
+	return t.s.docs[documentID].edited(), nil
+}
+
+// edited is when automation last edited the document or suggested to.
+func (d kept) edited() time.Time {
+	var at time.Time
+	for _, e := range d.edits {
+		if e.At.After(at) {
+			at = e.At
+		}
+	}
+	return at
+}
+
+func withoutText(e documents.Edit) documents.Edit {
+	e.Text, e.Places, e.Foreign = jsontext.Value("[]"), []documents.Range{}, nil
+	return e
 }
 
 func (t tx) Suggestions(_ context.Context, channelIDs []uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]documents.Edit, error) {
 	var out []documents.Edit
 	for _, d := range t.s.docs {
 		for _, e := range d.edits {
-			if e.Suggested && slices.Contains(channelIDs, d.ChannelID) && byAge(e, documents.Edit{At: afterAt, ID: afterID}) > 0 {
+			if e.Suggested && !e.Removed && slices.Contains(channelIDs, d.ChannelID) && byAge(e, documents.Edit{At: afterAt, ID: afterID}) > 0 {
 				out = append(out, e)
 			}
 		}

@@ -2,9 +2,9 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 
-import fixture from '../../../../../internal/chat/mentions/testdata/mention-tokens.json?raw';
-import { createQueryClient } from '../../../app/queryClient';
-import { Markdown } from './Markdown';
+import fixture from '../../../../../../internal/chat/mentions/testdata/mention-tokens.json?raw';
+import { createQueryClient } from '../../../../app/queryClient';
+import { Markdown } from '../Markdown';
 
 interface Case {
   name: string;

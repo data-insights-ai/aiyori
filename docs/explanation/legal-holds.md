@@ -45,7 +45,8 @@ does not ask, or asks outside its transaction, is no hold.
   `memory.kept_entries` in the same transaction, so the channel works as
   without a hold and shows no one that one exists. `documents` answers it
   with the documents, every version and commit of them and automation's
-  edits, also a suggestion rejected while the hold covered it. A document is
+  edits, also a suggestion rejected and an edit undone or written over while the
+  hold covered it. A document is
   held when the hold names its conversation, when a custodian created it
   or wrote in it, when automation edited it for one, and with any message of its thread; retention then
   leaves all of it, and deleting it is refused with words that name no

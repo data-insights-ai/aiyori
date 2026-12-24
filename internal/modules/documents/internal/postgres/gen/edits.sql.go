@@ -16,7 +16,7 @@ import (
 const acceptEdit = `-- name: AcceptEdit :execrows
 UPDATE documents.edits SET suggested = false, accepted_by = $1, version = $2, changes = $3,
     range_froms = $4::integer[], range_tos = $5::integer[]
-WHERE id = $6 AND suggested
+WHERE id = $6 AND suggested AND NOT removed
 `
 
 type AcceptEditParams struct {
@@ -45,7 +45,7 @@ func (q *Queries) AcceptEdit(ctx context.Context, arg AcceptEditParams) (int64, 
 }
 
 const deleteEdits = `-- name: DeleteEdits :execrows
-DELETE FROM documents.edits WHERE id = ANY($1::uuid[])
+DELETE FROM documents.edits WHERE id = ANY($1::uuid[]) AND NOT removed
 `
 
 func (q *Queries) DeleteEdits(ctx context.Context, ids []uuid.UUID) (int64, error) {
@@ -57,9 +57,9 @@ func (q *Queries) DeleteEdits(ctx context.Context, ids []uuid.UUID) (int64, erro
 }
 
 const editByID = `-- name: EditByID :one
-SELECT e.id, e.document_id, e.suggested, e.rejected, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
+SELECT e.id, e.document_id, e.suggested, e.rejected, e.removed, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
 JOIN documents.documents d ON d.id = e.document_id
-WHERE e.id = $1
+WHERE e.id = $1 AND NOT e.removed
 `
 
 type EditByIDRow struct {
@@ -75,6 +75,7 @@ func (q *Queries) EditByID(ctx context.Context, id uuid.UUID) (EditByIDRow, erro
 		&i.DocumentsEdit.DocumentID,
 		&i.DocumentsEdit.Suggested,
 		&i.DocumentsEdit.Rejected,
+		&i.DocumentsEdit.Removed,
 		&i.DocumentsEdit.Version,
 		&i.DocumentsEdit.Changes,
 		&i.DocumentsEdit.RangeFroms,
@@ -93,7 +94,7 @@ func (q *Queries) EditByID(ctx context.Context, id uuid.UUID) (EditByIDRow, erro
 }
 
 const editsAfter = `-- name: EditsAfter :many
-SELECT e.id, e.document_id, e.suggested, e.rejected, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
+SELECT e.id, e.document_id, e.suggested, e.rejected, e.removed, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
 JOIN documents.documents d ON d.id = e.document_id
 WHERE e.document_id = $1 AND e.id > $2
 ORDER BY e.id LIMIT $3
@@ -110,7 +111,7 @@ type EditsAfterRow struct {
 	ChannelID     uuid.UUID
 }
 
-// All of a document, rejected ones too, by id.
+// All of a document, rejected and removed ones too, by id.
 func (q *Queries) EditsAfter(ctx context.Context, arg EditsAfterParams) ([]EditsAfterRow, error) {
 	rows, err := q.db.Query(ctx, editsAfter, arg.DocumentID, arg.After, arg.RowLimit)
 	if err != nil {
@@ -125,6 +126,7 @@ func (q *Queries) EditsAfter(ctx context.Context, arg EditsAfterParams) ([]Edits
 			&i.DocumentsEdit.DocumentID,
 			&i.DocumentsEdit.Suggested,
 			&i.DocumentsEdit.Rejected,
+			&i.DocumentsEdit.Removed,
 			&i.DocumentsEdit.Version,
 			&i.DocumentsEdit.Changes,
 			&i.DocumentsEdit.RangeFroms,
@@ -150,9 +152,9 @@ func (q *Queries) EditsAfter(ctx context.Context, arg EditsAfterParams) ([]Edits
 }
 
 const editsBy = `-- name: EditsBy :many
-SELECT e.id, e.document_id, e.suggested, e.rejected, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
+SELECT e.id, e.document_id, e.suggested, e.rejected, e.removed, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
 JOIN documents.documents d ON d.id = e.document_id
-WHERE (e.for_person = $1::uuid OR e.accepted_by = $1::uuid) AND e.id > $2
+WHERE (e.for_person = $1::uuid OR e.accepted_by = $1::uuid) AND NOT e.removed AND e.id > $2
 ORDER BY e.id LIMIT $3
 `
 
@@ -167,7 +169,8 @@ type EditsByRow struct {
 	ChannelID     uuid.UUID
 }
 
-// Those for a person or accepted by them, by id.
+// Those for a person or accepted by them, by id, but none that is there for
+// a legal hold alone.
 func (q *Queries) EditsBy(ctx context.Context, arg EditsByParams) ([]EditsByRow, error) {
 	rows, err := q.db.Query(ctx, editsBy, arg.Person, arg.After, arg.RowLimit)
 	if err != nil {
@@ -182,6 +185,7 @@ func (q *Queries) EditsBy(ctx context.Context, arg EditsByParams) ([]EditsByRow,
 			&i.DocumentsEdit.DocumentID,
 			&i.DocumentsEdit.Suggested,
 			&i.DocumentsEdit.Rejected,
+			&i.DocumentsEdit.Removed,
 			&i.DocumentsEdit.Version,
 			&i.DocumentsEdit.Changes,
 			&i.DocumentsEdit.RangeFroms,
@@ -207,9 +211,9 @@ func (q *Queries) EditsBy(ctx context.Context, arg EditsByParams) ([]EditsByRow,
 }
 
 const editsOf = `-- name: EditsOf :many
-SELECT e.id, e.document_id, e.suggested, e.rejected, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
+SELECT e.id, e.document_id, e.suggested, e.rejected, e.removed, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
 JOIN documents.documents d ON d.id = e.document_id
-WHERE e.document_id = $1 AND NOT e.rejected ORDER BY e.created_at, e.id
+WHERE e.document_id = $1 AND NOT e.rejected AND NOT e.removed ORDER BY e.created_at, e.id
 `
 
 type EditsOfRow struct {
@@ -231,6 +235,7 @@ func (q *Queries) EditsOf(ctx context.Context, documentID uuid.UUID) ([]EditsOfR
 			&i.DocumentsEdit.DocumentID,
 			&i.DocumentsEdit.Suggested,
 			&i.DocumentsEdit.Rejected,
+			&i.DocumentsEdit.Removed,
 			&i.DocumentsEdit.Version,
 			&i.DocumentsEdit.Changes,
 			&i.DocumentsEdit.RangeFroms,
@@ -255,6 +260,46 @@ func (q *Queries) EditsOf(ctx context.Context, documentID uuid.UUID) ([]EditsOfR
 	return items, nil
 }
 
+const editsOver = `-- name: EditsOver :many
+SELECT o.id FROM (
+    SELECT e.id, row_number() OVER newest AS place,
+        sum(octet_length(e.changes)) OVER (newest ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS newer_bytes
+    FROM documents.edits e WHERE e.document_id = $1 AND NOT e.suggested AND NOT e.removed
+      AND NOT (e.rejected AND e.changes <> '[]')
+    WINDOW newest AS (PARTITION BY e.rejected ORDER BY e.created_at DESC, e.id DESC)
+) o WHERE o.place > $2::integer OR o.newer_bytes >= $3::bigint
+`
+
+type EditsOverParams struct {
+	DocumentID uuid.UUID
+	Keep       int32
+	MostBytes  int64
+}
+
+// What a document has too much of: the newest edits in effect stay, up to
+// keep and as long as the ones newer than each have less than most_bytes; of
+// the rejected ones the newest up to keep, and each a legal hold kept the
+// text of.
+func (q *Queries) EditsOver(ctx context.Context, arg EditsOverParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, editsOver, arg.DocumentID, arg.Keep, arg.MostBytes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const forgetInEdits = `-- name: ForgetInEdits :exec
 UPDATE documents.edits SET
     edited_by = CASE WHEN edited_by = ANY($1::uuid[]) THEN NULL ELSE edited_by END,
@@ -272,6 +317,30 @@ type ForgetInEditsParams struct {
 func (q *Queries) ForgetInEdits(ctx context.Context, arg ForgetInEditsParams) error {
 	_, err := q.db.Exec(ctx, forgetInEdits, arg.People, arg.DocumentID)
 	return err
+}
+
+const freeEditID = `-- name: FreeEditID :exec
+UPDATE documents.edits SET id = gen_random_uuid() WHERE id = $1 AND removed
+`
+
+// A removed edit a legal hold keeps holds no id: sent again, the edit is
+// taken as if it were gone.
+func (q *Queries) FreeEditID(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, freeEditID, id)
+	return err
+}
+
+const hideEdits = `-- name: HideEdits :execrows
+UPDATE documents.edits SET removed = true WHERE id = ANY($1::uuid[]) AND NOT removed
+`
+
+// DeleteEdits while a legal hold covers the document.
+func (q *Queries) HideEdits(ctx context.Context, ids []uuid.UUID) (int64, error) {
+	result, err := q.db.Exec(ctx, hideEdits, ids)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const insertEdit = `-- name: InsertEdit :execrows
@@ -326,6 +395,18 @@ func (q *Queries) InsertEdit(ctx context.Context, arg InsertEditParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const lastEdit = `-- name: LastEdit :one
+SELECT created_at FROM documents.edits WHERE document_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1
+`
+
+// When automation last edited a document or suggested to.
+func (q *Queries) LastEdit(ctx context.Context, documentID uuid.UUID) (time.Time, error) {
+	row := q.db.QueryRow(ctx, lastEdit, documentID)
+	var created_at time.Time
+	err := row.Scan(&created_at)
+	return created_at, err
+}
+
 const moveEdit = `-- name: MoveEdit :exec
 UPDATE documents.edits SET version = $1, range_froms = $2::integer[], range_tos = $3::integer[]
 WHERE id = $4 AND version < $1
@@ -364,13 +445,34 @@ func (q *Queries) PruneEdits(ctx context.Context, arg PruneEditsParams) error {
 	return err
 }
 
+const pruneRejectedText = `-- name: PruneRejectedText :exec
+UPDATE documents.edits SET changes = '[]', range_froms = '{}', range_tos = '{}', foreign_input = NULL
+WHERE document_id = $1 AND rejected AND changes <> '[]'
+`
+
+// The text only a legal hold kept (RejectEdit).
+func (q *Queries) PruneRejectedText(ctx context.Context, documentID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, pruneRejectedText, documentID)
+	return err
+}
+
+const pruneRemovedEdits = `-- name: PruneRemovedEdits :exec
+DELETE FROM documents.edits WHERE document_id = $1 AND removed
+`
+
+// Those only a legal hold kept.
+func (q *Queries) PruneRemovedEdits(ctx context.Context, documentID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, pruneRemovedEdits, documentID)
+	return err
+}
+
 const rejectEdit = `-- name: RejectEdit :execrows
 UPDATE documents.edits SET suggested = false, rejected = true,
     changes = CASE WHEN $1::boolean THEN changes ELSE '[]' END,
     range_froms = CASE WHEN $1::boolean THEN range_froms ELSE '{}' END,
     range_tos = CASE WHEN $1::boolean THEN range_tos ELSE '{}' END,
     foreign_input = CASE WHEN $1::boolean THEN foreign_input END
-WHERE id = $2 AND suggested
+WHERE id = $2 AND suggested AND NOT removed
 `
 
 type RejectEditParams struct {
@@ -389,7 +491,7 @@ func (q *Queries) RejectEdit(ctx context.Context, arg RejectEditParams) (int64, 
 
 const suggestedIn = `-- name: SuggestedIn :one
 SELECT count(*)::integer AS suggestions, coalesce(sum(octet_length(changes)), 0)::bigint AS bytes
-FROM documents.edits WHERE document_id = $1 AND suggested
+FROM documents.edits WHERE document_id = $1 AND suggested AND NOT removed
 `
 
 type SuggestedInRow struct {
@@ -405,9 +507,9 @@ func (q *Queries) SuggestedIn(ctx context.Context, documentID uuid.UUID) (Sugges
 }
 
 const suggestionsIn = `-- name: SuggestionsIn :many
-SELECT e.id, e.document_id, e.suggested, e.rejected, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
+SELECT e.id, e.document_id, e.suggested, e.rejected, e.removed, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
 JOIN documents.documents d ON d.id = e.document_id
-WHERE d.channel_id = ANY($1::uuid[]) AND e.suggested
+WHERE d.channel_id = ANY($1::uuid[]) AND e.suggested AND NOT e.removed
   AND (e.created_at, e.id) > ($2::timestamptz, $3::uuid)
 ORDER BY e.created_at, e.id LIMIT $4
 `
@@ -445,6 +547,7 @@ func (q *Queries) SuggestionsIn(ctx context.Context, arg SuggestionsInParams) ([
 			&i.DocumentsEdit.DocumentID,
 			&i.DocumentsEdit.Suggested,
 			&i.DocumentsEdit.Rejected,
+			&i.DocumentsEdit.Removed,
 			&i.DocumentsEdit.Version,
 			&i.DocumentsEdit.Changes,
 			&i.DocumentsEdit.RangeFroms,
@@ -467,30 +570,4 @@ func (q *Queries) SuggestionsIn(ctx context.Context, arg SuggestionsInParams) ([
 		return nil, err
 	}
 	return items, nil
-}
-
-const trimEdits = `-- name: TrimEdits :exec
-DELETE FROM documents.edits WHERE id IN (
-    SELECT o.id FROM (
-        SELECT e.id, row_number() OVER newest AS place,
-            sum(octet_length(e.changes)) OVER (newest ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS newer_bytes
-        FROM documents.edits e WHERE e.document_id = $1 AND NOT e.suggested
-          AND NOT (e.rejected AND e.changes <> '[]')
-        WINDOW newest AS (PARTITION BY e.rejected ORDER BY e.created_at DESC, e.id DESC)
-    ) o WHERE o.place > $2::integer OR o.newer_bytes >= $3::bigint
-)
-`
-
-type TrimEditsParams struct {
-	DocumentID uuid.UUID
-	Keep       int32
-	MostBytes  int64
-}
-
-// The newest edits in effect of a document stay, up to keep and as long as
-// the ones newer than each have less than most_bytes; of the rejected ones
-// the newest up to keep, and each a legal hold kept the text of.
-func (q *Queries) TrimEdits(ctx context.Context, arg TrimEditsParams) error {
-	_, err := q.db.Exec(ctx, trimEdits, arg.DocumentID, arg.Keep, arg.MostBytes)
-	return err
 }

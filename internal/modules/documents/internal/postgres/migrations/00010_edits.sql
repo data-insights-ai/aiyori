@@ -13,12 +13,15 @@ SET LOCAL lock_timeout = '5s';
 -- is an assistant's answer or a workflow's run, workflow_id and run_depth as
 -- in commits. foreign_input names the URLs and mentions that made it a
 -- suggestion. A rejected one keeps no text: its id alone, so that the same
--- edit sent again does not bring it back.
+-- edit sent again does not bring it back. A removed one is gone for everyone
+-- but a legal hold, for whose export it stays until no hold covers the
+-- document.
 CREATE TABLE documents.edits (
     id            uuid PRIMARY KEY,
     document_id   uuid NOT NULL REFERENCES documents.documents (id) ON DELETE CASCADE,
     suggested     boolean NOT NULL,
     rejected      boolean NOT NULL DEFAULT false,
+    removed       boolean NOT NULL DEFAULT false,
     version       integer NOT NULL CHECK (version >= 0),
     changes       text NOT NULL,
     range_froms   integer[] NOT NULL,
@@ -37,5 +40,5 @@ CREATE INDEX edits_edited_by ON documents.edits (edited_by);
 CREATE INDEX edits_for_person ON documents.edits (for_person);
 CREATE INDEX edits_accepted_by ON documents.edits (accepted_by);
 GRANT SELECT, INSERT, DELETE,
-    UPDATE (suggested, rejected, version, changes, range_froms, range_tos, edited_by, for_person, accepted_by, foreign_input)
+    UPDATE (id, suggested, rejected, removed, version, changes, range_froms, range_tos, edited_by, for_person, accepted_by, foreign_input)
     ON documents.edits TO aiyori_app;

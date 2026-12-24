@@ -6,8 +6,10 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -144,4 +146,21 @@ func (s *Service) renames(ctx context.Context, account, channelID uuid.UUID, tit
 		return fmt.Errorf("%w: a person renames a document in a conversation where automation only proposes", ErrForbidden)
 	}
 	return s.titled(ctx, account, channelID, title, Run{})
+}
+
+// recordEdit puts an edit of automation on record, never its text.
+func (s *Service) recordEdit(ctx context.Context, p identity.Principal, channelID uuid.UUID, w writing, out Edited) {
+	action := audit.DocumentEditSuggested
+	if out.InEffect {
+		action = audit.DocumentEditApplied
+	}
+	details := map[string]string{"documentId": out.Document.ID.String(), "blocks": strconv.Itoa(len(w.edits))}
+	for name, id := range map[string]uuid.UUID{
+		"editId": out.EditID, "run": w.in.Run.ID, "for": w.in.Run.For, "workflow": w.in.Run.Cause.WorkflowID,
+	} {
+		if id != (uuid.UUID{}) {
+			details[name] = id.String()
+		}
+	}
+	s.record(ctx, p, action, chat.ChannelTarget(channelID), details)
 }

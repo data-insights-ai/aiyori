@@ -23,7 +23,7 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: PrunableDocuments :many
 -- Documents with a commit PruneCommits, a version PruneVersions or an edit
--- PruneEdits removes.
+-- PruneEdits removes, or with what a legal hold left of edits.
 SELECT d.id FROM documents.documents d
 WHERE d.id > sqlc.arg(after)
   AND (sqlc.narg(channel_id)::uuid IS NULL OR d.channel_id = sqlc.narg(channel_id)::uuid)
@@ -35,7 +35,8 @@ WHERE d.id > sqlc.arg(after)
       WHERE v.document_id = d.id AND v.saved_at < sqlc.arg(versions_before)::timestamptz
         AND v.version < (SELECT max(l.version) FROM documents.versions l WHERE l.document_id = d.id)
   ) OR EXISTS (
-      SELECT FROM documents.edits e WHERE e.document_id = d.id AND e.created_at < sqlc.arg(versions_before)::timestamptz
+      SELECT FROM documents.edits e WHERE e.document_id = d.id
+        AND (e.created_at < sqlc.arg(versions_before)::timestamptz OR e.removed OR e.rejected AND e.changes <> '[]')
   ))
 ORDER BY d.id
 LIMIT sqlc.arg(row_limit);
@@ -126,9 +127,11 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: HeldChannels :many
 -- Conversations with a document that lived in a hold's time and is in a
--- conversation or names a person of the hold.
+-- conversation or names a person of the hold. An edit of automation counts
+-- by when it was made: a suggestion leaves updated_at as it is.
 SELECT DISTINCT d.channel_id FROM documents.documents d
-WHERE (sqlc.narg(from_at)::timestamptz IS NULL OR d.updated_at >= sqlc.narg(from_at)::timestamptz)
+WHERE (sqlc.narg(from_at)::timestamptz IS NULL OR d.updated_at >= sqlc.narg(from_at)::timestamptz
+    OR EXISTS (SELECT FROM documents.edits s WHERE s.document_id = d.id AND s.created_at >= sqlc.narg(from_at)::timestamptz))
   AND (sqlc.narg(to_at)::timestamptz IS NULL OR d.created_at < sqlc.narg(to_at)::timestamptz)
   AND (d.channel_id = ANY(sqlc.arg(channels)::uuid[])
     OR d.created_by = ANY(sqlc.arg(people)::uuid[]) OR d.updated_by = ANY(sqlc.arg(people)::uuid[])

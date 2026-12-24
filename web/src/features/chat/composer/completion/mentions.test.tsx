@@ -9,7 +9,7 @@ import { mockAccounts, mockMeAs, resetIdentityMock } from '../../../identity/moc
 import { mockMentionWithoutMembership } from '../../../invocations/mocks/invocations';
 import { renderChat } from '../../testing';
 import { Markdown } from '../../markdown/Markdown';
-import { mentionAt } from '../../markdown/mentionText';
+import { mentionAt } from '../../markdown/mentions';
 
 const general = '0193a5d0-0000-7000-9000-000000000001';
 const people = () => {
