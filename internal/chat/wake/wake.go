@@ -51,9 +51,10 @@ type Request struct {
 // answerer finds that the assistant was disabled or may no longer write
 // there and closes the answer with that problem, so the thread says why
 // the follow-up failed. A reply id that is already this assistant's
-// message was opened by an earlier attempt, and nothing more happens; so
-// does an event rule's run on a message the assistant answers already
-// (its mention, or another rule): a message asks each assistant once. No
+// message was opened by an earlier or an overlapping attempt, and
+// nothing more happens; so does an event rule's run on a message the
+// assistant answers already (its mention, or another rule): a message
+// asks each assistant once. No
 // person asked an event rule's run, so the assistant itself is its
 // requester and nobody but the thread hears of it. ErrNotFound for a
 // channel or a thread that is gone, ErrArchived for an archived channel,
@@ -96,7 +97,27 @@ func (s *Service) WakeAssistant(ctx context.Context, r Request) error {
 	if errors.Is(err, chat.ErrAnsweredOnce) && r.Asked == chat.AskedByEventRule {
 		return nil
 	}
-	return err
+	return s.openedMeanwhile(ctx, r, err)
+}
+
+// openedMeanwhile handles a failed wake: when an overlapping one of the
+// same reply id (two jobs of one workflow run at its step) committed
+// first, the primary key refused this one, and the answer is open. Any
+// other failure stays the error.
+func (s *Service) openedMeanwhile(ctx context.Context, r Request, failed error) error {
+	if !errors.Is(failed, chat.ErrConflict) {
+		return failed
+	}
+	m, err := s.store.MessageByID(ctx, r.ReplyID)
+	switch {
+	case errors.Is(err, chat.ErrNotFound):
+		return failed
+	case err != nil:
+		return err
+	case m.AuthorID != r.AssistantID:
+		return chat.ErrIDTaken
+	}
+	return nil
 }
 
 // check refuses a request whose asking does not fit its wake: a
