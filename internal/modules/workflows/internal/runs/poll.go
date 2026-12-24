@@ -172,7 +172,9 @@ func Polled(values map[string]string, key string, v chat.PollView) {
 // message it posted, and a rule changed since does not fail it. A new poll
 // is the owner's to create (docs/explanation/workflows.md, "Identity"): the workspace's rule
 // on who creates polls is checked for the owner (chat.PollsFor), whose
-// rights the step acts with; posting there stays the account's.
+// rights the step acts with; posting there stays the account's. A
+// workspace workflow has no owner and only admins write one, so its poll is
+// the admins' to create.
 func (s *Service) postOnce(as context.Context, a act, place uuid.UUID, msg chat.NewMessage) (chat.MessageView, error) {
 	if msg.Poll == nil {
 		return s.p.Chat.Post(as, place, msg)
@@ -184,9 +186,12 @@ func (s *Service) postOnce(as context.Context, a act, place uuid.UUID, msg chat.
 	if !errors.Is(err, chat.ErrNotFound) {
 		return chat.MessageView{}, err
 	}
-	owner, err := identity.PrincipalFrom(a.owner)
+	creator, err := identity.PrincipalFrom(a.owner)
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	return s.p.Chat.Post(chat.PollsFor(as, owner), place, msg)
+	if a.w.Workspace() {
+		creator = identity.Principal{UserID: a.w.AccountID, Role: identity.RoleAdmin}
+	}
+	return s.p.Chat.Post(chat.PollsFor(as, creator), place, msg)
 }
