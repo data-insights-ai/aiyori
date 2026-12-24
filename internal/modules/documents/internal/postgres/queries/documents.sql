@@ -35,6 +35,9 @@ UPDATE documents.documents SET title = sqlc.arg(title), updated_by = sqlc.arg(up
 WHERE id = sqlc.arg(id)
 RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at;
 
+-- name: LockDocument :one
+SELECT id FROM documents.documents WHERE id = sqlc.arg(id) FOR NO KEY UPDATE;
+
 -- name: DeleteDocument :execrows
 DELETE FROM documents.documents WHERE id = sqlc.arg(id);
 
@@ -95,18 +98,6 @@ WHERE sent_by = sqlc.arg(person)::uuid AND (document_id, version) > (sqlc.arg(af
 ORDER BY document_id, version
 LIMIT sqlc.arg(row_limit);
 
--- name: ForgetCreator :exec
-UPDATE documents.documents SET created_by = NULL WHERE created_by = sqlc.arg(person)::uuid;
-
--- name: ForgetUpdater :exec
-UPDATE documents.documents SET updated_by = NULL WHERE updated_by = sqlc.arg(person)::uuid;
-
--- name: ForgetSender :exec
-UPDATE documents.commits SET sent_by = NULL WHERE sent_by = sqlc.arg(person)::uuid;
-
--- name: ForgetPolicySetter :exec
-UPDATE documents.policy SET updated_by = NULL WHERE updated_by = sqlc.arg(person)::uuid;
-
 -- name: UnsavedDocuments :many
 -- Documents with commits since the version kept last: those nobody changed
 -- after quiet_since and those with many of them.
@@ -141,10 +132,6 @@ LIMIT sqlc.arg(row_limit);
 
 -- name: VersionState :one
 SELECT * FROM documents.versions WHERE document_id = sqlc.arg(document_id) AND version = sqlc.arg(version);
-
--- name: ForgetAuthor :exec
-UPDATE documents.versions SET authors = array_remove(authors, sqlc.arg(person)::uuid)
-WHERE authors @> ARRAY[sqlc.arg(person)::uuid];
 
 -- name: FirstWithText :many
 -- Who sent the first commit after a version whose steps hold a text.

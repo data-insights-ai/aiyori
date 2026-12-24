@@ -17,13 +17,12 @@ import (
 // exported is what the hold's export holds of the channel's record.
 func exported(t *testing.T, h *memorytest.Harness, hold chat.Hold, channelID uuid.UUID) []record.HeldEntry {
 	t.Helper()
-	items, err := record.NewHeld(h.Service, h.Records).HeldItems(t.Context(), hold, channelID)
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := make([]record.HeldEntry, len(items))
-	for i, item := range items {
-		out[i] = item.Value.(record.HeldEntry)
+	out := []record.HeldEntry{}
+	for item, err := range record.NewHeld(h.Service, h.Records).HeldItems(t.Context(), hold, channelID) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, item.Value.(record.HeldEntry))
 	}
 	return out
 }

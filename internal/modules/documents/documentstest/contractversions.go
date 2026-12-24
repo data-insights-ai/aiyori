@@ -96,9 +96,7 @@ func readsVersions(t *testing.T, s documents.Store, id, ada, ben uuid.UUID) {
 	if _, _, err := s.VersionState(ctx, id, 1); !errors.Is(err, documents.ErrNotFound) {
 		t.Errorf("a version not kept: %v", err)
 	}
-	if err := s.ErasePerson(ctx, ada); err != nil {
-		t.Fatal(err)
-	}
+	forget(ctx, t, s, ada, id)
 	all, err = s.Versions(ctx, id, 0, 5)
 	if err != nil || len(all[0].Authors) != 0 || !slices.Equal(all[1].Authors, []uuid.UUID{ben}) {
 		t.Errorf("after an erasure: %+v %v", all, err)

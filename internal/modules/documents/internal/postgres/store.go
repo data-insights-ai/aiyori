@@ -148,6 +148,16 @@ func (s *Store) Rename(ctx context.Context, id uuid.UUID, title string, by uuid.
 	return documentOf(gen.DocumentRow(row)), mapErr(err)
 }
 
+// Lock implements documents.Store.
+func (s *Store) Lock(ctx context.Context, id uuid.UUID) error {
+	q, err := s.tx(ctx, "Lock")
+	if err != nil {
+		return err
+	}
+	_, err = q.LockDocument(ctx, id)
+	return mapErr(err)
+}
+
 // Delete implements documents.Store.
 func (s *Store) Delete(ctx context.Context, id uuid.UUID) error {
 	q, err := s.tx(ctx, "Delete")
@@ -252,19 +262,6 @@ func (s *Store) CommitsBy(ctx context.Context, person uuid.UUID, after documents
 		Person: person, AfterDocument: after.DocumentID, AfterVersion: safecast.IntToInt32(after.Version), RowLimit: safecast.IntToInt32(limit),
 	})
 	return commitsOf(rows), err
-}
-
-// ErasePerson implements documents.Store.
-func (s *Store) ErasePerson(ctx context.Context, person uuid.UUID) error {
-	return s.pool.InTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
-		for _, forget := range []func(context.Context, uuid.UUID) error{q.ForgetCreator, q.ForgetUpdater, q.ForgetSender, q.ForgetPolicySetter, q.ForgetAuthor} {
-			if err := forget(ctx, person); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
 }
 
 func documentOf(r gen.DocumentRow) documents.Document {

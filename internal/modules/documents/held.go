@@ -1,0 +1,293 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package documents
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"errors"
+	"fmt"
+	"iter"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/engine"
+)
+
+// Records is chat's answer on what legal holds keep
+// (docs/explanation/legal-holds.md) and its removal of a thread for good;
+// chat's records.Service is one. The holds in force are asked under
+// chat.HoldsLock (Store.LockHolds), after the document is locked.
+type Records interface {
+	// HeldScope is the conversations and people the holds name.
+	HeldScope(ctx context.Context) (records.HeldScope, error)
+	// HeldThreads lists which of the messages roots a hold covers, or a
+	// reply in their thread.
+	HeldThreads(ctx context.Context, roots []uuid.UUID) ([]uuid.UUID, error)
+	// ScopeOf and HeldThreadsBy are the same of one hold, for its export.
+	ScopeOf(ctx context.Context, hold chat.Hold) (records.HeldScope, error)
+	HeldThreadsBy(ctx context.Context, hold chat.Hold, roots []uuid.UUID) ([]uuid.UUID, error)
+	// RemoveThread deletes a message with its thread for good; false when a
+	// hold keeps it.
+	RemoveThread(ctx context.Context, root uuid.UUID) (bool, error)
+}
+
+// WithRecords sets what answers for the legal holds; without it nothing is
+// removed.
+func WithRecords(r Records) Option { return func(s *Service) { s.records = r } }
+
+// errNoRecords is a removal without chat's answer on holds: it does nothing
+// rather than lose what a hold may keep.
+var errNoRecords = errors.New("documents: no answer on legal holds (WithRecords)")
+
+// ErrKept refuses deleting a document a legal hold covers. Its words name
+// no hold: who deletes a document need not learn of one.
+var ErrKept = fmt.Errorf("%w: the document has to be kept for now", ErrConflict)
+
+// held are the ids of those of ds a hold in force keeps with every version
+// and commit: the hold names the conversation, a custodian created the
+// document or wrote in it, or the hold covers a message of its thread. It
+// ignores the holds' time bounds, so it keeps more rather than less. The
+// caller locked ds in tx; held takes the holds' lock.
+func (s *Service) held(ctx context.Context, tx Store, ds ...Document) ([]uuid.UUID, error) {
+	if s.records == nil {
+		return nil, errNoRecords
+	}
+	if err := tx.LockHolds(ctx); err != nil {
+		return nil, err
+	}
+	scope, err := s.records.HeldScope(ctx)
+	if err != nil || len(scope.Channels) == 0 && len(scope.Custodians) == 0 {
+		return nil, err
+	}
+	threads, err := s.records.HeldThreads(ctx, messagesOf(ds))
+	if err != nil {
+		return nil, err
+	}
+	return covered(ctx, tx, ds, scope, threads)
+}
+
+func messagesOf(ds []Document) []uuid.UUID {
+	out := make([]uuid.UUID, len(ds))
+	for i, d := range ds {
+		out[i] = d.MessageID
+	}
+	return out
+}
+
+// covered are the ids of those of ds that scope covers or whose message is
+// one of threads.
+func covered(ctx context.Context, store Store, ds []Document, scope records.HeldScope, threads []uuid.UUID) ([]uuid.UUID, error) {
+	var out, rest []uuid.UUID
+	for _, d := range ds {
+		if slices.Contains(scope.Channels, d.ChannelID) || slices.Contains(threads, d.MessageID) {
+			out = append(out, d.ID)
+		} else {
+			rest = append(rest, d.ID)
+		}
+	}
+	if len(rest) == 0 || len(scope.Custodians) == 0 {
+		return out, nil
+	}
+	wrote, err := store.Naming(ctx, scope.Custodians, rest)
+	return append(out, wrote...), err
+}
+
+// HeldConversations lists the conversations with a document hold covers by
+// itself; chat names those it covers a message of. Like HeldLines it
+// checks no caller; the holds module does.
+func (s *Service) HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid.UUID, error) {
+	if s.records == nil {
+		return nil, errNoRecords
+	}
+	scope, err := s.records.ScopeOf(ctx, hold)
+	if err != nil {
+		return nil, err
+	}
+	return s.store.HeldChannels(ctx, scope.Channels, scope.Custodians, hold.From, hold.To)
+}
+
+// HeldLine is one line of a conversation's documents in a hold's export:
+// a document as it is, a version kept of it or a commit.
+type HeldLine struct {
+	Document *HeldDocument
+	Version  *HeldText
+	Commit   *Commit
+}
+
+// HeldDocument is a document as it is with the comments on its words.
+type HeldDocument struct {
+	Document
+	HeldText
+	Comments []Comment
+}
+
+// HeldText is a text with who wrote it since the version before. Markdown
+// is empty where a later release wrote the text.
+type HeldText struct {
+	Version
+	Schema   int
+	Tree     jsontext.Value
+	Markdown string
+}
+
+// HeldLines goes through the documents of a conversation hold covers, each
+// with its versions, the newest first, and then the commits still kept, one
+// at a time: together they may be larger than the memory.
+func (s *Service) HeldLines(ctx context.Context, hold chat.Hold, channelID uuid.UUID) iter.Seq2[HeldLine, error] {
+	return func(yield func(HeldLine, error) bool) {
+		for before := (uuid.UUID{}); ; {
+			page, err := s.store.Of(ctx, channelID, before, exportPage)
+			if err != nil {
+				yield(HeldLine{}, err)
+				return
+			}
+			ids, err := s.coveredBy(ctx, hold, page)
+			if err != nil {
+				yield(HeldLine{}, err)
+				return
+			}
+			for _, id := range ids {
+				if !s.linesOf(ctx, id, yield) {
+					return
+				}
+			}
+			if len(page) < exportPage {
+				return
+			}
+			before = page[len(page)-1].ID
+		}
+	}
+}
+
+// coveredBy are the ids of those of ds one hold covers, in their order. By
+// its conversation or people a hold covers a document that lived in its
+// time; by a message of the thread always.
+func (s *Service) coveredBy(ctx context.Context, hold chat.Hold, ds []Document) ([]uuid.UUID, error) {
+	if s.records == nil {
+		return nil, errNoRecords
+	}
+	scope, err := s.records.ScopeOf(ctx, hold)
+	if err != nil {
+		return nil, err
+	}
+	threads, err := s.records.HeldThreadsBy(ctx, hold, messagesOf(ds))
+	if err != nil {
+		return nil, err
+	}
+	in := slices.DeleteFunc(slices.Clone(ds), func(d Document) bool { return !overlaps(d, hold.From, hold.To) })
+	ids, err := covered(ctx, s.store, in, scope, nil)
+	if err != nil {
+		return nil, err
+	}
+	var out []uuid.UUID
+	for _, d := range ds {
+		if slices.Contains(ids, d.ID) || slices.Contains(threads, d.MessageID) {
+			out = append(out, d.ID)
+		}
+	}
+	return out, nil
+}
+
+// overlaps reports whether d was created before to and changed since from;
+// zero for no bound.
+func overlaps(d Document, from, to time.Time) bool {
+	return (from.IsZero() || !d.UpdatedAt.Before(from)) && (to.IsZero() || d.CreatedAt.Before(to))
+}
+
+// linesOf yields one document's lines; false once yield is done or failed.
+// A document or version that went meanwhile is left out.
+func (s *Service) linesOf(ctx context.Context, id uuid.UUID, yield func(HeldLine, error) bool) bool {
+	d, err := s.heldDocument(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return true
+	}
+	if !yield(HeldLine{Document: d}, err) || err != nil {
+		return false
+	}
+	for v, err := range s.versionsOf(ctx, id) {
+		if !yield(HeldLine{Version: &v}, err) || err != nil {
+			return false
+		}
+	}
+	for c, err := range s.commitsOf(ctx, id) {
+		if !yield(HeldLine{Commit: &c}, err) || err != nil {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *Service) heldDocument(ctx context.Context, id uuid.UUID) (*HeldDocument, error) {
+	d, state, err := s.store.State(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	comments, err := s.store.Comments(ctx, id)
+	now := heldText(Version{DocumentID: id, Version: d.Version, At: d.UpdatedAt}, state)
+	return &HeldDocument{Document: d, HeldText: now, Comments: comments}, err
+}
+
+func heldText(v Version, state State) HeldText {
+	out := HeldText{Version: v, Schema: state.Schema, Tree: state.Tree}
+	if tree, err := engine.Read(state.Tree); err == nil && state.Schema <= SchemaVersion {
+		out.Markdown = tree.Markdown()
+	}
+	return out
+}
+
+// versionsOf goes through a document's versions, the newest first.
+func (s *Service) versionsOf(ctx context.Context, id uuid.UUID) iter.Seq2[HeldText, error] {
+	return func(yield func(HeldText, error) bool) {
+		for before := 0; ; {
+			page, err := s.store.Versions(ctx, id, before, exportPage)
+			if err != nil {
+				yield(HeldText{}, err)
+				return
+			}
+			for _, v := range page {
+				_, state, err := s.store.VersionState(ctx, id, v.Version)
+				if errors.Is(err, ErrNotFound) {
+					continue
+				}
+				if !yield(heldText(v, state), err) || err != nil {
+					return
+				}
+			}
+			if len(page) < exportPage {
+				return
+			}
+			before = page[len(page)-1].Version
+		}
+	}
+}
+
+// commitsOf goes through the commits still kept of a document, in order.
+func (s *Service) commitsOf(ctx context.Context, id uuid.UUID) iter.Seq2[Commit, error] {
+	return func(yield func(Commit, error) bool) {
+		first, err := s.store.FirstCommit(ctx, id)
+		if err != nil {
+			yield(Commit{}, err)
+			return
+		}
+		for after := first - 1; first > 0; {
+			page, err := s.store.Commits(ctx, id, after, exportPage, commitsBytes)
+			if err != nil {
+				yield(Commit{}, err)
+				return
+			}
+			for _, c := range page {
+				if !yield(c, nil) {
+					return
+				}
+			}
+			if len(page) == 0 {
+				return
+			}
+			after = page[len(page)-1].Version
+		}
+	}
+}

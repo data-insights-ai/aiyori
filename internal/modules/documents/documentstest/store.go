@@ -104,6 +104,9 @@ func (s *Store) Insert(context.Context, documents.Document, documents.State, int
 	return errNoTx
 }
 
+// Lock implements documents.Store.
+func (s *Store) Lock(context.Context, uuid.UUID) error { return errNoTx }
+
 // Delete implements documents.Store.
 func (s *Store) Delete(context.Context, uuid.UUID) error { return errNoTx }
 
@@ -167,12 +170,6 @@ func (s *Store) CreatedBy(ctx context.Context, person uuid.UUID) ([]documents.Do
 // CommitsBy implements documents.Store.
 func (s *Store) CommitsBy(ctx context.Context, person uuid.UUID, after documents.Commit, limit int) ([]documents.Commit, error) {
 	return locked(ctx, s, func(t tx) ([]documents.Commit, error) { return t.CommitsBy(ctx, person, after, limit) })
-}
-
-// ErasePerson implements documents.Store.
-func (s *Store) ErasePerson(ctx context.Context, person uuid.UUID) error {
-	defer s.lock(ctx)()
-	return tx{s}.ErasePerson(ctx, person)
 }
 
 func (t tx) InTx(ctx context.Context, fn func(context.Context, documents.Store) error) error {
@@ -253,6 +250,11 @@ func (t tx) Rename(_ context.Context, id uuid.UUID, title string, by uuid.UUID, 
 	return d.Document, nil
 }
 
+func (t tx) Lock(ctx context.Context, id uuid.UUID) error {
+	_, err := t.Document(ctx, id)
+	return err
+}
+
 func (t tx) Delete(_ context.Context, id uuid.UUID) error {
 	if _, ok := t.s.docs[id]; !ok {
 		return documents.ErrNotFound
@@ -324,27 +326,4 @@ func (t tx) CommitsBy(_ context.Context, person uuid.UUID, after documents.Commi
 	}
 	slices.SortFunc(out, order)
 	return out[:min(limit, len(out))], nil
-}
-
-func (t tx) ErasePerson(_ context.Context, person uuid.UUID) error {
-	forget := func(id *uuid.UUID) {
-		if *id == person {
-			*id = uuid.UUID{}
-		}
-	}
-	for id, d := range t.s.docs {
-		forget(&d.CreatedBy)
-		forget(&d.UpdatedBy)
-		d.commits = slices.Clone(d.commits)
-		for i := range d.commits {
-			forget(&d.commits[i].By)
-		}
-		d.versions = slices.Clone(d.versions)
-		for i, v := range d.versions {
-			d.versions[i].Authors = slices.DeleteFunc(slices.Clone(v.Authors), func(a uuid.UUID) bool { return a == person })
-		}
-		t.s.docs[id] = d
-	}
-	forget(&t.s.policy.UpdatedBy)
-	return nil
 }

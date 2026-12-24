@@ -60,8 +60,17 @@ func (s source) OpenFile(_ context.Context, a chat.Attachment) (io.ReadCloser, e
 	return io.NopCloser(strings.NewReader(s.files[a.ID])), nil
 }
 
-func (s source) Kept(context.Context, chat.Hold, uuid.UUID) ([]export.KeptFile, error) {
-	return s.kept, nil
+func (s source) Kept(context.Context, chat.Hold, uuid.UUID) []export.KeptFile { return s.kept }
+
+// lines are items as a module gives them.
+func lines(items ...module.HeldItem) iter.Seq2[module.HeldItem, error] {
+	return func(yield func(module.HeldItem, error) bool) {
+		for _, item := range items {
+			if !yield(item, nil) {
+				return
+			}
+		}
+	}
 }
 
 func (s source) People(_ context.Context, ids []uuid.UUID) ([]export.Person, error) {
@@ -160,14 +169,16 @@ func TestAnExportVerifiesAgainstItsSignedManifest(t *testing.T) {
 
 // What the modules keep of a conversation outside its messages is one file
 // beside them, and the people it names are among the export's; a hold of
-// a conversation no message is held in, or that is gone, has it too.
+// a conversation no message is held in, or that is gone, has it too. A
+// module that keeps nothing of it adds no file.
 func TestAnExportHoldsWhatTheModulesKeep(t *testing.T) {
 	s, req := newSource()
 	carol := export.Person{ID: uuid.NewV7(), Name: "Carol"}
 	s.people = append(s.people, carol)
-	s.kept = []export.KeptFile{{Name: "record.jsonl", Items: []module.HeldItem{
-		{Value: map[string]string{"text": "Ship on Friday"}, People: []uuid.UUID{carol.ID, {}}}, {Value: map[string]string{"text": "Ship on Monday"}},
-	}}}
+	s.kept = []export.KeptFile{{Name: "record.jsonl", Items: lines(
+		module.HeldItem{Value: map[string]string{"text": "Ship on Friday"}, People: []uuid.UUID{carol.ID, {}}},
+		module.HeldItem{Value: map[string]string{"text": "Ship on Monday"}},
+	)}, {Name: "documents.jsonl", Items: lines()}}
 	signer := export.NewSigner("integration secret")
 	body := write(t, s, req, signer)
 	if err := verify(body, signer); err != nil {
@@ -177,6 +188,9 @@ func TestAnExportHoldsWhatTheModulesKeep(t *testing.T) {
 	lines := readLines(t, zr, "conversations/"+s.channel.ID.String()+"/record.jsonl")
 	if len(lines) != 2 || string(lines[0]) != `{"text":"Ship on Friday"}` {
 		t.Errorf("record %s", lines)
+	}
+	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasSuffix(f.Name, "documents.jsonl") }) {
+		t.Error("a file without a line")
 	}
 	if people := readFile(t, zr, "people.jsonl"); !strings.Contains(people, "Carol") {
 		t.Errorf("people %s", people)

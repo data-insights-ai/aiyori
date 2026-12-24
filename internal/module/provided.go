@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
+	"iter"
 	"time"
 	"uuid"
 
@@ -305,9 +306,10 @@ type Held interface {
 	// HeldConversations lists the conversations the module may hold
 	// something of that hold covers, beside those chat names.
 	HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid.UUID, error)
-	// HeldItems lists what hold covers of the conversation, in a fixed
-	// order; a conversation without any has no file.
-	HeldItems(ctx context.Context, hold chat.Hold, conversation uuid.UUID) ([]HeldItem, error)
+	// HeldItems goes through what hold covers of the conversation, in a
+	// fixed order; a conversation without any has no file. It ends with its
+	// first error.
+	HeldItems(ctx context.Context, hold chat.Hold, conversation uuid.UUID) iter.Seq2[HeldItem, error]
 }
 
 // HeldItem is one line of a Held's file.

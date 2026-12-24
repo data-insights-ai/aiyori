@@ -207,8 +207,9 @@ func TestAPersonsDocumentsAreExportedAndErased(t *testing.T) {
 	if err != nil || len(created) != 1 || created[0].ID != d.ID {
 		t.Errorf("export: %+v %v", created, err)
 	}
-	if err := f.Service.ErasePerson(t.Context(), f.adaID); err != nil {
-		t.Fatal(err)
+	kept, err := f.Service.ErasePerson(t.Context(), f.adaID)
+	if err != nil || kept != 0 {
+		t.Fatalf("kept %d: %v", kept, err)
 	}
 	got, err := f.Service.Get(f.ben, d.ID)
 	if err != nil || got.CreatedBy != (uuid.UUID{}) || got.Tree.Markdown() != "oh hello" {

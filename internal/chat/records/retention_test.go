@@ -71,6 +71,51 @@ func TestExpiringMessagesGoesByTheThreadsFirstMessage(t *testing.T) {
 	}
 }
 
+// attached are messages something of a module lives by.
+type attached map[uuid.UUID]bool
+
+func (a attached) To(_ context.Context, id uuid.UUID) (bool, error) { return a[id], nil }
+
+func (a attached) Among(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return !a[id] }), nil
+}
+
+// The thread of a message something lives by stays to the module, however
+// many there are before one that goes; the module then removes it, unless
+// a hold covers a message of the thread.
+func TestRetentionLeavesAttachedThreadsToTheirModule(t *testing.T) {
+	h := newHarness(t)
+	ada, _ := h.Member()
+	general := h.Channel(ada, "general", chat.KindPublic)
+	lives := attached{}
+	h.Service.SetAttached(lives)
+	for range 250 {
+		lives[h.Post(ada, general.ID, "a document").ID] = true
+	}
+	root := h.Post(ada, general.ID, "one more")
+	lives[root.ID] = true
+	reply := h.Reply(ada, root, "a comment", false)
+	plain := h.Post(ada, general.ID, "plain")
+	h.Now = h.Now.Add(30 * 24 * time.Hour)
+	if n, err := h.service.ExpireMessages(t.Context(), records.Expiry{Before: h.Now}); err != nil || n != 1 {
+		t.Fatalf("removed %d, %v; want the plain message %s alone", n, err, plain.ID)
+	}
+	h.Holds.Now = chat.Held{{Custodians: []uuid.UUID{reply.AuthorID}}}
+	if free, err := h.service.RemoveThread(t.Context(), root.ID); err != nil || free {
+		t.Errorf("a held thread: %v %v", free, err)
+	}
+	h.Holds.Now = nil
+	if free, err := h.service.RemoveThread(t.Context(), root.ID); err != nil || !free {
+		t.Errorf("a free thread: %v %v", free, err)
+	}
+	if _, err := h.Store.MessageByID(t.Context(), reply.ID); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("its reply: %v", err)
+	}
+	if free, err := h.service.RemoveThread(t.Context(), root.ID); err != nil || !free {
+		t.Errorf("one that is gone: %v %v", free, err)
+	}
+}
+
 // A person's export has every message they wrote with its text, a deleted
 // one without; erasing them keeps their messages.
 func TestAPersonsMessagesAreExportedAndKept(t *testing.T) {

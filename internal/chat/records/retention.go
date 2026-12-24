@@ -8,13 +8,10 @@ import (
 	"iter"
 	"maps"
 	"slices"
-	"strings"
 	"time"
 	"uuid"
 
-	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
-	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
 // RetentionStore is what retention, a person's data export and the
@@ -24,8 +21,9 @@ type RetentionStore interface {
 	// ExpiredRoots returns up to limit messages outside a thread
 	// (a thread's first message or one without replies) written before
 	// before, in channelID or, for the zero id, in every channel, whose
-	// thread held covers in no message.
-	ExpiredRoots(ctx context.Context, before time.Time, channelID uuid.UUID, held chat.Held, limit int) ([]ExpiredRoot, error)
+	// thread held covers in no message, by when they were written, behind
+	// after (its CreatedAt and ID; the zero value for the first).
+	ExpiredRoots(ctx context.Context, before time.Time, channelID uuid.UUID, held chat.Held, after ExpiredRoot, limit int) ([]ExpiredRoot, error)
 	// DeleteThreads removes the messages roots names with their replies,
 	// versions, reactions, mentions, pins, saves and thread follows, and
 	// unlinks the quotes of them, which keep author and time; their
@@ -54,9 +52,10 @@ type RetentionStore interface {
 }
 
 // ExpiredRoot is a thread's first message that retention removes, with
-// its channel, which is told.
+// its channel, which is told, and when it was written.
 type ExpiredRoot struct {
 	ID, ChannelID uuid.UUID
+	CreatedAt     time.Time
 }
 
 // expireBatch is how many threads one transaction of ExpireMessages
@@ -66,7 +65,9 @@ const expireBatch = 200
 // Expiry is what ExpireMessages removes: the threads whose first message
 // was written before Before, in Channel or, for the zero id, in every
 // channel. A thread goes by its first message, its replies with it,
-// however new; one a legal hold covers in any message stays.
+// however new; one a legal hold covers in any message stays, and one
+// something of a module lives by (chat.Attached) is the module's to remove
+// (RemoveThread).
 type Expiry struct {
 	Before  time.Time
 	Channel uuid.UUID
@@ -79,47 +80,102 @@ type Expiry struct {
 // refetch. It checks no caller; the api runs it on its own.
 func (s *Service) ExpireMessages(ctx context.Context, e Expiry) (int, error) {
 	total := 0
-	for {
-		n, roots, err := s.expireOnce(ctx, e)
+	for after := (ExpiredRoot{}); ; {
+		n, roots, err := s.expireOnce(ctx, e, after)
 		total += n
-		if err != nil || roots < expireBatch {
+		if err != nil || len(roots) < expireBatch {
 			return total, err
 		}
+		after = roots[len(roots)-1]
 	}
 }
 
 // expireOnce deletes one batch of threads, chosen in its transaction
 // under the holds' lock (Kernel.HeldNow), and tells each channel it
 // touched, so open screens refetch (messages.expired, ids only). It
-// returns how many messages went and how many threads it chose.
-func (s *Service) expireOnce(ctx context.Context, e Expiry) (int, int, error) {
-	var n, chosen int
+// returns how many messages went and the threads it looked at.
+func (s *Service) expireOnce(ctx context.Context, e Expiry, after ExpiredRoot) (int, []ExpiredRoot, error) {
+	var n int
+	var chosen []ExpiredRoot
 	err := chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, _ *chat.Events) error {
 		held, err := s.k.HeldNow(ctx, tx)
 		if err != nil {
 			return err
 		}
-		roots, err := tx.ExpiredRoots(ctx, e.Before, e.Channel, held, expireBatch)
-		if err != nil || len(roots) == 0 {
+		if chosen, err = tx.ExpiredRoots(ctx, e.Before, e.Channel, held, after, expireBatch); err != nil {
 			return err
 		}
-		chosen = len(roots)
-		n, err = s.deleteThreads(ctx, tx, roots)
+		n, err = s.deleteUnattached(ctx, tx, chosen)
 		return err
 	})
 	return n, chosen, err
 }
 
+// deleteUnattached is deleteThreads but for the threads of messages
+// something of a module lives by.
+func (s *Service) deleteUnattached(ctx context.Context, tx Store, roots []ExpiredRoot) (int, error) {
+	if len(roots) == 0 {
+		return 0, nil
+	}
+	attached, err := s.k.AttachedAmong(ctx, idsOfRoots(roots))
+	if err != nil {
+		return 0, err
+	}
+	free := slices.DeleteFunc(slices.Clone(roots), func(r ExpiredRoot) bool { return slices.Contains(attached, r.ID) })
+	if len(free) == 0 {
+		return 0, nil
+	}
+	return s.deleteThreads(ctx, tx, free)
+}
+
+func idsOfRoots(roots []ExpiredRoot) []uuid.UUID {
+	ids := make([]uuid.UUID, len(roots))
+	for i, r := range roots {
+		ids[i] = r.ID
+	}
+	return ids
+}
+
+// RemoveThread deletes a message something of a module lived by, which is
+// gone in the caller's transaction, with its thread, as retention does; false
+// when a legal hold covers a message of the thread, and all of it stays. A
+// message that is gone already is no error. It checks no caller; the
+// module's own retention and a demo visitor's erasure call it.
+func (s *Service) RemoveThread(ctx context.Context, root uuid.UUID) (bool, error) {
+	free := false
+	err := chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, _ *chat.Events) error {
+		held, err := s.k.HeldNow(ctx, tx)
+		if err != nil {
+			return err
+		}
+		// Locked, so that no reply joins the thread once the holds are asked.
+		m, err := tx.MessageForUpdate(ctx, root)
+		if errors.Is(err, chat.ErrNotFound) {
+			free = true
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		covered, err := tx.HeldThreads(ctx, []uuid.UUID{root}, held)
+		if err != nil || len(covered) > 0 {
+			return err
+		}
+		free = true
+		_, err = s.deleteThreads(ctx, tx, []ExpiredRoot{{ID: root, ChannelID: m.ChannelID}})
+		return err
+	})
+	return free && err == nil, err
+}
+
 // deleteThreads deletes the threads of roots in tx and tells each channel
 // it touched.
 func (s *Service) deleteThreads(ctx context.Context, tx Store, roots []ExpiredRoot) (int, error) {
-	ids := make([]uuid.UUID, len(roots))
 	channels := map[uuid.UUID]bool{}
-	for i, r := range roots {
-		ids[i] = r.ID
+	for _, r := range roots {
 		channels[r.ChannelID] = true
 	}
-	n, err := tx.DeleteThreads(ctx, ids, s.k.Now())
+	n, err := tx.DeleteThreads(ctx, idsOfRoots(roots), s.k.Now())
 	if err != nil {
 		return 0, err
 	}
@@ -226,163 +282,4 @@ func (s *Service) withText(ctx context.Context, page []chat.Message) ([]Authored
 // checks no caller.
 func (s *Service) ReactionsBy(ctx context.Context, userID uuid.UUID) ([]chat.Reaction, error) {
 	return s.store.ReactionsByUser(ctx, userID)
-}
-
-// EraseMember removes what chat keeps of a deleted account for the
-// account itself: its status, saved messages, thread follows and answers
-// to buttons and forms, and its place on poster lists. Its
-// messages and reactions stay, by an account that no longer resolves.
-// The channels it alone owned pass on, so someone manages them
-// (docs/adr/0016-retention-and-personal-data.md): a public one to the
-// admins, a private or end-to-end encrypted one to its longest-standing
-// remaining member, since being admin opens no private conversation; with
-// nobody left to take it, the channel is archived. Each hand-over leaves
-// a system message and an audit entry. It checks no caller; the asking
-// module does.
-func (s *Service) EraseMember(ctx context.Context, userID uuid.UUID, admins []uuid.UUID) error {
-	var handed []handOver
-	err := chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
-		channels, err := tx.OwnedChannels(ctx, userID)
-		if err != nil {
-			return err
-		}
-		for _, channelID := range channels {
-			h, changed, err := s.handOver(ctx, tx, events, channelID, userID, admins)
-			if err != nil {
-				return err
-			}
-			if changed {
-				handed = append(handed, h)
-			}
-		}
-		held, err := s.k.HeldNow(ctx, tx)
-		if err != nil {
-			return err
-		}
-		if err := tx.ErasePersonal(ctx, userID, held); err != nil {
-			return err
-		}
-		// Its announcement channels' lists change: their readers refetch.
-		posting, err := tx.ForgetPoster(ctx, chat.Poster{Kind: chat.PosterAccount, ID: userID})
-		if err != nil {
-			return err
-		}
-		for _, channelID := range posting {
-			events.Add(chat.ChannelEvent(chat.ChannelUpdated, channelID))
-		}
-		events.Add(chat.StatusEvent(userID))
-		return nil
-	})
-	if err != nil {
-		return err
-	}
-	p, _ := identity.PrincipalFrom(ctx)
-	for _, h := range handed {
-		s.k.Record(ctx, p, audit.ChannelUpdated, chat.ChannelTarget(h.channelID), h.details(userID))
-	}
-	return nil
-}
-
-// handOver is what became of a channel an erased account alone owned:
-// its new owners, or archived when it had nobody to take it.
-type handOver struct {
-	channelID uuid.UUID
-	owners    []uuid.UUID
-	archived  bool
-}
-
-// details are the audit entry's: the erased account, and the new owners
-// or the archive.
-func (h handOver) details(erased uuid.UUID) map[string]string {
-	d := map[string]string{"reason": "owner_erased", "erased": erased.String()}
-	if h.archived {
-		d["fields"], d["archived"] = "archived", "true"
-		return d
-	}
-	owners := make([]string, len(h.owners))
-	for i, id := range h.owners {
-		owners[i] = id.String()
-	}
-	d["fields"], d["owners"] = "owners", strings.Join(owners, ",")
-	return d
-}
-
-// handOver passes a channel the erased account owns on, in its lock,
-// when the account owns it alone: a public one to the admins, a private
-// or encrypted one to its successor, and archives it when there is no
-// one. Whether it owns it alone is read in the lock, which a co-owner
-// leaving takes too, so the channel is never left without an owner.
-// changed is false when nothing changed: another owner stays, or the
-// channel was archived already and nobody takes it. The system messages
-// name the erased account as their author: its leaving made the change.
-func (s *Service) handOver(ctx context.Context, tx Store, events *chat.Events, channelID, erased uuid.UUID, admins []uuid.UUID) (handOver, bool, error) {
-	h := handOver{channelID: channelID}
-	c, err := tx.ChannelForUpdate(ctx, channelID)
-	if err != nil {
-		return h, false, err
-	}
-	members, err := tx.MembersOfChannel(ctx, channelID)
-	if err != nil || slices.ContainsFunc(members, func(m chat.Member) bool { return m.Role == chat.RoleOwner && m.UserID != erased }) {
-		return h, false, err
-	}
-	now := s.k.Now()
-	h.owners = admins
-	if c.Kind != chat.KindPublic || c.Encrypted {
-		if h.owners, err = s.successor(ctx, members, erased); err != nil {
-			return h, false, err
-		}
-	}
-	if len(h.owners) == 0 {
-		if c.Archived() {
-			return h, false, nil
-		}
-		h.archived, c.ArchivedAt = true, &now
-		if err := tx.UpdateChannel(ctx, c); err != nil {
-			return h, false, err
-		}
-		events.Add(chat.ChannelEvent(chat.ChannelUpdated, channelID))
-		return h, true, chat.PostSystem(ctx, tx, channelID, erased, now, chat.System{Kind: chat.SystemArchived})
-	}
-	for _, owner := range h.owners {
-		if err := tx.MakeOwner(ctx, channelID, owner, now); err != nil {
-			return h, false, err
-		}
-		if err := chat.PostSystem(ctx, tx, channelID, erased, now, chat.System{Kind: chat.SystemAdded, UserID: owner, Owner: true}); err != nil {
-			return h, false, err
-		}
-		events.Add(chat.ChannelEvent(chat.MemberAdded, channelID))
-		events.ToMembers([]chat.Member{{ChannelID: channelID, UserID: owner}})
-	}
-	return h, true, nil
-}
-
-// successor is the member who takes over a private or encrypted channel
-// from the erased account: the one who joined it first among the enabled
-// people who are no guests among its members; none when nobody is left.
-func (s *Service) successor(ctx context.Context, members []chat.Member, erased uuid.UUID) ([]uuid.UUID, error) {
-	var ids []uuid.UUID
-	for _, m := range members { // by joined_at, then id
-		if m.UserID != erased {
-			ids = append(ids, m.UserID)
-		}
-	}
-	accounts := s.k.Accounts()
-	active, err := accounts.ActiveOf(ctx, ids)
-	if err != nil || len(active) == 0 {
-		return nil, err
-	}
-	kinds, err := accounts.Kinds(ctx, active)
-	if err != nil {
-		return nil, err
-	}
-	guests, err := accounts.Guests(ctx, active)
-	if err != nil {
-		return nil, err
-	}
-	for _, id := range active { // ActiveOf keeps the order
-		if kinds[id] == identity.KindPerson && !slices.Contains(guests, id) {
-			return []uuid.UUID{id}, nil
-		}
-	}
-	return nil, nil
 }

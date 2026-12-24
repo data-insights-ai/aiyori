@@ -451,52 +451,6 @@ func (q *Queries) FirstWithText(ctx context.Context, arg FirstWithTextParams) ([
 	return items, nil
 }
 
-const forgetAuthor = `-- name: ForgetAuthor :exec
-UPDATE documents.versions SET authors = array_remove(authors, $1::uuid)
-WHERE authors @> ARRAY[$1::uuid]
-`
-
-func (q *Queries) ForgetAuthor(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetAuthor, person)
-	return err
-}
-
-const forgetCreator = `-- name: ForgetCreator :exec
-UPDATE documents.documents SET created_by = NULL WHERE created_by = $1::uuid
-`
-
-func (q *Queries) ForgetCreator(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetCreator, person)
-	return err
-}
-
-const forgetPolicySetter = `-- name: ForgetPolicySetter :exec
-UPDATE documents.policy SET updated_by = NULL WHERE updated_by = $1::uuid
-`
-
-func (q *Queries) ForgetPolicySetter(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetPolicySetter, person)
-	return err
-}
-
-const forgetSender = `-- name: ForgetSender :exec
-UPDATE documents.commits SET sent_by = NULL WHERE sent_by = $1::uuid
-`
-
-func (q *Queries) ForgetSender(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetSender, person)
-	return err
-}
-
-const forgetUpdater = `-- name: ForgetUpdater :exec
-UPDATE documents.documents SET updated_by = NULL WHERE updated_by = $1::uuid
-`
-
-func (q *Queries) ForgetUpdater(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetUpdater, person)
-	return err
-}
-
 const hasMessage = `-- name: HasMessage :one
 SELECT EXISTS (SELECT 1 FROM documents.documents WHERE message_id = $1)
 `
@@ -673,6 +627,17 @@ SELECT pg_advisory_xact_lock(hashtextextended('documents.create:' || $1::uuid::t
 func (q *Queries) LockConversation(ctx context.Context, channelID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockConversation, channelID)
 	return err
+}
+
+const lockDocument = `-- name: LockDocument :one
+SELECT id FROM documents.documents WHERE id = $1 FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockDocument(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockDocument, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const markSaved = `-- name: MarkSaved :execrows
