@@ -267,7 +267,7 @@ const maxSuffixes = 100
 func (s *Service) insert(ctx context.Context, c workflows.Copy) (bool, error) {
 	base := strings.TrimSpace(c.Workflow.Name)
 	for n := 1; n <= maxSuffixes; n++ {
-		c.Workflow.Name = names.Numbered(base, n)
+		c.Workflow.Name = workflows.Numbered(base, n)
 		added, err := s.p.Store.InsertCopy(ctx, c)
 		if !errors.Is(err, workflows.ErrNameTaken) {
 			return added, err

@@ -24,8 +24,12 @@ async function openStandup() {
   return openRecord('Daily standup');
 }
 
-async function chooseChannel(dialog: { getByRole: typeof screen.getByRole }, name: string) {
-  const field = dialog.getByRole('combobox', { name: /Channel of the standup/ });
+async function chooseChannel(
+  dialog: { getByRole: typeof screen.getByRole },
+  name: string,
+  label = /Channel of the standup/,
+) {
+  const field = dialog.getByRole('combobox', { name: label });
   await userEvent.type(field, `#${name}`);
   await userEvent.click(await screen.findByRole('option', { name: `#${name}` }));
 }
@@ -73,6 +77,15 @@ test('a part the person may not create shows its refusal, and the template canno
   expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled();
 });
 
+test('an end-to-end encrypted channel is not offered', async () => {
+  addChannel('vault', me(), [me()], { encrypted: true });
+  addChannel('vaulting', me(), [me()]);
+  const dialog = await openStandup();
+  await userEvent.type(dialog.getByRole('combobox', { name: /Channel of the standup/ }), '#vault');
+  expect(await screen.findByRole('option', { name: '#vaulting' })).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: '#vault' })).not.toBeInTheDocument();
+});
+
 test('applying sends an Idempotency-Key, shows what it created and lists the applied template', async () => {
   const keys: (string | null)[] = [];
   const heard = ({ request }: { request: Request }) => {
@@ -109,6 +122,31 @@ test('applying sends an Idempotency-Key, shows what it created and lists the app
   expect(applied.getByText('Yours')).toBeInTheDocument();
 });
 
+test('a dashboard shows who reads its data set, that its workflow waits, and its document', async () => {
+  renderPage(TemplatesPage);
+  const dialog = await openRecord('Dashboard');
+  await chooseChannel(dialog, 'general', /Channel of the dashboard/);
+  const preview = within(dialog.getByRole('complementary', { name: 'What applying creates' }));
+  expect(
+    await preview.findByRole('heading', { name: 'Data set Orders per day' }),
+  ).toBeInTheDocument();
+  expect(preview.getByText('Everyone in the channel')).toBeInTheDocument();
+  expect(preview.getByText('time (Time), value (Number)')).toBeInTheDocument();
+  expect(
+    preview.getByText('Stays turned off until you have checked it and turn it on'),
+  ).toBeInTheDocument();
+  // The step names the data set applying creates.
+  expect(preview.getByText('Orders per day')).toBeInTheDocument();
+  expect(preview.getByRole('heading', { name: 'Document Orders per day' })).toBeInTheDocument();
+  expect(preview.getByText('A new document in #general.')).toBeInTheDocument();
+
+  await userEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+  await dialog.findByText('The template is applied. Here is what it created.');
+  expect(dialog.getAllByText('Orders per day')).toHaveLength(2);
+  expect(dialog.getByText('Data set')).toBeInTheDocument();
+  expect(dialog.getByText('Document')).toBeInTheDocument();
+});
+
 /** Applies the template with a new channel, with a guest. */
 async function applyProject() {
   renderPage(TemplatesPage);
@@ -126,6 +164,37 @@ async function applyProject() {
   await userEvent.click(apply);
   return within(await dialog.findByRole('region', { name: 'Guests' }));
 }
+
+test('a digest of two channels shows a workflow for each, which the person pays', async () => {
+  renderPage(TemplatesPage);
+  const dialog = await openRecord('Weekly digest');
+  const field = dialog.getByRole('combobox', { name: /Channels to read/ });
+  for (const name of ['general', 'engineering']) {
+    await userEvent.type(field, name);
+    await userEvent.click(await screen.findByRole('option', { name: new RegExp(`#${name}`) }));
+  }
+  for (const name of ['general', 'engineering'])
+    expect(
+      await dialog.findByRole('heading', { name: `Workflow Weekly digest: ${name}` }),
+    ).toBeInTheDocument();
+  expect(dialog.getAllByText('Your key or your budget pays for this step.')).toHaveLength(2);
+  expect(dialog.getAllByText('Your direct conversation with Weekly digest')).toHaveLength(2);
+});
+
+test('an incident companion shows the steps a step repeats, and a value of the run by its step', async () => {
+  renderPage(TemplatesPage);
+  const dialog = await openRecord('Incident companion');
+  await chooseChannel(dialog, 'general', /Channel for incidents/);
+  const preview = within(dialog.getByRole('complementary', { name: 'What applying creates' }));
+  expect(
+    await preview.findByRole('heading', { name: 'Step 3: Post a message' }),
+  ).toBeInTheDocument();
+  expect(preview.getByText('What is the current state?')).toBeInTheDocument();
+  expect(preview.getByText('[Trigger: person]: [Trigger: text]')).toBeInTheDocument();
+  expect(preview.getByText('[Step 1: message]')).toBeInTheDocument();
+  expect(preview.getAllByText('A new document')).toHaveLength(2);
+  expect(preview.queryByText(/\{\{/)).not.toBeInTheDocument();
+});
 
 test('a retried apply, whose answer has no addresses, still invites the guests', async () => {
   server.use(

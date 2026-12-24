@@ -6,10 +6,12 @@ package postgres_test
 
 import (
 	"context"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -57,5 +59,36 @@ func TestASweepWaitsForARetry(t *testing.T) {
 	steps, err := store.RunSteps(t.Context(), r.ID)
 	if err != nil || len(steps) != 1 || steps[0].State != workflows.StepRunning {
 		t.Errorf("steps %+v, %v; want the step running", steps, err)
+	}
+}
+
+// The end of an abandoned step takes back what waits in another module,
+// which asks the holds: it waits for a hold being placed before it locks
+// the workflow, as every removal does, so none waits for the other.
+func TestAnAbandonedStepAsksTheHoldsFirst(t *testing.T) {
+	pool, store := open(t)
+	w := storedWorkflow(t, store, definition)
+	placing := hold(t, pool)
+	if _, err := placing.Exec(t.Context(), "SELECT pg_advisory_xact_lock(hashtextextended('chat.holds', 0))"); err != nil {
+		t.Fatal(err)
+	}
+	var err error
+	var settling sync.WaitGroup
+	settling.Go(func() {
+		ab := workflows.Abandoned{RunID: uuid.NewV7(), WorkflowID: w.ID}
+		_, err = store.SettleAbandoned(context.Background(), ab, workflows.StepRun{}, func(context.Context) error { return nil })
+	})
+	testdb.AwaitLockWait(t, pool, 1)
+	var free bool
+	lock := "SELECT pg_try_advisory_xact_lock(hashtextextended('workflow-runs:' || $1::uuid::text, 0))"
+	if err := placing.QueryRow(t.Context(), lock, w.ID).Scan(&free); err != nil || !free {
+		t.Errorf("the workflow's lock is free: %v, %v; want it taken after the holds", free, err)
+	}
+	if err := placing.Commit(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	settling.Wait()
+	if err != nil {
+		t.Error(err)
 	}
 }

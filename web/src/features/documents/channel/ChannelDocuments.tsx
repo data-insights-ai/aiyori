@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, EmptyState, Loading, Stack, Toolbar } from '@data-insights-ai/ui';
 import { useNavigate } from '@tanstack/react-router';
-import { lazy, Suspense, useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
@@ -10,9 +10,7 @@ import { hasChannelDocument, useOpenChannelDocument } from './channelDocument';
 import { documentLink } from './documentLink';
 import { NewDocument } from './NewDocument';
 import { isSealed, useDocuments } from '../queries';
-import { DocumentRow } from './DocumentRow';
-
-const SealedRow = lazy(() => import('./sealedShown').then((m) => ({ default: m.SealedRow })));
+import { DocumentRow, SealedRow } from '../card';
 
 /** A conversation's documents, the newest first, in its details; whoever
  * writes there adds one. */

@@ -269,13 +269,23 @@ func TestAWorkflowsStepHoldsTheSlotOfThePayingChannel(t *testing.T) {
 }
 
 // A person's own workflow's step reads the channel it names as its
-// person, where it answers elsewhere, as their recurring task did.
+// person, where it answers elsewhere, by its name and with the replies in
+// its threads: this is what a Weekly digest sums up.
 func TestAPersonsWorkflowStepReadsItsChannelAsThem(t *testing.T) {
 	a := newAnswers(t)
-	a.post(a.ada, a.general, "Incident 42: the database is slow.")
+	incident := a.post(a.ada, a.general, "Incident 42: the database is slow.")
+	if _, err := a.chats.Post(a.ada, a.general, chat.NewMessage{Markdown: "Decided: we move it on Friday.", ThreadRootID: incident.ID}); err != nil {
+		t.Fatal(err)
+	}
 	j := a.flowRun(step{place: a.otherChannel(), reads: a.general, instruction: "Summarize the channel."})
 	calls := a.answerWith(j)
-	if !strings.Contains(promptOf(calls[0]), "Incident 42") {
-		t.Errorf("the step did not read its channel: %s", promptOf(calls[0]))
+	prompt := promptOf(calls[0])
+	for _, want := range []string{"Incident 42", "Decided: we move it on Friday.", `"thread":"` + incident.ID.String(), `"channelName":"general"`} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("the step did not read %s of its channel: %s", want, prompt)
+		}
+	}
+	if strings.Contains(prompt, "channelCut") || !strings.Contains(calls[0].System, `"channelName"`) {
+		t.Errorf("a channel read in full: %s\n%s", calls[0].System, prompt)
 	}
 }

@@ -194,6 +194,10 @@ export function stepLists(def: Definition, kinds: readonly WorkflowKind[]): Step
   return out;
 }
 
+/** Every step's path, at any depth, list by list. */
+export const stepsOf = (def: Definition, kinds: readonly WorkflowKind[]): Path[] =>
+  stepLists(def, kinds).flatMap(({ list }) => listAt(def, list).map((_, i) => [...list, i]));
+
 /** The lists of steps the step at `path` holds: one for each such field,
  * and one for each branch of a parallel step. */
 export function stepListsOf(

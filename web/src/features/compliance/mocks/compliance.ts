@@ -106,6 +106,7 @@ const exportedMessage = (at: string): Export['messages'][number] => ({
   encrypted: false,
   text: 'Hello',
 });
+const noDataSets = { dataSets: [], dataSetRows: [] };
 
 function exported(): Export {
   const at = new Date().toISOString();
@@ -170,6 +171,7 @@ function exported(): Export {
     workflows: [],
     workflowVersions: [],
     ...noDocuments,
+    ...noDataSets,
     workflowRuns: [],
     appliedTemplates: [],
     agentNotes: [],

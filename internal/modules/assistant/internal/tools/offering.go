@@ -78,7 +78,7 @@ func ForAsker(asker identity.Principal, tools map[string]Tool) {
 //     reads the whole conversation as it, later messages too, and its
 //     hits have no cursor to bound.
 //   - It reads and writes nothing else the conversation holds (Inside), which
-//     others change after the ask.
+//     others change after the ask, and stores no draft for the person.
 //   - It keeps no files (docs/explanation/agent-tools.md#the-workspace): a workspace would outlive its answer
 //     in a conversation it is not part of.
 //   - Every other tool refuses a message after the ask (a target
@@ -92,7 +92,7 @@ func ForVisitor(tools map[string]Tool, j chat.AnswerJob) {
 		ListFilesTool, ReadFileTool, SearchFilesTool, WriteFileTool, EditFileTool, AttachFileTool, RunTool} {
 		delete(tools, name)
 	}
-	maps.DeleteFunc(tools, func(_ string, t Tool) bool { return t.Inside })
+	maps.DeleteFunc(tools, func(_ string, t Tool) bool { return t.Inside || t.Drafts })
 	for name, t := range tools {
 		prepare := t.Prepare
 		if prepare == nil {

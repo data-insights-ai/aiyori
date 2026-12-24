@@ -28,6 +28,9 @@ import (
 
 // A channel part's operations, each succeeding.
 
+func (members) Channel(_ context.Context, id uuid.UUID) (chat.ChannelView, error) {
+	return chat.ChannelView{ID: id, Name: "general"}, nil
+}
 func (members) CheckNewChannel(_ context.Context, r channels.NewChannel) (chat.Channel, error) {
 	return chat.Channel{Name: r.Name, Kind: r.Kind, Topic: r.Topic}, nil
 }
@@ -37,6 +40,9 @@ func (m members) CreateChannel(_ context.Context, r channels.NewChannel) (chat.C
 }
 func (members) AddMember(context.Context, uuid.UUID, uuid.UUID) (chat.Member, error) {
 	return chat.Member{}, nil
+}
+func (members) OpenDirect(context.Context, []uuid.UUID) (chat.ChannelView, error) {
+	return chat.ChannelView{ID: uuid.NewV7()}, nil
 }
 func (members) DiscardChannel(context.Context, uuid.UUID) error { return nil }
 func (members) UpdateChannel(context.Context, uuid.UUID, channels.ChannelChange) (chat.ChannelView, error) {

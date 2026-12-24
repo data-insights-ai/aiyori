@@ -14,7 +14,11 @@ import (
 // CreatedBy lists the documents a person created, for their export (ADR
 // 0016). Like the others here it checks no caller; compliance does.
 func (s *Service) CreatedBy(ctx context.Context, person uuid.UUID) ([]Document, error) {
-	return s.store.CreatedBy(ctx, person)
+	created, err := s.store.CreatedBy(ctx, person)
+	if err != nil {
+		return nil, err
+	}
+	return s.sealings(ctx, created)
 }
 
 // CommitsBy goes through the commits a person sent that are still kept, a

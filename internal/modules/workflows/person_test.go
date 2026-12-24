@@ -5,6 +5,7 @@ package workflows_test
 import (
 	"errors"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -61,6 +62,40 @@ func TestAPersonsWorkflowIsTheirsAlone(t *testing.T) {
 	changed, err := w.s.Update(w.as(w.owner), created.ID, workflows.Change{Version: 1, Name: new("Evening digest")})
 	if err != nil || changed.Name != "Evening digest" || changed.OwnerID != w.owner {
 		t.Errorf("the owner renamed it: %+v %v", changed, err)
+	}
+}
+
+// A person's second workflow of a name gets a number, within the longest
+// name; a channel's is refused, as storing it would be.
+func TestATakenNameIsNumberedForAPersonAndRefusedInAChannel(t *testing.T) {
+	w := newWorld(t)
+	long := strings.Repeat("x", workflows.MaxNameLen)
+	for _, name := range []string{"Digest", "Digest (2)", long} {
+		if _, err := w.s.Create(w.as(w.owner), w.own(name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, want := range map[string]string{
+		"Plan": "Plan", " Digest ": "Digest (4)", long: long[4:] + " (2)", "y" + long: "y" + long[1:],
+	} {
+		got, err := w.s.MayCreate(w.as(w.owner), w.own(name), "Digest (3)")
+		if err != nil || got != want {
+			t.Errorf("%q: %q %v, want %q", name, got, err, want)
+		}
+	}
+	r := w.request(w.welcome())
+	if _, err := w.s.Create(w.as(w.owner), r); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.s.MayCreate(w.as(w.owner), r); !errors.Is(err, workflows.ErrNameTaken) {
+		t.Errorf("a channel's taken name: %v", err)
+	}
+	r.Name = "Retro"
+	if _, err := w.s.MayCreate(w.as(w.owner), r, "Retro"); !errors.Is(err, workflows.ErrNameTaken) {
+		t.Errorf("a name taken beside it: %v", err)
+	}
+	if _, err := w.s.MayCreate(w.as(w.member), r); !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("a member: %v", err)
 	}
 }
 

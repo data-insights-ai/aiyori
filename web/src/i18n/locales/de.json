@@ -2062,6 +2062,15 @@
         "deleted": "Dokument gelöscht",
         "channel_set": "Kanaldokument festgelegt"
       },
+      "data_set": {
+        "created": "Datentabelle erstellt",
+        "updated": "Einstellungen einer Datentabelle geändert",
+        "deleted": "Datentabelle gelöscht",
+        "source_called": "Werkzeug einer Datentabelle für eine lesende Person aufgerufen"
+      },
+      "data_set_policy": {
+        "updated": "Datentabellen-Richtlinie geändert"
+      },
       "document_edit": {
         "applied": "Dokument durch Automatisierung bearbeitet",
         "suggested": "Dokumentänderung durch Automatisierung vorgeschlagen",
@@ -4651,7 +4660,13 @@
       "showValues": "Die Werte von {{name}} zeigen",
       "agent": "Agent"
     },
+    "section": {
+      "purpose": "Zweck",
+      "links": "Links und Dateien"
+    },
     "part": {
+      "dataset": "Datentabelle {{name}}",
+      "document": "Dokument {{name}}",
       "channel": "Kanal {{name}}",
       "membership": "Mitgliedschaft in {{name}}",
       "workflow": "Workflow {{name}}",
@@ -4659,6 +4674,16 @@
       "agent": "Agent {{name}}"
     },
     "preview": {
+      "workflowOwn": "Ein eigener Workflow von Ihnen, den nur Sie sehen.",
+      "turnedOn": "Nach dem Anwenden ist er eingeschaltet.",
+      "turnedOff": "Bleibt ausgeschaltet, bis Sie ihn geprüft haben und einschalten",
+      "directWith": "Ihre Direktnachrichten mit {{agent}}",
+      "dataSetIn": "Eine neue, leere Datentabelle von {{channel}}. Nach dem Anwenden können Sie ändern, wer sie sieht.",
+      "documentIn": "Ein neues Dokument in {{channel}}.",
+      "fillsSection": "Der Abschnitt ist leer: Dieser Text kommt in das Dokument von {{channel}}.",
+      "keepsSection": "Im Dokument von {{channel}} steht dort bereits Text, oder es hat diesen Abschnitt nicht mehr.",
+      "staysAsItIs": "Bleibt, wie es ist",
+      "text": "Text",
       "publicChannel": "Ein neuer öffentlicher Kanal, der Ihnen gehört.",
       "privateChannel": "Ein neuer privater Kanal, der Ihnen gehört.",
       "topic": "Thema",
@@ -4682,12 +4707,13 @@
       "noKey": "Kein Schlüssel von {{provider}} für Sie",
       "instructions": "Anweisungen",
       "keepsInstructions": "Dieser Agent behält seine eigenen Anweisungen.",
-      "workflowIn": "Ein Workflow von {{channel}}, nach dem Anwenden eingeschaltet.",
+      "workflowIn": "Ein Workflow von {{channel}}.",
       "trigger": "Startet: {{kind}}",
       "step": "Schritt {{n}}: {{kind}}",
       "pays": "Wer bezahlt",
       "channelPays": "{{channel}} bezahlt diesen Schritt.",
       "runChannelPays": "Der Kanal jedes Laufs bezahlt diesen Schritt.",
+      "youPay": "Ihr Schlüssel oder Ihr Budget bezahlt diesen Schritt.",
       "approves": "Durch das Anwenden freigegeben",
       "waits": "Wartet auf Freigabe",
       "agentIs": "Agent"
@@ -4696,9 +4722,12 @@
       "forbidden": "Sie dürfen diesen Teil nicht anlegen, oder dem API-Schlüssel fehlt der Bereich seiner Operation.",
       "notFound": "Sie erreichen nicht, was dieser Teil nennt.",
       "conflict": "Dieser Teil ist vergeben oder an einer Grenze.",
+      "encrypted": "Der Kanal ist Ende-zu-Ende-verschlüsselt: Der Server liest dort nichts, deshalb kann dieser Teil nicht darin sein.",
       "invalid": "Dieser Teil ist nicht gültig:"
     },
     "problem": {
+      "unknownColumn": "Die Datentabelle hat keine Spalte {{name}}.",
+      "titleOrSection": "Ein Dokument braucht einen Titel oder einen Abschnitt, nicht beides.",
       "address": "Eine E-Mail-Adresse, etwa name@example.com.",
       "unknownLabel": "Der Workspace hat kein Label {{name}}. Labels legt ein Admin an."
     },
@@ -4708,8 +4737,8 @@
     },
     "removal": {
       "title": "Angewendete Vorlage entfernen",
-      "body": "Löscht die Workflows und Skills, die sie angelegt hat, und nimmt den Agenten aus den Kanälen, in die ihn das Anwenden gebracht hat. Nachrichten bleiben.",
-      "bodyDisables": "Löscht die Workflows und Skills, die sie angelegt hat, nimmt den Agenten aus den Kanälen, in die ihn das Anwenden gebracht hat, und schaltet den angelegten Agenten aus. Nachrichten bleiben.",
+      "body": "Löscht die Workflows und Skills, die sie angelegt hat, sowie ihre Dokumente und Datentabellen, die noch niemand benutzt hat, und nimmt den Agenten aus den Kanälen, in die ihn das Anwenden gebracht hat. Nachrichten und alles, was jemand geändert hat, bleiben.",
+      "bodyDisables": "Löscht die Workflows und Skills, die sie angelegt hat, sowie ihre Dokumente und Datentabellen, die noch niemand benutzt hat, nimmt den Agenten aus den Kanälen, in die ihn das Anwenden gebracht hat, und schaltet den angelegten Agenten aus. Nachrichten und alles, was jemand geändert hat, bleiben.",
       "action": "Entfernen",
       "confirm": "Entfernen",
       "done": "Die Vorlage ist entfernt. Das ist aus jedem Teil geworden.",
@@ -4748,6 +4777,8 @@
       "uninvited": "Noch nicht eingeladen. Geben Sie diese Adressen einem Admin, der sie als Gäste des Kanals einlädt:",
       "parts": "Was sie angelegt hat",
       "kind": {
+        "dataset": "Datentabelle",
+        "document": "Dokument",
         "channel": "Kanal",
         "membership": "Mitgliedschaft",
         "workflow": "Workflow",
@@ -4812,7 +4843,8 @@
       "off": "Aus",
       "paused": "Pausiert",
       "pausedIn_one": "In {{count}} Kanal pausiert",
-      "pausedIn_other": "In {{count}} Kanälen pausiert"
+      "pausedIn_other": "In {{count}} Kanälen pausiert",
+      "proposed": "Vorgeschlagen"
     },
     "runState": {
       "queued": "Wartet auf Start",
@@ -4829,6 +4861,7 @@
       "member": "Wenn jemand beitritt",
       "command": "Mit /{{command}}",
       "recordChanged": "Wenn sich das Protokoll oder ein Dokument ändert",
+      "webhook": "Wenn ein externes System ihn aufruft",
       "quiet": "Wenn es ruhig wird",
       "form": "Bei einer Formularantwort",
       "poll": "Wenn eine Umfrage endet"
@@ -4857,6 +4890,7 @@
       "repeat": "Schritte wiederholen",
       "start": "Anderen Workflow starten",
       "connector": "Einen Konnektor verwenden",
+      "dataset": "Datentabelle aktualisieren",
       "document": "In ein Dokument schreiben"
     },
     "reason": {
@@ -5019,7 +5053,8 @@
       "unknownWorkflow": "Ein Workflow, den Sie hier nicht sehen",
       "noStartable": "Hier startet kein Workflow mit einem Befehl. Legen Sie zuerst einen an.",
       "unknownConnector": "Ein hier nicht sichtbarer Konnektor",
-      "noConnector": "Noch ist kein Konnektor eingerichtet; Administratoren fügen sie hinzu."
+      "noConnector": "Noch ist kein Konnektor eingerichtet; Administratoren fügen sie hinzu.",
+      "unknownDataSet": "Eine Datentabelle, die Sie nicht lesen können"
     },
     "problem": {
       "autonomy": "Handeln oder vorschlagen.",
@@ -5039,6 +5074,7 @@
       "optionComma": "Eine Option ohne Komma: Die Ergebnisse des Schritts trennen die Optionen mit Kommas.",
       "remindBeforeDeadline": "Weniger Minuten als die Frist von {{deadline}} Minuten.",
       "pollsNotAllowed": "In diesem Arbeitsbereich erstellen nur Admins Umfragen, daher fügt nur ein Admin einen Umfrage-Schritt hinzu.",
+      "documentsNotAllowed": "In diesem Arbeitsbereich erstellen nur Kanaleigentümer und Admins Dokumente, daher fügen nur sie einen Schritt hinzu, der in diesem Kanal eines erstellt.",
       "intervalAlone": "Ein Intervall steht allein, ohne Wochentage, Tag des Monats oder Zeitzone.",
       "limitCeiling": "{{min}} bis {{max}}, die Obergrenze des Betreibers.",
       "limitFloor": "{{min}} bis {{max}}, die Untergrenze des Betreibers.",
@@ -5113,7 +5149,9 @@
       "startsItself": "Dieser Workflow würde sich selbst wieder starten, direkt oder über andere.",
       "workflow": "Wählen Sie einen Workflow, den Sie hier starten dürfen und der mit einem Befehl startet.",
       "connector": "Wählen Sie einen Konnektor, den dieser Workflow dort verwenden darf, wo er läuft.",
-      "tool": "Der Konnektor hat kein Werkzeug mit diesem Namen."
+      "tool": "Der Konnektor hat kein Werkzeug mit diesem Namen.",
+      "dataSet": "Eine Datentabelle, in die Sie schreiben dürfen. Ein Workflow des Arbeitsbereichs kann keine füllen.",
+      "dataSetCells": "Nur Spalten der Datentabelle, mit ihrer Schlüsselspalte."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5186,6 +5224,9 @@
       "connectorId": "Konnektor",
       "tool": "Werkzeug",
       "input": "Eingaben",
+      "dataSet": "Datentabelle",
+      "rows": "Liste der Zeilen",
+      "cells": "Werte",
       "write": "Schreibt",
       "title": "Titel",
       "heading": "Überschrift",
@@ -5228,6 +5269,9 @@
       "rounds": "Leer: 200.",
       "tool": "Sein Name beim Konnektor, hier geschrieben, nie aus einem Wert übernommen.",
       "input": "Jede ein Text; Werte des Auslösers und früherer Schritte stehen in doppelten geschweiften Klammern. Ein schreibendes Werkzeug fragt dann bei jedem Aufruf nach.",
+      "dataSet": "Wer sie lesen darf, sieht, was dieser Schritt schreibt.",
+      "rows": "Eine Referenz auf eine JSON-Liste, für eine Zeile pro Eintrag. Leer: eine Zeile.",
+      "cells": "Mit einer Liste der Zeilen steht ein Feld des Eintrags als row.name zwischen doppelten geschweiften Klammern.",
       "document": "Leer: das Dokument des Kanals, sonst eines vom Auslöser oder einem früheren Schritt. Nicht bei einem neuen Dokument.",
       "title": "Nur für ein neues Dokument.",
       "heading": "Nur bei „Unter einer Überschrift“: Der Text ersetzt, was dort bis zur nächsten Überschrift derselben Ebene steht."
@@ -5341,7 +5385,8 @@
       "rounds": "Zahl der Runden",
       "endedBy": "was es beendet hat",
       "pressedBy": "wer gedrückt hat",
-      "outcome": "wie er geendet hat"
+      "outcome": "wie er geendet hat",
+      "rows": "geschriebene Zeilen"
     },
     "overview": {
       "title": "Workflows",
@@ -5398,6 +5443,7 @@
       "repeat": "Führt seine Schritte alle paar Minuten erneut aus, bis eine Schaltfläche gedrückt wird, ein Eintrag erledigt oder eine Zeit vorbei ist, höchstens 200-mal.",
       "start": "Startet einen anderen Workflow, der mit einem Befehl startet, und kann auf sein Ende warten.",
       "connector": "Ruft ein Werkzeug eines Konnektors auf und liest die Antwort; ein schreibendes fragt nach der Erlaubnis.",
+      "dataset": "Schreibt Werte in eine Datentabelle eines Kanals, die Dokumente anzeigen.",
       "document": "Legt ein Dokument an oder schreibt an das Ende eines Dokuments oder unter eine seiner Überschriften."
     },
     "triggerKind": {
@@ -5478,6 +5524,31 @@
     },
     "startedBy": "Gestartet von der Ereignisregel „{{name}}“, jetzt ein Workflow",
     "startedByRemoved": "Gestartet von einer Ereignisregel, die inzwischen entfernt wurde",
+    "draft": {
+      "title": "Vorgeschlagener Workflow",
+      "by": "Vorgeschlagen von {{name}}, {{at}}.",
+      "byKey": "Mit einem Ihrer API-Schlüssel vorgeschlagen, {{at}}.",
+      "someAgent": "einem Assistenten",
+      "waits": "Nur Sie sehen ihn. Er führt nichts aus und ruft nichts auf, bis Sie ihn aktivieren; sonst wird er gelöscht: {{until}}.",
+      "foreignTitle": "Links, Erwähnungen und Ziele, die nicht von Ihnen stammen",
+      "foreign": "Prüfen Sie diese, bevor Sie den Workflow aktivieren. Unten sind sie bei dem Schritt markiert, der sie enthält:",
+      "notYours": "Nicht von Ihnen geschrieben",
+      "reach": "Was ihn startet und was jeder Schritt tut und erreicht. Sobald er aktiviert ist, läuft er mit Ihren Rechten:",
+      "trigger": "Start: {{kind}}",
+      "step": "Schritt {{n}}: {{kind}}",
+      "saveFirst": "Speichern Sie zuerst Ihre Änderungen: Aktiviert wird die gespeicherte Version.",
+      "enable": "Workflow aktivieren",
+      "conflict": "Der Workflow wurde geändert, seit Sie ihn geöffnet haben, oder ein anderer hat seinen Namen oder Befehl, oder hier ist kein weiterer Workflow möglich.",
+      "delete": "Vorschlag löschen",
+      "deleteTitle": "Vorgeschlagenen Workflow {{name}} löschen?",
+      "deleteBody": "Er ist nie gelaufen. Sonst wird nichts gelöscht.",
+      "waiting": "Ihnen vorgeschlagen. Er führt nichts aus, bis Sie ihn aktivieren.",
+      "waitingBy": "Vorgeschlagen von {{name}}. Er führt nichts aus, bis Sie ihn aktivieren.",
+      "within": "In Schritt {{n}}: {{part}}",
+      "ownChannel": "der eigene Kanal des Workflows",
+      "dataSet": "{{name}}. {{sees}}",
+      "confirmsCalls": "Mit dem Aktivieren bestätigen Sie auch die Aufrufe anderer Systeme in seinen Schritten."
+    },
     "upkeep": {
       "name": "Kanalpflege",
       "what": "Ein Agent hält das Protokoll und das Kanaldokument aktuell und fasst zusammen, was zuletzt geschah, sobald es im Kanal ruhig wird. Er schreibt keine Nachrichten.",
@@ -6073,6 +6144,157 @@
       "undoConflict": "Jemand hat diesen Text seitdem geändert. Kehren Sie zu einer früheren Version zurück, oder bearbeiten Sie ihn von Hand.",
       "inDocument": "Vorgeschlagene Änderung in „{{title}}“",
       "show": "Dokument in {{place}} öffnen"
+    }
+  },
+  "dataSets": {
+    "plural": "Datentabellen",
+    "one": "Datentabelle",
+    "kind": "Datentabelle",
+    "new": "Neue Datentabelle",
+    "create": "Anlegen",
+    "edit": "Datentabelle bearbeiten",
+    "intro": "Kleine Tabellen, die ein Workflow oder ein Programm füllt, etwa offene Tickets oder Umsätze. Ein Dokument kann sie live anzeigen.",
+    "none": "Noch keine Datentabellen",
+    "noneBody": "Legen Sie eine an und lassen Sie sie von einem Workflow mit dem Schritt „Datentabelle aktualisieren“ füllen.",
+    "restricted": "Eingeschränkte Datentabelle",
+    "lastFailed": "Die letzte Aktualisierung ist fehlgeschlagen",
+    "name": "Name",
+    "columns": "Spalten",
+    "columnName": "Name der Spalte {{n}}",
+    "columnType": "Typ der Spalte {{n}}",
+    "columnHint": "Buchstaben ohne Umlaute, Ziffern, _ und -, jeder Name nur einmal.",
+    "removeColumn": "Spalte {{name}} entfernen",
+    "addColumn": "Spalte hinzufügen",
+    "type": {
+      "text": "Text",
+      "number": "Zahl",
+      "time": "Zeit"
+    },
+    "key": "Schlüsselspalte",
+    "keyHint": "Wird derselbe Schlüssel erneut geschrieben, ersetzt er die Zeile. Ohne Schlüssel kommt mit jedem Schreiben eine Zeile dazu, was einen Verlauf ergibt.",
+    "keyFixed": "Sie bleibt, solange es Zeilen gibt. Spalten lassen sich nur hinzufügen.",
+    "noKey": "Keine",
+    "audience": "Wer die Zeilen sieht",
+    "audienceMode": {
+      "channel": "Alle im Kanal",
+      "chosen": "Ausgewählte Personen und Gruppen",
+      "own": "Alle nur ihre eigenen"
+    },
+    "audienceHint": {
+      "channel": "Was ein Workflow hier schreibt, wird mit allen geteilt, die den Kanal lesen, obwohl es mit der Verbindung einer einzelnen Person oder der Admins gelesen wurde.",
+      "chosen": "Nur solange sie den Kanal lesen. Die anderen sehen, dass sie eingeschränkt ist, nicht ihren Namen oder ihre Daten.",
+      "own": "Es werden keine Zeilen gespeichert. Ein Werkzeug wird mit der eigenen Verbindung jeder lesenden Person aufgerufen, sobald sie zugestimmt hat."
+    },
+    "readers": "Personen und Gruppen",
+    "readersHint": "Fügen Sie sich selbst hinzu, um die Zeilen auch zu lesen.",
+    "hiddenFromYou": "Sie gehören nicht zu den Lesenden, daher werden Name und Spalten nicht angezeigt. Sie können ändern, wer sie sieht.",
+    "sees": {
+      "channel": "Alle, die {{place}} lesen, sehen, was hier geschrieben wird.",
+      "chosen": "Nur {{names}} sehen, was hier geschrieben wird, solange sie {{place}} lesen.",
+      "own": "Alle sehen nur, was ihre eigene Verbindung liefert.",
+      "group": "eine Gruppe"
+    },
+    "effect": {
+      "dropped": "Beim Speichern werden alle Zeilen gelöscht. Workflows können sie nicht mehr füllen.",
+      "widened": "Mehr Personen werden sie sehen. Beim Speichern bleiben nur Zeilen, die mit Ihren Rechten geschrieben wurden, und Workflows anderer füllen sie erst wieder, wenn deren Eigentümer zustimmen."
+    },
+    "full": "Hier lässt sich keine Datentabelle anlegen: Der Kanal ist an seinem Limit, archiviert oder Ende-zu-Ende-verschlüsselt.",
+    "conflict": "Sie wurde inzwischen geändert, oder ihre Zeilen legen diese Spalte oder den Schlüssel fest. Schließen Sie das Fenster und öffnen Sie es erneut.",
+    "invalid": "Bitte prüfen Sie die Spalten, die Lesenden und das Werkzeug.",
+    "delete": "Datentabelle löschen",
+    "deleteBody": "Ihre Zeilen werden für alle gelöscht, und Dokumente, die sie anzeigen, melden, dass sie fehlt. Das lässt sich nicht rückgängig machen.",
+    "fillers_one": "{{count}} Workflow füllt sie.",
+    "fillers_other": "{{count}} Workflows füllen sie.",
+    "source": {
+      "tool": "Werkzeug",
+      "toolHint": "Ein lesendes Werkzeug, das die Admins freigegeben haben.",
+      "none": "Die Admins haben dafür kein Werkzeug freigegeben.",
+      "choose": "Werkzeug wählen",
+      "arguments": "Argumente",
+      "argumentsHint": "Ein JSON-Objekt. Nach einer Änderung werden alle Lesenden erneut gefragt.",
+      "argumentsWrong": "Das ist kein JSON-Objekt.",
+      "rowsField": "Feld mit den Zeilen",
+      "rowsFieldHint": "Nur nötig, wenn die Antwort mehrere Listen enthält."
+    },
+    "agree": {
+      "source": "Um dies anzuzeigen, ruft Aiyori das Werkzeug {{tool}} mit Ihrer eigenen Verbindung und diesen Argumenten auf. Nur Sie sehen das Ergebnis.",
+      "sourceAction": "Zustimmen und anzeigen",
+      "changed": "Das wurde inzwischen geändert. Bitte prüfen Sie es erneut.",
+      "detached": "Ein Workflow füllt sie nicht mehr",
+      "readers": "Dessen Eigentümer muss zustimmen, wer liest, was er schreibt. {{who}}",
+      "readersAction": "Zustimmen",
+      "notOwner": "Nur der Eigentümer des Workflows kann zustimmen, wenn er hier schreiben und die Zeilen lesen darf."
+    },
+    "view": {
+      "missing": "Diese Datentabelle wurde gelöscht, oder Sie können ihren Kanal nicht lesen.",
+      "restricted": "Diese Daten sind anderen vorbehalten.",
+      "unavailable": "Das Werkzeug hinter diesen Daten ist nicht verfügbar. Ein Admin kann es freigeben.",
+      "connect": "Diese Daten kommen aus Ihrem eigenen Konto, das noch nicht verbunden ist.",
+      "connectAction": "Verbinden",
+      "empty": "Noch keine Daten.",
+      "noNumber": "Sie hat keine Zahlenspalte, die sich so anzeigen lässt.",
+      "noValue": "Kein Wert",
+      "limited": "Zu viele Aufrufe. Versuchen Sie es in einer Minute erneut.",
+      "more": "Ältere Zeilen anzeigen",
+      "written": "Zuletzt geschrieben: {{at}}",
+      "writtenAt": "Geschrieben",
+      "asTable": "Als Tabelle anzeigen",
+      "leftOut_one": "{{count}} weitere Spalte steht nur in der Tabelle.",
+      "leftOut_other": "{{count}} weitere Spalten stehen nur in der Tabelle.",
+      "failed": "Die Aktualisierung vom {{at}} ist fehlgeschlagen: {{reason}}",
+      "same": "Unverändert",
+      "up": "Gestiegen um {{by}}",
+      "down": "Gefallen um {{by}}",
+      "trend_one": "Der letzte {{count}} Wert, von {{from}} bis {{to}}",
+      "trend_other": "Die letzten {{count}} Werte, von {{from}} bis {{to}}"
+    },
+    "failure": {
+      "failed": "Der Workflow ist vor dem Schreiben fehlgeschlagen.",
+      "detached": "Der Eigentümer des Workflows hat den Lesenden nicht zugestimmt.",
+      "notAllowed": "Der Eigentümer des Workflows darf hier nicht schreiben oder die Zeilen nicht lesen.",
+      "invalid": "Die Werte passen nicht zu den Spalten.",
+      "limit": "Zu viele Schreibvorgänge in einer Minute.",
+      "rejected": "Das erste Schreiben wurde nicht angenommen."
+    },
+    "waiting": {
+      "title": "Ein Workflow möchte in „{{name}}“ schreiben",
+      "body": "Nach der Zustimmung schreibt er dort ohne weitere Rückfrage.",
+      "accept": "Annehmen",
+      "reject": "Ablehnen",
+      "all_one": "Die {{count}} Zeile anzeigen",
+      "all_other": "Alle {{count}} Zeilen anzeigen"
+    },
+    "policy": {
+      "title": "Richtlinie für Datentabellen",
+      "intro": "Datentabellen gehören zu einem Kanal, und wer dort schreiben darf, legt sie an.",
+      "limits": {
+        "perChannel": "Datentabellen pro Kanal",
+        "rows": "Zeilen pro Datentabelle",
+        "writesPerMinute": "Schreibvorgänge pro Datentabelle und Minute"
+      },
+      "between": "1 bis {{hi}}",
+      "tools": "Werkzeuge für eigene Daten der Lesenden",
+      "toolsHint": "Eine Datentabelle kann ein freigegebenes Werkzeug mit der eigenen Verbindung jeder lesenden Person aufrufen. Aufgeführt sind nur lesende Werkzeuge.",
+      "noTools": "Keine",
+      "conflict": "Ein anderer Admin hat die Richtlinie inzwischen geändert.",
+      "invalid": "Ein Wert liegt außerhalb seines Bereichs."
+    },
+    "block": {
+      "title": "{{name}}: {{column}}",
+      "as": "Anzeigen als",
+      "shape": {
+        "table": "Tabelle",
+        "number": "Zahl mit Verlauf",
+        "line": "Liniendiagramm",
+        "bar": "Balkendiagramm"
+      },
+      "columnsHint": "Ohne Auswahl alle passenden.",
+      "axis": "Entlang der Achse",
+      "axisWritten": "Wann die Zeile geschrieben wurde",
+      "choose": "Datentabelle wählen",
+      "insert": "Einfügen",
+      "column": "Spalte",
+      "more": "Weitere Datentabellen anzeigen"
     }
   }
 }

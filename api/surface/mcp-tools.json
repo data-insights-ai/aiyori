@@ -3410,6 +3410,297 @@
     }
   },
   {
+    "name": "propose_workflow",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "channelId": {
+          "description": "The channel's id, with scope channel and only then",
+          "type": "string"
+        },
+        "definition": {
+          "additionalProperties": false,
+          "properties": {
+            "steps": {
+              "description": "What it does, in order",
+              "items": {
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "enum": [
+                      "agent",
+                      "post",
+                      "ask",
+                      "poll",
+                      "wait",
+                      "condition",
+                      "parallel",
+                      "repeat",
+                      "start",
+                      "connector",
+                      "record",
+                      "dataset",
+                      "document",
+                      "call",
+                      "remind"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "id",
+                  "kind"
+                ],
+                "type": "object"
+              },
+              "maxItems": 1000,
+              "minItems": 1,
+              "type": "array"
+            },
+            "trigger": {
+              "description": "What starts it",
+              "properties": {
+                "kind": {
+                  "enum": [
+                    "schedule",
+                    "message",
+                    "member",
+                    "command",
+                    "webhook",
+                    "recordChanged",
+                    "quiet",
+                    "form",
+                    "poll"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "trigger",
+            "steps"
+          ],
+          "type": "object"
+        },
+        "name": {
+          "description": "What the person calls it",
+          "maxLength": 80,
+          "minLength": 1,
+          "type": "string"
+        },
+        "scope": {
+          "description": "channel: it belongs to that channel, whose owners alone may create one; person: the person's own, which acts as them and must name the place of its trigger and of every step that acts in one",
+          "enum": [
+            "channel",
+            "person"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "scope",
+        "definition"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "autonomy": {
+          "type": "string"
+        },
+        "builtIn": {
+          "type": "string"
+        },
+        "channelId": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "commandShadowed": {
+          "type": "boolean"
+        },
+        "commandTakenIn": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "definition": {
+          "additionalProperties": false,
+          "properties": {
+            "steps": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "kind": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "trigger": {
+              "additionalProperties": false,
+              "properties": {
+                "kind": {
+                  "type": "string"
+                }
+              },
+              "type": "object"
+            }
+          },
+          "type": "object"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "id": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "labelId": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "manageable": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "ownerId": {
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "pausedChannels": {
+          "type": "integer"
+        },
+        "pausedReason": {
+          "type": "string"
+        },
+        "pauses": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "channelId": {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              "pausedAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "proposal": {
+          "additionalProperties": false,
+          "properties": {
+            "expiresAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "foreignInput": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "from": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "kind": {
+                          "type": "string"
+                        },
+                        "messageId": {
+                          "items": {
+                            "type": "integer"
+                          },
+                          "type": "array"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "paths": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": [
+                      "array",
+                      "null"
+                    ]
+                  },
+                  "value": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "proposedAt": {
+              "format": "date-time",
+              "type": "string"
+            },
+            "proposedBy": {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            }
+          },
+          "type": "object"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "updatedAt": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
     "name": "react",
     "inputSchema": {
       "additionalProperties": false,

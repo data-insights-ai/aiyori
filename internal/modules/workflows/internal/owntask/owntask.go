@@ -164,7 +164,7 @@ func (s Source) Call(ctx context.Context, at module.AssistantToolContext, name s
 	r := workflows.Request{Scope: workflows.ScopePerson, Definition: definition.Scheduled(t)}
 	base := names.OfInstruction(t.Instruction)
 	for n := 1; n <= maxNames; n++ {
-		r.Name = names.Numbered(base, n)
+		r.Name = workflows.Numbered(base, n)
 		w, err := s.Workflows.Create(asPerson, r)
 		switch {
 		case errors.Is(err, workflows.ErrNameTaken):

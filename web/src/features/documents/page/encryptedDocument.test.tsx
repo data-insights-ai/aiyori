@@ -105,7 +105,9 @@ test('where texts differ nobody writes until a member chose one', async () => {
   await his.start();
   const { version, hash: previous } = his.state().shown.stood?.held ?? { version: 0, hash: '' };
   const paragraph = documentSchema.node('paragraph', null, [documentSchema.text('In the hills.')]);
-  const doc = documentSchema.node('doc', null, [paragraph]);
+  const params = { dataSetId: crypto.randomUUID(), as: 'table' };
+  const data = documentSchema.node('liveBlock', { kind: 'data', params });
+  const doc = documentSchema.node('doc', null, [paragraph, data]);
   const ref = crypto.randomUUID();
   const entry = { kind: 'snapshot' as const, version, ref, schema: schemaNumber };
   const head = { ...entry, documentId: id, previous, others: [] };
@@ -119,6 +121,11 @@ test('where texts differ nobody writes until a member chose one', async () => {
   await userEvent.click(list.getByRole('button', { name: /^Read: Bob’s text/ }));
   const read = within(await screen.findByRole('dialog', { name: 'Offsite' }));
   expect(read.getByText('In the hills.')).toBeInTheDocument();
+  // The server reads nothing there, so no live data comes from it.
+  const block = within(read.getByRole('region', { name: 'Data set' }));
+  expect(
+    block.getByText('Not available in an end-to-end encrypted conversation.'),
+  ).toBeInTheDocument();
   await userEvent.click(read.getByRole('button', { name: 'Close' }));
   await userEvent.click(list.getByRole('button', { name: 'Use this text: Your text' }));
   await waitFor(async () => {

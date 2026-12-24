@@ -52,6 +52,7 @@ var erasureOrder = []stagedPart{
 	{"shares", module.StageActing},
 	{"holds", module.StageData},
 	{"encryption", module.StageData},
+	{"datasets", module.StageData},
 	{"workflows", module.StageActing},
 	{"templates", module.StageActing},
 	{"documents", module.StageData},

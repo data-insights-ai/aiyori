@@ -8,6 +8,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/wire"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/wire/wiretest"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -25,6 +27,8 @@ func TestTheModuleNeedsTheOwnersOfItsParts(t *testing.T) {
 	core.Needed = map[string]any{
 		workflows.ModuleName: workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}),
 		assistant.ModuleName: assistant.NewService(nil, nil, nil, nil),
+		datasets.ModuleName:  datasets.NewService(nil, nil, nil, nil),
+		documents.ModuleName: documents.NewService(nil, nil, nil, nil),
 	}
 	m := wiretest.Module()
 	p, err := m.Configure(&module.Env{})(core)

@@ -378,3 +378,22 @@ func IDAfter(t time.Time) uuid.UUID {
 	binary.BigEndian.PutUint64(id[:8], uint64(t.UnixMilli()+1)<<16)
 	return id
 }
+
+// InGroups reports whether person is in one of the groups, for a module
+// that lets groups read something (a data set). Like MemberIDs it checks
+// no caller.
+func (s *Service) InGroups(ctx context.Context, person uuid.UUID, groups []uuid.UUID) (bool, error) {
+	if len(groups) == 0 {
+		return false, nil
+	}
+	members, err := s.workspace.groups.GroupMembers(ctx, groups)
+	if err != nil {
+		return false, err
+	}
+	for _, people := range members {
+		if slices.Contains(people, person) {
+			return true, nil
+		}
+	}
+	return false, nil
+}

@@ -18,12 +18,11 @@ limits and autonomy; channel, workspace (by label) and a person's own
 workflows; the triggers `schedule`, `message`, `member`, `command`,
 `webhook`, `recordChanged`, `quiet`, `form` and `poll`; the steps `agent`,
 `post`, `ask`, `poll`, `wait`, `condition`, `parallel`, `repeat`, `start`,
-`record`, `document`, `remind`, `call` and `connector`;
-the builder; a channel's upkeep; and integrations, event rules and
-recurring tasks as workflows, copied by the upgrade. Open: a post for
-the person who started the run alone (WF-13),
-`dataset` CDOC-6, `propose_workflow` WF-20 and asking an agent that runs
-outside WF-19.
+`record`, `document`, `remind`, `call`, `connector` and `dataset`; the
+builder; a channel's upkeep; workflows an assistant proposes; and
+integrations, event rules and recurring tasks as workflows, copied by the
+upgrade. Open: a post for the person who started the run alone (WF-13)
+and asking an agent that runs outside WF-19.
 
 ## Words
 
@@ -87,20 +86,20 @@ read the same catalog.
 
 | Kind | Does | Result |
 |---|---|---|
-| `agent` | asks a hosted agent (ADR 0040) in a place with the step's own instruction, or, in a built-in workflow, with a fixed run kind and its tools (`upkeep`). In a person's own workflow it may also read a channel beside its place (`reads`), as the person may read it when it runs, as a recurring task read one; no other workflow may, as it would hand what one person reads to whoever manages it | the answer's message; fields the step declares |
+| `agent` | asks a hosted agent (ADR 0040) in a place with the step's own instruction, or, in a built-in workflow, with a fixed run kind and its tools (`upkeep`). In a person's own workflow it may also read a channel beside its place (`reads`), as the person may read it when it runs, as a recurring task read one: its name and its newest messages with the replies in their threads, up to half of what the run may send, and whether older ones were left out; no other workflow may, as it would hand what one person reads to whoever manages it | the answer's message; fields the step declares |
 | `ask` | posts a form or buttons to named people or a group and waits: first answer or everyone's, with a reminder and a deadline; who can no longer read the place is not waited for | who answered, the action, the values, or `timedOut` |
 | `poll` | "ask the channel": a `post` with a poll that waits for `poll.closed` | options, counts, winner or tie |
 | `post` | posts a message in a place, a thread of the run, to a person the trigger names, or in the place for the person who started the run alone (a private command's answer); its text, buttons and form are written in the step or are the message a `webhook` trigger's body describes in today's incoming webhook payload; the answers to its buttons and form may go to a URL written in the step, sent as a `call` sends; it may carry a poll and goes on without waiting | the message |
 | `record` | writes an entry of the channel's record (a decision, an open question or an action item) or a change of one (`memory`), in effect or as a proposal by the autonomy that applies | the entry, or the proposal and, if the step waits, accepted or rejected; at the step's deadline neither, and the proposal stays open for people to decide |
-| `document` | creates a document in a place, or edits one as `documents`' `editDocumentBlocks` does, where the server writes the commit: its text goes to the end, or under a heading in place of what stands there up to the next heading of its level (a writer of a step knows no block of a text that changes). The document is one the trigger or an earlier step gave, or the place's channel document, opened if it has none; no id written in the step. In effect or as a suggestion by the autonomy that applies | the document, its message and title, whether it is in effect |
-| `dataset` | writes rows of a data set of the place from the results of steps before it ([Data sets](../explanation/data-sets.md)) | how many rows |
+| `document` | creates a document in a place, or edits one as `documents`' `editDocumentBlocks` does, where the server writes the commit: its text goes to the end, or under a heading in place of what stands there up to the next heading of its level (a writer of a step knows no block of a text that changes). The document is one the trigger or an earlier step gave, or the place's channel document, opened if it has none; no id written in the step. Creating one is the owner's right: where managers alone create documents, a writer who is none gets the problem `documentsNotAllowed`, a step whose owner lost the right fails, and a workspace workflow, which admins write, may. In effect or as a suggestion by the autonomy that applies | the document, its message and title, whether it is in effect |
+| `dataset` | writes a row, or one for each object of a JSON list, into the data set its step names, from the results of steps before it; not in a workspace workflow, which has no owner ([Data sets](../explanation/data-sets.md)) | how many rows |
 | `remind` | sets a reminder for a person the trigger or an entry names | |
 | `connector` | calls one tool of a connector; the connector and the tool are written in the step, data fills the inputs alone | the tool's answer and, when it is a JSON object, its fields |
 | `call` | sends a signed request to the URL written in the step, with the workflow's signing secret (derived from `INTEGRATION_KEY`, the workflow's id and a stored generation that rotating counts up) and, if the receiver wants one, a bearer token sealed to that URL; a body of fields, or the trigger's event in the payload outgoing webhooks and slash commands send today. A host admins listed as internal only from a channel's workflow an admin owns or a workspace workflow, never a person's own. Retries as deliveries do | status and JSON answer |
 | `wait` | for a duration or until a time | |
 | `condition` | if / otherwise over typed comparisons (equals, contains, greater, empty; and, or) | |
 | `parallel` | runs up to 5 branches of steps side by side and joins them: when `all` ended, when `any` did, or when `n` of them did. The join cancels the branches still open and closes their forms | each branch's results; which branches ended |
-| `repeat` | repeats its steps every N minutes until a button of the run is pressed, an entry of the run is done or a time, at most 200 rounds; a button counts for the `post` step's message it names, and a new round closes those the last one posted | how many rounds, what ended it, who pressed |
+| `repeat` | repeats its steps every N minutes until a button of the run is pressed, an entry of the run is done or a time, at most 200 rounds; a button counts for the `post` step's message it names, and a new round closes those the last one posted; ended without a press, it closes the button it waited for, unless another `repeat` still may wait for it | how many rounds, what ended it, who pressed |
 | `start` | starts another workflow whose trigger is a command, as the workflow's owner may start it, with a text, and may wait for its end. It runs one level deeper, so workflows that start each other end at the policy's depth; a save refuses one that would start itself again | how it ended, or that the wait timed out |
 
 Steps run in order. `condition`, `parallel` and `repeat` hold steps,
@@ -157,6 +156,71 @@ what applies to it in `validateWorkflow` (`allowed`: who may create, the step ki
 and the limits, never the ceilings or who set them); a step of a kind the
 policy no longer allows fails its run and pauses the workflow
 (`stepNotAllowed`).
+
+## Proposed by an assistant
+
+Asked for something that should happen on its own, an assistant writes
+the workflow with `propose_workflow`. What it stores is a **draft**, not
+a disabled workflow: a row apart (`workflows.drafts`), which no trigger,
+command, count, list of a channel's readers, admins' overview or earlier
+release meets. So nothing a draft names runs or is called, whatever a
+later change of the engine reads.
+
+- **Whose it is.** It belongs to the person who asked. Nobody else reads,
+  changes or deletes it: not the channel's owners, not an admin, not the
+  assistant that wrote it. The person finds it in their list of the
+  channel's workflows or of their own, and in **Waiting for you**.
+- **What may be proposed.** A `channel` or `person` workflow the person
+  may create at that moment, checked in full as `createWorkflow` does;
+  the assistant gets every problem with its path and corrects it. Where
+  others read the answer it gets only what the text itself has wrong, or
+  that it holds too much the person did not write;
+  that a place, workflow, connector, right or limit of the person's
+  stood against it is one sentence that names none. No
+  workspace workflow: that is an admin's decision for every channel. And
+  no channel upkeep, which a person switches on. A draft holds no yes to
+  a connector's calls either: only enabling it in a browser session
+  gives one, where the trust policy lets it (Autonomy).
+- **Who may propose.** An assistant answering a person who waits. Not a
+  workflow's step, an event rule, a follow-up, a visitor or a guest's
+  run: there nobody asked for it. The call asks no yes and holds no
+  answer, since the draft itself is what the person decides.
+- **What the person sees.** The builder shows who proposed it, every
+  step with what it does and whom and what it reaches by name, and what
+  the person did not write, each at its field and with where the
+  assistant read it: URLs and mentions, the places, agents, workflows,
+  connectors and data sets a step names, and what it tells a connector's
+  tool or a workflow it starts, where a recipient may look like nothing
+  (a channel id of a chat system, a phone number, a host alone). A step
+  inside another says which one. The workflow's own channel is
+  marked too, at every step that acts there without naming a place. This
+  conversation and the proposing agent need no mark. A value that a run
+  fills in, such as a recipient taken from an agent step's answer, stands
+  there as its reference and has no mark: read what the step before it is
+  told.
+- **What vouches for a value.** Only a message the person wrote
+  themselves, read again, that holds it: not the words they quoted, not
+  what a workflow posted as them, and with an API key nothing, since a
+  program may have posted under their name. Asked in the browser, a
+  message a program posted earlier with the person's own key does vouch,
+  as a message does not say that a key posted it. A URL a step calls is
+  compared whole. An address nobody here wrote is text, never a link. A
+  draft with 50 such values or more is refused, as the rest would stand
+  unmarked.
+- **Enabling** is `updateWorkflow` with `enabled: true` and the version
+  the person saw. It checks the draft and the person's rights as they are
+  then, takes the draft and stores the workflow at version 1 in one
+  transaction, and counts as writing the version: in a browser session it
+  confirms the version's calls, with a key they wait for that
+  (Autonomy).
+- **How long.** 20 drafts wait for one person at most, each for 30 days.
+  An account that is disabled leaves its drafts to that; erasure deletes
+  them, and a proposer who is erased is no longer named. The person's
+  export holds them.
+
+`createWorkflow` with `draft: true` stores one through the API, and the
+MCP tool `propose_workflow` calls it: an agent outside proposes to the
+person whose key it uses.
 
 ## A label as a place
 
@@ -410,6 +474,7 @@ server is protected by its lower bound, not its upper one.
 | data per run | 1 MiB |
 | failed runs in a row before the workflow pauses | 5 |
 | depth of what runs cause | 3 |
+| drafts that wait for one person; days each waits (fixed) | 20; 30 |
 
 - **Loops** are the one thing limits cannot be configured away from.
   A message of a workflow, or of an assistant answering for one, fires
@@ -481,8 +546,8 @@ and `setChannelWorkflowLimits` (its owners and admins), and
 `getWorkflowPolicy` and `setWorkflowPolicy` (admins only, not
 `x-channels`). MCP task tools
 `list_workflows` and `start_workflow`; the rest through `call_api`.
-Assistants get `propose_workflow`: it stores a disabled workflow the
-asker reviews and enables.
+`propose_workflow` stores a draft (Proposed by an assistant); a hosted
+assistant has it too, with `workflow_kinds` for the fields of each kind.
 
 None needs a browser session; only the standing yes of a writing
 `connector` step or a `call` step does (Autonomy).

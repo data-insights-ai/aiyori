@@ -99,6 +99,13 @@ var (
 	ProblemDocumentOutdated = ProblemType{"document-outdated", http.StatusConflict, "Document schema outdated"}
 	// ProblemDocumentNewer is a document, or a commit, of a later release.
 	ProblemDocumentNewer = ProblemType{"document-newer", http.StatusConflict, "Document newer"}
+	// ProblemDataSetAgreement is a data set that calls a tool with each
+	// reader's own connection, before the caller agreed to that tool with
+	// these arguments.
+	ProblemDataSetAgreement = ProblemType{"data-set-agreement", http.StatusConflict, "Agreement needed"}
+	// ProblemDataSetConnection is one whose tool reads an account the caller
+	// has not connected.
+	ProblemDataSetConnection = ProblemType{"data-set-connection", http.StatusConflict, "Not connected"}
 	// ProblemDocumentBlocksChanged is an edit, an accepted suggestion or an
 	// undo that names blocks which read otherwise by now; the detail names
 	// them.
@@ -115,7 +122,7 @@ var (
 // ProblemTypes are every problem type, for the handbook's check.
 func ProblemTypes() []ProblemType {
 	return append(CoreProblemTypes(), ProblemNameTaken, ProblemVersionStale, ProblemDocumentBehind, ProblemDocumentOutdated, ProblemDocumentNewer,
-		ProblemDocumentUnsettled, ProblemStaleEpoch, ProblemDocumentBlocksChanged)
+		ProblemDocumentUnsettled, ProblemStaleEpoch, ProblemDataSetAgreement, ProblemDataSetConnection, ProblemDocumentBlocksChanged)
 }
 
 // SharedProblemTypes mean the same for every module's resources, so any

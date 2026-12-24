@@ -49,7 +49,7 @@ export const documents = {
     {
       place: 'extras',
       sealed: true,
-      Part: lazyRouteComponent(() => import('./channel/DocumentCard'), 'DocumentCard'),
+      Part: lazyRouteComponent(() => import('./card/DocumentCard'), 'DocumentCard'),
     },
     {
       place: 'lead',

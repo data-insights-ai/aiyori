@@ -17,11 +17,14 @@ export function stateOf(w: Workflow): 'on' | 'off' | 'paused' {
 
 const workflowTone = { on: 'ok', off: 'neutral', paused: 'warn' } as const;
 
-/** A workflow's state as a pill: a word with its dot. A workspace
+/** A workflow's state as a pill: a word with its dot; one proposed to
+ * the reader waits for them. A workspace
  * workflow on that paused in some channels (the admins' overview) says
  * in how many. */
 export function WorkflowState({ workflow }: { workflow: Workflow }) {
   const { t } = useTranslation();
+  if (workflow.proposal)
+    return <StatusPill tone="inferred">{t('workflows.state.proposed')}</StatusPill>;
   const state = stateOf(workflow);
   if (state === 'on' && workflow.pausedChannels) {
     return (

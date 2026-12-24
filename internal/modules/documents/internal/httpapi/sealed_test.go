@@ -4,6 +4,7 @@ package httpapi_test
 
 import (
 	"iter"
+	"log/slog"
 	"slices"
 	"testing"
 	"uuid"
@@ -13,6 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/api/apitest"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/documentstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/httpapi"
@@ -81,14 +83,15 @@ func TestTheSealedDocumentOperations(t *testing.T) {
 	}
 }
 
-// The export of a hold has a sealed document as the ciphertext it is, each
-// line behind the one before.
-func TestTheHoldsExportOfASealedDocument(t *testing.T) {
-	h := documentstest.NewHarness(t)
+// sealedByAda is a document of an encrypted channel with a commit and an
+// objection, all sealed by ada.
+func sealedByAda(t *testing.T) (h *documentstest.Harness, adaID uuid.UUID, in documents.NewSealed, channel uuid.UUID) {
+	t.Helper()
+	h = documentstest.NewHarness(t)
 	ada, adaID := h.Member()
-	channel := h.Channel(ada, "vault", chat.KindPrivate).ID
+	channel = h.Channel(ada, "vault", chat.KindPrivate).ID
 	h.Encrypted(channel)
-	in := h.NewSealed(1)
+	in = h.NewSealed(1)
 	if _, err := h.Service.CreateSealed(ada, channel, in); err != nil {
 		t.Fatal(err)
 	}
@@ -97,6 +100,31 @@ func TestTheHoldsExportOfASealedDocument(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	return h, adaID, in, channel
+}
+
+// A person's own export holds what their devices sealed, as ciphertext, and
+// says of the document only that it is encrypted.
+func TestThePersonalExportOfASealedDocument(t *testing.T) {
+	h, adaID, in, _ := sealedByAda(t)
+	got := moduletest.Export(t, documents.ModuleName, httpapi.Personal(h.Service, slog.Default(), nobody{}), adaID)
+	if len(got.Documents) != 1 || got.Documents[0].Sealed == nil || got.Documents[0].Title != "encrypted" || len(got.DocumentChanges) != 0 {
+		t.Errorf("documents %+v, changes %+v", got.Documents, got.DocumentChanges)
+	}
+	if len(got.SealedDocumentEntries) != 3 {
+		t.Fatalf("entries %+v, want the snapshot, the commit and the objection", got.SealedDocumentEntries)
+	}
+	for _, e := range got.SealedDocumentEntries {
+		if uuid.UUID(e.DocumentId) != in.DocumentID || len(e.Sealed) == 0 {
+			t.Errorf("entry %+v", e)
+		}
+	}
+}
+
+// The export of a hold has a sealed document as the ciphertext it is, each
+// line behind the one before.
+func TestTheHoldsExportOfASealedDocument(t *testing.T) {
+	h, adaID, _, channel := sealedByAda(t)
 	held, after := httpapi.NewHeld(h.Service), ""
 	var got []httpapi.HeldLine
 	for {

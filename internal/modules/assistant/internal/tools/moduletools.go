@@ -108,7 +108,7 @@ func WithModuleTools(ctx context.Context, mt ModuleTools, run ToolRun) (module.T
 // moduleTool is t of the run at as the rounds call it.
 func moduleTool(mt ModuleTools, at module.AssistantToolContext, t module.AssistantTool, groups []module.ToolGroup) Tool {
 	out := Tool{
-		Spec: runs.ToolSpec{Name: t.Name, Description: t.Description, Schema: t.Schema}, Needs: t.Needs, Inside: t.Inside,
+		Spec: runs.ToolSpec{Name: t.Name, Description: t.Description, Schema: t.Schema}, Needs: t.Needs, Inside: t.Inside, Drafts: t.Drafts,
 		Writes: t.Writes, Confirm: t.Confirm, ConfirmByDefault: asks(t), ConfirmAfterResult: t.Sends, Group: t.Group, CountedByAPI: true,
 		Prepare: func(ctx context.Context, call *runs.ToolCall) (ToolArgs, error) {
 			return ModuleCall(ctx, mt, at, t, call.Input)
@@ -126,8 +126,8 @@ func moduleTool(mt ModuleTools, at module.AssistantToolContext, t module.Assista
 }
 
 // asks says a call of t asks the person unless a rule lifts it: it writes in
-// their own account, not inside the conversation.
-func asks(t module.AssistantTool) bool { return t.Writes && !t.Inside }
+// their own account, neither inside the conversation nor a draft of theirs.
+func asks(t module.AssistantTool) bool { return t.Writes && t.OwnData() }
 
 // maxCarried bounds the texts of a run's material a call carries to the api.
 const maxCarried = 256 << 10

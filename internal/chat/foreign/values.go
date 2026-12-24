@@ -268,7 +268,7 @@ func mentionsOf(text string) []string {
 	set := mentions.Parse(text)
 	out := make([]string, 0, len(set.People)+len(set.Groups)+1)
 	for _, id := range set.People {
-		out = append(out, mentionOf(id))
+		out = append(out, MentionOf(id))
 	}
 	for _, id := range set.Groups {
 		out = append(out, "<@group:"+id.String()+">")
@@ -279,4 +279,5 @@ func mentionsOf(text string) []string {
 	return out
 }
 
-func mentionOf(id uuid.UUID) string { return "<@" + id.String() + ">" }
+// MentionOf is the token that mentions id, as Values finds it.
+func MentionOf(id uuid.UUID) string { return "<@" + id.String() + ">" }

@@ -36,6 +36,16 @@ export const resetSealed = () => {
   sealed.clear();
 };
 
+/** A sealed document with some entries, for lists of them. */
+export function mockSealedDocument(channelId: string, versions: number): string {
+  const k = addDocument(addMessage(channelId, me(), ''), 'encrypted');
+  const entry = (version: number): Entry =>
+    entryOf({ kind: 'commit', version, ref: crypto.randomUUID(), sealed: 'x', schema, epoch: 1 });
+  const entries = Array.from({ length: versions }, (_, version) => entry(version));
+  sealed.set(k.document.id, { entries, objections: [], epoch: 1 });
+  return k.document.id;
+}
+
 /** What the mock keeps of a sealed document, for tests that let the server
  * lie. */
 export function mockSealed(documentId: string): SealedKept {
@@ -136,9 +146,12 @@ export const sealedHandlers = [
   http.get('/channel-documents/{documentId}/sealed-entries', ({ params, query, response }) => {
     const s = documentOf(params.documentId) && sealed.get(params.documentId);
     if (!s) return response('default').json(problem(404), { status: 404 });
-    const after = Number(query.get('after'));
-    const items = s.entries.filter((e) => e.version > after);
-    return response(200).json({ items: items.slice(0, Number(query.get('limit') ?? 50)) });
+    const after = Number(query.get('cursor') ?? query.get('after'));
+    const rest = s.entries.filter((e) => e.version > after);
+    const items = rest.slice(0, Number(query.get('limit') ?? 50));
+    const last = items.at(-1);
+    const more = last && rest.length > items.length;
+    return response(200).json({ items, ...(more ? { nextCursor: String(last.version) } : {}) });
   }),
   http.post(
     '/channel-documents/{documentId}/sealed-entries',

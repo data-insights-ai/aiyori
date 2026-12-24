@@ -13,6 +13,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -37,13 +39,15 @@ func refusalOf(err error) (*Refusal, error) {
 		return slices.ContainsFunc(targets, func(t error) bool { return errors.Is(err, t) })
 	}
 	switch {
-	case is(identity.ErrForbidden, chat.ErrForbidden, workflows.ErrForbidden, assistant.ErrForbidden):
+	case is(identity.ErrForbidden, chat.ErrForbidden, workflows.ErrForbidden, assistant.ErrForbidden, datasets.ErrForbidden, documents.ErrForbidden):
 		return &Refusal{Code: RefusedForbidden, Err: err}, nil
-	case is(identity.ErrNotFound, chat.ErrNotFound, workflows.ErrNotFound, assistant.ErrNotFound):
+	case is(identity.ErrNotFound, chat.ErrNotFound, workflows.ErrNotFound, assistant.ErrNotFound, datasets.ErrNotFound, documents.ErrNotFound):
 		return &Refusal{Code: RefusedNotFound, Err: err}, nil
-	case is(identity.ErrConflict, chat.ErrConflict, workflows.ErrConflict, assistant.ErrConflict):
+	case is(identity.ErrConflict, chat.ErrConflict, workflows.ErrConflict, assistant.ErrConflict, datasets.ErrConflict, documents.ErrConflict,
+		documents.ErrChanged):
 		return &Refusal{Code: RefusedConflict, Err: err}, nil
-	case is(identity.ErrInvalidInput, chat.ErrInvalidInput, workflows.ErrInvalidInput, assistant.ErrInvalidInput):
+	case is(identity.ErrInvalidInput, chat.ErrInvalidInput, workflows.ErrInvalidInput, assistant.ErrInvalidInput, datasets.ErrInvalidInput,
+		documents.ErrInvalidInput):
 		return &Refusal{Code: RefusedInvalid, Err: err}, nil
 	}
 	return nil, err
@@ -57,6 +61,8 @@ func (r Refusal) Message() string {
 		return "you may not create this part, or the API key lacks the scope of its operation"
 	case RefusedNotFound:
 		return "you do not reach what this part names"
+	case RefusedEncrypted:
+		return "the channel is end-to-end encrypted: the server reads nothing there, so this part cannot be in it"
 	case RefusedConflict:
 		return "this part is taken or at a limit"
 	}

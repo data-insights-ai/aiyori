@@ -1,5 +1,6 @@
 columns workflows.channel_limits: UPDATE (branches_per_parallel, data_per_run, failures_before_pause, min_interval_minutes, retention_days, run_depth, runs_at_once, runs_per_hour, steps_per_definition, updated_at, updated_by, version, workflows_per_channel)
 columns workflows.channel_resumes: UPDATE (resumed_at)
+columns workflows.drafts: UPDATE (autonomy, definition, foreign_input, name, proposed_by, updated_at, version)
 columns workflows.enablers: UPDATE (enabled_at, enabled_by)
 columns workflows.forms: UPDATE (poster_id)
 columns workflows.policy: UPDATE (branches_per_parallel, creators, data_per_run, failures_before_pause, min_interval_minutes, person_workflows, retention_days, run_depth, runs_at_once, runs_per_hour, step_kinds, steps_per_definition, updated_at, updated_by, version, workflows_per_channel, workflows_per_person)
@@ -18,6 +19,7 @@ table workflows.channel_pauses: DELETE, INSERT, SELECT
 table workflows.channel_resumes: INSERT, SELECT
 table workflows.confirmations: DELETE, INSERT, SELECT
 table workflows.copy_tombstones: DELETE, INSERT, SELECT
+table workflows.drafts: DELETE, INSERT, SELECT
 table workflows.enablers: DELETE, INSERT, SELECT
 table workflows.forms: DELETE, INSERT, SELECT
 table workflows.policy: INSERT, SELECT

@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { PartBoundary } from '../../../ui/PartBoundary';
-import { type LiveBlockParams, type LiveBlockPart, slot } from '../../slots';
+import { type LiveBlockData, type LiveBlockParams, type LiveBlockPart, slot } from '../../slots';
 import { LiveBlock } from '../schema';
 import { useLiveBlockKinds } from './queries';
 import { useServes } from './useServes';
@@ -40,11 +40,12 @@ function LiveBlockView({
 }: NodeViewProps) {
   const { t } = useTranslation();
   const [changing, setChanging] = useState(false);
+  const [title, setTitle] = useState<string>();
   const writes = useEditorState({ editor, selector: ({ editor: e }) => e.isEditable });
   const params = node.attrs.params as LiveBlockParams;
   const { channelId } = extension.options as { channelId: string };
   const { part, on, off } = useKind(channelId, String(node.attrs.kind), params);
-  const name = part ? t(part.label) : t('documents.live.unknown');
+  const name = title ?? t(part ? part.label : 'documents.live.unknown');
   const close = () => {
     setChanging(false);
   };
@@ -77,7 +78,14 @@ function LiveBlockView({
           </HeadButton>
         )}
       </header>
-      <Shown part={part} on={on} off={off} params={params} channelId={channelId} />
+      <Shown
+        part={part}
+        on={on}
+        off={off}
+        params={params}
+        channelId={channelId}
+        onTitle={setTitle}
+      />
       {/* Beside the editor, which would take the dialog's keys as its own. */}
       {changing &&
         part &&
@@ -110,14 +118,22 @@ export function LiveBlockToRead({
   channelId: string;
 }) {
   const { t } = useTranslation();
+  const [title, setTitle] = useState<string>();
   const { part, on, off } = useKind(channelId, kind, params);
-  const name = part ? t(part.label) : t('documents.live.unknown');
+  const name = title ?? t(part ? part.label : 'documents.live.unknown');
   return (
     <section aria-label={name} className="live-block">
       <header className="live-block-head">
         <strong>{name}</strong>
       </header>
-      <Shown part={part} on={on} off={off} params={params} channelId={channelId} />
+      <Shown
+        part={part}
+        on={on}
+        off={off}
+        params={params}
+        channelId={channelId}
+        onTitle={setTitle}
+      />
     </section>
   );
 }
@@ -127,13 +143,11 @@ function Shown({
   on,
   off,
   ...data
-}: {
+}: LiveBlockData & {
   part: LiveBlockPart | undefined;
   on: boolean;
   /** Says why it shows none while it is not on. */
   off: ReturnType<typeof useKind>['off'];
-  params: LiveBlockParams;
-  channelId: string;
 }) {
   const { t } = useTranslation();
   if (part && on) return <Data part={part} {...data} />;
@@ -141,21 +155,13 @@ function Shown({
 }
 
 /** The block's data, asked for once it comes into view. */
-function Data({
-  part,
-  params,
-  channelId,
-}: {
-  part: LiveBlockPart;
-  params: LiveBlockParams;
-  channelId: string;
-}) {
+function Data({ part, params, ...data }: LiveBlockData & { part: LiveBlockPart }) {
   const [ref, seen] = useSeen<HTMLDivElement>();
   return (
     <div ref={ref} className={seen ? undefined : 'live-block-ahead'}>
       {seen && (
         <PartBoundary resetKey={JSON.stringify(params)}>
-          <part.Block params={params} channelId={channelId} />
+          <part.Block params={params} {...data} />
         </PartBoundary>
       )}
     </div>

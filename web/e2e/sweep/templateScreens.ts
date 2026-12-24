@@ -50,7 +50,45 @@ async function openProject(page: Page) {
   ).toBeVisible();
 }
 
+/** Opens the template with a data set and a document in #general. */
+async function openDashboard(page: Page) {
+  await page.getByRole('button', { name: 'Dashboard' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: /Kanal des Dashboards/ }).fill('#general');
+  await page.getByRole('option', { name: '#general' }).click();
+  await expect(
+    dialog.getByText(de('Stays turned off until you have checked it and turn it on')),
+  ).toBeVisible();
+}
+
+/** Opens the template with a workflow for each of two channels. */
+async function openDigest(page: Page) {
+  await page.getByRole('button', { name: 'Wochenübersicht' }).click();
+  const dialog = page.getByRole('dialog');
+  const channels = dialog.getByRole('combobox', { name: /Kanäle, die gelesen werden/ });
+  for (const name of ['general', 'engineering']) {
+    await channels.fill(name);
+    await page.getByRole('option', { name: `#${name}` }).click();
+  }
+  await expect(dialog.getByRole('heading', { name: /Weekly digest: / })).toHaveCount(2);
+}
+
+/** Opens the template whose workflow repeats steps, in #general. */
+async function openIncident(page: Page) {
+  await page.getByRole('button', { name: 'Vorfallbegleitung' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: /Kanal für Vorfälle/ }).fill('#general');
+  await page.getByRole('option', { name: '#general' }).click();
+  await dialog.getByRole('textbox', { name: /Schaltfläche/ }).fill('Behoben');
+  await expect(dialog.getByText('Behoben', { exact: true })).toBeVisible();
+  // The steps that repeat, and what comes after them.
+  await dialog.getByRole('heading', { name: /^Schritt 2: / }).scrollIntoViewIfNeeded();
+}
+
 export const templateScreens: Screen[] = [
+  { name: 'dialog-template-incident', path, open: openIncident },
+  { name: 'dialog-template-digest', path, open: openDigest },
+  { name: 'dialog-template-dashboard', path, open: openDashboard },
   { name: 'dialog-template', path, open: openStandup },
   { name: 'dialog-template-applied', path, open: openApplied },
   { name: 'dialog-template-channel', path, open: openProject },

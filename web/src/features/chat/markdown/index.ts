@@ -2,7 +2,15 @@
 // A message's text: Markdown with mentions, emoji and highlighted code.
 export type { LinkBlocks } from './linkBlocks';
 export { loadMarkdown, Markdown, MarkdownTargets } from './Markdown';
-export { broadcasts, groupToken, isBroadcast, isGroup, mentionAt, nameMatches } from './mentions';
+export {
+  broadcasts,
+  groupToken,
+  isBroadcast,
+  isGroup,
+  mentionAt,
+  NamedPerson,
+  nameMatches,
+} from './mentions';
 export { useExcerpt, useNamedMentions } from './excerpt';
 export { EmojiToken } from './emojiMarkdown';
 export { messageLines, withEmptyLines } from './lines';

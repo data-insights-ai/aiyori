@@ -4,20 +4,14 @@ package reading
 
 import (
 	"context"
-	"errors"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
-	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/tools"
 )
-
-// errNoCallers: a task reads a channel, and the reader cannot read as
-// its owner.
-var errNoCallers = errors.New("assistant: no callers to read a task's channel as its owner")
 
 // frame is the last user part of a call besides the conversation: the
 // time and the person's zone for a run that may act later, and what a
@@ -33,7 +27,11 @@ type frame struct {
 	// that answer woke.
 	Answered *tools.FormAnswer `json:"answered,omitzero"`
 	Task     string            `json:"task,omitzero"`
-	Channel  []runs.Line       `json:"channel,omitzero"`
+	// ChannelName, Channel and ChannelCut are the channel the task or a
+	// person's workflow step reads (readChannel).
+	ChannelName string      `json:"channelName,omitzero"`
+	Channel     []runs.Line `json:"channel,omitzero"`
+	ChannelCut  bool        `json:"channelCut,omitzero"`
 	// EventRule is what an event rule of the channel tells the assistant to
 	// do, and Event what happened: the message it matched, or the person
 	// who joined.
@@ -84,11 +82,9 @@ func (rd *Reader) framed(ctx context.Context, j chat.AnswerJob, limit int) (fram
 			return frame{}, err
 		}
 		f.Workflow = &workflowStep{Instruction: j.Wake.Instruction, Material: material}
-		channel, err := rd.taskChannel(ctx, j, limit)
-		if err != nil {
+		if err := rd.readChannel(ctx, j, &f, limit); err != nil {
 			return frame{}, err
 		}
-		f.Channel = channel
 	case j.Wake.Kind == wakes.WakeAnswer:
 		answer, err := rd.Frames.AnsweredFrame(ctx, j)
 		if err != nil {
@@ -98,11 +94,9 @@ func (rd *Reader) framed(ctx context.Context, j chat.AnswerJob, limit int) (fram
 	default:
 		f.Task = j.Wake.Instruction
 		f.instructed = confirmed(j)
-		channel, err := rd.taskChannel(ctx, j, limit)
-		if err != nil {
+		if err := rd.readChannel(ctx, j, &f, limit); err != nil {
 			return frame{}, err
 		}
-		f.Channel = channel
 	}
 	return f, nil
 }
@@ -122,43 +116,4 @@ func eventOf(j chat.AnswerJob) *ruleEvent {
 		return &ruleEvent{Kind: "newMember", Person: runs.RefOf(j.ChannelID, j.Wake.Subject)}
 	}
 	return &ruleEvent{Kind: "message", Message: j.MessageID.String()}
-}
-
-// taskChannel reads the newest messages of the channel a task or a
-// person's workflow step reads (Wake.ScopeID) as its owner
-// may read them now, within limit tokens; none when it reads no
-// channel. An encrypted channel is never sent to a model (ADR 0006), and
-// an owner who may no longer sign in or read it ends the run with
-// noAccess.
-func (rd *Reader) taskChannel(ctx context.Context, j chat.AnswerJob, limit int) ([]runs.Line, error) {
-	if j.Wake.ScopeID == (uuid.UUID{}) {
-		return nil, nil
-	}
-	if rd.Callers == nil {
-		return nil, errNoCallers
-	}
-	owner, err := rd.Callers.PrincipalOf(ctx, j.RequestedBy, j.KeyID)
-	if err == nil {
-		owner, err = owner.Doing(identity.ScopeChatRead)
-	}
-	if err != nil {
-		return nil, chat.ErrForbidden
-	}
-	asOwner := identity.WithPrincipal(ctx, owner)
-	c, err := rd.Chat.Channel(asOwner, j.Wake.ScopeID)
-	if err != nil {
-		return nil, err
-	}
-	if c.Encrypted {
-		return nil, chat.ErrEncrypted
-	}
-	page, err := rd.Chat.Messages(asOwner, c.ID, uuid.Max(), max(rd.Limits.ContextMessages, 1))
-	if err != nil {
-		return nil, err
-	}
-	people, err := rd.Roster(ctx, j.ChannelID)
-	if err != nil {
-		return nil, err
-	}
-	return runs.Bounded(runs.Transcript(runs.WithoutAnswers(page.Items), people, uuid.UUID{}), limit), nil
 }

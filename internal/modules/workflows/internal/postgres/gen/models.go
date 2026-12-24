@@ -70,6 +70,20 @@ type WorkflowsCopyTombstone struct {
 	DeletedAt  time.Time
 }
 
+type WorkflowsDraft struct {
+	ID           uuid.UUID
+	PersonID     uuid.UUID
+	ChannelID    *uuid.UUID
+	Name         string
+	Definition   []byte
+	Autonomy     string
+	Version      int32
+	ProposedBy   *uuid.UUID
+	ForeignInput []byte
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
 type WorkflowsEnabler struct {
 	WorkflowID uuid.UUID
 	Version    int32

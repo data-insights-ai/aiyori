@@ -40,6 +40,9 @@ type Store struct {
 	docs   map[uuid.UUID]kept
 	policy documents.Policy
 	events []documents.Event
+	// BeforeDocument, when set, runs before each read of a document outside
+	// a transaction, which fails with its error.
+	BeforeDocument func() error
 }
 
 // NewStore returns an empty store.
@@ -123,6 +126,11 @@ func (s *Store) Append(context.Context, documents.Commit, documents.State) (bool
 
 // Document implements documents.Store.
 func (s *Store) Document(ctx context.Context, id uuid.UUID) (documents.Document, error) {
+	if s.BeforeDocument != nil {
+		if err := s.BeforeDocument(); err != nil {
+			return documents.Document{}, err
+		}
+	}
 	return locked(ctx, s, func(t tx) (documents.Document, error) { return t.Document(ctx, id) })
 }
 

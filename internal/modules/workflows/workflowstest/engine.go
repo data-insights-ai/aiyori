@@ -15,41 +15,55 @@ import (
 	"time"
 	"uuid"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets/datasetstest"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/triggers"
 )
 
-// Engine is the definitions (Workflows) and the runs on Store, Chat and
-// People, at the time Now, which the test moves (Move).
+// Engine is the definitions (Workflows) and the runs on Store, Chat,
+// People and DataSets, at the time Now, which the test moves (Move).
 type Engine struct {
 	Store     *Store
 	Workflows *workflows.Service
 	Chat      *Chat
 	People    *People
-	runs      *runs.Service
-	triggers  *triggers.Service
-	mu        sync.Mutex
-	now       time.Time
+	// DataSets are what the dataset steps fill, Integrations what keeps a
+	// webhook's bodies (Webhook).
+	DataSets     *datasets.Service
+	Integrations *Integrations
+	// Written are the documents the document steps created.
+	Written  []documents.NewDocument
+	runs     *runs.Service
+	triggers *triggers.Service
+	mu       sync.Mutex
+	now      time.Time
 }
 
 // NewEngine is the engine at now.
 func NewEngine(now time.Time) *Engine {
-	e := &Engine{Store: &Store{}, now: now}
+	e := &Engine{Store: &Store{}, Integrations: &Integrations{}, now: now}
 	e.Chat = &Chat{
-		now: e.Now, members: map[uuid.UUID]map[uuid.UUID]chat.Role{},
-		adds: map[[2]uuid.UUID]chat.Member{}, messages: map[uuid.UUID]chat.MessageView{},
+		now: e.Now, members: map[uuid.UUID]map[uuid.UUID]chat.Role{}, names: map[uuid.UUID]string{},
+		adds: map[[2]uuid.UUID]chat.Member{}, messages: map[uuid.UUID]chat.MessageView{}, archived: map[uuid.UUID]bool{},
+		answers: map[uuid.UUID][]chat.InteractionAnswer{},
 	}
 	e.People = &People{kinds: map[uuid.UUID]identity.Kind{}, admins: map[uuid.UUID]bool{}}
-	e.Workflows = workflows.NewService(workflows.Ports{Store: e.Store, Chat: e.Chat, Accounts: e.People, Audit: discard{}, Now: e.Now, Held: NoHolds})
+	e.DataSets = datasets.NewService(datasetstest.NewStore(), e.Chat, e.People, discard{}, datasets.WithClock(e.Now), datasets.WithHolds(noHeld{}))
+	e.Workflows = workflows.NewService(workflows.Ports{
+		Store: e.Store, Chat: e.Chat, Accounts: e.People, Audit: discard{}, Now: e.Now, Held: NoHolds, DataSets: e.DataSets, Integrations: e.Integrations,
+	})
 	e.runs = runs.NewService(runs.Ports{
 		Store: e.Store, Definitions: e.Workflows, Chat: e.Chat, Labels: noLabels{}, Accounts: e.People, Audit: discard{}, Now: e.Now,
+		DataSets: e.DataSets, Calls: e.Integrations, Documents: papers{e: e},
 	})
+	e.DataSets.UseWorkflows(fillers{e})
 	e.triggers = triggers.New(e.runs)
 	return e
 }
@@ -197,65 +211,101 @@ func (*People) AccountsOf(_ context.Context, ids []uuid.UUID) ([]identity.User, 
 	return out, nil
 }
 
-// Queue records the jobs a postgres store enqueues, runs' and retired
-// accounts', for the store's integration tests.
-type Queue struct {
-	mu      sync.Mutex
-	ids     []uuid.UUID
-	retired []Retirement
-}
-
-// EnqueueTx records runID.
-func (q *Queue) EnqueueTx(_ context.Context, _ pgx.Tx, runID uuid.UUID) error {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	q.ids = append(q.ids, runID)
-	return nil
-}
-
-// Enqueued returns the runs enqueued since it was last asked.
-func (q *Queue) Enqueued() []uuid.UUID {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	out := q.ids
-	q.ids = nil
-	return out
-}
-
-// RetireTx records the retirement.
-func (q *Queue) RetireTx(_ context.Context, _ pgx.Tx, accountID, workflowID uuid.UUID) error {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	q.retired = append(q.retired, Retirement{AccountID: accountID, WorkflowID: workflowID})
-	return nil
-}
-
-// Retired returns the accounts whose retirement was enqueued since it
-// was last asked.
-func (q *Queue) Retired() []Retirement {
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	out := q.retired
-	q.retired = nil
-	return out
-}
-
-// Retirement is an enqueued retirement: the account, and the workflow
-// that keeps it when it has it.
-type Retirement struct {
-	AccountID, WorkflowID uuid.UUID
-}
-
-// Accounts are the accounts of rs.
-func Accounts(rs []Retirement) []uuid.UUID {
-	out := make([]uuid.UUID, len(rs))
-	for i, r := range rs {
-		out[i] = r.AccountID
+// Webhook posts body to the workflow's URL, as another system does, and
+// runs the jobs it enqueued.
+func (e *Engine) Webhook(ctx context.Context, workflowID uuid.UUID, body string) error {
+	if err := e.triggers.WebhookReceived(ctx, workflowID, e.Integrations.Receive(workflowID, body)); err != nil {
+		return err
 	}
-	return out
+	return e.Work(ctx)
 }
 
-// RequeueTx implements postgres.Queue.
-func (q *Queue) RequeueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error {
-	return q.EnqueueTx(ctx, tx, runID)
+// Command starts a workflow whose trigger is a command, as the caller who
+// typed it with text, and runs the jobs it enqueued.
+func (e *Engine) Command(ctx context.Context, workflowID uuid.UUID, text string) error {
+	if _, err := e.runs.Start(ctx, workflowID, text); err != nil {
+		return err
+	}
+	return e.Work(ctx)
+}
+
+// Press presses a button of a message as userID, which closes them, and
+// runs the jobs that enqueued.
+func (e *Engine) Press(ctx context.Context, messageID, userID uuid.UUID) error {
+	if err := e.Chat.answer(messageID, userID); err != nil {
+		return err
+	}
+	if err := e.runs.Pressed(ctx, messageID); err != nil {
+		return err
+	}
+	return e.Work(ctx)
+}
+
+// answer presses the first button of a message, whose first answer closes
+// it.
+func (c *Chat) answer(id, userID uuid.UUID) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m := c.messages[id]
+	if m.Interaction == nil || m.Interaction.Closed() {
+		return chat.ErrConflict
+	}
+	c.closed(id)
+	c.answers[id] = append(c.answers[id], chat.InteractionAnswer{MessageID: id, UserID: userID, Action: "a1", AnsweredAt: c.now()})
+	return nil
+}
+
+// closed closes a message's buttons; the caller holds c.mu.
+func (c *Chat) closed(id uuid.UUID) chat.MessageView {
+	m := c.messages[id]
+	i := *m.Interaction
+	i.ClosedAt = new(c.now())
+	m.Interaction = &i
+	c.messages[id] = m
+	return m
+}
+
+// papers keeps what document steps create (Engine.Written); no step here
+// changes a document.
+type papers struct {
+	runs.Documents
+	e *Engine
+}
+
+// CreateDocument implements runs.Documents, once per id.
+func (p papers) CreateDocument(_ context.Context, in documents.NewDocument) (documents.Text, documents.Edited, error) {
+	p.e.mu.Lock()
+	defer p.e.mu.Unlock()
+	if !slices.ContainsFunc(p.e.Written, func(d documents.NewDocument) bool { return d.ID == in.ID }) {
+		p.e.Written = append(p.e.Written, in)
+	}
+	out := documents.Text{}
+	out.ID, out.ChannelID, out.Title, out.MessageID = in.ID, in.ChannelID, in.Title, uuid.NewV7()
+	return out, documents.Edited{InEffect: true}, nil
+}
+
+// noHeld: no legal hold keeps a row.
+type noHeld struct{}
+
+// HeldScope implements datasets.Holds.
+func (noHeld) HeldScope(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil }
+
+// fillers are the workflows as the data sets they fill ask for them.
+type fillers struct{ e *Engine }
+
+// OwnerOf implements datasets.Workflows.
+func (f fillers) OwnerOf(ctx context.Context, workflowID uuid.UUID) (uuid.UUID, error) {
+	w, err := f.e.Store.Workflow(ctx, workflowID)
+	return w.OwnerID, err
+}
+
+// Waits implements datasets.Workflows.
+func (f fillers) Waits(ctx context.Context, effectID uuid.UUID) (bool, error) {
+	_, err := f.e.Store.RunAtStep(ctx, effectID)
+	return err == nil, nil
+}
+
+// WriteDecided implements datasets.Workflows.
+func (f fillers) WriteDecided(ctx context.Context, effectID uuid.UUID) error {
+	return f.e.runs.Decided(ctx, effectID)
 }

@@ -29,7 +29,10 @@ and with how many, everything an agent or a workflow left for your yes:
 - a **workflow whose calls wait** for you to confirm them (a version
   saved with an API key): **Open the workflow to confirm** leads to it,
   where **Confirm calls** lets its runs call out. You confirm only there,
-  signed in in the browser, never with an API key.
+  signed in in the browser, never with an API key;
+- a **workflow an assistant proposed** to you: **Open the workflow to
+  check it** leads to it, where you
+  [enable or delete it](workflows.md#let-an-assistant-propose-one).
 
 The list follows changes live. The places these come from (the
 conversation, the record, **Settings → AI → Skills**) say how many wait

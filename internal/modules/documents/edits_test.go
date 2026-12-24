@@ -643,3 +643,43 @@ func TestAnInsertionSaysWhereItStands(t *testing.T) {
 		}
 	}
 }
+
+// Where managers alone create documents, a workflow's account creates one
+// with its owner's right, and a workspace workflow's with the admins'; an
+// assistant's run for a manager lends it none.
+func TestAWorkflowCreatesDocumentsWithItsOwnersRight(t *testing.T) {
+	f := newDesk(t)
+	admin, _ := f.Person(identity.RoleAdmin)
+	p, err := f.Service.Policy(admin)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Creators = documents.CreatorsManagers
+	if _, err := f.Service.SetPolicy(admin, p); err != nil {
+		t.Fatal(err)
+	}
+	cases := map[string]struct {
+		run documents.Run
+		may bool
+	}{
+		"an owner's":         {documents.Run{For: f.adaID, Owner: f.adaID}, true},
+		"a member's":         {documents.Run{For: f.benID, Owner: f.benID}, false},
+		"the admins'":        {documents.Run{OfAdmins: true}, true},
+		"an assistant's run": {documents.Run{For: f.adaID, Cause: documents.Cause{WorkflowID: uuid.NewV7()}}, false},
+	}
+	for name, c := range cases {
+		_, _, err := f.Service.CreateDocument(f.bot, documents.NewDocument{ChannelID: f.channel, Title: "Notes", Run: c.run})
+		if c.may && err != nil || !c.may && !errors.Is(err, documents.ErrForbidden) {
+			t.Errorf("%s: %v; want allowed %t", name, err, c.may)
+		}
+	}
+	for name, c := range map[string]struct {
+		ctx context.Context
+		may bool
+	}{"owner": {f.ada, true}, "member": {f.ben, false}} {
+		may, err := f.Service.MayCreate(c.ctx, f.channel)
+		if err != nil || may != c.may {
+			t.Errorf("%s may create: %t %v; want %t", name, may, err, c.may)
+		}
+	}
+}

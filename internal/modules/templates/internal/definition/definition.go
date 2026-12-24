@@ -100,6 +100,7 @@ func Check(raw []byte, cat Catalog) (Definition, []Problem) {
 		}
 	}
 	if len(c.problems) == 0 {
+		c.problems = fillProblems(d.Parts)
 		c.examples(d)
 	}
 	return d, c.problems

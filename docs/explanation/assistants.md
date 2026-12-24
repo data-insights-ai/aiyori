@@ -226,14 +226,29 @@ the provider's own tool search where rho-llm reports
 
 A module's tool that reads and changes what the conversation itself holds
 (`module.AssistantTool.Inside`: `list_documents`, `read_document`,
-`create_document`, `edit_document`) runs as the assistant, held to the
-conversation that asked. It is offered from the first round, holds no
-answer and asks nobody; a rule may still deny it. A workflow's step gets
-it too; observers, event rules and a visitor get none.
+`create_document`, `edit_document`, `create_data_set`) runs as the
+assistant, held to the conversation that asked. It is offered from the
+first round, holds no answer and asks nobody; a rule may still deny it. A
+workflow's step gets the documents' tools too; observers, event rules and
+a visitor get none.
 The call carries what the run read (`ToolArgs.Material`), of which the
 module trusts only messages it reads again, and the grant names the
 workflow's run it comes from (`run_tool_grants.workflow_id`). Whether a
 change is in effect or a suggestion is the module's to say ([Record, documents and polls](../explanation/documents-and-polls.md)).
+
+### Drafts for the person
+
+A tool that only stores a draft the asker decides about
+(`module.AssistantTool.Drafts`: `propose_workflow`, with
+`workflow_kinds`) asks nothing and holds no answer: accepting the draft
+is the yes. As the answer is not held, such a tool says nothing of the
+asker where others read it (`AssistantToolContext.Private`, from the
+run's grant): neither which connectors are theirs nor which check of
+their rights refused a draft. It acts as the asker, within the scopes of the key they asked
+with, is loaded on demand and gets the run's material, so its module
+marks in the draft what came from no text of the asker. Unattended runs,
+workflow steps, visitors and guests have none
+([Workflows](../explanation/workflows.md#proposed-by-an-assistant)).
 
 ### The person's own accounts
 

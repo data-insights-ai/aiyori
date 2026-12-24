@@ -20,6 +20,7 @@ and the **parts** around it:
 | `channel` | a new public or private channel with a name, a topic and labels (ADR 0037), its members and its invited guests | `createChannel`, `addChannelMember`, `createInvites` |
 | `agent` | a new agent that runs in Aiyori, with model and instructions, or an existing one | `createAgent` |
 | `membership` | the assistant as a member of each chosen channel | `addChannelMember` |
+| `dataset` | an empty [data set](../explanation/data-sets.md) of the channel, with its columns and key | `createDataSet` |
 | `workflow` | a workflow definition of ADR 0037, scope `channel` or `person` | `createWorkflow` |
 | `skill` | an Agent Skills folder bound to the assistant | `createSkill`, `approveSkill` |
 | `document` | a new document, or text for a section of the channel's document | [Record, documents and polls](../explanation/documents-and-polls.md)'s create and edit operations |
@@ -68,7 +69,12 @@ they are resolved at different times:
    has: a value's single brace, beside the text's or another value's,
    cannot become a reference to a run's data. A part's place takes
    nothing but a `channel` or `channels` parameter, or the name a
-   `channel` part has in the definition (`as`), written like one.
+   `channel` part has in the definition (`as`), written like one. An
+   `as` also names a `dataset` part, for a step that writes it and a
+   document's live blocks, and on the `agent` part the applier's direct
+   conversation with it, for a step's place in their own workflow. In a
+   workflow's name and in the text of its steps a channel is put in as its
+   name, as the applier reads it then.
 3. A field that holds a place, a person or a time takes a parameter
    only as its whole value, of the matching type (`channel`, `person`,
    `timeOfDay`, `weekdays`, `timeZone`), and receives the typed value.
@@ -76,7 +82,8 @@ they are resolved at different times:
    what ADR 0037 asks of a target.
 4. Outside a `workflow` part (instructions, a skill's files, a
    document's text) only `params.` references exist; any other pair of
-   braces is text.
+   braces is text. In a document's text a channel or a data set is
+   written as its id, for a live block's link.
 
 `validateAgentTemplate` checks a definition without storing it:
 unknown fields, a placeholder without parameter, a parameter nobody
@@ -153,16 +160,25 @@ asks for.
   `agent` step.
 - A `channel` workflow needs an owner or admin of the channel it
   belongs to, a `person` workflow the workflow policy's permission
-  (ADR 0037).
+  (ADR 0037). A workflow's name is unique in its channel and among a
+  person's own: the preview refuses a part whose name the channel has
+  already, and gives one of the applier's own a number after it.
 - A skill is approved by applying when `approveSkill` would let the
   applier approve it by hand: one with scripts by an admin, any other
   by whoever manages it, with the digest of the files the preview
   showed, as `approveSkill` takes it. Otherwise it is created and
   waits, as a skill uploaded by hand does.
+- A data set is everyone's who reads the channel, which the preview
+  says; whoever applied narrows it afterwards in its settings.
 - A document part writes directly, as the applier, where the applier
   may edit: a new document, or a section of the channel's document that
-  is empty. A section that holds text is left and the preview says so.
-- A workflow is created enabled. Applied with an API key, a version
+  is empty. The sections are Purpose and Links and files of the default
+  layout, found by their heading in any of the app's languages. A
+  section that holds text, or that the document no longer has, is left
+  and the preview says so.
+- A workflow is created enabled, except one that fills a data set: what
+  it writes is shared with everyone who reads the data set, so it stays
+  disabled until a person checked it and enables it. Applied with an API key, a version
   with a `call` or writing `connector` step asks its owner on each run
   until they confirmed it once in a browser session (ADR 0037).
 
@@ -175,7 +191,8 @@ nothing and returns each part as it would be created: the rendered
 texts, who pays each `agent` step (from `validateWorkflow`), whether
 a key of the chosen provider is in place, each skill's files and
 whether applying approves it, and for a part the applier may not
-create the operation's refusal. Applying names the template version
+create the operation's refusal, or that its channel is end-to-end
+encrypted, where a template puts no workflow, data set or document. Applying names the template version
 and each skill's digest the preview showed, and is refused (409) when
 the template changed since; it is refused while a part is refused. A part that fails after others were created undoes
 those in reverse, and the answer names it.
@@ -222,8 +239,14 @@ showed (409 otherwise). An updated workflow is a new version of it (ADR 0037).
 **Removing** deletes the workflows and skills the template created that
 still exist, takes the assistant out of the channels it was added to
 and disables an assistant the template created, unless the request
-says `keepAssistant`. Messages and documents
-stay. A channel the template created stays too, with its members and
+says `keepAssistant`. Messages stay. A document the template created
+goes only while it is as applying wrote it: one somebody edited,
+renamed, replied to or made the channel's stays, and so does text put
+into the channel's document. A data set goes while it is empty, nothing
+else fills it and no document of the template stayed. What is not found
+counts as gone only while the caller reads the channel it was in:
+otherwise removing is refused, since the applied template alone still
+knows of it. A channel the template created stays too, with its members and
 guests, since people work in it; it is archived only when the request
 says so (`archiveChannels`), by a caller who may archive it. An
 existing assistant is left as it was. Deleting a template
@@ -265,8 +288,8 @@ refetch.
 
 A module `templates`: its schema, contract fragment and kill switch
 have its name. It imports the
-roots of `assistant` (assistants and skills), `workflows` and
-`documents`, and chat's channels and membership; none of them imports it (ADR 0018, ADR 0037).
+roots of `assistant` (assistants and skills), `workflows`, `datasets`
+and `documents`, and chat's channels and membership; none of them imports it (ADR 0018, ADR 0037).
 
 ## Web app
 
@@ -280,18 +303,23 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 
 ## Shipped templates
 
-Daily standup is shipped. Support triage and Onboarding buddy (without
-documents), updating, written templates, save as template, export and
-import and the policy are tickets TPL-3 to TPL-11; the `document` part
-and the templates that need documents are TPL-12.
+Daily standup, Incident companion, Weekly digest and Dashboard are
+shipped. Support triage and Onboarding buddy, updating, written
+templates, save as template, export and import and the policy are
+tickets TPL-3 to TPL-11.
 
 | Template | Workflow | Other parts |
 |---|---|---|
 | Daily standup | `schedule` on the chosen weekdays and time: `post` the questions in the channel, `wait` until the chosen time, `agent` summarizes that thread's answers and blockers | agent, membership |
-| Support triage | `message` in the channel: `agent` classifies, names who takes it and suggests an answer from the record; optional `record` for an action item. With documents the answer draws on the channel's document too | agent, membership |
-| Onboarding buddy | `member`: `agent` welcomes the person with the channel's description and record and answers in that thread. With documents it welcomes with the channel's document too | agent, membership; with documents `document`: the channel's purpose, when its section is empty |
-| Incident companion | `command` or `message` with the chosen words: `agent` writes the timeline from the thread; `repeat` with a status update until a button ends it; `agent` drafts the postmortem | agent, membership, skill `postmortem` (the outline of `docs/reference/postmortem-template.md`), `document`: the postmortem |
-| Weekly digest | a `person` workflow, `schedule` weekly: `agent` reads the chosen channels as the owner and tells them decisions, action items and risks | the person's own agent |
+| Support triage | `message` in the channel: `agent` classifies, names who takes it and suggests an answer from the record and the channel's document; optional `record` for an action item | agent, membership |
+| Onboarding buddy | `member`: `agent` welcomes the person with the channel's description, record and document and answers in that thread | agent, membership, `document`: the channel's purpose, when its section is empty |
+| Incident companion | `command` `/incident`: `post` opens the thread with a button; `repeat` asks there for the state every 30 minutes until someone presses it, for 8 hours at most; `agent` writes the timeline from the thread, then drafts the postmortem, which `document` creates as a document per incident | agent, membership, skill `postmortem` (the outline of `docs/reference/postmortem-template.md`), `document`: the outline, for an incident without a thread |
+| Weekly digest | a `person` workflow per chosen channel, `schedule` weekly: `agent` reads the channel as the owner, threads included (not new replies to a thread older than what was read), and tells them its decisions, action items and risks in their direct conversation | the person's own agent |
+| Dashboard | `webhook`: `dataset` writes the figure another system posts; created disabled | agent, membership, `dataset`: time, value and note, `document`: the latest value, its course and the rows |
+
+The Incident companion starts by its command alone: a word in ordinary
+talk, or in an answer about the incident, would open another one. The
+timeline comes after the questions, as the thread is empty before.
 
 ## Consequences
 
@@ -329,5 +357,5 @@ and the templates that need documents are TPL-12.
 - **Signed template files or a public catalog**: a trust and hosting
   question of its own; a file is checked as any definition.
 - **A part of the assistant module**: an import cycle with workflows.
-- **Applying in one transaction**: the parts live in three modules, chat and
+- **Applying in one transaction**: the parts live in five modules, chat and
   identity; undoing in reverse is what their operations allow.

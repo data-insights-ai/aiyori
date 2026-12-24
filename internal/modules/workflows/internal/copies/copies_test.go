@@ -176,7 +176,7 @@ func TestABoundedTaskIsCopiedForReview(t *testing.T) {
 	if len(notices) != 1 || notices[0].Recipients[0].UserID != id[1] || notices[0].Recipients[0].Source != workflows.SourceWorkflowPaused {
 		t.Errorf("notices %+v", notices)
 	}
-	waits, err := store.Reviewing(t.Context(), id[1], time.Time{}, uuid.UUID{}, 10)
+	waits, err := store.Reviewing(t.Context(), id[1], uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
 	if err != nil || len(waits) != 1 || waits[0].WorkflowID != id[0] {
 		t.Errorf("waits %+v %v", waits, err)
 	}
