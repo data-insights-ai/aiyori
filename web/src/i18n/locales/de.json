@@ -6144,8 +6144,8 @@
     "invalid": "Bitte prüfen Sie die Spalten, die Lesenden und das Werkzeug.",
     "delete": "Datentabelle löschen",
     "deleteBody": "Ihre Zeilen werden für alle gelöscht, und Dokumente, die sie anzeigen, melden, dass sie fehlt. Das lässt sich nicht rückgängig machen.",
-    "fillers_one": "{{count}} Workflow füllt sie.",
-    "fillers_other": "{{count}} Workflows füllen sie.",
+    "fillers_one": "{{count}} Workflow füllt sie mit den Rechten von {{names}}, aus eigenen oder geteilten Verbindungen.",
+    "fillers_other": "{{count}} Workflows füllen sie mit den Rechten von {{names}}, aus eigenen oder geteilten Verbindungen.",
     "source": {
       "tool": "Werkzeug",
       "toolHint": "Ein lesendes Werkzeug, das die Admins freigegeben haben.",

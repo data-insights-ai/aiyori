@@ -6144,8 +6144,8 @@
     "invalid": "Please check the columns, the readers and the tool.",
     "delete": "Delete data set",
     "deleteBody": "Its rows go for everyone, and documents that show it say it is gone. This cannot be undone.",
-    "fillers_one": "{{count}} workflow fills it.",
-    "fillers_other": "{{count}} workflows fill it.",
+    "fillers_one": "{{count}} workflow fills it with the rights of {{names}}, from their own or shared connections.",
+    "fillers_other": "{{count}} workflows fill it with the rights of {{names}}, from their own or shared connections.",
     "source": {
       "tool": "Tool",
       "toolHint": "A reading tool the admins released.",

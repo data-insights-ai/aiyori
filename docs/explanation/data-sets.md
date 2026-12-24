@@ -3,9 +3,8 @@
 A document shows Aiyori's own data through live blocks
 ([Record, documents and polls](../explanation/documents-and-polls.md)).
 Teams also want numbers from elsewhere in it: open tickets, revenue, the
-state of a server. A data set brings them in. Open: the setting `own`
-for tools of connected MCP servers, and rows from the step `connector`
-(CDOC-6). How to use them: [Data sets](../how-to/use/data-sets.md).
+state of a server. A data set brings them in. How to use them:
+[Data sets](../how-to/use/data-sets.md).
 
 ## Words
 
@@ -56,22 +55,27 @@ for tools of connected MCP servers, and rows from the step `connector`
 ## Who sees it
 
 A setting of each data set, which its creator and the channel's owners
-change. Narrowing takes effect at once. Widening it, which adding someone to
-`chosen` is too, shows more people what someone's connection read. So
-each row keeps whose rights wrote it: the person's who called the API, or
-those of the workflow's owner at that run. Widening keeps only the rows
-written with the rights of the person who widens and deletes the others.
-The workflow that fills the set is detached unless they own it, and so it
-is whenever it gets a new owner: its writes are refused and count as failed
+change. Narrowing takes effect at once. Widening it, which adding
+someone to `chosen` is too, shows more people what someone's connection
+read. So each row keeps whose rights wrote it: the person's who called
+the API, or those of the workflow's owner at that run, who also reads
+with their own connections in a workflow of their own. The data set
+names the owners whose workflows fill it. An owner who leaves the
+channel or disconnects writes nothing more: the rows stay and the data
+set says why it is not updated. Widening keeps only the rows written
+with the rights of the person who widens and deletes the others. The
+workflow that fills the set is detached unless they own it, and so it is
+whenever it gets a new owner: its writes are refused and count as failed
 until its owner agrees to the readers. What a run fetched while its
-workflow was detached stays hidden in the run history afterwards. Changing a set to `own` deletes its
-rows and detaches the workflow; changed back, it starts empty.
+workflow was detached stays hidden in the run history afterwards.
+Changing a set to `own` deletes its rows and detaches the workflow;
+changed back, it starts empty.
 
 | Setting | Who reads the rows |
 |---|---|
 | `channel` (default) | everyone who reads the channel. The dialog that connects a source says before saving that the result is shared with them, since it was read with one person's or the admins' connection |
 | `chosen` | the people and groups chosen, as long as they read the channel. Everyone else sees that the block is restricted, not its name or data |
-| `own` | there are no stored rows: the data set names a connector's reading tool and its arguments, and it is called with each reader's own connection, once the reader agreed to this tool with these arguments. Anyone who may post can create such a data set, so nothing is called before, for an assistant answering them neither, and a changed tool or argument asks again. Only reading tools the admins released for this, limited per reader and audited. Who is not connected sees "Connect". No history, so no trend |
+| `own` | there are no stored rows: the data set names a connector's reading tool and its arguments, and it is called with each reader's own connection, once the reader agreed to this tool with these arguments. Anyone who may post can create such a data set, so nothing is called before, for an assistant answering them neither, and a changed tool or argument asks again. Only reading tools the admins released for this, limited per reader and audited. They are the built-in connectors' tools: a data set calls none of a connected MCP server. Who is not connected sees "Connect". No history, so no trend |
 
 The service answers by the reader it authenticated, so the same rule
 holds in the browser, in search, in an export and for an assistant,
