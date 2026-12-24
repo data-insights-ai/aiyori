@@ -25,8 +25,9 @@ is in the [changelog](../reference/changelog.md).
 - Messages with buttons and forms from webhooks, assistants and
   connectors, built from design-system components only.
 - Changes appear live on open screens, the administration and settings
-  pages included; search results and the audit log refresh when searched
-  or opened again. The browser never polls.
+  pages included. Search results follow changes of what they show; new
+  matches and the audit log appear when searched or opened again. The
+  browser never polls.
 - A phone layout with a conversation list, full-screen conversations and a tab bar.
 
 ## Time

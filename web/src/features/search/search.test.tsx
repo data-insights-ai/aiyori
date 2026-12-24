@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Outlet } from '@tanstack/react-router';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { mockRealtime } from '../../mocks/realtime';
 import { chooseFilter } from '../../test/filters';
 import { matchOnly } from '../../test/media';
 
 import { channelDetailsPage, chatPages, engineering, renderChat } from '../chat/testing';
+import { state } from '../chat/mocks/chatState';
 import { mockDocument } from '../documents/mocks/documents';
 import { documentPage } from '../documents/testing';
 import { mockAccounts, mockMeAs } from '../identity/mocks/identity';
@@ -52,6 +54,37 @@ test('the search of the app bar shows the results by channel', async () => {
     const marks = group.querySelectorAll('mark');
     expect([...marks].map((m) => m.textContent)).toEqual(['Migration', 'migration']);
   });
+});
+
+const migration = () => state.messages.find((m) => m.markdown.includes('Migration ran'));
+const deleted = () => {
+  const m = migration();
+  state.messages = state.messages.filter((x) => x !== m);
+  return m;
+};
+
+test('a message deleted meanwhile leaves the results on screen', async () => {
+  renderAt('/search?q=Migration%20ran');
+  await screen.findByRole('region', { name: '#engineering' });
+  act(() => {
+    const m = deleted();
+    mockRealtime.emit(`channel:${engineering}`, {
+      type: 'message.deleted',
+      channelId: engineering,
+      ...(m && { messageId: m.id }),
+      ...(m?.threadRootId && { threadRootId: m.threadRootId }),
+    });
+  });
+  expect(await screen.findByText('Nothing found')).toBeInTheDocument();
+});
+
+test('a search opened again finds what is there now', async () => {
+  const router = renderAt('/search?q=Migration%20ran');
+  await screen.findByRole('region', { name: '#engineering' });
+  await act(() => router.navigate({ to: '/' }));
+  deleted();
+  await act(() => router.navigate({ to: '/search', search: { q: 'Migration ran' } }));
+  expect(await screen.findByText('Nothing found')).toBeInTheDocument();
 });
 
 // "/" starts a command in the composer, so outside a field it is no key
