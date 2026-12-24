@@ -82,7 +82,7 @@ func TestAProblemCarriesItsCode(t *testing.T) {
 
 // The catalog lists the triggers, then the steps, each with its role.
 func TestTheCatalogListsTriggersThenSteps(t *testing.T) {
-	h := NewHandlers(workflows.NewService(workflows.Ports{}), nil)
+	h := NewHandlers(workflows.NewService(workflows.Ports{}), nil, nil)
 	answer, err := h.ListWorkflowKinds(t.Context(), api.ListWorkflowKindsRequestObject{})
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +98,7 @@ func TestTheCatalogListsTriggersThenSteps(t *testing.T) {
 // and its tests build their forms from the real kinds; a changed kind
 // changes the mock's copy with it.
 func TestTheWebMockServesTheCatalog(t *testing.T) {
-	h := NewHandlers(workflows.NewService(workflows.Ports{}), nil)
+	h := NewHandlers(workflows.NewService(workflows.Ports{}), nil, nil)
 	answer, err := h.ListWorkflowKinds(t.Context(), api.ListWorkflowKindsRequestObject{})
 	if err != nil {
 		t.Fatal(err)

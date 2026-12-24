@@ -173,6 +173,22 @@ func (s *Service) Policy(ctx context.Context) (Policy, error) {
 	return s.store.Policy(ctx)
 }
 
+// StandingYes implements module.Trust: the policy lets a person's yes for
+// a tool of group hold in runs nobody waits on, as a rule for targets does
+// (runs.LevelTarget), and with InternalMailOnly only to its own domains.
+func (s *Service) StandingYes(ctx context.Context, group string, recipients []string) (bool, error) {
+	p, err := s.store.Policy(ctx)
+	if err != nil {
+		return false, err
+	}
+	if p.InternalMailOnly && slices.ContainsFunc(recipients, func(address string) bool {
+		return !p.Internal(address[strings.LastIndex(address, "@")+1:])
+	}) {
+		return false, nil
+	}
+	return p.Unattended && p.Cap(group).Rank() >= runs.LevelTarget.Rank(), nil
+}
+
 // SetPolicy stores the organization's trust policy; admins alone. A
 // change that lets assistants do more on their own needs a browser
 // session, as a trust rule does (docs/explanation/trust-rules.md): an agent with an admin's key

@@ -29,6 +29,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
@@ -42,6 +43,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/owntask"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/triggers"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/upkeep"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 )
 
@@ -81,8 +84,11 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
 		// The steps propose entries to a channel's record and remind people.
 		// Its webhook triggers and calls go through integrations; a trigger
-		// reads documents. Its dataset steps fill data sets.
-		Needs: []string{memory.ModuleName, reminders.ModuleName, integrations.ModuleName, documents.ModuleName, datasets.ModuleName},
+		// reads documents; a step calls a connector's tool, a dataset step fills
+		// data sets.
+		Needs: []string{
+			memory.ModuleName, reminders.ModuleName, integrations.ModuleName, documents.ModuleName, connectors.ModuleName, datasets.ModuleName,
+		},
 		Configure: func(env *module.Env) module.Build {
 			ceilings := loadCeilings(env)
 			return func(core module.Core) (module.Provides, error) {
@@ -109,6 +115,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
 		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
 		Integrations: copies.Rotating{Integrations: n.calls, Retiring: retiring},
+		Connectors:   n.tools,
 		Held:         held(core), DataSets: n.dataSets,
 	})
 	// Each attempt of a call asks whether the workflow may still reach an
@@ -118,12 +125,13 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	// workflow may.
 	copier.UsePrivileges(s)
 	r := runs.NewService(runs.Ports{
-		Store: store, Definitions: s, Labels: places, Calls: n.calls,
+		Store: store, Definitions: s, Labels: places,
+		Calls: n.calls, Connectors: n.tools, Trust: core.Trust,
 		Chat: chats{
 			core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers,
 			core.ChatParts.History,
 		},
-		Accounts: core.Accounts(), Audit: core.Audit, Reminders: n.reminders, Record: n.record, Entries: n.record, Documents: n.documents,
+		Accounts: core.Accounts(), Audit: core.Audit, Reminders: n.reminders, Record: n.record, Entries: n.record, Documents: n.documents, Upkeep: core.Upkeep,
 		Logger: core.Logger, Held: held(core),
 		// What its agent steps cost, as the core hands it on from the
 		// assistant module; nil without it, so a run costs nothing.
@@ -137,9 +145,10 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	// A copied incoming webhook's old URL posts through its workflow in the
 	// request, as integrations cannot need this module either.
 	n.calls.UseWorkflowPosts(r)
+	started := triggers.New(r)
 	lost := &orphans.Service{Store: store, Definitions: s, Runs: r, Chat: core.Chat}
-	rounds(core, r, lost, copier)
-	handlers := httpapi.NewHandlers(s, r)
+	rounds(core, r, started, lost, copier)
+	handlers := httpapi.NewHandlers(s, r, upkeep.New(s, core.Upkeep))
 	return module.Provides{
 		API:       api.WorkflowsPart{WorkflowsOperations: handlers},
 		Proposals: handlers.Proposals(),
@@ -150,13 +159,15 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Personal:  httpapi.Personal(s, r),
 		// The templates module checks its workflow parts with the catalog.
 		Offers: s,
+		// The digest in documents.
+		LiveBlocks: upkeep.LiveBlocks(),
 		// A person's own assistant sets up their own workflow on a schedule.
 		AssistantTools: owntask.Source{Workflows: s, Accounts: core.Accounts(), Channels: core.Chat},
 		Jobs: []module.Jobs{{
 			Queue: jobs.QueueName, MaxWorkers: 4, Use: queue.Use,
 			Register: func(reg *periodic.Registry) { jobs.AddWorker(reg, r) },
 		}},
-		Hears: hears(s, r, lost),
+		Hears: hears(s, r, started, lost),
 		// A workflow whose trigger is a command is the channel's slash
 		// command; the integrations module lists and runs it.
 		SlashCommands: r.Commands(),
@@ -164,12 +175,12 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 }
 
 // rounds are what each api replica looks after without an event.
-func rounds(core module.Core, r *runs.Service, lost *orphans.Service, copier *copies.Service) {
+func rounds(core module.Core, r *runs.Service, started *triggers.Service, lost *orphans.Service, copier *copies.Service) {
 	if core.Background == nil {
 		return
 	}
 	core.Background("workflows", module.Round(core.Logger, "workflows round", roundEvery, func(ctx context.Context) (int, error) {
-		return 0, r.Round(ctx)
+		return 0, errors.Join(started.Round(ctx), r.Round(ctx))
 	}))
 	core.Background("workflows-orphans", module.Round(core.Logger, "workflows orphans round", orphansEvery, lost.PauseOrphaned))
 	// The upgrade's copy of integrations, event rules and recurring
@@ -178,15 +189,18 @@ func rounds(core module.Core, r *runs.Service, lost *orphans.Service, copier *co
 }
 
 // hears are the events that start runs and wake the steps that wait.
-func hears(s *workflows.Service, r *runs.Service, lost *orphans.Service) map[module.CoreEvent]module.Hear {
+func hears(s *workflows.Service, r *runs.Service, started *triggers.Service, lost *orphans.Service) map[module.CoreEvent]module.Hear {
 	return map[module.CoreEvent]module.Hear{
 		module.CoreEvent(chat.MessagePosted): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return r.MessagePosted(ctx, e.ChannelID, e.MessageID)
+			return started.MessagePosted(ctx, e.ChannelID, e.MessageID)
 		}),
 		// An answer to an ask's buttons wakes the run that waits for it; one
-		// to a webhook message's goes to its post step's action URL.
+		// to a webhook message's goes to its post step's action URL, and one
+		// to a form or a post's buttons starts the form trigger's runs and
+		// ends the repeat step that waits for it.
 		module.CoreEvent(chat.InteractionAnswered): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return errors.Join(r.Answered(ctx, e.MessageID), r.AnsweredAction(ctx, e.MessageID, e.UserID))
+			return errors.Join(r.Answered(ctx, e.MessageID), r.Pressed(ctx, e.MessageID),
+				r.AnsweredAction(ctx, e.MessageID, e.UserID), started.FormAnswered(ctx, e.MessageID, e.UserID))
 		}),
 		// A deleted poll ends the poll step that waits on it.
 		module.CoreEvent(chat.MessageDeleted): onIDs(func(ctx context.Context, e module.EventIDs) error {
@@ -194,7 +208,7 @@ func hears(s *workflows.Service, r *runs.Service, lost *orphans.Service) map[mod
 		}),
 		// A poll that closed wakes the run whose poll step waits on it.
 		module.CoreEvent(chat.PollClosed): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return r.PollClosed(ctx, e.MessageID)
+			return errors.Join(r.PollClosed(ctx, e.MessageID), started.PollEnded(ctx, e.ChannelID, e.MessageID))
 		}),
 		// An answer that closed wakes the run whose agent step waits on it.
 		module.CoreEvent(chat.AnswerUpdated): onIDs(func(ctx context.Context, e module.EventIDs) error {
@@ -208,11 +222,12 @@ func hears(s *workflows.Service, r *runs.Service, lost *orphans.Service) map[mod
 		// A webhook trigger's body starts runs; a call that ended wakes its
 		// step.
 		module.CoreEvent(integrations.WebhookReceived): onPayload(func(ctx context.Context, e integrationIDs) error {
-			return r.WebhookReceived(ctx, e.WorkflowID, e.ReceivedID)
+			return started.WebhookReceived(ctx, e.WorkflowID, e.ReceivedID)
 		}),
 		module.CoreEvent(integrations.CallSettled): onPayload(func(ctx context.Context, e integrationIDs) error {
 			return r.Delivered(ctx, e.DeliveryID)
 		}),
+		connectors.CallSettled: callSettled(r),
 		// An entry of a channel's record written, changed, confirmed or
 		// done starts the runs of the recordChanged triggers there.
 		module.CoreEvent(memory.EntriesChanged): func(ctx context.Context, payload []byte) error {
@@ -224,10 +239,10 @@ func hears(s *workflows.Service, r *runs.Service, lost *orphans.Service) map[mod
 			if err := json.Unmarshal(payload, &e); err != nil {
 				return fmt.Errorf("%s: %w", memory.EntriesChanged, err)
 			}
-			return r.EntryChanged(ctx, e.ChannelID, e.EntryID, e.Change)
+			return started.EntryChanged(ctx, e.ChannelID, e.EntryID, e.Change)
 		},
 		// A version of a document kept starts those on its update.
-		documents.DocumentSaved: onPayload(r.DocumentSaved),
+		documents.DocumentSaved: onPayload(started.DocumentSaved),
 		// An owner disabled, or gone from the channel, pauses their
 		// workflows there.
 		module.CoreEvent(identity.AccountDisabled): onIDs(func(ctx context.Context, e module.EventIDs) error {
@@ -237,7 +252,7 @@ func hears(s *workflows.Service, r *runs.Service, lost *orphans.Service) map[mod
 			return lost.OwnerLeft(ctx, e.ChannelID, e.UserID)
 		}),
 		module.CoreEvent(chat.MemberAdded): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return r.MemberAdded(ctx, e.ChannelID, e.UserID)
+			return started.MemberAdded(ctx, e.ChannelID, e.UserID)
 		}),
 		// A label that came off a channel, or the channel archived, takes
 		// a workspace workflow's account out of it once its runs there
@@ -295,30 +310,6 @@ func labels(core module.Core, store workflows.Store) (workflows.Workspaces, runs
 	return workspace.New(workspace.Ports{Store: store, Labels: l, Accounts: core.Accounts()}), l
 }
 
-// otherCommands are the names of the other modules' slash commands, the
-// integrations' registered ones among them, which the menu lists before
-// a workflow's; the built-in ones the service knows itself. The sources
-// are bound late (Core.SlashCommands), so they are asked at each save.
-func otherCommands(core module.Core) func(ctx context.Context) ([]string, error) {
-	return func(ctx context.Context) ([]string, error) {
-		if core.SlashCommands == nil {
-			return nil, nil
-		}
-		var out []string
-		for _, src := range core.SlashCommands() {
-			if _, own := src.(runs.Commands); own {
-				continue
-			}
-			names, err := src.Names(ctx)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, names...)
-		}
-		return out, nil
-	}
-}
-
 // held is chat's reading of the legal holds, when chat's records are
 // wired; without it no run data expires.
 func held(core module.Core) workflows.Holds {
@@ -326,28 +317,6 @@ func held(core module.Core) workflows.Holds {
 		return nil
 	}
 	return core.ChatParts.Records.HeldScope
-}
-
-// loadCeilings reads the operator's ceilings on the policy's limits
-// (docs/explanation/workflows.md, "Limits"): they protect the server, and no policy passes them.
-// The shortest interval's is a floor no policy goes below.
-func loadCeilings(env *module.Env) workflows.Limits {
-	d := workflows.DefaultCeilings
-	c := workflows.Limits{
-		WorkflowsPerChannel: env.PositiveInt("WORKFLOWS_MAX_PER_CHANNEL", d.WorkflowsPerChannel),
-		RunsPerHour:         env.PositiveInt("WORKFLOWS_MAX_RUNS_PER_HOUR", d.RunsPerHour),
-		RunsAtOnce:          env.PositiveInt("WORKFLOWS_MAX_RUNS_AT_ONCE", d.RunsAtOnce),
-		FailuresBeforePause: env.PositiveInt("WORKFLOWS_MAX_FAILURES_BEFORE_PAUSE", d.FailuresBeforePause),
-		RunDepth:            env.PositiveInt("WORKFLOWS_MAX_RUN_DEPTH", d.RunDepth),
-		StepsPerDefinition:  env.PositiveInt("WORKFLOWS_MAX_STEPS", d.StepsPerDefinition),
-		BranchesPerParallel: env.PositiveInt("WORKFLOWS_MAX_BRANCHES", d.BranchesPerParallel),
-		MinIntervalMinutes:  env.PositiveInt("WORKFLOWS_MIN_INTERVAL_MINUTES", d.MinIntervalMinutes),
-		DataPerRun:          env.PositiveInt("WORKFLOWS_MAX_DATA_PER_RUN", d.DataPerRun),
-	}
-	if err := c.CheckCeilings(); err != nil {
-		env.Fail(err)
-	}
-	return c
 }
 
 // integrationIDs are the ids of integrations' events for workflows.

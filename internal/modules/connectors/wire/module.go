@@ -98,6 +98,14 @@ func (s stores) buildAPI(core module.Core) (module.Provides, error) {
 			service.PutEntries(ctx)
 			return nil
 		})
+		//always-on: it only deletes the module's own calls past their time, no outside work
+		core.Background("connector-calls", func(ctx context.Context) error {
+			return module.Every(ctx, purgeCallsEvery, func(ctx context.Context) {
+				if err := service.PurgeCalls(ctx); err != nil && ctx.Err() == nil {
+					core.Logger.LogAttrs(ctx, slog.LevelError, "purge connector calls", slog.Any("error", err))
+				}
+			})
+		})
 	}
 	return module.Provides{
 		API:      api.ConnectorsPart{ConnectorsOperations: httpapi.NewHandlers(service)},
@@ -107,7 +115,10 @@ func (s stores) buildAPI(core module.Core) (module.Provides, error) {
 		// A removed connector's skills go with it: the assistant module
 		// hears it (connectors.Removed). The meetings module hears whether
 		// Google has its installation's app (connectors.InstallationAppChanged).
-		Emits: map[module.CoreEvent]string{connectors.Removed: identity.ServerTopic, connectors.InstallationAppChanged: identity.ServerTopic},
+		// The workflows module hears that a step's call settled (connectors.CallSettled).
+		Emits: map[module.CoreEvent]string{
+			connectors.Removed: identity.ServerTopic, connectors.InstallationAppChanged: identity.ServerTopic, connectors.CallSettled: identity.ServerTopic,
+		},
 		// A disabled person's connections go at once, revoked.
 		Hears: map[module.CoreEvent]module.Hear{module.CoreEvent(identity.AccountDisabled): service.AccountDisabled},
 		// The built-in connectors' tools, which the modules that provide
@@ -150,6 +161,8 @@ func (s stores) buildWork(core module.Core) (module.Work, error) {
 			r.Queue(jobs.QueueName, 1)
 			periodic.AddWorker(r, jobs.NewImportWorker(importer))
 			periodic.AddWorker(r, jobs.NewRevokeWorker(runtime))
+			r.Queue(jobs.CallQueueName, jobs.CallWorkers)
+			periodic.AddWorker(r, jobs.NewCallWorker(runtime))
 		},
 		Use:    func(*river.Client[pgx.Tx]) {}, // it inserts no job
 		Offers: runtime,
@@ -193,6 +206,9 @@ func builtinTokens(core module.Core) connectors.Sealer {
 	}
 	return envelope.NewBox(core.Secrets, sealPurpose)
 }
+
+// purgeCallsEvery is how often the calls past their time go.
+const purgeCallsEvery = time.Hour
 
 // bindSealsEvery is how often the work role looks for tokens a migration
 // listed as sealed without their endpoints (Runtime.BindSeals): an empty

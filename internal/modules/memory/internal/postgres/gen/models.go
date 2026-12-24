@@ -32,6 +32,7 @@ type MemoryEntry struct {
 	ByRun        *uuid.UUID
 	Acting       bool
 	ForeignInput []byte
+	ClosedBy     *uuid.UUID
 }
 
 type MemoryKeptEntry struct {

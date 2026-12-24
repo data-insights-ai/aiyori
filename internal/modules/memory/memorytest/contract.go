@@ -118,6 +118,7 @@ func entryStored(t *testing.T, s memory.Store) {
 	change.State, change.Text = memory.StateConfirmed, "Ship it Friday"
 	change.OwnerID, change.DueAt, change.ReminderID = uuid.NewV7(), day.Add(72*time.Hour), uuid.NewV7()
 	change.ConfirmedBy, change.ConfirmedAt, change.ClosedAt, change.UpdatedAt = uuid.NewV7(), day.Add(2*time.Hour), day.Add(3*time.Hour), day.Add(3*time.Hour)
+	change.ClosedBy = uuid.NewV7()
 	change.By, change.Acting, change.Foreign = memory.By{Kind: memory.ByPerson}, true, nil
 	err := s.InTx(ctx, func(ctx context.Context, tx memory.Store) error {
 		if _, err := tx.EntryForUpdate(ctx, e.ID); err != nil {

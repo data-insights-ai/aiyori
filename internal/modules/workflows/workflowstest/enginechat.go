@@ -32,6 +32,28 @@ type Chat struct {
 	messages map[uuid.UUID]chat.MessageView
 	order    []uuid.UUID
 	wakes    []wake.Request
+	// archived are the channels nobody posts in (Archive), answers who
+	// pressed a message's buttons (Engine.Press).
+	archived map[uuid.UUID]bool
+	answers  map[uuid.UUID][]chat.InteractionAnswer
+}
+
+// Archive archives a channel.
+func (c *Chat) Archive(channelID uuid.UUID) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.archived[channelID] = true
+}
+
+// posts is why userID may not post in a channel, nil when they may.
+func (c *Chat) posts(channelID, userID uuid.UUID) error {
+	if _, member := c.member(channelID, userID); !member {
+		return chat.ErrNotFound
+	}
+	if c.archived[channelID] {
+		return chat.ErrArchived
+	}
+	return nil
 }
 
 // Join makes userID a member of channelID in role.
@@ -89,6 +111,11 @@ func (c *Chat) member(channelID, userID uuid.UUID) (chat.Role, bool) {
 	return role, ok
 }
 
+// Autonomy lets automation act everywhere.
+func (*Chat) Autonomy(context.Context, uuid.UUID) (identity.Autonomy, error) {
+	return identity.AutonomyAct, nil
+}
+
 // Channel implements workflows.Chat: a private channel its members read.
 func (c *Chat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
 	c.mu.Lock()
@@ -99,6 +126,9 @@ func (c *Chat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, err
 	}
 	v := chat.ChannelView{Role: role}
 	v.ID, v.Name, v.Kind = id, c.names[id], chat.KindPrivate
+	if c.archived[id] {
+		v.ArchivedAt = new(c.now())
+	}
 	return v, nil
 }
 
@@ -187,10 +217,7 @@ func (c *Chat) list(ctx context.Context, channelID, before uuid.UUID, limit int,
 func (c *Chat) CanPost(ctx context.Context, channelID uuid.UUID, _ chat.NewMessage) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if _, member := c.member(channelID, c.caller(ctx)); !member {
-		return chat.ErrNotFound
-	}
-	return nil
+	return c.posts(channelID, c.caller(ctx))
 }
 
 // Readable implements runs.Chat.
@@ -203,12 +230,24 @@ func (c *Chat) Readable(_ context.Context, userID, channelID uuid.UUID) error {
 	return nil
 }
 
-// InteractionAnswers implements runs.Chat; no message here has buttons.
-func (c *Chat) InteractionAnswers(context.Context, uuid.UUID, uuid.UUID, int) (chat.Page[chat.InteractionAnswer], error) {
-	return chat.Page[chat.InteractionAnswer]{}, chat.ErrForbidden
+// MemberIDs implements runs.Chat and datasets.Chat.
+func (c *Chat) MemberIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Collect(maps.Keys(c.members[channelID])), nil
 }
 
-// UpdateInteraction implements runs.Chat; no message here has buttons.
+// InteractionAnswers implements runs.Chat: for who posted the message.
+func (c *Chat) InteractionAnswers(ctx context.Context, id, _ uuid.UUID, _ int) (chat.Page[chat.InteractionAnswer], error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.messages[id].AuthorID != c.caller(ctx) {
+		return chat.Page[chat.InteractionAnswer]{}, chat.ErrForbidden
+	}
+	return chat.Page[chat.InteractionAnswer]{Items: slices.Clone(c.answers[id])}, nil
+}
+
+// UpdateInteraction implements runs.Chat; no step here changes buttons.
 func (c *Chat) UpdateInteraction(context.Context, uuid.UUID, chat.InteractionChange) (chat.MessageView, error) {
 	return chat.MessageView{}, chat.ErrForbidden
 }
@@ -218,14 +257,17 @@ func (c *Chat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	author := c.caller(ctx)
-	if _, member := c.member(channelID, author); !member {
-		return chat.MessageView{}, chat.ErrNotFound
+	if err := c.posts(channelID, author); err != nil {
+		return chat.MessageView{}, err
 	}
 	if m, ok := c.messages[in.ID]; ok {
 		return m, nil
 	}
 	m := chat.MessageView{ID: in.ID, ChannelID: channelID, AuthorID: author, ThreadRootID: in.ThreadRootID, AuthorKind: identity.KindService}
 	m.Markdown = in.Markdown
+	if in.Interaction != nil {
+		m.Interaction = &chat.InteractionView{Interaction: chat.Interaction{MessageID: in.ID, UI: in.Interaction.UI}}
+	}
 	c.messages[in.ID] = m
 	c.order = append(c.order, in.ID)
 	return m, nil
@@ -342,17 +384,5 @@ func (c *Chat) DocumentsChannel(ctx context.Context, id uuid.UUID) (chat.Channel
 	return c.Channel(ctx, id)
 }
 
-// Autonomy implements datasets.Chat: automation acts everywhere.
-func (*Chat) Autonomy(context.Context, uuid.UUID) (identity.Autonomy, error) {
-	return identity.AutonomyAct, nil
-}
-
 // InGroups implements datasets.Chat; there are no groups.
 func (*Chat) InGroups(context.Context, uuid.UUID, []uuid.UUID) (bool, error) { return false, nil }
-
-// MemberIDs implements datasets.Chat.
-func (c *Chat) MemberIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	return slices.Collect(maps.Keys(c.members[channelID])), nil
-}

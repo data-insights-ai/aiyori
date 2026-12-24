@@ -23,6 +23,7 @@ file holds is in its package doc comment.
 | `internal/review/` | a person's review of a held answer |
 | `internal/summaries/` | stored summaries of conversations |
 | `internal/commands/` | personal slash commands, translations, draft revisions |
+| `internal/upkeep/` | a channel's upkeep: `Starter` in the api (`module.Upkeep`: starts a run once by its id, ends it, reads the digest) and `Keeper` in the work role, which reads the channel, calls the model with the tools that keep it and stores the digest |
 | `internal/billing/` | who pays (`ResolvePayer`), provider keys, limits, spend |
 | `internal/skills/`, `internal/skills/proposals/` | skills and proposed skills |
 | `internal/sandbox/` | scripts, the browser and commands in sandboxes |

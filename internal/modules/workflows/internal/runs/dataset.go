@@ -54,7 +54,7 @@ func (s *Service) dataSet(ctx context.Context, a act) (outcome, error) {
 		DataSetID: id, WorkflowID: a.w.ID, EffectID: a.claim.EffectID, Rows: rows, Propose: a.w.Autonomy == identity.AutonomyPropose,
 	})
 	switch {
-	case refused(err) || refusedFill(err):
+	case Refused(err) || refusedFill(err):
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	case err != nil:
 		return outcome{}, err

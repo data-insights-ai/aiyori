@@ -144,7 +144,7 @@ function nestedProblems(
   path: Path,
   node: WorkflowNode,
 ): number {
-  return ['then', 'otherwise', 'recover', 'branches']
+  return ['then', 'otherwise', 'recover', 'branches', 'do']
     .filter((f) => node[f] !== undefined)
     .reduce((sum, f) => sum + problemsAt(pointer([...path, f]), true).length, 0);
 }

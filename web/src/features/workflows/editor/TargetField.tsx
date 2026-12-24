@@ -7,6 +7,7 @@ import { ChannelField, useAssistants } from '../../assistant';
 import { usePersonLookup } from '../../people/directory';
 import { PeoplePicker } from '../../people/picker';
 import { type FieldProps, useEditing } from './context';
+import { NamedField } from './NamedField';
 import { useReferenceLabel } from './TextValue';
 
 // A field that names a place, a person or an agent takes an id, or a
@@ -122,12 +123,26 @@ export function PeopleField({ id, field, value, set, text, references }: FieldPr
 
 /** An enabled agent that runs in Aiyori, by name; an agent is never a
  * value a run produced. The assistants are the agents of runtime hosted. */
-export function AgentField({ id, field, value, set, text }: FieldProps) {
+export function AgentField(props: FieldProps) {
   const { t } = useTranslation();
   const assistants = useAssistants();
+  return (
+    <NamedField
+      field={props}
+      offered={assistants.data
+        ?.filter((a) => !a.disabled || a.id === props.value)
+        .map((a) => ({ id: a.id, name: a.displayName }))}
+      unknown={t('workflows.editor.unknownAgent')}
+    />
+  );
+}
+
+/** A message, an entry or a document the trigger or an earlier step gave:
+ * nothing else names one, so it is chosen from those alone. */
+export function GivenField({ id, field, value, set, text, references }: FieldProps) {
+  const { t } = useTranslation();
+  const options = useOptions(field.control, references);
   const current = typeof value === 'string' ? value : '';
-  const enabled = (assistants.data ?? []).filter((a) => !a.disabled || a.id === current);
-  const known = enabled.some((a) => a.id === current);
   return (
     <Select
       id={id}
@@ -138,13 +153,15 @@ export function AgentField({ id, field, value, set, text }: FieldProps) {
         set(e.target.value);
       }}
     >
-      <option value="">{t('workflows.editor.choose')}</option>
-      {current !== '' && !known && (
-        <option value={current}>{t('workflows.editor.unknownAgent')}</option>
+      <option value="">
+        {t(field.required ? 'workflows.editor.choose' : 'workflows.editor.noValue')}
+      </option>
+      {current !== '' && !options.some((o) => o.value === current) && (
+        <option value={current}>{current}</option>
       )}
-      {enabled.map((a) => (
-        <option key={a.id} value={a.id}>
-          {a.displayName}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
         </option>
       ))}
     </Select>

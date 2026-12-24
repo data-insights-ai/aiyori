@@ -14,13 +14,15 @@ import { useTranslation } from 'react-i18next';
 
 import { regional } from '../../../i18n/regional';
 import type { Field } from './catalog';
+import { ConnectorField } from './ConnectorField';
 import { type FieldProps, useEditing } from './context';
 import { type Path, type Reference, at, pointer, setAt } from './draft';
 import { CellsField, DataSetField } from './DataSetFields';
 import { BranchesField, ComparisonsField, LabelsField, ListField } from './ListFields';
 import { PairsField } from './PairsField';
-import { AgentField, PeopleField, PlaceField } from './TargetField';
+import { AgentField, GivenField, PeopleField, PlaceField } from './TargetField';
 import { ReferenceText } from './TextValue';
+import { WorkflowField } from './WorkflowField';
 
 /** What a field shows: its label, its hint and what validateWorkflow
  * found wrong with it. A field this release has no text for shows its
@@ -249,5 +251,10 @@ const controls: Record<Field['control'], (p: FieldProps) => React.JSX.Element | 
   // A step's lists are the builder's list, not its form.
   steps: () => null,
   branches: BranchesField,
+  message: GivenField,
+  entry: GivenField,
+  document: GivenField,
+  workflow: WorkflowField,
+  connector: ConnectorField,
   unknown: UnknownControl,
 };

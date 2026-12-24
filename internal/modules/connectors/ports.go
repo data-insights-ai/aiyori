@@ -8,6 +8,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
@@ -105,8 +106,9 @@ type Store interface {
 	UnboundSeals(ctx context.Context) ([]Connection, error)
 	DropUnboundSeal(ctx context.Context, id uuid.UUID) error
 	// ErasePerson removes a person's own connectors, connections and
-	// apps.
+	// apps, and empties the calls that act as them or hold their words.
 	ErasePerson(ctx context.Context, userID uuid.UUID) error
+	CallStore
 }
 
 // Sealer seals tokens at rest, each bound to its connection; rho-kit's
@@ -260,11 +262,99 @@ type Audit interface {
 }
 
 // Queue enqueues what the work role runs for the api: the import of a
-// connector's skills, as the person who asked, and the revocation of a
-// remote server's tokens; internal/jobs answers it.
+// connector's skills, as the person who asked, the revocation of a remote
+// server's tokens, and a workflow step's call of a remote server's tool;
+// internal/jobs answers it.
 type Queue interface {
 	EnqueueImport(ctx context.Context, connectorID, requestedBy, keyID uuid.UUID) error
 	// EnqueueRevoke has the work role, which alone opens a remote
 	// server's tokens, revoke those of c, already deleted.
 	EnqueueRevoke(ctx context.Context, c Connection) error
+	// EnqueueCall has the work role make the call (Runtime.RunCall); once
+	// for each yes, the digest it has its yes for, "" while it has none.
+	EnqueueCall(ctx context.Context, callID uuid.UUID, yes string) error
 }
+
+// Late are the assistant module's skills as the core hands them on
+// (module.Core.Skills), read at each call: that module needs this one,
+// so it is built after it and provides them instead of being asked.
+// Before it does, nobody manages a scope, nobody hears of a change, and
+// an import stores no skill.
+type Late func() module.Skills
+
+var (
+	_ Scopes = Late(nil)
+	_ Skills = Late(nil)
+)
+
+func (l Late) scopes() Scopes {
+	if l != nil {
+		if s := l(); s != nil {
+			return s
+		}
+	}
+	return unbound{}
+}
+
+func (l Late) skills() Skills {
+	if l != nil {
+		if s := l(); s != nil {
+			return s
+		}
+	}
+	return noSkills{}
+}
+
+// Manages implements Scopes.
+func (l Late) Manages(ctx context.Context, p identity.Principal, scope Scope, owner uuid.UUID) error {
+	return l.scopes().Manages(ctx, p, scope, owner)
+}
+
+// Audience implements Scopes.
+func (l Late) Audience(ctx context.Context, scope Scope, owner uuid.UUID) ([]string, error) {
+	return l.scopes().Audience(ctx, scope, owner)
+}
+
+// OwnerOf implements Scopes.
+func (l Late) OwnerOf(ctx context.Context, assistantID uuid.UUID) (*uuid.UUID, error) {
+	return l.scopes().OwnerOf(ctx, assistantID)
+}
+
+// Bounds implements Skills.
+func (l Late) Bounds() (int, int64) { return l.skills().Bounds() }
+
+// Frontmatter implements Skills.
+func (l Late) Frontmatter(content []byte) (map[string]any, error) {
+	return l.skills().Frontmatter(content)
+}
+
+// Import implements Skills.
+func (l Late) Import(ctx context.Context, in ImportedSkill) error { return l.skills().Import(ctx, in) }
+
+// unbound are the scopes before the assistant module provides them:
+// nobody manages any, and nobody hears of a change.
+type unbound struct{}
+
+// Manages implements Scopes.
+func (unbound) Manages(context.Context, identity.Principal, Scope, uuid.UUID) error {
+	return ErrForbidden
+}
+
+// Audience implements Scopes.
+func (unbound) Audience(context.Context, Scope, uuid.UUID) ([]string, error) { return nil, nil }
+
+// OwnerOf implements Scopes.
+func (unbound) OwnerOf(context.Context, uuid.UUID) (*uuid.UUID, error) { return nil, ErrNotFound }
+
+// noSkills are the skills before the assistant module provides them: an
+// import stores none.
+type noSkills struct{}
+
+// Bounds implements Skills.
+func (noSkills) Bounds() (int, int64) { return 0, 0 }
+
+// Frontmatter implements Skills.
+func (noSkills) Frontmatter([]byte) (map[string]any, error) { return nil, ErrInvalidInput }
+
+// Import implements Skills.
+func (noSkills) Import(context.Context, ImportedSkill) error { return ErrForbidden }

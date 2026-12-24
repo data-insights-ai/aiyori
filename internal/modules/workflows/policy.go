@@ -314,8 +314,10 @@ func notAllowed(pol Policy, checked definition.Checked) []Problem {
 			out = append(out, problem("/definition"+b.Path, definition.CodePolicyBranches, definition.Params{"max": pol.Limits.BranchesPerParallel}))
 		}
 	}
-	if iv := checked.Interval; iv.Path != "" && iv.Minutes < pol.Limits.MinIntervalMinutes {
-		out = append(out, problem("/definition"+iv.Path, definition.CodePolicyInterval, definition.Params{"min": pol.Limits.MinIntervalMinutes}))
+	for _, iv := range checked.Intervals {
+		if iv.Minutes < pol.Limits.MinIntervalMinutes {
+			out = append(out, problem("/definition"+iv.Path, definition.CodePolicyInterval, definition.Params{"min": pol.Limits.MinIntervalMinutes}))
+		}
 	}
 	for _, k := range checked.StepKinds {
 		if !pol.Allows(k.Kind) {

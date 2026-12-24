@@ -80,11 +80,15 @@ test('a block is inserted, changed and removed; the document keeps its parameter
 });
 
 test('what comes after a new block does not replace it', async () => {
-  const { document } = await opened();
+  const { document, field } = await opened();
   for (let i = 0; i < 2; i++) {
     await userEvent.click(await screen.findByRole('button', { name: 'Insert live data' }));
     await userEvent.click(await screen.findByRole('menuitem', { name: 'Document' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Choose' }));
+    // The focus goes back to the text a frame later, and closes a menu.
+    await waitFor(() => {
+      expect(field).toHaveFocus();
+    });
   }
   await waitFor(() => {
     expect(mockContentOf(document.id)).toMatchObject({

@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
+import { useConnectorServers } from '../../connectors';
 import {
   BearerTokenFact,
   BearerTokenField,
@@ -23,7 +24,7 @@ import {
 const triggerOf = (w: Workflow) => (w.definition as { trigger?: { kind?: string } }).trigger?.kind;
 
 /**
- * A workflow's webhook URL and the URLs it calls, for its managers: a new
+ * A workflow's webhook URL and the URLs and connectors it calls, for its managers: a new
  * URL or signing secret (each shown once), a bearer token per URL, and
  * the confirmation, in this browser session, that lets a version an API
  * key wrote call out (docs/explanation/workflows.md, "Autonomy"). Nothing for a workflow that
@@ -37,7 +38,8 @@ export function WorkflowEndpoints({ workflow }: { workflow: Workflow }) {
   const confirm = useConfirmCalls(workflow);
   const hook = triggerOf(workflow) === 'webhook';
   const e = endpoints.data;
-  if (!workflow.manageable || !e || (!hook && e.calls.length === 0)) return null;
+  if (!workflow.manageable || !e || (!hook && e.calls.length + e.tools.length === 0)) return null;
+  const goesOut = e.calls.length + e.tools.length > 0;
   return (
     <Panel title={t('workflows.endpoints.title')} heading={3}>
       <Stack gap={12}>
@@ -48,20 +50,19 @@ export function WorkflowEndpoints({ workflow }: { workflow: Workflow }) {
             </Fact>
           </FactList>
         )}
-        {e.calls.length > 0 && (
-          <>
-            <p>
-              {t(
-                e.callsConfirmed
-                  ? 'workflows.endpoints.confirmed'
-                  : 'workflows.endpoints.unconfirmed',
-              )}
-            </p>
-            {e.calls.map((c) => (
-              <CallUrl key={c.url} workflow={workflow} url={c.url} set={c.bearerTokenSet} />
-            ))}
-          </>
+        {goesOut && (
+          <p>
+            {t(
+              e.callsConfirmed
+                ? 'workflows.endpoints.confirmed'
+                : 'workflows.endpoints.unconfirmed',
+            )}
+          </p>
         )}
+        {e.calls.map((c) => (
+          <CallUrl key={c.url} workflow={workflow} url={c.url} set={c.bearerTokenSet} />
+        ))}
+        {e.tools.length > 0 && <CalledTools tools={e.tools} />}
         {token.data && <IssuedSecret name={workflow.name} url={token.data.url} />}
         {secret.data && <IssuedSecret name={workflow.name} signing={secret.data.signingSecret} />}
         <Toolbar>
@@ -72,7 +73,7 @@ export function WorkflowEndpoints({ workflow }: { workflow: Workflow }) {
             mutation={secret}
           />
           <Action
-            shown={e.calls.length > 0 && !e.callsConfirmed}
+            shown={goesOut && !e.callsConfirmed}
             label={t('workflows.endpoints.confirm')}
             mutation={{
               isPending: confirm.isPending,
@@ -91,6 +92,27 @@ export function WorkflowEndpoints({ workflow }: { workflow: Workflow }) {
         />
       </Stack>
     </Panel>
+  );
+}
+
+/** The connectors' tools the workflow calls, and when a person is asked. */
+function CalledTools({ tools }: { tools: { connectorId: string; tool: string }[] }) {
+  const { t } = useTranslation();
+  const servers = useConnectorServers();
+  return (
+    <>
+      <FactList layout="stacked">
+        <Fact label={t('workflows.endpoints.tools')}>
+          {tools
+            .map(({ connectorId, tool }) => {
+              const title = servers.data?.find((s) => s.id === connectorId)?.title;
+              return `${title ?? t('workflows.editor.unknownConnector')}: ${tool}`;
+            })
+            .join(', ')}
+        </Fact>
+      </FactList>
+      <p>{t('workflows.endpoints.toolsHint')}</p>
+    </>
   );
 }
 

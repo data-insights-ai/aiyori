@@ -64,6 +64,17 @@ async function openLatestRun(page: Page, workflow: string) {
   await expect(page.getByRole('list', { name: de('Steps') })).toBeVisible();
 }
 
+/** Opens the settings of the channel's upkeep and chooses its agent. */
+async function upkeepSettings(page: Page) {
+  await page
+    .getByRole('region', { name: de('Channel upkeep') })
+    .getByRole('button', { name: de('Turn on') })
+    .click();
+  const agents = page.getByRole('dialog').getByRole('combobox');
+  await expect(agents.getByRole('option').nth(1)).toBeAttached();
+  await agents.selectOption({ index: 1 });
+}
+
 export const workflowScreens: Screen[] = [
   { name: 'details-workflows', path: generalWorkflows },
   {
@@ -104,6 +115,28 @@ export const workflowScreens: Screen[] = [
       await expect(
         page.getByRole('region', { name: de('Paused in these channels') }),
       ).toBeVisible();
+    },
+  },
+  {
+    // What a channel's upkeep does, its agent and when it runs.
+    name: 'dialog-upkeep',
+    path: generalWorkflows,
+    open: upkeepSettings,
+  },
+  {
+    // The upkeep turned on: a workflow of the list, with its settings below.
+    name: 'details-workflows-upkeep',
+    path: generalWorkflows,
+    open: async (page) => {
+      await upkeepSettings(page);
+      await page
+        .getByRole('dialog')
+        .getByRole('button', { name: de('Turn on') })
+        .click();
+      await expect(page.getByRole('button', { name: de('Change upkeep') })).toBeVisible();
+    },
+    shown: async (page) => {
+      await page.getByRole('button', { name: de('Change upkeep') }).scrollIntoViewIfNeeded();
     },
   },
   {

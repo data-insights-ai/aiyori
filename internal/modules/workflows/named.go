@@ -8,11 +8,13 @@ package workflows
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
@@ -208,4 +210,63 @@ func dataSetsOf(def []byte) []uuid.UUID {
 		out = append(out, d.ID)
 	}
 	return out
+}
+
+// Connectors says whether a step may call a connector's tool, and ends
+// the calls of a workflow that is deleted; the connectors module answers
+// it, checking no caller.
+type Connectors interface {
+	CheckCall(ctx context.Context, r connectors.Run, serverID uuid.UUID, tool string) (connectors.CallProblem, error)
+	EndCalls(ctx context.Context, workflowID uuid.UUID) error
+}
+
+// checkTools checks each connector step's connector and tool where the
+// workflow runs: with its channel's connectors, a person's own workflow
+// with theirs.
+func (s *Service) checkTools(ctx context.Context, r Request, c definition.Checked) ([]Problem, error) {
+	var out []Problem
+	for _, t := range c.Tools {
+		run := connectors.Run{}
+		switch r.Scope {
+		case ScopeChannel:
+			run.ChannelID = r.ChannelID
+		case ScopePerson:
+			p, err := identity.PrincipalFrom(ctx)
+			if err != nil {
+				return nil, err
+			}
+			run.PersonID = p.UserID
+		}
+		found := connectors.CallNoConnector
+		if s.p.Connectors != nil {
+			var err error
+			if found, err = s.p.Connectors.CheckCall(ctx, run, t.ConnectorID, t.Name); err != nil {
+				return nil, err
+			}
+		}
+		switch found {
+		case connectors.CallNoConnector:
+			out = append(out, problem("/definition"+t.Path+"/connectorId", definition.CodeConnector, nil))
+		case connectors.CallNoTool:
+			out = append(out, problem("/definition"+t.Path+"/tool", definition.CodeTool, nil))
+		}
+	}
+	return out, nil
+}
+
+// BuiltInUpkeep keeps its channel's record and document up to date
+// (docs/explanation/documents-and-polls.md, "Upkeep").
+const BuiltInUpkeep = "upkeep"
+
+// mayChange refuses ch to who does not manage w (manage says why), and a
+// person's change of what a built-in workflow is: they switch it on and
+// off, and what ships it sets the rest.
+func mayChange(w Workflow, ch Change, manage error) error {
+	if manage != nil {
+		return manage
+	}
+	if w.BuiltIn != "" && !ch.BuiltIn && (ch.Name != nil || ch.Definition != nil || ch.Autonomy != nil) {
+		return fmt.Errorf("%w: a built-in workflow is switched on and off; its settings are its own operation's (setChannelUpkeep)", ErrInvalidInput)
+	}
+	return nil
 }

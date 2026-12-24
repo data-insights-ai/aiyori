@@ -7,11 +7,9 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
-	"strconv"
 	"time"
 	"uuid"
 
-	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -66,8 +64,12 @@ type Run struct {
 	// Material is what the run read: a URL or mention only text in it
 	// carries that no person who may post wrote is foreign.
 	Material []foreign.Material
-	// Cause is the workflow run it comes from, if one.
+	// Cause is the workflow run it comes from, if one: automation, also
+	// when a person's own workflow writes as them.
 	Cause Cause
+	// Automation marks the message of a document a person's own workflow
+	// creates as them; nil for every other.
+	Automation *chat.Automation
 }
 
 // NewEdit is an edit by blocks and Markdown. Ref names it: the same one
@@ -125,6 +127,15 @@ type Edit struct {
 // Outline are the blocks of a document, by whose names edits change it.
 func (s *Service) Outline(tree engine.Doc) []Block { return tree.Outline(s.live.Operation) }
 
+// Blocks are the Outline of a document for a caller who reads it.
+func (s *Service) Blocks(ctx context.Context, id uuid.UUID) ([]Block, error) {
+	t, err := s.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return s.Outline(t.Tree), nil
+}
+
 // Edit changes a document by blocks and Markdown as the caller. A person's
 // edit is in effect. Automation's is by the conversation's autonomy, unless
 // it carries foreign input, which makes it a suggestion everywhere
@@ -158,7 +169,7 @@ func (s *Service) edit(ctx context.Context, in NewEdit, read []engine.Edit) (Edi
 			return Edited{}, err
 		}
 	}
-	automation, err := s.automation(ctx, p.UserID)
+	automation, err := s.writesItself(ctx, p.UserID, in.Run)
 	if err != nil {
 		return Edited{}, err
 	}
@@ -370,21 +381,4 @@ func (s *Service) written(ctx context.Context, by uuid.UUID, in []BlockEdit, l L
 		return nil, err
 	}
 	return out, refused
-}
-
-// recordEdit puts an edit of automation on record, never its text.
-func (s *Service) recordEdit(ctx context.Context, p identity.Principal, channelID uuid.UUID, w writing, out Edited) {
-	action := audit.DocumentEditSuggested
-	if out.InEffect {
-		action = audit.DocumentEditApplied
-	}
-	details := map[string]string{"documentId": out.Document.ID.String(), "blocks": strconv.Itoa(len(w.edits))}
-	for name, id := range map[string]uuid.UUID{
-		"editId": out.EditID, "run": w.in.Run.ID, "for": w.in.Run.For, "workflow": w.in.Run.Cause.WorkflowID,
-	} {
-		if id != (uuid.UUID{}) {
-			details[name] = id.String()
-		}
-	}
-	s.record(ctx, p, action, chat.ChannelTarget(channelID), details)
 }

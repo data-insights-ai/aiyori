@@ -31,6 +31,12 @@ var errOpened = errors.New("documents: the channel has its document already")
 // OpenChannelDocument is the channel's document, created with the default
 // layout, as the caller, when it has none yet.
 func (s *Service) OpenChannelDocument(ctx context.Context, channelID uuid.UUID) (Document, error) {
+	return s.OpenChannelDocumentIn(ctx, channelID, Run{})
+}
+
+// OpenChannelDocumentIn is OpenChannelDocument in an automated run: a
+// document it creates is marked as the run's.
+func (s *Service) OpenChannelDocumentIn(ctx context.Context, channelID uuid.UUID, run Run) (Document, error) {
 	d, err := s.ChannelDocument(ctx, channelID)
 	if !errors.Is(err, ErrNotFound) {
 		return d, err
@@ -54,7 +60,8 @@ func (s *Service) OpenChannelDocument(ctx context.Context, channelID uuid.UUID) 
 	if err != nil {
 		return Document{}, err
 	}
-	d, err = s.create(ctx, p, NewDocument{ChannelID: channelID, Title: name}, tree, pol, func(ctx context.Context, tx Store, d Document) (Document, error) {
+	in := NewDocument{ChannelID: channelID, Title: name, Run: run}
+	d, err = s.create(ctx, p, in, tree, pol, func(ctx context.Context, tx Store, d Document) (Document, error) {
 		// Insert let one create at a time in here, so this is the last word.
 		if _, err := tx.ChannelDocument(ctx, channelID); err == nil {
 			return Document{}, errOpened

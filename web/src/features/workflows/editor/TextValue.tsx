@@ -9,7 +9,7 @@ import type { FieldProps } from './context';
 export function useReferenceLabel() {
   const { t } = useTranslation();
   return (r: Reference) => {
-    const value = t(`workflows.value.${r.name}`);
+    const value = r.label ?? t(`workflows.value.${r.name}`);
     return r.step === undefined
       ? t('workflows.editor.fromTrigger', { value })
       : t('workflows.editor.fromStep', { step: r.step, value });

@@ -9,6 +9,7 @@ package workflowstest
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"time"
@@ -20,8 +21,10 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets/datasetstest"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/triggers"
 )
 
 // Engine is the definitions (Workflows) and the runs on Store, Chat,
@@ -35,9 +38,12 @@ type Engine struct {
 	// webhook's bodies (Webhook).
 	DataSets     *datasets.Service
 	Integrations *Integrations
-	runs         *runs.Service
-	mu           sync.Mutex
-	now          time.Time
+	// Written are the documents the document steps created.
+	Written  []documents.NewDocument
+	runs     *runs.Service
+	triggers *triggers.Service
+	mu       sync.Mutex
+	now      time.Time
 }
 
 // NewEngine is the engine at now.
@@ -45,7 +51,8 @@ func NewEngine(now time.Time) *Engine {
 	e := &Engine{Store: &Store{}, Integrations: &Integrations{}, now: now}
 	e.Chat = &Chat{
 		now: e.Now, members: map[uuid.UUID]map[uuid.UUID]chat.Role{}, names: map[uuid.UUID]string{},
-		adds: map[[2]uuid.UUID]chat.Member{}, messages: map[uuid.UUID]chat.MessageView{},
+		adds: map[[2]uuid.UUID]chat.Member{}, messages: map[uuid.UUID]chat.MessageView{}, archived: map[uuid.UUID]bool{},
+		answers: map[uuid.UUID][]chat.InteractionAnswer{},
 	}
 	e.People = &People{kinds: map[uuid.UUID]identity.Kind{}, admins: map[uuid.UUID]bool{}}
 	e.DataSets = datasets.NewService(datasetstest.NewStore(), e.Chat, e.People, discard{}, datasets.WithClock(e.Now), datasets.WithHolds(noHeld{}))
@@ -54,9 +61,10 @@ func NewEngine(now time.Time) *Engine {
 	})
 	e.runs = runs.NewService(runs.Ports{
 		Store: e.Store, Definitions: e.Workflows, Chat: e.Chat, Labels: noLabels{}, Accounts: e.People, Audit: discard{}, Now: e.Now,
-		DataSets: e.DataSets, Calls: e.Integrations,
+		DataSets: e.DataSets, Calls: e.Integrations, Documents: papers{e: e},
 	})
 	e.DataSets.UseWorkflows(fillers{e})
+	e.triggers = triggers.New(e.runs)
 	return e
 }
 
@@ -67,13 +75,13 @@ func (e *Engine) Now() time.Time {
 	return e.now
 }
 
-// Move sets the clock to at, runs the round (waits that ended, schedules
-// due) and then the jobs it enqueued.
+// Move sets the clock to at, runs the rounds (schedules due, waits that
+// ended) and then the jobs they enqueued.
 func (e *Engine) Move(ctx context.Context, at time.Time) error {
 	e.mu.Lock()
 	e.now = at
 	e.mu.Unlock()
-	if err := e.runs.Round(ctx); err != nil {
+	if err := errors.Join(e.triggers.Round(ctx), e.runs.Round(ctx)); err != nil {
 		return err
 	}
 	return e.Work(ctx)
@@ -178,6 +186,12 @@ func (a *People) DisableIntegrationAccount(_ context.Context, id uuid.UUID) erro
 	return nil
 }
 
+// Guests implements runs.Accounts: nobody is one.
+func (*People) Guests(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
+// LanguageOf implements runs.Accounts.
+func (*People) LanguageOf(context.Context, uuid.UUID) (string, error) { return "en", nil }
+
 type noLabels struct{}
 
 func (noLabels) PlaceLabels(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
@@ -200,10 +214,67 @@ func (*People) AccountsOf(_ context.Context, ids []uuid.UUID) ([]identity.User, 
 // Webhook posts body to the workflow's URL, as another system does, and
 // runs the jobs it enqueued.
 func (e *Engine) Webhook(ctx context.Context, workflowID uuid.UUID, body string) error {
-	if err := e.runs.WebhookReceived(ctx, workflowID, e.Integrations.Receive(workflowID, body)); err != nil {
+	if err := e.triggers.WebhookReceived(ctx, workflowID, e.Integrations.Receive(workflowID, body)); err != nil {
 		return err
 	}
 	return e.Work(ctx)
+}
+
+// Command starts a workflow whose trigger is a command, as the caller who
+// typed it with text, and runs the jobs it enqueued.
+func (e *Engine) Command(ctx context.Context, workflowID uuid.UUID, text string) error {
+	if _, err := e.runs.Start(ctx, workflowID, text); err != nil {
+		return err
+	}
+	return e.Work(ctx)
+}
+
+// Press presses a button of a message as userID, which closes them, and
+// runs the jobs that enqueued.
+func (e *Engine) Press(ctx context.Context, messageID, userID uuid.UUID) error {
+	if err := e.Chat.answer(messageID, userID); err != nil {
+		return err
+	}
+	if err := e.runs.Pressed(ctx, messageID); err != nil {
+		return err
+	}
+	return e.Work(ctx)
+}
+
+// answer presses the first button of a message, whose first answer closes
+// it.
+func (c *Chat) answer(id, userID uuid.UUID) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m := c.messages[id]
+	if m.Interaction == nil || m.Interaction.Closed() {
+		return chat.ErrConflict
+	}
+	closed := *m.Interaction
+	closed.ClosedAt = new(c.now())
+	m.Interaction = &closed
+	c.messages[id] = m
+	c.answers[id] = append(c.answers[id], chat.InteractionAnswer{MessageID: id, UserID: userID, Action: "a1", AnsweredAt: c.now()})
+	return nil
+}
+
+// papers keeps what document steps create (Engine.Written); no step here
+// changes a document.
+type papers struct {
+	runs.Documents
+	e *Engine
+}
+
+// CreateDocument implements runs.Documents, once per id.
+func (p papers) CreateDocument(_ context.Context, in documents.NewDocument) (documents.Text, documents.Edited, error) {
+	p.e.mu.Lock()
+	defer p.e.mu.Unlock()
+	if !slices.ContainsFunc(p.e.Written, func(d documents.NewDocument) bool { return d.ID == in.ID }) {
+		p.e.Written = append(p.e.Written, in)
+	}
+	out := documents.Text{}
+	out.ID, out.ChannelID, out.Title, out.MessageID = in.ID, in.ChannelID, in.Title, uuid.NewV7()
+	return out, documents.Edited{InEffect: true}, nil
 }
 
 // noHeld: no legal hold keeps a row.

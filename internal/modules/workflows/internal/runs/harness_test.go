@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/orphans"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/triggers"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
@@ -31,7 +32,7 @@ type world struct {
 	t                         *testing.T
 	store                     *workflowstest.Store
 	defs                      *workflows.Service
-	runs                      *runs.Service
+	runs                      engine
 	orphans                   *orphans.Service
 	chat                      *fakeChat
 	reminders                 *fakeReminders
@@ -39,6 +40,7 @@ type world struct {
 	accounts                  *fakeAccounts
 	labels                    *fakeLabels
 	integrations              *workflowstest.Integrations
+	tools                     *fakeTools
 	invocations               *fakeInvocations
 	sets                      *fakeDataSets
 	audit                     *auditLog
@@ -52,6 +54,29 @@ type world struct {
 	held records.HeldScope
 }
 
+// engine is the runs with what starts them, as the wire joins them.
+type engine struct {
+	*runs.Service
+	*started
+}
+
+type started = triggers.Service
+
+// PollClosed is chat's poll.closed, as the wire hears it.
+func (e engine) PollClosed(ctx context.Context, channelID, messageID uuid.UUID) error {
+	return errors.Join(e.Service.PollClosed(ctx, messageID), e.PollEnded(ctx, channelID, messageID))
+}
+
+func engineOn(p runs.Ports) engine {
+	r := runs.NewService(p)
+	return engine{r, triggers.New(r)}
+}
+
+// Round is one round of an api replica.
+func (e engine) Round(ctx context.Context) error {
+	return errors.Join(e.started.Round(ctx), e.Service.Round(ctx))
+}
+
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	w := &world{
@@ -63,7 +88,7 @@ func newWorld(t *testing.T) *world {
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
 		w.second:  {w.owner: chat.RoleMember},
 	}, encrypted: map[uuid.UUID]bool{}, archived: map[uuid.UUID]bool{}, bodies: map[uuid.UUID]string{}, messages: map[uuid.UUID]chat.MessageView{}}
-	w.store.Audit = w.audit
+	w.store.Audit, w.tools = w.audit, newTools()
 	w.chat.now = func() time.Time { return w.now }
 	w.record = &fakeRecord{chat: w.chat}
 	w.accounts = &fakeAccounts{kinds: map[uuid.UUID]identity.Kind{
@@ -73,16 +98,16 @@ func newWorld(t *testing.T) *world {
 	now := func() time.Time { return w.now }
 	w.defs = workflows.NewService(workflows.Ports{
 		Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now,
-		Integrations: w.integrations,
-		DataSets:     w.sets,
-		Held:         func(context.Context) (records.HeldScope, error) { return w.held, nil },
-		Workspaces:   workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
+		Integrations: w.integrations, Connectors: w.tools, DataSets: w.sets,
+		Held:       func(context.Context) (records.HeldScope, error) { return w.held, nil },
+		Workspaces: workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
 	})
-	w.runs = runs.NewService(runs.Ports{
+	w.runs = engineOn(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
-		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Invocations: w.invocations, DataSets: w.sets,
+		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Connectors: w.tools, Trust: w.tools, Invocations: w.invocations,
+		DataSets: w.sets,
 	})
-	w.orphans = &orphans.Service{Store: w.store, Definitions: w.defs, Runs: w.runs, Chat: w.chat, Now: now}
+	w.orphans = &orphans.Service{Store: w.store, Definitions: w.defs, Runs: w.runs.Service, Chat: w.chat, Now: now}
 	return w
 }
 
@@ -139,9 +164,13 @@ func (w *world) run(id uuid.UUID) runs.Detail {
 
 // fakeChat answers runs.Chat and workflows.Chat from a table of members.
 type fakeChat struct {
-	mu        sync.Mutex
-	members   map[uuid.UUID]map[uuid.UUID]chat.Role
-	encrypted map[uuid.UUID]bool
+	// proposes are the channels that let automation only propose.
+	proposes map[uuid.UUID]bool
+	mu       sync.Mutex
+	// repliesOnly lets nobody post but in threads.
+	repliesOnly bool
+	members     map[uuid.UUID]map[uuid.UUID]chat.Role
+	encrypted   map[uuid.UUID]bool
 	// archived are the archived channels.
 	archived map[uuid.UUID]bool
 	messages map[uuid.UUID]chat.MessageView
@@ -217,6 +246,16 @@ func (c *fakeChat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView,
 	return v, nil
 }
 
+// Autonomy is act but in the channels that propose.
+func (c *fakeChat) Autonomy(_ context.Context, id uuid.UUID) (identity.Autonomy, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.proposes[id] {
+		return identity.AutonomyPropose, nil
+	}
+	return identity.AutonomyAct, nil
+}
+
 func (c *fakeChat) OwnerIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -241,6 +280,8 @@ func (c *fakeChat) Message(ctx context.Context, id uuid.UUID) (chat.MessageView,
 	c.reading = nil
 	if p, ok := c.polls[id]; ok {
 		m.Interaction = p.view(id)
+	} else if a, ok := c.asks[id]; ok {
+		m.Interaction = a.view()
 	}
 	c.mu.Unlock()
 	if hook != nil {
@@ -264,11 +305,17 @@ func (c *fakeChat) Bodies(ctx context.Context, channelID uuid.UUID, ids []uuid.U
 	return out, nil
 }
 
-func (c *fakeChat) CanPost(ctx context.Context, channelID uuid.UUID, _ chat.NewMessage) error {
+func (c *fakeChat) CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.repliesOnly && in.ThreadRootID == (uuid.UUID{}) {
+		return chat.ErrForbidden
+	}
 	if _, member := c.members[channelID][c.caller(ctx)]; !member {
 		return chat.ErrNotFound
+	}
+	if c.archived[channelID] {
+		return chat.ErrArchived
 	}
 	return nil
 }
@@ -386,6 +433,7 @@ type fakeAccounts struct {
 	erased map[uuid.UUID]bool
 	// admins are the accounts that are admins.
 	admins map[uuid.UUID]bool
+	guests map[uuid.UUID]bool
 	made   []uuid.UUID
 	// created runs after an account was made, as another request would
 	// meanwhile.
@@ -436,6 +484,12 @@ func (a *fakeAccounts) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]
 	}
 	return out, nil
 }
+
+func (a *fakeAccounts) Guests(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return !a.guests[id] }), nil
+}
+
+func (a *fakeAccounts) LanguageOf(context.Context, uuid.UUID) (string, error) { return "de", nil }
 
 func (a *fakeAccounts) ActiveOf(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	a.mu.Lock()

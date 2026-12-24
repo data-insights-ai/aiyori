@@ -19,10 +19,9 @@ import (
 // implements it. A lookup that finds nothing returns ErrNotFound. Each
 // change writes ev in its transaction.
 type Store interface {
-	// InTx runs fn so that what it changes through the store, and through
-	// another module's, commits together or not at all. It takes chat's
-	// holds shared first: a removal does so before it locks a workflow
-	// (Delete), and the data sets a workflow fills do it after.
+	// InTx commits what fn changes, also through another module's store,
+	// together or not at all. It takes chat's holds shared first, as a
+	// removal does before it locks a workflow (Delete).
 	InTx(ctx context.Context, fn func(ctx context.Context) error) error
 	// Workflows returns a channel's workflows, oldest first.
 	Workflows(ctx context.Context, channelID uuid.UUID) ([]Workflow, error)
@@ -143,6 +142,7 @@ type Store interface {
 // the runs at once stay within their limit; a running or waiting run
 // that ends starts the oldest queued one.
 type RunStore interface {
+	ActivityStore
 	// VersionOf returns the definition of one version of a workflow.
 	VersionOf(ctx context.Context, workflowID uuid.UUID, version int) ([]byte, error)
 	// Triggered returns the enabled workflows with an owner whose current
@@ -210,9 +210,9 @@ type RunStore interface {
 	// EnablerOf is who last wrote or enabled a version (Insert, and Update
 	// with Event.Enables), ErrNotFound when nobody did or they were erased.
 	EnablerOf(ctx context.Context, workflowID uuid.UUID, version int) (uuid.UUID, error)
-	// PostOf is the post step whose message is messageID, ErrNotFound for
-	// any other message.
-	PostOf(ctx context.Context, messageID uuid.UUID) (PostedStep, error)
+	// StepOf is the step of any run whose effect, a message it posted, is
+	// effectID, also after the run went on; ErrNotFound for any other.
+	StepOf(ctx context.Context, effectID uuid.UUID) (PostedStep, error)
 	// RunAtStep returns the open run whose current step, still running,
 	// has effectID; ErrNotFound when there is none.
 	RunAtStep(ctx context.Context, effectID uuid.UUID) (Run, error)
@@ -380,8 +380,9 @@ type Ports struct {
 	// Integrations keeps the webhook tokens, signing secrets and bearer
 	// tokens of the workflows' webhook triggers and calls.
 	Integrations Integrations
-	// DataSets are what the dataset steps fill; without them no workflow
-	// names one.
+	// Connectors checks the connector steps; nil refuses each.
+	Connectors Connectors
+	// DataSets are what the dataset steps fill; nil refuses each.
 	DataSets DataSets
 	// Held reads the legal holds for a deletion or an erasure, which keep
 	// what they cover; nil refuses both (ErrNoHolds).

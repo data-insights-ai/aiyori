@@ -25,6 +25,9 @@ var (
 	// ErrNameTaken is ErrConflict for a name another workflow of the
 	// channel has: the client asks for another name and keeps the rest.
 	ErrNameTaken = fmt.Errorf("%w: name: the channel has a workflow of this name", ErrConflict)
+	// ErrBuiltInTaken is ErrConflict for a built-in workflow the channel has
+	// already: what ships it changes that one.
+	ErrBuiltInTaken = fmt.Errorf("%w: the channel has this built-in workflow", ErrConflict)
 	// ErrStale is ErrConflict for a change from a version no longer
 	// stored: a workflow (its version, state, owner or name), the
 	// workspace's policy or a channel's limits changed meanwhile; the

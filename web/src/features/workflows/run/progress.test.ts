@@ -102,3 +102,13 @@ test('a step still open when its run ended stopped with it', () => {
   const failed = { ...run('failed', open), endedAt: '2026-12-14T09:01:00Z' };
   expect(stepState(failed, open)).toBe('failed');
 });
+
+test('the steps of a round are no branch a run takes or passes by', () => {
+  const round: Definition = {
+    trigger: { kind: 'schedule' },
+    steps: [{ id: 'again', kind: 'repeat', do: [{ id: 'nag', kind: 'post' }] }],
+  };
+  const waiting = run('waiting', step('/steps/0', 'running'), step('/steps/0/do/0'));
+  expect(branchTaken(waiting, round, ['steps', 0, 'do'])).toBeUndefined();
+  expect(branchTaken(run('succeeded'), round, ['steps', 0, 'do'])).toBeUndefined();
+});

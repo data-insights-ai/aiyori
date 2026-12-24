@@ -23,7 +23,7 @@ const waitHour = `{"trigger":{"kind":"command","command":"x"},"steps":[{"id":"la
 func atOnce(t *testing.T) *world {
 	t.Helper()
 	w := newWorld(t)
-	w.runs = runs.NewService(runs.Ports{
+	w.runs = engineOn(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
 		Now: func() time.Time { return w.now },
 	})

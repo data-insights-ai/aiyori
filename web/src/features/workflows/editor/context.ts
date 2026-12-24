@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { createContext, useContext } from 'react';
 
-import type { WorkflowKind } from '../queries';
+import type { Workflow, WorkflowKind } from '../queries';
 import type { Field } from './catalog';
 import type { Definition, Path, Reference } from './draft';
+
+/** Whose a workflow is, a channel's with its channel, and its id. */
+export interface Home {
+  scope: Workflow['scope'];
+  channelId?: string;
+  workflowId?: string;
+}
 
 /** What every card and field of the editor reads: the catalog, the
  * draft and how to change it, and validateWorkflow's problems. */
@@ -29,6 +36,9 @@ export interface Editing {
   personal: boolean;
   /** The channel the workflow is of; undefined for the others. */
   channelId: string | undefined;
+  /** Where the workflow is, which says what it may start, and its id once
+   * it is stored. */
+  home: Home;
 }
 
 /** What a field's control gets: its value, how to change it, its texts

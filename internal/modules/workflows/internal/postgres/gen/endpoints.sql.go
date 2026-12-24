@@ -208,36 +208,6 @@ func (q *Queries) InsertUnconfirmed(ctx context.Context, arg InsertUnconfirmedPa
 	return result.RowsAffected(), nil
 }
 
-const postOfMessage = `-- name: PostOfMessage :one
-SELECT r.id AS run_id, r.workflow_id, r.version, r.channel_id, s.path
-FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id
-WHERE s.effect_id = $1 AND s.kind = 'post'
-LIMIT 1
-`
-
-type PostOfMessageRow struct {
-	RunID      uuid.UUID
-	WorkflowID uuid.UUID
-	Version    int32
-	ChannelID  uuid.UUID
-	Path       string
-}
-
-// The post step whose message is the effect, with its run: the answers
-// to its buttons go to the step's action URL, after the run went on.
-func (q *Queries) PostOfMessage(ctx context.Context, effectID uuid.UUID) (PostOfMessageRow, error) {
-	row := q.db.QueryRow(ctx, postOfMessage, effectID)
-	var i PostOfMessageRow
-	err := row.Scan(
-		&i.RunID,
-		&i.WorkflowID,
-		&i.Version,
-		&i.ChannelID,
-		&i.Path,
-	)
-	return i, err
-}
-
 const setEnabler = `-- name: SetEnabler :exec
 INSERT INTO workflows.enablers (workflow_id, version, enabled_by, enabled_at)
 VALUES ($1, $2, $3, $4)
@@ -259,6 +229,40 @@ func (q *Queries) SetEnabler(ctx context.Context, arg SetEnablerParams) error {
 		arg.EnabledAt,
 	)
 	return err
+}
+
+const stepOfEffect = `-- name: StepOfEffect :one
+SELECT r.id AS run_id, r.workflow_id, r.version, r.channel_id, r.depth, s.path, s.kind
+FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id
+WHERE s.effect_id = $1
+LIMIT 1
+`
+
+type StepOfEffectRow struct {
+	RunID      uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int32
+	ChannelID  uuid.UUID
+	Depth      int32
+	Path       string
+	Kind       string
+}
+
+// The step that has the effect, a message it posted, with its run, also
+// after the run went on: whose buttons someone pressed, whose poll closed.
+func (q *Queries) StepOfEffect(ctx context.Context, effectID uuid.UUID) (StepOfEffectRow, error) {
+	row := q.db.QueryRow(ctx, stepOfEffect, effectID)
+	var i StepOfEffectRow
+	err := row.Scan(
+		&i.RunID,
+		&i.WorkflowID,
+		&i.Version,
+		&i.ChannelID,
+		&i.Depth,
+		&i.Path,
+		&i.Kind,
+	)
+	return i, err
 }
 
 const superseded = `-- name: Superseded :many

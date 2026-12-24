@@ -28,16 +28,17 @@ var moduleEdges = map[string][]string{
 	"scheduledmessages": {"drafts", "reminders"},
 	"scim":              {"groups"},
 	"templates":         {"assistant", "datasets", "documents", "workflows"},
-	"workflows":         {"datasets", "documents", "integrations", "memory", "reminders"},
+	"workflows":         {"connectors", "datasets", "documents", "integrations", "memory", "reminders"},
 }
 
 // genericModules serve every provider through a port and never know one;
-// providerModules plug an outside service into them, or build on one as
-// templates bundles an assistant with its parts (docs/explanation/templates.md) and
-// datasets calls a reader's own connections (docs/explanation/data-sets.md).
+// providerModules plug an outside service into them, or build on one:
+// templates bundles an assistant with its parts (docs/explanation/templates.md),
+// datasets calls a reader's own connections (docs/explanation/data-sets.md),
+// and a workflow's step calls a connector's tool (docs/explanation/workflows.md).
 var (
 	genericModules  = []string{"assistant", "connectors", "mcp"}
-	providerModules = []string{"datasets", "google", "meetings", "templates"}
+	providerModules = []string{"datasets", "google", "meetings", "templates", "workflows"}
 )
 
 const graphRule = "the module graph (internal/checks/modulegraph_test.go, moduleEdges)"

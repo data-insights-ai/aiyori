@@ -22,20 +22,33 @@ function holding(id: string) {
   return h;
 }
 
+/** Calls visit with each object in a definition, its steps among them. */
+function walk(v: unknown, visit: (step: Record<string, unknown>) => void) {
+  if (v === null || typeof v !== 'object') return;
+  if (!Array.isArray(v)) visit(v as Record<string, unknown>);
+  Object.values(v).forEach((x) => {
+    walk(x, visit);
+  });
+}
+
 /** The URLs a definition's call steps and action URLs name, each once. */
 function urlsOf(w: Workflow): string[] {
   const out = new Set<string>();
-  const walk = (v: unknown) => {
-    if (Array.isArray(v)) v.forEach(walk);
-    else if (v !== null && typeof v === 'object') {
-      const step = v as Record<string, unknown>;
-      if (step.kind === 'call' && typeof step.url === 'string') out.add(step.url);
-      if (typeof step.actionUrl === 'string') out.add(step.actionUrl);
-      Object.values(step).forEach(walk);
-    }
-  };
-  walk(w.definition);
+  walk(w.definition, (step) => {
+    if (step.kind === 'call' && typeof step.url === 'string') out.add(step.url);
+    if (typeof step.actionUrl === 'string') out.add(step.actionUrl);
+  });
   return [...out];
+}
+
+/** The connectors' tools a definition's steps call. */
+function toolsOf(w: Workflow) {
+  const out: { connectorId: string; tool: string }[] = [];
+  walk(w.definition, ({ kind, connectorId, tool }) => {
+    if (kind === 'connector' && typeof connectorId === 'string' && typeof tool === 'string')
+      out.push({ connectorId, tool });
+  });
+  return out;
 }
 
 function endpointsOf(w: Workflow) {
@@ -43,6 +56,7 @@ function endpointsOf(w: Workflow) {
   return {
     ...(h.hook ? { webhookUrl: `${location.origin}/api/v1/hooks/workflows/${w.id}` } : {}),
     calls: urlsOf(w).map((url) => ({ url, bearerTokenSet: h.bearers.has(url) })),
+    tools: toolsOf(w),
     version: w.version,
     callsConfirmed: h.confirmed,
   };

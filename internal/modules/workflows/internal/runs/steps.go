@@ -5,7 +5,6 @@ package runs
 import (
 	"cmp"
 	"context"
-	"errors"
 	"maps"
 	"strings"
 	"time"
@@ -14,7 +13,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
-	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -29,7 +27,14 @@ type act struct {
 	step  engine.Step
 	claim workflows.StepRun
 	now   time.Time
+	// question is the message that asks for the step's effect, where it is
+	// not the effect itself (messageID).
+	question uuid.UUID
 }
+
+// messageID is the id of the message the step posts: its effect id, so a
+// job that runs twice posts once.
+func (a act) messageID() uuid.UUID { return cmp.Or(a.question, a.claim.EffectID) }
 
 // act does a step. A step the owner may not do is an outcome that failed;
 // an error is what may pass, which River retries.
@@ -41,6 +46,10 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.condition(a)
 	case "parallel":
 		return s.parallel(ctx, a)
+	case "repeat":
+		return s.repeat(ctx, a)
+	case "start":
+		return s.startOther(ctx, a)
 	case "post":
 		return s.post(ctx, a)
 	case "ask":
@@ -49,6 +58,8 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.poll(ctx, a)
 	case "record":
 		return s.entry(ctx, a)
+	case "document":
+		return s.document(ctx, a)
 	case "remind":
 		return s.remind(ctx, a)
 	case "agent":
@@ -57,6 +68,8 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.call(ctx, a)
 	case "dataset":
 		return s.dataSet(ctx, a)
+	case "connector":
+		return s.connector(ctx, a)
 	}
 	// The other kinds of the catalog run in a later part of this release.
 	return outcome{failed: workflows.ErrorUnavailable}, nil
@@ -143,12 +156,12 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 	if err != nil || failed != nil {
 		return posted{}, failed, err
 	}
-	msg.ID, msg.Once = a.claim.EffectID, onceOf(ctx, a.step.Path)
+	msg.ID, msg.Once = a.messageID(), onceOf(ctx, a.step.Path)
 	if with != nil {
 		with(&msg)
 	}
 	m, err := s.postOnce(as, a, place, msg)
-	if refused(err) {
+	if Refused(err) {
 		return posted{}, &outcome{failed: workflows.ErrorStepFailed}, nil
 	}
 	if err != nil {
@@ -161,68 +174,68 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 	return posted{place: place, as: as, m: m, values: values}, nil, nil
 }
 
-// postOnce posts msg as the workflow's account (as). A poll is posted
-// once, for the owner: chat checks a poll's rules before it looks for the
-// message's id, so a step woken, or a job run again, first reads the
-// message it posted, and a rule changed since does not fail it. A new poll
-// is the owner's to create (docs/explanation/workflows.md, "Identity"): the workspace's rule
-// on who creates polls is checked for the owner (chat.PollsFor), whose
-// rights the step acts with; posting there stays the account's.
-func (s *Service) postOnce(as context.Context, a act, place uuid.UUID, msg chat.NewMessage) (chat.MessageView, error) {
-	if msg.Poll == nil {
-		return s.p.Chat.Post(as, place, msg)
-	}
-	m, err := s.p.Chat.Message(as, msg.ID)
-	if err == nil {
-		return m, nil
-	}
-	if !errors.Is(err, chat.ErrNotFound) {
-		return chat.MessageView{}, err
-	}
-	owner, err := identity.PrincipalFrom(a.owner)
-	if err != nil {
-		return chat.MessageView{}, err
-	}
-	return s.p.Chat.Post(chat.PollsFor(as, owner), place, msg)
-}
-
 // ownerPosts is the step's place and a message there of text, once the
 // owner may post it: the place is neither a direct conversation, of any
 // size (but for a person's own workflow), nor encrypted, and chat lets the owner post there. Failed as
 // placeLost when the owner may not, with the place, which the workflow's
 // account then leaves. Every step that acts in a place checks it so.
 func (s *Service) ownerPosts(a act, text func() (string, error)) (uuid.UUID, chat.NewMessage, *outcome, error) {
-	lost := &outcome{failed: workflows.ErrorPlaceLost, lost: true}
 	place, err := s.place(a)
 	if err != nil {
 		return uuid.UUID{}, chat.NewMessage{}, &outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // a place the engine cannot read fails the step
 	}
+	msg, failed, err := s.ownerPostsIn(a, place, text)
+	return place, msg, failed, err
+}
+
+// ownerPostsIn is ownerPosts in a place the step found itself.
+func (s *Service) ownerPostsIn(a act, place uuid.UUID, text func() (string, error)) (chat.NewMessage, *outcome, error) {
+	if failed, err := s.ownerWorksIn(a, place); err != nil || failed != nil {
+		return chat.NewMessage{}, failed, err
+	}
+	markdown, err := text()
+	if err != nil {
+		return chat.NewMessage{}, nil, err
+	}
+	root, err := s.thread(a, place)
+	if err != nil {
+		return chat.NewMessage{}, nil, err
+	}
+	return s.ownerCanPost(a, place, chat.NewMessage{Markdown: markdown, ThreadRootID: root})
+}
+
+// ownerMayPost is ownerPostsIn of the message msg as it is.
+func (s *Service) ownerMayPost(a act, place uuid.UUID, msg chat.NewMessage) (chat.NewMessage, *outcome, error) {
+	if failed, err := s.ownerWorksIn(a, place); err != nil || failed != nil {
+		return msg, failed, err
+	}
+	return s.ownerCanPost(a, place, msg)
+}
+
+// ownerWorksIn fails a step in a place that is none for a or that the
+// owner lost.
+func (s *Service) ownerWorksIn(a act, place uuid.UUID) (*outcome, error) {
 	c, err := s.p.Chat.Channel(a.owner, place)
 	// A person's own workflow posts in their direct conversations too, as
 	// they may (ADR 0037: an encrypted one alone is never a place).
 	direct := err == nil && c.Kind == chat.KindDirect && !a.w.Personal()
-	if refused(err) || err == nil && (c.Encrypted || direct) {
-		return place, chat.NewMessage{}, lost, nil
+	if Refused(err) || err == nil && (c.Encrypted || direct) {
+		return placeLost(), nil
 	}
-	if err != nil {
-		return place, chat.NewMessage{}, nil, err
-	}
-	markdown, err := text()
-	if err != nil {
-		return place, chat.NewMessage{}, nil, err
-	}
-	root, err := s.thread(a, place)
-	if err != nil {
-		return place, chat.NewMessage{}, nil, err
-	}
-	msg := chat.NewMessage{Markdown: markdown, ThreadRootID: root}
+	return nil, err
+}
+
+func placeLost() *outcome { return &outcome{failed: workflows.ErrorPlaceLost, lost: true} }
+
+// ownerCanPost asks chat whether the owner may post msg in place.
+func (s *Service) ownerCanPost(a act, place uuid.UUID, msg chat.NewMessage) (chat.NewMessage, *outcome, error) {
 	if err := s.p.Chat.CanPost(a.owner, place, msg); err != nil {
-		if refused(err) {
-			return place, msg, lost, nil
+		if Refused(err) {
+			return msg, placeLost(), nil
 		}
-		return place, msg, nil, err
+		return msg, nil, err
 	}
-	return place, msg, nil, nil
+	return msg, nil, nil
 }
 
 // acted is the audit entry of a step's effect for the workflow's owner,
@@ -287,7 +300,7 @@ func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
 			return uuid.UUID{}, nil //nolint:nilerr // a run without a trigger's message there posts in the place
 		}
 		m, err := s.p.Chat.Message(a.owner, id)
-		if refused(err) || err == nil && m.Deleted() {
+		if Refused(err) || err == nil && m.Deleted() {
 			return uuid.UUID{}, nil
 		}
 		if err != nil {
@@ -368,14 +381,14 @@ func (s *Service) resolver(a act) engine.Resolve {
 			return "", false, nil //nolint:nilerr // no message, no text
 		}
 		m, err := s.p.Chat.Message(a.owner, id)
-		if refused(err) || err == nil && m.Deleted() {
+		if Refused(err) || err == nil && m.Deleted() {
 			return "", false, nil
 		}
 		if err != nil {
 			return "", false, err
 		}
 		bodies, err := s.p.Chat.Bodies(a.owner, m.ChannelID, []uuid.UUID{id})
-		if refused(err) {
+		if Refused(err) {
 			return "", false, nil
 		}
 		if err != nil {

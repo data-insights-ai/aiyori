@@ -8,11 +8,11 @@ once. It owns the schema `connectors`.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (catalog, bindings, connections, sign-in, built-in connectors and their apps, tokens, personal data); `Runtime`, which serves a run; ports (`ports.go`), errors and events |
+| `*.go` | the root: `Service` (catalog, bindings, connections, sign-in, built-in connectors and their apps, tokens, personal data); `Runtime`, which serves a run; ports (`ports.go`), errors and events; `calls.go` and `callrun.go`: a workflow step's call of one tool |
 | `internal/mcp/` | `connectors.Remote` on the MCP Go SDK |
 | `internal/a2a/` | `connectors.Caller` for A2A agents |
 | `internal/importing/` | `Importer`, which imports a server's skills in the work role |
-| `internal/jobs/` | the skill import's jobs |
+| `internal/jobs/` | the skill import's jobs and the calls of remote servers |
 | `internal/postgres/` | `Connectors`, the `Store` on the schema `connectors`; migrations, `rights.txt`, `rights-work.txt`, queries, `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/connectors.yaml` and `Personal` |
 | `connectorstest/` | in-memory fakes |
@@ -35,6 +35,20 @@ once. It owns the schema `connectors`.
 
 ## Rules
 
+- A workflow's call (`StartCall`) is made without a caller: the work role
+  calls a remote server's tool, the api a built-in one's, once each. A tool
+  that writes, or does not say that it only reads, settles as `asks` with a
+  `CallQuestion`: its group, its real recipients, and whether only a
+  person's yes to that very call counts (guarded: a guarded action, a
+  destination data filled or nobody knows, any filled input of a writing
+  remote tool). `AllowCall` takes that question's digest, and the call asks
+  again when, right before it goes out, it would ask anything else. A
+  call has a job per yes and one that is out (`running`) settles only by the
+  job that sent it, by its person's erasure or, once that job must have been
+  lost, as failed. Its
+  input and answer go once the workflow has the answer or waits for it no
+  more (`EndCall`, `EndCalls`), with their person's erasure, and else a day
+  after the answer; the row stays 40 days, so no run makes the call again; the log names a failed call by id, tool and kind of failure.
 - A run gets only the tools of servers bound to its scopes that its side
   is connected to; an assistant whose owner limited it gets no other
   server's.

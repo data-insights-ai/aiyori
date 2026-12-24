@@ -110,8 +110,11 @@ type Workflow struct {
 	// CopyLimits: the upgrade copied it from an integration, whose limits
 	// it keeps (CopiedLimits) until a version of it is written.
 	CopyLimits bool
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// BuiltIn is the kind of a built-in workflow (BuiltInUpkeep); empty for
+	// one people wrote.
+	BuiltIn   string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 	// Manageable: the caller may change it; set by the service.
 	Manageable bool
 	// PausedChannels is how many channels a workspace workflow paused in
@@ -198,6 +201,11 @@ type Request struct {
 	Name       string
 	Enabled    *bool
 	Definition []byte
+	// WorkflowID is the workflow the request changes, zero for a new one:
+	// none of those it starts may start it again.
+	WorkflowID uuid.UUID
+	// BuiltIn is Workflow.BuiltIn, set by what ships the definition alone.
+	BuiltIn string
 	// newChannel is a channel's workflow whose channel does not exist yet
 	// (ValidateInNewChannel).
 	newChannel bool
@@ -214,6 +222,9 @@ type Change struct {
 	// more than before, only waits for a person or not (docs/explanation/workflows.md,
 	// "Autonomy": its managers set it).
 	Autonomy *identity.Autonomy
+	// BuiltIn is a change by what ships a built-in workflow, whose
+	// definition nobody else writes.
+	BuiltIn bool
 }
 
 // Problem is one thing wrong with a request, at its JSON pointer
@@ -254,6 +265,7 @@ const (
 	CodePlainText    = definition.CodePlainText
 	CodeNumber       = definition.CodeNumber
 	CodeOneOf        = definition.CodeOneOf
+	CodeReference    = definition.CodeReference
 	CodeTimeOfDay    = definition.CodeTimeOfDay
 	CodeTimeZone     = definition.CodeTimeZone
 	CodeList         = definition.CodeList
@@ -280,21 +292,6 @@ type Kind struct {
 	Kind    string
 	Fields  map[string]any
 	Results map[string]any
-}
-
-// PersonalData is what the module keeps of one person: the workflows they
-// own and the versions they wrote, also of others' workflows.
-type PersonalData struct {
-	Workflows []Workflow
-	Versions  []WrittenVersion
-}
-
-// WrittenVersion is a version a person wrote, without its definition,
-// which is the channel's.
-type WrittenVersion struct {
-	WorkflowID uuid.UUID
-	Number     int
-	CreatedAt  time.Time
 }
 
 // AccountName is how a workflow's account is shown: as a workflow.

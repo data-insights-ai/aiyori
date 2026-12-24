@@ -20,8 +20,10 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/history"
 )
 
 // Ports are what the service is built on.
@@ -34,19 +36,25 @@ type Ports struct {
 	Labels Labels
 	// Calls send the call steps' requests and hand over the webhook
 	// triggers' bodies (integrations).
-	Calls     Calls
-	Accounts  Accounts
-	Reminders Reminders
-	Record    Record
+	Calls Calls
+	// Connectors make the connector steps' calls, and Trust says where a
+	// standing yes lets one write.
+	Connectors Connectors
+	Trust      Trust
+	Accounts   Accounts
+	Reminders  Reminders
+	Record     Record
 	// Entries are the record the recordChanged trigger reads; without
 	// them it starts nothing.
 	Entries Entries
-	// Documents are what its change documentUpdated reads; without them
-	// it starts nothing.
+	// Documents are what its change documentUpdated reads and the document
+	// steps write; without them it starts nothing and they fail.
 	Documents Documents
-	Audit     Audit
-	Logger    *slog.Logger
-	Now       func() time.Time
+	// Upkeep runs the built-in upkeep's step; without it that step fails.
+	Upkeep module.Upkeep
+	Audit  Audit
+	Logger *slog.Logger
+	Now    func() time.Time
 	// Held reads the legal holds, which keep run data past its retention;
 	// without it no data expires.
 	Held workflows.Holds
@@ -55,7 +63,7 @@ type Ports struct {
 	DataSets DataSets
 	// Costs tells the runs' history what agent steps cost; without it
 	// (no assistant module) a run costs nothing.
-	Costs Costs
+	Costs history.Costs
 	// Invocations log the commands that work everywhere; without them
 	// (tests) none is logged or limited.
 	Invocations Invocations
@@ -63,6 +71,8 @@ type Ports struct {
 
 // Service runs workflows.
 type Service struct {
+	// Reading the runs is the history's.
+	*history.Service
 	p Ports
 	m workflows.Metrics
 }
@@ -82,17 +92,15 @@ func NewService(p Ports) *Service {
 	if p.Invocations == nil {
 		p.Invocations = noInvocations{}
 	}
-	return &Service{p: p, m: workflows.Measures()}
+	read := &history.Service{Store: p.Store, Definitions: p.Definitions, Chat: p.Chat, Held: p.Held, Costs: p.Costs, DataSets: p.DataSets}
+	return &Service{Service: read, p: p, m: workflows.Measures()}
 }
 
+// Ports are the ports s runs on, with their defaults, for internal/triggers.
+func (s *Service) Ports() Ports { return s.p }
+
 // Detail is a run with its steps, as the caller may see it.
-type Detail struct {
-	workflows.Run
-	Steps []workflows.StepRun
-	// CostUSD is what its agent steps cost, for the workflow's
-	// managers as its data; nil for anyone else.
-	CostUSD *float64
-}
+type Detail = history.Detail
 
 // Start starts a run of a workflow whose trigger is a command, by the
 // caller, in the workflow's own channel, where they must be able to post
@@ -107,61 +115,86 @@ func (s *Service) Start(ctx context.Context, workflowID uuid.UUID, text string) 
 // may post, unless the workflow paused there. A channel's workflow
 // starts in its own channel, whatever channelID says.
 func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, text string) (Detail, error) {
-	w, p, manages, err := s.p.Definitions.AccessIn(ctx, workflowID, channelID)
+	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return Detail{}, err
 	}
+	w, manages, err := s.startable(ctx, workflowID, channelID)
+	if err != nil {
+		return Detail{}, err
+	}
+	r, err := s.Begin(ctx, w, workflows.Started{
+		Trigger: "command", TriggerKey: "command:" + uuid.NewV7().String(), StartedBy: p.UserID, Data: commandData(w, p.UserID, text),
+	})
+	if err != nil {
+		return Detail{}, err
+	}
+	// As a replay of the request gives it: the data only to a manager.
+	return s.Shown(ctx, r, manages)
+}
+
+// startable is a workflow the caller may start in channelID now, and
+// whether they manage it: they read it there, its trigger is a command,
+// it is enabled and not paused there, and they may post in its channel.
+func (s *Service) startable(ctx context.Context, workflowID, channelID uuid.UUID) (workflows.Workflow, bool, error) {
+	w, _, manages, err := s.p.Definitions.AccessIn(ctx, workflowID, channelID)
+	if err != nil {
+		return w, false, err
+	}
 	prog, err := engine.Parse(w.Definition)
 	if err != nil || prog.TriggerKind() != "command" {
-		return Detail{}, fmt.Errorf("%w: the workflow's trigger is no command", workflows.ErrConflict)
+		return w, false, fmt.Errorf("%w: the workflow's trigger is no command", workflows.ErrConflict)
 	}
 	if !w.Acts() {
-		return Detail{}, fmt.Errorf("%w: the workflow is disabled", workflows.ErrConflict)
+		return w, false, fmt.Errorf("%w: the workflow is disabled", workflows.ErrConflict)
 	}
 	if err := s.pausedHere(ctx, w); err != nil {
-		return Detail{}, err
+		return w, false, err
 	}
 	if err := s.personOff(ctx, w); err != nil {
-		return Detail{}, err
+		return w, false, err
 	}
-	data := map[string]string{"trigger.person": p.UserID.String()}
 	// A person's own workflow has no channel: its person starts it
 	// (AccessIn let no one else read it), and each step checks its place.
 	if !w.Personal() {
 		if err := s.p.Chat.CanPost(ctx, w.ChannelID, chat.NewMessage{}); err != nil {
-			return Detail{}, forbidden(err)
+			return w, false, forbidden(err)
 		}
+	}
+	return w, manages, nil
+}
+
+// commandData are the trigger's values of w's command with text, started
+// by person.
+func commandData(w workflows.Workflow, person uuid.UUID, text string) map[string]string {
+	data := map[string]string{"trigger.person": person.String()}
+	if !w.Personal() {
 		data["trigger.place"] = w.ChannelID.String()
 	}
 	if text != "" {
 		data["trigger.text"] = text
 	}
-	r, err := s.start(ctx, w, workflows.Started{Trigger: "command", TriggerKey: "command:" + uuid.NewV7().String(), StartedBy: p.UserID, Data: data})
-	if err != nil {
-		return Detail{}, err
-	}
-	// As a replay of the request gives it: the data only to a manager.
-	return s.detail(ctx, r, manages)
+	return data
 }
 
-// start inserts a new run of w's current version and audits it.
-func (s *Service) start(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
-	pol, err := s.policyIn(ctx, w, w.ChannelID)
+// Begin inserts a new run of w's current version and audits it.
+func (s *Service) Begin(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
+	pol, err := s.PolicyIn(ctx, w, w.ChannelID)
 	if err != nil || st.Depth > pol.Limits.RunDepth || w.Personal() && !pol.PersonWorkflows {
 		return workflows.Run{}, err
 	}
-	r, added, err := s.p.Store.InsertRun(ctx, s.newRun(w, st), pol.Limits.Runs())
+	r, added, err := s.p.Store.InsertRun(ctx, s.NewRun(w, st), pol.Limits.Runs())
 	if err != nil || !added {
 		return r, err
 	}
-	s.recordStart(ctx, r)
+	s.RecordStart(ctx, r)
 	return r, nil
 }
 
-// recordStart audits and counts a run that started: by the person who
+// RecordStart audits and counts a run that started: by the person who
 // started a command, by nobody for an event or a time. One past the runs
 // per hour is counted as ended skipped.
-func (s *Service) recordStart(ctx context.Context, r workflows.Run) {
+func (s *Service) RecordStart(ctx context.Context, r workflows.Run) {
 	if r.State == workflows.RunSkipped {
 		s.m.Ended.WithLabelValues(string(r.State)).Inc()
 	} else {
@@ -176,11 +209,11 @@ func (s *Service) recordStart(ctx context.Context, r workflows.Run) {
 	})
 }
 
-// newRun is a new run of w's current version in w's channel: for a
+// NewRun is a new run of w's current version in w's channel: for a
 // workspace workflow the labeled channel it runs in (InChannel), whose
 // id its trigger key holds, since one event or time starts a run in each
 // channel. A person's own workflow's run belongs to its person.
-func (s *Service) newRun(w workflows.Workflow, st workflows.Started) workflows.Run {
+func (s *Service) NewRun(w workflows.Workflow, st workflows.Started) workflows.Run {
 	now := s.p.Now()
 	key := st.TriggerKey
 	if w.Workspace() {
@@ -200,7 +233,7 @@ func (s *Service) newRun(w workflows.Workflow, st workflows.Started) workflows.R
 // Cancel ends a run that has not ended, for a manager of its workflow.
 // What its steps did stays; a step that acts at that moment ends first.
 func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) (Detail, error) {
-	r, manages, err := s.access(ctx, runID)
+	r, manages, err := s.Readable(ctx, runID)
 	switch {
 	case err != nil:
 		return Detail{}, err
@@ -217,7 +250,7 @@ func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	}
 	s.recordBy(ctx, audit.WorkflowRunCanceled, next)
 	s.closeLeft(ctx, next)
-	return s.detail(ctx, next, true)
+	return s.Shown(ctx, next, true)
 }
 
 // Retry lets a failed run go on from the step that failed, on its
@@ -227,7 +260,7 @@ func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) (Detail, error) {
 // version may have a new owner, who never approved the old one. Like a
 // new run it waits queued while the runs at once are full.
 func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
-	r, manages, err := s.access(ctx, runID)
+	r, manages, err := s.Readable(ctx, runID)
 	switch {
 	case err != nil:
 		return Detail{}, err
@@ -248,7 +281,7 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	}
 	next := r
 	next.Error, next.UpdatedAt, next.EndedAt = "", s.p.Now(), time.Time{}
-	pol, err := s.policyIn(ctx, w, w.ChannelID)
+	pol, err := s.PolicyIn(ctx, w, w.ChannelID)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -257,7 +290,7 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 		return Detail{}, err
 	}
 	s.recordBy(ctx, audit.WorkflowRunRetried, next)
-	return s.detail(ctx, next, true)
+	return s.Shown(ctx, next, true)
 }
 
 // retryable is r's workflow as r would go on in it: enabled, at r's
@@ -299,15 +332,15 @@ func forbidden(err error) error {
 	switch {
 	case errors.Is(err, chat.ErrNotFound):
 		return workflows.ErrNotFound
-	case refused(err):
+	case Refused(err):
 		return fmt.Errorf("%w: %w", workflows.ErrForbidden, err)
 	}
 	return err
 }
 
-// refused reports whether chat refused an act, rather than failed: what
+// Refused reports whether chat refused an act, rather than failed: what
 // a step's owner may not do there.
-func refused(err error) bool {
+func Refused(err error) bool {
 	for _, e := range refusals {
 		if errors.Is(err, e) {
 			return true
@@ -321,9 +354,9 @@ var refusals = []error{
 	chat.ErrNotFound, chat.ErrForbidden, chat.ErrArchived, chat.ErrNotPoster, chat.ErrEncrypted, chat.ErrInvalidInput, chat.ErrConflict,
 }
 
-// policyIn is the policy as it applies to w's runs in channelID: a copy
+// PolicyIn is the policy as it applies to w's runs in channelID: a copy
 // keeps its source's limits until a version of it is written.
-func (s *Service) policyIn(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (workflows.Policy, error) {
+func (s *Service) PolicyIn(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (workflows.Policy, error) {
 	pol, err := s.p.Definitions.ForChannel(ctx, channelID)
 	if err == nil && w.CopyLimits {
 		pol.Limits = workflows.CopiedLimits(pol.Limits)
@@ -334,18 +367,18 @@ func (s *Service) policyIn(ctx context.Context, w workflows.Workflow, channelID 
 // startHeld inserts a held run of w that never waits in the queue: the
 // request moves it at once, and the runs per hour bound it as any.
 func (s *Service) startHeld(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
-	pol, err := s.policyIn(ctx, w, w.ChannelID)
+	pol, err := s.PolicyIn(ctx, w, w.ChannelID)
 	if err != nil {
 		return workflows.Run{}, err
 	}
 	l := pol.Limits.Runs()
 	l.AtOnce = math.MaxInt
-	run := s.newRun(w, st)
+	run := s.NewRun(w, st)
 	run.Held = true
 	r, added, err := s.p.Store.InsertRun(ctx, run, l)
 	if err != nil || !added {
 		return r, err
 	}
-	s.recordStart(ctx, r)
+	s.RecordStart(ctx, r)
 	return r, nil
 }
