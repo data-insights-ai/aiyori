@@ -153,7 +153,8 @@ func (s *Service) check(ctx context.Context, pl *plan, st *step) error {
 	if err != nil || refusal == nil {
 		return err
 	}
-	if pl.sealed[st.preview.ChannelID] {
+	// Joining one is allowed, so a refused membership has its own reason.
+	if pl.sealed[st.preview.ChannelID] && st.part.Kind != definition.KindMembership {
 		st.preview.Refusal = &Refusal{Code: RefusedEncrypted, Err: refusal}
 		return nil
 	}

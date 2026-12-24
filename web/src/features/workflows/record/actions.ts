@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
+import { plainOnly } from '../../chat';
 import { type Workflow, workflowKeys } from '../queries';
 
 // What a workflow's managers do with it. Each refreshes what it changed
@@ -92,9 +93,11 @@ export function useDeleteWorkflow(w: Workflow) {
 
 /** Starts a run of a workflow whose trigger is a command, with its input. */
 export function useStartRun(w: Workflow) {
+  const client = useQueryClient();
   const refresh = useRefresh();
   return useMutation({
     mutationFn: async (text: string) => {
+      if (w.channelId) await plainOnly(client, w.channelId);
       const { data, error, response } = await api.POST('/workflows/{workflowId}/runs', {
         params: { path: { workflowId: w.id } },
         // A workspace workflow starts in the channel whose list showed it.

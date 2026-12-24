@@ -129,8 +129,9 @@ export function useDocumentEditor(given: Given) {
     caret,
     editable,
     leaving,
-    // Only for who may write.
-    asNew: given.editable ? asNew : undefined,
+    // Only for who may write, and only where the server may read the text
+    // the new document starts with.
+    asNew: given.editable && !given.sealed ? asNew : undefined,
   };
 }
 

@@ -7,6 +7,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { api } from '../../../api/client';
+import { ProblemError, problemType } from '../../../api/problem';
 import { http } from '../../../mocks/http';
 import { server } from '../../../mocks/server';
 import { state } from '../../chat/mocks/chatState';
@@ -182,6 +183,25 @@ test('it asks for no edits of automation, neither in the text nor beside the ver
   } finally {
     server.events.removeListener('request:start', hear);
   }
+});
+
+test('text that can no longer be sent is copied, not saved as a new document', async () => {
+  const { id } = await created('Offsite');
+  // From her next words on, what came before them is no longer kept.
+  const of = { id, channelId: general, messageId: state.messages.at(-1)?.id ?? '' };
+  const { wire } = openDocumentOf(engineOf(ada), of).text;
+  const behind = new ProblemError(409, 'Behind', undefined, problemType('document-behind'));
+  const { after } = wire;
+  let late = false;
+  vi.spyOn(wire, 'after').mockImplementation((v) => (late ? Promise.reject(behind) : after(v)));
+  vi.spyOn(wire, 'send').mockImplementation(() => {
+    late = true;
+    return Promise.reject(behind);
+  });
+  appOn(ada, at(id));
+  await write(await textOf('Offsite'), 'By the lake.');
+  expect(await screen.findByRole('button', { name: 'Copy the text' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Save as a new document' })).not.toBeInTheDocument();
 });
 
 test('a document the server claims to read is not opened in an encrypted conversation', async () => {

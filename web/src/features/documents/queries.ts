@@ -91,6 +91,7 @@ export function useRenameDocument(document: { id: string; channelId: string }) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (title: string) => {
+      await plainOnly(client, document.channelId);
       const { data, error, response } = await api.PATCH('/channel-documents/{documentId}', {
         params: { path: { documentId: document.id } },
         body: { title },

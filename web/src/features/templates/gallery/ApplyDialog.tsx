@@ -74,7 +74,7 @@ function ApplyForm({ template, onClose }: { template: Template; onClose: () => v
   const admin = useMe().data?.role === 'admin';
   const { values, setValues, assistant, setDraft, body, preview, current } =
     useApplication(template);
-  const apply = useApply();
+  const apply = useApply(parameters);
   const invite = useInviteGuests();
   // Whom the template was applied with, as its preview listed them.
   const [guests, setGuests] = useState<ChannelGuests[]>([]);

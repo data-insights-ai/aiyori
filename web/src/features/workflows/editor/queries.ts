@@ -1,17 +1,30 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  type QueryClient,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { useSettled } from '../../../ui/settled';
+import { plainOnly } from '../../chat';
 import { sameAccount } from '../../identity';
 import { type Workflow, workflowKeys } from '../queries';
 import type { Home } from './context';
 import type { Definition } from './draft';
 
 export type WorkflowRequest = components['schemas']['WorkflowRequest'];
+
+/** A channel's workflow says what is done and written there, so it is the
+ * channel's text (plainOnly). */
+async function plainHome(client: QueryClient, { channelId }: WorkflowRequest) {
+  if (channelId) await plainOnly(client, channelId);
+}
 
 /**
  * validateWorkflow on the draft once typing pauses: its problems by
@@ -24,10 +37,10 @@ export function useValidation(request: WorkflowRequest | undefined) {
   return useQuery({
     queryKey: [...workflowKeys.all, 'validation', body],
     enabled: body !== '',
-    queryFn: async () => {
-      const { data, error, response } = await api.POST('/workflow-validations', {
-        body: JSON.parse(body) as WorkflowRequest,
-      });
+    queryFn: async ({ client }) => {
+      const draft = JSON.parse(body) as WorkflowRequest;
+      await plainHome(client, draft);
+      const { data, error, response } = await api.POST('/workflow-validations', { body: draft });
       if (error) fail(error, response);
       return data;
     },
@@ -95,7 +108,10 @@ export function useSaveWorkflow(
   const client = useQueryClient();
   return useMutation({
     // Kept drafts are the next account's once this one signed out.
-    mutationFn: (request: WorkflowRequest) => sameAccount(store(workflow, request)),
+    mutationFn: async (request: WorkflowRequest) => {
+      await plainHome(client, request);
+      return sameAccount(store(workflow, request));
+    },
     onSuccess: (saved, sent) => {
       // The builder drops its draft at once and reads the saved version.
       client.setQueryData(workflowKeys.workflow(saved.id), saved);

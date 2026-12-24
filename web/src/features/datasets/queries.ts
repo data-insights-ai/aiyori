@@ -11,6 +11,7 @@ import { api } from '../../api/client';
 import { byCursor, pageAt } from '../../api/pages';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
+import { plainOnly } from '../chat';
 
 export type DataSet = components['schemas']['DataSet'];
 export type DataSetColumn = components['schemas']['DataSetColumn'];
@@ -102,6 +103,7 @@ export function useCreateDataSet(channelId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (body: NewDataSet) => {
+      await plainOnly(client, channelId);
       const { data, error, response } = await api.POST('/channels/{channelId}/data-sets', {
         params: { path: { channelId } },
         body,

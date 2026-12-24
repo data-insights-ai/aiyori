@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
+import { plainOnly } from '../../chat';
 import { explained } from '../../encryption';
 import type { OpenDocument } from '../encrypted';
 import { documentKeys } from '../queries';
@@ -42,6 +43,7 @@ export function useComment(document: Of, open: OpenDocument | undefined) {
   return useMutation({
     mutationFn: async (body: NewDocumentComment) => {
       if (open) return sealComment(open, body);
+      await plainOnly(client, document.channelId);
       const { data, error, response } = await api.POST('/channel-documents/{documentId}/comments', {
         params: { path: { documentId: document.id } },
         body,

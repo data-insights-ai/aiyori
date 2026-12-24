@@ -17,6 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/definitions"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -274,5 +275,21 @@ func TestAnEncryptedChannelRefusesATemplatesParts(t *testing.T) {
 	}
 	if _, err := w.s.Apply(w.as(w.owner), w.dashboard()); err == nil || len(w.sets.all)+len(w.docs.all)+len(w.flows.created) != 0 {
 		t.Errorf("applied: %v; data sets %v, documents %v, workflows %v", err, w.sets.all, w.docs.all, w.flows.created)
+	}
+}
+
+// An encrypted channel takes members, so a membership refused there says
+// its own reason.
+func TestAMembershipRefusedInAnEncryptedChannelSaysWhy(t *testing.T) {
+	w := newWorld(t)
+	w.channels.encrypted = map[uuid.UUID]bool{w.channel: true}
+	delete(w.channels.members[w.channel], w.owner)
+	p, err := w.s.Preview(w.as(w.owner), w.standup())
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(p.Parts, func(part applying.PartPreview) bool { return part.Kind == definition.KindMembership })
+	if i < 0 || p.Parts[i].Refusal == nil || p.Parts[i].Refusal.Code != applying.RefusedNotFound {
+		t.Errorf("parts %+v", p.Parts)
 	}
 }
