@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 // The layouts the app follows of the reader's window, by the same media
 // queries as styles.css.
@@ -28,6 +28,17 @@ export function useTouchLayout(): boolean {
  * a conversation fills the screen; styles.css uses the same width. */
 export function usePhoneLayout(): boolean {
   return useMedia('(max-width: 720px)');
+}
+
+/** The phone's layout for what opens in another form there (a sheet
+ * instead of a panel): while it is open it keeps the form it opened in, as
+ * the design system's Dialog does, so turning the phone loses nothing typed
+ * in it. */
+export function usePhoneLayoutOnOpen(open: boolean): boolean {
+  const phone = usePhoneLayout();
+  const [opened, setOpened] = useState(phone);
+  if (!open && opened !== phone) setOpened(phone);
+  return open ? opened : phone;
 }
 
 /** A window too narrow for a thread beside its channel, where the thread

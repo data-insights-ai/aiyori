@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { OptionsMenu } from '../OptionsMenu';
+import { useHoldDialog } from '../../../../ui/page/heldDialog';
 import { useMenuEdit } from './menuEdit';
 import { focusTarget } from '../sidebarFocus';
 import { SectionNameDialog } from './SectionNameDialog';
@@ -38,58 +39,53 @@ export function SectionMenu({
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
-  const [renaming, setRenaming] = useState(false);
+  const hold = useHoldDialog();
   const edit = useMenuEdit(() => {
     setOpen(false);
   });
   const label = t('sidebar.sectionOptions', { name });
   return (
-    <>
-      <OptionsMenu
-        open={open}
-        onOpenChange={setOpen}
-        label={label}
-        focusId={focusTarget.sectionMenu(key)}
-      >
-        <SortItems
-          sort={section.sort}
-          choose={(sort) => {
-            edit((s) => change(s, key, { sort }), focusTarget.sectionMenu(key));
+    <OptionsMenu
+      open={open}
+      onOpenChange={setOpen}
+      label={label}
+      focusId={focusTarget.sectionMenu(key)}
+    >
+      <SortItems
+        sort={section.sort}
+        choose={(sort) => {
+          edit((s) => change(s, key, { sort }), focusTarget.sectionMenu(key));
+        }}
+      />
+      <MenuDivider />
+      <MoveItems
+        first={first}
+        last={last}
+        move={(delta) => {
+          edit((s) => moveSection(s, key, delta), focusTarget.sectionMenu(key));
+        }}
+      />
+      {section.kind === 'custom' && (
+        <OwnSectionItems
+          rename={() => {
+            setOpen(false);
+            hold((close) => (
+              <SectionNameDialog
+                title={t('sidebar.renameTitle')}
+                start={name}
+                onSave={(next) => {
+                  edit((s) => change(s, key, { name: next }), focusTarget.sectionMenu(key));
+                }}
+                onClose={close}
+              />
+            ));
           }}
-        />
-        <MenuDivider />
-        <MoveItems
-          first={first}
-          last={last}
-          move={(delta) => {
-            edit((s) => moveSection(s, key, delta), focusTarget.sectionMenu(key));
-          }}
-        />
-        {section.kind === 'custom' && (
-          <OwnSectionItems
-            rename={() => {
-              setOpen(false);
-              setRenaming(true);
-            }}
-            remove={() => {
-              edit((s) => removeSection(s, key), focusTarget.heading(after));
-            }}
-          />
-        )}
-      </OptionsMenu>
-      {renaming && (
-        <SectionNameDialog
-          title={t('sidebar.renameTitle')}
-          start={name}
-          onSave={(next) => {
-            edit((s) => change(s, key, { name: next }), focusTarget.sectionMenu(key));
-          }}
-          onClose={() => {
-            setRenaming(false);
+          remove={() => {
+            edit((s) => removeSection(s, key), focusTarget.heading(after));
           }}
         />
       )}
-    </>
+    </OptionsMenu>
   );
 }
 

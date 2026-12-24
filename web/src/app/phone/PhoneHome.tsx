@@ -2,12 +2,13 @@
 import { Button } from '@data-insights-ai/ui';
 import { Link } from '@tanstack/react-router';
 import { Search, SquarePen } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { NewDirectDialog } from '../../features/chat/channels';
 import { ConversationNav } from '../../features/chat/sidebar';
 import { useWorkspace } from '../../features/workspace';
+import { useHoldDialog } from '../../ui/page/heldDialog';
 import { usePageTitle } from '../pageTitle';
 
 /**
@@ -20,7 +21,7 @@ import { usePageTitle } from '../pageTitle';
 export function PhoneHome({ me, children }: { me: string; children: ReactNode }) {
   const { t } = useTranslation();
   const name = useWorkspace().data?.name ?? t('app.name');
-  const [writing, setWriting] = useState(false);
+  const hold = useHoldDialog();
   usePageTitle(t('navigation.chats'));
   return (
     <section className="phone-home" aria-labelledby="phone-home-title">
@@ -42,7 +43,7 @@ export function PhoneHome({ me, children }: { me: string; children: ReactNode })
           title={t('navigation.newDirect')}
           aria-haspopup="dialog"
           onClick={() => {
-            setWriting(true);
+            hold((close) => <NewDirectDialog me={me} onClose={close} />);
           }}
         >
           <SquarePen aria-hidden />
@@ -53,14 +54,6 @@ export function PhoneHome({ me, children }: { me: string; children: ReactNode })
       <nav className="phone-list" aria-label={t('navigation.label')}>
         <ConversationNav me={me} />
       </nav>
-      {writing && (
-        <NewDirectDialog
-          me={me}
-          onClose={() => {
-            setWriting(false);
-          }}
-        />
-      )}
     </section>
   );
 }

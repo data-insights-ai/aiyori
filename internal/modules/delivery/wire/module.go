@@ -86,6 +86,10 @@ func On(newStore func(module.Core) delivery.Store) module.Module {
 			s := ReadSettings(env)
 			return func(core module.Core) (module.Provides, error) { return build(core, s, newStore(core)) }
 		},
+		JobKinds: func(r *periodic.Registry) {
+			jobs.AddWorker(r, nil)
+			jobs.AddConfirmWorker(r, nil)
+		},
 	}
 }
 
