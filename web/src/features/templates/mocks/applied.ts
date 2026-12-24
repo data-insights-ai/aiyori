@@ -15,13 +15,14 @@ type Outcome = components['schemas']['AppliedAgentTemplateRemovedPart']['outcome
 
 // Previewing, applying and removing the templates. The mock puts the values
 // into the parts and creates only a channel part's channel: the assistant
-// and the workflow get ids of their own. The signed-in person is an admin
+// the workflow, the data set and the document get ids of their own. The signed-in person is an admin
 // in a browser session, who may invite the guests. The signed-in person may create every
 // part but a workflow in a channel whose id ends in "0000ff", which the
 // mock refuses to show a refusal.
 
 const refusedChannel = /0000ff$/;
-const order = ['channel', 'agent', 'membership', 'workflow', 'skill'];
+const order = ['channel', 'agent', 'membership', 'dataset', 'workflow', 'skill', 'document'];
+const zero = '00000000-0000-0000-0000-000000000000';
 
 const state = { applied: [] as Applied[] };
 
@@ -83,6 +84,8 @@ function addWorkflow(out: PreviewPart, p: Part): void {
   const channel = p.channelId;
   out.workflow = {
     name: p.name ?? '',
+    scope: p.scope ?? 'channel',
+    enabled: p.definition.steps.every((s) => s.kind !== 'dataset'),
     definition: p.definition,
     payers: p.definition.steps
       .filter((s) => s.kind === 'agent')
@@ -114,6 +117,38 @@ function channelPreview(p: Part): NonNullable<PreviewPart['channel']> {
   };
 }
 
+/** The values with the names of the data sets applying creates, which a
+ * document's text shows as the zero id. */
+function withDataSets(d: (typeof shipped)[number], body: Application, p: Part) {
+  const sets = d.parts.filter((x) => x.kind === 'dataset' && x.as !== undefined);
+  const names = sets.map((x) => [
+    x.as ?? '',
+    p.kind === 'document' ? zero : { example: render(x.name, body.values) },
+  ]);
+  return { ...body.values, ...(Object.fromEntries(names) as Record<string, unknown>) };
+}
+
+function contentPreview(p: Part): Partial<PreviewPart> {
+  if (p.kind === 'dataset')
+    return {
+      dataSet: {
+        name: p.name ?? '',
+        columns: p.columns ?? [],
+        ...(p.keyColumn === undefined ? {} : { keyColumn: p.keyColumn }),
+        audience: 'channel',
+      },
+    };
+  if (p.kind !== 'document') return {};
+  return {
+    document: {
+      ...(p.title === undefined ? {} : { title: p.title }),
+      ...(p.section === undefined ? {} : { section: p.section }),
+      markdown: p.markdown ?? '',
+      writes: true,
+    },
+  };
+}
+
 /** The index of the channel part a part has as its place, if it is one. */
 function channelPartOf(d: (typeof shipped)[number], i: number): number | undefined {
   const name = /^\{\{params\.(\w+)\}\}$/.exec(d.parts[i]?.channelId ?? '')?.[1];
@@ -122,7 +157,7 @@ function channelPartOf(d: (typeof shipped)[number], i: number): number | undefin
 }
 
 function previewPart(p: Part, i: number, body: Application, inPart?: number): PreviewPart {
-  const out: PreviewPart = { part: i, kind: p.kind };
+  const out: PreviewPart = { part: i, kind: p.kind, ...contentPreview(p) };
   if (p.kind === 'channel') out.channel = channelPreview(p);
   if (inPart !== undefined) out.channelPart = inPart;
   if (p.kind === 'agent') out.agent = assistantPreview(p, body);
@@ -140,7 +175,7 @@ function preview(d: (typeof shipped)[number], body: Application) {
     found.length > 0
       ? []
       : d.parts
-          .map((part, i) => ({ part: render(part, body.values) as Part, i }))
+          .map((part, i) => ({ part: render(part, withDataSets(d, body, part)) as Part, i }))
           .sort((a, b) => order.indexOf(a.part.kind) - order.indexOf(b.part.kind))
           .map(({ part, i }) => previewPart(part, i, body, channelPartOf(d, i)));
   return {

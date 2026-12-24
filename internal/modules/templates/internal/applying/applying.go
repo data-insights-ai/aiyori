@@ -60,6 +60,9 @@ type NewChannels interface {
 	CheckNewMembers(ctx context.Context, userIDs, in []uuid.UUID) error
 	CreateChannel(ctx context.Context, req channels.NewChannel) (chat.ChannelView, error)
 	AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error)
+	// OpenDirect is the caller's direct conversation with others, which an
+	// assistant part names for the applier's own workflow (openDirect).
+	OpenDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error)
 	DiscardChannel(ctx context.Context, channelID uuid.UUID) error
 	UpdateChannel(ctx context.Context, id uuid.UUID, change channels.ChannelChange) (chat.ChannelView, error)
 }
@@ -125,6 +128,8 @@ type Ports struct {
 	Labels      Labels
 	Invitations Invitations
 	Workflows   Workflows
+	DataSets    DataSets
+	Documents   Documents
 	Store       Store
 	Audit       Audit
 	Logger      *slog.Logger
@@ -192,14 +197,17 @@ type PartPreview struct {
 	Channel *ChannelPreview
 	// Assistant is an assistant part's.
 	Assistant *AssistantPreview
-	// ChannelID is a membership's or a workflow's channel; zero for one
-	// applying creates, the channel part *ChannelPart.
+	// ChannelID is the channel of a membership, a workflow, a data set or a
+	// document; zero for one applying creates, the channel part
+	// *ChannelPart, and for the applier's own workflow, which has none.
 	ChannelID   uuid.UUID
 	ChannelPart *int
 	// AlreadyMember is a membership the assistant has already.
 	AlreadyMember bool
+	DataSet       *DataSetPreview
 	Workflow      *WorkflowPreview
 	Skill         *SkillPreview
+	Document      *DocumentPreview
 	// Refusal is why the part's operation would refuse the caller.
 	Refusal *Refusal
 }
@@ -234,7 +242,11 @@ type AssistantPreview struct {
 
 // WorkflowPreview is a workflow as applying creates it.
 type WorkflowPreview struct {
-	Name       string
+	Name  string
+	Scope workflows.Scope
+	// Enabled is false for one that fills a data set: a person enables it
+	// once they checked what it writes and who reads that.
+	Enabled    bool
 	Definition []byte
 	Payers     []workflows.Payer
 }
@@ -299,17 +311,21 @@ func (a Applied) event() templates.AppliedEvent {
 type AppliedPart struct {
 	Index int    `json:"index"`
 	Kind  string `json:"kind"`
-	// ID is the channel, the assistant, a membership's channel, the workflow or the
-	// skill.
+	// ID is the channel, the assistant, a membership's channel, the data
+	// set, the workflow, the skill or the document.
 	ID uuid.UUID `json:"id"`
-	// Created is false for an existing assistant and for a membership the
-	// assistant had already: removing the applied template leaves them.
+	// Created is false for an existing assistant, for a membership the
+	// assistant had already and for the channel's own document: removing
+	// the applied template leaves them.
 	Created bool `json:"created"`
 	// Approved is a skill applying approved.
 	Approved bool `json:"approved,omitempty"`
 	// Joined is when the membership applying created began: taking it
 	// back names it, so a later membership of the same assistant stays.
 	Joined *time.Time `json:"joined,omitempty"`
+	// Written is a new document's UpdatedAt once it had its text: removing
+	// leaves one that someone changed since.
+	Written *time.Time `json:"written,omitempty"`
 	// Invitations are the ids of the guest invitations issued for a channel
 	// part (InviteGuests).
 	Invitations []uuid.UUID `json:"invitations,omitempty"`

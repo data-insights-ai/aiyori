@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package applying_test
+
+import (
+	"context"
+	"slices"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
+)
+
+// The fakes of a data set's and a document's owners. What they refuse of a
+// name or a text is their modules' own test.
+
+type dataSets struct {
+	all     map[uuid.UUID]datasets.View
+	refuses error
+}
+
+func (d *dataSets) Check(context.Context, uuid.UUID, datasets.New) error { return d.refuses }
+
+func (d *dataSets) Create(_ context.Context, channel uuid.UUID, in datasets.New) (datasets.View, error) {
+	v := datasets.View{DataSet: datasets.DataSet{ID: uuid.NewV7(), ChannelID: channel, Name: in.Name, Columns: in.Columns, Key: in.Key, Settings: in.Settings}}
+	d.all[v.ID] = v
+	return v, nil
+}
+
+func (d *dataSets) Get(_ context.Context, id uuid.UUID) (datasets.View, error) {
+	v, ok := d.all[id]
+	if !ok {
+		return v, datasets.ErrNotFound
+	}
+	return v, nil
+}
+
+func (d *dataSets) Delete(ctx context.Context, id uuid.UUID) error {
+	if _, ok := d.all[id]; !ok || ctx.Err() != nil {
+		return datasets.ErrNotFound
+	}
+	delete(d.all, id)
+	return nil
+}
+
+// papers are documents; section is the text of the channel's document's
+// only section, touched the documents people changed.
+type papers struct {
+	all     map[uuid.UUID]documents.NewDocument
+	section string
+	channel uuid.UUID
+	touched []uuid.UUID
+	fails   error
+}
+
+var written = time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
+
+func (p *papers) CheckDocument(context.Context, documents.NewDocument) error { return nil }
+
+func (p *papers) CreateDocument(_ context.Context, in documents.NewDocument) (documents.Text, documents.Edited, error) {
+	p.all[in.ID] = in
+	if p.fails != nil {
+		return documents.Text{}, documents.Edited{}, p.fails
+	}
+	return documents.Text{Document: documents.Document{ID: in.ID, UpdatedAt: written}}, documents.Edited{InEffect: true}, nil
+}
+
+func (p *papers) Delete(ctx context.Context, id uuid.UUID) error {
+	if _, ok := p.all[id]; !ok || ctx.Err() != nil {
+		return documents.ErrNotFound
+	}
+	delete(p.all, id)
+	return nil
+}
+
+func (p *papers) DeleteUntouched(ctx context.Context, id uuid.UUID, at time.Time) (bool, error) {
+	if slices.Contains(p.touched, id) || !at.Equal(written) {
+		return false, nil
+	}
+	return true, p.Delete(ctx, id)
+}
+
+func (p *papers) CheckSection(context.Context, uuid.UUID, documents.Section, string) (bool, error) {
+	return p.section == "", nil
+}
+
+func (p *papers) FillSection(_ context.Context, _ uuid.UUID, _ documents.Section, markdown string) (documents.Filled, error) {
+	out := documents.Filled{Document: documents.Document{ID: p.channel}}
+	if p.section == "" {
+		p.section, out.Blocks = markdown, []string{"2:abc"}
+	}
+	return out, nil
+}
+
+func (p *papers) Edit(_ context.Context, in documents.NewEdit) (documents.Edited, error) {
+	if len(in.Edits) == 1 && in.Edits[0].Markdown == "" {
+		p.section = ""
+	}
+	return documents.Edited{InEffect: true}, nil
+}
+
+func (c *chats) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error) {
+	id := uuid.NewV7()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.members[id] = map[uuid.UUID]chat.Role{caller(ctx).UserID: chat.RoleMember, others[0]: chat.RoleMember}
+	c.direct = id
+	return chat.ChannelView{Channel: chat.Channel{ID: id, Kind: chat.KindDirect}}, nil
+}

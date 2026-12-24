@@ -44,7 +44,7 @@ func newStandupWorld(t *testing.T) *standupWorld {
 	// The assistant module gives its assistants accounts in identity.
 	w.assistants = &assistants{all: map[uuid.UUID]assistant.Assistant{}, skills: &skills{},
 		created: func(id uuid.UUID) { w.engine.People.Add(id, identity.KindAssistant, false) }}
-	tpl, err := templates.NewService(templates.Ports{Workflows: w.engine.Workflows, Skills: skillFormat{}, Shipped: definitions.FS})
+	tpl, err := templates.NewService(templates.Ports{Owners: templatestest.Owners(t, w.engine.Workflows, skillFormat{}), Shipped: definitions.FS})
 	if err != nil {
 		t.Fatal(err)
 	}

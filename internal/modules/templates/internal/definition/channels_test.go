@@ -116,7 +116,7 @@ func TestAChannelPartsNameIsChecked(t *testing.T) {
 		t.Fatal(problems)
 	}
 	flows := workflows.NewService(workflows.Ports{})
-	problems, err := definition.CheckParts(t.Context(), parts, flows, nil)
+	problems, err := definition.CheckParts(t.Context(), parts, definition.Owners{Workflows: flows})
 	if err != nil || len(problems) != 2 || problems[0].Path != "/parts/2/name" || problems[0].Code != definition.CodeRefused {
 		t.Errorf("problems %+v, %v", problems, err)
 	}

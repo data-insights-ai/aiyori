@@ -508,6 +508,24 @@ func (e AgentTemplateAgentChoiceOwner) Valid() bool {
 	}
 }
 
+// Defines values for AgentTemplateDocumentSection.
+const (
+	AgentTemplateDocumentSectionLinks   AgentTemplateDocumentSection = "links"
+	AgentTemplateDocumentSectionPurpose AgentTemplateDocumentSection = "purpose"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateDocumentSection enum.
+func (e AgentTemplateDocumentSection) Valid() bool {
+	switch e {
+	case AgentTemplateDocumentSectionLinks:
+		return true
+	case AgentTemplateDocumentSectionPurpose:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentTemplateParameterType.
 const (
 	AgentTemplateParameterTypeAddresses AgentTemplateParameterType = "addresses"
@@ -556,12 +574,15 @@ func (e AgentTemplateParameterType) Valid() bool {
 // Defines values for AgentTemplatePartScope.
 const (
 	AgentTemplatePartScopeChannel AgentTemplatePartScope = "channel"
+	AgentTemplatePartScopePerson  AgentTemplatePartScope = "person"
 )
 
 // Valid indicates whether the value is a known member of the AgentTemplatePartScope enum.
 func (e AgentTemplatePartScope) Valid() bool {
 	switch e {
 	case AgentTemplatePartScopeChannel:
+		return true
+	case AgentTemplatePartScopePerson:
 		return true
 	default:
 		return false
@@ -572,6 +593,8 @@ func (e AgentTemplatePartScope) Valid() bool {
 const (
 	AgentTemplatePartKindAgent      AgentTemplatePartKind = "agent"
 	AgentTemplatePartKindChannel    AgentTemplatePartKind = "channel"
+	AgentTemplatePartKindDataset    AgentTemplatePartKind = "dataset"
+	AgentTemplatePartKindDocument   AgentTemplatePartKind = "document"
 	AgentTemplatePartKindMembership AgentTemplatePartKind = "membership"
 	AgentTemplatePartKindSkill      AgentTemplatePartKind = "skill"
 	AgentTemplatePartKindWorkflow   AgentTemplatePartKind = "workflow"
@@ -583,6 +606,10 @@ func (e AgentTemplatePartKind) Valid() bool {
 	case AgentTemplatePartKindAgent:
 		return true
 	case AgentTemplatePartKindChannel:
+		return true
+	case AgentTemplatePartKindDataset:
+		return true
+	case AgentTemplatePartKindDocument:
 		return true
 	case AgentTemplatePartKindMembership:
 		return true
@@ -613,6 +640,24 @@ func (e AgentTemplatePreviewChannelKind) Valid() bool {
 	}
 }
 
+// Defines values for AgentTemplatePreviewWorkflowScope.
+const (
+	AgentTemplatePreviewWorkflowScopeChannel AgentTemplatePreviewWorkflowScope = "channel"
+	AgentTemplatePreviewWorkflowScopePerson  AgentTemplatePreviewWorkflowScope = "person"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplatePreviewWorkflowScope enum.
+func (e AgentTemplatePreviewWorkflowScope) Valid() bool {
+	switch e {
+	case AgentTemplatePreviewWorkflowScopeChannel:
+		return true
+	case AgentTemplatePreviewWorkflowScopePerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentTemplateProblemCode.
 const (
 	AgentTemplateProblemCodeAddress          AgentTemplateProblemCode = "address"
@@ -626,6 +671,8 @@ const (
 	AgentTemplateProblemCodeRefused          AgentTemplateProblemCode = "refused"
 	AgentTemplateProblemCodeTemplateAgent    AgentTemplateProblemCode = "templateAgent"
 	AgentTemplateProblemCodeTemplateId       AgentTemplateProblemCode = "templateId"
+	AgentTemplateProblemCodeTitleOrSection   AgentTemplateProblemCode = "titleOrSection"
+	AgentTemplateProblemCodeUnknownColumn    AgentTemplateProblemCode = "unknownColumn"
 	AgentTemplateProblemCodeUnknownLabel     AgentTemplateProblemCode = "unknownLabel"
 	AgentTemplateProblemCodeUnknownParameter AgentTemplateProblemCode = "unknownParameter"
 	AgentTemplateProblemCodeUnusedParameter  AgentTemplateProblemCode = "unusedParameter"
@@ -655,6 +702,10 @@ func (e AgentTemplateProblemCode) Valid() bool {
 	case AgentTemplateProblemCodeTemplateAgent:
 		return true
 	case AgentTemplateProblemCodeTemplateId:
+		return true
+	case AgentTemplateProblemCodeTitleOrSection:
+		return true
+	case AgentTemplateProblemCodeUnknownColumn:
 		return true
 	case AgentTemplateProblemCodeUnknownLabel:
 		return true
@@ -4974,15 +5025,18 @@ func (e WorkflowCreators) Valid() bool {
 
 // Defines values for WorkflowExampleType.
 const (
-	WorkflowExampleTypeAgent  WorkflowExampleType = "agent"
-	WorkflowExampleTypePerson WorkflowExampleType = "person"
-	WorkflowExampleTypePlace  WorkflowExampleType = "place"
+	WorkflowExampleTypeAgent   WorkflowExampleType = "agent"
+	WorkflowExampleTypeDataSet WorkflowExampleType = "dataSet"
+	WorkflowExampleTypePerson  WorkflowExampleType = "person"
+	WorkflowExampleTypePlace   WorkflowExampleType = "place"
 )
 
 // Valid indicates whether the value is a known member of the WorkflowExampleType enum.
 func (e WorkflowExampleType) Valid() bool {
 	switch e {
 	case WorkflowExampleTypeAgent:
+		return true
+	case WorkflowExampleTypeDataSet:
 		return true
 	case WorkflowExampleTypePerson:
 		return true
@@ -6433,6 +6487,9 @@ type AgentTemplateDefinition struct {
 	Version int `json:"version"`
 }
 
+// AgentTemplateDocumentSection A section of a channel document's default layout that people write themselves, whatever language its heading is in: Purpose, or Links and files.
+type AgentTemplateDocumentSection string
+
 // AgentTemplateFile defines model for AgentTemplateFile.
 type AgentTemplateFile struct {
 	Content string `json:"content"`
@@ -6464,13 +6521,14 @@ type AgentTemplateParameter struct {
 // AgentTemplateParameterType defines model for AgentTemplateParameter.Type.
 type AgentTemplateParameterType string
 
-// AgentTemplatePart One thing the template creates. channel: a new public or private channel (channelKind) with name, topic, labels (names of the workspace's), members ({{params.<name>}} of a people parameter, or a list of person parameters) and guests ({{params.<name>}} of an addresses parameter); `as` names it, a name no parameter has, and the other parts have the channel as their place with {{params.<as>}}, as if it were a channel parameter. agent: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter, or of a channel part.
+// AgentTemplatePart One thing the template creates. channel: a new public or private channel (channelKind) with name, topic, labels (names of the workspace's), members ({{params.<name>}} of a people parameter, or a list of person parameters) and guests ({{params.<name>}} of an addresses parameter); `as` names it, a name no parameter has, and the other parts have the channel as their place with {{params.<as>}}, as if it were a channel parameter. agent: displayName and instructions (an existing assistant keeps its own); its `as` names the applier's direct conversation with it, for a step's place in their own workflow. membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel with channelId, or person; name, definition), once per channel of a channels parameter in channelId, which is that channel throughout the part; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. One that fills a data set is created disabled. dataset: a data set of channelId (name, columns, keyColumn) everyone who reads the channel reads; its `as` names it for a dataset step and a document's live blocks. skill: an Agent Skills folder bound to the assistant, as files. document: markdown as a new document of channelId (title), or as the text of a section of the channel's document (section) that is empty; {{params.<name>}} of a channel or a data set is its id there. channelId is always {{params.<name>}} of a channel or channels parameter, or of a channel part.
 type AgentTemplatePart struct {
 	As        *string `json:"as,omitempty"`
 	ChannelId *string `json:"channelId,omitempty"`
 
 	// ChannelKind public or private, or {{params.<name>}} of a choice parameter of these values.
 	ChannelKind *string              `json:"channelKind,omitempty"`
+	Columns     *[]DataSetColumn     `json:"columns,omitempty"`
 	Definition  *WorkflowDefinition  `json:"definition,omitempty"`
 	DisplayName *string              `json:"displayName,omitempty"`
 	Files       *[]AgentTemplateFile `json:"files,omitempty"`
@@ -6478,16 +6536,22 @@ type AgentTemplatePart struct {
 	// Guests {{params.<name>}} of an addresses parameter.
 	Guests       *string               `json:"guests,omitempty"`
 	Instructions *string               `json:"instructions,omitempty"`
+	KeyColumn    *string               `json:"keyColumn,omitempty"`
 	Kind         AgentTemplatePartKind `json:"kind"`
 
 	// Labels A list of texts, or {{params.<name>}} of a words parameter.
-	Labels any `json:"labels,omitempty"`
+	Labels   any     `json:"labels,omitempty"`
+	Markdown *string `json:"markdown,omitempty"`
 
 	// Members A list of {{params.<name>}} of person parameters, or {{params.<name>}} of a people parameter.
 	Members any                     `json:"members,omitempty"`
 	Name    *string                 `json:"name,omitempty"`
 	Scope   *AgentTemplatePartScope `json:"scope,omitempty"`
-	Topic   *string                 `json:"topic,omitempty"`
+
+	// Section A section of a channel document's default layout that people write themselves, whatever language its heading is in: Purpose, or Links and files.
+	Section *AgentTemplateDocumentSection `json:"section,omitempty"`
+	Title   *string                       `json:"title,omitempty"`
+	Topic   *string                       `json:"topic,omitempty"`
 }
 
 // AgentTemplatePartScope defines model for AgentTemplatePart.Scope.
@@ -6551,6 +6615,27 @@ type AgentTemplatePreviewChannel struct {
 // AgentTemplatePreviewChannelKind defines model for AgentTemplatePreviewChannel.Kind.
 type AgentTemplatePreviewChannelKind string
 
+// AgentTemplatePreviewDataSet The data set applying creates, empty.
+type AgentTemplatePreviewDataSet struct {
+	// Audience Who reads the rows. channel, everyone who reads the channel; chosen, the chosen people and groups while they read the channel; own, nobody shares any: a tool is called with each reader's own connection and nothing is stored.
+	Audience  DataSetAudience `json:"audience"`
+	Columns   []DataSetColumn `json:"columns"`
+	KeyColumn *string         `json:"keyColumn,omitempty"`
+	Name      string          `json:"name"`
+}
+
+// AgentTemplatePreviewDocument What applying writes: a new document (title), or a section of the channel's document (section). In the text the zero id stands for what applying creates first.
+type AgentTemplatePreviewDocument struct {
+	Markdown string `json:"markdown"`
+
+	// Section A section of a channel document's default layout that people write themselves, whatever language its heading is in: Purpose, or Links and files.
+	Section *AgentTemplateDocumentSection `json:"section,omitempty"`
+	Title   *string                       `json:"title,omitempty"`
+
+	// Writes False for a section that has text already or that the document no longer has, which applying leaves.
+	Writes bool `json:"writes"`
+}
+
 // AgentTemplatePreviewPart defines model for AgentTemplatePreviewPart.
 type AgentTemplatePreviewPart struct {
 	Agent *AgentTemplatePreviewAgent `json:"agent,omitempty"`
@@ -6561,12 +6646,18 @@ type AgentTemplatePreviewPart struct {
 	// Channel The channel applying creates, which the caller will own.
 	Channel *AgentTemplatePreviewChannel `json:"channel,omitempty"`
 
-	// ChannelId A membership's or a workflow's channel; absent for one applying creates (channelPart).
+	// ChannelId The channel of a membership, a workflow, a data set or a document; absent for one applying creates (channelPart) and for the caller's own workflow.
 	ChannelId *openapi_types.UUID `json:"channelId,omitempty"`
 
-	// ChannelPart The channel part whose new channel a membership or a workflow is in, by its index in the definition's parts.
-	ChannelPart *int                  `json:"channelPart,omitempty"`
-	Kind        AgentTemplatePartKind `json:"kind"`
+	// ChannelPart The channel part whose new channel the part is in, by its index in the definition's parts.
+	ChannelPart *int `json:"channelPart,omitempty"`
+
+	// DataSet The data set applying creates, empty.
+	DataSet *AgentTemplatePreviewDataSet `json:"dataSet,omitempty"`
+
+	// Document What applying writes: a new document (title), or a section of the channel's document (section). In the text the zero id stands for what applying creates first.
+	Document *AgentTemplatePreviewDocument `json:"document,omitempty"`
+	Kind     AgentTemplatePartKind         `json:"kind"`
 
 	// Part The part's index in the definition's parts.
 	Part int `json:"part"`
@@ -6590,11 +6681,20 @@ type AgentTemplatePreviewSkill struct {
 // AgentTemplatePreviewWorkflow defines model for AgentTemplatePreviewWorkflow.
 type AgentTemplatePreviewWorkflow struct {
 	Definition WorkflowDefinition `json:"definition"`
-	Name       string             `json:"name"`
+
+	// Enabled False for one that fills a data set, which a person enables once they checked what it writes and who reads that (updateWorkflow).
+	Enabled bool   `json:"enabled"`
+	Name    string `json:"name"`
 
 	// Payers Who pays each assistant step, as validateWorkflow says.
 	Payers []WorkflowPayer `json:"payers"`
+
+	// Scope channel, or the caller's own.
+	Scope AgentTemplatePreviewWorkflowScope `json:"scope"`
 }
+
+// AgentTemplatePreviewWorkflowScope channel, or the caller's own.
+type AgentTemplatePreviewWorkflowScope string
 
 // AgentTemplateProblem defines model for AgentTemplateProblem.
 type AgentTemplateProblem struct {
@@ -6604,7 +6704,7 @@ type AgentTemplateProblem struct {
 	// Message The problem in English, with its params put in.
 	Message string `json:"message"`
 
-	// Params The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant or workflows) and error (the owner's reason, in English only).
+	// Params The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant, chat, datasets, documents or workflows) and error (the owner's reason, in English only).
 	Params *map[string]any `json:"params,omitempty"`
 
 	// Path The field, as a JSON pointer into the request (/definition/parts/2/name).
@@ -7148,10 +7248,10 @@ type AppliedAgentTemplatePart struct {
 	// Approved For a skill, whether applying approved it.
 	Approved *bool `json:"approved,omitempty"`
 
-	// Created False for an existing assistant and for a membership the assistant had already.
+	// Created False for an existing assistant, a membership the assistant had already and the channel's own document.
 	Created bool `json:"created"`
 
-	// Id The channel, the assistant, the channel of a membership, the workflow or the skill.
+	// Id The channel, the assistant, the channel of a membership, the data set, the workflow, the skill or the document.
 	Id openapi_types.UUID `json:"id"`
 
 	// InvitationIds For a channel, the guest invitations issued with the template.
@@ -7178,14 +7278,14 @@ type AppliedAgentTemplateRemovedPart struct {
 	Id   openapi_types.UUID    `json:"id"`
 	Kind AgentTemplatePartKind `json:"kind"`
 
-	// Outcome archived: a channel the template created, with archiveChannels. removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, a channel without archiveChannels, or a membership the template did not create or someone else's add.
+	// Outcome archived: a channel the template created, with archiveChannels. removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, a document someone changed or replied to since, a data set with rows or one such a document may show, text in the channel's document, an existing assistant, one kept with keepAgent, a channel without archiveChannels, or a membership the template did not create or someone else's add.
 	Outcome AppliedAgentTemplateRemovedPartOutcome `json:"outcome"`
 
 	// Part The part's index in the definition's parts.
 	Part int `json:"part"`
 }
 
-// AppliedAgentTemplateRemovedPartOutcome archived: a channel the template created, with archiveChannels. removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, a channel without archiveChannels, or a membership the template did not create or someone else's add.
+// AppliedAgentTemplateRemovedPartOutcome archived: a channel the template created, with archiveChannels. removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, a document someone changed or replied to since, a data set with rows or one such a document may show, text in the channel's document, an existing assistant, one kept with keepAgent, a channel without archiveChannels, or a membership the template did not create or someone else's add.
 type AppliedAgentTemplateRemovedPartOutcome string
 
 // AskAgentRequest defines model for AskAgentRequest.
@@ -15545,7 +15645,7 @@ type WorkflowValidation struct {
 	// Allowed What the workspace's policy allows whoever writes a workflow, as it applies now, with the limits as they apply in the workflow's channel (getWorkflowPolicy is the admins', getChannelWorkflowLimits the channel's).
 	Allowed WorkflowAllowance `json:"allowed"`
 
-	// Examples The example values the definition holds where a place, a person or an agent goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there.
+	// Examples The example values the definition holds where a place, a person, an agent or a data set goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there.
 	Examples *[]WorkflowExample `json:"examples,omitempty"`
 
 	// Payers Who pays each agent step.

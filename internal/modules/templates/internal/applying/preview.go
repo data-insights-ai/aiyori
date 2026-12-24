@@ -28,7 +28,8 @@ import (
 // kindOrder is the order applying creates the parts in (docs/explanation/templates.md): what
 // a later part names exists before it.
 var kindOrder = []string{
-	definition.KindChannel, definition.KindAgent, definition.KindMembership, definition.KindWorkflow, definition.KindSkill,
+	definition.KindChannel, definition.KindAgent, definition.KindMembership, definition.KindDataSet,
+	definition.KindWorkflow, definition.KindSkill, definition.KindDocument,
 }
 
 // plan is a preview with what applying needs of each part.
@@ -38,8 +39,8 @@ type plan struct {
 	values map[string]any
 	steps  []step
 	// names are the new channels' names, members their members besides
-	// the caller by part, created their ids by the names (`as`) the parts
-	// have for them.
+	// the caller by part, created the ids of what exists by the names
+	// (`as`) the parts have for it.
 	names   map[string]bool
 	members map[int][]uuid.UUID
 	created map[string]uuid.UUID
@@ -105,8 +106,8 @@ func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 	return pl, nil
 }
 
-// render are the parts in the order applying creates them, with the
-// channels created so far as the place of those that name them.
+// render are the parts in the order applying creates them, with what is
+// created so far in those that name it.
 func (s *Service) render(pl plan) ([]definition.Part, []templates.Problem) {
 	parts, problems := definition.RenderIn(pl.def, pl.values, pl.created, s.p.Templates.Catalog())
 	slices.SortStableFunc(parts, func(a, b definition.Part) int {
@@ -131,6 +132,10 @@ func (s *Service) check(ctx context.Context, pl *plan, st *step) error {
 		refusal, err = s.checkWorkflow(ctx, pl, st)
 	case definition.KindSkill:
 		refusal, err = s.checkSkill(ctx, pl, st)
+	case definition.KindDataSet:
+		refusal, err = s.checkDataSet(ctx, pl, st)
+	case definition.KindDocument:
+		refusal, err = s.checkDocument(ctx, pl, st)
 	}
 	if err != nil || refusal == nil {
 		return err
@@ -218,31 +223,26 @@ func (s *Service) checkMembership(ctx context.Context, pl *plan, st *step) (erro
 }
 
 func (s *Service) checkWorkflow(ctx context.Context, pl *plan, st *step) (error, error) {
-	at, isNew := definition.PlaceOf(pl.def, st.part.Index)
-	var channel uuid.UUID
-	if isNew {
-		st.preview.ChannelPart = &at
-	} else {
-		var err error
-		if channel, err = channelOf(st.part); err != nil {
+	own := scopeOf(st.part.Fields) == workflows.ScopePerson
+	if !own {
+		if _, err := placed(pl, st); err != nil {
 			return nil, err
 		}
 	}
-	st.preview.ChannelID = channel
 	fields := st.part.Fields
 	if pl.choice.ID != (uuid.UUID{}) {
 		fields = definition.WithAssistant(st.part, pl.choice.ID.String(), s.p.Templates.Catalog())
 	}
-	r, err := workflowRequest(channel, fields)
+	r, err := workflowRequest(st.preview.ChannelID, fields)
 	if err != nil {
 		return nil, err
 	}
-	st.preview.Workflow = &WorkflowPreview{Name: r.Name, Definition: r.Definition, Payers: []workflows.Payer{}}
+	st.preview.Workflow = &WorkflowPreview{Name: r.Name, Scope: r.Scope, Enabled: *r.Enabled, Definition: r.Definition, Payers: []workflows.Payer{}}
 	wctx, refused := as(ctx, identity.ScopeWorkflowWrite)
 	if refused != nil {
 		return refused, nil
 	}
-	v, refused := s.validate(wctx, r, isNew)
+	v, refused := s.validate(wctx, r, st.preview.ChannelPart != nil)
 	if refused != nil {
 		return refused, nil
 	}
@@ -311,16 +311,22 @@ func channelOf(part definition.Part) (uuid.UUID, error) {
 	return id, nil
 }
 
+// scopeOf is a workflow part's scope: its channel's, or the applier's own.
+func scopeOf(fields map[string]any) workflows.Scope {
+	s, _ := fields["scope"].(string)
+	return workflows.Scope(s)
+}
+
 // workflowRequest is createWorkflow's request of a rendered workflow
-// part: enabled, as docs/explanation/templates.md has it.
+// part: enabled, unless it fills a data set (WorkflowPreview.Enabled).
 func workflowRequest(channel uuid.UUID, fields map[string]any) (workflows.Request, error) {
 	raw, err := json.Marshal(fields["definition"], json.Deterministic(true))
 	if err != nil {
 		return workflows.Request{}, err
 	}
 	name, _ := fields["name"].(string)
-	enabled := true
-	return workflows.Request{Scope: workflows.ScopeChannel, ChannelID: channel, Name: name, Enabled: &enabled, Definition: raw}, nil
+	enabled := !definition.Fills(fields)
+	return workflows.Request{Scope: scopeOf(fields), ChannelID: channel, Name: name, Enabled: &enabled, Definition: raw}, nil
 }
 
 // hashOf is the hash of a part's content as written.

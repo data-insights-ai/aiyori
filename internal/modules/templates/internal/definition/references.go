@@ -36,6 +36,8 @@ type slot struct {
 	// whole takes only one parameter as its whole value: a part's place,
 	// which no run's value names.
 	whole bool
+	// ids is a text that takes a channel or a data set too, as its id.
+	ids bool
 }
 
 var (
@@ -43,8 +45,12 @@ var (
 	textSlot = slot{text: true}
 	// textTypes are the parameters put in as text.
 	textTypes = []Type{TypeText, TypeChoice, TypeTimeOfDay, TypeTimeZone}
-	// places are the place of a membership or a workflow part: a workflow
-	// part is applied once per channel of a channels parameter.
+	// idTypes are those put in a document's text as their id.
+	idTypes = []Type{TypeChannel, typeDataSet}
+	// places are the place of a membership or a workflow part, which is
+	// applied once per channel of a channels parameter; place is the one
+	// of a data set or a document.
+	place  = slot{accepts: []Type{TypeChannel}, target: true, whole: true}
 	places = slot{accepts: []Type{TypeChannel, TypeChannels}, target: true, whole: true}
 )
 
@@ -187,7 +193,9 @@ func slotOf(fd field) slot {
 	case "text":
 		return textSlot
 	case "place":
-		return slot{accepts: []Type{TypeChannel}, target: true}
+		return slot{accepts: []Type{TypeChannel, typeDirect}, target: true}
+	case "dataSet":
+		return slot{accepts: []Type{typeDataSet}, target: true, whole: true}
 	case "person":
 		return slot{accepts: []Type{TypePerson}, target: true}
 	case "agent":
@@ -264,8 +272,12 @@ func (c *checker) templateAgent(path string, v any) {
 func (c *checker) fits(path string, s slot, str string, found []Parameter) {
 	switch {
 	case s.text:
-		if slices.ContainsFunc(found, func(p Parameter) bool { return !slices.Contains(textTypes, p.Type) }) {
-			c.add(path, CodeParameterType, workflows.Params{"types": joinTypes(textTypes)})
+		types := textTypes
+		if s.ids {
+			types = slices.Concat(textTypes, idTypes)
+		}
+		if slices.ContainsFunc(found, func(p Parameter) bool { return !slices.Contains(types, p.Type) }) {
+			c.add(path, CodeParameterType, workflows.Params{"types": joinTypes(types)})
 		}
 	case len(s.accepts) > 0:
 		p := found[0]

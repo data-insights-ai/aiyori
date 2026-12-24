@@ -183,9 +183,7 @@ func toPreviewPart(p applying.PartPreview) (api.AgentTemplatePreviewPart, error)
 			Provider: a.Provider, Model: a.Model, Keyed: a.Keyed,
 		}
 	}
-	if p.Kind == "membership" || p.Kind == "workflow" {
-		out.ChannelId, out.ChannelPart = optionalID(p.ChannelID), p.ChannelPart
-	}
+	out.ChannelId, out.ChannelPart = optionalID(p.ChannelID), p.ChannelPart
 	if p.Kind == "membership" {
 		out.AlreadyMember = new(p.AlreadyMember)
 	}
@@ -194,7 +192,9 @@ func toPreviewPart(p applying.PartPreview) (api.AgentTemplatePreviewPart, error)
 		if err := json.Unmarshal(wf.Definition, &def); err != nil {
 			return out, fmt.Errorf("templates/httpapi: a workflow part's definition: %w", err)
 		}
-		out.Workflow = &api.AgentTemplatePreviewWorkflow{Name: wf.Name, Definition: def, Payers: toPayers(wf.Payers)}
+		out.Workflow = &api.AgentTemplatePreviewWorkflow{
+			Name: wf.Name, Scope: api.AgentTemplatePreviewWorkflowScope(wf.Scope), Enabled: wf.Enabled, Definition: def, Payers: toPayers(wf.Payers),
+		}
 	}
 	if sk := p.Skill; sk != nil {
 		files := make([]api.AgentTemplateFile, len(sk.Files))
@@ -203,6 +203,7 @@ func toPreviewPart(p applying.PartPreview) (api.AgentTemplatePreviewPart, error)
 		}
 		out.Skill = &api.AgentTemplatePreviewSkill{Files: files, Digest: sk.Digest, Approves: sk.Approves}
 	}
+	contentPreview(p, &out)
 	if r := p.Refusal; r != nil {
 		out.Refusal = &api.AgentTemplateRefusal{Code: api.AgentTemplateRefusalCode(r.Code), Message: r.Message()}
 		if len(r.Problems) > 0 {
@@ -214,6 +215,30 @@ func toPreviewPart(p applying.PartPreview) (api.AgentTemplatePreviewPart, error)
 		}
 	}
 	return out, nil
+}
+
+// contentPreview puts a data set or a document part's preview into out.
+func contentPreview(p applying.PartPreview, out *api.AgentTemplatePreviewPart) {
+	if d := p.DataSet; d != nil {
+		columns := make([]api.DataSetColumn, len(d.Columns))
+		for i, c := range d.Columns {
+			columns[i] = api.DataSetColumn{Name: c.Name, Type: api.DataSetColumnType(c.Type)}
+		}
+		out.DataSet = &api.AgentTemplatePreviewDataSet{Name: d.Name, Columns: columns, KeyColumn: optionalText(d.Key), Audience: api.DataSetAudience(d.Audience)}
+	}
+	if d := p.Document; d != nil {
+		out.Document = &api.AgentTemplatePreviewDocument{Title: optionalText(d.Title), Markdown: d.Markdown, Writes: d.Writes}
+		if d.Section != "" {
+			out.Document.Section = new(api.AgentTemplateDocumentSection(d.Section))
+		}
+	}
+}
+
+func optionalText(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }
 
 func toPayers(payers []workflows.Payer) []api.WorkflowPayer {

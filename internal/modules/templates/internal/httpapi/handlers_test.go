@@ -37,14 +37,15 @@ func handlers(t *testing.T) *Handlers {
 func handlersOf(t *testing.T, shipped fs.FS) *Handlers {
 	t.Helper()
 	s, err := templates.NewService(templates.Ports{
-		Workflows: workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), Skills: skills{}, Shipped: shipped,
+		Owners: templatestest.Owners(t, workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), skills{}), Shipped: shipped,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return NewHandlers(s, applying.NewService(applying.Ports{
 		Templates: s, Assistants: assistants{}, Channels: members{}, NewChannels: members{}, Labels: customerLabel{},
-		Invitations: guestList{}, Workflows: flows{}, Store: &templatestest.Store{}, Audit: auditLog{}, Logger: slog.New(slog.DiscardHandler),
+		Invitations: guestList{}, Workflows: flows{}, DataSets: sets{}, Documents: papers{},
+		Store: &templatestest.Store{}, Audit: auditLog{}, Logger: slog.New(slog.DiscardHandler),
 	}), inviteResult, slog.New(slog.DiscardHandler))
 }
 

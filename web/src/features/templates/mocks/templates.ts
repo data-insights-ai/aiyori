@@ -8,7 +8,7 @@ type Problem = components['schemas']['AgentTemplateProblem'];
 
 // The templates as the server serves them: the daily standup, shortened,
 // and one with a new channel and guests, which the release ships none of
-// yet. The mock checks a definition's top-level fields only; the
+// yet, and the dashboard with a data set and a document. The mock checks a definition's top-level fields only; the
 // server checks its parameters, references and parts.
 
 const standup: Definition = {
@@ -101,7 +101,71 @@ const project: Definition = {
   ],
 };
 
-export const shipped = [standup, project];
+const figures = '{{params.figures}}';
+const dashboard: Definition = {
+  id: 'dashboard',
+  version: 1,
+  texts: {
+    en: {
+      title: 'Dashboard',
+      summary: 'Creates a document in a channel that shows a figure over time.',
+      parameters: { channel: 'Channel of the dashboard', figure: 'Name of the figure' },
+    },
+    de: {
+      title: 'Dashboard',
+      summary: 'Legt in einem Kanal ein Dokument an, das eine Kennzahl im Zeitverlauf zeigt.',
+      parameters: { channel: 'Kanal des Dashboards', figure: 'Name der Kennzahl' },
+    },
+    es: {
+      title: 'Panel',
+      summary: 'Crea en un canal un documento que muestra una cifra a lo largo del tiempo.',
+      parameters: { channel: 'Canal del panel', figure: 'Nombre de la cifra' },
+    },
+  },
+  parameters: [
+    { name: 'channel', type: 'channel', example: 'Team channel' },
+    { name: 'figure', type: 'text', maxLength: 80, example: 'Orders per day' },
+  ],
+  parts: [
+    { kind: 'agent', displayName: 'Dashboard', instructions: 'Answer questions on the figures.' },
+    {
+      kind: 'dataset',
+      as: 'figures',
+      channelId: '{{params.channel}}',
+      name: '{{params.figure}}',
+      keyColumn: 'time',
+      columns: [
+        { name: 'time', type: 'time' },
+        { name: 'value', type: 'number' },
+      ],
+    },
+    {
+      kind: 'workflow',
+      scope: 'channel',
+      channelId: '{{params.channel}}',
+      name: 'Dashboard figures',
+      definition: {
+        trigger: { kind: 'webhook' },
+        steps: [
+          {
+            id: 'figure',
+            kind: 'dataset',
+            dataSet: figures,
+            cells: { time: '{{trigger.body.time}}', value: '{{trigger.body.value}}' },
+          },
+        ],
+      },
+    },
+    {
+      kind: 'document',
+      channelId: '{{params.channel}}',
+      title: '{{params.figure}}',
+      markdown: `[listDataSetRows](<aiyori:live/data?as=table&dataSetId=${figures}>)`,
+    },
+  ],
+};
+
+export const shipped = [standup, project, dashboard];
 const fields = ['id', 'version', 'texts', 'parameters', 'parts'];
 
 function problems(definition: Record<string, unknown>): Problem[] {

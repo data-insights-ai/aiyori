@@ -10,14 +10,16 @@ import (
 )
 
 // The part kinds of this release: a new channel, an assistant, its
-// membership in the chosen channels, a channel's workflow and a skill
-// bound to the assistant. The document part follows (ticket TPL-12).
+// membership in the chosen channels, a data set, a channel's or the
+// applier's own workflow, a skill bound to the assistant and a document.
 const (
 	KindChannel    = "channel"
 	KindAgent      = "agent"
 	KindMembership = "membership"
+	KindDataSet    = "dataset"
 	KindWorkflow   = "workflow"
 	KindSkill      = "skill"
+	KindDocument   = "document"
 )
 
 // partFields are each kind's fields, required and optional, and the slot
@@ -32,18 +34,26 @@ var partFields = map[string]struct {
 		slots: map[string]slot{"channelKind": {accepts: []Type{TypeChoice}, values: channelKinds}, "name": textSlot, "topic": textSlot, "labels": textSlot},
 	},
 	KindAgent: {
-		required: []string{"displayName"}, optional: []string{"instructions"},
+		required: []string{"displayName"}, optional: []string{"as", "instructions"},
 		slots: map[string]slot{"displayName": textSlot, "instructions": textSlot},
 	},
 	KindMembership: {required: []string{"channelId"}, slots: map[string]slot{"channelId": places}},
 	KindWorkflow: {
-		required: []string{"scope", "channelId", "name", "definition"},
-		slots:    map[string]slot{"channelId": places, "name": textSlot},
+		required: []string{"scope", "name", "definition"}, optional: []string{"channelId"},
+		slots: map[string]slot{"channelId": places, "name": textSlot},
 	},
 	KindSkill: {required: []string{"files"}},
+	KindDataSet: {
+		required: []string{"channelId", "name", "columns"}, optional: []string{"as", "keyColumn"},
+		slots: map[string]slot{"channelId": place, "name": textSlot},
+	},
+	KindDocument: {
+		required: []string{"channelId", "markdown"}, optional: []string{"title", "section"},
+		slots: map[string]slot{"channelId": place, "title": textSlot, "markdown": markdownSlot},
+	},
 }
 
-var partKinds = []string{KindChannel, KindAgent, KindMembership, KindWorkflow, KindSkill}
+var partKinds = []string{KindChannel, KindAgent, KindMembership, KindDataSet, KindWorkflow, KindSkill, KindDocument}
 
 // maxSkillFiles is as many files as a skill holds.
 const maxSkillFiles = 200
@@ -52,7 +62,7 @@ const maxSkillFiles = 200
 // them. A definition names exactly one assistant.
 func (c *checker) parts(v any, present bool, params []Parameter) []map[string]any {
 	items, ok := v.([]any)
-	ref := c.reference(slices.Concat(params, c.channelNames(items, params)))
+	params = slices.Concat(params, c.partNames(items, params))
 	if present && (!ok || len(items) < 1 || len(items) > MaxParts) {
 		c.add("/parts", workflows.CodeList, workflows.Params{"min": 1, "max": MaxParts})
 	}
@@ -69,7 +79,7 @@ func (c *checker) parts(v any, present bool, params []Parameter) []map[string]an
 			assistants++
 		}
 		c.part(path, m)
-		walkPart(path, m, c.cat, ref)
+		walkPart(path, m, c.cat, c.reference(perChannel(params, m)))
 		out = append(out, m)
 	}
 	if present && assistants != 1 {
@@ -91,11 +101,27 @@ func (c *checker) part(path string, m map[string]any) {
 	case KindChannel:
 		c.channel(path, m)
 	case KindWorkflow:
-		if s, has := m["scope"]; has && s != string(workflows.ScopeChannel) {
-			c.add(path+"/scope", workflows.CodeScope, nil)
-		}
+		c.scope(path, m)
 	case KindSkill:
 		c.files(path+"/files", m["files"])
+	case KindDataSet:
+		c.dataSet(path, m)
+	case KindDocument:
+		c.document(path, m)
+	}
+}
+
+// scope checks a workflow part's: a channel's, in channelId, or the
+// applier's own, whose steps name their places and which has a channelId
+// only to be made once per channel of a parameter.
+func (c *checker) scope(path string, m map[string]any) {
+	switch s := m["scope"]; {
+	case s == string(workflows.ScopeChannel):
+		if !has(m, "channelId") {
+			c.add(path+"/channelId", workflows.CodeNeeded, nil)
+		}
+	case has(m, "scope") && s != string(workflows.ScopePerson):
+		c.add(path+"/scope", workflows.CodeScope, nil)
 	}
 }
 

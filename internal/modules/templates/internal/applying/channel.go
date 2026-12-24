@@ -150,12 +150,24 @@ func (s *Service) createChannel(ctx context.Context, pl plan, st step, part Appl
 	return part, back, nil
 }
 
-// named puts the id of the channel st created into the steps that have
-// it as their place.
-func (s *Service) named(pl plan, st step, id uuid.UUID) error {
+// named puts the id of what st created into the steps that name it: a
+// channel, a data set, or an assistant's direct conversation with the
+// caller, which it opens.
+func (s *Service) named(ctx context.Context, pl plan, st step, id uuid.UUID) error {
 	name, _ := pl.def.Parts[st.part.Index]["as"].(string)
 	if name == "" {
 		return nil
+	}
+	if st.part.Kind == definition.KindAgent {
+		cctx, err := as(ctx, identity.ScopeChatWrite)
+		if err != nil {
+			return err
+		}
+		direct, err := s.p.NewChannels.OpenDirect(cctx, []uuid.UUID{id})
+		if err != nil {
+			return err
+		}
+		id = direct.ID
 	}
 	pl.created[name] = id
 	parts, problems := s.render(pl)

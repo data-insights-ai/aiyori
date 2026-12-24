@@ -2,6 +2,7 @@
 import { RecordCard, RecordDetail, RecordStatus, Stack, StatusPill } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
+import type { components } from '../../../api/schema.gen';
 import { entryOf } from '../../../i18n/i18n';
 import { useAssistants } from '../../assistant';
 import { useChannelLabel } from '../../chat/channels';
@@ -12,8 +13,8 @@ type Part = Applied['parts'][number];
 
 /**
  * What applying created or used, part by part: the new channel, the
- * assistant by name, the channel the assistant joined, each workflow and skill by the template's
- * name for it; a part that existed already (the assistant chosen, a
+ * assistant by name, the channel the assistant joined, each data set, workflow, skill
+ * and document by the template's name for it; a part that existed already (the assistant chosen, a
  * membership it had) says so, a skill whether it is approved. Once the
  * applied template is removed (`removal`), each part says what became of
  * it instead.
@@ -91,7 +92,21 @@ function usePartName(applied: Applied) {
       return assistants.find((a) => a.id === p.id)?.displayName ?? t('templates.applied.anAgent');
     if (p.kind === 'membership' || p.kind === 'channel') return channel(p.id);
     const named = parts[p.part];
-    const skill = named?.files?.find((f) => f.path.endsWith('SKILL.md'))?.path.split('/')[0];
-    return named?.name ?? skill ?? t(`templates.applied.kind.${p.kind}`);
+    if (named?.section) return t(`templates.section.${named.section}`);
+    return templateName(named, applied.values) ?? t(`templates.applied.kind.${p.kind}`);
   };
+}
+
+/** The template's name for a part, with the applied values in it: a
+ * document's title, a skill's folder. */
+function templateName(
+  part: components['schemas']['AgentTemplatePart'] | undefined,
+  values: Applied['values'],
+): string | undefined {
+  const skill = part?.files?.find((f) => f.path.endsWith('SKILL.md'))?.path.split('/')[0];
+  const name = part?.title ?? part?.name ?? skill;
+  return name?.replace(/\{\{params\.(\w+)\}\}/g, (all, param: string) => {
+    const value: unknown = values[param];
+    return typeof value === 'string' ? value : all;
+  });
 }

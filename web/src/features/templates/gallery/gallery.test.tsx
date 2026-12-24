@@ -109,6 +109,33 @@ test('applying sends an Idempotency-Key, shows what it created and lists the app
   expect(applied.getByText('Yours')).toBeInTheDocument();
 });
 
+test('a dashboard shows who reads its data set, that its workflow waits, and its document', async () => {
+  renderPage(TemplatesPage);
+  const dialog = await openRecord('Dashboard');
+  const field = dialog.getByRole('combobox', { name: /Channel of the dashboard/ });
+  await userEvent.type(field, '#general');
+  await userEvent.click(await screen.findByRole('option', { name: '#general' }));
+  const preview = within(dialog.getByRole('complementary', { name: 'What applying creates' }));
+  expect(
+    await preview.findByRole('heading', { name: 'Data set Orders per day' }),
+  ).toBeInTheDocument();
+  expect(preview.getByText('Everyone in the channel')).toBeInTheDocument();
+  expect(preview.getByText('time (Time), value (Number)')).toBeInTheDocument();
+  expect(
+    preview.getByText('Stays turned off until you have checked it and turn it on'),
+  ).toBeInTheDocument();
+  // The step names the data set applying creates.
+  expect(preview.getByText('Orders per day')).toBeInTheDocument();
+  expect(preview.getByRole('heading', { name: 'Document Orders per day' })).toBeInTheDocument();
+  expect(preview.getByText('A new document in #general.')).toBeInTheDocument();
+
+  await userEvent.click(dialog.getByRole('button', { name: 'Apply' }));
+  await dialog.findByText('The template is applied. Here is what it created.');
+  expect(dialog.getAllByText('Orders per day')).toHaveLength(2);
+  expect(dialog.getByText('Data set')).toBeInTheDocument();
+  expect(dialog.getByText('Document')).toBeInTheDocument();
+});
+
 /** Applies the template with a new channel, with a guest. */
 async function applyProject() {
   renderPage(TemplatesPage);

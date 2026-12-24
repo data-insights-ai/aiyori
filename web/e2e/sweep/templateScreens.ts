@@ -50,7 +50,19 @@ async function openProject(page: Page) {
   ).toBeVisible();
 }
 
+/** Opens the template with a data set and a document in #general. */
+async function openDashboard(page: Page) {
+  await page.getByRole('button', { name: 'Dashboard' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: /Kanal des Dashboards/ }).fill('#general');
+  await page.getByRole('option', { name: '#general' }).click();
+  await expect(
+    dialog.getByText(de('Stays turned off until you have checked it and turn it on')),
+  ).toBeVisible();
+}
+
 export const templateScreens: Screen[] = [
+  { name: 'dialog-template-dashboard', path, open: openDashboard },
   { name: 'dialog-template', path, open: openStandup },
   { name: 'dialog-template-applied', path, open: openApplied },
   { name: 'dialog-template-channel', path, open: openProject },

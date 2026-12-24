@@ -17,6 +17,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/definitions"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
@@ -37,6 +39,8 @@ type world struct {
 	audit                *auditLog
 	labels               *labelSet
 	invites              *guestList
+	sets                 *dataSets
+	docs                 *papers
 	owner, member, admin uuid.UUID
 	channel              uuid.UUID
 }
@@ -57,17 +61,18 @@ func newWorldOf(t *testing.T, shipped fs.FS) *world {
 	w.channels.people = []uuid.UUID{w.owner, w.member, w.admin}
 	w.labels = &labelSet{customer: uuid.NewV7(), put: map[uuid.UUID][]uuid.UUID{}}
 	w.invites = &guestList{}
+	w.sets, w.docs = &dataSets{all: map[uuid.UUID]datasets.View{}}, &papers{all: map[uuid.UUID]documents.NewDocument{}}
 	w.assistants = &assistants{all: map[uuid.UUID]assistant.Assistant{}, skills: &skills{}}
 	w.flows = &flows{channels: w.channels}
 	tpl, err := templates.NewService(templates.Ports{
-		Workflows: workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), Skills: skillFormat{}, Shipped: shipped,
+		Owners: templatestest.Owners(t, workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), skillFormat{}), Shipped: shipped,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	w.s = applying.NewService(applying.Ports{
 		Templates: tpl, Assistants: w.assistants, Channels: w.channels, NewChannels: w.channels, Labels: w.labels, Invitations: w.invites,
-		Workflows: w.flows, Store: w.store, Audit: w.audit, Logger: slog.New(slog.DiscardHandler),
+		Workflows: w.flows, DataSets: w.sets, Documents: w.docs, Store: w.store, Audit: w.audit, Logger: slog.New(slog.DiscardHandler),
 		Now: func() time.Time { return time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC) },
 	})
 	return w
@@ -228,6 +233,8 @@ type chats struct {
 	people                    []uuid.UUID
 	names                     map[string]bool
 	made, discarded, archived []uuid.UUID
+	// direct is the direct conversation opened last.
+	direct uuid.UUID
 }
 
 func (c *chats) role(channel, user uuid.UUID) (chat.Role, bool) {
@@ -299,6 +306,9 @@ type flows struct {
 }
 
 func (f *flows) MayCreate(ctx context.Context, r workflows.Request) error {
+	if r.Scope == workflows.ScopePerson {
+		return nil
+	}
 	if role, _ := f.channels.role(r.ChannelID, caller(ctx).UserID); role != chat.RoleOwner {
 		return workflows.ErrForbidden
 	}
