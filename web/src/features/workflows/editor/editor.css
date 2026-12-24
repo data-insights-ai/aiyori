@@ -82,3 +82,9 @@
 .workflow-editor-problem {
   color: var(--di-status-danger-fg);
 }
+
+/* A field's text as it was written, in the facts of a proposed workflow. */
+.workflow-fact-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

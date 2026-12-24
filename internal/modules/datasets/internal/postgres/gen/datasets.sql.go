@@ -211,6 +211,58 @@ func (q *Queries) DeleteDataSet(ctx context.Context, id uuid.UUID) error {
 	return err
 }
 
+const emptyTwin = `-- name: EmptyTwin :one
+SELECT id, channel_id, name, columns, key_column, audience, people, groups, source, version, written_at, widened_at, failed_at, failure, minute, writes, created_by, created_at, updated_at FROM datasets.data_sets d
+WHERE d.channel_id = $1 AND d.created_by = $2::uuid AND d.name = $3
+    AND d.columns = $4 AND d.key_column IS NOT DISTINCT FROM $5 AND d.audience = $6
+    AND NOT EXISTS (SELECT 1 FROM datasets.rows r WHERE r.data_set_id = d.id)
+ORDER BY d.id LIMIT 1
+`
+
+type EmptyTwinParams struct {
+	ChannelID uuid.UUID
+	CreatedBy uuid.UUID
+	Name      string
+	Columns   []byte
+	KeyColumn *string
+	Audience  string
+}
+
+// The first data set without rows that is like a new one.
+func (q *Queries) EmptyTwin(ctx context.Context, arg EmptyTwinParams) (DatasetsDataSet, error) {
+	row := q.db.QueryRow(ctx, emptyTwin,
+		arg.ChannelID,
+		arg.CreatedBy,
+		arg.Name,
+		arg.Columns,
+		arg.KeyColumn,
+		arg.Audience,
+	)
+	var i DatasetsDataSet
+	err := row.Scan(
+		&i.ID,
+		&i.ChannelID,
+		&i.Name,
+		&i.Columns,
+		&i.KeyColumn,
+		&i.Audience,
+		&i.People,
+		&i.Groups,
+		&i.Source,
+		&i.Version,
+		&i.WrittenAt,
+		&i.WidenedAt,
+		&i.FailedAt,
+		&i.Failure,
+		&i.Minute,
+		&i.Writes,
+		&i.CreatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const forgetAgreements = `-- name: ForgetAgreements :exec
 DELETE FROM datasets.agreements WHERE person = $1::uuid
 `

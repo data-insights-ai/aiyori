@@ -173,14 +173,21 @@ func (s *Store) openOf(u workflows.Unconfirmed) bool {
 }
 
 // Reviewing implements workflows.AskStore.
-func (s *Store) Reviewing(_ context.Context, person uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]workflows.Review, error) {
+func (s *Store) Reviewing(_ context.Context, person, channelID uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]workflows.Review, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	behind := func(w workflows.Workflow) bool {
+		return w.CreatedAt.After(afterAt) || w.CreatedAt.Equal(afterAt) && w.ID.Compare(afterID) > 0
+	}
 	var out []workflows.Review
 	for _, w := range s.workflows {
-		behind := w.CreatedAt.After(afterAt) || w.CreatedAt.Equal(afterAt) && w.ID.Compare(afterID) > 0
-		if reviewing(w, person) && behind {
+		if reviewing(w, person) && behind(w) && channelID == (uuid.UUID{}) {
 			out = append(out, workflows.Review{WorkflowID: w.ID, Name: w.Name, CreatedAt: w.CreatedAt})
+		}
+	}
+	for _, d := range s.drafts {
+		if d.OwnerID == person && behind(d) && (channelID == (uuid.UUID{}) || channelID == d.ChannelID) {
+			out = append(out, reviewOfDraft(d))
 		}
 	}
 	slices.SortFunc(out, func(a, b workflows.Review) int {
@@ -199,6 +206,9 @@ func (s *Store) ReviewingOne(_ context.Context, person, id uuid.UUID) (workflows
 	if i := s.index(id); i >= 0 && reviewing(s.workflows[i], person) {
 		w := s.workflows[i]
 		return workflows.Review{WorkflowID: w.ID, Name: w.Name, CreatedAt: w.CreatedAt}, nil
+	}
+	if i := s.draft(person, id); i >= 0 {
+		return reviewOfDraft(s.drafts[i]), nil
 	}
 	return workflows.Review{}, workflows.ErrNotFound
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { act, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { useState } from 'react';
 
 import { mockAccounts, resetIdentityMock } from '../identity/mocks/identity';
 import { channelDetailsPage, general, renderChat, renderPage } from '../chat/testing';
@@ -59,6 +60,32 @@ test('who is not among the chosen readers gets neither its name nor its rows', a
   expect(document.body).not.toHaveTextContent(/Salaries|7411/);
 });
 
+test('who comes back sees what was written meanwhile', async () => {
+  const kept = mockDataSet(general, { name: 'Tickets', columns: numbers }, [{ open: 7411 }]);
+  renderPage(function Page() {
+    const [shown, setShown] = useState(true);
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() => {
+            setShown(!shown);
+          }}
+        >
+          Go
+        </button>
+        {shown && <DataSetView dataSetId={kept.dataSet.id} />}
+      </>
+    );
+  });
+  expect(await screen.findByRole('cell', { name: '7,411' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Go' }));
+  // Nobody follows the conversation now, so nobody hears of it.
+  write(kept, [{ open: 7412 }]);
+  await userEvent.click(screen.getByRole('button', { name: 'Go' }));
+  expect(await screen.findByRole('cell', { name: '7,412' })).toBeInTheDocument();
+});
+
 test('the readers changed away from someone take the rows off their screen', async () => {
   const kept = mockDataSet(general, { name: 'Pay', columns: numbers, createdBy: bob() }, [
     { open: 7411 },
@@ -108,6 +135,24 @@ test('a chart has its rows as a table, with the columns it has no line for', asy
   const table = within(screen.getByRole('table', { name: 'Queues' }));
   expect(table.getByRole('cell', { name: '12/23/26' })).toBeInTheDocument();
   expect(table.getByRole('cell', { name: '55' })).toBeInTheDocument();
+});
+
+test('texts with a T that are no dates are drawn along the axis and in the table', async () => {
+  const kept = mockDataSet(
+    general,
+    { name: 'Teams', columns: [{ name: 'team', type: 'text' }, ...numbers] },
+    [
+      { team: 'Total', open: 7411 },
+      { team: 'Test', open: 7412 },
+    ],
+  );
+  renderPage(() => (
+    <DataSetView dataSetId={kept.dataSet.id} shown={{ as: 'line', axis: 'team' }} />
+  ));
+  await userEvent.click(await screen.findByRole('button', { name: 'Show as a table' }));
+  const table = within(screen.getByRole('table', { name: 'Teams' }));
+  expect(table.getByRole('cell', { name: 'Total' })).toBeInTheDocument();
+  expect(table.getByRole('cell', { name: 'Test' })).toBeInTheDocument();
 });
 
 test('a failed update says when and why beside the data there is', async () => {

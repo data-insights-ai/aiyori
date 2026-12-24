@@ -14,6 +14,14 @@ SELECT sqlc.arg(id), sqlc.arg(channel_id), sqlc.arg(name), sqlc.arg(columns), sq
     sqlc.arg(people)::uuid[], sqlc.arg(groups)::uuid[], sqlc.narg(source), 1, sqlc.narg(created_by), sqlc.arg(created_at), sqlc.arg(created_at)
 WHERE (SELECT count(*) FROM datasets.data_sets d WHERE d.channel_id = sqlc.arg(channel_id)) < sqlc.arg(data_set_limit)::bigint;
 
+-- name: EmptyTwin :one
+-- The first data set without rows that is like a new one.
+SELECT * FROM datasets.data_sets d
+WHERE d.channel_id = sqlc.arg(channel_id) AND d.created_by = sqlc.arg(created_by)::uuid AND d.name = sqlc.arg(name)
+    AND d.columns = sqlc.arg(columns) AND d.key_column IS NOT DISTINCT FROM sqlc.narg(key_column) AND d.audience = sqlc.arg(audience)
+    AND NOT EXISTS (SELECT 1 FROM datasets.rows r WHERE r.data_set_id = d.id)
+ORDER BY d.id LIMIT 1;
+
 -- name: DataSet :one
 SELECT * FROM datasets.data_sets WHERE id = sqlc.arg(id);
 

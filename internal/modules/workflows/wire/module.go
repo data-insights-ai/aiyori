@@ -42,6 +42,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/orphans"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/owntask"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/proposing"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/triggers"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/upkeep"
@@ -65,6 +66,10 @@ const copyEvery = 10 * time.Minute
 // owner lost their access where no event said so (PauseOrphaned).
 const orphansEvery = 15 * time.Minute
 
+// draftsEvery is how often each api replica deletes the drafts that waited
+// too long.
+const draftsEvery = time.Hour
+
 // cursorPurpose binds the admins' overview's page cursors to their use
 // under SECRETS_KEK; a rotation only makes an open page start over.
 const cursorPurpose = "aiyori/workflows-overview-cursor"
@@ -80,12 +85,12 @@ func Module() module.Module {
 // in-memory one.
 func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 	return module.Module{
-		Name:   Name,
-		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
+		Name:     Name,
+		Schema:   &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
+		MCPTools: httpapi.MCPTools(),
 		// The steps propose entries to a channel's record and remind people.
 		// Its webhook triggers and calls go through integrations; a trigger
-		// reads documents; a step calls a connector's tool, a dataset step fills
-		// data sets.
+		// reads documents; a step calls a connector's tool or fills a data set.
 		Needs: []string{
 			memory.ModuleName, reminders.ModuleName, integrations.ModuleName, documents.ModuleName, connectors.ModuleName, datasets.ModuleName,
 		},
@@ -115,8 +120,9 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
 		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
 		Integrations: copies.Rotating{Integrations: n.calls, Retiring: retiring},
-		Connectors:   n.tools,
-		Held:         held(core), DataSets: n.dataSets, Documents: n.documents,
+		Connectors:   n.tools, DataSets: n.dataSets, Documents: n.documents,
+		Messages: material{core.Chat, core.ChatParts.Messages},
+		Held:     held(core),
 	})
 	// Each attempt of a call asks whether the workflow may still reach an
 	// internal host; integrations cannot need this module, which needs it.
@@ -147,7 +153,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	n.calls.UseWorkflowPosts(r)
 	started := triggers.New(r)
 	lost := &orphans.Service{Store: store, Definitions: s, Runs: r, Chat: core.Chat}
-	rounds(core, r, started, lost, copier)
+	rounds(core, s, r, started, lost, copier)
 	handlers := httpapi.NewHandlers(s, r, upkeep.New(s, core.Upkeep))
 	return module.Provides{
 		API:       api.WorkflowsPart{WorkflowsOperations: handlers},
@@ -161,8 +167,12 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Offers: s,
 		// The digest in documents.
 		LiveBlocks: upkeep.LiveBlocks(),
-		// A person's own assistant sets up their own workflow on a schedule.
-		AssistantTools: owntask.Source{Workflows: s, Accounts: core.Accounts(), Channels: core.Chat},
+		// A person's own assistant sets up their own workflow on a schedule;
+		// any assistant proposes one to the person who asks.
+		AssistantTools: module.AssistantToolSources{
+			owntask.Source{Workflows: s, Accounts: core.Accounts(), Channels: core.Chat},
+			proposing.Source{Workflows: s, Accounts: core.Accounts(), Connectors: n.tools, Public: core.PublicURL},
+		},
 		Jobs: []module.Jobs{{
 			Queue: jobs.QueueName, MaxWorkers: 4, Use: queue.Use,
 			Register: func(reg *periodic.Registry) { jobs.AddWorker(reg, r) },
@@ -175,7 +185,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 }
 
 // rounds are what each api replica looks after without an event.
-func rounds(core module.Core, r *runs.Service, started *triggers.Service, lost *orphans.Service, copier *copies.Service) {
+func rounds(core module.Core, s *workflows.Service, r *runs.Service, started *triggers.Service, lost *orphans.Service, copier *copies.Service) {
 	if core.Background == nil {
 		return
 	}
@@ -183,6 +193,8 @@ func rounds(core module.Core, r *runs.Service, started *triggers.Service, lost *
 		return 0, errors.Join(started.Round(ctx), r.Round(ctx))
 	}))
 	core.Background("workflows-orphans", module.Round(core.Logger, "workflows orphans round", orphansEvery, lost.PauseOrphaned))
+	// A draft nobody enabled is deleted after workflows.DraftDays.
+	core.Background("workflows-drafts", module.Round(core.Logger, "workflows drafts round", draftsEvery, s.ExpireDrafts))
 	// The upgrade's copy of integrations, event rules and recurring
 	// tasks: at start, and again for what a rollback's release added.
 	core.Background("workflows-copies", module.Round(core.Logger, "workflows copies", copyEvery, copier.Copy))
@@ -298,6 +310,12 @@ type chats struct {
 	*wakePart
 	*answersPart
 	*historyPart
+}
+
+// material reads the messages an assistant's run read (foreign.Chat).
+type material struct {
+	*chatCore
+	*messagesPart
 }
 
 // labels are the workspace workflows' part and the runs' labels, both on

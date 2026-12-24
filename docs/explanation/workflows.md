@@ -18,12 +18,11 @@ limits and autonomy; channel, workspace (by label) and a person's own
 workflows; the triggers `schedule`, `message`, `member`, `command`,
 `webhook`, `recordChanged`, `quiet`, `form` and `poll`; the steps `agent`,
 `post`, `ask`, `poll`, `wait`, `condition`, `parallel`, `repeat`, `start`,
-`record`, `document`, `dataset`, `remind`, `call` and `connector`;
-the builder; a channel's upkeep; and integrations, event rules and
-recurring tasks as workflows, copied by the upgrade. Open: a post for
-the person who started the run alone (WF-13),
-`propose_workflow` WF-20 and asking an agent that runs
-outside WF-19.
+`record`, `document`, `remind`, `call`, `connector` and `dataset`; the
+builder; a channel's upkeep; workflows an assistant proposes; and
+integrations, event rules and recurring tasks as workflows, copied by the
+upgrade. Open: a post for the person who started the run alone (WF-13)
+and asking an agent that runs outside WF-19.
 
 ## Words
 
@@ -157,6 +156,71 @@ what applies to it in `validateWorkflow` (`allowed`: who may create, the step ki
 and the limits, never the ceilings or who set them); a step of a kind the
 policy no longer allows fails its run and pauses the workflow
 (`stepNotAllowed`).
+
+## Proposed by an assistant
+
+Asked for something that should happen on its own, an assistant writes
+the workflow with `propose_workflow`. What it stores is a **draft**, not
+a disabled workflow: a row apart (`workflows.drafts`), which no trigger,
+command, count, list of a channel's readers, admins' overview or earlier
+release meets. So nothing a draft names runs or is called, whatever a
+later change of the engine reads.
+
+- **Whose it is.** It belongs to the person who asked. Nobody else reads,
+  changes or deletes it: not the channel's owners, not an admin, not the
+  assistant that wrote it. The person finds it in their list of the
+  channel's workflows or of their own, and in **Waiting for you**.
+- **What may be proposed.** A `channel` or `person` workflow the person
+  may create at that moment, checked in full as `createWorkflow` does;
+  the assistant gets every problem with its path and corrects it. Where
+  others read the answer it gets only what the text itself has wrong, or
+  that it holds too much the person did not write;
+  that a place, workflow, connector, right or limit of the person's
+  stood against it is one sentence that names none. No
+  workspace workflow: that is an admin's decision for every channel. And
+  no channel upkeep, which a person switches on. A draft holds no yes to
+  a connector's calls either: only enabling it in a browser session
+  gives one, where the trust policy lets it (Autonomy).
+- **Who may propose.** An assistant answering a person who waits. Not a
+  workflow's step, an event rule, a follow-up, a visitor or a guest's
+  run: there nobody asked for it. The call asks no yes and holds no
+  answer, since the draft itself is what the person decides.
+- **What the person sees.** The builder shows who proposed it, every
+  step with what it does and whom and what it reaches by name, and what
+  the person did not write, each at its field and with where the
+  assistant read it: URLs and mentions, the places, agents, workflows,
+  connectors and data sets a step names, and what it tells a connector's
+  tool or a workflow it starts, where a recipient may look like nothing
+  (a channel id of a chat system, a phone number, a host alone). A step
+  inside another says which one. The workflow's own channel is
+  marked too, at every step that acts there without naming a place. This
+  conversation and the proposing agent need no mark. A value that a run
+  fills in, such as a recipient taken from an agent step's answer, stands
+  there as its reference and has no mark: read what the step before it is
+  told.
+- **What vouches for a value.** Only a message the person wrote
+  themselves, read again, that holds it: not the words they quoted, not
+  what a workflow posted as them, and with an API key nothing, since a
+  program may have posted under their name. Asked in the browser, a
+  message a program posted earlier with the person's own key does vouch,
+  as a message does not say that a key posted it. A URL a step calls is
+  compared whole. An address nobody here wrote is text, never a link. A
+  draft with 50 such values or more is refused, as the rest would stand
+  unmarked.
+- **Enabling** is `updateWorkflow` with `enabled: true` and the version
+  the person saw. It checks the draft and the person's rights as they are
+  then, takes the draft and stores the workflow at version 1 in one
+  transaction, and counts as writing the version: in a browser session it
+  confirms the version's calls, with a key they wait for that
+  (Autonomy).
+- **How long.** 20 drafts wait for one person at most, each for 30 days.
+  An account that is disabled leaves its drafts to that; erasure deletes
+  them, and a proposer who is erased is no longer named. The person's
+  export holds them.
+
+`createWorkflow` with `draft: true` stores one through the API, and the
+MCP tool `propose_workflow` calls it: an agent outside proposes to the
+person whose key it uses.
 
 ## A label as a place
 
@@ -410,6 +474,7 @@ server is protected by its lower bound, not its upper one.
 | data per run | 1 MiB |
 | failed runs in a row before the workflow pauses | 5 |
 | depth of what runs cause | 3 |
+| drafts that wait for one person; days each waits (fixed) | 20; 30 |
 
 - **Loops** are the one thing limits cannot be configured away from.
   A message of a workflow, or of an assistant answering for one, fires
@@ -481,8 +546,8 @@ and `setChannelWorkflowLimits` (its owners and admins), and
 `getWorkflowPolicy` and `setWorkflowPolicy` (admins only, not
 `x-channels`). MCP task tools
 `list_workflows` and `start_workflow`; the rest through `call_api`.
-Assistants get `propose_workflow`: it stores a disabled workflow the
-asker reviews and enables.
+`propose_workflow` stores a draft (Proposed by an assistant); a hosted
+assistant has it too, with `workflow_kinds` for the fields of each kind.
 
 None needs a browser session; only the standing yes of a writing
 `connector` step or a `call` step does (Autonomy).

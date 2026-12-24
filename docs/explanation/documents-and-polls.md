@@ -91,7 +91,8 @@ into a document; anonymous sealed polls follow an outside review
   results, files and relayed text. A URL or mention is foreign when it
   appears there only in text no such person wrote (a webhook's body or
   message, a message relayed from a shared channel, a file, a tool
-  result, an assistant's own earlier output). URLs are compared after
+  result, an assistant's own earlier output, the words a message only
+  quotes, what a workflow posted as a person). URLs are compared after
   normalising: scheme and host in lower case, without fragment and
   trailing slash. An action item's owner that automation chose counts
   as a mention. This holds for entries from 0.5.0 (a `record` step,

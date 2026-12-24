@@ -47,7 +47,8 @@ type world struct {
 	sets *dataSets
 }
 
-func newWorld(t *testing.T) world {
+// newWorld is a world whose service has the ports each of with changed.
+func newWorld(t *testing.T, with ...func(world, *workflows.Ports)) world {
 	t.Helper()
 	w := world{
 		store: &workflowstest.Store{}, audit: &auditLog{},
@@ -75,12 +76,17 @@ func newWorld(t *testing.T) world {
 	w.others = &[]string{"ask", "gif"}
 	l := labelSet{chats: c, names: map[uuid.UUID]string{w.customer: "customer", w.unused: "unused"}, on: w.labeled}
 	spaces := workspace.New(workspace.Ports{Store: w.store, Labels: l, Accounts: accounts})
-	w.s = workflows.NewService(workflows.Ports{
+	ports := workflows.Ports{
 		Store: w.store, Chat: c, Workspaces: spaces, Accounts: accounts, Audit: w.audit, Cursors: cursors(t), DataSets: w.sets,
 		// An assistant's /ask and /gif come before the workflows' commands.
 		OtherCommands: func(context.Context) ([]string, error) { return *w.others, nil },
 		Held:          func(context.Context) (records.HeldScope, error) { return *w.held, nil },
-	})
+		Integrations:  &workflowstest.Integrations{},
+	}
+	for _, change := range with {
+		change(w, &ports)
+	}
+	w.s = workflows.NewService(ports)
 	return w
 }
 

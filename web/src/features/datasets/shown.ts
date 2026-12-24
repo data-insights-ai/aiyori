@@ -11,7 +11,7 @@ export type Shape = (typeof shapes)[number];
 export interface Shown {
   as: Shape;
   columns?: readonly string[];
-  /** A text or time column; without it a chart runs by when rows were written. */
+  /** A text or time column; without it axisShown says. */
   axis?: string;
 }
 
@@ -22,6 +22,15 @@ export function columnsShown(all: readonly DataSetColumn[], shown: Shown): DataS
   const named = fit.filter((c) => shown.columns?.includes(c.name));
   if (shown.as === 'number') return (named.length > 0 ? named : fit).slice(0, 1);
   return named.length > 0 ? named : [...fit];
+}
+
+/** What a chart runs along: the text or time column it names, else the
+ * first time column; undefined is when the rows were written. */
+export function axisShown(all: readonly DataSetColumn[], shown: Shown): DataSetColumn | undefined {
+  return (
+    all.find((c) => c.name === shown.axis && c.type !== 'number') ??
+    all.find((c) => c.type === 'time')
+  );
 }
 
 /** The key of a chart's axis in its points, which no column can have. */

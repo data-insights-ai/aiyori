@@ -703,8 +703,8 @@ img.avatar {
   margin-top: 0;
 }
 
-.md ul,
-.md ol {
+/* Not the lists and tables a live block brings into a document's text. */
+.md :is(ul, ol):not(:where(.live-block *)) {
   padding-inline-start: var(--di-space-24);
 }
 
@@ -718,8 +718,7 @@ img.avatar {
   border-collapse: collapse;
 }
 
-.md th,
-.md td {
+.md :is(th, td):not(:where(.live-block *)) {
   padding: var(--di-space-4) var(--di-space-8);
   text-align: start;
   border: 1px solid var(--di-rule);

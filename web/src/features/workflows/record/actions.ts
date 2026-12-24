@@ -21,6 +21,7 @@ function useRefresh() {
       }),
       client.invalidateQueries({ queryKey: workflowKeys.workflow(w.id) }),
       client.invalidateQueries({ queryKey: workflowKeys.overview }),
+      client.invalidateQueries({ queryKey: workflowKeys.own }),
       client.invalidateQueries({ queryKey: workflowKeys.runs(w.id) }),
     ]);
 }

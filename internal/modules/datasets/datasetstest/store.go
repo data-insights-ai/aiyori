@@ -133,6 +133,25 @@ func (s *Store) Insert(ctx context.Context, d datasets.DataSet, limit int) error
 	return nil
 }
 
+// EmptyTwin implements datasets.Store.
+func (s *Store) EmptyTwin(ctx context.Context, d datasets.DataSet) (datasets.DataSet, error) {
+	if err := s.inTx(ctx); err != nil {
+		return datasets.DataSet{}, err
+	}
+	filled := map[uuid.UUID]bool{}
+	for _, r := range s.rows {
+		filled[r.DataSetID] = true
+	}
+	twins := byID(s.sets, func(o datasets.DataSet) bool {
+		return o.ChannelID == d.ChannelID && o.CreatedBy == d.CreatedBy && o.Name == d.Name && slices.Equal(o.Columns, d.Columns) &&
+			o.Key == d.Key && o.Audience == d.Audience && !filled[o.ID]
+	})
+	if len(twins) == 0 {
+		return datasets.DataSet{}, datasets.ErrNotFound
+	}
+	return twins[0], nil
+}
+
 // DataSet implements datasets.Store.
 func (s *Store) DataSet(ctx context.Context, id uuid.UUID) (datasets.DataSet, error) {
 	defer s.lock(ctx)()
@@ -302,12 +321,20 @@ func inScope(scope records.HeldScope, r datasets.KeptRow) bool {
 	return slices.Contains(scope.Channels, r.ChannelID) || r.By != uuid.UUID{} && slices.Contains(scope.Custodians, r.By)
 }
 
-// all are the rows that are there and those kept.
+// all are the rows that are there, those kept and the writes that wait.
 func (s *Store) all() []datasets.KeptRow {
 	out := slices.Collect(maps.Values(s.kept))
 	for _, r := range s.rows {
 		d := s.sets[r.DataSetID]
 		out = append(out, datasets.KeptRow{Row: r, ChannelID: d.ChannelID, Name: d.Name})
+	}
+	for k, f := range s.fillers {
+		if p := f.Pending; p != nil {
+			d := s.sets[k.dataSet]
+			out = append(out, datasets.KeptRow{
+				ID: p.ID, DataSetID: d.ID, By: p.By, WorkflowID: k.workflow, WrittenAt: p.At, ChannelID: d.ChannelID, Name: d.Name, Waits: true,
+			})
+		}
 	}
 	return out
 }

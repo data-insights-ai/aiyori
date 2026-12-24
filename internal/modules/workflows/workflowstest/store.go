@@ -32,18 +32,18 @@ type Store struct {
 	unconfirmed []workflows.Unconfirmed
 	// Told are the people told what waits for them changed (SetAsked,
 	// MoveRun's Unconfirmed, Confirm).
-	Told      []uuid.UUID
-	workflows []workflows.Workflow
-	versions  map[uuid.UUID][]workflows.Version
-	events    []workflows.Event
-	runs      []workflows.Run
-	steps     map[uuid.UUID][]workflows.StepRun
-	schedules map[uuid.UUID]schedule
-	quiets    []quiet
-	forms     []workflows.Form
-	enqueued  []uuid.UUID
-	runEvents []workflows.RunEvent
-	retired   []Retirement
+	Told              []uuid.UUID
+	workflows, drafts []workflows.Workflow
+	versions          map[uuid.UUID][]workflows.Version
+	events            []workflows.Event
+	runs              []workflows.Run
+	steps             map[uuid.UUID][]workflows.StepRun
+	schedules         map[uuid.UUID]schedule
+	quiets            []quiet
+	forms             []workflows.Form
+	enqueued          []uuid.UUID
+	runEvents         []workflows.RunEvent
+	retired           []Retirement
 	// enabledAt is when a workflow was last enabled again.
 	enabledAt map[uuid.UUID]time.Time
 	places    map[uuid.UUID][]uuid.UUID

@@ -214,7 +214,9 @@ for them. To have an agent answer every message with certain words, or
 remind someone of an unanswered question or an overdue action item,
 channel owners write a workflow under **Details → Workflows**
 ([Workflows](workflows.md)) with an **Ask an agent** or a **Remind
-someone** step. The event
+someone** step, or
+ask an assistant to write it: it proposes the workflow, and you
+[check and enable it](workflows.md#let-an-assistant-propose-one). The event
 rules of releases before 0.5.0 became such workflows; an answer one
 started names its workflow.
 

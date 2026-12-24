@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
+import { useTopic } from '../../../realtime/useTopic';
 import { usePlaceName } from '../../chat';
 import { ForeignInput, type Proposal } from '../../notify';
 import { documentLink } from '../channel';
@@ -23,6 +24,9 @@ export function DocumentEditItem({ proposal }: { proposal: Proposal }) {
   const { line } = useWriter();
   const { documentId, title, edit } = proposal.details as unknown as Suggested;
   const channelId = proposal.channelId ?? '';
+  // No page of the conversation is open here: its live blocks hear of a
+  // change, and of readers who lost access, through this alone.
+  useTopic(channelId && `channel:${channelId}`, undefined, false);
   const name = t('documents.edits.inDocument', { title });
   const comes = (c: DocumentEditChange) => {
     if (c.before !== undefined) return t('documents.edits.new');

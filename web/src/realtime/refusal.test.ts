@@ -45,6 +45,16 @@ function following() {
   return { events, client: clients[0] };
 }
 
+// A connection looks at its clock for as long as the page lives: a real
+// interval would still run when the next file's page is gone.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
 // Signing out in one tab ends the session the other tabs' connections
 // were made with: the server refuses them for good (3507). Such a tab asks
 // again who is signed in and connects anew, with the session the browser

@@ -104,8 +104,8 @@ func newWorld(t *testing.T) *world {
 	})
 	w.runs = engineOn(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
-		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Connectors: w.tools, Trust: w.tools, Invocations: w.invocations,
-		DataSets: w.sets,
+		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Connectors: w.tools, Trust: w.tools,
+		Invocations: w.invocations, DataSets: w.sets,
 	})
 	w.orphans = &orphans.Service{Store: w.store, Definitions: w.defs, Runs: w.runs.Service, Chat: w.chat, Now: now}
 	return w

@@ -458,6 +458,7 @@ test('a conversation nobody shows any more is stale in every feature that showed
     ['documents', 'ofChannel', 'c1'],
     ['documents', 'comments', 'c1'],
     ['datasets', 'list', 'c1'],
+    ['datasets', 'one'],
     ['billing', 'keys'],
     ['assistant', 'models'],
     ['invocations', 'access', 'c1'],

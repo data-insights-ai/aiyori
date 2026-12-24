@@ -45,8 +45,7 @@ type Costs interface {
 	WorkflowRunCosts(ctx context.Context, runIDs []uuid.UUID) (map[uuid.UUID]float64, error)
 }
 
-// DataSets answers for what a run wrote into data sets; the datasets
-// module does.
+// DataSets are what a run may have filled; the datasets module answers it.
 type DataSets interface {
 	// ReadsRun reports whether the caller may read what a workflow's run
 	// that began at began wrote into the data sets ids.
@@ -61,12 +60,12 @@ type Service struct {
 	// Held reads the legal holds, which keep run data past its retention;
 	// without it no data expires.
 	Held workflows.Holds
+	// DataSets says who reads what a run wrote into a data set; without it
+	// a workflow fills none.
+	DataSets DataSets
 	// Costs tells what agent steps cost; without it (no assistant module)
 	// a run costs nothing.
 	Costs Costs
-	// DataSets says who reads what a run wrote into a data set; without it
-	// no run did.
-	DataSets DataSets
 }
 
 // Detail is a run with its steps, as the caller may see it.
@@ -332,8 +331,9 @@ func (s *Service) hide(ctx context.Context, rs []Detail, manages bool) error {
 				return err
 			}
 		}
-		if !shown {
-			rs[i].Data = nil
+		rs[i].Data = nil
+		if shown {
+			rs[i].Data = r.ShownData()
 		}
 	}
 	return nil

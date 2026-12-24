@@ -39,16 +39,19 @@ func (a act) messageID() uuid.UUID { return cmp.Or(a.question, a.claim.EffectID)
 // act does a step. A step the owner may not do is an outcome that failed;
 // an error is what may pass, which River retries.
 func (s *Service) act(ctx context.Context, a act) (outcome, error) {
+	switch a.step.Kind {
+	case "wait":
+		return s.wait(a), nil
+	case "condition":
+		return s.condition(a)
+	}
 	do, known := map[string]func(context.Context, act) (outcome, error){
-		"parallel": s.parallel, "repeat": s.repeat, "start": s.startOther, "post": s.post, "ask": s.ask, "poll": s.poll,
-		"record": s.entry, "document": s.document, "remind": s.remind, "agent": s.assistant, "call": s.call, "dataset": s.dataSet,
-		"connector": s.connector,
-		"wait":      func(_ context.Context, a act) (outcome, error) { return s.wait(a), nil },
-		"condition": func(_ context.Context, a act) (outcome, error) { return s.condition(a) },
+		"parallel": s.parallel, "repeat": s.repeat, "start": s.startOther,
+		"post": s.post, "ask": s.ask, "poll": s.poll, "record": s.entry, "document": s.document, "dataset": s.dataSet,
+		"remind": s.remind, "agent": s.assistant, "call": s.call, "connector": s.connector,
 	}[a.step.Kind]
 	if !known {
-		// A kind of a newer version, whose definition a rollback kept.
-		return outcome{failed: workflows.ErrorUnavailable}, nil
+		return outcome{failed: workflows.ErrorUnavailable}, nil // a newer version's
 	}
 	return do(ctx, a)
 }

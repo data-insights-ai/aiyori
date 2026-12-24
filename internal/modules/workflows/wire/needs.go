@@ -20,8 +20,8 @@ type needs struct {
 	record    *memory.Service
 	calls     *integrations.Service
 	documents *documents.Service
-	tools     *connectors.Service
 	dataSets  *datasets.Service
+	tools     *connectors.Service
 }
 
 func needsOf(core module.Core) (needs, error) {
@@ -31,7 +31,7 @@ func needsOf(core module.Core) (needs, error) {
 	n.record, errs[1] = module.Need[*memory.Service](core, memory.ModuleName)
 	n.calls, errs[2] = module.Need[*integrations.Service](core, integrations.ModuleName)
 	n.documents, errs[3] = module.Need[*documents.Service](core, documents.ModuleName)
-	n.tools, errs[4] = module.Need[*connectors.Service](core, connectors.ModuleName)
-	n.dataSets, errs[5] = module.Need[*datasets.Service](core, datasets.ModuleName)
+	n.dataSets, errs[4] = module.Need[*datasets.Service](core, datasets.ModuleName)
+	n.tools, errs[5] = module.Need[*connectors.Service](core, connectors.ModuleName)
 	return n, errors.Join(errs[:]...)
 }

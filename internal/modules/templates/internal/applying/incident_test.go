@@ -39,6 +39,11 @@ func openIncident(t *testing.T) *incident {
 	if err := w.engine.Command(asMember, in.flow, "The shop is down"); err != nil {
 		t.Fatal(err)
 	}
+	// Applied is a workflow that runs, never a draft that waits for a yes.
+	flow, err := w.engine.Workflows.Get(w.asOwner(), in.flow)
+	if err != nil || !flow.Enabled || flow.Proposal != nil {
+		t.Fatalf("applied %+v %v", flow, err)
+	}
 	posted := w.engine.Chat.Posted()
 	if len(posted) != 2 {
 		t.Fatalf("at the command: %+v; want the incident and the first question", posted)

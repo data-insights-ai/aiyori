@@ -112,7 +112,10 @@ type Workflow struct {
 	CopyLimits bool
 	// BuiltIn is the kind of a built-in workflow (BuiltInUpkeep); empty for
 	// one people wrote.
-	BuiltIn   string
+	BuiltIn string
+	// Proposal makes it a draft (drafts.go), which is no workflow yet; nil for
+	// every workflow.
+	Proposal  *Proposal
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	// Manageable: the caller may change it; set by the service.

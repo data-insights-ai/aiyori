@@ -9,8 +9,8 @@ depends: []
 
 Done when:
 
-- The workflow step `dataset` is filled by the step `connector` once
-  WF-18 has it, with a test that rows read with an owner's connection keep
+- A test shows that a row the workflow step `dataset` writes from the
+  answer of a step `connector`, read with an owner's connection, keeps
   that owner.
 - Setting `own` takes the reading tools of connected MCP servers that the
   admins released, not the built-in connectors' alone.

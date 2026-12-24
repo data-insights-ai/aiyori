@@ -10,6 +10,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
@@ -158,5 +159,31 @@ func TestAModuleToolThatMustBeConfirmedNamesItsChannels(t *testing.T) {
 	}
 	if _, err := ModuleCall(t.Context(), nil, at, tool, map[string]any{"channel": "general"}); !errors.Is(err, ErrToolInput) {
 		t.Errorf("a channel that is no id: %v", err)
+	}
+}
+
+// draftTools offers a tool that only stores a draft for the person.
+type draftTools struct{ fakeModuleTools }
+
+func (*draftTools) Tools(context.Context, module.AssistantToolContext) (module.ToolOffer, error) {
+	return module.ToolOffer{Tools: []module.AssistantTool{{Name: "propose_workflow", Needs: identity.ScopeWorkflowWrite, Writes: true, Drafts: true}}}, nil
+}
+
+// The person's yes to a draft is accepting it, so the call asks nothing; a
+// visitor, who answers for no person there, stores none.
+func TestAToolThatDraftsAsksNothingAndIsNoVisitors(t *testing.T) {
+	t.Parallel()
+	offered := map[string]Tool{}
+	run := ToolRun{AssistantID: uuid.NewV7(), RequestedBy: uuid.NewV7(), ChannelID: uuid.NewV7(), Chain: offersAll{}, Tools: offered}
+	_, err := WithModuleTools(t.Context(), &draftTools{}, run)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := offered["propose_workflow"]; !got.Writes || got.ConfirmByDefault || got.Confirm || !got.Drafts {
+		t.Errorf("offered as %+v", got)
+	}
+	ForVisitor(offered, chat.AnswerJob{})
+	if len(offered) != 0 {
+		t.Errorf("a visitor has %v", offered)
 	}
 }

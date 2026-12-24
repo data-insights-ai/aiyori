@@ -2061,6 +2061,15 @@
         "deleted": "Dokument gelöscht",
         "channel_set": "Kanaldokument festgelegt"
       },
+      "data_set": {
+        "created": "Datentabelle erstellt",
+        "updated": "Einstellungen einer Datentabelle geändert",
+        "deleted": "Datentabelle gelöscht",
+        "source_called": "Werkzeug einer Datentabelle für eine lesende Person aufgerufen"
+      },
+      "data_set_policy": {
+        "updated": "Datentabellen-Richtlinie geändert"
+      },
       "document_edit": {
         "applied": "Dokument durch Automatisierung bearbeitet",
         "suggested": "Dokumentänderung durch Automatisierung vorgeschlagen",
@@ -4832,7 +4841,8 @@
       "off": "Aus",
       "paused": "Pausiert",
       "pausedIn_one": "In {{count}} Kanal pausiert",
-      "pausedIn_other": "In {{count}} Kanälen pausiert"
+      "pausedIn_other": "In {{count}} Kanälen pausiert",
+      "proposed": "Vorgeschlagen"
     },
     "runState": {
       "queued": "Wartet auf Start",
@@ -4875,10 +4885,10 @@
       "record": "Ins Protokoll eintragen",
       "parallel": "Zweige parallel ausführen",
       "call": "Externes System aufrufen",
-      "dataset": "Datentabelle aktualisieren",
       "repeat": "Schritte wiederholen",
       "start": "Anderen Workflow starten",
       "connector": "Einen Konnektor verwenden",
+      "dataset": "Datentabelle aktualisieren",
       "document": "In ein Dokument schreiben"
     },
     "reason": {
@@ -5037,12 +5047,12 @@
       "fieldName": "Name von Feld {{n}}",
       "fieldValue": "Wert von Feld {{n}}",
       "fieldTwice": "Ein Feld weiter oben hat diesen Namen bereits; dieses wird nicht gesendet.",
-      "unknownDataSet": "Eine Datentabelle, die Sie nicht lesen können",
       "noValue": "Keine Angabe",
       "unknownWorkflow": "Ein Workflow, den Sie hier nicht sehen",
       "noStartable": "Hier startet kein Workflow mit einem Befehl. Legen Sie zuerst einen an.",
       "unknownConnector": "Ein hier nicht sichtbarer Konnektor",
-      "noConnector": "Noch ist kein Konnektor eingerichtet; Administratoren fügen sie hinzu."
+      "noConnector": "Noch ist kein Konnektor eingerichtet; Administratoren fügen sie hinzu.",
+      "unknownDataSet": "Eine Datentabelle, die Sie nicht lesen können"
     },
     "problem": {
       "autonomy": "Handeln oder vorschlagen.",
@@ -5131,15 +5141,15 @@
       "textOrWebhook": "Entweder ein Text oder die Nachricht des Webhooks.",
       "url": "Eine http- oder https-URL mit höchstens {{max}} Zeichen, mit Host, ohne Benutzer und ohne {{open}}.",
       "webhookTrigger": "Die Nachricht des Webhooks wird nur mit einem Webhook-Auslöser gepostet.",
-      "dataSet": "Eine Datentabelle, in die Sie schreiben dürfen. Ein Workflow des Arbeitsbereichs kann keine füllen.",
-      "dataSetCells": "Nur Spalten der Datentabelle, mit ihrer Schlüsselspalte.",
       "buttonsWithText": "Nur mit dem eigenen Text des Schritts, nicht mit der Nachricht des Webhooks oder der Antwort auf einen Befehl.",
       "maxWait": "Mindestens die {{quiet}} Minuten, die der Kanal ruhig sein muss.",
       "pressable": "Wählen Sie die Nachricht eines früheren Schritts „Eine Nachricht posten“, die Schaltflächen hat.",
       "startsItself": "Dieser Workflow würde sich selbst wieder starten, direkt oder über andere.",
       "workflow": "Wählen Sie einen Workflow, den Sie hier starten dürfen und der mit einem Befehl startet.",
       "connector": "Wählen Sie einen Konnektor, den dieser Workflow dort verwenden darf, wo er läuft.",
-      "tool": "Der Konnektor hat kein Werkzeug mit diesem Namen."
+      "tool": "Der Konnektor hat kein Werkzeug mit diesem Namen.",
+      "dataSet": "Eine Datentabelle, in die Sie schreiben dürfen. Ein Workflow des Arbeitsbereichs kann keine füllen.",
+      "dataSetCells": "Nur Spalten der Datentabelle, mit ihrer Schlüsselspalte."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5197,9 +5207,6 @@
       "argumentHint": "Was er erwartet",
       "overrides": "Eigenen Namen und eigenes Symbol erlauben",
       "reads": "Liest",
-      "dataSet": "Datentabelle",
-      "rows": "Liste der Zeilen",
-      "cells": "Werte",
       "quietMinutes": "Ruhig seit … Minuten",
       "minMessages": "Nach mindestens … Nachrichten",
       "maxWaitMinutes": "Spätestens nach … Minuten",
@@ -5215,6 +5222,9 @@
       "connectorId": "Konnektor",
       "tool": "Werkzeug",
       "input": "Eingaben",
+      "dataSet": "Datentabelle",
+      "rows": "Liste der Zeilen",
+      "cells": "Werte",
       "write": "Schreibt",
       "title": "Titel",
       "heading": "Überschrift",
@@ -5248,9 +5258,6 @@
       "argumentHint": "Mit „In jedem Kanal“: wird im Menü nach dem Befehl angezeigt, etwa [branch].",
       "overrides": "Nachrichten dürfen den Namen (username) und das Emoji (icon_emoji) festlegen, unter denen sie erscheinen. Sie bleiben als Nachricht einer App gekennzeichnet. Symbol-URLs werden nie geladen. Nur in einem Workflow eines Kanals, der als eigenes Konto postet.",
       "reads": "Ein Kanal, den der Agent als Sie liest, neben dem Ort, an dem er antwortet. Nur in einem eigenen Workflow.",
-      "dataSet": "Wer sie lesen darf, sieht, was dieser Schritt schreibt.",
-      "rows": "Eine Referenz auf eine JSON-Liste, für eine Zeile pro Eintrag. Leer: eine Zeile.",
-      "cells": "Mit einer Liste der Zeilen steht ein Feld des Eintrags als row.name zwischen doppelten geschweiften Klammern.",
       "quietMinutes": "Leer: 10.",
       "minMessages": "Nachrichten von Personen seit dem letzten Lauf; leer: 5.",
       "maxWaitMinutes": "Nach der ersten davon, auch wenn der Kanal nie ruhig wird; leer: 120.",
@@ -5260,6 +5267,9 @@
       "rounds": "Leer: 200.",
       "tool": "Sein Name beim Konnektor, hier geschrieben, nie aus einem Wert übernommen.",
       "input": "Jede ein Text; Werte des Auslösers und früherer Schritte stehen in doppelten geschweiften Klammern. Ein schreibendes Werkzeug fragt dann bei jedem Aufruf nach.",
+      "dataSet": "Wer sie lesen darf, sieht, was dieser Schritt schreibt.",
+      "rows": "Eine Referenz auf eine JSON-Liste, für eine Zeile pro Eintrag. Leer: eine Zeile.",
+      "cells": "Mit einer Liste der Zeilen steht ein Feld des Eintrags als row.name zwischen doppelten geschweiften Klammern.",
       "document": "Leer: das Dokument des Kanals, sonst eines vom Auslöser oder einem früheren Schritt. Nicht bei einem neuen Dokument.",
       "title": "Nur für ein neues Dokument.",
       "heading": "Nur bei „Unter einer Überschrift“: Der Text ersetzt, was dort bis zur nächsten Überschrift derselben Ebene steht."
@@ -5369,12 +5379,12 @@
       "status": "Status",
       "answer": "Antwort",
       "reply": "Rückmeldung",
-      "rows": "geschriebene Zeilen",
       "first": "erste Nachricht",
       "rounds": "Zahl der Runden",
       "endedBy": "was es beendet hat",
       "pressedBy": "wer gedrückt hat",
-      "outcome": "wie er geendet hat"
+      "outcome": "wie er geendet hat",
+      "rows": "geschriebene Zeilen"
     },
     "overview": {
       "title": "Workflows",
@@ -5428,10 +5438,10 @@
       "record": "Trägt eine Entscheidung, eine offene Frage oder eine Aufgabe ins Protokoll des Kanals ein.",
       "remind": "Legt eine Erinnerung für eine Person an.",
       "parallel": "Führt Zweige von Schritten nebeneinander aus und macht weiter, sobald sie beendet sind.",
-      "dataset": "Schreibt Werte in eine Datentabelle eines Kanals, die Dokumente anzeigen.",
       "repeat": "Führt seine Schritte alle paar Minuten erneut aus, bis eine Schaltfläche gedrückt wird, ein Eintrag erledigt oder eine Zeit vorbei ist, höchstens 200-mal.",
       "start": "Startet einen anderen Workflow, der mit einem Befehl startet, und kann auf sein Ende warten.",
       "connector": "Ruft ein Werkzeug eines Konnektors auf und liest die Antwort; ein schreibendes fragt nach der Erlaubnis.",
+      "dataset": "Schreibt Werte in eine Datentabelle eines Kanals, die Dokumente anzeigen.",
       "document": "Legt ein Dokument an oder schreibt an das Ende eines Dokuments oder unter eine seiner Überschriften."
     },
     "triggerKind": {
@@ -5512,6 +5522,31 @@
     },
     "startedBy": "Gestartet von der Ereignisregel „{{name}}“, jetzt ein Workflow",
     "startedByRemoved": "Gestartet von einer Ereignisregel, die inzwischen entfernt wurde",
+    "draft": {
+      "title": "Vorgeschlagener Workflow",
+      "by": "Vorgeschlagen von {{name}}, {{at}}.",
+      "byKey": "Mit einem Ihrer API-Schlüssel vorgeschlagen, {{at}}.",
+      "someAgent": "einem Assistenten",
+      "waits": "Nur Sie sehen ihn. Er führt nichts aus und ruft nichts auf, bis Sie ihn aktivieren; sonst wird er gelöscht: {{until}}.",
+      "foreignTitle": "Links, Erwähnungen und Ziele, die nicht von Ihnen stammen",
+      "foreign": "Prüfen Sie diese, bevor Sie den Workflow aktivieren. Unten sind sie bei dem Schritt markiert, der sie enthält:",
+      "notYours": "Nicht von Ihnen geschrieben",
+      "reach": "Was ihn startet und was jeder Schritt tut und erreicht. Sobald er aktiviert ist, läuft er mit Ihren Rechten:",
+      "trigger": "Start: {{kind}}",
+      "step": "Schritt {{n}}: {{kind}}",
+      "saveFirst": "Speichern Sie zuerst Ihre Änderungen: Aktiviert wird die gespeicherte Version.",
+      "enable": "Workflow aktivieren",
+      "conflict": "Der Workflow wurde geändert, seit Sie ihn geöffnet haben, oder ein anderer hat seinen Namen oder Befehl, oder hier ist kein weiterer Workflow möglich.",
+      "delete": "Vorschlag löschen",
+      "deleteTitle": "Vorgeschlagenen Workflow {{name}} löschen?",
+      "deleteBody": "Er ist nie gelaufen. Sonst wird nichts gelöscht.",
+      "waiting": "Ihnen vorgeschlagen. Er führt nichts aus, bis Sie ihn aktivieren.",
+      "waitingBy": "Vorgeschlagen von {{name}}. Er führt nichts aus, bis Sie ihn aktivieren.",
+      "within": "In Schritt {{n}}: {{part}}",
+      "ownChannel": "der eigene Kanal des Workflows",
+      "dataSet": "{{name}}. {{sees}}",
+      "confirmsCalls": "Mit dem Aktivieren bestätigen Sie auch die Aufrufe anderer Systeme in seinen Schritten."
+    },
     "upkeep": {
       "name": "Kanalpflege",
       "what": "Ein Agent hält das Protokoll und das Kanaldokument aktuell und fasst zusammen, was zuletzt geschah, sobald es im Kanal ruhig wird. Er schreibt keine Nachrichten.",
@@ -6186,6 +6221,7 @@
       "invalid": "Ein Wert liegt außerhalb seines Bereichs."
     },
     "block": {
+      "title": "{{name}}: {{column}}",
       "as": "Anzeigen als",
       "shape": {
         "table": "Tabelle",

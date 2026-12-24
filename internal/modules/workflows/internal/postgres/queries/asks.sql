@@ -42,15 +42,28 @@ WHERE a.person_id = $1 AND a.message_id = $2;
 DELETE FROM workflows.asks WHERE person_id = $1;
 
 -- name: Reviewing :many
--- A person's own workflows the upgrade copied paused for them to check.
-SELECT w.id, w.name, w.created_at
-FROM workflows.workflows w
-WHERE w.person_id = sqlc.arg(person_id) AND NOT w.enabled AND w.paused_reason = 'review' AND w.deleted_at IS NULL
-  AND (w.created_at, w.id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
-ORDER BY w.created_at, w.id
+-- The workflows that wait for the person to check and enable them: their
+-- own the upgrade copied paused, and the drafts proposed to them.
+SELECT r.id, r.name, r.created_at, r.channel_id, r.proposed_by, r.draft
+FROM (
+    SELECT w.id, w.name, w.created_at, NULL::uuid AS channel_id, NULL::uuid AS proposed_by, false AS draft
+    FROM workflows.workflows w
+    WHERE w.person_id = sqlc.arg(person_id)::uuid AND NOT w.enabled AND w.paused_reason = 'review' AND w.deleted_at IS NULL
+    UNION ALL
+    SELECT d.id, d.name, d.created_at, d.channel_id, d.proposed_by, true AS draft
+    FROM workflows.drafts d
+    WHERE d.person_id = sqlc.arg(person_id)::uuid
+) r
+WHERE (sqlc.arg(channel_id)::uuid = '00000000-0000-0000-0000-000000000000' OR r.channel_id = sqlc.arg(channel_id)::uuid)
+  AND (r.created_at, r.id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
+ORDER BY r.created_at, r.id
 LIMIT sqlc.arg(row_limit);
 
 -- name: ReviewingOne :one
-SELECT w.id, w.name, w.created_at
+SELECT w.id, w.name, w.created_at, NULL::uuid AS channel_id, NULL::uuid AS proposed_by, false AS draft
 FROM workflows.workflows w
-WHERE w.person_id = $1 AND w.id = $2 AND NOT w.enabled AND w.paused_reason = 'review' AND w.deleted_at IS NULL;
+WHERE w.person_id = sqlc.arg(person_id)::uuid AND w.id = sqlc.arg(id) AND NOT w.enabled AND w.paused_reason = 'review' AND w.deleted_at IS NULL
+UNION ALL
+SELECT d.id, d.name, d.created_at, d.channel_id, d.proposed_by, true AS draft
+FROM workflows.drafts d
+WHERE d.person_id = sqlc.arg(person_id)::uuid AND d.id = sqlc.arg(id);

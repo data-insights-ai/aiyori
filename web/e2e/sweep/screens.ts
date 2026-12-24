@@ -5,6 +5,7 @@ import { channel, feed, feedReady, type Ids, type Screen } from './screen';
 import { german as de, germanPattern } from './texts';
 import { agentScreens } from './agentScreens';
 import { documentScreens } from './documentScreens';
+import { draftScreens } from './draftScreens';
 import { templateScreens } from './templateScreens';
 import { workflowScreens } from './workflowScreens';
 
@@ -155,6 +156,7 @@ export const screens: Screen[] = [
   { name: 'details-record', path: generalRecord },
   ...agentScreens,
   ...workflowScreens,
+  ...draftScreens,
   ...templateScreens,
   { name: 'details-meetings', path: detailsTab('meetings') },
   { name: 'details-agents', path: detailsTab('agents') },

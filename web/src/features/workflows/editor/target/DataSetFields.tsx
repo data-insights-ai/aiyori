@@ -3,18 +3,18 @@ import { Button, Select, Stack } from '@data-insights-ai/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ChannelField } from '../../assistant';
+import { ChannelField } from '../../../assistant';
 import {
   type DataSet,
   DataSetOptions,
   useAudienceText,
   useDataSet,
   useDataSets,
-} from '../../datasets';
-import { type FieldProps, useEditing } from './context';
-import { at } from './draft';
-import { FieldGroup } from './ListFields';
-import { ReferenceText } from './TextValue';
+} from '../../../datasets';
+import { type FieldProps, useEditing } from '../context';
+import { at } from '../draft';
+import { FieldGroup } from '../ListFields';
+import { ReferenceText } from '../TextValue';
 
 /** Those a workflow can write to: one of the setting own keeps no rows. */
 const fillable = (pages: readonly { items: DataSet[] }[] = []) =>
@@ -33,7 +33,7 @@ export function DataSetField({ id, field, value, set, text }: FieldProps) {
   const current = typeof value === 'string' ? value : '';
   const chosen = useDataSet(current, current !== '').data;
   const [picked, setPicked] = useState<string>();
-  const channelId = picked ?? chosen?.channelId ?? editing.channelId ?? '';
+  const channelId = picked ?? chosen?.channelId ?? editing.home.channelId ?? '';
   const list = useDataSets(channelId, channelId !== '');
   const offered = fillable(list.data?.pages);
   const seen = chosen?.audience && sees(chosen);

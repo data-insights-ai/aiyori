@@ -110,6 +110,7 @@ export function useSaveWorkflow(
         }),
         client.invalidateQueries({ queryKey: workflowKeys.workflow(saved.id) }),
         client.invalidateQueries({ queryKey: workflowKeys.overview }),
+        client.invalidateQueries({ queryKey: workflowKeys.own }),
       ]);
     },
   });

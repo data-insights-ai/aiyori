@@ -70,7 +70,11 @@ export function NameFields({
   const nameProblems = [...editing.problemsAt('/name'), ...(taken ? [taken] : [])];
   const listProblems = editing.problemsAt('/definition/steps');
   const count = draft.problemCount;
-  const takesOver = draft.base !== undefined && changesDefinition(draft.base, editing.definition);
+  // A proposed workflow is its person's already.
+  const takesOver =
+    draft.base !== undefined &&
+    !draft.base.proposal &&
+    changesDefinition(draft.base, editing.definition);
   return (
     <>
       <TextField

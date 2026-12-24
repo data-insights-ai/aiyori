@@ -61,17 +61,20 @@ func NewHeld(s *datasets.Service, scopes datasets.ScopeOf) Held { return Held{s,
 
 var _ module.Held = Held{}
 
-// HeldRow is a row in a hold's export.
+// HeldRow is a row in a hold's export, or a write that waits for a person
+// with all its rows.
 type HeldRow struct {
 	ID         uuid.UUID      `json:"id"`
 	DataSetID  uuid.UUID      `json:"dataSetId"`
 	DataSet    string         `json:"dataSet"`
-	Cells      datasets.Cells `json:"cells"`
+	Cells      datasets.Cells `json:"cells,omitzero"`
 	WrittenBy  uuid.UUID      `json:"writtenBy,omitzero"`
 	WorkflowID uuid.UUID      `json:"workflowId,omitzero"`
 	WrittenAt  time.Time      `json:"writtenAt"`
 	// RemovedAt is when it was replaced or removed; absent while it is there.
 	RemovedAt time.Time `json:"removedAt,omitzero"`
+	// Waiting are the rows of a write that waits, which has no Cells.
+	Waiting []datasets.Cells `json:"waiting,omitempty"`
 }
 
 // HeldFile implements module.Held.
@@ -87,7 +90,7 @@ func (h Held) HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid.UUI
 }
 
 // HeldItems implements module.Held: in the order the rows were written, a
-// row's id its place.
+// row's id its place, a write's that waits its effect id.
 func (h Held) HeldItems(ctx context.Context, hold chat.Hold, channelID uuid.UUID, after string) iter.Seq2[module.HeldItem, error] {
 	return func(yield func(module.HeldItem, error) bool) {
 		if err := h.items(ctx, hold, channelID, after, func(i module.HeldItem) bool { return yield(i, nil) }); err != nil {
@@ -108,25 +111,42 @@ func (h Held) items(ctx context.Context, hold chat.Hold, channelID uuid.UUID, af
 	if err != nil {
 		return err
 	}
-	for {
+	for more := true; more; {
 		page, err := h.s.HeldRows(ctx, hold, scope, channelID, from)
 		if err != nil {
 			return err
 		}
+		more = len(page) == datasets.HeldPage
 		for _, r := range page {
-			if from = r.ID; !yield(heldItem(r)) {
+			from = r.ID
+			item, err := h.item(ctx, r)
+			if errors.Is(err, datasets.ErrNotFound) {
+				// Decided or taken back since: its copies come right
+				// behind it, maybe before rows of this page.
+				more = true
+				break
+			}
+			if err != nil {
+				return err
+			}
+			if !yield(item) {
 				return nil
 			}
 		}
-		if len(page) < datasets.HeldPage {
-			return nil
-		}
 	}
+	return nil
 }
 
-func heldItem(r datasets.KeptRow) module.HeldItem {
-	return module.HeldItem{Cursor: r.ID.String(), People: []uuid.UUID{r.By}, Value: HeldRow{
+func (h Held) item(ctx context.Context, r datasets.KeptRow) (module.HeldItem, error) {
+	out := HeldRow{
 		ID: r.ID, DataSetID: r.DataSetID, DataSet: r.Name, Cells: r.Cells, WrittenBy: r.By, WorkflowID: r.WorkflowID,
 		WrittenAt: r.WrittenAt, RemovedAt: r.RemovedAt,
-	}}
+	}
+	if r.Waits {
+		var err error
+		if out.Waiting, err = h.s.HeldWaiting(ctx, r.ID); err != nil {
+			return module.HeldItem{}, err
+		}
+	}
+	return module.HeldItem{Cursor: r.ID.String(), People: []uuid.UUID{r.By}, Value: out}, nil
 }

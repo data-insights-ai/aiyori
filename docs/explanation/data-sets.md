@@ -46,7 +46,9 @@ for tools of connected MCP servers, and rows from the step `connector`
   or a line or bar chart with the design system's charts, which has its rows
   as a table too. The block
   stores the data set's id, the kind and which columns, never rows or a
-  tool's arguments. It
+  tool's arguments. It is titled with the data set's name, which who may not
+  read it never sees, and a chart without a chosen axis runs along the
+  first time column, else along when the rows were written. It
   says when the data was last written and when the last update failed.
 - **It updates by itself**: `data_set.changed` with the data set's id goes
   to the channel, and open documents fetch it again.
@@ -85,12 +87,23 @@ who are also chosen; being chosen alone shows the rows, never a run.
 
 ## Agents build dashboards
 
-Asked for a dashboard, an agent writes the document with its live blocks
-and proposes the workflow that fills the data set (`propose_workflow`). A
-proposed workflow is disabled: a person checks in the builder what it
-calls and whom it shows the result, and enables it. Until then the block
-says that it has no data yet. A dashboard is a document, not a second
-kind of page.
+Asked for a dashboard, an agent creates the data set
+(`create_data_set`), writes the document with its live blocks
+(`create_document`) and proposes the workflow that fills the data set
+(`propose_workflow`). A proposed workflow is disabled: a person checks in
+the builder what it calls and whom it shows the result, and enables it.
+Until then nothing fills the data set, and the block says that it has no
+data yet. A dashboard is a document, not a second kind of page.
+
+`create_data_set` creates an empty data set in the conversation that
+asked, as the assistant, so the channel's owners manage it, and only
+where the person who asked may create one too. Everyone in the channel
+sees its rows: whom else it could show them to is a person's choice. A
+run whose answer is held for the person who asked creates none, since the
+channel would read of their own data in its name and columns. A
+workflow's step has no such tool, as it would create one at every run.
+The same call again answers the data set it made as long as that one is
+empty. The audit log names the run and who asked.
 
 ## Limits
 
@@ -109,6 +122,11 @@ waits for a person goes by the same period, and its run fails. A data set
 with a key holds the present and has no trend. A row a legal hold covers is
 copied for the hold in the transaction that replaces or removes it, one
 that waited for a person too, as the record's entries are ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
+What waited is copied when a person decides, whatever they decide, since
+the step may still not write it; once the step writes, the hold's export
+has those rows twice, the copy with `removedAt`, the time of the
+decision. A write that still waits is one line of the export with all its
+rows (`waiting`).
 A person's export lists the rows they wrote and the data sets they created,
 one they may no longer read without its name and settings;
 erasure drops the name.

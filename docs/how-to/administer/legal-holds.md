@@ -101,8 +101,10 @@ The export is a zip file with:
 - for a conversation with data sets, `data-sets-00000.jsonl` and on: a line
   for each row the hold covers, with its data set, its `cells`, whose rights
   and which workflow wrote it and when, and `removedAt` once it was replaced
-  or removed. What waits for a person to accept it is not there until the
-  wait ends;
+  or removed. A workflow's first write that waits for a person to accept it
+  is one line with all its rows (`waiting`). Accepted and written, its rows
+  are there twice: as they are, and as a copy with `removedAt`, the time
+  of the decision;
 - the files as they were uploaded, each with its malware check (`state`,
   `scan` and `threat`) in its message;
 - under `quarantine/`, the files the malware scanner blocked, kept as

@@ -72,16 +72,24 @@ function follow(topic: string) {
   return { events, subscribed, connected };
 }
 
+// A connection looks at its clock for as long as the page lives: a real
+// interval would still run when the next file's page is gone.
+const holdInterval = () => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+beforeEach(() => {
+  holdInterval();
+});
+
 /** The connection is lost for long enough to count as down. */
 function goDown() {
   vi.useFakeTimers();
   connectionLost();
   vi.advanceTimersByTime(downAfter.ms);
-  vi.useRealTimers();
+  holdInterval();
 }
 
 afterEach(() => {
   resetRealtimeStatus();
+  vi.useRealTimers();
 });
 
 test.each(['user:ada', 'channel:c1'])(

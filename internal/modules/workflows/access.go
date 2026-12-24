@@ -204,3 +204,37 @@ func (s *Service) reachesChannel(ctx context.Context, c chat.ChannelView, id uui
 // a workflow whose every place is one of them. The runs ask it of the
 // version a run started with.
 func Reaches(p identity.Principal, w Workflow) bool { return reaches(p, w) }
+
+// creator is the caller who may create r and the policy that holds: a
+// channel's owner or an admin where the policy lets them write, and for
+// a workspace workflow an admin, under the workspace's policy; a
+// person's workflow its person, under the workspace's limits.
+func (s *Service) creator(ctx context.Context, r Request) (identity.Principal, Policy, error) {
+	if r.Scope == ScopePerson {
+		// Every person keeps their own while the policy lets them, whatever
+		// it says of who creates a channel's; its limits are the workspace's.
+		p, err := s.person(ctx)
+		if err != nil {
+			return p, Policy{}, err
+		}
+		if p.Limited() {
+			return p, Policy{}, fmt.Errorf("%w: a key limited to channels reaches no workflow without a channel", ErrForbidden)
+		}
+		pol, err := s.personPolicy(ctx)
+		return p, pol, err
+	}
+	if r.Scope == ScopeWorkspace {
+		p, err := admin(ctx)
+		if err != nil {
+			return p, Policy{}, err
+		}
+		pol, err := s.ForChannel(ctx, uuid.UUID{})
+		return p, pol, err
+	}
+	p, err := s.manages(ctx, r.ChannelID)
+	if err != nil {
+		return p, Policy{}, err
+	}
+	pol, err := s.mayWrite(ctx, p, r.ChannelID)
+	return p, pol, err
+}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Button, Checkbox, Select } from '@data-insights-ai/ui';
+import { Button, Checkbox, Select, Stack } from '@data-insights-ai/ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -10,7 +10,7 @@ import { DataSetOptions } from '../DataSetOptions';
 import { type DataSet, type DataSetColumn, useDataSet, useDataSets } from '../queries';
 import { NewDataSetDialog } from '../settings';
 import { useAudienceText } from '../useAudienceText';
-import { type Shape, shapes } from '../shown';
+import { axisShown, type Shape, shapes } from '../shown';
 import { type DataParams, isDataParams } from './params';
 
 /** Asks which data set of the conversation a block shows, and how. One
@@ -176,21 +176,23 @@ function ShapeFields({ id, columns, chosen, onChange }: Drawing) {
         </Select>
       )}
       {as !== 'number' && drawn.length > 0 && (
-        <fieldset>
+        <fieldset className="data-set-fields">
           <legend>{t('dataSets.columns')}</legend>
-          <p className="hint">{t('dataSets.block.columnsHint')}</p>
-          {drawn.map(({ name }) => (
-            <Checkbox
-              key={name}
-              id={`${id}-column-${name}`}
-              label={name}
-              checked={chosen.columns?.includes(name) ?? false}
-              onChange={(e) => {
-                const others = (chosen.columns ?? []).filter((n) => n !== name);
-                put(e.target.checked ? [...others, name] : others);
-              }}
-            />
-          ))}
+          <Stack gap={8}>
+            <p className="hint">{t('dataSets.block.columnsHint')}</p>
+            {drawn.map(({ name }) => (
+              <Checkbox
+                key={name}
+                id={`${id}-column-${name}`}
+                label={name}
+                checked={chosen.columns?.includes(name) ?? false}
+                onChange={(e) => {
+                  const others = (chosen.columns ?? []).filter((n) => n !== name);
+                  put(e.target.checked ? [...others, name] : others);
+                }}
+              />
+            ))}
+          </Stack>
         </fieldset>
       )}
       {(as === 'line' || as === 'bar') && (
@@ -208,8 +210,8 @@ function ColumnOptions({ columns }: { columns: readonly DataSetColumn[] }) {
   ));
 }
 
-/** What a chart runs along: a text or time column, else when the rows were
- * written. */
+/** What a chart runs along: a text or time column, and only without a time
+ * column when the rows were written. */
 function AxisField({ id, columns, chosen, onChange }: Drawing) {
   const { t } = useTranslation();
   const along = columns.filter((c) => c.type !== 'number');
@@ -218,14 +220,16 @@ function AxisField({ id, columns, chosen, onChange }: Drawing) {
     <Select
       id={id}
       label={t('dataSets.block.axis')}
-      value={chosen.axis ?? ''}
+      value={axisShown(columns, chosen)?.name ?? ''}
       onChange={(e) => {
         const next: DataParams = { ...chosen, axis: e.target.value };
         if (next.axis === '') delete next.axis;
         onChange(next);
       }}
     >
-      <option value="">{t('dataSets.block.axisWritten')}</option>
+      {!columns.some((c) => c.type === 'time') && (
+        <option value="">{t('dataSets.block.axisWritten')}</option>
+      )}
       <ColumnOptions columns={along} />
     </Select>
   );

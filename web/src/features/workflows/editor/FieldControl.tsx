@@ -16,12 +16,13 @@ import { regional } from '../../../i18n/regional';
 import type { Field } from './catalog';
 import { type FieldProps, useEditing } from './context';
 import { type Path, type Reference, at, pointer, setAt } from './draft';
-import { CellsField, DataSetField } from './DataSetFields';
 import { BranchesField, ComparisonsField, LabelsField, ListField } from './ListFields';
 import { PairsField } from './PairsField';
 import {
   AgentField,
+  CellsField,
   ConnectorField,
+  DataSetField,
   GivenField,
   PeopleField,
   PlaceField,

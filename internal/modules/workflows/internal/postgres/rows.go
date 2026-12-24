@@ -99,6 +99,20 @@ func expired(data []byte) bool {
 	return len(data) == 0 || string(data) == "{}"
 }
 
+func nullable(id uuid.UUID) *uuid.UUID {
+	if id == (uuid.UUID{}) {
+		return nil
+	}
+	return &id
+}
+
+func orZero(id *uuid.UUID) uuid.UUID {
+	if id == nil {
+		return uuid.UUID{}
+	}
+	return *id
+}
+
 // rowChannel is w's channel_id as the row holds it: a person's own
 // workflow has its person there, as the column is never NULL and no
 // channel has that id, so the release before finds no channel for it

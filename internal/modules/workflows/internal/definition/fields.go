@@ -39,10 +39,6 @@ const (
 	FieldURL         FieldType = "url"
 	FieldFields      FieldType = "fields"
 	FieldBranches    FieldType = "branches"
-	// FieldDataSet names a data set (datasets module) by its id alone, and
-	// FieldCells its columns with a text each.
-	FieldDataSet FieldType = "dataSet"
-	FieldCells   FieldType = "cells"
 	// A message, an entry and a document are only ever ones the engine
 	// produced, a workflow only ever one written in the definition.
 	FieldMessage  FieldType = "message"
@@ -51,6 +47,10 @@ const (
 	FieldWorkflow FieldType = "workflow"
 	// A connector is only ever one written in the definition.
 	FieldConnector FieldType = "connector"
+	// FieldDataSet names a data set (datasets module) by its id alone, and
+	// FieldCells its columns with a text each.
+	FieldDataSet FieldType = "dataSet"
+	FieldCells   FieldType = "cells"
 )
 
 // Field is one field of a kind. Max is a text's length, a list's items or

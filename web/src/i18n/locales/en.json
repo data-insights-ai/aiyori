@@ -2061,6 +2061,15 @@
         "deleted": "Document deleted",
         "channel_set": "Channel document chosen"
       },
+      "data_set": {
+        "created": "Data set created",
+        "updated": "Settings of a data set changed",
+        "deleted": "Data set deleted",
+        "source_called": "Tool of a data set called for a reader"
+      },
+      "data_set_policy": {
+        "updated": "Data set policy changed"
+      },
       "document_edit": {
         "applied": "Document edited by automation",
         "suggested": "Document edit suggested by automation",
@@ -4832,7 +4841,8 @@
       "off": "Off",
       "paused": "Paused",
       "pausedIn_one": "Paused in {{count}} channel",
-      "pausedIn_other": "Paused in {{count}} channels"
+      "pausedIn_other": "Paused in {{count}} channels",
+      "proposed": "Proposed"
     },
     "runState": {
       "queued": "Queued",
@@ -4875,10 +4885,10 @@
       "record": "Add to the record",
       "parallel": "Run branches side by side",
       "call": "Call an outside system",
-      "dataset": "Update data set",
       "repeat": "Repeat steps",
       "start": "Start another workflow",
       "connector": "Use a connector",
+      "dataset": "Update data set",
       "document": "Write in a document"
     },
     "reason": {
@@ -5037,12 +5047,12 @@
       "fieldName": "Name of field {{n}}",
       "fieldValue": "Value of field {{n}}",
       "fieldTwice": "A field above has this name already; this one is not sent.",
-      "unknownDataSet": "A data set you cannot read",
       "noValue": "None",
       "unknownWorkflow": "A workflow you cannot see here",
       "noStartable": "No workflow here starts with a command. Create one first.",
       "unknownConnector": "A connector you cannot see here",
-      "noConnector": "No connector is set up yet; admins add them."
+      "noConnector": "No connector is set up yet; admins add them.",
+      "unknownDataSet": "A data set you cannot read"
     },
     "problem": {
       "autonomy": "Act or propose.",
@@ -5131,15 +5141,15 @@
       "textOrWebhook": "Either a text or the webhook’s message.",
       "url": "An http or https URL of at most {{max}} characters, with a host, without a user and without {{open}}.",
       "webhookTrigger": "The webhook’s message is posted only with a webhook trigger.",
-      "dataSet": "A data set you may write to. A workspace workflow cannot fill one.",
-      "dataSetCells": "Only columns of the data set, with its key column.",
       "buttonsWithText": "Only with the step's own text, not with the webhook’s message or a command’s answer.",
       "maxWait": "At least the {{quiet}} minutes the channel has to be quiet.",
       "pressable": "Choose the message of an earlier post step that has buttons.",
       "startsItself": "This workflow would start itself again, directly or through others.",
       "workflow": "Choose a workflow you may start here, one that starts with a command.",
       "connector": "Choose a connector this workflow may use where it runs.",
-      "tool": "The connector has no tool of this name."
+      "tool": "The connector has no tool of this name.",
+      "dataSet": "A data set you may write to. A workspace workflow cannot fill one.",
+      "dataSetCells": "Only columns of the data set, with its key column."
     },
     "field": {
       "id": "Step id",
@@ -5197,9 +5207,6 @@
       "argumentHint": "What it takes",
       "overrides": "Allow a name and icon of its own",
       "reads": "Reads",
-      "dataSet": "Data set",
-      "rows": "List of rows",
-      "cells": "Values",
       "quietMinutes": "Quiet for … minutes",
       "minMessages": "After at least … messages",
       "maxWaitMinutes": "At the latest after … minutes",
@@ -5215,6 +5222,9 @@
       "connectorId": "Connector",
       "tool": "Tool",
       "input": "Inputs",
+      "dataSet": "Data set",
+      "rows": "List of rows",
+      "cells": "Values",
       "write": "Writes",
       "title": "Title",
       "heading": "Heading",
@@ -5248,9 +5258,6 @@
       "argumentHint": "With “In every channel”: shown after the command in the menu, such as [branch].",
       "overrides": "Messages may set the name (username) and emoji (icon_emoji) they show under. They stay marked as an app's. Icon URLs are never loaded. Only a channel’s workflow, which posts as its own account.",
       "reads": "A channel the agent reads as you, beside where it answers. Only in a workflow of your own.",
-      "dataSet": "Whoever may read it sees what this step writes.",
-      "rows": "A reference to a JSON list, for a row per entry. One row when empty.",
-      "cells": "With a list of rows, name a field of the entry as row.name between double braces.",
       "quietMinutes": "10 when empty.",
       "minMessages": "Messages of people since it last ran; 5 when empty.",
       "maxWaitMinutes": "After the first of them, also when the channel never gets quiet; 120 when empty.",
@@ -5260,6 +5267,9 @@
       "rounds": "200 when empty.",
       "tool": "Its name at the connector, written here, never taken from a value.",
       "input": "Each a text; values of the trigger and earlier steps go between double braces. A tool that writes then asks for a yes to each call.",
+      "dataSet": "Whoever may read it sees what this step writes.",
+      "rows": "A reference to a JSON list, for a row per entry. One row when empty.",
+      "cells": "With a list of rows, name a field of the entry as row.name between double braces.",
       "document": "The channel document when empty, or one the trigger or an earlier step gave. Not with a new document.",
       "title": "Only for a new document.",
       "heading": "Only with “Under a heading”: the text replaces what stands there up to the next heading of its level."
@@ -5369,12 +5379,12 @@
       "status": "status",
       "answer": "answer",
       "reply": "reply",
-      "rows": "rows written",
       "first": "first message",
       "rounds": "number of rounds",
       "endedBy": "what ended it",
       "pressedBy": "who pressed",
-      "outcome": "how it ended"
+      "outcome": "how it ended",
+      "rows": "rows written"
     },
     "overview": {
       "title": "Workflows",
@@ -5428,10 +5438,10 @@
       "record": "Writes a decision, an open question or an action item to the channel's record.",
       "remind": "Sets a reminder for a person.",
       "parallel": "Runs branches of steps side by side and goes on once they ended.",
-      "dataset": "Writes values into a data set of a channel, which documents show.",
       "repeat": "Runs its steps again every few minutes until a button is pressed, an entry is done or a time is over, at most 200 times.",
       "start": "Starts another workflow that starts with a command, and may wait for its end.",
       "connector": "Calls a tool of a connector and reads its answer; one that writes asks for a yes.",
+      "dataset": "Writes values into a data set of a channel, which documents show.",
       "document": "Creates a document, or writes at the end of one or under one of its headings."
     },
     "triggerKind": {
@@ -5512,6 +5522,31 @@
     },
     "startedBy": "Started by the event rule “{{name}}”, now a workflow",
     "startedByRemoved": "Started by an event rule that was removed since",
+    "draft": {
+      "title": "Proposed workflow",
+      "by": "Proposed by {{name}}, {{at}}.",
+      "byKey": "Proposed with an API key of yours, {{at}}.",
+      "someAgent": "an assistant",
+      "waits": "Only you see it. It runs nothing and calls nothing until you enable it; otherwise it is deleted: {{until}}.",
+      "foreignTitle": "Links, mentions and targets you did not write",
+      "foreign": "Check these before you enable the workflow. They are marked below where a step holds them:",
+      "notYours": "Not written by you",
+      "reach": "What starts it, and what each step does and reaches. Once enabled, it runs with your rights:",
+      "trigger": "Starts: {{kind}}",
+      "step": "Step {{n}}: {{kind}}",
+      "saveFirst": "Save your changes first: what you enable is the saved version.",
+      "enable": "Enable workflow",
+      "conflict": "The workflow changed since you opened it, or another one has its name or command, or no further workflow fits here.",
+      "delete": "Delete proposal",
+      "deleteTitle": "Delete the proposed workflow {{name}}?",
+      "deleteBody": "It never ran. Nothing else is deleted.",
+      "waiting": "Proposed to you. It runs nothing until you enable it.",
+      "waitingBy": "Proposed by {{name}}. It runs nothing until you enable it.",
+      "within": "In step {{n}}: {{part}}",
+      "ownChannel": "the workflow's own channel",
+      "dataSet": "{{name}}. {{sees}}",
+      "confirmsCalls": "Enabling it also confirms the calls its steps make to other systems."
+    },
     "upkeep": {
       "name": "Channel upkeep",
       "what": "An agent keeps the channel’s record and its document up to date and writes what happened lately, whenever the channel falls quiet. It writes no messages.",
@@ -6186,6 +6221,7 @@
       "invalid": "A value is outside its range."
     },
     "block": {
+      "title": "{{name}}: {{column}}",
       "as": "Show as",
       "shape": {
         "table": "Table",

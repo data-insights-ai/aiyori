@@ -34,8 +34,6 @@ export interface Editing {
   /** A person's own workflow's: it has no channel, so every place is
    * named. */
   personal: boolean;
-  /** The channel the workflow is of; undefined for the others. */
-  channelId: string | undefined;
   /** Where the workflow is, which says what it may start, and its id once
    * it is stored. */
   home: Home;

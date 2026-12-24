@@ -115,10 +115,10 @@ func (s *Service) abandon(ctx context.Context, ab workflows.Abandoned, now time.
 }
 
 // formKinds are the step kinds that leave something open while they
-// wait: an agent's answer, an ask's buttons, a poll, a first write into a
-// data set, a connector's call and its question. A repeat step in a round leaves its record, which ends
-// with the run.
-var formKinds = []string{"agent", "ask", "poll", "dataset", "repeat", "connector"}
+// wait: an agent's answer, an ask's buttons, a poll, a connector's call
+// and its question, a first write into a data set. A repeat step in a
+// round leaves its record, which ends with the run.
+var formKinds = []string{"agent", "ask", "poll", "repeat", "connector", "dataset"}
 
 // closeForm closes what a step that nothing waits for any more left
 // open, as who posted it (PosterID): an agent's answer is canceled, an
@@ -128,13 +128,13 @@ func (s *Service) closeForm(ctx context.Context, w workflows.Workflow, runID uui
 	switch st.Kind {
 	case "agent":
 		return s.cancelAsked(ctx, w, runID, st)
+	case "connector":
+		return s.closeCall(ctx, w, runID, st)
 	case "dataset":
 		if s.p.DataSets == nil {
 			return nil
 		}
 		return s.p.DataSets.Withdraw(ctx, st.EffectID)
-	case "connector":
-		return s.closeCall(ctx, w, runID, st)
 	case "ask", "poll":
 		return s.closeMessages(ctx, w, st.EffectID)
 	}

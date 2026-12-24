@@ -229,14 +229,15 @@ func reviewed(t *testing.T, s workflows.Store, newWorkflow maker) {
 	person, other := uuid.NewV7(), uuid.NewV7()
 	at := time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 	ids := copiedForReview(t, s, newWorkflow, person, at)
-	got, err := s.Reviewing(t.Context(), person, time.Time{}, uuid.UUID{}, 10)
+	got, err := s.Reviewing(t.Context(), person, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
 	if err != nil || len(got) != 2 || got[0].WorkflowID != ids[0] || got[0].Name != "Report" || !got[0].CreatedAt.Equal(at) {
 		t.Fatalf("what waits for the person: %+v, %v", got, err)
 	}
-	if page, err := s.Reviewing(t.Context(), person, got[0].CreatedAt, got[0].WorkflowID, 10); err != nil || len(page) != 1 || page[0].WorkflowID != ids[1] {
+	page, err := s.Reviewing(t.Context(), person, uuid.UUID{}, got[0].CreatedAt, got[0].WorkflowID, 10)
+	if err != nil || len(page) != 1 || page[0].WorkflowID != ids[1] {
 		t.Errorf("the next page: %+v, %v", page, err)
 	}
-	if theirs, err := s.Reviewing(t.Context(), other, time.Time{}, uuid.UUID{}, 10); err != nil || len(theirs) != 0 {
+	if theirs, err := s.Reviewing(t.Context(), other, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10); err != nil || len(theirs) != 0 {
 		t.Errorf("another person's: %+v, %v", theirs, err)
 	}
 	if _, err := s.ReviewingOne(t.Context(), other, ids[0]); !errors.Is(err, workflows.ErrNotFound) {

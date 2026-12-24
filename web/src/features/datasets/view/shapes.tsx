@@ -126,7 +126,13 @@ export function RowsChart({
   kind,
 }: Drawn & { axis: DataSetColumn | undefined; kind: 'line' | 'bar' }) {
   const { t } = useTranslation();
-  const { number, time } = useCells();
+  const { number, time, date } = useCells();
+  const points = pointsOf(rows, columns, axis);
+  const formatX = () => {
+    const days = new Set(points.map((p) => date(String(p[axisKey]))));
+    // A point a day needs no hour, which on a phone leaves room for one date.
+    return { formatX: days.size === points.length ? date : time };
+  };
   const series = tones.flatMap((tone, i) => {
     const c = columns[i];
     return c ? [{ key: c.name, label: c.name, kind, tone }] : [];
@@ -136,10 +142,10 @@ export function RowsChart({
     <>
       <TrendChart
         label={name}
-        data={pointsOf(rows, columns, axis)}
+        data={points}
         xKey={axisKey}
         series={series}
-        {...(axis?.type === 'text' ? {} : { formatX: time })}
+        {...(axis?.type !== 'text' && formatX())}
         formatValue={number}
         legend={series.length > 1}
       />

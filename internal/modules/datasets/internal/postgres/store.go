@@ -120,6 +120,28 @@ func (s *Store) Insert(ctx context.Context, d datasets.DataSet, limit int) error
 	return err
 }
 
+// EmptyTwin implements datasets.Store.
+func (s *Store) EmptyTwin(ctx context.Context, d datasets.DataSet) (datasets.DataSet, error) {
+	q, err := s.tx(ctx, "EmptyTwin")
+	if err != nil {
+		return datasets.DataSet{}, err
+	}
+	if err := q.LockChannel(ctx, d.ChannelID); err != nil {
+		return datasets.DataSet{}, err
+	}
+	columns, _, err := jsonOf(d)
+	if err != nil {
+		return datasets.DataSet{}, err
+	}
+	r, err := q.EmptyTwin(ctx, gen.EmptyTwinParams{
+		ChannelID: d.ChannelID, CreatedBy: d.CreatedBy, Name: d.Name, Columns: columns, KeyColumn: textPtr(d.Key), Audience: string(d.Audience),
+	})
+	if err != nil {
+		return datasets.DataSet{}, mapErr(err)
+	}
+	return dataSetOf(r)
+}
+
 // DataSet implements datasets.Store.
 func (s *Store) DataSet(ctx context.Context, id uuid.UUID) (datasets.DataSet, error) {
 	r, err := s.q(ctx).DataSet(ctx, id)

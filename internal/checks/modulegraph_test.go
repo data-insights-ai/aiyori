@@ -34,7 +34,7 @@ var moduleEdges = map[string][]string{
 // genericModules serve every provider through a port and never know one;
 // providerModules plug an outside service into them, or build on one:
 // templates bundles an assistant with its parts (docs/explanation/templates.md),
-// datasets calls a reader's own connections (docs/explanation/data-sets.md),
+// datasets calls a reader's own connections (docs/explanation/data-sets.md)
 // and a workflow's step calls a connector's tool (docs/explanation/workflows.md).
 var (
 	genericModules  = []string{"assistant", "connectors", "mcp"}

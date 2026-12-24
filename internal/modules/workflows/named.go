@@ -183,6 +183,48 @@ func payers(channelID uuid.UUID, c definition.Checked) []Payer {
 	return out
 }
 
+// Connectors says whether a step may call a connector's tool, and ends
+// the calls of a workflow that is deleted; the connectors module answers
+// it, checking no caller.
+type Connectors interface {
+	CheckCall(ctx context.Context, r connectors.Run, serverID uuid.UUID, tool string) (connectors.CallProblem, error)
+	EndCalls(ctx context.Context, workflowID uuid.UUID) error
+}
+
+// checkTools checks each connector step's connector and tool where the
+// workflow runs: with its channel's connectors, a person's own workflow
+// with theirs.
+func (s *Service) checkTools(ctx context.Context, r Request, c definition.Checked) ([]Problem, error) {
+	var out []Problem
+	for _, t := range c.Tools {
+		run := connectors.Run{}
+		switch r.Scope {
+		case ScopeChannel:
+			run.ChannelID = r.ChannelID
+		case ScopePerson:
+			p, err := identity.PrincipalFrom(ctx)
+			if err != nil {
+				return nil, err
+			}
+			run.PersonID = p.UserID
+		}
+		found := connectors.CallNoConnector
+		if s.p.Connectors != nil {
+			var err error
+			if found, err = s.p.Connectors.CheckCall(ctx, run, t.ConnectorID, t.Name); err != nil {
+				return nil, err
+			}
+		}
+		switch found {
+		case connectors.CallNoConnector:
+			out = append(out, problem("/definition"+t.Path+"/connectorId", definition.CodeConnector, nil))
+		case connectors.CallNoTool:
+			out = append(out, problem("/definition"+t.Path+"/tool", definition.CodeTool, nil))
+		}
+	}
+	return out, nil
+}
+
 // checkDataSets checks as the caller that the steps may fill what they
 // name.
 func (s *Service) checkDataSets(ctx context.Context, c definition.Checked) ([]Problem, error) {
@@ -265,48 +307,6 @@ func dataSetsOf(def []byte) []uuid.UUID {
 		out = append(out, d.ID)
 	}
 	return out
-}
-
-// Connectors says whether a step may call a connector's tool, and ends
-// the calls of a workflow that is deleted; the connectors module answers
-// it, checking no caller.
-type Connectors interface {
-	CheckCall(ctx context.Context, r connectors.Run, serverID uuid.UUID, tool string) (connectors.CallProblem, error)
-	EndCalls(ctx context.Context, workflowID uuid.UUID) error
-}
-
-// checkTools checks each connector step's connector and tool where the
-// workflow runs: with its channel's connectors, a person's own workflow
-// with theirs.
-func (s *Service) checkTools(ctx context.Context, r Request, c definition.Checked) ([]Problem, error) {
-	var out []Problem
-	for _, t := range c.Tools {
-		run := connectors.Run{}
-		switch r.Scope {
-		case ScopeChannel:
-			run.ChannelID = r.ChannelID
-		case ScopePerson:
-			p, err := identity.PrincipalFrom(ctx)
-			if err != nil {
-				return nil, err
-			}
-			run.PersonID = p.UserID
-		}
-		found := connectors.CallNoConnector
-		if s.p.Connectors != nil {
-			var err error
-			if found, err = s.p.Connectors.CheckCall(ctx, run, t.ConnectorID, t.Name); err != nil {
-				return nil, err
-			}
-		}
-		switch found {
-		case connectors.CallNoConnector:
-			out = append(out, problem("/definition"+t.Path+"/connectorId", definition.CodeConnector, nil))
-		case connectors.CallNoTool:
-			out = append(out, problem("/definition"+t.Path+"/tool", definition.CodeTool, nil))
-		}
-	}
-	return out, nil
 }
 
 // BuiltInUpkeep keeps its channel's record and document up to date
