@@ -16660,6 +16660,19 @@ export interface components {
          * @enum {string}
          */
         WorkflowRunState: "queued" | "running" | "waiting" | "succeeded" | "failed" | "canceled" | "skipped";
+        /** @description The call of a connector step that waits for a yes, as it goes out; only in getWorkflowRun, cancelWorkflowRun and retryWorkflowRun, and only for who gets the run's data and reads the message that asks, in its place. The message that asks leaves the values out where not everyone may read them. */
+        WorkflowRunCall: {
+            tool: string;
+            /** @description What it sends, as JSON; hidden characters show by their code point. */
+            input: string;
+            /** @description The mail addresses it reaches. */
+            recipients: string[];
+            /**
+             * Format: uuid
+             * @description The message that asks, whose buttons allow or refuse the call.
+             */
+            messageId: string;
+        };
         WorkflowRunStep: {
             /** @description The step's place in the definition, as a JSON pointer (/steps/1/then/0). */
             path: string;
@@ -16669,6 +16682,7 @@ export interface components {
             state: "running" | "succeeded" | "failed" | "skipped";
             /** @description Why the step failed, as a code. */
             error?: string;
+            call?: components["schemas"]["WorkflowRunCall"];
             /**
              * Format: uuid
              * @description The message the step posted (post, ask, poll, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
@@ -16699,7 +16713,7 @@ export interface components {
              * @description Who started a command's run; absent otherwise and once they were deleted.
              */
             startedBy?: string;
-            /** @description Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), runDepth (a start step past the policy's depth of what runs cause), inputTooLong (a connector step whose call asks for a yes with an input longer than a message may be), perHour (past the policy's runs per hour). */
+            /** @description Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), runDepth (a start step past the policy's depth of what runs cause), inputTooLong (a connector step whose call asks for a yes with an input longer than a message may be), inputRestricted (whoever would allow a connector step's call may not read the restricted data it sends), perHour (past the policy's runs per hour). */
             error?: string;
             /**
              * Format: date-time

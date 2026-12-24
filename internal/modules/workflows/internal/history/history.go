@@ -9,7 +9,6 @@ import (
 	"errors"
 	"maps"
 	"slices"
-	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -17,7 +16,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
-	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
 // Definitions are the workflows the runs belong to, as the caller reads
@@ -33,9 +31,11 @@ type Definitions interface {
 	Effective(ctx context.Context) (workflows.Policy, error)
 }
 
-// Chat reads a channel for the caller; chat's service is one.
+// Chat reads channels and messages for the caller; chat's service is one.
 type Chat interface {
 	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+	// Message is one the caller reads.
+	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
 }
 
 // Costs tells what the agent steps of workflow runs cost, each run's
@@ -43,13 +43,6 @@ type Chat interface {
 // its runs' usage.
 type Costs interface {
 	WorkflowRunCosts(ctx context.Context, runIDs []uuid.UUID) (map[uuid.UUID]float64, error)
-}
-
-// DataSets are what a run may have filled; the datasets module answers it.
-type DataSets interface {
-	// ReadsRun reports whether the caller may read what a workflow's run
-	// that began at began wrote into the data sets ids.
-	ReadsRun(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID, began time.Time) (bool, error)
 }
 
 // Service reads runs.
@@ -66,6 +59,8 @@ type Service struct {
 	// Costs tells what agent steps cost; without it (no assistant module)
 	// a run costs nothing.
 	Costs Costs
+	// Calls are the calls of connector steps; without them no step makes any.
+	Calls Calls
 }
 
 // Detail is a run with its steps, as the caller may see it.
@@ -75,6 +70,9 @@ type Detail struct {
 	// CostUSD is what its agent steps cost, for the workflow's
 	// managers as its data; nil for anyone else.
 	CostUSD *float64
+	// Asked are the calls that wait for a yes, by their step's path, for
+	// whoever sees the data; List leaves them out.
+	Asked map[string]AskedCall
 }
 
 // List returns up to limit runs of a workflow the caller reads, below
@@ -186,7 +184,8 @@ func (s *Service) Shown(ctx context.Context, r workflows.Run, manages bool) (Det
 	if err != nil {
 		return Detail{}, err
 	}
-	return ds[0], nil
+	ds[0].Asked, err = s.askedCalls(ctx, ds[0])
+	return ds[0], err
 }
 
 // detailsOf are runs with their steps; their data and what their assistant
@@ -317,43 +316,4 @@ func (s *Service) Retain(ctx context.Context, r module.Retention) (module.Remove
 		}
 	}
 	return out, nil
-}
-
-// hide leaves the runs' data out for who does not manage the workflow,
-// and for a manager who may not read what a run wrote into a data set.
-func (s *Service) hide(ctx context.Context, rs []Detail, manages bool) error {
-	filled := map[int][]uuid.UUID{}
-	for i, r := range rs {
-		shown := manages
-		if manages && s.DataSets != nil {
-			var err error
-			if shown, err = s.readsRun(ctx, r.Run, filled); err != nil {
-				return err
-			}
-		}
-		rs[i].Data = nil
-		if shown {
-			rs[i].Data = r.ShownData()
-		}
-	}
-	return nil
-}
-
-// readsRun reports whether the caller may read what r wrote into data
-// sets; filled keeps which the workflow's versions fill.
-func (s *Service) readsRun(ctx context.Context, r workflows.Run, filled map[int][]uuid.UUID) (bool, error) {
-	ids, known := filled[r.Version]
-	if !known {
-		def, err := s.Store.VersionOf(ctx, r.WorkflowID, r.Version)
-		if err != nil && !errors.Is(err, workflows.ErrNotFound) {
-			return false, err
-		}
-		if err == nil {
-			for _, d := range definition.Check(def).DataSets {
-				ids = append(ids, d.ID)
-			}
-		}
-		filled[r.Version] = ids
-	}
-	return s.DataSets.ReadsRun(ctx, r.WorkflowID, ids, r.CreatedAt)
 }

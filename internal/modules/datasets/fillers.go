@@ -214,61 +214,95 @@ func (s *Service) Reattach(ctx context.Context, id, workflowID uuid.UUID, versio
 	return s.Get(ctx, id)
 }
 
-// ReadsRun reports whether the caller may read what a workflow's run that
-// began at began wrote into the data sets ids: the history of its runs
-// shows it. What a run read while the workflow's owner had not agreed to
-// the readers stays hidden, also once they agree, once another owns the
-// workflow, or once it no longer fills the set. More people reading a data
-// set does not show them what was written before, there neither; of one
-// that is gone nobody knows who might read it. A key limited to other channels, and who does not read
-// the data set's channel, reads none of it; one of AudienceOwn shares
-// nothing.
-func (s *Service) ReadsRun(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID, began time.Time) (bool, error) {
+// ReadsRuns is since when the caller may read what a workflow's runs write
+// into the data sets ids, whose history shows it; false for never. What a
+// run read while the workflow's owner had not agreed to the readers stays
+// hidden, also once they agree, once another owns the workflow, or once it
+// no longer fills the set. More people reading a data set does not show
+// them what was written before, there neither; of one that is gone nobody
+// knows who might read it. A key limited to other channels, and who does
+// not read the data set's channel, reads none of it; one of AudienceOwn
+// shares nothing.
+func (s *Service) ReadsRuns(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID) (time.Time, bool, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
-		return false, err
+		return time.Time{}, false, err
 	}
+	since, agreed, err := s.agreedSince(ctx, workflowID, ids)
+	if err != nil || !agreed {
+		return time.Time{}, false, err
+	}
+	for _, id := range ids {
+		d, _, err := s.inChannel(ctx, id)
+		if errors.Is(err, ErrNotFound) || errors.Is(err, chat.ErrConflict) {
+			return time.Time{}, false, nil
+		}
+		if err != nil || d.Audience == AudienceOwn {
+			return time.Time{}, false, err
+		}
+		if ok, err := s.chosen(ctx, p.UserID, d); err != nil || !ok {
+			return time.Time{}, false, err
+		}
+		since = later(since, d.WidenedAt)
+	}
+	return since, true, nil
+}
+
+// PlaceReadsRuns is ReadsRuns for everyone who reads a channel, whoever
+// joins it later and guests included: only its own data sets that everyone
+// there reads. It checks no caller.
+func (s *Service) PlaceReadsRuns(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID, channelID uuid.UUID) (time.Time, bool, error) {
+	since, agreed, err := s.agreedSince(ctx, workflowID, ids)
+	if err != nil || !agreed {
+		return time.Time{}, false, err
+	}
+	for _, id := range ids {
+		d, err := s.store.DataSet(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			return time.Time{}, false, nil
+		}
+		if err != nil || d.Audience != AudienceChannel || d.ChannelID != channelID {
+			return time.Time{}, false, err
+		}
+		since = later(since, d.WidenedAt)
+	}
+	return since, true, nil
+}
+
+// agreedSince is since when the workflow's owner agreed to the readers of
+// each of the data sets ids without a break; false while they have not.
+func (s *Service) agreedSince(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID) (time.Time, bool, error) {
 	if len(ids) == 0 {
-		return true, nil
+		return time.Time{}, true, nil
 	}
 	if s.workflows == nil {
-		return false, nil
+		return time.Time{}, false, nil
 	}
 	owner, err := s.workflows.OwnerOf(ctx, workflowID)
 	if errors.Is(err, ErrNotFound) || err == nil && owner == (uuid.UUID{}) {
-		return false, nil
+		return time.Time{}, false, nil
 	}
 	if err != nil {
-		return false, err
+		return time.Time{}, false, err
 	}
 	fillers, err := s.store.Fillers(ctx, ids)
 	if err != nil {
-		return false, err
+		return time.Time{}, false, err
 	}
+	var since time.Time
 	for _, id := range ids {
-		attached := slices.ContainsFunc(fillers[id], func(f Filler) bool {
-			return f.WorkflowID == workflowID && f.AgreedBy == owner && !began.Before(f.AttachedAt)
-		})
-		if !attached {
-			return false, nil
+		i := slices.IndexFunc(fillers[id], func(f Filler) bool { return f.WorkflowID == workflowID && f.AgreedBy == owner })
+		if i < 0 {
+			return time.Time{}, false, nil
 		}
-		ok, err := s.readsSince(ctx, p, id, began)
-		if err != nil || !ok {
-			return false, err
-		}
+		since = later(since, fillers[id][i].AttachedAt)
 	}
-	return true, nil
+	return since, true, nil
 }
 
-// readsSince reports whether p may read what was written into a data set
-// since a time.
-func (s *Service) readsSince(ctx context.Context, p identity.Principal, id uuid.UUID, since time.Time) (bool, error) {
-	d, _, err := s.inChannel(ctx, id)
-	if errors.Is(err, ErrNotFound) || errors.Is(err, chat.ErrConflict) {
-		return false, nil
+func later(a, b time.Time) time.Time {
+	if a.Before(b) {
+		return b
 	}
-	if err != nil || d.Audience == AudienceOwn || since.Before(d.WidenedAt) {
-		return false, err
-	}
-	return s.chosen(ctx, p.UserID, d)
+	return a
 }

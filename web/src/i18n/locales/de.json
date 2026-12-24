@@ -4866,6 +4866,7 @@
       "poll": "Wenn eine Umfrage endet"
     },
     "runTrigger": {
+      "webhook": "Webhook",
       "schedule": "Zeitplan",
       "message": "Nachricht",
       "member": "Neues Mitglied",
@@ -4907,6 +4908,7 @@
       "stepNotAllowed": "Der Arbeitsbereich erlaubt die Art eines Schritts nicht mehr.",
       "dataLimit": "Ein Lauf enthielt mehr Daten als erlaubt.",
       "inputTooLong": "Was ein Konnektor-Schritt sendet, ist zu lang, um zur Freigabe angezeigt zu werden.",
+      "inputRestricted": "Wer den Aufruf eines Konnektor-Schritts erlaubt, darf die eingeschränkten Daten nicht lesen, die er sendet.",
       "agentLost": "Seinen Agenten gibt es nicht mehr.",
       "agentLimit": "Sein Agent hat eine Grenze erreicht.",
       "sourcePaused": "Er wurde aus einer pausierten Ereignisregel übernommen. Aktivieren Sie ihn, damit er läuft.",
@@ -4974,6 +4976,12 @@
       "branchNotTaken": "{{branch}} (nicht genommen)",
       "notRun": "Nicht gelaufen",
       "notYetRun": "Noch nicht gelaufen"
+    },
+    "runCall": {
+      "asks": "Der Aufruf des Werkzeugs {{tool}} wartet auf eine Freigabe.",
+      "input": "Was er sendet",
+      "reaches": "Er erreicht: {{recipients}}",
+      "decide": "Frage öffnen, um ihn zu erlauben oder abzulehnen"
     },
     "start": {
       "title": "{{name}} starten",
