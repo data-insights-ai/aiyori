@@ -224,6 +224,8 @@ const updates: Record<string, QueryKey[]> = {
   'workflow_run.changed': [
     ['workflows', 'runs'],
     ['workflows', 'run'],
+    // A run that ended may have written the channel's digest.
+    ['workflows', 'digest', 'c1'],
   ],
   'workflow_overview.changed': [['workflows', 'overview']],
   'applied-agent-template.changed': [['templates', 'applied']],
@@ -270,9 +272,16 @@ const updates: Record<string, QueryKey[]> = {
     ...changedMessage,
     // It may have been a comment on a document.
     ['documents', 'comments', 'c1'],
+    // The digest written from it goes with it.
+    ['workflows', 'digest', 'c1'],
     ['search', 'workspace'],
   ],
-  'message.edited': [['chat', 'messages', 'c1'], ['chat', 'files', 'c1'], ...changedMessage],
+  'message.edited': [
+    ['chat', 'messages', 'c1'],
+    ['chat', 'files', 'c1'],
+    ...changedMessage,
+    ['workflows', 'digest', 'c1'],
+  ],
   'message.pinned': [['chat', 'pins', 'c1']],
   'message.alerted': [['notify', 'inbox']],
   'message.posted': [
