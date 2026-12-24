@@ -9021,7 +9021,10 @@ type DataSetFiller struct {
 	// Attached False while its writes are refused until its owner agrees to the readers (agreeToDataSetReaders).
 	Attached bool `json:"attached"`
 
-	// OwnerId Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; absent while it is not attached.
+	// Name Its name while it is not attached, for a caller who may read the workflow.
+	Name *string `json:"name,omitempty"`
+
+	// OwnerId Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; while it is not attached, the one person who may agree to the readers.
 	OwnerId    *openapi_types.UUID `json:"ownerId,omitempty"`
 	WorkflowId openapi_types.UUID  `json:"workflowId"`
 }
@@ -9701,9 +9704,13 @@ type DocumentPolicy struct {
 	Ceilings DocumentLimits `json:"ceilings"`
 
 	// Creators Who creates documents. members, whoever may post in the conversation; managers, its owners and the admins.
-	Creators  DocumentCreators    `json:"creators"`
-	Limits    DocumentLimits      `json:"limits"`
-	UpdatedAt *time.Time          `json:"updatedAt,omitempty"`
+	Creators DocumentCreators `json:"creators"`
+	Limits   DocumentLimits   `json:"limits"`
+
+	// UpdatedAt When it was set; for admins alone.
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+
+	// UpdatedBy Who set it; for admins alone.
 	UpdatedBy *openapi_types.UUID `json:"updatedBy,omitempty"`
 
 	// Version How often it was set; 0 is the default.

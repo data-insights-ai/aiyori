@@ -6,7 +6,7 @@ import { mockAccounts } from '../../identity/mocks/identity';
 import { addProposal } from '../../scheduledmessages/mocks';
 import { addAsk } from '../../workflows/mocks';
 import { addProposalSource } from '../mocks/proposals';
-import { WaitingForYou } from '.';
+import { WaitingForYou } from './WaitingForYou';
 
 const agent = () => {
   const account = mockAccounts()[1];

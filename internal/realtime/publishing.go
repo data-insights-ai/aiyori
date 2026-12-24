@@ -63,6 +63,9 @@ type Publisher struct {
 	// what they do not follow on the conversation's (tell).
 	Members   func(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
 	Followers func(ctx context.Context, channelID, rootID uuid.UUID) ([]uuid.UUID, error)
+	// MembersIfSmall lists the members of a conversation that is not
+	// large, told what waits there for whoever posts (tellWaiting).
+	MembersIfSmall func(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
 	// Admins lists the enabled admins, told what is on AdminsTopic.
 	Admins func(ctx context.Context) ([]uuid.UUID, error)
 	// Coalesced publishes on a large conversation's head topic, the latest

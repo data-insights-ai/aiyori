@@ -5,6 +5,7 @@ import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import type { Channel } from '../../chat';
 import { type Document, documentKeys } from '../queries';
+import { useMayCreateDocuments } from './useMayCreateDocuments';
 
 /** Whether a conversation has a channel document: a channel the server
  * reads, no direct conversation. */
@@ -27,6 +28,18 @@ export const channelDocumentQuery = (channelId: string) =>
 
 export const useChannelDocument = (channelId: string, enabled: boolean) =>
   useQuery({ ...channelDocumentQuery(channelId), enabled });
+
+/** Whether "Channel document" leads anywhere for the person: it is there, or
+ * opening it creates it. */
+export function useOffersChannelDocument(channel: Channel) {
+  const applies = hasChannelDocument(channel);
+  const writes = channel.mayPost === true && !channel.archived;
+  const may = useMayCreateDocuments(channel);
+  const creates = writes && may;
+  // Only who cannot create it asks; for a channel without one it is a 404.
+  const there = useChannelDocument(channel.id, applies && creates === false).data;
+  return applies && (Boolean(there) || creates === true);
+}
 
 /** Opens a channel's document, creating it on first use. */
 export function useOpenChannelDocument(channelId: string) {

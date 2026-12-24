@@ -22,7 +22,6 @@ export {
   useProposal,
   useProposals,
   useRejectProposal,
-  WaitingForYou,
   waitingKeys,
 } from './waiting';
 export type { Proposal, ProposalKind } from './waiting';

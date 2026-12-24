@@ -6,7 +6,7 @@ import { problem, versionStale } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
 import { mayPost } from '../../chat/mocks/channelSettings';
 import { addMessage, me, reads, state as chat } from '../../chat/mocks/chatState';
-import { mockAccounts } from '../../identity/mocks/identity';
+import { mockAccounts, mockMe } from '../../identity/mocks/identity';
 import { emitMessage, emitPosted } from '../../chat/mocks/fromBob';
 import { schemaNumber } from '../schemaNumber';
 import { type KeptComment, type KeptEdit, type KeptVersion, movePlaces } from './kept';
@@ -57,6 +57,14 @@ export const mayWrite = (k: Kept) => {
   const c = channelOf(k.document.channelId);
   return c !== undefined && mayPost(c) && !c.archived;
 };
+
+/** Whether the policy lets the caller create documents in a conversation, by
+ * the server's rule. */
+const mayCreate = (c: NonNullable<ReturnType<typeof channelOf>>) =>
+  state.policy.creators !== 'managers' ||
+  mockMe().role === 'admin' ||
+  c.kind === 'direct' ||
+  c.createdBy === me();
 
 export function changed(
   d: Document,
@@ -212,7 +220,8 @@ export const documentHandlers = [
     if (!c) return response('default').json(problem(404), { status: 404 });
     const there = ofChannel(c.id);
     if (there) return response(200).json(there.document);
-    if (!mayPost(c)) return response('default').json(problem(403), { status: 403 });
+    if (!mayPost(c) || !mayCreate(c))
+      return response('default').json(problem(403), { status: 403 });
     if (c.encrypted || c.kind === 'direct')
       return response('default').json(problem(409), { status: 409 });
     return response(200).json(mockChannelDocument(c.id));
@@ -238,7 +247,8 @@ export const documentHandlers = [
   http.post('/channels/{channelId}/documents', async ({ params, request, response }) => {
     const c = channelOf(params.channelId);
     if (!c) return response('default').json(problem(404), { status: 404 });
-    if (!mayPost(c)) return response('default').json(problem(403), { status: 403 });
+    if (!mayPost(c) || !mayCreate(c))
+      return response('default').json(problem(403), { status: 403 });
     if (c.encrypted) return response('default').json(problem(409), { status: 409 });
     const title = (await request.json()).title.trim();
     if (title === '') return response('default').json(problem(422), { status: 422 });

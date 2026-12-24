@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 
 import { usePageTitle } from '../../../app/pageTitle';
 import { useMe } from '../../identity';
-import { WaitingForYou } from '../waiting';
+import { WaitingForYou } from './WaitingForYou';
 import { ActivityList, MarkAllDone, useActivityItems } from './ActivityList';
 import type { Kind } from './inboxItems';
 

@@ -88,6 +88,8 @@ tags:
   - name: channel-documents
     description: The documents of a conversation, which several people write at once; a person's own Google files are the tag documents.
     x-scope-group: conversations
+    # Admins also read who set the policy and when.
+    x-admin-rights: [read]
   - name: encryption
     description: >-
       End-to-end encrypted channels (MLS, RFC 9420): a person's identity key and key backup, their devices and KeyPackages, and each encrypted channel's group, commits and welcomes. The server orders and keeps; it never sees a private key or a message's text.
@@ -4258,7 +4260,7 @@ paths:
       operationId: listProposals
       summary: List what waits for the caller's decision, oldest first.
       description: >-
-        Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), an edit automation suggests in a document there (documentEdit), a workflow's question to the caller (ask), which is answered at its message, not here, and a workflow's version whose calls wait for the caller's confirmation (callConfirm), which is confirmed with confirmWorkflow in a browser session, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record and an edit of a document, on channel:<id>.
+        Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), an edit automation suggests in a document there (documentEdit), a workflow's question to the caller (ask), which is answered at its message, not here, and a workflow's version whose calls wait for the caller's confirmation (callConfirm), which is confirmed with confirmWorkflow in a browser session, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id>. What whoever may post decides (recordEntry, documentEdit, dataSetWrite) is told on channel:<id>, and on user:<id> of each member; a large conversation (from 100 members) is told on channel:<id> alone.
       tags: [proposals]
       x-guests: true
       x-permission: signed-in
@@ -7989,8 +7991,11 @@ paths:
     get:
       operationId: getDocumentPolicy
       summary: Get the workspace's policy for documents, with the operator's ceilings.
+      description: >-
+        Everyone reads it, as it decides what they may do: with creators managers only a conversation's owners and the admins create documents there. Who set it and when is for admins alone.
       tags: [channel-documents]
-      x-permission: admin
+      x-guests: true
+      x-permission: signed-in
       responses:
         "200":
           description: The policy; until an admin sets one, the defaults.
@@ -11351,7 +11356,7 @@ paths:
       operationId: listChannelEntries
       summary: List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
       description: >-
-        Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to accept or reject it (listProposals, kind recordEntry). Changes reach channel:<id> as channel-entries.changed, and a proposal's as proposals.changed too.
+        Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to accept or reject it (listProposals, kind recordEntry). Changes reach channel:<id> as channel-entries.changed, and a proposal's as proposals.changed too (listProposals).
       tags: [memory]
       x-guests: true
       x-permission: channel reader
@@ -21952,7 +21957,10 @@ components:
           type: string
           format: uuid
           description: >-
-            Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; absent while it is not attached.
+            Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; while it is not attached, the one person who may agree to the readers.
+        name:
+          type: string
+          description: Its name while it is not attached, for a caller who may read the workflow.
     DataSet:
       type: object
       required: [id, channelId, state, version, canManage]
@@ -23064,9 +23072,11 @@ components:
         updatedBy:
           type: string
           format: uuid
+          description: Who set it; for admins alone.
         updatedAt:
           type: string
           format: date-time
+          description: When it was set; for admins alone.
     DocumentPolicyChange:
       type: object
       required: [version, creators, limits]

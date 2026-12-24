@@ -69,6 +69,12 @@ counts and broad mentions.
   changes: one of the three positions moved, or a message was deleted
   or expired. Reactions and edits go to `channel:<id>` alone. A
   thread's followers get `thread.advanced` on a reply or closing answer.
+- A proposal whoever posts in a conversation decides (a suggested
+  document edit, a workflow's first write, an entry of the record) is
+  `proposals.changed` on `channel:<id>` and, in a small conversation,
+  on each member's `user:<id>`. A large one's members are not told one by
+  one: **Waiting for you** reads its list whenever it opens and follows
+  the conversations of what it lists.
 - **A conversation is large from 100 members** and small again below
   80, decided in the transaction of the member change; no setting.
   Below 100 each list-entry change goes at once to every member's

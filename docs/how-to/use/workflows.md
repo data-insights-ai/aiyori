@@ -160,6 +160,7 @@ answer is text and never chooses a channel, a person or a URL.
 | **Ask an agent** (`agent`) | runs the **Agent** (one that runs in Aiyori) in a channel with the step's **Instruction** and waits up to an hour for its answer; in your own workflow it may also read a channel you read, **Reads**, as you may read it when it runs | the answer's message and text |
 | **Add to the record** (`record`) | posts the **Text** and writes it to the channel's record as a decision, question or action item (**For** names its owner). With **Wait for a decision** it waits until a person accepts or rejects a proposal | the entry, its message, whether it is in effect, the decision, whether it timed out |
 | **Write in a document** (`document`) | writes the **Text** (Markdown) in **A new document** with a **Title**, **At the end of a document**, or **Under a heading**, where it replaces what stood there ([below](#write-in-a-document)) | the document, its message and title, whether it is in effect |
+| **Update data set** (`dataset`) | writes a row of **Values** into a **Data set** of a channel, or one row for each entry of a JSON list named under **List of rows** ([Fill a data set](data-sets.md#fill-it)); not in a workspace workflow | how many rows |
 | **Remind someone** (`remind`) | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
 | **Wait** (`wait`) | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
 | **If … otherwise** (`condition`) | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
@@ -451,10 +452,9 @@ cancels its open runs and deletes its versions and runs.
 Under the channel's workflows, **Workflow limits** shows what holds in
 this channel: workflows in the channel, runs of one workflow per hour
 and at once, failed runs in a row before a pause, depth of what runs
-cause, steps per workflow, the shortest schedule interval and the data
-per run. **Branches per parallel step** is kept for the parallel step,
-which comes in 0.6.0. Each value holds within the workspace's; an empty field follows
-the workspace. Everyone in the channel reads them; its owners and admins
+cause, steps per workflow, branches per parallel step, the shortest
+schedule interval and the data per run. Each value holds within the
+workspace's; an empty field follows the workspace. Everyone in the channel reads them; its owners and admins
 change them. An archived channel's limits are read-only.
 
 **Keep run data (days)** sets how long a run's data stays: the trigger's

@@ -41,12 +41,40 @@ type Workflows interface {
 	// OwnerOf is the owner of a workflow, whose rights its steps act with;
 	// zero for none. It checks no caller.
 	OwnerOf(ctx context.Context, workflowID uuid.UUID) (uuid.UUID, error)
+	// NameOf is the name of a workflow the caller may read, else empty.
+	NameOf(ctx context.Context, workflowID uuid.UUID) (string, error)
 	// Waits reports whether an open run's step with this effect id still
 	// waits; it checks no caller.
 	Waits(ctx context.Context, effectID uuid.UUID) (bool, error)
 	// WriteDecided wakes the step with this effect id: a person decided on
 	// its first write.
 	WriteDecided(ctx context.Context, effectID uuid.UUID) error
+}
+
+// fillings are the workflows that fill a data set as its reader sees them:
+// of a detached one also who may agree and, where the caller may read the
+// workflow, its name.
+func (s *Service) fillings(ctx context.Context, fillers []Filler) ([]Filling, error) {
+	out := make([]Filling, len(fillers))
+	for i, f := range fillers {
+		out[i] = Filling{Filler: f, Owner: f.AgreedBy}
+		if f.AgreedBy != (uuid.UUID{}) || s.workflows == nil {
+			continue
+		}
+		owner, err := s.workflows.OwnerOf(ctx, f.WorkflowID)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		name, err := s.workflows.NameOf(ctx, f.WorkflowID)
+		if err != nil {
+			return nil, err
+		}
+		out[i].Owner, out[i].Name = owner, name
+	}
+	return out, nil
 }
 
 // UseWorkflows sets the workflows that fill data sets.

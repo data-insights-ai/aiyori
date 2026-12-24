@@ -8,7 +8,7 @@ import { mockEdit } from '../../documents/mocks/edits';
 import { documentPage, seenBlock } from '../../documents/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { general, renderChat } from '../../chat/testing';
-import { WaitingForYou } from '../../notify';
+import { WaitingForYou } from '../../notify/inbox/WaitingForYou';
 import { preloadSlots } from '../../slots';
 import { changed, mockDataSet } from '../mocks/state';
 import { isDataParams } from './params';

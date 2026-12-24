@@ -2568,7 +2568,7 @@ export interface paths {
         };
         /**
          * List what waits for the caller's decision, oldest first.
-         * @description Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), an edit automation suggests in a document there (documentEdit), a workflow's question to the caller (ask), which is answered at its message, not here, and a workflow's version whose calls wait for the caller's confirmation (callConfirm), which is confirmed with confirmWorkflow in a browser session, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record and an edit of a document, on channel:<id>.
+         * @description Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), an edit automation suggests in a document there (documentEdit), a workflow's question to the caller (ask), which is answered at its message, not here, and a workflow's version whose calls wait for the caller's confirmation (callConfirm), which is confirmed with confirmWorkflow in a browser session, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id>. What whoever may post decides (recordEntry, documentEdit, dataSetWrite) is told on channel:<id>, and on user:<id> of each member; a large conversation (from 100 members) is told on channel:<id> alone.
          */
         get: operations["listProposals"];
         put?: never;
@@ -4913,7 +4913,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the workspace's policy for documents, with the operator's ceilings. */
+        /**
+         * Get the workspace's policy for documents, with the operator's ceilings.
+         * @description Everyone reads it, as it decides what they may do: with creators managers only a conversation's owners and the admins create documents there. Who set it and when is for admins alone.
+         */
         get: operations["getDocumentPolicy"];
         /**
          * Replace the workspace's policy for documents.
@@ -6979,7 +6982,7 @@ export interface paths {
         };
         /**
          * List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
-         * @description Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to accept or reject it (listProposals, kind recordEntry). Changes reach channel:<id> as channel-entries.changed, and a proposal's as proposals.changed too.
+         * @description Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to accept or reject it (listProposals, kind recordEntry). Changes reach channel:<id> as channel-entries.changed, and a proposal's as proposals.changed too (listProposals).
          */
         get: operations["listChannelEntries"];
         put?: never;
@@ -12722,9 +12725,11 @@ export interface components {
             attached: boolean;
             /**
              * Format: uuid
-             * @description Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; absent while it is not attached.
+             * @description Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; while it is not attached, the one person who may agree to the readers.
              */
             ownerId?: string;
+            /** @description Its name while it is not attached, for a caller who may read the workflow. */
+            name?: string;
         };
         /** @description A data set as the caller may see it. For the state restricted it has only the required fields, for who manages it with audience and readers. */
         DataSet: {
@@ -13361,9 +13366,15 @@ export interface components {
             creators: components["schemas"]["DocumentCreators"];
             limits: components["schemas"]["DocumentLimits"];
             ceilings: components["schemas"]["DocumentLimits"];
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Who set it; for admins alone.
+             */
             updatedBy?: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it was set; for admins alone.
+             */
             updatedAt?: string;
         };
         DocumentPolicyChange: {

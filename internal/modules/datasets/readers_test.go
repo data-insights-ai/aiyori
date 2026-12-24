@@ -246,8 +246,15 @@ func TestANewOwnerIsAskedToAgree(t *testing.T) {
 	if err := f.Service.Connect(f.ada, w, []uuid.UUID{d.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if v := f.get(f.ada, d.ID); len(v.Fillers) != 1 || v.Fillers[0].AgreedBy != (uuid.UUID{}) {
-		t.Errorf("fillers %+v", v.Fillers)
+	// Ada, whom it waits for, reads the workflow; ben does not any more.
+	f.Names = map[[2]uuid.UUID]string{{f.adaID, w}: "Tickets every hour"}
+	for person, want := range map[context.Context]datasets.Filling{
+		f.ada: {Filler: datasets.Filler{WorkflowID: w}, Owner: f.adaID, Name: "Tickets every hour"},
+		f.ben: {Filler: datasets.Filler{WorkflowID: w}, Owner: f.adaID},
+	} {
+		if v := f.get(person, d.ID); !slices.Equal(v.Fillers, []datasets.Filling{want}) {
+			t.Errorf("fillers %+v, want %+v", v.Fillers, want)
+		}
 	}
 	if _, err := f.Service.Fill(f.ada, fill(d.ID, w, 1.0)); !errors.Is(err, datasets.ErrDetached) {
 		t.Errorf("before ada agrees: %v", err)

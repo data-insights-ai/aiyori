@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { useState } from 'react';
 
+import { mockRealtime } from '../../mocks/realtime';
 import { mockAccounts, resetIdentityMock } from '../identity/mocks/identity';
 import { channelDetailsPage, general, renderChat, renderPage } from '../chat/testing';
-import { WaitingForYou } from '../notify';
+import { WaitingForYou } from '../notify/inbox/WaitingForYou';
 import { preloadSlots } from '../slots';
-import { mockDataSet, state, write } from './mocks/state';
+import { mockDataSet, state, type Waiting, write } from './mocks/state';
 import { DataSetPolicy } from './policy/DataSetPolicy';
 import { DataSetView } from './view';
 
@@ -20,6 +21,14 @@ const calendar = {
   createdBy: bob(),
   source: { tool: 'google_calendar_list_events', arguments: { from: 'today' } },
 };
+const firstWrite = (dataSetId: string, rows: Waiting['rows']): Waiting => ({
+  id: crypto.randomUUID(),
+  dataSetId,
+  workflowId: crypto.randomUUID(),
+  by: bob(),
+  rows,
+  createdAt: '2026-12-24T08:00:00Z',
+});
 const page = `/channels/${general}/details/data-sets`;
 
 test('a data set is created with its columns and says who will see it', async () => {
@@ -195,7 +204,7 @@ test('nothing is called with a reader’s connection before they agreed', async 
   expect(asked).toHaveLength(1);
 });
 
-test('widening warns, and a detached workflow’s owner agrees to the readers', async () => {
+test('widening warns, and says whose workflow stops filling it', async () => {
   const kept = mockDataSet(
     general,
     {
@@ -203,7 +212,9 @@ test('widening warns, and a detached workflow’s owner agrees to the readers', 
       columns: numbers,
       audience: 'chosen',
       readers: { people: [mockAccounts()[0]?.id ?? ''], groups: [] },
-      workflows: [{ workflowId: crypto.randomUUID(), attached: true, ownerId: bob() }],
+      workflows: [
+        { workflowId: crypto.randomUUID(), attached: true, ownerId: bob(), name: 'Every hour' },
+      ],
     },
     [{ open: 1 }],
   );
@@ -217,24 +228,42 @@ test('widening warns, and a detached workflow’s owner agrees to the readers', 
   await userEvent.click(await screen.findByRole('radio', { name: /^Everyone in the channel/ }));
   expect(screen.getByText(/keeps only the rows written with your rights/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Agree' }));
+  expect(
+    await screen.findByText('The workflow “Every hour” no longer fills it'),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/^Its owner Bob has to agree/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Agree' })).not.toBeInTheDocument();
+  expect(kept.rows.map((r) => r.cells)).toEqual([{ open: 1 }]);
+});
+
+test('a detached workflow’s owner agrees to the readers', async () => {
+  const ada = mockAccounts()[0]?.id ?? '';
+  mockDataSet(general, {
+    name: 'Revenue',
+    columns: numbers,
+    workflows: [
+      { workflowId: crypto.randomUUID(), attached: false, ownerId: ada },
+      { workflowId: crypto.randomUUID(), attached: false },
+    ],
+  });
+  renderChat(page, [channelDetailsPage]);
+  await userEvent.click(await screen.findByRole('button', { name: /Revenue/ }));
+  expect(await screen.findByText(/^It waits until you agree/)).toBeInTheDocument();
+  // One whose owner nobody knows waits for no one here.
+  expect(screen.getByText(/^Its owner has to agree/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Agree' }));
   expect(
     await screen.findByText(/^1 workflow fills it with the rights of Ada Admin,/),
   ).toBeInTheDocument();
-  expect(kept.rows.map((r) => r.cells)).toEqual([{ open: 1 }]);
 });
 
 test('a workflow’s first write waits for a person, who sees every row', async () => {
   const kept = mockDataSet(general, { name: 'Tickets', columns: numbers });
   state.waiting = [
-    {
-      id: crypto.randomUUID(),
-      dataSetId: kept.dataSet.id,
-      workflowId: crypto.randomUUID(),
-      by: bob(),
-      rows: Array.from({ length: 11 }, (_, i) => ({ open: 100 + i })),
-      createdAt: '2026-12-24T08:00:00Z',
-    },
+    firstWrite(
+      kept.dataSet.id,
+      Array.from({ length: 11 }, (_, i) => ({ open: 100 + i })),
+    ),
   ];
   renderPage(() => <WaitingForYou />);
   const item = within(
@@ -248,6 +277,48 @@ test('a workflow’s first write waits for a person, who sees every row', async 
   await vi.waitFor(() => {
     expect(kept.rows).toHaveLength(11);
   });
+});
+
+// In a conversation of any size, though only the channel's topic says so.
+test('a first write another person decided leaves the list', async () => {
+  const kept = mockDataSet(general, { name: 'Tickets', columns: numbers });
+  state.waiting = [firstWrite(kept.dataSet.id, [{ open: 1 }])];
+  renderPage(() => <WaitingForYou />);
+  const name = 'A workflow wants to write into “Tickets”';
+  await screen.findByRole('region', { name });
+  state.waiting = [];
+  act(() => {
+    mockRealtime.emit(`channel:${general}`, { type: 'proposals.changed', channelId: general });
+  });
+  await waitForElementToBeRemoved(screen.queryByRole('region', { name }));
+});
+
+// Nobody is told in a large conversation, so opening the list asks anew.
+test('a first write nobody was told of is there when the list opens again', async () => {
+  const kept = mockDataSet(general, { name: 'Tickets', columns: numbers });
+  renderPage(() => {
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <button
+          onClick={() => {
+            setOpen(!open);
+          }}
+        >
+          Activity
+        </button>
+        {open && <WaitingForYou />}
+      </>
+    );
+  });
+  const activity = await screen.findByRole('button', { name: 'Activity' });
+  await screen.findByRole('region', { name: /^Waiting for you/ });
+  await userEvent.click(activity);
+  state.waiting = [firstWrite(kept.dataSet.id, [{ open: 1 }])];
+  await userEvent.click(activity);
+  expect(
+    await screen.findByRole('region', { name: 'A workflow wants to write into “Tickets”' }),
+  ).toBeInTheDocument();
 });
 
 test('the policy keeps to the ceilings and releases tools', async () => {

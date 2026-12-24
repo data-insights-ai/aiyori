@@ -97,7 +97,7 @@ const differs = ({ base, name }: Kept, definition: Definition | undefined) =>
   (definition !== undefined && changesDefinition(base, definition));
 
 /** The draft and what goes with it: its name and definition, the version
- * it was read from (a conflict's reload replaces it), validateWorkflow's
+ * it was read from, validateWorkflow's
  * answer and what the forms read (`editing`, once the catalog is there).
  * `changed` says it differs from the version read. */
 export function useDraft(
@@ -160,9 +160,11 @@ export function useDraft(
     editing,
     changed: differs(held, definition),
     said,
-    /** Starts the draft anew from a version: one saved or reloaded. */
-    restart: (w: Workflow) => {
-      keep(keptOf(w));
+    /** Forgets the draft once the stored workflow was read anew (reloaded
+     * or enabled): the builder shows that one and what is saved after it.
+     * A version kept here would hide the newer ones. */
+    restart: () => {
+      keep(undefined);
     },
     settle: (sent: WorkflowRequest, w: Workflow) => {
       settle(key, place, sent, w);

@@ -448,7 +448,7 @@ The documents of a conversation, which several people write at once; a person's 
 - `editDocumentBlocks` (POST /api/v1/channel-documents/{documentId}/edits, channel-documents:write): Change a document's text by its blocks, with Markdown.
 - `getChannelDocument` (GET /api/v1/channels/{channelId}/document, channel-documents:read): Get the document a channel shows first.
 - `getDocument` (GET /api/v1/channel-documents/{documentId}, channel-documents:read): Get a document with its text, as the editor's tree or as Markdown.
-- `getDocumentPolicy` (GET /api/v1/document-policy, channel-documents:admin-read): Get the workspace's policy for documents, with the operator's ceilings.
+- `getDocumentPolicy` (GET /api/v1/document-policy, channel-documents:read): Get the workspace's policy for documents, with the operator's ceilings.
 - `getDocumentVersion` (GET /api/v1/channel-documents/{documentId}/versions/{version}, channel-documents:read): Get a kept version of a document with its text.
 - `listDocumentComments` (GET /api/v1/channel-documents/{documentId}/comments, channel-documents:read): List the comments on a document, the oldest first.
 - `listDocumentCommits` (GET /api/v1/channel-documents/{documentId}/commits, channel-documents:read): List the commits of a document after a version, in order.

@@ -17,7 +17,7 @@ paths:
         automation's in a channel that acts; any other proposal waits for
         a person to accept or reject it (listProposals, kind recordEntry).
         Changes reach channel:<id> as channel-entries.changed, and a
-        proposal's as proposals.changed too.
+        proposal's as proposals.changed too (listProposals).
       tags: [memory]
       x-guests: true
       x-permission: channel reader

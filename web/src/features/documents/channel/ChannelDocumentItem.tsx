@@ -4,20 +4,18 @@ import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import type { Channel } from '../../chat';
-import { hasChannelDocument, useChannelDocument, useOpenChannelDocument } from './channelDocument';
+import { useOffersChannelDocument, useOpenChannelDocument } from './channelDocument';
 import { documentLink } from './documentLink';
 
-/** "Channel document" in a channel's menu: whoever may write there creates
- * it by opening it first, a reader sees it once it is there. */
+/** "Channel document" in a channel's menu: whoever may create
+ * documents there creates it by opening it first, the others see it once it
+ * is there. */
 export function ChannelDocumentItem({ channel, close }: { channel: Channel; close: () => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const applies = hasChannelDocument(channel);
-  const writes = channel.mayPost === true && !channel.archived;
-  // Only a reader waits for the answer; for a channel without one it is a 404.
-  const { data } = useChannelDocument(channel.id, applies && !writes);
+  const offers = useOffersChannelDocument(channel);
   const { mutateAsync } = useOpenChannelDocument(channel.id);
-  if (!applies || (!data && !writes)) return null;
+  if (!offers) return null;
   return (
     <MenuItem
       onSelect={() => {
