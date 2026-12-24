@@ -24,7 +24,7 @@ type dataSets struct {
 func (d *dataSets) Check(context.Context, uuid.UUID, datasets.New) error { return d.refuses }
 
 func (d *dataSets) Create(_ context.Context, channel uuid.UUID, in datasets.New) (datasets.View, error) {
-	v := datasets.View{DataSet: datasets.DataSet{ID: uuid.NewV7(), ChannelID: channel, Name: in.Name, Columns: in.Columns, Key: in.Key, Settings: in.Settings}}
+	v := datasets.View{ID: uuid.NewV7(), ChannelID: channel, Name: in.Name, Columns: in.Columns, Key: in.Key, Settings: in.Settings}
 	d.all[v.ID] = v
 	return v, nil
 }
@@ -64,7 +64,7 @@ func (p *papers) CreateDocument(_ context.Context, in documents.NewDocument) (do
 	if p.fails != nil {
 		return documents.Text{}, documents.Edited{}, p.fails
 	}
-	return documents.Text{Document: documents.Document{ID: in.ID, UpdatedAt: written}}, documents.Edited{InEffect: true}, nil
+	return documents.Text{ID: in.ID, UpdatedAt: written}, documents.Edited{InEffect: true}, nil
 }
 
 func (p *papers) Delete(ctx context.Context, id uuid.UUID) error {
@@ -107,5 +107,5 @@ func (c *chats) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.Channe
 	defer c.mu.Unlock()
 	c.members[id] = map[uuid.UUID]chat.Role{caller(ctx).UserID: chat.RoleMember, others[0]: chat.RoleMember}
 	c.direct = id
-	return chat.ChannelView{Channel: chat.Channel{ID: id, Kind: chat.KindDirect}}, nil
+	return chat.ChannelView{ID: id, Kind: chat.KindDirect}, nil
 }

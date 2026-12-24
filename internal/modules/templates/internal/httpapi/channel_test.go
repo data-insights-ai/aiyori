@@ -39,7 +39,7 @@ func (members) AddMember(context.Context, uuid.UUID, uuid.UUID) (chat.Member, er
 	return chat.Member{}, nil
 }
 func (members) OpenDirect(context.Context, []uuid.UUID) (chat.ChannelView, error) {
-	return chat.ChannelView{Channel: chat.Channel{ID: uuid.NewV7()}}, nil
+	return chat.ChannelView{ID: uuid.NewV7()}, nil
 }
 func (members) DiscardChannel(context.Context, uuid.UUID) error { return nil }
 func (members) UpdateChannel(context.Context, uuid.UUID, channels.ChannelChange) (chat.ChannelView, error) {

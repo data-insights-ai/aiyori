@@ -153,7 +153,9 @@ func (s *Service) createDocument(ctx context.Context, st step, part AppliedPart)
 // fillSection writes the part's text into the channel's document. That
 // document is the channel's, not the template's: removing leaves it, and
 // only a failed applying takes the text out again.
-func (s *Service) fillSection(ctx context.Context, in documents.NewDocument, section documents.Section, part AppliedPart) (AppliedPart, func(context.Context) error, error) {
+func (s *Service) fillSection(
+	ctx context.Context, in documents.NewDocument, section documents.Section, part AppliedPart,
+) (AppliedPart, func(context.Context) error, error) {
 	wrote, err := s.p.Documents.FillSection(ctx, in.ChannelID, section, in.Markdown)
 	if err != nil {
 		return part, nil, err

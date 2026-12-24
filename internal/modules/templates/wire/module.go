@@ -73,7 +73,7 @@ func build(core module.Core, store applying.Store) (module.Provides, error) {
 		return module.Provides{}, err
 	}
 	s, err := templates.NewService(templates.Ports{
-		Owners: templates.Owners{Workflows: flows, Skills: skills, DataSets: sets, Documents: docs}, Shipped: definitions.FS,
+		Workflows: flows, Skills: skills, DataSets: sets, Documents: docs, Shipped: definitions.FS,
 	})
 	if err != nil {
 		return module.Provides{}, err

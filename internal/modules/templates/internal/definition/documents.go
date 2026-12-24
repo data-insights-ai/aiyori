@@ -68,7 +68,7 @@ func (c *checker) document(path string, m map[string]any) {
 // DataSetOf is the data set a rendered part creates: everyone who reads
 // the channel reads it.
 func DataSetOf(fields map[string]any) datasets.New {
-	in := datasets.New{Settings: datasets.Settings{Audience: datasets.AudienceChannel}}
+	in := datasets.New{Audience: datasets.AudienceChannel}
 	in.Name, _ = fields["name"].(string)
 	in.Key, _ = fields["keyColumn"].(string)
 	items, _ := fields["columns"].([]any)
@@ -141,19 +141,25 @@ func fillProblems(d []map[string]any) []Problem {
 			if name == nil || cells == nil {
 				return // a problem already, or no data set part
 			}
-			set, ok := sets[name[1]]
-			if !ok {
-				return
-			}
-			for _, column := range sortedKeys(cells) {
-				if !slices.ContainsFunc(set.Columns, func(c datasets.Column) bool { return c.Name == column }) {
-					out = append(out, NewProblem(path+"/cells/"+column, CodeUnknownColumn, workflows.Params{"name": column}))
-				}
-			}
-			if set.Key != "" && !has(cells, set.Key) {
-				out = append(out, NewProblem(path+"/cells/"+set.Key, workflows.CodeNeeded, nil))
+			if set, ok := sets[name[1]]; ok {
+				out = append(out, cellProblems(path+"/cells/", cells, set)...)
 			}
 		})
+	}
+	return out
+}
+
+// cellProblems are the cells that name no column of set, and its key
+// where they leave it out.
+func cellProblems(path string, cells map[string]any, set datasets.New) []Problem {
+	var out []Problem
+	for _, column := range sortedKeys(cells) {
+		if !slices.ContainsFunc(set.Columns, func(c datasets.Column) bool { return c.Name == column }) {
+			out = append(out, NewProblem(path+column, CodeUnknownColumn, workflows.Params{"name": column}))
+		}
+	}
+	if set.Key != "" && !has(cells, set.Key) {
+		out = append(out, NewProblem(path+set.Key, workflows.CodeNeeded, nil))
 	}
 	return out
 }

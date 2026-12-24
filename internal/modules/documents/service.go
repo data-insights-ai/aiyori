@@ -208,62 +208,21 @@ func (s *Service) delete(ctx context.Context, id uuid.UUID, written time.Time) (
 	if err != nil {
 		return false, err
 	}
-	d, c, err := s.readable(ctx, id)
+	d, err := s.deletable(ctx, p, id)
 	if err != nil {
 		return false, err
-	}
-	if d.CreatedBy != p.UserID && !manages(p, c) {
-		return false, ErrForbidden
-	}
-	kinds, err := s.accounts.Kinds(ctx, []uuid.UUID{p.UserID})
-	if err != nil {
-		return false, err
-	}
-	if kinds[p.UserID] != identity.KindPerson {
-		return false, fmt.Errorf("%w: a person deletes a document", ErrForbidden)
 	}
 	// Read anew under its lock: it may have become the channel's since. The
 	// document's row is locked before its messages, as
 	// everywhere.
 	touched := false
 	deleted, err := s.unlessHeld(ctx, id, func(ctx context.Context, tx Store, now Document) error {
-		if now.ChannelDocument && !written.IsZero() {
-			touched = true
-			return errSkip
-		}
-		if now.ChannelDocument {
-			return fmt.Errorf("%w: this is the channel's document; make another one that first", ErrConflict)
-		}
-		// A reply under way that a hold covers was not seen yet. Asked before
-		// anything goes: chat audits each message as soon as it removed it.
-		free, err := s.records.LockThread(ctx, d.MessageID)
-		if err != nil {
-			return err
-		}
-		if !free {
-			return ErrKept
-		}
-		if !written.IsZero() {
-			if touched, err = s.touched(ctx, now, written); err != nil {
-				return err
-			}
-			if touched {
-				return errSkip
-			}
-		}
-		if err := tx.Delete(ctx, id); err != nil {
-			return err
-		}
-		if err := s.chat.Remove(ctx, d.MessageID); err != nil && !errors.Is(err, chat.ErrNotFound) {
-			return err
-		}
-		return tx.Emit(ctx, d.event(Deleted))
+		var err error
+		touched, err = s.deleteLocked(ctx, tx, now, written)
+		return err
 	})
-	if err != nil {
+	if err != nil || touched {
 		return false, err
-	}
-	if touched {
-		return false, nil
 	}
 	if !deleted { // another delete came first
 		return false, ErrNotFound
@@ -272,9 +231,66 @@ func (s *Service) delete(ctx context.Context, id uuid.UUID, written time.Time) (
 	return true, nil
 }
 
+// deletable is a document p may delete.
+func (s *Service) deletable(ctx context.Context, p identity.Principal, id uuid.UUID) (Document, error) {
+	d, c, err := s.readable(ctx, id)
+	if err != nil {
+		return d, err
+	}
+	if d.CreatedBy != p.UserID && !manages(p, c) {
+		return d, ErrForbidden
+	}
+	kinds, err := s.accounts.Kinds(ctx, []uuid.UUID{p.UserID})
+	if err != nil {
+		return d, err
+	}
+	if kinds[p.UserID] != identity.KindPerson {
+		return d, fmt.Errorf("%w: a person deletes a document", ErrForbidden)
+	}
+	return d, nil
+}
+
+// deleteLocked deletes d, whose row is locked, with its message and
+// thread. One touched since written, unless that is zero, stays: true and
+// errSkip.
+func (s *Service) deleteLocked(ctx context.Context, tx Store, d Document, written time.Time) (bool, error) {
+	if d.ChannelDocument && !written.IsZero() {
+		return true, errSkip
+	}
+	if d.ChannelDocument {
+		return false, fmt.Errorf("%w: this is the channel's document; make another one that first", ErrConflict)
+	}
+	// A reply under way that a hold covers was not seen yet. Asked before
+	// anything goes: chat audits each message as soon as it removed it.
+	free, err := s.records.LockThread(ctx, d.MessageID)
+	if err != nil {
+		return false, err
+	}
+	if !free {
+		return false, ErrKept
+	}
+	touched, err := s.touched(ctx, d, written)
+	if err != nil {
+		return false, err
+	}
+	if touched {
+		return true, errSkip
+	}
+	if err := tx.Delete(ctx, d.ID); err != nil {
+		return false, err
+	}
+	if err := s.chat.Remove(ctx, d.MessageID); err != nil && !errors.Is(err, chat.ErrNotFound) {
+		return false, err
+	}
+	return false, tx.Emit(ctx, d.event(Deleted))
+}
+
 // touched reports whether someone changed d since written or replied to
-// it, asked while both are locked.
+// it, asked while both are locked; never for the zero time.
 func (s *Service) touched(ctx context.Context, d Document, written time.Time) (bool, error) {
+	if written.IsZero() {
+		return false, nil
+	}
 	if !d.UpdatedAt.Equal(written) {
 		return true, nil
 	}

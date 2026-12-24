@@ -5,6 +5,7 @@ package definition_test
 import (
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -30,6 +31,7 @@ func TestTheCheckNamesEachProblemOfADashboardsParts(t *testing.T) {
 	if _, problems := check(t, board); len(problems) != 0 {
 		t.Fatalf("checked %+v", problems)
 	}
+	const columns = `"columns": [{"name": "day", "type": "time"}, {"name": "value", "type": "number"}]`
 	const step = "/parts/2/definition/steps/0"
 	for name, c := range map[string]struct {
 		from, to string
@@ -38,12 +40,12 @@ func TestTheCheckNamesEachProblemOfADashboardsParts(t *testing.T) {
 	}{
 		"a cell of no column":     {`"value": "{{trigger`, `"amount": "{{trigger`, step + "/cells/amount", definition.CodeUnknownColumn},
 		"a row without its key":   {`"day": "{{trigger.body.day}}", `, ``, step + "/cells/day", workflows.CodeNeeded},
-		"a data set by id":        {`"dataSet": "{{params.figures}}"`, `"dataSet": "0190a1b2-0000-7000-8000-000000000000"`, step + "/dataSet", definition.CodeParameterType},
+		"a data set by id":        {`"dataSet": "{{params.figures}}"`, `"dataSet": "` + uuid.Max().String() + `"`, step + "/dataSet", definition.CodeParameterType},
 		"a channel as data set":   {`"dataSet": "{{params.figures}}"`, `"dataSet": "{{params.channel}}"`, step + "/dataSet", definition.CodeParameterType},
 		"a direct place":          {`"title": "Board", "markdown"`, `"title": "{{params.direct}}", "markdown"`, "/parts/3/title", definition.CodeParameterType},
 		"a title and a section":   {`"title": "Board", "markdown"`, `"title": "Board", "section": "purpose", "markdown"`, "/parts/3", definition.CodeTitleOrSection},
 		"a section nobody writes": {`"title": "Board", "markdown"`, `"section": "decisions", "markdown"`, "/parts/3/section", workflows.CodeOneOf},
-		"no columns":              {`"columns": [{"name": "day", "type": "time"}, {"name": "value", "type": "number"}]`, `"columns": []`, "/parts/1/columns", workflows.CodeList},
+		"no columns":              {columns, `"columns": []`, "/parts/1/columns", workflows.CodeList},
 		"another scope":           {`"scope": "channel"`, `"scope": "workspace"`, "/parts/2/scope", workflows.CodeScope},
 	} {
 		raw := strings.Replace(board, c.from, c.to, 1)
