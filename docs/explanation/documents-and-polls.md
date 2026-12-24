@@ -400,7 +400,9 @@ Aiyori always has.
   questions and action items that are done (`close_entries`), edits the
   document's text blocks (`edit_document`) and writes the digest the
   `recent` block shows. It has no other tool: it posts, reacts and asks
-  nobody. By the channel's autonomy its changes are in effect or
+  nobody. A channel without a document gets one, whose message says so,
+  once the run may start (its payer and its rights were checked); where
+  automation only proposes, the run does without. By the channel's autonomy its changes are in effect or
   proposals; a closing has no proposal, so where the channel lets
   automation only propose, the run closes nothing. A closed entry names
   the assistant, and a person reopens it. The digest is never a proposal: it is

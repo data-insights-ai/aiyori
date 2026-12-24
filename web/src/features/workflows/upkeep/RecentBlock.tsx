@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { Stack } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
 import { useTopic } from '../../../realtime/useTopic';
 import { ErrorText } from '../../../ui/ErrorText';
 import { ListStates } from '../../../ui/lists/listStates';
 import { isMissing } from '../../../ui/page/missing';
-import { MarkdownText } from '../../chat/markdown/MarkdownText';
+import { Markdown } from '../../chat/markdown';
 import { usePersonLookup } from '../../people/directory';
 import { useListTime } from '../../people/preferences';
 import type { LiveBlockParams } from '../../slots';
@@ -33,15 +34,15 @@ function Digest({ channelId, documentIn }: { channelId: string; documentIn: stri
     <>
       <ListStates pending={digest.isPending} error={<ErrorText error={digest.error} />} />
       {text !== undefined && writtenAt !== undefined && (
-        <>
+        <Stack gap={8}>
           <p className="hint">
             {t('workflows.recent.writtenBy', {
               name: (agentId && lookup(agentId)?.displayName) ?? t('workflows.recent.anAssistant'),
               when: when(writtenAt),
             })}
           </p>
-          <MarkdownText id={`digest-${channelId}`} text={text} />
-        </>
+          <Markdown id={`digest-${channelId}`} text={text} />
+        </Stack>
       )}
       {digest.isSuccess && text === undefined && (
         <p>{t(agentId ? 'workflows.recent.none' : 'workflows.recent.off')}</p>

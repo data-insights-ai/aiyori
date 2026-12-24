@@ -44,7 +44,8 @@ func TestCloseEntriesClosesOnlyWhatTheRunRead(t *testing.T) {
 		t.Fatalf("%+v %v", args.Targets, err)
 	}
 	out, err := tool.Run(t.Context(), args)
-	if err != nil || out.Texts[0] != "1 entries are closed now." || c.got.ChannelID != channel || c.got.For != person || !slices.Equal(c.got.Entries, []uuid.UUID{known}) {
+	asked := c.got.ChannelID == channel && c.got.For == person && slices.Equal(c.got.Entries, []uuid.UUID{known})
+	if err != nil || out.Texts[0] != "1 entries are closed now." || !asked {
 		t.Errorf("%+v %v, closed %+v", out, err, c.got)
 	}
 	c.err = memory.ErrForbidden

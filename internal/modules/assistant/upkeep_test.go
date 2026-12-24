@@ -57,14 +57,15 @@ func (k *keeping) starter() *upkeep.Starter {
 func (k *keeping) keeper() *upkeep.Keeper {
 	return upkeep.NewKeeper(upkeep.KeeperPorts{
 		Store: k.store, Runs: k.runs, Models: k.models, Billing: k.billing, Callers: k.identities, Writer: k.writer, Chat: k.chats,
-		People: k.identities, Memory: k.memories, ModuleTools: k.modules, Digests: k.summaries, Audit: k.rig.audit,
+		People: k.identities, Memory: k.memories, ModuleTools: k.modules, Digests: k.summaries, Audit: k.audit,
 		Now: func() time.Time { return k.now },
 	}, k.limits)
 }
 
 func (k *keeping) run() module.UpkeepRun {
 	return module.UpkeepRun{
-		ID: uuid.NewV7(), AssistantID: k.helper.ID, ChannelID: k.general, For: k.adaID, DocumentID: k.document,
+		ID: uuid.NewV7(), AssistantID: k.helper.ID, ChannelID: k.general, For: k.adaID,
+		Document:   func(context.Context) (uuid.UUID, error) { return k.document, nil },
 		WorkflowID: uuid.NewV7(), WorkflowRunID: uuid.NewV7(), RunDepth: 1,
 	}
 }
@@ -112,6 +113,9 @@ func TestAnUpkeepKeepsTheRecordTheDocumentAndTheDigest(t *testing.T) {
 		{Kind: memory.KindQuestion, Text: "Who writes the notes?", MessageID: asked.ID},
 	}})
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := k.parts.Record.Confirm(k.ada, open[0].ID, memory.Change{}); err != nil {
 		t.Fatal(err)
 	}
 	news := k.post(bob, k.general, "I do. We ship on Friday.")
@@ -254,14 +258,54 @@ func TestAnEndedUpkeepWritesNothing(t *testing.T) {
 	}
 }
 
+// A run canceled while the model writes leaves the digest before as it is.
+func TestACanceledUpkeepReplacesNoDigest(t *testing.T) {
+	k := newKeeping(t)
+	k.post(k.ada, k.general, "We ship on Friday.")
+	usage := k.writer.Usage
+	k.writer = &assistanttest.Writer{Pieces: []string{"First"}, Usage: usage}
+	k.kept(k.run())
+	u := k.run()
+	k.writer = &assistanttest.Writer{Pieces: []string{"Second"}, Usage: usage, OnCall: func(runs.Call) error {
+		return k.starter().EndUpkeep(context.Background(), u.ID)
+	}}
+	if err := k.grants.PutToolGrantTx(t.Context(), u.ID, runs.ToolGrant{Place: runs.PlaceUpkeep}, k.now); err != nil {
+		t.Fatal(err)
+	}
+	if state := k.kept(u); state.Problem != chat.ProblemCanceled {
+		t.Errorf("ended %+v", state)
+	}
+	d, found, err := k.starter().ChannelDigest(k.ada, k.helper.ID, k.general)
+	if err != nil || !found || d.Text != "First" {
+		t.Errorf("digest %+v %v %v", d, found, err)
+	}
+}
+
+// A run nobody pays for, or whose assistant is gone, asks for no document,
+// as that would create the channel's.
+func TestAnUpkeepThatMayNotStartAsksForNoDocument(t *testing.T) {
+	k := newKeeping(t)
+	u := k.run()
+	u.AssistantID = uuid.NewV7()
+	u.Document = func(context.Context) (uuid.UUID, error) {
+		t.Error("asked for the document")
+		return uuid.UUID{}, nil
+	}
+	state, err := k.starter().KeepUp(t.Context(), u)
+	if err != nil || state.State != chat.AnswerFailed || len(k.jobs) != 0 {
+		t.Errorf("%+v %v, jobs %v", state, err, k.jobs)
+	}
+}
+
 // EndUpkeep ends a run the api granted as an upkeep, and no other.
 func TestOnlyAnUpkeepIsEndedAsOne(t *testing.T) {
 	k := newKeeping(t)
 	upkept, answer := uuid.NewV7(), uuid.NewV7()
 	for id, place := range map[uuid.UUID]runs.GrantPlace{upkept: runs.PlaceUpkeep, answer: runs.PlaceMentions} {
-		_, err := k.runs.StartRun(t.Context(), runs.Run{ID: id, AssistantID: k.helper.ID, ChannelID: k.general, State: chat.AnswerWriting, StartedAt: k.now}, 0)
-		if err != nil {
-			t.Fatal(err)
+		r := runs.Run{ID: id, AssistantID: k.helper.ID, ChannelID: k.general, State: chat.AnswerWriting, StartedAt: k.now}
+		started, err := k.runs.StartRun(t.Context(), r, 10)
+		if err != nil || !started {
+			t.Fatalf("started %v, %v", started, err)
 		}
 		if err := k.grants.PutToolGrantTx(t.Context(), id, runs.ToolGrant{Place: place}, k.now); err != nil {
 			t.Fatal(err)

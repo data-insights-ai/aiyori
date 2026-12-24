@@ -58,7 +58,8 @@ func (s *Service) OpenChannelDocumentIn(ctx context.Context, channelID uuid.UUID
 	if err != nil {
 		return Document{}, err
 	}
-	d, err = s.create(ctx, p, NewDocument{ChannelID: channelID, Title: name, Run: run}, tree, pol, func(ctx context.Context, tx Store, d Document) (Document, error) {
+	in := NewDocument{ChannelID: channelID, Title: name, Run: run}
+	d, err = s.create(ctx, p, in, tree, pol, func(ctx context.Context, tx Store, d Document) (Document, error) {
 		// Insert let one create at a time in here, so this is the last word.
 		if _, err := tx.ChannelDocument(ctx, channelID); err == nil {
 			return Document{}, errOpened

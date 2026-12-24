@@ -201,7 +201,7 @@ func (p Ports) tools(ctx context.Context, run grantedRun) module.ToolOffer {
 	}
 	for _, t := range offer.Tools {
 		switch {
-		case run.at.NoAnswer && !(t.Inside && slices.Contains(runs.UpkeepTools, t.Name)):
+		case run.at.NoAnswer && (!t.Inside || !slices.Contains(runs.UpkeepTools, t.Name)):
 		case limited(t.Connector):
 			miss(module.MissingTools{Group: t.Group, Reason: module.MissingRestricted, Connector: t.Connector})
 		case t.Needs != "" && !run.asker.Allows(t.Needs):

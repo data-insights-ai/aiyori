@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
@@ -49,17 +50,7 @@ func (s *Service) Close(ctx context.Context, in memory.Closing) ([]memory.Entry,
 	var out []memory.Entry
 	for _, id := range in.Entries {
 		e, err := s.changeAs(ctx, p, id, func(_ identity.Principal, e memory.Entry) (memory.Entry, error) {
-			if e.ChannelID != in.ChannelID {
-				return memory.Entry{}, memory.ErrNotFound
-			}
-			if e.Closed() {
-				return memory.Entry{}, errClosed
-			}
-			if !e.InEffect() || e.Kind == memory.KindDecision {
-				return memory.Entry{}, fmt.Errorf("%w: only a question or an action item in effect is closed", memory.ErrInvalidInput)
-			}
-			e.ClosedAt, e.UpdatedAt, e.ClosedBy = s.Now(), s.Now(), p.UserID
-			return e, nil
+			return s.closed(e, in.ChannelID, p.UserID)
 		})
 		switch {
 		case errors.Is(err, errClosed), errors.Is(err, memory.ErrConflict):
@@ -70,4 +61,19 @@ func (s *Service) Close(ctx context.Context, in memory.Closing) ([]memory.Entry,
 		out = append(out, e)
 	}
 	return out, nil
+}
+
+// closed is e of the channel as the assistant by closes it.
+func (s *Service) closed(e memory.Entry, channelID, by uuid.UUID) (memory.Entry, error) {
+	if e.ChannelID != channelID {
+		return memory.Entry{}, memory.ErrNotFound
+	}
+	if e.Closed() {
+		return memory.Entry{}, errClosed
+	}
+	if !e.InEffect() || e.Kind == memory.KindDecision {
+		return memory.Entry{}, fmt.Errorf("%w: only a question or an action item in effect is closed", memory.ErrInvalidInput)
+	}
+	e.ClosedAt, e.UpdatedAt, e.ClosedBy = s.Now(), s.Now(), by
+	return e, nil
 }

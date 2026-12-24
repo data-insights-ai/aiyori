@@ -85,7 +85,8 @@ func TestTheUpkeepAnswersAsTheContractSays(t *testing.T) {
 		t.Errorf("digest: %+v", got)
 	}
 	keyed := identity.WithPrincipal(t.Context(), identity.Principal{UserID: uuid.NewV7(), KeyID: uuid.NewV7(), Scopes: []string{"workflow:read"}})
-	_, err = h.GetChannelDigest(keyed, api.GetChannelDigestRequestObject{ChannelId: channel})
+	digest := api.GetChannelDigestRequestObject{ChannelId: channel}
+	_, err = h.GetChannelDigest(keyed, digest)
 	if status, ok := Status(err); !ok || status != http.StatusForbidden {
 		t.Errorf("a key without chat:read: %d %v", status, err)
 	}

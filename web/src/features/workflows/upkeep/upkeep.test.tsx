@@ -13,7 +13,7 @@ import {
 import { mockDocument } from '../../documents/mocks/documents';
 import { documentPage, seenBlock } from '../../documents/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
-import { mockDigest } from '../mocks/upkeep';
+import { mockDigest, resetUpkeepMock } from '../mocks/upkeep';
 import { state } from '../mocks/workflowState';
 import { isRecentParams } from './recentParams';
 
@@ -122,6 +122,14 @@ test('a block shows the digest of a channel as its agent wrote it, and follows i
     expect(block.getByText('Friday')).toBeInTheDocument();
   });
   expect(block.getByText(/^Written by agent .*Nobody checked it\.$/)).toBeInTheDocument();
+  // A message it was written from is edited, which takes the digest.
+  resetUpkeepMock();
+  mockRealtime.emit(`channel:${engineering}`, {
+    type: 'message.edited',
+    channelId: engineering,
+    messageId: crypto.randomUUID(),
+  });
+  expect(await block.findByText(/No digest yet/)).toBeInTheDocument();
 });
 
 test('a reader who may not read the channel sees only that', async () => {

@@ -716,7 +716,10 @@ paths:
         Upkeep is a built-in workflow (Workflow.builtIn upkeep): once the
         channel was quiet, its assistant reads the new messages, adds and
         closes entries of the channel's record, edits the channel document
-        and writes the digest of getChannelDigest; it posts nothing. This
+        and writes the digest of getChannelDigest; it posts no message.
+        The first run creates the channel document if the channel has none
+        (openChannelDocument); where automation only proposes, it does
+        without one. This
         creates the workflow, or writes its next version and enables it;
         the caller becomes its owner. updateWorkflow switches it off and
         on, deleteWorkflow removes it, and its runs are any workflow's. It

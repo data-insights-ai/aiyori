@@ -317,12 +317,17 @@ func autonomyOf(w workflows.Workflow) identity.Autonomy {
 	return cmp.Or(w.Autonomy, identity.AutonomyAct)
 }
 
-// nameTaken is the unique name of a channel's workflows as a conflict.
+// nameTaken is what a channel's workflows have once, their name or a
+// built-in one, as a conflict.
 func nameTaken(err error) error {
-	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" {
-		return workflows.ErrNameTaken
+	pg, ok := errors.AsType[*pgconn.PgError](err)
+	switch {
+	case !ok || pg.Code != "23505":
+		return err
+	case pg.ConstraintName == "workflows_channel_builtin":
+		return workflows.ErrBuiltInTaken
 	}
-	return err
+	return workflows.ErrNameTaken
 }
 
 func nullable(id uuid.UUID) *uuid.UUID {

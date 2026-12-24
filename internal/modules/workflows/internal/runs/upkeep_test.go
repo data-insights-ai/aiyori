@@ -17,6 +17,7 @@ import (
 
 // fakeUpkeep keeps the runs asked of it, by id; state is how each stands.
 type fakeUpkeep struct {
+	docs  *fakeDocuments
 	asked []module.UpkeepRun
 	ended []uuid.UUID
 	state chat.Answer
@@ -43,7 +44,7 @@ func (*fakeUpkeep) ChannelDigest(context.Context, uuid.UUID, uuid.UUID) (module.
 func (w *world) keeping() (*fakeUpkeep, workflows.Workflow) {
 	w.t.Helper()
 	docs, _ := w.withDocument()
-	f := &fakeUpkeep{state: chat.Answer{State: chat.AnswerWriting}}
+	f := &fakeUpkeep{docs: docs, state: chat.Answer{State: chat.AnswerWriting}}
 	p := w.documentPorts(docs, w.store)
 	p.Upkeep = f
 	w.runs = engineOn(p)
@@ -82,9 +83,11 @@ func TestAnUpkeepRunsInPlaceOfAnAnswer(t *testing.T) {
 		t.Fatalf("asked %+v, woken %v, run %+v", f.asked, w.chat.woken(), first)
 	}
 	u := f.asked[0]
-	if u.AssistantID != w.bot || u.ChannelID != w.channel || u.For != w.owner || u.DocumentID == (uuid.UUID{}) ||
-		u.WorkflowID != wf.ID || u.WorkflowRunID != first.ID || !u.Since.IsZero() {
+	if u.AssistantID != w.bot || u.ChannelID != w.channel || u.For != w.owner || u.WorkflowID != wf.ID || u.WorkflowRunID != first.ID || !u.Since.IsZero() {
 		t.Errorf("upkeep %+v", u)
+	}
+	if id, err := u.Document(t.Context()); err != nil || id != f.docs.docs[0].ID {
+		t.Errorf("document %v %v", id, err)
 	}
 	f.state = chat.Answer{State: chat.AnswerDone}
 	w.later(time.Minute)
@@ -95,6 +98,27 @@ func TestAnUpkeepRunsInPlaceOfAnAnswer(t *testing.T) {
 	w.later(11 * time.Minute)
 	if len(f.asked) != 2 || !f.asked[1].Since.Equal(first.CreatedAt) {
 		t.Errorf("asked %+v; want one since %v", f.asked, first.CreatedAt)
+	}
+}
+
+// A channel without a document gets one once the run asks for it, and not
+// where automation only proposes.
+func TestAnUpkeepsDocumentIsCreatedOnlyWhenItRuns(t *testing.T) {
+	w := newWorld(t)
+	f, _ := w.keeping()
+	f.docs.docs = nil
+	w.say(w.member, identity.KindPerson)
+	w.later(11 * time.Minute)
+	if len(f.asked) != 1 || len(f.docs.docs) != 0 {
+		t.Fatalf("asked %d, documents %v before the run may start", len(f.asked), f.docs.docs)
+	}
+	w.chat.proposes = map[uuid.UUID]bool{w.channel: true}
+	if id, err := f.asked[0].Document(t.Context()); err != nil || id != (uuid.UUID{}) || len(f.docs.docs) != 0 {
+		t.Errorf("where automation proposes: %v %v, documents %v", id, err, f.docs.docs)
+	}
+	w.chat.proposes = nil
+	if id, err := f.asked[0].Document(t.Context()); err != nil || len(f.docs.docs) != 1 || id != f.docs.docs[0].ID {
+		t.Errorf("where it acts: %v %v, documents %v", id, err, f.docs.docs)
 	}
 }
 

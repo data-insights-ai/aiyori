@@ -5479,8 +5479,8 @@
     "startedByRemoved": "Iniciado por una regla de eventos que se ha eliminado desde entonces",
     "upkeep": {
       "name": "Mantenimiento del canal",
-      "what": "Un agente mantiene al día el registro y el documento del canal y resume lo ocurrido últimamente cada vez que el canal queda en calma. No publica nada.",
-      "how": "Añade y cierra entradas del registro, modifica el documento del canal y escribe el resumen de «Reciente en este canal». Lo que el canal solo permite proponer a la automatización espera a una persona. Las ejecuciones las paga el canal.",
+      "what": "Un agente mantiene al día el registro y el documento del canal y resume lo ocurrido últimamente cada vez que el canal queda en calma. No escribe mensajes.",
+      "how": "El agente añade y cierra entradas del registro, modifica el documento del canal y escribe el resumen de «Reciente en este canal». Si el canal aún no tiene documento, la primera ejecución lo crea. Donde el canal solo permite proponer a la automatización, los cambios esperan a una persona y no se crea ningún documento. Las ejecuciones las paga el canal.",
       "turnOn": "Activar",
       "change": "Cambiar el mantenimiento",
       "save": "Guardar",

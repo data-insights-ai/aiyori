@@ -174,3 +174,54 @@ func (s *Store) anyWorkflow(id uuid.UUID) workflows.Workflow {
 	}
 	return s.deleted[id]
 }
+
+// ErasePerson implements workflows.Store.
+func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time, held workflows.Holds) (paused, deleted []workflows.Workflow, err error) {
+	h, err := holdsOf(ctx, held)
+	if err != nil {
+		return nil, nil, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	deleted = s.deleteOwn(userID, h)
+	s.asks = slices.DeleteFunc(s.asks, func(row askRow) bool { return row.person == userID })
+	s.unconfirm(func(c confirmation) bool { return c.by == userID })
+	s.unnameLimits(userID)
+	s.unnameRuns(userID, at, h)
+	for i, w := range s.workflows {
+		if w.OwnerID != userID {
+			continue
+		}
+		was := w.Enabled
+		w.OwnerID, w.Enabled, w.UpdatedAt = uuid.UUID{}, false, at
+		if was {
+			w.PausedReason = workflows.ErrorOwnerLost
+		}
+		s.workflows[i] = w
+		s.events = append(s.events, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID, Commands: workflows.HasCommand(w)})
+		if was {
+			paused = append(paused, clone(w))
+		}
+	}
+	for id, vs := range s.versions {
+		for i := range vs {
+			if vs[i].CreatedBy == userID {
+				s.versions[id][i].CreatedBy = uuid.UUID{}
+			}
+		}
+	}
+	return paused, deleted, nil
+}
+
+// deleteOwn deletes a person's own workflows with their versions and
+// the runs no hold in h keeps, under s.mu, and returns them.
+func (s *Store) deleteOwn(userID uuid.UUID, h records.HeldScope) []workflows.Workflow {
+	var out []workflows.Workflow
+	for i, w := range slices.Backward(s.workflows) {
+		if w.Personal() && w.OwnerID == userID {
+			out = append(out, clone(s.remove(i, h)))
+		}
+	}
+	slices.Reverse(out)
+	return out
+}

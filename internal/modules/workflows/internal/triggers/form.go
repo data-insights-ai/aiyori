@@ -160,18 +160,10 @@ func (s *Service) postForm(ctx context.Context, w workflows.Workflow, channelID 
 	if err != nil || f.Version != w.Version || f.PosterID != (uuid.UUID{}) {
 		return err // another round changed it meanwhile
 	}
-	as, lost, err := s.runs.PosterFor(ctx, owner, w, channelID, &msg)
+	msg.ID = f.MessageID
+	as, lost, err := s.postAs(ctx, owner, w, channelID, msg)
 	if err != nil {
 		return err
-	}
-	if lost == "" {
-		msg.ID = f.MessageID
-		_, err = s.p.Chat.Post(as, channelID, msg)
-		if runs.Refused(err) {
-			lost = workflows.ErrorPlaceLost
-		} else if err != nil {
-			return err
-		}
 	}
 	if lost != "" {
 		return errors.Join(s.p.Store.DeleteForm(ctx, f.MessageID), s.p.Definitions.Pause(ctx, w, lost, now))
@@ -181,6 +173,22 @@ func (s *Service) postForm(ctx context.Context, w workflows.Workflow, channelID 
 		return err
 	}
 	return s.p.Store.FormPosted(ctx, f.MessageID, p.UserID)
+}
+
+// postAs posts msg for owner by w's account, whose context it returns, or
+// says what w lost that it may not.
+func (s *Service) postAs(
+	ctx, owner context.Context, w workflows.Workflow, channelID uuid.UUID, msg chat.NewMessage,
+) (as context.Context, lost string, err error) {
+	as, lost, err = s.runs.PosterFor(ctx, owner, w, channelID, &msg)
+	if err != nil || lost != "" {
+		return nil, lost, err
+	}
+	_, err = s.p.Chat.Post(as, channelID, msg)
+	if runs.Refused(err) {
+		return nil, workflows.ErrorPlaceLost, nil
+	}
+	return as, "", err
 }
 
 // readersLine says under a form who reads its answers.

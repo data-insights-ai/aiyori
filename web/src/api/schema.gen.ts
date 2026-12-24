@@ -7832,7 +7832,7 @@ export interface paths {
         get?: never;
         /**
          * Switch a channel's upkeep on, with the assistant that keeps it and when.
-         * @description Upkeep is a built-in workflow (Workflow.builtIn upkeep): once the channel was quiet, its assistant reads the new messages, adds and closes entries of the channel's record, edits the channel document and writes the digest of getChannelDigest; it posts nothing. This creates the workflow, or writes its next version and enables it; the caller becomes its owner. updateWorkflow switches it off and on, deleteWorkflow removes it, and its runs are any workflow's. It does not count toward the workflows a channel holds. The assistant must be a member of the channel to work. 422 names the field that is wrong, 403 is for a caller who may not write the channel's workflows.
+         * @description Upkeep is a built-in workflow (Workflow.builtIn upkeep): once the channel was quiet, its assistant reads the new messages, adds and closes entries of the channel's record, edits the channel document and writes the digest of getChannelDigest; it posts no message. The first run creates the channel document if the channel has none (openChannelDocument); where automation only proposes, it does without one. This creates the workflow, or writes its next version and enables it; the caller becomes its owner. updateWorkflow switches it off and on, deleteWorkflow removes it, and its runs are any workflow's. It does not count toward the workflows a channel holds. The assistant must be a member of the channel to work. 422 names the field that is wrong, 403 is for a caller who may not write the channel's workflows.
          */
         put: operations["setChannelUpkeep"];
         post?: never;

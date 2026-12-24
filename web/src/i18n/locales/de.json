@@ -5480,7 +5480,7 @@
     "upkeep": {
       "name": "Kanalpflege",
       "what": "Ein Agent hält das Protokoll und das Kanaldokument aktuell und fasst zusammen, was zuletzt geschah, sobald es im Kanal ruhig wird. Er schreibt keine Nachrichten.",
-      "how": "Er ergänzt und schließt Einträge im Protokoll, ändert das Kanaldokument und schreibt die Zusammenfassung für „Zuletzt in diesem Kanal“. Was Automatisierung im Kanal nur vorschlagen darf, wartet auf eine Person. Die Läufe bezahlt die Kanalseite.",
+      "how": "Der Agent ergänzt und schließt Einträge im Protokoll, ändert das Kanaldokument und schreibt die Zusammenfassung für „Zuletzt in diesem Kanal“. Hat der Kanal noch kein Dokument, legt der erste Lauf es an. Wo Automatisierung im Kanal nur vorschlagen darf, warten Änderungen auf eine Person, und es wird kein Dokument angelegt. Die Läufe bezahlt die Kanalseite.",
       "turnOn": "Einschalten",
       "change": "Pflege ändern",
       "save": "Speichern",

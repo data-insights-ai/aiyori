@@ -99,11 +99,10 @@ func NewStarter(p StartPorts, limits runs.Limits) *Starter {
 // hour and in its owner's. What billing or the hour refuses starts nothing
 // and records none.
 func (s *Starter) KeepUp(ctx context.Context, u module.UpkeepRun) (chat.Answer, error) {
-	job := Job{RunID: u.ID, DocumentID: u.DocumentID, Since: u.Since}
 	switch r, err := s.p.Runs.Run(ctx, u.ID); {
 	case err == nil && r.State == chat.AnswerWriting:
 		// Started before; a job lost since then is handed over again.
-		return chat.Answer{State: r.State}, s.p.Queue.EnqueueUpkeep(ctx, job)
+		return s.enqueue(ctx, u)
 	case err == nil:
 		return chat.Answer{State: r.State, Problem: r.Problem}, nil
 	case !errors.Is(err, assistant.ErrNotFound):
@@ -139,6 +138,20 @@ func (s *Starter) KeepUp(ctx context.Context, u module.UpkeepRun) (chat.Answer, 
 	}
 	if !started {
 		return assistant.FailedAnswer(chat.ProblemRateLimited), nil
+	}
+	return s.enqueue(ctx, u)
+}
+
+// enqueue hands the started run u to the work role, with the channel
+// document, which is created only now that the run may start.
+func (s *Starter) enqueue(ctx context.Context, u module.UpkeepRun) (chat.Answer, error) {
+	job := Job{RunID: u.ID, Since: u.Since}
+	if u.Document != nil {
+		id, err := u.Document(ctx)
+		if err != nil {
+			return chat.Answer{}, err
+		}
+		job.DocumentID = id
 	}
 	return chat.Answer{State: chat.AnswerWriting}, s.p.Queue.EnqueueUpkeep(ctx, job)
 }

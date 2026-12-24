@@ -23,8 +23,33 @@ type shelf struct {
 
 func (s *shelf) List(context.Context, uuid.UUID) ([]workflows.Workflow, error) { return s.list, s.err }
 
+// taken is a shelf that refuses what a channel has once, as the store
+// does; meanwhile is what someone else creates right before.
+type taken struct {
+	shelf
+	meanwhile *workflows.Workflow
+}
+
+func (s *taken) Create(ctx context.Context, r workflows.Request) (workflows.Workflow, error) {
+	if s.meanwhile != nil {
+		s.list, s.meanwhile = append(s.list, *s.meanwhile), nil
+	}
+	for _, w := range s.list {
+		if w.BuiltIn == r.BuiltIn {
+			return workflows.Workflow{}, workflows.ErrBuiltInTaken
+		}
+		if w.Name == r.Name {
+			return workflows.Workflow{}, workflows.ErrNameTaken
+		}
+	}
+	return s.shelf.Create(ctx, r)
+}
+
 func (s *shelf) Create(_ context.Context, r workflows.Request) (workflows.Workflow, error) {
-	w := workflows.Workflow{ID: uuid.NewV7(), Scope: r.Scope, ChannelID: r.ChannelID, Name: r.Name, Definition: r.Definition, BuiltIn: r.BuiltIn, Version: 1, Enabled: true}
+	w := workflows.Workflow{
+		ID: uuid.NewV7(), Scope: r.Scope, ChannelID: r.ChannelID, Name: r.Name, Definition: r.Definition, BuiltIn: r.BuiltIn,
+		Version: 1, Enabled: true,
+	}
 	s.list = append(s.list, w)
 	return w, s.err
 }
@@ -83,6 +108,25 @@ func TestAChannelHasOneUpkeep(t *testing.T) {
 	d, agent, found, err := s.Digest(ctx, channel)
 	if err != nil || !found || agent != second || d.Text == "" {
 		t.Errorf("digest: %+v %v %v %v", d, agent, found, err)
+	}
+}
+
+// A channel's workflow of the same name leaves the upkeep a numbered one,
+// and of two people who switch it on at once the second changes the
+// first's.
+func TestATakenNameDoesNotStopTheUpkeep(t *testing.T) {
+	channel := uuid.NewV7()
+	in := Settings{ChannelID: channel, AgentID: uuid.NewV7()}
+	store := &taken{list: []workflows.Workflow{{ID: uuid.NewV7(), ChannelID: channel, Name: name, Version: 1}}}
+	w, err := New(store, written{}).Set(t.Context(), in)
+	if err != nil || w.Name != name+" (2)" || w.BuiltIn != workflows.BuiltInUpkeep {
+		t.Errorf("beside another workflow: %+v %v", w, err)
+	}
+	theirs := workflows.Workflow{ID: uuid.NewV7(), ChannelID: channel, Name: name, BuiltIn: workflows.BuiltInUpkeep, Version: 1}
+	store = &taken{meanwhile: &theirs}
+	w, err = New(store, written{}).Set(t.Context(), in)
+	if err != nil || w.ID != theirs.ID || w.Version != 2 || len(store.list) != 1 {
+		t.Errorf("at the same moment: %+v %v, stored %+v", w, err, store.list)
 	}
 }
 

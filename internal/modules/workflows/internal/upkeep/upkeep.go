@@ -20,11 +20,15 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/names"
 )
 
-// name is the built-in workflow's name, which the web app shows in the
-// reader's language.
+// name is the built-in workflow's name, numbered where the channel has a
+// workflow of it; the web app shows it in the reader's language.
 const name = "Channel upkeep"
+
+// maxNames is how many numbered names are tried.
+const maxNames = 100
 
 // instruction is the agent step's text. The engine runs the upkeep and
 // never reads it; the release before 0.6.0 would, and then summarizes.
@@ -71,18 +75,25 @@ func (s *Service) Set(ctx context.Context, in Settings) (workflows.Workflow, err
 	if err != nil {
 		return workflows.Workflow{}, err
 	}
-	w, found, err := s.of(ctx, in.ChannelID)
-	if err != nil {
-		return workflows.Workflow{}, err
-	}
-	if !found {
+	for n := 1; ; n++ {
+		w, found, err := s.of(ctx, in.ChannelID)
+		if err != nil {
+			return workflows.Workflow{}, err
+		}
+		if found {
+			w, err = s.workflows.Update(ctx, w.ID, workflows.Change{Version: w.Version, Enabled: new(true), Definition: def, BuiltIn: true})
+			return w, fields(err)
+		}
 		w, err = s.workflows.Create(ctx, workflows.Request{
-			Scope: workflows.ScopeChannel, ChannelID: in.ChannelID, Name: name, Definition: def, BuiltIn: workflows.BuiltInUpkeep,
+			Scope: workflows.ScopeChannel, ChannelID: in.ChannelID, Name: names.Numbered(name, n), Definition: def, BuiltIn: workflows.BuiltInUpkeep,
 		})
-		return w, fields(err)
+		// Taken by another workflow, or by the upkeep someone switched on at
+		// the same moment, which the next look finds.
+		taken := errors.Is(err, workflows.ErrNameTaken) || errors.Is(err, workflows.ErrBuiltInTaken)
+		if !taken || n == maxNames {
+			return w, fields(err)
+		}
 	}
-	w, err = s.workflows.Update(ctx, w.ID, workflows.Change{Version: w.Version, Enabled: new(true), Definition: def, BuiltIn: true})
-	return w, fields(err)
 }
 
 // of is the channel's upkeep, for a caller who reads the channel.

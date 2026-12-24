@@ -162,7 +162,9 @@ func (w *world) run(id uuid.UUID) runs.Detail {
 
 // fakeChat answers runs.Chat and workflows.Chat from a table of members.
 type fakeChat struct {
-	mu sync.Mutex
+	// proposes are the channels that let automation only propose.
+	proposes map[uuid.UUID]bool
+	mu       sync.Mutex
 	// repliesOnly lets nobody post but in threads.
 	repliesOnly bool
 	members     map[uuid.UUID]map[uuid.UUID]chat.Role
@@ -240,6 +242,16 @@ func (c *fakeChat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView,
 		v.ArchivedAt = new(time.Time{})
 	}
 	return v, nil
+}
+
+// Autonomy is act but in the channels that propose.
+func (c *fakeChat) Autonomy(_ context.Context, id uuid.UUID) (identity.Autonomy, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.proposes[id] {
+		return identity.AutonomyPropose, nil
+	}
+	return identity.AutonomyAct, nil
 }
 
 func (c *fakeChat) OwnerIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {

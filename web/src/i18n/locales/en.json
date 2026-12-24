@@ -5479,8 +5479,8 @@
     "startedByRemoved": "Started by an event rule that was removed since",
     "upkeep": {
       "name": "Channel upkeep",
-      "what": "An agent keeps the channel’s record and its document up to date and writes what happened lately, whenever the channel falls quiet. It posts nothing.",
-      "how": "It adds and closes entries of the record, changes the channel document and writes the digest for “Recent in this channel”. What the channel only lets automation propose waits for a person. The channel side pays for its runs.",
+      "what": "An agent keeps the channel’s record and its document up to date and writes what happened lately, whenever the channel falls quiet. It writes no messages.",
+      "how": "The agent adds and closes entries of the record, changes the channel document and writes the digest for “Recent in this channel”. If the channel has no document yet, the first run creates it. Where the channel lets automation only propose, changes wait for a person and no document is created. The channel side pays for its runs.",
       "turnOn": "Turn on",
       "change": "Change upkeep",
       "save": "Save",

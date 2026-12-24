@@ -23,17 +23,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
-// Connectors makes a step's call of a connector's tool; the connectors
-// module answers it, which holds the connections and says what a call
-// needs a yes for.
-type Connectors interface {
-	StartCall(ctx context.Context, in connectors.NewCall) error
-	CallOf(ctx context.Context, id uuid.UUID) (connectors.Call, error)
-	AllowCall(ctx context.Context, id uuid.UUID, digest string, guests bool) error
-	EndCall(ctx context.Context, id uuid.UUID) error
-	TitleOf(ctx context.Context, serverID uuid.UUID) (string, error)
-}
-
 // Trust is the organization's trust policy (module.Trust).
 type Trust interface {
 	StandingYes(ctx context.Context, group string, recipients []string) (bool, error)
@@ -324,15 +313,7 @@ func (s *Service) openQuestion(a act, digest string, who uuid.UUID) (uuid.UUID, 
 // cancel does not find, and an answer given at once wakes it (Answered
 // finds the step by whom it waits for).
 func (s *Service) postQuestion(ctx context.Context, a act, c connectors.Call, who uuid.UUID) (posted, []uuid.UUID, *outcome, error) {
-	language, err := s.p.Accounts.LanguageOf(ctx, who)
-	if err != nil {
-		return posted{}, nil, nil, err
-	}
-	title, err := s.p.Connectors.TitleOf(ctx, c.ServerID)
-	if err != nil {
-		return posted{}, nil, nil, err
-	}
-	question, err := callquestion.Text(language, title, c)
+	question, language, err := s.questionText(ctx, c, who)
 	if err != nil {
 		return posted{}, nil, nil, err
 	}
@@ -361,18 +342,37 @@ func (s *Service) postQuestion(ctx context.Context, a act, c connectors.Call, wh
 	if err != nil || lost != nil {
 		return posted{}, nil, lost, err
 	}
+	return p, able, nil, s.closeOthers(ctx, a, p, before)
+}
+
+// questionText asks who for the call c, in their language, which it
+// returns too.
+func (s *Service) questionText(ctx context.Context, c connectors.Call, who uuid.UUID) (question, language string, err error) {
+	if language, err = s.p.Accounts.LanguageOf(ctx, who); err != nil {
+		return "", "", err
+	}
+	title, err := s.p.Connectors.TitleOf(ctx, c.ServerID)
+	if err != nil {
+		return "", "", err
+	}
+	question, err = callquestion.Text(language, title, c)
+	return question, language, err
+}
+
+// closeOthers closes the questions asked before p, the step's open one.
+func (s *Service) closeOthers(ctx context.Context, a act, p posted, before []uuid.UUID) error {
 	for _, id := range before {
 		if id == p.m.ID {
 			continue
 		}
 		if _, err := s.p.Chat.UpdateInteraction(p.as, id, chat.InteractionChange{Close: true}); err != nil && !Refused(err) {
-			return posted{}, nil, nil, err
+			return err
 		}
 	}
 	if slices.Contains(before, p.m.ID) && len(before) == 1 {
-		return p, able, nil, nil
+		return nil
 	}
-	return p, able, nil, s.unask(ctx, a, p.m.ID)
+	return s.unask(ctx, a, p.m.ID)
 }
 
 // noteQuestion keeps that a.question, which is about to be posted, waits

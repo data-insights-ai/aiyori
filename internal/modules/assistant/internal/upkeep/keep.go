@@ -251,8 +251,12 @@ func readBy(used []runs.Line) []memory.Material {
 
 // keepDigest replaces the assistant's digest of the channel, and drops it
 // when a message it was written from was deleted or edited meanwhile: the
-// event of that change may have come before it was stored.
+// event of that change may have come before it was stored. A run ended
+// meanwhile keeps none.
 func (k *Keeper) keepDigest(ctx context.Context, r runs.Run, text string, used []runs.Line) error {
+	if _, open, err := k.open(ctx, r.ID); err != nil || !open {
+		return err
+	}
 	key := digestKey(r.AssistantID, r.ChannelID)
 	before, _, err := k.p.Digests.Summary(ctx, key)
 	if err != nil {

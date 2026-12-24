@@ -29,6 +29,11 @@ import (
 // role holds connectors.Runtime, which calls remote servers alone.
 const builtinCall = "workflows advance queue (api): a connector step calls a built-in connector (connectors.Service.StartCall)"
 
+// documentTool is the api's path to an edit of automation: the work role
+// asks the api for a module's tools (moduletools.NewClient), which run
+// there (moduletools.Local).
+const documentTool = "edit_document (api: the assistant's internal module tools), a workflow's document step (api, advance queue)"
+
 // apiRecords are actions the call graph below reaches from the work role
 // that only the api records. The analysis cannot tell the roles' River
 // queues apart, nor the closures both roles hand to module.Every,
@@ -46,6 +51,9 @@ var apiRecords = map[audit.Action]string{
 	audit.DriveFileCreated:       builtinCall,
 	audit.DriveFileUpdated:       builtinCall,
 	audit.DocumentEdited:         builtinCall,
+	audit.DocumentCreated:        "documents (api requests); workflows advance queue (api): a document step, or an upkeep's missing channel document",
+	audit.DocumentEditApplied:    documentTool,
+	audit.DocumentEditSuggested:  documentTool,
 	audit.AccountMailFailed:      "invitation mails (api: the hear of invite_mail.queued, Background invite-mails and invite-mails-failed)",
 	audit.APIKeyRevoked:          "assistant run-key sweep and workflows copies round (api Background)",
 	audit.AssistantAnswerStopped: "workflows advance queue and round (api) cancel an answer nothing waits for",

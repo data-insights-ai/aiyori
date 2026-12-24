@@ -312,8 +312,8 @@ func commanded(t *testing.T, s workflows.Store, newWorkflow maker) {
 	}
 }
 
-// builtIn keeps what is built in, once per channel by its name, in no
-// place of those the channel holds.
+// builtIn keeps what is built in, once per channel whatever its name, in
+// no place of those the channel holds.
 func builtIn(t *testing.T, s workflows.Store, newWorkflow maker) {
 	channel, owner := uuid.NewV7(), uuid.NewV7()
 	standup, upkeep := newWorkflow(channel, owner, "Standup"), newWorkflow(channel, owner, "Channel upkeep")
@@ -326,6 +326,12 @@ func builtIn(t *testing.T, s workflows.Store, newWorkflow maker) {
 	err := s.Insert(t.Context(), newWorkflow(channel, owner, "Triage"), 1, workflows.Event{})
 	if !errors.Is(err, workflows.ErrConflict) {
 		t.Errorf("past the limit: %v", err)
+	}
+	second := newWorkflow(channel, owner, "Channel upkeep (2)")
+	second.BuiltIn = workflows.BuiltInUpkeep
+	err = s.Insert(t.Context(), second, 1, workflows.Event{})
+	if !errors.Is(err, workflows.ErrBuiltInTaken) {
+		t.Errorf("a second one under another name: %v", err)
 	}
 	next := upkeep
 	next.Version, next.Enabled = 2, false

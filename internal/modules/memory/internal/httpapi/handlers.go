@@ -144,7 +144,8 @@ func toEntry(e memory.Entry) api.ChannelEntry {
 	out := api.ChannelEntry{
 		Id: types.UUID(e.ID), ChannelId: types.UUID(e.ChannelID), Kind: api.ChannelEntryKind(e.Kind), State: api.ChannelEntryState(e.State),
 		InEffect: e.InEffect(), Text: e.Text, MessageId: optionalID(e.MessageID), OwnerId: optionalID(e.OwnerID), DueAt: optionalTime(e.DueAt),
-		Closed: e.Closed(), ClosedAt: optionalTime(e.ClosedAt), ClosedBy: optionalID(e.ClosedBy), ProposedBy: optionalID(e.ProposedBy), RequestedBy: optionalID(e.RequestedBy),
+		Closed: e.Closed(), ClosedAt: optionalTime(e.ClosedAt), ClosedBy: optionalID(e.ClosedBy),
+		ProposedBy: optionalID(e.ProposedBy), RequestedBy: optionalID(e.RequestedBy),
 		ConfirmedBy: optionalID(e.ConfirmedBy), ConfirmedAt: optionalTime(e.ConfirmedAt), CreatedAt: e.CreatedAt, UpdatedAt: e.UpdatedAt,
 	}
 	if e.By.Kind != "" {

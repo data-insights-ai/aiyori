@@ -15,12 +15,20 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-func (f *fakeDocuments) OpenChannelDocumentIn(ctx context.Context, channelID uuid.UUID, run documents.Run) (documents.Document, error) {
-	f.opened = append(f.opened, run)
+func (f *fakeDocuments) ChannelDocument(ctx context.Context, channelID uuid.UUID) (documents.Document, error) {
 	for _, d := range f.docs {
 		if d.ChannelID == channelID {
 			return f.Document(ctx, d.ID)
 		}
+	}
+	return documents.Document{}, documents.ErrNotFound
+}
+
+func (f *fakeDocuments) OpenChannelDocumentIn(ctx context.Context, channelID uuid.UUID, run documents.Run) (documents.Document, error) {
+	f.opened = append(f.opened, run)
+	d, err := f.ChannelDocument(ctx, channelID)
+	if err == nil {
+		return d, nil
 	}
 	f.docs = append(f.docs, documents.Document{ID: uuid.NewV7(), ChannelID: channelID, MessageID: uuid.NewV7(), Title: "Overview"})
 	return f.docs[len(f.docs)-1], nil

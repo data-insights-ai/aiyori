@@ -42,6 +42,37 @@ async function liveBlocks(page: Page) {
   await show();
 }
 
+/** A document with the digest that #engineering's upkeep wrote. */
+async function recentDigest(page: Page) {
+  const channelId = new URL(page.url()).pathname.split('/')[2] ?? '';
+  await page.evaluate(async (id) => {
+    const { items } = (await (await fetch('/api/v1/agents')).json()) as {
+      items: { id: string }[];
+    };
+    await fetch(`/api/v1/channels/${id}/upkeep`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentId: items[0]?.id }),
+    });
+    // The page's own mocks: no request writes what a run would.
+    const mocks = '/src/features/workflows/mocks/upkeep.ts';
+    const { mockDigest } = (await import(mocks)) as {
+      mockDigest: (channelId: string, text: string) => void;
+    };
+    mockDigest(
+      id,
+      'Version 0.6 erscheint am **Freitag**.\n\n- Bob schreibt die Release Notes.\n- Offen: Wer testet die Migration?',
+    );
+  }, channelId);
+  await emptyDocument(page);
+  await page.getByRole('button', { name: de('Insert live data') }).click();
+  await page.getByRole('menuitem', { name: de('Recent in this channel') }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: de('Show'), exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await expect(page.getByText('Freitag')).toBeVisible();
+}
+
 async function newDocument(page: Page) {
   await emptyDocument(page);
   await page.keyboard.type('## Agenda\n- Review\nRelease\n\n> Before Friday\n\n');
@@ -57,4 +88,5 @@ async function newDocument(page: Page) {
 export const documentScreens: Screen[] = [
   { name: 'document', path: channel, ready, open: newDocument },
   { name: 'live-blocks', path: channel, ready, open: liveBlocks },
+  { name: 'recent-block', path: channel, ready, open: recentDigest },
 ];
