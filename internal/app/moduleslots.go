@@ -11,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/app/switches"
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
@@ -60,6 +61,43 @@ func (p trustPolicy) StandingYes(ctx context.Context, group string, recipients [
 		}
 	}
 	return false, nil
+}
+
+// upkeep is Core.Upkeep, bound late as runCosts; without a module that
+// runs it, a run fails and no channel has a digest.
+type upkeep struct {
+	built *[]module.Built
+	on    func(string) bool
+}
+
+func (u upkeep) provider() module.Upkeep {
+	for _, b := range *u.built {
+		if b.Upkeep != nil && u.on(b.Name) {
+			return b.Upkeep
+		}
+	}
+	return nil
+}
+
+func (u upkeep) KeepUp(ctx context.Context, r module.UpkeepRun) (chat.Answer, error) {
+	if p := u.provider(); p != nil {
+		return p.KeepUp(ctx, r)
+	}
+	return chat.Answer{State: chat.AnswerFailed, Problem: chat.ProblemFailed}, nil
+}
+
+func (u upkeep) EndUpkeep(ctx context.Context, id uuid.UUID) error {
+	if p := u.provider(); p != nil {
+		return p.EndUpkeep(ctx, id)
+	}
+	return nil
+}
+
+func (u upkeep) ChannelDigest(ctx context.Context, assistantID, channelID uuid.UUID) (module.ChannelDigest, bool, error) {
+	if p := u.provider(); p != nil {
+		return p.ChannelDigest(ctx, assistantID, channelID)
+	}
+	return module.ChannelDigest{}, false, nil
 }
 
 // hostedAgents is Core.Agents, bound late as runCosts: the assistants of

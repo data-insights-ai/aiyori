@@ -7985,6 +7985,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/channels/{channelId}/upkeep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a channel's upkeep on, with the assistant that keeps it and when.
+         * @description Upkeep is a built-in workflow (Workflow.builtIn upkeep): once the channel was quiet, its assistant reads the new messages, adds and closes entries of the channel's record, edits the channel document and writes the digest of getChannelDigest; it posts no message. The first run creates the channel document if the channel has none (openChannelDocument); where automation only proposes, it does without one. This creates the workflow, or writes its next version and enables it; the caller becomes its owner. updateWorkflow switches it off and on, deleteWorkflow removes it, and its runs are any workflow's. It does not count toward the workflows a channel holds. The assistant must be a member of the channel to work. 422 names the field that is wrong, 403 is for a caller who may not write the channel's workflows.
+         */
+        put: operations["setChannelUpkeep"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get what happened in a channel in the last days, as its upkeep's assistant wrote it.
+         * @description The digest of the last upkeep run (setChannelUpkeep). An assistant wrote it and no person checked it. `text` is absent while there is none: without an upkeep, before its first run, or since a message it was written from was changed, deleted or expired. A key needs chat:read too, as the digest tells what messages said. workflow_run.changed tells of a new one.
+         */
+        get: operations["getChannelDigest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export interface webhooks {
     accountInvoked: {
@@ -15292,6 +15336,11 @@ export interface components {
             closedAt?: string;
             /**
              * Format: uuid
+             * @description The assistant that closed it from what it read in the channel (a channel's upkeep); absent when a person did.
+             */
+            closedBy?: string;
+            /**
+             * Format: uuid
              * @description The assistant or person that proposed it; absent once that account was deleted.
              */
             proposedBy?: string;
@@ -16113,6 +16162,37 @@ export interface components {
          * @enum {string}
          */
         AgentTemplateProblemCode: "address" | "agentPart" | "duplicateName" | "joinedReference" | "languages" | "noParameter" | "parameterName" | "parameterType" | "refused" | "templateAgent" | "templateId" | "unknownLabel" | "unknownParameter" | "unusedParameter";
+        ChannelUpkeep: {
+            /**
+             * Format: uuid
+             * @description The assistant that keeps the record and the document, one that runs in Aiyori.
+             */
+            agentId: string;
+            /** @description Run once nobody wrote for this long; 10 when absent. */
+            quietMinutes?: number;
+            /** @description After at least this many new messages of people; 5 when absent. */
+            minMessages?: number;
+            /** @description Run at the latest this long after the first of them, also while people go on writing; 120 when absent, at least quietMinutes. */
+            maxWaitMinutes?: number;
+        };
+        ChannelDigest: {
+            /** Format: uuid */
+            channelId: string;
+            /**
+             * Format: uuid
+             * @description The assistant that keeps the channel; absent without an upkeep.
+             */
+            agentId?: string;
+            /** @description The digest in Markdown, as in messages. */
+            text?: string;
+            /** Format: date-time */
+            writtenAt?: string;
+        };
+        /**
+         * @description A workflow that ships with Aiyori: its definition, name and autonomy are not changed by updateWorkflow. upkeep: setChannelUpkeep.
+         * @enum {string}
+         */
+        WorkflowBuiltIn: "upkeep";
         /**
          * @description Who may create a channel's workflow, write a version of one or enable it: `managers`, the channel's owners and the workspace's admins (the default), or `admins` alone. Renaming, disabling and deleting stay with the managers.
          * @enum {string}
@@ -16271,6 +16351,7 @@ export interface components {
              * @description The person it acts for; absent once they were deleted, which pauses it until someone resumes it.
              */
             ownerId?: string;
+            builtIn?: components["schemas"]["WorkflowBuiltIn"];
             /** @description Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, agentLost, agentLimit or stepNotAllowed, as a run's error names them; sourcePaused for an event rule the upgrade to 0.5.0 copied while it was paused, and review for a copied recurring task an agent set without the person's yes or a key or channel bounded. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it. */
             pausedReason?: string;
             /** @description Whether the caller may change it. */
@@ -30273,6 +30354,58 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    setChannelUpkeep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelUpkeep"];
+            };
+        };
+        responses: {
+            /** @description The built-in workflow, enabled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getChannelDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The digest, if there is one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelDigest"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     receiveAccountInvoked: {
         parameters: {
             query?: never;
@@ -30633,6 +30766,7 @@ export const agentTemplatePreviewChannelKindValues: ReadonlyArray<FlattenedDeepR
 export const agentTemplateRefusalCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateRefusal"]["code"]> = ["forbidden", "notFound", "conflict", "invalid"];
 export const appliedAgentTemplateRemovedPartOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppliedAgentTemplateRemovedPart"]["outcome"]> = ["removed", "disabled", "archived", "gone", "kept"];
 export const agentTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateProblemCode"]> = ["address", "agentPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAgent", "templateId", "unknownLabel", "unknownParameter", "unusedParameter"];
+export const workflowBuiltInValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowBuiltIn"]> = ["upkeep"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel", "workspace", "person"];
 export const workflowInputOriginKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowInputOrigin"]["kind"]> = ["message", "trigger", "toolResult", "file", "instruction"];

@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/history"
@@ -46,12 +47,14 @@ type Ports struct {
 	// Entries are the record the recordChanged trigger reads; without
 	// them it starts nothing.
 	Entries Entries
-	// Documents are what its change documentUpdated reads; without them
-	// it starts nothing.
+	// Documents are what its change documentUpdated reads and the document
+	// steps write; without them it starts nothing and they fail.
 	Documents Documents
-	Audit     Audit
-	Logger    *slog.Logger
-	Now       func() time.Time
+	// Upkeep runs the built-in upkeep's step; without it that step fails.
+	Upkeep module.Upkeep
+	Audit  Audit
+	Logger *slog.Logger
+	Now    func() time.Time
 	// Held reads the legal holds, which keep run data past its retention;
 	// without it no data expires.
 	Held workflows.Holds

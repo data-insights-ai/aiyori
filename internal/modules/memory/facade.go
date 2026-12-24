@@ -18,6 +18,7 @@ import (
 type Record interface {
 	Propose(ctx context.Context, in Proposal) ([]Entry, error)
 	Remembered(ctx context.Context, channelID uuid.UUID) ([]Entry, error)
+	Close(ctx context.Context, in Closing) ([]Entry, error)
 }
 
 // Use makes the facade answer the record's calls with r.
@@ -32,6 +33,12 @@ func (s *Service) Propose(ctx context.Context, in Proposal) ([]Entry, error) {
 // (Record).
 func (s *Service) Remembered(ctx context.Context, channelID uuid.UUID) ([]Entry, error) {
 	return s.record.Remembered(ctx, channelID)
+}
+
+// Close closes answered questions and done action items as an assistant
+// (Record).
+func (s *Service) Close(ctx context.Context, in Closing) ([]Entry, error) {
+	return s.record.Close(ctx, in)
 }
 
 // Decided is what a person made of the proposal id of a workflow's run:

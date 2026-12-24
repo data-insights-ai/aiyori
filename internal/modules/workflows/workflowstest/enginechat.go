@@ -80,6 +80,11 @@ func (c *Chat) member(channelID, userID uuid.UUID) (chat.Role, bool) {
 	return role, ok
 }
 
+// Autonomy lets automation act everywhere.
+func (*Chat) Autonomy(context.Context, uuid.UUID) (identity.Autonomy, error) {
+	return identity.AutonomyAct, nil
+}
+
 // Channel implements workflows.Chat: a private channel its members read.
 func (c *Chat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
 	c.mu.Lock()

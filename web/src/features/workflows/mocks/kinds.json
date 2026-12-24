@@ -1600,6 +1600,106 @@
   },
   {
     "fields": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "the step's id, unique in the definition",
+          "pattern": "^[a-z][a-z0-9_]{0,39}$",
+          "type": "string",
+          "x-order": 0
+        },
+        "kind": {
+          "const": "document"
+        },
+        "write": {
+          "description": "create a document; append: the text goes to the end of one; or section: the text replaces what stands under a heading, up to the next heading of its level, and heading and text go to the end when it is not there",
+          "enum": ["create", "append", "section"],
+          "type": "string",
+          "x-field-type": "choice",
+          "x-order": 1
+        },
+        "place": {
+          "description": "a channel; the workflow's channel when absent, which a person's workflow has none of",
+          "type": "string",
+          "x-field-type": "place",
+          "x-order": 2
+        },
+        "document": {
+          "description": "with append and section, the document, one the trigger or an earlier step gave; the channel document of the place when absent, created when there is none",
+          "type": "string",
+          "x-field-type": "document",
+          "x-order": 3
+        },
+        "title": {
+          "description": "with create, the document's title",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+          "x-field-type": "text",
+          "x-order": 4
+        },
+        "heading": {
+          "description": "with section, the heading's text",
+          "maxLength": 200,
+          "minLength": 1,
+          "type": "string",
+          "x-field-type": "text",
+          "x-order": 5
+        },
+        "text": {
+          "description": "what is written, in Markdown; in effect, or a suggestion where the workflow or the channel only proposes",
+          "maxLength": 20000,
+          "minLength": 1,
+          "type": "string",
+          "x-field-type": "text",
+          "x-order": 6
+        },
+        "onFailure": {
+          "description": "stop the run (the default), go on with the next step, or run the steps under recover",
+          "enum": ["stop", "continue", "recover"],
+          "type": "string",
+          "x-field-type": "choice",
+          "x-order": 7
+        },
+        "recover": {
+          "description": "the steps that run when this one failed, with onFailure recover",
+          "items": {
+            "description": "a step",
+            "required": ["kind", "id"],
+            "type": "object"
+          },
+          "maxItems": 1000,
+          "minItems": 1,
+          "type": "array",
+          "x-field-type": "steps",
+          "x-order": 8
+        }
+      },
+      "required": ["kind", "id", "write", "text"],
+      "type": "object"
+    },
+    "kind": "document",
+    "results": {
+      "properties": {
+        "document": {
+          "x-value-type": "document"
+        },
+        "inEffect": {
+          "x-value-type": "yesNo"
+        },
+        "message": {
+          "x-value-type": "message"
+        },
+        "text": {
+          "x-value-type": "text"
+        }
+      },
+      "type": "object"
+    },
+    "role": "step"
+  },
+  {
+    "fields": {
       "type": "object",
       "additionalProperties": false,
       "required": ["kind", "id", "dataSet", "cells"],

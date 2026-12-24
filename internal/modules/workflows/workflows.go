@@ -97,6 +97,9 @@ type Workflow struct {
 	// CopyLimits: the upgrade copied it from an integration, whose limits
 	// it keeps (CopiedLimits) until a version of it is written.
 	CopyLimits bool
+	// BuiltIn is the kind of a built-in workflow (BuiltInUpkeep); empty for
+	// one people wrote.
+	BuiltIn string
 	// Proposal makes it a draft (drafts.go), which is no workflow yet; nil for
 	// every workflow.
 	Proposal  *Proposal
@@ -191,6 +194,8 @@ type Request struct {
 	// WorkflowID is the workflow the request changes, zero for a new one:
 	// none of those it starts may start it again.
 	WorkflowID uuid.UUID
+	// BuiltIn is Workflow.BuiltIn, set by what ships the definition alone.
+	BuiltIn string
 	// newChannel is a channel's workflow whose channel does not exist yet
 	// (ValidateInNewChannel).
 	newChannel bool
@@ -207,6 +212,9 @@ type Change struct {
 	// more than before, only waits for a person or not (docs/explanation/workflows.md,
 	// "Autonomy": its managers set it).
 	Autonomy *identity.Autonomy
+	// BuiltIn is a change by what ships a built-in workflow, whose
+	// definition nobody else writes.
+	BuiltIn bool
 }
 
 // Problem is one thing wrong with a request, at its JSON pointer

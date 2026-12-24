@@ -293,6 +293,10 @@ components:
         closedAt:
           type: string
           format: date-time
+        closedBy:
+          type: string
+          format: uuid
+          description: The assistant that closed it from what it read in the channel (a channel's upkeep); absent when a person did.
         proposedBy:
           type: string
           format: uuid

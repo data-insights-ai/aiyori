@@ -17,6 +17,7 @@ import { ConfirmedRemoval, SideDialog } from '../../../ui/page/dialogs';
 import { useListTime } from '../../people/preferences';
 import { type Workflow, useWorkflowRuns } from '../queries';
 import { RunState, useReason } from '../run';
+import { useWorkflowName } from '../workflowName';
 import { useDeleteWorkflow, useResumeIn, useSetEnabled } from './actions';
 import { ChannelPauses } from './ChannelPauses';
 import {
@@ -63,6 +64,7 @@ export function WorkflowDialog({
   back?: Back | undefined;
 }) {
   const { t } = useTranslation();
+  const name = useWorkflowName();
   const trigger = useTrigger();
   const owner = useOwner();
   const reason = useReason();
@@ -74,7 +76,7 @@ export function WorkflowDialog({
     <SideDialog
       size="lg"
       eyebrow={t('workflows.record.eyebrow')}
-      title={workflow.name}
+      title={name(workflow)}
       lede={trigger(workflow)}
       onClose={onClose}
     >
@@ -103,7 +105,8 @@ export function WorkflowDialog({
         <WorkflowActions workflow={workflow} onStart={onStart} onEdit={onEdit} back={back} />
         {/* A channel's list shows only its own pause: the overview lists them all. */}
         {workflow.channelId === undefined && <ChannelPauses workflow={workflow} />}
-        <WorkflowAutonomy workflow={workflow} />
+        {/* A built-in one follows the channel's. */}
+        {!workflow.builtIn && <WorkflowAutonomy workflow={workflow} />}
         <WorkflowEndpoints workflow={workflow} />
         <Runs workflow={workflow} onRun={onRun} />
         {workflow.manageable && <DeleteWorkflow workflow={workflow} onDeleted={onClose} />}
@@ -112,7 +115,7 @@ export function WorkflowDialog({
   );
 }
 
-/** Edit and turn on, resume or turn off for the managers; start for
+/** Edit (not a built-in one, whose settings stand below the list) and turn on, resume or turn off for the managers; start for
  * anyone where the trigger is a command and the workflow is on, as the
  * server lets whoever may post there start it. A workspace workflow
  * paused in this channel alone resumes here alone. */
@@ -140,7 +143,7 @@ function WorkflowActions({
   return (
     <Stack gap={8}>
       <Toolbar>
-        {workflow.manageable && (
+        {workflow.manageable && !workflow.builtIn && (
           <Button variant="secondary" onClick={onEdit}>
             {t('workflows.record.edit')}
           </Button>
@@ -218,10 +221,11 @@ function Runs({ workflow, onRun }: { workflow: Workflow; onRun: (runId: string) 
 /** Deleting a workflow asks first: its versions and runs go with it. */
 function DeleteWorkflow({ workflow, onDeleted }: { workflow: Workflow; onDeleted: () => void }) {
   const { t } = useTranslation();
+  const name = useWorkflowName();
   const remove = useDeleteWorkflow(workflow);
   return (
     <ConfirmedRemoval
-      title={t('workflows.delete.title', { name: workflow.name })}
+      title={t('workflows.delete.title', { name: name(workflow) })}
       body={t('workflows.delete.body')}
       label={t('workflows.delete.action')}
       confirmLabel={t('workflows.delete.action')}

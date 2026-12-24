@@ -195,13 +195,13 @@ func insertWorkflow(ctx context.Context, q *gen.Queries, w workflows.Workflow, l
 	if err != nil {
 		return err
 	}
-	if n >= int64(limit) {
+	if w.BuiltIn == "" && n >= int64(limit) {
 		return fmt.Errorf("%w: a channel or a person holds at most %d workflows", workflows.ErrConflict, limit)
 	}
 	err = q.InsertWorkflow(ctx, gen.InsertWorkflowParams{
 		ID: w.ID, Scope: string(w.Scope), ChannelID: rowChannel(w), OwnerID: ownerID, PersonID: personID, Name: w.Name,
 		Enabled: w.Enabled, Version: safecast.IntToInt32(w.Version), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
-		LabelID: nullable(w.LabelID), AccountID: nullable(w.AccountID), Autonomy: string(autonomyOf(w)),
+		LabelID: nullable(w.LabelID), AccountID: nullable(w.AccountID), Autonomy: string(autonomyOf(w)), Builtin: w.BuiltIn,
 	})
 	if err != nil {
 		return nameTaken(err)
@@ -304,7 +304,7 @@ func toWorkflow(r gen.WorkflowRow) workflows.Workflow {
 		ID: r.ID, Scope: workflows.Scope(r.Scope), ChannelID: r.ChannelID, OwnerID: orZero(r.OwnerID), Name: r.Name,
 		Enabled: r.Enabled, Version: int(r.Version), Definition: r.Definition, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		AccountID: orZero(r.AccountID), Autonomy: identity.Autonomy(r.Autonomy), PausedReason: maybe.Value(r.PausedReason),
-		LabelID: orZero(r.LabelID), CopyLimits: r.CopyLimits,
+		LabelID: orZero(r.LabelID), CopyLimits: r.CopyLimits, BuiltIn: r.Builtin,
 	})
 	if w.Personal() {
 		// A person's workflow has its person in person_id, not owner_id,
@@ -331,12 +331,17 @@ func autonomyOf(w workflows.Workflow) identity.Autonomy {
 	return cmp.Or(w.Autonomy, identity.AutonomyAct)
 }
 
-// nameTaken is the unique name of a channel's workflows as a conflict.
+// nameTaken is what a channel's workflows have once, their name or a
+// built-in one, as a conflict.
 func nameTaken(err error) error {
-	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" {
-		return workflows.ErrNameTaken
+	pg, ok := errors.AsType[*pgconn.PgError](err)
+	switch {
+	case !ok || pg.Code != "23505":
+		return err
+	case pg.ConstraintName == "workflows_channel_builtin":
+		return workflows.ErrBuiltInTaken
 	}
-	return err
+	return workflows.ErrNameTaken
 }
 
 // ownerOf is the owner a row with owner_id holds for w: a person's

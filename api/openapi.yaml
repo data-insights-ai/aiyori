@@ -13007,6 +13007,57 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /channels/{channelId}/upkeep:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    put:
+      operationId: setChannelUpkeep
+      summary: Switch a channel's upkeep on, with the assistant that keeps it and when.
+      description: >-
+        Upkeep is a built-in workflow (Workflow.builtIn upkeep): once the channel was quiet, its assistant reads the new messages, adds and closes entries of the channel's record, edits the channel document and writes the digest of getChannelDigest; it posts no message. The first run creates the channel document if the channel has none (openChannelDocument); where automation only proposes, it does without one. This creates the workflow, or writes its next version and enables it; the caller becomes its owner. updateWorkflow switches it off and on, deleteWorkflow removes it, and its runs are any workflow's. It does not count toward the workflows a channel holds. The assistant must be a member of the channel to work. 422 names the field that is wrong, 403 is for a caller who may not write the channel's workflows.
+      tags: [workflow]
+      x-permission: an owner of the channel, or an admin
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelUpkeep"
+      responses:
+        "200":
+          description: The built-in workflow, enabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workflow"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/digest:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: getChannelDigest
+      summary: Get what happened in a channel in the last days, as its upkeep's assistant wrote it.
+      description: >-
+        The digest of the last upkeep run (setChannelUpkeep). An assistant wrote it and no person checked it. `text` is absent while there is none: without an upkeep, before its first run, or since a message it was written from was changed, deleted or expired. A key needs chat:read too, as the digest tells what messages said. workflow_run.changed tells of a new one.
+      tags: [workflow]
+      x-permission: whoever reads the channel
+      x-also-scopes: ['chat:read']
+      x-channels: true
+      responses:
+        "200":
+          description: The digest, if there is one.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelDigest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   securitySchemes:
     session:
@@ -26470,6 +26521,10 @@ components:
         closedAt:
           type: string
           format: date-time
+        closedBy:
+          type: string
+          format: uuid
+          description: The assistant that closed it from what it read in the channel (a channel's upkeep); absent when a person did.
         proposedBy:
           type: string
           format: uuid
@@ -27905,6 +27960,54 @@ components:
         - unknownLabel
         - unknownParameter
         - unusedParameter
+    ChannelUpkeep:
+      type: object
+      additionalProperties: false
+      required: [agentId]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+          description: The assistant that keeps the record and the document, one that runs in Aiyori.
+        quietMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: Run once nobody wrote for this long; 10 when absent.
+        minMessages:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: After at least this many new messages of people; 5 when absent.
+        maxWaitMinutes:
+          type: integer
+          minimum: 1
+          maximum: 10080
+          description: >-
+            Run at the latest this long after the first of them, also while people go on writing; 120 when absent, at least quietMinutes.
+    ChannelDigest:
+      type: object
+      additionalProperties: false
+      required: [channelId]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        agentId:
+          type: string
+          format: uuid
+          description: The assistant that keeps the channel; absent without an upkeep.
+        text:
+          type: string
+          description: The digest in Markdown, as in messages.
+        writtenAt:
+          type: string
+          format: date-time
+    WorkflowBuiltIn:
+      type: string
+      enum: [upkeep]
+      description: >-
+        A workflow that ships with Aiyori: its definition, name and autonomy are not changed by updateWorkflow. upkeep: setChannelUpkeep.
     WorkflowCreators:
       type: string
       enum: [managers, admins]
@@ -28227,6 +28330,8 @@ components:
           type: string
           format: uuid
           description: The person it acts for; absent once they were deleted, which pauses it until someone resumes it.
+        builtIn:
+          $ref: "#/components/schemas/WorkflowBuiltIn"
         pausedReason:
           type: string
           description: >-

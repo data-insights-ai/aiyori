@@ -5,6 +5,7 @@ package runs
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 	"uuid"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -74,7 +76,11 @@ func (s *Service) AnswerChanged(ctx context.Context, messageID uuid.UUID) error 
 // A step that fails after it asked cancels its answer: nothing waits for
 // it any more.
 func (s *Service) assistant(ctx context.Context, a act) (outcome, error) {
-	out, err := s.askAgent(ctx, a)
+	run := s.askAgent
+	if a.w.BuiltIn == workflows.BuiltInUpkeep {
+		run = s.keepUp
+	}
+	out, err := run(ctx, a)
 	if err != nil || out.failed == "" {
 		return out, err
 	}
@@ -221,7 +227,10 @@ func (s *Service) answered(ctx context.Context, a act, place, root, assistantID 
 		}
 		return outcome{failed: workflows.ErrorTimedOut}, nil
 	}
-	if failed := unanswered(m); failed != nil {
+	if m.Deleted() {
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	}
+	if failed := unanswered(m.Answer.Problem); failed != nil {
 		return *failed, nil
 	}
 	values := map[string]string{"steps." + a.step.ID + ".message": reply.String()}
@@ -231,21 +240,19 @@ func (s *Service) answered(ctx context.Context, a act, place, root, assistantID 
 	return outcome{values: values, acted: acted(a, place, map[string]string{"messageId": reply.String(), "agentId": assistantID.String()})}, nil
 }
 
-// unanswered is how a closed answer without an answer fails its step:
-// deleted or with a problem; nil for an answer.
-func unanswered(m chat.MessageView) *outcome {
+// unanswered is how an answer's or an upkeep's problem p fails its step;
+// nil for none.
+func unanswered(p chat.AnswerProblem) *outcome {
 	switch {
-	case m.Deleted():
-		return &outcome{failed: workflows.ErrorStepFailed}
-	case m.Answer.Problem == chat.ProblemRateLimited:
+	case p == chat.ProblemRateLimited:
 		// The hour's runs come back by themselves: the run fails, and
 		// the workflow stays on.
 		return &outcome{failed: workflows.ErrorAgentLimit}
-	case refusedToPay(m.Answer.Problem):
+	case refusedToPay(p):
 		return &outcome{failed: workflows.ErrorAgentLimit, lost: true}
-	case m.Answer.Problem == chat.ProblemNoAccess || m.Answer.Problem == chat.ProblemDisabled:
+	case p == chat.ProblemNoAccess || p == chat.ProblemDisabled:
 		return &outcome{failed: workflows.ErrorAgentLost, lost: true}
-	case m.Answer.Problem != "":
+	case p != "":
 		return &outcome{failed: workflows.ErrorStepFailed}
 	}
 	return nil
@@ -302,4 +309,50 @@ func (s *Service) material(a act, instruction string) (map[string]string, map[st
 		return "", false, nil
 	})
 	return values, messages, err
+}
+
+// upkeepWait is how long an upkeep's step waits before it looks again
+// whether its run ended, which posts nothing that could wake it.
+const upkeepWait = time.Minute
+
+// keepUp runs the channel's upkeep in place of an answer
+// (docs/explanation/documents-and-polls.md, "Upkeep"): the assistant reads
+// what came since the workflow's last run that succeeded, once by the
+// step's effect id, for the workflow's owner, and the channel side pays.
+// Its problems end the step as an answer's do.
+func (s *Service) keepUp(ctx context.Context, a act) (outcome, error) {
+	place := a.r.ChannelID
+	agent, err := targetOf(a, "agentId")
+	if err != nil || s.p.Upkeep == nil {
+		return outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // without its assistant the step fails
+	}
+	if failed, err := s.answersThere(ctx, agent, place); err != nil || failed != nil {
+		return deref(failed), err
+	}
+	u := module.UpkeepRun{
+		ID: a.claim.EffectID, AssistantID: agent, ChannelID: place, For: actorID(a.w),
+		WorkflowID: a.w.ID, WorkflowRunID: a.r.ID, RunDepth: a.r.Depth,
+	}
+	u.Document = func(ctx context.Context) (uuid.UUID, error) { return s.keptDocument(ctx, a, agent) }
+	before, err := s.p.Store.Runs(ctx, a.w.ID, place, a.r.ID, maxPerRound)
+	if err != nil {
+		return outcome{}, err
+	}
+	if i := slices.IndexFunc(before, func(r workflows.Run) bool { return r.State == workflows.RunSucceeded }); i >= 0 {
+		u.Since = before[i].CreatedAt
+	}
+	state, err := s.p.Upkeep.KeepUp(ctx, u)
+	if err != nil {
+		return outcome{}, err
+	}
+	if state.Open() {
+		if a.now.Before(a.claim.StartedAt.Add(assistantDeadline)) {
+			return outcome{waitUntil: a.now.Add(upkeepWait), values: map[string]string{}}, nil
+		}
+		return outcome{failed: workflows.ErrorTimedOut}, nil
+	}
+	if failed := unanswered(state.Problem); failed != nil {
+		return *failed, nil
+	}
+	return outcome{acted: acted(a, place, map[string]string{"agentId": agent.String()})}, nil
 }

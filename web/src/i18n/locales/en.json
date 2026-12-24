@@ -3646,7 +3646,8 @@
       "emptyActionItemsBody": "Tasks with someone who does them are listed here.",
       "asked": "Asked: {{name}}",
       "removeTitle": "Remove the entry",
-      "removeBody": "It leaves the channel’s record, and agents no longer read it. The message it came from stays."
+      "removeBody": "It leaves the channel’s record, and agents no longer read it. The message it came from stays.",
+      "closedBy": "closed by agent {{name}}"
     },
     "by": {
       "workflow": "by {{name}}",
@@ -4856,7 +4857,8 @@
       "repeat": "Repeat steps",
       "start": "Start another workflow",
       "connector": "Use a connector",
-      "dataset": "Update data set"
+      "dataset": "Update data set",
+      "document": "Write in a document"
     },
     "reason": {
       "failures": "Too many runs in a row failed.",
@@ -5190,7 +5192,11 @@
       "input": "Inputs",
       "dataSet": "Data set",
       "rows": "List of rows",
-      "cells": "Values"
+      "cells": "Values",
+      "write": "Writes",
+      "title": "Title",
+      "heading": "Heading",
+      "document": "Document"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5231,7 +5237,10 @@
       "input": "Each a text; values of the trigger and earlier steps go between double braces. A tool that writes then asks for a yes to each call.",
       "dataSet": "Whoever may read it sees what this step writes.",
       "rows": "A reference to a JSON list, for a row per entry. One row when empty.",
-      "cells": "With a list of rows, name a field of the entry as row.name between double braces."
+      "cells": "With a list of rows, name a field of the entry as row.name between double braces.",
+      "document": "The channel document when empty, or one the trigger or an earlier step gave. Not with a new document.",
+      "title": "Only for a new document.",
+      "heading": "Only with “Under a heading”: the text replaces what stands there up to the next heading of its level."
     },
     "choice": {
       "thread": {
@@ -5301,6 +5310,11 @@
       "message": {
         "text": "The text below",
         "webhook": "The message the webhook’s body describes"
+      },
+      "write": {
+        "create": "A new document",
+        "append": "At the end of a document",
+        "section": "Under a heading"
       }
     },
     "value": {
@@ -5395,7 +5409,8 @@
       "repeat": "Runs its steps again every few minutes until a button is pressed, an entry is done or a time is over, at most 200 times.",
       "start": "Starts another workflow that starts with a command, and may wait for its end.",
       "connector": "Calls a tool of a connector and reads its answer; one that writes asks for a yes.",
-      "dataset": "Writes values into a data set of a channel, which documents show."
+      "dataset": "Writes values into a data set of a channel, which documents show.",
+      "document": "Creates a document, or writes at the end of one or under one of its headings."
     },
     "triggerKind": {
       "schedule": "On a schedule",
@@ -5498,6 +5513,36 @@
       "ownChannel": "the workflow's own channel",
       "dataSet": "{{name}}. {{sees}}",
       "confirmsCalls": "Enabling it also confirms the calls its steps make to other systems."
+    },
+    "upkeep": {
+      "name": "Channel upkeep",
+      "what": "An agent keeps the channel’s record and its document up to date and writes what happened lately, whenever the channel falls quiet. It writes no messages.",
+      "how": "The agent adds and closes entries of the record, changes the channel document and writes the digest for “Recent in this channel”. If the channel has no document yet, the first run creates it. Where the channel lets automation only propose, changes wait for a person and no document is created. The channel side pays for its runs.",
+      "turnOn": "Turn on",
+      "change": "Change upkeep",
+      "save": "Save",
+      "agent": "Agent",
+      "agentHint": "It must be a member of the channel.",
+      "quietMinutes": "Minutes without a message",
+      "quietMinutesHint": "It runs once nobody wrote for this long.",
+      "minMessages": "New messages at least",
+      "minMessagesHint": "Fewer new messages of people start no run.",
+      "maxWaitMinutes": "Minutes at the latest",
+      "maxWaitMinutesHint": "So long after the first new message it runs even if people go on writing.",
+      "range": "A number from 1 to {{max}}.",
+      "waitTooShort": "At least the minutes without a message.",
+      "forbidden": "The workspace lets only admins create workflows."
+    },
+    "recent": {
+      "name": "Recent in this channel",
+      "title": "Show what happened lately",
+      "show": "Show",
+      "body": "The block shows the digest that the agent of the channel’s upkeep writes. An owner of the channel turns the upkeep on in the channel’s workflows.",
+      "writtenBy": "Written by agent {{name}}, {{when}}. Nobody checked it.",
+      "anAssistant": "of the channel",
+      "none": "No digest yet: the agent writes one after its next run.",
+      "off": "The channel has no upkeep, which writes this digest.",
+      "unreadable": "You cannot read this channel."
     }
   },
   "agentRules": {

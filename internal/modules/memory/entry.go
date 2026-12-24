@@ -57,7 +57,10 @@ type Entry struct {
 	ConfirmedAt time.Time
 	// ClosedAt is when a question was answered or an action item done;
 	// zero while open. A decision is never closed.
-	ClosedAt  time.Time
+	ClosedAt time.Time
+	// ClosedBy is the assistant that closed it (Service.Close); zero when a
+	// person did.
+	ClosedBy  uuid.UUID
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	// By is what proposed it: a person, or an assistant or a workflow with
@@ -173,6 +176,14 @@ type Proposal struct {
 	// entries are checked against for foreign input (foreign.Find).
 	Material []Material
 	Entries  []NewEntry
+}
+
+// Closing closes entries of one channel from what an assistant's run read
+// there: For is the person it works for.
+type Closing struct {
+	ChannelID uuid.UUID
+	For       uuid.UUID
+	Entries   []uuid.UUID
 }
 
 // Change is what an edit changes; nil keeps a field. Closed applies to a

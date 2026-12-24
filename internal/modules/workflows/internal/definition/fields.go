@@ -39,10 +39,11 @@ const (
 	FieldURL         FieldType = "url"
 	FieldFields      FieldType = "fields"
 	FieldBranches    FieldType = "branches"
-	// A message and an entry are only ever ones the engine produced, a
-	// workflow only ever one written in the definition.
+	// A message, an entry and a document are only ever ones the engine
+	// produced, a workflow only ever one written in the definition.
 	FieldMessage  FieldType = "message"
 	FieldEntry    FieldType = "entry"
+	FieldDocument FieldType = "document"
 	FieldWorkflow FieldType = "workflow"
 	// A connector is only ever one written in the definition.
 	FieldConnector FieldType = "connector"
@@ -100,7 +101,7 @@ func (c *checker) checkValue(path string, f Field, v any, scope scope) {
 		}
 	case FieldChoice:
 		c.oneOf(path, v, f.Values)
-	case FieldPlace, FieldPerson, FieldAgent, FieldWorkflow, FieldConnector, FieldMessage, FieldEntry:
+	case FieldPlace, FieldPerson, FieldAgent, FieldWorkflow, FieldConnector, FieldMessage, FieldEntry, FieldDocument:
 		c.target(path, f.Type, v, scope)
 	case FieldSteps:
 		c.steps(path, v, scope)
@@ -268,12 +269,16 @@ func (c *checker) reference(path string, v any, scope scope) {
 // workflow are always written in the definition.
 var targetValues = map[FieldType]ValueType{
 	FieldPlace: ValuePlace, FieldPerson: ValuePerson, FieldMessage: ValueMessage, FieldEntry: ValueEntry,
+	FieldDocument: ValueDocument,
 }
+
+// given reports whether only the engine names a target of type t.
+func given(t FieldType) bool { return t == FieldMessage || t == FieldEntry || t == FieldDocument }
 
 // target is an id written in the definition, or a whole-value reference
 // to an id of the field's type the engine produced.
 func (c *checker) target(path string, t FieldType, v any, scope scope) {
-	if m, isObject := v.(map[string]any); isObject && t != FieldMessage && t != FieldEntry {
+	if m, isObject := v.(map[string]any); isObject && !given(t) {
 		c.example(path, t, m)
 		return
 	}
@@ -289,7 +294,7 @@ func (c *checker) target(path string, t FieldType, v any, scope scope) {
 		}
 		return
 	}
-	if t == FieldMessage || t == FieldEntry {
+	if given(t) {
 		c.add(path, CodeReference, nil)
 		return
 	}

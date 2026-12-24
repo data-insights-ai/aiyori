@@ -249,6 +249,9 @@ export const workflowsHandlers = [
     if (!w) return response('default').json(problem(404), { status: 404 });
     if (!mayChange(w)) return response('default').json(forbidden(), { status: 403 });
     const change = await request.json();
+    // Its own operation sets what a built-in workflow is.
+    if (w.builtIn && (change.name ?? change.definition ?? change.autonomy) !== undefined)
+      return response('default').json(invalid(), { status: 422 });
     if (change.version !== w.version)
       return response('default').json(versionStale(), { status: 409 });
     if (change.definition && mockProblems({ ...w, definition: change.definition }).length > 0)

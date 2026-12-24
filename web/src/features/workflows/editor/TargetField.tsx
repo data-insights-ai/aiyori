@@ -137,8 +137,8 @@ export function AgentField(props: FieldProps) {
   );
 }
 
-/** A message or an entry the trigger or an earlier step gave: nothing
- * else names one, so it is chosen from those alone. */
+/** A message, an entry or a document the trigger or an earlier step gave:
+ * nothing else names one, so it is chosen from those alone. */
 export function GivenField({ id, field, value, set, text, references }: FieldProps) {
   const { t } = useTranslation();
   const options = useOptions(field.control, references);

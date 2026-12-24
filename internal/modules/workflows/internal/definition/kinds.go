@@ -120,8 +120,7 @@ var Triggers = []Kind{
 // entryChanges are what a recordChanged trigger fires on.
 var entryChanges = []string{"written", "changed", "confirmed", "done", "overdue", "documentUpdated"}
 
-// Steps are the step kinds of this release whose owning module exists;
-// document follows with docs/explanation/documents-and-polls.md's documents.
+// Steps are the step kinds of this release.
 var Steps = []Kind{
 	{Name: "agent", Fields: []Field{
 		{Name: "agentId", Type: FieldAgent, Required: true, Doc: "the agent that answers, one that runs in Aiyori"},
@@ -206,6 +205,7 @@ var Steps = []Kind{
 		{Name: "cells", Type: FieldCells, Required: true, Max: maxColumns,
 			Doc: "the value of each column, by its name, a text; a number and a time are read from it"},
 	}, Results: map[string]ValueType{"rows": ValueNumber}, check: checkDataSet},
+	documentKind,
 	// A call sends a signed request to the URL the step names, through
 	// integrations (its secrets, egress guard and delivery log), and waits
 	// for its delivery without a process.

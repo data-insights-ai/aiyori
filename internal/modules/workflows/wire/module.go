@@ -45,6 +45,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/proposing"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/triggers"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/upkeep"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 )
 
@@ -136,7 +137,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers,
 			core.ChatParts.History,
 		},
-		Accounts: core.Accounts(), Audit: core.Audit, Reminders: n.reminders, Record: n.record, Entries: n.record, Documents: n.documents,
+		Accounts: core.Accounts(), Audit: core.Audit, Reminders: n.reminders, Record: n.record, Entries: n.record, Documents: n.documents, Upkeep: core.Upkeep,
 		Logger: core.Logger, Held: held(core),
 		// What its agent steps cost, as the core hands it on from the
 		// assistant module; nil without it, so a run costs nothing.
@@ -153,7 +154,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	started := triggers.New(r)
 	lost := &orphans.Service{Store: store, Definitions: s, Runs: r, Chat: core.Chat}
 	rounds(core, s, r, started, lost, copier)
-	handlers := httpapi.NewHandlers(s, r)
+	handlers := httpapi.NewHandlers(s, r, upkeep.New(s, core.Upkeep))
 	return module.Provides{
 		API:       api.WorkflowsPart{WorkflowsOperations: handlers},
 		Proposals: handlers.Proposals(),
@@ -164,6 +165,8 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Personal:  httpapi.Personal(s, r),
 		// The templates module checks its workflow parts with the catalog.
 		Offers: s,
+		// The digest in documents.
+		LiveBlocks: upkeep.LiveBlocks(),
 		// A person's own assistant sets up their own workflow on a schedule;
 		// any assistant proposes one to the person who asks.
 		AssistantTools: module.AssistantToolSources{

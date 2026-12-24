@@ -151,3 +151,18 @@ func TestThePolicyHoldsForAChannelsDocument(t *testing.T) {
 		t.Errorf("a member once it is there: %v", err)
 	}
 }
+
+// A channel document that an automated run opens carries the run's mark on
+// its message, as any message of the run does.
+func TestAnAutomatedRunMarksTheChannelDocumentItOpens(t *testing.T) {
+	f := newTeam(t, entriesOnly())
+	mark := &chat.Automation{WorkflowID: uuid.NewV7(), Name: "Weekly"}
+	d, err := f.Service.OpenChannelDocumentIn(f.ada, f.channel, documents.Run{Automation: mark})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := f.Stack.Service.Message(f.ben, d.MessageID)
+	if err != nil || m.Automation == nil || m.Automation.WorkflowID != mark.WorkflowID {
+		t.Errorf("message %+v %v", m.Automation, err)
+	}
+}

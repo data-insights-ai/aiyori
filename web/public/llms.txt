@@ -649,6 +649,7 @@ Workflows: one trigger and a list of steps that act for their owner, within the 
 - `cancelWorkflowRun` (POST /api/v1/workflow-runs/{workflowRunId}/cancel, workflow:write): Cancel a workflow run that has not ended.
 - `createWorkflow` (POST /api/v1/workflows, workflow:write): Create a workflow of a channel the caller manages, the caller's own, or a workspace workflow for admins.
 - `deleteWorkflow` (DELETE /api/v1/workflows/{workflowId}, workflow:write): Delete a workflow of a channel the caller manages, the caller's own, or a workspace workflow, with its versions.
+- `getChannelDigest` (GET /api/v1/channels/{channelId}/digest, workflow:read): Get what happened in a channel in the last days, as its upkeep's assistant wrote it.
 - `getChannelWorkflowLimits` (GET /api/v1/channels/{channelId}/workflow-limits, workflow:read): Get a channel's own workflow limits and run-data retention, with the workspace's.
 - `getWorkflow` (GET /api/v1/workflows/{workflowId}, workflow:read): Get a workflow of a channel the caller reads, the caller's own, or a workspace workflow for admins.
 - `getWorkflowEndpoints` (GET /api/v1/workflows/{workflowId}/endpoints, workflow:read): What a workflow holds for its webhook trigger and its calls.
@@ -663,6 +664,7 @@ Workflows: one trigger and a list of steps that act for their owner, within the 
 - `retryWorkflowRun` (POST /api/v1/workflow-runs/{workflowRunId}/retry, workflow:write): Go on with a failed workflow run from the step that failed.
 - `rotateWorkflowSigningSecret` (POST /api/v1/workflows/{workflowId}/signing-secret, workflow:write): Give a workflow a new signing secret, shown once.
 - `rotateWorkflowWebhookToken` (POST /api/v1/workflows/{workflowId}/webhook-token, workflow:write): Give a workflow's webhook trigger a new token, shown once.
+- `setChannelUpkeep` (PUT /api/v1/channels/{channelId}/upkeep, workflow:write): Switch a channel's upkeep on, with the assistant that keeps it and when.
 - `setChannelWorkflowLimits` (PUT /api/v1/channels/{channelId}/workflow-limits, workflow:write): Replace a channel's own workflow limits and run-data retention.
 - `setWorkflowBearerToken` (PUT /api/v1/workflows/{workflowId}/bearer-token, workflow:write): Set the bearer token a workflow sends to one of its URLs.
 - `setWorkflowPolicy` (PUT /api/v1/workflow-policy, workflow:admin-write): Replace the workspace's policy for workflows.

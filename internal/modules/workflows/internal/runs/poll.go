@@ -13,6 +13,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/polls"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -163,4 +164,29 @@ func Polled(values map[string]string, key string, v chat.PollView) {
 	if r.Won {
 		values[key+"winner"] = r.Winner.Label
 	}
+}
+
+// postOnce posts msg as the workflow's account (as). A poll is posted
+// once, for the owner: chat checks a poll's rules before it looks for the
+// message's id, so a step woken, or a job run again, first reads the
+// message it posted, and a rule changed since does not fail it. A new poll
+// is the owner's to create (docs/explanation/workflows.md, "Identity"): the workspace's rule
+// on who creates polls is checked for the owner (chat.PollsFor), whose
+// rights the step acts with; posting there stays the account's.
+func (s *Service) postOnce(as context.Context, a act, place uuid.UUID, msg chat.NewMessage) (chat.MessageView, error) {
+	if msg.Poll == nil {
+		return s.p.Chat.Post(as, place, msg)
+	}
+	m, err := s.p.Chat.Message(as, msg.ID)
+	if err == nil {
+		return m, nil
+	}
+	if !errors.Is(err, chat.ErrNotFound) {
+		return chat.MessageView{}, err
+	}
+	owner, err := identity.PrincipalFrom(a.owner)
+	if err != nil {
+		return chat.MessageView{}, err
+	}
+	return s.p.Chat.Post(chat.PollsFor(as, owner), place, msg)
 }

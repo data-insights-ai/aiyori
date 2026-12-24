@@ -19,11 +19,20 @@ import (
 const documentFlow = `{"trigger":{"kind":"recordChanged","change":"documentUpdated"},` +
 	`"steps":[{"id":"p","kind":"post","thread":"none","text":"Updated: {{trigger.text}}"}]}`
 
-// fakeDocuments are documents as the trigger reads them: each for whoever
-// reads its channel.
+// fakeDocuments are documents as the trigger reads them and the document
+// step writes them: each for whoever reads its channel.
 type fakeDocuments struct {
 	chat *fakeChat
 	docs []documents.Document
+	// blocks are what each document holds; edits and created what a step
+	// wrote; changing is how often a document changes under its next edits.
+	blocks   []documents.Block
+	edits    []documents.NewEdit
+	created  []documents.NewDocument
+	by       []uuid.UUID
+	changing int
+	// opened are the runs that opened a channel document.
+	opened []documents.Run
 }
 
 func (f *fakeDocuments) Document(ctx context.Context, id uuid.UUID) (documents.Document, error) {
@@ -42,11 +51,15 @@ func (f *fakeDocuments) Document(ctx context.Context, id uuid.UUID) (documents.D
 func (w *world) withDocument() (*fakeDocuments, triggers.SavedDocument) {
 	d := documents.Document{ID: uuid.NewV7(), ChannelID: w.channel, MessageID: uuid.NewV7(), Title: "Plan"}
 	f := &fakeDocuments{chat: w.chat, docs: []documents.Document{d}}
-	w.runs = engineOn(runs.Ports{
-		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
-		Reminders: w.reminders, Record: w.record, Documents: f, Now: func() time.Time { return w.now },
-	})
+	w.runs = engineOn(w.documentPorts(f, w.store))
 	return f, triggers.SavedDocument{ChannelID: w.channel, DocumentID: d.ID, Version: 4}
+}
+
+func (w *world) documentPorts(f *fakeDocuments, store workflows.Store) runs.Ports {
+	return runs.Ports{
+		Store: store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
+		Reminders: w.reminders, Record: w.record, Documents: f, Now: func() time.Time { return w.now },
+	}
 }
 
 func (w *world) savedDocument(saved ...triggers.SavedDocument) {

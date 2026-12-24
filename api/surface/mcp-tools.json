@@ -3397,6 +3397,7 @@
                       "connector",
                       "record",
                       "dataset",
+                      "document",
                       "call",
                       "remind"
                     ],
@@ -3469,6 +3470,9 @@
       "additionalProperties": false,
       "properties": {
         "autonomy": {
+          "type": "string"
+        },
+        "builtIn": {
           "type": "string"
         },
         "channelId": {

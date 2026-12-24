@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/upkeep"
 	"github.com/data-insights-ai/aiyori/internal/paging"
 )
 
@@ -27,11 +28,13 @@ import (
 type Handlers struct {
 	service *workflows.Service
 	runs    *runs.Service
+	upkeep  *upkeep.Service
 }
 
-// NewHandlers answers through service and, for the runs, through runs.
-func NewHandlers(service *workflows.Service, runs *runs.Service) *Handlers {
-	return &Handlers{service: service, runs: runs}
+// NewHandlers answers through service, for the runs through runs and for
+// a channel's upkeep through upkeep.
+func NewHandlers(service *workflows.Service, runs *runs.Service, upkeep *upkeep.Service) *Handlers {
+	return &Handlers{service: service, runs: runs, upkeep: upkeep}
 }
 
 var _ api.WorkflowsOperations = (*Handlers)(nil)
@@ -303,8 +306,8 @@ func toWorkflow(w workflows.Workflow) (api.Workflow, error) {
 		Name:    w.Name, Enabled: w.Enabled, Version: w.Version, Definition: def, Manageable: w.Manageable,
 		PausedReason: optionalText(w.PausedReason), Autonomy: api.Autonomy(cmp.Or(w.Autonomy, identity.AutonomyAct)), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
 		PausedChannels: optionalCount(w.PausedChannels), CommandTakenIn: optionalCount(w.CommandTakenIn), Pauses: toPauses(w.Pauses),
-		CommandShadowed: optionalTrue(w.CommandShadowed),
-		Proposal:        toProposal(w.Proposal),
+		CommandShadowed: optionalTrue(w.CommandShadowed), BuiltIn: (*api.WorkflowBuiltIn)(optionalText(w.BuiltIn)),
+		Proposal: toProposal(w.Proposal),
 	}, err
 }
 

@@ -54,6 +54,9 @@ type AssistantToolContext struct {
 	// may: a tool whose answer is not held says nothing there of what the
 	// person has or may reach.
 	Private bool `json:"private,omitzero"`
+	// NoAnswer is a run that answers in no conversation (a channel's
+	// upkeep): RunID names no message.
+	NoAnswer bool `json:"noAnswer,omitzero"`
 	// WorkflowID and RunDepth are the workflow's run the assistant answers a
 	// step of, zero for none: what a tool changes says it came from there.
 	WorkflowID uuid.UUID `json:"workflowId,omitzero"`

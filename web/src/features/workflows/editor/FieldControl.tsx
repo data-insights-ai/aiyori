@@ -253,6 +253,7 @@ const controls: Record<Field['control'], (p: FieldProps) => React.JSX.Element | 
   branches: BranchesField,
   message: GivenField,
   entry: GivenField,
+  document: GivenField,
   workflow: WorkflowField,
   connector: ConnectorField,
   unknown: UnknownControl,

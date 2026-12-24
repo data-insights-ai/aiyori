@@ -9,11 +9,12 @@ import { newWorkflowLink } from '../builderLink';
 import { WorkflowLimits } from '../limits';
 import { useChannelWorkflows } from '../queries';
 import { WorkflowCollection } from '../record';
+import { ChannelUpkeep } from '../upkeep';
 
 /**
  * A channel's Workflows tab: its workflows, each with its state and whom
- * it acts for, a row opening the workflow with its runs, and the
- * channel's own limits under them. Everyone who reads the channel sees
+ * it acts for, a row opening the workflow with its runs, the channel's
+ * upkeep for who may turn it on, and the channel's own limits. Everyone who reads the channel sees
  * them; its owners and admins act on them and create new ones in the
  * builder, a page of its own. Changes reach the page as
  * workflow.changed and workflow_run.changed; nothing polls.
@@ -43,6 +44,7 @@ export function ChannelWorkflows({ channel, admin }: { channel: Channel; admin: 
         }
         empty={{ title: t('workflows.list.none'), body: t('workflows.list.noneBody') }}
       />
+      {mayCreate && list.data && <ChannelUpkeep channelId={channel.id} workflows={list.data} />}
       <WorkflowLimits channel={channel} admin={admin} />
     </Stack>
   );

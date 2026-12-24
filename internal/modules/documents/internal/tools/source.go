@@ -221,9 +221,14 @@ func (s Source) read(ctx context.Context, at module.AssistantToolContext, input 
 // run is the assistant's run as the service judges it: for the person who
 // asked, with what it read, which the service reads again.
 func run(at module.AssistantToolContext) documents.Run {
-	return documents.Run{
+	r := documents.Run{
 		ID: at.RunID, For: at.PersonID, Material: at.Material, Cause: documents.Cause{WorkflowID: at.WorkflowID, RunDepth: at.RunDepth},
 	}
+	if at.NoAnswer {
+		// The service looks an answer's text up by the run's id.
+		r.ID = uuid.UUID{}
+	}
+	return r
 }
 
 // outcome is what became of a text the model wrote.

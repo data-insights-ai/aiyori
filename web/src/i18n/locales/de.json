@@ -3646,7 +3646,8 @@
       "emptyActionItemsBody": "Aufgaben mit jemandem, der sie erledigt, stehen hier.",
       "asked": "Gefragt: {{name}}",
       "removeTitle": "Eintrag entfernen",
-      "removeBody": "Er verschwindet aus dem Protokoll des Kanals, und Agenten lesen ihn nicht mehr. Die Nachricht, aus der er stammt, bleibt."
+      "removeBody": "Er verschwindet aus dem Protokoll des Kanals, und Agenten lesen ihn nicht mehr. Die Nachricht, aus der er stammt, bleibt.",
+      "closedBy": "geschlossen von Agent {{name}}"
     },
     "by": {
       "workflow": "von {{name}}",
@@ -4856,7 +4857,8 @@
       "repeat": "Schritte wiederholen",
       "start": "Anderen Workflow starten",
       "connector": "Einen Konnektor verwenden",
-      "dataset": "Datentabelle aktualisieren"
+      "dataset": "Datentabelle aktualisieren",
+      "document": "In ein Dokument schreiben"
     },
     "reason": {
       "failures": "Zu viele Läufe nacheinander sind fehlgeschlagen.",
@@ -5190,7 +5192,11 @@
       "input": "Eingaben",
       "dataSet": "Datentabelle",
       "rows": "Liste der Zeilen",
-      "cells": "Werte"
+      "cells": "Werte",
+      "write": "Schreibt",
+      "title": "Titel",
+      "heading": "Überschrift",
+      "document": "Dokument"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5231,7 +5237,10 @@
       "input": "Jede ein Text; Werte des Auslösers und früherer Schritte stehen in doppelten geschweiften Klammern. Ein schreibendes Werkzeug fragt dann bei jedem Aufruf nach.",
       "dataSet": "Wer sie lesen darf, sieht, was dieser Schritt schreibt.",
       "rows": "Eine Referenz auf eine JSON-Liste, für eine Zeile pro Eintrag. Leer: eine Zeile.",
-      "cells": "Mit einer Liste der Zeilen steht ein Feld des Eintrags als row.name zwischen doppelten geschweiften Klammern."
+      "cells": "Mit einer Liste der Zeilen steht ein Feld des Eintrags als row.name zwischen doppelten geschweiften Klammern.",
+      "document": "Leer: das Dokument des Kanals, sonst eines vom Auslöser oder einem früheren Schritt. Nicht bei einem neuen Dokument.",
+      "title": "Nur für ein neues Dokument.",
+      "heading": "Nur bei „Unter einer Überschrift“: Der Text ersetzt, was dort bis zur nächsten Überschrift derselben Ebene steht."
     },
     "choice": {
       "thread": {
@@ -5301,6 +5310,11 @@
       "message": {
         "text": "Der Text unten",
         "webhook": "Die Nachricht, die der Inhalt des Webhooks beschreibt"
+      },
+      "write": {
+        "create": "Ein neues Dokument",
+        "append": "Am Ende eines Dokuments",
+        "section": "Unter einer Überschrift"
       }
     },
     "value": {
@@ -5395,7 +5409,8 @@
       "repeat": "Führt seine Schritte alle paar Minuten erneut aus, bis eine Schaltfläche gedrückt wird, ein Eintrag erledigt oder eine Zeit vorbei ist, höchstens 200-mal.",
       "start": "Startet einen anderen Workflow, der mit einem Befehl startet, und kann auf sein Ende warten.",
       "connector": "Ruft ein Werkzeug eines Konnektors auf und liest die Antwort; ein schreibendes fragt nach der Erlaubnis.",
-      "dataset": "Schreibt Werte in eine Datentabelle eines Kanals, die Dokumente anzeigen."
+      "dataset": "Schreibt Werte in eine Datentabelle eines Kanals, die Dokumente anzeigen.",
+      "document": "Legt ein Dokument an oder schreibt an das Ende eines Dokuments oder unter eine seiner Überschriften."
     },
     "triggerKind": {
       "schedule": "Nach Zeitplan",
@@ -5498,6 +5513,36 @@
       "ownChannel": "der eigene Kanal des Workflows",
       "dataSet": "{{name}}. {{sees}}",
       "confirmsCalls": "Mit dem Aktivieren bestätigen Sie auch die Aufrufe anderer Systeme in seinen Schritten."
+    },
+    "upkeep": {
+      "name": "Kanalpflege",
+      "what": "Ein Agent hält das Protokoll und das Kanaldokument aktuell und fasst zusammen, was zuletzt geschah, sobald es im Kanal ruhig wird. Er schreibt keine Nachrichten.",
+      "how": "Der Agent ergänzt und schließt Einträge im Protokoll, ändert das Kanaldokument und schreibt die Zusammenfassung für „Zuletzt in diesem Kanal“. Hat der Kanal noch kein Dokument, legt der erste Lauf es an. Wo Automatisierung im Kanal nur vorschlagen darf, warten Änderungen auf eine Person, und es wird kein Dokument angelegt. Die Läufe bezahlt die Kanalseite.",
+      "turnOn": "Einschalten",
+      "change": "Pflege ändern",
+      "save": "Speichern",
+      "agent": "Agent",
+      "agentHint": "Er muss Mitglied des Kanals sein.",
+      "quietMinutes": "Minuten ohne Nachricht",
+      "quietMinutesHint": "Er läuft, sobald so lange niemand geschrieben hat.",
+      "minMessages": "Neue Nachrichten mindestens",
+      "minMessagesHint": "Weniger neue Nachrichten von Personen starten keinen Lauf.",
+      "maxWaitMinutes": "Minuten spätestens",
+      "maxWaitMinutesHint": "So lange nach der ersten neuen Nachricht läuft er auch, wenn weiter geschrieben wird.",
+      "range": "Eine Zahl von 1 bis {{max}}.",
+      "waitTooShort": "Mindestens die Minuten ohne Nachricht.",
+      "forbidden": "In diesem Arbeitsbereich legen nur Admins Workflows an."
+    },
+    "recent": {
+      "name": "Zuletzt in diesem Kanal",
+      "title": "Zeigen, was zuletzt geschah",
+      "show": "Anzeigen",
+      "body": "Der Block zeigt die Zusammenfassung, die der Agent der Kanalpflege schreibt. Kanaleigentümer schalten die Pflege unter den Workflows des Kanals ein.",
+      "writtenBy": "Vom Agenten {{name}} geschrieben, {{when}}. Niemand hat es geprüft.",
+      "anAssistant": "des Kanals",
+      "none": "Noch keine Zusammenfassung: Der Agent schreibt sie bei seinem nächsten Lauf.",
+      "off": "Der Kanal hat keine Kanalpflege, die diese Zusammenfassung schreibt.",
+      "unreadable": "Sie können diesen Kanal nicht lesen."
     }
   },
   "agentRules": {

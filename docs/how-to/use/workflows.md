@@ -156,6 +156,7 @@ answer is text and never chooses a channel, a person or a URL.
 | **Start a poll** (`poll`) | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
 | **Ask an agent** (`agent`) | runs the **Agent** (one that runs in Aiyori) in a channel with the step's **Instruction** and waits up to an hour for its answer; in your own workflow it may also read a channel you read, **Reads**, as you may read it when it runs | the answer's message and text |
 | **Add to the record** (`record`) | posts the **Text** and writes it to the channel's record as a decision, question or action item (**For** names its owner). With **Wait for a decision** it waits until a person accepts or rejects a proposal | the entry, its message, whether it is in effect, the decision, whether it timed out |
+| **Write in a document** (`document`) | writes the **Text** (Markdown) in **A new document** with a **Title**, **At the end of a document**, or **Under a heading**, where it replaces what stood there ([below](#write-in-a-document)) | the document, its message and title, whether it is in effect |
 | **Remind someone** (`remind`) | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
 | **Wait** (`wait`) | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
 | **If … otherwise** (`condition`) | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
@@ -165,7 +166,7 @@ answer is text and never chooses a channel, a person or a URL.
 | **Start another workflow** (`start`) | starts a **Workflow** that starts with a command, with a **Text** as its input. With **Wait until it ended** it goes on when that run ended, at the latest after **Stop waiting after … minutes** (7 days when empty) | how the other run ended, whether the wait timed out |
 | **Use a connector** (`connector`) | calls a **Tool** of a **Connector** with **Inputs** ([below](#use-a-connector)) | the tool's answer and its JSON fields |
 
-**Post a message**, **Ask people and wait**, **Start a poll**, **Ask an agent** and **Add to the record** act in this
+**Post a message**, **Ask people and wait**, **Start a poll**, **Ask an agent**, **Add to the record** and **Write in a document** act in this
 channel unless you choose **Another channel** you may post in. The
 **Thread** of **Post a message**, **Start a poll** and **Ask an agent** is the channel, the
 thread of the trigger's message, or one thread for the whole run (the
@@ -228,6 +229,24 @@ confirmation counts only while they are an admin. If the owner of a
 workflow that calls an internal host is no longer an admin, its calls
 there fail, also those already being retried.
 
+## Write in a document
+
+A **Write in a document** step changes the channel document of its
+channel, opening one if there is none, or a **Document** the trigger or an
+earlier step gave. **Under a heading** finds the first heading with the
+text of **Heading** and replaces everything below it up to the next
+heading of the same or a higher level; a document without that heading
+gets heading and text at its end. A part of more than 50 blocks is too
+long to replace, and the step fails.
+
+The change is marked with the workflow's name and people undo it in the
+document. Where the workflow or the channel only proposes, or when the
+text holds a link or mention that no person of the channel wrote, it
+waits in the document as a suggestion until someone accepts it.
+
+A channel's workflow writes as its own account. Where only owners may
+create documents, it can change them but not create one.
+
 ## Use a connector
 
 A **Use a connector** step calls one tool of a
@@ -263,6 +282,42 @@ The step asks for each call in any case when the call deletes for good,
 pays or shares outside, when a value of the run fills in where it goes,
 and, for a connector other than the built-in ones, when a value of the run
 fills any input of a tool that writes.
+
+## Keep a channel up to date
+
+**Channel upkeep** is a workflow that comes with Aiyori. Once the channel
+was quiet after new messages, an agent reads them and
+
+- adds decisions, questions and action items to the channel's record, and
+  closes those that are done,
+- changes the [channel document](documents.md#the-channel-document) where
+  something in it is no longer true,
+- writes a short digest of the last days, which a document shows with
+  **Insert live data → Recent in this channel**.
+
+It posts no message of its own. If the channel has no document yet, the
+first run creates it, as long as the person it acts for may post there. In a channel where automation only proposes
+([Autonomy](#autonomy)), it creates none, entries and changes of the
+document wait for a person, and it closes nothing. The record says which agent closed an
+entry; you can reopen it. Nobody checks the digest before it shows, and
+the block says so.
+
+An owner of the channel or an admin turns it on:
+
+1. Add the agent to the channel.
+2. In the channel's **Workflows**, choose **Turn on** under **Channel
+   upkeep**.
+3. Choose the **Agent**, and when it runs: after how many **Minutes
+   without a message**, after how many **New messages at least**, and how
+   many **Minutes at the latest** after the first of them.
+4. Choose **Turn on**.
+
+It then stands in the list of workflows with its runs and their cost, and
+**Turn off** and **Delete workflow** work as for any other; **Change
+upkeep** below the list opens its settings. It acts for the person who
+turned it on or changed it last. The channel side pays for its runs, and
+they count toward the channel's runs per hour, but it takes no place among
+the workflows a channel may have.
 
 ## Use values between steps
 

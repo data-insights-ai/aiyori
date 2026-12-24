@@ -18,11 +18,11 @@ limits and autonomy; channel, workspace (by label) and a person's own
 workflows; the triggers `schedule`, `message`, `member`, `command`,
 `webhook`, `recordChanged`, `quiet`, `form` and `poll`; the steps `agent`,
 `post`, `ask`, `poll`, `wait`, `condition`, `parallel`, `repeat`, `start`,
-`record`, `remind`, `call`, `connector` and `dataset`; the builder; workflows
-an assistant proposes; and integrations, event rules and recurring tasks
-as workflows, copied by the upgrade. Open: a post for the person who
-started the run alone (WF-13), the step `document` and the upkeep WF-18, and
-asking an agent that runs outside WF-19.
+`record`, `document`, `remind`, `call`, `connector` and `dataset`; the
+builder; a channel's upkeep; workflows an assistant proposes; and
+integrations, event rules and recurring tasks as workflows, copied by the
+upgrade. Open: a post for the person who started the run alone (WF-13)
+and asking an agent that runs outside WF-19.
 
 ## Words
 
@@ -91,7 +91,7 @@ read the same catalog.
 | `poll` | "ask the channel": a `post` with a poll that waits for `poll.closed` | options, counts, winner or tie |
 | `post` | posts a message in a place, a thread of the run, to a person the trigger names, or in the place for the person who started the run alone (a private command's answer); its text, buttons and form are written in the step or are the message a `webhook` trigger's body describes in today's incoming webhook payload; the answers to its buttons and form may go to a URL written in the step, sent as a `call` sends; it may carry a poll and goes on without waiting | the message |
 | `record` | writes an entry of the channel's record (a decision, an open question or an action item) or a change of one (`memory`), in effect or as a proposal by the autonomy that applies | the entry, or the proposal and, if the step waits, accepted or rejected; at the step's deadline neither, and the proposal stays open for people to decide |
-| `document` | creates a document in a place, or edits one through `documents`' `editDocumentBlocks`, which names blocks and Markdown and has the server write the commit (clients send theirs with `sendDocumentCommit`), in effect or as a suggestion by the autonomy that applies | the document, its message and position |
+| `document` | creates a document in a place, or edits one as `documents`' `editDocumentBlocks` does, where the server writes the commit: its text goes to the end, or under a heading in place of what stands there up to the next heading of its level (a writer of a step knows no block of a text that changes). The document is one the trigger or an earlier step gave, or the place's channel document, opened if it has none; no id written in the step. In effect or as a suggestion by the autonomy that applies | the document, its message and title, whether it is in effect |
 | `dataset` | writes a row, or one for each object of a JSON list, into the data set its step names, from the results of steps before it; not in a workspace workflow, which has no owner ([Data sets](../explanation/data-sets.md)) | how many rows |
 | `remind` | sets a reminder for a person the trigger or an entry names | |
 | `connector` | calls one tool of a connector; the connector and the tool are written in the step, data fills the inputs alone | the tool's answer and, when it is a JSON object, its fields |
@@ -677,14 +677,17 @@ proposal in the builder.
 - The channel document's upkeep is a built-in workflow (`quiet`, then
   one `agent` step of the run kind `upkeep`). A channel's owners
   switch it on in the channel's list of workflows by choosing its
-  assistant, set the trigger's three values there, and see the same
-  run history and cost as for their own workflows; its steps are not
-  editable ([Record, documents and polls](../explanation/documents-and-polls.md)). A
+  assistant, set the trigger's three values there (`setChannelUpkeep`),
+  and see the same run history and cost as for their own workflows;
+  `updateWorkflow` switches it off and on and refuses its name, steps
+  and autonomy, which is the channel's (`Workflow.builtIn`;
+  [Record, documents and polls](../explanation/documents-and-polls.md)). A
   built-in definition ships in the binary and does not count toward the
   workflows per channel. Its runs count toward the runs per hour, and
   its `agent` steps toward the channel's shared hourly cap and the
   channel side's billing, as any workflow's do.
-  There is no interim mechanism: upkeep ships with the `quiet` trigger.
+  Its step waits for the assistant's run, which posts no answer, and
+  looks again each minute; canceling the workflow run ends it.
 - A vote is a `poll` step, a named person's yes an `ask` step. Both are
   chat's interactions; the engine counts nothing itself.
 

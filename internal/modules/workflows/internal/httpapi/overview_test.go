@@ -54,7 +54,7 @@ func TestAnAdminListsTheWorkspaceWorkflowsApart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := NewHandlers(workflows.NewService(workflows.Ports{Store: store, Chat: ownedChannel{}, Cursors: envelope.NewBox(kek, "test")}), nil)
+	h := NewHandlers(workflows.NewService(workflows.Ports{Store: store, Chat: ownedChannel{}, Cursors: envelope.NewBox(kek, "test")}), nil, nil)
 	admin := identity.WithPrincipal(context.Background(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleAdmin})
 	list := func(scope api.WorkflowScope) api.ListWorkflows200JSONResponse {
 		t.Helper()
@@ -97,7 +97,7 @@ func TestAnAdminPagesThroughTheWorkspacesWorkflows(t *testing.T) {
 		t.Fatal(err)
 	}
 	ports := workflows.Ports{Store: store, Chat: ownedChannel{}, Cursors: envelope.NewBox(kek, "test")}
-	h := NewHandlers(workflows.NewService(ports), nil)
+	h := NewHandlers(workflows.NewService(ports), nil, nil)
 	admin := identity.WithPrincipal(context.Background(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleAdmin})
 	limit := 1
 	answer, err := h.ListWorkflows(admin, api.ListWorkflowsRequestObject{Params: api.ListWorkflowsParams{Limit: &limit}})
@@ -148,7 +148,7 @@ func TestAnAdminResumesAWorkspaceWorkflowInAChannel(t *testing.T) {
 	}
 	h := NewHandlers(workflows.NewService(workflows.Ports{
 		Store: store, Chat: ownedChannel{}, Audit: &audittest.Recorder{}, Cursors: envelope.NewBox(kek, "test"),
-	}), nil)
+	}), nil, nil)
 	admin := identity.WithPrincipal(context.Background(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleAdmin})
 	scope := api.WorkflowScopeWorkspace
 	listed, err := h.ListWorkflows(admin, api.ListWorkflowsRequestObject{Params: api.ListWorkflowsParams{Scope: &scope}})
