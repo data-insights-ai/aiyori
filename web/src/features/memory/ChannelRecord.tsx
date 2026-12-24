@@ -8,6 +8,7 @@ import {
   Stack,
 } from '@data-insights-ai/ui';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { RecordRow, useOpened } from '../../ui/lists/collection';
@@ -15,6 +16,54 @@ import { ErrorText } from '../../ui/ErrorText';
 import { EntryDialog, type EntryMode } from './EntryDialog';
 import { ConfirmButton, EntryRecord, useEntryFacts, useMayKeep } from './EntryRecord';
 import { type ChannelEntry, useChannelEntries } from './queries';
+
+/** Rows of entries, each opening its entry, whose actions may move it out
+ * of `items`: it stays open while it is in `all`. */
+export function EntryRows({
+  items,
+  all = items,
+}: {
+  items: readonly ChannelEntry[];
+  all?: readonly ChannelEntry[];
+}) {
+  const [editing, setEditing] = useState<Editing>(null);
+  const opened = useOpened<string>();
+  const open = all.find((e) => e.id === opened.opened);
+  const edit = (entry: ChannelEntry) => (mode: EntryMode) => {
+    opened.close();
+    setEditing({ entry, mode });
+  };
+  return (
+    <>
+      {items.map((e) => (
+        <EntryRow
+          key={e.id}
+          entry={e}
+          onOpen={() => {
+            opened.open(e.id);
+          }}
+          onEdit={edit(e)}
+        />
+      ))}
+      {/* Beside what shows the rows: a document's text would take the keys. */}
+      {createPortal(
+        <>
+          {open && <EntryRecord entry={open} onEdit={edit(open)} onClose={opened.close} />}
+          {editing && (
+            <EntryDialog
+              entry={editing.entry}
+              mode={editing.mode}
+              onClose={() => {
+                setEditing(null);
+              }}
+            />
+          )}
+        </>,
+        document.body,
+      )}
+    </>
+  );
+}
 
 type Editing = { entry: ChannelEntry; mode: EntryMode } | null;
 
@@ -30,14 +79,7 @@ type Editing = { entry: ChannelEntry; mode: EntryMode } | null;
 export function ChannelRecord({ channelId }: { channelId: string }) {
   const { t } = useTranslation();
   const entries = useChannelEntries(channelId);
-  const [editing, setEditing] = useState<Editing>(null);
-  const opened = useOpened<string>();
   const items = entries.data ?? [];
-  const open = items.find((e) => e.id === opened.opened);
-  const edit = (entry: ChannelEntry) => (mode: EntryMode) => {
-    opened.close();
-    setEditing({ entry, mode });
-  };
   // What counts: confirmed entries, and automation's where the channel acts.
   const inEffect = items.filter((e) => e.inEffect);
   const sections = [
@@ -75,28 +117,9 @@ export function ChannelRecord({ channelId }: { channelId: string }) {
         sections.map((s) => (
           <Panel key={s.title} title={s.title} heading={3}>
             {s.items.length === 0 && <EmptyState title={s.empty} body={s.emptyBody} />}
-            {s.items.map((e) => (
-              <EntryRow
-                key={e.id}
-                entry={e}
-                onOpen={() => {
-                  opened.open(e.id);
-                }}
-                onEdit={edit(e)}
-              />
-            ))}
+            <EntryRows items={s.items} all={items} />
           </Panel>
         ))}
-      {open && <EntryRecord entry={open} onEdit={edit(open)} onClose={opened.close} />}
-      {editing && (
-        <EntryDialog
-          entry={editing.entry}
-          mode={editing.mode}
-          onClose={() => {
-            setEditing(null);
-          }}
-        />
-      )}
     </Stack>
   );
 }

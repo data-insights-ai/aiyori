@@ -35,6 +35,7 @@ const history: QueryKey[] = [
   ['chat', 'message'],
   ['notify', 'inbox'],
   ['chat', 'search'],
+  ['search', 'workspace'],
 ];
 const saved: QueryKey[] = [
   ['chat', 'saved'],
@@ -266,6 +267,7 @@ const updates: Record<string, QueryKey[]> = {
     ...changedMessage,
     // It may have been a comment on a document.
     ['documents', 'comments', 'c1'],
+    ['search', 'workspace'],
   ],
   'message.edited': [['chat', 'messages', 'c1'], ['chat', 'files', 'c1'], ...changedMessage],
   'message.pinned': [['chat', 'pins', 'c1']],
