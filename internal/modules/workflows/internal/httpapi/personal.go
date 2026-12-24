@@ -89,12 +89,15 @@ func exportedRun(r workflows.Run, me uuid.UUID) api.ExportedWorkflowRun {
 	if r.Involves(me) {
 		out.As = append(out.As, "involved")
 	}
-	text, answers := r.Typed(me)
-	if text != "" {
-		out.Text = &text
+	words := r.Typed(me)
+	if words.Text != "" {
+		out.Text = &words.Text
 	}
-	if answers != nil {
-		out.Answers = &answers
+	if words.Options != "" {
+		out.Options = &words.Options
+	}
+	if words.Answers != nil {
+		out.Answers = &words.Answers
 	}
 	return out
 }

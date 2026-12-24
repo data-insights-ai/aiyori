@@ -9873,6 +9873,9 @@ type ExportedWorkflowRun struct {
 	CreatedAt time.Time               `json:"createdAt"`
 	Id        openapi_types.UUID      `json:"id"`
 
+	// Options The options of the poll the person posted that started the run, separated by commas.
+	Options *string `json:"options,omitempty"`
+
 	// Text What the person wrote that started the run, with a command they typed or handed on by the run that did; left out when anyone else wrote any of it.
 	Text       *string                    `json:"text,omitempty"`
 	Trigger    ExportedWorkflowRunTrigger `json:"trigger"`

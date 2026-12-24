@@ -181,12 +181,26 @@ const (
 	// started this one may have handed on in its text.
 	handedPrefix = "run.handed."
 	// typistKey names who alone wrote the text a started run was handed.
-	typistKey = "run.typist"
-	// valuesPrefix starts the names of what a person typed into a form
+	typistKey  = "run.typist"
+	textKey    = "trigger.text"
+	optionsKey = "trigger.options"
+	// ValuesPrefix starts the names of what a person typed into a form
 	// that started a run.
-	valuesPrefix = "trigger.values."
-	textKey      = "trigger.text"
+	ValuesPrefix = "trigger.values."
 )
+
+// WordKeys are the trigger's values that hold what the person it names
+// wrote, beside a form's answers (ValuesPrefix): a command's text or the
+// one a start step handed on, and a poll's options, which its counts and
+// its winner repeat. Every store takes them out with the person; a trigger
+// that keeps more of a person's words names them here.
+var WordKeys = []string{textKey, optionsKey, "trigger.counts", "trigger.winner"}
+
+// HoldsWords reports whether the value key is what a person wrote that
+// started a run.
+func HoldsWords(key string) bool {
+	return slices.Contains(WordKeys, key) || strings.HasPrefix(key, ValuesPrefix)
+}
 
 // personIDKeys are the trigger's values that are a person: who asked,
 // wrote, joined, or whose entry of the record it is.
@@ -214,14 +228,14 @@ func (r Run) NamesPerson(person uuid.UUID) bool {
 
 // Unnamed is r's data without the person: every value that is them, and,
 // when the trigger named them or they were handed on, what a person wrote
-// that started the run (its text, a form's answers).
+// that started the run (HoldsWords).
 func (r Run) Unnamed(person uuid.UUID) map[string]string {
 	id := person.String()
 	wrote := r.StartedBy == person || r.Data[handedPrefix+id] == id ||
 		slices.ContainsFunc(personIDKeys, func(k string) bool { return r.Data[k] == id })
 	out := maps.Clone(r.Data)
 	maps.DeleteFunc(out, func(k, v string) bool {
-		return v == id || wrote && (k == textKey || strings.HasPrefix(k, valuesPrefix))
+		return v == id || wrote && HoldsWords(k)
 	})
 	return out
 }
@@ -287,22 +301,30 @@ func (r Run) typist() string {
 	return ""
 }
 
+// Words are what a person typed that started a run: a command's text or
+// the one another run handed on, a poll's options, and a form's answers by
+// question.
+type Words struct {
+	Text, Options string
+	Answers       map[string]string
+}
+
 // Typed is what the person typed that started r, or that the run before
-// it handed on: the text and a form's answers by question; nothing of
-// what anyone else wrote.
-func (r Run) Typed(person uuid.UUID) (text string, answers map[string]string) {
+// it handed on; nothing of what anyone else wrote.
+func (r Run) Typed(person uuid.UUID) Words {
 	if r.typist() != person.String() {
-		return "", nil
+		return Words{}
 	}
+	out := Words{Text: r.Data[textKey], Options: r.Data[optionsKey]}
 	for k, v := range r.Data {
-		if name, ok := strings.CutPrefix(k, valuesPrefix); ok {
-			if answers == nil {
-				answers = map[string]string{}
+		if name, ok := strings.CutPrefix(k, ValuesPrefix); ok {
+			if out.Answers == nil {
+				out.Answers = map[string]string{}
 			}
-			answers[name] = v
+			out.Answers[name] = v
 		}
 	}
-	return r.Data[textKey], answers
+	return out
 }
 
 // StartedPrefix starts the trigger key of a run another workflow's start

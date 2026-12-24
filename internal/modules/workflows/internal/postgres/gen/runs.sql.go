@@ -529,11 +529,11 @@ UPDATE workflows.runs r
 SET started_by = CASE WHEN r.started_by = $1::uuid THEN NULL ELSE r.started_by END,
     data = (SELECT coalesce(jsonb_object_agg(d.key, d.value), '{}'::jsonb) FROM jsonb_each(r.data) d
         WHERE d.value <> to_jsonb($1::uuid::text) AND NOT (
-            (d.key = 'trigger.text' OR d.key LIKE 'trigger.values.%') AND (
+            (d.key = ANY($2::text[]) OR starts_with(d.key, $3::text)) AND (
                 coalesce(r.started_by = $1::uuid, false) OR coalesce($1::uuid::text IN (
                     r.data->>'trigger.person', r.data->>'trigger.author', r.data->>'trigger.member', r.data->>'trigger.owner',
                     r.data->>('run.handed.' || $1::uuid::text)), false)))),
-    updated_at = $2
+    updated_at = $4
 WHERE (r.started_by = $1::uuid
    OR r.data @> jsonb_build_object('trigger.person', $1::uuid::text)
    OR r.data @> jsonb_build_object('trigger.author', $1::uuid::text)
@@ -541,11 +541,13 @@ WHERE (r.started_by = $1::uuid
    OR r.data @> jsonb_build_object('trigger.owner', $1::uuid::text)
    OR r.data @> jsonb_build_object('run.names.' || $1::uuid::text, $1::uuid::text)
    OR r.data @> jsonb_build_object('run.handed.' || $1::uuid::text, $1::uuid::text))
-    AND NOT workflows.run_held(r, $3::uuid[], $4::uuid[])
+    AND NOT workflows.run_held(r, $5::uuid[], $6::uuid[])
 `
 
 type EraseRunsOfParams struct {
 	UserID       uuid.UUID
+	WordKeys     []string
+	ValuesPrefix string
 	At           time.Time
 	HeldChannels []uuid.UUID
 	Custodians   []uuid.UUID
@@ -553,12 +555,14 @@ type EraseRunsOfParams struct {
 
 // Takes a person out of the runs that name them (workflows.Run.Unnamed): who
 // started them, every value that is them and, where the trigger named them
-// or the run was handed what they wrote, the text and a form's answers that
-// started it; but in the runs a legal hold keeps (docs/explanation/legal-holds.md).
+// or the run was handed what they wrote, what a person wrote that
+// started it (word_keys and values_prefix: workflows.HoldsWords); but in the runs a legal hold keeps (docs/explanation/legal-holds.md).
 // updated_at moves, so a job that read the run before writes nothing back over it.
 func (q *Queries) EraseRunsOf(ctx context.Context, arg EraseRunsOfParams) error {
 	_, err := q.db.Exec(ctx, eraseRunsOf,
 		arg.UserID,
+		arg.WordKeys,
+		arg.ValuesPrefix,
 		arg.At,
 		arg.HeldChannels,
 		arg.Custodians,

@@ -15635,10 +15635,16 @@ export interface components {
             workflowId: string;
             /** @enum {string} */
             trigger: "schedule" | "message" | "member" | "command" | "recordChanged" | "quiet" | "form" | "poll";
-            /** @description How the run names the person; starter is who started a command or answered a form, author who wrote the message or posted the poll that started it, member who joined, owner a run of their own workflow or one their entry of the record started. */
-            as: ("starter" | "author" | "member" | "owner")[];
-            /** @description What the person wrote with the command, when they started it. */
+            /** @description How the run names the person; starter is who started a command or answered a form, author who wrote the message or posted the poll that started it, member who joined, owner a run of their own workflow or one their entry of the record started, involved one whose step names them (who answered a question or pressed a button) or that another run started with what they wrote. */
+            as: ("starter" | "author" | "member" | "owner" | "involved")[];
+            /** @description What the person wrote that started the run, with a command they typed or handed on by the run that did; left out when anyone else wrote any of it. */
             text?: string;
+            /** @description The options of the poll the person posted that started the run, separated by commas. */
+            options?: string;
+            /** @description What the person answered to the questions of the form that started the run, by question. */
+            answers?: {
+                [key: string]: string;
+            };
             /** Format: date-time */
             createdAt: string;
         };
@@ -28988,5 +28994,5 @@ export const workflowKindRoleValues: ReadonlyArray<FlattenedDeepRequired<compone
 export const workflowRunStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowRunState"]> = ["queued", "running", "waiting", "succeeded", "failed", "canceled", "skipped"];
 export const workflowRunStepStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowRunStep"]["state"]> = ["running", "succeeded", "failed", "skipped"];
 export const exportedWorkflowRunTriggerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedWorkflowRun"]["trigger"]> = ["schedule", "message", "member", "command", "recordChanged", "quiet", "form", "poll"];
-export const exportedWorkflowRunAsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedWorkflowRun"]["as"]> = ["starter", "author", "member", "owner"];
+export const exportedWorkflowRunAsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedWorkflowRun"]["as"]> = ["starter", "author", "member", "owner", "involved"];
 export const componentsResponsesSignedOutHeadersClearSiteDataValues: ReadonlyArray<FlattenedDeepRequired<components>["responses"]["SignedOut"]["headers"]["Clear-Site-Data"]> = ["\"cache\""];

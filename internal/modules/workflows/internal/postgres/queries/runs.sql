@@ -92,14 +92,14 @@ ORDER BY id;
 -- name: EraseRunsOf :exec
 -- Takes a person out of the runs that name them (workflows.Run.Unnamed): who
 -- started them, every value that is them and, where the trigger named them
--- or the run was handed what they wrote, the text and a form's answers that
--- started it; but in the runs a legal hold keeps (docs/explanation/legal-holds.md). 
+-- or the run was handed what they wrote, what a person wrote that
+-- started it (word_keys and values_prefix: workflows.HoldsWords); but in the runs a legal hold keeps (docs/explanation/legal-holds.md). 
 -- updated_at moves, so a job that read the run before writes nothing back over it.
 UPDATE workflows.runs r
 SET started_by = CASE WHEN r.started_by = sqlc.arg(user_id)::uuid THEN NULL ELSE r.started_by END,
     data = (SELECT coalesce(jsonb_object_agg(d.key, d.value), '{}'::jsonb) FROM jsonb_each(r.data) d
         WHERE d.value <> to_jsonb(sqlc.arg(user_id)::uuid::text) AND NOT (
-            (d.key = 'trigger.text' OR d.key LIKE 'trigger.values.%') AND (
+            (d.key = ANY(sqlc.arg(word_keys)::text[]) OR starts_with(d.key, sqlc.arg(values_prefix)::text)) AND (
                 coalesce(r.started_by = sqlc.arg(user_id)::uuid, false) OR coalesce(sqlc.arg(user_id)::uuid::text IN (
                     r.data->>'trigger.person', r.data->>'trigger.author', r.data->>'trigger.member', r.data->>'trigger.owner',
                     r.data->>('run.handed.' || sqlc.arg(user_id)::uuid::text)), false)))),

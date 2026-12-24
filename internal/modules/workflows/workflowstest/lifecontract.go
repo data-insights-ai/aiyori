@@ -45,11 +45,17 @@ func people(t *testing.T, s workflows.Store) {
 	owned := add("entry:1", uuid.UUID{}, map[string]string{"trigger.owner": person.String()})
 	answered := map[string]string{"trigger.person": other.String(), "trigger.text": "theirs", "steps.ask.answeredBy": person.String()}
 	workflows.Names(answered, person.String())
+	poll := map[string]string{
+		"trigger.author": person.String(), "trigger.options": "Ann, Bob", "trigger.counts": "Ann 2, Bob 1", "trigger.winner": "Ann", "trigger.voters": "3",
+	}
+	polled := add("poll:1", uuid.UUID{}, poll)
+	form := add("form:1", uuid.UUID{}, map[string]string{"trigger.person": person.String(), "trigger.values.why": "ill", "trigger.action": "Send"})
+	fromPoll := add("start:2", uuid.UUID{}, withData(polled.HandOn("Ann won", true), "trigger.text", "Ann won"))
 	involved := add("command:2", uuid.UUID{}, answered)
 	handed := add("start:1", uuid.UUID{}, withData(asked.HandOn("hi", true), "trigger.person", other.String(), "trigger.text", "hi"))
 	add("member:2", uuid.UUID{}, map[string]string{"trigger.member": other.String()})
 	named, err := s.RunsOf(t.Context(), person)
-	if err != nil || !slices.Equal(ids(named), []uuid.UUID{asked.ID, wrote.ID, joined.ID, owned.ID, involved.ID, handed.ID}) {
+	if err != nil || !slices.Equal(ids(named), []uuid.UUID{asked.ID, wrote.ID, joined.ID, owned.ID, polled.ID, form.ID, fromPoll.ID, involved.ID, handed.ID}) {
 		t.Fatalf("the runs naming the person: %v %v", ids(named), err)
 	}
 	if _, _, err := s.ErasePerson(t.Context(), person, runAt.Add(time.Minute), NoHolds); err != nil {
@@ -61,6 +67,16 @@ func people(t *testing.T, s workflows.Store) {
 	got, err := s.Run(t.Context(), asked.ID)
 	if err != nil || got.StartedBy != (uuid.UUID{}) || !maps.Equal(got.Data, map[string]string{"trigger.place": "c"}) {
 		t.Errorf("the run the person started: %+v %v", got, err)
+	}
+	// Nor does anything a poll's author or who answered a form wrote.
+	for _, c := range []struct {
+		id   uuid.UUID
+		left map[string]string
+	}{{polled.ID, map[string]string{"trigger.voters": "3"}}, {form.ID, map[string]string{"trigger.action": "Send"}}, {fromPoll.ID, map[string]string{}}} {
+		r, err := s.Run(t.Context(), c.id)
+		if err != nil || !maps.Equal(r.Data, c.left) {
+			t.Errorf("a run they wrote in: %+v %v, want %v", r.Data, err, c.left)
+		}
 	}
 	// What another person wrote stays, and who is not the erased one.
 	got, err = s.Run(t.Context(), involved.ID)

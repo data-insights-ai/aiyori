@@ -102,8 +102,7 @@ func (s *Service) child(ctx context.Context, a act) (workflows.Run, string, erro
 func (s *Service) commandText(a act) (filled string, onlyTyped bool, err error) {
 	text, _ := a.step.Fields["text"].(string)
 	refs := definition.References(text)
-	typed := func(ref string) bool { return ref == "trigger.text" || strings.HasPrefix(ref, "trigger.values.") }
-	onlyTyped = len(refs) > 0 && !slices.ContainsFunc(refs, func(ref string) bool { return !typed(ref) })
+	onlyTyped = len(refs) > 0 && !slices.ContainsFunc(refs, func(ref string) bool { return !workflows.HoldsWords(ref) })
 	filled, err = engine.Fill(text, s.resolver(a))
 	return filled, onlyTyped, err
 }

@@ -50,8 +50,8 @@ func TestWhatAPersonTypedIsFoundInEveryRunItReaches(t *testing.T) {
 		t.Fatalf("the member's runs: %d, %v", len(named), err)
 	}
 	for _, r := range named {
-		mine, _ := r.Typed(w.member)
-		owners, _ := r.Typed(w.owner)
+		mine := r.Typed(w.member).Text
+		owners := r.Typed(w.owner).Text
 		if !strings.Contains(mine, "my secret") || owners != "" {
 			t.Errorf("run at depth %d gives the member %q and the owner %q", r.Depth, mine, owners)
 		}
@@ -83,7 +83,7 @@ func TestAMixedTextIsFoundForEveryoneItMayQuote(t *testing.T) {
 	if len(started) != 1 || !started[0].Involves(w.member) || !started[0].Involves(w.owner) {
 		t.Fatalf("the started run: %+v", started)
 	}
-	if mine, _ := started[0].Typed(w.member); mine != "" {
+	if mine := started[0].Typed(w.member).Text; mine != "" {
 		t.Errorf("a text others are quoted in is given to the member as theirs: %q", mine)
 	}
 	w.erasedOf(w.member, "secret", first, last)

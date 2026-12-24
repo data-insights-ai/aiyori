@@ -1759,6 +1759,9 @@ components:
         text:
           type: string
           description: What the person wrote that started the run, with a command they typed or handed on by the run that did; left out when anyone else wrote any of it.
+        options:
+          type: string
+          description: The options of the poll the person posted that started the run, separated by commas.
         answers:
           type: object
           description: What the person answered to the questions of the form that started the run, by question.
