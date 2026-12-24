@@ -59,11 +59,12 @@ UPDATE datasets.data_sets SET written_at = NULL, failed_at = NULL, failure = NUL
 SELECT * FROM datasets.data_sets WHERE created_by = sqlc.arg(person)::uuid ORDER BY id;
 
 -- name: ForgetReader :exec
--- An erased person is no reader any more; the setting stays.
-UPDATE datasets.data_sets SET people = array_remove(people, sqlc.arg(person)::uuid) WHERE sqlc.arg(person)::uuid = ANY(people);
+-- Erased people are no readers any more; the setting stays.
+UPDATE datasets.data_sets SET people = ARRAY(SELECT p FROM unnest(people) WITH ORDINALITY AS u (p, n) WHERE NOT p = ANY(sqlc.arg(gone)::uuid[]) ORDER BY n)
+WHERE people && sqlc.arg(gone)::uuid[];
 
 -- name: ForgetCreator :exec
-UPDATE datasets.data_sets SET created_by = NULL WHERE created_by = sqlc.arg(person)::uuid;
+UPDATE datasets.data_sets SET created_by = NULL WHERE created_by = ANY(sqlc.arg(gone)::uuid[]);
 
 -- name: Agree :exec
 INSERT INTO datasets.agreements (data_set_id, person, source, agreed_at)
@@ -74,7 +75,7 @@ ON CONFLICT (data_set_id, person) DO UPDATE SET source = EXCLUDED.source, agreed
 SELECT source FROM datasets.agreements WHERE data_set_id = sqlc.arg(data_set_id) AND person = sqlc.arg(person);
 
 -- name: ForgetAgreements :exec
-DELETE FROM datasets.agreements WHERE person = sqlc.arg(person)::uuid;
+DELETE FROM datasets.agreements WHERE person = ANY(sqlc.arg(gone)::uuid[]);
 
 -- name: Policy :many
 SELECT * FROM datasets.policy;
@@ -90,4 +91,4 @@ UPDATE datasets.policy SET version = sqlc.arg(version), per_channel = sqlc.arg(p
 WHERE version = sqlc.arg(from_version);
 
 -- name: ForgetPolicySetter :exec
-UPDATE datasets.policy SET updated_by = NULL WHERE updated_by = sqlc.arg(person)::uuid;
+UPDATE datasets.policy SET updated_by = NULL WHERE updated_by = ANY(sqlc.arg(gone)::uuid[]);

@@ -34,6 +34,7 @@ export function IssuedSecret({
       value={value}
       copyLabel={t('identity.copy')}
       copiedLabel={t('identity.copied')}
+      failedLabel={t('ui.copyFailed')}
     />
   );
   return (

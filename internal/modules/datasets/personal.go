@@ -78,39 +78,35 @@ func (s *Service) RowsBy(ctx context.Context, person uuid.UUID) iter.Seq2[Row, e
 // the rows stay, as a channel's messages do. One a legal hold covers keeps
 // the name until no hold does (ForgetErased).
 func (s *Service) ErasePerson(ctx context.Context, person uuid.UUID) error {
+	return s.forget(ctx, []uuid.UUID{person})
+}
+
+func (s *Service) forget(ctx context.Context, people []uuid.UUID) error {
 	return s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		if err := tx.LockHolds(ctx); err != nil {
 			return err
 		}
-		if err := tx.Forget(ctx, person); err != nil {
+		if err := tx.Forget(ctx, people); err != nil {
 			return err
 		}
-		return s.forgetWriters(ctx, tx, []uuid.UUID{person})
+		h, err := s.scope(ctx)
+		if err != nil {
+			return err
+		}
+		free := slices.DeleteFunc(slices.Clone(people), func(id uuid.UUID) bool { return slices.Contains(h.Custodians, id) })
+		if len(free) == 0 {
+			return nil
+		}
+		return tx.ForgetWriters(ctx, free, h.Channels)
 	})
 }
 
-func (s *Service) forgetWriters(ctx context.Context, tx Store, people []uuid.UUID) error {
-	h, err := s.scope(ctx)
-	if err != nil {
-		return err
-	}
-	people = slices.DeleteFunc(slices.Clone(people), func(id uuid.UUID) bool { return slices.Contains(h.Custodians, id) })
-	if len(people) == 0 {
-		return nil
-	}
-	return tx.ForgetWriters(ctx, people, h.Channels)
-}
-
-// ForgetErased finishes the erasures a legal hold held back.
+// ForgetErased finishes the erasures: what a legal hold held back, and
+// what a request still under way wrote after ErasePerson.
 func (s *Service) ForgetErased(ctx context.Context, people identity.Erasures) error {
 	sweep := identity.ErasedSweep{Erasures: people, Named: s.store.NamedPeople, Demo: s.demo}
 	_, err := sweep.Forget(ctx, func(ctx context.Context, gone []uuid.UUID) (int, error) {
-		return 0, s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-			if err := tx.LockHolds(ctx); err != nil {
-				return err
-			}
-			return s.forgetWriters(ctx, tx, gone)
-		})
+		return 0, s.forget(ctx, gone)
 	})
 	return err
 }

@@ -38,6 +38,7 @@ export function InviteDialog({ channelId, onClose }: { channelId: string; onClos
               value={done.url}
               copyLabel={t('identity.copy')}
               copiedLabel={t('identity.copied')}
+              failedLabel={t('ui.copyFailed')}
             />
             <SecretReveal
               title={t('shares.codeTitle')}
@@ -46,6 +47,7 @@ export function InviteDialog({ channelId, onClose }: { channelId: string; onClos
               value={done.code}
               copyLabel={t('identity.copy')}
               copiedLabel={t('identity.copied')}
+              failedLabel={t('ui.copyFailed')}
             />
           </>
         )}

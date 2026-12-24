@@ -122,7 +122,7 @@
 
 .home-screen-label {
   display: inline-flex;
-  gap: 0.25em;
+  gap: var(--di-gap-4);
   align-items: center;
   vertical-align: bottom;
 }

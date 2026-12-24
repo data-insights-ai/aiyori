@@ -116,15 +116,15 @@ func (s *Store) RowsBy(ctx context.Context, person, after uuid.UUID, limit int) 
 }
 
 // Forget implements datasets.Store.
-func (s *Store) Forget(ctx context.Context, person uuid.UUID) error {
+func (s *Store) Forget(ctx context.Context, people []uuid.UUID) error {
 	q, err := s.tx(ctx, "Forget")
 	if err != nil {
 		return err
 	}
-	for _, forget := range []func(context.Context, uuid.UUID) error{
+	for _, forget := range []func(context.Context, []uuid.UUID) error{
 		q.ForgetCreator, q.ForgetReader, q.ForgetAgreements, q.ForgetAgreed, q.ForgetPolicySetter,
 	} {
-		if err := forget(ctx, person); err != nil {
+		if err := forget(ctx, list(people)); err != nil {
 			return err
 		}
 	}

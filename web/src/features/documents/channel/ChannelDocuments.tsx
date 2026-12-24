@@ -22,7 +22,7 @@ export function ChannelDocumentsTab({ channel }: { channel: Channel }) {
   const navigate = useNavigate();
   const list = useDocuments(channel.id);
   const writes = channel.mayPost === true && !channel.archived;
-  const mayCreate = useMayCreateDocuments(channel) && writes;
+  const mayCreate = useMayCreateDocuments(channel) === true && writes;
   const invitation = mayCreate ? { body: t('documents.noneBody') } : {};
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   return (

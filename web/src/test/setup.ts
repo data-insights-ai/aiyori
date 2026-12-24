@@ -134,8 +134,13 @@ Object.assign(HTMLDialogElement.prototype, {
   },
 });
 
-// Nor the top layer: jsdom hides every popover, and the design system's
-// menus and flyouts are popovers that render only while open.
+// Nor the top layer: jsdom hides every popover and cannot show one, and the
+// design system's menus, flyouts and toasts are popovers that render only
+// while open.
+Object.assign(HTMLElement.prototype, {
+  showPopover: () => undefined,
+  hidePopover: () => undefined,
+});
 document.head.append(
   Object.assign(document.createElement('style'), { textContent: '[popover] { display: block; }' }),
 );

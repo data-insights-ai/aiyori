@@ -5,11 +5,11 @@ import { useDocumentPolicy } from '../queries';
 
 /** Whether the workspace's policy lets the signed-in person create documents
  * in a conversation, as the server holds them to it; whether they may post
- * there is asked apart. */
-export function useMayCreateDocuments(channel: Channel | undefined): boolean {
+ * there is asked apart. Undefined until the policy is known. */
+export function useMayCreateDocuments(channel: Channel | undefined): boolean | undefined {
   const me = useMe().data;
   const policy = useDocumentPolicy().data;
-  if (!me || !policy || !channel) return false;
+  if (!me || !policy || !channel) return undefined;
   return (
     policy.creators !== 'managers' ||
     me.role === 'admin' ||

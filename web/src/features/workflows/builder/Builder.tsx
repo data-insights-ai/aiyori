@@ -230,6 +230,7 @@ function TriggerRow() {
     <div className="workflow-builder-step" data-selected={current || undefined}>
       <Button
         variant="ghost"
+        wrap
         className="workflow-builder-select"
         aria-current={current ? 'step' : undefined}
         onClick={() => {

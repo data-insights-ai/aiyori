@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { ConfirmDialog } from '@data-insights-ai/ui';
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 /** The `/word` a text starts with; a path (/etc/hosts) is none. */
@@ -28,8 +27,7 @@ export function useUnknownCommand(text: string) {
   };
 }
 
-/** The question itself. In a portal, and its submit stays here: the
- * composer around it is a form too, which React would hand it on to. */
+/** The question itself. */
 export function UnknownCommand({
   name,
   close,
@@ -41,23 +39,16 @@ export function UnknownCommand({
 }) {
   const { t } = useTranslation();
   if (name === undefined) return null;
-  return createPortal(
-    <div
-      onSubmit={(event) => {
-        event.stopPropagation();
-      }}
-    >
-      <ConfirmDialog
-        open
-        tone="neutral"
-        title={t('chat.composer.unknownCommand.title', { name })}
-        body={t('chat.composer.unknownCommand.body')}
-        confirmLabel={t('chat.composer.unknownCommand.send')}
-        cancelLabel={t('chat.composer.unknownCommand.back')}
-        onConfirm={send}
-        onClose={close}
-      />
-    </div>,
-    document.body,
+  return (
+    <ConfirmDialog
+      open
+      tone="neutral"
+      title={t('chat.composer.unknownCommand.title', { name })}
+      body={t('chat.composer.unknownCommand.body')}
+      confirmLabel={t('chat.composer.unknownCommand.send')}
+      cancelLabel={t('chat.composer.unknownCommand.back')}
+      onConfirm={send}
+      onClose={close}
+    />
   );
 }

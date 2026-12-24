@@ -8,13 +8,13 @@ import {
   NoticeText,
   NoticeTitle,
   RouteBoundary,
-  TechnicalDetails,
   Toolbar,
 } from '@data-insights-ai/ui';
-import { type ReactNode, Suspense, useId, useState } from 'react';
+import { type ReactNode, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { partFailed, reloadLatest } from '../worker/register';
+import { FailureDetails } from './FailureDetails';
 
 /** Reports a part that failed: to the browser's console, the app's only
  * report of an error, and to the worker's side, which looks for a newer
@@ -68,7 +68,6 @@ export function PartBoundary({
  * details, closed until asked for. */
 export function PartFailure({ error }: { error: unknown }) {
   const { t } = useTranslation();
-  const id = useId();
   const message = messageOf(error);
   return (
     <Notice tone="danger" className="part-failure">
@@ -76,14 +75,7 @@ export function PartFailure({ error }: { error: unknown }) {
       <NoticeText>
         <NoticeTitle>{t('ui.failure.title')}</NoticeTitle>
         <NoticeBody>{t('ui.failure.body')}</NoticeBody>
-        <TechnicalDetails
-          id={id}
-          title={t('ui.failure.detailsTitle')}
-          toggleLabel={t('ui.failure.details')}
-          copyLabel={(label) => t('ui.failure.copy', { label })}
-          copiedLabel={t('ui.failure.copied')}
-          values={[{ key: 'message', label: t('ui.failure.message'), value: message }]}
-        />
+        <FailureDetails label={t('ui.failure.message')} value={message} />
       </NoticeText>
       <NoticeAction>
         <Toolbar>

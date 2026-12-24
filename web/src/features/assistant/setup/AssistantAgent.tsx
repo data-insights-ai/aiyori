@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Loading, Notice, NoticeBody, NoticeText, NoticeTitle, Stack } from '@data-insights-ai/ui';
+import {
+  Loading,
+  MetaLineItem,
+  Notice,
+  NoticeBody,
+  NoticeText,
+  NoticeTitle,
+  Stack,
+} from '@data-insights-ai/ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -115,8 +123,8 @@ export function AssistantDetail({ agentId }: { agentId: string }) {
   if (!assistant) return null;
   return (
     <>
-      {` · ${modelLabel(assistant, models)}`}
-      {assistant.default && ` · ${t('agents.default')}`}
+      <MetaLineItem>{modelLabel(assistant, models)}</MetaLineItem>
+      {assistant.default && <MetaLineItem>{t('agents.default')}</MetaLineItem>}
     </>
   );
 }

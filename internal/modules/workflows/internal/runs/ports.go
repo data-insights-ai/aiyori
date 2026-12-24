@@ -62,6 +62,9 @@ type Chat interface {
 	// Message gives a message's metadata; its text comes from Bodies.
 	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
 	Bodies(ctx context.Context, channelID uuid.UUID, messageIDs []uuid.UUID) (map[uuid.UUID]string, error)
+	// Deletions tells of each of ids that is stored whether someone deleted
+	// it; one retention removed is missing. It checks no caller.
+	Deletions(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error)
 	// Messages and Replies list a channel's messages and a thread's
 	// replies older than before, newest first: what an agent step's
 	// assistant read before its answer, which a record step hands the

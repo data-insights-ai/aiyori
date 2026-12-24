@@ -36,6 +36,33 @@ func (c *fakeChat) MemberIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUI
 	return slices.Collect(maps.Keys(c.members[channelID])), nil
 }
 
+func (c *fakeChat) Deletions(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.deletions++
+	out := map[uuid.UUID]bool{}
+	for _, id := range ids {
+		if m, ok := c.messages[id]; ok {
+			out[id] = m.Deleted()
+		}
+	}
+	return out, nil
+}
+
+// remove takes a message away as retention does, or leaves it deleted as
+// a person does.
+func (c *fakeChat) remove(id uuid.UUID, byPerson bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m := c.messages[id]
+	delete(c.messages, id)
+	if byPerson {
+		at := c.now()
+		m.DeletedAt = &at
+		c.messages[id] = m
+	}
+}
+
 // fakeReminders keeps the reminders the steps set, by id, with who set
 // each: a second one of an id is the first.
 type fakeReminders struct {

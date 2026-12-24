@@ -133,13 +133,14 @@ test('what a finger aims at in a conversation is 44 px at least', async ({ page 
 
 test('the receipt of a forward is shown and announced', async ({ page }) => {
   const message = await openNiceFind(page);
+  // Counted without a dialog, which holds a region of its own while open.
+  const regions = page.locator('[role="status"][aria-live="polite"]');
+  const before = await regions.count();
   await longPress(page, message.getByText(/could you review it/));
   await page.getByRole('menuitem', { name: 'Forward…' }).tap();
   const dialog = page.getByRole('dialog', { name: 'Forward message' });
   await dialog.getByRole('combobox', { name: 'To conversations' }).fill('gen');
   await page.getByRole('option', { name: /general/ }).tap();
-  const regions = page.locator('[role="status"][aria-live="polite"]');
-  const before = await regions.count();
   await dialog.getByRole('button', { name: 'Forward', exact: true }).tap();
   // The receipt comes into a live region that was there before it came.
   const region = page.getByRole('status').filter({ hasText: 'Message forwarded' });

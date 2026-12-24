@@ -39,7 +39,9 @@ test('an admin sees every workflow with its channel, and opens one there', async
   const list = await screen.findByRole('region', { name: "Channels' workflows" });
   const standup = await within(list).findByRole('heading', { name: 'Daily standup' });
   await waitFor(() => {
-    expect(standup.parentElement).toHaveTextContent(/general.*On a schedule.*acts for Ada Admin/);
+    expect(standup.closest('.di-record')).toHaveTextContent(
+      /general.*On a schedule.*acts for Ada Admin/,
+    );
   });
   expect(within(list).getByRole('heading', { name: 'Welcome new members' })).toBeInTheDocument();
   await userEvent.click(within(standup).getByRole('button'));
@@ -72,7 +74,7 @@ test('the workspace workflows are listed by their label, apart from the channels
     expect(await names()).toEqual(['Account check', 'Customer check-in', 'Weekly report']);
   });
   expect(
-    within(list).getByRole('heading', { name: 'Weekly report' }).parentElement,
+    within(list).getByRole('heading', { name: 'Weekly report' }).closest('.di-record'),
   ).toHaveTextContent(/via label project.*acts for its own account/);
   const channels = screen.getByRole('region', { name: "Channels' workflows" });
   expect(
@@ -221,7 +223,7 @@ test('a workspace workflow says in how many channels it paused, and an admin res
   const list = await screen.findByRole('region', { name: 'Workspace workflows' });
   const row = await within(list).findByRole('heading', { name: 'Weekly report' });
   await waitFor(() => {
-    expect(row.parentElement?.parentElement).toHaveTextContent(/Paused in 2 channels$/);
+    expect(row.closest('.di-record')).toHaveTextContent(/Paused in 2 channels$/);
   });
   await userEvent.click(within(row).getByRole('button'));
   const dialog = await screen.findByRole('dialog', { name: /Weekly report/ });
@@ -230,7 +232,7 @@ test('a workspace workflow says in how many channels it paused, and an admin res
   expect(within(pauses).getAllByRole('button')).toHaveLength(1);
   await userEvent.click(await within(pauses).findByRole('button', { name: 'Resume in #general' }));
   await waitFor(() => {
-    expect(row.parentElement?.parentElement).toHaveTextContent(/Paused in 1 channel$/);
+    expect(row.closest('.di-record')).toHaveTextContent(/Paused in 1 channel$/);
   });
   expect(w.pauses).toEqual([expect.objectContaining({ channelId: elsewhere })]);
 });
@@ -245,7 +247,7 @@ test('a workspace workflow says where a channel’s own workflow has its command
   const list = await screen.findByRole('region', { name: 'Workspace workflows' });
   const row = await within(list).findByRole('heading', { name: 'Help desk' });
   await waitFor(() => {
-    expect(row.parentElement?.parentElement).toHaveTextContent(
+    expect(row.closest('.di-record')).toHaveTextContent(
       "/help starts the channel's own workflow in 1 channel",
     );
   });

@@ -65,6 +65,7 @@ function Redirect({ uri }: { uri: string }) {
           value={uri}
           copyLabel={t('connectors.installationApp.copyRedirect')}
           copiedLabel={t('connectors.installationApp.copied')}
+          failedLabel={t('ui.copyFailed')}
           mono
         />
       </Fact>

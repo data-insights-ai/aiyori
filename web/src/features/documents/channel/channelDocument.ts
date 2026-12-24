@@ -33,9 +33,12 @@ export const useChannelDocument = (channelId: string, enabled: boolean) =>
  * opening it creates it. */
 export function useOffersChannelDocument(channel: Channel) {
   const applies = hasChannelDocument(channel);
-  const there = useChannelDocument(channel.id, applies).data;
-  const creates = useMayCreateDocuments(channel) && channel.mayPost === true && !channel.archived;
-  return applies && (Boolean(there) || creates);
+  const writes = channel.mayPost === true && !channel.archived;
+  const may = useMayCreateDocuments(channel);
+  const creates = writes && may;
+  // Only who cannot create it asks; for a channel without one it is a 404.
+  const there = useChannelDocument(channel.id, applies && creates === false).data;
+  return applies && (Boolean(there) || creates === true);
 }
 
 /** Opens a channel's document, creating it on first use. */

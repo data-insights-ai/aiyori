@@ -17,6 +17,10 @@ import (
 // read; of one channel unless it is zero, the oldest first, behind the
 // cursor.
 func (s *Service) WaitingWrites(ctx context.Context, channelID uuid.UUID, afterAt time.Time, after uuid.UUID, limit int) ([]Waiting, error) {
+	caller, err := s.decider(ctx)
+	if err != nil || !caller.person {
+		return nil, err
+	}
 	var out []Waiting
 	for len(out) < limit {
 		page, err := s.store.Pending(ctx, channelID, afterAt, after, limit)
@@ -24,7 +28,7 @@ func (s *Service) WaitingWrites(ctx context.Context, channelID uuid.UUID, afterA
 			return nil, err
 		}
 		for _, w := range page {
-			ok, err := s.decides(ctx, w)
+			ok, err := caller.decides(ctx, w)
 			if err != nil {
 				return nil, err
 			}
@@ -46,36 +50,77 @@ func (s *Service) WaitingWrite(ctx context.Context, id uuid.UUID) (Waiting, erro
 	if err != nil {
 		return Waiting{}, err
 	}
-	ok, err := s.decides(ctx, w)
+	caller, err := s.decider(ctx)
+	if err != nil {
+		return Waiting{}, err
+	}
+	ok, err := caller.decides(ctx, w)
 	if err == nil && !ok {
 		err = ErrNotFound
 	}
 	return w, err
 }
 
-// decides reports whether the caller is a person who may write into the
-// data set, and a run still waits with the write: accepting it is letting
-// these rows in.
-func (s *Service) decides(ctx context.Context, w Waiting) (bool, error) {
+// decider tells which writes the caller decides, asking for each channel
+// and each data set once.
+type decider struct {
+	s              *Service
+	p              identity.Principal
+	person         bool
+	channels, sets map[uuid.UUID]bool
+}
+
+func (s *Service) decider(ctx context.Context) (decider, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
-		return false, err
-	}
-	if !p.Reaches(w.ChannelID) {
-		return false, nil
-	}
-	_, err = s.fillable(ctx, p, w.DataSetID)
-	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrForbidden) || errors.Is(err, ErrConflict) || chat.Unreadable(err) || errors.Is(err, chat.ErrConflict) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
+		return decider{}, err
 	}
 	kinds, err := s.accounts.Kinds(ctx, []uuid.UUID{p.UserID})
-	if err != nil || kinds[p.UserID] != identity.KindPerson {
+	return decider{
+		s: s, p: p, person: kinds[p.UserID] == identity.KindPerson, channels: map[uuid.UUID]bool{}, sets: map[uuid.UUID]bool{},
+	}, err
+}
+
+// decides reports whether the caller is a person who may write into the
+// data set (fillable), and a run still waits with the write: accepting it
+// is letting these rows in.
+func (d decider) decides(ctx context.Context, w Waiting) (bool, error) {
+	if !d.person || !d.p.Reaches(w.ChannelID) {
+		return false, nil
+	}
+	ok, err := allowed(d.channels, w.ChannelID, func() error {
+		_, err := d.s.writable(ctx, w.ChannelID)
+		return err
+	})
+	if err != nil || !ok {
 		return false, err
 	}
-	return s.waits(ctx, w.ID)
+	ok, err = allowed(d.sets, w.DataSetID, func() error {
+		set, err := d.s.store.DataSet(ctx, w.DataSetID)
+		if err != nil {
+			return err
+		}
+		return d.s.takesRows(ctx, d.p, set)
+	})
+	if err != nil || !ok {
+		return false, err
+	}
+	return d.s.waits(ctx, w.ID)
+}
+
+// allowed is whether check lets the caller, asked once per id (known).
+func allowed(known map[uuid.UUID]bool, id uuid.UUID, check func() error) (bool, error) {
+	if ok, asked := known[id]; asked {
+		return ok, nil
+	}
+	err := check()
+	refused := errors.Is(err, ErrNotFound) || errors.Is(err, ErrForbidden) || errors.Is(err, ErrConflict) ||
+		chat.Unreadable(err) || errors.Is(err, chat.ErrConflict)
+	if err != nil && !refused {
+		return false, err
+	}
+	known[id] = err == nil
+	return err == nil, nil
 }
 
 // Decide accepts or rejects a workflow's first write. Accepted, the step

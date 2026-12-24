@@ -167,8 +167,11 @@ const (
 	// ErrorReview pauses a copy of a recurring task an agent set without
 	// the person's yes, or with a key or in a channel that bounded it: as
 	// a workflow it would act on their full access, so they enable it.
-	ErrorReview      = "review"
-	ErrorPlaceLost   = "placeLost"
+	ErrorReview    = "review"
+	ErrorPlaceLost = "placeLost"
+	// ErrorFormDeleted pauses a workflow whose standing form a person
+	// deleted: posting it again would undo that behind their back.
+	ErrorFormDeleted = "formDeleted"
 	ErrorTimedOut    = "timedOut"
 	ErrorUnavailable = "stepUnavailable"
 	ErrorVersionGone = "versionGone"
