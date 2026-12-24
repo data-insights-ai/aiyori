@@ -214,7 +214,10 @@ func Cited(ctx context.Context, search runs.Searcher, within uuid.UUID, text str
 // assistants must read a hit, and its question paid as the run is billed.
 // The conversation's kind tells the side under channel_and_user; one the
 // assistant cannot read gets no tool.
-func WithSearch(ctx context.Context, k *tools.Kit, questions Questions, j chat.AnswerJob, run runs.Run, as identity.Principal, allows func(string) bool, set map[string]tools.Tool) {
+func WithSearch(
+	ctx context.Context, k *tools.Kit, questions Questions, j chat.AnswerJob, run runs.Run,
+	as identity.Principal, allows func(string) bool, set map[string]tools.Tool,
+) {
 	if k.Search == nil {
 		return
 	}

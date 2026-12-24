@@ -17,6 +17,7 @@ import (
 	"github.com/bds421/rho-kit/core/v2/safecast"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/postgres/gen"
@@ -82,7 +83,7 @@ func (s *Store) Emit(ctx context.Context, e documents.Event) error {
 	if err != nil {
 		return fmt.Errorf("encode event: %w", err)
 	}
-	if err := s.events.Write(ctx, outbox.Live(e.Topic(), documents.DocumentChanged, payload)); err != nil {
+	if err := s.events.Write(ctx, outbox.Live(e.Topic(), e.Type(), payload)); err != nil {
 		return fmt.Errorf("write event: %w", err)
 	}
 	return nil
@@ -186,6 +187,8 @@ func (s *Store) Append(ctx context.Context, c documents.Commit, state documents.
 	}
 	return true, q.InsertCommit(ctx, gen.InsertCommitParams{
 		DocumentID: c.DocumentID, Version: safecast.IntToInt32(c.Version), Ref: c.Ref, Steps: string(c.Steps), SentBy: idPtr(c.By), SentAt: c.At,
+		WorkflowID: idPtr(c.Cause.WorkflowID),
+		RunDepth:   pgtype.Int4{Int32: safecast.IntToInt32(c.Cause.RunDepth), Valid: c.Cause.WorkflowID != uuid.UUID{}},
 	})
 }
 
@@ -287,7 +290,12 @@ func documentOf(r gen.DocumentRow) documents.Document {
 func commitOf(r gen.DocumentsCommit) documents.Commit {
 	return documents.Commit{
 		DocumentID: r.DocumentID, Version: int(r.Version), Ref: r.Ref, Steps: jsontext.Value(r.Steps), By: idOf(r.SentBy), At: r.SentAt,
+		Cause: causeOf(r.WorkflowID, r.RunDepth),
 	}
+}
+
+func causeOf(workflowID *uuid.UUID, depth pgtype.Int4) documents.Cause {
+	return documents.Cause{WorkflowID: idOf(workflowID), RunDepth: int(depth.Int32)}
 }
 
 func commitsOf(rows []gen.DocumentsCommit) []documents.Commit {

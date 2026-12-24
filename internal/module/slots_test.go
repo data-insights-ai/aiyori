@@ -42,7 +42,8 @@ func TestTheWorkRoleBuildsTheModulesThatWork(t *testing.T) {
 		t.Errorf("a work of ports alone: %d, %v", len(got), err)
 	}
 	texts := module.Work{Texts: noTexts{}}
-	if got, err := module.BuildWork([]module.Module{working("searched", texts, nil)}, &module.Env{}, module.Core{}); err != nil || len(got) != 1 || got[0].Texts == nil {
+	got, err = module.BuildWork([]module.Module{working("searched", texts, nil)}, &module.Env{}, module.Core{})
+	if err != nil || len(got) != 1 || got[0].Texts == nil {
 		t.Errorf("a work of texts alone: %d, %v", len(got), err)
 	}
 	_, err = module.BuildWork([]module.Module{working("empty", module.Work{}, nil)}, &module.Env{}, module.Core{})

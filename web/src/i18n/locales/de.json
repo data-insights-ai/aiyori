@@ -4758,14 +4758,14 @@
       "message": "Bei einer Nachricht",
       "member": "Wenn jemand beitritt",
       "command": "Mit /{{command}}",
-      "recordChanged": "Wenn sich das Protokoll ändert"
+      "recordChanged": "Wenn sich das Protokoll oder ein Dokument ändert"
     },
     "runTrigger": {
       "schedule": "Zeitplan",
       "message": "Nachricht",
       "member": "Neues Mitglied",
       "command": "Befehl",
-      "recordChanged": "Protokoll"
+      "recordChanged": "Protokoll oder Dokument"
     },
     "kind": {
       "post": "Eine Nachricht posten",
@@ -5061,7 +5061,7 @@
       "personId": "Person",
       "inMinutes": "In … Minuten",
       "agentId": "Agent",
-      "change": "Wenn ein Eintrag",
+      "change": "Wenn",
       "overdueMinutes": "Überfällig nach … Minuten",
       "branches": "Zweige",
       "join": "Weiter",
@@ -5156,11 +5156,12 @@
         "sun": "Sonntag"
       },
       "change": {
-        "written": "geschrieben wird",
-        "changed": "geändert wird",
-        "confirmed": "bestätigt wird",
-        "done": "erledigt oder beantwortet wird",
-        "overdue": "überfällig ist"
+        "written": "ein Eintrag geschrieben wird",
+        "changed": "ein Eintrag geändert wird",
+        "confirmed": "ein Eintrag bestätigt wird",
+        "done": "ein Eintrag erledigt oder beantwortet wird",
+        "overdue": "ein Eintrag überfällig ist",
+        "documentUpdated": "ein Dokument geändert wird"
       },
       "join": {
         "all": "Wenn alle Zweige beendet sind",
@@ -5199,6 +5200,7 @@
       "owner": "wessen Eintrag",
       "entryKind": "Art des Eintrags",
       "due": "Fälligkeitsdatum",
+      "document": "Dokument",
       "ended": "beendete Zweige",
       "endedCount": "Anzahl beendeter Zweige",
       "body": "Inhalt",
@@ -5264,7 +5266,7 @@
       "message": "Wenn eine Nachricht gepostet wird",
       "member": "Wenn jemand beitritt",
       "command": "Wenn mit einem Befehl gestartet",
-      "recordChanged": "Wenn sich das Protokoll ändert",
+      "recordChanged": "Wenn sich das Protokoll oder ein Dokument ändert",
       "webhook": "Wenn ein externes System ihn aufruft"
     },
     "triggerLine": {
@@ -5272,7 +5274,7 @@
       "message": "Die Nachricht einer Person in einem Kanal, mit Wörtern, einem Muster, einem Absender oder einer Datei.",
       "member": "Eine Person tritt einem Kanal bei, einmal je Person.",
       "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal.",
-      "recordChanged": "Ein Eintrag im Protokoll eines Kanals wird geschrieben, geändert, bestätigt oder erledigt, oder ist einige Minuten nach seiner Zeit noch offen."
+      "recordChanged": "Ein Eintrag im Protokoll eines Kanals wird geschrieben, geändert, bestätigt oder erledigt, oder ist einige Minuten nach seiner Zeit noch offen; oder ein Dokument dort wird geändert."
     },
     "own": {
       "title": "Workflows",

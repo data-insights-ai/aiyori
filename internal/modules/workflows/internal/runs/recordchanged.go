@@ -9,27 +9,18 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 )
 
-// Entries is what the recordChanged trigger reads of a channel's record;
-// the memory module's facade answers it.
-type Entries interface {
-	// Entry reads one entry for a caller who reads its channel;
-	// memory.ErrNotFound for anyone else.
-	Entry(ctx context.Context, id uuid.UUID) (memory.Entry, error)
-	// FollowUpsDue lists a channel's open entries in effect of kind that
-	// name a person, whose time (a question's taking effect, an action
-	// item's due date) is in [from, to), checking no caller.
-	FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind memory.Kind, from, to time.Time, after uuid.UUID, limit int) ([]memory.Entry, error)
-}
-
 const (
-	// changeOverdue is the recordChanged change the round fires; the
-	// others come with memory's channel-entries.changed.
-	changeOverdue = "overdue"
+	// changeOverdue is the recordChanged change the round fires and
+	// changeDocument the one documents' document.saved does; the others
+	// come with memory's channel-entries.changed.
+	changeOverdue  = "overdue"
+	changeDocument = "documentUpdated"
 	// overdueLookBack is how far back past its time the round still finds
 	// an overdue entry, so downtime shorter than that misses none.
 	overdueLookBack = 7 * 24 * time.Hour
@@ -118,6 +109,68 @@ func (s *Service) heardEntry(ctx context.Context, w workflows.Workflow, channelI
 		return err
 	}
 	_, err = s.start(ctx, w, workflows.Started{Trigger: "recordChanged", TriggerKey: entryKey(e, change, time.Time{}), Depth: depth, Data: entryData(e)})
+	return err
+}
+
+// SavedDocument is a version of a document kept (document.saved).
+type SavedDocument struct {
+	ChannelID  uuid.UUID `json:"channelId"`
+	DocumentID uuid.UUID `json:"documentId"`
+	Version    int       `json:"version"`
+	// RunDepth is the highest depth of the runs that wrote in it, nil when
+	// none did; WorkflowID the workflow that alone changed it.
+	RunDepth   *int      `json:"runDepth"`
+	WorkflowID uuid.UUID `json:"workflowId"`
+}
+
+// DocumentSaved starts the runs of the workflows whose recordChanged
+// trigger listens in the channel for documents. Like EntryChanged it is the
+// relay's and each workflow reads the document as what acts for it: a
+// version starts one run per workflow, one deeper than the runs that wrote
+// in it, and none of the workflow that alone changed it
+// (docs/explanation/workflows.md, "Loops").
+func (s *Service) DocumentSaved(ctx context.Context, d SavedDocument) error {
+	if s.p.Documents == nil || d.DocumentID == (uuid.UUID{}) {
+		return nil
+	}
+	ws, err := s.triggered(ctx, "recordChanged", d.ChannelID)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, w := range ws {
+		if t, ok := recordTrigger(w); ok && t.change == changeDocument && w.ID != d.WorkflowID {
+			errs = append(errs, s.heardDocument(ctx, w, d))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+func (s *Service) heardDocument(ctx context.Context, w workflows.Workflow, saved SavedDocument) error {
+	as, ok, err := s.placeOfOwner(ctx, w, saved.ChannelID)
+	if err != nil || !ok {
+		return err
+	}
+	d, err := s.p.Documents.Document(as, saved.DocumentID)
+	switch {
+	case errors.Is(err, documents.ErrNotFound), refused(err):
+		return nil // deleted meanwhile, or not the owner's to read
+	case err != nil:
+		return err
+	}
+	if d.ChannelID != saved.ChannelID {
+		return nil
+	}
+	depth := 0
+	if saved.RunDepth != nil {
+		depth = *saved.RunDepth + 1
+	}
+	_, err = s.start(ctx, w, workflows.Started{
+		Trigger: "recordChanged", TriggerKey: "document:" + d.ID.String() + ":" + strconv.Itoa(saved.Version), Depth: depth,
+		Data: map[string]string{
+			"trigger.document": d.ID.String(), "trigger.message": d.MessageID.String(), "trigger.place": d.ChannelID.String(),
+		},
+	})
 	return err
 }
 
@@ -328,23 +381,4 @@ func timeOf(e memory.Entry) time.Time {
 		return e.ConfirmedAt
 	}
 	return e.CreatedAt
-}
-
-// entryText is the text of the entry a run's value names (prefix.entry),
-// read now as what acts for the run: an edited entry is the new text, a
-// removed one, or one in a place the actor no longer reads, has none.
-// ok is false when the run names no entry there.
-func (s *Service) entryText(a act, prefix string) (text string, ok bool, err error) {
-	id, perr := uuid.Parse(a.r.Data[prefix+".entry"])
-	if perr != nil || s.p.Entries == nil {
-		return "", false, nil
-	}
-	e, err := s.p.Entries.Entry(a.owner, id)
-	switch {
-	case errors.Is(err, memory.ErrNotFound), refused(err):
-		return "", true, nil
-	case err != nil:
-		return "", true, err
-	}
-	return e.Text, true, nil
 }

@@ -144,7 +144,8 @@ func (s *Store) FindEntries(ctx context.Context, q search.TextQuery) ([]memory.E
 		each[i] = search.TSQuery([]string{w}, false)
 	}
 	rows, err := s.q(ctx).FindEntries(ctx, gen.FindEntriesParams{
-		Query: search.TSQuery(q.Words, q.Any), Queries: each, ByRank: q.ByRank, ChannelIds: q.ChannelIDs, Since: timePtr(q.Since), Until: timePtr(q.Until), RowLimit: limit32(q.Limit),
+		Query: search.TSQuery(q.Words, q.Any), Queries: each, ByRank: q.ByRank,
+		ChannelIds: q.ChannelIDs, Since: timePtr(q.Since), Until: timePtr(q.Until), RowLimit: limit32(q.Limit),
 	})
 	return entriesOf(rows), err
 }

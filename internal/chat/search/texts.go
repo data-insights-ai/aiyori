@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
 	"sync"
 	"time"
@@ -130,7 +131,7 @@ func (s *Service) withTexts(ctx context.Context, page SearchPage, t textSearch) 
 		return page, ctx.Err()
 	}
 	if err != nil {
-		s.k.Logger().WarnContext(ctx, "search without texts outside messages", "error", err)
+		s.k.Logger().WarnContext(ctx, "search without texts outside messages", slog.Any("error", err))
 		return page, nil
 	}
 	return with, nil
@@ -184,7 +185,7 @@ func (s *Service) ask(ctx context.Context, sources []Texts, q TextQuery) []TextH
 		asked.Go(func() {
 			hits, err := source.FindTexts(ctx, q)
 			if err != nil {
-				s.k.Logger().WarnContext(ctx, "search without a source of texts", "kind", source.Kind(), "error", err)
+				s.k.Logger().WarnContext(ctx, "search without a source of texts", slog.String("kind", string(source.Kind())), slog.Any("error", err))
 				return
 			}
 			found[i] = hits

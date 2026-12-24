@@ -50,7 +50,8 @@ func toTexts(hits []search.TextResult) *[]api.SearchText {
 	out := make([]api.SearchText, len(hits))
 	for i, h := range hits {
 		out[i] = api.SearchText{
-			Kind: api.SearchTextKind(h.Kind), Id: types.UUID(h.ID), ChannelId: types.UUID(h.ChannelID), Title: maybe.Of(h.Title), MessageId: maybe.Of(types.UUID(h.MessageID)),
+			Kind: api.SearchTextKind(h.Kind), Id: types.UUID(h.ID), ChannelId: types.UUID(h.ChannelID),
+			Title: maybe.Of(h.Title), MessageId: maybe.Of(types.UUID(h.MessageID)),
 			EntryKind: maybe.Of(api.SearchTextEntryKind(h.EntryKind)), Block: h.Block, At: h.At, Rank: h.Rank, Snippet: toSnippet(h.Snippet),
 		}
 	}

@@ -152,6 +152,13 @@ func (s *Service) editable(ctx context.Context, id uuid.UUID) (Document, error) 
 	return d, err
 }
 
+// Document is a document without its text for a caller who reads its
+// conversation.
+func (s *Service) Document(ctx context.Context, id uuid.UUID) (Document, error) {
+	d, _, err := s.readable(ctx, id)
+	return d, err
+}
+
 // Text is a document with its text.
 type Text struct {
 	Document

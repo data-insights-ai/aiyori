@@ -40,7 +40,10 @@ type Option func(*Service)
 
 // New builds the search on chat's core and store.
 func New(core *chat.Service, store Store, opts ...Option) *Service {
-	s := &Service{k: core.Kernel(), store: store, maxSearches: DefaultMaxSearches, meaning: noWorkspaceSearch{}, texts: func() []Texts { return nil }, textsTimeout: DefaultTextsTimeout}
+	s := &Service{
+		k: core.Kernel(), store: store, maxSearches: DefaultMaxSearches, meaning: noWorkspaceSearch{},
+		texts: func() []Texts { return nil }, textsTimeout: DefaultTextsTimeout,
+	}
 	for _, opt := range opts {
 		opt(s)
 	}

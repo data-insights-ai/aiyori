@@ -57,7 +57,8 @@ func searchText(ctx context.Context, q *gen.Queries, p search.SearchParams, limi
 		after = search.SearchCursor{Rank: float32(math.Inf(1)), ID: uuid.Max()}
 	}
 	rows, err := q.SearchText(ctx, gen.SearchTextParams{
-		Query: search.TSQuery(p.Words, false), UserID: p.UserID, PublicReads: p.PublicReads, ChannelIds: schema.NonNil(p.ChannelIDs), AuthorIds: schema.NonNil(p.AuthorIDs),
+		Query: search.TSQuery(p.Words, false), UserID: p.UserID, PublicReads: p.PublicReads,
+		ChannelIds: schema.NonNil(p.ChannelIDs), AuthorIds: schema.NonNil(p.AuthorIDs),
 		Since: schema.Time(p.Since), Until: schema.Time(p.Until), HasFile: p.HasFile, InThread: p.InThread,
 		ByRank: p.ByRank, AfterRank: after.Rank, AfterID: after.ID, MaxHits: limit,
 	})

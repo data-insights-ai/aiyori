@@ -48,7 +48,8 @@ func readingTools(o *ops, logger *slog.Logger) []httpapi.TaskTool {
 		{Name: "search_workspace", Register: httpapi.Handler(logger, o.searchWorkspace),
 			Offer: withMay(withNeeds(titled(read, "Search the workspace"), "searchWorkspace"), lookupOps...),
 			Description: "Find the messages that answer a question, by meaning and by words, in the conversations everyone who reads the answer may read; " +
-				"filters as in search_messages (in:#channel, from:@name, after:, before:, on:). texts are the documents and entries of the record with its words. Each result has its message's link: cite every one you use with it."},
+				"filters as in search_messages (in:#channel, from:@name, after:, before:, on:). " +
+				"texts are the documents and entries of the record with its words. Each result has its message's link: cite every one you use with it."},
 		{Name: "search_handbook", Register: httpapi.Handler(logger, o.searchHandbook),
 			Offer: withNeeds(titled(read, "Search the handbook"), "searchHandbook"),
 			Description: "Find the sections of Aiyori's handbook that answer a question about Aiyori itself: what it can do and how to do " +

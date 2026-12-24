@@ -106,9 +106,12 @@ func holdsIndex(t *testing.T, s documents.Store) {
 	h.finds(func(f *documents.Found) { f.Since = budget.UpdatedAt }, []string{"launch"}, budget.ID)
 	h.finds(func(f *documents.Found) { f.Until = budget.UpdatedAt }, []string{"launch"}, plan.ID)
 	h.finds(func(f *documents.Found) { f.ChannelIDs = []uuid.UUID{uuid.NewV7()} }, []string{"launch"})
+}
 
-	// Behind the document, its index shows nothing, but says where to look.
-	ctx := t.Context()
+// Behind the document, its index shows nothing, but says where to look.
+func holdsBehind(t *testing.T, s documents.Store) {
+	h, ctx := searched{t, s, uuid.NewV7()}, t.Context()
+	plan, budget := h.add(0, index("plan", "launch it")), h.add(1, index("budget", "launches"))
 	renamed, err := s.Rename(ctx, plan.ID, "party", uuid.NewV7(), at.Add(time.Hour))
 	if err != nil {
 		t.Fatal(err)

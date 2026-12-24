@@ -73,8 +73,8 @@ func (s *Store) Find(ctx context.Context, f documents.Found) ([]documents.Hit, e
 	out := make([]documents.Hit, len(rows))
 	for i, r := range rows {
 		out[i] = documents.Hit{
-			Document: documents.Document{ID: r.ID, ChannelID: r.ChannelID, MessageID: r.MessageID, Title: r.Title, UpdatedAt: r.UpdatedAt},
-			Match:    documents.Match{Found: int(r.Found), Place: int(r.Place), Text: r.Text},
+			ID: r.ID, ChannelID: r.ChannelID, MessageID: r.MessageID, Title: r.Title, UpdatedAt: r.UpdatedAt,
+			Found: int(r.Found), Place: int(r.Place), Text: r.Text,
 		}
 	}
 	return out, nil

@@ -19,7 +19,8 @@ func entriesFound(t *testing.T, s memory.Store) {
 		e.Text, e.UpdatedAt = text, day.Add(time.Duration(minute)*time.Minute)
 		return e
 	}
-	launch, done, waits, acts, elsewhere := entry("The launch is on Friday", 1), entry("Launches need a plán", 2), entry("launch it", 3), entry("Launch notes", 4), entry("launch", 5)
+	launch, done, waits := entry("The launch is on Friday", 1), entry("Launches need a plán", 2), entry("launch it", 3)
+	acts, elsewhere := entry("Launch notes", 4), entry("launch", 5)
 	done.ClosedAt = day.Add(time.Hour)
 	waits.State, waits.ConfirmedBy, waits.ConfirmedAt = memory.StateProposed, uuid.UUID{}, time.Time{}
 	acts.State, acts.ConfirmedBy, acts.ConfirmedAt, acts.Acting = memory.StateProposed, uuid.UUID{}, time.Time{}, true

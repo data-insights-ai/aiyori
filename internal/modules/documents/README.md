@@ -7,7 +7,7 @@ own, whose thread is where people talk about it.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the comments (`comments.go`), what chat's search finds (`search.go`: `IndexTexts`, `FindTexts`), who is where in a document (`carets.go`), the policy (`policy.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
+| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the workflow runs a version came from (`causes.go`), the comments (`comments.go`), what chat's search finds (`search.go`: `IndexTexts`, `FindTexts`; `index.go`), who is where in a document (`carets.go`), the policy (`policy.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
 | `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them and writes Markdown; knows no person and no store |
 | `internal/postgres/` | `Store` on the schema `documents`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `StageData`) |
@@ -33,6 +33,11 @@ own, whose thread is where people talk about it.
   keeps the text it replaces.
   With a version go the mentions written since the last one, each in the
   name of who wrote it (`messages.MentionWithin`).
+- A version kept is also told to the modules, once, as `document.saved`
+  (`module.Provides.Emits`, on the server topic): with the highest depth of
+  the workflow runs that wrote in it, and with the workflow when all its
+  commits are one's (`causes.go`). A commit keeps its run as
+  `NewCommit.Cause`, which no client sends.
 - A comment is a reply in the document's thread with a range. Its range is
   stored at the version it was moved to last: each kept version moves all
   of them, a read moves them over the few commits since.
