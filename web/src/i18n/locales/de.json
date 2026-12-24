@@ -2061,6 +2061,15 @@
         "deleted": "Dokument gelöscht",
         "channel_set": "Kanaldokument festgelegt"
       },
+      "data_set": {
+        "created": "Datentabelle erstellt",
+        "updated": "Einstellungen einer Datentabelle geändert",
+        "deleted": "Datentabelle gelöscht",
+        "source_called": "Werkzeug einer Datentabelle für eine lesende Person aufgerufen"
+      },
+      "data_set_policy": {
+        "updated": "Datentabellen-Richtlinie geändert"
+      },
       "document_edit": {
         "applied": "Dokument durch Automatisierung bearbeitet",
         "suggested": "Dokumentänderung durch Automatisierung vorgeschlagen",

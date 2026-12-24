@@ -2061,6 +2061,15 @@
         "deleted": "Document deleted",
         "channel_set": "Channel document chosen"
       },
+      "data_set": {
+        "created": "Data set created",
+        "updated": "Settings of a data set changed",
+        "deleted": "Data set deleted",
+        "source_called": "Tool of a data set called for a reader"
+      },
+      "data_set_policy": {
+        "updated": "Data set policy changed"
+      },
       "document_edit": {
         "applied": "Document edited by automation",
         "suggested": "Document edit suggested by automation",

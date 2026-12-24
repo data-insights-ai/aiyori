@@ -2061,6 +2061,15 @@
         "deleted": "Documento eliminado",
         "channel_set": "Documento del canal elegido"
       },
+      "data_set": {
+        "created": "Conjunto de datos creado",
+        "updated": "Ajustes de un conjunto de datos cambiados",
+        "deleted": "Conjunto de datos eliminado",
+        "source_called": "Herramienta de un conjunto de datos llamada para una persona lectora"
+      },
+      "data_set_policy": {
+        "updated": "Política de conjuntos de datos modificada"
+      },
       "document_edit": {
         "applied": "Documento editado por la automatización",
         "suggested": "Cambio de documento sugerido por la automatización",
