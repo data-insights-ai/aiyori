@@ -47,6 +47,7 @@ const admin = [
   'limits',
   'retention',
   'documents',
+  'data-sets',
   'labels',
   'workflows',
   'imports',
@@ -113,7 +114,7 @@ async function newPoll(page: Page) {
   await page.getByRole('button', { name: de('Post poll') }).click();
 }
 
-/** A new document with a heading, a list, a callout and a table. */
+/** Every route, every tab and every dialog, in German. */
 export const screens: Screen[] = [
   { name: 'sign-in', path: () => '/sign-in', signedOut: true },
   { name: 'join', path: () => '/join#mock-invite', signedOut: true },
@@ -163,6 +164,7 @@ export const screens: Screen[] = [
   { name: 'details-meetings', path: detailsTab('meetings') },
   { name: 'details-agents', path: detailsTab('agents') },
   { name: 'details-documents', path: detailsTab('documents') },
+  { name: 'details-data-sets', path: detailsTab('data-sets') },
   { name: 'details-retention', path: detailsTab('retention') },
   { name: 'details-direct', path: direct, ready: feedReady, open: directDetails },
   { name: 'agent-badges', path: (ids) => `/channels/${ids.agents}`, ready: feedReady },

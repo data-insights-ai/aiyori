@@ -3,6 +3,7 @@
 package workflowstest
 
 import (
+	"context"
 	"encoding/json/jsontext"
 	"errors"
 	"slices"
@@ -28,6 +29,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 		}
 	}
 	t.Run("a name once per channel, and a limit per channel", func(t *testing.T) { namesAndLimit(t, open(t), newWorkflow) })
+	t.Run("a failed transaction leaves nothing", func(t *testing.T) { rolledBack(t, open(t), newWorkflow) })
 	t.Run("a built-in workflow takes no place of the channel's", func(t *testing.T) { builtIn(t, open(t), newWorkflow) })
 	t.Run("a new version only from the version read, newest first", func(t *testing.T) { versions(t, open(t), newWorkflow, at) })
 	t.Run("erasing the owner pauses and unnames, deleting removes", func(t *testing.T) { erasing(t, open(t), newWorkflow) })
@@ -88,6 +90,28 @@ func namesAndLimit(t *testing.T, s workflows.Store, newWorkflow maker) {
 	got, err := s.Workflows(t.Context(), channel)
 	if err != nil || len(got) != 2 || got[0].ID != w.ID || !jsontext.Value(got[0].Definition).IsValid() {
 		t.Errorf("the channel's workflows: %+v %v", got, err)
+	}
+}
+
+func rolledBack(t *testing.T, s workflows.Store, newWorkflow maker) {
+	kept, lost, failed := newWorkflow(uuid.NewV7(), uuid.NewV7(), "Kept"), newWorkflow(uuid.NewV7(), uuid.NewV7(), "Lost"), errors.New("failed")
+	for _, c := range []struct {
+		w    workflows.Workflow
+		then error
+		want error
+	}{{kept, nil, nil}, {lost, failed, workflows.ErrNotFound}} {
+		err := s.InTx(t.Context(), func(ctx context.Context) error {
+			if err := s.Insert(ctx, c.w, 50, workflows.Event{}); err != nil {
+				return err
+			}
+			return c.then
+		})
+		if !errors.Is(err, c.then) {
+			t.Errorf("%s: %v, want %v", c.w.Name, err, c.then)
+		}
+		if _, err := s.Workflow(t.Context(), c.w.ID); !errors.Is(err, c.want) {
+			t.Errorf("%s afterwards: %v, want %v", c.w.Name, err, c.want)
+		}
 	}
 }
 

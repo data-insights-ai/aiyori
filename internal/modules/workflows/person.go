@@ -150,6 +150,12 @@ func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) error {
 	}
 	for _, w := range owned {
 		if w.Personal() {
+			// It goes with the account, and so does what it fills.
+			if s.p.DataSets != nil {
+				if err := s.p.DataSets.Disconnect(ctx, w.ID); err != nil {
+					return err
+				}
+			}
 			continue
 		}
 		if err := s.Pause(ctx, w, ErrorOwnerLost, s.p.Now()); err != nil {

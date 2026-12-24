@@ -2,6 +2,9 @@
 
 package runs
 
+// The steps that write what stays beside the messages: a document, and a
+// data set's rows.
+
 import (
 	"context"
 	"errors"
@@ -9,13 +12,16 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/filling"
 )
 
 // documentTries is how often a section is read again when someone changed
@@ -274,4 +280,49 @@ func (s *Service) keptDocument(ctx context.Context, a act, agent uuid.UUID) (uui
 		return uuid.UUID{}, nil
 	}
 	return d.ID, err
+}
+
+// decisionRecheck is how long a first write that waits for a person looks
+// again by itself, should the wake of their decision be lost.
+const decisionRecheck = time.Hour
+
+// dataSet writes the step's rows into its data set, with the rights of
+// the workflow's owner now. The step's effect id is the first row's, so a
+// job that runs twice writes once.
+func (s *Service) dataSet(ctx context.Context, a act) (outcome, error) {
+	if s.p.DataSets == nil {
+		return outcome{failed: workflows.ErrorUnavailable}, nil
+	}
+	id, err := targetOf(a, "dataSet")
+	if err != nil {
+		return outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // a data set the engine cannot read fails the step
+	}
+	rows, ok, err := filling.Rows(a.step.Fields, s.resolver(a))
+	if err != nil {
+		return outcome{}, err
+	}
+	if !ok {
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	}
+	written := func(n int) outcome {
+		return outcome{
+			values: map[string]string{"steps." + a.step.ID + ".rows": strconv.Itoa(n)},
+			acted:  acted(a, a.r.ChannelID, map[string]string{"dataSetId": id.String(), "rows": strconv.Itoa(n)}),
+		}
+	}
+	if len(rows) == 0 {
+		return written(0), nil
+	}
+	out, err := s.p.DataSets.Fill(a.owner, datasets.Fill{
+		DataSetID: id, WorkflowID: a.w.ID, EffectID: a.claim.EffectID, Rows: rows, Propose: a.w.Autonomy == identity.AutonomyPropose,
+	})
+	switch {
+	case Refused(err) || filling.Refused(err):
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	case err != nil:
+		return outcome{}, err
+	case out.Waits:
+		return outcome{waitUntil: a.now.Add(decisionRecheck)}, nil
+	}
+	return written(out.Rows), nil
 }

@@ -13,6 +13,7 @@ import (
 	agents "github.com/data-insights-ai/aiyori/internal/modules/agents/wire"
 	assistant "github.com/data-insights-ai/aiyori/internal/modules/assistant/wire"
 	connectors "github.com/data-insights-ai/aiyori/internal/modules/connectors/wire"
+	datasets "github.com/data-insights-ai/aiyori/internal/modules/datasets/wire"
 	delivery "github.com/data-insights-ai/aiyori/internal/modules/delivery/wire"
 	demo "github.com/data-insights-ai/aiyori/internal/modules/demo/wire"
 	dictation "github.com/data-insights-ai/aiyori/internal/modules/dictation/wire"
@@ -70,6 +71,7 @@ func List() []module.Module {
 		shares.Module(),
 		holds.Module(),
 		encryption.Module(),
+		datasets.Module(),
 		workflows.Module(),
 		templates.Module(),
 		documents.Module(),

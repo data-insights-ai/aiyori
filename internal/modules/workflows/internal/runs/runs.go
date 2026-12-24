@@ -58,6 +58,9 @@ type Ports struct {
 	// Held reads the legal holds, which keep run data past its retention;
 	// without it no data expires.
 	Held workflows.Holds
+	// DataSets are what the dataset steps fill; without them such a step
+	// fails.
+	DataSets DataSets
 	// Costs tells the runs' history what agent steps cost; without it
 	// (no assistant module) a run costs nothing.
 	Costs history.Costs
@@ -89,7 +92,7 @@ func NewService(p Ports) *Service {
 	if p.Invocations == nil {
 		p.Invocations = noInvocations{}
 	}
-	read := &history.Service{Store: p.Store, Definitions: p.Definitions, Chat: p.Chat, Held: p.Held, Costs: p.Costs}
+	read := &history.Service{Store: p.Store, Definitions: p.Definitions, Chat: p.Chat, Held: p.Held, DataSets: p.DataSets, Costs: p.Costs}
 	return &Service{Service: read, p: p, m: workflows.Measures()}
 }
 

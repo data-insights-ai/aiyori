@@ -42,6 +42,8 @@ type world struct {
 	others *[]string
 	// held are the legal holds in force, which a test changes.
 	held *records.HeldScope
+	// sets are the data sets the steps fill.
+	sets *dataSets
 }
 
 func newWorld(t *testing.T) world {
@@ -51,7 +53,7 @@ func newWorld(t *testing.T) world {
 		owner: uuid.NewV7(), member: uuid.NewV7(), admin: uuid.NewV7(), bot: uuid.NewV7(), coowner: uuid.NewV7(),
 		channel: uuid.NewV7(), other: uuid.NewV7(), sealed: uuid.NewV7(),
 		customer: uuid.NewV7(), unused: uuid.NewV7(), account: uuid.NewV7(),
-		held: &records.HeldScope{},
+		held: &records.HeldScope{}, sets: &dataSets{},
 	}
 	c := chats{
 		{w.channel, w.owner}: {Role: chat.RoleOwner}, {w.channel, w.member}: {Role: chat.RoleMember},
@@ -73,7 +75,7 @@ func newWorld(t *testing.T) world {
 	l := labelSet{chats: c, names: map[uuid.UUID]string{w.customer: "customer", w.unused: "unused"}, on: w.labeled}
 	spaces := workspace.New(workspace.Ports{Store: w.store, Labels: l, Accounts: accounts})
 	w.s = workflows.NewService(workflows.Ports{
-		Store: w.store, Chat: c, Workspaces: spaces, Accounts: accounts, Audit: w.audit, Cursors: cursors(t),
+		Store: w.store, Chat: c, Workspaces: spaces, Accounts: accounts, Audit: w.audit, Cursors: cursors(t), DataSets: w.sets,
 		// An assistant's /ask and /gif come before the workflows' commands.
 		OtherCommands: func(context.Context) ([]string, error) { return *w.others, nil },
 		Held:          func(context.Context) (records.HeldScope, error) { return *w.held, nil },

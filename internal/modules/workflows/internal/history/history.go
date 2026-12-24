@@ -9,6 +9,7 @@ import (
 	"errors"
 	"maps"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -16,6 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
 // Definitions are the workflows the runs belong to, as the caller reads
@@ -43,6 +45,13 @@ type Costs interface {
 	WorkflowRunCosts(ctx context.Context, runIDs []uuid.UUID) (map[uuid.UUID]float64, error)
 }
 
+// DataSets are what a run may have filled; the datasets module answers it.
+type DataSets interface {
+	// ReadsRun reports whether the caller may read what a workflow's run
+	// that began at began wrote into the data sets ids.
+	ReadsRun(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID, began time.Time) (bool, error)
+}
+
 // Service reads runs.
 type Service struct {
 	Store       workflows.Store
@@ -51,6 +60,9 @@ type Service struct {
 	// Held reads the legal holds, which keep run data past its retention;
 	// without it no data expires.
 	Held workflows.Holds
+	// DataSets says who reads what a run wrote into a data set; without it
+	// a workflow fills none.
+	DataSets DataSets
 	// Costs tells what agent steps cost; without it (no assistant module)
 	// a run costs nothing.
 	Costs Costs
@@ -188,11 +200,9 @@ func (s *Service) detailsOf(ctx context.Context, rs []workflows.Run, manages boo
 			return nil, err
 		}
 		out[i], ids[i] = Detail{Run: r, Steps: steps}, r.ID
-		if manages {
-			out[i].Data = r.ShownData()
-		} else {
-			out[i].Data = nil
-		}
+	}
+	if err := s.hide(ctx, out, manages); err != nil {
+		return nil, err
 	}
 	if !manages || len(rs) == 0 {
 		return out, nil
@@ -307,4 +317,43 @@ func (s *Service) Retain(ctx context.Context, r module.Retention) (module.Remove
 		}
 	}
 	return out, nil
+}
+
+// hide leaves the runs' data out for who does not manage the workflow,
+// and for a manager who may not read what a run wrote into a data set.
+func (s *Service) hide(ctx context.Context, rs []Detail, manages bool) error {
+	filled := map[int][]uuid.UUID{}
+	for i, r := range rs {
+		shown := manages
+		if manages && s.DataSets != nil {
+			var err error
+			if shown, err = s.readsRun(ctx, r.Run, filled); err != nil {
+				return err
+			}
+		}
+		rs[i].Data = nil
+		if shown {
+			rs[i].Data = r.ShownData()
+		}
+	}
+	return nil
+}
+
+// readsRun reports whether the caller may read what r wrote into data
+// sets; filled keeps which the workflow's versions fill.
+func (s *Service) readsRun(ctx context.Context, r workflows.Run, filled map[int][]uuid.UUID) (bool, error) {
+	ids, known := filled[r.Version]
+	if !known {
+		def, err := s.Store.VersionOf(ctx, r.WorkflowID, r.Version)
+		if err != nil && !errors.Is(err, workflows.ErrNotFound) {
+			return false, err
+		}
+		if err == nil {
+			for _, d := range definition.Check(def).DataSets {
+				ids = append(ids, d.ID)
+			}
+		}
+		filled[r.Version] = ids
+	}
+	return s.DataSets.ReadsRun(ctx, r.WorkflowID, ids, r.CreatedAt)
 }

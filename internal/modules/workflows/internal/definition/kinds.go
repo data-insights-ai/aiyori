@@ -195,6 +195,16 @@ var Steps = []Kind{
 	}, Results: map[string]ValueType{
 		"entry": ValueEntry, "message": ValueMessage, "inEffect": ValueYesNo, "decision": ValueChoice, "timedOut": ValueYesNo,
 	}, ResultValues: map[string][]string{"decision": {"accepted", "rejected"}}, check: checkEntry},
+	// A dataset step fills a data set of the place it belongs to, from the
+	// values of the trigger and the steps before it (docs/explanation/data-sets.md).
+	{Name: "dataset", Fields: []Field{
+		{Name: "dataSet", Type: FieldDataSet, Required: true,
+			Doc: "the data set, by its id; whoever may read it then sees what the step writes"},
+		{Name: "rows", Type: FieldText, Max: maxReference,
+			Doc: "one {{reference}} to a JSON list of objects, a row each, whose fields the cells name as {{row.<field>}}; one row when absent"},
+		{Name: "cells", Type: FieldCells, Required: true, Max: maxColumns,
+			Doc: "the value of each column, by its name, a text; a number and a time are read from it"},
+	}, Results: map[string]ValueType{"rows": ValueNumber}, check: checkDataSet},
 	documentKind,
 	// A call sends a signed request to the URL the step names, through
 	// integrations (its secrets, egress guard and delivery log), and waits

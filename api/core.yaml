@@ -4204,7 +4204,8 @@ paths:
         (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed
         (documentId, version, change: created, renamed, text, comments,
         version, edits or deleted: listDocuments, getDocument, listDocumentCommits,
-        listDocumentComments, listDocumentVersions, listDocumentEdits), and
+        listDocumentComments, listDocumentVersions, listDocumentEdits), data_set.changed
+        (dataSetId: listDataSets, getDataSet, listDataSetRows), and
         typing.started (channelId, userId, threadRootId) and
         document.caret (documentId, userId, version, anchor, head), which
         are not stored, are the whole news (sendTyping, showDocumentCaret)
@@ -5543,7 +5544,7 @@ components:
             $ref: "#/components/schemas/Notification"
     ProposalKind:
       type: string
-      enum: [message, skill, toolCall, recordEntry, documentEdit, ask, callConfirm, workflowReview]
+      enum: [message, skill, toolCall, recordEntry, documentEdit, ask, callConfirm, workflowReview, dataSetWrite]
       description: >-
         message, a message an agent proposes to post (MessageProposal);
         skill, a new skill or a change of one (SkillProposal); toolCall, an
@@ -5556,7 +5557,8 @@ components:
         them (WorkflowCallConfirmation), with confirmWorkflow in a browser
         session; workflowReview, a person's own workflow copied
         from a recurring task that waits for them to check and enable it
-        (WorkflowReview), decided by enabling or deleting it.
+        (WorkflowReview), decided by enabling or deleting it; dataSetWrite, a
+        workflow's first write into a data set (DataSetWriteProposal).
     Proposal:
       type: object
       additionalProperties: false
@@ -5613,9 +5615,9 @@ components:
             message a MessageProposal, skill a SkillProposal (getProposal: a
             SkillProposalDetails, with the files to compare), toolCall an
             AgentConfirmation, recordEntry a ChannelEntry, documentEdit a
-            DocumentEditProposal, callConfirm a
-            WorkflowCallConfirmation, workflowReview a WorkflowReview; ask
-            holds none.
+            DocumentEditProposal, callConfirm a WorkflowCallConfirmation,
+            workflowReview a WorkflowReview, dataSetWrite a
+            DataSetWriteProposal; ask holds none.
     ProposalList:
       type: object
       additionalProperties: false

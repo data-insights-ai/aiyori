@@ -3,8 +3,9 @@
 A document shows Aiyori's own data through live blocks
 ([Record, documents and polls](../explanation/documents-and-polls.md)).
 Teams also want numbers from elsewhere in it: open tickets, revenue, the
-state of a server. A data set brings them in. Planned for 0.6.0
-(CDOC-6).
+state of a server. A data set brings them in. Open: the setting `own`
+for tools of connected MCP servers, and rows from the step `connector`
+(CDOC-6). How to use them: [Data sets](../how-to/use/data-sets.md).
 
 ## Words
 
@@ -21,25 +22,33 @@ state of a server. A data set brings them in. Planned for 0.6.0
   documents can use data sets through the API.
 - **Filled by a workflow**: a schedule or a webhook, then a `connector`
   or `call` step, then the step `dataset` ("Update data set"), which maps
-  fields of the answer to columns. Or with the API (`writeDataSetRows`) by
+  fields of the answer to columns: one row, or one for each object of a
+  JSON list. A workspace workflow has no owner whose rights a row could
+  keep, so it fills none. Or with the API (`writeDataSetRows`) by
   whoever may write it ("Who sees it"). The data set keeps the last failure
   of the workflow that fills it. A step whose workflow or channel is set to
   `propose` waits, for its first write alone, until a person who may post
-  and may read the rows accepts what it writes and where; a step with
+  and may read the rows accepts what it writes and where: they see every
+  row, and that write goes through with no others. It waits no longer than
+  its run. A step with
   another data set or other columns asks again.
 - **Its cells are foreign text.** They are shown as plain text, never as
   a link, a mention or formatting, and an assistant reads them as foreign
   material, so nothing in them acts unseen
   ([Trust rules](../explanation/trust-rules.md)).
 - **Operations**: `listDataSets`, `createDataSet`, `getDataSet`,
-  `updateDataSet`, `deleteDataSet`, `listDataSetRows`, `writeDataSetRows`
-  and `setDataSetPolicy` for the admins' limits, under the scopes
-  `datasets:read` and `datasets:write`. Whoever may post in the channel
+  `updateDataSet`, `deleteDataSet`, `listDataSetRows`, `writeDataSetRows`,
+  `agreeToDataSetSource` and `agreeToDataSetReaders`, under the scopes
+  `datasets:read` and `datasets:write`; `setDataSetPolicy` for the
+  admins' limits and the tools they release for `own`. Whoever may post in the channel
   creates one; its creator, the channel's owners and admins delete it.
 - **The live block `data`** shows it as a number with its trend, a table,
-  or a line or bar chart with the design system's charts. The block
+  or a line or bar chart with the design system's charts, which has its rows
+  as a table too. The block
   stores the data set's id, the kind and which columns, never rows or a
-  tool's arguments. It
+  tool's arguments. It is titled with the data set's name, which who may not
+  read it never sees, and a chart without a chosen axis runs along the
+  first time column, else along when the rows were written. It
   says when the data was last written and when the last update failed.
 - **It updates by itself**: `data_set.changed` with the data set's id goes
   to the channel, and open documents fetch it again.
@@ -54,7 +63,8 @@ those of the workflow's owner at that run. Widening keeps only the rows
 written with the rights of the person who widens and deletes the others.
 The workflow that fills the set is detached unless they own it, and so it
 is whenever it gets a new owner: its writes are refused and count as failed
-until its owner agrees to the readers. Changing a set to `own` deletes its
+until its owner agrees to the readers. What a run fetched while its
+workflow was detached stays hidden in the run history afterwards. Changing a set to `own` deletes its
 rows and detaches the workflow; changed back, it starts empty.
 
 | Setting | Who reads the rows |
@@ -67,7 +77,7 @@ The service answers by the reader it authenticated, so the same rule
 holds in the browser, in search, in an export and for an assistant,
 which reads only what the person asking may see. An assistant answering
 where others read along uses a `chosen` data set only where all of them
-may read it. A legal hold's export contains the rows whatever the
+may read it, other agents in the conversation included. A legal hold's export contains the rows whatever the
 setting.
 
 **Who writes**: whoever may post and may read the rows, and the workflow
@@ -90,20 +100,27 @@ kind of page.
 |---|---|---|
 | data sets per channel | 50 | `DATASETS_MAX_PER_CHANNEL` |
 | rows per data set | 10,000 | `DATASETS_MAX_ROWS` |
-| columns, bytes per row | 20, 4 KiB | fixed |
+| columns, bytes per row, bytes of a key | 20, 4 KiB, 512 | fixed |
 | writes per data set and minute | 60 | `DATASETS_MAX_WRITES_PER_MINUTE` |
 
 At its limit the oldest rows go. A schedule runs at most every 5
 minutes, as for every workflow; a webhook brings data sooner. Rows follow
 the channel's retention period from when they were last written, with a
-key or without: a source that stops writing a row lets it go. A data set
+key or without: a source that stops writing a row lets it go. A write that
+waits for a person goes by the same period, and its run fails. A data set
 with a key holds the present and has no trend. A row a legal hold covers is
-copied for the hold in the transaction that replaces or removes it, as the
-record's entries are ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
-A person's export lists the data sets they created and the rows they wrote;
+copied for the hold in the transaction that replaces or removes it, one
+that waited for a person too, as the record's entries are ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
+What waited is copied when a person decides, whatever they decide, since
+the step may still not write it; once the step writes, the hold's export
+has those rows twice, the copy with `removedAt`, the time of the
+decision. A write that still waits is one line of the export with all its
+rows (`waiting`).
+A person's export lists the rows they wrote and the data sets they created,
+one they may no longer read without its name and settings;
 erasure drops the name.
 
-## Not planned for 0.6.0
+## Not planned
 
 Formulas, SQL, embedded pages from outside, data sets across channels,
 and data sets in end-to-end encrypted channels, whose server may not read

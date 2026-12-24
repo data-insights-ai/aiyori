@@ -92,6 +92,7 @@ function exportedAccount(at: string): Export['account'] {
 }
 
 const noDocuments = { documents: [], documentChanges: [], documentVersions: [], documentEdits: [] };
+const noDataSets = { dataSets: [], dataSetRows: [] };
 
 function exported(): Export {
   const at = new Date().toISOString();
@@ -165,6 +166,7 @@ function exported(): Export {
     workflows: [],
     workflowVersions: [],
     ...noDocuments,
+    ...noDataSets,
     workflowRuns: [],
     appliedTemplates: [],
     agentNotes: [],

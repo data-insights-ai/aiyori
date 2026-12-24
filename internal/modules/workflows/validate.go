@@ -69,7 +69,7 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		return Validation{}, err
 	}
 	v.Problems = append(v.Problems, more...)
-	v.Problems = append(v.Problems, scopedElsewhere(r.Scope, checked)...)
+	v.Problems = append(v.Problems, slices.Concat(scopedElsewhere(r.Scope, checked), unowned(r.Scope, checked))...)
 	v.Problems = append(v.Problems, under("/definition", checked.Problems)...)
 	for _, check := range []func() ([]Problem, error){
 		func() ([]Problem, error) { return s.otherCommand(ctx, r.Definition) },

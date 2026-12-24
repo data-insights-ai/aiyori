@@ -61,6 +61,8 @@ type Checked struct {
 	Branches []Branches
 	// Examples are the example values where a target goes.
 	Examples []Example
+	// DataSets are the data sets the steps fill.
+	DataSets []DataSet
 	// Everywhere says the command works in every channel, which only a
 	// workspace workflow's may.
 	Everywhere bool

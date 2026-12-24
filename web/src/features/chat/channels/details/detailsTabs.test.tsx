@@ -13,6 +13,7 @@ const tabs: [string, { role: 'button' | 'heading' | 'list' | 'region'; name: str
   ['Files', { role: 'list', name: 'Files' }],
   ['Record', { role: 'heading', name: 'Decisions' }],
   ['Documents', { role: 'button', name: 'New document' }],
+  ['Data sets', { role: 'button', name: 'New data set' }],
   ['Agents', { role: 'heading', name: 'Rules of #engineering' }],
   ['Meetings', { role: 'heading', name: 'Meeting transcripts' }],
   ['Retention', { role: 'heading', name: 'Message retention' }],

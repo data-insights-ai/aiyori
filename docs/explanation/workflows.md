@@ -18,12 +18,11 @@ limits and autonomy; channel, workspace (by label) and a person's own
 workflows; the triggers `schedule`, `message`, `member`, `command`,
 `webhook`, `recordChanged`, `quiet`, `form` and `poll`; the steps `agent`,
 `post`, `ask`, `poll`, `wait`, `condition`, `parallel`, `repeat`, `start`,
-`record`, `document`, `remind`, `call` and `connector`;
-the builder; a channel's upkeep; and integrations, event rules and
-recurring tasks as workflows, copied by the upgrade. Open: a post for
-the person who started the run alone (WF-13),
-`dataset` CDOC-6, `propose_workflow` WF-20 and asking an agent that runs
-outside WF-19.
+`record`, `document`, `remind`, `call`, `connector` and `dataset`; the
+builder; a channel's upkeep; and integrations, event rules and recurring
+tasks as workflows, copied by the upgrade. Open: a post for the person who
+started the run alone (WF-13), `propose_workflow` WF-20 and asking an
+agent that runs outside WF-19.
 
 ## Words
 
@@ -93,7 +92,7 @@ read the same catalog.
 | `post` | posts a message in a place, a thread of the run, to a person the trigger names, or in the place for the person who started the run alone (a private command's answer); its text, buttons and form are written in the step or are the message a `webhook` trigger's body describes in today's incoming webhook payload; the answers to its buttons and form may go to a URL written in the step, sent as a `call` sends; it may carry a poll and goes on without waiting | the message |
 | `record` | writes an entry of the channel's record (a decision, an open question or an action item) or a change of one (`memory`), in effect or as a proposal by the autonomy that applies | the entry, or the proposal and, if the step waits, accepted or rejected; at the step's deadline neither, and the proposal stays open for people to decide |
 | `document` | creates a document in a place, or edits one as `documents`' `editDocumentBlocks` does, where the server writes the commit: its text goes to the end, or under a heading in place of what stands there up to the next heading of its level (a writer of a step knows no block of a text that changes). The document is one the trigger or an earlier step gave, or the place's channel document, opened if it has none; no id written in the step. In effect or as a suggestion by the autonomy that applies | the document, its message and title, whether it is in effect |
-| `dataset` | writes rows of a data set of the place from the results of steps before it ([Data sets](../explanation/data-sets.md)) | how many rows |
+| `dataset` | writes a row, or one for each object of a JSON list, into the data set its step names, from the results of steps before it; not in a workspace workflow, which has no owner ([Data sets](../explanation/data-sets.md)) | how many rows |
 | `remind` | sets a reminder for a person the trigger or an entry names | |
 | `connector` | calls one tool of a connector; the connector and the tool are written in the step, data fills the inputs alone | the tool's answer and, when it is a JSON object, its fields |
 | `call` | sends a signed request to the URL written in the step, with the workflow's signing secret (derived from `INTEGRATION_KEY`, the workflow's id and a stored generation that rotating counts up) and, if the receiver wants one, a bearer token sealed to that URL; a body of fields, or the trigger's event in the payload outgoing webhooks and slash commands send today. A host admins listed as internal only from a channel's workflow an admin owns or a workspace workflow, never a person's own. Retries as deliveries do | status and JSON answer |

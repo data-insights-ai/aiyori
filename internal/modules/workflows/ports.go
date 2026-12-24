@@ -19,6 +19,11 @@ import (
 // implements it. A lookup that finds nothing returns ErrNotFound. Each
 // change writes ev in its transaction.
 type Store interface {
+	// InTx runs fn so that what it changes through the store, and through
+	// another module's, commits together or not at all. It takes chat's
+	// holds shared first: a removal does so before it locks a workflow
+	// (Delete), and the data sets a workflow fills do it after.
+	InTx(ctx context.Context, fn func(ctx context.Context) error) error
 	// Workflows returns a channel's workflows, oldest first.
 	Workflows(ctx context.Context, channelID uuid.UUID) ([]Workflow, error)
 	Workflow(ctx context.Context, id uuid.UUID) (Workflow, error)
@@ -217,12 +222,12 @@ type RunStore interface {
 	// the run while the step waited. Of workflowID's runs, or of every
 	// workflow's with the zero id.
 	AbandonedSteps(ctx context.Context, kind string, workflowID uuid.UUID, limit int) ([]Abandoned, error)
-	// SettleAbandoned ends such a step as end says, under the locks a
-	// retry takes (the workflow's runs and the run's row), if the run is
-	// still ended and the step still runs with the effect ab found, and
-	// calls cancel in the same transaction: a failing cancel ends nothing.
-	// False when the run or the step moved on meanwhile (a retry), which
-	// leaves both, and the answer, as they are.
+	// SettleAbandoned ends such a step as end says, under chat's holds,
+	// which cancel may take, and then the locks a retry takes (the
+	// workflow's runs and the run's row), if the run is still ended and the
+	// step still runs with the effect ab found, and calls cancel in the same
+	// transaction: a failing cancel ends nothing.
+	// False when either moved on meanwhile (a retry): both and the answer stay.
 	SettleAbandoned(ctx context.Context, ab Abandoned, end StepRun, cancel func(ctx context.Context) error) (bool, error)
 	// OverdueRuns returns up to limit runs not ended whose deadline passed
 	// at now, in any state.
@@ -378,6 +383,9 @@ type Ports struct {
 	Integrations Integrations
 	// Connectors checks the connector steps; nil refuses each.
 	Connectors Connectors
+	// DataSets are what the dataset steps fill; without them no workflow
+	// names one.
+	DataSets DataSets
 	// Held reads the legal holds for a deletion or an erasure, which keep
 	// what they cover; nil refuses both (ErrNoHolds).
 	Held Holds
