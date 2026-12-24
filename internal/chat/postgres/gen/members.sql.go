@@ -156,7 +156,7 @@ func (q *Queries) MarkRead(ctx context.Context, arg MarkReadParams) error {
 }
 
 const member = `-- name: Member :one
-SELECT channel_id, user_id, role, joined_at, last_read_id, hidden_at, read_at, read_seq, added_by FROM chat.members WHERE channel_id = $1 AND user_id = $2
+SELECT channel_id, user_id, role, joined_at, last_read_id, hidden_at, read_at, read_seq, added_by, first_look FROM chat.members WHERE channel_id = $1 AND user_id = $2
 `
 
 type MemberParams struct {
@@ -177,6 +177,7 @@ func (q *Queries) Member(ctx context.Context, arg MemberParams) (ChatMember, err
 		&i.ReadAt,
 		&i.ReadSeq,
 		&i.AddedBy,
+		&i.FirstLook,
 	)
 	return i, err
 }
@@ -215,7 +216,7 @@ func (q *Queries) MembersAmong(ctx context.Context, arg MembersAmongParams) ([]u
 }
 
 const membersOfChannel = `-- name: MembersOfChannel :many
-SELECT channel_id, user_id, role, joined_at, last_read_id, hidden_at, read_at, read_seq, added_by FROM chat.members WHERE channel_id = $1 ORDER BY joined_at, user_id
+SELECT channel_id, user_id, role, joined_at, last_read_id, hidden_at, read_at, read_seq, added_by, first_look FROM chat.members WHERE channel_id = $1 ORDER BY joined_at, user_id
 `
 
 func (q *Queries) MembersOfChannel(ctx context.Context, channelID uuid.UUID) ([]ChatMember, error) {
@@ -237,6 +238,7 @@ func (q *Queries) MembersOfChannel(ctx context.Context, channelID uuid.UUID) ([]
 			&i.ReadAt,
 			&i.ReadSeq,
 			&i.AddedBy,
+			&i.FirstLook,
 		); err != nil {
 			return nil, err
 		}

@@ -1062,7 +1062,16 @@
       "closeBody": "Danach kann niemand mehr abstimmen oder eine Stimme ändern.",
       "closeRecords": "Die Option mit den meisten Stimmen kommt als Entscheidung ins Protokoll des Kanals.",
       "closeAnonymous": "Alle sehen, wie viele abgestimmt haben, und ab drei Abstimmenden die Ergebnisse.",
-      "closeFailed": "Die Umfrage konnte nicht beendet werden. Bitte versuchen Sie es erneut."
+      "closeFailed": "Die Umfrage konnte nicht beendet werden. Bitte versuchen Sie es erneut.",
+      "live": {
+        "name": "Umfrage",
+        "title": "Umfrage anzeigen",
+        "show": "Anzeigen",
+        "link": "Link zur Umfrage",
+        "hint": "Sie erhalten ihn mit „Link kopieren“ im Menü der Nachricht mit der Umfrage. Nur wer diese Nachricht lesen darf, sieht die Umfrage hier.",
+        "wrong": "Das ist kein Link zur Nachricht einer Umfrage.",
+        "gone": "Sie können diese Umfrage nicht lesen, oder es gibt sie nicht mehr."
+      }
     },
     "pollDialog": {
       "tool": "Umfrage…",
@@ -2049,7 +2058,15 @@
       "document": {
         "edited": "Dokument, Tabelle oder Präsentation bearbeitet",
         "created": "Dokument erstellt",
-        "deleted": "Dokument gelöscht"
+        "deleted": "Dokument gelöscht",
+        "channel_set": "Kanaldokument festgelegt"
+      },
+      "document_edit": {
+        "applied": "Dokument durch Automatisierung bearbeitet",
+        "suggested": "Dokumentänderung durch Automatisierung vorgeschlagen",
+        "accepted": "Vorgeschlagene Dokumentänderung angenommen",
+        "rejected": "Vorgeschlagene Dokumentänderung abgelehnt",
+        "undone": "Dokumentänderung durch Automatisierung rückgängig gemacht"
       },
       "connector_app": {
         "added": "Eigene Google-App hinzugefügt",
@@ -2192,6 +2209,21 @@
       "thread": {
         "syntax": "is:thread",
         "text": "In einem Thread: Antworten und Nachrichten mit Antworten."
+      }
+    },
+    "live": {
+      "name": "Antworten aus Nachrichten",
+      "title": "Nachrichten zu einer Frage anzeigen",
+      "show": "Anzeigen",
+      "question": "Frage",
+      "hint": "Alle sehen die Antworten aus den Nachrichten, die sie lesen dürfen. Auch die Filter der Suche gelten, etwa in:#kanal.",
+      "limit": "Anzahl der Nachrichten (1 bis 20)",
+      "again": "Erneut suchen",
+      "byWords": {
+        "off": "Nur nach Wörtern gefunden: Es ist kein Modell für die Suche nach Bedeutung eingerichtet.",
+        "busy": "Nur nach Wörtern gefunden: zu viele Suchen in kurzer Zeit. Suchen Sie später noch einmal.",
+        "failed": "Nur nach Wörtern gefunden: Das Modell hat nicht geantwortet. Suchen Sie später noch einmal.",
+        "refused": "Nur nach Wörtern gefunden: Ihr KI-Anbieter oder dessen Limit lässt die Suche nach Bedeutung nicht zu. Siehe Einstellungen, KI-Anbieter und Nutzung."
       }
     }
   },
@@ -2719,6 +2751,18 @@
       "title": "Wartet auf Sie",
       "count_one": "{{count}} Eintrag",
       "count_other": "{{count}} Einträge"
+    },
+    "foreign": {
+      "title": "Warum er wartet",
+      "intro": "Er enthält Links oder Erwähnungen, die nur in Text standen, den niemand geschrieben hat, der hier schreiben darf:",
+      "from": "aus",
+      "message": "einer Nachricht in diesem Kanal",
+      "messageElsewhere": "einer Nachricht an anderer Stelle",
+      "trigger": "dem Auslöser des Workflows",
+      "toolResult": "dem Ergebnis eines Werkzeugs",
+      "file": "einer Datei",
+      "instruction": "einer Anweisung",
+      "self": "von der Automatisierung selbst geschrieben"
     }
   },
   "billing": {
@@ -3613,17 +3657,7 @@
       "agentGone": "von einem Agenten"
     },
     "foreign": {
-      "title": "Warum er wartet",
-      "intro": "Er enthält Links oder Erwähnungen, die nur in Text standen, den niemand geschrieben hat, der hier schreiben darf:",
-      "short": "Enthält Text, den niemand hier geschrieben hat",
-      "from": "aus",
-      "message": "einer Nachricht in diesem Kanal",
-      "messageElsewhere": "einer Nachricht an anderer Stelle",
-      "trigger": "dem Auslöser des Workflows",
-      "toolResult": "dem Ergebnis eines Werkzeugs",
-      "file": "einer Datei",
-      "instruction": "einer Anweisung",
-      "self": "von der Automatisierung selbst geschrieben"
+      "short": "Enthält Text, den niemand hier geschrieben hat"
     },
     "message": {
       "label": "Einträge im Protokoll aus dieser Nachricht"
@@ -3662,6 +3696,23 @@
     },
     "waiting": {
       "in": "Protokoll von {{place}}"
+    },
+    "live": {
+      "name": "Einträge des Protokolls",
+      "title": "Einträge des Protokolls anzeigen",
+      "show": "Anzeigen",
+      "kind": "Art",
+      "all": "Alle Arten",
+      "which": "Welche",
+      "state": {
+        "inEffect": "Gültig",
+        "proposed": "Vorgeschlagen",
+        "confirmed": "Von einer Person bestätigt"
+      },
+      "openOnly": "Beantwortetes und Erledigtes weglassen",
+      "open": "Offen",
+      "empty": "Noch keine Einträge",
+      "unreadable": "Sie können diese Einträge nicht lesen, oder es gibt den Kanal nicht mehr."
     }
   },
   "sections": {
@@ -5766,7 +5817,8 @@
     "renameSave": "Speichern",
     "delete": "Dokument löschen",
     "deleteTitle": "„{{title}}“ löschen?",
-    "deleteBody": "Der Text und die Nachricht werden für alle gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteBody": "Der Text, die Nachricht und ihr Thread werden für alle gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteKept": "Dieses Dokument muss vorerst aufbewahrt werden und lässt sich nicht löschen.",
     "alsoHere": "Auch hier: {{names}}",
     "standing": {
       "saved": "Gespeichert",
@@ -5777,6 +5829,10 @@
       "refused": "Ihre letzten Änderungen wurden nicht angenommen und sind nicht gespeichert.",
       "gone": "Dieses Dokument wurde gelöscht, oder Sie können es nicht mehr lesen.",
       "copy": "Text kopieren",
+      "asNew": "Als neues Dokument speichern",
+      "asNewTitle": "{{title}} (meine Fassung)",
+      "asNewFull": "Dieser Browser hat keinen Platz für den Text. Kopieren Sie ihn stattdessen.",
+      "asNewNames": "Die im Text erwähnten Namen konnten nicht gelesen werden. Versuchen Sie es erneut oder kopieren Sie den Text.",
       "startAgain": "Gespeichertes Dokument laden"
     },
     "tools": {
@@ -5854,6 +5910,41 @@
       "text": "Text vom {{date}}",
       "restore": "Diese Version wiederherstellen",
       "restoreHint": "Der jetzige Text bleibt als Version erhalten."
+    },
+    "live": {
+      "insert": "Live-Daten einfügen",
+      "change": "{{name}} ändern",
+      "remove": "{{name}} entfernen",
+      "off": "Dieser Teil von Aiyori ist abgeschaltet. Die Daten erscheinen wieder, sobald ihn die Administration einschaltet.",
+      "unknown": "Live-Daten",
+      "unknownBody": "Diese Version von Aiyori kann diesen Block nicht anzeigen. Laden Sie die Seite neu, um die aktuelle Version zu erhalten.",
+      "full": "Das Dokument nimmt keine weiteren Blöcke dieser Art auf: {{name}}."
+    },
+    "channel": {
+      "name": "Kanaldokument",
+      "set": "Zum Kanaldokument machen"
+    },
+    "edits": {
+      "title": "Änderungen durch Automatisierung",
+      "someone": "Ein gelöschtes Konto",
+      "suggestion": "Vorschlag von {{name}}",
+      "suggests": "Vorgeschlagen von {{by}}",
+      "alsoPart": "Teil desselben Vorschlags",
+      "for": "für {{name}}",
+      "acceptedBy": "angenommen von {{name}}",
+      "written": "Geschrieben von {{by}}",
+      "replaces": "Ersetzt den durchgestrichenen Text darüber:",
+      "removes": "Entfernt den durchgestrichenen Text darüber.",
+      "gone": "Der Text, den dies ändern würde, ist nicht mehr da. Sie können den Vorschlag nur ablehnen.",
+      "accept": "Annehmen",
+      "reject": "Ablehnen",
+      "conflict": "Der Text hat sich seit der Anzeige geändert. Sehen Sie sich den Vorschlag noch einmal an, und entscheiden Sie dann.",
+      "targets": "Links und Erwähnungen in diesem Vorschlag",
+      "undo": "Rückgängig machen",
+      "undoNamed": "Änderung von {{name}} rückgängig machen",
+      "undoConflict": "Jemand hat diesen Text seitdem geändert. Kehren Sie zu einer früheren Version zurück, oder bearbeiten Sie ihn von Hand.",
+      "inDocument": "Vorgeschlagene Änderung in „{{title}}“",
+      "show": "Dokument in {{place}} öffnen"
     }
   }
 }

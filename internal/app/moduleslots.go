@@ -187,6 +187,21 @@ func heldOf(built []module.Built) []module.Held {
 	return out
 }
 
+// liveBlocksOf is Core.LiveBlocks: the kinds of live block of the core and
+// every module, each with whether its module is on.
+func liveBlocksOf(built []module.Built, on func(string) bool) []module.OfferedLiveBlock {
+	var out []module.OfferedLiveBlock
+	for _, l := range module.CoreLiveBlocks() {
+		out = append(out, module.OfferedLiveBlock{LiveBlock: l, On: true})
+	}
+	for _, b := range built {
+		for _, l := range b.LiveBlocks {
+			out = append(out, module.OfferedLiveBlock{LiveBlock: l, On: on(b.Name)})
+		}
+	}
+	return out
+}
+
 // workSkillsOf is Core.Skills in the work role, as skillsOf in the api.
 func workSkillsOf(works []module.BuiltWork) module.Skills {
 	for _, w := range works {

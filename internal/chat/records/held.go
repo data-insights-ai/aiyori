@@ -61,6 +61,9 @@ type HoldStore interface {
 	ChannelsByIDs(ctx context.Context, ids []uuid.UUID) ([]chat.Channel, error)
 	// HeldAmong lists which of ids held keeps.
 	HeldAmong(ctx context.Context, ids []uuid.UUID, held chat.Held) ([]uuid.UUID, error)
+	// HeldThreads lists which of roots, first messages of threads, have a
+	// message held keeps in their thread, themselves included.
+	HeldThreads(ctx context.Context, roots []uuid.UUID, held chat.Held) ([]uuid.UUID, error)
 	// HeldCountsBy counts what held keeps that person wrote, uploaded or
 	// reacted with.
 	HeldCountsBy(ctx context.Context, person uuid.UUID, held chat.Held) (HeldCounts, error)

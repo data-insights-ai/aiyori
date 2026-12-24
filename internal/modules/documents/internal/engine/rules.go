@@ -24,7 +24,10 @@ func check(before, after prosemirror.Doc, l Limits) error {
 	if _, ok := errors.AsType[*prosemirror.RuleError](err); ok {
 		return refuse(err.Error())
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return checkLive(before, after, l)
 }
 
 // depth is how many blocks lie in each other at most.

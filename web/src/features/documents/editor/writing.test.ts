@@ -55,6 +55,7 @@ class Person {
       element: document.body.appendChild(document.createElement('div')),
       extensions: documentExtensions({
         start,
+        channelId: 'c1',
         placeholder: () => '',
         nameOf: (id) => id,
         onCaret: () => undefined,

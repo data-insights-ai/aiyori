@@ -8,16 +8,19 @@ import { readingExtensions, renameMentions } from '../editor';
 
 /** A version's text as the document shows it, to read. */
 export function VersionText({
+  channelId,
   content,
   label,
 }: {
+  /** The conversation of its document. */
+  channelId: string;
   content: Record<string, unknown>;
   label: string;
 }) {
   const nameOf = useNames();
   const mentionName = useMentionNames();
   const mentioned = (id: string) => mentionName(id) ?? nameOf(id);
-  const [extensions] = useState(() => readingExtensions(mentioned));
+  const [extensions] = useState(() => readingExtensions(channelId, mentioned));
   const editor = useEditor({
     extensions,
     content,

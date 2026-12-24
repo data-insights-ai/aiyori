@@ -31,19 +31,40 @@ type DocumentsCommit struct {
 }
 
 type DocumentsDocument struct {
+	ID                   uuid.UUID
+	ChannelID            uuid.UUID
+	MessageID            uuid.UUID
+	Title                string
+	Version              int32
+	TreeSchema           int32
+	Tree                 string
+	CreatedBy            *uuid.UUID
+	UpdatedBy            *uuid.UUID
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+	SavedVersion         int32
+	UnsavedBytes         int64
+	ChannelDocument      bool
+	ChannelDocumentUntil *time.Time
+}
+
+type DocumentsEdit struct {
 	ID           uuid.UUID
-	ChannelID    uuid.UUID
-	MessageID    uuid.UUID
-	Title        string
+	DocumentID   uuid.UUID
+	Suggested    bool
+	Rejected     bool
 	Version      int32
-	TreeSchema   int32
-	Tree         string
-	CreatedBy    *uuid.UUID
-	UpdatedBy    *uuid.UUID
+	Changes      string
+	RangeFroms   []int32
+	RangeTos     []int32
+	EditedBy     *uuid.UUID
+	ForPerson    *uuid.UUID
+	AcceptedBy   *uuid.UUID
+	RunID        *uuid.UUID
+	WorkflowID   *uuid.UUID
+	RunDepth     pgtype.Int4
+	ForeignInput *string
 	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	SavedVersion int32
-	UnsavedBytes int64
 }
 
 type DocumentsPolicy struct {

@@ -34,6 +34,16 @@ export const documents = {
       Tab: lazyRouteComponent(() => import('./channel/ChannelDocuments'), 'ChannelDocumentsTab'),
     },
   ],
+  channelMenu: [
+    {
+      Part: lazyRouteComponent(
+        () => import('./channel/ChannelDocumentItem'),
+        'ChannelDocumentItem',
+      ),
+    },
+  ],
+  // Shows nothing: it leads a new member to the channel's document.
+  channelNotices: [lazyRouteComponent(() => import('./channel/FirstLook'), 'FirstLook')],
   messageParts: [
     {
       place: 'extras',
@@ -42,6 +52,13 @@ export const documents = {
     {
       place: 'lead',
       Part: lazyRouteComponent(() => import('./comments/CommentWords'), 'CommentWords'),
+    },
+  ],
+  // The edits automation suggests, in Waiting for you.
+  proposals: [
+    {
+      kind: 'documentEdit',
+      Part: lazyRouteComponent(() => import('./automation/DocumentEditItem'), 'DocumentEditItem'),
     },
   ],
   composerActions: [() => import('./channel/composerAction').then((m) => m.documentAction)],

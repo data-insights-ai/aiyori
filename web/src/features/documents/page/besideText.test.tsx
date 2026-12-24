@@ -6,15 +6,9 @@ import { state as chat } from '../../chat/mocks/chatState';
 import { general, renderChat } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { mockCommitFrom, mockDocument, mockTextOf } from '../mocks/documents';
-import { documentPage } from '../testing';
+import { documentPage, typed } from '../testing';
 
 const bob = () => mockAccounts()[1]?.id ?? '';
-const typed = (pos: number, text: string) => ({
-  stepType: 'replace',
-  from: pos,
-  to: pos,
-  slice: { content: [{ type: 'text', text }] },
-});
 
 async function opened(text = 'First words') {
   const document = mockDocument(general, 'Plan', bob(), {

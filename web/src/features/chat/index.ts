@@ -10,6 +10,7 @@ export { readsNewest, useReadingNewest } from './readingNewest';
 export { isolated, messageLink, placeLink, usePlaceName, useTitle } from './place';
 export {
   chatKeys,
+  messageQuery,
   newestOf,
   openMessagesAt,
   openNewestMessages,
@@ -24,6 +25,7 @@ export {
   useDeleteMessage,
   useEditMessage,
   useMembers,
+  useMessage,
   useMessages,
   useMyChannels,
   usePostMessage,

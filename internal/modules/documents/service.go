@@ -11,7 +11,6 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
-	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/engine"
 	"github.com/data-insights-ai/aiyori/internal/paging"
@@ -25,6 +24,11 @@ type Service struct {
 	accounts Accounts
 	commits  Limiter
 	audit    Audit
+	live     *LiveBlocks
+	// language is the workspace's, for the text of a new channel document.
+	language func(context.Context) (string, error)
+	records  Records
+	demo     bool
 	ceilings Limits
 	now      func() time.Time
 }
@@ -41,73 +45,27 @@ func WithCeilings(l Limits) Option { return func(s *Service) { s.ceilings = l } 
 // WithLimiter bounds each person's commits; without it nothing does.
 func WithLimiter(l Limiter) Option { return func(s *Service) { s.commits = l } }
 
+// WithLiveBlocks sets the kinds of live block documents hold; without it
+// they hold none.
+func WithLiveBlocks(b *LiveBlocks) Option { return func(s *Service) { s.live = b } }
+
+// WithLanguage reads the workspace's language; without it new channel
+// documents are in English.
+func WithLanguage(of func(context.Context) (string, error)) Option {
+	return func(s *Service) { s.language = of }
+}
+
 // NewService builds the service on its store, chat, the accounts and the
 // audit log.
 func NewService(store Store, chats Chat, accounts Accounts, log Audit, opts ...Option) *Service {
-	s := &Service{store: store, chat: chats, accounts: accounts, audit: log, ceilings: DefaultCeilings, now: time.Now}
+	s := &Service{
+		store: store, chat: chats, accounts: accounts, audit: log, ceilings: DefaultCeilings, live: NewLiveBlocks(nil), now: time.Now,
+		language: func(context.Context) (string, error) { return "", nil },
+	}
 	for _, opt := range opts {
 		opt(s)
 	}
 	return s
-}
-
-// Create posts a new document's message as the caller and keeps the empty
-// document with it, both or neither.
-func (s *Service) Create(ctx context.Context, channelID uuid.UUID, raw string) (Text, error) {
-	p, err := identity.PrincipalFrom(ctx)
-	if err != nil {
-		return Text{}, err
-	}
-	name, err := title(raw)
-	if err != nil {
-		return Text{}, err
-	}
-	pol, err := s.mayCreate(ctx, p, channelID)
-	if err != nil {
-		return Text{}, err
-	}
-	tree, err := engine.Empty().JSON()
-	if err != nil {
-		return Text{}, fmt.Errorf("documents: write the empty document: %w", err)
-	}
-	now := s.now()
-	d := Document{
-		ID: uuid.NewV7(), ChannelID: channelID, Title: name, CreatedBy: p.UserID, UpdatedBy: p.UserID, CreatedAt: now, UpdatedAt: now,
-	}
-	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		// A title is no message of its own: it mentions nobody.
-		m, err := s.chat.Post(ctx, channelID, chat.NewMessage{Markdown: mentions.Escape(name)})
-		if err != nil {
-			return err
-		}
-		d.MessageID = m.ID
-		if err := tx.Insert(ctx, d, State{Schema: SchemaVersion, Tree: tree}, pol.Limits.PerConversation); err != nil {
-			return err
-		}
-		return tx.Emit(ctx, d.event(Created))
-	})
-	if err != nil {
-		return Text{}, err
-	}
-	s.record(ctx, p, audit.DocumentCreated, chat.ChannelTarget(channelID), map[string]string{"documentId": d.ID.String()})
-	return Text{Document: d, Tree: engine.Empty()}, nil
-}
-
-// mayCreate is the policy as it applies, once it lets p create a document
-// in the conversation.
-func (s *Service) mayCreate(ctx context.Context, p identity.Principal, channelID uuid.UUID) (Policy, error) {
-	c, err := s.writable(ctx, channelID)
-	if err != nil {
-		return Policy{}, err
-	}
-	pol, err := s.effective(ctx)
-	if err != nil {
-		return Policy{}, err
-	}
-	if pol.Creators == CreatorsManagers && !manages(p, c) {
-		return Policy{}, fmt.Errorf("%w: the workspace's policy lets the conversation's owners and admins alone create documents", ErrForbidden)
-	}
-	return pol, nil
 }
 
 // manages reports whether p owns the conversation or acts as admin there. A
@@ -211,10 +169,13 @@ func (s *Service) Rename(ctx context.Context, id uuid.UUID, raw string) (Documen
 	if err != nil {
 		return Document{}, err
 	}
-	if _, err := s.editable(ctx, id); err != nil {
+	d, err := s.editable(ctx, id)
+	if err != nil {
 		return Document{}, err
 	}
-	var d Document
+	if err := s.renames(ctx, p.UserID, d.ChannelID, name); err != nil {
+		return Document{}, err
+	}
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		var err error
 		if d, err = tx.Rename(ctx, id, name, p.UserID, s.now()); err != nil {
@@ -225,8 +186,9 @@ func (s *Service) Rename(ctx context.Context, id uuid.UUID, raw string) (Documen
 	return d, err
 }
 
-// Delete removes a document with its commits and its message; for whoever
-// created it and who manages the conversation, never an agent.
+// Delete removes a document with its commits, versions and comments, its
+// message and the message's thread; for whoever created it and who manages
+// the conversation, never an agent. ErrKept while a legal hold covers it.
 func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
@@ -246,7 +208,22 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	if kinds[p.UserID] != identity.KindPerson {
 		return fmt.Errorf("%w: a person deletes a document", ErrForbidden)
 	}
-	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+	// Read anew under its lock: it may have become the channel's since. The
+	// document's row is locked before its messages, as
+	// everywhere.
+	deleted, err := s.unlessHeld(ctx, id, func(ctx context.Context, tx Store, now Document) error {
+		if now.ChannelDocument {
+			return fmt.Errorf("%w: this is the channel's document; make another one that first", ErrConflict)
+		}
+		// A reply under way that a hold covers was not seen yet. Asked before
+		// anything goes: chat audits each message as soon as it removed it.
+		free, err := s.records.LockThread(ctx, d.MessageID)
+		if err != nil {
+			return err
+		}
+		if !free {
+			return ErrKept
+		}
 		if err := tx.Delete(ctx, id); err != nil {
 			return err
 		}
@@ -257,6 +234,9 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	})
 	if err != nil {
 		return err
+	}
+	if !deleted { // another delete came first
+		return ErrNotFound
 	}
 	s.record(ctx, p, audit.DocumentDeleted, chat.ChannelTarget(d.ChannelID), map[string]string{"documentId": id.String()})
 	return nil

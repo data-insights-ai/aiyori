@@ -16,3 +16,8 @@
   color: var(--di-text-muted);
   font-weight: normal;
 }
+
+/* A foreign URL or mention breaks anywhere rather than being cut off. */
+.foreign-value {
+  overflow-wrap: anywhere;
+}

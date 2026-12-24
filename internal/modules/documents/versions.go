@@ -95,7 +95,11 @@ func (s *Service) keep(ctx context.Context, tx Store, d Document, state State) (
 	if err != nil {
 		return nil, err
 	}
-	if comments, err = moved(ctx, tx, d, comments); err != nil {
+	if comments, err = movedComments(ctx, tx, d, comments); err != nil {
+		return nil, err
+	}
+	edits, gone, err := standingEdits(ctx, tx, d, state)
+	if err != nil {
 		return nil, err
 	}
 	first, err := tx.MarkSaved(ctx, d.ID, d.Version)
@@ -103,6 +107,12 @@ func (s *Service) keep(ctx context.Context, tx Store, d Document, state State) (
 		return nil, err
 	}
 	if err := tx.MoveComments(ctx, d.Version, comments); err != nil {
+		return nil, err
+	}
+	if err := tx.MoveEdits(ctx, d.Version, edits); err != nil {
+		return nil, err
+	}
+	if _, err := tx.DeleteEdits(ctx, gone); err != nil {
 		return nil, err
 	}
 	after, before, err := latest(ctx, tx, d.ID)
@@ -235,6 +245,9 @@ func (s *Service) Restore(ctx context.Context, id uuid.UUID, version int) (Docum
 	if _, err := s.editable(ctx, id); err != nil {
 		return Document{}, err
 	}
+	if err := s.byHand(ctx, p.UserID); err != nil {
+		return Document{}, err
+	}
 	if err := s.count(ctx, p.UserID, 1); err != nil {
 		return Document{}, err
 	}
@@ -295,4 +308,52 @@ func (s *Service) countRestore(ctx context.Context, person uuid.UUID, now engine
 		return err
 	}
 	return s.count(ctx, person, min(CommitsPerMinute/2, (len(raw)+step)/commitWeight))
+}
+
+// Cause is the workflow run a commit came from: its own step, or an
+// assistant answering for it. The zero Cause is a person, or an assistant
+// no workflow asked.
+type Cause struct {
+	WorkflowID uuid.UUID
+	RunDepth   int
+}
+
+// Causes is where a kept version came from, for the workflows that hear
+// of it (docs/explanation/workflows.md, "Loops").
+type Causes struct {
+	// RunDepth is the highest depth of the runs with a commit in it; nil
+	// when no run has one.
+	RunDepth *int
+	// WorkflowID is the workflow every commit came from; zero when people
+	// or several workflows wrote.
+	WorkflowID uuid.UUID
+}
+
+// causesOf sums up the distinct causes of a version's commits.
+func causesOf(all []Cause) Causes {
+	var out Causes
+	for i, c := range all {
+		if c.WorkflowID != (uuid.UUID{}) && (out.RunDepth == nil || c.RunDepth > *out.RunDepth) {
+			out.RunDepth = new(c.RunDepth)
+		}
+		switch {
+		case i == 0:
+			out.WorkflowID = c.WorkflowID
+		case c.WorkflowID != out.WorkflowID:
+			out.WorkflowID = uuid.UUID{}
+		}
+	}
+	return out
+}
+
+// savedEvents tell screens and modules of d's version just kept, the one
+// before it being after.
+func savedEvents(ctx context.Context, tx Store, d Document, after int) ([]Event, error) {
+	causes, err := tx.Causes(ctx, d.ID, after, d.Version)
+	if err != nil {
+		return nil, err
+	}
+	saved := d.event(Saved)
+	saved.Causes = new(causesOf(causes))
+	return []Event{d.event(Saved), saved}, nil
 }

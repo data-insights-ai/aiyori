@@ -15,6 +15,31 @@ It is posted as a message, from which others open it. All documents of a
 conversation are in its details under **Documents**, where you can add
 one too. Your admin may leave creating them to channel owners.
 
+## The channel document
+
+Every channel has one document it shows first: what the channel is for,
+its decisions, open questions and action items, links and files. Choose
+the channel's name, then **Channel document**. The first person to open it
+creates it. New members see it first when they open or join the channel,
+if it is there by then.
+
+Owners of the channel and admins can choose another document for this:
+open it, then **…** and **Make this the channel document**.
+
+## Show live data
+
+**Insert live data** above the text puts something into the document that
+stays up to date by itself:
+
+- **Record entries**: the channel's decisions, questions or action items.
+- **Poll**: a poll by the link to its message. You can vote in the document.
+- **Answers from messages**: what a search of the messages finds.
+
+Everyone sees only what they may read themselves, so the same document can
+show you less than others. A document holds up to 40 of these blocks, of
+them 10 answers from messages; each answer is a search of its own for
+everyone who scrolls to it.
+
 ## Write together
 
 Several people can write at once. You see each other's text as it is
@@ -44,6 +69,27 @@ around them.
 - Click marked words to open their comment.
 - When the words are deleted, the comment stays and says so.
 
+## Let an assistant write
+
+Ask an assistant in the conversation to create a document, or to change one:
+“Add the decisions of this thread to the plan”. A workflow's agent step can
+do it too.
+
+- Where the channel lets automation act, the change is in the text at once,
+  with a line beside it and **Written by** below. **Undo** there puts the
+  text back as it was. The mark goes once someone edits the text.
+- Where automation only proposes, the change waits as a **suggestion** in
+  the text. Everyone who may write there can **Accept** or **Reject** it, in
+  the document or under **Waiting for you** in Activity. When someone
+  changed the text it replaces since you saw it, you look at it again first.
+- A change with a link or a mention that only came from outside, such as a
+  website the assistant read, always waits, and says where it is from. Every
+  suggestion lists where its links lead.
+
+Undo is refused when someone changed the same text since. Go back to an
+earlier version then, or edit it by hand. **Versions** also lists the changes
+by automation you can still undo, such as text it removed.
+
 ## Go back to an earlier version
 
 **Versions** at the top lists the text as it was, with who changed it. One
@@ -61,8 +107,13 @@ top, and your changes join what others wrote once you are back. They also
 last when you close the page on this device, until you sign out: open the
 document there again to send them.
 
-When your changes can no longer be saved, the page says why. Choose
-**Copy the text** before you load the saved document.
+When your changes can no longer be saved, the page says why. After a long
+time away (90 days, or less where your workspace keeps messages for less)
+choose **Save as a new document**: your text becomes a document of its own
+in the same conversation. The names it mentioned are plain text there and
+notify nobody again; mention someone anew with **@**. The mention of a
+deleted account or group stays as it was. Otherwise choose **Copy the
+text** before you load the saved document.
 
 ## Rename or delete a document
 
@@ -70,5 +121,8 @@ Open **…** at the top of the document.
 
 - **Rename** is there for everyone who may write in it.
 - **Delete document** is for the person who created it, the channel's
-  owners and admins, and for everyone in a direct message. It removes the text and the message for everyone and
-  cannot be undone.
+  owners and admins, and for everyone in a direct message. It
+  removes the text, the message and its thread for everyone and cannot be
+  undone. When your organization has to keep the document for now, the
+  dialog says so and nothing is deleted. The channel document cannot be
+  deleted; choose another one first.

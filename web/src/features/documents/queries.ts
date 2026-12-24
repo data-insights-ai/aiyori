@@ -24,14 +24,17 @@ export type DocumentPolicyChange = components['schemas']['DocumentPolicyChange']
 export const documentKeys = {
   all: ['documents'] as const,
   list: (channelId: string) => ['documents', 'list', channelId] as const,
+  ofChannel: (channelId: string) => ['documents', 'ofChannel', channelId] as const,
   text: (documentId: string) => ['documents', 'text', documentId] as const,
   comments: (channelId: string) => ['documents', 'comments', channelId] as const,
   commentsOn: (d: { id: string; channelId: string }) =>
     ['documents', 'comments', d.channelId, d.id] as const,
+  edits: (documentId: string) => ['documents', 'edits', documentId] as const,
   versions: (documentId: string) => ['documents', 'versions', documentId] as const,
   version: (documentId: string, version: number) =>
     ['documents', 'versions', documentId, version] as const,
   policy: ['documents', 'policy'] as const,
+  liveBlocks: ['documents', 'liveBlocks'] as const,
 };
 
 /** A conversation's documents, the newest first, a page at a time: the

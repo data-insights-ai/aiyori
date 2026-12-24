@@ -37,6 +37,7 @@ const blocks = (word: string): Node[] => [
   node('taskList', null, node('taskItem', { checked: true }, p(text(word)))),
   node('callout', { kind: 'warning' }, p(text(word))),
   node('horizontalRule', null),
+  node('liveBlock', { kind: 'entries', params: { kind: 'decision', of: [word, 1] } }),
   node(
     'table',
     null,

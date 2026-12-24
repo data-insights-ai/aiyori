@@ -1062,7 +1062,16 @@
       "closeBody": "Una vez cerrada, nadie puede votar ni cambiar un voto.",
       "closeRecords": "La opción con más votos pasa al registro del canal como decisión.",
       "closeAnonymous": "Todos verán cuántos votaron y, a partir de tres votantes, los resultados.",
-      "closeFailed": "No se pudo cerrar la encuesta. Inténtelo de nuevo."
+      "closeFailed": "No se pudo cerrar la encuesta. Inténtelo de nuevo.",
+      "live": {
+        "name": "Encuesta",
+        "title": "Mostrar una encuesta",
+        "show": "Mostrar",
+        "link": "Enlace a la encuesta",
+        "hint": "Lo obtiene con «Copiar enlace» en el menú del mensaje de la encuesta. Solo quien puede leer ese mensaje ve aquí la encuesta.",
+        "wrong": "Este no es un enlace al mensaje de una encuesta.",
+        "gone": "No puede leer esta encuesta, o ya no existe."
+      }
     },
     "pollDialog": {
       "tool": "Encuesta…",
@@ -2049,7 +2058,15 @@
       "document": {
         "edited": "Documento, hoja de cálculo o presentación editados",
         "created": "Documento creado",
-        "deleted": "Documento eliminado"
+        "deleted": "Documento eliminado",
+        "channel_set": "Documento del canal elegido"
+      },
+      "document_edit": {
+        "applied": "Documento editado por la automatización",
+        "suggested": "Cambio de documento sugerido por la automatización",
+        "accepted": "Cambio de documento sugerido aceptado",
+        "rejected": "Cambio de documento sugerido rechazado",
+        "undone": "Cambio de documento de la automatización deshecho"
       },
       "connector_app": {
         "added": "App de Google propia añadida",
@@ -2192,6 +2209,21 @@
       "thread": {
         "syntax": "is:thread",
         "text": "En un hilo: respuestas y mensajes con respuestas."
+      }
+    },
+    "live": {
+      "name": "Respuestas de los mensajes",
+      "title": "Mostrar mensajes que responden a una pregunta",
+      "show": "Mostrar",
+      "question": "Pregunta",
+      "hint": "Cada persona ve las respuestas de los mensajes que puede leer. También valen los filtros de la búsqueda, como in:#canal.",
+      "limit": "Número de mensajes (de 1 a 20)",
+      "again": "Buscar de nuevo",
+      "byWords": {
+        "off": "Encontrado solo por palabras: no hay configurado ningún modelo para buscar por significado.",
+        "busy": "Encontrado solo por palabras: demasiadas búsquedas en poco tiempo. Vuelva a buscar más tarde.",
+        "failed": "Encontrado solo por palabras: el modelo no respondió. Vuelva a buscar más tarde.",
+        "refused": "Encontrado solo por palabras: su proveedor de IA o su límite no permite la búsqueda por significado. Consulte Ajustes, Proveedores de IA y uso."
       }
     }
   },
@@ -2719,6 +2751,18 @@
       "title": "Esperándole",
       "count_one": "{{count}} elemento",
       "count_other": "{{count}} elementos"
+    },
+    "foreign": {
+      "title": "Por qué espera",
+      "intro": "Contiene enlaces o menciones que solo aparecían en texto que no escribió nadie que pueda publicar aquí:",
+      "from": "de",
+      "message": "un mensaje de este canal",
+      "messageElsewhere": "un mensaje de otro lugar",
+      "trigger": "lo que inició el flujo de trabajo",
+      "toolResult": "un resultado de una herramienta",
+      "file": "un archivo",
+      "instruction": "una instrucción",
+      "self": "escrito por la propia automatización"
     }
   },
   "billing": {
@@ -3613,17 +3657,7 @@
       "agentGone": "por un agente"
     },
     "foreign": {
-      "title": "Por qué espera",
-      "intro": "Contiene enlaces o menciones que solo aparecían en texto que no escribió nadie que pueda publicar aquí:",
-      "short": "Contiene texto que nadie de aquí escribió",
-      "from": "de",
-      "message": "un mensaje de este canal",
-      "messageElsewhere": "un mensaje de otro lugar",
-      "trigger": "lo que inició el flujo de trabajo",
-      "toolResult": "un resultado de una herramienta",
-      "file": "un archivo",
-      "instruction": "una instrucción",
-      "self": "escrito por la propia automatización"
+      "short": "Contiene texto que nadie de aquí escribió"
     },
     "message": {
       "label": "Entradas del registro de este mensaje"
@@ -3662,6 +3696,23 @@
     },
     "waiting": {
       "in": "Registro de {{place}}"
+    },
+    "live": {
+      "name": "Entradas del registro",
+      "title": "Mostrar entradas del registro",
+      "show": "Mostrar",
+      "kind": "Tipo",
+      "all": "Todos los tipos",
+      "which": "Cuáles",
+      "state": {
+        "inEffect": "En vigor",
+        "proposed": "Propuestas",
+        "confirmed": "Confirmadas por una persona"
+      },
+      "openOnly": "Omitir lo respondido o hecho",
+      "open": "Abiertas",
+      "empty": "Todavía no hay entradas",
+      "unreadable": "No puede leer estas entradas, o su canal ya no existe."
     }
   },
   "sections": {
@@ -5766,7 +5817,8 @@
     "renameSave": "Guardar",
     "delete": "Eliminar el documento",
     "deleteTitle": "¿Eliminar «{{title}}»?",
-    "deleteBody": "Su texto y su mensaje se eliminan para todos. No se puede deshacer.",
+    "deleteBody": "Su texto, su mensaje y el hilo del mensaje se eliminan para todos. No se puede deshacer.",
+    "deleteKept": "Este documento debe conservarse por ahora y no se puede eliminar.",
     "alsoHere": "También aquí: {{names}}",
     "standing": {
       "saved": "Guardado",
@@ -5777,6 +5829,10 @@
       "refused": "Sus últimos cambios no se aceptaron y no están guardados.",
       "gone": "Este documento se eliminó, o usted ya no puede leerlo.",
       "copy": "Copiar el texto",
+      "asNew": "Guardar como documento nuevo",
+      "asNewTitle": "{{title}} (mi versión)",
+      "asNewFull": "Este navegador no tiene espacio para el texto. Cópielo en su lugar.",
+      "asNewNames": "No se pudieron leer los nombres mencionados en el texto. Inténtelo de nuevo o copie el texto.",
       "startAgain": "Cargar el documento guardado"
     },
     "tools": {
@@ -5854,6 +5910,41 @@
       "text": "Texto del {{date}}",
       "restore": "Restaurar esta versión",
       "restoreHint": "El texto actual se conserva entre las versiones."
+    },
+    "live": {
+      "insert": "Insertar datos en vivo",
+      "change": "Cambiar {{name}}",
+      "remove": "Quitar {{name}}",
+      "off": "Esta parte de Aiyori está desactivada. Los datos volverán a mostrarse cuando la administración la active.",
+      "unknown": "Datos en vivo",
+      "unknownBody": "Esta versión de Aiyori no puede mostrar este bloque. Vuelva a cargar la página para obtener la versión actual.",
+      "full": "El documento no admite más bloques de este tipo: {{name}}."
+    },
+    "channel": {
+      "name": "Documento del canal",
+      "set": "Convertir en documento del canal"
+    },
+    "edits": {
+      "title": "Cambios de la automatización",
+      "someone": "Una cuenta eliminada",
+      "suggestion": "Sugerencia de {{name}}",
+      "suggests": "Sugerido por {{by}}",
+      "alsoPart": "Parte de la misma sugerencia",
+      "for": "para {{name}}",
+      "acceptedBy": "aceptado por {{name}}",
+      "written": "Escrito por {{by}}",
+      "replaces": "Sustituye el texto tachado de arriba:",
+      "removes": "Elimina el texto tachado de arriba.",
+      "gone": "El texto que esto cambiaría ya no está. Solo puede rechazar la sugerencia.",
+      "accept": "Aceptar",
+      "reject": "Rechazar",
+      "conflict": "El texto ha cambiado desde que se mostró. Revise de nuevo la sugerencia y decida.",
+      "targets": "Enlaces y menciones de esta sugerencia",
+      "undo": "Deshacer",
+      "undoNamed": "Deshacer el cambio de {{name}}",
+      "undoConflict": "Alguien ha cambiado este texto desde entonces. Vuelva a una versión anterior o edítelo a mano.",
+      "inDocument": "Cambio sugerido en «{{title}}»",
+      "show": "Abrir el documento en {{place}}"
     }
   }
 }

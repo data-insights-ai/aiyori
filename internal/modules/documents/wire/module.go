@@ -14,6 +14,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -21,6 +22,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/postgres"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/tools"
 )
 
 // Name is the module's name: its schema and fragment.
@@ -35,9 +37,10 @@ func Module() module.Module {
 // in-memory one.
 func On(newStore func(module.Core) documents.Store) module.Module {
 	return module.Module{
-		Name:   Name,
-		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
-		Limits: []module.Limit{{Name: documents.CommitLimiter, Count: documents.CommitsPerMinute, Window: time.Minute}},
+		Name:     Name,
+		MCPTools: httpapi.MCPTools(),
+		Schema:   &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
+		Limits:   []module.Limit{{Name: documents.CommitLimiter, Count: documents.CommitsPerMinute, Window: time.Minute}},
 		Configure: func(env *module.Env) module.Build {
 			ceilings := ceilingsOf(env)
 			return func(core module.Core) (module.Provides, error) { return build(core, newStore(core), ceilings) }
@@ -61,7 +64,13 @@ func ceilingsOf(env *module.Env) documents.Limits {
 }
 
 func build(core module.Core, store documents.Store, ceilings documents.Limits) (module.Provides, error) {
-	opts := []documents.Option{documents.WithCeilings(ceilings)}
+	opts := []documents.Option{documents.WithCeilings(ceilings), documents.WithLiveBlocks(documents.NewLiveBlocks(core.LiveBlocks))}
+	if core.Identity != nil {
+		opts = append(opts, documents.WithLanguage(func(ctx context.Context) (string, error) {
+			w, err := core.Identity.Workspace(ctx)
+			return w.DefaultLanguage, err
+		}))
+	}
 	limiter, err := core.LimiterOf(documents.CommitLimiter)
 	if err != nil {
 		return module.Provides{}, err
@@ -69,16 +78,26 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 	if limiter != nil { // a nil module.Limiter would be a limiter that is set
 		opts = append(opts, documents.WithLimiter(limiter))
 	}
-	service := documents.NewService(store, chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Presence}, core.Accounts(), core.Audit, opts...)
+	if core.ChatParts.Records != nil {
+		opts = append(opts, documents.WithRecords(core.ChatParts.Records))
+	}
+	if core.Identity != nil && core.Identity.Demo() {
+		opts = append(opts, documents.WithDemo())
+	}
+	service := documents.NewService(store, chats{core.Chat, core.ChatParts.Channels, core.ChatParts.Messages, core.ChatParts.Presence}, core.Accounts(), core.Audit, opts...)
 	core.Background("document-versions", module.Round(core.Logger, "document versions round", documents.SaveEvery, service.SaveVersions))
+	handlers := httpapi.NewHandlers(service)
 	return module.Provides{
-		API:      api.DocumentsPart{DocumentsOperations: httpapi.NewHandlers(service)},
-		Status:   httpapi.Status,
-		Types:    httpapi.Types,
-		Type:     httpapi.Type,
-		Detail:   httpapi.Detail,
-		Personal: httpapi.Personal(service),
-		Ports:    module.Ports{Attached: service},
+		API:            api.DocumentsPart{DocumentsOperations: handlers},
+		Proposals:      handlers.Proposals(),
+		AssistantTools: tools.Source{Service: service, Accounts: core.Accounts()},
+		Status:         httpapi.Status,
+		Types:          httpapi.Types,
+		Type:           httpapi.Type,
+		Detail:         httpapi.Detail,
+		Personal:       httpapi.Personal(service, core.Logger, erasuresOf(core)),
+		Held:           httpapi.NewHeld(service),
+		Ports:          module.Ports{Attached: service},
 		// The workflows module starts the runs of its recordChanged trigger
 		// on a version kept, and reads the document's title for them.
 		Emits:  map[module.CoreEvent]string{documents.DocumentSaved: identity.ServerTopic},
@@ -86,10 +105,21 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 	}, nil
 }
 
+// erasuresOf is identity's records service, which tells the retention sweep
+// which accounts are erased; nil without it, and the sweep then fails
+// rather than keep the names of erased accounts unnoticed.
+func erasuresOf(core module.Core) identity.Erasures {
+	if core.IdentityParts.Records == nil {
+		return nil
+	}
+	return core.IdentityParts.Records
+}
+
 // chats is chat's core with the parts that post and tell: the module's
 // documents.Chat port.
 type chats struct {
 	core     *chat.Service
+	channels *channels.Service
 	messages *messages.Service
 	presence *presence.Service
 }
@@ -100,6 +130,14 @@ func (c chats) DocumentsChannel(ctx context.Context, id uuid.UUID) (chat.Channel
 
 func (c chats) DocumentChannel(ctx context.Context, messageID uuid.UUID) (chat.ChannelView, error) {
 	return c.core.DocumentChannel(ctx, messageID)
+}
+
+func (c chats) MyChannels(ctx context.Context, after uuid.UUID, limit int, readableBy *uuid.UUID) (chat.Page[chat.ChannelView], error) {
+	return c.channels.MyChannels(ctx, after, limit, readableBy)
+}
+
+func (c chats) Autonomy(ctx context.Context, channelID uuid.UUID) (identity.Autonomy, error) {
+	return c.core.Autonomy(ctx, channelID)
 }
 
 func (c chats) CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error {

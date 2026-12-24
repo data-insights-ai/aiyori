@@ -23,11 +23,13 @@ func (w *keyWorld) withDocuments(t *testing.T, ids, bodies map[string]string) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &created); rec.Code != http.StatusCreated || err != nil {
 		t.Fatalf("create a document: %d %s, %v", rec.Code, rec.Body, err)
 	}
-	ids["{documentId}"] = uuid.UUID(created.Id).String()
+	id := uuid.UUID(created.Id).String()
+	ids["{documentId}"] = id
 	maps.Copy(bodies, map[string]string{
-		"CreateDocument": request, "UpdateDocument": request,
-		"ShowDocumentCaret": `{"version":0}`,
-		"CommentOnDocument": `{"version":0,"markdown":"hi","range":{"from":1,"to":2}}`,
+		"CreateDocument": request, "EditDocumentBlocks": `{"edits":[{"op":"append","markdown":"x"}]}`, "UpdateDocument": request,
+		"SetChannelDocument": `{"documentId":"` + id + `"}`,
+		"ShowDocumentCaret":  `{"version":0}`,
+		"CommentOnDocument":  `{"version":0,"markdown":"hi","range":{"from":1,"to":2}}`,
 		"SendDocumentCommit": `{"version":0,"ref":"` + uuid.NewV7().String() + `","schema":1,` +
 			`"steps":[{"stepType":"replace","from":1,"to":1,"slice":{"content":[{"type":"text","text":"x"}]}}]}`,
 	})

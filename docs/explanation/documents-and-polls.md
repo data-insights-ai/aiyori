@@ -25,9 +25,10 @@ Four principles hold for the record, documents and polls, for workflows (ADR 003
 - **One engine.** The upkeep of documents runs on the workflow engine;
   nothing stands in for it.
 
-Polls, the record and its autonomy are built, and documents people write
-together; their versions and comments, the channel document, upkeep and
-sealed documents are planned (the tickets CDOC);
+Polls, the record and its autonomy are built, and documents people and
+automation write together, with versions, comments, live blocks and a
+document for each channel; upkeep and sealed documents are planned (the
+tickets CDOC);
 [data sets](../explanation/data-sets.md) bring numbers from outside
 into a document; anonymous sealed polls follow an outside review
 (POLL-9).
@@ -94,7 +95,11 @@ into a document; anonymous sealed polls follow an outside review
   normalising: scheme and host in lower case, without fragment and
   trailing slash. An action item's owner that automation chose counts
   as a mention. This holds for entries from 0.5.0 (a `record` step,
-  `propose_entries`) and for documents from 0.6.0. The proposal names
+  `propose_entries`) and for documents from 0.6.0. What a document
+  shows already is not foreign to it, a link in it counts as its whole
+  address, a run that works for nobody who may
+  post suggests, and a run whose answer is held for the asker writes
+  nothing others read. The proposal names
   where the URL or mention came from only as far as every reader of the
   channel may see it: a message of the channel by its id, anything else
   (another channel's message or file the run reached through the asking
@@ -155,7 +160,10 @@ into a document; anonymous sealed polls follow an outside review
   exports and holds documents and lets the API, assistants and
   workflows edit them: an `editDocumentBlocks` call names blocks and
   Markdown, and the server makes the change a commit of its own, with
-  its `by`. A commit's `by` is the sender the server authenticated.
+  its `by`. A block's name stands for what it reads, so a call made
+  on a text that changed meanwhile finds its block or is refused
+  (`document-blocks-changed`). Automation edits this way alone: its steps
+  would carry neither mark nor suggestion. A commit's `by` is the sender the server authenticated.
 - **Realtime.** A client sends its steps with `sendDocumentCommit`,
   naming the version it made them on and an id of its own, so one sent
   again after a lost answer counts once. `document.changed` with the
@@ -167,15 +175,15 @@ into a document; anonymous sealed polls follow an outside review
 - **Versions a person sees.** The server keeps the whole state when
   edits pause and every 200 commits or 2 MiB of changes, never one equal to the last, and tells modules so once
   (`document.saved`; `document.changed` is for screens alone), with the
-  highest run depth of the commits in it. With an assistant's or a
-  workflow's commit it keeps the blocks it touched as they were, for undo. `listDocumentVersions` names each
+  highest run depth of the commits in it. `listDocumentVersions` names each
   with its time and the `by` of what changed since.
   `restoreDocumentVersion` writes the old content as a new commit, so a
   restore is itself in the history. Undoing one change of an assistant
-  or a workflow puts the blocks it touched back as they were kept with its
-  commit, as long as the server keeps commits. When someone else changed one of those blocks since, the undo is
-  refused and names the blocks; the person then restores a version or
-  edits by hand.
+  or a workflow (`undoDocumentEdit`) puts the blocks it touched back as they
+  were: the server keeps them with the edit, for a document's newest 100
+  edits and 2 MiB of them, until nothing of what one wrote is left. When someone else changed
+  one of those blocks since, the undo is refused and names the blocks; the
+  person then restores a version or edits by hand.
 - **Comments** are replies in the thread of the document's message,
   each anchored to a range of the document. The server moves the range
   with every commit, so it stays on its words while people edit around
@@ -184,43 +192,61 @@ into a document; anonymous sealed polls follow an outside review
   notifications, search and holds of comments are chat's; their
   retention is the document's (below).
 - **Proposals in a document.** A proposal is stored as the
-  `editDocumentBlocks` request (blocks and Markdown), not as steps, since the
-  text it was made on changes until someone decides. The editor shows
-  the proposal as a suggestion. A person who may post accepts it, and
+  blocks it puts there and where, not as steps, since the
+  text it was made on changes until someone decides; its place moves with
+  the text as a comment's does. The editor shows
+  the proposal as a suggestion, and it waits in `listProposals` (kind
+  `documentEdit`). A person who may post accepts it, and
   only then the server writes the commit against the current state, with
-  the automation's `by` and the person who accepted; or rejects it, and
-  the request is deleted. A proposal whose blocks are gone is refused on
-  accepting and says which.
+  the automation's `by` and the person who accepted. What is accepted is
+  what was shown: the acceptance names the `digest` of the text the
+  proposal takes away and puts there, and when someone changed that text
+  since, or deleted it, it is refused, says which blocks, and the person
+  looks at it again. Text beside it may change. A rejected proposal keeps
+  its id alone, so that a run that sends it again does not bring it back.
+  A document holds 20 at most, and takes none once those have 2 MiB.
 - **Search.** Chat's search defines a narrow port for texts a
   conversation keeps outside messages; `documents` fills it with text
   blocks and titles, `memory` with entries. The search filters by the
   audience's conversations before it asks, and a hit links to the block.
 - **Retention.** Versions follow the conversation's period from when each
-  was written. Commits go after 90 days, or after that period where it is
+  was written; the newest stays until the next is kept, since its text is
+  the current one. Automation's edits, with the text they replaced, and the
+  suggestions that wait go by when they were made. Commits go after 90 days, or after that period where it is
   shorter: the versions are the history, commits only bring devices up to
   date. The current state, which holds none of the text deleted since,
-  stays. A legal hold keeps both. The document's
+  stays. A legal hold keeps them all, also the text of a suggestion
+  rejected meanwhile, which only the hold's export shows. The document's
   message and its comment thread are kept while the document lives. A
   document whose last change is older than the period goes as a whole,
   with its message and thread. The channel document is the exception
   below (ADR 0016).
 - **Deleting.** While a document lives, deleting its message is
   refused (409). `deleteDocument` removes the document with its message
-  and thread, under the holds lock ([Legal holds and eDiscovery](../explanation/legal-holds.md)). The channel document
+  and thread, under the holds lock ([Legal holds and eDiscovery](../explanation/legal-holds.md)),
+  and is refused (409) while a hold covers the document; the answer says
+  that it has to be kept, not why. The channel document
   cannot be deleted, only replaced with `setChannelDocument`. Only the
   document's creator, the channel's owners and admins delete one; no
   assistant tool or workflow step deletes a document.
 - **Legal holds and eDiscovery** follow [Legal holds and eDiscovery](../explanation/legal-holds.md): a held document is
   kept with every version and commit, each removal takes the holds lock
   shared and asks in its transaction, and `documents` answers the slot
-  `module.Held` with what it keeps of a held conversation, as `memory`
-  does for the record (`record.jsonl`), so the export holds it too.
+  `module.Held` with `documents-NNNNN.jsonl`, as `memory` does with
+  `record.jsonl`. A hold covers a document by its conversation, by a
+  custodian who created it or wrote in it, and by a message of its thread.
+  Every removal locks the document before the holds and its messages.
 - **Personal data.** A person's export lists the documents they
-  created and the commits they sent (`documentChanges`); erasure drops
-  the name and keeps the text, as for messages of a channel.
+  created, the commits they sent (`documentChanges`) the kept versions
+  they wrote in (`documentVersions`) and automation's edits they asked for
+  or accepted (`documentEdits`, without the text); their comments are among their
+  messages. Erasure drops the name and keeps the text, as for messages of
+  a channel; a held document keeps the name until the hold is released. A
+  demo visitor's documents go with their messages and channels.
 - **What automation wrote** keeps its visible mark as ranges the server
   stores beside the text and moves like a comment's. It sets them when an
-  assistant or a workflow writes and takes away what a person rewrites.
+  assistant or a workflow writes (`listDocumentEdits`); a block a person
+  changes loses its mark.
   They are no part of the document, so no commit can forge or remove one.
 - **Not an assistant's workspace file** ([Agent tools and sandbox](../explanation/agent-tools.md#the-workspace)): that stays a file
   of one conversation's sandbox. An assistant that wants people to edit
@@ -292,8 +318,13 @@ Aiyori always has.
   commit it receives, and sends again.
 - **How long a device may be away**: as long as the server keeps commits,
   90 days, or the conversation's retention period where that is shorter. A
-  device that comes back later is told so and offers its text to be copied
-  before it loads the current one; nothing is thrown away unasked.
+  device that comes back later is told so and offers to save its text as a
+  new document of the conversation, or to copy it, before it loads the
+  current one; nothing is thrown away unasked. The new document has each
+  mention as plain text, so nobody the old one mentioned is notified
+  again; like a name someone typed, it stays when the account is erased.
+  The mention of an account or group that is gone stays a mention. While
+  the names cannot be read, nothing is saved and the page says so.
 - **The schema has a number**, which `getDocument` answers and every
   commit names. A node or mark is only ever added, only in a new minor,
   and raises it; that release marks it as a break of the API (ADR 0033),
@@ -306,17 +337,21 @@ Aiyori always has.
 
 ## The channel document
 
-- **Every channel has one**, created on first use with a default
+- **Every channel has one** (a direct conversation has none), created on first use with a default
   layout: Purpose (text), Decisions, Open questions and Action items
   (live `entries` blocks), Links and files (text) and Recently (live
   `recent`). Its message is an ordinary card message,
   so people comment in its thread; a system message could not be
   replied to ([System messages](../explanation/system-messages.md)). The message is posted with the document, in
-  the name of the person who first opens it, whose action created it.
+  the name of the person who first opens it, whose action created it: one
+  who may create documents there. The headings are in the workspace's
+  language, and a section whose live block no module brings is left out.
   Owners change the layout like any document and may set another
   document of the channel in its place (`setChannelDocument`).
-- **New members see it first**: a member with no read position in the
-  channel opens it on the document. The server keeps no state for it.
+- **New members see it first**: a member who has marked nothing read in
+  the channel since they joined (`firstLook` of getChannel) opens it on
+  the document, if someone created one by then. Members from before
+  channels had one stay where they are.
 - **Does its content expire?** A channel with a retention period of,
   say, 90 days deletes messages older than that. The question is
   whether the channel document's current text is such content. Two
@@ -730,10 +765,14 @@ with `setDocumentPolicy`.
 | options of a poll | 20 | 20 (the form's catalog) |
 | documents per conversation | 200 | `DOCUMENTS_MAX_PER_CONVERSATION` |
 | blocks per document, size of a document's state | 2,000, 2 MiB | `DOCUMENTS_MAX_BLOCKS`, `DOCUMENTS_MAX_STATE_BYTES` |
+| live blocks per document, of them `query` | 40, 10 | fixed |
 | steps of one commit, depth of blocks in each other | 200, 32 | fixed |
 | time to apply one commit, versions and steps it may be behind | 1 s, 1,000, 2 MiB | fixed |
 | size of one commit | 256 KiB | `DOCUMENTS_MAX_COMMIT_BYTES` |
-| commits per person and minute | 600, one more for every 16 KiB and 50 ms of one | fixed |
+| blocks one edit changes, suggestions that wait in a document, edits it keeps for undo | 50, 20, 100 | fixed |
+| text of the suggestions, and of the edits kept, past which none is added or the oldest go | 2 MiB each | fixed |
+| markup of a Markdown text: one that would take the parser more than a fraction of a second is refused | | fixed |
+| commits per person and minute | 600, one more for every 16 KiB and 50 ms of one, the reading of its Markdown included | fixed |
 
 `setDocumentPolicy` also narrows who creates documents (default:
 whoever may post). Who creates polls (the same default) and the

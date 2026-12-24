@@ -77,6 +77,8 @@ func ForAsker(asker identity.Principal, tools map[string]Tool) {
 //   - It does not search the workspace: while it answers, the search
 //     reads the whole conversation as it, later messages too, and its
 //     hits have no cursor to bound.
+//   - It reads and writes nothing else the conversation holds (Inside), which
+//     others change after the ask.
 //   - It keeps no files (docs/explanation/agent-tools.md#the-workspace): a workspace would outlive its answer
 //     in a conversation it is not part of.
 //   - Every other tool refuses a message after the ask (a target
@@ -90,6 +92,7 @@ func ForVisitor(tools map[string]Tool, j chat.AnswerJob) {
 		ListFilesTool, ReadFileTool, SearchFilesTool, WriteFileTool, EditFileTool, AttachFileTool, RunTool} {
 		delete(tools, name)
 	}
+	maps.DeleteFunc(tools, func(_ string, t Tool) bool { return t.Inside })
 	for name, t := range tools {
 		prepare := t.Prepare
 		if prepare == nil {
@@ -126,8 +129,14 @@ func pastAsk(targets []string, j chat.AnswerJob) bool {
 // call of a tool through call_tool passes the rules as that tool, so a
 // rule that allows only some tools leaves those reachable.
 func offers(chain runs.Chain, asked chat.Asking, name string, t Tool) bool {
-	return (Loads(name) || name == CallTool || chain.Offers(name)) && (!t.Writes || !asked.Unasked() || Unattended(chain, asked, name))
+	return (Loads(name) || name == CallTool || chain.Offers(name)) &&
+		(!t.Writes || !asked.Unasked() || t.ForStep(asked) || Unattended(chain, asked, name))
 }
+
+// ForStep says a workflow's step may call t, a writing tool, without a trust
+// rule: one whose changes stay inside the conversation (Inside), where
+// whoever posts sees and undoes them.
+func (t Tool) ForStep(asked chat.Asking) bool { return t.Inside && asked == chat.AskedByWorkflow }
 
 // Unattended says a run nobody asked for may still call the writing tool
 // name: a workflow's assistant step, for its owner, under a trust rule

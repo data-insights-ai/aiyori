@@ -119,6 +119,8 @@ var moreUnscoped = map[string]int{
 	"ListProposals": http.StatusOK, "ProposeMessage": http.StatusForbidden,
 	"ListCustomEmoji": http.StatusOK, "SearchGifs": http.StatusNotFound,
 	"RequestOwnerAccess": http.StatusForbidden,
+	// The kinds of live block and their parameters are the same for everyone.
+	"ListLiveBlocks": http.StatusOK,
 }
 
 // withSchedule seeds the schedule's items in the other channel and adds

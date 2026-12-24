@@ -1062,7 +1062,16 @@
       "closeBody": "Nobody can vote or change a vote once it is closed.",
       "closeRecords": "The option with the most votes goes into the channel's record as a decision.",
       "closeAnonymous": "Everyone sees how many voted and, from three voters on, the results.",
-      "closeFailed": "The poll could not be closed. Please try again."
+      "closeFailed": "The poll could not be closed. Please try again.",
+      "live": {
+        "name": "Poll",
+        "title": "Show a poll",
+        "show": "Show",
+        "link": "Link to the poll",
+        "hint": "“Copy link” in the menu of the poll’s message gives it. Only people who can read that message see the poll here.",
+        "wrong": "This is no link to a poll’s message.",
+        "gone": "You cannot read this poll, or it is gone."
+      }
     },
     "pollDialog": {
       "tool": "Poll…",
@@ -2049,7 +2058,15 @@
       "document": {
         "edited": "Document, spreadsheet or presentation edited",
         "created": "Document created",
-        "deleted": "Document deleted"
+        "deleted": "Document deleted",
+        "channel_set": "Channel document chosen"
+      },
+      "document_edit": {
+        "applied": "Document edited by automation",
+        "suggested": "Document edit suggested by automation",
+        "accepted": "Suggested document edit accepted",
+        "rejected": "Suggested document edit rejected",
+        "undone": "Document edit by automation undone"
       },
       "connector_app": {
         "added": "Own Google app added",
@@ -2192,6 +2209,21 @@
       "thread": {
         "syntax": "is:thread",
         "text": "In a thread: replies and messages with replies."
+      }
+    },
+    "live": {
+      "name": "Answers from messages",
+      "title": "Show messages that answer a question",
+      "show": "Show",
+      "question": "Question",
+      "hint": "Everyone sees the answers among the messages they can read. The filters of the search work too, such as in:#channel.",
+      "limit": "Number of messages (1 to 20)",
+      "again": "Search again",
+      "byWords": {
+        "off": "Found by words alone: no model for searching by meaning is set up.",
+        "busy": "Found by words alone: too many searches in a short time. Search again later.",
+        "failed": "Found by words alone: the model did not answer. Search again later.",
+        "refused": "Found by words alone: your AI provider or its limit does not allow the search by meaning. See Settings, AI providers and usage."
       }
     }
   },
@@ -2719,6 +2751,18 @@
       "title": "Waiting for you",
       "count_one": "{{count}} item",
       "count_other": "{{count}} items"
+    },
+    "foreign": {
+      "title": "Why it waits",
+      "intro": "It carries links or mentions that appeared only in text no one who may post here wrote:",
+      "from": "from",
+      "message": "a message in this channel",
+      "messageElsewhere": "a message elsewhere",
+      "trigger": "what started the workflow",
+      "toolResult": "a tool’s result",
+      "file": "a file",
+      "instruction": "an instruction",
+      "self": "written by the automation itself"
     }
   },
   "billing": {
@@ -3613,17 +3657,7 @@
       "agentGone": "by an agent"
     },
     "foreign": {
-      "title": "Why it waits",
-      "intro": "It carries links or mentions that appeared only in text no one who may post here wrote:",
-      "short": "Carries text no one here wrote",
-      "from": "from",
-      "message": "a message in this channel",
-      "messageElsewhere": "a message elsewhere",
-      "trigger": "what started the workflow",
-      "toolResult": "a tool’s result",
-      "file": "a file",
-      "instruction": "an instruction",
-      "self": "written by the automation itself"
+      "short": "Carries text no one here wrote"
     },
     "message": {
       "label": "Record entries from this message"
@@ -3662,6 +3696,23 @@
     },
     "waiting": {
       "in": "Record of {{place}}"
+    },
+    "live": {
+      "name": "Record entries",
+      "title": "Show record entries",
+      "show": "Show",
+      "kind": "Kind",
+      "all": "All kinds",
+      "which": "Which",
+      "state": {
+        "inEffect": "In effect",
+        "proposed": "Proposed",
+        "confirmed": "Confirmed by a person"
+      },
+      "openOnly": "Leave out what is answered or done",
+      "open": "Open",
+      "empty": "No entries yet",
+      "unreadable": "You cannot read these entries, or their channel is gone."
     }
   },
   "sections": {
@@ -5766,7 +5817,8 @@
     "renameSave": "Save",
     "delete": "Delete document",
     "deleteTitle": "Delete “{{title}}”?",
-    "deleteBody": "Its text and its message go for everyone. This cannot be undone.",
+    "deleteBody": "Its text, its message and the message’s thread go for everyone. This cannot be undone.",
+    "deleteKept": "This document has to be kept for now and cannot be deleted.",
     "alsoHere": "Also here: {{names}}",
     "standing": {
       "saved": "Saved",
@@ -5777,6 +5829,10 @@
       "refused": "Your last changes were not accepted and are not saved.",
       "gone": "This document was deleted, or you can no longer read it.",
       "copy": "Copy the text",
+      "asNew": "Save as a new document",
+      "asNewTitle": "{{title}} (my version)",
+      "asNewFull": "This browser has no room for the text. Copy it instead.",
+      "asNewNames": "The names mentioned in the text could not be read. Try again, or copy the text.",
       "startAgain": "Load the saved document"
     },
     "tools": {
@@ -5854,6 +5910,41 @@
       "text": "Text of {{date}}",
       "restore": "Restore this version",
       "restoreHint": "The text as it is now stays among the versions."
+    },
+    "live": {
+      "insert": "Insert live data",
+      "change": "Change {{name}}",
+      "remove": "Remove {{name}}",
+      "off": "This part of Aiyori is switched off. The data shows again once an admin switches it on.",
+      "unknown": "Live data",
+      "unknownBody": "This version of Aiyori cannot show this block. Reload the page to get the current version.",
+      "full": "The document holds no more blocks of this kind: {{name}}."
+    },
+    "channel": {
+      "name": "Channel document",
+      "set": "Make this the channel document"
+    },
+    "edits": {
+      "title": "Changes by automation",
+      "someone": "A deleted account",
+      "suggestion": "Suggestion by {{name}}",
+      "suggests": "Suggested by {{by}}",
+      "alsoPart": "Part of the same suggestion",
+      "for": "for {{name}}",
+      "acceptedBy": "accepted by {{name}}",
+      "written": "Written by {{by}}",
+      "replaces": "Takes the place of the crossed-out text above:",
+      "removes": "Removes the crossed-out text above.",
+      "gone": "The text this would change is no longer there. The suggestion can only be rejected.",
+      "accept": "Accept",
+      "reject": "Reject",
+      "conflict": "The text changed since this was shown. Look at the suggestion again and decide.",
+      "targets": "Links and mentions in this suggestion",
+      "undo": "Undo",
+      "undoNamed": "Undo the change by {{name}}",
+      "undoConflict": "Someone changed this text since. Go back to an earlier version, or edit it by hand.",
+      "inDocument": "Suggested change in “{{title}}”",
+      "show": "Open the document in {{place}}"
     }
   }
 }

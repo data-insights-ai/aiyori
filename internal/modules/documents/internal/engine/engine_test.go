@@ -72,11 +72,13 @@ func histories(t testing.TB) []history {
 // The browser wrote these histories with the same rule (together.test.ts):
 // both must keep the same steps and end with the same document.
 func TestCommitMovesStepsAsTheBrowserDoes(t *testing.T) {
+	anyBlock := roomy
+	anyBlock.LiveBlock = func(string, map[string]any) error { return nil }
 	for _, h := range histories(t) {
 		doc := Empty()
 		var log []jsontext.Value
 		for i, c := range h.Commits {
-			next, applied, err := doc.Commit(t.Context(), log[c.Version:], anyMention(c.Steps), roomy)
+			next, applied, err := doc.Commit(t.Context(), log[c.Version:], anyMention(c.Steps), anyBlock)
 			if err != nil {
 				t.Fatalf("seed %d, commit %d: %v", h.Seed, i, err)
 			}
@@ -160,8 +162,8 @@ func TestCommitKeepsADocumentInItsLimits(t *testing.T) {
 	}
 	// An admin lowered the limit: people can still shorten it.
 	shorter, _, err := doc.Commit(t.Context(), nil, jsontext.Value(`[{"stepType":"replace","from":0,"to":5}]`), Limits{Bytes: 50, Blocks: 1})
-	if err != nil || shorter.Markdown() != "two" {
-		t.Errorf("shortening: %q, %v", shorter.Markdown(), err)
+	if err != nil || shorter.Markdown(nil) != "two" {
+		t.Errorf("shortening: %q, %v", shorter.Markdown(nil), err)
 	}
 }
 
@@ -184,8 +186,8 @@ func TestCommitHoldsEveryStepToTheClock(t *testing.T) {
 	gone := `{"stepType":"addMark","from":1,"to":3,"mark":{"type":"italic"}}`
 	set := jsontext.Value(`[{"stepType":"markSet","steps":[` + bold + `,` + gone + `]}]`)
 	next, applied, err := doc.Commit(t.Context(), nil, set, roomy)
-	if err != nil || next.Markdown() != "***Ha***llo" || !same(t, applied, set) {
-		t.Fatalf("a set of marks: %q, %s, %v", next.Markdown(), applied, err)
+	if err != nil || next.Markdown(nil) != "***Ha***llo" || !same(t, applied, set) {
+		t.Fatalf("a set of marks: %q, %s, %v", next.Markdown(nil), applied, err)
 	}
 	tight := Limits{Bytes: 2 << 20, Blocks: 2000, Time: time.Nanosecond}
 	if _, _, err := doc.Commit(t.Context(), nil, set, tight); !errors.Is(err, ErrRefused) {
@@ -210,7 +212,7 @@ func TestMarkdownKeepsTextInItsBlock(t *testing.T) {
 		"code in a quote": {`{"type":"callout","attrs":{"kind":"info"},"content":[
 			{"type":"codeBlock","content":[{"type":"text","text":"a\r# b"}]}]}`, "> [!INFO]\n> ```\n> a # b\n> ```"},
 	} {
-		if got := read(t, `{"type":"doc","content":[`+c.doc+`]}`).Markdown(); got != c.want {
+		if got := read(t, `{"type":"doc","content":[`+c.doc+`]}`).Markdown(nil); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}
@@ -237,7 +239,7 @@ func TestMarkdown(t *testing.T) {
 		"> [!WARNING]", "> careful", "", "```go", "a := 1", "- b", "```", "", `| k\|v |  |`, "| --- | --- |", "| 1 2 | 3 |", "",
 		"[here](<https://example.org/a_(b)>)",
 	}, "\n")
-	if got := doc.Markdown(); got != want {
+	if got := doc.Markdown(nil); got != want {
 		t.Errorf("got:\n%s\n\nwant:\n%s", got, want)
 	}
 }

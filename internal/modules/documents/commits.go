@@ -50,6 +50,9 @@ func (s *Service) Send(ctx context.Context, id uuid.UUID, in NewCommit) (Commit,
 	if _, err := s.editable(ctx, id); err != nil {
 		return Commit{}, err
 	}
+	if err := s.byHand(ctx, p.UserID); err != nil {
+		return Commit{}, err
+	}
 	if err := checkSchema(in.Schema); err != nil {
 		return Commit{}, err
 	}
@@ -113,7 +116,11 @@ func (s *Service) try(
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		var events []Event
 		if first != nil {
-			var err error
+			// The document before its edits, as every other change locks them.
+			err := tx.Lock(ctx, id)
+			if err != nil {
+				return err
+			}
 			if events, err = first(ctx, tx, c); err != nil {
 				return err
 			}
@@ -128,6 +135,46 @@ func (s *Service) try(
 		return emit(ctx, tx, append(events, Event{ChannelID: d.ChannelID, DocumentID: id, Version: c.Version, Change: TextMoved}))
 	})
 	return c, err
+}
+
+// noting stores what a commit changed beside it, in its transaction.
+type noting func(ctx context.Context, tx Store, c Commit, places []Range, text jsontext.Value) error
+
+// swap makes swaps on d, whose text is tree, as a commit of by that tells
+// of events too; errMoved when another came first. A change that changes nothing is no commit.
+func (s *Service) swap(
+	ctx context.Context, by uuid.UUID, d Document, tree engine.Doc, swaps []engine.Swap, as NewCommit, l Limits, note noting, events ...Event,
+) (Commit, error) {
+	steps, made, err := tree.Swapped(swaps)
+	if err != nil {
+		return Commit{}, planError(err)
+	}
+	if steps == nil {
+		return Commit{}, nil
+	}
+	as.Version, as.Schema, as.Steps = d.Version, SchemaVersion, steps
+	return s.try(ctx, by, d.ID, as, l, func(ctx context.Context, tx Store, c Commit) ([]Event, error) {
+		if c.Version != d.Version+1 {
+			return nil, errMoved // the swaps were worked out on an older text
+		}
+		if note == nil {
+			return events, nil
+		}
+		places, text, err := stored(made)
+		if err != nil {
+			return nil, err
+		}
+		return events, note(ctx, tx, c, places, text)
+	})
+}
+
+func stored(swaps []engine.Swap) ([]Range, jsontext.Value, error) {
+	places := make([]Range, len(swaps))
+	for i, s := range swaps {
+		places[i] = s.At
+	}
+	text, err := engine.WriteSwaps(swaps)
+	return places, text, err
 }
 
 func emit(ctx context.Context, tx Store, events []Event) error {
@@ -145,18 +192,12 @@ func emit(ctx context.Context, tx Store, events []Event) error {
 func (s *Service) apply(
 	ctx context.Context, start time.Time, by uuid.UUID, d Document, tree engine.Doc, since []jsontext.Value, in NewCommit, l Limits,
 ) (Commit, State, error) {
-	next, steps, err := tree.Commit(ctx, since, in.Steps, engine.Limits{Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes})
-	// The next commit is the one refused: this one is worked out already.
-	if limited := s.count(ctx, by, costOf(time.Since(start), len(in.Steps))); limited != nil && !errors.Is(limited, ErrTooMany) {
+	next, steps, err := tree.Commit(ctx, since, in.Steps, s.engineLimits(l))
+	if limited := s.charge(ctx, by, start, len(in.Steps)); limited != nil {
 		return Commit{}, State{}, limited
 	}
-	switch {
-	case errors.Is(err, engine.ErrBehind):
-		return Commit{}, State{}, ErrBehind
-	case errors.Is(err, engine.ErrRefused):
-		return Commit{}, State{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
-	case err != nil:
-		return Commit{}, State{}, err
+	if err != nil {
+		return Commit{}, State{}, commitError(err)
 	}
 	raw, err := next.JSON()
 	if err != nil {
@@ -164,6 +205,34 @@ func (s *Service) apply(
 	}
 	c := Commit{DocumentID: d.ID, Version: d.Version + 1, Ref: in.Ref, Steps: steps, By: by, At: s.now(), Cause: in.Cause}
 	return c, State{Schema: SchemaVersion, Tree: raw}, nil
+}
+
+// charge counts what took since start and had size bytes against the
+// sender's rate. The next one is refused past it: this is worked out.
+func (s *Service) charge(ctx context.Context, by uuid.UUID, start time.Time, size int) error {
+	err := s.count(ctx, by, costOf(time.Since(start), size))
+	if errors.Is(err, ErrTooMany) {
+		return nil
+	}
+	return err
+}
+
+// commitError is what the engine says of a commit, for its sender.
+func commitError(err error) error {
+	switch {
+	case errors.Is(err, engine.ErrBehind):
+		return ErrBehind
+	case errors.Is(err, engine.ErrRefused):
+		return fmt.Errorf("%w: %w", ErrInvalidInput, err)
+	}
+	return err
+}
+
+func (s *Service) engineLimits(l Limits) engine.Limits {
+	return engine.Limits{
+		Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes,
+		LiveBlock: s.live.check, LiveBlocks: MaxLiveBlocks, MostLive: s.live.most,
+	}
 }
 
 // costOf is how many commits more one counts as that took this long and

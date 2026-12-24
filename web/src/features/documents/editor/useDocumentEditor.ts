@@ -3,6 +3,7 @@ import type { Editor } from '@tiptap/core';
 import { useEditor } from '@tiptap/react';
 import { useBlocker } from '@tanstack/react-router';
 import { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { Declined } from '../../../api/problem';
 import { useTopic } from '../../../realtime/useTopic';
@@ -25,14 +26,15 @@ import {
   type Wire,
 } from '../together';
 import { documentExtensions, renameMentions } from './extensions';
+import { useAsNew } from './useAsNew';
 
-interface Props {
+interface Given {
   document: DocumentWithText;
   shelf: Shelf;
   me: string;
   editable: boolean;
-  label: string;
-  placeholder: string;
+  /** Its title now. */
+  title: string;
   nameOf: (id: string) => string;
   onKey: (event: KeyboardEvent) => boolean;
   onLink: () => void;
@@ -41,12 +43,23 @@ interface Props {
   signedIn: () => string | undefined;
 }
 
+interface Props extends Given {
+  label: string;
+  placeholder: string;
+}
+
 /**
  * The editor of one document, connected: what the person writes goes to
  * the server (Session), what others write comes in by the channel's events,
  * and so do their carets, while this person's is told to them (Telling).
  */
-export function useDocumentEditor(p: Props) {
+export function useDocumentEditor(given: Given) {
+  const { t } = useTranslation();
+  const p: Props = {
+    ...given,
+    label: t('documents.text', { title: given.title }),
+    placeholder: given.editable ? t('documents.placeholder') : t('documents.empty'),
+  };
   const [live] = useState(() => new Live(p));
   useLayoutEffect(() => {
     live.renew(p);
@@ -92,7 +105,18 @@ export function useDocumentEditor(p: Props) {
       [live],
     ),
   );
-  return { editor, standing, caret, editable, leaving };
+  const asNew = useAsNew(editor, given, () => {
+    live.handOver();
+  });
+  return {
+    editor,
+    standing,
+    caret,
+    editable,
+    leaving,
+    // Only for who may write.
+    asNew: given.editable ? asNew : undefined,
+  };
 }
 
 /** What lives as long as the editor, outside React's renders. */
@@ -146,6 +170,7 @@ class Live {
     return {
       extensions: documentExtensions({
         start,
+        channelId: document.channelId,
         placeholder: () => this.props.placeholder,
         nameOf: (id) => this.props.nameOf(id),
         onCaret,
@@ -267,6 +292,11 @@ class Live {
     this.#sendingLeft = true;
     const { id } = this.props.document;
     this.#sendingLeft = await sendLeft(this.#person, id, this.#wire(), this.#guarded);
+  }
+
+  /** The text goes on as another document. */
+  handOver() {
+    this.#session?.handOver();
   }
 
   /** Whether there are edits that are neither sent nor kept here. */

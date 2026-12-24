@@ -91,6 +91,10 @@ var (
 	ProblemDocumentOutdated = ProblemType{"document-outdated", http.StatusConflict, "Document schema outdated"}
 	// ProblemDocumentNewer is a document, or a commit, of a later release.
 	ProblemDocumentNewer = ProblemType{"document-newer", http.StatusConflict, "Document newer"}
+	// ProblemDocumentBlocksChanged is an edit, an accepted suggestion or an
+	// undo that names blocks which read otherwise by now; the detail names
+	// them.
+	ProblemDocumentBlocksChanged = ProblemType{"document-blocks-changed", http.StatusConflict, "Document blocks changed"}
 	// ProblemSwitchedOff is an operation of a module an admin or the
 	// operator switched off (listSwitches): retry once it is on again.
 	ProblemSwitchedOff = ProblemType{"switched-off", http.StatusServiceUnavailable, "Switched off"}
@@ -102,7 +106,8 @@ var (
 
 // ProblemTypes are every problem type, for the handbook's check.
 func ProblemTypes() []ProblemType {
-	return append(CoreProblemTypes(), ProblemNameTaken, ProblemVersionStale, ProblemDocumentBehind, ProblemDocumentOutdated, ProblemDocumentNewer)
+	return append(CoreProblemTypes(), ProblemNameTaken, ProblemVersionStale, ProblemDocumentBehind, ProblemDocumentOutdated, ProblemDocumentNewer,
+		ProblemDocumentBlocksChanged)
 }
 
 // SharedProblemTypes mean the same for every module's resources, so any

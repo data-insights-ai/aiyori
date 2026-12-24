@@ -29,6 +29,6 @@ DELETE FROM assistant.answer_previews WHERE created_at < $1;
 -- key when the person set it through the API (person_set).
 SELECT t.user_id, t.assistant_id, t.channel_id, t.key_id, t.person_set, t.set_by_run,
     g.requested_by AS grant_requested_by, g.assistant_id AS grant_assistant_id, g.channel_id AS grant_channel_id, g.key_id AS grant_key_id,
-    g.contexts AS grant_contexts
+    g.contexts AS grant_contexts, g.workflow_id AS grant_workflow_id, g.run_depth AS grant_run_depth
 FROM assistant.tasks t LEFT JOIN assistant.run_tool_grants g ON g.run_id = t.set_by_run
 WHERE t.id = $1;

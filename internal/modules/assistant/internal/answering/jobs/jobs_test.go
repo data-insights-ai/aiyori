@@ -165,8 +165,9 @@ func TestAWorkflowsStepGetsItsOwnersGrant(t *testing.T) {
 		}
 		return g, ok
 	}
-	step := chat.AnswerJob{RequestedBy: person, AssistantID: assistantID, KeyID: key, Asked: chat.AskedByWorkflow, Wake: &wakes.Wake{Kind: wakes.WakeWorkflow}}
-	if g, ok := grantOf(step); !ok || g.RequestedBy != person || g.KeyID != (uuid.UUID{}) || !g.Woken || !g.PersonSet || g.Place != runs.PlaceMentions {
+	step := chat.AnswerJob{RequestedBy: person, AssistantID: assistantID, KeyID: key, Asked: chat.AskedByWorkflow,
+		Wake: &wakes.Wake{Kind: wakes.WakeWorkflow, WorkflowID: ownTask, RunDepth: 2}}
+	if g, ok := grantOf(step); !ok || g.WorkflowID != ownTask || g.RunDepth != 2 || g.RequestedBy != person || g.KeyID != (uuid.UUID{}) || !g.Woken || !g.PersonSet || g.Place != runs.PlaceMentions {
 		t.Errorf("a workflow's step: %+v %v", g, ok)
 	}
 	for _, j := range []chat.AnswerJob{
