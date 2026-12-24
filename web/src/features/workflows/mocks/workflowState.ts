@@ -127,6 +127,11 @@ export function viewedRun(r: WorkflowRun): WorkflowRun {
   const shown = { ...r };
   delete shown.data;
   delete shown.costUsd;
+  shown.steps = shown.steps.map((step) => {
+    const seen = { ...step };
+    delete seen.call;
+    return seen;
+  });
   return shown;
 }
 

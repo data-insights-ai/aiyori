@@ -3,4 +3,5 @@
 // where one opens.
 export { documentLink } from './documentLink';
 export { hasChannelDocument, useSetChannelDocument } from './channelDocument';
+export { useMayCreateDocuments } from './useMayCreateDocuments';
 export { useDocumentOf } from './useDocumentOf';

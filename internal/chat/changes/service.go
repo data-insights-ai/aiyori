@@ -67,6 +67,8 @@ type Store interface {
 	PruneChanges(ctx context.Context, before time.Time) (int, error)
 	// MemberIDsOfChannel lists who is in a conversation, by id alone.
 	MemberIDsOfChannel(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
+	// Large reports whether a conversation is large (chat.LargeFrom).
+	Large(ctx context.Context, channelID uuid.UUID) (bool, error)
 	// HeadTopicsOf lists a person's large conversations, those read most
 	// recently first, or with reach the person's conversations among it,
 	// most at most.

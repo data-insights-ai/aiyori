@@ -2568,7 +2568,7 @@ export interface paths {
         };
         /**
          * List what waits for the caller's decision, oldest first.
-         * @description Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), an edit automation suggests in a document there (documentEdit), a workflow's question to the caller (ask), which is answered at its message, not here, and a workflow's version whose calls wait for the caller's confirmation (callConfirm), which is confirmed with confirmWorkflow in a browser session, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record and an edit of a document, on channel:<id>.
+         * @description Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), an edit automation suggests in a document there (documentEdit), a workflow's question to the caller (ask), which is answered at its message, not here, and a workflow's version whose calls wait for the caller's confirmation (callConfirm), which is confirmed with confirmWorkflow in a browser session, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id>. What whoever may post decides (recordEntry, documentEdit, dataSetWrite) is told on channel:<id>, and on user:<id> of each member; a large conversation (from 100 members) is told on channel:<id> alone.
          */
         get: operations["listProposals"];
         put?: never;
@@ -4983,7 +4983,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the workspace's policy for documents, with the operator's ceilings. */
+        /**
+         * Get the workspace's policy for documents, with the operator's ceilings.
+         * @description Everyone reads it, as it decides what they may do: with creators managers only a conversation's owners and the admins create documents there. Who set it and when is for admins alone.
+         */
         get: operations["getDocumentPolicy"];
         /**
          * Replace the workspace's policy for documents.
@@ -7049,7 +7052,7 @@ export interface paths {
         };
         /**
          * List a channel's decisions, open questions and action items, proposed and confirmed, oldest or newest first, all or automation's or one message's.
-         * @description Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to accept or reject it (listProposals, kind recordEntry). Changes reach channel:<id> as channel-entries.changed, and a proposal's as proposals.changed too.
+         * @description Entries in effect count (inEffect): those a person confirmed, and automation's in a channel that acts; any other proposal waits for a person to accept or reject it (listProposals, kind recordEntry). Changes reach channel:<id> as channel-entries.changed, and a proposal's as proposals.changed too (listProposals).
          */
         get: operations["listChannelEntries"];
         put?: never;
@@ -12794,9 +12797,11 @@ export interface components {
             attached: boolean;
             /**
              * Format: uuid
-             * @description Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; absent while it is not attached.
+             * @description Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; while it is not attached, the one person who may agree to the readers.
              */
             ownerId?: string;
+            /** @description Its name while it is not attached, for a caller who may read the workflow. */
+            name?: string;
         };
         /** @description A data set as the caller may see it. For the state restricted it has only the required fields, for who manages it with audience and readers. */
         DataSet: {
@@ -13510,9 +13515,15 @@ export interface components {
             creators: components["schemas"]["DocumentCreators"];
             limits: components["schemas"]["DocumentLimits"];
             ceilings: components["schemas"]["DocumentLimits"];
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Who set it; for admins alone.
+             */
             updatedBy?: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it was set; for admins alone.
+             */
             updatedAt?: string;
         };
         DocumentPolicyChange: {
@@ -16809,6 +16820,19 @@ export interface components {
          * @enum {string}
          */
         WorkflowRunState: "queued" | "running" | "waiting" | "succeeded" | "failed" | "canceled" | "skipped";
+        /** @description The call of a connector step that waits for a yes, as it goes out; only in getWorkflowRun, cancelWorkflowRun and retryWorkflowRun, and only for who gets the run's data and reads the message that asks, in its place. The message that asks leaves the values out where not everyone may read them. */
+        WorkflowRunCall: {
+            tool: string;
+            /** @description What it sends, as JSON; hidden characters show by their code point. */
+            input: string;
+            /** @description The mail addresses it reaches. */
+            recipients: string[];
+            /**
+             * Format: uuid
+             * @description The message that asks, whose buttons allow or refuse the call.
+             */
+            messageId: string;
+        };
         WorkflowRunStep: {
             /** @description The step's place in the definition, as a JSON pointer (/steps/1/then/0). */
             path: string;
@@ -16818,6 +16842,7 @@ export interface components {
             state: "running" | "succeeded" | "failed" | "skipped";
             /** @description Why the step failed, as a code. */
             error?: string;
+            call?: components["schemas"]["WorkflowRunCall"];
             /**
              * Format: uuid
              * @description The message the step posted (post, ask, poll, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
@@ -16848,7 +16873,7 @@ export interface components {
              * @description Who started a command's run; absent otherwise and once they were deleted.
              */
             startedBy?: string;
-            /** @description Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), runDepth (a start step past the policy's depth of what runs cause), inputTooLong (a connector step whose call asks for a yes with an input longer than a message may be), perHour (past the policy's runs per hour). */
+            /** @description Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), runDepth (a start step past the policy's depth of what runs cause), inputTooLong (a connector step whose call asks for a yes with an input longer than a message may be), inputRestricted (whoever would allow a connector step's call may not read the restricted data it sends), perHour (past the policy's runs per hour). */
             error?: string;
             /**
              * Format: date-time

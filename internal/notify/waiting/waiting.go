@@ -140,6 +140,7 @@ func (r *Refused) Error() string { return "waiting: refused: " + r.Detail }
 // EventChanged is the realtime event that a proposal waits for someone
 // now, or no longer: on the user:<id> of the person who decides it, or on
 // channel:<id> for one everyone who posts there decides (an entry of a
-// channel's record). The module that keeps the proposal emits it in the
+// channel's record): the relay tells the members of a small conversation
+// each on their own topic too. The module that keeps the proposal emits it in the
 // transaction of the change; the client refetches listProposals.
 const EventChanged = "proposals.changed"

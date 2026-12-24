@@ -6,7 +6,7 @@ import { scrollToEnds } from '../../../test/intersection';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { chatPages, general, renderChat } from '../../chat/testing';
 import { state as chat } from '../../chat/mocks/chatState';
-import { WaitingForYou } from '../../notify';
+import { WaitingForYou } from '../../notify/inbox/WaitingForYou';
 import { installedFeatures, installFeatures } from '../../slots';
 import { mockCommitFrom, mockDocument, mockTextOf } from '../mocks/documents';
 import { mockEdit } from '../mocks/edits';

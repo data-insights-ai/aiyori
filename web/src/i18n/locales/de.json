@@ -836,7 +836,7 @@
         "rateLimited": "{{name}} antwortet nicht: Die fragende Person hat das stündliche Limit für Antworten von Agenten erreicht. Bitte versuchen Sie es später erneut.",
         "failed": "Etwas ist schiefgegangen; {{name}} konnte nicht antworten.",
         "noOrganizationKey": "{{name}} kann nicht antworten: Die Organisation hat den KI-Anbieter seines Modells nicht hinzugefügt. Ein Administrator kann ihn unter KI-Anbieter und Nutzung hinzufügen.",
-        "noChannelKey": "{{name}} kann nicht antworten: Dieser Kanal hat den KI-Anbieter seines Modells nicht hinzugefügt. Eine Kanalinhaberin, ein Kanalinhaber oder ein Administrator kann ihn unter KI-Anbieter und Nutzung hinzufügen.",
+        "noChannelKey": "{{name}} kann nicht antworten: Dieser Kanal hat den KI-Anbieter seines Modells nicht hinzugefügt. Ein Kanaleigentümer oder ein Administrator kann ihn unter KI-Anbieter und Nutzung hinzufügen.",
         "noPersonalKey": "{{name}} kann nicht antworten: Sie haben den KI-Anbieter seines Modells nicht selbst hinzugefügt. Fügen Sie ihn unter Einstellungen, KI-Anbieter und Nutzung hinzu.",
         "wrongProvider": "{{name}} kann nicht antworten: Die KI-Anbieter, die hier zahlen, sind andere als der seines Modells. Sein Eigentümer kann ein Modell eines dieser Anbieter wählen, oder der Anbieter seines Modells wird hinzugefügt.",
         "organizationLimit": "{{name}} antwortet nicht: Der KI-Anbieter der Organisation hat sein Monatslimit erreicht.",
@@ -1104,7 +1104,7 @@
       "anonymousHint": "Niemand sieht, wer was gewählt hat. Zahlen erscheinen erst, wenn die Umfrage endet, und nur ab drei Abstimmenden.",
       "anonymousComing": "Kommt in verschlüsselte Kanäle, sobald eine externe Prüfung des Entwurfs abgeschlossen ist.",
       "closes": "Zu einer festen Zeit beenden",
-      "closesHint": "Sonst beenden Sie oder ein Kanalbesitzer sie.",
+      "closesHint": "Sonst beenden Sie oder ein Kanaleigentümer sie.",
       "remind": "An alle erinnern, die nicht abgestimmt haben",
       "remindHint": "Einmal, bevor die Umfrage endet.",
       "notAfterNow": "Bitte wählen Sie eine Zeit nach jetzt.",
@@ -1128,12 +1128,12 @@
     },
     "labels": {
       "title": "Kanal-Labels",
-      "intro": "Labels wie „Kunde“ oder „Projekt“ kennzeichnen Arten von Kanälen. Die Eigentümer eines Kanals weisen sie ihm zu, und die Workflows des Workspace, die ein Label nennen, laufen in jedem Kanal mit diesem Label.",
+      "intro": "Labels wie „Kunde“ oder „Projekt“ kennzeichnen Arten von Kanälen. Die Eigentümer eines Kanals weisen sie ihm zu, und die Workflows des Arbeitsbereichs, die ein Label nennen, laufen in jedem Kanal mit diesem Label.",
       "new": "Neues Label",
       "none": "Noch keine Labels",
       "noneBody": "Erstellen Sie ein Label, damit Kanaleigentümer es ihren Kanälen zuweisen können.",
       "name": "Name",
-      "nameHint": "Bis zu 40 Zeichen; im Workspace eindeutig.",
+      "nameHint": "Bis zu 40 Zeichen; im Arbeitsbereich eindeutig.",
       "create": "Erstellen",
       "rename": "Speichern",
       "taken": "Ein anderes Label hat bereits diesen Namen.",
@@ -1141,14 +1141,14 @@
       "deleteBody": "Das Label wird von jedem Kanal entfernt. Workflows, die es nennen, starten dort keine neuen Läufe.",
       "deleteAction": "Label löschen",
       "channelTitle": "Labels",
-      "channelHint": "Workflows des Workspace, die eines dieser Labels nennen, laufen in diesem Kanal.",
+      "channelHint": "Workflows des Arbeitsbereichs, die eines dieser Labels nennen, laufen in diesem Kanal.",
       "channelHintEncrypted": "In einem Ende-zu-Ende-verschlüsselten Kanal laufen nie Workflows, unabhängig von seinen Labels.",
       "channelNone": "Keine Labels",
-      "channelNoneBody": "Eigentümer und Admins weisen diesem Kanal die Labels des Workspace zu.",
+      "channelNoneBody": "Eigentümer und Admins weisen diesem Kanal die Labels des Arbeitsbereichs zu.",
       "add": "Label hinzufügen",
       "addSubmit": "Hinzufügen",
       "label": "Label",
-      "noneLeft": "Dieser Kanal hat bereits jedes Label des Workspace.",
+      "noneLeft": "Dieser Kanal hat bereits jedes Label des Arbeitsbereichs.",
       "remove": "{{name}} von diesem Kanal entfernen"
     },
     "posting": {
@@ -1384,11 +1384,11 @@
       "everyone": "Alle",
       "admins": "Nur Admins",
       "notifyAll": "Ganzen Kanal benachrichtigen (@channel) bis (Mitglieder)",
-      "notifyAllHint": "In Kanälen mit höchstens so vielen Mitgliedern darf jedes Mitglied alle auf einmal benachrichtigen. Kanalbesitzer und Admins dürfen es in jedem Kanal; bei 0 nur sie.",
+      "notifyAllHint": "In Kanälen mit höchstens so vielen Mitgliedern darf jedes Mitglied alle auf einmal benachrichtigen. Kanaleigentümer und Admins dürfen es in jedem Kanal; bei 0 nur sie.",
       "editWindow": "Bearbeiten erlaubt für (Minuten)",
       "deleteWindow": "Löschen erlaubt für (Minuten)",
       "windowHint": "Wie lange nach dem Senden Autorinnen und Autoren eine Nachricht ändern dürfen. 0 bedeutet immer.",
-      "deleteHint": "Wie lange nach dem Senden Autorinnen und Autoren eine Nachricht löschen dürfen. 0 bedeutet immer. Kanalbesitzer und Admins dürfen jederzeit löschen.",
+      "deleteHint": "Wie lange nach dem Senden Autorinnen und Autoren eine Nachricht löschen dürfen. 0 bedeutet immer. Kanaleigentümer und Admins dürfen jederzeit löschen.",
       "uploadSize": "Größte Datei (MB)",
       "uploadSizeHint": "Höchstens {{max}} MB, die Grenze des Servers.",
       "uploadFiles": "Dateien pro Nachricht",
@@ -1665,12 +1665,12 @@
         "pronouns": "Pronomen",
         "pronounsHint": "Zum Beispiel sie/ihr oder er/ihm. Optional.",
         "phone": "Telefon",
-        "phoneHint": "Für alle im Workspace sichtbar. Optional."
+        "phoneHint": "Für alle im Arbeitsbereich sichtbar. Optional."
       },
       "timeZone": "Zeitzone",
       "timeZoneHint": "Aiyori zeigt alle Zeiten in dieser Zeitzone.",
       "emailVisible": "Meine E-Mail-Adresse zeigen",
-      "emailVisibleHint": "Alle im Workspace sehen {{email}} in Ihrem Profil.",
+      "emailVisibleHint": "Alle im Arbeitsbereich sehen {{email}} in Ihrem Profil.",
       "invalid": "Bitte prüfen Sie Ihre Angaben: Name und Funktion sind eine Zeile ohne unsichtbare Zeichen oder Zeichen für die Schreibrichtung, die Zeitzone muss aus der Liste stammen, eine Telefonnummer enthält nur Ziffern, Leerzeichen und + - ( ) . /.",
       "avatar": "Bild",
       "avatarFile": "Neues Bild",
@@ -2099,9 +2099,9 @@
       "oauth": {
         "consented": "MCP-Werkzeug verbunden",
         "refused": "MCP-Werkzeug abgelehnt",
-        "owner_access_requested": "Werkzeug bat, für seinen Besitzer zu lesen",
-        "owner_access_decided": "Besitzer hat die Leseanfrage eines Werkzeugs beantwortet",
-        "owner_read": "Werkzeug hat für seinen Besitzer gelesen"
+        "owner_access_requested": "Werkzeug bat, für seinen Eigentümer zu lesen",
+        "owner_access_decided": "Eigentümer hat die Leseanfrage eines Werkzeugs beantwortet",
+        "owner_read": "Werkzeug hat für seinen Eigentümer gelesen"
       },
       "oauth_client": {
         "registered": "MCP-Client registriert",
@@ -3182,7 +3182,7 @@
       "effectiveLabel": "Aufbewahrt für",
       "period": "Aufbewahrung der Nachrichten",
       "own": "Eigene Frist des Kanals",
-      "asWorkspace": "Keine, wie im Workspace"
+      "asWorkspace": "Keine, wie im Arbeitsbereich"
     },
     "days_one": "{{count}} Tag",
     "days_other": "{{count}} Tage",
@@ -4113,7 +4113,7 @@
     },
     "app": {
       "title": "Meeting-Tools",
-      "intro": "Richten Sie ein Meeting-Tool mit der App des Workspace ein: Zoom bringt die Transkripte von Meetings in Kanäle. Google Meet wird unter Google Workspace mit den übrigen Funktionen von Google eingerichtet. Tragen Sie die hier gezeigten URLs in der App ein.",
+      "intro": "Richten Sie ein Meeting-Tool mit der App des Arbeitsbereichs ein: Zoom bringt die Transkripte von Meetings in Kanäle. Google Meet wird unter Google Workspace mit den übrigen Funktionen von Google eingerichtet. Tragen Sie die hier gezeigten URLs in der App ein.",
       "ready": "Eingerichtet",
       "notSet": "Nicht eingerichtet",
       "setUp": "{{name}} einrichten",
@@ -4730,7 +4730,7 @@
       "unknownColumn": "Die Datentabelle hat keine Spalte {{name}}.",
       "titleOrSection": "Ein Dokument braucht einen Titel oder einen Abschnitt, nicht beides.",
       "address": "Eine E-Mail-Adresse, etwa name@example.com.",
-      "unknownLabel": "Der Workspace hat kein Label {{name}}. Labels legt ein Admin an."
+      "unknownLabel": "Der Arbeitsbereich hat kein Label {{name}}. Labels legt ein Admin an."
     },
     "apply": {
       "submit": "Anwenden",
@@ -4868,6 +4868,7 @@
       "poll": "Wenn eine Umfrage endet"
     },
     "runTrigger": {
+      "webhook": "Webhook",
       "schedule": "Zeitplan",
       "message": "Nachricht",
       "member": "Neues Mitglied",
@@ -4909,6 +4910,7 @@
       "stepNotAllowed": "Der Arbeitsbereich erlaubt die Art eines Schritts nicht mehr.",
       "dataLimit": "Ein Lauf enthielt mehr Daten als erlaubt.",
       "inputTooLong": "Was ein Konnektor-Schritt sendet, ist zu lang, um zur Freigabe angezeigt zu werden.",
+      "inputRestricted": "Wer den Aufruf eines Konnektor-Schritts erlaubt, darf die eingeschränkten Daten nicht lesen, die er sendet.",
       "agentLost": "Seinen Agenten gibt es nicht mehr.",
       "agentLimit": "Sein Agent hat eine Grenze erreicht.",
       "sourcePaused": "Er wurde aus einer pausierten Ereignisregel übernommen. Aktivieren Sie ihn, damit er läuft.",
@@ -4976,6 +4978,12 @@
       "branchNotTaken": "{{branch}} (nicht genommen)",
       "notRun": "Nicht gelaufen",
       "notYetRun": "Noch nicht gelaufen"
+    },
+    "runCall": {
+      "asks": "Der Aufruf des Werkzeugs {{tool}} wartet auf eine Freigabe.",
+      "input": "Was er sendet",
+      "reaches": "Er erreicht: {{recipients}}",
+      "decide": "Frage öffnen, um ihn zu erlauben oder abzulehnen"
     },
     "start": {
       "title": "{{name}} starten",
@@ -5522,7 +5530,7 @@
       "waiting": "{{name}} wartet darauf, dass Sie seine Aufrufe bestätigen",
       "open": "Workflow zum Bestätigen öffnen",
       "tools": "Werkzeuge von Konnektoren",
-      "toolsHint": "Ein schreibendes fragt im Chat nach der Erlaubnis für den Aufruf, außer die Einstellungen des Workspace zu „Immer erlauben“ lassen Regeln in Workflows gelten."
+      "toolsHint": "Ein schreibendes fragt im Chat nach der Erlaubnis für den Aufruf, außer die Einstellungen des Arbeitsbereichs zu „Immer erlauben“ lassen Regeln in Workflows gelten."
     },
     "startedBy": "Gestartet von der Ereignisregel „{{name}}“, jetzt ein Workflow",
     "startedByRemoved": "Gestartet von einer Ereignisregel, die inzwischen entfernt wurde",
@@ -5625,7 +5633,7 @@
     },
     "workflows": {
       "title": "Workflow-Läufe",
-      "intro": "Wie viele Läufe ein Workflow in einer Stunde startet und gleichzeitig offen hält, in jedem Kanal, wie die Richtlinie des Arbeitsbereichs sie innerhalb der Obergrenzen des Betreibers festlegt; die Inhaber eines Kanals können niedrigere festlegen.",
+      "intro": "Wie viele Läufe ein Workflow in einer Stunde startet und gleichzeitig offen hält, in jedem Kanal, wie die Richtlinie des Arbeitsbereichs sie innerhalb der Obergrenzen des Betreibers festlegt; die Eigentümer eines Kanals können niedrigere festlegen.",
       "policy": "In der Richtlinie für Workflows ändern",
       "perHour": "Läufe je Workflow",
       "atOnce": "Gleichzeitig offen",
@@ -5872,7 +5880,7 @@
         "confirmWrites": "Ein Aufruf, der außerhalb von Aiyori etwas ändert, wartet auf die Bestätigung der Person, die gefragt hat, oder wird abgelehnt, wo niemand gefragt werden kann.",
         "holdPersonalReads": "Eine Antwort, die in einer Unterhaltung mit anderen Ihren eigenen Kalender, Ihr Drive oder Ihre Mails gelesen hat, wartet darauf, dass Sie sie posten oder behalten.",
         "membersOnly": "Er liest und schreibt nur, wo er Mitglied ist, und erwähnt nur Mitglieder der Unterhaltung.",
-        "organizationFirst": "Die Anweisungen und Regeln der Organisation gehen den eigenen des Agenten vor; die der Besitzerin oder des Besitzers verfeinern sie, setzen sie aber nie außer Kraft."
+        "organizationFirst": "Die Anweisungen und Regeln der Organisation gehen den eigenen des Agenten vor; die des Eigentümers verfeinern sie, setzen sie aber nie außer Kraft."
       },
       "scope": {
         "organization": "Organisation",
@@ -5896,7 +5904,7 @@
         "directOnly": "Nur in Ihren Direktnachrichten",
         "disabled": "Von einem Admin ausgeschaltet",
         "notBound": "Hier nicht hinzugefügt",
-        "restricted": "Von der Besitzerin oder dem Besitzer beschränkt",
+        "restricted": "Vom Eigentümer beschränkt",
         "notConnected": "Nicht verbunden",
         "keyLacksScope": "Ihrem API-Schlüssel fehlt der Scope"
       }
@@ -6010,7 +6018,7 @@
       "creators": "Wer Dokumente erstellt",
       "creatorsMode": {
         "members": "Alle, die in der Unterhaltung schreiben",
-        "managers": "Kanalbesitzer und Admins"
+        "managers": "Kanaleigentümer und Admins"
       },
       "creatorsHint": {
         "members": "Mitglieder fügen ihren Unterhaltungen Dokumente hinzu.",
@@ -6225,7 +6233,10 @@
       "sourceAction": "Zustimmen und anzeigen",
       "changed": "Das wurde inzwischen geändert. Bitte prüfen Sie es erneut.",
       "detached": "Ein Workflow füllt sie nicht mehr",
+      "detachedNamed": "Der Workflow „{{name}}“ füllt sie nicht mehr",
       "readers": "Dessen Eigentümer muss zustimmen, wer liest, was er schreibt. {{who}}",
+      "readersOf": "{{owner}} muss als dessen Eigentümer zustimmen, wer liest, was er schreibt. {{who}}",
+      "readersYou": "Er wartet, bis Sie zustimmen, wer liest, was er schreibt. {{who}}",
       "readersAction": "Zustimmen",
       "notOwner": "Nur der Eigentümer des Workflows kann zustimmen, wenn er hier schreiben und die Zeilen lesen darf."
     },

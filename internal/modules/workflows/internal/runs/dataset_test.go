@@ -29,6 +29,10 @@ type fakeDataSets struct {
 	connected map[uuid.UUID][]uuid.UUID
 	failed    []uuid.UUID
 	unread    []uuid.UUID
+	// restricted says not everyone in a channel reads what is filled.
+	restricted bool
+	// asked counts how often who reads the runs was asked.
+	asked int
 	// withdrawn are the steps whose write waits no more, began when the
 	// failed runs did.
 	withdrawn []uuid.UUID
@@ -74,9 +78,14 @@ func (f *fakeDataSets) Withdraw(_ context.Context, effectID uuid.UUID) error {
 	return nil
 }
 
-func (f *fakeDataSets) ReadsRun(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID, _ time.Time) (bool, error) {
+func (f *fakeDataSets) ReadsRuns(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID) (time.Time, bool, error) {
+	f.asked++
 	p, err := identity.PrincipalFrom(ctx)
-	return len(ids) == 0 || workflowID != uuid.UUID{} && !slices.Contains(f.unread, p.UserID), err
+	return time.Time{}, len(ids) == 0 || workflowID != uuid.UUID{} && !slices.Contains(f.unread, p.UserID), err
+}
+
+func (f *fakeDataSets) PlaceReadsRuns(_ context.Context, _ uuid.UUID, ids []uuid.UUID, _ uuid.UUID) (time.Time, bool, error) {
+	return time.Time{}, len(ids) == 0 || !f.restricted, nil
 }
 
 const dataSetID = "0199f2a0-0000-7000-8000-000000000001"

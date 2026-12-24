@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useRef } from 'react';
 
 import { api } from '../../api/client';
@@ -14,6 +20,7 @@ export const templateKeys = {
   /** The gallery and each template's definition. */
   gallery: ['templates', 'gallery'] as const,
   template: (id: string) => ['templates', 'gallery', id] as const,
+  previews: ['templates', 'preview'] as const,
   /** What applying would create, for one set of values. */
   preview: (body: Application) => ['templates', 'preview', body] as const,
   /** The applied templates: their list and each one. */
@@ -70,6 +77,10 @@ export function usePreview(body: Application | undefined) {
       if (error) fail(error, response);
       return data;
     },
+    // What the parts name (a channel, an assistant, a right) changes
+    // without an event of the templates, so none is kept.
+    staleTime: 0,
+    gcTime: 0,
     // The previous preview stays while the next one loads, so the column
     // does not jump with each value.
     placeholderData: (previous) => previous,
@@ -82,6 +93,13 @@ const channelsIn = (parameters: readonly Parameter[], values: Application['value
     .filter((p) => p.type === 'channel' || p.type === 'channels')
     .flatMap((p) => values[p.name])
     .filter((id): id is string => typeof id === 'string' && id !== '');
+
+/** Applying and removing change what exists, so what applying would create. */
+const refreshed = (client: QueryClient) =>
+  Promise.all([
+    client.invalidateQueries({ queryKey: templateKeys.applied }),
+    client.invalidateQueries({ queryKey: templateKeys.previews }),
+  ]);
 
 /** Applies the template with `parameters`. A retry of the same body sends the same
  * Idempotency-Key, so a dropped answer never applies it twice; another
@@ -102,7 +120,7 @@ export function useApply(parameters: readonly Parameter[]) {
       if (error) fail(error, response);
       return data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: templateKeys.applied }),
+    onSuccess: () => refreshed(queryClient),
   });
 }
 
@@ -152,7 +170,7 @@ export function useRemoveApplied(id: string) {
       if (error) fail(error, response);
       return data;
     },
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: templateKeys.applied }),
+    onSuccess: () => refreshed(queryClient),
   });
 }
 

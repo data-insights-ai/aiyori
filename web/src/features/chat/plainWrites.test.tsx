@@ -4,7 +4,7 @@ import { renderHook } from '@testing-library/react';
 
 import { createQueryClient } from '../../app/queryClient';
 import { recordRequests } from '../../test/requests';
-import { useCreateDataSet } from '../datasets/queries';
+import { useCreateDataSet, useUpdateDataSet } from '../datasets/queries';
 import { useComment } from '../documents/comments/queries';
 import { useCreateDocument, useRenameDocument } from '../documents/queries';
 import { meQuery } from '../identity';
@@ -52,6 +52,10 @@ const writes: Record<string, () => () => Promise<unknown>> = {
   'a data set': function useWrite() {
     const create = useCreateDataSet(engineering);
     return () => create.mutateAsync({ name: 'a secret', columns: [{ name: 'n', type: 'number' }] });
+  },
+  'a data set’s new name': function useWrite() {
+    const update = useUpdateDataSet(document);
+    return () => update.mutateAsync({ version: 1, name: 'a secret' });
   },
   'a document': function useWrite() {
     const create = useCreateDocument(engineering);

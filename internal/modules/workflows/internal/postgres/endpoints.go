@@ -113,6 +113,16 @@ func (s *Store) StepOf(ctx context.Context, effectID uuid.UUID) (workflows.Poste
 	}, nil
 }
 
+// RunHeads implements workflows.RunStore.
+func (s *Store) RunHeads(ctx context.Context, ids []uuid.UUID) ([]workflows.Run, error) {
+	rows, err := s.q(ctx).RunHeads(ctx, ids)
+	out := make([]workflows.Run, len(rows))
+	for i, r := range rows {
+		out[i] = workflows.Run{ID: r.ID, WorkflowID: r.WorkflowID, Version: int(r.Version), ChannelID: r.ChannelID, CreatedAt: r.CreatedAt}
+	}
+	return out, err
+}
+
 // setEnabler records, in the save's transaction, who wrote or enabled
 // w's version: a version is never saved without the one whose yes
 // counts for its calls.

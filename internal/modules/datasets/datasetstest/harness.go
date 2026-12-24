@@ -35,6 +35,9 @@ type Harness struct {
 	// decided.
 	Owners map[uuid.UUID]uuid.UUID
 	Woken  []uuid.UUID
+	// Names are the workflows' names by who may read the workflow and the
+	// workflow.
+	Names map[[2]uuid.UUID]string
 	// Unlocked are the workflows whose owner was read outside a
 	// transaction, where it may change at once.
 	Unlocked []uuid.UUID
@@ -79,6 +82,12 @@ func (h *Harness) OwnerOf(ctx context.Context, id uuid.UUID) (uuid.UUID, error) 
 		h.Unlocked = append(h.Unlocked, id)
 	}
 	return h.Owners[id], nil
+}
+
+// NameOf implements datasets.Workflows.
+func (h *Harness) NameOf(ctx context.Context, id uuid.UUID) (string, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	return h.Names[[2]uuid.UUID{p.UserID, id}], err
 }
 
 // Waits implements datasets.Workflows.

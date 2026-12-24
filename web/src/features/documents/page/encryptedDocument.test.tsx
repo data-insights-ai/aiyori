@@ -118,6 +118,8 @@ test('where texts differ nobody writes until a member chose one', async () => {
 
   appOn(ada, at(id));
   const list = within(await screen.findByRole('list', { name: 'Texts to choose from' }));
+  const keep = { name: 'Keep this device’s text as a new document' };
+  expect(await screen.findByRole('button', keep)).toBeInTheDocument();
   expect(await textOf('Offsite')).toHaveAttribute('contenteditable', 'false');
   await userEvent.click(list.getByRole('button', { name: /^Read: Bob’s text/ }));
   const read = within(await screen.findByRole('dialog', { name: 'Offsite' }));

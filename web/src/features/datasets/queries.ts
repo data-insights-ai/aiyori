@@ -117,12 +117,13 @@ export function useCreateDataSet(channelId: string) {
 
 /** Changes a data set from the version read; a 409 means someone changed
  * it meanwhile, or that its rows hold the key or a column fixed. */
-export function useUpdateDataSet(dataSetId: string) {
+export function useUpdateDataSet({ id, channelId }: Pick<DataSet, 'id' | 'channelId'>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (body: DataSetChange) => {
+      await plainOnly(client, channelId);
       const { data, error, response } = await api.PATCH('/data-sets/{dataSetId}', {
-        params: at(dataSetId),
+        params: at(id),
         body,
       });
       if (error) fail(error, response);

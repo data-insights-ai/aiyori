@@ -2,9 +2,16 @@
 // The document a channel shows first.
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
-import { mayPost } from '../../chat/mocks/channelSettings';
 import { me, state as chat } from '../../chat/mocks/chatState';
-import { allKept, changed, channelOf, documentOf, type Kept, mockDocument } from './documents';
+import {
+  allKept,
+  changed,
+  channelOf,
+  documentOf,
+  type Kept,
+  mayCreate,
+  mockDocument,
+} from './documents';
 
 type Tree = Record<string, unknown>;
 
@@ -59,7 +66,7 @@ export const channelDocumentHandlers = [
     if (!c) return response('default').json(problem(404), { status: 404 });
     const there = ofChannel(c.id);
     if (there) return response(200).json(there.document);
-    if (!mayPost(c)) return response('default').json(problem(403), { status: 403 });
+    if (!mayCreate(c)) return response('default').json(problem(403), { status: 403 });
     if (c.encrypted || c.kind === 'direct')
       return response('default').json(problem(409), { status: 409 });
     return response(200).json(mockChannelDocument(c.id));

@@ -16,10 +16,11 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorText, failedChange } from '../../../ui/ErrorText';
 import { SideDialog } from '../../../ui/page/dialogs';
+import { useChannel } from '../../chat';
 import { useMe } from '../../identity';
 import { useNames } from '../../people/directory';
 import { useDateTime } from '../../people/preferences';
-import { documentLink } from '../channel';
+import { documentLink, useMayCreateDocuments } from '../channel';
 import { type OpenDocument, useCreateSealed, useSealedChange } from '../encrypted';
 import type { Contest, Option, Shown, Stop } from '../sealed';
 import { VersionText } from '../versions';
@@ -257,13 +258,14 @@ function OneText({
 }
 
 /** Keeps the text of this device as a document of its own, whichever is
- * chosen. */
+ * chosen, for whom the workspace lets create one. */
 function KeepMine({ open, shown }: { open: OpenDocument; shown: Shown }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const create = useCreateSealed(open.of.channelId);
+  const may = useMayCreateDocuments(useChannel(open.of.channelId).data);
   const text = shown.stood?.held.text;
-  if (!text) return null;
+  if (!text || !may) return null;
   return (
     <span>
       <Button

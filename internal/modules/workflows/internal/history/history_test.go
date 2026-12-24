@@ -38,6 +38,10 @@ func (r reads) Channel(_ context.Context, id uuid.UUID) (chat.ChannelView, error
 	return chat.ChannelView{}, nil
 }
 
+func (reads) Message(context.Context, uuid.UUID) (chat.MessageView, error) {
+	return chat.MessageView{}, chat.ErrNotFound
+}
+
 // An admin's list of a workspace workflow's runs in every channel leaves
 // out those of a channel they do not read.
 func TestTheListKeepsAChannelsPrivacy(t *testing.T) {

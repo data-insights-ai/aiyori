@@ -303,7 +303,7 @@ func (r Run) HandOn(text string, onlyTyped bool, authors ...uuid.UUID) map[strin
 func (r Run) ShownData() map[string]string {
 	out := maps.Clone(r.Data)
 	maps.DeleteFunc(out, func(k, _ string) bool {
-		return k == typistKey || strings.HasPrefix(k, namesPrefix) || strings.HasPrefix(k, handedPrefix)
+		return k == typistKey || k == startersKey || strings.HasPrefix(k, namesPrefix) || strings.HasPrefix(k, handedPrefix)
 	})
 	return out
 }
@@ -348,13 +348,6 @@ func (r Run) Typed(person uuid.UUID) Words {
 	}
 	return out
 }
-
-// StartedPrefix starts the trigger key of a run another workflow's start
-// step started, before the step's effect id.
-const StartedPrefix = "start:"
-
-// StartedByRun reports whether another run started r.
-func (r Run) StartedByRun() bool { return strings.HasPrefix(r.TriggerKey, StartedPrefix) }
 
 // PersonalData is what the module keeps of one person: the workflows they
 // own and the versions they wrote, also of others' workflows.

@@ -6,7 +6,6 @@ import { problemType } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
-import { mayPost } from '../../chat/mocks/channelSettings';
 import { addMessage, me } from '../../chat/mocks/chatState';
 import { emitPosted } from '../../chat/mocks/fromBob';
 import { state as groups } from '../../encryption/mocks/encryptionState';
@@ -16,6 +15,7 @@ import {
   channelOf,
   documentOf,
   type Kept,
+  mayCreate,
   mayWrite,
   schema,
 } from './documents';
@@ -122,7 +122,7 @@ export const sealedHandlers = [
   http.post('/channels/{channelId}/sealed-documents', async ({ params, request, response }) => {
     const c = channelOf(params.channelId);
     if (!c) return response('default').json(problem(404), { status: 404 });
-    if (!mayPost(c)) return response('default').json(problem(403), { status: 403 });
+    if (!mayCreate(c)) return response('default').json(problem(403), { status: 403 });
     const body = await request.json();
     if (!c.encrypted) return response('default').json(problem(409), { status: 409 });
     if (groups.groups.get(c.id)?.epoch !== body.epoch)

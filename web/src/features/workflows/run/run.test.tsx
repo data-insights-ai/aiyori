@@ -2,15 +2,21 @@
 import { screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
-import { channelDetailsPage, chatPages, general, renderChat } from '../../chat/testing';
+import {
+  channelDetailsPage,
+  chatPages,
+  engineering,
+  general,
+  renderChat,
+} from '../../chat/testing';
 import { bumpWorkflowMock, setWorkflowsManageable, state } from '../mocks/workflowState';
 
 // A run of #general's standup on the mocks, signed in as Ada: one went
 // through, asking and summing up with an assistant; the latest failed.
 
 /** Opens a workflow's run that ended in `runState` ("Succeeded"). */
-async function openRun(runState: string, workflow = 'Daily standup') {
-  renderChat(`/channels/${general}/details/workflows`, [...chatPages, channelDetailsPage]);
+async function openRun(runState: string, workflow = 'Daily standup', channel = general) {
+  renderChat(`/channels/${channel}/details/workflows`, [...chatPages, channelDetailsPage]);
   const tab = await screen.findByRole('region', { name: 'Workflows' });
   await userEvent.click(await within(tab).findByRole('button', { name: new RegExp(workflow) }));
   const runs = await screen.findByRole('region', { name: 'Latest runs' });
@@ -119,4 +125,19 @@ test('a waiting run says in the list which step it waits for', async () => {
   const [ask, sum] = stepsIn(await within(run).findByRole('list', { name: 'Steps' }));
   expect(ask).toHaveTextContent(/^ask.*Waiting/);
   expect(sum).toHaveTextContent(/^sum.*Not run yet/);
+});
+
+test('a run shows what the call that waits for a yes sends, and leads to its question', async () => {
+  const run = await openRun('Waiting', 'Order hardware', engineering);
+  expect(await within(run).findByText(/48000 EUR/)).toBeInTheDocument();
+  expect(within(run).getByText('It reaches: orders@supplier.example')).toBeInTheDocument();
+  const link = within(run).getByRole('link', { name: 'Open the question to allow or refuse it' });
+  expect(link.getAttribute('href')).toMatch(/^\/messages\//);
+});
+
+test('who does not get the data of a run gets nothing of its call', async () => {
+  setWorkflowsManageable(false);
+  const run = await openRun('Waiting', 'Order hardware', engineering);
+  await within(run).findByRole('list', { name: 'Steps' });
+  expect(within(run).queryByText(/48000 EUR|create_order/)).not.toBeInTheDocument();
 });

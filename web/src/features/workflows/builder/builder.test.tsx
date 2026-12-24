@@ -14,11 +14,16 @@ import { general, renderPage } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { allowWorkflowStepKindsMock } from '../mocks/policy';
 import { mockKinds } from '../mocks/validation';
-import { bumpWorkflowMock, resetWorkflowsMock, state } from '../mocks/workflowState';
+import {
+  bumpWorkflowMock,
+  resetWorkflowsMock,
+  setWorkflowsManageable,
+  state,
+} from '../mocks/workflowState';
 import type { Workflow } from '../queries';
 import { Link } from '@tanstack/react-router';
 
-import type { Definition } from '../editor';
+import { type Definition, useStoredWorkflow } from '../editor';
 import { Builder } from './Builder';
 
 // The builder on the mocks, whose catalog is the server's (mocks/kinds.json)
@@ -41,15 +46,21 @@ function stored(definition: Definition): Workflow {
 }
 
 /** The builder of `w`, as its page shows it. */
-const builder = (w: Workflow) => () => (
-  <Builder
-    channelId={general}
-    workflow={w}
-    back={<Link to="/" />}
-    backLabel="Workflows"
-    onSaved={() => undefined}
-  />
-);
+const builder = (w: Workflow) =>
+  function StoredBuilder() {
+    const now = useStoredWorkflow(w.id, true).data;
+    return (
+      now && (
+        <Builder
+          channelId={general}
+          workflow={now}
+          back={<Link to="/" />}
+          backLabel="Workflows"
+          onSaved={() => undefined}
+        />
+      )
+    );
+  };
 
 /** Opens the builder on a workflow with this definition; the trigger's
  * form is the panel's. */
@@ -578,11 +589,9 @@ test('the graph beside the list selects and adds as the list does', async () => 
 });
 
 test('who may not manage the workflow reads it and saves nothing', async () => {
-  const w = {
-    ...stored({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] }),
-    manageable: false,
-  };
+  const w = stored({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi' }] });
   resetWorkflowsMock([w]);
+  setWorkflowsManageable(false);
   renderPage(builder(w));
   expect(await screen.findByText(/only the people who manage it can save/)).toBeInTheDocument();
   await userEvent.type(within(step(document.body, 1)).getByRole('textbox', { name: 'Text' }), '!');

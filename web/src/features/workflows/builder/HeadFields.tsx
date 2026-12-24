@@ -170,7 +170,7 @@ export function SaveError({
 }: {
   base: Workflow | undefined;
   error: Error | null;
-  restart: (w: Workflow) => void;
+  restart: () => void;
 }) {
   const { t } = useTranslation();
   const stored = useStoredWorkflow(base?.id);

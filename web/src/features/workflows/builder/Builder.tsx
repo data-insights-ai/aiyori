@@ -97,8 +97,8 @@ export function Builder({
           <SaveError
             base={draft.base}
             error={nameTaken ? null : save.error}
-            restart={(w) => {
-              draft.restart(w);
+            restart={() => {
+              draft.restart();
               save.reset();
             }}
           />
