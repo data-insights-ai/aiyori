@@ -11,6 +11,7 @@
 -- the table.
 
 -- +goose Up
+SET LOCAL lock_timeout = '5s';
 CREATE TABLE connectors.calls (
     id          uuid PRIMARY KEY,
     server_id   uuid NOT NULL,
