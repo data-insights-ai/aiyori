@@ -229,7 +229,7 @@ func (s *Service) Accept(ctx context.Context, id uuid.UUID, digest string) (Docu
 				if err := tx.AcceptEdit(ctx, e); err != nil {
 					return err
 				}
-				return tx.TrimEdits(ctx, e.DocumentID, maxEdits, maxEditBytes)
+				return s.trimEdits(ctx, tx, d)
 			}, decisionEvents(d)...)
 		if err == nil && c.Version == 0 { // it reads so already
 			return s.drop(ctx, d, e.ID)
@@ -264,7 +264,7 @@ func (s *Service) Reject(ctx context.Context, id uuid.UUID) error {
 		if err := tx.RejectEdit(ctx, id, len(held) > 0); err != nil {
 			return err
 		}
-		if err := tx.TrimEdits(ctx, d.ID, maxEdits, maxEditBytes); err != nil {
+		if err := s.trimEdits(ctx, tx, d); err != nil {
 			return err
 		}
 		return emit(ctx, tx, decisionEvents(d))
@@ -282,16 +282,16 @@ func (s *Service) drop(ctx context.Context, d Document, id uuid.UUID) error {
 		if err := tx.Lock(ctx, d.ID); err != nil {
 			return err
 		}
-		if err := deleted(ctx, tx, id); err != nil {
+		if err := s.removeEdit(ctx, tx, d, id); err != nil {
 			return err
 		}
 		return emit(ctx, tx, decisionEvents(d))
 	})
 }
 
-// deleted removes an edit, once: of two who do it one finds it gone.
-func deleted(ctx context.Context, tx Store, id uuid.UUID) error {
-	n, err := tx.DeleteEdits(ctx, []uuid.UUID{id})
+// removeEdit removes an edit of d, once: of two who do it one finds it gone.
+func (s *Service) removeEdit(ctx context.Context, tx Store, d Document, id uuid.UUID) error {
+	n, err := s.removeEdits(ctx, tx, d, []uuid.UUID{id})
 	if err == nil && n == 0 {
 		return ErrNotFound
 	}
@@ -326,7 +326,7 @@ func (s *Service) Undo(ctx context.Context, documentID, id uuid.UUID) (Document,
 		}
 		c, err := s.swap(ctx, p.UserID, d, tree, engine.Undo(swaps), NewCommit{Ref: uuid.NewV7()}, l,
 			func(ctx context.Context, tx Store, _ Commit, _ []Range, _ jsontext.Value) error {
-				return deleted(ctx, tx, id)
+				return s.removeEdit(ctx, tx, d, id)
 			})
 		if err == nil && c.Version == 0 {
 			return s.drop(ctx, d, id)

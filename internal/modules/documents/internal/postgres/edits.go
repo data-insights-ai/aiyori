@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
@@ -72,6 +73,9 @@ func (s *Store) Suggestions(ctx context.Context, channelIDs []uuid.UUID, afterAt
 func (s *Store) InsertEdit(ctx context.Context, e documents.Edit) error {
 	q, err := s.tx(ctx, "InsertEdit")
 	if err != nil {
+		return err
+	}
+	if err := q.FreeEditID(ctx, e.ID); err != nil {
 		return err
 	}
 	found, err := foundJSON(e.Foreign)
@@ -143,22 +147,31 @@ func (s *Store) MoveEdits(ctx context.Context, version int, edits []documents.Ed
 }
 
 // DeleteEdits implements documents.EditStore.
-func (s *Store) DeleteEdits(ctx context.Context, ids []uuid.UUID) (int, error) {
+func (s *Store) DeleteEdits(ctx context.Context, ids []uuid.UUID, held bool) (int, error) {
 	q, err := s.tx(ctx, "DeleteEdits")
 	if err != nil || len(ids) == 0 {
 		return 0, err
 	}
-	n, err := q.DeleteEdits(ctx, ids)
+	remove := q.DeleteEdits
+	if held {
+		remove = q.HideEdits
+	}
+	n, err := remove(ctx, ids)
 	return int(n), err
 }
 
-// TrimEdits implements documents.EditStore.
-func (s *Store) TrimEdits(ctx context.Context, documentID uuid.UUID, keep, bytes int) error {
-	q, err := s.tx(ctx, "TrimEdits")
-	if err != nil {
-		return err
+// EditsOver implements documents.EditStore.
+func (s *Store) EditsOver(ctx context.Context, documentID uuid.UUID, keep, bytes int) ([]uuid.UUID, error) {
+	return s.q(ctx).EditsOver(ctx, gen.EditsOverParams{DocumentID: documentID, Keep: safecast.IntToInt32(keep), MostBytes: int64(bytes)})
+}
+
+// LastEdit implements documents.EditStore.
+func (s *Store) LastEdit(ctx context.Context, documentID uuid.UUID) (time.Time, error) {
+	at, err := s.q(ctx).LastEdit(ctx, documentID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return time.Time{}, nil
 	}
-	return q.TrimEdits(ctx, gen.TrimEditsParams{DocumentID: documentID, Keep: safecast.IntToInt32(keep), MostBytes: int64(bytes)})
+	return at, err
 }
 
 func placesOf(e documents.Edit) (froms, tos []int32) {
@@ -171,8 +184,8 @@ func placesOf(e documents.Edit) (froms, tos []int32) {
 
 func editOf(r gen.DocumentsEdit, channelID uuid.UUID) (documents.Edit, error) {
 	e := documents.Edit{
-		ID: r.ID, DocumentID: r.DocumentID, ChannelID: channelID, Suggested: r.Suggested, Rejected: r.Rejected, By: idOf(r.EditedBy), For: idOf(r.ForPerson),
-		AcceptedBy: idOf(r.AcceptedBy), RunID: idOf(r.RunID), Cause: causeOf(r.WorkflowID, r.RunDepth), At: r.CreatedAt,
+		ID: r.ID, DocumentID: r.DocumentID, ChannelID: channelID, Suggested: r.Suggested, Rejected: r.Rejected, Removed: r.Removed,
+		By: idOf(r.EditedBy), For: idOf(r.ForPerson), AcceptedBy: idOf(r.AcceptedBy), RunID: idOf(r.RunID), Cause: causeOf(r.WorkflowID, r.RunDepth), At: r.CreatedAt,
 		Version: int(r.Version), Text: jsontext.Value(r.Changes), Places: make([]documents.Range, len(r.RangeFroms)),
 	}
 	if len(r.RangeTos) != len(r.RangeFroms) {

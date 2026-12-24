@@ -65,7 +65,13 @@ func (s *Store) Prune(ctx context.Context, id uuid.UUID, c documents.Cut) error 
 	if err := q.PruneVersions(ctx, gen.PruneVersionsParams{DocumentID: id, Before: c.Versions}); err != nil {
 		return err
 	}
-	return q.PruneEdits(ctx, gen.PruneEditsParams{DocumentID: id, Before: c.Versions})
+	if err := q.PruneEdits(ctx, gen.PruneEditsParams{DocumentID: id, Before: c.Versions}); err != nil {
+		return err
+	}
+	if err := q.PruneRemovedEdits(ctx, id); err != nil {
+		return err
+	}
+	return q.PruneRejectedText(ctx, id)
 }
 
 // Naming implements documents.Store.

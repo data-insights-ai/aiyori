@@ -18,7 +18,7 @@ import (
 )
 
 // Personal is the module's part of a person's data: the documents they
-// created, the commits they sent the versions they wrote in and
+// created, the commits they sent, the versions they wrote in and
 // automation's edits they asked for or accepted; their
 // comments are messages, which chat exports. Erasing drops their name and
 // keeps the text, as for a channel's messages; nothing of the module writes
