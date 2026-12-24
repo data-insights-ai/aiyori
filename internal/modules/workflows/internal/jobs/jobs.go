@@ -37,15 +37,24 @@ type advanceArgs struct {
 // Kind implements river.JobArgs.
 func (advanceArgs) Kind() string { return Kind }
 
-// InsertOpts implements river.JobArgsWithInsertOpts: one job waits per
-// run (a second enqueue while one waits adds nothing), retried with
-// River's backoff; the run's lock and its steps' effect ids make a job
-// that runs twice act once.
+// InsertOpts implements river.JobArgsWithInsertOpts: retried with River's
+// backoff, and not unique. A job enqueues its run's next step while it is
+// at work itself, and River's uniqueness always counts a job at work, so
+// it would drop that. The run's lock and its steps' effect ids make jobs
+// that meet at one step act once.
 func (advanceArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: QueueName, MaxAttempts: 10, UniqueOpts: river.UniqueOpts{
-		ByArgs:  true,
-		ByState: []rivertype.JobState{rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateScheduled, rivertype.JobStateRetryable},
+	return river.InsertOpts{Queue: QueueName, MaxAttempts: 10}
+}
+
+// idleOpts are the insert options of the sweep's job for an idle run: one
+// per run until it ended, so sweeps while no worker runs add none.
+func idleOpts() river.InsertOpts {
+	opts := advanceArgs{}.InsertOpts()
+	opts.UniqueOpts = river.UniqueOpts{ByArgs: true, ByState: []rivertype.JobState{
+		rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning, rivertype.JobStateRetryable,
+		rivertype.JobStateScheduled,
 	}}
+	return opts
 }
 
 // Queue inserts runs' jobs; the postgres store enqueues through it. The
@@ -57,10 +66,20 @@ func (q *Queue) Use(client *river.Client[pgx.Tx]) { q.client = client }
 
 // EnqueueTx inserts the job of a run in tx.
 func (q *Queue) EnqueueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error {
+	return q.insert(ctx, tx, runID, advanceArgs{}.InsertOpts())
+}
+
+// RequeueTx inserts the job of a run the sweep found idle in tx, unless
+// an earlier sweep's still waits or is at work.
+func (q *Queue) RequeueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error {
+	return q.insert(ctx, tx, runID, idleOpts())
+}
+
+func (q *Queue) insert(ctx context.Context, tx pgx.Tx, runID uuid.UUID, opts river.InsertOpts) error {
 	if q == nil || q.client == nil {
 		return errors.New("workflows/jobs: the queue has no client yet")
 	}
-	if _, err := q.client.InsertTx(ctx, tx, advanceArgs{RunID: runID}, nil); err != nil {
+	if _, err := q.client.InsertTx(ctx, tx, advanceArgs{RunID: runID}, &opts); err != nil {
 		return fmt.Errorf("insert workflow run job: %w", err)
 	}
 	return nil

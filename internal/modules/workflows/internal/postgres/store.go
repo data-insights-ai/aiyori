@@ -62,6 +62,7 @@ type Store struct {
 // implements it.
 type Queue interface {
 	EnqueueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error
+	RequeueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error
 	RetireTx(ctx context.Context, tx pgx.Tx, accountID, workflowID uuid.UUID) error
 }
 

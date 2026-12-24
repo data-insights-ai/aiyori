@@ -41,8 +41,8 @@ func (s *Store) WakeRuns(ctx context.Context, now time.Time, limit int) (int, er
 }
 
 // WakeStep implements workflows.RunStore: the run's job is enqueued in the
-// wake's transaction, also beside one at work on it, as River keeps one
-// job waiting per run, not one at work (jobs.advanceArgs).
+// wake's transaction, also beside one at work on it, which may have read
+// the run before the wake (jobs.advanceArgs).
 func (s *Store) WakeStep(ctx context.Context, effectID uuid.UUID, now time.Time) (bool, error) {
 	var woke bool
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
@@ -81,10 +81,9 @@ func (s *Store) OverdueRuns(ctx context.Context, now time.Time, limit int) ([]wo
 	return toRuns(rows)
 }
 
-// RequeueIdle implements workflows.RunStore. The job's uniqueness keeps
-// one waiting per run, so a run whose job only waits for its retry gains
-// none; one whose job River gave up on, or that ended without moving it,
-// gets a new one.
+// RequeueIdle implements workflows.RunStore: a run whose job River gave up
+// on, or that ended without moving it, gets a new one, and sweeps never
+// have more than one of theirs per run.
 func (s *Store) RequeueIdle(ctx context.Context, before time.Time, limit int) (int, error) {
 	var n int
 	err := s.pool.InTx(ctx, func(ctx context.Context) error {
@@ -94,7 +93,7 @@ func (s *Store) RequeueIdle(ctx context.Context, before time.Time, limit int) (i
 		}
 		tx, _ := pgxbackend.TxFromContext(ctx)
 		for _, id := range ids {
-			if err := s.queue.EnqueueTx(ctx, tx, id); err != nil {
+			if err := s.queue.RequeueTx(ctx, tx, id); err != nil {
 				return err
 			}
 		}
