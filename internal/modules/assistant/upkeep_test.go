@@ -49,7 +49,7 @@ func (k *keeping) starter() *upkeep.Starter {
 		k.t.Fatalf("billing %T checks nothing", k.billing)
 	}
 	return upkeep.NewStarter(upkeep.StartPorts{
-		Settings: k.store, Models: k.models, Billing: checker, Runs: k.runs, Grants: k.grants, Digests: k.summaries, Queue: k,
+		Settings: k.store, Models: k.models, Billing: checker, Runs: k.runs, Grants: k.grants, Digests: k.summaries, Queue: k, Chat: k.chats,
 		Now: func() time.Time { return k.now },
 	}, k.limits)
 }
@@ -140,7 +140,7 @@ func TestAnUpkeepKeepsTheRecordTheDocumentAndTheDigest(t *testing.T) {
 	if len(k.docs.edited) != 1 || k.docs.edited[0].RunID != u.ID {
 		t.Errorf("edited %+v", k.docs.edited)
 	}
-	d, found, err := k.starter().ChannelDigest(t.Context(), k.helper.ID, k.general)
+	d, found, err := k.starter().ChannelDigest(k.ada, k.helper.ID, k.general)
 	if err != nil || !found || d.Text != "Bob writes the notes; **Friday** we ship." {
 		t.Errorf("digest %+v %v %v", d, found, err)
 	}
@@ -158,8 +158,49 @@ func TestAnUpkeepKeepsTheRecordTheDocumentAndTheDigest(t *testing.T) {
 	if _, err := k.summaries.ForgetMessage(t.Context(), news.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, found, err = k.starter().ChannelDigest(t.Context(), k.helper.ID, k.general); err != nil || found {
+	if _, found, err = k.starter().ChannelDigest(k.ada, k.helper.ID, k.general); err != nil || found {
 		t.Errorf("digest after the message went: %v %v", found, err)
+	}
+}
+
+// A message deleted or edited while the model writes takes the digest with
+// it, as its event came before there was one.
+func TestADigestIsNotKeptOfAMessageThatChangedMeanwhile(t *testing.T) {
+	for name, change := range map[string]func(*keeping, uuid.UUID) error{
+		"deleted": func(k *keeping, id uuid.UUID) error { return k.chats.Delete(k.ada, id) },
+		"edited": func(k *keeping, id uuid.UUID) error {
+			_, err := k.chats.Edit(k.ada, id, new("We ship on Monday."))
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			k := newKeeping(t)
+			m := k.post(k.ada, k.general, "We ship on Friday.")
+			k.writer = &assistanttest.Writer{Pieces: []string{"Friday."}, Usage: k.writer.Usage, OnCall: func(runs.Call) error { return change(k, m.ID) }}
+			k.kept(k.run())
+			if n, err := k.summaries.ForgetMessage(t.Context(), m.ID); err != nil || n != 0 {
+				t.Errorf("%d digests kept, %v", n, err)
+			}
+		})
+	}
+}
+
+// A digest that a legal hold keeps after a message of it is deleted or
+// edited is shown to nobody.
+func TestAHeldDigestOfAChangedMessageIsNotShown(t *testing.T) {
+	k := newKeeping(t)
+	m := k.post(k.ada, k.general, "We ship on Friday.")
+	k.kept(k.run())
+	k.now = k.now.Add(time.Minute)
+	if _, found, err := k.starter().ChannelDigest(k.ada, k.helper.ID, k.general); err != nil || !found {
+		t.Fatalf("before: %v %v", found, err)
+	}
+	// No event reaches the summaries here, as the hold skips it.
+	if _, err := k.chats.Edit(k.ada, m.ID, new("We ship on Monday.")); err != nil {
+		t.Fatal(err)
+	}
+	if d, found, err := k.starter().ChannelDigest(k.ada, k.helper.ID, k.general); err != nil || found {
+		t.Errorf("after the edit: %+v %v %v", d, found, err)
 	}
 }
 
@@ -208,7 +249,7 @@ func TestAnEndedUpkeepWritesNothing(t *testing.T) {
 	if err != nil || len(page.Items) != 0 {
 		t.Errorf("entries %+v %v", page.Items, err)
 	}
-	if _, found, _ := k.starter().ChannelDigest(t.Context(), k.helper.ID, k.general); found {
+	if _, found, _ := k.starter().ChannelDigest(k.ada, k.helper.ID, k.general); found {
 		t.Error("an ended run left a digest")
 	}
 }

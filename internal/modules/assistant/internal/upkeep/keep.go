@@ -249,7 +249,9 @@ func readBy(used []runs.Line) []memory.Material {
 	return out
 }
 
-// keepDigest replaces the assistant's digest of the channel.
+// keepDigest replaces the assistant's digest of the channel, and drops it
+// when a message it was written from was deleted or edited meanwhile: the
+// event of that change may have come before it was stored.
 func (k *Keeper) keepDigest(ctx context.Context, r runs.Run, text string, used []runs.Line) error {
 	key := digestKey(r.AssistantID, r.ChannelID)
 	before, _, err := k.p.Digests.Summary(ctx, key)
@@ -266,8 +268,11 @@ func (k *Keeper) keepDigest(ctx context.Context, r runs.Run, text string, used [
 	}
 	s.OldestAt = used[0].At
 	// Not saved is a run that was faster: its digest stays.
-	_, err = k.p.Digests.SaveSummary(ctx, s, before.Through)
-	return err
+	saved, err := k.p.Digests.SaveSummary(ctx, s, before.Through)
+	if err != nil || !saved || len(reading.Stale(ctx, k.p.Chat, used)) == 0 {
+		return err
+	}
+	return k.p.Digests.DropSummary(ctx, key)
 }
 
 // Abandon ends the run of a job that will not run again as failed, and

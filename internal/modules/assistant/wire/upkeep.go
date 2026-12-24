@@ -17,9 +17,9 @@ import (
 
 // newUpkeep starts the channels' upkeep in the api for the workflows
 // module (module.Provides.Upkeep).
-func newUpkeep(st APIStores, cfg aiConfig, bills *billing.Service, queue *jobQueue) *upkeep.Starter {
+func newUpkeep(core module.Core, st APIStores, cfg aiConfig, bills *billing.Service, queue *jobQueue) *upkeep.Starter {
 	return upkeep.NewStarter(upkeep.StartPorts{
-		Settings: st.Assistants, Models: cfg.provider, Billing: bills, Runs: st.Runs, Grants: st.Grants, Digests: st.Summaries, Queue: queue,
+		Settings: st.Assistants, Models: cfg.provider, Billing: bills, Runs: st.Runs, Grants: st.Grants, Digests: st.Summaries, Queue: queue, Chat: chatsOf(core),
 	}, cfg.limits)
 }
 

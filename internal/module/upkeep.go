@@ -24,8 +24,9 @@ type Upkeep interface {
 	// any more; any other id is left alone.
 	EndUpkeep(ctx context.Context, id uuid.UUID) error
 	// ChannelDigest is the digest the assistant's last run in the channel
-	// wrote, false when there is none (any more). It checks no caller: the
-	// workflows module shows it to those who read the channel.
+	// wrote, false when there is none (any more), and to a caller who does
+	// not read every message it was written from. The workflows module
+	// checks that the caller reads the channel.
 	ChannelDigest(ctx context.Context, assistantID, channelID uuid.UUID) (ChannelDigest, bool, error)
 }
 

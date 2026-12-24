@@ -14,6 +14,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/api/apitest"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/upkeep"
@@ -57,7 +58,8 @@ func TestTheUpkeepAnswersAsTheContractSays(t *testing.T) {
 	store := &upkeeps{}
 	h := NewHandlers(nil, nil, upkeep.New(store, digest{}))
 	channel, agent := types.UUID(uuid.NewV7()), types.UUID(uuid.NewV7())
-	none, err := h.GetChannelDigest(t.Context(), api.GetChannelDigestRequestObject{ChannelId: channel})
+	reader := identity.WithPrincipal(t.Context(), identity.Principal{UserID: uuid.NewV7()})
+	none, err := h.GetChannelDigest(reader, api.GetChannelDigestRequestObject{ChannelId: channel})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,13 +76,18 @@ func TestTheUpkeepAnswersAsTheContractSays(t *testing.T) {
 	if got := set.(api.SetChannelUpkeep200JSONResponse); got.BuiltIn == nil || *got.BuiltIn != api.WorkflowBuiltInUpkeep {
 		t.Errorf("set: %+v", got)
 	}
-	read, err := h.GetChannelDigest(t.Context(), api.GetChannelDigestRequestObject{ChannelId: channel})
+	read, err := h.GetChannelDigest(reader, api.GetChannelDigestRequestObject{ChannelId: channel})
 	if err != nil {
 		t.Fatal(err)
 	}
 	apitest.Answer(t, read)
 	if got := read.(api.GetChannelDigest200JSONResponse); got.AgentId == nil || *got.AgentId != agent || got.Text == nil || got.WrittenAt == nil {
 		t.Errorf("digest: %+v", got)
+	}
+	keyed := identity.WithPrincipal(t.Context(), identity.Principal{UserID: uuid.NewV7(), KeyID: uuid.NewV7(), Scopes: []string{"workflow:read"}})
+	_, err = h.GetChannelDigest(keyed, api.GetChannelDigestRequestObject{ChannelId: channel})
+	if status, ok := Status(err); !ok || status != http.StatusForbidden {
+		t.Errorf("a key without chat:read: %d %v", status, err)
 	}
 	store.list, store.full = nil, true
 	_, err = h.SetChannelUpkeep(t.Context(), request)

@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -56,7 +57,8 @@ func TestAChannelHasOneUpkeep(t *testing.T) {
 	other := workflows.Workflow{ID: uuid.NewV7(), Name: "Standup", Version: 1}
 	store := &shelf{list: []workflows.Workflow{other}}
 	s := New(store, written(second))
-	if _, agent, found, err := s.Digest(t.Context(), channel); err != nil || found || agent != (uuid.UUID{}) {
+	ctx := identity.WithPrincipal(t.Context(), identity.Principal{UserID: uuid.NewV7()})
+	if _, agent, found, err := s.Digest(ctx, channel); err != nil || found || agent != (uuid.UUID{}) {
 		t.Fatalf("without one: %v %v %v", agent, found, err)
 	}
 	w, err := s.Set(t.Context(), Settings{ChannelID: channel, AgentID: first, QuietMinutes: 20})
@@ -70,7 +72,7 @@ func TestAChannelHasOneUpkeep(t *testing.T) {
 	if err != nil || len(def.Trigger) != 2 || def.Trigger["kind"] != "quiet" || def.Trigger["quietMinutes"] != 20.0 {
 		t.Errorf("trigger %v %v", def.Trigger, err)
 	}
-	if _, agent, found, err := s.Digest(t.Context(), channel); err != nil || found || agent != first {
+	if _, agent, found, err := s.Digest(ctx, channel); err != nil || found || agent != first {
 		t.Errorf("before a run: %v %v %v", agent, found, err)
 	}
 	store.list[1].Enabled = false
@@ -78,9 +80,26 @@ func TestAChannelHasOneUpkeep(t *testing.T) {
 	if err != nil || next.ID != w.ID || next.Version != 2 || !next.Enabled || len(store.list) != 2 {
 		t.Errorf("again: %+v %v", next, err)
 	}
-	d, agent, found, err := s.Digest(t.Context(), channel)
+	d, agent, found, err := s.Digest(ctx, channel)
 	if err != nil || !found || agent != second || d.Text == "" {
 		t.Errorf("digest: %+v %v %v %v", d, agent, found, err)
+	}
+}
+
+// A digest tells what messages said: a key that reads workflows alone gets
+// none.
+func TestAKeyWithoutChatsScopeReadsNoDigest(t *testing.T) {
+	s := New(&shelf{}, written{})
+	keyed := func(scopes ...string) context.Context {
+		return identity.WithPrincipal(t.Context(), identity.Principal{UserID: uuid.NewV7(), KeyID: uuid.NewV7(), Scopes: scopes})
+	}
+	_, _, _, err := s.Digest(keyed("workflow:read"), uuid.NewV7())
+	if !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("without chat:read: %v", err)
+	}
+	_, _, _, err = s.Digest(keyed("workflow:read", identity.ScopeChatRead), uuid.NewV7())
+	if err != nil {
+		t.Errorf("with it: %v", err)
 	}
 }
 

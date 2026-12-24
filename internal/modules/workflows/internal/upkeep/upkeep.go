@@ -12,10 +12,12 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -46,7 +48,8 @@ type Workflows interface {
 	Update(ctx context.Context, id uuid.UUID, ch workflows.Change) (workflows.Workflow, error)
 }
 
-// Digests read what the upkeep's assistant wrote, checking no caller.
+// Digests read what the upkeep's assistant wrote, for a caller who reads
+// the channel.
 type Digests interface {
 	ChannelDigest(ctx context.Context, assistantID, channelID uuid.UUID) (module.ChannelDigest, bool, error)
 }
@@ -94,7 +97,15 @@ func (s *Service) of(ctx context.Context, channelID uuid.UUID) (workflows.Workfl
 
 // Digest is what the channel's upkeep wrote last, with its assistant, zero
 // without an upkeep, for a caller who reads the channel; false for none.
+// It tells what messages said, so a key needs chat's read scope too.
 func (s *Service) Digest(ctx context.Context, channelID uuid.UUID) (module.ChannelDigest, uuid.UUID, bool, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return module.ChannelDigest{}, uuid.UUID{}, false, err
+	}
+	if !p.Allows(identity.ScopeChatRead) {
+		return module.ChannelDigest{}, uuid.UUID{}, false, fmt.Errorf("%w: a digest needs %s too", workflows.ErrForbidden, identity.ScopeChatRead)
+	}
 	w, found, err := s.of(ctx, channelID)
 	if err != nil || !found {
 		return module.ChannelDigest{}, uuid.UUID{}, false, err

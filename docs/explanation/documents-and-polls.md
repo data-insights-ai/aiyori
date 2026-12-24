@@ -407,7 +407,8 @@ Aiyori always has.
   marked as written by the assistant, replaced by each run and read by
   no assistant as fact. It is kept among the assistant's summaries, so
   it goes when a message it was written from is changed, deleted or
-  expires.
+  expires; one a legal hold keeps after that is shown to nobody. An API
+  key reads it with `workflow:read` and `chat:read`.
 - **Debounced with a guaranteed latest start.** The `quiet` trigger
   fires once the channel was quiet after new messages of people, and at
   the latest a set time after the first of them, however busy the

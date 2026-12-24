@@ -7853,7 +7853,7 @@ export interface paths {
         };
         /**
          * Get what happened in a channel in the last days, as its upkeep's assistant wrote it.
-         * @description The digest of the last upkeep run (setChannelUpkeep). An assistant wrote it and no person checked it. `text` is absent while there is none: without an upkeep, before its first run, or since a message it was written from was changed, deleted or expired. workflow_run.changed tells of a new one.
+         * @description The digest of the last upkeep run (setChannelUpkeep). An assistant wrote it and no person checked it. `text` is absent while there is none: without an upkeep, before its first run, or since a message it was written from was changed, deleted or expired. A key needs chat:read too, as the digest tells what messages said. workflow_run.changed tells of a new one.
          */
         get: operations["getChannelDigest"];
         put?: never;

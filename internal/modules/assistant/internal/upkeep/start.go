@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/reading"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/summaries"
 )
@@ -57,6 +58,7 @@ type Grants interface {
 type Digests interface {
 	Summary(ctx context.Context, key summaries.SummaryKey) (summaries.Summary, bool, error)
 	SaveSummary(ctx context.Context, s summaries.Summary, after uuid.UUID) (bool, error)
+	DropSummary(ctx context.Context, key summaries.SummaryKey) error
 }
 
 // StartPorts are the ports a Starter works on.
@@ -69,7 +71,9 @@ type StartPorts struct {
 	Runs    Runs
 	Grants  Grants
 	Digests Digests
-	Queue   Queue
+	// Chat reads as who asks for a digest.
+	Chat  reading.ByID
+	Queue Queue
 	// Now is the clock, time.Now when nil; tests set it.
 	Now func() time.Time
 }
@@ -161,8 +165,17 @@ func (s *Starter) EndUpkeep(ctx context.Context, id uuid.UUID) error {
 	return s.p.Runs.EndRun(ctx, runs.Run{ID: id, State: chat.AnswerFailed, Problem: chat.ProblemCanceled, FinishedAt: new(s.p.Now())})
 }
 
-// ChannelDigest implements module.Upkeep.
+// ChannelDigest implements module.Upkeep. A legal hold keeps the digest
+// when a message it was written from is deleted or edited, so whoever
+// reads it gets it only while the messages are as they were.
 func (s *Starter) ChannelDigest(ctx context.Context, assistantID, channelID uuid.UUID) (module.ChannelDigest, bool, error) {
 	d, found, err := s.p.Digests.Summary(ctx, digestKey(assistantID, channelID))
-	return module.ChannelDigest{Text: d.Text, WrittenAt: d.UpdatedAt}, found, err
+	if err != nil || !found {
+		return module.ChannelDigest{}, false, err
+	}
+	unchanged := func(m chat.MessageView) bool { return m.EditedAt == nil || !m.EditedAt.After(d.UpdatedAt) }
+	if len(reading.Gone(ctx, s.p.Chat, d.Messages, unchanged)) > 0 {
+		return module.ChannelDigest{}, false, nil
+	}
+	return module.ChannelDigest{Text: d.Text, WrittenAt: d.UpdatedAt}, true, nil
 }
