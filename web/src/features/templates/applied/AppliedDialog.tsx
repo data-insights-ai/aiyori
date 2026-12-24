@@ -20,6 +20,7 @@ import { useListTime } from '../../people/preferences';
 import { type Applied, type Parameter, type Removal, useTemplate } from '../queries';
 import { useTemplateTexts } from '../texts';
 import { AppliedParts } from './AppliedParts';
+import { invitationCount } from './invitations';
 import { RemoveApplied } from './RemoveApplied';
 import '../templates.css';
 
@@ -39,9 +40,9 @@ export function AppliedDialog({ applied, onClose }: { applied: Applied; onClose:
   // Of addresses the applied template keeps the invitations' ids on the
   // channel's part, never the addresses (docs/explanation/templates.md).
   const invitationsOf = (p: Parameter) =>
-    applied.parts
-      .filter((x) => template?.definition.parts[x.part]?.guests?.includes(p.name))
-      .reduce((n, x) => n + (x.invitationIds?.length ?? 0), 0);
+    invitationCount(
+      applied.parts.filter((x) => template?.definition.parts[x.part]?.guests?.includes(p.name)),
+    );
   const [removal, setRemoval] = useState<Removal | undefined>();
   const status = useRef<HTMLDivElement>(null);
   // Once removed, the body holds nothing focusable, so where it scrolls
