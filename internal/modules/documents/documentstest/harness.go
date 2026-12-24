@@ -121,3 +121,17 @@ func (h *Harness) Send(ctx context.Context, id uuid.UUID, c documents.NewCommit)
 	}
 	return out
 }
+
+// Stored checks that every comment of a document is stored at version.
+func (h *Harness) Stored(id uuid.UUID, version int) {
+	h.T.Helper()
+	all, err := h.Store.Comments(h.T.Context(), id)
+	if err != nil {
+		h.T.Fatal(err)
+	}
+	for _, c := range all {
+		if c.Version != version {
+			h.T.Errorf("a comment is stored at version %d, want %d", c.Version, version)
+		}
+	}
+}

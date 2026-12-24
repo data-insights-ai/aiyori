@@ -4757,7 +4757,7 @@
       "message": "On a message",
       "member": "When someone joins",
       "command": "With /{{command}}",
-      "recordChanged": "When the record changes",
+      "recordChanged": "When the record or a document changes",
       "quiet": "When it gets quiet",
       "form": "On a form's answer",
       "poll": "When a poll closes"
@@ -4767,7 +4767,7 @@
       "message": "Message",
       "member": "New member",
       "command": "Command",
-      "recordChanged": "Record",
+      "recordChanged": "Record or document",
       "quiet": "Quiet channel",
       "form": "Form",
       "poll": "Poll"
@@ -5077,7 +5077,7 @@
       "personId": "Person",
       "inMinutes": "In … minutes",
       "agentId": "Agent",
-      "change": "When an entry is",
+      "change": "When",
       "overdueMinutes": "Overdue after … minutes",
       "branches": "Branches",
       "join": "Go on",
@@ -5191,11 +5191,12 @@
         "sun": "Sunday"
       },
       "change": {
-        "written": "Written",
-        "changed": "Changed",
-        "confirmed": "Confirmed",
-        "done": "Done or answered",
-        "overdue": "Overdue"
+        "written": "An entry is written",
+        "changed": "An entry is changed",
+        "confirmed": "An entry is confirmed",
+        "done": "An entry is done or answered",
+        "overdue": "An entry is overdue",
+        "documentUpdated": "A document is updated"
       },
       "join": {
         "all": "When all branches ended",
@@ -5234,6 +5235,7 @@
       "owner": "whose entry",
       "entryKind": "kind of entry",
       "due": "due date",
+      "document": "document",
       "ended": "branches that ended",
       "endedCount": "number of branches that ended",
       "body": "body",
@@ -5306,7 +5308,7 @@
       "message": "When a message is posted",
       "member": "When someone joins",
       "command": "When started with a command",
-      "recordChanged": "When the record changes",
+      "recordChanged": "When the record or a document changes",
       "webhook": "When an outside system posts to it",
       "quiet": "When a channel gets quiet",
       "form": "When someone answers its form",
@@ -5317,7 +5319,7 @@
       "message": "A person's message in a channel, with words, a pattern, a sender or a file.",
       "member": "A person joins a channel, once per person.",
       "command": "A slash command, the Start button or the API, in this channel.",
-      "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time.",
+      "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time; or a document there is updated.",
       "quiet": "People wrote in a channel and then nobody did for a while, or it is time anyway.",
       "form": "The workflow posts a form that stays; each person's answer starts a run, as does a press of a button it posts.",
       "poll": "Any poll of the channel closes, by its deadline or by a person."
@@ -5788,7 +5790,8 @@
       "addColumn": "Add a column after",
       "deleteRow": "Delete the row",
       "deleteColumn": "Delete the column",
-      "deleteTable": "Delete the table"
+      "deleteTable": "Delete the table",
+      "comment": "Comment on the selection"
     },
     "policy": {
       "title": "Document policy",
@@ -5816,6 +5819,27 @@
       "title": "Leave without saving?",
       "body": "Your last changes are not saved, and this device cannot keep them. If you leave now, they are lost.",
       "leave": "Leave"
+    },
+    "comments": {
+      "title": "Comments",
+      "new": "Comment on the text",
+      "text": "Comment",
+      "post": "Post comment",
+      "nothing": "There are no words here. Select what your comment is about.",
+      "unsaved": "These words are not saved yet. Try again in a moment.",
+      "wordsGone": "The words this was about were deleted.",
+      "show": "Show in the document: {{words}}"
+    },
+    "versions": {
+      "title": "Versions",
+      "all": "All versions",
+      "none": "No versions yet",
+      "noneBody": "One is kept once nobody has written for two minutes.",
+      "by": "Changed by {{names}}",
+      "byNobody": "Changed by a deleted account",
+      "text": "Text of {{date}}",
+      "restore": "Restore this version",
+      "restoreHint": "The text as it is now stays among the versions."
     }
   }
 }

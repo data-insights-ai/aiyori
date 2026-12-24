@@ -266,8 +266,8 @@ func refusedToPay(p chat.AnswerProblem) bool {
 // material is what the instruction's references name, by name: the
 // values the run holds and each message whose text a reference names
 // ({{trigger.text}}) by its id, never its text, which the assistant's run
-// reads as the owner when it starts. A reference without a value, and an
-// entry's text, are left out.
+// reads as the owner when it starts. A document's title is a value, read now.
+// A reference without a value, and an entry's text, are left out.
 func (s *Service) material(a act, instruction string) (map[string]string, map[string]uuid.UUID, error) {
 	types := definition.TypesOf(a.prog.TriggerKind(), a.prog.StepKinds())
 	values, messages := map[string]string{}, map[string]uuid.UUID{}
@@ -286,6 +286,14 @@ func (s *Service) material(a act, instruction string) (map[string]string, map[st
 		// the channel's record itself.
 		if _, named := a.r.Data[prefix+".entry"]; named {
 			return "", false, nil
+		}
+		// Its message keeps the title the document was created with, so the
+		// job carries the title itself.
+		if title, named, err := s.documentTitle(a, prefix); named {
+			if title != "" {
+				values[ref] = title
+			}
+			return title, title != "", err
 		}
 		if id, err := uuid.Parse(a.r.Data[prefix+".message"]); err == nil {
 			messages[ref] = id

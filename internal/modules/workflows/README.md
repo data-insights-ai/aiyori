@@ -451,8 +451,12 @@ versions, checks them against the catalog of kinds, and runs them.
   through `Entries.Entry` as its actor when it acts, and an agent step
   hands its assistant no entry text. An entry a workflow run wrote, or an
   assistant answering for one (its answer's `WorkflowRun`), starts the
-  next one level deeper (docs/explanation/workflows.md, "Loops"). A document's update, the
-  trigger's other case, follows with docs/explanation/documents-and-polls.md's documents (WF-15).
+  next one level deeper (docs/explanation/workflows.md, "Loops"). Its change
+  `documentUpdated` hears documents' `document.saved` (`DocumentSaved`)
+  instead: one run per version kept (the trigger key), one deeper than the
+  highest run depth the event names, and none of the workflow that alone
+  wrote the version; `{{trigger.text}}` is the title, read through
+  `Documents.Document`.
 - A person's export lists every run that names them (`Run.NamesPerson`:
   they started it or answered its form, wrote the message, joined, own
   the entry, answered or pressed in it, or another run handed on what

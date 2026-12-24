@@ -7,8 +7,17 @@ package gen
 import (
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
+
+type DocumentsComment struct {
+	MessageID  uuid.UUID
+	DocumentID uuid.UUID
+	Version    int32
+	RangeFrom  int32
+	RangeTo    int32
+}
 
 type DocumentsCommit struct {
 	DocumentID uuid.UUID
@@ -17,20 +26,24 @@ type DocumentsCommit struct {
 	Steps      string
 	SentBy     *uuid.UUID
 	SentAt     time.Time
+	WorkflowID *uuid.UUID
+	RunDepth   pgtype.Int4
 }
 
 type DocumentsDocument struct {
-	ID         uuid.UUID
-	ChannelID  uuid.UUID
-	MessageID  uuid.UUID
-	Title      string
-	Version    int32
-	TreeSchema int32
-	Tree       string
-	CreatedBy  *uuid.UUID
-	UpdatedBy  *uuid.UUID
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	ID           uuid.UUID
+	ChannelID    uuid.UUID
+	MessageID    uuid.UUID
+	Title        string
+	Version      int32
+	TreeSchema   int32
+	Tree         string
+	CreatedBy    *uuid.UUID
+	UpdatedBy    *uuid.UUID
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+	SavedVersion int32
+	UnsavedBytes int64
 }
 
 type DocumentsPolicy struct {
@@ -43,4 +56,13 @@ type DocumentsPolicy struct {
 	CommitBytes     int32
 	UpdatedBy       *uuid.UUID
 	UpdatedAt       time.Time
+}
+
+type DocumentsVersion struct {
+	DocumentID uuid.UUID
+	Version    int32
+	TreeSchema int32
+	Tree       string
+	Authors    []uuid.UUID
+	SavedAt    time.Time
 }

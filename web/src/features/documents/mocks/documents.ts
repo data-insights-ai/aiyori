@@ -8,6 +8,7 @@ import { mayPost } from '../../chat/mocks/channelSettings';
 import { addMessage, me, reads, state as chat } from '../../chat/mocks/chatState';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { emitMessage, emitPosted } from '../../chat/mocks/fromBob';
+import { type KeptComment, type KeptVersion, moveComments } from './kept';
 
 type Document = components['schemas']['Document'];
 type Commit = components['schemas']['DocumentCommit'];
@@ -16,7 +17,7 @@ type Policy = components['schemas']['DocumentPolicy'];
 type Tree = Record<string, unknown>;
 
 /** The schema the mock's server reads and writes. */
-const schema = 1;
+export const schema = 1;
 const empty = (): Tree => ({ type: 'doc', content: [{ type: 'paragraph' }] });
 const ceilings = {
   perConversation: 1000,
@@ -31,10 +32,12 @@ const defaults = (): Policy => ({
   ceilings,
 });
 
-interface Kept {
+export interface Kept {
   document: Document;
   content: Tree;
   commits: Commit[];
+  comments: KeptComment[];
+  versions: KeptVersion[];
 }
 
 const state = { documents: [] as Kept[], policy: defaults() };
@@ -45,14 +48,17 @@ export function resetDocuments() {
 }
 
 const channelOf = (id: string) => chat.channels.find((c) => c.id === id && reads(c));
-const documentOf = (id: string) =>
+export const documentOf = (id: string) =>
   state.documents.find((d) => d.document.id === id && channelOf(d.document.channelId));
-const mayWrite = (k: Kept) => {
+export const mayWrite = (k: Kept) => {
   const c = channelOf(k.document.channelId);
   return c !== undefined && mayPost(c) && !c.archived;
 };
 
-function changed(d: Document, change: 'created' | 'renamed' | 'text' | 'deleted') {
+export function changed(
+  d: Document,
+  change: 'created' | 'renamed' | 'text' | 'comments' | 'version' | 'deleted',
+) {
   mockRealtime.emit(`channel:${d.channelId}`, {
     type: 'document.changed',
     channelId: d.channelId,
@@ -83,6 +89,8 @@ export function mockDocument(channelId: string, title: string, by = me(), conten
     },
     content,
     commits: [],
+    comments: [],
+    versions: [],
   };
   state.documents.push(kept);
   changed(kept.document, 'created');
@@ -91,7 +99,7 @@ export function mockDocument(channelId: string, title: string, by = me(), conten
 
 /** Stores a commit by the server's rule, one sent twice once: moved over the commits since, a
  * step that no longer fits dropped. Undefined when it does not apply. */
-async function stored(k: Kept, body: NewCommit, by: string): Promise<Commit | undefined> {
+export async function stored(k: Kept, body: NewCommit, by: string): Promise<Commit | undefined> {
   // The editor's code, which only an open document needs.
   const [{ documentSchema }, { takes }, { moveOver, readCommit }] = await Promise.all([
     import('../schema'),
@@ -119,6 +127,7 @@ async function stored(k: Kept, body: NewCommit, by: string): Promise<Commit | un
       createdAt,
     };
     k.content = doc.toJSON() as Tree;
+    moveComments(k, kept);
     k.commits.push(commit);
     k.document = { ...k.document, version, updatedBy: by, updatedAt: createdAt };
     changed(k.document, 'text');

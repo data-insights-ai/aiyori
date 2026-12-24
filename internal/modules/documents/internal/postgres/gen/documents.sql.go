@@ -9,14 +9,15 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
 const advanceDocument = `-- name: AdvanceDocument :execrows
 UPDATE documents.documents SET version = $1, tree_schema = $2, tree = $3,
-    updated_by = $4, updated_at = $5
-WHERE id = $6 AND version = $1::integer - 1
-    AND NOT EXISTS (SELECT FROM documents.commits c WHERE c.document_id = $6 AND c.ref = $7)
+    updated_by = $4, updated_at = $5, unsaved_bytes = unsaved_bytes + $6::bigint
+WHERE id = $7 AND version = $1::integer - 1
+    AND NOT EXISTS (SELECT FROM documents.commits c WHERE c.document_id = $7 AND c.ref = $8)
 `
 
 type AdvanceDocumentParams struct {
@@ -25,6 +26,7 @@ type AdvanceDocumentParams struct {
 	Tree       string
 	UpdatedBy  *uuid.UUID
 	UpdatedAt  time.Time
+	Bytes      int64
 	ID         uuid.UUID
 	Ref        uuid.UUID
 }
@@ -38,6 +40,7 @@ func (q *Queries) AdvanceDocument(ctx context.Context, arg AdvanceDocumentParams
 		arg.Tree,
 		arg.UpdatedBy,
 		arg.UpdatedAt,
+		arg.Bytes,
 		arg.ID,
 		arg.Ref,
 	)
@@ -47,8 +50,106 @@ func (q *Queries) AdvanceDocument(ctx context.Context, arg AdvanceDocumentParams
 	return result.RowsAffected(), nil
 }
 
+const authorsBetween = `-- name: AuthorsBetween :many
+SELECT DISTINCT sent_by::uuid AS author FROM documents.commits
+WHERE document_id = $1 AND version > $2 AND version <= $3 AND sent_by IS NOT NULL
+ORDER BY author
+`
+
+type AuthorsBetweenParams struct {
+	DocumentID uuid.UUID
+	After      int32
+	UpTo       int32
+}
+
+func (q *Queries) AuthorsBetween(ctx context.Context, arg AuthorsBetweenParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, authorsBetween, arg.DocumentID, arg.After, arg.UpTo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var author uuid.UUID
+		if err := rows.Scan(&author); err != nil {
+			return nil, err
+		}
+		items = append(items, author)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const causesBetween = `-- name: CausesBetween :many
+SELECT DISTINCT workflow_id, run_depth FROM documents.commits
+WHERE document_id = $1 AND version > $2 AND version <= $3
+`
+
+type CausesBetweenParams struct {
+	DocumentID uuid.UUID
+	After      int32
+	UpTo       int32
+}
+
+type CausesBetweenRow struct {
+	WorkflowID *uuid.UUID
+	RunDepth   pgtype.Int4
+}
+
+func (q *Queries) CausesBetween(ctx context.Context, arg CausesBetweenParams) ([]CausesBetweenRow, error) {
+	rows, err := q.db.Query(ctx, causesBetween, arg.DocumentID, arg.After, arg.UpTo)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []CausesBetweenRow{}
+	for rows.Next() {
+		var i CausesBetweenRow
+		if err := rows.Scan(&i.WorkflowID, &i.RunDepth); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const commentsOf = `-- name: CommentsOf :many
+SELECT message_id, document_id, version, range_from, range_to FROM documents.comments WHERE document_id = $1 ORDER BY message_id
+`
+
+func (q *Queries) CommentsOf(ctx context.Context, documentID uuid.UUID) ([]DocumentsComment, error) {
+	rows, err := q.db.Query(ctx, commentsOf, documentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DocumentsComment{}
+	for rows.Next() {
+		var i DocumentsComment
+		if err := rows.Scan(
+			&i.MessageID,
+			&i.DocumentID,
+			&i.Version,
+			&i.RangeFrom,
+			&i.RangeTo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const commitByRef = `-- name: CommitByRef :one
-SELECT document_id, version, ref, steps, sent_by, sent_at FROM documents.commits WHERE document_id = $1 AND ref = $2
+SELECT document_id, version, ref, steps, sent_by, sent_at, workflow_id, run_depth FROM documents.commits WHERE document_id = $1 AND ref = $2
 `
 
 type CommitByRefParams struct {
@@ -66,12 +167,14 @@ func (q *Queries) CommitByRef(ctx context.Context, arg CommitByRefParams) (Docum
 		&i.Steps,
 		&i.SentBy,
 		&i.SentAt,
+		&i.WorkflowID,
+		&i.RunDepth,
 	)
 	return i, err
 }
 
 const commitsAfter = `-- name: CommitsAfter :many
-SELECT c.document_id, c.version, c.ref, c.steps, c.sent_by, c.sent_at FROM documents.commits c
+SELECT c.document_id, c.version, c.ref, c.steps, c.sent_by, c.sent_at, c.workflow_id, c.run_depth FROM documents.commits c
 JOIN (
     SELECT s.version, sum(octet_length(s.steps)) OVER (ORDER BY s.version) - octet_length(s.steps) AS bytes_before
     FROM documents.commits s
@@ -113,6 +216,8 @@ func (q *Queries) CommitsAfter(ctx context.Context, arg CommitsAfterParams) ([]D
 			&i.Steps,
 			&i.SentBy,
 			&i.SentAt,
+			&i.WorkflowID,
+			&i.RunDepth,
 		); err != nil {
 			return nil, err
 		}
@@ -125,7 +230,7 @@ func (q *Queries) CommitsAfter(ctx context.Context, arg CommitsAfterParams) ([]D
 }
 
 const commitsBy = `-- name: CommitsBy :many
-SELECT document_id, version, ref, steps, sent_by, sent_at FROM documents.commits
+SELECT document_id, version, ref, steps, sent_by, sent_at, workflow_id, run_depth FROM documents.commits
 WHERE sent_by = $1::uuid AND (document_id, version) > ($2::uuid, $3::integer)
 ORDER BY document_id, version
 LIMIT $4
@@ -159,6 +264,8 @@ func (q *Queries) CommitsBy(ctx context.Context, arg CommitsByParams) ([]Documen
 			&i.Steps,
 			&i.SentBy,
 			&i.SentAt,
+			&i.WorkflowID,
+			&i.RunDepth,
 		); err != nil {
 			return nil, err
 		}
@@ -168,6 +275,15 @@ func (q *Queries) CommitsBy(ctx context.Context, arg CommitsByParams) ([]Documen
 		return nil, err
 	}
 	return items, nil
+}
+
+const deleteComments = `-- name: DeleteComments :exec
+DELETE FROM documents.comments WHERE message_id = ANY($1::uuid[])
+`
+
+func (q *Queries) DeleteComments(ctx context.Context, messageIds []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteComments, messageIds)
+	return err
 }
 
 const deleteDocument = `-- name: DeleteDocument :execrows
@@ -217,7 +333,7 @@ func (q *Queries) Document(ctx context.Context, id uuid.UUID) (DocumentRow, erro
 }
 
 const documentState = `-- name: DocumentState :one
-SELECT id, channel_id, message_id, title, version, tree_schema, tree, created_by, updated_by, created_at, updated_at FROM documents.documents WHERE id = $1
+SELECT id, channel_id, message_id, title, version, tree_schema, tree, created_by, updated_by, created_at, updated_at, saved_version, unsaved_bytes FROM documents.documents WHERE id = $1
 `
 
 func (q *Queries) DocumentState(ctx context.Context, id uuid.UUID) (DocumentsDocument, error) {
@@ -235,6 +351,8 @@ func (q *Queries) DocumentState(ctx context.Context, id uuid.UUID) (DocumentsDoc
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.SavedVersion,
+		&i.UnsavedBytes,
 	)
 	return i, err
 }
@@ -345,6 +463,50 @@ func (q *Queries) DocumentsOf(ctx context.Context, arg DocumentsOfParams) ([]Doc
 	return items, nil
 }
 
+const firstWithText = `-- name: FirstWithText :many
+SELECT sent_by FROM documents.commits
+WHERE document_id = $1 AND version > $2 AND position($3::text IN steps) > 0
+ORDER BY version
+LIMIT 1
+`
+
+type FirstWithTextParams struct {
+	DocumentID uuid.UUID
+	After      int32
+	Text       string
+}
+
+// Who sent the first commit after a version whose steps hold a text.
+func (q *Queries) FirstWithText(ctx context.Context, arg FirstWithTextParams) ([]*uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, firstWithText, arg.DocumentID, arg.After, arg.Text)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []*uuid.UUID{}
+	for rows.Next() {
+		var sent_by *uuid.UUID
+		if err := rows.Scan(&sent_by); err != nil {
+			return nil, err
+		}
+		items = append(items, sent_by)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const forgetAuthor = `-- name: ForgetAuthor :exec
+UPDATE documents.versions SET authors = array_remove(authors, $1::uuid)
+WHERE authors @> ARRAY[$1::uuid]
+`
+
+func (q *Queries) ForgetAuthor(ctx context.Context, person uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetAuthor, person)
+	return err
+}
+
 const forgetCreator = `-- name: ForgetCreator :exec
 UPDATE documents.documents SET created_by = NULL WHERE created_by = $1::uuid
 `
@@ -392,9 +554,34 @@ func (q *Queries) HasMessage(ctx context.Context, messageID uuid.UUID) (bool, er
 	return exists, err
 }
 
+const insertComment = `-- name: InsertComment :exec
+INSERT INTO documents.comments (message_id, document_id, version, range_from, range_to)
+VALUES ($1, $2, $3, $4, $5)
+`
+
+type InsertCommentParams struct {
+	MessageID  uuid.UUID
+	DocumentID uuid.UUID
+	Version    int32
+	RangeFrom  int32
+	RangeTo    int32
+}
+
+func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) error {
+	_, err := q.db.Exec(ctx, insertComment,
+		arg.MessageID,
+		arg.DocumentID,
+		arg.Version,
+		arg.RangeFrom,
+		arg.RangeTo,
+	)
+	return err
+}
+
 const insertCommit = `-- name: InsertCommit :exec
-INSERT INTO documents.commits (document_id, version, ref, steps, sent_by, sent_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO documents.commits (document_id, version, ref, steps, sent_by, sent_at, workflow_id, run_depth)
+VALUES ($1, $2, $3, $4, $5, $6,
+    $7, $8)
 `
 
 type InsertCommitParams struct {
@@ -404,6 +591,8 @@ type InsertCommitParams struct {
 	Steps      string
 	SentBy     *uuid.UUID
 	SentAt     time.Time
+	WorkflowID *uuid.UUID
+	RunDepth   pgtype.Int4
 }
 
 func (q *Queries) InsertCommit(ctx context.Context, arg InsertCommitParams) error {
@@ -414,6 +603,8 @@ func (q *Queries) InsertCommit(ctx context.Context, arg InsertCommitParams) erro
 		arg.Steps,
 		arg.SentBy,
 		arg.SentAt,
+		arg.WorkflowID,
+		arg.RunDepth,
 	)
 	return err
 }
@@ -498,6 +689,32 @@ func (q *Queries) InsertPolicy(ctx context.Context, arg InsertPolicyParams) (int
 	return result.RowsAffected(), nil
 }
 
+const insertVersion = `-- name: InsertVersion :exec
+INSERT INTO documents.versions (document_id, version, tree_schema, tree, authors, saved_at)
+VALUES ($1, $2, $3, $4, $5::uuid[], $6)
+`
+
+type InsertVersionParams struct {
+	DocumentID uuid.UUID
+	Version    int32
+	TreeSchema int32
+	Tree       string
+	Authors    []uuid.UUID
+	SavedAt    time.Time
+}
+
+func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) error {
+	_, err := q.db.Exec(ctx, insertVersion,
+		arg.DocumentID,
+		arg.Version,
+		arg.TreeSchema,
+		arg.Tree,
+		arg.Authors,
+		arg.SavedAt,
+	)
+	return err
+}
+
 const lockConversation = `-- name: LockConversation :exec
 SELECT pg_advisory_xact_lock(hashtextextended('documents.create:' || $1::uuid::text, 0))
 `
@@ -506,6 +723,66 @@ SELECT pg_advisory_xact_lock(hashtextextended('documents.create:' || $1::uuid::t
 // its last place (InsertDocument); until the transaction ends.
 func (q *Queries) LockConversation(ctx context.Context, channelID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, lockConversation, channelID)
+	return err
+}
+
+const lockDocument = `-- name: LockDocument :one
+SELECT id FROM documents.documents WHERE id = $1 FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockDocument(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockDocument, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
+const markSaved = `-- name: MarkSaved :execrows
+UPDATE documents.documents SET saved_version = $1, unsaved_bytes = greatest(0, unsaved_bytes - (
+    SELECT coalesce(sum(octet_length(c.steps)), 0) FROM documents.commits c
+    WHERE c.document_id = $2 AND c.version > documents.saved_version AND c.version <= $1
+))
+WHERE id = $2 AND saved_version < $1
+`
+
+type MarkSavedParams struct {
+	Version int32
+	ID      uuid.UUID
+}
+
+// None when another took this version, or a later one, already. What it
+// covers is taken off, so a commit that came in meanwhile stays counted.
+func (q *Queries) MarkSaved(ctx context.Context, arg MarkSavedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markSaved, arg.Version, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const moveComments = `-- name: MoveComments :exec
+UPDATE documents.comments AS c SET version = $1, range_from = m.range_from, range_to = m.range_to
+FROM (SELECT unnest($2::uuid[]) AS message_id,
+             unnest($3::integer[]) AS range_from,
+             unnest($4::integer[]) AS range_to) AS m
+WHERE c.message_id = m.message_id AND c.version < $1
+`
+
+type MoveCommentsParams struct {
+	Version    int32
+	MessageIds []uuid.UUID
+	RangeFroms []int32
+	RangeTos   []int32
+}
+
+// Where comments stand at a later version; one that is there already stays.
+func (q *Queries) MoveComments(ctx context.Context, arg MoveCommentsParams) error {
+	_, err := q.db.Exec(ctx, moveComments,
+		arg.Version,
+		arg.MessageIds,
+		arg.RangeFroms,
+		arg.RangeTos,
+	)
 	return err
 }
 
@@ -591,6 +868,49 @@ func (q *Queries) RenameDocument(ctx context.Context, arg RenameDocumentParams) 
 	return i, err
 }
 
+const unsavedDocuments = `-- name: UnsavedDocuments :many
+SELECT id FROM documents.documents
+WHERE version > saved_version
+  AND (updated_at <= $1 OR version - saved_version >= $2::integer
+    OR unsaved_bytes >= $3::bigint)
+ORDER BY updated_at
+LIMIT $4
+`
+
+type UnsavedDocumentsParams struct {
+	QuietSince time.Time
+	Many       int32
+	Bytes      int64
+	RowLimit   int32
+}
+
+// Documents with commits since the version kept last: those nobody changed
+// after quiet_since, those with many of them and those with large ones.
+func (q *Queries) UnsavedDocuments(ctx context.Context, arg UnsavedDocumentsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, unsavedDocuments,
+		arg.QuietSince,
+		arg.Many,
+		arg.Bytes,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updatePolicy = `-- name: UpdatePolicy :execrows
 UPDATE documents.policy SET version = $1, creators = $2, per_conversation = $3,
     blocks = $4, state_bytes = $5, commit_bytes = $6,
@@ -627,4 +947,69 @@ func (q *Queries) UpdatePolicy(ctx context.Context, arg UpdatePolicyParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const versionState = `-- name: VersionState :one
+SELECT document_id, version, tree_schema, tree, authors, saved_at FROM documents.versions WHERE document_id = $1 AND version = $2
+`
+
+type VersionStateParams struct {
+	DocumentID uuid.UUID
+	Version    int32
+}
+
+func (q *Queries) VersionState(ctx context.Context, arg VersionStateParams) (DocumentsVersion, error) {
+	row := q.db.QueryRow(ctx, versionState, arg.DocumentID, arg.Version)
+	var i DocumentsVersion
+	err := row.Scan(
+		&i.DocumentID,
+		&i.Version,
+		&i.TreeSchema,
+		&i.Tree,
+		&i.Authors,
+		&i.SavedAt,
+	)
+	return i, err
+}
+
+const versionsBefore = `-- name: VersionsBefore :many
+SELECT version, authors, saved_at FROM documents.versions
+WHERE document_id = $1
+  AND ($2::integer = 0 OR version < $2::integer)
+ORDER BY version DESC
+LIMIT $3
+`
+
+type VersionsBeforeParams struct {
+	DocumentID uuid.UUID
+	Before     int32
+	RowLimit   int32
+}
+
+type VersionsBeforeRow struct {
+	Version int32
+	Authors []uuid.UUID
+	SavedAt time.Time
+}
+
+// The versions of a document, the newest first, before one (0 for the
+// first page).
+func (q *Queries) VersionsBefore(ctx context.Context, arg VersionsBeforeParams) ([]VersionsBeforeRow, error) {
+	rows, err := q.db.Query(ctx, versionsBefore, arg.DocumentID, arg.Before, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []VersionsBeforeRow{}
+	for rows.Next() {
+		var i VersionsBeforeRow
+		if err := rows.Scan(&i.Version, &i.Authors, &i.SavedAt); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

@@ -40,7 +40,8 @@ export interface RealtimeEvent {
   entryId?: string;
   change?: string;
   /** The document that changed (document.changed, with the version it has
-   * and as change what happened: created, renamed, text or deleted), or
+   * and as change what happened: created, renamed, text, comments, version
+   * or deleted), or
    * that a person is in (document.caret, with their selection's ends at a
    * version; without them they left). */
   documentId?: string;

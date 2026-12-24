@@ -29,6 +29,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
@@ -79,8 +80,9 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 		Name:   Name,
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
 		// The steps propose entries to a channel's record and remind people.
-		// Its webhook triggers and calls go through integrations.
-		Needs: []string{memory.ModuleName, reminders.ModuleName, integrations.ModuleName},
+		// Its webhook triggers and calls go through integrations; a trigger
+		// reads documents.
+		Needs: []string{memory.ModuleName, reminders.ModuleName, integrations.ModuleName, documents.ModuleName},
 		Configure: func(env *module.Env) module.Build {
 			ceilings := loadCeilings(env)
 			return func(core module.Core) (module.Provides, error) {
@@ -92,54 +94,47 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 }
 
 func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings workflows.Limits) (module.Provides, error) {
-	reminding, err := module.Need[*reminders.Service](core, reminders.ModuleName)
-	if err != nil {
-		return module.Provides{}, err
-	}
-	record, err := module.Need[*memory.Service](core, memory.ModuleName)
-	if err != nil {
-		return module.Provides{}, err
-	}
-	calls, err := module.Need[*integrations.Service](core, integrations.ModuleName)
+	n, err := needsOf(core)
 	if err != nil {
 		return module.Provides{}, err
 	}
 	// Each change of a workflow the upgrade copied sets its source at once
 	// (docs/explanation/workflows.md, "Rollback widens nothing").
-	copier := copier(core, store, calls)
+	copier := copier(core, store, n.calls)
 	retiring := copies.Retiring{Store: store, Copies: copier, Logger: core.Logger}
 	store = retiring
 	spaces, places := labels(core, store)
 	s := workflows.NewService(workflows.Ports{
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
 		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
-		Integrations: copies.Rotating{Integrations: calls, Retiring: retiring},
+		Integrations: copies.Rotating{Integrations: n.calls, Retiring: retiring},
 		Held:         held(core),
 	})
 	// Each attempt of a call asks whether the workflow may still reach an
 	// internal host; integrations cannot need this module, which needs it.
-	calls.UseWorkflowPrivileges(s)
+	n.calls.UseWorkflowPrivileges(s)
 	// A copied webhook's source reaches internal hosts only while its
 	// workflow may.
 	copier.UsePrivileges(s)
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s, Labels: places,
-		Calls: calls,
+		Calls: n.calls,
 		Chat: chats{
 			core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers,
 			core.ChatParts.History,
 		},
-		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Record: record, Entries: record, Logger: core.Logger, Held: held(core),
+		Accounts: core.Accounts(), Audit: core.Audit, Reminders: n.reminders, Record: n.record, Entries: n.record, Documents: n.documents,
+		Logger: core.Logger, Held: held(core),
 		// What its agent steps cost, as the core hands it on from the
 		// assistant module; nil without it, so a run costs nothing.
 		Costs: core.RunCosts,
 		// A command that works everywhere is an invocation of its account,
 		// as the registered command it was copied from (ADR 0040).
-		Invocations: calls,
+		Invocations: n.calls,
 	})
 	// A copied incoming webhook's old URL posts through its workflow in the
 	// request, as integrations cannot need this module either.
-	calls.UseWorkflowPosts(r)
+	n.calls.UseWorkflowPosts(r)
 	started := triggers.New(r)
 	lost := &orphans.Service{Store: store, Definitions: s, Runs: r, Chat: core.Chat}
 	rounds(core, r, started, lost, copier)
@@ -165,6 +160,24 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		// command; the integrations module lists and runs it.
 		SlashCommands: r.Commands(),
 	}, nil
+}
+
+// needs are the services of the modules it needs.
+type needs struct {
+	reminders *reminders.Service
+	record    *memory.Service
+	calls     *integrations.Service
+	documents *documents.Service
+}
+
+func needsOf(core module.Core) (needs, error) {
+	var n needs
+	var errs [4]error
+	n.reminders, errs[0] = module.Need[*reminders.Service](core, reminders.ModuleName)
+	n.record, errs[1] = module.Need[*memory.Service](core, memory.ModuleName)
+	n.calls, errs[2] = module.Need[*integrations.Service](core, integrations.ModuleName)
+	n.documents, errs[3] = module.Need[*documents.Service](core, documents.ModuleName)
+	return n, errors.Join(errs[:]...)
 }
 
 // rounds are what each api replica looks after without an event.
@@ -214,10 +227,10 @@ func hears(s *workflows.Service, r *runs.Service, started *triggers.Service, los
 		}),
 		// A webhook trigger's body starts runs; a call that ended wakes its
 		// step.
-		module.CoreEvent(integrations.WebhookReceived): onIntegrations(func(ctx context.Context, e integrationIDs) error {
+		module.CoreEvent(integrations.WebhookReceived): onPayload(func(ctx context.Context, e integrationIDs) error {
 			return started.WebhookReceived(ctx, e.WorkflowID, e.ReceivedID)
 		}),
-		module.CoreEvent(integrations.CallSettled): onIntegrations(func(ctx context.Context, e integrationIDs) error {
+		module.CoreEvent(integrations.CallSettled): onPayload(func(ctx context.Context, e integrationIDs) error {
 			return r.Delivered(ctx, e.DeliveryID)
 		}),
 		// An entry of a channel's record written, changed, confirmed or
@@ -233,6 +246,8 @@ func hears(s *workflows.Service, r *runs.Service, started *triggers.Service, los
 			}
 			return started.EntryChanged(ctx, e.ChannelID, e.EntryID, e.Change)
 		},
+		// A version of a document kept starts those on its update.
+		documents.DocumentSaved: onPayload(started.DocumentSaved),
 		// An owner disabled, or gone from the channel, pauses their
 		// workflows there.
 		module.CoreEvent(identity.AccountDisabled): onIDs(func(ctx context.Context, e module.EventIDs) error {
@@ -362,14 +377,14 @@ type integrationIDs struct {
 	DeliveryID uuid.UUID `json:"deliveryId"`
 }
 
-// onIntegrations hears an integrations event by its ids.
-func onIntegrations(hear func(ctx context.Context, e integrationIDs) error) module.Hear {
+// onPayload hears a module's event by its payload.
+func onPayload[T any](hear func(ctx context.Context, e T) error) module.Hear {
 	return func(ctx context.Context, payload []byte) error {
-		var ids integrationIDs
-		if err := json.Unmarshal(payload, &ids); err != nil {
-			return fmt.Errorf("integrations event: %w", err)
+		var e T
+		if err := json.Unmarshal(payload, &e); err != nil {
+			return fmt.Errorf("workflows: read an event: %w", err)
 		}
-		return hear(ctx, ids)
+		return hear(ctx, e)
 	}
 }
 

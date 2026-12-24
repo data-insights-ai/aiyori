@@ -4757,7 +4757,7 @@
       "message": "Con un mensaje",
       "member": "Cuando alguien se une",
       "command": "Con /{{command}}",
-      "recordChanged": "Cuando cambia el registro",
+      "recordChanged": "Cuando cambia el registro o un documento",
       "quiet": "Cuando hay calma",
       "form": "Con una respuesta al formulario",
       "poll": "Cuando se cierra una encuesta"
@@ -4767,7 +4767,7 @@
       "message": "Mensaje",
       "member": "Miembro nuevo",
       "command": "Comando",
-      "recordChanged": "Registro",
+      "recordChanged": "Registro o documento",
       "quiet": "Canal en calma",
       "form": "Formulario",
       "poll": "Encuesta"
@@ -5077,7 +5077,7 @@
       "personId": "Persona",
       "inMinutes": "En … minutos",
       "agentId": "Agente",
-      "change": "Cuando una entrada",
+      "change": "Cuando",
       "overdueMinutes": "Vencida tras … minutos",
       "branches": "Ramas",
       "join": "Continuar",
@@ -5191,11 +5191,12 @@
         "sun": "Domingo"
       },
       "change": {
-        "written": "se escribe",
-        "changed": "se modifica",
-        "confirmed": "se confirma",
-        "done": "se completa o se responde",
-        "overdue": "está vencida"
+        "written": "se escribe una entrada",
+        "changed": "se modifica una entrada",
+        "confirmed": "se confirma una entrada",
+        "done": "se completa o se responde una entrada",
+        "overdue": "vence una entrada",
+        "documentUpdated": "se modifica un documento"
       },
       "join": {
         "all": "Cuando terminen todas las ramas",
@@ -5234,6 +5235,7 @@
       "owner": "de quién es la entrada",
       "entryKind": "tipo de entrada",
       "due": "fecha límite",
+      "document": "documento",
       "ended": "ramas que terminaron",
       "endedCount": "número de ramas que terminaron",
       "body": "contenido",
@@ -5306,7 +5308,7 @@
       "message": "Cuando se publica un mensaje",
       "member": "Cuando alguien se une",
       "command": "Cuando se inicia con un comando",
-      "recordChanged": "Cuando cambia el registro",
+      "recordChanged": "Cuando cambia el registro o un documento",
       "webhook": "Cuando un sistema externo lo llama",
       "quiet": "Cuando un canal queda en calma",
       "form": "Cuando alguien responde a su formulario",
@@ -5317,7 +5319,7 @@
       "message": "El mensaje de una persona en un canal, con palabras, un patrón, un remitente o un archivo.",
       "member": "Una persona se une a un canal, una vez por persona.",
       "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal.",
-      "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora.",
+      "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora; o se modifica un documento del canal.",
       "quiet": "Se escribió en un canal y luego nadie lo hizo durante un rato, o ya es hora de todos modos.",
       "form": "El flujo de trabajo publica un formulario que permanece; cada respuesta inicia una ejecución, igual que pulsar un botón que publique.",
       "poll": "Se cierra cualquier encuesta del canal, por su plazo o por una persona."
@@ -5788,7 +5790,8 @@
       "addColumn": "Añadir una columna después",
       "deleteRow": "Eliminar la fila",
       "deleteColumn": "Eliminar la columna",
-      "deleteTable": "Eliminar la tabla"
+      "deleteTable": "Eliminar la tabla",
+      "comment": "Comentar la selección"
     },
     "policy": {
       "title": "Política de documentos",
@@ -5816,6 +5819,27 @@
       "title": "¿Salir sin guardar?",
       "body": "Sus últimos cambios no están guardados y este dispositivo no puede conservarlos. Si sale ahora, se perderán.",
       "leave": "Salir"
+    },
+    "comments": {
+      "title": "Comentarios",
+      "new": "Comentar el texto",
+      "text": "Comentario",
+      "post": "Publicar comentario",
+      "nothing": "Aquí no hay texto. Seleccione a qué se refiere su comentario.",
+      "unsaved": "Este texto aún no está guardado. Inténtelo de nuevo en un momento.",
+      "wordsGone": "El texto al que se refería se eliminó.",
+      "show": "Mostrar en el documento: {{words}}"
+    },
+    "versions": {
+      "title": "Versiones",
+      "all": "Todas las versiones",
+      "none": "Aún no hay versiones",
+      "noneBody": "Se guarda una cuando nadie ha escrito durante dos minutos.",
+      "by": "Modificado por {{names}}",
+      "byNobody": "Modificado por una cuenta eliminada",
+      "text": "Texto del {{date}}",
+      "restore": "Restaurar esta versión",
+      "restoreHint": "El texto actual se conserva entre las versiones."
     }
   }
 }

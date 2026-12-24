@@ -358,8 +358,11 @@ func (s *Service) resolver(a act) engine.Resolve {
 		if !ok {
 			return "", false, nil
 		}
-		// An entry's text is its own, not its message's.
+		// An entry's text is its own, not its message's, a document's its title.
 		if text, named, err := s.entryText(a, prefix); named {
+			return text, text != "", err
+		}
+		if text, named, err := s.documentTitle(a, prefix); named {
 			return text, text != "", err
 		}
 		id, err := uuid.Parse(a.r.Data[prefix+".message"])

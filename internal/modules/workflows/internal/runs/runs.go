@@ -41,9 +41,12 @@ type Ports struct {
 	// Entries are the record the recordChanged trigger reads; without
 	// them it starts nothing.
 	Entries Entries
-	Audit   Audit
-	Logger  *slog.Logger
-	Now     func() time.Time
+	// Documents are what its change documentUpdated reads; without them
+	// it starts nothing.
+	Documents Documents
+	Audit     Audit
+	Logger    *slog.Logger
+	Now       func() time.Time
 	// Held reads the legal holds, which keep run data past its retention;
 	// without it no data expires.
 	Held workflows.Holds

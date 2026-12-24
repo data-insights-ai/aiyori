@@ -146,6 +146,18 @@ func RecordAnswer(ctx context.Context, tx chat.Store, events *chat.Events, m cha
 	return now.People, add(ctx, tx, events, m, now.People)
 }
 
+// RecordWithin records the people mentioned in what a module keeps by the
+// message, beside those it mentions already, and returns the new ones. A
+// broadcast there reaches nobody.
+func RecordWithin(ctx context.Context, tx chat.Store, events *chat.Events, m chat.Message, now Set) ([]uuid.UUID, error) {
+	before, err := tx.MentionsOfMessage(ctx, m.ID)
+	if err != nil {
+		return nil, err
+	}
+	added := slices.DeleteFunc(slices.Clone(now.People), func(id uuid.UUID) bool { return slices.Contains(before, id) })
+	return added, add(ctx, tx, events, m, added)
+}
+
 // add records the new mentions of people in m: each follows its thread
 // and hears of it on their own topic.
 func add(ctx context.Context, tx chat.Store, events *chat.Events, m chat.Message, people []uuid.UUID) error {

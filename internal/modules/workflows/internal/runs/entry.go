@@ -13,6 +13,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
@@ -252,7 +253,8 @@ func (s *Service) written(a act, field string) (string, error) {
 	shown, types := s.shown(a), definition.TypesOf(a.prog.TriggerKind(), a.prog.StepKinds())
 	return engine.Fill(text, func(ref string) (string, bool, error) {
 		switch types[ref] {
-		case definition.ValuePerson, definition.ValuePlace, definition.ValueEntry, definition.ValueNumber, definition.ValueTime, definition.ValueYesNo:
+		case definition.ValuePerson, definition.ValuePlace, definition.ValueEntry, definition.ValueDocument,
+			definition.ValueNumber, definition.ValueTime, definition.ValueYesNo:
 			return shown(ref)
 		}
 		return "", true, nil
@@ -282,4 +284,19 @@ func (s *Service) entryText(a act, prefix string) (text string, ok bool, err err
 		return "", true, err
 	}
 	return e.Text, true, nil
+}
+
+// documentTitle is the title of the document a run's value names
+// (prefix.document), read now as entryText reads an entry: its message
+// keeps the title it was created with.
+func (s *Service) documentTitle(a act, prefix string) (title string, ok bool, err error) {
+	id, perr := uuid.Parse(a.r.Data[prefix+".document"])
+	if perr != nil || s.p.Documents == nil {
+		return "", false, nil
+	}
+	d, err := s.p.Documents.Document(a.owner, id)
+	if errors.Is(err, documents.ErrNotFound) || Refused(err) {
+		return "", true, nil
+	}
+	return d.Title, true, err
 }

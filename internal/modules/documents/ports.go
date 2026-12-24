@@ -18,7 +18,7 @@ import (
 type Store interface {
 	// InTx runs fn with a Store whose writes commit together or not at all.
 	InTx(ctx context.Context, fn func(context.Context, Store) error) error
-	// Emit writes a realtime event; only inside InTx, as its last write.
+	// Emit writes an event; only inside InTx, as its last write.
 	Emit(ctx context.Context, e Event) error
 
 	// Insert stores a new document unless its conversation holds limit
@@ -35,6 +35,9 @@ type Store interface {
 	Of(ctx context.Context, channelID, before uuid.UUID, limit int) ([]Document, error)
 	// Rename stores the title, by and at.
 	Rename(ctx context.Context, id uuid.UUID, title string, by uuid.UUID, at time.Time) (Document, error)
+	// Lock keeps others from changing or deleting a document until the
+	// transaction ends; ErrNotFound for none. Only inside InTx.
+	Lock(ctx context.Context, id uuid.UUID) error
 	// Delete removes a document with its commits; only inside InTx.
 	Delete(ctx context.Context, id uuid.UUID) error
 
@@ -48,6 +51,37 @@ type Store interface {
 	// a gap: none when the one right after it is gone. The first is always
 	// there; the list ends with the one whose steps bring it to bytes.
 	Commits(ctx context.Context, id uuid.UUID, after, limit, bytes int) ([]Commit, error)
+
+	// Unsaved lists up to limit documents with commits MarkSaved has not
+	// seen: unchanged since quietSince, with at least many of them, or with
+	// steps of at least bytes.
+	Unsaved(ctx context.Context, quietSince time.Time, many, bytes, limit int) ([]uuid.UUID, error)
+	// MarkSaved notes that a version was looked at for keeping; false when
+	// that one or a later one was already. Only inside InTx.
+	MarkSaved(ctx context.Context, id uuid.UUID, version int) (bool, error)
+	// InsertVersion keeps the text of a version, with who sent the commits
+	// after the version named after as its authors. Only inside InTx.
+	InsertVersion(ctx context.Context, v Version, state State, after int) error
+	// Causes are the distinct causes of the commits after a version up to
+	// another, the zero Cause among them for those of people.
+	Causes(ctx context.Context, id uuid.UUID, after, upTo int) ([]Cause, error)
+	// Wrote is who sent the first commit after a version whose steps hold
+	// text; the zero id when none does or its sender is erased.
+	Wrote(ctx context.Context, id uuid.UUID, after int, text string) (uuid.UUID, error)
+	// Versions lists up to limit versions, the newest first, before one
+	// (zero for the first page); VersionState reads one with its text,
+	// ErrNotFound for none.
+	Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]Version, error)
+	VersionState(ctx context.Context, id uuid.UUID, version int) (Version, State, error)
+
+	// Comments are a document's comments, the oldest first. InsertComment and
+	// MoveComments store a new one and where some stand at a later version;
+	// one that is there already stays. Both only inside InTx. DeleteComments drops
+	// those of messages that are gone.
+	Comments(ctx context.Context, id uuid.UUID) ([]Comment, error)
+	InsertComment(ctx context.Context, c Comment) error
+	MoveComments(ctx context.Context, version int, comments []Comment) error
+	DeleteComments(ctx context.Context, messageIDs []uuid.UUID) error
 
 	// Policy is the workspace's policy, the default until an admin set one.
 	Policy(ctx context.Context) (Policy, error)
@@ -80,6 +114,12 @@ type Chat interface {
 	// CanPost checks a post there: who may post writes documents.
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
 	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
+	// MessagesByID are the messages of ids the caller reads, and the ids of
+	// the others, at most chat.MaxMessagesByID.
+	MessagesByID(ctx context.Context, ids []uuid.UUID) (views []chat.MessageView, unavailable []uuid.UUID, err error)
+	// MentionWithin tells those whom by mentioned in the document of the
+	// message, in the caller's transaction and for no caller of its own.
+	MentionWithin(ctx context.Context, messageID, by uuid.UUID, tokens string) error
 	// Remove deletes the message of a document that is gone in the
 	// caller's transaction, whoever wrote it.
 	Remove(ctx context.Context, messageID uuid.UUID) error
