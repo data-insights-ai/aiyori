@@ -2,7 +2,31 @@
 
 package module
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
+
+// BuildAll configures and builds the modules in their order; a setting,
+// a build or a check that fails fails the whole, with every error.
+func BuildAll(modules []Module, env *Env, core Core) ([]Built, error) {
+	builds := make([]Build, len(modules))
+	for i, m := range modules {
+		builds[i] = m.Configure(env)
+	}
+	if err := env.Err(); err != nil {
+		return nil, err
+	}
+	out, errs := inOrder(modules, core, func(int) bool { return false }, func(i int, c Core) (Built, any, error) {
+		p, err := builds[i](c)
+		return Built{Module: modules[i], Provides: p}, p.Offers, err
+	})
+	known := Heard(out)
+	for _, b := range out {
+		errs = append(errs, b.check(known))
+	}
+	return out, errors.Join(errs...)
+}
 
 // buildOrder is the list's order with every module after the ones it
 // needs, and a module listed twice as an error; a need not listed or a
@@ -126,4 +150,19 @@ func WithNeeds(list []Module, name string) []Module {
 		}
 	}
 	return out
+}
+
+// Need is the offer of the module name that the building module needs
+// (Module.Needs, Core.Needed), as the type its root package offers. A
+// module that is not built, offers nothing or offers another type fails
+// the build with the same error everywhere, so no module runs quietly
+// without what it needs. T is a pointer to the offered service, so a nil
+// one counts as none.
+func Need[T comparable](core Core, name string) (T, error) {
+	var none T
+	offer, ok := core.Needed[name].(T)
+	if !ok || offer == none {
+		return none, fmt.Errorf("the %s module offers no %T (Module.Needs)", name, none)
+	}
+	return offer, nil
 }

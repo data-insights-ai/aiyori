@@ -12,7 +12,7 @@ applied template, written templates and the policy follow.
 |---|---|
 | `*.go` | the root: `Service` (`List`, `Get`, `Validate`, `Definition`), its `Ports` (`Workflows`, `Skills`, `Shipped`), the types, the errors (`PartError`) and the event `applied-agent-template.changed` |
 | `internal/definition/` | a definition: its check (`definition.go`, `parameters.go`, `parts.go`), the references and rendering (`references.go`, `render.go`: `Render`, `Examples`, `WithAssistant`), a channel part and the parts in its channel (`channels.go`: `RenderIn`'s created channels, `PlaceOf`), the workflow catalog's field types (`catalog.go`) and the owners' checks of the rendered parts (`owners.go`: `CheckParts`, with its ports) |
-| `internal/applying/` | the preview, applying and removing (`preview.go`, `apply.go`, `remove.go`, the channel part and its guests in `channel.go`) with their ports to the parts' owners, and the applied templates (`applied.go`) |
+| `internal/applying/` | the preview, applying and removing (`preview.go` with a part's refusal in `refusal.go` and the request's problems in `values.go`, `apply.go`, `remove.go`, the channel part and its guests in `channel.go`) with their ports to the parts' owners, and the applied templates (`applied.go`) |
 | `internal/shipped/` | reads the shipped definitions from YAML and checks their form, their file name and their texts in every language |
 | `internal/postgres/` | the store of applied templates and its migrations |
 | `internal/httpapi/` | the operations of `api/modules/templates.yaml` (tag `template`) and the personal data (`appliedTemplates`) |
