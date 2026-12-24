@@ -175,7 +175,9 @@ test('a deleted document is remembered, whatever this device had of it', async (
   await texts.keepDraft(channel, edited, '0', 'secret');
   expect(await texts.knows(read)).toBe(true);
   expect(await texts.knows(edited)).toBe(true);
+  expect((await texts.kept(channel)).sort()).toEqual([read, edited].sort());
   for (const id of [read, edited, unknown]) await texts.forget(channel, id);
+  expect(await texts.kept(channel)).toEqual([]);
   // Told twice, it still knows the version.
   await texts.forget(channel, read);
   expect(await texts.text(channel, read)).toMatchObject({ deleted: true, version: 4, hash: 'h4' });

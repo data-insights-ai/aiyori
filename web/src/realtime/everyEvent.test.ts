@@ -475,6 +475,8 @@ test('a conversation followed only now reads its newest messages and itself agai
   expect(keysFor({ type: 'channel.opened', channelId: 'c1' })).toEqual([
     ['chat', 'channel', 'c1'],
     ['chat', 'messages', 'c1', 'newest'],
+    // Whether the sealed documents this device keeps are still there.
+    ['documents', 'gone', 'c1'],
   ]);
   expect(keysFor({ type: 'channel.opened' })).toEqual([]);
 });

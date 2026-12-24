@@ -8,12 +8,20 @@ import { userEvent } from '@testing-library/user-event';
 
 import { api } from '../../../api/client';
 import { state } from '../../chat/mocks/chatState';
-import { chatPages, engineering, general, openAdd, renderChat } from '../../chat/testing';
+import {
+  chatPages,
+  engineering,
+  general,
+  openAdd,
+  renderChat,
+  renderPage,
+} from '../../chat/testing';
 import { engineOf } from '../../encryption/engineClient';
 import { ada, bob, bothIn, encrypts } from '../../encryption/testing';
 import { post } from '../../encryption/sealing';
 import { mockSignInAs } from '../../identity/mocks/identity';
 import { preloadSlots } from '../../slots';
+import { GoneWatch } from '../encrypted';
 import { openDocumentOf } from '../encrypted/openDocument';
 import { serverOf } from '../encrypted/server';
 import { documentOf, mockDocument } from '../mocks/documents';
@@ -212,4 +220,32 @@ test('of live blocks it takes a poll of its own conversation, tallied on the dev
   await userEvent.click(await block.findByRole('radio', { name: 'June' }));
   await userEvent.click(block.getByRole('button', { name: 'Vote' }));
   expect(await block.findByText(/You voted for June\./)).toBeInTheDocument();
+});
+
+test('a document deleted while nothing shows it leaves this device, also one the backup brought back', async () => {
+  const { id, field } = await created('Offsite');
+  await write(field, 'By the lake.');
+  await stored(id, 2);
+  await waitFor(async () => {
+    expect(await engineOf(ada).search('lake')).toHaveLength(1);
+  });
+  const restored = crypto.randomUUID();
+  const elsewhere = { channelId: 'left', documentId: crypto.randomUUID() };
+  const sender = { userId: ada, deviceId: 'laptop', verified: true };
+  for (const of of [{ channelId: general, documentId: restored }, elsewhere])
+    await engineOf(ada).keepSnapshot({ ...of, version: 1, hash: 'h', sender, plain: 'secret' });
+  // Another page is open: nobody there hears of it.
+  appOn(ada, `/channels/${engineering}`);
+  await api.DELETE('/channel-documents/{documentId}', { params: { path: { documentId: id } } });
+  expect(await engineOf(ada).keptDocuments(general)).toHaveLength(2);
+
+  cleanup();
+  renderPage(GoneWatch);
+  mockSignInAs(ada);
+  await waitFor(async () => {
+    expect(await engineOf(ada).keptDocuments(general)).toEqual([]);
+  });
+  expect(await engineOf(ada).search('lake')).toEqual([]);
+  // Of a conversation the person is not in it keeps what it has.
+  expect(await engineOf(ada).keptDocuments('left')).toEqual([elsewhere.documentId]);
 });

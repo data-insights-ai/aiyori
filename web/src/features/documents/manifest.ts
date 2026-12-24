@@ -59,6 +59,7 @@ export const documents = {
   ],
   composerActions: [() => import('./channel/composerAction').then((m) => m.documentAction)],
   sealedComposerActions: [() => import('./channel/composerAction').then((m) => m.documentAction)],
+  background: [lazyRouteComponent(() => import('./encrypted/GoneWatch'), 'GoneWatch')],
   realtime: { keys: documentEventKeys },
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
 } satisfies FeatureManifest;

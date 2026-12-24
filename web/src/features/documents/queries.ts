@@ -35,6 +35,8 @@ export const documentKeys = {
   commentsOn: (d: { id: string; channelId: string }) =>
     ['documents', 'comments', d.channelId, d.id] as const,
   sealedComments: (channelId: string) => ['documents', 'comments', channelId, 'sealed'] as const,
+  /** That what this device keeps of a conversation is still there. */
+  gone: (channelId: string) => ['documents', 'gone', channelId] as const,
   versions: (documentId: string) => ['documents', 'versions', documentId] as const,
   version: (documentId: string, version: number) =>
     ['documents', 'versions', documentId, version] as const,

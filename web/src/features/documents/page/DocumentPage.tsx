@@ -82,12 +82,15 @@ function useOpening(channelId: string, documentId: string, me: string | undefine
   const missing = isMissing(text.error) || isMissing(channel.error);
   const plain = channel.data?.encrypted === false;
   const known = useKnownSealed(documentId, plain);
+  // Of a conversation the person left, what was sealed stays as its
+  // messages do.
+  const gone = isMissing(text.error) && channel.data?.encrypted === true;
   useEffect(() => {
     if (!missing || me === undefined) return;
     // Nothing of it stays on the device of who may not read it any more.
     forgetDocument(me, documentId);
-    if (!plain && engine) forgetSealed(engine, { channelId, id: documentId });
-  }, [missing, plain, me, engine, channelId, documentId]);
+    if (gone && engine) forgetSealed(engine, { channelId, id: documentId });
+  }, [missing, gone, me, engine, channelId, documentId]);
   const as = () => {
     if (missing) return 'missing';
     if (!text.data || !channel.data) return undefined;

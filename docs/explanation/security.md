@@ -727,6 +727,12 @@ Annex A 8.1, 8.12.
   backup or the server's confirmation a member is asked before the
   deletion; a guest's databases go regardless
   ([Encryption, In the browser](./encryption.md#in-the-browser)).
+  A sealed document deleted on the server is erased there too, as soon as
+  the device learns of it: as the page starts, as the conversation is
+  opened, or at once while it is
+  (`web/src/features/documents/encrypted/GoneWatch.tsx`). What a person's
+  device read in a conversation they left, messages and documents alike,
+  stays on it and in their key backup.
 - Every sign-out ends web push in that browser, and "Sign out
   everywhere" in all of them: the server deletes the subscription and the
   browser unsubscribes. A server that does not answer does not hold up

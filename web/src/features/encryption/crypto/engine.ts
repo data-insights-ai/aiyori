@@ -349,6 +349,12 @@ export class Engine {
     return (await this.client?.documents.texts.knows(documentId)) ?? false;
   }
 
+  /** The sealed documents of a channel this device has anything of. */
+  async keptDocuments(channelId: string): Promise<string[]> {
+    await this.ready;
+    return (await this.client?.documents.texts.kept(channelId)) ?? [];
+  }
+
   /** Erases a deleted document's text and edits on this device. */
   async forgetDocument(channelId: string, documentId: string) {
     await this.ready;

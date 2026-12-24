@@ -76,6 +76,17 @@ export class DocumentTexts {
     }
   }
 
+  /** The documents of a channel this device has anything of, those it
+   * erased left out. */
+  async kept(channelId: string): Promise<string[]> {
+    const ids = new Set<string>();
+    for (const kind of ['docText:', 'docSnapshot:', 'docDraft:'])
+      for (const key of await this.store.keys(`${kind}${channelId}:`))
+        ids.add(key.split(':')[2] ?? '');
+    for (const id of ids) if ((await this.text(channelId, id))?.deleted) ids.delete(id);
+    return [...ids];
+  }
+
   /** Whether this device ever had anything of a document with this id, in
    * whichever channel. */
   async knows(documentId: string): Promise<boolean> {
