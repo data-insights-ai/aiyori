@@ -263,13 +263,13 @@ test('a kind, a field type and a field the editor does not know are shown as the
   const dialog = await edit({
     trigger: member,
     steps: [
-      { id: 'later', kind: 'document', title: 'Lunch?' },
+      { id: 'later', kind: 'whiteboard', title: 'Lunch?' },
       { id: 'hi', kind: 'post', text: 'Hi', color: 'blue', size: 3 },
     ],
   });
   expect(
     within(step(dialog, 1)).getByRole('region', {
-      name: /document, which this release cannot edit/,
+      name: /whiteboard, which this release cannot edit/,
     }),
   ).toHaveTextContent('Lunch?');
   expect(within(step(dialog, 2)).getByRole('region', { name: 'color' })).toHaveTextContent('blue');
@@ -282,7 +282,7 @@ test('a kind, a field type and a field the editor does not know are shown as the
   expect(sent).toEqual({
     trigger: member,
     steps: [
-      { id: 'later', kind: 'document', title: 'Lunch?' },
+      { id: 'later', kind: 'whiteboard', title: 'Lunch?' },
       { id: 'hi', kind: 'post', text: 'Hi!', color: 'blue', size: 3 },
     ],
   });

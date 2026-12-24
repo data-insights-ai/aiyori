@@ -4836,7 +4836,8 @@
       "call": "Llamar a un sistema externo",
       "repeat": "Repetir pasos",
       "start": "Iniciar otro flujo de trabajo",
-      "connector": "Usar un conector"
+      "connector": "Usar un conector",
+      "document": "Escribir en un documento"
     },
     "reason": {
       "failures": "Demasiadas ejecuciones seguidas han fallado.",
@@ -5164,7 +5165,11 @@
       "waitForEnd": "Esperar hasta que termine",
       "connectorId": "Conector",
       "tool": "Herramienta",
-      "input": "Entradas"
+      "input": "Entradas",
+      "write": "Escribe",
+      "title": "Título",
+      "heading": "Título del apartado",
+      "document": "Documento"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5202,7 +5207,10 @@
       "forMinutes": "Pasado ese tiempo desde la primera no empieza ninguna ronda más.",
       "rounds": "200 si está vacío.",
       "tool": "Su nombre en el conector, escrito aquí, nunca tomado de un valor.",
-      "input": "Cada una es un texto; los valores del desencadenador y de pasos anteriores van entre llaves dobles. Una herramienta que escribe pide entonces permiso en cada llamada."
+      "input": "Cada una es un texto; los valores del desencadenador y de pasos anteriores van entre llaves dobles. Una herramienta que escribe pide entonces permiso en cada llamada.",
+      "document": "El documento del canal si se deja vacío, o uno que dio el desencadenador o un paso anterior. No con un documento nuevo.",
+      "title": "Solo para un documento nuevo.",
+      "heading": "Solo con «Bajo un título»: el texto sustituye lo que hay allí hasta el siguiente título de su nivel."
     },
     "choice": {
       "thread": {
@@ -5272,6 +5280,11 @@
       "message": {
         "text": "El texto de abajo",
         "webhook": "El mensaje que describe el contenido del webhook"
+      },
+      "write": {
+        "create": "Un documento nuevo",
+        "append": "Al final de un documento",
+        "section": "Bajo un título"
       }
     },
     "value": {
@@ -5364,7 +5377,8 @@
       "parallel": "Ejecuta ramas de pasos a la vez y continúa cuando han terminado.",
       "repeat": "Repite sus pasos cada pocos minutos hasta que se pulse un botón, una entrada esté terminada o pase un tiempo, 200 veces como máximo.",
       "start": "Inicia otro flujo de trabajo que se inicia con un comando y puede esperar a que termine.",
-      "connector": "Llama a una herramienta de un conector y lee la respuesta; una que escribe pide permiso."
+      "connector": "Llama a una herramienta de un conector y lee la respuesta; una que escribe pide permiso.",
+      "document": "Crea un documento, o escribe al final de uno o bajo uno de sus títulos."
     },
     "triggerKind": {
       "schedule": "Según un horario",

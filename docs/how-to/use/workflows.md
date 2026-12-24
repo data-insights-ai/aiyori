@@ -127,6 +127,7 @@ answer is text and never chooses a channel, a person or a URL.
 | **Start a poll** (`poll`) | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
 | **Ask an agent** (`agent`) | runs the **Agent** (one that runs in Aiyori) in a channel with the step's **Instruction** and waits up to an hour for its answer; in your own workflow it may also read a channel you read, **Reads**, as you may read it when it runs | the answer's message and text |
 | **Add to the record** (`record`) | posts the **Text** and writes it to the channel's record as a decision, question or action item (**For** names its owner). With **Wait for a decision** it waits until a person accepts or rejects a proposal | the entry, its message, whether it is in effect, the decision, whether it timed out |
+| **Write in a document** (`document`) | writes the **Text** (Markdown) in **A new document** with a **Title**, **At the end of a document**, or **Under a heading**, where it replaces what stood there ([below](#write-in-a-document)) | the document, its message and title, whether it is in effect |
 | **Remind someone** (`remind`) | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
 | **Wait** (`wait`) | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
 | **If … otherwise** (`condition`) | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
@@ -136,7 +137,7 @@ answer is text and never chooses a channel, a person or a URL.
 | **Start another workflow** (`start`) | starts a **Workflow** that starts with a command, with a **Text** as its input. With **Wait until it ended** it goes on when that run ended, at the latest after **Stop waiting after … minutes** (7 days when empty) | how the other run ended, whether the wait timed out |
 | **Use a connector** (`connector`) | calls a **Tool** of a **Connector** with **Inputs** ([below](#use-a-connector)) | the tool's answer and its JSON fields |
 
-**Post a message**, **Ask people and wait**, **Start a poll**, **Ask an agent** and **Add to the record** act in this
+**Post a message**, **Ask people and wait**, **Start a poll**, **Ask an agent**, **Add to the record** and **Write in a document** act in this
 channel unless you choose **Another channel** you may post in. The
 **Thread** of **Post a message**, **Start a poll** and **Ask an agent** is the channel, the
 thread of the trigger's message, or one thread for the whole run (the
@@ -198,6 +199,24 @@ admin who last saved or turned on the version confirms, and their
 confirmation counts only while they are an admin. If the owner of a
 workflow that calls an internal host is no longer an admin, its calls
 there fail, also those already being retried.
+
+## Write in a document
+
+A **Write in a document** step changes the channel document of its
+channel, opening one if there is none, or a **Document** the trigger or an
+earlier step gave. **Under a heading** finds the first heading with the
+text of **Heading** and replaces everything below it up to the next
+heading of the same or a higher level; a document without that heading
+gets heading and text at its end. A part of more than 50 blocks is too
+long to replace, and the step fails.
+
+The change is marked with the workflow's name and people undo it in the
+document. Where the workflow or the channel only proposes, or when the
+text holds a link or mention that no person of the channel wrote, it
+waits in the document as a suggestion until someone accepts it.
+
+A channel's workflow writes as its own account. Where only owners may
+create documents, it can change them but not create one.
 
 ## Use a connector
 

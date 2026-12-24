@@ -46,8 +46,8 @@ type Ports struct {
 	// Entries are the record the recordChanged trigger reads; without
 	// them it starts nothing.
 	Entries Entries
-	// Documents are what its change documentUpdated reads; without them
-	// it starts nothing.
+	// Documents are what its change documentUpdated reads and the document
+	// steps write; without them it starts nothing and they fail.
 	Documents Documents
 	Audit     Audit
 	Logger    *slog.Logger

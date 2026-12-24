@@ -295,6 +295,9 @@ func (c *fakeChat) CanPost(ctx context.Context, channelID uuid.UUID, _ chat.NewM
 	if _, member := c.members[channelID][c.caller(ctx)]; !member {
 		return chat.ErrNotFound
 	}
+	if c.archived[channelID] {
+		return chat.ErrArchived
+	}
 	return nil
 }
 

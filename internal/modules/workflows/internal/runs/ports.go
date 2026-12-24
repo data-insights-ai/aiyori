@@ -156,10 +156,19 @@ type Entries interface {
 	FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind memory.Kind, from, to time.Time, after uuid.UUID, limit int) ([]memory.Entry, error)
 }
 
-// Documents is what the trigger reads of a channel's documents; the
-// documents module's service answers it.
+// Documents are a channel's documents as the trigger reads them and the
+// document step writes them, each for the caller; the documents module's
+// service answers it.
 type Documents interface {
 	// Document reads one without its text for a caller who reads its
 	// channel; documents.ErrNotFound for anyone else.
 	Document(ctx context.Context, id uuid.UUID) (documents.Document, error)
+	// OpenChannelDocument is the document a channel shows first, created
+	// when it has none.
+	OpenChannelDocument(ctx context.Context, channelID uuid.UUID) (documents.Document, error)
+	// Blocks are a document's, by whose names Edit changes it.
+	Blocks(ctx context.Context, id uuid.UUID) ([]documents.Block, error)
+	// CreateDocument and Edit write once for the id they are given.
+	CreateDocument(ctx context.Context, in documents.NewDocument) (documents.Text, documents.Edited, error)
+	Edit(ctx context.Context, in documents.NewEdit) (documents.Edited, error)
 }

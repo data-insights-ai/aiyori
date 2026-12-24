@@ -32,6 +32,7 @@ export type Control =
   | 'branches'
   | 'message'
   | 'entry'
+  | 'document'
   | 'workflow'
   | 'connector'
   | 'unknown';
@@ -60,6 +61,7 @@ const controls = new Set<string>([
   'branches',
   'message',
   'entry',
+  'document',
   'workflow',
   'connector',
 ]);

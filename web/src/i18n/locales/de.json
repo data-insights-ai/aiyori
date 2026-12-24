@@ -4836,7 +4836,8 @@
       "call": "Externes System aufrufen",
       "repeat": "Schritte wiederholen",
       "start": "Anderen Workflow starten",
-      "connector": "Einen Konnektor verwenden"
+      "connector": "Einen Konnektor verwenden",
+      "document": "In ein Dokument schreiben"
     },
     "reason": {
       "failures": "Zu viele Läufe nacheinander sind fehlgeschlagen.",
@@ -5164,7 +5165,11 @@
       "waitForEnd": "Warten, bis er beendet ist",
       "connectorId": "Konnektor",
       "tool": "Werkzeug",
-      "input": "Eingaben"
+      "input": "Eingaben",
+      "write": "Schreibt",
+      "title": "Titel",
+      "heading": "Überschrift",
+      "document": "Dokument"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5202,7 +5207,10 @@
       "forMinutes": "Danach beginnt keine Runde mehr, gerechnet ab der ersten.",
       "rounds": "Leer: 200.",
       "tool": "Sein Name beim Konnektor, hier geschrieben, nie aus einem Wert übernommen.",
-      "input": "Jede ein Text; Werte des Auslösers und früherer Schritte stehen in doppelten geschweiften Klammern. Ein schreibendes Werkzeug fragt dann bei jedem Aufruf nach."
+      "input": "Jede ein Text; Werte des Auslösers und früherer Schritte stehen in doppelten geschweiften Klammern. Ein schreibendes Werkzeug fragt dann bei jedem Aufruf nach.",
+      "document": "Leer: das Dokument des Kanals, sonst eines vom Auslöser oder einem früheren Schritt. Nicht bei einem neuen Dokument.",
+      "title": "Nur für ein neues Dokument.",
+      "heading": "Nur bei „Unter einer Überschrift“: Der Text ersetzt, was dort bis zur nächsten Überschrift derselben Ebene steht."
     },
     "choice": {
       "thread": {
@@ -5272,6 +5280,11 @@
       "message": {
         "text": "Der Text unten",
         "webhook": "Die Nachricht, die der Inhalt des Webhooks beschreibt"
+      },
+      "write": {
+        "create": "Ein neues Dokument",
+        "append": "Am Ende eines Dokuments",
+        "section": "Unter einer Überschrift"
       }
     },
     "value": {
@@ -5364,7 +5377,8 @@
       "parallel": "Führt Zweige von Schritten nebeneinander aus und macht weiter, sobald sie beendet sind.",
       "repeat": "Führt seine Schritte alle paar Minuten erneut aus, bis eine Schaltfläche gedrückt wird, ein Eintrag erledigt oder eine Zeit vorbei ist, höchstens 200-mal.",
       "start": "Startet einen anderen Workflow, der mit einem Befehl startet, und kann auf sein Ende warten.",
-      "connector": "Ruft ein Werkzeug eines Konnektors auf und liest die Antwort; ein schreibendes fragt nach der Erlaubnis."
+      "connector": "Ruft ein Werkzeug eines Konnektors auf und liest die Antwort; ein schreibendes fragt nach der Erlaubnis.",
+      "document": "Legt ein Dokument an oder schreibt an das Ende eines Dokuments oder unter eine seiner Überschriften."
     },
     "triggerKind": {
       "schedule": "Nach Zeitplan",

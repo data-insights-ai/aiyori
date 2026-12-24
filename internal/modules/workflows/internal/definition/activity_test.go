@@ -86,3 +86,25 @@ func TestTheKindsOfActivityAreChecked(t *testing.T) {
 		}
 	}
 }
+
+func TestADocumentStepReadsOnlyItsFields(t *testing.T) {
+	const updated = `{"kind":"recordChanged","change":"documentUpdated"}`
+	step := func(fields string) string { return def(updated, `{"id":"d","kind":"document",`+fields+`}`) }
+	for name, c := range map[string]struct{ def, path string }{
+		"creates":                  {step(`"write":"create","title":"Notes","text":"x"`), ""},
+		"appends":                  {step(`"write":"append","document":"{{trigger.document}}","text":"x"`), ""},
+		"writes a section":         {step(`"write":"section","place":"` + place + `","heading":"Next","text":"x"`), ""},
+		"creates without a title":  {step(`"write":"create","text":"x"`), "/steps/0/title"},
+		"a section of no heading":  {step(`"write":"section","text":"x"`), "/steps/0/heading"},
+		"appends under a heading":  {step(`"write":"append","heading":"Next","text":"x"`), "/steps/0/heading"},
+		"creates one that is":      {step(`"write":"create","title":"N","document":"{{trigger.document}}","text":"x"`), "/steps/0/document"},
+		"a document and a place":   {step(`"write":"append","place":"` + place + `","document":"{{trigger.document}}","text":"x"`), "/steps/0/place"},
+		"a document written there": {step(`"write":"append","document":"` + place + `","text":"x"`), "/steps/0/document"},
+	} {
+		got := definition.Check([]byte(c.def))
+		if c.path == "" && len(got.Problems) == 0 || len(got.Problems) == 1 && got.Problems[0].Path == c.path {
+			continue
+		}
+		t.Errorf("%s: %+v", name, got.Problems)
+	}
+}

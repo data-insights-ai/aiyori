@@ -4836,7 +4836,8 @@
       "call": "Call an outside system",
       "repeat": "Repeat steps",
       "start": "Start another workflow",
-      "connector": "Use a connector"
+      "connector": "Use a connector",
+      "document": "Write in a document"
     },
     "reason": {
       "failures": "Too many runs in a row failed.",
@@ -5164,7 +5165,11 @@
       "waitForEnd": "Wait until it ended",
       "connectorId": "Connector",
       "tool": "Tool",
-      "input": "Inputs"
+      "input": "Inputs",
+      "write": "Writes",
+      "title": "Title",
+      "heading": "Heading",
+      "document": "Document"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5202,7 +5207,10 @@
       "forMinutes": "No round starts later than this after the first.",
       "rounds": "200 when empty.",
       "tool": "Its name at the connector, written here, never taken from a value.",
-      "input": "Each a text; values of the trigger and earlier steps go between double braces. A tool that writes then asks for a yes to each call."
+      "input": "Each a text; values of the trigger and earlier steps go between double braces. A tool that writes then asks for a yes to each call.",
+      "document": "The channel document when empty, or one the trigger or an earlier step gave. Not with a new document.",
+      "title": "Only for a new document.",
+      "heading": "Only with “Under a heading”: the text replaces what stands there up to the next heading of its level."
     },
     "choice": {
       "thread": {
@@ -5272,6 +5280,11 @@
       "message": {
         "text": "The text below",
         "webhook": "The message the webhook’s body describes"
+      },
+      "write": {
+        "create": "A new document",
+        "append": "At the end of a document",
+        "section": "Under a heading"
       }
     },
     "value": {
@@ -5364,7 +5377,8 @@
       "parallel": "Runs branches of steps side by side and goes on once they ended.",
       "repeat": "Runs its steps again every few minutes until a button is pressed, an entry is done or a time is over, at most 200 times.",
       "start": "Starts another workflow that starts with a command, and may wait for its end.",
-      "connector": "Calls a tool of a connector and reads its answer; one that writes asks for a yes."
+      "connector": "Calls a tool of a connector and reads its answer; one that writes asks for a yes.",
+      "document": "Creates a document, or writes at the end of one or under one of its headings."
     },
     "triggerKind": {
       "schedule": "On a schedule",

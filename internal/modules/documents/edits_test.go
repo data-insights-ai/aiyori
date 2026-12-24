@@ -235,6 +235,12 @@ func TestWhatMakesAnEditASuggestion(t *testing.T) {
 			}
 		}
 	}
+	// A person who writes as themselves is never held up, their own workflow
+	// is: it writes as them, unseen, what it read.
+	own := documents.Run{ID: answer, For: f.adaID, Material: injected, Cause: documents.Cause{WorkflowID: uuid.NewV7()}}
+	if out := f.edit(f.ada, own, documents.BlockEdit{Op: documents.OpAppend, Markdown: "[plan](" + evil + ")"}); out.InEffect {
+		t.Error("a person's own workflow wrote a foreign link into effect")
+	}
 	// What the document shows already an edit does not bring in.
 	f.edit(f.ada, documents.Run{}, documents.BlockEdit{Op: documents.OpAppend, Markdown: "[pay](" + evil + ")"})
 	if out := f.edit(f.bot, f.forAda(), documents.BlockEdit{Op: documents.OpInsertAfter, Markdown: "as in [pay](" + evil + ")"}); !out.InEffect {
