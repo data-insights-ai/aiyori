@@ -67,7 +67,7 @@ type Entry struct {
 	// foreign input: it counts while still proposed (InEffect).
 	Acting bool
 	// Foreign are the URLs and mentions that made automation's entry a
-	// proposal, with where they came from (ForeignInput).
+	// proposal, with where they came from (foreign.Find).
 	Foreign []Foreign
 	// Rejected marks what Propose returns for a workflow's proposal of a
 	// fixed id that a person rejected before, or whose message was
@@ -146,7 +146,7 @@ type NewEntry struct {
 	DueAt     time.Time
 	// OwnerByPerson says a person chose OwnerID (a workflow's definition
 	// names them); otherwise automation chose it, and the owner counts as
-	// a mention its material must carry (ForeignInput).
+	// a mention its material must carry (foreign.Find).
 	OwnerByPerson bool
 }
 
@@ -170,7 +170,7 @@ type Proposal struct {
 	// autonomy: a workflow that proposes (identity.Stricter).
 	Propose bool
 	// Material is what the run read and was given, which automation's
-	// entries are checked against for foreign input (ForeignInput).
+	// entries are checked against for foreign input (foreign.Find).
 	Material []Material
 	Entries  []NewEntry
 }

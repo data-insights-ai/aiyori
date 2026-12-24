@@ -95,6 +95,7 @@ Each exists once; extend it instead of adding a second (AGENTS.md,
 | Stored token hashes | rho-kit `security/apikey.Hash` |
 | Mentions in Markdown, and escaping them | `internal/chat/mentions`: `IDs`, `Replace`, `Escape`, `Literal` |
 | Reading a message's Markdown as the web app renders it (GFM with footnotes) | `internal/chat/markdown`: `Parse` |
+| Foreign input in what automation writes (URLs and mentions no person who may post wrote) | `internal/chat/foreign`: `Find`, `Judge` |
 | The workspace's enabled admins | `identity.Service.AdminIDs` |
 | Rate limits and concurrent slots | rho-kit `app/ratelimit` `KeyedLimiter` (registered in `internal/app/limits`, a module's via `Module.Limits` and `Core.LimiterOf`); rho-kit `runtime/concurrency` `KeyedSlots` |
 | Sign-in at an outside service, token refresh | rho-kit `auth/oauth2` `Connector` |

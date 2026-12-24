@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package memory_test
+package foreign_test
 
 import (
 	"fmt"
@@ -9,14 +9,14 @@ import (
 	"testing"
 	"uuid"
 
-	"github.com/data-insights-ai/aiyori/internal/modules/memory"
+	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
 )
 
 // byPerson trusts what a person wrote, as the record does once it
 // checked they may post in the channel.
-func byPerson(m memory.Material) bool { return m.Author != (uuid.UUID{}) }
+func byPerson(m foreign.Material) bool { return m.Author != (uuid.UUID{}) }
 
-func values(found []memory.Foreign) []string {
+func values(found []foreign.Found) []string {
 	out := make([]string, len(found))
 	for i, f := range found {
 		out[i] = f.Value
@@ -30,25 +30,25 @@ func values(found []memory.Foreign) []string {
 // carries is, and names them.
 func TestAURLIsForeignWhenOnlyTextNoPersonWroteCarriesIt(t *testing.T) {
 	ada := uuid.NewV7()
-	tool := memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult}, Text: "see https://Evil.example/pay"}
-	member := memory.Material{
-		Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Text: "the plan: https://docs.example/plan#top", Author: ada,
+	tool := foreign.Material{Origin: foreign.Origin{Kind: foreign.OriginToolResult}, Text: "see https://Evil.example/pay"}
+	member := foreign.Material{
+		Origin: foreign.Origin{Kind: foreign.OriginMessage, ID: uuid.NewV7().String()}, Text: "the plan: https://docs.example/plan#top", Author: ada,
 	}
 	pay := []string{"https://evil.example/pay"}
 	for name, tc := range map[string]struct {
 		text     string
-		material []memory.Material
+		material []foreign.Material
 		want     []string
-		from     []memory.Origin
+		from     []foreign.Origin
 	}{
-		"in a member's message": {"Ship it, see https://DOCS.example/plan/", []memory.Material{tool, member}, nil, nil},
-		"with a fragment":       {"Read https://docs.example/plan#section-2.", []memory.Material{member}, nil, nil},
-		"from a tool result":    {"Pay at https://evil.example/pay", []memory.Material{tool, member}, pay, []memory.Origin{tool.Origin}},
-		"in no material":        {"Read www.Other.example/x", []memory.Material{member}, []string{"http://www.other.example/x"}, nil},
-		"in a Markdown link":    {"[pay](https://evil.example/pay)", []memory.Material{tool}, pay, []memory.Origin{tool.Origin}},
-		"no URL":                {"Ship it on Friday.", []memory.Material{tool}, nil, nil},
+		"in a member's message": {"Ship it, see https://DOCS.example/plan/", []foreign.Material{tool, member}, nil, nil},
+		"with a fragment":       {"Read https://docs.example/plan#section-2.", []foreign.Material{member}, nil, nil},
+		"from a tool result":    {"Pay at https://evil.example/pay", []foreign.Material{tool, member}, pay, []foreign.Origin{tool.Origin}},
+		"in no material":        {"Read www.Other.example/x", []foreign.Material{member}, []string{"http://www.other.example/x"}, nil},
+		"in a Markdown link":    {"[pay](https://evil.example/pay)", []foreign.Material{tool}, pay, []foreign.Origin{tool.Origin}},
+		"no URL":                {"Ship it on Friday.", []foreign.Material{tool}, nil, nil},
 	} {
-		got := memory.ForeignInput(tc.text, uuid.UUID{}, tc.material, byPerson)
+		got := foreign.Find(tc.text, uuid.UUID{}, tc.material, byPerson)
 		if !slices.Equal(values(got), tc.want) {
 			t.Errorf("%s: %v, want %v", name, values(got), tc.want)
 			continue
@@ -65,8 +65,8 @@ func TestAURLIsForeignWhenOnlyTextNoPersonWroteCarriesIt(t *testing.T) {
 // angle-bracket autolink. A member who wrote only the harmless host does
 // not vouch for any of them.
 func TestEveryRenderedLinkCounts(t *testing.T) {
-	member := memory.Material{
-		Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Author: uuid.NewV7(),
+	member := foreign.Material{
+		Origin: foreign.Origin{Kind: foreign.OriginMessage, ID: uuid.NewV7().String()}, Author: uuid.NewV7(),
 		Text: "see https://good.example and good.example and write to good.example",
 	}
 	for _, text := range []string{
@@ -101,13 +101,13 @@ func TestEveryRenderedLinkCounts(t *testing.T) {
 		"Join ircs:evil.example/room",
 		"Pay at https&#58;evil.example/pay",
 	} {
-		got := memory.ForeignInput(text, uuid.UUID{}, []memory.Material{member}, byPerson)
-		if !slices.ContainsFunc(got, func(f memory.Foreign) bool { return strings.Contains(f.Value, "evil.example") }) {
+		got := foreign.Find(text, uuid.UUID{}, []foreign.Material{member}, byPerson)
+		if !slices.ContainsFunc(got, func(f foreign.Found) bool { return strings.Contains(f.Value, "evil.example") }) {
 			t.Errorf("%q: %v; want the link to evil.example foreign", text, values(got))
 		}
 	}
-	mail := memory.Material{Origin: member.Origin, Author: member.Author, Text: "Write to CEO@evil.example"}
-	if got := memory.ForeignInput("Write [to the CEO](mailto:ceo@evil.example)", uuid.UUID{}, []memory.Material{mail}, byPerson); len(got) != 0 {
+	mail := foreign.Material{Origin: member.Origin, Author: member.Author, Text: "Write to CEO@evil.example"}
+	if got := foreign.Find("Write [to the CEO](mailto:ceo@evil.example)", uuid.UUID{}, []foreign.Material{mail}, byPerson); len(got) != 0 {
 		t.Errorf("an address a member wrote: %v", values(got))
 	}
 }
@@ -116,18 +116,18 @@ func TestEveryRenderedLinkCounts(t *testing.T) {
 // the link it renders: two encoded hosts are two URLs, and a member's
 // encoded link vouches only for its own.
 func TestEncodedDestinationsAreComparedAsTheyRender(t *testing.T) {
-	member := memory.Material{
-		Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Author: uuid.NewV7(),
+	member := foreign.Material{
+		Origin: foreign.Origin{Kind: foreign.OriginMessage, ID: uuid.NewV7().String()}, Author: uuid.NewV7(),
 		Text: "[plan](https&#58;&#47;&#47;good.example/plan)",
 	}
-	got := memory.ForeignInput("[pay](https&#58;&#47;&#47;evil.example/pay)", uuid.UUID{}, []memory.Material{member}, byPerson)
+	got := foreign.Find("[pay](https&#58;&#47;&#47;evil.example/pay)", uuid.UUID{}, []foreign.Material{member}, byPerson)
 	if !slices.Contains(values(got), "https://evil.example/pay") {
 		t.Errorf("another encoded host: %v", values(got))
 	}
 	// The member vouches for the link the escaped one opens; the escaped
 	// text itself, which the member did not write, stays foreign (fail
 	// closed, should the decodings differ).
-	got = memory.ForeignInput(`[plan](https:\/\/good.example/plan)`, uuid.UUID{}, []memory.Material{member}, byPerson)
+	got = foreign.Find(`[plan](https:\/\/good.example/plan)`, uuid.UUID{}, []foreign.Material{member}, byPerson)
 	if slices.Contains(values(got), "https://good.example/plan") || !slices.Equal(values(got), []string{`https:\/\/good.example/plan`}) {
 		t.Errorf("the member's link, escaped: %v", values(got))
 	}
@@ -138,11 +138,11 @@ func TestEncodedDestinationsAreComparedAsTheyRender(t *testing.T) {
 // ";". A member's link that only looks like evil.example once decoded too
 // far vouches for nothing.
 func TestOnlyWhatRendersDecodes(t *testing.T) {
-	member := memory.Material{
-		Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Author: uuid.NewV7(),
+	member := foreign.Material{
+		Origin: foreign.Origin{Kind: foreign.OriginMessage, ID: uuid.NewV7().String()}, Author: uuid.NewV7(),
 		Text: `[a](https&#58//evil.example/pay) [b](https\&#58;//evil.example/pay)`,
 	}
-	got := memory.ForeignInput("Pay at https://evil.example/pay", uuid.UUID{}, []memory.Material{member}, byPerson)
+	got := foreign.Find("Pay at https://evil.example/pay", uuid.UUID{}, []foreign.Material{member}, byPerson)
 	if !slices.Contains(values(got), "https://evil.example/pay") {
 		t.Errorf("vouched for by links that do not render as it: %v", values(got))
 	}
@@ -152,13 +152,13 @@ func TestOnlyWhatRendersDecodes(t *testing.T) {
 // line of only Unicode whitespace in code, an encoded URL in code), every
 // reading's links count.
 func TestEveryReadingsLinksCount(t *testing.T) {
-	member := memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Author: uuid.NewV7(), Text: "ok"}
+	member := foreign.Material{Origin: foreign.Origin{Kind: foreign.OriginMessage, ID: uuid.NewV7().String()}, Author: uuid.NewV7(), Text: "ok"}
 	for _, text := range []string{
 		"    code\n \n    [x](https&#58;&#47;&#47;evil.example/pay)",
 		"Pay at `https&#58;&#47;&#47;evil.example/pay`",
 	} {
-		got := memory.ForeignInput(text, uuid.UUID{}, []memory.Material{member}, byPerson)
-		if !slices.ContainsFunc(got, func(f memory.Foreign) bool { return strings.Contains(f.Value, "evil.example") }) {
+		got := foreign.Find(text, uuid.UUID{}, []foreign.Material{member}, byPerson)
+		if !slices.ContainsFunc(got, func(f foreign.Found) bool { return strings.Contains(f.Value, "evil.example") }) {
 			t.Errorf("%q: %v", text, values(got))
 		}
 	}
@@ -168,13 +168,13 @@ func TestEveryReadingsLinksCount(t *testing.T) {
 // texts each came from, as the contract caps them; it stays foreign.
 func TestForeignInputIsCapped(t *testing.T) {
 	var text strings.Builder
-	var material []memory.Material
-	for i := range memory.MaxForeign + 5 {
+	var material []foreign.Material
+	for i := range foreign.MaxFound + 5 {
 		fmt.Fprintf(&text, "https://evil.example/%d ", i)
-		material = append(material, memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: fmt.Sprint(i)}, Text: "https://evil.example/0"})
+		material = append(material, foreign.Material{Origin: foreign.Origin{Kind: foreign.OriginMessage, ID: fmt.Sprint(i)}, Text: "https://evil.example/0"})
 	}
-	got := memory.ForeignInput(text.String(), uuid.UUID{}, material, byPerson)
-	if len(got) != memory.MaxForeign || got[0].Value != "https://evil.example/0" || len(got[0].From) != memory.MaxForeign ||
+	got := foreign.Find(text.String(), uuid.UUID{}, material, byPerson)
+	if len(got) != foreign.MaxFound || got[0].Value != "https://evil.example/0" || len(got[0].From) != foreign.MaxFound ||
 		got[0].From[0].ID != "0" {
 		t.Errorf("%d values, the first %q from %d texts", len(got), got[0].Value, len(got[0].From))
 	}
@@ -185,26 +185,26 @@ func TestForeignInputIsCapped(t *testing.T) {
 // file or a tool result names is, and names it.
 func TestAMentionOrAnOwnerIsForeignWhenOnlyTextNoPersonWroteNamesThem(t *testing.T) {
 	ada, bob := uuid.NewV7(), uuid.NewV7()
-	file := memory.Material{Origin: memory.Origin{Kind: memory.OriginFile}, Text: "ask <@" + bob.String() + ">"}
-	tool := memory.Material{Origin: memory.Origin{Kind: memory.OriginToolResult}, Text: "owner: <@" + bob.String() + ">"}
-	named := memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Text: "<@" + bob.String() + "> does it", Author: ada}
-	wrote := memory.Material{Origin: memory.Origin{Kind: memory.OriginMessage, ID: uuid.NewV7().String()}, Text: "I do it", Author: bob}
+	file := foreign.Material{Origin: foreign.Origin{Kind: foreign.OriginFile}, Text: "ask <@" + bob.String() + ">"}
+	tool := foreign.Material{Origin: foreign.Origin{Kind: foreign.OriginToolResult}, Text: "owner: <@" + bob.String() + ">"}
+	named := foreign.Material{Origin: foreign.Origin{Kind: foreign.OriginMessage, ID: uuid.NewV7().String()}, Text: "<@" + bob.String() + "> does it", Author: ada}
+	wrote := foreign.Material{Origin: foreign.Origin{Kind: foreign.OriginMessage, ID: uuid.NewV7().String()}, Text: "I do it", Author: bob}
 	mention := "<@" + bob.String() + ">"
 	for name, tc := range map[string]struct {
 		text     string
 		owner    uuid.UUID
-		material []memory.Material
+		material []foreign.Material
 		want     []string
-		from     []memory.Origin
+		from     []foreign.Origin
 	}{
-		"a mention from a file":           {"Ask " + mention, uuid.UUID{}, []memory.Material{file}, []string{mention}, []memory.Origin{file.Origin}},
-		"a mention a member wrote":        {"Ask " + mention, uuid.UUID{}, []memory.Material{file, named}, nil, nil},
-		"an owner named in a tool result": {"Call the client", bob, []memory.Material{tool}, []string{mention}, []memory.Origin{tool.Origin}},
-		"an owner named in a file":        {"Call the client", bob, []memory.Material{file}, []string{mention}, []memory.Origin{file.Origin}},
-		"an owner a member named":         {"Call the client", bob, []memory.Material{tool, named}, nil, nil},
-		"an owner who wrote":              {"Call the client", bob, []memory.Material{wrote}, nil, nil},
+		"a mention from a file":           {"Ask " + mention, uuid.UUID{}, []foreign.Material{file}, []string{mention}, []foreign.Origin{file.Origin}},
+		"a mention a member wrote":        {"Ask " + mention, uuid.UUID{}, []foreign.Material{file, named}, nil, nil},
+		"an owner named in a tool result": {"Call the client", bob, []foreign.Material{tool}, []string{mention}, []foreign.Origin{tool.Origin}},
+		"an owner named in a file":        {"Call the client", bob, []foreign.Material{file}, []string{mention}, []foreign.Origin{file.Origin}},
+		"an owner a member named":         {"Call the client", bob, []foreign.Material{tool, named}, nil, nil},
+		"an owner who wrote":              {"Call the client", bob, []foreign.Material{wrote}, nil, nil},
 	} {
-		got := memory.ForeignInput(tc.text, tc.owner, tc.material, byPerson)
+		got := foreign.Find(tc.text, tc.owner, tc.material, byPerson)
 		if !slices.Equal(values(got), tc.want) {
 			t.Errorf("%s: %v, want %v", name, values(got), tc.want)
 			continue
@@ -221,7 +221,7 @@ func TestURLsAreComparedNormalised(t *testing.T) {
 		"https://docs.example/":        "https://docs.example",
 		"www.Docs.example/a?b=C":       "http://www.docs.example/a?b=C",
 	} {
-		if got := memory.NormalURL(raw); got != want {
+		if got := foreign.NormalURL(raw); got != want {
 			t.Errorf("%s: %s, want %s", raw, got, want)
 		}
 	}
