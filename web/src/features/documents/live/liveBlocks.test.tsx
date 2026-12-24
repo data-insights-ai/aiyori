@@ -79,6 +79,20 @@ test('a block is inserted, changed and removed; the document keeps its parameter
   });
 });
 
+test('what comes after a new block does not replace it', async () => {
+  const { document } = await opened();
+  for (let i = 0; i < 2; i++) {
+    await userEvent.click(await screen.findByRole('button', { name: 'Insert live data' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Document' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Choose' }));
+  }
+  await waitFor(() => {
+    expect(mockContentOf(document.id)).toMatchObject({
+      content: [{ type: 'liveBlock' }, { type: 'liveBlock' }, { type: 'paragraph' }],
+    });
+  });
+});
+
 test('a block of a module that is off, or unknown here, says so', async () => {
   mockLiveBlock('tickets', false);
   await opened(block('tickets', { queue: 'sales' }), block('charts', {}));
