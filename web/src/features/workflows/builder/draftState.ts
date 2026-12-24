@@ -135,6 +135,7 @@ export function useDraft(
       announce: setSaid,
       workspace,
       personal,
+      channelId,
     };
   return {
     kinds,

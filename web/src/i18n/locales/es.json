@@ -4776,7 +4776,8 @@
       "agent": "Preguntar a un agente",
       "record": "Añadir al registro",
       "parallel": "Ejecutar ramas en paralelo",
-      "call": "Llamar a un sistema externo"
+      "call": "Llamar a un sistema externo",
+      "dataset": "Actualizar conjunto de datos"
     },
     "reason": {
       "failures": "Demasiadas ejecuciones seguidas han fallado.",
@@ -4931,7 +4932,8 @@
       "newOwnTitle": "Nuevo flujo de trabajo propio",
       "fieldName": "Nombre del campo {{n}}",
       "fieldValue": "Valor del campo {{n}}",
-      "fieldTwice": "Un campo anterior ya tiene este nombre; este no se envía."
+      "fieldTwice": "Un campo anterior ya tiene este nombre; este no se envía.",
+      "unknownDataSet": "Un conjunto de datos que usted no puede leer"
     },
     "problem": {
       "autonomy": "Actuar o proponer.",
@@ -5018,7 +5020,9 @@
       "internalHost": "Los administradores registraron este host como interno: solo lo llama un flujo de trabajo de un canal que pertenece a un administrador o un flujo de trabajo del espacio de trabajo; sus propios flujos de trabajo, nunca.",
       "textOrWebhook": "Un texto o el mensaje del webhook.",
       "url": "Una URL http o https de {{max}} caracteres como máximo, con host, sin usuario y sin {{open}}.",
-      "webhookTrigger": "El mensaje del webhook solo se publica con un desencadenante de webhook."
+      "webhookTrigger": "El mensaje del webhook solo se publica con un desencadenante de webhook.",
+      "dataSet": "Un conjunto de datos en el que usted pueda escribir. Un flujo de trabajo del espacio no puede rellenar ninguno.",
+      "dataSetCells": "Solo columnas del conjunto de datos, con su columna clave."
     },
     "field": {
       "id": "Id del paso",
@@ -5075,7 +5079,10 @@
       "answer": "Responde al comando",
       "argumentHint": "Qué recibe",
       "overrides": "Permitir un nombre y un icono propios",
-      "reads": "Lee"
+      "reads": "Lee",
+      "dataSet": "Conjunto de datos",
+      "rows": "Lista de filas",
+      "cells": "Valores"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5104,7 +5111,10 @@
       "answer": "En la solicitud, donde se escribió el comando; solo para quien lo invoca con un comando privado, un texto vacío o un mensaje directo.",
       "argumentHint": "Con «En todos los canales»: se muestra tras el comando en el menú, por ejemplo [branch].",
       "overrides": "Los mensajes pueden fijar el nombre (username) y el emoji (icon_emoji) con los que aparecen. Siguen marcados como de una aplicación. Las URL de iconos nunca se cargan. Solo en un flujo de trabajo de un canal, que publica como su propia cuenta.",
-      "reads": "Un canal que el agente lee como usted, además de donde responde. Solo en un flujo de trabajo propio."
+      "reads": "Un canal que el agente lee como usted, además de donde responde. Solo en un flujo de trabajo propio.",
+      "dataSet": "Quien puede leerlo ve lo que escribe este paso.",
+      "rows": "Una referencia a una lista JSON, para una fila por elemento. Si está vacío, una fila.",
+      "cells": "Con una lista de filas, nombre un campo del elemento como row.name entre llaves dobles."
     },
     "choice": {
       "thread": {
@@ -5203,7 +5213,8 @@
       "body": "contenido",
       "status": "estado",
       "answer": "respuesta",
-      "reply": "réplica"
+      "reply": "réplica",
+      "rows": "filas escritas"
     },
     "overview": {
       "title": "Flujos de trabajo",
@@ -5256,7 +5267,8 @@
       "condition": "Ejecuta unos pasos si se cumplen las comparaciones y otros si no.",
       "record": "Escribe una decisión, una pregunta abierta o una tarea en el registro del canal.",
       "remind": "Crea un recordatorio para una persona.",
-      "parallel": "Ejecuta ramas de pasos a la vez y continúa cuando han terminado."
+      "parallel": "Ejecuta ramas de pasos a la vez y continúa cuando han terminado.",
+      "dataset": "Escribe valores en un conjunto de datos de un canal, que los documentos muestran."
     },
     "triggerKind": {
       "schedule": "Según un horario",
@@ -5767,6 +5779,150 @@
       "title": "¿Salir sin guardar?",
       "body": "Sus últimos cambios no están guardados y este dispositivo no puede conservarlos. Si sale ahora, se perderán.",
       "leave": "Salir"
+    }
+  },
+  "dataSets": {
+    "kind": "Conjunto de datos",
+    "plural": "Conjuntos de datos",
+    "new": "Nuevo conjunto de datos",
+    "create": "Crear",
+    "edit": "Editar conjunto de datos",
+    "intro": "Tablas pequeñas que rellena un flujo de trabajo o un programa, como los tickets abiertos o los ingresos. Un documento puede mostrarlas en directo.",
+    "none": "Aún no hay conjuntos de datos",
+    "noneBody": "Cree uno y deje que un flujo de trabajo lo rellene con el paso «Actualizar conjunto de datos».",
+    "more": "Mostrar conjuntos de datos anteriores",
+    "restricted": "Conjunto de datos restringido",
+    "lastFailed": "La última actualización falló",
+    "name": "Nombre",
+    "columns": "Columnas",
+    "columnName": "Nombre de la columna {{n}}",
+    "columnType": "Tipo de la columna {{n}}",
+    "columnHint": "Letras sin acentos, cifras, _ y -, cada nombre una sola vez.",
+    "removeColumn": "Quitar la columna {{name}}",
+    "addColumn": "Añadir una columna",
+    "type": {
+      "text": "Texto",
+      "number": "Número",
+      "time": "Fecha y hora"
+    },
+    "key": "Columna clave",
+    "keyHint": "Si se escribe de nuevo la misma clave, sustituye la fila. Sin ella, cada escritura añade filas, lo que da una tendencia.",
+    "keyFixed": "Se mantiene mientras haya filas. Las columnas solo se pueden añadir.",
+    "noKey": "Ninguna",
+    "audience": "Quién ve las filas",
+    "audienceMode": {
+      "channel": "Todos los del canal",
+      "chosen": "Personas y grupos elegidos",
+      "own": "Cada lector los suyos"
+    },
+    "audienceHint": {
+      "channel": "Lo que un flujo de trabajo escribe aquí se comparte con todos los que leen el canal, aunque se haya leído con la conexión de una persona o de los administradores.",
+      "chosen": "Solo mientras lean el canal. Los demás ven que está restringido, no su nombre ni sus datos.",
+      "own": "No se guardan filas. Se llama a una herramienta con la conexión propia de cada lector, una vez que este lo haya aceptado."
+    },
+    "readers": "Personas y grupos",
+    "readersHint": "Añádase a sí mismo para leer también las filas.",
+    "hiddenFromYou": "Usted no está entre sus lectores, por lo que no se muestran su nombre ni sus columnas. Puede cambiar quién lo ve.",
+    "sees": {
+      "channel": "Todos los que leen {{place}} ven lo que se escribe aquí.",
+      "chosen": "Solo {{names}} ven lo que se escribe aquí, mientras lean {{place}}.",
+      "own": "Cada lector ve lo que da su propia conexión.",
+      "group": "un grupo"
+    },
+    "effect": {
+      "dropped": "Al guardar se eliminan todas las filas. Los flujos de trabajo ya no podrán rellenarlo.",
+      "widened": "Más personas lo verán. Al guardar solo quedan las filas escritas con los permisos de usted, y los flujos de trabajo de otros dejan de rellenarlo hasta que sus propietarios lo acepten."
+    },
+    "full": "No se puede añadir ningún conjunto de datos aquí: el canal está en su límite, archivado o cifrado de extremo a extremo.",
+    "conflict": "Se cambió entretanto, o sus filas fijan esta columna o la clave. Cierre esta ventana y ábrala de nuevo.",
+    "invalid": "Compruebe las columnas, los lectores y la herramienta.",
+    "delete": "Eliminar conjunto de datos",
+    "deleteBody": "Sus filas se eliminan para todos, y los documentos que lo muestran indican que ya no existe. Esto no se puede deshacer.",
+    "fillers_one": "{{count}} flujo de trabajo lo rellena.",
+    "fillers_other": "{{count}} flujos de trabajo lo rellenan.",
+    "source": {
+      "tool": "Herramienta",
+      "toolHint": "Una herramienta de lectura que los administradores han autorizado.",
+      "none": "Los administradores no han autorizado ninguna herramienta para esto.",
+      "choose": "Elija una herramienta",
+      "arguments": "Argumentos",
+      "argumentsHint": "Un objeto JSON. Si lo cambia, se pregunta de nuevo a cada lector.",
+      "argumentsWrong": "Esto no es un objeto JSON.",
+      "rowsField": "Campo con las filas",
+      "rowsFieldHint": "Solo hace falta si la respuesta contiene varias listas."
+    },
+    "agree": {
+      "source": "Para mostrar esto, Aiyori llama a la herramienta {{tool}} con la conexión propia de usted y estos argumentos. Solo usted ve el resultado.",
+      "sourceAction": "Aceptar y mostrar",
+      "changed": "Se cambió entretanto. Compruébelo de nuevo.",
+      "detached": "Un flujo de trabajo ya no lo rellena",
+      "readers": "Su propietario debe aceptar quién lee lo que escribe. {{who}}",
+      "readersAction": "Aceptar",
+      "notOwner": "Solo puede aceptar el propietario del flujo de trabajo, si puede escribir aquí y leer las filas."
+    },
+    "view": {
+      "missing": "Este conjunto de datos se eliminó o usted no puede leer su canal.",
+      "restricted": "Estos datos están reservados a otras personas.",
+      "unavailable": "La herramienta de estos datos no está disponible. Un administrador puede autorizarla.",
+      "connect": "Estos datos proceden de su propia cuenta, que aún no está conectada.",
+      "connectAction": "Conectar",
+      "empty": "Aún no hay datos.",
+      "noNumber": "No tiene ninguna columna numérica que mostrar así.",
+      "noValue": "Sin valor",
+      "limited": "Demasiadas llamadas. Inténtelo de nuevo en un minuto.",
+      "more": "Mostrar filas anteriores",
+      "written": "Última escritura: {{at}}",
+      "failed": "La actualización del {{at}} falló: {{reason}}",
+      "same": "Sin cambios",
+      "up": "Sube {{by}}",
+      "down": "Baja {{by}}",
+      "trend_one": "El último valor ({{count}}), de {{from}} a {{to}}",
+      "trend_other": "Los últimos {{count}} valores, de {{from}} a {{to}}"
+    },
+    "failure": {
+      "failed": "el flujo de trabajo falló antes de escribir.",
+      "detached": "el propietario del flujo de trabajo no ha aceptado a los lectores.",
+      "notAllowed": "el propietario del flujo de trabajo no puede escribir aquí o leer las filas.",
+      "invalid": "los valores no encajan en las columnas.",
+      "limit": "demasiadas escrituras en un minuto.",
+      "rejected": "una persona rechazó su primera escritura."
+    },
+    "waiting": {
+      "title": "Un flujo de trabajo quiere escribir en «{{name}}»",
+      "body": "Una vez aceptado, sigue escribiendo allí sin preguntar.",
+      "accept": "Aceptar",
+      "reject": "Rechazar",
+      "all_one": "Mostrar la {{count}} fila",
+      "all_other": "Mostrar las {{count}} filas"
+    },
+    "policy": {
+      "title": "Política de conjuntos de datos",
+      "intro": "Los conjuntos de datos pertenecen a un canal, y los crea quien puede publicar en él.",
+      "limits": {
+        "perChannel": "Conjuntos de datos por canal",
+        "rows": "Filas por conjunto de datos",
+        "writesPerMinute": "Escrituras por conjunto de datos y minuto"
+      },
+      "between": "De 1 a {{hi}}",
+      "tools": "Herramientas para los datos propios de cada lector",
+      "toolsHint": "Un conjunto de datos puede llamar a una herramienta autorizada con la conexión propia de cada lector. Solo aparecen herramientas de lectura.",
+      "noTools": "Ninguna",
+      "conflict": "Otro administrador cambió la política entretanto.",
+      "invalid": "Un valor está fuera de su intervalo."
+    },
+    "block": {
+      "as": "Mostrar como",
+      "shape": {
+        "table": "Tabla",
+        "number": "Número con su tendencia",
+        "line": "Gráfico de líneas",
+        "bar": "Gráfico de barras"
+      },
+      "columnsHint": "Todas las que encajan si no elige ninguna.",
+      "axis": "A lo largo del eje",
+      "axisWritten": "Cuándo se escribió la fila",
+      "choose": "Elija un conjunto de datos",
+      "insert": "Insertar"
     }
   }
 }

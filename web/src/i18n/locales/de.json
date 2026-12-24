@@ -4776,7 +4776,8 @@
       "agent": "Einen Agenten fragen",
       "record": "Ins Protokoll eintragen",
       "parallel": "Zweige parallel ausführen",
-      "call": "Externes System aufrufen"
+      "call": "Externes System aufrufen",
+      "dataset": "Datentabelle aktualisieren"
     },
     "reason": {
       "failures": "Zu viele Läufe nacheinander sind fehlgeschlagen.",
@@ -4931,7 +4932,8 @@
       "newOwnTitle": "Neuer eigener Workflow",
       "fieldName": "Name von Feld {{n}}",
       "fieldValue": "Wert von Feld {{n}}",
-      "fieldTwice": "Ein Feld weiter oben hat diesen Namen bereits; dieses wird nicht gesendet."
+      "fieldTwice": "Ein Feld weiter oben hat diesen Namen bereits; dieses wird nicht gesendet.",
+      "unknownDataSet": "Eine Datentabelle, die Sie nicht lesen können"
     },
     "problem": {
       "autonomy": "Handeln oder vorschlagen.",
@@ -5018,7 +5020,9 @@
       "internalHost": "Administratoren haben diesen Host als intern eingetragen: Nur ein Workflow eines Kanals, der einem Administrator gehört, oder ein Workflow des Arbeitsbereichs ruft ihn auf, Ihre eigenen Workflows nie.",
       "textOrWebhook": "Entweder ein Text oder die Nachricht des Webhooks.",
       "url": "Eine http- oder https-URL mit höchstens {{max}} Zeichen, mit Host, ohne Benutzer und ohne {{open}}.",
-      "webhookTrigger": "Die Nachricht des Webhooks wird nur mit einem Webhook-Auslöser gepostet."
+      "webhookTrigger": "Die Nachricht des Webhooks wird nur mit einem Webhook-Auslöser gepostet.",
+      "dataSet": "Eine Datentabelle, in die Sie schreiben dürfen. Ein Workflow des Arbeitsbereichs kann keine füllen.",
+      "dataSetCells": "Nur Spalten der Datentabelle, mit ihrer Schlüsselspalte."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5075,7 +5079,10 @@
       "answer": "Beantwortet den Befehl",
       "argumentHint": "Was er erwartet",
       "overrides": "Eigenen Namen und eigenes Symbol erlauben",
-      "reads": "Liest"
+      "reads": "Liest",
+      "dataSet": "Datentabelle",
+      "rows": "Liste der Zeilen",
+      "cells": "Werte"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5104,7 +5111,10 @@
       "answer": "In der Anfrage, dort, wo der Befehl eingegeben wurde; nur für die aufrufende Person bei einem privaten Befehl, einem leeren Text oder einer Direktnachricht.",
       "argumentHint": "Mit „In jedem Kanal“: wird im Menü nach dem Befehl angezeigt, etwa [branch].",
       "overrides": "Nachrichten dürfen den Namen (username) und das Emoji (icon_emoji) festlegen, unter denen sie erscheinen. Sie bleiben als Nachricht einer App gekennzeichnet. Symbol-URLs werden nie geladen. Nur in einem Workflow eines Kanals, der als eigenes Konto postet.",
-      "reads": "Ein Kanal, den der Agent als Sie liest, neben dem Ort, an dem er antwortet. Nur in einem eigenen Workflow."
+      "reads": "Ein Kanal, den der Agent als Sie liest, neben dem Ort, an dem er antwortet. Nur in einem eigenen Workflow.",
+      "dataSet": "Wer sie lesen darf, sieht, was dieser Schritt schreibt.",
+      "rows": "Eine Referenz auf eine JSON-Liste, für eine Zeile pro Eintrag. Leer: eine Zeile.",
+      "cells": "Mit einer Liste der Zeilen steht ein Feld des Eintrags als row.name zwischen doppelten geschweiften Klammern."
     },
     "choice": {
       "thread": {
@@ -5203,7 +5213,8 @@
       "body": "Inhalt",
       "status": "Status",
       "answer": "Antwort",
-      "reply": "Rückmeldung"
+      "reply": "Rückmeldung",
+      "rows": "geschriebene Zeilen"
     },
     "overview": {
       "title": "Workflows",
@@ -5256,7 +5267,8 @@
       "condition": "Führt Schritte aus, wenn Vergleiche zutreffen, andere, wenn nicht.",
       "record": "Trägt eine Entscheidung, eine offene Frage oder eine Aufgabe ins Protokoll des Kanals ein.",
       "remind": "Legt eine Erinnerung für eine Person an.",
-      "parallel": "Führt Zweige von Schritten nebeneinander aus und macht weiter, sobald sie beendet sind."
+      "parallel": "Führt Zweige von Schritten nebeneinander aus und macht weiter, sobald sie beendet sind.",
+      "dataset": "Schreibt Werte in eine Datentabelle eines Kanals, die Dokumente anzeigen."
     },
     "triggerKind": {
       "schedule": "Nach Zeitplan",
@@ -5767,6 +5779,150 @@
       "title": "Ohne Speichern verlassen?",
       "body": "Ihre letzten Änderungen sind nicht gespeichert, und dieses Gerät kann sie nicht behalten. Wenn Sie jetzt gehen, sind sie verloren.",
       "leave": "Verlassen"
+    }
+  },
+  "dataSets": {
+    "kind": "Datentabelle",
+    "plural": "Datentabellen",
+    "new": "Neue Datentabelle",
+    "create": "Anlegen",
+    "edit": "Datentabelle bearbeiten",
+    "intro": "Kleine Tabellen, die ein Workflow oder ein Programm füllt, etwa offene Tickets oder Umsätze. Ein Dokument kann sie live anzeigen.",
+    "none": "Noch keine Datentabellen",
+    "noneBody": "Legen Sie eine an und lassen Sie sie von einem Workflow mit dem Schritt „Datentabelle aktualisieren“ füllen.",
+    "more": "Ältere Datentabellen anzeigen",
+    "restricted": "Eingeschränkte Datentabelle",
+    "lastFailed": "Die letzte Aktualisierung ist fehlgeschlagen",
+    "name": "Name",
+    "columns": "Spalten",
+    "columnName": "Name der Spalte {{n}}",
+    "columnType": "Typ der Spalte {{n}}",
+    "columnHint": "Buchstaben ohne Umlaute, Ziffern, _ und -, jeder Name nur einmal.",
+    "removeColumn": "Spalte {{name}} entfernen",
+    "addColumn": "Spalte hinzufügen",
+    "type": {
+      "text": "Text",
+      "number": "Zahl",
+      "time": "Zeit"
+    },
+    "key": "Schlüsselspalte",
+    "keyHint": "Wird derselbe Schlüssel erneut geschrieben, ersetzt er die Zeile. Ohne Schlüssel kommt mit jedem Schreiben eine Zeile dazu, was einen Verlauf ergibt.",
+    "keyFixed": "Sie bleibt, solange es Zeilen gibt. Spalten lassen sich nur hinzufügen.",
+    "noKey": "Keine",
+    "audience": "Wer die Zeilen sieht",
+    "audienceMode": {
+      "channel": "Alle im Kanal",
+      "chosen": "Ausgewählte Personen und Gruppen",
+      "own": "Alle nur ihre eigenen"
+    },
+    "audienceHint": {
+      "channel": "Was ein Workflow hier schreibt, wird mit allen geteilt, die den Kanal lesen, obwohl es mit der Verbindung einer einzelnen Person oder der Admins gelesen wurde.",
+      "chosen": "Nur solange sie den Kanal lesen. Die anderen sehen, dass sie eingeschränkt ist, nicht ihren Namen oder ihre Daten.",
+      "own": "Es werden keine Zeilen gespeichert. Ein Werkzeug wird mit der eigenen Verbindung jeder lesenden Person aufgerufen, sobald sie zugestimmt hat."
+    },
+    "readers": "Personen und Gruppen",
+    "readersHint": "Fügen Sie sich selbst hinzu, um die Zeilen auch zu lesen.",
+    "hiddenFromYou": "Sie gehören nicht zu den Lesenden, daher werden Name und Spalten nicht angezeigt. Sie können ändern, wer sie sieht.",
+    "sees": {
+      "channel": "Alle, die {{place}} lesen, sehen, was hier geschrieben wird.",
+      "chosen": "Nur {{names}} sehen, was hier geschrieben wird, solange sie {{place}} lesen.",
+      "own": "Alle sehen nur, was ihre eigene Verbindung liefert.",
+      "group": "eine Gruppe"
+    },
+    "effect": {
+      "dropped": "Beim Speichern werden alle Zeilen gelöscht. Workflows können sie nicht mehr füllen.",
+      "widened": "Mehr Personen werden sie sehen. Beim Speichern bleiben nur Zeilen, die mit Ihren Rechten geschrieben wurden, und Workflows anderer füllen sie erst wieder, wenn deren Eigentümer zustimmen."
+    },
+    "full": "Hier lässt sich keine Datentabelle anlegen: Der Kanal ist an seinem Limit, archiviert oder Ende-zu-Ende-verschlüsselt.",
+    "conflict": "Sie wurde inzwischen geändert, oder ihre Zeilen legen diese Spalte oder den Schlüssel fest. Schließen Sie das Fenster und öffnen Sie es erneut.",
+    "invalid": "Bitte prüfen Sie die Spalten, die Lesenden und das Werkzeug.",
+    "delete": "Datentabelle löschen",
+    "deleteBody": "Ihre Zeilen werden für alle gelöscht, und Dokumente, die sie anzeigen, melden, dass sie fehlt. Das lässt sich nicht rückgängig machen.",
+    "fillers_one": "{{count}} Workflow füllt sie.",
+    "fillers_other": "{{count}} Workflows füllen sie.",
+    "source": {
+      "tool": "Werkzeug",
+      "toolHint": "Ein lesendes Werkzeug, das die Admins freigegeben haben.",
+      "none": "Die Admins haben dafür kein Werkzeug freigegeben.",
+      "choose": "Werkzeug wählen",
+      "arguments": "Argumente",
+      "argumentsHint": "Ein JSON-Objekt. Nach einer Änderung werden alle Lesenden erneut gefragt.",
+      "argumentsWrong": "Das ist kein JSON-Objekt.",
+      "rowsField": "Feld mit den Zeilen",
+      "rowsFieldHint": "Nur nötig, wenn die Antwort mehrere Listen enthält."
+    },
+    "agree": {
+      "source": "Um dies anzuzeigen, ruft Aiyori das Werkzeug {{tool}} mit Ihrer eigenen Verbindung und diesen Argumenten auf. Nur Sie sehen das Ergebnis.",
+      "sourceAction": "Zustimmen und anzeigen",
+      "changed": "Das wurde inzwischen geändert. Bitte prüfen Sie es erneut.",
+      "detached": "Ein Workflow füllt sie nicht mehr",
+      "readers": "Dessen Eigentümer muss zustimmen, wer liest, was er schreibt. {{who}}",
+      "readersAction": "Zustimmen",
+      "notOwner": "Nur der Eigentümer des Workflows kann zustimmen, wenn er hier schreiben und die Zeilen lesen darf."
+    },
+    "view": {
+      "missing": "Diese Datentabelle wurde gelöscht, oder Sie können ihren Kanal nicht lesen.",
+      "restricted": "Diese Daten sind anderen vorbehalten.",
+      "unavailable": "Das Werkzeug hinter diesen Daten ist nicht verfügbar. Ein Admin kann es freigeben.",
+      "connect": "Diese Daten kommen aus Ihrem eigenen Konto, das noch nicht verbunden ist.",
+      "connectAction": "Verbinden",
+      "empty": "Noch keine Daten.",
+      "noNumber": "Sie hat keine Zahlenspalte, die sich so anzeigen lässt.",
+      "noValue": "Kein Wert",
+      "limited": "Zu viele Aufrufe. Versuchen Sie es in einer Minute erneut.",
+      "more": "Ältere Zeilen anzeigen",
+      "written": "Zuletzt geschrieben: {{at}}",
+      "failed": "Die Aktualisierung vom {{at}} ist fehlgeschlagen: {{reason}}",
+      "same": "Unverändert",
+      "up": "Gestiegen um {{by}}",
+      "down": "Gefallen um {{by}}",
+      "trend_one": "Der letzte {{count}} Wert, von {{from}} bis {{to}}",
+      "trend_other": "Die letzten {{count}} Werte, von {{from}} bis {{to}}"
+    },
+    "failure": {
+      "failed": "Der Workflow ist vor dem Schreiben fehlgeschlagen.",
+      "detached": "Der Eigentümer des Workflows hat den Lesenden nicht zugestimmt.",
+      "notAllowed": "Der Eigentümer des Workflows darf hier nicht schreiben oder die Zeilen nicht lesen.",
+      "invalid": "Die Werte passen nicht zu den Spalten.",
+      "limit": "Zu viele Schreibvorgänge in einer Minute.",
+      "rejected": "Eine Person hat das erste Schreiben abgelehnt."
+    },
+    "waiting": {
+      "title": "Ein Workflow möchte in „{{name}}“ schreiben",
+      "body": "Nach der Zustimmung schreibt er dort ohne weitere Rückfrage.",
+      "accept": "Annehmen",
+      "reject": "Ablehnen",
+      "all_one": "Die {{count}} Zeile anzeigen",
+      "all_other": "Alle {{count}} Zeilen anzeigen"
+    },
+    "policy": {
+      "title": "Richtlinie für Datentabellen",
+      "intro": "Datentabellen gehören zu einem Kanal, und wer dort schreiben darf, legt sie an.",
+      "limits": {
+        "perChannel": "Datentabellen pro Kanal",
+        "rows": "Zeilen pro Datentabelle",
+        "writesPerMinute": "Schreibvorgänge pro Datentabelle und Minute"
+      },
+      "between": "1 bis {{hi}}",
+      "tools": "Werkzeuge für eigene Daten der Lesenden",
+      "toolsHint": "Eine Datentabelle kann ein freigegebenes Werkzeug mit der eigenen Verbindung jeder lesenden Person aufrufen. Aufgeführt sind nur lesende Werkzeuge.",
+      "noTools": "Keine",
+      "conflict": "Ein anderer Admin hat die Richtlinie inzwischen geändert.",
+      "invalid": "Ein Wert liegt außerhalb seines Bereichs."
+    },
+    "block": {
+      "as": "Anzeigen als",
+      "shape": {
+        "table": "Tabelle",
+        "number": "Zahl mit Verlauf",
+        "line": "Liniendiagramm",
+        "bar": "Balkendiagramm"
+      },
+      "columnsHint": "Ohne Auswahl alle passenden.",
+      "axis": "Entlang der Achse",
+      "axisWritten": "Wann die Zeile geschrieben wurde",
+      "choose": "Datentabelle wählen",
+      "insert": "Einfügen"
     }
   }
 }

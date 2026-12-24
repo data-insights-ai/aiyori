@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 
 import type { WorkflowKind } from '../queries';
 import type { Field } from './catalog';
-import type { Definition, Reference } from './draft';
+import type { Definition, Path, Reference } from './draft';
 
 /** What every card and field of the editor reads: the catalog, the
  * draft and how to change it, and validateWorkflow's problems. */
@@ -27,6 +27,8 @@ export interface Editing {
   /** A person's own workflow's: it has no channel, so every place is
    * named. */
   personal: boolean;
+  /** The channel the workflow is of; undefined for the others. */
+  channelId: string | undefined;
 }
 
 /** What a field's control gets: its value, how to change it, its texts
@@ -34,6 +36,8 @@ export interface Editing {
 export interface FieldProps {
   id: string;
   field: Field;
+  /** Where the field is in the definition, for one read with another. */
+  path: Path;
   value: unknown;
   set: (value: unknown) => void;
   text: { label: string; hint: string; hintTone: 'neutral' | 'error' };

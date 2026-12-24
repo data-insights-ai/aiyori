@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import {
+  DataTable,
+  Figure,
+  FigureNote,
+  Sparkline,
+  TableBody,
+  TableCell,
+  TableColumn,
+  TableHead,
+  TableRow,
+  TrendChart,
+} from '@data-insights-ai/ui';
+import type { TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
+
+import type { DataSetColumn, DataSetRow } from '../queries';
+import { axisKey, pointsOf, seriesOf } from './shown';
+import { useCells } from './useCells';
+
+/** How many values the trend beside a number shows. */
+const trendLength = 24;
+
+interface Drawn {
+  name: string;
+  columns: readonly DataSetColumn[];
+  rows: readonly DataSetRow[];
+}
+
+/** The rows as a table, the last written first. */
+export function RowsTable({ name, columns, rows }: Drawn) {
+  const { cell } = useCells();
+  return (
+    <DataTable caption={name} indexed={false} maxRows={12}>
+      <TableHead>
+        {columns.map((c) => (
+          <TableColumn key={c.name} align={c.type === 'number' ? 'end' : 'start'}>
+            {c.name}
+          </TableColumn>
+        ))}
+      </TableHead>
+      <TableBody>
+        {rows.map((r) => (
+          <TableRow key={r.id}>
+            {columns.map((c) => (
+              <TableCell key={c.name} align={c.type === 'number' ? 'end' : 'start'} label={c.name}>
+                {cell(c, r.cells[c.name])}
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </DataTable>
+  );
+}
+
+/** The number written last, with how it changed and its trend, unless each
+ * row names something of its own (`keyed`): then the others are no past. */
+export function NumberFigure({
+  column,
+  rows,
+  keyed,
+}: {
+  column: DataSetColumn;
+  rows: readonly DataSetRow[];
+  keyed: boolean;
+}) {
+  const { t } = useTranslation();
+  const { number } = useCells();
+  const values = seriesOf(rows, column.name);
+  const last = values.at(-1);
+  const past = keyed ? [] : values.slice(-trendLength);
+  const before = past.at(-2);
+  return (
+    <Figure
+      label={column.name}
+      value={last === undefined ? t('dataSets.view.noValue') : number(last)}
+    >
+      {last !== undefined && before !== undefined && (
+        <>
+          <FigureNote>{change(last - before, number, t)}</FigureNote>
+          <Sparkline
+            values={heights(past)}
+            highlight={past.length - 1}
+            label={t('dataSets.view.trend', {
+              count: past.length,
+              from: number(past[0] ?? last),
+              to: number(last),
+            })}
+          />
+        </>
+      )}
+    </Figure>
+  );
+}
+
+function change(by: number, number: (n: number) => string, t: TFunction) {
+  if (by === 0) return t('dataSets.view.same');
+  return t(by > 0 ? 'dataSets.view.up' : 'dataSets.view.down', { by: number(Math.abs(by)) });
+}
+
+/** Each value as a bar's height in percent: from zero up, or from the
+ * lowest where some are below zero, and never a bar too low to see. */
+export function heights(values: readonly number[]): number[] {
+  const lo = Math.min(0, ...values);
+  const span = Math.max(0, ...values) - lo;
+  return values.map((v) => (span === 0 ? 4 : Math.max(4, ((v - lo) / span) * 100)));
+}
+
+const tones = ['series', 'compare', 'highlight', 'muted'] as const;
+
+/** Number columns as lines or bars along the axis. */
+export function RowsChart({
+  name,
+  columns,
+  rows,
+  axis,
+  kind,
+}: Drawn & { axis: DataSetColumn | undefined; kind: 'line' | 'bar' }) {
+  const { number, time } = useCells();
+  return (
+    <TrendChart
+      label={name}
+      data={pointsOf(rows, columns, axis)}
+      xKey={axisKey}
+      series={columns.map((c, i) => ({
+        key: c.name,
+        label: c.name,
+        kind,
+        tone: tones[i % tones.length] ?? 'series',
+      }))}
+      {...(axis?.type === 'text' ? {} : { formatX: time })}
+      formatValue={number}
+      legend={columns.length > 1}
+    />
+  );
+}

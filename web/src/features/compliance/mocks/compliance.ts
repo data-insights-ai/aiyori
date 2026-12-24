@@ -164,6 +164,8 @@ function exported(): Export {
     workflowVersions: [],
     documents: [],
     documentChanges: [],
+    dataSets: [],
+    dataSetRows: [],
     workflowRuns: [],
     appliedTemplates: [],
     agentNotes: [],

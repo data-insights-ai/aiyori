@@ -135,6 +135,10 @@ const updates: Record<string, QueryKey[]> = {
   ],
   'channel-entries.changed': [['memory', 'entries', 'c1']],
   'document.changed': [['documents', 'list', 'c1']],
+  'data_set.changed': [
+    ['datasets', 'list', 'c1'],
+    ['datasets', 'one', 's1'],
+  ],
   // The list and the inbox follow the positions (positionsKey): one
   // syncChanges, and the entries that moved by id.
   'channel.advanced': [['chat', 'positions']],
@@ -400,6 +404,7 @@ const event = (type: string): RealtimeEvent => ({
   skillId: 's1',
   attachmentId: 'at1',
   documentId: 'd1',
+  dataSetId: 's1',
 });
 
 test('every event of the server has a row', () => {
@@ -430,6 +435,7 @@ test('a conversation nobody shows any more is stale in every feature that showed
     ['chat', 'message'],
     ['memory', 'entries', 'c1'],
     ['documents', 'list', 'c1'],
+    ['datasets', 'list', 'c1'],
     ['billing', 'keys'],
     ['assistant', 'models'],
     ['invocations', 'access', 'c1'],

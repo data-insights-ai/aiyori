@@ -4776,7 +4776,8 @@
       "agent": "Ask an agent",
       "record": "Add to the record",
       "parallel": "Run branches side by side",
-      "call": "Call an outside system"
+      "call": "Call an outside system",
+      "dataset": "Update data set"
     },
     "reason": {
       "failures": "Too many runs in a row failed.",
@@ -4931,7 +4932,8 @@
       "newOwnTitle": "New workflow of your own",
       "fieldName": "Name of field {{n}}",
       "fieldValue": "Value of field {{n}}",
-      "fieldTwice": "A field above has this name already; this one is not sent."
+      "fieldTwice": "A field above has this name already; this one is not sent.",
+      "unknownDataSet": "A data set you cannot read"
     },
     "problem": {
       "autonomy": "Act or propose.",
@@ -5018,7 +5020,9 @@
       "internalHost": "Admins listed this host as internal: only a channel’s workflow an admin owns, or a workspace workflow, calls it; your own workflows never do.",
       "textOrWebhook": "Either a text or the webhook’s message.",
       "url": "An http or https URL of at most {{max}} characters, with a host, without a user and without {{open}}.",
-      "webhookTrigger": "The webhook’s message is posted only with a webhook trigger."
+      "webhookTrigger": "The webhook’s message is posted only with a webhook trigger.",
+      "dataSet": "A data set you may write to. A workspace workflow cannot fill one.",
+      "dataSetCells": "Only columns of the data set, with its key column."
     },
     "field": {
       "id": "Step id",
@@ -5075,7 +5079,10 @@
       "answer": "Answers the command",
       "argumentHint": "What it takes",
       "overrides": "Allow a name and icon of its own",
-      "reads": "Reads"
+      "reads": "Reads",
+      "dataSet": "Data set",
+      "rows": "List of rows",
+      "cells": "Values"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5104,7 +5111,10 @@
       "answer": "In the request, where the command was typed; privately for a private command, an empty text or a direct conversation.",
       "argumentHint": "With “In every channel”: shown after the command in the menu, such as [branch].",
       "overrides": "Messages may set the name (username) and emoji (icon_emoji) they show under. They stay marked as an app's. Icon URLs are never loaded. Only a channel’s workflow, which posts as its own account.",
-      "reads": "A channel the agent reads as you, beside where it answers. Only in a workflow of your own."
+      "reads": "A channel the agent reads as you, beside where it answers. Only in a workflow of your own.",
+      "dataSet": "Whoever may read it sees what this step writes.",
+      "rows": "A reference to a JSON list, for a row per entry. One row when empty.",
+      "cells": "With a list of rows, name a field of the entry as row.name between double braces."
     },
     "choice": {
       "thread": {
@@ -5203,7 +5213,8 @@
       "body": "body",
       "status": "status",
       "answer": "answer",
-      "reply": "reply"
+      "reply": "reply",
+      "rows": "rows written"
     },
     "overview": {
       "title": "Workflows",
@@ -5256,7 +5267,8 @@
       "condition": "Runs some steps when comparisons hold, others when not.",
       "record": "Writes a decision, an open question or an action item to the channel's record.",
       "remind": "Sets a reminder for a person.",
-      "parallel": "Runs branches of steps side by side and goes on once they ended."
+      "parallel": "Runs branches of steps side by side and goes on once they ended.",
+      "dataset": "Writes values into a data set of a channel, which documents show."
     },
     "triggerKind": {
       "schedule": "On a schedule",
@@ -5767,6 +5779,150 @@
       "title": "Leave without saving?",
       "body": "Your last changes are not saved, and this device cannot keep them. If you leave now, they are lost.",
       "leave": "Leave"
+    }
+  },
+  "dataSets": {
+    "kind": "Data set",
+    "plural": "Data sets",
+    "new": "New data set",
+    "create": "Create",
+    "edit": "Edit data set",
+    "intro": "Small tables that a workflow or a program fills, such as open tickets or revenue. A document can show them live.",
+    "none": "No data sets yet",
+    "noneBody": "Create one, then let a workflow fill it with the step “Update data set”.",
+    "more": "Show older data sets",
+    "restricted": "Restricted data set",
+    "lastFailed": "The last update failed",
+    "name": "Name",
+    "columns": "Columns",
+    "columnName": "Name of column {{n}}",
+    "columnType": "Type of column {{n}}",
+    "columnHint": "Letters without accents, digits, _ and -, each name once.",
+    "removeColumn": "Remove column {{name}}",
+    "addColumn": "Add a column",
+    "type": {
+      "text": "Text",
+      "number": "Number",
+      "time": "Time"
+    },
+    "key": "Key column",
+    "keyHint": "Writing the same key again replaces the row. Without one every write adds rows, which gives a trend.",
+    "keyFixed": "It stays while there are rows. Columns can only be added.",
+    "noKey": "None",
+    "audience": "Who sees the rows",
+    "audienceMode": {
+      "channel": "Everyone in the channel",
+      "chosen": "Chosen people and groups",
+      "own": "Each reader their own"
+    },
+    "audienceHint": {
+      "channel": "What a workflow writes here is shared with everyone who reads the channel, although it was read with one person’s or the admins’ connection.",
+      "chosen": "Only while they read the channel. The others see that it is restricted, not its name or data.",
+      "own": "No rows are stored. A tool is called with each reader’s own connection, once they agreed to it."
+    },
+    "readers": "People and groups",
+    "readersHint": "Add yourself to read the rows, too.",
+    "hiddenFromYou": "You are not among its readers, so its name and columns are not shown. You can change who sees it.",
+    "sees": {
+      "channel": "Everyone who reads {{place}} sees what is written here.",
+      "chosen": "Only {{names}} see what is written here, while they read {{place}}.",
+      "own": "Each reader sees what their own connection gives.",
+      "group": "a group"
+    },
+    "effect": {
+      "dropped": "Saving deletes all rows. Workflows can no longer fill it.",
+      "widened": "More people will see it. Saving keeps only the rows written with your rights, and workflows of others stop filling it until their owners agree."
+    },
+    "full": "No data set can be added here: the channel is at its limit, archived or end-to-end encrypted.",
+    "conflict": "It was changed meanwhile, or its rows keep this column or key. Close this and open it again.",
+    "invalid": "Please check the columns, the readers and the tool.",
+    "delete": "Delete data set",
+    "deleteBody": "Its rows go for everyone, and documents that show it say it is gone. This cannot be undone.",
+    "fillers_one": "{{count}} workflow fills it.",
+    "fillers_other": "{{count}} workflows fill it.",
+    "source": {
+      "tool": "Tool",
+      "toolHint": "A reading tool the admins released.",
+      "none": "The admins have released no tool for this.",
+      "choose": "Choose a tool",
+      "arguments": "Arguments",
+      "argumentsHint": "A JSON object. Changing it asks each reader again.",
+      "argumentsWrong": "This is not a JSON object.",
+      "rowsField": "Field with the rows",
+      "rowsFieldHint": "Needed only when the answer holds several lists."
+    },
+    "agree": {
+      "source": "To show this, Aiyori calls the tool {{tool}} with your own connection, with these arguments. Only you see the result.",
+      "sourceAction": "Agree and show",
+      "changed": "It was changed meanwhile. Check it again.",
+      "detached": "A workflow no longer fills it",
+      "readers": "Its owner has to agree to who reads what it writes. {{who}}",
+      "readersAction": "Agree",
+      "notOwner": "Only the workflow’s owner can agree, if they may write here and read the rows."
+    },
+    "view": {
+      "missing": "This data set was deleted, or you cannot read its channel.",
+      "restricted": "This data is restricted to others.",
+      "unavailable": "The tool behind this data is not available. An admin can release it.",
+      "connect": "This data comes from your own account, which is not connected yet.",
+      "connectAction": "Connect",
+      "empty": "No data yet.",
+      "noNumber": "It has no number column to show this way.",
+      "noValue": "No value",
+      "limited": "Too many calls. Try again in a minute.",
+      "more": "Show older rows",
+      "written": "Last written {{at}}",
+      "failed": "The update of {{at}} failed: {{reason}}",
+      "same": "Unchanged",
+      "up": "Up {{by}}",
+      "down": "Down {{by}}",
+      "trend_one": "The last {{count}} value, from {{from}} to {{to}}",
+      "trend_other": "The last {{count}} values, from {{from}} to {{to}}"
+    },
+    "failure": {
+      "failed": "the workflow failed before it wrote.",
+      "detached": "the workflow’s owner has not agreed to the readers.",
+      "notAllowed": "the workflow’s owner may not write here or read the rows.",
+      "invalid": "the values do not fit the columns.",
+      "limit": "too many writes in a minute.",
+      "rejected": "a person rejected its first write."
+    },
+    "waiting": {
+      "title": "A workflow wants to write into “{{name}}”",
+      "body": "Once accepted, it goes on writing there without asking.",
+      "accept": "Accept",
+      "reject": "Reject",
+      "all_one": "Show the {{count}} row",
+      "all_other": "Show all {{count}} rows"
+    },
+    "policy": {
+      "title": "Data set policy",
+      "intro": "Data sets belong to a channel, and whoever may post there creates them.",
+      "limits": {
+        "perChannel": "Data sets per channel",
+        "rows": "Rows per data set",
+        "writesPerMinute": "Writes per data set and minute"
+      },
+      "between": "1 to {{hi}}",
+      "tools": "Tools for each reader’s own data",
+      "toolsHint": "A data set can call a released tool with each reader’s own connection. Only tools that read are listed.",
+      "noTools": "None",
+      "conflict": "Another admin changed the policy meanwhile.",
+      "invalid": "A value is outside its range."
+    },
+    "block": {
+      "as": "Show as",
+      "shape": {
+        "table": "Table",
+        "number": "Number with its trend",
+        "line": "Line chart",
+        "bar": "Bar chart"
+      },
+      "columnsHint": "All that fit when none is chosen.",
+      "axis": "Along the axis",
+      "axisWritten": "When the row was written",
+      "choose": "Choose a data set",
+      "insert": "Insert"
     }
   }
 }
