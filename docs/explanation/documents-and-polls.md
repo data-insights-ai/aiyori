@@ -545,7 +545,9 @@ members' devices, with the server storing and bounding ciphertext.
      of the leaf it names, as a ballot's kind; dropped where it opens as
      none, counted as one it cannot open where the device lacks that
      epoch's secret.
-  5. The leaf's credential names the voter the server lists it under.
+  5. The leaf's credential names the voter the server lists it under, and
+     its key is the one that device was certified with; the ballot of a
+     leaf with another key is dropped as none.
   6. That device was trusted in the ballot's epoch, and its person in
      the group by a member's add then.
   7. That device is trusted now as its person's: a removed member's or

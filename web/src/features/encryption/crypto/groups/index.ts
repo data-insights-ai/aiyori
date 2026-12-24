@@ -10,3 +10,4 @@ export type { Change, PeopleBackup, PeopleRecords } from './changes';
 export { Stuck } from './groupErrors';
 export { Membership } from './membership';
 export type { Synced } from './membership';
+export { senderAt } from './senders';

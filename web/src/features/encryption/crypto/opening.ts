@@ -4,10 +4,10 @@
 // that encrypted it in its epoch, never whom the server names.
 import type { ClientState } from 'ts-mls';
 
-import type { Membership } from './groups';
+import { type Membership, senderAt } from './groups';
 import * as mls from './mls';
 import type { Sender } from './payload';
-import { type Store, getJson } from './store';
+import type { Store } from './store';
 import type { ChannelTrust } from './trust';
 
 /** What a decoder made of the opened bytes, with its sender; state is
@@ -52,45 +52,28 @@ export class Opening {
     const { states, chain } = this.groups;
     const from = current ? state : await states.archivedAt(ciphertext, chain);
     if (!from) return undefined;
-    const earlier = !current;
-    const opened = await this.open(channelId, trust, { state: from, earlier }, ciphertext);
+    const opened = await this.open({ channelId, trust, state }, from, ciphertext);
     const value = opened && decode(opened.plain);
     if (!opened || value === undefined) return undefined;
+    opened.erase();
     if (current) await states.save(channelId, opened.state);
     else await states.archive(channelId, opened.state);
     return { value, sender: opened.sender, state: current ? opened.state : undefined };
   }
 
-  private async open(
-    channelId: string,
-    trust: ChannelTrust,
-    { state, earlier }: { state: ClientState; earlier: boolean },
-    ciphertext: Uint8Array,
-  ) {
-    const epoch = Number(mls.epochOf(ciphertext));
-    // Epochs count anew in each generation of the channel's group; an
-    // earlier one's senders count only while trusted now.
-    const group = mls.groupIdOf(channelId, mls.groupGeneration(state));
+  /** The bytes and their sender: the leaf that encrypted them, in the
+   * epoch it encrypted in. A leaf that is no member's wrote no message:
+   * nothing opens, and its key stays, as a device this one has yet to hear
+   * of is a member's once its certificate is here. */
+  private async open(where: Where, from: ClientState, ciphertext: Uint8Array) {
+    const { channelId, trust } = where;
+    const at = { g: mls.groupGeneration(from), e: Number(mls.epochOf(ciphertext)) };
     try {
-      const r = await mls.decrypt(earlier ? trust.now : await trust.at(epoch), state, ciphertext);
-      // The sender is the leaf that encrypted, in the epoch it encrypted in.
-      const owners = await getJson<{ leaf: number; userId: string; deviceId: string }[]>(
-        this.store,
-        `leaves:${group}:${String(epoch)}`,
-      );
-      const leaf = owners?.find((o) => o.leaf === r.sender);
-      if (!leaf) return undefined;
-      const people = await getJson<string[]>(this.store, `peopleAt:${group}:${String(epoch)}`);
-      // Trusted then, and in the group by a member's add then.
-      const valid = earlier
-        ? trust.current.get(leaf.deviceId)?.userId === leaf.userId
-        : trust.validAt(leaf.deviceId, leaf.userId, epoch);
-      const verified = valid && (people?.includes(leaf.userId) ?? false);
-      return {
-        state: r.state,
-        plain: r.plain,
-        sender: { userId: leaf.userId, deviceId: leaf.deviceId, verified },
-      };
+      const r = await mls.decrypt(trust.now, from, ciphertext);
+      const place = { ...at, l: r.sender };
+      const sent = await senderAt(this.store, channelId, { ...where, held: from }, place);
+      if (!sent || sent === 'none') return undefined;
+      return { ...r, sender: sent.sender };
     } catch {
       return undefined;
     }

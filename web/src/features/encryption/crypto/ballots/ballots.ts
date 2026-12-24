@@ -8,7 +8,13 @@
 // every check of the ADR in one function. Opened ballots go to the
 // key backup, as messages do: a person's restored device knows them.
 import { fromBase64 } from '../bytes';
-import { type Membership, type Synced, ballotSecretAt, sweepBallotSecrets } from '../groups';
+import {
+  type Membership,
+  type Synced,
+  ballotSecretAt,
+  senderAt,
+  sweepBallotSecrets,
+} from '../groups';
 import * as mls from '../mls';
 import type { Sender } from '../payload';
 import { Conflict, type Server } from '../server';
@@ -72,8 +78,6 @@ export function decodeBallot(bytes: Uint8Array): Ballot | undefined {
 }
 
 const keyOf = (channelId: string, digest: string) => `ballot:${channelId}:${digest}`;
-
-type Owner = { leaf: number; userId: string; deviceId: string; signatureKey?: string };
 
 export class Ballots {
   constructor(
@@ -158,50 +162,33 @@ export class Ballots {
   }
 
   /** The ballot of listed bytes with its sender, as this device kept it
-   * or opens it now (keeping it); without a sync it opens none. */
+   * or opens it now (keeping it); without a sync it opens none. One of a
+   * leaf that is no member's is none, also where an earlier version of the
+   * app kept it. */
   private async found(
     channelId: string,
     synced: Synced | undefined,
     env: Envelope,
     bytes: Uint8Array,
   ): Promise<Found> {
+    const from = synced && (await senderAt(this.p.store, channelId, synced, env));
+    if (from === 'none') return 'notBallot';
     const digest = await digestOf(bytes);
     const kept = await getJson<KeptBallot>(this.p.store, keyOf(channelId, digest));
     if (kept) return { sender: kept.sender, ballot: kept.ballot };
-    if (!synced) return 'unopened';
-    const found = await this.fresh(channelId, synced, env);
-    if (typeof found === 'object') await this.keep({ channelId, digest, ...found });
-    return found;
-  }
-
-  /** Opens a ballot with its epoch's secret and its leaf's key, as this
-   * device kept them for that epoch (GroupStates.record). */
-  private async fresh(
-    channelId: string,
-    { trust, state }: Synced,
-    env: Envelope,
-  ): Promise<{ sender: Sender; ballot: Ballot } | 'notBallot' | 'unopened'> {
+    // Opened with its epoch's secret and its leaf's key, as this device
+    // kept them for that epoch (GroupStates.record).
     const secret = await ballotSecretAt(this.p.store, channelId, env);
-    const at = `${mls.groupIdOf(channelId, env.g)}:${String(env.e)}`;
-    const owner = (await getJson<Owner[]>(this.p.store, `leaves:${at}`))?.find(
-      (o) => o.leaf === env.l,
-    );
-    if (!secret || !owner?.signatureKey) return 'unopened';
+    if (!secret || !from?.signatureKey) return 'unopened';
     const plain = await unseal(channelId, env, {
       secret: fromBase64(secret),
-      signatureKey: fromBase64(owner.signatureKey),
+      signatureKey: from.signatureKey,
     });
     const ballot = plain && decodeBallot(plain);
     if (!ballot) return 'notBallot';
-    const people = await getJson<string[]>(this.p.store, `peopleAt:${at}`);
-    // Trusted then, and in the group by a member's add then; an earlier
-    // generation's sender only while trusted now.
-    const current = env.g === mls.groupGeneration(state);
-    const valid = current
-      ? trust.validAt(owner.deviceId, owner.userId, env.e)
-      : trust.current.get(owner.deviceId)?.userId === owner.userId;
-    const verified = valid && (people?.includes(owner.userId) ?? false);
-    return { sender: { userId: owner.userId, deviceId: owner.deviceId, verified }, ballot };
+    const { sender } = from;
+    await this.keep({ channelId, digest, sender, ballot });
+    return { sender, ballot };
   }
 }
 
