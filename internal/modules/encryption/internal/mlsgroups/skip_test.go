@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/encryption"
 	"github.com/data-insights-ai/aiyori/internal/modules/encryption/encryptiontest"
+	"github.com/data-insights-ai/aiyori/internal/modules/encryption/internal/devices"
 	"github.com/data-insights-ai/aiyori/internal/modules/encryption/internal/mlsgroups"
 )
 
@@ -37,10 +38,10 @@ func sorted(ids ...uuid.UUID) []uuid.UUID {
 }
 
 // external is a device's external commit from epoch of the group.
-func external(group string, device uuid.UUID, epoch int64) mlsgroups.NewCommit {
+func external(group string, d devices.Device, epoch int64) mlsgroups.NewCommit {
 	return mlsgroups.NewCommit{
-		DeviceID: device, Epoch: epoch, Commit: encryptiontest.CommitOf(group, epoch, true),
-		GroupInfo: encryptiontest.GroupInfoOf(group, epoch+1), Added: []uuid.UUID{device}, External: true,
+		DeviceID: d.ID, Epoch: epoch, Commit: encryptiontest.JoinOf(group, epoch, d),
+		GroupInfo: encryptiontest.GroupInfoOf(group, epoch+1), Added: []uuid.UUID{d.ID}, External: true,
 	}
 }
 
@@ -87,8 +88,8 @@ func TestAQuorumSkipsTheCommitAndEveryLaterOne(t *testing.T) {
 	h.Join(ada.Ctx, c.ID, dan.ID)
 	group := mlsgroups.GroupID(c.ID, 0)
 	for _, in := range []mlsgroups.NewCommit{
-		external(group, laptop.ID, 1),                             // 1: ada's laptop joins
-		external(group, laptop.ID, 2),                             // 2: and rejoins its seat
+		external(group, laptop, 1),                                // 1: ada's laptop joins
+		external(group, laptop, 2),                                // 2: and rejoins its seat
 		commit(c.ID, phones[0], 3, []uuid.UUID{danPhone.ID}, nil), // 3: dan's phone added, welcomed
 	} {
 		if _, err := h.Groups.Commit(ada.Ctx, c.ID, in); err != nil {
@@ -162,7 +163,7 @@ func TestARemovalIsNeverRolledBack(t *testing.T) {
 	people, phones, c := seatedGroup(t, h, 3)
 	ada := people[0]
 	laptop := h.Device(ada)
-	for _, in := range []mlsgroups.NewCommit{external(mlsgroups.GroupID(c.ID, 0), laptop.ID, 1), commit(c.ID, phones[0], 2, nil, []uuid.UUID{laptop.ID})} {
+	for _, in := range []mlsgroups.NewCommit{external(mlsgroups.GroupID(c.ID, 0), laptop, 1), commit(c.ID, phones[0], 2, nil, []uuid.UUID{laptop.ID})} {
 		if _, err := h.Groups.Commit(ada.Ctx, c.ID, in); err != nil {
 			t.Fatal(err)
 		}

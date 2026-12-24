@@ -71,7 +71,8 @@ type NewCommit struct {
 // otherwise; the browser fetches the winner, processes it and commits
 // again). Only members commit, from a device of theirs in the group, or
 // joining it by external commit, and not after MaxSkips of their commits
-// were skipped within SkipWindow (ErrRateLimited). A commit adds only
+// were skipped within SkipWindow (ErrRateLimited). A device joins only as
+// itself, with its registered key. A commit adds only
 // active devices of the channel's members that are not in the group, and
 // removes only strays and the committer's own devices.
 func (s *Service) Commit(ctx context.Context, channelID uuid.UUID, in NewCommit) (Group, error) {
@@ -79,7 +80,8 @@ func (s *Service) Commit(ctx context.Context, channelID uuid.UUID, in NewCommit)
 	if err != nil {
 		return Group{}, err
 	}
-	if _, err := s.devices.Own(ctx, in.DeviceID); err != nil {
+	d, err := s.devices.Own(ctx, in.DeviceID)
+	if err != nil {
 		return Group{}, err
 	}
 	if err := in.check(); err != nil {
@@ -105,7 +107,7 @@ func (s *Service) Commit(ctx context.Context, channelID uuid.UUID, in NewCommit)
 		if g.Epoch != in.Epoch {
 			return fmt.Errorf("%w: epoch: the group is at %d", encryption.ErrConflict, g.Epoch)
 		}
-		if err := in.framed(GroupID(channelID, g.Generation)); err != nil {
+		if err := in.framed(GroupID(channelID, g.Generation), d); err != nil {
 			return err
 		}
 		seats, err := tx.Seats(ctx, channelID)

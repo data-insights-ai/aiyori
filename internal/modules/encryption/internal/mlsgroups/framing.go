@@ -3,6 +3,7 @@
 package mlsgroups
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/encryption"
+	"github.com/data-insights-ai/aiyori/internal/modules/encryption/internal/devices"
 )
 
 // The server reads the cleartext header of what it orders (RFC 9420,
@@ -26,6 +28,7 @@ const (
 	wirePrivate      = 2
 	wireGroupInfo    = 4
 	contentCommit    = 3
+	credentialBasic  = 1
 	senderMember     = 1
 	senderExternal   = 2
 	senderNewCommit  = 4
@@ -119,6 +122,9 @@ type header struct {
 	epoch    uint64
 	content  uint8
 	external bool
+	// The leaf an external commit joins with, which it carries in clear: its
+	// signature key and its credential's identity ("user:device").
+	key, identity []byte
 }
 
 // commitHeader reads the header of an MLSMessage holding a PublicMessage
@@ -142,12 +148,32 @@ func commitHeader(data []byte) (header, error) {
 		}
 		r.vector()
 		h.content = r.u8()
+		if h.external && h.content == contentCommit {
+			h.key, h.identity = r.joiner()
+		}
 	case wirePrivate:
 		h.groupID, h.epoch, h.content = r.vector(), r.u64(), r.u8()
 	default:
 		return h, errFraming
 	}
 	return h, r.err
+}
+
+// joiner reads an external commit up to its joining leaf's credential
+// (RFC 9420, sections 7.2 and 12.4): the proposals, the update path, which
+// such a commit always has, and in its leaf node the encryption key, the
+// signature key and a basic credential.
+func (r *reader) joiner() (key, identity []byte) {
+	r.vector()
+	if r.u8() != 1 {
+		r.err = errFraming
+	}
+	r.vector()
+	key = r.vector()
+	if r.u16() != credentialBasic {
+		r.err = errFraming
+	}
+	return key, r.vector()
 }
 
 // groupInfoHeader reads the group id and epoch of an MLSMessage holding a
@@ -182,9 +208,11 @@ func starts(groupInfo []byte, group string) bool {
 }
 
 // framed checks that the commit is a commit of group made from in.Epoch,
-// external exactly when in.External, and that the GroupInfo is of the
-// epoch it leads to.
-func (in NewCommit) framed(group string) error {
+// external exactly when in.External and then joining as d, the committing
+// device, with its registered key, and that the GroupInfo is of the epoch
+// it leads to. The leaves of a member's commit are encrypted: members'
+// browsers hold every leaf to its device's key themselves.
+func (in NewCommit) framed(group string, d devices.Device) error {
 	h, err := commitHeader(in.Commit)
 	switch {
 	case err != nil:
@@ -193,6 +221,8 @@ func (in NewCommit) framed(group string) error {
 		return fmt.Errorf("%w: commit: a commit of this channel's group made from epoch %d", encryption.ErrInvalidInput, in.Epoch)
 	case h.external != in.External:
 		return fmt.Errorf("%w: external: the commit says otherwise", encryption.ErrInvalidInput)
+	case h.external && (string(h.identity) != d.UserID.String()+":"+d.ID.String() || !bytes.Equal(h.key, d.SignatureKey)):
+		return fmt.Errorf("%w: commit: it joins as another device than deviceId, or with another key", encryption.ErrInvalidInput)
 	}
 	id, epoch, err := groupInfoHeader(in.GroupInfo)
 	if err != nil || string(id) != group || epoch != unsigned(in.Epoch)+1 {
