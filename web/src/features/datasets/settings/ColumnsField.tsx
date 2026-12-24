@@ -24,59 +24,29 @@ export function ColumnsField({
   onChange: (columns: DataSetColumn[]) => void;
 }) {
   const { t } = useTranslation();
-  const put = (i: number, c: DataSetColumn) => {
-    onChange(columns.map((x, j) => (j === i ? c : x)));
-  };
   return (
     <fieldset className="data-set-fields">
       <legend>{t('dataSets.columns')}</legend>
       <Stack gap={8}>
-        {columns.map((c, i) => {
-          const wrong = c.name !== '' && !columnFits(columns, i);
-          return (
-            <div key={i} className="data-set-column">
-              <TextField
-                id={`${id}-${String(i)}-name`}
-                label={t('dataSets.columnName', { n: i + 1 })}
-                mono
-                required
-                maxLength={64}
-                disabled={i < fixed}
-                value={c.name}
-                {...(wrong && { hint: t('dataSets.columnHint'), hintTone: 'error' as const })}
-                onChange={(e) => {
-                  put(i, { ...c, name: e.target.value });
-                }}
-              />
-              <Select
-                id={`${id}-${String(i)}-type`}
-                label={t('dataSets.columnType', { n: i + 1 })}
-                disabled={i < fixed}
-                value={c.type}
-                onChange={(e) => {
-                  put(i, { ...c, type: e.target.value as DataSetColumn['type'] });
-                }}
-              >
-                {types.map((type) => (
-                  <option key={type} value={type}>
-                    {t(`dataSets.type.${type}`)}
-                  </option>
-                ))}
-              </Select>
-              {i >= fixed && columns.length > 1 && (
-                <Button
-                  variant="ghost"
-                  aria-label={t('dataSets.removeColumn', { name: c.name || String(i + 1) })}
-                  onClick={() => {
-                    onChange(columns.filter((_, j) => j !== i));
-                  }}
-                >
-                  {t('ui.remove')}
-                </Button>
-              )}
-            </div>
-          );
-        })}
+        {columns.map((c, i) => (
+          <ColumnRow
+            key={i}
+            id={`${id}-${String(i)}`}
+            n={i + 1}
+            column={c}
+            wrong={c.name !== '' && !columnFits(columns, i)}
+            fixed={i < fixed}
+            onChange={(next) => {
+              onChange(columns.map((x, j) => (j === i ? next : x)));
+            }}
+            {...(i >= fixed &&
+              columns.length > 1 && {
+                onRemove: () => {
+                  onChange(columns.filter((_, j) => j !== i));
+                },
+              })}
+          />
+        ))}
         <Toolbar>
           <Button
             variant="secondary"
@@ -91,5 +61,68 @@ export function ColumnsField({
         </Toolbar>
       </Stack>
     </fieldset>
+  );
+}
+
+function ColumnRow({
+  id,
+  n,
+  column,
+  wrong,
+  fixed,
+  onChange,
+  onRemove,
+}: {
+  id: string;
+  /** Its place, from 1. */
+  n: number;
+  column: DataSetColumn;
+  /** Its name is no name of a column, or another's. */
+  wrong: boolean;
+  fixed: boolean;
+  onChange: (next: DataSetColumn) => void;
+  onRemove?: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="data-set-column">
+      <TextField
+        id={`${id}-name`}
+        label={t('dataSets.columnName', { n })}
+        mono
+        required
+        maxLength={64}
+        disabled={fixed}
+        value={column.name}
+        {...(wrong && { hint: t('dataSets.columnHint'), hintTone: 'error' as const })}
+        onChange={(e) => {
+          onChange({ ...column, name: e.target.value });
+        }}
+      />
+      <Select
+        id={`${id}-type`}
+        label={t('dataSets.columnType', { n })}
+        disabled={fixed}
+        value={column.type}
+        onChange={(e) => {
+          onChange({ ...column, type: e.target.value as DataSetColumn['type'] });
+        }}
+      >
+        {types.map((type) => (
+          <option key={type} value={type}>
+            {t(`dataSets.type.${type}`)}
+          </option>
+        ))}
+      </Select>
+      {onRemove && (
+        <Button
+          variant="ghost"
+          aria-label={t('dataSets.removeColumn', { name: column.name || String(n) })}
+          onClick={onRemove}
+        >
+          {t('ui.remove')}
+        </Button>
+      )}
+    </div>
   );
 }

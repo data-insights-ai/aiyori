@@ -8,7 +8,7 @@ import { RecordRow } from '../../../ui/lists/collection';
 import type { Channel } from '../../chat';
 import { useDateTime } from '../../people/preferences';
 import { type DataSet, useDataSets } from '../queries';
-import { NewDataSetDialog } from '../settings/DataSetDialog';
+import { NewDataSetDialog } from '../settings';
 import { DataSetPanel } from './DataSetPanel';
 
 /** A conversation's data sets, the newest first, in its details; whoever

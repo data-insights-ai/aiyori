@@ -18,8 +18,8 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { placeLink, usePlaceName } from '../../chat';
 import { type Proposal, useAcceptProposal, useProposal, useRejectProposal } from '../../notify';
 import { type DataSetColumn, useDataSet } from '../queries';
-import { useAudienceText } from '../settings/useAudienceText';
-import { RowsTable } from '../view/shapes';
+import { useAudienceText } from '../useAudienceText';
+import { RowsTable } from '../view';
 
 type Details = components['schemas']['DataSetWriteProposal'];
 

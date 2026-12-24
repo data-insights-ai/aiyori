@@ -125,8 +125,8 @@ export function write(k: Kept, rows: readonly Cells[], by = me()) {
       writtenBy: by,
     });
   }
-  const { failure: _, ...rest } = k.dataSet;
-  k.dataSet = { ...rest, writtenAt, rowCount: k.rows.length };
+  k.dataSet = { ...k.dataSet, writtenAt, rowCount: k.rows.length };
+  delete k.dataSet.failure;
   changed(k.dataSet);
 }
 

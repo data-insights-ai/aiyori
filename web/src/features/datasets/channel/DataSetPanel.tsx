@@ -8,9 +8,9 @@ import { ConfirmedRemoval, SideDialog } from '../../../ui/page/dialogs';
 import { isMissing } from '../../../ui/page/missing';
 import { useMe } from '../../identity';
 import { type DataSet, useDataSet, useDeleteDataSet } from '../queries';
-import { EditDataSetDialog } from '../settings/DataSetDialog';
-import { useAudienceText } from '../settings/useAudienceText';
-import { DataSetView } from '../view/DataSetView';
+import { EditDataSetDialog } from '../settings';
+import { useAudienceText } from '../useAudienceText';
+import { DataSetView } from '../view';
 import { Fillers } from './Fillers';
 
 /** A data set opened from its conversation's list: its rows, who sees

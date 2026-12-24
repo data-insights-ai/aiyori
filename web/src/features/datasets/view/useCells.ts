@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { regional } from '../../../i18n/regional';
 import { useDateTime } from '../../people/preferences';
 import type { DataSetColumn } from '../queries';
-import { textOf } from './shown';
+import { textOf } from '../shown';
 
 /** Formats a data set's values in the reader's language: its cells are
  * foreign text, so a value that is no number or time stays as it is. */

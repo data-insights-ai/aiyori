@@ -4,11 +4,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ChannelField } from '../../assistant';
-import { useAudienceText, useDataSet, useDataSets } from '../../datasets';
+import { type DataSet, useAudienceText, useDataSet, useDataSets } from '../../datasets';
 import { type FieldProps, useEditing } from './context';
 import { at } from './draft';
 import { FieldGroup } from './ListFields';
 import { ReferenceText } from './TextValue';
+
+/** Those a workflow can write to: one of the setting own keeps no rows. */
+const fillable = (pages: readonly { items: DataSet[] }[] = []) =>
+  pages.flatMap((p) => p.items).filter((d) => d.state === 'ready' && d.audience !== 'own');
 
 /**
  * The data set a step fills: its channel, the workflow's own at first, and
@@ -25,10 +29,7 @@ export function DataSetField({ id, field, value, set, text }: FieldProps) {
   const [picked, setPicked] = useState<string>();
   const channelId = picked ?? chosen?.channelId ?? editing.channelId ?? '';
   const list = useDataSets(channelId, channelId !== '');
-  // One of the setting own keeps no rows, so nothing fills it.
-  const offered = (list.data?.pages.flatMap((p) => p.items) ?? []).filter(
-    (d) => d.state === 'ready' && d.audience !== 'own',
-  );
+  const offered = fillable(list.data?.pages);
   const known = offered.some((d) => d.id === current);
   const seen = chosen?.audience && sees(chosen);
   return (
@@ -80,9 +81,9 @@ export function CellsField(props: FieldProps) {
   const columns = useDataSet(dataSetId, dataSetId !== '').data?.columns?.map((c) => c.name) ?? [];
   const cells = cellsOf(value);
   const put = (name: string, v: unknown) => {
-    const { [name]: _, ...rest } = cells;
-    const next = typeof v === 'string' && v !== '' ? { ...rest, [name]: v } : rest;
-    set(Object.keys(next).length === 0 ? undefined : next);
+    const next = Object.entries(cells).filter(([n]) => n !== name);
+    if (typeof v === 'string' && v !== '') next.push([name, v]);
+    set(next.length === 0 ? undefined : Object.fromEntries(next));
   };
   const gone = Object.keys(cells).filter((name) => !columns.includes(name));
   return (

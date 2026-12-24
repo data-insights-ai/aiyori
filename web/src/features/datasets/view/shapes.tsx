@@ -15,7 +15,7 @@ import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
 import type { DataSetColumn, DataSetRow } from '../queries';
-import { axisKey, pointsOf, seriesOf } from './shown';
+import { axisKey, pointsOf, seriesOf } from '../shown';
 import { useCells } from './useCells';
 
 /** How many values the trend beside a number shows. */

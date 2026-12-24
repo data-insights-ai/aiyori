@@ -5,7 +5,7 @@ fills and that a page shows live ([Live data](../../../docs/explanation/data-set
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`) with creating, reading and deleting; who sees a data set and what changing that does to its rows (`readers.go`); writing and reading rows (`rows.go`, `columns.go`); the workflows that fill it and their first write, which may wait for a person (`fillers.go`, `proposals.go`); the setting `own`, which calls each reader's connection (`source.go`); the policy (`policy.go`), a person's data and retention (`personal.go`), legal holds (`held.go`), ports in `ports.go`, errors and events |
+| `*.go` | the root: `Service` (`service.go`) with creating, reading and deleting; who sees a data set and what changing that does to its rows (`readers.go`); writing and reading rows (`rows.go`, `columns.go`); the workflows that fill it and their first write, which may wait for a person (`fillers.go`, `proposals.go`); the setting `own`, which calls each reader's connection (`source.go`); the policy (`policy.go`), a person's data and retention (`personal.go`), legal holds (`held.go`), ports in `ports.go`, the live block `data` (`live.go`), errors and events |
 | `internal/postgres/` | `Store` on the schema `datasets`; migrations, the api login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/datasets.yaml`, the proposals of the kind `dataSetWrite`, the personal data (`dataSets`, `dataSetRows`, `StageData`) and the part of a legal hold's export (`data-sets.jsonl`) |
 | `internal/assistanttool/` | the assistants' `read_data_set` |
@@ -19,7 +19,8 @@ fills and that a page shows live ([Live data](../../../docs/explanation/data-set
   widens and detaches the other workflows: they write nothing until
   their owner agrees to the readers (`Reattach`).
 - A workflow's step writes once: the first row's id is the step's effect
-  id.
+  id. Its first write that waits holds all its rows: accepted, it goes
+  through only with those (`digestOf`).
 - Rows are in the order of writing by their id (UUIDv7); a row that
   replaces another of the same key gets a new one.
 - What a legal hold covers is copied to `kept_rows` before it is

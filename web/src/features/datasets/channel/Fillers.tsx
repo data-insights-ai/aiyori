@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
 import { type DataSet, useAgreeToReaders } from '../queries';
-import { useAudienceText } from '../settings/useAudienceText';
+import { useAudienceText } from '../useAudienceText';
 
 /** The workflows that fill a data set: how many do, and each that was
  * detached, whose owner agrees here to who reads what it writes. */

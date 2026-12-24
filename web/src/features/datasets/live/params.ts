@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { LiveBlockParams } from '../../slots';
-import { type Shape, shapes, type Shown } from '../view/shown';
+import { type Shape, shapes, type Shown } from '../shown';
 
 /** What a document keeps of a data set's live block: which one and how it
  * shows, never its name or a row. */

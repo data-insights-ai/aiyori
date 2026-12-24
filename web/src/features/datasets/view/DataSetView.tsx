@@ -10,7 +10,7 @@ import { useTopic } from '../../../realtime/useTopic';
 import { useDateTime } from '../../people/preferences';
 import { type DataSet, type DataSetColumn, useDataSet, useDataSetRows } from '../queries';
 import { NumberFigure, RowsChart, RowsTable } from './shapes';
-import { columnsShown, type Shown } from './shown';
+import { columnsShown, type Shown } from '../shown';
 import { SourceAgreement } from './SourceAgreement';
 
 /** A data set as a table, a number with its trend or a chart: it needs

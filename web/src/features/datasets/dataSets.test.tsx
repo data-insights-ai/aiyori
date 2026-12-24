@@ -8,7 +8,7 @@ import { WaitingForYou } from '../notify';
 import { preloadSlots } from '../slots';
 import { mockDataSet, state, write } from './mocks/state';
 import { DataSetPolicy } from './policy/DataSetPolicy';
-import { DataSetView } from './view/DataSetView';
+import { DataSetView } from './view';
 
 beforeAll(preloadSlots);
 

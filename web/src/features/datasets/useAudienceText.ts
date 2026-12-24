@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useTranslation } from 'react-i18next';
 
-import { regional } from '../../../i18n/regional';
-import { useKnownGroups, usePlaceName } from '../../chat';
-import { useNames } from '../../people/directory';
-import type { DataSetAudience } from '../queries';
+import { regional } from '../../i18n/regional';
+import { useKnownGroups, usePlaceName } from '../chat';
+import { useNames } from '../people/directory';
+import type { DataSetAudience } from './queries';
 
 /** Who sees a data set, in a sentence that names them: said before a
  * person connects a source whose result those people will read. */

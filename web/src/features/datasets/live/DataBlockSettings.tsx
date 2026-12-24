@@ -7,9 +7,9 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { FormDialog } from '../../../ui/page/dialogs';
 import type { LiveBlockParams } from '../../slots';
 import { type DataSet, type DataSetColumn, useDataSet, useDataSets } from '../queries';
-import { NewDataSetDialog } from '../settings/DataSetDialog';
-import { useAudienceText } from '../settings/useAudienceText';
-import { type Shape, shapes } from '../view/shown';
+import { NewDataSetDialog } from '../settings';
+import { useAudienceText } from '../useAudienceText';
+import { type Shape, shapes } from '../shown';
 import { type DataParams, isDataParams } from './params';
 
 /** Asks which data set of the conversation a block shows, and how. One
@@ -51,6 +51,7 @@ export function DataBlockSettings({
   return (
     <FormDialog
       title={t('dataSets.one')}
+      pending={false}
       submitLabel={t(params ? 'ui.save' : 'dataSets.block.insert')}
       canSubmit={chosen.dataSetId !== ''}
       onSubmit={() => {
@@ -77,12 +78,7 @@ export function DataBlockSettings({
           {t('dataSets.new')}
         </Button>
       </div>
-      <ShapeFields
-        id={id}
-        columns={dataSet?.columns ?? []}
-        chosen={chosen}
-        onChange={setChosen}
-      />
+      <ShapeFields id={id} columns={dataSet?.columns ?? []} chosen={chosen} onChange={setChosen} />
     </FormDialog>
   );
 }
@@ -112,7 +108,7 @@ function DataSetChoice({
       <Select
         id={id}
         label={t('dataSets.one')}
-        hint={dataSet?.audience && sees(dataSet)}
+        {...(dataSet?.audience && { hint: sees(dataSet) })}
         required
         value={value}
         onChange={(e) => {
@@ -162,10 +158,10 @@ function ShapeFields({
   const { t } = useTranslation();
   const { dataSetId, as } = chosen;
   const drawn = columns.filter((c) => as === 'table' || c.type === 'number');
-  const along = columns.filter((c) => c.type !== 'number');
   const put = (names: string[]) => {
-    const { columns: _, ...rest } = chosen;
-    onChange(names.length > 0 ? { ...rest, columns: names } : rest);
+    const next: DataParams = { ...chosen, columns: names };
+    if (names.length === 0) delete next.columns;
+    onChange(next);
   };
   return (
     <>
@@ -217,24 +213,46 @@ function ShapeFields({
           ))}
         </fieldset>
       )}
-      {(as === 'line' || as === 'bar') && along.length > 0 && (
-        <Select
-          id={`${id}-axis`}
-          label={t('dataSets.block.axis')}
-          value={chosen.axis ?? ''}
-          onChange={(e) => {
-            const { axis: _, ...rest } = chosen;
-            onChange(e.target.value === '' ? rest : { ...rest, axis: e.target.value });
-          }}
-        >
-          <option value="">{t('dataSets.block.axisWritten')}</option>
-          {along.map((c) => (
-            <option key={c.name} value={c.name}>
-              {c.name}
-            </option>
-          ))}
-        </Select>
+      {(as === 'line' || as === 'bar') && (
+        <AxisField id={`${id}-axis`} columns={columns} chosen={chosen} onChange={onChange} />
       )}
     </>
+  );
+}
+
+/** What a chart runs along: a text or time column, else when the rows were
+ * written. */
+function AxisField({
+  id,
+  columns,
+  chosen,
+  onChange,
+}: {
+  id: string;
+  columns: readonly DataSetColumn[];
+  chosen: DataParams;
+  onChange: (next: DataParams) => void;
+}) {
+  const { t } = useTranslation();
+  const along = columns.filter((c) => c.type !== 'number');
+  if (along.length === 0) return null;
+  return (
+    <Select
+      id={id}
+      label={t('dataSets.block.axis')}
+      value={chosen.axis ?? ''}
+      onChange={(e) => {
+        const next: DataParams = { ...chosen, axis: e.target.value };
+        if (next.axis === '') delete next.axis;
+        onChange(next);
+      }}
+    >
+      <option value="">{t('dataSets.block.axisWritten')}</option>
+      {along.map((c) => (
+        <option key={c.name} value={c.name}>
+          {c.name}
+        </option>
+      ))}
+    </Select>
   );
 }

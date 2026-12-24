@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import type { DataSetColumn, DataSetRow } from '../queries';
+import type { DataSetColumn, DataSetRow } from './queries';
 
 /** How a view shows a data set. */
 export const shapes = ['table', 'number', 'line', 'bar'] as const;
