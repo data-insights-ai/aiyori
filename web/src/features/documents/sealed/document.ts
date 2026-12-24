@@ -61,7 +61,12 @@ export class SealedDocument extends Follower {
       else if (moved) await this.#handOver();
     } catch (e) {
       if (isProblem(e, 'document-behind')) await this.catchUp();
-      else if (!(e instanceof ProblemError) || e.status >= 500) throw e;
+      else if (!(e instanceof ProblemError) || e.status >= 500) {
+        // Not refused, only not sent: the next time it hears of the document.
+        this.#asked = '';
+        this.#told = undefined;
+        throw e;
+      }
     }
   }
 

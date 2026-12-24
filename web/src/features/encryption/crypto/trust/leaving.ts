@@ -4,23 +4,7 @@
 // left the channel sealed honestly for as long as it sat in the group: it
 // counts until a member's commit takes it out.
 import type { Known } from './identity';
-
-/** A device of a channel's group as this client verified it. */
-export interface Seen {
-  userId: string;
-  signatureKey: string;
-  /** Trusted now. */
-  current: boolean;
-  /** The last epoch it was trusted in. */
-  through: number;
-  /** Its owner only left: the epoch the group was in then, up to which it
-   * stays trusted in the epochs this device still has to follow. */
-  until?: number | undefined;
-  /** Its owner's pinned identity key it was trusted under: once another
-   * device of the reader replaces that pin (an accepted key change, from
-   * the key backup), the device's trust ends as on a revocation. */
-  pin: string | undefined;
-}
+import type { Seen } from './leaf';
 
 /** A device whose owner left, with epochs this device has yet to follow. */
 export interface Leaving {

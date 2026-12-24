@@ -52,7 +52,8 @@ async function setting() {
           ],
   });
   const item = { credential: credentialOf(userId, id), signaturePublicKey: device.publicKey };
-  return { sig, identity, device, id, roster, item };
+  const leaf = { userId, deviceId: id, signatureKey: device.publicKey };
+  return { sig, identity, device, id, roster, item, leaf };
 }
 
 const check = async (ctx: MlsContext, item: Awaited<ReturnType<typeof setting>>['item']) =>
@@ -71,20 +72,19 @@ test('a device the roster leaves out or the server calls revoked stays trusted',
 });
 
 test('a revocation signed by the identity key ends the trust from its epoch', async () => {
-  const { identity, device, id, roster, item } = await setting();
+  const { identity, device, roster, item, leaf } = await setting();
   const trust = new Trust(new MemoryStore());
   await trust.of(channel, roster(1));
   const revocation = await revoke(identity.signKey, userId, device.publicKey);
   const later = await trust.of(channel, roster(3, { devices: false, revocation }));
   expect(later.current.size).toBe(0);
   // Revoked at epoch 3, it counts through epoch 2.
-  expect(later.validAt(id, userId, 2)).toBe(true);
-  expect(later.validAt(id, userId, 3)).toBe(false);
-  expect(later.validAt(id, 'someone else', 2)).toBe(false);
-  // Adding it now is refused; a commit of epoch 2 that names it is not.
+  expect(later.leaf(leaf, 2)).toBe('trusted');
+  expect(later.leaf(leaf, 3)).toBe('untrusted');
+  expect(later.leaf({ ...leaf, userId: 'someone else' }, 2)).toBe('none');
+  expect(later.leaf({ ...leaf, signatureKey: identity.publicKey }, 2)).toBe('none');
+  // Adding it now is refused.
   expect(await check(later.now, item)).toBe('error');
-  expect(await check(await later.at(2), item)).toBe('ok');
-  expect(await check(await later.at(3), item)).toBe('error');
 });
 
 test('a revocation seen once holds when the server serves the device again, also on the person’s other devices', async () => {
@@ -108,53 +108,53 @@ test('a revocation seen once holds when the server serves the device again, also
 });
 
 test('a person who leaves the channel takes their devices out of its trust', async () => {
-  const { id, roster } = await setting();
+  const { id, roster, leaf } = await setting();
   const trust = new Trust(new MemoryStore());
   await trust.of(channel, roster(4));
   const gone = await trust.of(channel, roster(4, { member: false }));
   // What it sealed before the group moved on stays theirs.
-  expect(gone.validAt(id, userId, 4)).toBe(true);
-  expect(gone.validAt(id, userId, 5)).toBe(false);
+  expect(gone.leaf(leaf, 4)).toBe('trusted');
+  expect(gone.leaf(leaf, 5)).toBe('untrusted');
   expect(gone.current.has(id)).toBe(false);
 });
 
 test('a device revoked or under a changed key ends an epoch earlier, also when its owner left', async () => {
-  const { sig, identity, device, id, roster } = await setting();
+  const { sig, identity, device, roster, leaf } = await setting();
   const revocation = await revoke(identity.signKey, userId, device.publicKey);
   const revokes = new Trust(new MemoryStore());
   await revokes.of(channel, roster(4));
   const revoked = await revokes.of(channel, roster(4, { member: false, revocation }));
-  expect(revoked.validAt(id, userId, 4)).toBe(false);
+  expect(revoked.leaf(leaf, 4)).toBe('untrusted');
   const changes = new Trust(new MemoryStore());
   await changes.of(channel, roster(4));
   await changes.of(channel, roster(4, { identityKey: (await sig.keygen()).publicKey }));
   const changed = await changes.of(channel, roster(4, { member: false }));
-  expect(changed.validAt(id, userId, 4)).toBe(false);
+  expect(changed.leaf(leaf, 4)).toBe('untrusted');
 });
 
 test('a device that has yet to follow the group trusts who left no further than it was followed', async () => {
-  const { identity, device, id, roster } = await setting();
+  const { identity, device, id, roster, leaf } = await setting();
   const trust = new Trust(new MemoryStore());
   await trust.of(channel, roster(2));
   const gone = await trust.of(channel, roster(4, { member: false }), 2);
-  expect(gone.validAt(id, userId, 3)).toBe(false);
+  expect(gone.leaf(leaf, 3)).toBe('untrusted');
   expect(gone.leaving).toMatchObject([{ deviceId: id, through: 2, until: 4 }]);
   await gone.leaving[0]?.stayed(3);
-  expect(gone.validAt(id, userId, 3)).toBe(true);
-  expect(gone.validAt(id, userId, 4)).toBe(false);
+  expect(gone.leaf(leaf, 3)).toBe('trusted');
+  expect(gone.leaf(leaf, 4)).toBe('untrusted');
   const revocation = await revoke(identity.signKey, userId, device.publicKey);
   const revoked = await trust.of(channel, roster(4, { member: false, revocation }), 3);
   expect(revoked.leaving).toEqual([]);
 });
 
 test('a changed identity key ends the trust in every device of the person', async () => {
-  const { sig, id, roster } = await setting();
+  const { sig, roster, leaf } = await setting();
   const trust = new Trust(new MemoryStore());
   await trust.of(channel, roster(1));
   const swapped = await sig.keygen();
   const after = await trust.of(channel, roster(2, { identityKey: swapped.publicKey }));
   expect(after.current.size).toBe(0);
-  expect(after.validAt(id, userId, 2)).toBe(false);
+  expect(after.leaf(leaf, 2)).toBe('untrusted');
   expect(await trust.changed()).toEqual([
     { userId, fingerprint: await fingerprint(swapped.publicKey) },
   ]);
@@ -260,7 +260,7 @@ test('merging keeps a comparison and takes a key only on a higher count', () => 
 });
 
 test('a key another device accepted ends the trust in the devices of the old one', async () => {
-  const { sig, id, roster } = await setting();
+  const { sig, id, roster, leaf } = await setting();
   const { entries, laptop, phone } = twoDevices();
   await laptop.of(channel, roster(1));
   expect((await phone.of(channel, roster(1))).current.has(id)).toBe(true);
@@ -273,18 +273,18 @@ test('a key another device accepted ends the trust in the devices of the old one
   await phone.restore(entries);
   const after = await phone.of(channel, roster(3, { identityKey: renewed }));
   expect(after.current.has(id)).toBe(false);
-  expect(after.validAt(id, userId, 2)).toBe(true);
-  expect(after.validAt(id, userId, 3)).toBe(false);
+  expect(after.leaf(leaf, 2)).toBe('trusted');
+  expect(after.leaf(leaf, 3)).toBe('untrusted');
 });
 
 test('a revocation counts from the epoch this device reached, not one the server claims', async () => {
-  const { identity, device, id, roster } = await setting();
+  const { identity, device, roster, leaf } = await setting();
   const trust = new Trust(new MemoryStore());
   await trust.of(channel, roster(1));
   const revocation = await revoke(identity.signKey, userId, device.publicKey);
   // The server claims epoch 100 while this device processed epoch 3.
   const later = await trust.of(channel, roster(100, { devices: false, revocation }), 3);
-  expect(later.validAt(id, userId, 3)).toBe(true);
-  expect(later.validAt(id, userId, 4)).toBe(false);
-  expect(later.validAt(id, userId, 99)).toBe(false);
+  expect(later.leaf(leaf, 3)).toBe('trusted');
+  expect(later.leaf(leaf, 4)).toBe('untrusted');
+  expect(later.leaf(leaf, 99)).toBe('untrusted');
 });

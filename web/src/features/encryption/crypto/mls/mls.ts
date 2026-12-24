@@ -41,7 +41,6 @@ import {
 import {
   commitEpoch,
   credentialOf,
-  credentialOwner,
   groupIdOf,
   groupInfoContext,
   groupOfId,
@@ -62,6 +61,7 @@ export {
   messageGroup,
   welcomeRefs,
 } from './wire';
+export { type Leaf, leaves, leavesAt } from './leaves';
 
 const encoder = new TextEncoder();
 
@@ -339,34 +339,19 @@ export async function encrypt(ctx: MlsContext, state: ClientState, plain: Uint8A
   return { state: r.newState, ciphertext: wrap(r.message) };
 }
 
-/** Opens an application message, with the leaf that sent it. */
+/** Opens an application message, with the leaf that sent it. Its key is
+ * erased once the caller takes the message (erase): one it refuses may
+ * still be opened later, from the state as it was. */
 export async function decrypt(ctx: MlsContext, state: ClientState, ciphertext: Uint8Array) {
   const m = unwrap(ciphertext);
   if (m.wireformat !== wireformats.mls_private_message)
     throw new Error('not an application message');
   const r = await processMessage({ context: ctx, state, message: m });
   if (r.kind !== 'applicationMessage') throw new Error('not an application message');
-  r.consumed.forEach(zeroOutUint8Array);
-  return { state: r.newState, plain: r.message, sender: r.senderLeafIndex };
-}
-
-/** A leaf of a group: its index and the device it names. */
-export interface Leaf {
-  leaf: number;
-  userId: string;
-  deviceId: string;
-  signatureKey: Uint8Array;
-}
-
-/** The group's leaves: index and who each names. */
-export function leaves(state: ClientState) {
-  const out: Leaf[] = [];
-  state.ratchetTree.forEach((node, i) => {
-    if (i % 2 !== 0 || node?.nodeType !== 1) return;
-    const who = credentialOwner(node.leaf.credential);
-    if (who) out.push({ leaf: i / 2, ...who, signatureKey: node.leaf.signaturePublicKey });
-  });
-  return out;
+  const erase = () => {
+    r.consumed.forEach(zeroOutUint8Array);
+  };
+  return { state: r.newState, plain: r.message, sender: r.senderLeafIndex, erase };
 }
 
 export const epoch = (state: ClientState) => state.groupContext.epoch;

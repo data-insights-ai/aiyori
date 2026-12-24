@@ -140,7 +140,7 @@ export class Membership {
         [...people].filter((u) => members.has(u)),
       );
       const caught = kept
-        ? await this.chain.catchUp(channelId, kept, roster.epoch, trust.current)
+        ? await this.chain.catchUp(channelId, kept, roster.epoch, trust)
         : { state: await this.joinByWelcome(trust, channelId, roster) };
       await this.states.stayed(group, trust.leaving);
       // A skipped commit sets the server's group back: read it again. One
@@ -220,7 +220,7 @@ export class Membership {
     if (!joinedBy) return undefined;
     const { state } = joinedBy;
     await this.joined(channelId, state, peopleOf(joinedBy, known, trust.current));
-    const caught = await this.chain.catchUp(channelId, state, roster.epoch, trust.current);
+    const caught = await this.chain.catchUp(channelId, state, roster.epoch, trust);
     // Skipped: the next sync reads the server's group again from here.
     if ('skipped' in caught) return state;
     if ('unapplied' in caught) await this.states.save(channelId, undefined);

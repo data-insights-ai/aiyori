@@ -607,7 +607,7 @@ members' devices, with the server storing and bounding ciphertext.
 
   | Entry | The text held | Where the device goes on | What it keeps |
   |---|---|---|---|
-  | not vouched for: no signature that fits, another account than the signer's, another place, or an epoch earlier than the entry held | stays; the device stops, and answers with its own text | leads nowhere: what follows it alone is not followed | nothing |
+  | not vouched for: no signature that fits, a leaf that only names a member's device (its key is not the one certified), another account than the signer's, another place, or an epoch earlier than the entry held | stays; the device stops, and answers with its own text | leads nowhere: what follows it alone is not followed | nothing |
   | of a later epoch this device was not in, so it cannot tell who signed it | stays; it stops and waits for a snapshot it can check | leads nowhere | nothing |
   | signed, by a device not trusted (its person's identity key changed) | stays; it stops, until the person trusts it. Once its person is no longer in the channel, or somebody starts anew, the device answers with its own text and everyone goes on after the entry | leads nowhere | nothing |
   | signed, in a newer schema | stays; it stops and asks to reload | leads nowhere | nothing |
@@ -768,7 +768,9 @@ members' devices, with the server storing and bounding ciphertext.
      of the leaf it names, as a ballot's kind; dropped where it opens as
      none, counted as one it cannot open where the device lacks that
      epoch's secret.
-  5. The leaf's credential names the voter the server lists it under.
+  5. The leaf's credential names the voter the server lists it under, and
+     its key is the one that device was certified with; the ballot of a
+     leaf with another key is dropped as none.
   6. That device was trusted in the ballot's epoch, and its person in
      the group by a member's add then.
   7. That device is trusted now as its person's: a removed member's or

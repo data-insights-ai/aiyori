@@ -45,6 +45,17 @@ browser's code is in
   a device and nothing else. Whom it trusts, each browser decides: before
   it writes, it commits out every leaf it does not trust now, and a
   message from an untrusted device shows as unverified.
+- **A leaf is a device only with its key.** MLS lets any leaf name any
+  device, so wherever a browser reads who a leaf is (a message, a ballot,
+  a commit), it compares the leaf's signature key with the one the device
+  was certified with (`trust/leaf.ts`). A leaf with another key, or naming
+  a device that a member's pinned identity key neither certifies nor
+  revokes, is nobody's: what it sealed opens as no message, no ballot
+  and no document's entry, a person it adds is not in the group, and its
+  joins, its removals and a member's add of it are flagged. A device whose
+  certificate the browser gets only later counts from then on. Where the
+  browser cannot tell (the person left, or their changed key is not
+  accepted), the message shows as unverified.
 - **Fail closed** when joining, adding a device and opening a message: a
   leaf is accepted only when this browser verified that device; a
   KeyPackage only when its credential is the device asked for, with its
@@ -106,8 +117,8 @@ never what the server lists.
   the group's people.
 - Each processed commit is checked and kept as the channel's log, which
   the UI shows ("Ada added Bob"). A device that joined by itself must be
-  of a person in the group, else it is a stranger, flagged and committed
-  out. A removed device must be one not trusted now or the committer's
+  a certified one of a person in the group, else it is a stranger, flagged
+  and committed out. A removed device must be one not trusted now or the committer's
   own, else the removal is flagged. A flagged commit is still processed,
   so the group goes on.
 - A commit's secrets are erased only once the server answered, so a
@@ -251,7 +262,8 @@ The server keeps per channel the epoch, its GroupInfo, the commits in
 order, pending welcomes and the seats (devices in the group). It reads
 MLS only to its cleartext framing (`groups/framing.go`), without an MLS
 library: a commit must be a commit of the channel's group, from the
-epoch it names, external exactly when it says so, with the GroupInfo
+epoch it names, external exactly when it says so and then joining as
+the committing device with its registered key, with the GroupInfo
 of the next epoch; a group starts at epoch 0 with the channel's
 GroupInfo. The committing browser names the devices it adds and
 removes, and the server holds them to the channel:

@@ -5,6 +5,8 @@ package encryptiontest
 import (
 	"encoding/binary"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/encryption/internal/devices"
 )
 
 // What the server reads of MLS: the cleartext headers of a commit and a
@@ -42,6 +44,15 @@ func CommitOf(groupID string, epoch int64, external bool) []byte {
 	out := append([]byte{0, 1, 0, 2}, group...)
 	out = append(out, u64(epoch)...)
 	return append(out, 3, 0)
+}
+
+// JoinOf is the external commit d joins the MLS group groupID with from
+// epoch, up to the credential of its leaf.
+func JoinOf(groupID string, epoch int64, d devices.Device) []byte {
+	out := append(CommitOf(groupID, epoch, true), vector([]byte("proposals"))...)
+	out = append(append(out, 1), vector([]byte("encryption key"))...)
+	out = append(append(out, vector(d.SignatureKey)...), 0, 1)
+	return append(out, vector([]byte(d.UserID.String()+":"+d.ID.String()))...)
 }
 
 // GroupInfo is the header of the GroupInfo of the channel's first group

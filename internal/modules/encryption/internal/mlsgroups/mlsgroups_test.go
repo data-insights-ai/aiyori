@@ -12,6 +12,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/encryption"
 	"github.com/data-insights-ai/aiyori/internal/modules/encryption/encryptiontest"
+	"github.com/data-insights-ai/aiyori/internal/modules/encryption/internal/devices"
 	"github.com/data-insights-ai/aiyori/internal/modules/encryption/internal/mlsgroups"
 )
 
@@ -178,7 +179,7 @@ func TestDevicesJoinByExternalCommitAndLeaveWhenRevoked(t *testing.T) {
 	if _, err := h.Groups.Create(ada.Ctx, c.ID, phone.ID, encryptiontest.GroupInfo(c.ID, 0)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.Groups.Commit(ada.Ctx, c.ID, external(c.ID.String(), laptop.ID, 0)); err != nil {
+	if _, err := h.Groups.Commit(ada.Ctx, c.ID, external(c.ID.String(), laptop, 0)); err != nil {
 		t.Fatalf("external join: %v", err)
 	}
 	h.Revoke(ada, phone)
@@ -241,13 +242,44 @@ func TestOnlyACommitOfTheGroupAtItsEpochIsTaken(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	join := external(c.ID.String(), laptop.ID, 0)
+	join := external(c.ID.String(), laptop, 0)
 	if _, err := h.Groups.Commit(ada.Ctx, c.ID, join); err != nil {
 		t.Fatal(err)
 	}
-	rejoin := external(c.ID.String(), laptop.ID, 1)
+	rejoin := external(c.ID.String(), laptop, 1)
 	if _, err := h.Groups.Commit(ada.Ctx, c.ID, rejoin); err != nil {
 		t.Errorf("a seated device rejoins: %v", err)
+	}
+}
+
+// A device joins by itself only as itself, with its registered key: a
+// member's leaf cannot name another's device, nor their own with a key
+// nobody certified.
+func TestADeviceJoinsOnlyAsItself(t *testing.T) {
+	h := encryptiontest.NewHarness(t)
+	ada, bob := h.SetUp(), h.SetUp()
+	phone, tablet, laptop := h.Device(ada), h.Device(ada), h.Device(bob)
+	c := h.Encrypted(ada, bob)
+	if _, err := h.Groups.Create(ada.Ctx, c.ID, phone.ID, encryptiontest.GroupInfo(c.ID, 0)); err != nil {
+		t.Fatal(err)
+	}
+	otherKey, otherOwner := tablet, tablet
+	otherKey.SignatureKey = laptop.SignatureKey
+	otherOwner.UserID = bob.ID
+	for name, leaf := range map[string]devices.Device{"another device": laptop, "another key": otherKey, "another owner": otherOwner} {
+		join := external(c.ID.String(), tablet, 0)
+		join.Commit = encryptiontest.JoinOf(c.ID.String(), 0, leaf)
+		if _, err := h.Groups.Commit(ada.Ctx, c.ID, join); !errors.Is(err, encryption.ErrInvalidInput) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	truncated := external(c.ID.String(), tablet, 0)
+	truncated.Commit = truncated.Commit[:len(truncated.Commit)-1]
+	if _, err := h.Groups.Commit(ada.Ctx, c.ID, truncated); !errors.Is(err, encryption.ErrInvalidInput) {
+		t.Errorf("a truncated commit: %v", err)
+	}
+	if _, err := h.Groups.Commit(ada.Ctx, c.ID, external(c.ID.String(), tablet, 0)); err != nil {
+		t.Errorf("as itself: %v", err)
 	}
 }
 
@@ -289,13 +321,13 @@ func TestANewPersonComesInOnlyByAnAdd(t *testing.T) {
 		t.Fatal(err)
 	}
 	group := c.ID.String()
-	if _, err := h.Groups.Commit(bob.Ctx, c.ID, external(group, tablet.ID, 0)); !errors.Is(err, encryption.ErrForbidden) {
+	if _, err := h.Groups.Commit(bob.Ctx, c.ID, external(group, tablet, 0)); !errors.Is(err, encryption.ErrForbidden) {
 		t.Errorf("uninvited: %v", err)
 	}
 	if _, err := h.Groups.Commit(ada.Ctx, c.ID, commit(c.ID, phone.ID, 0, []uuid.UUID{laptop.ID}, nil)); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.Groups.Commit(bob.Ctx, c.ID, external(group, tablet.ID, 1)); err != nil {
+	if _, err := h.Groups.Commit(bob.Ctx, c.ID, external(group, tablet, 1)); err != nil {
 		t.Errorf("a further device of someone added: %v", err)
 	}
 }

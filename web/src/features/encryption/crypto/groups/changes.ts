@@ -11,7 +11,8 @@
 // commits out before it writes.
 import type { ClientState } from 'ts-mls';
 
-import type { Known } from '../trust';
+import type { ChannelTrust } from '../trust';
+import { sameBytes } from '../bytes';
 import * as mls from '../mls';
 import { type Store, getJson, putJson } from '../store';
 
@@ -55,6 +56,17 @@ export function mergePeople(into: PeopleRecords, from: PeopleRecords): PeopleRec
   }
   return out;
 }
+
+/** Whether the leaves hold this very one: a leaf in its place with another
+ * key is another. */
+const holds = (leaves: mls.Leaf[], l: mls.Leaf) =>
+  leaves.some(
+    (x) =>
+      x.leaf === l.leaf &&
+      x.userId === l.userId &&
+      x.deviceId === l.deviceId &&
+      sameBytes(x.signatureKey, l.signatureKey),
+  );
 
 const noPeopleBackup: PeopleBackup = {
   read: () => Promise.resolve([]),
@@ -119,14 +131,15 @@ export class Changes {
   /** Processes a commit and checks what it changed, by the leaves before
    * and after: a device added by a member (someone in before this commit,
    * from a device trusted now) brings its person in; a device that joined
-   * by itself must be of someone in; a removed device must be one not
-   * trusted now (revoked, its owner gone or their key changed) or the
-   * committer's own. A stranger's add brings nobody in, so one slipped in
-   * cannot vouch for the next. */
+   * by itself must be a device of someone in; a removed device must be one
+   * not trusted now (revoked, its owner gone or their key changed) or the
+   * committer's own. A leaf that only names a device (ChannelTrust.leaf:
+   * none) is no member and owns nothing. A stranger's add brings nobody
+   * in, so one slipped in cannot vouch for the next. */
   async process(
     channelId: string,
     p: {
-      trusted: Known;
+      trust: Pick<ChannelTrust, 'leaf'>;
       state: ClientState;
       commit: Uint8Array;
       /** The GroupInfo its committer posted, which must state the group
@@ -142,27 +155,27 @@ export class Changes {
       throw new Error('the GroupInfo posted with the commit states another group');
     const after = mls.leaves(done.state);
     const people = await this.people(channelId);
-    const was = (l: mls.Leaf) => before.some((x) => x.deviceId === l.deviceId && x.leaf === l.leaf);
     const committer = before.find((l) => l.leaf === done.committer);
     const by = committer?.userId;
     const member =
       committer !== undefined &&
       people.has(committer.userId) &&
-      p.trusted.get(committer.deviceId)?.userId === committer.userId;
+      p.trust.leaf(committer) === 'trusted';
+    const nobody = (l: mls.Leaf) => p.trust.leaf(l) === 'none';
+    const owns = (l: mls.Leaf) => committer !== undefined && by === l.userId && !nobody(committer);
     const changes: Change[] = [];
-    for (const l of after.filter((x) => !was(x))) {
+    for (const l of after.filter((x) => !holds(before, x))) {
       // A member's add is the member's invitation; a device that joins by
-      // itself is let in only for a person already in.
+      // itself is let in only for a person already in. Neither lets in a
+      // leaf that is not the device it names.
       const kind = by === undefined ? 'joined' : 'added';
-      const allowed = by === undefined ? people.has(l.userId) : member;
+      const allowed = !nobody(l) && (by === undefined ? people.has(l.userId) : member);
       if (allowed && people.has(l.userId)) continue;
       if (allowed) people.add(l.userId);
       changes.push({ epoch, by, kind, userId: l.userId, deviceId: l.deviceId, allowed });
     }
-    const stays = (l: mls.Leaf) =>
-      after.some((x) => x.deviceId === l.deviceId && x.leaf === l.leaf);
-    for (const l of before.filter((x) => !stays(x))) {
-      const allowed = !p.trusted.has(l.deviceId) || by === l.userId;
+    for (const l of before.filter((x) => !holds(after, x))) {
+      const allowed = p.trust.leaf(l) !== 'trusted' || owns(l);
       changes.push({ epoch, by, kind: 'removed', userId: l.userId, deviceId: l.deviceId, allowed });
     }
     await this.setPeople(channelId, people);

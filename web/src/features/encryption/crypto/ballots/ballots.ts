@@ -160,36 +160,30 @@ export class Ballots {
   }
 
   /** The ballot of listed bytes with its sender, as this device kept it
-   * or opens it now (keeping it); without a sync it opens none. */
+   * or opens it now (keeping it); without a sync it opens none. One of a
+   * leaf that is no member's is none, also where an earlier version of the
+   * app kept it. */
   private async found(
     channelId: string,
     synced: Synced | undefined,
     env: Envelope,
     bytes: Uint8Array,
   ): Promise<Found> {
+    const from = synced && (await senderAt(this.p.store, channelId, synced, env));
+    if (from === 'none') return 'notBallot';
     const digest = await digestOf(bytes);
     const kept = await getJson<KeptBallot>(this.p.store, keyOf(channelId, digest));
     if (kept) return { sender: kept.sender, ballot: kept.ballot };
-    if (!synced) return 'unopened';
-    const found = await this.fresh(channelId, synced, env);
-    if (typeof found === 'object') await this.keep({ channelId, digest, ...found });
-    return found;
-  }
-
-  /** Opens a ballot with its epoch's secret and its leaf's key, as this
-   * device kept them for that epoch (GroupStates.record). */
-  private async fresh(
-    channelId: string,
-    synced: Synced,
-    env: Envelope,
-  ): Promise<{ sender: Sender; ballot: Ballot } | 'notBallot' | 'unopened'> {
+    // Opened with its epoch's secret and its leaf's key, as this device
+    // kept them for that epoch (GroupStates.record).
     const secret = await secretAt(this.p.store, 'ballot', channelId, env);
-    const from = await senderAt(this.p.store, channelId, synced, env);
     if (!secret || !from) return 'unopened';
     const { sender, signatureKey } = from;
     const plain = await unseal(channelId, env, { secret: fromBase64(secret), signatureKey });
     const ballot = plain && decodeBallot(plain);
-    return ballot ? { sender, ballot } : 'notBallot';
+    if (!ballot) return 'notBallot';
+    await this.keep({ channelId, digest, sender, ballot });
+    return { sender, ballot };
   }
 }
 

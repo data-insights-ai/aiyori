@@ -19,7 +19,8 @@ import {
   trustedDevices,
 } from './identity';
 import { contextOf } from '../mls';
-import { type Leaving, type Seen, endTrust, leavingOf } from './leaving';
+import { type LeafKey, type Seen, type Settled, type Standing, standing } from './leaf';
+import { type Leaving, endTrust, leavingOf } from './leaving';
 import { type PinBackup, type PinRecord, type PinRecords, mergePins, noPinBackup } from './pins';
 import type { Roster } from '../server';
 import { type Store, getJson, putJson } from '../store';
@@ -30,10 +31,8 @@ export interface ChannelTrust {
   current: Known;
   /** For adding devices and joining: checks against current alone. */
   now: MlsContext;
-  /** For a commit made from an epoch, or a message sent in one. */
-  at: (epoch: number) => Promise<MlsContext>;
-  /** Whether a device was trusted in an epoch. */
-  validAt: (deviceId: string, userId: string, epoch: number) => boolean;
+  /** What a leaf of the group is in an epoch, or now when none is given. */
+  leaf: (l: LeafKey, epoch?: number) => Standing;
   /** Devices whose owner left, to follow on (GroupStates.stayed). */
   leaving: Leaving[];
 }
@@ -45,13 +44,6 @@ export interface Person {
   /** The reader compared the fingerprint with the person. */
   verified: boolean;
 }
-
-const byEpoch = (seen: Record<string, Seen>, epoch: number): Known =>
-  new Map(
-    Object.entries(seen)
-      .filter(([, s]) => s.current || s.through >= epoch)
-      .map(([id, s]) => [id, { userId: s.userId, signatureKey: s.signatureKey }]),
-  );
 
 type Keys = Record<string, string>;
 type Revoked = { key: string; keys: string[] };
@@ -245,6 +237,7 @@ export class Trust {
     channelId: string,
     seen: Record<string, Seen>,
     current: Known,
+    settled: Settled,
   ): Promise<ChannelTrust> {
     const save = () => putJson(this.store, `seen:${channelId}`, seen);
     await save();
@@ -252,8 +245,7 @@ export class Trust {
       leaving: leavingOf(seen, save),
       current,
       now: await contextOf(knownAuthentication(current)),
-      at: (epoch) => contextOf(knownAuthentication(byEpoch(seen, epoch))),
-      validAt: (deviceId, userId, epoch) => byEpoch(seen, epoch).get(deviceId)?.userId === userId,
+      leaf: (l, epoch) => standing(seen, settled, l, epoch),
     };
   }
 
@@ -265,6 +257,7 @@ export class Trust {
       channelId,
       { [deviceId]: { ...d, current: true, through: 0, pin } },
       new Map([[deviceId, d]]),
+      { people: new Set(), revoked: new Set() },
     );
   }
 
@@ -365,7 +358,8 @@ export class Trust {
         pin: pins.get(d.userId),
       };
     }
-    return this.channel(channelId, seen, current);
+    const people = new Set([...members].filter((u) => pins.has(u) && !doubted.has(u)));
+    return this.channel(channelId, seen, current, { people, revoked: gone });
   }
 }
 

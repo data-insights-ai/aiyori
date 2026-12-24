@@ -68,7 +68,8 @@ export class GroupStates {
     const group = mls.groupIdOf(channelId, mls.groupGeneration(state));
     // Who sat at each leaf in each epoch: a message names its sender by
     // leaf, in the epoch it was sent in, which a later commit may reuse.
-    // With its signature key, which a sealed ballot is checked by.
+    // With its signature key, by which alone it is a device's (senderAt),
+    // and which a sealed ballot is checked by.
     const owners = mls.leaves(state).map((l) => ({
       leaf: l.leaf,
       userId: l.userId,

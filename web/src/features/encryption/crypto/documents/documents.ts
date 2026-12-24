@@ -32,10 +32,10 @@ export interface SealedEntry {
   at: Place;
 }
 
-/** What a device makes of a stored entry. none: no entry, or not signed by
- * the leaf it names. unknown: it claims an epoch this device was not in
- * (it joined later, or was away from the group), so nobody vouches for
- * anything it says. closed: signed, and this device has no secret of its
+/** What a device makes of a stored entry. none: no entry, not signed by the
+ * leaf it names, or by a leaf that only names a member's device. unknown: it
+ * claims an epoch this device was not in (it joined later, or was away from
+ * the group), so nobody vouches for anything it says. closed: signed, and this device has no secret of its
  * epoch any more. broken: signed, and opens to nothing. left: its sender is
  * no longer of the channel. */
 export type OpenedEntry = { hash: string } & (
@@ -131,6 +131,7 @@ export class Documents {
     const about = { hash, head: headOf(env), at: { g: env.g, e: env.e } };
     const { store } = this.p;
     const from = await senderAt(store, channelId, synced, env);
+    if (from === 'none') return { hash, state: 'none' };
     if (!from) {
       // An epoch this device was in has its leaves, recorded with every
       // commit of the group it applied: this entry names none of them. And
