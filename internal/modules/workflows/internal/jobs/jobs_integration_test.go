@@ -108,3 +108,27 @@ func TestSweepsGiveAnIdleRunOneJob(t *testing.T) {
 		t.Errorf("%d jobs, %v, want the run's and one of the sweeps", n, err)
 	}
 }
+
+// A retirement enqueued after another of the same account ran is worked
+// too: the first may have found the account still the workflow's.
+func TestARetirementRunsAgainAfterOneThatIsDone(t *testing.T) {
+	db, _ := testdb.New(t)
+	pool, queue := db.Pool(), &jobs.Queue{}
+	queueOf(t, pool, &moving{}, queue)
+	account, workflow := uuid.NewV7(), uuid.NewV7()
+	for range 2 {
+		err := pgx.BeginFunc(t.Context(), pool, func(tx pgx.Tx) error { return queue.RetireTx(t.Context(), tx, account, workflow) })
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = pool.Exec(t.Context(), `UPDATE jobs.river_job SET state = 'completed', finalized_at = now() WHERE kind = $1`, jobs.RetireKind)
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n int
+	err := pool.QueryRow(t.Context(), `SELECT count(*) FROM jobs.river_job WHERE kind = $1`, jobs.RetireKind).Scan(&n)
+	if err != nil || n != 2 {
+		t.Errorf("%d retirements, %v, want both", n, err)
+	}
+}

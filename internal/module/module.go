@@ -50,7 +50,8 @@ type Module struct {
 	Configure func(env *Env) Build
 	// Work reads the settings of what the module runs in the work role and
 	// returns how that is built; nil for a module without work there.
-	Work func(env *Env) WorkBuild
+	Work     func(env *Env) WorkBuild
+	JobKinds JobKinds // those of its Provides.Jobs
 	// Commands are the roles of the binary the module adds (aiyori
 	// <Command.Name>), run outside the api and the work role.
 	Commands []Command
@@ -368,8 +369,8 @@ func (b Built) check(known map[CoreEvent]string) error {
 		errs = append(errs, fmt.Errorf("module %s: its endpoint needs a Name and Serve", b.Name))
 	}
 	for _, j := range b.Jobs {
-		if j.Queue == "" || j.MaxWorkers < 1 || j.Register == nil || j.Use == nil {
-			errs = append(errs, fmt.Errorf("module %s: queue %q needs workers, Register and Use", b.Name, j.Queue))
+		if !j.complete() || b.JobKinds == nil {
+			errs = append(errs, fmt.Errorf("module %s: queue %q needs workers, Register, Use and the module's JobKinds", b.Name, j.Queue))
 		}
 	}
 	return errors.Join(errs...)
