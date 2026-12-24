@@ -2,7 +2,7 @@
 import { Select } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
-import type { FieldProps } from './context';
+import type { FieldProps } from '../context';
 
 /** A target the definition names, chosen by its name. One that is not
  * offered (any more) stays chosen as `unknown`; `none` says that nothing

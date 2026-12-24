@@ -3,9 +3,9 @@ import { Badge, Fact, FactList, Section, Stack } from '@data-insights-ai/ui';
 import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { type Field, fieldsOf, holdsSteps, kindOf } from './catalog';
-import { useEditing } from './context';
-import { type Path, type WorkflowNode, at, pointer, stepsOf } from './draft';
+import { type Field, fieldsOf, holdsSteps, kindOf } from '../catalog';
+import { useEditing } from '../context';
+import { type Path, type WorkflowNode, at, pointer, stepsOf } from '../draft';
 import {
   Agent,
   Connector,
@@ -16,7 +16,7 @@ import {
   Place,
   StartedWorkflow,
 } from './Named';
-import { useKindLabel } from './StepForm';
+import { useKindLabel } from '../StepForm';
 
 /**
  * The trigger and every step, at any depth, with all their fields set, to

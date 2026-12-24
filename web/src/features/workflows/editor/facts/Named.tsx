@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useTranslation } from 'react-i18next';
 
-import { useAssistants } from '../../assistant';
-import { useChannel, useTitle } from '../../chat';
-import { NamedPerson } from '../../chat/markdown';
-import { useConnectorServers } from '../../connectors';
-import { useAudienceText, useDataSet } from '../../datasets';
-import { useMe } from '../../identity';
-import { usePersonLookup } from '../../people/directory';
-import { useStoredWorkflow } from './queries';
+import { useAssistants } from '../../../assistant';
+import { useChannel, useTitle } from '../../../chat';
+import { NamedPerson } from '../../../chat/markdown';
+import { useConnectorServers } from '../../../connectors';
+import { useAudienceText, useDataSet } from '../../../datasets';
+import { useMe } from '../../../identity';
+import { usePersonLookup } from '../../../people/directory';
+import { useStoredWorkflow } from '../queries';
 
 // What a workflow names, by its name; one the reader cannot read stays its
 // id, so it is never left out.

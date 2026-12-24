@@ -3,12 +3,12 @@ import { Select, Stack } from '@data-insights-ai/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { ChannelField, useAssistants } from '../../assistant';
-import { usePersonLookup } from '../../people/directory';
-import { PeoplePicker } from '../../people/picker';
-import { type FieldProps, useEditing } from './context';
+import { ChannelField, useAssistants } from '../../../assistant';
+import { usePersonLookup } from '../../../people/directory';
+import { PeoplePicker } from '../../../people/picker';
+import { type FieldProps, useEditing } from '../context';
 import { NamedField } from './NamedField';
-import { useReferenceLabel } from './TextValue';
+import { useReferenceLabel } from '../TextValue';
 
 // A field that names a place, a person or an agent takes an id, or a
 // whole value of that type the engine produced ({{trigger.author}}), never
