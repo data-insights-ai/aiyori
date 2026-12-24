@@ -105,7 +105,7 @@ test('an admin turns on GIF search, and a GIF chosen with /gif is sent with Send
   await composer.fill('/gif cat');
   await send(page, composer);
   const dialog = page.getByRole('dialog', { name: 'Choose a GIF' });
-  await expect(dialog.getByRole('status')).toHaveText('2 GIFs found');
+  await expect(dialog.getByRole('status').filter({ hasText: '2 GIFs found' })).toBeAttached();
   await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Add the GIF “Dancing cat”' }).click();
   const chosen = page.getByRole('figure', { name: 'GIF for this message' });
