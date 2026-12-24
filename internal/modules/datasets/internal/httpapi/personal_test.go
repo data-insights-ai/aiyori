@@ -14,6 +14,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets/datasetstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets/internal/httpapi"
@@ -43,9 +44,29 @@ func TestAHoldsExportHasTheRowsWhateverTheSetting(t *testing.T) {
 	if err != nil || !slices.Equal(channels, []uuid.UUID{channel}) {
 		t.Errorf("conversations %v %v", channels, err)
 	}
-	items, err := held.HeldItems(t.Context(), chat.Hold{From: h.Now, To: h.Now.Add(time.Second)}, channel)
-	if err != nil || len(items) != 2 {
-		t.Fatalf("items %+v %v", items, err)
+	var items []module.HeldItem
+	hold := chat.Hold{From: h.Now, To: h.Now.Add(time.Second)}
+	// One at a time, as an export that goes on after a break.
+	for after := ""; ; after = items[len(items)-1].Cursor {
+		had := len(items)
+		for item, err := range held.HeldItems(t.Context(), hold, channel, after) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			items = append(items, item)
+			break
+		}
+		if len(items) == had {
+			break
+		}
+	}
+	if len(items) != 2 {
+		t.Fatalf("items %+v", items)
+	}
+	for _, err := range held.HeldItems(t.Context(), hold, channel, "nonsense") {
+		if err == nil {
+			t.Error("a cursor that is none")
+		}
 	}
 	for i, removed := range []time.Time{h.Now, {}} {
 		r, ok := items[i].Value.(httpapi.HeldRow)

@@ -15,19 +15,22 @@ import (
 )
 
 // ExpiredRoots implements chat.Store.
-func (s *Store) ExpiredRoots(_ context.Context, before time.Time, channelID uuid.UUID, held chat.Held, limit int) ([]records.ExpiredRoot, error) {
+func (s *Store) ExpiredRoots(
+	_ context.Context, before time.Time, channelID uuid.UUID, held chat.Held, after records.ExpiredRoot, limit int,
+) ([]records.ExpiredRoot, error) {
 	defer s.lock()()
 	var roots []chat.Message
 	for _, m := range s.data.messages {
 		inScope := channelID == (uuid.UUID{}) || m.ChannelID == channelID
-		if !m.Reply() && m.CreatedAt.Before(before) && inScope && !s.threadHeld(m.ID, held) {
+		behind := cmp.Or(m.CreatedAt.Compare(after.CreatedAt), m.ID.Compare(after.ID)) > 0
+		if !m.Reply() && behind && m.CreatedAt.Before(before) && inScope && !s.threadHeld(m.ID, held) {
 			roots = append(roots, m)
 		}
 	}
 	slices.SortFunc(roots, func(a, b chat.Message) int { return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), a.ID.Compare(b.ID)) })
 	ids := make([]records.ExpiredRoot, 0, min(limit, len(roots)))
 	for _, m := range roots[:min(limit, len(roots))] {
-		ids = append(ids, records.ExpiredRoot{ID: m.ID, ChannelID: m.ChannelID})
+		ids = append(ids, records.ExpiredRoot{ID: m.ID, ChannelID: m.ChannelID, CreatedAt: m.CreatedAt})
 	}
 	return ids, nil
 }

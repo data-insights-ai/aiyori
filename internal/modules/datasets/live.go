@@ -6,7 +6,8 @@ import "github.com/data-insights-ai/aiyori/internal/module"
 
 // LiveBlock is the live block `data`: a document keeps which data set it
 // shows and how, and each reader's client reads the rows, so with that
-// reader's rights.
+// reader's rights. It sets no Most: the blocks of one data set share a
+// read, and SourceLimiter bounds what a reader's own connection is asked.
 func LiveBlock() module.LiveBlock {
 	column := map[string]any{"type": "string", "pattern": columnName.String()}
 	return module.LiveBlock{

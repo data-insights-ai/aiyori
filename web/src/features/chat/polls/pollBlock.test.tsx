@@ -4,13 +4,13 @@ import { userEvent } from '@testing-library/user-event';
 
 import { api } from '../../../api/client';
 import { mockDocument } from '../../documents/mocks/documents';
-import { documentPage } from '../../documents/testing';
+import { documentPage, seenBlock } from '../../documents/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { state } from '../mocks/chatState';
 import { answerForm } from '../mocks/formState';
 import { emitMessageEvent } from '../mocks/reactions';
 import { engineering, general, renderChat } from '../testing';
-import { messageIn } from './pollParams';
+import { isPollParams, messageIn } from './pollParams';
 
 async function postPoll(channelId: string) {
   const posted = await api.POST('/channels/{channelId}/messages', {
@@ -33,7 +33,7 @@ const poll = (messageId: string) => ({
   type: 'liveBlock',
   attrs: { kind: 'poll', params: { messageId } },
 });
-const shown = async () => within(await screen.findByRole('region', { name: 'Poll' }));
+const shown = () => seenBlock('Poll');
 
 test('a poll in a document takes a vote and shows what others vote elsewhere', async () => {
   const id = await postPoll(engineering);
@@ -84,4 +84,11 @@ test('a message is found in its link and in its conversation’s', () => {
   expect(messageIn(`https://c.example.org/messages/${id}`)).toBe(id);
   expect(messageIn(`https://c.example.org/channels/x?thread=y&message=${id}`)).toBe(id);
   expect(messageIn(id)).toBeUndefined();
+});
+
+test('a block takes the id of a message and nothing else, as the server does', () => {
+  const messageId = '0193a5d0-0000-7000-9000-000000000007';
+  expect(isPollParams({ messageId })).toBe(true);
+  expect(isPollParams({ messageId: 'x' })).toBe(false);
+  expect(isPollParams({ messageId, limit: 1 })).toBe(false);
 });

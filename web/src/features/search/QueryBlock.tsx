@@ -11,7 +11,7 @@ import { useTitle } from '../chat';
 import { useMe } from '../identity';
 import type { LiveBlockParams, LiveBlockSettings } from '../slots';
 import { Hit } from './Hit';
-import { useWorkspaceSearch } from './queries';
+import { type SearchProblem, useWorkspaceSearch } from './queries';
 import { isQueryParams, longestQuestion, mostHits, type QueryParams } from './queryParams';
 
 /** The live block `query`: the messages that answer a question in a
@@ -19,6 +19,16 @@ import { isQueryParams, longestQuestion, mostHits, type QueryParams } from './qu
 export function QueryBlock({ params }: { params: LiveBlockParams }) {
   return isQueryParams(params) ? <Answers params={params} /> : null;
 }
+
+/** Why a search found by words alone, as the reader can act on it; the
+ * rest are refusals of their own AI provider or its limits. */
+const why: Partial<Record<SearchProblem, 'off' | 'busy' | 'failed'>> = {
+  off: 'off',
+  rateLimited: 'busy',
+  unavailable: 'failed',
+  timedOut: 'failed',
+  failed: 'failed',
+};
 
 function Answers({ params: { q, limit } }: { params: QueryParams }) {
   const { t } = useTranslation();
@@ -32,6 +42,9 @@ function Answers({ params: { q, limit } }: { params: QueryParams }) {
       <p className="hint">{q}</p>
       <ListStates pending={search.isPending} error={<ErrorText error={search.error} />} />
       {search.isSuccess && items.length === 0 && <p>{t('search.none')}</p>}
+      {search.data?.problem && (
+        <p className="hint">{t(`search.live.byWords.${why[search.data.problem] ?? 'refused'}`)}</p>
+      )}
       {items.length > 0 && (
         <ol className="search-hits">
           {items.map((r) => {

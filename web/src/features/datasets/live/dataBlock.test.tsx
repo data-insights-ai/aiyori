@@ -2,8 +2,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
+import { scrollToEnds } from '../../../test/intersection';
 import { mockContentOf, mockDocument } from '../../documents/mocks/documents';
-import { documentPage } from '../../documents/testing';
+import { documentPage, seenBlock } from '../../documents/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { general, renderChat } from '../../chat/testing';
 import { preloadSlots } from '../../slots';
@@ -28,6 +29,9 @@ async function opened(...params: object[]) {
   });
   renderChat(`/channels/${general}/documents/${document.id}`, [documentPage]);
   await screen.findByRole('textbox', { name: 'Text of Plan' });
+  // Each loads once it comes into view.
+  if (params.length > 0) await screen.findAllByRole('region', { name: 'Data set' });
+  scrollToEnds();
   return document;
 }
 
@@ -41,7 +45,9 @@ test('a data set goes into a document, which keeps its id and how it shows alone
   await userEvent.selectOptions(dialog.getByRole('combobox', { name: /^Data set/ }), 'Tickets');
   await userEvent.click(await dialog.findByRole('checkbox', { name: 'open' }));
   await userEvent.click(dialog.getByRole('button', { name: 'Insert' }));
-  expect(await screen.findByRole('cell', { name: '7,411' })).toBeInTheDocument();
+  expect(
+    await (await seenBlock('Data set')).findByRole('cell', { name: '7,411' }),
+  ).toBeInTheDocument();
   const params = { dataSetId: dataSet.id, as: 'table', columns: ['open'] };
   await waitFor(() => {
     expect(JSON.stringify(mockContentOf(document.id))).toContain(JSON.stringify(params));

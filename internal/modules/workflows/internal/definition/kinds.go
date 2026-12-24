@@ -20,6 +20,8 @@ const (
 	ValueMessage ValueType = "message"
 	ValueEntry   ValueType = "entry"
 	ValueChoice  ValueType = "choice"
+	// ValueDocument is a document's id.
+	ValueDocument ValueType = "document"
 )
 
 // Kind is a trigger or step kind: its fields, the values it gives later
@@ -95,23 +97,25 @@ var Triggers = []Kind{
 				"(username, icon_emoji), as an incoming webhook that allowed it did"},
 	}, Results: map[string]ValueType{"body": ValueText}, Open: []string{"body."}},
 	// An entry of a place's record (memory's channel-entries.changed), or
-	// one overdue (the round): once per entry and change, and per due time.
+	// one overdue (the round): once per entry and change, and per due time;
+	// or a document of the place, once per version kept (document.saved).
 	{Name: "recordChanged", Fields: []Field{
 		placeField,
 		{Name: "change", Type: FieldChoice, Required: true, Values: entryChanges,
 			Doc: "written (proposed or in effect), changed (text, owner, due date, reopened), confirmed by a person, done, " +
-				"or overdue: still open overdueMinutes after its time"},
-		{Name: "entryKind", Type: FieldChoice, Values: []string{"decision", "question", "actionItem"}, Doc: "only entries of this kind; any when absent"},
+				"overdue: still open overdueMinutes after its time, or documentUpdated: a document of the place got an update"},
+		{Name: "entryKind", Type: FieldChoice, Values: []string{"decision", "question", "actionItem"},
+			Doc: "only entries of this kind; any when absent; not with documentUpdated"},
 		{Name: "overdueMinutes", Type: FieldNumber, Min: 0, Max: 43200,
 			Doc: "with overdue: minutes past an action item's due date, or after a question took effect; only entries that name a person"},
 	}, Results: map[string]ValueType{
 		"entry": ValueEntry, "message": ValueMessage, "place": ValuePlace, "text": ValueText, "owner": ValuePerson,
-		"entryKind": ValueChoice, "inEffect": ValueYesNo, "due": ValueTime,
+		"entryKind": ValueChoice, "inEffect": ValueYesNo, "due": ValueTime, "document": ValueDocument,
 	}, ResultValues: map[string][]string{"entryKind": {"decision", "question", "actionItem"}}, check: checkRecordChanged},
 }
 
 // entryChanges are what a recordChanged trigger fires on.
-var entryChanges = []string{"written", "changed", "confirmed", "done", "overdue"}
+var entryChanges = []string{"written", "changed", "confirmed", "done", "overdue", "documentUpdated"}
 
 // Steps are the step kinds of this release whose owning module exists;
 // document follows with docs/explanation/documents-and-polls.md's documents.
@@ -340,7 +344,8 @@ func checkWait(n node, c *checker) {
 }
 
 // checkRecordChanged needs overdueMinutes with change overdue, and only
-// there, and keeps decisions, which are never open, out of it.
+// there, keeps decisions, which are never open, out of it, and takes no
+// kind of entry for a document.
 func checkRecordChanged(n node, c *checker) {
 	_, minutes := n.fields["overdueMinutes"]
 	overdue := n.fields["change"] == "overdue"
@@ -352,5 +357,8 @@ func checkRecordChanged(n node, c *checker) {
 	}
 	if overdue && n.fields["entryKind"] == "decision" {
 		c.add(n.path+"/entryKind", CodeOneOf, Params{"values": "question, actionItem"})
+	}
+	if _, kind := n.fields["entryKind"]; kind && n.fields["change"] == "documentUpdated" {
+		c.add(n.path+"/entryKind", CodeUnknownField, nil)
 	}
 }

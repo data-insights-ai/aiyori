@@ -12,6 +12,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
+	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
@@ -143,6 +145,26 @@ func (noInvocations) FireCommand(context.Context, uuid.UUID, uuid.UUID, uuid.UUI
 }
 
 func (noInvocations) CommandDelivered(context.Context, uuid.UUID, bool) error { return nil }
+
+// Entries is what the recordChanged trigger reads of a channel's record;
+// the memory module's facade answers it.
+type Entries interface {
+	// Entry reads one entry for a caller who reads its channel;
+	// memory.ErrNotFound for anyone else.
+	Entry(ctx context.Context, id uuid.UUID) (memory.Entry, error)
+	// FollowUpsDue lists a channel's open entries in effect of kind that
+	// name a person, whose time (a question's taking effect, an action
+	// item's due date) is in [from, to), checking no caller.
+	FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind memory.Kind, from, to time.Time, after uuid.UUID, limit int) ([]memory.Entry, error)
+}
+
+// Documents is what the trigger reads of a channel's documents; the
+// documents module's service answers it.
+type Documents interface {
+	// Document reads one without its text for a caller who reads its
+	// channel; documents.ErrNotFound for anyone else.
+	Document(ctx context.Context, id uuid.UUID) (documents.Document, error)
+}
 
 // DataSets are what the dataset steps fill; the datasets module answers
 // it.

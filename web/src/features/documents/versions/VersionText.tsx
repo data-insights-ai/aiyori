@@ -19,9 +19,8 @@ export function VersionText({
 }) {
   const nameOf = useNames();
   const mentionName = useMentionNames();
-  const [extensions] = useState(() =>
-    readingExtensions(channelId, (id) => mentionName(id) ?? nameOf(id)),
-  );
+  const mentioned = (id: string) => mentionName(id) ?? nameOf(id);
+  const [extensions] = useState(() => readingExtensions(channelId, mentioned));
   const editor = useEditor({
     extensions,
     content,

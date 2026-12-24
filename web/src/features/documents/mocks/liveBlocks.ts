@@ -19,11 +19,12 @@ export const resetLiveBlocks = () => {
 export const liveBlockHandlers = [
   http.get('/live-blocks', ({ response }) =>
     response(200).json({
-      items: slot('liveBlocks').map(({ kind }) => ({
+      items: slot('liveBlocks').map(({ kind, most }) => ({
         kind,
         operation: kind,
         description: kind,
         params: { type: 'object' },
+        most: most ?? 40,
         on: !off.has(kind),
       })),
     }),

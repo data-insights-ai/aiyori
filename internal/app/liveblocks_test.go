@@ -86,7 +86,7 @@ func operationParams(spec *openapi3.T, id string) openapi3.Parameters {
 func TestLiveBlocksOfASwitchedOffModuleAreMarked(t *testing.T) {
 	t.Parallel()
 	kind := func(name string) module.Built {
-		return module.Built{Module: module.Module{Name: name}, Provides: module.Provides{LiveBlocks: []module.LiveBlock{{Kind: name}}}}
+		return module.Built{Name: name, LiveBlocks: []module.LiveBlock{{Kind: name}}}
 	}
 	got := liveBlocksOf([]module.Built{kind("memory"), kind("charts")}, func(name string) bool { return name != "charts" })
 	own := got[len(module.CoreLiveBlocks()):]

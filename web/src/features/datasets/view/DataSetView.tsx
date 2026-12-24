@@ -19,15 +19,20 @@ import { SourceAgreement } from './SourceAgreement';
 export function DataSetView({
   dataSetId,
   shown = { as: 'table' },
+  documentIn,
 }: {
   dataSetId: string;
   shown?: Shown;
+  /** The conversation of the document it stands in, which the page follows
+   * already. */
+  documentIn?: string;
 }) {
   const { t } = useTranslation();
   const one = useDataSet(dataSetId);
   // Wherever the view stands, the data set's own conversation says when it
   // changes.
-  useTopic(one.data && `channel:${one.data.channelId}`, undefined, false);
+  const elsewhere = one.data?.channelId === documentIn ? undefined : one.data?.channelId;
+  useTopic(elsewhere && `channel:${elsewhere}`, undefined, false);
   if (one.isPending) return <Loading label={t('ui.loading')} />;
   if (isMissing(one.error)) return <p className="hint">{t('dataSets.view.missing')}</p>;
   if (!one.data) return <ErrorText error={one.error} />;

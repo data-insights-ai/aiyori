@@ -178,10 +178,12 @@ const (
 	// records its entry beside it (docs/explanation/templates.md).
 	AssistantTemplateApplied Action = "assistant_template.applied"
 	AssistantTemplateRemoved Action = "assistant_template.removed"
-	// A document was created or deleted (docs/adr/0038-documents.md), and an
-	// admin changed the workspace's policy for them.
+	// A document was created, deleted or made its channel's first one
+	// (docs/adr/0038-documents.md), and an admin changed the workspace's
+	// policy for them.
 	DocumentCreated       Action = "document.created"
 	DocumentDeleted       Action = "document.deleted"
+	DocumentChannelSet    Action = "document.channel_set"
 	DocumentPolicyUpdated Action = "document_policy.updated"
 	// A data set was created, changed or deleted, one of the setting own
 	// called its tool for a reader (docs/explanation/data-sets.md), and an

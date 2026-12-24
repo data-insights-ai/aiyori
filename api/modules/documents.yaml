@@ -60,6 +60,75 @@ paths:
                 $ref: "#/components/schemas/DocumentWithText"
         default:
           $ref: "#/components/responses/Problem"
+  /channels/{channelId}/document:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: getChannelDocument
+      summary: Get the document a channel shows first.
+      description: >-
+        404 until someone opened it for the first time
+        (openChannelDocument). getDocument answers its text.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      responses:
+        "200":
+          description: The channel document, without its text.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: openChannelDocument
+      summary: Open the document a channel shows first, creating it on first use.
+      description: >-
+        Every channel has one. The first call creates it as the caller, as
+        createDocument does and with the same refusals, with a default
+        layout: purpose, decisions, open questions and action items from
+        the channel's record, links and files. Every later call answers
+        it, for whoever reads the channel. 409 in a direct conversation.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      x-idempotent: false
+      responses:
+        "200":
+          description: The channel document, without its text.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setChannelDocument
+      summary: Make another document of a channel its channel document.
+      description: >-
+        For the channel's owners and admins. The one before stays as an
+        ordinary document of the channel.
+      tags: [channel-documents]
+      x-permission: channel owner or admin
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelDocumentChoice"
+      responses:
+        "200":
+          description: The document, now the channel document.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+        default:
+          $ref: "#/components/responses/Problem"
   /channel-documents/{documentId}:
     parameters:
       - $ref: "#/components/parameters/DocumentId"
@@ -116,11 +185,11 @@ paths:
           $ref: "#/components/responses/Problem"
     delete:
       operationId: deleteDocument
-      summary: Delete a document with its message.
+      summary: Delete a document with its message and the message's thread.
       description: >-
         For whoever created it, the conversation's owners and admins; never
-        an agent. Deleting the message alone is 409 while the document
-        lives.
+        an agent. 409 while the workspace has to keep the document. Deleting
+        the message alone is 409 while the document lives.
       tags: [channel-documents]
       x-guests: true
       x-permission: creator, channel owner or admin
@@ -374,7 +443,8 @@ paths:
         `params`, and each reader gets the data by calling `operation` with
         their own rights. In Markdown it is a link named after that
         operation, `aiyori:live/<kind>?<params>`. A commit that adds one of
-        another kind, or with parameters its schema does not take, is 422.
+        another kind, with parameters its schema does not take, or past
+        `most`, is 422.
       tags: [channel-documents]
       x-guests: true
       x-permission: signed-in
@@ -447,7 +517,7 @@ components:
   schemas:
     LiveBlock:
       type: object
-      required: [kind, operation, description, params, on]
+      required: [kind, operation, description, params, most, on]
       properties:
         kind:
           type: string
@@ -462,6 +532,10 @@ components:
           type: object
           additionalProperties: true
           description: The JSON Schema of its parameters.
+        most:
+          type: integer
+          minimum: 1
+          description: How many of them a document holds at most; of all kinds together it holds 40.
         on:
           type: boolean
           description: Whether its module is switched on; the operation of one that is off answers 503.
@@ -557,6 +631,20 @@ components:
           type: string
           format: date-time
           description: When the last of these changes was made.
+    DocumentAuthorship:
+      type: object
+      required: [documentId, version, createdAt]
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          description: The version the document had.
+        createdAt:
+          type: string
+          format: date-time
+          description: When the last change of the version was made.
     DocumentVersionWithText:
       allOf:
         - $ref: "#/components/schemas/DocumentVersion"
@@ -585,7 +673,7 @@ components:
           type: string
     Document:
       type: object
-      required: [id, channelId, messageId, title, version, createdAt, updatedAt]
+      required: [id, channelId, messageId, title, version, createdAt, updatedAt, channelDocument]
       properties:
         id:
           type: string
@@ -616,6 +704,18 @@ components:
         updatedAt:
           type: string
           format: date-time
+        channelDocument:
+          type: boolean
+          description: Whether it is the one its channel shows first, which is not deleted but replaced (setChannelDocument).
+    ChannelDocumentChoice:
+      type: object
+      required: [documentId]
+      additionalProperties: false
+      properties:
+        documentId:
+          type: string
+          format: uuid
+          description: A document of the channel.
     DocumentWithText:
       allOf:
         - $ref: "#/components/schemas/Document"
@@ -803,7 +903,8 @@ components:
           $ref: "#/components/schemas/DocumentLimits"
 x-audit-actions:
   document.created: a document was created (target the conversation; details hold its id, never its title or text).
-  document.deleted: a document was deleted with its message (target the conversation; details hold its id).
+  document.deleted: a document was deleted with its message and thread (target the conversation; details hold its id).
+  document.channel_set: a document became the one its channel shows first (target the conversation; details hold its id).
   document_policy.updated: an admin changed the workspace's policy for documents (details hold version, creators and the limits).
 x-personal-data:
   documents:
@@ -816,3 +917,8 @@ x-personal-data:
     description: The commits the person sent that are still kept, with their steps.
     items:
       $ref: "#/components/schemas/DocumentCommit"
+  documentVersions:
+    type: array
+    description: The kept versions of documents the person is an author of, without the text, which others wrote too.
+    items:
+      $ref: "#/components/schemas/DocumentAuthorship"

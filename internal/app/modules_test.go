@@ -71,6 +71,8 @@ type nothingAttached struct{}
 
 func (nothingAttached) To(context.Context, uuid.UUID) (bool, error) { return false, nil }
 
+func (nothingAttached) Among(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
 // noRuntimes describes none.
 type noRuntimes struct{}
 

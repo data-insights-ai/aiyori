@@ -3,6 +3,7 @@
 package contract
 
 import (
+	"slices"
 	"testing"
 	"uuid"
 
@@ -28,7 +29,7 @@ func visitorMessages(t *testing.T, s Store) {
 	inMine := post(t, s, mine.ID, visitor, uuid.UUID{}, 6)
 	post(t, s, general.ID, ada, uuid.UUID{}, 7)
 	held := chat.Held{{ID: uuid.NewV7(), Custodians: []uuid.UUID{visitor}, From: at(5), To: at(6)}}
-	got := must(s.VisitorMessages(ctx, visitor, held, 10))(t)
+	got := must(s.VisitorMessages(ctx, visitor, held, uuid.UUID{}, 10))(t)
 	want := []uuid.UUID{asked.ID, answered.ID, inMine.ID}
 	if ids := rootIDs(got); !sameSet(ids, want) {
 		t.Errorf("the visitor's messages and answers, without the held one: %v, want %v", ids, want)
@@ -37,6 +38,9 @@ func visitorMessages(t *testing.T, s Store) {
 		if r.ID == inMine.ID && r.ChannelID != mine.ID {
 			t.Errorf("with its channel: %+v", r)
 		}
+	}
+	if ids := rootIDs(must(s.VisitorMessages(ctx, visitor, held, answered.ID, 10))(t)); !slices.Equal(ids, []uuid.UUID{inMine.ID}) {
+		t.Errorf("those behind the answer: %v, want %v", ids, inMine.ID)
 	}
 	trace := must(s.VisitorTrace(ctx, visitor, held))(t)
 	if ids := rootIDs(trace); !sameSet(ids, []uuid.UUID{asked.ID, answered.ID, reply.ID, inMine.ID}) {

@@ -18,7 +18,8 @@ only compliance accounts see; the audit log names the step without it.
 1. Choose **New hold**.
 2. Enter the **Matter**, such as the case's name.
 3. Choose the **Custodians**. The hold keeps their messages in every
-   conversation, and their direct conversations.
+   conversation, their direct conversations, and the documents they
+   created or wrote in.
 4. Choose the **Channels** the hold keeps in full, public or private. You
    do not need to be a member.
 5. If the matter covers only some days, set the **First day kept** and
@@ -90,6 +91,18 @@ The export is a zip file with:
   message it comes from, all its versions while on hold (`versions`,
   oldest first) and who changed (`replaced`) or removed (`removed`) it
   and when; a change from before the hold is not there;
+- for a conversation with documents, `documents-00000.jsonl` and on: a line for each
+  document the hold covers with its current text (`type` `document`), then
+  one for each earlier version kept (`version`) and each change (`commit`),
+  with who wrote it and when. `markdown` holds the text to read, `content`
+  and `steps` the editor's own form; `comments` says which words of the
+  text a message of the thread is about. What retention removed before the
+  hold is not there;
+- for a conversation with data sets, `data-sets-00000.jsonl` and on: a line
+  for each row the hold covers, with its data set, its `cells`, whose rights
+  and which workflow wrote it and when, and `removedAt` once it was replaced
+  or removed. What waits for a person to accept it is not there until the
+  wait ends;
 - the files as they were uploaded, each with its malware check (`state`,
   `scan` and `threat`) in its message;
 - under `quarantine/`, the files the malware scanner blocked, kept as

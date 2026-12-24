@@ -372,6 +372,9 @@ func (DictationPart) fragment() string { return "api/modules/dictation.yaml" }
 type DocumentsOperations interface {
 	ListDocuments(ctx context.Context, request ListDocumentsRequestObject) (ListDocumentsResponseObject, error)
 	CreateDocument(ctx context.Context, request CreateDocumentRequestObject) (CreateDocumentResponseObject, error)
+	GetChannelDocument(ctx context.Context, request GetChannelDocumentRequestObject) (GetChannelDocumentResponseObject, error)
+	OpenChannelDocument(ctx context.Context, request OpenChannelDocumentRequestObject) (OpenChannelDocumentResponseObject, error)
+	SetChannelDocument(ctx context.Context, request SetChannelDocumentRequestObject) (SetChannelDocumentResponseObject, error)
 	GetDocument(ctx context.Context, request GetDocumentRequestObject) (GetDocumentResponseObject, error)
 	UpdateDocument(ctx context.Context, request UpdateDocumentRequestObject) (UpdateDocumentResponseObject, error)
 	DeleteDocument(ctx context.Context, request DeleteDocumentRequestObject) (DeleteDocumentResponseObject, error)
@@ -779,7 +782,7 @@ var PersonalFields = map[string][]string{
 	"delivery":          {"deliveryChoice", "pushSubscriptions"},
 	"demo":              {},
 	"dictation":         {},
-	"documents":         {"documents", "documentChanges"},
+	"documents":         {"documents", "documentChanges", "documentVersions"},
 	"drafts":            {"drafts"},
 	"emoji":             {"customEmoji"},
 	"encryption":        {"encryption"},

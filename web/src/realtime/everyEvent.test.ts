@@ -135,7 +135,10 @@ const updates: Record<string, QueryKey[]> = {
     ['assistant', 'models'],
   ],
   'channel-entries.changed': [['memory', 'entries', 'c1']],
-  'document.changed': [['documents', 'list', 'c1']],
+  'document.changed': [
+    ['documents', 'list', 'c1'],
+    ['documents', 'ofChannel', 'c1'],
+  ],
   'data_set.changed': [
     ['datasets', 'list', 'c1'],
     ['datasets', 'one', 's1'],
@@ -439,6 +442,7 @@ test('a conversation nobody shows any more is stale in every feature that showed
     ['chat', 'message'],
     ['memory', 'entries', 'c1'],
     ['documents', 'list', 'c1'],
+    ['documents', 'ofChannel', 'c1'],
     ['documents', 'comments', 'c1'],
     ['datasets', 'list', 'c1'],
     ['billing', 'keys'],

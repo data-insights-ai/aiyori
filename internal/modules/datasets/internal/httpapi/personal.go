@@ -5,6 +5,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"fmt"
 	"iter"
 	"time"
 	"uuid"
@@ -31,7 +32,7 @@ func Personal(s *datasets.Service, people identity.Erasures) module.Personal {
 			}
 			return func(w module.ExportWriter) {
 				w.Items("dataSets", module.All(created, personal))
-				w.Items("dataSetRows", written(s.RowsBy(ctx, me)))
+				w.Items("dataSetRows", module.Each(s.RowsBy(ctx, me), toRow))
 			}, nil
 		},
 		Retain: func(ctx context.Context, r module.Retention) (module.Removed, error) {
@@ -45,17 +46,6 @@ func Personal(s *datasets.Service, people identity.Erasures) module.Personal {
 			errs = append(errs, s.ForgetErased(ctx, people), s.ReleaseKept(ctx))
 			return out, errors.Join(errs...)
 		},
-	}
-}
-
-// written writes each row as the API has it, one at a time.
-func written(rows iter.Seq2[datasets.Row, error]) iter.Seq2[any, error] {
-	return func(yield func(any, error) bool) {
-		for r, err := range rows {
-			if !yield(toRow(r), err) || err != nil {
-				return
-			}
-		}
 	}
 }
 
@@ -96,27 +86,47 @@ func (h Held) HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid.UUI
 	return h.s.HeldChannels(ctx, scope)
 }
 
-// HeldItems implements module.Held: in the order the rows were written.
-func (h Held) HeldItems(ctx context.Context, hold chat.Hold, channelID uuid.UUID) ([]module.HeldItem, error) {
+// HeldItems implements module.Held: in the order the rows were written, a
+// row's id its place.
+func (h Held) HeldItems(ctx context.Context, hold chat.Hold, channelID uuid.UUID, after string) iter.Seq2[module.HeldItem, error] {
+	return func(yield func(module.HeldItem, error) bool) {
+		if err := h.items(ctx, hold, channelID, after, func(i module.HeldItem) bool { return yield(i, nil) }); err != nil {
+			yield(module.HeldItem{}, err)
+		}
+	}
+}
+
+func (h Held) items(ctx context.Context, hold chat.Hold, channelID uuid.UUID, after string, yield func(module.HeldItem) bool) error {
+	var from uuid.UUID
+	if after != "" {
+		var err error
+		if from, err = uuid.Parse(after); err != nil {
+			return fmt.Errorf("datasets: cursor %q: %w", after, err)
+		}
+	}
 	scope, err := h.scopes.ScopeOf(ctx, hold)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var out []module.HeldItem
-	for after := (uuid.UUID{}); ; {
-		page, err := h.s.HeldRows(ctx, hold, scope, channelID, after)
+	for {
+		page, err := h.s.HeldRows(ctx, hold, scope, channelID, from)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		for _, r := range page {
-			after = r.ID
-			out = append(out, module.HeldItem{People: []uuid.UUID{r.By}, Value: HeldRow{
-				ID: r.ID, DataSetID: r.DataSetID, DataSet: r.Name, Cells: r.Cells, WrittenBy: r.By, WorkflowID: r.WorkflowID, WrittenAt: r.WrittenAt,
-				RemovedAt: r.RemovedAt,
-			}})
+			if from = r.ID; !yield(heldItem(r)) {
+				return nil
+			}
 		}
 		if len(page) < datasets.HeldPage {
-			return out, nil
+			return nil
 		}
 	}
+}
+
+func heldItem(r datasets.KeptRow) module.HeldItem {
+	return module.HeldItem{Cursor: r.ID.String(), People: []uuid.UUID{r.By}, Value: HeldRow{
+		ID: r.ID, DataSetID: r.DataSetID, DataSet: r.Name, Cells: r.Cells, WrittenBy: r.By, WorkflowID: r.WorkflowID,
+		WrittenAt: r.WrittenAt, RemovedAt: r.RemovedAt,
+	}}
 }

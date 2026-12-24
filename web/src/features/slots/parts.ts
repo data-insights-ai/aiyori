@@ -305,6 +305,9 @@ export interface LiveBlockPart {
   /** Whether it can show these parameters; what is pasted with others is
    * left out, as the server refuses it. */
   accepts: (params: LiveBlockParams) => boolean;
+  /** How many of them a document holds at most, as the server's side says
+   * (LiveBlock.Most); without it as many as live blocks altogether. */
+  most?: number;
   /** The data. `channelId` is the document's conversation, whose topic the
    * page follows; a block of another one follows that itself (useTopic),
    * and its feature's realtime keys make its queries stale. */

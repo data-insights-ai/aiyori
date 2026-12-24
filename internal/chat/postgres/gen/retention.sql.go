@@ -495,19 +495,21 @@ func (q *Queries) UnlinkQuotesOf(ctx context.Context, ids []uuid.UUID) error {
 const visitorMessages = `-- name: VisitorMessages :many
 SELECT m.id, m.channel_id FROM chat.messages m
 WHERE (m.author_id = $1::uuid OR m.answer_for = $1::uuid)
+    AND m.id > $2::uuid
     AND NOT EXISTS (
         SELECT FROM chat.messages t
         WHERE (t.id = m.id OR t.thread_root_id = m.id)
           AND chat.held(t.channel_id, t.author_id, t.created_at,
-              $2::text[], $3::uuid[], $4::timestamptz[], $5::timestamptz[])
+              $3::text[], $4::uuid[], $5::timestamptz[], $6::timestamptz[])
     )
 ORDER BY m.id
-LIMIT $6
+LIMIT $7
 FOR UPDATE OF m
 `
 
 type VisitorMessagesParams struct {
 	Visitor  uuid.UUID
+	After    uuid.UUID
 	Kinds    []string
 	Ids      []uuid.UUID
 	Froms    []time.Time
@@ -522,12 +524,13 @@ type VisitorMessagesRow struct {
 
 // A demo visitor's messages and the assistants' answers to them, but
 // those whose thread (a reply's: the reply) a hold covers in any message,
-// which stay and are never chosen again (docs/explanation/legal-holds.md). It locks them, so no
+// which stay (docs/explanation/legal-holds.md). It locks them, so no
 // reply joins their threads until the transaction ends; HeldThreads then
 // checks again.
 func (q *Queries) VisitorMessages(ctx context.Context, arg VisitorMessagesParams) ([]VisitorMessagesRow, error) {
 	rows, err := q.db.Query(ctx, visitorMessages,
 		arg.Visitor,
+		arg.After,
 		arg.Kinds,
 		arg.Ids,
 		arg.Froms,

@@ -17,6 +17,7 @@ import (
 	"github.com/bds421/rho-kit/core/v2/safecast"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/postgres/gen"
@@ -82,7 +83,7 @@ func (s *Store) Emit(ctx context.Context, e documents.Event) error {
 	if err != nil {
 		return fmt.Errorf("encode event: %w", err)
 	}
-	if err := s.events.Write(ctx, outbox.Live(e.Topic(), documents.DocumentChanged, payload)); err != nil {
+	if err := s.events.Write(ctx, outbox.Live(e.Topic(), e.Type(), payload)); err != nil {
 		return fmt.Errorf("write event: %w", err)
 	}
 	return nil
@@ -123,6 +124,7 @@ func (s *Store) State(ctx context.Context, id uuid.UUID) (documents.Document, do
 	d := documentOf(gen.DocumentRow{
 		ID: r.ID, ChannelID: r.ChannelID, MessageID: r.MessageID, Title: r.Title, Version: r.Version,
 		CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		ChannelDocument: r.ChannelDocument,
 	})
 	return d, documents.State{Schema: int(r.TreeSchema), Tree: jsontext.Value(r.Tree)}, nil
 }
@@ -140,6 +142,29 @@ func (s *Store) Of(ctx context.Context, channelID, before uuid.UUID, limit int) 
 		out[i] = documentOf(gen.DocumentRow(r))
 	}
 	return out, err
+}
+
+// ChannelDocument implements documents.Store.
+func (s *Store) ChannelDocument(ctx context.Context, channelID uuid.UUID) (documents.Document, error) {
+	row, err := s.q(ctx).ChannelDocument(ctx, channelID)
+	return documentOf(gen.DocumentRow(row)), mapErr(err)
+}
+
+// SetChannelDocument implements documents.Store.
+func (s *Store) SetChannelDocument(ctx context.Context, channelID, id uuid.UUID, at time.Time) (documents.Document, error) {
+	q, err := s.tx(ctx, "SetChannelDocument")
+	if err != nil {
+		return documents.Document{}, err
+	}
+	// Two at once would each see the other's place still taken.
+	if err := q.LockConversation(ctx, channelID); err != nil {
+		return documents.Document{}, err
+	}
+	if err := q.ReplaceChannelDocument(ctx, gen.ReplaceChannelDocumentParams{ChannelID: channelID, ID: id, Until: at}); err != nil {
+		return documents.Document{}, err
+	}
+	row, err := q.SetChannelDocument(ctx, gen.SetChannelDocumentParams{ID: id, ChannelID: channelID})
+	return documentOf(gen.DocumentRow(row)), mapErr(err)
 }
 
 // Rename implements documents.Store.
@@ -186,6 +211,8 @@ func (s *Store) Append(ctx context.Context, c documents.Commit, state documents.
 	}
 	return true, q.InsertCommit(ctx, gen.InsertCommitParams{
 		DocumentID: c.DocumentID, Version: safecast.IntToInt32(c.Version), Ref: c.Ref, Steps: string(c.Steps), SentBy: idPtr(c.By), SentAt: c.At,
+		WorkflowID: idPtr(c.Cause.WorkflowID),
+		RunDepth:   pgtype.Int4{Int32: safecast.IntToInt32(c.Cause.RunDepth), Valid: c.Cause.WorkflowID != uuid.UUID{}},
 	})
 }
 
@@ -264,30 +291,23 @@ func (s *Store) CommitsBy(ctx context.Context, person uuid.UUID, after documents
 	return commitsOf(rows), err
 }
 
-// ErasePerson implements documents.Store.
-func (s *Store) ErasePerson(ctx context.Context, person uuid.UUID) error {
-	return s.pool.InTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
-		for _, forget := range []func(context.Context, uuid.UUID) error{q.ForgetCreator, q.ForgetUpdater, q.ForgetSender, q.ForgetPolicySetter, q.ForgetAuthor} {
-			if err := forget(ctx, person); err != nil {
-				return err
-			}
-		}
-		return nil
-	})
-}
-
 func documentOf(r gen.DocumentRow) documents.Document {
 	return documents.Document{
 		ID: r.ID, ChannelID: r.ChannelID, MessageID: r.MessageID, Title: r.Title, Version: int(r.Version),
 		CreatedBy: idOf(r.CreatedBy), UpdatedBy: idOf(r.UpdatedBy), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		ChannelDocument: r.ChannelDocument,
 	}
 }
 
 func commitOf(r gen.DocumentsCommit) documents.Commit {
 	return documents.Commit{
 		DocumentID: r.DocumentID, Version: int(r.Version), Ref: r.Ref, Steps: jsontext.Value(r.Steps), By: idOf(r.SentBy), At: r.SentAt,
+		Cause: causeOf(r.WorkflowID, r.RunDepth),
 	}
+}
+
+func causeOf(workflowID *uuid.UUID, depth pgtype.Int4) documents.Cause {
+	return documents.Cause{WorkflowID: idOf(workflowID), RunDepth: int(depth.Int32)}
 }
 
 func commitsOf(rows []gen.DocumentsCommit) []documents.Commit {

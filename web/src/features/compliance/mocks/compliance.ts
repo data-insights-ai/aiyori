@@ -91,6 +91,9 @@ function exportedAccount(at: string): Export['account'] {
   };
 }
 
+const noDocuments = { documents: [], documentChanges: [], documentVersions: [] };
+const noDataSets = { dataSets: [], dataSetRows: [] };
+
 function exported(): Export {
   const at = new Date().toISOString();
   return {
@@ -162,10 +165,8 @@ function exported(): Export {
     agentEnvelopeOptIns: [],
     workflows: [],
     workflowVersions: [],
-    documents: [],
-    documentChanges: [],
-    dataSets: [],
-    dataSetRows: [],
+    ...noDocuments,
+    ...noDataSets,
     workflowRuns: [],
     appliedTemplates: [],
     agentNotes: [],

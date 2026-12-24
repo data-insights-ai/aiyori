@@ -225,6 +225,7 @@ func toDocument(d documents.Document) api.Document {
 	return api.Document{
 		Id: types.UUID(d.ID), ChannelId: types.UUID(d.ChannelID), MessageId: types.UUID(d.MessageID), Title: d.Title, Version: d.Version,
 		CreatedBy: optionalID(d.CreatedBy), UpdatedBy: optionalID(d.UpdatedBy), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		ChannelDocument: d.ChannelDocument,
 	}
 }
 
@@ -232,7 +233,8 @@ func (h *Handlers) toText(t documents.Text, markdown bool) (api.DocumentWithText
 	d := toDocument(t.Document)
 	out := api.DocumentWithText{
 		Id: d.Id, ChannelId: d.ChannelId, MessageId: d.MessageId, Title: d.Title, Version: d.Version, CreatedBy: d.CreatedBy,
-		UpdatedBy: d.UpdatedBy, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Schema: documents.SchemaVersion,
+		UpdatedBy: d.UpdatedBy, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		ChannelDocument: d.ChannelDocument, Schema: documents.SchemaVersion,
 	}
 	if markdown {
 		out.Markdown = new(h.service.Markdown(t.Tree))

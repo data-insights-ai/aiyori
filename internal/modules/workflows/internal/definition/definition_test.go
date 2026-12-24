@@ -86,6 +86,9 @@ func TestEveryProblemIsReportedWithItsPath(t *testing.T) {
 			def(member, `{"id":"e","kind":"record","entryKind":"decision","text":"x","deadlineMinutes":60}`), "/steps/0/deadlineMinutes",
 		},
 		"overdue without minutes": {def(`{"kind":"recordChanged","change":"overdue"}`, wait), "/trigger/overdueMinutes"},
+		"an entry kind of a document": {
+			def(`{"kind":"recordChanged","change":"documentUpdated","entryKind":"decision"}`, wait), "/trigger/entryKind",
+		},
 		"minutes without overdue": {def(`{"kind":"recordChanged","change":"done","overdueMinutes":5}`, wait), "/trigger/overdueMinutes"},
 		"an overdue decision": {
 			def(`{"kind":"recordChanged","change":"overdue","overdueMinutes":5,"entryKind":"decision"}`, wait), "/trigger/entryKind",

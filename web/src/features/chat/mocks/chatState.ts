@@ -114,6 +114,7 @@ export function viewChannel(c: Channel, withUnread = false): Channel {
   delete rest.unreadCount;
   delete rest.head;
   delete rest.lastReadId;
+  delete rest.firstLook;
   delete rest.mentionCount;
   delete rest.broadcastCount;
   if (!state.members.get(c.id)?.has(me())) return rest;
@@ -152,7 +153,10 @@ export function viewChannel(c: Channel, withUnread = false): Channel {
           mentionCount: Math.min(mentions, 100),
           broadcastCount: Math.min(broadcasts, 100),
         }
-      : { ...(read ? { lastReadId: read } : {}) }),
+      : {
+          ...(read ? { lastReadId: read } : {}),
+          ...(state.reads.has(c.id) || readAt ? {} : { firstLook: true }),
+        }),
   };
 }
 
