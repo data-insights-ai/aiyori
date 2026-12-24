@@ -7,7 +7,7 @@ own, whose thread is where people talk about it.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the comments (`comments.go`), who is where in a document (`carets.go`), the policy (`policy.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
+| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the comments (`comments.go`), who is where in a document (`carets.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
 | `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them and writes Markdown; knows no person and no store |
 | `internal/postgres/` | `Store` on the schema `documents`; migrations, the api login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `StageData`) |
@@ -38,3 +38,32 @@ own, whose thread is where people talk about it.
   of them, a read moves them over the few commits since.
 - Erasing a person drops their name from documents, commits and versions; the text
   stays, as a channel's messages do.
+
+## Live blocks
+
+A document shows a module's data by a node `liveBlock` with two
+attributes, `kind` and `params`, and holds none of the data. `documents`
+knows no kind: the module that owns the data brings one, on both sides,
+without a change here.
+
+- **Server**: a `module.LiveBlock` in `Provides.LiveBlocks`: the kind
+  (for good: stored documents name it), the operation of the contract that
+  answers the data (a GET), a description for whoever writes a document,
+  and the JSON Schema of the parameters. They are the operation's, by
+  their names there (all it requires), and what says how the block shows
+  the answer; the object is closed (`additionalProperties: false`). It
+  holds ids and choices, never data. A commit that adds a block of another
+  kind or with other parameters is refused (`liveblocks.go`); one a
+  document has already stays.
+- **Web**: a `LiveBlockPart` in the feature's manifest (`liveBlocks`):
+  `kind`, `label` (the i18n key of its name), `accepts(params)`, `Block`
+  with the data and `Settings`, the dialog that asks for the parameters.
+  `Block` reads the data by the feature's own queries, so with the
+  reader's rights, shows its loading, empty and refused states, and
+  updates by the feature's realtime keys. The document draws the frame:
+  the name, changing, removing, the insert menu, and that a module is
+  switched off.
+- `listLiveBlocks` answers the kinds with their schemas and whether the
+  module of each is on. In Markdown a block is a link named after its
+  operation: `[listChannelEntries](<aiyori:live/entries?channelId=…>)`.
+- `internal/app/liveblocks_test.go` holds each kind to the contract.

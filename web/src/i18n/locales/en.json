@@ -5801,6 +5801,14 @@
       "text": "Text of {{date}}",
       "restore": "Restore this version",
       "restoreHint": "The text as it is now stays among the versions."
+    },
+    "live": {
+      "insert": "Insert live data",
+      "change": "Change {{name}}",
+      "remove": "Remove {{name}}",
+      "off": "This part of Aiyori is switched off. The data shows again once an admin switches it on.",
+      "unknown": "Live data",
+      "unknownBody": "This version of Aiyori cannot show this block. Reload the page to get the current version."
     }
   },
   "dataSets": {

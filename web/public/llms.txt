@@ -447,6 +447,7 @@ The documents of a conversation, which several people write at once; a person's 
 - `listDocumentCommits` (GET /api/v1/channel-documents/{documentId}/commits, channel-documents:read): List the commits of a document after a version, in order.
 - `listDocumentVersions` (GET /api/v1/channel-documents/{documentId}/versions, channel-documents:read): List the versions kept of a document, the newest first.
 - `listDocuments` (GET /api/v1/channels/{channelId}/documents, channel-documents:read): List a conversation's documents, the newest first.
+- `listLiveBlocks` (GET /api/v1/live-blocks, channel-documents:read): List the kinds of live block a document may hold.
 - `restoreDocumentVersion` (POST /api/v1/channel-documents/{documentId}/versions/{version}/restore, channel-documents:write): Make a kept version the document's text again.
 - `sendDocumentCommit` (POST /api/v1/channel-documents/{documentId}/commits, channel-documents:write): Change a document's text by the editor's steps.
 - `setDocumentPolicy` (PUT /api/v1/document-policy, channel-documents:admin-write): Replace the workspace's policy for documents.

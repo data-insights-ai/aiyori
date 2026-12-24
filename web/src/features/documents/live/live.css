@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.live-block {
+  margin-block: var(--di-space-12);
+  padding: var(--di-space-12) var(--di-space-16);
+  border: 1px solid var(--di-rule);
+  border-radius: var(--di-radius-control);
+}
+
+.live-block.selected {
+  border-color: var(--di-border-strong);
+  background: var(--di-bg-selected);
+}
+
+.live-block-head {
+  display: flex;
+  gap: var(--di-gap-8);
+  align-items: center;
+  margin-block-end: var(--di-space-8);
+}
+
+.live-block-head > strong {
+  flex: 1;
+  min-inline-size: 0;
+}

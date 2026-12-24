@@ -32,6 +32,7 @@ export const documentKeys = {
   version: (documentId: string, version: number) =>
     ['documents', 'versions', documentId, version] as const,
   policy: ['documents', 'policy'] as const,
+  liveBlocks: ['documents', 'liveBlocks'] as const,
 };
 
 /** A conversation's documents, the newest first, a page at a time: the

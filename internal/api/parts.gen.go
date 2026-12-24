@@ -383,6 +383,7 @@ type DocumentsOperations interface {
 	ListDocumentComments(ctx context.Context, request ListDocumentCommentsRequestObject) (ListDocumentCommentsResponseObject, error)
 	CommentOnDocument(ctx context.Context, request CommentOnDocumentRequestObject) (CommentOnDocumentResponseObject, error)
 	ShowDocumentCaret(ctx context.Context, request ShowDocumentCaretRequestObject) (ShowDocumentCaretResponseObject, error)
+	ListLiveBlocks(ctx context.Context, request ListLiveBlocksRequestObject) (ListLiveBlocksResponseObject, error)
 	GetDocumentPolicy(ctx context.Context, request GetDocumentPolicyRequestObject) (GetDocumentPolicyResponseObject, error)
 	SetDocumentPolicy(ctx context.Context, request SetDocumentPolicyRequestObject) (SetDocumentPolicyResponseObject, error)
 }

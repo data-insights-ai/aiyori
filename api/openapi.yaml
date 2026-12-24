@@ -7516,6 +7516,27 @@ paths:
           $ref: "#/components/responses/Problem"
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+  /live-blocks:
+    get:
+      operationId: listLiveBlocks
+      summary: List the kinds of live block a document may hold.
+      description: >-
+        A live block shows data of Aiyori in a document and holds none of it: it is a node `liveBlock` with the attributes `kind` and `params`, and each reader gets the data by calling `operation` with their own rights. In Markdown it is a link named after that operation, `aiyori:live/<kind>?<params>`. A commit that adds one of another kind, or with parameters its schema does not take, is 422.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: signed-in
+      x-channels: true
+      responses:
+        "200":
+          description: All of them, also those whose module is switched off.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LiveBlockList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /document-policy:
     get:
       operationId: getDocumentPolicy
@@ -21414,6 +21435,37 @@ components:
         text:
           type: string
           description: What the service heard, trimmed; empty when it heard nothing.
+    LiveBlock:
+      type: object
+      required: [kind, operation, description, params, on]
+      properties:
+        kind:
+          type: string
+          description: Its name in a document.
+        operation:
+          type: string
+          description: The operationId that answers its data.
+        description:
+          type: string
+          description: What it shows, in English.
+        params:
+          type: object
+          additionalProperties: true
+          description: The JSON Schema of its parameters.
+        on:
+          type: boolean
+          description: Whether its module is switched on; the operation of one that is off answers 503.
+    LiveBlockList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LiveBlock"
+        nextCursor:
+          type: string
+          description: Not set while all kinds fit one page, as they do now.
     DocumentRange:
       type: object
       required: [from, to]

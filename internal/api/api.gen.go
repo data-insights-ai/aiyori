@@ -11475,6 +11475,32 @@ type LinkPreview struct {
 	Url      string `json:"url"`
 }
 
+// LiveBlock defines model for LiveBlock.
+type LiveBlock struct {
+	// Description What it shows, in English.
+	Description string `json:"description"`
+
+	// Kind Its name in a document.
+	Kind string `json:"kind"`
+
+	// On Whether its module is switched on; the operation of one that is off answers 503.
+	On bool `json:"on"`
+
+	// Operation The operationId that answers its data.
+	Operation string `json:"operation"`
+
+	// Params The JSON Schema of its parameters.
+	Params map[string]any `json:"params"`
+}
+
+// LiveBlockList defines model for LiveBlockList.
+type LiveBlockList struct {
+	Items []LiveBlock `json:"items"`
+
+	// NextCursor Not set while all kinds fit one page, as they do now.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
 // LoginOptions defines model for LoginOptions.
 type LoginOptions struct {
 	CeremonyId string `json:"ceremonyId"`
@@ -18572,6 +18598,9 @@ type ServerInterface interface {
 	// UpdateLabel Rename a channel label.
 	// (PATCH /labels/{labelId})
 	UpdateLabel(w http.ResponseWriter, r *http.Request, labelId LabelId)
+	// ListLiveBlocks List the kinds of live block a document may hold.
+	// (GET /live-blocks)
+	ListLiveBlocks(w http.ResponseWriter, r *http.Request)
 	// FinishLogin Verify the passkey and sign in.
 	// (POST /login)
 	FinishLogin(w http.ResponseWriter, r *http.Request)
@@ -28323,6 +28352,20 @@ func (siw *ServerInterfaceWrapper) UpdateLabel(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListLiveBlocks operation middleware
+func (siw *ServerInterfaceWrapper) ListLiveBlocks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLiveBlocks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // FinishLogin operation middleware
 func (siw *ServerInterfaceWrapper) FinishLogin(w http.ResponseWriter, r *http.Request) {
 
@@ -34740,6 +34783,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/comments", wrapper.ListDocumentComments)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/comments", wrapper.CommentOnDocument)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/caret", wrapper.ShowDocumentCaret)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/live-blocks", wrapper.ListLiveBlocks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/document-policy", wrapper.GetDocumentPolicy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/document-policy", wrapper.SetDocumentPolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/drafts", wrapper.ListDrafts)
@@ -60457,6 +60501,87 @@ func (response UpdateLabeldefaultApplicationProblemPlusJSONResponse) VisitUpdate
 	return err
 }
 
+type ListLiveBlocksRequestObject struct {
+}
+
+type ListLiveBlocksResponseObject interface {
+	VisitListLiveBlocksResponse(w http.ResponseWriter) error
+}
+
+type ListLiveBlocks200JSONResponse LiveBlockList
+
+func (response ListLiveBlocks200JSONResponse) VisitListLiveBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLiveBlocks429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListLiveBlocks429ApplicationProblemPlusJSONResponse) VisitListLiveBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLiveBlocksdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListLiveBlocksdefaultApplicationProblemPlusJSONResponse) VisitListLiveBlocksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type FinishLoginRequestObject struct {
 	Body *FinishLoginJSONRequestBody
 }
@@ -80096,6 +80221,9 @@ type StrictServerInterface interface {
 	// UpdateLabel Rename a channel label.
 	// (PATCH /labels/{labelId})
 	UpdateLabel(ctx context.Context, request UpdateLabelRequestObject) (UpdateLabelResponseObject, error)
+	// ListLiveBlocks List the kinds of live block a document may hold.
+	// (GET /live-blocks)
+	ListLiveBlocks(ctx context.Context, request ListLiveBlocksRequestObject) (ListLiveBlocksResponseObject, error)
 	// FinishLogin Verify the passkey and sign in.
 	// (POST /login)
 	FinishLogin(ctx context.Context, request FinishLoginRequestObject) (FinishLoginResponseObject, error)
@@ -89056,6 +89184,30 @@ func (sh *strictHandler) UpdateLabel(w http.ResponseWriter, r *http.Request, lab
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateLabelResponseObject); ok {
 		if err := validResponse.VisitUpdateLabelResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListLiveBlocks operation middleware
+func (sh *strictHandler) ListLiveBlocks(w http.ResponseWriter, r *http.Request) {
+	var request ListLiveBlocksRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLiveBlocks(ctx, request.(ListLiveBlocksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLiveBlocks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLiveBlocksResponseObject); ok {
+		if err := validResponse.VisitListLiveBlocksResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
