@@ -22,6 +22,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/history"
 )
 
 // Ports are what the service is built on.
@@ -56,7 +57,7 @@ type Ports struct {
 	Held workflows.Holds
 	// Costs tells the runs' history what agent steps cost; without it
 	// (no assistant module) a run costs nothing.
-	Costs Costs
+	Costs history.Costs
 	// Invocations log the commands that work everywhere; without them
 	// (tests) none is logged or limited.
 	Invocations Invocations
@@ -64,6 +65,8 @@ type Ports struct {
 
 // Service runs workflows.
 type Service struct {
+	// Reading the runs is the history's.
+	*history.Service
 	p Ports
 	m workflows.Metrics
 }
@@ -83,20 +86,15 @@ func NewService(p Ports) *Service {
 	if p.Invocations == nil {
 		p.Invocations = noInvocations{}
 	}
-	return &Service{p: p, m: workflows.Measures()}
+	read := &history.Service{Store: p.Store, Definitions: p.Definitions, Chat: p.Chat, Held: p.Held, Costs: p.Costs}
+	return &Service{Service: read, p: p, m: workflows.Measures()}
 }
 
 // Ports are the ports s runs on, with their defaults, for internal/triggers.
 func (s *Service) Ports() Ports { return s.p }
 
 // Detail is a run with its steps, as the caller may see it.
-type Detail struct {
-	workflows.Run
-	Steps []workflows.StepRun
-	// CostUSD is what its agent steps cost, for the workflow's
-	// managers as its data; nil for anyone else.
-	CostUSD *float64
-}
+type Detail = history.Detail
 
 // Start starts a run of a workflow whose trigger is a command, by the
 // caller, in the workflow's own channel, where they must be able to post
@@ -126,7 +124,7 @@ func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, 
 		return Detail{}, err
 	}
 	// As a replay of the request gives it: the data only to a manager.
-	return s.detail(ctx, r, manages)
+	return s.Shown(ctx, r, manages)
 }
 
 // startable is a workflow the caller may start in channelID now, and
@@ -229,7 +227,7 @@ func (s *Service) NewRun(w workflows.Workflow, st workflows.Started) workflows.R
 // Cancel ends a run that has not ended, for a manager of its workflow.
 // What its steps did stays; a step that acts at that moment ends first.
 func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) (Detail, error) {
-	r, manages, err := s.access(ctx, runID)
+	r, manages, err := s.Readable(ctx, runID)
 	switch {
 	case err != nil:
 		return Detail{}, err
@@ -246,7 +244,7 @@ func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	}
 	s.recordBy(ctx, audit.WorkflowRunCanceled, next)
 	s.closeLeft(ctx, next)
-	return s.detail(ctx, next, true)
+	return s.Shown(ctx, next, true)
 }
 
 // Retry lets a failed run go on from the step that failed, on its
@@ -256,7 +254,7 @@ func (s *Service) Cancel(ctx context.Context, runID uuid.UUID) (Detail, error) {
 // version may have a new owner, who never approved the old one. Like a
 // new run it waits queued while the runs at once are full.
 func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
-	r, manages, err := s.access(ctx, runID)
+	r, manages, err := s.Readable(ctx, runID)
 	switch {
 	case err != nil:
 		return Detail{}, err
@@ -286,7 +284,7 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 		return Detail{}, err
 	}
 	s.recordBy(ctx, audit.WorkflowRunRetried, next)
-	return s.detail(ctx, next, true)
+	return s.Shown(ctx, next, true)
 }
 
 // retryable is r's workflow as r would go on in it: enabled, at r's

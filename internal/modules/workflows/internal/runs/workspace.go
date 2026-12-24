@@ -56,20 +56,6 @@ func (s *Service) labeledHere(ctx context.Context, w workflows.Workflow) error {
 	return err
 }
 
-// reads reports whether the caller reads a channel, each channel asked
-// once.
-func (s *Service) reads(ctx context.Context, seen map[uuid.UUID]bool, channelID uuid.UUID) (bool, error) {
-	if ok, known := seen[channelID]; known {
-		return ok, nil
-	}
-	_, err := s.p.Chat.Channel(ctx, channelID)
-	if err != nil && !Refused(err) {
-		return false, err
-	}
-	seen[channelID] = err == nil
-	return err == nil, nil
-}
-
 // actorID is whom a workflow's effects are for and by: its owner, or a
 // workspace workflow's own account.
 func actorID(w workflows.Workflow) uuid.UUID {
