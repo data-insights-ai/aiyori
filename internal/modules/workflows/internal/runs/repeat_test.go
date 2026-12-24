@@ -138,7 +138,7 @@ func TestARepeatClosesTheButtonNobodyPressed(t *testing.T) {
 	}
 
 	w = newWorld(t)
-	later := `{"id":"later","kind":"repeat","everyMinutes":60,"untilPressed":"{{steps.ask.message}}","do":[{"id":"nag2","kind":"post","text":"Really open"}]},
+	later := `{"id":"later","kind":"repeat","everyMinutes":60,"untilPressed":"{{ steps.ask.message }}","do":[{"id":"nag2","kind":"post","text":"Really open"}]},
 	  {"id":"say"`
 	w.startAs(w.create(strings.Replace(nagging(`,"rounds":1`), `{"id":"say"`, later, 1)))
 	w.later(30 * time.Minute)

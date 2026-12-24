@@ -227,11 +227,12 @@ func (p Program) StepKinds() map[string]string {
 	return out
 }
 
-// Naming counts the program's steps, nested ones too, whose field is value.
-func (p Program) Naming(field, value string) int {
+// Count counts the program's steps, nested ones too, whose field's text is
+// one that names means.
+func (p Program) Count(field string, names func(text string) bool) int {
 	n := 0
 	p.each(func(node map[string]any) {
-		if v, _ := node[field].(string); v == value {
+		if v, _ := node[field].(string); names(v) {
 			n++
 		}
 	})
