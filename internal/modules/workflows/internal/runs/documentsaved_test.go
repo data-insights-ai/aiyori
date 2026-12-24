@@ -4,6 +4,7 @@ package runs_test
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"testing"
 	"time"
@@ -133,5 +134,32 @@ func TestAVersionOfARunFiresDeeperAndNotItsOwnWorkflow(t *testing.T) {
 	}
 	if got := depths(hearer); !slices.Equal(got, []int{1, 2}) {
 		t.Errorf("another workflow runs at depths %v", got)
+	}
+}
+
+// An agent step hands over the title as it is when it acts, not by the
+// document's message, which keeps the first one; a document gone gives none.
+func TestAnAgentStepGetsTheDocumentsCurrentTitle(t *testing.T) {
+	for name, c := range map[string]struct {
+		change func(*fakeDocuments)
+		want   map[string]string
+	}{
+		"renamed": {func(f *fakeDocuments) { f.docs[0].Title = "Budget" }, map[string]string{"trigger.text": "Budget"}},
+		"deleted": {func(f *fakeDocuments) { f.docs = nil }, map[string]string{}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			w.chat.join(w.channel, w.bot)
+			w.create(`{"trigger":{"kind":"recordChanged","change":"documentUpdated"},"steps":[` +
+				`{"id":"a","kind":"agent","agentId":"` + w.bot.String() + `","instruction":"Tell what is new in {{trigger.text}}"}]}`)
+			f, saved := w.withDocument()
+			w.savedDocument(saved)
+			c.change(f)
+			w.work()
+			woken := w.chat.woken()
+			if len(woken) != 1 || !maps.Equal(woken[0].Wake.Material, c.want) || len(woken[0].Wake.Messages) != 0 {
+				t.Errorf("wakes %+v, want material %v", woken, c.want)
+			}
+		})
 	}
 }

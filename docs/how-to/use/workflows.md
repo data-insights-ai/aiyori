@@ -86,12 +86,15 @@ depth nothing starts. To remind people of overdue action items, as an
 event rule of kind `actionItem` did, use **An entry is overdue** with a **Remind
 someone** step for `{{trigger.owner}}` with the text `{{trigger.text}}`.
 
-**A document is updated** starts one run per version of the document: once
-nobody wrote in it for two minutes, and after 200 changes while people go
-on writing. A version that reads as the one before starts nothing.
+**A document is updated** starts one run per version of the document that is
+kept: once nobody wrote in it for two minutes, after 200 changes or 2 MiB of
+them while people go on writing, and before someone restores an earlier
+version. A restore can so start two runs: one for the text it replaces and
+one, two minutes later, for the text it brings back. A version that reads as
+the one before starts nothing.
 `{{trigger.document}}` is the document's id, `{{trigger.message}}` its
-message and `{{trigger.text}}` its title when the step acts; an **Ask an
-agent** step gets the ids and that message. The values of an entry, such as
+message and `{{trigger.text}}` its title when the step acts, also in an
+**Ask an agent** step. The values of an entry, such as
 `{{trigger.owner}}`, stay empty. A version workflows wrote in starts the
 next workflow one level deeper, as an entry does, and never the workflow
 that alone changed it.
