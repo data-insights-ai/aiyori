@@ -49,6 +49,6 @@ test('a person creates a group, mentions it and adds it to a channel', async ({ 
   // The list stays open for more choices and covers Add; Escape closes it.
   await field.press('Escape');
   await members.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(members.getByRole('status')).toHaveText('Added 2 people.');
+  await expect(members.getByRole('status').filter({ hasText: 'Added 2 people.' })).toBeVisible();
   await expectAccessible(page);
 });

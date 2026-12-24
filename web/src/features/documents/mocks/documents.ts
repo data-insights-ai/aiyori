@@ -211,9 +211,11 @@ const conflict = (name: string, title: string) => ({
 
 export const documentHandlers = [
   http.get('/channels/{channelId}/document', ({ params, response }) => {
-    const k = channelOf(params.channelId) && ofChannel(params.channelId);
-    if (!k) return response('default').json(problem(404), { status: 404 });
-    return response(200).json(k.document);
+    if (!channelOf(params.channelId)) {
+      return response('default').json(problem(404), { status: 404 });
+    }
+    const k = ofChannel(params.channelId);
+    return response(200).json(k ? { document: k.document } : {});
   }),
   http.post('/channels/{channelId}/document', ({ params, response }) => {
     const c = channelOf(params.channelId);

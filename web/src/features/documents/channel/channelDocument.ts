@@ -20,9 +20,8 @@ export const channelDocumentQuery = (channelId: string) =>
       const { data, error, response } = await api.GET('/channels/{channelId}/document', {
         params: { path: { channelId } },
       });
-      if (response.status === 404) return null;
       if (error) fail(error, response);
-      return data;
+      return data.document ?? null;
     },
   });
 
@@ -36,7 +35,7 @@ export function useOffersChannelDocument(channel: Channel) {
   const writes = channel.mayPost === true && !channel.archived;
   const may = useMayCreateDocuments(channel);
   const creates = writes && may;
-  // Only who cannot create it asks; for a channel without one it is a 404.
+  // Only who cannot create it needs to know.
   const there = useChannelDocument(channel.id, applies && creates === false).data;
   return applies && (Boolean(there) || creates === true);
 }

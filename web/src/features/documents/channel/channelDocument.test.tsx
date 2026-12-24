@@ -3,7 +3,6 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { http } from '../../../mocks/http';
-import { problem } from '../../../mocks/problem';
 import { server } from '../../../mocks/server';
 import { recordGets } from '../../../test/requests';
 import { state } from '../../chat/mocks/chatState';
@@ -72,20 +71,20 @@ test('a new member’s first look at a channel is its document, the next one its
 
 test('someone in the channel stays there when its document is made later', async () => {
   justAdded(engineering);
-  const asked: number[] = [];
+  const asked: string[] = [];
   server.use(
     http.get(
       '/channels/{channelId}/document',
       ({ response }) => {
-        asked.push(404);
-        return response('default').json(problem(404), { status: 404 });
+        asked.push('none');
+        return response(200).json({});
       },
       { once: true },
     ),
   );
   const router = renderChat(`/channels/${engineering}`, pages);
   await waitFor(() => {
-    expect(asked).toEqual([404]);
+    expect(asked).toEqual(['none']);
   });
   await waitFor(() => {
     expect(state.readAt.get(engineering)).toBeDefined();
