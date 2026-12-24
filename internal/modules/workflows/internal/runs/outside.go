@@ -36,7 +36,8 @@ type Calls interface {
 const callRecheck = time.Hour
 
 // Delivered wakes the run whose call step waits on the delivery id
-// (integrations' call.settled). A delivery no run waits on wakes nothing.
+// (integrations' call.settled), or whose connector step on the call
+// (connectors' connector_call.settled). One no run waits on wakes nothing.
 func (s *Service) Delivered(ctx context.Context, deliveryID uuid.UUID) error {
 	_, err := s.p.Store.WakeStep(ctx, deliveryID, s.p.Now())
 	return err
@@ -49,27 +50,8 @@ func (s *Service) Delivered(ctx context.Context, deliveryID uuid.UUID) error {
 // sends once. A version whose calls no session confirmed waits for that
 // first (docs/explanation/workflows.md, "Autonomy": a standing yes is given in a browser).
 func (s *Service) call(ctx context.Context, a act) (outcome, error) {
-	confirmed, err := s.p.Definitions.Confirmed(ctx, a.w, a.r.Version)
-	if err != nil {
-		return outcome{}, err
-	}
-	if !confirmed && a.r.Version != a.w.Version {
-		// A newer version replaced it, and only the current one can be
-		// confirmed: the run ends rather than wait for nothing.
-		return outcome{superseded: true}, nil
-	}
-	if !confirmed {
-		// Confirm wakes the version's waiting runs, as does a newer version;
-		// the check now and then only bounds a wake that was lost, and the
-		// run's deadline ends one nobody confirms. Its confirmer is asked once per version.
-		to, err := s.p.Definitions.Confirmer(ctx, a.w, a.r.Version)
-		if err != nil {
-			return outcome{}, err
-		}
-		return outcome{
-			waitUntil: a.now.Add(callRecheck), notices: workflows.ConfirmNotice(a.w, to, a.r.ChannelID, a.r.Version),
-			unconfirmed: workflows.UnconfirmedOf(a.w, to, a.r.Version, s.p.Now()),
-		}, nil
+	if waits, err := s.unconfirmed(ctx, a); err != nil || waits != nil {
+		return deref(waits), err
 	}
 	out, err := s.p.Calls.CallOutcomeOf(ctx, a.claim.EffectID)
 	if errors.Is(err, integrations.ErrNotFound) {
@@ -96,6 +78,31 @@ func (s *Service) call(ctx context.Context, a act) (outcome, error) {
 	values["steps."+a.step.ID+".status"] = strconv.Itoa(out.StatusCode)
 	values["steps."+a.step.ID+".reply"] = replyOf(out.Answer)
 	return outcome{values: values, acted: acted(a, a.r.ChannelID, map[string]string{"deliveryId": a.claim.EffectID.String()})}, nil
+}
+
+// unconfirmed is how a step that needs the version's confirmation waits
+// for it; nil once a session confirmed it.
+func (s *Service) unconfirmed(ctx context.Context, a act) (*outcome, error) {
+	confirmed, err := s.p.Definitions.Confirmed(ctx, a.w, a.r.Version)
+	if err != nil || confirmed {
+		return nil, err
+	}
+	if a.r.Version != a.w.Version {
+		// A newer version replaced it, and only the current one can be
+		// confirmed: the run ends rather than wait for nothing.
+		return &outcome{superseded: true}, nil
+	}
+	// Confirm wakes the version's waiting runs, as does a newer version;
+	// the check now and then only bounds a wake that was lost, and the
+	// run's deadline ends one nobody confirms. Its confirmer is asked once per version.
+	to, err := s.p.Definitions.Confirmer(ctx, a.w, a.r.Version)
+	if err != nil {
+		return nil, err
+	}
+	return &outcome{
+		waitUntil: a.now.Add(callRecheck), notices: workflows.ConfirmNotice(a.w, to, a.r.ChannelID, a.r.Version),
+		unconfirmed: workflows.UnconfirmedOf(a.w, to, a.r.Version, s.p.Now()),
+	}, nil
 }
 
 // send queues the step's request and waits for it. A URL the owner may no
@@ -195,7 +202,7 @@ func (s *Service) event(a act, endpointID uuid.UUID) ([]byte, error) {
 		return s.everywhereEvent(a, place, name)
 	}
 	c, err := s.p.Chat.Channel(a.owner, place)
-	if refused(err) {
+	if Refused(err) {
 		return nil, errNoEvent
 	}
 	if err != nil {
@@ -213,14 +220,14 @@ func (s *Service) event(a act, endpointID uuid.UUID) ([]byte, error) {
 		return nil, errNoEvent
 	}
 	m, err := s.p.Chat.Message(a.owner, id)
-	if refused(err) || err == nil && m.Deleted() {
+	if Refused(err) || err == nil && m.Deleted() {
 		return nil, errNoEvent
 	}
 	if err != nil {
 		return nil, err
 	}
 	bodies, err := s.p.Chat.Bodies(a.owner, place, []uuid.UUID{id})
-	if refused(err) {
+	if Refused(err) {
 		return nil, errNoEvent
 	}
 	if err != nil {
@@ -259,8 +266,8 @@ func (noCalls) ForgetReceived(context.Context, uuid.UUID) error { return nil }
 // no session confirmed, that is paused or off, whose owner cannot act, or
 // that is gone.
 func (s *Service) AnsweredAction(ctx context.Context, messageID, userID uuid.UUID) error {
-	ps, err := s.p.Store.PostOf(ctx, messageID)
-	if errors.Is(err, workflows.ErrNotFound) {
+	ps, err := s.p.Store.StepOf(ctx, messageID)
+	if errors.Is(err, workflows.ErrNotFound) || err == nil && ps.Kind != "post" {
 		return nil
 	}
 	if err != nil {
@@ -270,19 +277,12 @@ func (s *Service) AnsweredAction(ctx context.Context, messageID, userID uuid.UUI
 	if err != nil || url == "" {
 		return err
 	}
-	privileged := w.Workspace()
-	if !privileged {
-		owner, err := s.p.Accounts.PrincipalOf(ctx, w.OwnerID, uuid.UUID{})
-		if refused(err) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		privileged = workflows.Privileged(w, owner)
+	privileged, ok, err := s.privileged(ctx, w)
+	if err != nil || !ok {
+		return err
 	}
 	// Read as who posted the message: the account, or a person's own.
-	as, failed, err := s.principal(ctx, posterID(w))
+	as, failed, err := s.principal(ctx, PosterID(w))
 	if err != nil || failed != nil {
 		return err
 	}
@@ -297,6 +297,22 @@ func (s *Service) AnsweredAction(ctx context.Context, messageID, userID uuid.UUI
 		return nil // an answer the workflow may no longer send, as a call step that fails
 	}
 	return err
+}
+
+// privileged reports whether w may call a host admins listed as internal;
+// not ok when its owner may no longer act.
+func (s *Service) privileged(ctx context.Context, w workflows.Workflow) (privileged, ok bool, err error) {
+	if w.Workspace() {
+		return true, true, nil
+	}
+	owner, err := s.p.Accounts.PrincipalOf(ctx, w.OwnerID, uuid.UUID{})
+	if Refused(err) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	return workflows.Privileged(w, owner), true, nil
 }
 
 // actionOf is the workflow of a post step and the step's action URL, ""
@@ -327,7 +343,7 @@ func (s *Service) actionOf(ctx context.Context, ps workflows.PostedStep) (workfl
 	}
 	url, _ := step.Fields["actionUrl"].(string)
 	// A paused or disabled workflow sends nothing out, as its calls do not.
-	if url == "" || posterID(w) == (uuid.UUID{}) || !w.Acts() {
+	if url == "" || PosterID(w) == (uuid.UUID{}) || !w.Acts() {
 		return w, "", nil
 	}
 	confirmed, err := s.p.Definitions.Confirmed(ctx, w, ps.Version)
@@ -342,14 +358,14 @@ func (s *Service) actionOf(ctx context.Context, ps workflows.PostedStep) (workfl
 // (in ctx): the workflow's account, or a person's own workflow's person; nil when the answer is gone.
 func (s *Service) answerBody(ctx context.Context, ps workflows.PostedStep, messageID, userID uuid.UUID) (func(uuid.UUID) ([]byte, error), error) {
 	m, err := s.p.Chat.Message(ctx, messageID)
-	if refused(err) {
+	if Refused(err) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
 	page, err := s.p.Chat.InteractionAnswers(ctx, messageID, uuid.UUID{}, maxAnswers)
-	if refused(err) {
+	if Refused(err) {
 		return nil, nil
 	}
 	if err != nil {

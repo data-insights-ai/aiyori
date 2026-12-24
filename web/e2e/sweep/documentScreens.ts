@@ -128,6 +128,7 @@ interface Mocks {
   documents: Pick<typeof import('../../src/features/documents/mocks/documents'), 'mockDocuments'>;
   edits: Pick<typeof import('../../src/features/documents/mocks/edits'), 'mockEdit'>;
   identity: Pick<typeof import('../../src/features/identity/mocks/identity'), 'mockAccounts'>;
+  upkeep: Pick<typeof import('../../src/features/workflows/mocks/upkeep'), 'mockDigest'>;
 }
 
 /** A document with what an agent changed, what it suggests, and a
@@ -180,6 +181,35 @@ async function suggestionsWaiting(page: Page) {
   await expect(page.getByRole('region', { name })).toHaveCount(2);
 }
 
+/** A document with the digest that #engineering's upkeep wrote. */
+async function recentDigest(page: Page) {
+  const channelId = new URL(page.url()).pathname.split('/')[2] ?? '';
+  await page.evaluate(async (id) => {
+    const { items } = (await (await fetch('/api/v1/agents')).json()) as {
+      items: { id: string }[];
+    };
+    await fetch(`/api/v1/channels/${id}/upkeep`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentId: items[0]?.id }),
+    });
+    // The page's own mocks: no request writes what a run would.
+    const mocks: string = '/src/features/workflows/mocks/upkeep.ts';
+    const { mockDigest } = (await import(mocks)) as Mocks['upkeep'];
+    mockDigest(
+      id,
+      'Version 0.6 erscheint am **Freitag**.\n\n- Bob schreibt die Release Notes.\n- Offen: Wer testet die Migration?',
+    );
+  }, channelId);
+  await emptyDocument(page);
+  await page.getByRole('button', { name: de('Insert live data') }).click();
+  await page.getByRole('menuitem', { name: de('Recent in this channel') }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: de('Show'), exact: true }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  await expect(page.getByText('Freitag')).toBeVisible();
+}
+
 /** A new document with a heading, a list, a callout and a table. */
 async function newDocument(page: Page) {
   await emptyDocument(page);
@@ -194,6 +224,7 @@ async function newDocument(page: Page) {
 export const documentScreens: Screen[] = [
   { name: 'document', path: channel, ready, open: newDocument },
   { name: 'live-blocks', path: channel, ready, open: liveBlocks },
+  { name: 'recent-block', path: channel, ready, open: recentDigest },
   { name: 'dashboard', path: channel, ready, open: dashboard, shown: block(0) },
   { name: 'dashboard-end', path: channel, ready, open: dashboard, shown: block(2) },
   { name: 'dialog-data-block', path: channel, ready, open: dataBlock },

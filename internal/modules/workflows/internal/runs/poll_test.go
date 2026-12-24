@@ -112,8 +112,8 @@ func (c *fakeChat) closedByPerson(id uuid.UUID) {
 	c.polls[id].closed = new(time.Unix(0, 0))
 }
 
-// pollOf is the poll of a message.
-func (c *fakeChat) pollOf(id uuid.UUID) fakePoll {
+// PollOf is the poll of a message.
+func (c *fakeChat) PollOf(id uuid.UUID) fakePoll {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if p, ok := c.polls[id]; ok {
@@ -131,7 +131,7 @@ const pollThen = `{"trigger":{"kind":"command","command":"lunch"},"steps":[
 // poll.closed does, and works the jobs.
 func (w *world) pollClosed(msg uuid.UUID) {
 	w.t.Helper()
-	if err := w.runs.PollClosed(context.Background(), msg); err != nil {
+	if err := w.runs.PollClosed(context.Background(), w.channel, msg); err != nil {
 		w.t.Fatal(err)
 	}
 	w.work()
@@ -145,7 +145,7 @@ func TestAPollStepWaitsUntilThePollClosed(t *testing.T) {
 	w := newWorld(t)
 	start := w.now
 	run, msg := w.startAsk(pollThen)
-	poll := w.chat.pollOf(msg)
+	poll := w.chat.PollOf(msg)
 	wf := w.run(run)
 	if poll.sender == w.owner || poll.sender == (uuid.UUID{}) || !slices.Equal(poll.in.Options, []string{"Pizza", "Sushi", "Tacos"}) {
 		t.Fatalf("poll %+v; want the three options, sent by the workflow's account", poll)
@@ -189,7 +189,7 @@ func TestAPollStepGivesATie(t *testing.T) {
 	  {"id":"c","kind":"condition","comparisons":[{"value":"{{steps.p.tie}}","op":"equals","operand":"true"}],
 	   "then":[{"id":"again","kind":"post","text":"A tie: {{steps.p.options}}"}],
 	   "otherwise":[{"id":"won","kind":"post","text":"{{steps.p.winner}}"}]}]}`)
-	if !w.chat.pollOf(msg).in.Multiple {
+	if !w.chat.PollOf(msg).in.Multiple {
 		t.Error("the poll is not multiple choice")
 	}
 	w.chat.vote(msg, 1, 2)
@@ -220,7 +220,7 @@ func TestAPollStepClosesThePollAtItsDeadline(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.work()
-	if w.chat.pollOf(msg).closed == nil {
+	if w.chat.PollOf(msg).closed == nil {
 		t.Error("the poll stays open past the step's deadline")
 	}
 	posts := w.chat.posted()
@@ -275,7 +275,7 @@ func TestAPollStepPostsWhereItsOwnerMayCreatePolls(t *testing.T) {
 			w.work()
 			d, posts := w.run(started.ID), w.chat.posted()
 			switch {
-			case admin && (d.State != workflows.RunWaiting || len(posts) != 1 || w.chat.pollOf(posts[0].id).sender == w.owner):
+			case admin && (d.State != workflows.RunWaiting || len(posts) != 1 || w.chat.PollOf(posts[0].id).sender == w.owner):
 				t.Errorf("run %s %s, posts %+v; want the account's poll, waiting", d.State, d.Error, posts)
 			case !admin && (d.State != workflows.RunFailed || d.Error != workflows.ErrorStepFailed || len(posts) != 0):
 				t.Errorf("run %s %s, posts %+v; want the step failed, nothing posted", d.State, d.Error, posts)

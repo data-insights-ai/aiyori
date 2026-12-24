@@ -7985,6 +7985,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/channels/{channelId}/upkeep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a channel's upkeep on, with the assistant that keeps it and when.
+         * @description Upkeep is a built-in workflow (Workflow.builtIn upkeep): once the channel was quiet, its assistant reads the new messages, adds and closes entries of the channel's record, edits the channel document and writes the digest of getChannelDigest; it posts no message. The first run creates the channel document if the channel has none (openChannelDocument); where automation only proposes, it does without one. This creates the workflow, or writes its next version and enables it; the caller becomes its owner. updateWorkflow switches it off and on, deleteWorkflow removes it, and its runs are any workflow's. It does not count toward the workflows a channel holds. The assistant must be a member of the channel to work. 422 names the field that is wrong, 403 is for a caller who may not write the channel's workflows.
+         */
+        put: operations["setChannelUpkeep"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channels/{channelId}/digest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get what happened in a channel in the last days, as its upkeep's assistant wrote it.
+         * @description The digest of the last upkeep run (setChannelUpkeep). An assistant wrote it and no person checked it. `text` is absent while there is none: without an upkeep, before its first run, or since a message it was written from was changed, deleted or expired. A key needs chat:read too, as the digest tells what messages said. workflow_run.changed tells of a new one.
+         */
+        get: operations["getChannelDigest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export interface webhooks {
     accountInvoked: {
@@ -15292,6 +15336,11 @@ export interface components {
             closedAt?: string;
             /**
              * Format: uuid
+             * @description The assistant that closed it from what it read in the channel (a channel's upkeep); absent when a person did.
+             */
+            closedBy?: string;
+            /**
+             * Format: uuid
              * @description The assistant or person that proposed it; absent once that account was deleted.
              */
             proposedBy?: string;
@@ -16113,6 +16162,37 @@ export interface components {
          * @enum {string}
          */
         AgentTemplateProblemCode: "address" | "agentPart" | "duplicateName" | "joinedReference" | "languages" | "noParameter" | "parameterName" | "parameterType" | "refused" | "templateAgent" | "templateId" | "unknownLabel" | "unknownParameter" | "unusedParameter";
+        ChannelUpkeep: {
+            /**
+             * Format: uuid
+             * @description The assistant that keeps the record and the document, one that runs in Aiyori.
+             */
+            agentId: string;
+            /** @description Run once nobody wrote for this long; 10 when absent. */
+            quietMinutes?: number;
+            /** @description After at least this many new messages of people; 5 when absent. */
+            minMessages?: number;
+            /** @description Run at the latest this long after the first of them, also while people go on writing; 120 when absent, at least quietMinutes. */
+            maxWaitMinutes?: number;
+        };
+        ChannelDigest: {
+            /** Format: uuid */
+            channelId: string;
+            /**
+             * Format: uuid
+             * @description The assistant that keeps the channel; absent without an upkeep.
+             */
+            agentId?: string;
+            /** @description The digest in Markdown, as in messages. */
+            text?: string;
+            /** Format: date-time */
+            writtenAt?: string;
+        };
+        /**
+         * @description A workflow that ships with Aiyori: its definition, name and autonomy are not changed by updateWorkflow. upkeep: setChannelUpkeep.
+         * @enum {string}
+         */
+        WorkflowBuiltIn: "upkeep";
         /**
          * @description Who may create a channel's workflow, write a version of one or enable it: `managers`, the channel's owners and the workspace's admins (the default), or `admins` alone. Renaming, disabling and deleting stay with the managers.
          * @enum {string}
@@ -16271,6 +16351,7 @@ export interface components {
              * @description The person it acts for; absent once they were deleted, which pauses it until someone resumes it.
              */
             ownerId?: string;
+            builtIn?: components["schemas"]["WorkflowBuiltIn"];
             /** @description Why the engine paused it, while it stays disabled: failures (its runs failed in a row), ownerLost, placeLost, accountLost, agentLost, agentLimit or stepNotAllowed, as a run's error names them; sourcePaused for an event rule the upgrade to 0.5.0 copied while it was paused, and review for a copied recurring task an agent set without the person's yes or a key or channel bounded. Absent while it is enabled or a person disabled it; enabling it again (updateWorkflow) resumes it. */
             pausedReason?: string;
             /** @description Whether the caller may change it. */
@@ -16355,12 +16436,20 @@ export interface components {
             webhookUrl?: string;
             /** @description The URLs its steps send to, as its current version names them. */
             calls: components["schemas"]["WorkflowCallUrl"][];
-            /** @description Its current version's calls send without asking (confirmWorkflow). */
+            /** @description The connectors' tools its steps call, as its current version names them. */
+            tools: components["schemas"]["WorkflowConnectorTool"][];
+            /** @description Its current version's calls send without asking (confirmWorkflow); a connector's tool that writes only where the workspace's trust policy allows it. */
             callsConfirmed: boolean;
         };
         WorkflowCallUrl: {
             url: string;
             bearerTokenSet: boolean;
+        };
+        WorkflowConnectorTool: {
+            /** Format: uuid */
+            connectorId: string;
+            /** @description The tool's name at the connector. */
+            tool: string;
         };
         WorkflowWebhookToken: {
             /** @description The URL with the token in its query, for a tool that can only call a URL. */
@@ -16381,7 +16470,7 @@ export interface components {
          * @description What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
          * @enum {string}
          */
-        WorkflowProblemCode: "actionWithWebhook" | "answerFirst" | "agent" | "autonomy" | "boolean" | "branch" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "dataSet" | "dataSetCells" | "definition" | "duplicateId" | "eventTrigger" | "everywhereCommand" | "example" | "exampleValue" | "fieldName" | "fields" | "fieldsWithEvent" | "https" | "internalHost" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "personCommand" | "personPlace" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "textOrWebhook" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "url" | "webhookTrigger" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
+        WorkflowProblemCode: "actionWithWebhook" | "answerFirst" | "agent" | "autonomy" | "boolean" | "branch" | "buttonsWithText" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "connector" | "creators" | "deadlineWithWait" | "dataSet" | "dataSetCells" | "definition" | "duplicateId" | "eventTrigger" | "everywhereCommand" | "example" | "exampleValue" | "fieldName" | "fields" | "fieldsWithEvent" | "https" | "internalHost" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "maxWait" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "personCommand" | "personPlace" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "pressable" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "startsItself" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "textOrWebhook" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tool" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "url" | "webhookTrigger" | "weekdaysOrDay" | "workflow" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
         WorkflowPayer: {
             stepId: string;
             /**
@@ -16531,7 +16620,7 @@ export interface components {
              * @description Who started a command's run; absent otherwise and once they were deleted.
              */
             startedBy?: string;
-            /** @description Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), perHour (past the policy's runs per hour). */
+            /** @description Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), runDepth (a start step past the policy's depth of what runs cause), inputTooLong (a connector step whose call asks for a yes with an input longer than a message may be), perHour (past the policy's runs per hour). */
             error?: string;
             /**
              * Format: date-time
@@ -16567,11 +16656,17 @@ export interface components {
             /** Format: uuid */
             workflowId: string;
             /** @enum {string} */
-            trigger: "schedule" | "message" | "member" | "command" | "recordChanged";
-            /** @description How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner a run of their own workflow or one their entry of the record started. */
-            as: ("starter" | "author" | "member" | "owner")[];
-            /** @description What the person wrote with the command, when they started it. */
+            trigger: "schedule" | "message" | "member" | "command" | "recordChanged" | "quiet" | "form" | "poll";
+            /** @description How the run names the person; starter is who started a command or answered a form, author who wrote the message or posted the poll that started it, member who joined, owner a run of their own workflow or one their entry of the record started, involved one whose step names them (who answered a question or pressed a button) or that another run started with what they wrote. */
+            as: ("starter" | "author" | "member" | "owner" | "involved")[];
+            /** @description What the person wrote that started the run, with a command they typed or handed on by the run that did; left out when anyone else wrote any of it. */
             text?: string;
+            /** @description The options of the poll the person posted that started the run, separated by commas. */
+            options?: string;
+            /** @description What the person answered to the questions of the form that started the run, by question. */
+            answers?: {
+                [key: string]: string;
+            };
             /** Format: date-time */
             createdAt: string;
         };
@@ -30218,6 +30313,58 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    setChannelUpkeep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelUpkeep"];
+            };
+        };
+        responses: {
+            /** @description The built-in workflow, enabled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getChannelDigest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: components["parameters"]["ChannelId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The digest, if there is one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelDigest"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     receiveAccountInvoked: {
         parameters: {
             query?: never;
@@ -30578,14 +30725,15 @@ export const agentTemplatePreviewChannelKindValues: ReadonlyArray<FlattenedDeepR
 export const agentTemplateRefusalCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateRefusal"]["code"]> = ["forbidden", "notFound", "conflict", "invalid"];
 export const appliedAgentTemplateRemovedPartOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppliedAgentTemplateRemovedPart"]["outcome"]> = ["removed", "disabled", "archived", "gone", "kept"];
 export const agentTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateProblemCode"]> = ["address", "agentPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAgent", "templateId", "unknownLabel", "unknownParameter", "unusedParameter"];
+export const workflowBuiltInValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowBuiltIn"]> = ["upkeep"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel", "workspace", "person"];
-export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["actionWithWebhook", "answerFirst", "agent", "autonomy", "boolean", "branch", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "dataSet", "dataSetCells", "definition", "duplicateId", "eventTrigger", "everywhereCommand", "example", "exampleValue", "fieldName", "fields", "fieldsWithEvent", "https", "internalHost", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "personCommand", "personPlace", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "textOrWebhook", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "url", "webhookTrigger", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
+export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["actionWithWebhook", "answerFirst", "agent", "autonomy", "boolean", "branch", "buttonsWithText", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "connector", "creators", "deadlineWithWait", "dataSet", "dataSetCells", "definition", "duplicateId", "eventTrigger", "everywhereCommand", "example", "exampleValue", "fieldName", "fields", "fieldsWithEvent", "https", "internalHost", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "maxWait", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "personCommand", "personPlace", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "pressable", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "startsItself", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "textOrWebhook", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tool", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "url", "webhookTrigger", "weekdaysOrDay", "workflow", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
 export const workflowPayerSideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowPayer"]["side"]> = ["channel", "personal"];
 export const workflowExampleTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowExample"]["type"]> = ["place", "person", "agent"];
 export const workflowKindRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowKind"]["role"]> = ["trigger", "step"];
 export const workflowRunStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowRunState"]> = ["queued", "running", "waiting", "succeeded", "failed", "canceled", "skipped"];
 export const workflowRunStepStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowRunStep"]["state"]> = ["running", "succeeded", "failed", "skipped"];
-export const exportedWorkflowRunTriggerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedWorkflowRun"]["trigger"]> = ["schedule", "message", "member", "command", "recordChanged"];
-export const exportedWorkflowRunAsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedWorkflowRun"]["as"]> = ["starter", "author", "member", "owner"];
+export const exportedWorkflowRunTriggerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedWorkflowRun"]["trigger"]> = ["schedule", "message", "member", "command", "recordChanged", "quiet", "form", "poll"];
+export const exportedWorkflowRunAsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedWorkflowRun"]["as"]> = ["starter", "author", "member", "owner", "involved"];
 export const componentsResponsesSignedOutHeadersClearSiteDataValues: ReadonlyArray<FlattenedDeepRequired<components>["responses"]["SignedOut"]["headers"]["Clear-Site-Data"]> = ["\"cache\""];

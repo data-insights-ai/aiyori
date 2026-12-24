@@ -125,7 +125,7 @@ func TestTheSweepTakesTheShortestOfThreePeriods(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			w := newWorld(t)
-			w.runs = runs.NewService(runs.Ports{
+			w.runs = engineOn(runs.Ports{
 				Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
 				Now:  func() time.Time { return w.now },
 				Held: func(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil },

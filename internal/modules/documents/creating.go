@@ -93,7 +93,7 @@ func (s *Service) newDocument(ctx context.Context, p identity.Principal, in NewD
 	if err != nil {
 		return Document{}, nil, err
 	}
-	if err := s.titled(ctx, p.UserID, in.ChannelID, name, in.Run.Material); err != nil {
+	if err := s.titled(ctx, p.UserID, in.ChannelID, name, in.Run); err != nil {
 		return Document{}, nil, err
 	}
 	read, err := s.starting(ctx, p, in, pol.Limits)
@@ -144,7 +144,7 @@ func (s *Service) create(
 	}
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		// A title is no message of its own: it mentions nobody.
-		m, err := s.chat.Post(ctx, in.ChannelID, chat.NewMessage{Markdown: mentions.Escape(in.Title)})
+		m, err := s.chat.Post(ctx, in.ChannelID, chat.NewMessage{Markdown: mentions.Escape(in.Title), Automation: in.Run.Automation})
 		if err != nil {
 			return err
 		}

@@ -60,6 +60,13 @@ func keptGrants(t *testing.T, s Stores) {
 		got.ChannelID != (uuid.UUID{}) || got.MessageID != (uuid.UUID{}) || got.KeyID != (uuid.UUID{}) {
 		t.Errorf("a draft's grant: %+v", got)
 	}
+	keepRun := uuid.NewV7()
+	if err := s.Grants.PutToolGrantTx(ctx, keepRun, runs.ToolGrant{AssistantID: uuid.NewV7(), Place: runs.PlaceUpkeep, ExpiresAt: at(30)}, at(1)); err != nil {
+		t.Fatal(err)
+	}
+	if got := must(s.Grants.ToolGrant(ctx, keepRun))(t); got.Place != runs.PlaceUpkeep {
+		t.Errorf("an upkeep's grant: %+v", got)
+	}
 	if _, err := s.Grants.ToolGrant(ctx, uuid.NewV7()); !errors.Is(err, assistant.ErrNotFound) {
 		t.Errorf("an unknown run's grant: %v", err)
 	}

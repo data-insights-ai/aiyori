@@ -62,6 +62,9 @@ deleted.
 | `command` | **When started with a command** | when a person types its **Command** in this channel or starts it (below) |
 | `webhook` | **When an outside system posts to it** | when an outside system posts a JSON object to the workflow's webhook URL (below) |
 | `recordChanged` | **When the record or a document changes** | when, for an entry of the **Channel**'s record (a decision, an open question, an action item), **An entry is written** (proposed or in effect), **changed** (its text, owner or due date, or reopened), **confirmed** by a person, or **done or answered**; or, with **An entry is overdue**, when a question or action item that names a person is still open **Overdue after … minutes** past its due date or after the question took effect. **Kind of entry** limits it to one kind. **A document is updated** is about the channel's [documents](documents.md) instead |
+| `quiet` | **When it gets quiet** | when nobody wrote in the **Channel** for **Quiet for … minutes** (10 when empty) **after at least … messages** of people (5 when empty), and at the latest **after … minutes** from the first of them (120 when empty), also while people go on writing |
+| `form` | **On a form's answer** | when a person answers the form that the workflow keeps in the **Channel** (below), or presses a button of a message it posted |
+| `poll` | **When a poll closes** | when any poll in the **Channel** closes, by its deadline or by a person |
 
 A schedule fires at most as often as the channel's shortest interval
 allows. After downtime it fires its missed times once, not once per
@@ -100,6 +103,21 @@ next workflow one level deeper, as an entry does, and never the workflow
 that alone changed it.
 :::
 
+### A form that stays
+
+With **On a form's answer**, the workflow posts a form in the channel
+once it is on: its **Text**, up to ten **Questions** (each a name and the
+label people see) and one to five **Buttons** that send it. Each person
+answers once, and each answer starts a run. Saving a changed form posts a
+new one and closes the old; turning the workflow off closes it. Under its
+text the form says that whoever manages the workflow can read the answers.
+
+::: v-pre
+The steps read `{{trigger.person}}`, the label of the pressed button as
+`{{trigger.action}}` and an answer as `{{trigger.values.<name>}}`. An
+answer is text and never chooses a channel, a person or a URL.
+:::
+
 ## Steps
 
 | Step | Does | Gives later steps |
@@ -109,13 +127,17 @@ that alone changed it.
 | **Start a poll** (`poll`) | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
 | **Ask an agent** (`agent`) | runs the **Agent** (one that runs in Aiyori) in a channel with the step's **Instruction** and waits up to an hour for its answer; in your own workflow it may also read a channel you read, **Reads**, as you may read it when it runs | the answer's message and text |
 | **Add to the record** (`record`) | posts the **Text** and writes it to the channel's record as a decision, question or action item (**For** names its owner). With **Wait for a decision** it waits until a person accepts or rejects a proposal | the entry, its message, whether it is in effect, the decision, whether it timed out |
+| **Write in a document** (`document`) | writes the **Text** (Markdown) in **A new document** with a **Title**, **At the end of a document**, or **Under a heading**, where it replaces what stood there ([below](#write-in-a-document)) | the document, its message and title, whether it is in effect |
 | **Remind someone** (`remind`) | sets a reminder with a **Text** for a **Person** who reads the channel, at once or **In … minutes** | |
 | **Wait** (`wait`) | waits a number of **Minutes**, or **Until** a time of day in a time zone | |
 | **If … otherwise** (`condition`) | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
 | **Call an outside system** (`call`) | sends a signed request to the **URL** with a **Body** of **Fields** or the trigger's message or command, and waits until it was delivered (retried as webhooks are) | the answer's status and its JSON fields |
 | **Run branches side by side** (`parallel`) | runs 2 or more **Branches** of steps side by side, up to the policy's branches per parallel step (5 by default; **Add branch**, **Remove branch** in the step's form). **Go on** when all branches ended, when any one did, or when a number of them did (**Branches to wait for**). Then the branches still open are canceled: their buttons and polls close, an agent's answer stops | which branches ended, by number from 1, and how many; each branch's steps give their own values to the steps after the parallel step |
+| **Repeat steps** (`repeat`) | runs the **Steps of a round** again **Every … minutes** until someone presses a button of an earlier message, an entry of the record is done, **For … minutes** are over or **At most … rounds** ran (200 when empty). A new round closes the buttons the last one posted. Each interval is at least the shortest one the channel allows | how many rounds ran, what ended it, who pressed the button |
+| **Start another workflow** (`start`) | starts a **Workflow** that starts with a command, with a **Text** as its input. With **Wait until it ended** it goes on when that run ended, at the latest after **Stop waiting after … minutes** (7 days when empty) | how the other run ended, whether the wait timed out |
+| **Use a connector** (`connector`) | calls a **Tool** of a **Connector** with **Inputs** ([below](#use-a-connector)) | the tool's answer and its JSON fields |
 
-**Post a message**, **Ask people and wait**, **Start a poll**, **Ask an agent** and **Add to the record** act in this
+**Post a message**, **Ask people and wait**, **Start a poll**, **Ask an agent**, **Add to the record** and **Write in a document** act in this
 channel unless you choose **Another channel** you may post in. The
 **Thread** of **Post a message**, **Start a poll** and **Ask an agent** is the channel, the
 thread of the trigger's message, or one thread for the whole run (the
@@ -132,6 +154,10 @@ step and of its own branch, not those of another branch. Steps nest up
 to four levels deep. Every step has **If it fails**:
 **Stop the run** (the default), **Go on with the next step**, or **Run
 the steps for failures** listed under **Steps when it fails**.
+
+A workflow never starts itself again, directly or through others: saving
+one that would is refused, and runs that start each other end at the
+policy's depth. Canceling a run leaves a run it started.
 
 ## Hear and call outside systems
 
@@ -173,6 +199,96 @@ admin who last saved or turned on the version confirms, and their
 confirmation counts only while they are an admin. If the owner of a
 workflow that calls an internal host is no longer an admin, its calls
 there fail, also those already being retried.
+
+## Write in a document
+
+A **Write in a document** step changes the channel document of its
+channel, opening one if there is none, or a **Document** the trigger or an
+earlier step gave. **Under a heading** finds the first heading with the
+text of **Heading** and replaces everything below it up to the next
+heading of the same or a higher level; a document without that heading
+gets heading and text at its end. A part of more than 50 blocks is too
+long to replace, and the step fails.
+
+The change is marked with the workflow's name and people undo it in the
+document. Where the workflow or the channel only proposes, or when the
+text holds a link or mention that no person of the channel wrote, it
+waits in the document as a suggestion until someone accepts it.
+
+A channel's workflow writes as its own account. Where only owners may
+create documents, it can change them but not create one.
+
+## Use a connector
+
+A **Use a connector** step calls one tool of a
+[connector](../administer/ai.md). A channel's workflow uses the connectors of
+its channel and those the organization lets it use; a workflow of your own
+uses yours, your Google account among them. You write the tool's name as
+the connector gives it; no value of the run chooses the connector or the
+tool.
+
+::: v-pre
+Each of its **Inputs** is a text that may hold values, such as
+`{{trigger.text}}`. The answer is `{{steps.<id>.answer}}`, and each field of a
+JSON answer `{{steps.<id>.answer.<field>}}`.
+:::
+
+A tool that only reads runs at once. A tool that writes, or does not say
+that it only reads, needs a yes:
+
+- **For each call**, the step posts a message in its channel that shows the
+  tool, the inputs, the account it uses and whom a mail reaches; a hidden
+  character shows as its code, such as `⟨U+202E⟩`. Only the workflow's
+  owner, for a workspace workflow the admin who last saved or turned it on
+  and still is one, can choose **Allow** or **Refuse**. When someone else
+  takes the workflow over, the message closes and they are asked. On
+  **Refuse**, and when nobody answers in time (7 days when empty), the step
+  fails. So does one whose inputs are too long for a message.
+- **Once for the workflow**, where the workspace's settings
+  for [**Always allow**](../../explanation/trust-rules.md) have **Rules for
+  recipients hold in scheduled tasks and workflows** on: then saving it in the browser, or **Confirm calls** for a version an
+  API key saved, is the yes.
+
+The step asks for each call in any case when the call deletes for good,
+pays or shares outside, when a value of the run fills in where it goes,
+and, for a connector other than the built-in ones, when a value of the run
+fills any input of a tool that writes.
+
+## Keep a channel up to date
+
+**Channel upkeep** is a workflow that comes with Aiyori. Once the channel
+was quiet after new messages, an agent reads them and
+
+- adds decisions, questions and action items to the channel's record, and
+  closes those that are done,
+- changes the [channel document](documents.md#the-channel-document) where
+  something in it is no longer true,
+- writes a short digest of the last days, which a document shows with
+  **Insert live data → Recent in this channel**.
+
+It posts no message of its own. If the channel has no document yet, the
+first run creates it, as long as the person it acts for may post there. In a channel where automation only proposes
+([Autonomy](#autonomy)), it creates none, entries and changes of the
+document wait for a person, and it closes nothing. The record says which agent closed an
+entry; you can reopen it. Nobody checks the digest before it shows, and
+the block says so.
+
+An owner of the channel or an admin turns it on:
+
+1. Add the agent to the channel.
+2. In the channel's **Workflows**, choose **Turn on** under **Channel
+   upkeep**.
+3. Choose the **Agent**, and when it runs: after how many **Minutes
+   without a message**, after how many **New messages at least**, and how
+   many **Minutes at the latest** after the first of them.
+4. Choose **Turn on**.
+
+It then stands in the list of workflows with its runs and their cost, and
+**Turn off** and **Delete workflow** work as for any other; **Change
+upkeep** below the list opens its settings. It acts for the person who
+turned it on or changed it last. The channel side pays for its runs, and
+they count toward the channel's runs per hour, but it takes no place among
+the workflows a channel may have.
 
 ## Use values between steps
 
@@ -273,6 +389,7 @@ example:
 | **Its agent reached a limit.** | a spending limit or billing refused the answer. An agent at its runs per hour only fails the run; the workflow stays on |
 | **The workspace no longer allows a step's kind.** | an admin removed a kind of step from the policy |
 | **A run held more data than allowed.** | a run passed the data limit |
+| **What a connector step sends is too long to be shown for a yes.** | the call's inputs are longer than a message may be (40,000 characters) |
 
 The person it acts for is notified when it pauses and when a run fails,
 once per cause and day. When that person left the workspace or the

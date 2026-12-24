@@ -16,13 +16,13 @@ must not each build one.
 Built: the engine with its definition, versions, run history, policy,
 limits and autonomy; channel, workspace (by label) and a person's own
 workflows; the triggers `schedule`, `message`, `member`, `command`,
-`webhook` and `recordChanged`; the steps `agent`, `post`, `ask`,
-`poll`, `wait`, `condition`, `parallel`, `record`, `remind`, `call`
-and `dataset`; the builder; and integrations, event rules and recurring
+`webhook`, `recordChanged`, `quiet`, `form` and `poll`; the steps `agent`,
+`post`, `ask`, `poll`, `wait`, `condition`, `parallel`, `repeat`, `start`,
+`record`, `document`, `remind`, `call`, `connector` and `dataset`; the
+builder; a channel's upkeep; and integrations, event rules and recurring
 tasks as workflows, copied by the upgrade. Open: a post for the person who
-started the run alone (WF-13), the kinds of 0.6.0 (`quiet`, `form`,
-`poll`; `document`, `connector`, `repeat`, `start`; upkeep) WF-18,
-`propose_workflow` WF-20 and asking an agent that runs outside WF-19.
+started the run alone (WF-13), `propose_workflow` WF-20 and asking an
+agent that runs outside WF-19.
 
 ## Words
 
@@ -76,7 +76,7 @@ read the same catalog.
 | `message` | a person's message in a place: whole words or phrases, RE2 pattern, sender, with a file (as an event rule matches) | `message.posted` |
 | `quiet` | a place was quiet for `quietMinutes` after at least `minMessages` new messages of people, and at the latest `maxWaitMinutes` after the first of them: a channel that is never quiet still fires then. The workflow's owner sets the three (defaults 10 minutes, 5 messages, 2 hours; [Record, documents and polls](../explanation/documents-and-polls.md)'s upkeep) | `message.posted` and the round |
 | `member` | a person joins a place, once per person | `member.added` |
-| `form` | an answer to a standing form or a press of a button the workflow posted | `interaction.answered` |
+| `form` | an answer to the standing form the workflow keeps in its place, once per person, or a press of a button a `post` step of it posted | `interaction.answered` |
 | `command` | a person starts it in the workflow's own channel: a slash command the workflow registers there, the web app's button or `startWorkflowRun`, with a form for its inputs. Its place is always that channel, so a run starts only where the owner's rights were checked, and a key limited to channels starts only a workflow whose every place is one of them | `Provides.SlashCommands`, the API |
 | `webhook` | a POST to the workflow's own URL, which holds a secret token (stored as SHA-256, shown once, rotatable); the body's JSON fields are values of the run, as text, never targets. A channel's workflow may let a `post` of the webhook's message show under the `username` and `icon_emoji` the body names (`overrides`), as an incoming webhook did; it posts as the workflow's own account, which stays beside it. A person's own may not: it posts as them | `integrations` emits `webhook.received`; it keeps the body for the run |
 | `poll` | a poll in a place closed | `poll.closed` ([Record, documents and polls](../explanation/documents-and-polls.md)) |
@@ -91,16 +91,16 @@ read the same catalog.
 | `poll` | "ask the channel": a `post` with a poll that waits for `poll.closed` | options, counts, winner or tie |
 | `post` | posts a message in a place, a thread of the run, to a person the trigger names, or in the place for the person who started the run alone (a private command's answer); its text, buttons and form are written in the step or are the message a `webhook` trigger's body describes in today's incoming webhook payload; the answers to its buttons and form may go to a URL written in the step, sent as a `call` sends; it may carry a poll and goes on without waiting | the message |
 | `record` | writes an entry of the channel's record (a decision, an open question or an action item) or a change of one (`memory`), in effect or as a proposal by the autonomy that applies | the entry, or the proposal and, if the step waits, accepted or rejected; at the step's deadline neither, and the proposal stays open for people to decide |
-| `document` | creates a document in a place, or edits one through `documents`' `editDocumentBlocks`, which names blocks and Markdown and has the server write the commit (clients send theirs with `sendDocumentCommit`), in effect or as a suggestion by the autonomy that applies | the document, its message and position |
+| `document` | creates a document in a place, or edits one as `documents`' `editDocumentBlocks` does, where the server writes the commit: its text goes to the end, or under a heading in place of what stands there up to the next heading of its level (a writer of a step knows no block of a text that changes). The document is one the trigger or an earlier step gave, or the place's channel document, opened if it has none; no id written in the step. In effect or as a suggestion by the autonomy that applies | the document, its message and title, whether it is in effect |
 | `dataset` | writes a row, or one for each object of a JSON list, into the data set its step names, from the results of steps before it; not in a workspace workflow, which has no owner ([Data sets](../explanation/data-sets.md)) | how many rows |
 | `remind` | sets a reminder for a person the trigger or an entry names | |
-| `connector` | calls one tool of a connector with fixed arguments | the tool's result |
+| `connector` | calls one tool of a connector; the connector and the tool are written in the step, data fills the inputs alone | the tool's answer and, when it is a JSON object, its fields |
 | `call` | sends a signed request to the URL written in the step, with the workflow's signing secret (derived from `INTEGRATION_KEY`, the workflow's id and a stored generation that rotating counts up) and, if the receiver wants one, a bearer token sealed to that URL; a body of fields, or the trigger's event in the payload outgoing webhooks and slash commands send today. A host admins listed as internal only from a channel's workflow an admin owns or a workspace workflow, never a person's own. Retries as deliveries do | status and JSON answer |
 | `wait` | for a duration or until a time | |
 | `condition` | if / otherwise over typed comparisons (equals, contains, greater, empty; and, or) | |
 | `parallel` | runs up to 5 branches of steps side by side and joins them: when `all` ended, when `any` did, or when `n` of them did. The join cancels the branches still open and closes their forms | each branch's results; which branches ended |
-| `repeat` | repeats its steps every N minutes until a button of the run is pressed, an entry of the run is done or a time, at most 200 rounds | |
-| `start` | starts another workflow with inputs and may wait for it | its result |
+| `repeat` | repeats its steps every N minutes until a button of the run is pressed, an entry of the run is done or a time, at most 200 rounds; a button counts for the `post` step's message it names, and a new round closes those the last one posted | how many rounds, what ended it, who pressed |
+| `start` | starts another workflow whose trigger is a command, as the workflow's owner may start it, with a text, and may wait for its end. It runs one level deeper, so workflows that start each other end at the policy's depth; a save refuses one that would start itself again | how it ended, or that the wait timed out |
 
 Steps run in order. `condition`, `parallel` and `repeat` hold steps,
 also each other, four levels deep; there are no scripts and no loop
@@ -264,12 +264,22 @@ undoes them, from the item itself.
 - **An approval is needed only for what cannot be undone or leaves
   Aiyori.** [Trust rules](../explanation/trust-rules.md)'s guarded actions (a payment, a permanent
   deletion, sharing to the public or outside the organization,
-  credentials) in a `connector` step run only directly after an `ask`
-  step whose card showed the tool and its input, for that call, once
-  (`callHash`), unless an organization trust rule names the guard. Only
-  the yes of the person whose rights act counts: the workflow's owner,
-  for a workspace workflow an admin. The `ask` goes to them, other
-  answers do not approve, and `workflow.approval.decided` names who did.
+  credentials) in a `connector` step run only after a yes to that very
+  call: the step posts a message in its place that shows the tool, the
+  input as it goes out, hidden characters by their code point, the account
+  it uses and the mail addresses it reaches, and waits (7
+  days unless it says otherwise). Only the yes of the person whose rights
+  act now counts: the workflow's owner, for a workspace workflow the admin
+  who enabled the version and still is one; nobody else can press, and a
+  new owner is asked with a message of their own. An input no message can
+  show fails the step. A run that ends or drops the step's branch withdraws
+  a call that has not gone out. The yes is bound to what the
+  message showed (the call's digest): a call whose recipients or guard
+  changed since does not go out and asks anew. The step fails on a no or
+  no answer. Guarded, too, is a call whose destination a value of the run
+  filled or whose recipients nobody knows (a reply's thread the provider
+  could not name), and any writing call of a remote connector with a filled
+  input, since a remote server does not say which input is a destination.
 - **`call` and `connector` are open to whoever may create that
   integration or use that connection.** A `call` sends to the URL
   written in its step, never one a value names; `integrations` keeps an
@@ -286,14 +296,15 @@ undoes them, from the item itself.
   runs others start).
 - **A writing `connector` step is a standing yes** for one tool and
   the targets written in the step, the same as a level-3 trust rule
-  marked "also unattended" ([Trust rules](../explanation/trust-rules.md)), listed with the person's rules
-  and revoked with the workflow. It is held to the organization's caps:
-  it is offered and runs only where `setAgentTrustPolicy` allows
-  level 3 and unattended use for the tool's group, and otherwise asks
-  its owner on each run. A `call` step sends data out of Aiyori and is
+  marked "also unattended" ([Trust rules](../explanation/trust-rules.md)), revoked with the workflow.
+  It is held to the organization's caps: it counts only where
+  `setAgentTrustPolicy` allows level 3 and unattended use for the tool's
+  group and, with mail kept inside, for its recipients; otherwise the step
+  asks its owner for each call, as for a guarded one. A tool that does not
+  say that it only reads counts as writing. A `call` step sends data out of Aiyori and is
   a standing yes for its endpoint the same way. Both are given in a
   browser session: enabled with an API key, a version with such a step
-  asks its owner on each run until they confirmed it once in the
+  asks its owner once and waits until they confirmed it in the
   browser; for a workspace workflow, the admin who enabled the version. They
   confirm the version they saw; one saved meanwhile is refused. A version
   replaced before its yes gets none any more: its request goes, and its
@@ -363,7 +374,8 @@ causes it, locks the run and executes the next step.
 - **Retention.** Run data (form values, webhook bodies, tool and call
   results) follows the retention of the channel the run belongs to (a
   labelled workspace workflow's run belongs to its channel); a run of a
-  person's workflow follows the workspace's default;
+  person's workflow follows the workspace's default; a connector call
+  keeps its input and answer only until its step has the answer;
   an admin sets another period for workflows, a channel's owners one
   within it, and the shorter period empties the data. States, times and costs stay as an assistant run's do. Form values and a person's own
   workflows are personal data (export, erasure, ADR 0016); a held
@@ -603,14 +615,17 @@ proposal in the builder.
 - The channel document's upkeep is a built-in workflow (`quiet`, then
   one `agent` step of the run kind `upkeep`). A channel's owners
   switch it on in the channel's list of workflows by choosing its
-  assistant, set the trigger's three values there, and see the same
-  run history and cost as for their own workflows; its steps are not
-  editable ([Record, documents and polls](../explanation/documents-and-polls.md)). A
+  assistant, set the trigger's three values there (`setChannelUpkeep`),
+  and see the same run history and cost as for their own workflows;
+  `updateWorkflow` switches it off and on and refuses its name, steps
+  and autonomy, which is the channel's (`Workflow.builtIn`;
+  [Record, documents and polls](../explanation/documents-and-polls.md)). A
   built-in definition ships in the binary and does not count toward the
   workflows per channel. Its runs count toward the runs per hour, and
   its `agent` steps toward the channel's shared hourly cap and the
   channel side's billing, as any workflow's do.
-  There is no interim mechanism: upkeep ships with the `quiet` trigger.
+  Its step waits for the assistant's run, which posts no answer, and
+  looks again each minute; canceling the workflow run ends it.
 - A vote is a `poll` step, a named person's yes an `ask` step. Both are
   chat's interactions; the engine counts nothing itself.
 
@@ -633,7 +648,7 @@ proposal in the builder.
 - There is no loop over a list: "for each open action item" is a
   `recordChanged` trigger per item or an outside system.
 - Answers to a workflow's form are read by its managers; the form says
-  so.
+  so under its text, in the language of whom the workflow acts for.
 
 ## Alternatives weighed
 

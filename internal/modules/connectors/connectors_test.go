@@ -135,11 +135,17 @@ func (w *world) scopes() scopes {
 	return scopes{managers: map[uuid.UUID]uuid.UUID{w.channel: w.adaID}, assistants: w.assistants}
 }
 
-// imports is the work role's queue: the imports and the revocations of
-// remote servers' tokens enqueued.
+// imports is the work role's queue: the imports, the revocations of
+// remote servers' tokens and the calls enqueued.
 type imports struct {
 	queued  []uuid.UUID
 	revokes []connectors.Connection
+	calls   []uuid.UUID
+}
+
+func (q *imports) EnqueueCall(_ context.Context, id uuid.UUID, _ string) error {
+	q.calls = append(q.calls, id)
+	return nil
 }
 
 func (q *imports) EnqueueRevoke(_ context.Context, c connectors.Connection) error {

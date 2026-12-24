@@ -143,6 +143,7 @@ type Store interface {
 // the runs at once stay within their limit; a running or waiting run
 // that ends starts the oldest queued one.
 type RunStore interface {
+	ActivityStore
 	// VersionOf returns the definition of one version of a workflow.
 	VersionOf(ctx context.Context, workflowID uuid.UUID, version int) ([]byte, error)
 	// Triggered returns the enabled workflows with an owner whose current
@@ -210,9 +211,9 @@ type RunStore interface {
 	// EnablerOf is who last wrote or enabled a version (Insert, and Update
 	// with Event.Enables), ErrNotFound when nobody did or they were erased.
 	EnablerOf(ctx context.Context, workflowID uuid.UUID, version int) (uuid.UUID, error)
-	// PostOf is the post step whose message is messageID, ErrNotFound for
-	// any other message.
-	PostOf(ctx context.Context, messageID uuid.UUID) (PostedStep, error)
+	// StepOf is the step of any run whose effect, a message it posted, is
+	// effectID, also after the run went on; ErrNotFound for any other.
+	StepOf(ctx context.Context, effectID uuid.UUID) (PostedStep, error)
 	// RunAtStep returns the open run whose current step, still running,
 	// has effectID; ErrNotFound when there is none.
 	RunAtStep(ctx context.Context, effectID uuid.UUID) (Run, error)
@@ -223,11 +224,10 @@ type RunStore interface {
 	AbandonedSteps(ctx context.Context, kind string, workflowID uuid.UUID, limit int) ([]Abandoned, error)
 	// SettleAbandoned ends such a step as end says, under chat's holds,
 	// which cancel may take, and then the locks a retry takes (the
-	// workflow's runs and the run's row), if the run is
-	// still ended and the step still runs with the effect ab found, and
-	// calls cancel in the same transaction: a failing cancel ends nothing.
-	// False when the run or the step moved on meanwhile (a retry), which
-	// leaves both, and the answer, as they are.
+	// workflow's runs and the run's row), if the run is still ended and the
+	// step still runs with the effect ab found, and calls cancel in the same
+	// transaction: a failing cancel ends nothing.
+	// False when either moved on meanwhile (a retry): both and the answer stay.
 	SettleAbandoned(ctx context.Context, ab Abandoned, end StepRun, cancel func(ctx context.Context) error) (bool, error)
 	// OverdueRuns returns up to limit runs not ended whose deadline passed
 	// at now, in any state.
@@ -381,6 +381,8 @@ type Ports struct {
 	// Integrations keeps the webhook tokens, signing secrets and bearer
 	// tokens of the workflows' webhook triggers and calls.
 	Integrations Integrations
+	// Connectors checks the connector steps; nil refuses each.
+	Connectors Connectors
 	// DataSets are what the dataset steps fill; without them no workflow
 	// names one.
 	DataSets DataSets

@@ -158,18 +158,27 @@ func (s *Connectors) SetImport(ctx context.Context, id uuid.UUID, i connectors.I
 // ErasePerson implements connectors.Store; no screen hears of it, the
 // person is gone.
 func (s *Connectors) ErasePerson(ctx context.Context, userID uuid.UUID) error {
-	return s.changes.removing(ctx, connectors.Event{}, func(q *gen.Queries) ([]uuid.UUID, error) {
-		removed, err := q.PersonConnectorIDs(ctx, &userID)
+	return s.changes.db.InTx(ctx, func(ctx context.Context) error {
+		err := s.changes.removing(ctx, connectors.Event{}, func(q *gen.Queries) ([]uuid.UUID, error) {
+			removed, err := q.PersonConnectorIDs(ctx, &userID)
+			if err != nil {
+				return nil, err
+			}
+			if err := q.DeletePersonConnectors(ctx, &userID); err != nil {
+				return nil, fmt.Errorf("delete the person's connectors: %w", err)
+			}
+			if err := q.DeletePersonConnections(ctx, &userID); err != nil {
+				return nil, fmt.Errorf("delete the person's connections: %w", err)
+			}
+			if err := q.DeletePersonApps(ctx, userID); err != nil {
+				return nil, fmt.Errorf("delete the person's apps: %w", err)
+			}
+			return removed, nil
+		})
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if err := q.DeletePersonConnectors(ctx, &userID); err != nil {
-			return nil, fmt.Errorf("delete the person's connectors: %w", err)
-		}
-		if err := q.DeletePersonConnections(ctx, &userID); err != nil {
-			return nil, fmt.Errorf("delete the person's connections: %w", err)
-		}
-		return removed, q.DeletePersonApps(ctx, userID)
+		return s.changes.emptyCalls(ctx, userID)
 	})
 }
 

@@ -112,13 +112,15 @@ var Triggers = []Kind{
 		"entry": ValueEntry, "message": ValueMessage, "place": ValuePlace, "text": ValueText, "owner": ValuePerson,
 		"entryKind": ValueChoice, "inEffect": ValueYesNo, "due": ValueTime, "document": ValueDocument,
 	}, ResultValues: map[string][]string{"entryKind": {"decision", "question", "actionItem"}}, check: checkRecordChanged},
+	quietTrigger,
+	formTrigger,
+	pollTrigger,
 }
 
 // entryChanges are what a recordChanged trigger fires on.
 var entryChanges = []string{"written", "changed", "confirmed", "done", "overdue", "documentUpdated"}
 
-// Steps are the step kinds of this release whose owning module exists;
-// document follows with docs/explanation/documents-and-polls.md's documents.
+// Steps are the step kinds of this release.
 var Steps = []Kind{
 	{Name: "agent", Fields: []Field{
 		{Name: "agentId", Type: FieldAgent, Required: true, Doc: "the agent that answers, one that runs in Aiyori"},
@@ -134,6 +136,8 @@ var Steps = []Kind{
 		{Name: "text", Type: FieldText, Max: 4000, Doc: "the message, in Markdown; needed unless message is webhook"},
 		{Name: "message", Type: FieldChoice, Values: []string{"text", "webhook"},
 			Doc: "text: the step's text (the default); webhook: the message a webhook trigger's body describes, as an incoming webhook takes it"},
+		{Name: "buttons", Type: FieldLabels, Max: 5,
+			Doc: "with text: buttons below it, 1 to 5 labels; the first press closes them, fires the workflow's form trigger and ends a repeat step that waits for it"},
 		{Name: "actionUrl", Type: FieldURL, Doc: "where the answers to the webhook message's buttons and form go, signed as a call sends"},
 		{Name: "answer", Type: FieldBoolean,
 			Doc: "answers the command in the request, where it was typed: as the workflow's account in the caller's thread, " +
@@ -178,6 +182,9 @@ var Steps = []Kind{
 		{Name: "otherwise", Type: FieldSteps},
 	}},
 	parallelKind,
+	repeatKind,
+	startKind,
+	connectorKind,
 	{Name: "record", Fields: []Field{
 		placeField,
 		{Name: "entryKind", Type: FieldChoice, Required: true, Values: []string{"decision", "question", "actionItem"}},
@@ -198,6 +205,7 @@ var Steps = []Kind{
 		{Name: "cells", Type: FieldCells, Required: true, Max: maxColumns,
 			Doc: "the value of each column, by its name, a text; a number and a time are read from it"},
 	}, Results: map[string]ValueType{"rows": ValueNumber}, check: checkDataSet},
+	documentKind,
 	// A call sends a signed request to the URL the step names, through
 	// integrations (its secrets, egress guard and delivery log), and waits
 	// for its delivery without a process.
@@ -222,7 +230,7 @@ var threadField = Field{Name: "thread", Type: FieldChoice, Values: []string{"non
 // The fixed bounds of this release, which protect the server whatever the
 // operator configures. The policy's limits (docs/explanation/workflows.md, "Limits") on
 // steps and intervals are checked against a definition by the module
-// (Checked.Steps, Checked.Interval): MaxSteps bounds their ceiling, and a
+// (Checked.Steps, Checked.Intervals): MaxSteps bounds their ceiling, and a
 // schedule fires at least daily.
 const (
 	MaxSteps           = 1000
@@ -281,7 +289,7 @@ func checkSchedule(n node, c *checker) {
 		seen[s] = true
 	}
 	if iv, ok := scheduleInterval(n); ok {
-		c.out.Interval = iv
+		c.out.Intervals = append(c.out.Intervals, iv)
 	}
 }
 

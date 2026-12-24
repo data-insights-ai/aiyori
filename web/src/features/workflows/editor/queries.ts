@@ -8,6 +8,7 @@ import type { components } from '../../../api/schema.gen';
 import { useSettled } from '../../../ui/settled';
 import { sameAccount } from '../../identity';
 import { type Workflow, workflowKeys } from '../queries';
+import type { Home } from './context';
 import type { Definition } from './draft';
 
 export type WorkflowRequest = components['schemas']['WorkflowRequest'];
@@ -126,6 +127,42 @@ export function useStoredWorkflow(workflowId: string | undefined, enabled = fals
       });
       if (error) fail(error, response);
       return data;
+    },
+  });
+}
+
+/** The workflows one at `home` may start: those of its channel (the
+ * workspace's that run there among them), the caller's own or the
+ * workspace's, whose trigger is a command of one place. */
+export function useStartable(home: Home) {
+  const { scope, channelId } = home;
+  // Under the lists' keys, so what makes them stale does this too.
+  const list = {
+    channel: workflowKeys.channel(channelId ?? ''),
+    person: workflowKeys.own,
+    workspace: workflowKeys.overview,
+  }[scope];
+  return useQuery({
+    queryKey: [...list, 'startable'],
+    queryFn: async () => {
+      const items: Workflow[] = [];
+      let cursor: string | undefined;
+      do {
+        const { data, error, response } = await api.GET('/workflows', {
+          params: {
+            query: {
+              ...(scope === 'channel' && channelId ? { channelId } : { scope }),
+              ...(cursor ? { cursor } : {}),
+            },
+          },
+        });
+        if (error) fail(error, response);
+        items.push(...data.items);
+        cursor = data.nextCursor;
+      } while (cursor);
+      return items.filter(
+        ({ definition: { trigger } }) => trigger.kind === 'command' && trigger.everywhere !== true,
+      );
     },
   });
 }

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package jobs is the connectors module's adapter on River, for what the
-// work role runs on the module's own queue: the import of a connector's
-// skills (ImportWorker) and the revocation of a deleted remote
-// connection's tokens (RevokeWorker), which Queue enqueues.
+// work role runs on the module's own queues: the import of a connector's
+// skills (ImportWorker), the revocation of a deleted remote connection's
+// tokens (RevokeWorker) and a workflow step's call of a remote server's
+// tool (CallWorker), which Queue enqueues.
 package jobs
 
 import (
@@ -41,19 +42,21 @@ type importArgs struct {
 // Kind implements river.JobArgs.
 func (importArgs) Kind() string { return ImportKind }
 
+// open are the states of a job that waits or runs.
+var open = []rivertype.JobState{
+	rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning, rivertype.JobStateRetryable,
+	rivertype.JobStateScheduled,
+}
+
 // InsertOpts implements river.JobArgsWithInsertOpts: one import of a
 // connector waits or runs at a time; once it ended another may follow.
 func (importArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: QueueName, MaxAttempts: MaxAttempts, UniqueOpts: river.UniqueOpts{
-		ByArgs: true,
-		ByState: []rivertype.JobState{
-			rivertype.JobStateAvailable, rivertype.JobStatePending, rivertype.JobStateRunning, rivertype.JobStateRetryable,
-			rivertype.JobStateScheduled,
-		},
+		ByArgs: true, ByState: open,
 	}}
 }
 
-// Queue enqueues the imports of connectors' skills and the revocations;
+// Queue enqueues the imports of connectors' skills, the revocations and the calls;
 // the client is set once it is built (Use).
 type Queue struct{ client *river.Client[pgx.Tx] }
 

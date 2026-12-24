@@ -6,8 +6,10 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strconv"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -19,6 +21,15 @@ import (
 func (s *Service) automation(ctx context.Context, account uuid.UUID) (bool, error) {
 	kinds, err := s.accounts.Kinds(ctx, []uuid.UUID{account})
 	return kinds[account] != identity.KindPerson, err
+}
+
+// writesItself reports whether run writes, and not the person account is:
+// a person's own workflow writes as them, unseen, with what it read.
+func (s *Service) writesItself(ctx context.Context, account uuid.UUID, run Run) (bool, error) {
+	if run.Cause.WorkflowID != (uuid.UUID{}) {
+		return true, nil
+	}
+	return s.automation(ctx, account)
 }
 
 // byHand refuses automation what has neither a mark nor a suggestion: it
@@ -109,12 +120,12 @@ func (s *Service) notHeld(ctx context.Context, by, runID uuid.UUID) error {
 
 // titled refuses automation a title that brings in a URL or a mention: a
 // title is in effect at once, with nothing to suggest it by.
-func (s *Service) titled(ctx context.Context, account, channelID uuid.UUID, title string, material []foreign.Material) error {
-	automation, err := s.automation(ctx, account)
+func (s *Service) titled(ctx context.Context, account, channelID uuid.UUID, title string, run Run) error {
+	automation, err := s.writesItself(ctx, account, run)
 	if err != nil || !automation {
 		return err
 	}
-	found, err := s.foreignIn(ctx, channelID, foreign.Values(title), nil, material)
+	found, err := s.foreignIn(ctx, channelID, foreign.Values(title), nil, run.Material)
 	if err == nil && len(found) > 0 {
 		return fmt.Errorf("%w: title: no URL or mention that no person of the conversation wrote", ErrInvalidInput)
 	}
@@ -134,5 +145,22 @@ func (s *Service) renames(ctx context.Context, account, channelID uuid.UUID, tit
 	if autonomy != identity.AutonomyAct {
 		return fmt.Errorf("%w: a person renames a document in a conversation where automation only proposes", ErrForbidden)
 	}
-	return s.titled(ctx, account, channelID, title, nil)
+	return s.titled(ctx, account, channelID, title, Run{})
+}
+
+// recordEdit puts an edit of automation on record, never its text.
+func (s *Service) recordEdit(ctx context.Context, p identity.Principal, channelID uuid.UUID, w writing, out Edited) {
+	action := audit.DocumentEditSuggested
+	if out.InEffect {
+		action = audit.DocumentEditApplied
+	}
+	details := map[string]string{"documentId": out.Document.ID.String(), "blocks": strconv.Itoa(len(w.edits))}
+	for name, id := range map[string]uuid.UUID{
+		"editId": out.EditID, "run": w.in.Run.ID, "for": w.in.Run.For, "workflow": w.in.Run.Cause.WorkflowID,
+	} {
+		if id != (uuid.UUID{}) {
+			details[name] = id.String()
+		}
+	}
+	s.record(ctx, p, action, chat.ChannelTarget(channelID), details)
 }

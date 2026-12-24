@@ -32,6 +32,11 @@ export type Control =
   | 'dataSet'
   | 'cells'
   | 'branches'
+  | 'message'
+  | 'entry'
+  | 'document'
+  | 'workflow'
+  | 'connector'
   | 'unknown';
 
 const controls = new Set<string>([
@@ -58,6 +63,11 @@ const controls = new Set<string>([
   'dataSet',
   'cells',
   'branches',
+  'message',
+  'entry',
+  'document',
+  'workflow',
+  'connector',
 ]);
 
 /** A field's JSON Schema, as far as the editor reads it. */

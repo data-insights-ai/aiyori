@@ -92,7 +92,7 @@ func unconfirmed(t *testing.T, s workflows.Store, w workflows.Workflow, owner, a
 	if err != nil || len(by) != 0 {
 		t.Errorf("after the deletion %v, %v", by, err)
 	}
-	_, err = s.PostOf(t.Context(), uuid.NewV7())
+	_, err = s.StepOf(t.Context(), uuid.NewV7())
 	if !errors.Is(err, workflows.ErrNotFound) {
 		t.Errorf("a message no step posted: %v", err)
 	}

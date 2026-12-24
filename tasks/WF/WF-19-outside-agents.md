@@ -2,7 +2,7 @@
 id: WF-19
 title: A workflow asks an agent that runs outside
 status: open
-depends: [WF-18]
+depends: []
 ---
 
 `docs/explanation/workflows.md` ("API and MCP") and

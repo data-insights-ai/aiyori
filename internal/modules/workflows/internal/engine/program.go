@@ -9,6 +9,7 @@ package engine
 import (
 	"encoding/json/v2"
 	"errors"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -88,7 +89,8 @@ func (p Program) Into(path, list string) string {
 
 // Next is the path of the step after the one at path has ended: its
 // next sibling, or, at the end of a nested list, the step after the one
-// that holds the list; "" when the run, or the branch of a parallel step
+// that holds the list, or the repeat step itself after its round (do),
+// which decides whether another follows; "" when the run, or the branch of a parallel step
 // the path is in (BranchOf), has no step left.
 func (p Program) Next(path string) string {
 	segs, err := parsePath(path)
@@ -105,6 +107,9 @@ func (p Program) Next(path string) string {
 			// A branch ends with its last step; the parallel step joins.
 			return ""
 		}
+		if last.list == "do" {
+			return joinPath(parent)
+		}
 		segs = parent
 	}
 	return ""
@@ -119,7 +124,7 @@ type segment struct {
 // lists are the fields that hold steps, and a parallel step's branches,
 // each an object whose steps are a list again
 // (/steps/2/branches/1/steps/0).
-var lists = map[string]bool{"steps": true, "then": true, "otherwise": true, "recover": true, "branches": true}
+var lists = map[string]bool{"steps": true, "then": true, "otherwise": true, "recover": true, "branches": true, "do": true}
 
 func parsePath(path string) ([]segment, error) {
 	parts := strings.Split(strings.TrimPrefix(path, "/"), "/")
@@ -192,6 +197,21 @@ func segsNext(segs []segment, i int) string {
 		return segs[i+1].list
 	}
 	return ""
+}
+
+// Within are the ids of the steps in the lists of the step at path, nested
+// ones too.
+func (p Program) Within(path string) []string {
+	st, err := p.Step(path)
+	if err != nil {
+		return nil
+	}
+	inner := []any{}
+	for name := range lists {
+		items, _ := st.Fields[name].([]any)
+		inner = append(inner, items...)
+	}
+	return slices.Sorted(maps.Keys(Program{steps: inner}.StepKinds()))
 }
 
 // StepKinds are the kinds of the program's steps by id, nested ones too.

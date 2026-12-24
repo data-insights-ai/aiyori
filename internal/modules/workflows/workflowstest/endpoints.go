@@ -126,14 +126,16 @@ func (s *Store) EnablerOf(_ context.Context, workflowID uuid.UUID, version int) 
 	return uuid.UUID{}, workflows.ErrNotFound
 }
 
-// PostOf implements workflows.Store.
-func (s *Store) PostOf(_ context.Context, messageID uuid.UUID) (workflows.PostedStep, error) {
+// StepOf implements workflows.RunStore.
+func (s *Store) StepOf(_ context.Context, effectID uuid.UUID) (workflows.PostedStep, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, r := range s.runs {
 		for _, st := range s.steps[r.ID] {
-			if st.EffectID == messageID && st.Kind == "post" {
-				return workflows.PostedStep{RunID: r.ID, WorkflowID: r.WorkflowID, Version: r.Version, ChannelID: r.ChannelID, Path: st.Path}, nil
+			if st.EffectID == effectID {
+				return workflows.PostedStep{
+					RunID: r.ID, WorkflowID: r.WorkflowID, Version: r.Version, ChannelID: r.ChannelID, Depth: r.Depth, Path: st.Path, Kind: st.Kind,
+				}, nil
 			}
 		}
 	}

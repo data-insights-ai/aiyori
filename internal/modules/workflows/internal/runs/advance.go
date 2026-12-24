@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"time"
 	"uuid"
@@ -190,6 +191,9 @@ type outcome struct {
 	// step whose branches have not joined. spawned says it started them,
 	// which moves the run on.
 	hold, spawned bool
+	// round moves the run into the step's steps (into) while it goes on
+	// itself: a repeat step's next round, whose last step returns to it.
+	round bool
 	// ended are the steps a join canceled, and dropped the names of the
 	// run's data it no longer needs.
 	ended   []workflows.StepRun
@@ -238,7 +242,7 @@ func (s *Service) endAt(ctx context.Context, w workflows.Workflow, from, at work
 	if err := s.fail(ctx, w, from, at, records, code, acted...); err != nil {
 		return err
 	}
-	pol, err := s.policyIn(ctx, w, w.ChannelID)
+	pol, err := s.PolicyIn(ctx, w, w.ChannelID)
 	if err != nil {
 		return err
 	}
@@ -301,12 +305,14 @@ func (s *Service) move(ctx context.Context, next, from workflows.Run, steps []wo
 	if next.State.Ended() {
 		s.m.Ended.WithLabelValues(string(next.State)).Inc()
 		s.ended(ctx, next)
+		s.startedEnded(ctx, next)
 	}
 	for _, st := range steps {
 		if st.State == workflows.StepRunning {
 			continue
 		}
 		s.m.Steps.WithLabelValues(st.Kind, string(st.State)).Inc()
+		s.endCall(ctx, next, st)
 		if !st.StartedAt.IsZero() && !st.EndedAt.IsZero() {
 			s.m.StepSeconds.WithLabelValues(st.Kind).Observe(st.EndedAt.Sub(st.StartedAt).Seconds())
 		}
@@ -321,7 +327,7 @@ func (s *Service) move(ctx context.Context, next, from workflows.Run, steps []wo
 // lowered it) fails the run, so no step acts on more than it allows.
 // stop says Advance ends, with err.
 func (s *Service) beyondPolicy(ctx context.Context, w workflows.Workflow, r workflows.Run, kind string) (workflows.Policy, bool, error) {
-	pol, err := s.policyIn(ctx, w, w.ChannelID)
+	pol, err := s.PolicyIn(ctx, w, w.ChannelID)
 	switch {
 	case err != nil:
 		return pol, true, err
@@ -343,4 +349,16 @@ func (s *Service) withAccount(ctx context.Context, w workflows.Workflow) workflo
 		w.AccountID = fresh.AccountID
 	}
 	return w
+}
+
+// sourceFailed keeps a failed run on the data sets the workflow fills, so
+// their readers learn why nothing new came. The run has ended: an error
+// here is only logged.
+func (s *Service) sourceFailed(ctx context.Context, w workflows.Workflow, r workflows.Run) {
+	if s.p.DataSets == nil {
+		return
+	}
+	if err := s.p.DataSets.RunFailed(ctx, w.ID, r.CreatedAt); err != nil {
+		s.p.Logger.ErrorContext(ctx, "a failed run is not on its data sets", slog.String("workflow", w.ID.String()), slog.Any("error", err))
+	}
 }

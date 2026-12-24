@@ -9,14 +9,12 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
-	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -77,7 +75,7 @@ func (s *Service) entry(ctx context.Context, a act) (outcome, error) {
 		return outcome{}, err
 	}
 	kind, _ := a.step.Fields["entryKind"].(string)
-	material, err := s.runMaterial(a)
+	material, err := s.runMaterial(a, "text")
 	if err != nil {
 		return outcome{}, err
 	}
@@ -122,7 +120,7 @@ func proposed(a act, p posted, e memory.Entry) outcome {
 // recordRefused reports whether the record refused a proposal, which
 // fails the step; any other error may pass, and River retries.
 func recordRefused(err error) bool {
-	return refused(err) || errors.Is(err, chat.ErrEncrypted) || errors.Is(err, memory.ErrInvalidInput) ||
+	return Refused(err) || errors.Is(err, chat.ErrEncrypted) || errors.Is(err, memory.ErrInvalidInput) ||
 		errors.Is(err, memory.ErrForbidden) || errors.Is(err, memory.ErrConflict) || errors.Is(err, memory.ErrNotFound)
 }
 
@@ -182,20 +180,23 @@ func decided(values map[string]string, key string, d memory.Decision, timedOut b
 const readBefore = 200
 
 // runMaterial is what the run read and was given, against which the
-// record checks the entry for foreign input: the step's text as its owner
-// wrote it, with the people and ids it names but none of the texts; every
+// record and the documents check what the step writes for foreign input:
+// the step's texts, its fields, as its owner wrote them, with the people and ids it names but none of the texts; every
 // message the run holds (the trigger's, the steps'), which the record
 // reads again to see who wrote it; for an assistant's answer the messages
 // before it in its conversation, which its assistant read; and the run's
 // other values, which no person wrote here (a command's text, a form's).
-func (s *Service) runMaterial(a act) ([]memory.Material, error) {
-	written, err := s.written(a, "text")
-	if err != nil {
-		return nil, err
+func (s *Service) runMaterial(a act, fields ...string) ([]memory.Material, error) {
+	texts := make([]string, len(fields))
+	for i, field := range fields {
+		var err error
+		if texts[i], err = s.written(a, field); err != nil {
+			return nil, err
+		}
 	}
 	// A workspace workflow's text counts as its account's, no person's:
 	// what only it carries (a link, a mention) stays a proposal.
-	out := []memory.Material{{Origin: memory.Origin{Kind: memory.OriginInstruction, ID: a.step.ID}, Text: written, Author: actorID(a.w)}}
+	out := []memory.Material{{Origin: memory.Origin{Kind: memory.OriginInstruction, ID: a.step.ID}, Text: strings.Join(texts, "\n"), Author: actorID(a.w)}}
 	types := definition.TypesOf(a.prog.TriggerKind(), a.prog.StepKinds())
 	for _, key := range slices.Sorted(maps.Keys(a.r.Data)) {
 		v := a.r.Data[key]
@@ -227,7 +228,7 @@ func (s *Service) runMaterial(a act) ([]memory.Material, error) {
 // nothing.
 func (s *Service) readBefore(a act, id uuid.UUID) ([]memory.Material, error) {
 	m, err := s.p.Chat.Message(a.owner, id)
-	if refused(err) || err == nil && m.Answer.State == "" {
+	if Refused(err) || err == nil && m.Answer.State == "" {
 		return nil, nil
 	}
 	if err != nil {
@@ -240,7 +241,7 @@ func (s *Service) readBefore(a act, id uuid.UUID) ([]memory.Material, error) {
 	} else {
 		page, err = s.p.Chat.Messages(a.owner, m.ChannelID, id, readBefore)
 	}
-	if refused(err) {
+	if Refused(err) {
 		return nil, nil
 	}
 	out := make([]memory.Material, len(page.Items))
@@ -283,7 +284,7 @@ func (s *Service) entryText(a act, prefix string) (text string, ok bool, err err
 	}
 	e, err := s.p.Entries.Entry(a.owner, id)
 	switch {
-	case errors.Is(err, memory.ErrNotFound), refused(err):
+	case errors.Is(err, memory.ErrNotFound), Refused(err):
 		return "", true, nil
 	case err != nil:
 		return "", true, err
@@ -300,87 +301,36 @@ func (s *Service) documentTitle(a act, prefix string) (title string, ok bool, er
 		return "", false, nil
 	}
 	d, err := s.p.Documents.Document(a.owner, id)
-	if errors.Is(err, documents.ErrNotFound) || refused(err) {
+	if errors.Is(err, documents.ErrNotFound) || Refused(err) {
 		return "", true, nil
 	}
 	return d.Title, true, err
 }
 
-// Reminders sets a person's reminders that another module decided on;
-// the reminders module answers it.
-type Reminders interface {
-	// RemindFromWorkflow sets a reminder for person as the calling
-	// workflow's account, named as its setter and held to its own bound;
-	// in.ID makes it idempotent.
-	RemindFromWorkflow(ctx context.Context, person uuid.UUID, in reminders.NewReminder) (reminders.Reminder, error)
-}
-
-// remind sets a reminder for the person the step names, set by the
-// workflow's account so the person sees that a workflow set it. The
-// person must read the run's channel, as a mention there would reach
-// them: a workflow reminds nobody outside the place it belongs to. The
-// step's effect id is the reminder's, so a job that runs twice sets it
-// once.
-func (s *Service) remind(ctx context.Context, a act) (outcome, error) {
-	person, err := targetOf(a, "personId")
-	if err != nil {
-		return outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // a person the run does not hold fails the step
+// authors are who wrote the texts refs name that the run holds only by
+// their id: an entry's proposer and a document's authors, whom the run
+// itself does not name. One that is gone has none.
+func (s *Service) authors(a act, refs []string) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	for _, ref := range refs {
+		prefix, ok := strings.CutSuffix(ref, ".text")
+		if !ok {
+			continue
+		}
+		if id, err := uuid.Parse(a.r.Data[prefix+".entry"]); err == nil && s.p.Entries != nil {
+			e, err := s.p.Entries.Entry(a.owner, id)
+			if err != nil && !errors.Is(err, memory.ErrNotFound) && !Refused(err) {
+				return nil, err
+			}
+			out = append(out, e.ProposedBy, e.RequestedBy)
+		}
+		if id, err := uuid.Parse(a.r.Data[prefix+".document"]); err == nil && s.p.Documents != nil {
+			d, err := s.p.Documents.Document(a.owner, id)
+			if err != nil && !errors.Is(err, documents.ErrNotFound) && !Refused(err) {
+				return nil, err
+			}
+			out = append(out, d.CreatedBy, d.UpdatedBy)
+		}
 	}
-	switch err := s.reminds(ctx, a, person); {
-	case refused(err):
-		return outcome{failed: workflows.ErrorStepFailed}, nil
-	case err != nil:
-		return outcome{}, err
-	}
-	text, err := s.fill(a, "text")
-	if err != nil {
-		return outcome{}, err
-	}
-	as, failed, err := s.setter(ctx, a)
-	if err != nil || failed != nil {
-		return deref(failed), err
-	}
-	minutes, _ := a.step.Fields["inMinutes"].(float64)
-	// A reminder is due after now: one "at once", or whose time passed
-	// while the job waited, comes a minute from now.
-	at := a.claim.StartedAt.Add(time.Duration(minutes) * time.Minute)
-	if soon := a.now.Add(time.Minute); at.Before(soon) {
-		at = soon
-	}
-	in := reminders.NewReminder{ID: a.claim.EffectID, Text: text, RemindAt: at}
-	_, err = s.p.Reminders.RemindFromWorkflow(as, person, in)
-	if errors.Is(err, reminders.ErrInvalidInput) || errors.Is(err, reminders.ErrForbidden) || errors.Is(err, reminders.ErrConflict) {
-		return outcome{failed: workflows.ErrorStepFailed}, nil
-	}
-	if err != nil {
-		return outcome{}, err
-	}
-	return outcome{values: map[string]string{}, acted: acted(a, a.r.ChannelID, map[string]string{"personId": person.String(), "reminderId": in.ID.String()})}, nil
-}
-
-// reminds is nil when the step may remind person: one who reads the
-// run's channel, as a mention there would reach them. A person's own
-// workflow, which has no channel, reminds its person, and anyone else
-// only where they read the trigger's place.
-func (s *Service) reminds(ctx context.Context, a act, person uuid.UUID) error {
-	if !a.w.Personal() {
-		return s.p.Chat.Readable(ctx, person, a.r.ChannelID)
-	}
-	if person == a.w.OwnerID {
-		return nil
-	}
-	place, err := uuid.Parse(a.r.Data["trigger.place"])
-	if err != nil {
-		return chat.ErrForbidden
-	}
-	return s.p.Chat.Readable(ctx, person, place)
-}
-
-// setter is who sets a step's reminder: the workflow's own account, in
-// the run's channel, or a person's own workflow's person.
-func (s *Service) setter(ctx context.Context, a act) (context.Context, *outcome, error) {
-	if a.w.Personal() {
-		return a.owner, nil, nil
-	}
-	return s.account(ctx, a, a.r.ChannelID)
+	return slices.DeleteFunc(out, func(id uuid.UUID) bool { return id == uuid.UUID{} }), nil
 }

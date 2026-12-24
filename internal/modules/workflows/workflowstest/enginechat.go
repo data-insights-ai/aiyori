@@ -7,6 +7,7 @@ package workflowstest
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -77,6 +78,11 @@ func (c *Chat) caller(ctx context.Context) uuid.UUID {
 func (c *Chat) member(channelID, userID uuid.UUID) (chat.Role, bool) {
 	role, ok := c.members[channelID][userID]
 	return role, ok
+}
+
+// Autonomy lets automation act everywhere.
+func (*Chat) Autonomy(context.Context, uuid.UUID) (identity.Autonomy, error) {
+	return identity.AutonomyAct, nil
 }
 
 // Channel implements workflows.Chat: a private channel its members read.
@@ -191,6 +197,13 @@ func (c *Chat) Readable(_ context.Context, userID, channelID uuid.UUID) error {
 		return chat.ErrNotFound
 	}
 	return nil
+}
+
+// MemberIDs implements runs.Chat.
+func (c *Chat) MemberIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Collect(maps.Keys(c.members[channelID])), nil
 }
 
 // InteractionAnswers implements runs.Chat; no message here has buttons.

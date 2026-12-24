@@ -107,6 +107,8 @@ export function insertStep(def: Definition, list: Path, index: number, kind: str
 export interface Reference extends Result {
   ref: string;
   step?: string;
+  /** What a person called it: a form's question. */
+  label?: string;
 }
 
 /**
@@ -121,6 +123,7 @@ export function referencesAt(
 ): Reference[] {
   const trigger = kindOf(kinds, def.trigger.kind, 'trigger');
   const out: Reference[] = resultsOf(trigger).map((r) => ({ ...r, ref: `trigger.${r.name}` }));
+  out.push(...answers(def.trigger));
   let parent: unknown = def;
   for (let i = 0; i + 1 < path.length; i += 2) {
     const list = at(parent, [path[i] ?? '']);
@@ -130,6 +133,18 @@ export function referencesAt(
     parent = list[index];
   }
   return out;
+}
+
+/** What a form trigger's questions give, each a text by its name. */
+function answers(trigger: WorkflowNode): Reference[] {
+  const { questions } = trigger;
+  if (questions === null || typeof questions !== 'object') return [];
+  return Object.entries(questions).map(([name, label]) => ({
+    name,
+    type: 'text',
+    ref: `trigger.values.${name}`,
+    ...(typeof label === 'string' && label !== '' ? { label } : {}),
+  }));
 }
 
 /** The values a step gives the steps after it: its own results, and a

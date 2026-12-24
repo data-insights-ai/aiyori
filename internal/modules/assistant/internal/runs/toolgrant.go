@@ -56,4 +56,23 @@ const (
 	// PlaceCommand is a command's private answer (a slash command, a
 	// draft revision), which only its caller reads.
 	PlaceCommand GrantPlace = "command"
+	// PlaceUpkeep is a run that keeps a channel's record and document and
+	// answers nowhere: it has the UpkeepTools alone.
+	PlaceUpkeep GrantPlace = "upkeep"
 )
+
+// UpkeepTools are the modules' tools of an upkeep, which read and change
+// what is in its channel.
+var UpkeepTools = []string{"read_document", "edit_document"}
+
+// Shared reports whether others read what the run answers, as anywhere
+// that is not known to be private.
+func (g ToolGrant) Shared() bool {
+	return g.Place != PlaceAnswers && g.Place != PlaceCommand && g.Place != PlaceUpkeep
+}
+
+// Unattended reports whether nobody waits on the run: a wake, a command or
+// an upkeep.
+func (g ToolGrant) Unattended() bool {
+	return g.Woken || g.Place == PlaceCommand || g.Place == PlaceUpkeep
+}

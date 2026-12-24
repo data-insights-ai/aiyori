@@ -141,7 +141,7 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	w := Workflow{
 		ID: uuid.NewV7(), Scope: r.Scope, ChannelID: r.ChannelID, OwnerID: p.UserID, Name: strings.TrimSpace(r.Name),
 		Enabled: r.Enabled == nil || *r.Enabled, Version: 1, Definition: r.Definition, Autonomy: identity.AutonomyAct,
-		CreatedAt: now, UpdatedAt: now, Manageable: true,
+		BuiltIn: r.BuiltIn, CreatedAt: now, UpdatedAt: now, Manageable: true,
 	}
 	if r.Scope == ScopeWorkspace {
 		w.OwnerID, w.LabelID, w.WrittenBy = uuid.UUID{}, r.LabelID, p.UserID
@@ -166,40 +166,6 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	return w, nil
 }
 
-// creator is the caller who may create r and the policy that holds: a
-// channel's owner or an admin where the policy lets them write, and for
-// a workspace workflow an admin, under the workspace's policy; a
-// person's workflow its person, under the workspace's limits.
-func (s *Service) creator(ctx context.Context, r Request) (identity.Principal, Policy, error) {
-	if r.Scope == ScopePerson {
-		// Every person keeps their own while the policy lets them, whatever
-		// it says of who creates a channel's; its limits are the workspace's.
-		p, err := s.person(ctx)
-		if err != nil {
-			return p, Policy{}, err
-		}
-		if p.Limited() {
-			return p, Policy{}, fmt.Errorf("%w: a key limited to channels reaches no workflow without a channel", ErrForbidden)
-		}
-		pol, err := s.personPolicy(ctx)
-		return p, pol, err
-	}
-	if r.Scope == ScopeWorkspace {
-		p, err := admin(ctx)
-		if err != nil {
-			return p, Policy{}, err
-		}
-		pol, err := s.ForChannel(ctx, uuid.UUID{})
-		return p, pol, err
-	}
-	p, err := s.manages(ctx, r.ChannelID)
-	if err != nil {
-		return p, Policy{}, err
-	}
-	pol, err := s.mayWrite(ctx, p, r.ChannelID)
-	return p, pol, err
-}
-
 // Update changes a workflow of a channel the caller manages that is still
 // at ch.Version.
 func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow, error) {
@@ -207,8 +173,8 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 	if err != nil {
 		return Workflow{}, err
 	}
-	if manage != nil {
-		return Workflow{}, manage
+	if err := mayChange(w, ch, manage); err != nil {
+		return Workflow{}, err
 	}
 	if ch.Version != w.Version {
 		return Workflow{}, fmt.Errorf("%w: it is at version %d", ErrStale, w.Version)
@@ -314,7 +280,7 @@ func (s *Service) changed(ctx context.Context, w Workflow, ch Change, full bool)
 		return next, nil
 	}
 	v, err := s.Validate(ctx, Request{
-		Scope: next.Scope, ChannelID: next.ChannelID, LabelID: next.LabelID, Name: next.Name, Definition: next.Definition,
+		Scope: next.Scope, ChannelID: next.ChannelID, LabelID: next.LabelID, Name: next.Name, Definition: next.Definition, WorkflowID: w.ID,
 	})
 	if err != nil {
 		return Workflow{}, err
@@ -339,11 +305,16 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	// First its token stops taking posts and its queued calls go, so a
+	// First its token stops taking posts and its calls end, so a
 	// delete that fails after leaves a workflow whose delete is retried,
 	// never rows of a workflow that is gone.
 	if err := s.p.Integrations.RemoveWorkflow(ctx, id); err != nil {
 		return err
+	}
+	if s.p.Connectors != nil {
+		if err := s.p.Connectors.EndCalls(ctx, id); err != nil {
+			return err
+		}
 	}
 	// The store retires the workflow's account in a job enqueued with the
 	// delete: it leaves its places and is disabled, retried until done.
@@ -358,16 +329,6 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 	s.record(ctx, p, audit.WorkflowDeleted, w)
 	return nil
-}
-
-// MayCreate checks, without storing anything, that the caller may create
-// r as Create would: a channel's owner or an admin where the policy lets
-// them write, an admin for a workspace workflow. The definition is
-// Validate's to check; an assistant template previews and applies its
-// workflow parts with both (docs/explanation/templates.md).
-func (s *Service) MayCreate(ctx context.Context, r Request) error {
-	_, _, err := s.creator(ctx, r)
-	return err
 }
 
 // insert stores w at version 1: a workspace workflow with its own

@@ -70,9 +70,9 @@ func (s *Service) updated(ctx context.Context, e memory.Entry, edit memory.Chang
 	case !e.InEffect() || e.Kind == memory.KindDecision:
 		return memory.Entry{}, fmt.Errorf("%w: closed: a question or action item in effect only", memory.ErrInvalidInput)
 	case *edit.Closed && !e.Closed():
-		e.ClosedAt = s.Now()
+		e.ClosedAt, e.ClosedBy = s.Now(), uuid.UUID{}
 	case !*edit.Closed && e.Closed():
-		e.ClosedAt = time.Time{}
+		e.ClosedAt, e.ClosedBy = time.Time{}, uuid.UUID{}
 		if e.Kind == memory.KindActionItem {
 			if err := s.due(e.DueAt); err != nil {
 				return memory.Entry{}, fmt.Errorf("%w: reopening needs a new due date", err)
