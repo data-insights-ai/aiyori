@@ -2,7 +2,7 @@
 id: WF-15
 title: The recordChanged trigger hears documents
 status: open
-depends: [CDOC-3]
+depends: []
 ---
 
 docs/explanation/workflows.md, "Triggers" (`recordChanged`): "or a document of the place got

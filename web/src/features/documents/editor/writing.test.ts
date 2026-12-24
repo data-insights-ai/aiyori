@@ -60,6 +60,7 @@ class Person {
         onCaret: () => undefined,
         onKey: () => false,
         onLink: () => undefined,
+        onComment: () => undefined,
       }),
       content: start.content,
       injectCSS: false,

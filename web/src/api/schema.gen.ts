@@ -2469,7 +2469,7 @@ export interface paths {
         };
         /**
          * Get a token for the realtime WebSocket.
-         * @description Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed (documentId, version, change: created, renamed, text or deleted: listDocuments, getDocument, listDocumentCommits), and typing.started (channelId, userId, threadRootId) and document.caret (documentId, userId, version, anchor, head), which are not stored, are the whole news (sendTyping, showDocumentCaret) and are not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-agent-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), workflow.changed (workflowId) and workflow_run.changed (workflowId, runId) of your own workflows (scope person: listWorkflows, getWorkflow, listWorkflowRuns), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
+         * @description Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed (documentId, version, change: created, renamed, text, comments, version or deleted: listDocuments, getDocument, listDocumentCommits, listDocumentComments, listDocumentVersions), and typing.started (channelId, userId, threadRootId) and document.caret (documentId, userId, version, anchor, head), which are not stored, are the whole news (sendTyping, showDocumentCaret) and are not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-agent-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), workflow.changed (workflowId) and workflow_run.changed (workflowId, runId) of your own workflows (scope person: listWorkflows, getWorkflow, listWorkflowRuns), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
          */
         get: operations["getRealtimeToken"];
         put?: never;
@@ -4521,6 +4521,99 @@ export interface paths {
          * @description The steps are ProseMirror's, made on the document at `version`. The server moves them over the commits since, applies what still fits and answers the commit as it is stored, which every other client gets too. The same `ref` sent again answers the commit stored first. 409 of type document-behind: more than 1,000 commits or 2 MiB of steps came since, or moving over them takes too long; the client fetches them, moves its steps itself and sends again. 409 of type document-outdated: the client's schema is older than the server's; document-newer: it is later. 422 for steps the editor does not make or a document past its limits, which leaves the document as it is. 429 past 600 commits a minute; one counts as another for every 16 KiB of steps and every 50 ms it took to apply, as 21 at most.
          */
         post: operations["sendDocumentCommit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channel-documents/{documentId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions kept of a document, the newest first.
+         * @description The server keeps one once nobody wrote for two minutes, after 200 commits or 2 MiB of changes in a row and before a restore; never one that reads as the version before.
+         */
+        get: operations["listDocumentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channel-documents/{documentId}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+                /** @description The version the document had. */
+                version: components["parameters"]["DocumentVersionNumber"];
+            };
+            cookie?: never;
+        };
+        /** Get a kept version of a document with its text. */
+        get: operations["getDocumentVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channel-documents/{documentId}/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+                /** @description The version the document had. */
+                version: components["parameters"]["DocumentVersionNumber"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a kept version the document's text again.
+         * @description Writes the version's text as a new commit of the caller; the text before it is kept as a version first. Nothing changes when the document reads like the version already. It counts against the commits a minute by the size of both texts, one for every 16 KiB.
+         */
+        post: operations["restoreDocumentVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channel-documents/{documentId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the comments on a document, the oldest first.
+         * @description Each is a reply in the thread of the document's message (messageId: getMessages, listThreadReplies) with the range of the text it is about, at the version the list names. Deleted ones are left out; a document has 500 at most. Changes reach channel:<id> as document.changed.
+         */
+        get: operations["listDocumentComments"];
+        put?: never;
+        /**
+         * Comment on a range of a document's text.
+         * @description Posts a reply in the thread of the document's message, with its mentions and notifications. The range stays on its words while people edit around them. An API key needs chat:write as well. 409 document-behind when the version is too old, 409 at 500 comments.
+         */
+        post: operations["commentOnDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12302,6 +12395,69 @@ export interface components {
             /** @description What the service heard, trimmed; empty when it heard nothing. */
             text: string;
         };
+        /** @description A part of the document by the editor's positions. */
+        DocumentRange: {
+            from: number;
+            to: number;
+        };
+        NewDocumentComment: {
+            /** @description The comment, as a message's text. */
+            markdown: string;
+            /** @description The version of the document the range is in. */
+            version: number;
+            range: components["schemas"]["DocumentRange"];
+        };
+        DocumentComment: {
+            /**
+             * Format: uuid
+             * @description The reply that holds the comment's text.
+             */
+            messageId: string;
+            /** @description The version of the document the range is in. */
+            version: number;
+            range?: components["schemas"]["DocumentRange"];
+            /** @description The words the comment is about as they read now, up to 200 characters. Without range and quote they were deleted. */
+            quote?: string;
+            /**
+             * Format: uuid
+             * @description Who wrote it.
+             */
+            by?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DocumentCommentList: {
+            /** @description The version of the document every range is in. */
+            version: number;
+            items: components["schemas"]["DocumentComment"][];
+            /** @description Not set while all comments fit one page, as they do now. */
+            nextCursor?: string;
+        };
+        DocumentVersion: {
+            /** @description The version the document had. */
+            version: number;
+            /** @description Who changed the text since the version kept before; without erased accounts. */
+            authors: string[];
+            /**
+             * Format: date-time
+             * @description When the last of these changes was made.
+             */
+            createdAt: string;
+        };
+        DocumentVersionWithText: components["schemas"]["DocumentVersion"] & {
+            /** @description The number of the schema the server reads and writes. */
+            schema: number;
+            /** @description The editor's tree (ProseMirror's JSON); with format json. */
+            content?: {
+                [key: string]: unknown;
+            };
+            /** @description The text as Markdown; with format markdown. */
+            markdown?: string;
+        };
+        DocumentVersionList: {
+            items: components["schemas"]["DocumentVersion"][];
+            nextCursor?: string;
+        };
         Document: {
             /** Format: uuid */
             id: string;
@@ -15838,6 +15994,8 @@ export interface components {
         ConnectionId: string;
         ConnectorAppId: string;
         DocumentId: string;
+        /** @description The version the document had. */
+        DocumentVersionNumber: number;
         DraftId: string;
         /** @description The emoji's name, without colons; lower-case letters, digits, "_" and "-". */
         EmojiName: string;
@@ -23362,6 +23520,141 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listDocumentVersions: {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page; nextCursor leads to the next. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentVersionList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDocumentVersion: {
+        parameters: {
+            query?: {
+                /** @description json (the default) answers content, markdown answers markdown. */
+                format?: "json" | "markdown";
+            };
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+                /** @description The version the document had. */
+                version: components["parameters"]["DocumentVersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentVersionWithText"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    restoreDocumentVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+                /** @description The version the document had. */
+                version: components["parameters"]["DocumentVersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDocumentComments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All of them. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCommentList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    commentOnDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDocumentComment"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentComment"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
     showDocumentCaret: {
         parameters: {
             query?: never;
@@ -28807,6 +29100,7 @@ export const pathsAuditEventsExportGetParametersQueryFormatValues: ReadonlyArray
 export const pathsAgentModelsGetParametersQueryPurposeValues: ReadonlyArray<FlattenedDeepRequired<paths>["/agent-models"]["get"]["parameters"]["query"]["purpose"]> = ["chat", "search"];
 export const pathsAiUsageGetParametersQueryByValues: ReadonlyArray<FlattenedDeepRequired<paths>["/ai-usage"]["get"]["parameters"]["query"]["by"]> = ["person", "channel", "model"];
 export const pathsChannelDocumentsDocumentIdGetParametersQueryFormatValues: ReadonlyArray<FlattenedDeepRequired<paths>["/channel-documents/{documentId}"]["get"]["parameters"]["query"]["format"]> = ["json", "markdown"];
+export const pathsChannelDocumentsDocumentIdVersionsVersionGetParametersQueryFormatValues: ReadonlyArray<FlattenedDeepRequired<paths>["/channel-documents/{documentId}/versions/{version}"]["get"]["parameters"]["query"]["format"]> = ["json", "markdown"];
 export const pathsEmojiNameImageGetResponses200HeadersXContentTypeOptionsValues: ReadonlyArray<FlattenedDeepRequired<paths>["/emoji/{name}/image"]["get"]["responses"]["200"]["headers"]["X-Content-Type-Options"]> = ["nosniff"];
 export const pathsEncryptionKeysRecoveredPostRequestBodyContentApplicationJsonMethodValues: ReadonlyArray<FlattenedDeepRequired<paths>["/encryption/keys/recovered"]["post"]["requestBody"]["content"]["application/json"]["method"]> = ["passkey", "recoveryCode"];
 export const pathsGifsGifIdImageGetResponses200HeadersXContentTypeOptionsValues: ReadonlyArray<FlattenedDeepRequired<paths>["/gifs/{gifId}/image"]["get"]["responses"]["200"]["headers"]["X-Content-Type-Options"]> = ["nosniff"];

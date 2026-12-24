@@ -6,11 +6,13 @@ import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
 import { adminRoute, signedInRoute } from '../../app/baseRoutes';
 import type { FeatureManifest } from '../slots';
+import { documentSearch } from './page/documentSearch';
 import { documentEventKeys } from './realtime';
 
 const documentRoute = createRoute({
   getParentRoute: () => signedInRoute,
   path: '/channels/$channelId/documents/$documentId',
+  validateSearch: documentSearch,
   staticData: { fillsPage: true },
   component: lazyRouteComponent(() => import('./page/DocumentPage'), 'DocumentPage'),
 });
@@ -36,6 +38,10 @@ export const documents = {
     {
       place: 'extras',
       Part: lazyRouteComponent(() => import('./channel/DocumentCard'), 'DocumentCard'),
+    },
+    {
+      place: 'lead',
+      Part: lazyRouteComponent(() => import('./comments/CommentWords'), 'CommentWords'),
     },
   ],
   composerActions: [() => import('./channel/composerAction').then((m) => m.documentAction)],

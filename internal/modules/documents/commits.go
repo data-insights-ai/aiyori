@@ -66,7 +66,7 @@ func (s *Service) Send(ctx context.Context, id uuid.UUID, in NewCommit) (Commit,
 	err = errMoved
 	for try := 0; try < maxTries && errors.Is(err, errMoved); try++ {
 		var c Commit
-		if c, err = s.try(ctx, p.UserID, id, in, pol.Limits); err == nil {
+		if c, err = s.try(ctx, p.UserID, id, in, pol.Limits, nil); err == nil {
 			return c, nil
 		}
 	}
@@ -82,7 +82,11 @@ func (s *Service) Send(ctx context.Context, id uuid.UUID, in NewCommit) (Commit,
 }
 
 // try is one attempt of Send; errMoved when another commit came first.
-func (s *Service) try(ctx context.Context, by, id uuid.UUID, in NewCommit, l Limits) (Commit, error) {
+// first, when not nil, runs in the transaction before the commit is stored
+// and answers events to emit with it.
+func (s *Service) try(
+	ctx context.Context, by, id uuid.UUID, in NewCommit, l Limits, first func(context.Context, Store, Commit) ([]Event, error),
+) (Commit, error) {
 	start := time.Now()
 	known, err := s.store.CommitByRef(ctx, id, in.Ref)
 	if err == nil {
@@ -107,6 +111,13 @@ func (s *Service) try(ctx context.Context, by, id uuid.UUID, in NewCommit, l Lim
 		return Commit{}, err
 	}
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		var events []Event
+		if first != nil {
+			var err error
+			if events, err = first(ctx, tx, c); err != nil {
+				return err
+			}
+		}
 		stored, err := tx.Append(ctx, c, state)
 		if err != nil {
 			return err
@@ -114,9 +125,18 @@ func (s *Service) try(ctx context.Context, by, id uuid.UUID, in NewCommit, l Lim
 		if !stored {
 			return errMoved
 		}
-		return tx.Emit(ctx, Event{ChannelID: d.ChannelID, DocumentID: id, Version: c.Version, Change: TextMoved})
+		return emit(ctx, tx, append(events, Event{ChannelID: d.ChannelID, DocumentID: id, Version: c.Version, Change: TextMoved}))
 	})
 	return c, err
+}
+
+func emit(ctx context.Context, tx Store, events []Event) error {
+	for _, e := range events {
+		if err := tx.Emit(ctx, e); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // apply moves in over since and applies it to tree, the document d. The

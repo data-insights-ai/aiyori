@@ -2,7 +2,7 @@
 id: CDOC-4
 title: Documents in search, retention, holds and exports
 status: open
-depends: [CDOC-3]
+depends: []
 ---
 
 `docs/explanation/documents-and-polls.md` ("Documents": search, retention, deleting, legal holds, personal
