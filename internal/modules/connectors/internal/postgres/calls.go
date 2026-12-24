@@ -42,9 +42,7 @@ func (s *Connectors) Call(ctx context.Context, id uuid.UUID) (connectors.Call, e
 		ID: r.ID, WorkflowID: r.WorkflowID, ServerID: r.ServerID, Tool: r.Tool, ChannelID: valueOf(r.ChannelID), PersonID: valueOf(r.PersonID),
 		Guests: r.Guests, Depth: int(r.Depth), People: r.People, Filled: r.Filled,
 		State: connectors.CallState(r.State), Allowed: r.Allowed, Ended: r.Ended,
-		CallOutcome: connectors.CallOutcome{
-			Answer: r.Answer, Group: r.ToolGroup, Guarded: r.Guarded, Recipients: r.Recipients, Digest: r.Digest, Account: r.Account,
-		},
+		Answer: r.Answer, Group: r.ToolGroup, Guarded: r.Guarded, Recipients: r.Recipients, Digest: r.Digest, Account: r.Account,
 		CreatedAt: r.CreatedAt, ChangedAt: r.ChangedAt,
 	}
 	if err := json.Unmarshal(r.Input, &out.Input); err != nil {

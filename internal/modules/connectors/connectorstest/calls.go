@@ -194,14 +194,15 @@ func calls(t *testing.T, s connectors.Store) {
 	if !got.Guarded || got.Group != "mail" || got.Digest != "now" || got.Account != "work" || !slices.Equal(got.Recipients, asks.Recipients) {
 		t.Errorf("a call that asks: %+v", got)
 	}
+	allowedOnce(t, s, c.ID)
 	goesOutOnce(t, s, c.ID)
 	ended(t, s, add, workflow)
 	emptied(t, s, c.ID, add().ID, writer)
 }
 
-// goesOutOnce checks the call id, which asks "now": a yes to anything else
-// changes nothing, and it goes out and is answered once.
-func goesOutOnce(t *testing.T, s connectors.Store, id uuid.UUID) {
+// allowedOnce checks the call id, which asks "now": a yes to anything else
+// changes nothing, and the yes to it counts once.
+func allowedOnce(t *testing.T, s connectors.Store, id uuid.UUID) {
 	t.Helper()
 	stale, err := s.AllowCall(t.Context(), id, "before", true, at)
 	if err != nil || stale {
@@ -216,8 +217,13 @@ func goesOutOnce(t *testing.T, s connectors.Store, id uuid.UUID) {
 	if got := wantStored(t, s, id, connectors.CallQueued, "words", ""); !got.Allowed || !got.Guests || !got.Guarded {
 		t.Errorf("an allowed call: %+v", got)
 	}
+}
+
+// goesOutOnce checks that the queued call id goes out and is answered once.
+func goesOutOnce(t *testing.T, s connectors.Store, id uuid.UUID) {
+	t.Helper()
 	began, err := s.BeginCall(t.Context(), id, at)
-	again, errAgain = s.BeginCall(t.Context(), id, at)
+	again, errAgain := s.BeginCall(t.Context(), id, at)
 	if err != nil || errAgain != nil || !began || again {
 		t.Errorf("began %v, again %v; %v %v", began, again, err, errAgain)
 	}

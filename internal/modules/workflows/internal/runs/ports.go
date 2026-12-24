@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
@@ -179,4 +180,15 @@ type DataSets interface {
 	// begun at began, failed before it wrote; one written since is left.
 	RunFailed(ctx context.Context, workflowID uuid.UUID, began time.Time) error
 	history.DataSets
+}
+
+// Connectors makes a step's call of a connector's tool; the connectors
+// module answers it, which holds the connections and says what a call
+// needs a yes for.
+type Connectors interface {
+	StartCall(ctx context.Context, in connectors.NewCall) error
+	CallOf(ctx context.Context, id uuid.UUID) (connectors.Call, error)
+	AllowCall(ctx context.Context, id uuid.UUID, digest string, guests bool) error
+	EndCall(ctx context.Context, id uuid.UUID) error
+	TitleOf(ctx context.Context, serverID uuid.UUID) (string, error)
 }

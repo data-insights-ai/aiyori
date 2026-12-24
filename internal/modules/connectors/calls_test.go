@@ -338,7 +338,7 @@ func TestAnotherJobsVerdictDoesNotTouchACallThatIsOut(t *testing.T) {
 	g.writes = []connectors.BuiltinTool{{
 		Name: "mail_send", Group: module.ToolGroupMail, Access: "personalMailSend", Writes: true, Sends: true,
 		Destinations: []module.ToolDestination{{Input: "reply", Kind: module.DestinationThread, Format: module.IDFormat{ID: "[a-z0-9]+"}}},
-		Schema: map[string]any{"type": "object"},
+		Schema:       map[string]any{"type": "object"},
 	}}
 	w.connectGoogle(w.ada, g, srv, "ada@example.com", "personalMailSend")
 	in := connectors.NewCall{ID: uuid.NewV7(), ServerID: srv.ID, Tool: "mail_send", Input: map[string]string{"reply": "t1"}, PersonID: w.adaID}
