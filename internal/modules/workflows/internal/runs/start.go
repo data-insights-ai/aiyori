@@ -67,7 +67,11 @@ func (s *Service) child(ctx context.Context, a act) (workflows.Run, string, erro
 		}
 		return r, "", err
 	}
-	text, onlyTyped, err := s.commandText(a)
+	text, refs, err := s.commandText(a)
+	if err != nil {
+		return workflows.Run{}, "", err
+	}
+	authors, err := s.authors(a, refs)
 	if err != nil {
 		return workflows.Run{}, "", err
 	}
@@ -83,7 +87,7 @@ func (s *Service) child(ctx context.Context, a act) (workflows.Run, string, erro
 		return workflows.Run{}, "", err
 	}
 	data := commandData(w, actorID(a.w), text)
-	maps.Copy(data, a.r.HandOn(text, onlyTyped))
+	maps.Copy(data, a.r.HandOn(text, onlyTyped(refs), authors...))
 	// A job that runs twice finds the run by the step's effect id.
 	r, err := s.Begin(ctx, w, workflows.Started{
 		Trigger: "command", TriggerKey: workflows.StartedPrefix + a.claim.EffectID.String(), Depth: a.r.Depth + 1,
@@ -96,15 +100,18 @@ func (s *Service) child(ctx context.Context, a act) (workflows.Run, string, erro
 }
 
 // commandText is the step's text with the run's values as they are: the
-// started workflow escapes them where it shows them. onlyTyped says it
-// holds nothing but what the person who started the run typed, beside the
-// step's own words.
-func (s *Service) commandText(a act) (filled string, onlyTyped bool, err error) {
+// started workflow escapes them where it shows them, and the values it
+// names.
+func (s *Service) commandText(a act) (filled string, refs []string, err error) {
 	text, _ := a.step.Fields["text"].(string)
-	refs := definition.References(text)
-	onlyTyped = len(refs) > 0 && !slices.ContainsFunc(refs, func(ref string) bool { return !workflows.HoldsWords(ref) })
 	filled, err = engine.Fill(text, s.resolver(a))
-	return filled, onlyTyped, err
+	return filled, definition.References(text), err
+}
+
+// onlyTyped reports whether refs are nothing but what the person who
+// started the run typed.
+func onlyTyped(refs []string) bool {
+	return len(refs) > 0 && !slices.ContainsFunc(refs, func(ref string) bool { return !workflows.HoldsWords(ref) })
 }
 
 // notStartable reports whether err refuses a start, rather than failed.

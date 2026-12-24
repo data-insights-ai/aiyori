@@ -67,6 +67,8 @@ type Chat interface {
 	// Readable is nil when the person may read the channel, checking no
 	// caller.
 	Readable(ctx context.Context, userID, channelID uuid.UUID) error
+	// MemberIDs are a channel's members, checking no caller.
+	MemberIDs(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
 	// InteractionAnswers lists the answers to the caller's own message's
 	// buttons; UpdateInteraction closes them.
 	InteractionAnswers(ctx context.Context, messageID, after uuid.UUID, limit int) (chat.Page[chat.InteractionAnswer], error)
@@ -111,6 +113,10 @@ type Accounts interface {
 	// key, by the caller, which only the module acts as.
 	CreateWorkflowAccount(ctx context.Context, displayName string) (identity.User, error)
 	DisableIntegrationAccount(ctx context.Context, accountID uuid.UUID) error
+	// Guests are those of ids that are guests, LanguageOf the language of
+	// what an account is told.
+	Guests(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	LanguageOf(ctx context.Context, userID uuid.UUID) (string, error)
 }
 
 // Costs tells what the agent steps of workflow runs cost, each run's

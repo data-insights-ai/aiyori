@@ -4784,7 +4784,8 @@
       "parallel": "Run branches side by side",
       "call": "Call an outside system",
       "repeat": "Repeat steps",
-      "start": "Start another workflow"
+      "start": "Start another workflow",
+      "connector": "Use a connector"
     },
     "reason": {
       "failures": "Too many runs in a row failed.",
@@ -4943,7 +4944,9 @@
       "fieldTwice": "A field above has this name already; this one is not sent.",
       "noValue": "None",
       "unknownWorkflow": "A workflow you cannot see here",
-      "noStartable": "No workflow here starts with a command. Create one first."
+      "noStartable": "No workflow here starts with a command. Create one first.",
+      "unknownConnector": "A connector you cannot see here",
+      "noConnector": "No connector is set up yet; admins add them."
     },
     "problem": {
       "autonomy": "Act or propose.",
@@ -5035,7 +5038,9 @@
       "maxWait": "At least the {{quiet}} minutes the channel has to be quiet.",
       "pressable": "Choose the message of an earlier post step that has buttons.",
       "startsItself": "This workflow would start itself again, directly or through others.",
-      "workflow": "Choose a workflow you may start here, one that starts with a command."
+      "workflow": "Choose a workflow you may start here, one that starts with a command.",
+      "connector": "Choose a connector this workflow may use where it runs.",
+      "tool": "The connector has no tool of this name."
     },
     "field": {
       "id": "Step id",
@@ -5104,7 +5109,10 @@
       "forMinutes": "For … minutes",
       "rounds": "At most … rounds",
       "workflowId": "Workflow",
-      "waitForEnd": "Wait until it ended"
+      "waitForEnd": "Wait until it ended",
+      "connectorId": "Connector",
+      "tool": "Tool",
+      "input": "Inputs"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5140,7 +5148,9 @@
       "questions": "Each a text field above the buttons: a name later steps read it by, and the question people see.",
       "untilPressed": "The message of an earlier step with buttons.",
       "forMinutes": "No round starts later than this after the first.",
-      "rounds": "200 when empty."
+      "rounds": "200 when empty.",
+      "tool": "Its name at the connector, written here, never taken from a value.",
+      "input": "Each a text; values of the trigger and earlier steps go between double braces. A tool that writes then asks for a yes to each call."
     },
     "choice": {
       "thread": {
@@ -5301,7 +5311,8 @@
       "remind": "Sets a reminder for a person.",
       "parallel": "Runs branches of steps side by side and goes on once they ended.",
       "repeat": "Runs its steps again every few minutes until a button is pressed, an entry is done or a time is over, at most 200 times.",
-      "start": "Starts another workflow that starts with a command, and may wait for its end."
+      "start": "Starts another workflow that starts with a command, and may wait for its end.",
+      "connector": "Calls a tool of a connector and reads its answer; one that writes asks for a yes."
     },
     "triggerKind": {
       "schedule": "On a schedule",
@@ -5375,7 +5386,9 @@
       "callUrl": "Calls",
       "saveBearer": "Save the token for {{url}}",
       "waiting": "{{name}} waits for you to confirm its calls",
-      "open": "Open the workflow to confirm"
+      "open": "Open the workflow to confirm",
+      "tools": "Tools of connectors",
+      "toolsHint": "One that writes asks for a yes to the call in the chat, unless the workspace's settings for “Always allow” let rules hold in workflows."
     },
     "startedBy": "Started by the event rule “{{name}}”, now a workflow",
     "startedByRemoved": "Started by an event rule that was removed since"

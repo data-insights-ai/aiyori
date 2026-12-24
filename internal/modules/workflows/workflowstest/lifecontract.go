@@ -250,28 +250,6 @@ func retrying(t *testing.T, s workflows.Store) {
 	}
 }
 
-func storedAccounts(t *testing.T, s workflows.Store) {
-	w := enabledWorkflow(t, s, memberDef)
-	account := uuid.NewV7()
-	if _, err := s.SetAccount(t.Context(), w.ID, account); err != nil {
-		t.Fatal(err)
-	}
-	has := func(workflowID, accountID uuid.UUID, want bool, what string) {
-		t.Helper()
-		got, err := s.HasAccount(t.Context(), workflowID, accountID)
-		if err != nil || got != want {
-			t.Errorf("%s: %v %v; want %v", what, got, err, want)
-		}
-	}
-	has(w.ID, account, true, "the workflow's account")
-	has(w.ID, uuid.NewV7(), false, "another account")
-	has(uuid.NewV7(), account, false, "another workflow")
-	if err := s.Delete(t.Context(), w.ID, NoHolds, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
-		t.Fatal(err)
-	}
-	has(w.ID, account, false, "a deleted workflow")
-}
-
 func openRuns(t *testing.T, s workflows.Store) {
 	w := enabledWorkflow(t, s, memberDef)
 	l := workflows.RunLimits{PerHour: 10, AtOnce: 1}

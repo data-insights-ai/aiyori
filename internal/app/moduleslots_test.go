@@ -172,6 +172,31 @@ func TestWebhooksComeFromTheModuleThatProvidesThem(t *testing.T) {
 	}
 }
 
+type standing bool
+
+func (s standing) StandingYes(context.Context, string, []string) (bool, error) { return bool(s), nil }
+
+// A standing yes counts only while the module that keeps the trust policy
+// is on and says so.
+func TestAStandingYesNeedsTheTrustPolicy(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		built []module.Built
+		on    bool
+		want  bool
+	}{
+		"allowed":   {[]module.Built{{Name: "workflows"}, {Name: "assistant", Trust: standing(true)}}, true, true},
+		"refused":   {[]module.Built{{Name: "assistant", Trust: standing(false)}}, true, false},
+		"off":       {[]module.Built{{Name: "assistant", Trust: standing(true)}}, false, false},
+		"no module": {[]module.Built{{Name: "workflows"}}, true, false},
+	} {
+		got, err := trustPolicy{&c.built, func(string) bool { return c.on }}.StandingYes(t.Context(), "mail", nil)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %v %v", name, got, err)
+		}
+	}
+}
+
 // The workflows' run history reads what assistant steps cost from the
 // module that provides it while that module is on; without it a run cost
 // nothing.

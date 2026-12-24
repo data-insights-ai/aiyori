@@ -62,6 +62,9 @@ deleted.
 | `command` | **When started with a command** | when a person types its **Command** in this channel or starts it (below) |
 | `webhook` | **When an outside system posts to it** | when an outside system posts a JSON object to the workflow's webhook URL (below) |
 | `recordChanged` | **When the record or a document changes** | when, for an entry of the **Channel**'s record (a decision, an open question, an action item), **An entry is written** (proposed or in effect), **changed** (its text, owner or due date, or reopened), **confirmed** by a person, or **done or answered**; or, with **An entry is overdue**, when a question or action item that names a person is still open **Overdue after … minutes** past its due date or after the question took effect. **Kind of entry** limits it to one kind. **A document is updated** is about the channel's [documents](documents.md) instead |
+| `quiet` | **When it gets quiet** | when nobody wrote in the **Channel** for **Quiet for … minutes** (10 when empty) **after at least … messages** of people (5 when empty), and at the latest **after … minutes** from the first of them (120 when empty), also while people go on writing |
+| `form` | **On a form's answer** | when a person answers the form that the workflow keeps in the **Channel** (below), or presses a button of a message it posted |
+| `poll` | **When a poll closes** | when any poll in the **Channel** closes, by its deadline or by a person |
 
 A schedule fires at most as often as the channel's shortest interval
 allows. After downtime it fires its missed times once, not once per
@@ -100,6 +103,20 @@ next workflow one level deeper, as an entry does, and never the workflow
 that alone changed it.
 :::
 
+### A form that stays
+
+With **On a form's answer**, the workflow posts a form in the channel
+once it is on: its **Text**, up to ten **Questions** (each a name and the
+label people see) and one to five **Buttons** that send it. Each person
+answers once, and each answer starts a run. Saving a changed form posts a
+new one and closes the old; turning the workflow off closes it.
+
+::: v-pre
+The steps read `{{trigger.person}}`, the label of the pressed button as
+`{{trigger.action}}` and an answer as `{{trigger.values.<name>}}`. An
+answer is text and never chooses a channel, a person or a URL.
+:::
+
 ## Steps
 
 | Step | Does | Gives later steps |
@@ -114,6 +131,9 @@ that alone changed it.
 | **If … otherwise** (`condition`) | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
 | **Call an outside system** (`call`) | sends a signed request to the **URL** with a **Body** of **Fields** or the trigger's message or command, and waits until it was delivered (retried as webhooks are) | the answer's status and its JSON fields |
 | **Run branches side by side** (`parallel`) | runs 2 or more **Branches** of steps side by side, up to the policy's branches per parallel step (5 by default; **Add branch**, **Remove branch** in the step's form). **Go on** when all branches ended, when any one did, or when a number of them did (**Branches to wait for**). Then the branches still open are canceled: their buttons and polls close, an agent's answer stops | which branches ended, by number from 1, and how many; each branch's steps give their own values to the steps after the parallel step |
+| **Repeat steps** (`repeat`) | runs the **Steps of a round** again **Every … minutes** until someone presses a button of an earlier message, an entry of the record is done, **For … minutes** are over or **At most … rounds** ran (200 when empty). Each interval is at least the shortest one the channel allows | how many rounds ran, what ended it, who pressed the button |
+| **Start another workflow** (`start`) | starts a **Workflow** that starts with a command, with a **Text** as its input. With **Wait until it ended** it goes on when that run ended, at the latest after **Stop waiting after … minutes** (7 days when empty) | how the other run ended, whether the wait timed out |
+| **Use a connector** (`connector`) | calls a **Tool** of a **Connector** with **Inputs** ([below](#use-a-connector)) | the tool's answer and its JSON fields |
 
 **Post a message**, **Ask people and wait**, **Start a poll**, **Ask an agent** and **Add to the record** act in this
 channel unless you choose **Another channel** you may post in. The
@@ -132,6 +152,10 @@ step and of its own branch, not those of another branch. Steps nest up
 to four levels deep. Every step has **If it fails**:
 **Stop the run** (the default), **Go on with the next step**, or **Run
 the steps for failures** listed under **Steps when it fails**.
+
+A workflow never starts itself again, directly or through others: saving
+one that would is refused, and runs that start each other end at the
+policy's depth. Canceling a run leaves a run it started.
 
 ## Hear and call outside systems
 
@@ -173,6 +197,39 @@ admin who last saved or turned on the version confirms, and their
 confirmation counts only while they are an admin. If the owner of a
 workflow that calls an internal host is no longer an admin, its calls
 there fail, also those already being retried.
+
+## Use a connector
+
+A **Use a connector** step calls one tool of a
+[connector](../administer/ai.md). A channel's workflow uses the connectors of
+its channel and those the organization lets it use; a workflow of your own
+uses yours, your Google account among them. You write the tool's name as
+the connector gives it; no value of the run chooses the connector or the
+tool.
+
+::: v-pre
+Each of its **Inputs** is a text that may hold values, such as
+`{{trigger.text}}`. The answer is `{{steps.<id>.answer}}`, and each field of a
+JSON answer `{{steps.<id>.answer.<field>}}`.
+:::
+
+A tool that only reads runs at once. A tool that writes, or does not say
+that it only reads, needs a yes:
+
+- **For each call**, the step posts a message in its channel that shows the
+  tool, the inputs and whom a mail reaches. Only the workflow's owner, for
+  a workspace workflow the admin who last saved or turned it on, can choose
+  **Allow** or **Refuse**. On **Refuse**, and when nobody answers in time (7
+  days when empty), the step fails.
+- **Once for the workflow**, where the workspace's settings
+  for [**Always allow**](../../explanation/trust-rules.md) have **Rules for
+  recipients hold in scheduled tasks and workflows** on: then saving it in the browser, or **Confirm calls** for a version an
+  API key saved, is the yes.
+
+The step asks for each call in any case when the call deletes for good,
+pays or shares outside, when a value of the run fills in where it goes,
+and, for a connector other than the built-in ones, when a value of the run
+fills any input of a tool that writes.
 
 ## Use values between steps
 

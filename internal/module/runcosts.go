@@ -14,3 +14,13 @@ import (
 type RunCosts interface {
 	WorkflowRunCosts(ctx context.Context, workflowRunIDs []uuid.UUID) (map[uuid.UUID]float64, error)
 }
+
+// Trust is the organization's trust policy (Provides.Trust,
+// docs/explanation/trust-rules.md) for a module that acts for a person in
+// runs nobody waits on.
+type Trust interface {
+	// StandingYes reports whether a person's standing yes may let a tool of
+	// group (AssistantTool.Group) write in such a run and reach the mail
+	// addresses recipients. It checks no caller.
+	StandingYes(ctx context.Context, group string, recipients []string) (bool, error)
+}

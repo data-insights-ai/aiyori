@@ -22,6 +22,26 @@ func first(raw string) (string, string) {
 	return string(got.Problems[0].Code), got.Problems[0].Path
 }
 
+// A connector step names its connector and tool itself; data fills only
+// its inputs, and its answer's fields are texts.
+func TestAConnectorStepNamesItsTool(t *testing.T) {
+	step := func(connector, tool string) string {
+		return `{"id":"c","kind":"connector","connectorId":"` + connector + `","tool":"` + tool + `","input":{"q":"{{trigger.member}}"}}`
+	}
+	got := definition.Check([]byte(def(member, step(place, "search"), `{"id":"p","kind":"post","text":"{{steps.c.answer.total}}"}`)))
+	if len(got.Problems) != 0 || len(got.Tools) != 1 || got.Tools[0].Path != "/steps/0" || got.Tools[0].Name != "search" || got.Tools[0].ConnectorID.String() != place {
+		t.Errorf("problems %+v, tools %+v", got.Problems, got.Tools)
+	}
+	code, path := first(def(member, step(place, "{{trigger.member}}")))
+	if code != "plainText" || path != "/steps/0/tool" {
+		t.Errorf("a tool data names: %s at %s", code, path)
+	}
+	_, path = first(def(member, step("{{trigger.member}}", "search")))
+	if path != "/steps/0/connectorId" {
+		t.Errorf("a connector data names: a problem at %q", path)
+	}
+}
+
 func TestTheKindsOfActivityHold(t *testing.T) {
 	for name, raw := range map[string]string{
 		"quiet by its defaults": def(`{"kind":"quiet"}`, `{"id":"p","kind":"post","text":"from {{trigger.first}}"}`),

@@ -252,7 +252,7 @@ func TestABuiltinCallUsesThePersonsAccount(t *testing.T) {
 		}
 		return in.ID
 	}
-	w.wantCall(start("drive_search", w.adaID, uuid.UUID{}, map[string]string{"q": "plan"}), connectors.CallSucceeded, `{"q":"plan","account":"ada@example.com"}`)
+	w.wantCall(start("drive_search", w.adaID, uuid.UUID{}, map[string]string{"q": "plan"}), connectors.CallSucceeded, `{"account":"ada@example.com","q":"plan"}`)
 	w.wantCall(start("drive_search", uuid.UUID{}, w.channel, nil), connectors.CallFailed, "")
 	w.wantCall(start("calendar_free_busy", w.adaID, uuid.UUID{}, nil), connectors.CallFailed, "")
 	for formulas, guarded := range map[string]bool{"false": false, "true": true} {
@@ -315,7 +315,7 @@ func TestABuiltinCallIsJudgedByItsRealRecipients(t *testing.T) {
 	if err := w.service.AllowCall(t.Context(), id, c.Digest, false); err != nil {
 		t.Fatal(err)
 	}
-	w.wantCall(id, connectors.CallSucceeded, `{"reply":"t1","account":"ada@example.com"}`)
+	w.wantCall(id, connectors.CallSucceeded, `{"account":"ada@example.com","reply":"t1"}`)
 }
 
 // What a provider says of a failed call may hold its input or a URL: the

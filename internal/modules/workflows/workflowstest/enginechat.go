@@ -7,6 +7,7 @@ package workflowstest
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -191,6 +192,13 @@ func (c *Chat) Readable(_ context.Context, userID, channelID uuid.UUID) error {
 		return chat.ErrNotFound
 	}
 	return nil
+}
+
+// MemberIDs implements runs.Chat.
+func (c *Chat) MemberIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Collect(maps.Keys(c.members[channelID])), nil
 }
 
 // InteractionAnswers implements runs.Chat; no message here has buttons.

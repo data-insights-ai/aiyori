@@ -38,6 +38,8 @@ type Checked struct {
 	Assistants []Named
 	// Workflows are the workflows the start steps start.
 	Workflows []Named
+	// Tools are the connectors' tools the connector steps call.
+	Tools []Tool
 	// Unplaced are the place fields left empty, by path: the workflow's own
 	// channel there, which a person's workflow does not have.
 	Unplaced []string

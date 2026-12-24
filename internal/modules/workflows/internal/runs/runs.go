@@ -34,10 +34,14 @@ type Ports struct {
 	Labels Labels
 	// Calls send the call steps' requests and hand over the webhook
 	// triggers' bodies (integrations).
-	Calls     Calls
-	Accounts  Accounts
-	Reminders Reminders
-	Record    Record
+	Calls Calls
+	// Connectors make the connector steps' calls, and Trust says where a
+	// standing yes lets one write.
+	Connectors Connectors
+	Trust      Trust
+	Accounts   Accounts
+	Reminders  Reminders
+	Record     Record
 	// Entries are the record the recordChanged trigger reads; without
 	// them it starts nothing.
 	Entries Entries

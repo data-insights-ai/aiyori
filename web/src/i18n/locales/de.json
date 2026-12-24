@@ -4784,7 +4784,8 @@
       "parallel": "Zweige parallel ausführen",
       "call": "Externes System aufrufen",
       "repeat": "Schritte wiederholen",
-      "start": "Anderen Workflow starten"
+      "start": "Anderen Workflow starten",
+      "connector": "Einen Konnektor verwenden"
     },
     "reason": {
       "failures": "Zu viele Läufe nacheinander sind fehlgeschlagen.",
@@ -4943,7 +4944,9 @@
       "fieldTwice": "Ein Feld weiter oben hat diesen Namen bereits; dieses wird nicht gesendet.",
       "noValue": "Keine Angabe",
       "unknownWorkflow": "Ein Workflow, den Sie hier nicht sehen",
-      "noStartable": "Hier startet kein Workflow mit einem Befehl. Legen Sie zuerst einen an."
+      "noStartable": "Hier startet kein Workflow mit einem Befehl. Legen Sie zuerst einen an.",
+      "unknownConnector": "Ein hier nicht sichtbarer Konnektor",
+      "noConnector": "Noch ist kein Konnektor eingerichtet; Administratoren fügen sie hinzu."
     },
     "problem": {
       "autonomy": "Handeln oder vorschlagen.",
@@ -5035,7 +5038,9 @@
       "maxWait": "Mindestens die {{quiet}} Minuten, die der Kanal ruhig sein muss.",
       "pressable": "Wählen Sie die Nachricht eines früheren Schritts „Eine Nachricht posten“, die Schaltflächen hat.",
       "startsItself": "Dieser Workflow würde sich selbst wieder starten, direkt oder über andere.",
-      "workflow": "Wählen Sie einen Workflow, den Sie hier starten dürfen und der mit einem Befehl startet."
+      "workflow": "Wählen Sie einen Workflow, den Sie hier starten dürfen und der mit einem Befehl startet.",
+      "connector": "Wählen Sie einen Konnektor, den dieser Workflow dort verwenden darf, wo er läuft.",
+      "tool": "Der Konnektor hat kein Werkzeug mit diesem Namen."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5104,7 +5109,10 @@
       "forMinutes": "Für … Minuten",
       "rounds": "Höchstens … Runden",
       "workflowId": "Workflow",
-      "waitForEnd": "Warten, bis er beendet ist"
+      "waitForEnd": "Warten, bis er beendet ist",
+      "connectorId": "Konnektor",
+      "tool": "Werkzeug",
+      "input": "Eingaben"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5140,7 +5148,9 @@
       "questions": "Je ein Textfeld über den Schaltflächen: ein Name, unter dem spätere Schritte die Antwort lesen, und die Frage, die alle sehen.",
       "untilPressed": "Die Nachricht eines früheren Schritts mit Schaltflächen.",
       "forMinutes": "Danach beginnt keine Runde mehr, gerechnet ab der ersten.",
-      "rounds": "Leer: 200."
+      "rounds": "Leer: 200.",
+      "tool": "Sein Name beim Konnektor, hier geschrieben, nie aus einem Wert übernommen.",
+      "input": "Jede ein Text; Werte des Auslösers und früherer Schritte stehen in doppelten geschweiften Klammern. Ein schreibendes Werkzeug fragt dann bei jedem Aufruf nach."
     },
     "choice": {
       "thread": {
@@ -5301,7 +5311,8 @@
       "remind": "Legt eine Erinnerung für eine Person an.",
       "parallel": "Führt Zweige von Schritten nebeneinander aus und macht weiter, sobald sie beendet sind.",
       "repeat": "Führt seine Schritte alle paar Minuten erneut aus, bis eine Schaltfläche gedrückt wird, ein Eintrag erledigt oder eine Zeit vorbei ist, höchstens 200-mal.",
-      "start": "Startet einen anderen Workflow, der mit einem Befehl startet, und kann auf sein Ende warten."
+      "start": "Startet einen anderen Workflow, der mit einem Befehl startet, und kann auf sein Ende warten.",
+      "connector": "Ruft ein Werkzeug eines Konnektors auf und liest die Antwort; ein schreibendes fragt nach der Erlaubnis."
     },
     "triggerKind": {
       "schedule": "Nach Zeitplan",
@@ -5375,7 +5386,9 @@
       "callUrl": "Ruft auf",
       "saveBearer": "Token für {{url}} speichern",
       "waiting": "{{name}} wartet darauf, dass Sie seine Aufrufe bestätigen",
-      "open": "Workflow zum Bestätigen öffnen"
+      "open": "Workflow zum Bestätigen öffnen",
+      "tools": "Werkzeuge von Konnektoren",
+      "toolsHint": "Ein schreibendes fragt im Chat nach der Erlaubnis für den Aufruf, außer die Einstellungen des Workspace zu „Immer erlauben“ lassen Regeln in Workflows gelten."
     },
     "startedBy": "Gestartet von der Ereignisregel „{{name}}“, jetzt ein Workflow",
     "startedByRemoved": "Gestartet von einer Ereignisregel, die inzwischen entfernt wurde"

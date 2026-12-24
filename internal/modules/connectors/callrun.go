@@ -139,7 +139,7 @@ func (s *Service) callBuiltin(ctx context.Context, srv Server, c Call) (CallStat
 	if c.asksFirst(t.Writes || t.Sends, q) {
 		return CallAsks, out, nil
 	}
-	raw, err := json.Marshal(input)
+	raw, err := json.Marshal(input, json.Deterministic(true))
 	if err != nil {
 		return "", CallOutcome{}, err
 	}

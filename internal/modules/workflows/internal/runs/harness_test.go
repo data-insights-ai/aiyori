@@ -17,6 +17,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/orphans"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
@@ -40,6 +41,7 @@ type world struct {
 	accounts                  *fakeAccounts
 	labels                    *fakeLabels
 	integrations              *workflowstest.Integrations
+	tools                     *fakeTools
 	invocations               *fakeInvocations
 	audit                     *auditLog
 	now                       time.Time
@@ -86,7 +88,7 @@ func newWorld(t *testing.T) *world {
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
 		w.second:  {w.owner: chat.RoleMember},
 	}, encrypted: map[uuid.UUID]bool{}, archived: map[uuid.UUID]bool{}, bodies: map[uuid.UUID]string{}, messages: map[uuid.UUID]chat.MessageView{}}
-	w.store.Audit = w.audit
+	w.store.Audit, w.tools = w.audit, &fakeTools{asks: map[uuid.UUID][]connectors.CallQuestion{}, calls: map[uuid.UUID]*connectors.Call{}}
 	w.chat.now = func() time.Time { return w.now }
 	w.record = &fakeRecord{chat: w.chat}
 	w.accounts = &fakeAccounts{kinds: map[uuid.UUID]identity.Kind{
@@ -96,13 +98,13 @@ func newWorld(t *testing.T) *world {
 	now := func() time.Time { return w.now }
 	w.defs = workflows.NewService(workflows.Ports{
 		Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now,
-		Integrations: w.integrations,
-		Held:         func(context.Context) (records.HeldScope, error) { return w.held, nil },
-		Workspaces:   workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
+		Integrations: w.integrations, Connectors: w.tools,
+		Held:       func(context.Context) (records.HeldScope, error) { return w.held, nil },
+		Workspaces: workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
 	})
 	w.runs = engineOn(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
-		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Invocations: w.invocations,
+		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Connectors: w.tools, Trust: w.tools, Invocations: w.invocations,
 	})
 	w.orphans = &orphans.Service{Store: w.store, Definitions: w.defs, Runs: w.runs.Service, Chat: w.chat, Now: now}
 	return w
@@ -408,6 +410,7 @@ type fakeAccounts struct {
 	erased map[uuid.UUID]bool
 	// admins are the accounts that are admins.
 	admins map[uuid.UUID]bool
+	guests map[uuid.UUID]bool
 	made   []uuid.UUID
 	// created runs after an account was made, as another request would
 	// meanwhile.
@@ -458,6 +461,12 @@ func (a *fakeAccounts) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]
 	}
 	return out, nil
 }
+
+func (a *fakeAccounts) Guests(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return !a.guests[id] }), nil
+}
+
+func (a *fakeAccounts) LanguageOf(context.Context, uuid.UUID) (string, error) { return "de", nil }
 
 func (a *fakeAccounts) ActiveOf(_ context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	a.mu.Lock()

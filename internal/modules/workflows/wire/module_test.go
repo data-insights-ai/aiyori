@@ -10,10 +10,13 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/auth/oauth2/v2"
+
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
+	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/documentstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
@@ -32,6 +35,7 @@ import (
 func core(t *testing.T) module.Core {
 	c := moduletest.Core(t)
 	c.Needed = map[string]any{
+		connectors.ModuleName:   connectors.NewService(connectors.Ports{States: oauth2.NewMemoryStateStore()}),
 		documents.ModuleName:    documents.NewService(documentstest.NewStore(), nil, nil, nil),
 		memory.ModuleName:       memory.NewService(memorytest.NewStore(), nil, nil, nil),
 		reminders.ModuleName:    reminders.NewService(reminderstest.NewStore(time.Now), nil, nil),
@@ -98,6 +102,26 @@ func TestTheModuleHearsWhatAWaitingStepWaitsFor(t *testing.T) {
 		if err != nil || len(store.woken) != 1 || store.woken[0] != message {
 			t.Errorf("%s: %v, woken %v; want the step of message %v", event, err, store.woken, message)
 		}
+	}
+}
+
+// A connector's call that settled wakes the step that waits for it, by
+// the call's id, the step's effect id.
+func TestTheModuleHearsASettledConnectorCall(t *testing.T) {
+	store := &wakes{Store: &workflowstest.Store{}}
+	m := wire.On(func(module.Core, *jobs.Queue) workflows.Store { return store })
+	p, err := m.Configure(&module.Env{})(core(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	call := uuid.NewV7()
+	payload, err := connectors.CallSettledPayload(call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = p.Hears[connectors.CallSettled](t.Context(), payload)
+	if err != nil || len(store.woken) != 1 || store.woken[0] != call {
+		t.Errorf("%v, woken %v; want the step of call %v", err, store.woken, call)
 	}
 }
 

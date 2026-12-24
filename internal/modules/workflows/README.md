@@ -11,7 +11,7 @@ versions, checks them against the catalog of kinds, and runs them.
 | `internal/definition/` | the catalog of trigger and step kinds with their fields and results (`kinds.go`), the check of a definition (`definition.go`, `fields.go`, a schedule's shortest interval in `interval.go`) and the catalog as JSON Schema (`schema.go`) |
 | `internal/engine/` | a checked definition as a run reads it: paths of steps and which comes next (`program.go`), values between steps and conditions (`values.go`), a schedule's next time and a wait's end (`timing.go`); no state, no calls |
 | `internal/workspace/` | `Part`, the root's port `Workspaces` on chat's labels: the workspace workflows a channel's labels bring, what one may name and who pays, storing it with its own account, and its event to every labeled channel |
-| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`), first the workspace workflows whose command works everywhere, not paused where it is typed, which run in the request until their `answer` post (`answerCommand`) answers, each an invocation of their account (port `Invocations`); `history.go`: `List`/`ListIn`, `Get`; `workspace.go`: who acts for a workflow, a workspace workflow's account in each labeled channel, and `PlaceChanged`), what wakes them (`round.go`: `Round` for waits, deadlines and lost jobs; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`; `webhook.go`: the webhook message's post and `PostCopied`, a copied incoming webhook's leading post in the request, on a held run), the job's steps (`advance.go`: `Advance`; `job.go`: a move of the run at each position) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `nested.go`: `parallel` and `repeat`, `start.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record`, `Entries` |
+| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`), first the workspace workflows whose command works everywhere, not paused where it is typed, which run in the request until their `answer` post (`answerCommand`) answers, each an invocation of their account (port `Invocations`); `history.go`: `List`/`ListIn`, `Get`; `workspace.go`: who acts for a workflow, a workspace workflow's account in each labeled channel, and `PlaceChanged`), what wakes them (`round.go`: `Round` for waits, deadlines and lost jobs; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`; `webhook.go`: the webhook message's post and `PostCopied`, a copied incoming webhook's leading post in the request, on a held run), the job's steps (`advance.go`: `Advance`; `job.go`: a move of the run at each position) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `nested.go`: `parallel` and `repeat`, `start.go`, `connector.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record`, `Entries` |
 | `internal/triggers/` | `Service` on `internal/runs`, which it starts the runs with (`Begin`): `MessagePosted` (also counted for `quiet`), `MemberAdded` (`triggers.go`), the standing form `form` posts and `FormAnswered` (`form.go`), `PollEnded` (`poll.go`), `WebhookReceived` (`webhook.go`), `EntryChanged` on memory's `channel-entries.changed` (`recordchanged.go`) and `Round` for schedules, overdue entries, quiet places (`quiet.go`) and forms to post or close (`schedule.go`). What it does to runs is tested with them (`internal/runs/`) |
 | `internal/orphans/` | `Service`: pauses the workflows whose owner may no longer act for them, on the owner's events and in a round (`PauseOrphaned`); it asks `internal/runs` who acts for a workflow. What it does to runs is tested with them (`internal/runs/orphans_test.go`) |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
@@ -34,7 +34,7 @@ versions, checks them against the catalog of kinds, and runs them.
 - The kinds of this release: the triggers `schedule`, `message`,
   `member`, `command`, `recordChanged`, `webhook`, `quiet`, `form`,
   `poll`; the steps `agent`, `post`, `ask`, `poll`, `wait`, `condition`,
-  `parallel`, `repeat`, `start`, `record`, `remind`, `call`, and the engine runs each; a step of a kind this
+  `parallel`, `repeat`, `start`, `record`, `remind`, `call`, `connector`, and the engine runs each; a step of a kind this
   release does not know (a newer version's) fails its run as
   `stepUnavailable`. `document` follows with docs/explanation/documents-and-polls.md's documents.
 - A channel's owners and the workspace's admins manage its workflows
@@ -434,6 +434,15 @@ versions, checks them against the catalog of kinds, and runs them.
   message the webhook's body describes in the incoming webhook payload,
   mentions escaped; the answers to its buttons and form go to its
   `actionUrl` as a call sends (`AnsweredAction`).
+- A `connector` step hands the connectors module a call
+  (`runs/connector.go`, `StartCall`) whose id is the step's effect id and
+  waits; `connector_call.settled` wakes it. A call that asks
+  gets the version's confirmation as its yes where the
+  trust policy lets a standing one count (`module.Trust`) and the call is
+  not guarded, else the answer of the version's confirmer to a message that
+  shows the call; the digest it showed is kept as `run.asked.<id>`, and only
+  a call that still asks with it goes out. A save checks the connector and a
+  built-in one's tool (`checkTools`).
 - A `message` trigger reads the message as the owner and fires only on
   an active person's message, a `member` trigger only for an active
   person, so a workflow's own posts, assistants and integrations start

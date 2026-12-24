@@ -44,6 +44,8 @@ const (
 	FieldMessage  FieldType = "message"
 	FieldEntry    FieldType = "entry"
 	FieldWorkflow FieldType = "workflow"
+	// A connector is only ever one written in the definition.
+	FieldConnector FieldType = "connector"
 )
 
 // Field is one field of a kind. Max is a text's length, a list's items or
@@ -94,7 +96,7 @@ func (c *checker) checkValue(path string, f Field, v any, scope scope) {
 		}
 	case FieldChoice:
 		c.oneOf(path, v, f.Values)
-	case FieldPlace, FieldPerson, FieldAgent, FieldWorkflow, FieldMessage, FieldEntry:
+	case FieldPlace, FieldPerson, FieldAgent, FieldWorkflow, FieldConnector, FieldMessage, FieldEntry:
 		c.target(path, f.Type, v, scope)
 	case FieldSteps:
 		c.steps(path, v, scope)

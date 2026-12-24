@@ -45,6 +45,22 @@ func (c runCosts) WorkflowRunCosts(ctx context.Context, ids []uuid.UUID) (map[uu
 	return map[uuid.UUID]float64{}, nil
 }
 
+// trustPolicy is Core.Trust, bound late as runCosts; without a module
+// that keeps the policy no standing yes counts, so a person is asked.
+type trustPolicy struct {
+	built *[]module.Built
+	on    func(string) bool
+}
+
+func (p trustPolicy) StandingYes(ctx context.Context, group string, recipients []string) (bool, error) {
+	for _, b := range *p.built {
+		if b.Trust != nil && p.on(b.Name) {
+			return b.Trust.StandingYes(ctx, group, recipients)
+		}
+	}
+	return false, nil
+}
+
 // hostedAgents is Core.Agents, bound late as runCosts: the assistants of
 // the first module that is on and provides them (the assistant module);
 // without one, none.

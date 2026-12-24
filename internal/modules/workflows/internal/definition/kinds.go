@@ -185,6 +185,7 @@ var Steps = []Kind{
 	parallelKind,
 	repeatKind,
 	startKind,
+	connectorKind,
 	{Name: "record", Fields: []Field{
 		placeField,
 		{Name: "entryKind", Type: FieldChoice, Required: true, Values: []string{"decision", "question", "actionItem"}},

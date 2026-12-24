@@ -4784,7 +4784,8 @@
       "parallel": "Ejecutar ramas en paralelo",
       "call": "Llamar a un sistema externo",
       "repeat": "Repetir pasos",
-      "start": "Iniciar otro flujo de trabajo"
+      "start": "Iniciar otro flujo de trabajo",
+      "connector": "Usar un conector"
     },
     "reason": {
       "failures": "Demasiadas ejecuciones seguidas han fallado.",
@@ -4943,7 +4944,9 @@
       "fieldTwice": "Un campo anterior ya tiene este nombre; este no se envía.",
       "noValue": "Ninguno",
       "unknownWorkflow": "Un flujo de trabajo que no puede ver aquí",
-      "noStartable": "Ningún flujo de trabajo de aquí se inicia con un comando. Cree uno primero."
+      "noStartable": "Ningún flujo de trabajo de aquí se inicia con un comando. Cree uno primero.",
+      "unknownConnector": "Un conector que no se ve aquí",
+      "noConnector": "Todavía no hay ningún conector; los administradores los añaden."
     },
     "problem": {
       "autonomy": "Actuar o proponer.",
@@ -5035,7 +5038,9 @@
       "maxWait": "Al menos los {{quiet}} minutos que el canal debe estar en calma.",
       "pressable": "Elija el mensaje de un paso de publicación anterior que tenga botones.",
       "startsItself": "Este flujo de trabajo volvería a iniciarse a sí mismo, directamente o a través de otros.",
-      "workflow": "Elija un flujo de trabajo que pueda iniciar aquí y que se inicie con un comando."
+      "workflow": "Elija un flujo de trabajo que pueda iniciar aquí y que se inicie con un comando.",
+      "connector": "Elija un conector que este flujo de trabajo pueda usar donde se ejecuta.",
+      "tool": "El conector no tiene ninguna herramienta con este nombre."
     },
     "field": {
       "id": "Id del paso",
@@ -5104,7 +5109,10 @@
       "forMinutes": "Durante … minutos",
       "rounds": "Como máximo … rondas",
       "workflowId": "Flujo de trabajo",
-      "waitForEnd": "Esperar hasta que termine"
+      "waitForEnd": "Esperar hasta que termine",
+      "connectorId": "Conector",
+      "tool": "Herramienta",
+      "input": "Entradas"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5140,7 +5148,9 @@
       "questions": "Cada una es un campo de texto sobre los botones: un nombre con el que la leen los pasos posteriores y la pregunta que se ve.",
       "untilPressed": "El mensaje de un paso anterior con botones.",
       "forMinutes": "Pasado ese tiempo desde la primera no empieza ninguna ronda más.",
-      "rounds": "200 si está vacío."
+      "rounds": "200 si está vacío.",
+      "tool": "Su nombre en el conector, escrito aquí, nunca tomado de un valor.",
+      "input": "Cada una es un texto; los valores del desencadenador y de pasos anteriores van entre llaves dobles. Una herramienta que escribe pide entonces permiso en cada llamada."
     },
     "choice": {
       "thread": {
@@ -5301,7 +5311,8 @@
       "remind": "Crea un recordatorio para una persona.",
       "parallel": "Ejecuta ramas de pasos a la vez y continúa cuando han terminado.",
       "repeat": "Repite sus pasos cada pocos minutos hasta que se pulse un botón, una entrada esté terminada o pase un tiempo, 200 veces como máximo.",
-      "start": "Inicia otro flujo de trabajo que se inicia con un comando y puede esperar a que termine."
+      "start": "Inicia otro flujo de trabajo que se inicia con un comando y puede esperar a que termine.",
+      "connector": "Llama a una herramienta de un conector y lee la respuesta; una que escribe pide permiso."
     },
     "triggerKind": {
       "schedule": "Según un horario",
@@ -5375,7 +5386,9 @@
       "callUrl": "Llama a",
       "saveBearer": "Guardar el token para {{url}}",
       "waiting": "{{name}} espera a que usted confirme sus llamadas",
-      "open": "Abrir el flujo de trabajo para confirmar"
+      "open": "Abrir el flujo de trabajo para confirmar",
+      "tools": "Herramientas de conectores",
+      "toolsHint": "Una que escribe pide permiso para la llamada en el chat, salvo que los ajustes de «Permitir siempre» del espacio de trabajo admitan reglas en los flujos de trabajo."
     },
     "startedBy": "Iniciado por la regla de eventos «{{name}}», ahora un flujo de trabajo",
     "startedByRemoved": "Iniciado por una regla de eventos que se ha eliminado desde entonces"

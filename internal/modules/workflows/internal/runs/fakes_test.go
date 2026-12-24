@@ -5,6 +5,7 @@ package runs_test
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -27,6 +28,12 @@ func (c *fakeChat) Readable(_ context.Context, userID, channelID uuid.UUID) erro
 		return chat.ErrNotFound
 	}
 	return nil
+}
+
+func (c *fakeChat) MemberIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Collect(maps.Keys(c.members[channelID])), nil
 }
 
 // fakeReminders keeps the reminders the steps set, by id, with who set

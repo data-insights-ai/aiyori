@@ -7,6 +7,7 @@ import { ChannelField, useAssistants } from '../../assistant';
 import { usePersonLookup } from '../../people/directory';
 import { PeoplePicker } from '../../people/picker';
 import { type FieldProps, useEditing } from './context';
+import { NamedField } from './NamedField';
 import { useReferenceLabel } from './TextValue';
 
 // A field that names a place, a person or an agent takes an id, or a
@@ -122,32 +123,17 @@ export function PeopleField({ id, field, value, set, text, references }: FieldPr
 
 /** An enabled agent that runs in Aiyori, by name; an agent is never a
  * value a run produced. The assistants are the agents of runtime hosted. */
-export function AgentField({ id, field, value, set, text }: FieldProps) {
+export function AgentField(props: FieldProps) {
   const { t } = useTranslation();
   const assistants = useAssistants();
-  const current = typeof value === 'string' ? value : '';
-  const enabled = (assistants.data ?? []).filter((a) => !a.disabled || a.id === current);
-  const known = enabled.some((a) => a.id === current);
   return (
-    <Select
-      id={id}
-      {...text}
-      required={field.required}
-      value={current}
-      onChange={(e) => {
-        set(e.target.value);
-      }}
-    >
-      <option value="">{t('workflows.editor.choose')}</option>
-      {current !== '' && !known && (
-        <option value={current}>{t('workflows.editor.unknownAgent')}</option>
-      )}
-      {enabled.map((a) => (
-        <option key={a.id} value={a.id}>
-          {a.displayName}
-        </option>
-      ))}
-    </Select>
+    <NamedField
+      field={props}
+      offered={assistants.data
+        ?.filter((a) => !a.disabled || a.id === props.value)
+        .map((a) => ({ id: a.id, name: a.displayName }))}
+      unknown={t('workflows.editor.unknownAgent')}
+    />
   );
 }
 

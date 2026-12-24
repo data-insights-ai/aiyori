@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 
 import { regional } from '../../../i18n/regional';
 import type { Field } from './catalog';
+import { ConnectorField } from './ConnectorField';
 import { type FieldProps, useEditing } from './context';
 import { type Path, type Reference, at, pointer, setAt } from './draft';
 import { BranchesField, ComparisonsField, LabelsField, ListField } from './ListFields';
@@ -249,5 +250,6 @@ const controls: Record<Field['control'], (p: FieldProps) => React.JSX.Element | 
   message: GivenField,
   entry: GivenField,
   workflow: WorkflowField,
+  connector: ConnectorField,
   unknown: UnknownControl,
 };

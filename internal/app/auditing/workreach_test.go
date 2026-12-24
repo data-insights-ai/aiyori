@@ -25,6 +25,10 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 )
 
+// builtinCall is the api's path to a built-in connector's tools: the work
+// role holds connectors.Runtime, which calls remote servers alone.
+const builtinCall = "workflows advance queue (api): a connector step calls a built-in connector (connectors.Service.StartCall)"
+
 // apiRecords are actions the call graph below reaches from the work role
 // that only the api records. The analysis cannot tell the roles' River
 // queues apart, nor the closures both roles hand to module.Every,
@@ -33,6 +37,15 @@ import (
 // go into WorkActions, or here once someone checked that the work role
 // does not run it.
 var apiRecords = map[audit.Action]string{
+	audit.MyMailDraftCreated:     builtinCall,
+	audit.MyMailSent:             builtinCall,
+	audit.MyMailLabelsChanged:    builtinCall,
+	audit.CalendarEventCreated:   builtinCall,
+	audit.CalendarEventUpdated:   builtinCall,
+	audit.CalendarEventDeleted:   builtinCall,
+	audit.DriveFileCreated:       builtinCall,
+	audit.DriveFileUpdated:       builtinCall,
+	audit.DocumentEdited:         builtinCall,
 	audit.AccountMailFailed:      "invitation mails (api: the hear of invite_mail.queued, Background invite-mails and invite-mails-failed)",
 	audit.APIKeyRevoked:          "assistant run-key sweep and workflows copies round (api Background)",
 	audit.AssistantAnswerStopped: "workflows advance queue and round (api) cancel an answer nothing waits for",

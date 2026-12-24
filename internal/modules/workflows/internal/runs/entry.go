@@ -300,3 +300,31 @@ func (s *Service) documentTitle(a act, prefix string) (title string, ok bool, er
 	}
 	return d.Title, true, err
 }
+
+// authors are who wrote the texts refs name that the run holds only by
+// their id: an entry's proposer and a document's authors, whom the run
+// itself does not name. One that is gone has none.
+func (s *Service) authors(a act, refs []string) ([]uuid.UUID, error) {
+	var out []uuid.UUID
+	for _, ref := range refs {
+		prefix, ok := strings.CutSuffix(ref, ".text")
+		if !ok {
+			continue
+		}
+		if id, err := uuid.Parse(a.r.Data[prefix+".entry"]); err == nil && s.p.Entries != nil {
+			e, err := s.p.Entries.Entry(a.owner, id)
+			if err != nil && !errors.Is(err, memory.ErrNotFound) && !Refused(err) {
+				return nil, err
+			}
+			out = append(out, e.ProposedBy, e.RequestedBy)
+		}
+		if id, err := uuid.Parse(a.r.Data[prefix+".document"]); err == nil && s.p.Documents != nil {
+			d, err := s.p.Documents.Document(a.owner, id)
+			if err != nil && !errors.Is(err, documents.ErrNotFound) && !Refused(err) {
+				return nil, err
+			}
+			out = append(out, d.CreatedBy, d.UpdatedBy)
+		}
+	}
+	return slices.DeleteFunc(out, func(id uuid.UUID) bool { return id == uuid.UUID{} }), nil
+}

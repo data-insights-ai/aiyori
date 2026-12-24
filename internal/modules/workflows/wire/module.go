@@ -29,6 +29,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
@@ -81,8 +82,8 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
 		// The steps propose entries to a channel's record and remind people.
 		// Its webhook triggers and calls go through integrations; a trigger
-		// reads documents.
-		Needs: []string{memory.ModuleName, reminders.ModuleName, integrations.ModuleName, documents.ModuleName},
+		// reads documents; a step calls a connector's tool.
+		Needs: []string{memory.ModuleName, reminders.ModuleName, integrations.ModuleName, documents.ModuleName, connectors.ModuleName},
 		Configure: func(env *module.Env) module.Build {
 			ceilings := loadCeilings(env)
 			return func(core module.Core) (module.Provides, error) {
@@ -108,6 +109,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
 		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
 		Integrations: copies.Rotating{Integrations: n.calls, Retiring: retiring},
+		Connectors:   n.tools,
 		Held:         held(core),
 	})
 	// Each attempt of a call asks whether the workflow may still reach an
@@ -118,7 +120,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	copier.UsePrivileges(s)
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s, Labels: places,
-		Calls: n.calls,
+		Calls: n.calls, Connectors: n.tools, Trust: core.Trust,
 		Chat: chats{
 			core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers,
 			core.ChatParts.History,
@@ -168,15 +170,17 @@ type needs struct {
 	record    *memory.Service
 	calls     *integrations.Service
 	documents *documents.Service
+	tools     *connectors.Service
 }
 
 func needsOf(core module.Core) (needs, error) {
 	var n needs
-	var errs [4]error
+	var errs [5]error
 	n.reminders, errs[0] = module.Need[*reminders.Service](core, reminders.ModuleName)
 	n.record, errs[1] = module.Need[*memory.Service](core, memory.ModuleName)
 	n.calls, errs[2] = module.Need[*integrations.Service](core, integrations.ModuleName)
 	n.documents, errs[3] = module.Need[*documents.Service](core, documents.ModuleName)
+	n.tools, errs[4] = module.Need[*connectors.Service](core, connectors.ModuleName)
 	return n, errors.Join(errs[:]...)
 }
 
@@ -233,6 +237,13 @@ func hears(s *workflows.Service, r *runs.Service, started *triggers.Service, los
 		module.CoreEvent(integrations.CallSettled): onPayload(func(ctx context.Context, e integrationIDs) error {
 			return r.Delivered(ctx, e.DeliveryID)
 		}),
+		connectors.CallSettled: func(ctx context.Context, payload []byte) error {
+			id, err := connectors.SettledCall(payload)
+			if err != nil {
+				return fmt.Errorf("%s: %w", connectors.CallSettled, err)
+			}
+			return r.Delivered(ctx, id)
+		},
 		// An entry of a channel's record written, changed, confirmed or
 		// done starts the runs of the recordChanged triggers there.
 		module.CoreEvent(memory.EntriesChanged): func(ctx context.Context, payload []byte) error {
@@ -315,30 +326,6 @@ func labels(core module.Core, store workflows.Store) (workflows.Workspaces, runs
 	return workspace.New(workspace.Ports{Store: store, Labels: l, Accounts: core.Accounts()}), l
 }
 
-// otherCommands are the names of the other modules' slash commands, the
-// integrations' registered ones among them, which the menu lists before
-// a workflow's; the built-in ones the service knows itself. The sources
-// are bound late (Core.SlashCommands), so they are asked at each save.
-func otherCommands(core module.Core) func(ctx context.Context) ([]string, error) {
-	return func(ctx context.Context) ([]string, error) {
-		if core.SlashCommands == nil {
-			return nil, nil
-		}
-		var out []string
-		for _, src := range core.SlashCommands() {
-			if _, own := src.(runs.Commands); own {
-				continue
-			}
-			names, err := src.Names(ctx)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, names...)
-		}
-		return out, nil
-	}
-}
-
 // held is chat's reading of the legal holds, when chat's records are
 // wired; without it no run data expires.
 func held(core module.Core) workflows.Holds {
@@ -346,28 +333,6 @@ func held(core module.Core) workflows.Holds {
 		return nil
 	}
 	return core.ChatParts.Records.HeldScope
-}
-
-// loadCeilings reads the operator's ceilings on the policy's limits
-// (docs/explanation/workflows.md, "Limits"): they protect the server, and no policy passes them.
-// The shortest interval's is a floor no policy goes below.
-func loadCeilings(env *module.Env) workflows.Limits {
-	d := workflows.DefaultCeilings
-	c := workflows.Limits{
-		WorkflowsPerChannel: env.PositiveInt("WORKFLOWS_MAX_PER_CHANNEL", d.WorkflowsPerChannel),
-		RunsPerHour:         env.PositiveInt("WORKFLOWS_MAX_RUNS_PER_HOUR", d.RunsPerHour),
-		RunsAtOnce:          env.PositiveInt("WORKFLOWS_MAX_RUNS_AT_ONCE", d.RunsAtOnce),
-		FailuresBeforePause: env.PositiveInt("WORKFLOWS_MAX_FAILURES_BEFORE_PAUSE", d.FailuresBeforePause),
-		RunDepth:            env.PositiveInt("WORKFLOWS_MAX_RUN_DEPTH", d.RunDepth),
-		StepsPerDefinition:  env.PositiveInt("WORKFLOWS_MAX_STEPS", d.StepsPerDefinition),
-		BranchesPerParallel: env.PositiveInt("WORKFLOWS_MAX_BRANCHES", d.BranchesPerParallel),
-		MinIntervalMinutes:  env.PositiveInt("WORKFLOWS_MIN_INTERVAL_MINUTES", d.MinIntervalMinutes),
-		DataPerRun:          env.PositiveInt("WORKFLOWS_MAX_DATA_PER_RUN", d.DataPerRun),
-	}
-	if err := c.CheckCeilings(); err != nil {
-		env.Fail(err)
-	}
-	return c
 }
 
 // integrationIDs are the ids of integrations' events for workflows.

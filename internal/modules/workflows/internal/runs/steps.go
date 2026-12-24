@@ -59,6 +59,8 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.assistant(ctx, a)
 	case "call":
 		return s.call(ctx, a)
+	case "connector":
+		return s.connector(ctx, a)
 	}
 	// The other kinds of the catalog run in a later part of this release.
 	return outcome{failed: workflows.ErrorUnavailable}, nil

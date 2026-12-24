@@ -88,6 +88,10 @@ const (
 	// CodeWorkflow: a workflow to start that the writer may not start, or
 	// whose trigger is no command.
 	CodeWorkflow Code = "workflow"
+	// CodeConnector: a connector the workflow may not use where it runs;
+	// CodeTool: a tool the connector does not have.
+	CodeConnector Code = "connector"
+	CodeTool      Code = "tool"
 	// CodeStartsItself: a workflow that starts itself, directly or around.
 	CodeStartsItself      Code = "startsItself"
 	CodeScope             Code = "scope"
@@ -190,6 +194,8 @@ var texts = map[Code]string{
 	CodePressable:            "the {{reference}} to the message of an earlier post step with buttons",
 	CodeButtonsWithText:      "goes with the step's text, not a webhook's message or a command's answer",
 	CodeWorkflow:             "a workflow you may start here, whose trigger is a command",
+	CodeConnector:            "a connector this workflow may use here",
+	CodeTool:                 "a tool the connector has",
 	CodeStartsItself:         "a workflow that does not start this one again, directly or around",
 	CodeScope:                "channel, workspace or person",
 	CodeName:                 "a name of 1 to {max} characters",

@@ -86,6 +86,33 @@ test('a repeat step lists the steps of its round and stops at the button of an e
   expect(saved?.steps[1]).toMatchObject({ untilPressed: '{{steps.ask.message}}' });
 });
 
+test('a connector step takes a connector of the catalog, a tool and its inputs', async () => {
+  await edit({
+    trigger: { kind: 'schedule', everyMinutes: 1440 },
+    steps: [{ id: 'c', kind: 'connector', tool: 'search', input: { q: 'open' } }],
+  });
+  const form = open(/^Step 1: Use a connector/);
+  const connector = within(form).getByRole('combobox', { name: 'Connector' });
+  const offered = await within(connector).findAllByRole('option');
+  await waitFor(() => {
+    expect(within(connector).getAllByRole('option').length).toBeGreaterThan(1);
+  });
+  // A built-in connector is a person's: a channel's workflow has none.
+  expect(within(connector).queryByRole('option', { name: /Google/ })).not.toBeInTheDocument();
+  expect(offered[0]).toHaveTextContent('Choose');
+  const chosen = within(connector).getAllByRole<HTMLOptionElement>('option')[1];
+  await userEvent.selectOptions(connector, chosen?.value ?? '');
+  await userEvent.type(within(form).getByRole('textbox', { name: 'Tool' }), '_all');
+  const saved = await save();
+  expect(saved?.steps[0]).toEqual({
+    id: 'c',
+    kind: 'connector',
+    connectorId: chosen?.value,
+    tool: 'search_all',
+    input: { q: 'open' },
+  });
+});
+
 test('a start step offers the workflows here that a command starts, never the edited one', async () => {
   const target = stored('Escalate', command('escalate'));
   await edit(

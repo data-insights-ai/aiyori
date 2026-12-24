@@ -42,9 +42,11 @@ type Integrations interface {
 // and whether its current version may call without asking (Confirmed).
 type Endpoints struct {
 	// Version is the current version, whose calls these are.
-	Version   int
-	HookURL   string
-	Calls     []CallURL
+	Version int
+	HookURL string
+	Calls   []CallURL
+	// Tools are the connectors' tools its steps call, each once.
+	Tools     []definition.Tool
 	Confirmed bool
 }
 
@@ -124,9 +126,15 @@ func (s *Service) endpoints(ctx context.Context, w Workflow) (Endpoints, error) 
 		return Endpoints{}, err
 	}
 	out := Endpoints{Version: w.Version, HookURL: held.HookURL, Calls: []CallURL{}}
-	for _, u := range definition.Check(w.Definition).URLs {
+	checked := definition.Check(w.Definition)
+	for _, u := range checked.URLs {
 		if !slices.ContainsFunc(out.Calls, func(c CallURL) bool { return c.URL == u.URL }) {
 			out.Calls = append(out.Calls, CallURL{URL: u.URL, BearerSet: held.BearerSet[u.URL]})
+		}
+	}
+	for _, t := range checked.Tools {
+		if !slices.ContainsFunc(out.Tools, func(o definition.Tool) bool { return o.ConnectorID == t.ConnectorID && o.Name == t.Name }) {
+			out.Tools = append(out.Tools, t)
 		}
 	}
 	out.Confirmed, err = s.Confirmed(ctx, w, w.Version)
@@ -229,7 +237,8 @@ func (s *Service) Confirm(ctx context.Context, id uuid.UUID, version *int) (Work
 // confirmation that fails to be written leaves the runs waiting with p
 // asked, never silent.
 func (s *Service) confirmIn(ctx context.Context, p identity.Principal, w Workflow) error {
-	if p.ViaKey() || len(definition.Check(w.Definition).URLs) == 0 {
+	checked := definition.Check(w.Definition)
+	if p.ViaKey() || len(checked.URLs)+len(checked.Tools) == 0 {
 		return nil
 	}
 	err := s.p.Store.Confirm(ctx, Confirmation{WorkflowID: w.ID, Version: w.Version, By: p.UserID, At: s.p.Now()})

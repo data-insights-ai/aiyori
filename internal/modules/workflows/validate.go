@@ -44,6 +44,11 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		return Validation{}, err
 	}
 	v.Problems = append(v.Problems, more...)
+	more, err = s.checkTools(ctx, r, checked)
+	if err != nil {
+		return Validation{}, err
+	}
+	v.Problems = append(v.Problems, more...)
 	more, err = s.checkURLs(ctx, r, checked)
 	if err != nil {
 		return Validation{}, err

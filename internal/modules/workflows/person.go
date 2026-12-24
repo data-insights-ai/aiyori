@@ -243,8 +243,9 @@ func (r Run) Unnamed(person uuid.UUID) map[string]string {
 // HandOn is what a run that r starts with text keeps of the people r
 // names, so that text is found by each of them: all of them, since text
 // may quote any, and those r was handed itself. onlyTyped says text is
-// made of what started r alone, so who typed that typed text too.
-func (r Run) HandOn(text string, onlyTyped bool) map[string]string {
+// made of what started r alone, so who typed that typed text too. authors
+// wrote what text quotes from outside r's data.
+func (r Run) HandOn(text string, onlyTyped bool, authors ...uuid.UUID) map[string]string {
 	out := map[string]string{}
 	if text == "" {
 		return out
@@ -253,6 +254,9 @@ func (r Run) HandOn(text string, onlyTyped bool) map[string]string {
 		if id != "" {
 			out[handedPrefix+id] = id
 		}
+	}
+	for _, id := range authors {
+		hand(id.String())
 	}
 	for k, v := range r.Data {
 		if strings.HasPrefix(k, namesPrefix) || strings.HasPrefix(k, handedPrefix) {

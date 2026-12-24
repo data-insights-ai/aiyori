@@ -4842,6 +4842,7 @@ const (
 	WorkflowProblemCodeCommandBuiltin       WorkflowProblemCode = "commandBuiltin"
 	WorkflowProblemCodeCommandTaken         WorkflowProblemCode = "commandTaken"
 	WorkflowProblemCodeComparison           WorkflowProblemCode = "comparison"
+	WorkflowProblemCodeConnector            WorkflowProblemCode = "connector"
 	WorkflowProblemCodeCreators             WorkflowProblemCode = "creators"
 	WorkflowProblemCodeDeadlineWithWait     WorkflowProblemCode = "deadlineWithWait"
 	WorkflowProblemCodeDefinition           WorkflowProblemCode = "definition"
@@ -4910,6 +4911,7 @@ const (
 	WorkflowProblemCodeTooDeep              WorkflowProblemCode = "tooDeep"
 	WorkflowProblemCodeTooLarge             WorkflowProblemCode = "tooLarge"
 	WorkflowProblemCodeTooManySteps         WorkflowProblemCode = "tooManySteps"
+	WorkflowProblemCodeTool                 WorkflowProblemCode = "tool"
 	WorkflowProblemCodeTriggerKind          WorkflowProblemCode = "triggerKind"
 	WorkflowProblemCodeUnknownField         WorkflowProblemCode = "unknownField"
 	WorkflowProblemCodeUnknownReference     WorkflowProblemCode = "unknownReference"
@@ -4948,6 +4950,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeCommandTaken:
 		return true
 	case WorkflowProblemCodeComparison:
+		return true
+	case WorkflowProblemCodeConnector:
 		return true
 	case WorkflowProblemCodeCreators:
 		return true
@@ -5084,6 +5088,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeTooLarge:
 		return true
 	case WorkflowProblemCodeTooManySteps:
+		return true
+	case WorkflowProblemCodeTool:
 		return true
 	case WorkflowProblemCodeTriggerKind:
 		return true
@@ -14459,6 +14465,14 @@ type WorkflowConfirmation struct {
 	Version *int `json:"version,omitempty"`
 }
 
+// WorkflowConnectorTool defines model for WorkflowConnectorTool.
+type WorkflowConnectorTool struct {
+	ConnectorId openapi_types.UUID `json:"connectorId"`
+
+	// Tool The tool's name at the connector.
+	Tool string `json:"tool"`
+}
+
 // WorkflowCreators Who may create a channel's workflow, write a version of one or enable it: `managers`, the channel's owners and the workspace's admins (the default), or `admins` alone. Renaming, disabling and deleting stay with the managers.
 type WorkflowCreators string
 
@@ -14475,8 +14489,11 @@ type WorkflowEndpoints struct {
 	// Calls The URLs its steps send to, as its current version names them.
 	Calls []WorkflowCallUrl `json:"calls"`
 
-	// CallsConfirmed Its current version's calls send without asking (confirmWorkflow).
+	// CallsConfirmed Its current version's calls send without asking (confirmWorkflow); a connector's tool that writes only where the workspace's trust policy allows it.
 	CallsConfirmed bool `json:"callsConfirmed"`
+
+	// Tools The connectors' tools its steps call, as its current version names them.
+	Tools []WorkflowConnectorTool `json:"tools"`
 
 	// Version The current version, whose calls these are; confirmWorkflow takes it.
 	Version int `json:"version"`

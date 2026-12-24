@@ -9,6 +9,7 @@ package workflowstest
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/triggers"
 )
 
 // Engine is the definitions (Workflows) and the runs on Store, Chat and
@@ -31,6 +33,7 @@ type Engine struct {
 	Chat      *Chat
 	People    *People
 	runs      *runs.Service
+	triggers  *triggers.Service
 	mu        sync.Mutex
 	now       time.Time
 }
@@ -47,6 +50,7 @@ func NewEngine(now time.Time) *Engine {
 	e.runs = runs.NewService(runs.Ports{
 		Store: e.Store, Definitions: e.Workflows, Chat: e.Chat, Labels: noLabels{}, Accounts: e.People, Audit: discard{}, Now: e.Now,
 	})
+	e.triggers = triggers.New(e.runs)
 	return e
 }
 
@@ -57,13 +61,13 @@ func (e *Engine) Now() time.Time {
 	return e.now
 }
 
-// Move sets the clock to at, runs the round (waits that ended, schedules
-// due) and then the jobs it enqueued.
+// Move sets the clock to at, runs the rounds (schedules due, waits that
+// ended) and then the jobs they enqueued.
 func (e *Engine) Move(ctx context.Context, at time.Time) error {
 	e.mu.Lock()
 	e.now = at
 	e.mu.Unlock()
-	if err := e.runs.Round(ctx); err != nil {
+	if err := errors.Join(e.triggers.Round(ctx), e.runs.Round(ctx)); err != nil {
 		return err
 	}
 	return e.Work(ctx)
@@ -167,6 +171,12 @@ func (a *People) DisableIntegrationAccount(_ context.Context, id uuid.UUID) erro
 	delete(a.kinds, id)
 	return nil
 }
+
+// Guests implements runs.Accounts: nobody is one.
+func (*People) Guests(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
+// LanguageOf implements runs.Accounts.
+func (*People) LanguageOf(context.Context, uuid.UUID) (string, error) { return "en", nil }
 
 type noLabels struct{}
 

@@ -14,7 +14,15 @@ import { current, resetWorkflowsMock } from '../mocks/workflowState';
 // #general's ticket workflow on the mocks, signed in as Ada, who manages
 // it: it hears a webhook and calls the ERP.
 
-function seedTickets() {
+const erpCall = {
+  id: 'c',
+  kind: 'call',
+  url: 'https://erp.example.org/tickets',
+  body: 'fields',
+  fields: { ticket: '{{trigger.body.ticket}}' },
+};
+
+function seedTickets(steps: { id: string; kind: string }[] = [erpCall]) {
   const { workflows, runs } = seedWorkflows();
   const [first] = workflows;
   if (!first) throw new Error('no seeded workflow');
@@ -24,15 +32,7 @@ function seedTickets() {
     name: 'Tickets',
     definition: {
       trigger: { kind: 'webhook' },
-      steps: [
-        {
-          id: 'c',
-          kind: 'call',
-          url: 'https://erp.example.org/tickets',
-          body: 'fields',
-          fields: { ticket: '{{trigger.body.ticket}}' },
-        },
-      ],
+      steps,
     },
   };
   resetWorkflowsMock([...workflows, tickets], runs);
@@ -70,6 +70,20 @@ test('the owner confirms the calls of a version an API key saved', async () => {
   await userEvent.click(panel.getByRole('button', { name: 'Confirm calls' }));
   expect(await panel.findByText('Its calls send without asking.')).toBeInTheDocument();
   expect(panel.queryByRole('button', { name: 'Confirm calls' })).not.toBeInTheDocument();
+});
+
+test('a workflow that only calls a connector is confirmed too, and names its tool', async () => {
+  const tickets = seedTickets([
+    { id: 'c', kind: 'connector', connectorId: crypto.randomUUID(), tool: 'create' } as never,
+  ]);
+  unconfirmWorkflowMock(tickets.id);
+  const panel = await openTickets();
+  expect(await panel.findByText('A connector you cannot see here: create')).toBeInTheDocument();
+  await userEvent.click(panel.getByRole('button', { name: 'Confirm calls' }));
+  expect(await panel.findByText('Its calls send without asking.')).toBeInTheDocument();
+  expect(
+    panel.queryByRole('button', { name: 'Show a new signing secret' }),
+  ).not.toBeInTheDocument();
 });
 
 test('a version saved after the owner read the calls is not confirmed unseen', async () => {

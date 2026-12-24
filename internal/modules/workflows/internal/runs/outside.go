@@ -36,7 +36,8 @@ type Calls interface {
 const callRecheck = time.Hour
 
 // Delivered wakes the run whose call step waits on the delivery id
-// (integrations' call.settled). A delivery no run waits on wakes nothing.
+// (integrations' call.settled), or whose connector step on the call
+// (connectors' connector_call.settled). One no run waits on wakes nothing.
 func (s *Service) Delivered(ctx context.Context, deliveryID uuid.UUID) error {
 	_, err := s.p.Store.WakeStep(ctx, deliveryID, s.p.Now())
 	return err
@@ -49,27 +50,8 @@ func (s *Service) Delivered(ctx context.Context, deliveryID uuid.UUID) error {
 // sends once. A version whose calls no session confirmed waits for that
 // first (docs/explanation/workflows.md, "Autonomy": a standing yes is given in a browser).
 func (s *Service) call(ctx context.Context, a act) (outcome, error) {
-	confirmed, err := s.p.Definitions.Confirmed(ctx, a.w, a.r.Version)
-	if err != nil {
-		return outcome{}, err
-	}
-	if !confirmed && a.r.Version != a.w.Version {
-		// A newer version replaced it, and only the current one can be
-		// confirmed: the run ends rather than wait for nothing.
-		return outcome{superseded: true}, nil
-	}
-	if !confirmed {
-		// Confirm wakes the version's waiting runs, as does a newer version;
-		// the check now and then only bounds a wake that was lost, and the
-		// run's deadline ends one nobody confirms. Its confirmer is asked once per version.
-		to, err := s.p.Definitions.Confirmer(ctx, a.w, a.r.Version)
-		if err != nil {
-			return outcome{}, err
-		}
-		return outcome{
-			waitUntil: a.now.Add(callRecheck), notices: workflows.ConfirmNotice(a.w, to, a.r.ChannelID, a.r.Version),
-			unconfirmed: workflows.UnconfirmedOf(a.w, to, a.r.Version, s.p.Now()),
-		}, nil
+	if waits, err := s.unconfirmed(ctx, a); err != nil || waits != nil {
+		return deref(waits), err
 	}
 	out, err := s.p.Calls.CallOutcomeOf(ctx, a.claim.EffectID)
 	if errors.Is(err, integrations.ErrNotFound) {
@@ -96,6 +78,31 @@ func (s *Service) call(ctx context.Context, a act) (outcome, error) {
 	values["steps."+a.step.ID+".status"] = strconv.Itoa(out.StatusCode)
 	values["steps."+a.step.ID+".reply"] = replyOf(out.Answer)
 	return outcome{values: values, acted: acted(a, a.r.ChannelID, map[string]string{"deliveryId": a.claim.EffectID.String()})}, nil
+}
+
+// unconfirmed is how a step that needs the version's confirmation waits
+// for it; nil once a session confirmed it.
+func (s *Service) unconfirmed(ctx context.Context, a act) (*outcome, error) {
+	confirmed, err := s.p.Definitions.Confirmed(ctx, a.w, a.r.Version)
+	if err != nil || confirmed {
+		return nil, err
+	}
+	if a.r.Version != a.w.Version {
+		// A newer version replaced it, and only the current one can be
+		// confirmed: the run ends rather than wait for nothing.
+		return &outcome{superseded: true}, nil
+	}
+	// Confirm wakes the version's waiting runs, as does a newer version;
+	// the check now and then only bounds a wake that was lost, and the
+	// run's deadline ends one nobody confirms. Its confirmer is asked once per version.
+	to, err := s.p.Definitions.Confirmer(ctx, a.w, a.r.Version)
+	if err != nil {
+		return nil, err
+	}
+	return &outcome{
+		waitUntil: a.now.Add(callRecheck), notices: workflows.ConfirmNotice(a.w, to, a.r.ChannelID, a.r.Version),
+		unconfirmed: workflows.UnconfirmedOf(a.w, to, a.r.Version, s.p.Now()),
+	}, nil
 }
 
 // send queues the step's request and waits for it. A URL the owner may no

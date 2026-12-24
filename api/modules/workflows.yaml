@@ -1260,7 +1260,7 @@ components:
     WorkflowEndpoints:
       type: object
       additionalProperties: false
-      required: [calls, callsConfirmed, version]
+      required: [calls, tools, callsConfirmed, version]
       properties:
         version:
           type: integer
@@ -1274,9 +1274,16 @@ components:
           description: The URLs its steps send to, as its current version names them.
           items:
             $ref: "#/components/schemas/WorkflowCallUrl"
+        tools:
+          type: array
+          description: The connectors' tools its steps call, as its current version names them.
+          items:
+            $ref: "#/components/schemas/WorkflowConnectorTool"
         callsConfirmed:
           type: boolean
-          description: Its current version's calls send without asking (confirmWorkflow).
+          description: >-
+            Its current version's calls send without asking (confirmWorkflow); a connector's tool that writes only where the
+            workspace's trust policy allows it.
     WorkflowCallUrl:
       type: object
       additionalProperties: false
@@ -1286,6 +1293,17 @@ components:
           type: string
         bearerTokenSet:
           type: boolean
+    WorkflowConnectorTool:
+      type: object
+      additionalProperties: false
+      required: [connectorId, tool]
+      properties:
+        connectorId:
+          type: string
+          format: uuid
+        tool:
+          type: string
+          description: The tool's name at the connector.
     WorkflowWebhookToken:
       type: object
       additionalProperties: false
@@ -1336,6 +1354,7 @@ components:
         - commandBuiltin
         - commandTaken
         - comparison
+        - connector
         - creators
         - deadlineWithWait
         - definition
@@ -1403,6 +1422,7 @@ components:
         - timeZone
         - tooDeep
         - tooLarge
+        - tool
         - tooManySteps
         - triggerKind
         - unknownField
