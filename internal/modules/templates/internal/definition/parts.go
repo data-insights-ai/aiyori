@@ -65,25 +65,10 @@ func (c *checker) parts(v any, present bool, params []Parameter) []map[string]an
 			c.add(path, workflows.CodeNeeded, nil)
 			continue
 		}
-		kind, _ := m["kind"].(string)
-		spec, known := partFields[kind]
-		if !known {
-			c.add(path+"/kind", workflows.CodeOneOf, workflows.Params{"values": strings.Join(partKinds, ", ")})
-		} else {
-			c.fields(path, m, "a "+kind+" part", append([]string{"kind"}, spec.required...), spec.optional)
-		}
-		switch kind {
-		case KindChannel:
-			c.channel(path, m)
-		case KindAgent:
+		if m["kind"] == KindAgent {
 			assistants++
-		case KindWorkflow:
-			if s, has := m["scope"]; has && s != string(workflows.ScopeChannel) {
-				c.add(path+"/scope", workflows.CodeScope, nil)
-			}
-		case KindSkill:
-			c.files(path+"/files", m["files"])
 		}
+		c.part(path, m)
 		walkPart(path, m, c.cat, ref)
 		out = append(out, m)
 	}
@@ -91,6 +76,27 @@ func (c *checker) parts(v any, present bool, params []Parameter) []map[string]an
 		c.add("/parts", CodeAgentPart, nil)
 	}
 	return out
+}
+
+// part checks a part's kind, its fields and what only its kind has.
+func (c *checker) part(path string, m map[string]any) {
+	kind, _ := m["kind"].(string)
+	spec, known := partFields[kind]
+	if !known {
+		c.add(path+"/kind", workflows.CodeOneOf, workflows.Params{"values": strings.Join(partKinds, ", ")})
+		return
+	}
+	c.fields(path, m, "a "+kind+" part", append([]string{"kind"}, spec.required...), spec.optional)
+	switch kind {
+	case KindChannel:
+		c.channel(path, m)
+	case KindWorkflow:
+		if s, has := m["scope"]; has && s != string(workflows.ScopeChannel) {
+			c.add(path+"/scope", workflows.CodeScope, nil)
+		}
+	case KindSkill:
+		c.files(path+"/files", m["files"])
+	}
 }
 
 // files checks a skill part's files for their form; the skill format is

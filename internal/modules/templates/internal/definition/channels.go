@@ -9,6 +9,7 @@ package definition
 // "Applying").
 
 import (
+	"maps"
 	"strings"
 	"unicode/utf8"
 	"uuid"
@@ -116,9 +117,7 @@ func walkItems(path string, v any, s slot, f visit) any {
 // once created has it, else an example of the channel's name.
 func withChannels(d Definition, values map[string]any, created map[string]uuid.UUID) map[string]any {
 	out := make(map[string]any, len(values))
-	for name, v := range values {
-		out[name] = v
-	}
+	maps.Copy(out, values)
 	for _, m := range d.Parts {
 		as, _ := m["as"].(string)
 		if as == "" {

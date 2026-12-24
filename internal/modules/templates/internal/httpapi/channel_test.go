@@ -33,7 +33,7 @@ func (members) CheckNewChannel(_ context.Context, r channels.NewChannel) (chat.C
 }
 func (members) CheckNewMembers(context.Context, []uuid.UUID, []uuid.UUID) error { return nil }
 func (m members) CreateChannel(_ context.Context, r channels.NewChannel) (chat.ChannelView, error) {
-	return chat.ChannelView{Channel: chat.Channel{ID: uuid.NewV7(), Name: r.Name, Kind: r.Kind}}, nil
+	return chat.ChannelView{ID: uuid.NewV7(), Name: r.Name, Kind: r.Kind}, nil
 }
 func (members) AddMember(context.Context, uuid.UUID, uuid.UUID) (chat.Member, error) {
 	return chat.Member{}, nil

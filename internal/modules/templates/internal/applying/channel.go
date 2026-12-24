@@ -11,6 +11,7 @@ package applying
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strings"
@@ -221,7 +222,7 @@ func (s *Service) InviteGuests(ctx context.Context, id uuid.UUID, guests map[int
 	// The invitations are issued and their links are in this answer alone:
 	// failing to keep their ids, or a canceled request, must not lose them.
 	if err := s.p.Store.AddInvitations(context.WithoutCancel(ctx), a.ID, issued, a.event()); err != nil {
-		s.p.Logger.ErrorContext(ctx, "keep an applied template's invitations", "applied_id", a.ID, "error", err)
+		s.p.Logger.LogAttrs(ctx, slog.LevelError, "keep an applied template's invitations", slog.String("applied_id", a.ID.String()), slog.Any("error", err))
 	}
 	return results, nil
 }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"log/slog"
 	"uuid"
 
 	"github.com/oapi-codegen/runtime/types"
@@ -76,7 +77,7 @@ func (h *Handlers) InviteAppliedAgentTemplateGuests(
 	items := make([]api.InviteResult, len(results))
 	for i, result := range results {
 		if items[i], err = h.invites(ctx, result); err != nil {
-			h.logger.ErrorContext(ctx, "invite an applied template's guest", "applied_id", r.AppliedId, "error", err)
+			h.logger.LogAttrs(ctx, slog.LevelError, "invite an applied template's guest", slog.String("applied_id", r.AppliedId.String()), slog.Any("error", err))
 			p := api.ProblemInternal.Problem(ctx, "")
 			items[i] = api.InviteResult{Email: result.Email, Problem: &api.InviteProblem{Type: p.Type, Title: p.Title, Status: p.Status, Instance: p.Instance}}
 		}
