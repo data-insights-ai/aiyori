@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
@@ -12,10 +12,9 @@ export const hasChannelDocument = (channel: Channel) =>
   channel.kind !== 'direct' && !channel.encrypted;
 
 /** The document a channel shows first; null until someone opened it. */
-export function useChannelDocument(channelId: string, enabled = true) {
-  return useQuery({
+export const channelDocumentQuery = (channelId: string) =>
+  queryOptions({
     queryKey: documentKeys.ofChannel(channelId),
-    enabled,
     queryFn: async () => {
       const { data, error, response } = await api.GET('/channels/{channelId}/document', {
         params: { path: { channelId } },
@@ -25,7 +24,9 @@ export function useChannelDocument(channelId: string, enabled = true) {
       return data;
     },
   });
-}
+
+export const useChannelDocument = (channelId: string, enabled: boolean) =>
+  useQuery({ ...channelDocumentQuery(channelId), enabled });
 
 /** Opens a channel's document, creating it on first use. */
 export function useOpenChannelDocument(channelId: string) {

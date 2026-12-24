@@ -2211,7 +2211,13 @@
       "question": "Question",
       "hint": "Everyone sees the answers among the messages they can read. The filters of the search work too, such as in:#channel.",
       "limit": "Number of messages (1 to 20)",
-      "again": "Search again"
+      "again": "Search again",
+      "byWords": {
+        "off": "Found by words alone: no model for searching by meaning is set up.",
+        "busy": "Found by words alone: too many searches in a short time. Search again later.",
+        "failed": "Found by words alone: the model did not answer. Search again later.",
+        "refused": "Found by words alone: your AI provider or its limit does not allow the search by meaning. See Settings, AI providers and usage."
+      }
     }
   },
   "invocations": {
@@ -5838,7 +5844,8 @@
       "remove": "Remove {{name}}",
       "off": "This part of Aiyori is switched off. The data shows again once an admin switches it on.",
       "unknown": "Live data",
-      "unknownBody": "This version of Aiyori cannot show this block. Reload the page to get the current version."
+      "unknownBody": "This version of Aiyori cannot show this block. Reload the page to get the current version.",
+      "full": "The document holds no more blocks of this kind: {{name}}."
     },
     "channel": {
       "name": "Channel document",

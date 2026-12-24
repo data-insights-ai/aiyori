@@ -305,18 +305,25 @@ export interface LiveBlockPart {
   /** Whether it can show these parameters; what is pasted with others is
    * left out, as the server refuses it. */
   accepts: (params: LiveBlockParams) => boolean;
+  /** How many of them a document holds at most, as the server's side says
+   * (LiveBlock.Most); without it as many as live blocks altogether. */
+  most?: number;
   /** The data. `channelId` is the document's conversation, whose topic the
    * page follows; a block of another one follows that itself (useTopic),
    * and its feature's realtime keys make its queries stale. */
   Block: Part<{ params: LiveBlockParams; channelId: string }>;
   /** A dialog that asks for the parameters of a new block, or changes
    * those of one; onDone with what the document stores, then it closes. */
-  Settings: Part<{
-    channelId: string;
-    params: LiveBlockParams | undefined;
-    onDone: (params: LiveBlockParams) => void;
-    onClose: () => void;
-  }>;
+  Settings: Part<LiveBlockSettings>;
+}
+
+/** What the dialog of a live block's parameters gets: those it has now,
+ * none for a new block. */
+export interface LiveBlockSettings {
+  channelId: string;
+  params: LiveBlockParams | undefined;
+  onDone: (params: LiveBlockParams) => void;
+  onClose: () => void;
 }
 
 /** What the signed-in frame keeps mounted that shows nothing (keeping this

@@ -28,6 +28,10 @@ type LiveBlock struct {
 	// says how the block shows the answer. It refers to nothing outside
 	// itself. A change of it takes what documents hold already.
 	Params map[string]any
+	// Most is how many of them a document holds at most, for one whose data
+	// costs the reader more than a read; 0 is as many as live blocks of all
+	// kinds together.
+	Most int
 }
 
 // OfferedLiveBlock is a kind of live block as documents ask for it
@@ -73,7 +77,8 @@ func CoreLiveBlocks() []LiveBlock {
 			},
 		},
 		{
-			Kind: "query", Operation: "searchWorkspace",
+			// Each asks a question at the reader's cost.
+			Kind: "query", Operation: "searchWorkspace", Most: 10,
 			Description: "The messages that answer a question, among those each reader may read, found when they open the document.",
 			Params: map[string]any{
 				"type": "object", "additionalProperties": false, "required": []any{"q"},

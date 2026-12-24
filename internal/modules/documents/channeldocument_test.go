@@ -19,10 +19,11 @@ import (
 // entriesOnly brings the kind `entries`, and none for "Recently".
 func entriesOnly() documents.Option {
 	return documents.WithLiveBlocks(documents.NewLiveBlocks(func() []module.OfferedLiveBlock {
-		return []module.OfferedLiveBlock{{On: true, LiveBlock: module.LiveBlock{
+		return []module.OfferedLiveBlock{{
+			On:   true,
 			Kind: "entries", Operation: "listChannelEntries",
 			Params: map[string]any{"type": "object", "required": []any{"channelId", "kind"}},
-		}}}
+		}}
 	}))
 }
 

@@ -154,12 +154,7 @@ func (s *Service) HeldLines(ctx context.Context, hold chat.Hold, channelID uuid.
 			return
 		}
 		for before := after.Document; ; {
-			page, err := s.store.Of(ctx, channelID, before, exportPage)
-			if err != nil {
-				yield(HeldLine{}, err)
-				return
-			}
-			ids, err := s.coveredBy(ctx, hold, page)
+			page, ids, err := s.heldPage(ctx, hold, channelID, before)
 			if err != nil {
 				yield(HeldLine{}, err)
 				return
@@ -175,6 +170,17 @@ func (s *Service) HeldLines(ctx context.Context, hold chat.Hold, channelID uuid.
 			before = page[len(page)-1].ID
 		}
 	}
+}
+
+// heldPage is the next page of a conversation's documents, and the ids of
+// those hold covers.
+func (s *Service) heldPage(ctx context.Context, hold chat.Hold, channelID, before uuid.UUID) ([]Document, []uuid.UUID, error) {
+	page, err := s.store.Of(ctx, channelID, before, exportPage)
+	if err != nil {
+		return nil, nil, err
+	}
+	ids, err := s.coveredBy(ctx, hold, page)
+	return page, ids, err
 }
 
 // coveredBy are the ids of those of ds one hold covers, in their order. By

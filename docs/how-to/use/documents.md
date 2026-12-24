@@ -20,7 +20,8 @@ one too. Your admin may leave creating them to channel owners.
 Every channel has one document it shows first: what the channel is for,
 its decisions, open questions and action items, links and files. Choose
 the channel's name, then **Channel document**. The first person to open it
-creates it. New members of the channel see it on their first visit.
+creates it. New members see it first when they open or join the channel,
+if it is there by then.
 
 Owners of the channel and admins can choose another document for this:
 open it, then **…** and **Make this the channel document**.
@@ -35,7 +36,9 @@ stays up to date by itself:
 - **Answers from messages**: what a search of the messages finds.
 
 Everyone sees only what they may read themselves, so the same document can
-show you less than others.
+show you less than others. A document holds up to 40 of these blocks, of
+them 10 answers from messages; each answer is a search of its own for
+everyone who scrolls to it.
 
 ## Write together
 

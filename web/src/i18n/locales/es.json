@@ -2211,7 +2211,13 @@
       "question": "Pregunta",
       "hint": "Cada persona ve las respuestas de los mensajes que puede leer. También valen los filtros de la búsqueda, como in:#canal.",
       "limit": "Número de mensajes (de 1 a 20)",
-      "again": "Buscar de nuevo"
+      "again": "Buscar de nuevo",
+      "byWords": {
+        "off": "Encontrado solo por palabras: no hay configurado ningún modelo para buscar por significado.",
+        "busy": "Encontrado solo por palabras: demasiadas búsquedas en poco tiempo. Vuelva a buscar más tarde.",
+        "failed": "Encontrado solo por palabras: el modelo no respondió. Vuelva a buscar más tarde.",
+        "refused": "Encontrado solo por palabras: su proveedor de IA o su límite no permite la búsqueda por significado. Consulte Ajustes, Proveedores de IA y uso."
+      }
     }
   },
   "invocations": {
@@ -5838,7 +5844,8 @@
       "remove": "Quitar {{name}}",
       "off": "Esta parte de Aiyori está desactivada. Los datos volverán a mostrarse cuando la administración la active.",
       "unknown": "Datos en vivo",
-      "unknownBody": "Esta versión de Aiyori no puede mostrar este bloque. Vuelva a cargar la página para obtener la versión actual."
+      "unknownBody": "Esta versión de Aiyori no puede mostrar este bloque. Vuelva a cargar la página para obtener la versión actual.",
+      "full": "El documento no admite más bloques de este tipo: {{name}}."
     },
     "channel": {
       "name": "Documento del canal",

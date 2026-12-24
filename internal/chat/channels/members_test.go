@@ -385,3 +385,39 @@ func TestMayAddMemberAnswersAsAddingWouldWithoutAdding(t *testing.T) {
 		t.Errorf("an account whose owner is no member: %v", err)
 	}
 }
+
+// Who joins has not looked at the channel until they mark something read;
+// a member from before channels showed their document first is no new one.
+func TestANewMembersFirstLook(t *testing.T) {
+	for name, tc := range map[string]struct {
+		joined time.Time
+		first  bool
+	}{
+		"since then": {time.Date(2027, time.January, 5, 9, 0, 0, 0, time.UTC), true},
+		"before":     {time.Date(2026, time.December, 23, 9, 0, 0, 0, time.UTC), false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			h := newHarness(t)
+			h.Now = tc.joined
+			ada, _ := h.Member()
+			bob, bobID := h.Member()
+			c := h.Channel(ada, "general", chat.KindPublic)
+			m := h.Post(ada, c.ID, "hello")
+			if v, err := h.Service.Channel(bob, c.ID); err != nil || v.FirstLook {
+				t.Errorf("a visitor: %v %v", v.FirstLook, err)
+			}
+			if v, err := h.Channels.Join(bob, c.ID); err != nil || v.FirstLook != tc.first {
+				t.Errorf("joined: %v %v, want %v", v.FirstLook, err, tc.first)
+			}
+			if v, err := h.Service.Channel(bob, c.ID); err != nil || v.FirstLook != tc.first {
+				t.Errorf("opened: %v %v, want %v", v.FirstLook, err, tc.first)
+			}
+			if err := h.Store.MarkRead(bob, c.ID, bobID, m.ID, h.Now); err != nil {
+				t.Fatal(err)
+			}
+			if v, err := h.Service.Channel(bob, c.ID); err != nil || v.FirstLook {
+				t.Errorf("once they read: %v %v", v.FirstLook, err)
+			}
+		})
+	}
+}

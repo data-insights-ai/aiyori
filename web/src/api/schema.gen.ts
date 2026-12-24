@@ -4681,7 +4681,7 @@ export interface paths {
         };
         /**
          * List the kinds of live block a document may hold.
-         * @description A live block shows data of Aiyori in a document and holds none of it: it is a node `liveBlock` with the attributes `kind` and `params`, and each reader gets the data by calling `operation` with their own rights. In Markdown it is a link named after that operation, `aiyori:live/<kind>?<params>`. A commit that adds one of another kind, or with parameters its schema does not take, is 422.
+         * @description A live block shows data of Aiyori in a document and holds none of it: it is a node `liveBlock` with the attributes `kind` and `params`, and each reader gets the data by calling `operation` with their own rights. In Markdown it is a link named after that operation, `aiyori:live/<kind>?<params>`. A commit that adds one of another kind, with parameters its schema does not take, or past `most`, is 422.
          */
         get: operations["listLiveBlocks"];
         put?: never;
@@ -8664,7 +8664,7 @@ export interface components {
              * @description The newest message the caller has read here, in the answers of getChannel, updateChannel and joinChannel; absent in the lists, for a visitor, before anything was read, and in joinChannel's answer to a new member (getChannel then has it). A client draws its "new messages" line after it.
              */
             lastReadId?: string;
-            /** @description True for a member who has marked nothing read here since they joined, in the answers of one channel, not in lists; absent otherwise. A client shows them the channel's document first (getChannelDocument). */
+            /** @description True for a member who joined on or after 24 December 2026 and has marked nothing read here since, in the answers of one channel, not in lists; absent otherwise. A client shows them the channel's document first (getChannelDocument). */
             firstLook?: boolean;
             /** @description Messages after the caller's read position, shown in the channel, that mention them (<@user-id>), counted up to 100; only in listMyChannels. A reply that stays in its thread does not count here: the person it mentions follows the thread, where listMyThreads counts it unread. */
             mentionCount?: number;
@@ -12460,6 +12460,8 @@ export interface components {
             params: {
                 [key: string]: unknown;
             };
+            /** @description How many of them a document holds at most; of all kinds together it holds 40. */
+            most: number;
             /** @description Whether its module is switched on; the operation of one that is off answers 503. */
             on: boolean;
         };

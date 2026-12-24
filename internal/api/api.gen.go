@@ -7273,7 +7273,7 @@ type Channel struct {
 	// Encrypted End-to-end encrypted; the server has no message text (ADR 0006).
 	Encrypted bool `json:"encrypted"`
 
-	// FirstLook True for a member who has marked nothing read here since they joined, in the answers of one channel, not in lists; absent otherwise. A client shows them the channel's document first (getChannelDocument).
+	// FirstLook True for a member who joined on or after 24 December 2026 and has marked nothing read here since, in the answers of one channel, not in lists; absent otherwise. A client shows them the channel's document first (getChannelDocument).
 	FirstLook *bool `json:"firstLook,omitempty"`
 
 	// Head The conversation's positions and the caller's read position, as syncChanges returns them; only in listMyChannels. A client compares them with the positions a realtime push or syncChanges brings.
@@ -11152,6 +11152,9 @@ type LiveBlock struct {
 
 	// Kind Its name in a document.
 	Kind string `json:"kind"`
+
+	// Most How many of them a document holds at most; of all kinds together it holds 40.
+	Most int `json:"most"`
 
 	// On Whether its module is switched on; the operation of one that is off answers 503.
 	On bool `json:"on"`

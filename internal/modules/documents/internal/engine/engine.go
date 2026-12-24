@@ -68,6 +68,10 @@ type Limits struct {
 	// LiveBlock says why a live block of this kind and parameters may not be
 	// added; nil lets none in.
 	LiveBlock func(kind string, params map[string]any) error
+	// LiveBlocks bounds all live blocks together, MostLive those of a kind;
+	// zero, or nil, is no bound.
+	LiveBlocks int
+	MostLive   func(kind string) int
 	// Time bounds applying one commit; zero is DefaultTime.
 	Time time.Duration
 }

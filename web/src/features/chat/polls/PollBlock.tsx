@@ -10,7 +10,7 @@ import { ListStates } from '../../../ui/lists/listStates';
 import { FormDialog } from '../../../ui/page/dialogs';
 import { isMissing } from '../../../ui/page/missing';
 import { useNames } from '../../people/directory';
-import type { LiveBlockParams } from '../../slots';
+import type { LiveBlockParams, LiveBlockSettings } from '../../slots';
 import { messageQuery, useMessage } from '..';
 import { PollMessage } from './PollMessage';
 import { isPollParams, messageIn } from './pollParams';
@@ -48,15 +48,7 @@ function ShownPoll({ id, documentIn }: { id: string; documentIn: string }) {
 }
 
 /** Asks for the poll a block shows, by the link of its message. */
-export function PollSettings({
-  params,
-  onDone,
-  onClose,
-}: {
-  params: LiveBlockParams | undefined;
-  onDone: (params: LiveBlockParams) => void;
-  onClose: () => void;
-}) {
+export function PollSettings({ params, onDone, onClose }: LiveBlockSettings) {
   const { t } = useTranslation();
   const id = useId();
   const client = useQueryClient();

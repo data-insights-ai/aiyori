@@ -5,9 +5,10 @@ import { userEvent } from '@testing-library/user-event';
 import { mockRealtime } from '../../../mocks/realtime';
 import { engineering, general, renderChat } from '../../chat/testing';
 import { mockDocument } from '../../documents/mocks/documents';
-import { documentPage } from '../../documents/testing';
+import { documentPage, seenBlock } from '../../documents/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { state } from '../mocks/memory';
+import { isEntriesParams } from './entriesParams';
 
 // #engineering's record on the mocks, shown in documents of #general.
 
@@ -20,7 +21,7 @@ async function openDocument(params: object) {
     content: [{ type: 'liveBlock', attrs: { kind: 'entries', params } }, { type: 'paragraph' }],
   });
   renderChat(`/channels/${general}/documents/${document.id}`, [documentPage]);
-  return within(await screen.findByRole('region', { name: 'Record entries' }));
+  return seenBlock('Record entries');
 }
 
 test('a block shows the entries of its kind and state, and follows another channel’s changes', async () => {
@@ -65,6 +66,12 @@ test('the insert menu asks which entries, of the document’s channel', async ()
   await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Kind' }), 'Open question');
   await userEvent.click(dialog.getByRole('checkbox', { name: /Leave out/ }));
   await userEvent.click(dialog.getByRole('button', { name: 'Show' }));
-  const block = within(await screen.findByRole('region', { name: 'Record entries' }));
+  const block = await seenBlock('Record entries');
   expect(await block.findByText('Open questions · In effect · Open')).toBeInTheDocument();
+});
+
+test('a block takes the parameters of the server’s schema alone', () => {
+  expect(isEntriesParams({ channelId: engineering, kind: 'decision', open: true })).toBe(true);
+  expect(isEntriesParams({ channelId: 'engineering' })).toBe(false);
+  expect(isEntriesParams({ channelId: engineering, limit: 3 })).toBe(false);
 });

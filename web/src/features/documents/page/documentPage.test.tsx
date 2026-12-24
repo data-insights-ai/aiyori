@@ -222,6 +222,21 @@ test('what one person wrote is neither sent nor kept once the next one is signed
   expect(Object.keys(localStorage).filter((k) => k.startsWith('aiyori.document.'))).toEqual([]);
 });
 
+/** Keeps an edit of a document that was not sent on the device, under the
+ * key it returns. */
+function keptOnDevice(documentId: string, typed: string) {
+  const key = `aiyori.document.${me()}.${documentId}`;
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      version: 0,
+      confirmed: paragraph('First words'),
+      steps: [{ step: insert(1, typed) }],
+    }),
+  );
+  return key;
+}
+
 test('a group is mentioned by its handle', async () => {
   const text = paragraph('');
   Object.assign(text.content[0] ?? {}, {
@@ -236,15 +251,7 @@ test('edits kept on the device stay there while their writer may only read, and 
   const channel = chat.channels.find((c) => c.id === general);
   if (channel) channel.archived = true;
   const document = mockDocument(general, 'Plan', bob(), paragraph('First words'));
-  const key = `aiyori.document.${me()}.${document.id}`;
-  localStorage.setItem(
-    key,
-    JSON.stringify({
-      version: 0,
-      confirmed: paragraph('First words'),
-      steps: [{ step: insert(1, 'Kept. ') }],
-    }),
-  );
+  const key = keptOnDevice(document.id, 'Kept. ');
   renderChat(at(document.id), [documentPage]);
   expect(await screen.findByRole('alert')).toHaveTextContent('were not accepted');
   expect(screen.getByRole('textbox', { name: 'Text of Plan' })).toHaveTextContent('Kept. First');
@@ -314,15 +321,7 @@ test('an edit the server refuses is said, with a way back to the saved text', as
 
 test('a device away longer than commits are kept brings its text as a new document', async () => {
   const document = mockDocument(general, 'Plan', bob(), paragraph('First words'));
-  const key = `aiyori.document.${me()}.${document.id}`;
-  localStorage.setItem(
-    key,
-    JSON.stringify({
-      version: 0,
-      confirmed: paragraph('First words'),
-      steps: [{ step: insert(1, 'Mine. ') }],
-    }),
-  );
+  const key = keptOnDevice(document.id, 'Mine. ');
   await mockCommitFrom(bob(), document.id, [insert(1, 'Later. ')]);
   const behind = () => ({ type: problemType('document-behind'), title: 'Behind', status: 409 });
   server.use(

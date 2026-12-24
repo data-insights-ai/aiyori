@@ -23,6 +23,7 @@ export const search = {
       kind: 'query',
       label: 'search.live.name',
       accepts: isQueryParams,
+      most: 10,
       Block: lazyRouteComponent(() => import('./QueryBlock'), 'QueryBlock'),
       Settings: lazyRouteComponent(() => import('./QueryBlock'), 'QuerySettings'),
     },

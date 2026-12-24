@@ -443,7 +443,8 @@ paths:
         `params`, and each reader gets the data by calling `operation` with
         their own rights. In Markdown it is a link named after that
         operation, `aiyori:live/<kind>?<params>`. A commit that adds one of
-        another kind, or with parameters its schema does not take, is 422.
+        another kind, with parameters its schema does not take, or past
+        `most`, is 422.
       tags: [channel-documents]
       x-guests: true
       x-permission: signed-in
@@ -516,7 +517,7 @@ components:
   schemas:
     LiveBlock:
       type: object
-      required: [kind, operation, description, params, on]
+      required: [kind, operation, description, params, most, on]
       properties:
         kind:
           type: string
@@ -531,6 +532,10 @@ components:
           type: object
           additionalProperties: true
           description: The JSON Schema of its parameters.
+        most:
+          type: integer
+          minimum: 1
+          description: How many of them a document holds at most; of all kinds together it holds 40.
         on:
           type: boolean
           description: Whether its module is switched on; the operation of one that is off answers 503.

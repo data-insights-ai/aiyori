@@ -74,7 +74,8 @@ without a change here.
   their names there (all it requires), and what says how the block shows
   the answer; the object is closed (`additionalProperties: false`). It
   holds ids and choices, never data. A commit that adds a block of another
-  kind or with other parameters is refused (`liveblocks.go`); one a
+  kind, with other parameters or past the limit (`MaxLiveBlocks`, or the
+  kind's own `Most`) is refused (`liveblocks.go`); one a
   document has already stays.
 - **Web**: a part in the feature's manifest (`liveBlocks`, typed in
   `web/src/features/slots/parts.ts`): the kind, the i18n key of its
@@ -83,7 +84,8 @@ without a change here.
   data by the feature's own queries, so with the reader's rights, shows
   its loading, empty and refused states, and updates by the feature's
   realtime keys. The document draws the frame: the name, changing,
-  removing, the insert menu, and that a module is switched off.
+  removing, the insert menu, and that a module is switched off; it loads a
+  block once it comes into view.
 - `listLiveBlocks` answers the kinds with their schemas and whether the
   module of each is on. In Markdown a block is a link named after its
   operation: `[listChannelEntries](<aiyori:live/entries?channelId=…>)`.

@@ -2211,7 +2211,13 @@
       "question": "Frage",
       "hint": "Alle sehen die Antworten aus den Nachrichten, die sie lesen dürfen. Auch die Filter der Suche gelten, etwa in:#kanal.",
       "limit": "Anzahl der Nachrichten (1 bis 20)",
-      "again": "Erneut suchen"
+      "again": "Erneut suchen",
+      "byWords": {
+        "off": "Nur nach Wörtern gefunden: Es ist kein Modell für die Suche nach Bedeutung eingerichtet.",
+        "busy": "Nur nach Wörtern gefunden: zu viele Suchen in kurzer Zeit. Suchen Sie später noch einmal.",
+        "failed": "Nur nach Wörtern gefunden: Das Modell hat nicht geantwortet. Suchen Sie später noch einmal.",
+        "refused": "Nur nach Wörtern gefunden: Ihr KI-Anbieter oder dessen Limit lässt die Suche nach Bedeutung nicht zu. Siehe Einstellungen, KI-Anbieter und Nutzung."
+      }
     }
   },
   "invocations": {
@@ -5838,7 +5844,8 @@
       "remove": "{{name}} entfernen",
       "off": "Dieser Teil von Aiyori ist abgeschaltet. Die Daten erscheinen wieder, sobald ihn die Administration einschaltet.",
       "unknown": "Live-Daten",
-      "unknownBody": "Diese Version von Aiyori kann diesen Block nicht anzeigen. Laden Sie die Seite neu, um die aktuelle Version zu erhalten."
+      "unknownBody": "Diese Version von Aiyori kann diesen Block nicht anzeigen. Laden Sie die Seite neu, um die aktuelle Version zu erhalten.",
+      "full": "Das Dokument nimmt keine weiteren Blöcke dieser Art auf: {{name}}."
     },
     "channel": {
       "name": "Kanaldokument",

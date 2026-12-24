@@ -2,6 +2,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
+import { http } from '../../../mocks/http';
+import { problem } from '../../../mocks/problem';
+import { server } from '../../../mocks/server';
 import { state } from '../../chat/mocks/chatState';
 import {
   channelDetailsPage,
@@ -55,6 +58,43 @@ test('a new member’s first look at a channel is its document, the next one its
     expect(state.readAt.get(engineering)).toBeDefined();
   });
   expect(router.state.location.pathname).toBe(`/channels/${engineering}`);
+});
+
+test('someone in the channel stays there when its document is made later', async () => {
+  justAdded(engineering);
+  const asked: number[] = [];
+  server.use(
+    http.get(
+      '/channels/{channelId}/document',
+      ({ response }) => {
+        asked.push(404);
+        return response('default').json(problem(404), { status: 404 });
+      },
+      { once: true },
+    ),
+  );
+  const router = renderChat(`/channels/${engineering}`, pages);
+  await waitFor(() => {
+    expect(asked).toEqual([404]);
+  });
+  await waitFor(() => {
+    expect(state.readAt.get(engineering)).toBeDefined();
+  });
+  mockChannelDocument(engineering, bob());
+  // Its card is there, so the news has arrived.
+  await screen.findByRole('link', { name: /engineering/ });
+  expect(router.state.location.pathname).toBe(`/channels/${engineering}`);
+});
+
+test('who joins a channel from its page sees its document first', async () => {
+  justAdded(engineering);
+  state.members.get(engineering)?.delete(mockAccounts()[0]?.id ?? '');
+  const document = mockChannelDocument(engineering, bob());
+  renderChat(`/channels/${engineering}`, pages);
+  await userEvent.click(await screen.findByRole('button', { name: /^Join/ }));
+  expect(
+    await screen.findByRole('textbox', { name: `Text of ${document.title}` }),
+  ).toBeInTheDocument();
 });
 
 test('an owner makes another document the channel’s, which then cannot be deleted', async () => {

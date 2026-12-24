@@ -123,7 +123,7 @@ type words struct{ purpose, decisions, questions, actionItems, links, recently s
 var layoutWords = map[string]words{
 	"en": {"Purpose", "Decisions", "Open questions", "Action items", "Links and files", "Recently"},
 	"de": {"Zweck", "Entscheidungen", "Offene Fragen", "Aufgaben", "Links und Dateien", "Zuletzt"},
-	"es": {"Propósito", "Decisiones", "Preguntas abiertas", "Tareas", "Enlaces y archivos", "Recientemente"},
+	"es": {"Propósito", "Decisiones", "Preguntas abiertas", "Tareas", "Enlaces y archivos", "Recientemente"}, //nolint:misspell // Spanish
 }
 
 // layout is a new channel document in the workspace's language, whoever

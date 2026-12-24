@@ -330,7 +330,8 @@ Aiyori always has.
   document of the channel in its place (`setChannelDocument`).
 - **New members see it first**: a member who has marked nothing read in
   the channel since they joined (`firstLook` of getChannel) opens it on
-  the document, if someone created one.
+  the document, if someone created one by then. Members from before
+  channels had one stay where they are.
 - **Does its content expire?** A channel with a retention period of,
   say, 90 days deletes messages older than that. The question is
   whether the channel document's current text is such content. Two
@@ -744,6 +745,7 @@ with `setDocumentPolicy`.
 | options of a poll | 20 | 20 (the form's catalog) |
 | documents per conversation | 200 | `DOCUMENTS_MAX_PER_CONVERSATION` |
 | blocks per document, size of a document's state | 2,000, 2 MiB | `DOCUMENTS_MAX_BLOCKS`, `DOCUMENTS_MAX_STATE_BYTES` |
+| live blocks per document, of them `query` | 40, 10 | fixed |
 | steps of one commit, depth of blocks in each other | 200, 32 | fixed |
 | time to apply one commit, versions and steps it may be behind | 1 s, 1,000, 2 MiB | fixed |
 | size of one commit | 256 KiB | `DOCUMENTS_MAX_COMMIT_BYTES` |

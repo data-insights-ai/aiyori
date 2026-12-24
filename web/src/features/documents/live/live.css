@@ -22,3 +22,8 @@
   flex: 1;
   min-inline-size: 0;
 }
+
+/* Not loaded yet: about as high as its data, so few come into view at once. */
+.live-block-ahead {
+  min-block-size: 8rem;
+}

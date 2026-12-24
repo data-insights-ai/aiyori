@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import type { LiveBlockParams } from '../../slots';
+import { isId, type LiveBlockParams, only } from '../../slots';
 import type { ChannelEntry } from '../queries';
 
 export const kinds = ['decision', 'question', 'actionItem'] as const;
@@ -20,7 +20,8 @@ const optional = (value: unknown, of: readonly string[]) =>
 
 export function isEntriesParams(p: LiveBlockParams): p is LiveBlockParams & EntriesParams {
   return (
-    typeof p.channelId === 'string' &&
+    only(p, ['channelId', 'kind', 'state', 'open']) &&
+    isId(p.channelId) &&
     optional(p.kind, kinds) &&
     optional(p.state, states) &&
     (p.open === undefined || typeof p.open === 'boolean')

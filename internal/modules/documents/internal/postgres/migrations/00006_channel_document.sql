@@ -1,4 +1,4 @@
--- The document a channel shows first, one at most (00009 holds it to that).
+-- The document a channel shows first, one at most (00007 holds it to that).
 -- channel_document_until is when another took its place: from then on the
 -- retention period counts for it as for any document.
 

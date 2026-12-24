@@ -380,6 +380,30 @@ func TestNothingGoesWithoutAnAnswerOnHolds(t *testing.T) {
 	}
 }
 
+// heldLines are the lines of a hold's export of the channel.
+func (f *team) heldLines(t *testing.T, hold chat.Hold) []documents.HeldLine {
+	t.Helper()
+	var out []documents.HeldLine
+	for l, err := range f.Service.HeldLines(t.Context(), hold, f.channel, documents.HeldAfter{}) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
+func kindOf(l documents.HeldLine) string {
+	switch {
+	case l.Document != nil:
+		return "document"
+	case l.Version != nil:
+		return "version"
+	default:
+		return "commit"
+	}
+}
+
 // A hold's export has a document it covers with every version and commit.
 func TestAHoldsExportHasTheDocuments(t *testing.T) {
 	f := newTeam(t)
@@ -399,21 +423,13 @@ func TestAHoldsExportHasTheDocuments(t *testing.T) {
 		"someone else's":         {chat.Hold{Custodians: []uuid.UUID{f.eveID}}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
+			lines := f.heldLines(t, tc.hold)
 			var got []string
-			for l, err := range f.Service.HeldLines(t.Context(), tc.hold, f.channel, documents.HeldAfter{}) {
-				if err != nil {
-					t.Fatal(err)
-				}
-				switch {
-				case l.Document != nil:
-					got = append(got, "document")
-					if l.Document.ID == d.ID && (len(l.Document.Comments) != 1 || l.Document.Comments[0].MessageID != c.MessageID || l.Document.Markdown == "") {
-						t.Errorf("the document: %+v", l.Document)
-					}
-				case l.Version != nil:
-					got = append(got, "version")
-				default:
-					got = append(got, "commit")
+			for _, l := range lines {
+				got = append(got, kindOf(l))
+				if l.Document != nil && l.Document.ID == d.ID &&
+					(len(l.Document.Comments) != 1 || l.Document.Comments[0].MessageID != c.MessageID || l.Document.Markdown == "") {
+					t.Errorf("the document: %+v", l.Document)
 				}
 			}
 			if !slices.Equal(got, tc.want) {
