@@ -15,9 +15,9 @@ import (
 
 const advanceDocument = `-- name: AdvanceDocument :execrows
 UPDATE documents.documents SET version = $1, tree_schema = $2, tree = $3,
-    updated_by = $4, updated_at = $5
-WHERE id = $6 AND version = $1::integer - 1
-    AND NOT EXISTS (SELECT FROM documents.commits c WHERE c.document_id = $6 AND c.ref = $7)
+    updated_by = $4, updated_at = $5, unsaved_bytes = unsaved_bytes + $6::bigint
+WHERE id = $7 AND version = $1::integer - 1
+    AND NOT EXISTS (SELECT FROM documents.commits c WHERE c.document_id = $7 AND c.ref = $8)
 `
 
 type AdvanceDocumentParams struct {
@@ -26,6 +26,7 @@ type AdvanceDocumentParams struct {
 	Tree       string
 	UpdatedBy  *uuid.UUID
 	UpdatedAt  time.Time
+	Bytes      int64
 	ID         uuid.UUID
 	Ref        uuid.UUID
 }
@@ -39,6 +40,7 @@ func (q *Queries) AdvanceDocument(ctx context.Context, arg AdvanceDocumentParams
 		arg.Tree,
 		arg.UpdatedBy,
 		arg.UpdatedAt,
+		arg.Bytes,
 		arg.ID,
 		arg.Ref,
 	)
@@ -331,7 +333,7 @@ func (q *Queries) Document(ctx context.Context, id uuid.UUID) (DocumentRow, erro
 }
 
 const documentState = `-- name: DocumentState :one
-SELECT id, channel_id, message_id, title, version, tree_schema, tree, created_by, updated_by, created_at, updated_at, saved_version FROM documents.documents WHERE id = $1
+SELECT id, channel_id, message_id, title, version, tree_schema, tree, created_by, updated_by, created_at, updated_at, saved_version, unsaved_bytes FROM documents.documents WHERE id = $1
 `
 
 func (q *Queries) DocumentState(ctx context.Context, id uuid.UUID) (DocumentsDocument, error) {
@@ -350,6 +352,7 @@ func (q *Queries) DocumentState(ctx context.Context, id uuid.UUID) (DocumentsDoc
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SavedVersion,
+		&i.UnsavedBytes,
 	)
 	return i, err
 }
@@ -723,8 +726,22 @@ func (q *Queries) LockConversation(ctx context.Context, channelID uuid.UUID) err
 	return err
 }
 
+const lockDocument = `-- name: LockDocument :one
+SELECT id FROM documents.documents WHERE id = $1 FOR NO KEY UPDATE
+`
+
+func (q *Queries) LockDocument(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockDocument, id)
+	var id_2 uuid.UUID
+	err := row.Scan(&id_2)
+	return id_2, err
+}
+
 const markSaved = `-- name: MarkSaved :execrows
-UPDATE documents.documents SET saved_version = $1
+UPDATE documents.documents SET saved_version = $1, unsaved_bytes = greatest(0, unsaved_bytes - (
+    SELECT coalesce(sum(octet_length(c.steps)), 0) FROM documents.commits c
+    WHERE c.document_id = $2 AND c.version > documents.saved_version AND c.version <= $1
+))
 WHERE id = $2 AND saved_version < $1
 `
 
@@ -733,7 +750,8 @@ type MarkSavedParams struct {
 	ID      uuid.UUID
 }
 
-// None when another took this version, or a later one, already.
+// None when another took this version, or a later one, already. What it
+// covers is taken off, so a commit that came in meanwhile stays counted.
 func (q *Queries) MarkSaved(ctx context.Context, arg MarkSavedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markSaved, arg.Version, arg.ID)
 	if err != nil {
@@ -853,21 +871,28 @@ func (q *Queries) RenameDocument(ctx context.Context, arg RenameDocumentParams) 
 const unsavedDocuments = `-- name: UnsavedDocuments :many
 SELECT id FROM documents.documents
 WHERE version > saved_version
-  AND (updated_at <= $1 OR version - saved_version >= $2::integer)
+  AND (updated_at <= $1 OR version - saved_version >= $2::integer
+    OR unsaved_bytes >= $3::bigint)
 ORDER BY updated_at
-LIMIT $3
+LIMIT $4
 `
 
 type UnsavedDocumentsParams struct {
 	QuietSince time.Time
 	Many       int32
+	Bytes      int64
 	RowLimit   int32
 }
 
 // Documents with commits since the version kept last: those nobody changed
-// after quiet_since and those with many of them.
+// after quiet_since, those with many of them and those with large ones.
 func (q *Queries) UnsavedDocuments(ctx context.Context, arg UnsavedDocumentsParams) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, unsavedDocuments, arg.QuietSince, arg.Many, arg.RowLimit)
+	rows, err := q.db.Query(ctx, unsavedDocuments,
+		arg.QuietSince,
+		arg.Many,
+		arg.Bytes,
+		arg.RowLimit,
+	)
 	if err != nil {
 		return nil, err
 	}

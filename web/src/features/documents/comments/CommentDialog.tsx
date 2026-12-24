@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ErrorText } from '../../../ui/ErrorText';
 import { FormDialog } from '../../../ui/page/dialogs';
 import { MentionField } from '../../chat/composer';
+import { useNamedMentions } from '../../chat/markdown';
 import { asked, askedOfServer } from './marks';
 import { useComment } from './queries';
 
@@ -26,6 +27,7 @@ export function CommentDialog({
 }) {
   const { t } = useTranslation();
   const id = useId();
+  const named = useNamedMentions();
   const [text, setText] = useState('');
   const [unsaved, setUnsaved] = useState(false);
   const comment = useComment(document);
@@ -54,7 +56,7 @@ export function CommentDialog({
       {words === undefined ? (
         <p className="hint">{t('documents.comments.nothing')}</p>
       ) : (
-        <blockquote className="comment-words">{words}</blockquote>
+        <blockquote className="comment-words">{named(words)}</blockquote>
       )}
       <MentionField
         id={`${id}-text`}

@@ -29,7 +29,8 @@ own, whose thread is where people talk about it.
   after its own. `document.caret` goes the way typing does
   (`presence.Tell`): at once, not stored, once a second at most.
 - `SaveVersions`, a round of the module, keeps the whole text once edits
-  pause for two minutes and after 200 commits; a restore keeps it first.
+  pause for two minutes and after 200 commits or 2 MiB of steps; a restore
+  keeps the text it replaces.
   With a version go the mentions written since the last one, each in the
   name of who wrote it (`messages.MentionWithin`).
 - A version kept is also told to the modules, once, as `document.saved`

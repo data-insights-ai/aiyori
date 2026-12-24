@@ -43,17 +43,14 @@ func causesOf(all []Cause) Causes {
 	return out
 }
 
-// tellSaved tells screens and modules of d's version just kept, the one
+// savedEvents tell screens and modules of d's version just kept, the one
 // before it being after.
-func tellSaved(ctx context.Context, tx Store, d Document, after int) error {
+func savedEvents(ctx context.Context, tx Store, d Document, after int) ([]Event, error) {
 	causes, err := tx.Causes(ctx, d.ID, after, d.Version)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := tx.Emit(ctx, d.event(Saved)); err != nil {
-		return err
-	}
-	e := d.event(Saved)
-	e.Causes = new(causesOf(causes))
-	return tx.Emit(ctx, e)
+	saved := d.event(Saved)
+	saved.Causes = new(causesOf(causes))
+	return []Event{d.event(Saved), saved}, nil
 }

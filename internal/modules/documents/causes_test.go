@@ -90,3 +90,36 @@ func TestAVersionCarriesOnlyItsOwnCauses(t *testing.T) {
 		t.Errorf("heard %v", got)
 	}
 }
+
+// A restore tells of the text it replaces, once and by its own causes, also
+// when someone writes meanwhile and it starts again; the text it brings
+// back is a version of its own later.
+func TestARestoreTellsOfTheTextItReplaces(t *testing.T) {
+	f := newTeam(t)
+	d := f.Document(f.ada, f.channel, "Plan")
+	f.Send(f.ada, d.ID, documentstest.Typing(0, "first"))
+	f.Now = f.Now.Add(time.Hour)
+	f.saved()
+	workflow := uuid.NewV7()
+	written := func(version, depth int, text string) {
+		commit := documentstest.Typing(version, text)
+		commit.Cause = documents.Cause{WorkflowID: workflow, RunDepth: depth}
+		f.Send(f.ben, d.ID, commit)
+	}
+	written(1, 0, "not ")
+	f.BeforeStoring = func() { written(2, 2, "really ") }
+	if _, err := f.Service.Restore(f.ada, d.ID, 1); err != nil {
+		t.Fatal(err)
+	}
+	f.Now = f.Now.Add(time.Hour)
+	f.saved()
+	f.saved()
+	event := func(version float64) map[string]any {
+		return map[string]any{"type": "document.saved", "channelId": f.channel.String(), "documentId": d.ID.String(), "version": version}
+	}
+	replaced := event(3)
+	replaced["runDepth"], replaced["workflowId"] = 2.0, workflow.String()
+	if got, want := f.heard(), []map[string]any{event(1), replaced, event(4)}; !reflect.DeepEqual(got, want) {
+		t.Errorf("heard %v, want %v", got, want)
+	}
+}

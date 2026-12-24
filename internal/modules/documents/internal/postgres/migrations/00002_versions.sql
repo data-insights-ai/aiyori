@@ -6,7 +6,9 @@ SET LOCAL lock_timeout = '5s';
 
 -- The newest version of the document that was looked at for keeping.
 ALTER TABLE documents.documents ADD COLUMN saved_version integer NOT NULL DEFAULT 0;
-GRANT UPDATE (saved_version) ON documents.documents TO aiyori_app;
+-- How many bytes the steps of the commits after it take.
+ALTER TABLE documents.documents ADD COLUMN unsaved_bytes bigint NOT NULL DEFAULT 0;
+GRANT UPDATE (saved_version, unsaved_bytes) ON documents.documents TO aiyori_app;
 
 -- version is the document's, tree and tree_schema as in documents. authors
 -- are who sent what changed since the version kept before; an erased

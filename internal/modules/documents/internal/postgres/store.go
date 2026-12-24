@@ -149,6 +149,16 @@ func (s *Store) Rename(ctx context.Context, id uuid.UUID, title string, by uuid.
 	return documentOf(gen.DocumentRow(row)), mapErr(err)
 }
 
+// Lock implements documents.Store.
+func (s *Store) Lock(ctx context.Context, id uuid.UUID) error {
+	q, err := s.tx(ctx, "Lock")
+	if err != nil {
+		return err
+	}
+	_, err = q.LockDocument(ctx, id)
+	return mapErr(err)
+}
+
 // Delete implements documents.Store.
 func (s *Store) Delete(ctx context.Context, id uuid.UUID) error {
 	q, err := s.tx(ctx, "Delete")
@@ -170,7 +180,7 @@ func (s *Store) Append(ctx context.Context, c documents.Commit, state documents.
 	}
 	n, err := q.AdvanceDocument(ctx, gen.AdvanceDocumentParams{
 		ID: c.DocumentID, Version: safecast.IntToInt32(c.Version), TreeSchema: safecast.IntToInt32(state.Schema), Tree: string(state.Tree),
-		UpdatedBy: idPtr(c.By), UpdatedAt: c.At, Ref: c.Ref,
+		UpdatedBy: idPtr(c.By), UpdatedAt: c.At, Ref: c.Ref, Bytes: int64(len(c.Steps)),
 	})
 	if err != nil || n == 0 {
 		return false, err

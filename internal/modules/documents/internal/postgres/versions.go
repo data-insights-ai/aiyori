@@ -15,9 +15,9 @@ import (
 )
 
 // Unsaved implements documents.Store.
-func (s *Store) Unsaved(ctx context.Context, quietSince time.Time, many, limit int) ([]uuid.UUID, error) {
+func (s *Store) Unsaved(ctx context.Context, quietSince time.Time, many, bytes, limit int) ([]uuid.UUID, error) {
 	return s.q(ctx).UnsavedDocuments(ctx, gen.UnsavedDocumentsParams{
-		QuietSince: quietSince, Many: safecast.IntToInt32(many), RowLimit: safecast.IntToInt32(limit),
+		QuietSince: quietSince, Many: safecast.IntToInt32(many), Bytes: int64(bytes), RowLimit: safecast.IntToInt32(limit),
 	})
 }
 

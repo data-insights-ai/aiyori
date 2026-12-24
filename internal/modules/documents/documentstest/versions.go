@@ -18,8 +18,8 @@ type keptVersion struct {
 }
 
 // Unsaved implements documents.Store.
-func (s *Store) Unsaved(ctx context.Context, quietSince time.Time, many, limit int) ([]uuid.UUID, error) {
-	return locked(ctx, s, func(t tx) ([]uuid.UUID, error) { return t.Unsaved(ctx, quietSince, many, limit) })
+func (s *Store) Unsaved(ctx context.Context, quietSince time.Time, many, bytes, limit int) ([]uuid.UUID, error) {
+	return locked(ctx, s, func(t tx) ([]uuid.UUID, error) { return t.Unsaved(ctx, quietSince, many, bytes, limit) })
 }
 
 // MarkSaved implements documents.Store.
@@ -56,10 +56,16 @@ func (s *Store) VersionState(ctx context.Context, id uuid.UUID, version int) (do
 	return tx{s}.VersionState(ctx, id, version)
 }
 
-func (t tx) Unsaved(_ context.Context, quietSince time.Time, many, limit int) ([]uuid.UUID, error) {
+func (t tx) Unsaved(_ context.Context, quietSince time.Time, many, bytes, limit int) ([]uuid.UUID, error) {
 	due := t.where(func(d documents.Document) bool {
-		n := d.Version - t.s.docs[d.ID].saved
-		return n > 0 && (n >= many || !d.UpdatedAt.After(quietSince))
+		k, size := t.s.docs[d.ID], 0
+		for _, c := range k.commits {
+			if c.Version > k.saved {
+				size += len(c.Steps)
+			}
+		}
+		n := d.Version - k.saved
+		return n > 0 && (n >= many || size >= bytes || !d.UpdatedAt.After(quietSince))
 	})
 	slices.SortStableFunc(due, func(a, b documents.Document) int { return a.UpdatedAt.Compare(b.UpdatedAt) })
 	out := []uuid.UUID{}
