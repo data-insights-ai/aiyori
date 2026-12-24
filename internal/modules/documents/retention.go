@@ -23,7 +23,8 @@ const sweepPage = 100
 
 // Cut is what a sweep removes of the documents of Channel, or of every
 // conversation for the zero id: commits sent before Commits and versions
-// and automation's edits written before Versions, none for a zero time.
+// and automation's edits written before Versions, none for a zero time,
+// and always what a legal hold alone kept of edits.
 type Cut struct {
 	Channel           uuid.UUID
 	Commits, Versions time.Time
@@ -38,7 +39,7 @@ type Removed struct{ Documents, Pruned int }
 // and thread; of the others the versions and automation's edits, with the text they
 // replaced or suggest, follow the period from when each
 // was written, and commits go with it or after CommitsKept. What a legal
-// hold covers stays whole. It checks no caller; compliance does.
+// hold covers stays whole; what it alone kept of edits goes once none does. It checks no caller; compliance does.
 func (s *Service) Expire(ctx context.Context, now time.Time, expiries []records.Expiry) (Removed, error) {
 	var out Removed
 	var errs []error
@@ -132,6 +133,30 @@ func (s *Service) unlessHeld(ctx context.Context, id uuid.UUID, fn func(context.
 		return false, nil
 	}
 	return err == nil, err
+}
+
+// removeEdits removes edits of d, which tx locked, and answers how many
+// there were. Those of a document a legal hold covers go for everyone but
+// its export: the text they replaced and whom they name may be nowhere else.
+func (s *Service) removeEdits(ctx context.Context, tx Store, d Document, ids []uuid.UUID) (int, error) {
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	held, err := s.held(ctx, tx, d)
+	if err != nil {
+		return 0, err
+	}
+	return tx.DeleteEdits(ctx, ids, len(held) > 0)
+}
+
+// trimEdits lets the oldest edits of d go, which tx locked.
+func (s *Service) trimEdits(ctx context.Context, tx Store, d Document) error {
+	over, err := tx.EditsOver(ctx, d.ID, maxEdits, maxEditBytes)
+	if err != nil {
+		return err
+	}
+	_, err = s.removeEdits(ctx, tx, d, over)
+	return err
 }
 
 // swept is unlessHeld's answer to a sweep, for which a kept document is

@@ -65,6 +65,7 @@ func On(stores Stores) module.Module {
 		Schema:    &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
 		Configure: func(*module.Env) module.Build { return stores.build },
 		Work:      func(*module.Env) module.WorkBuild { return stores.work },
+		JobKinds:  func(r *periodic.Registry) { jobs.AddWorker(r, nil) },
 	}
 }
 

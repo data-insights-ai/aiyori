@@ -6,8 +6,6 @@ import (
 	"context"
 	"fmt"
 	"math"
-	"strings"
-	"unicode/utf8"
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
@@ -46,13 +44,21 @@ func (s *Store) ChannelIDsByName(ctx context.Context, names []string) ([]uuid.UU
 	return s.q(ctx).ChannelIDsByName(ctx, names)
 }
 
+// AudienceChannels implements chat/search.Store.
+func (s *Store) AudienceChannels(ctx context.Context, audience search.Audience, among []uuid.UUID) ([]uuid.UUID, error) {
+	return s.q(ctx).AudienceChannels(ctx, gen.AudienceChannelsParams{
+		Audience: audience.IDs, PublicOnly: audience.PublicOnly, PublicReads: audience.PublicReads, ChannelIds: schema.NonNil(among),
+	})
+}
+
 func searchText(ctx context.Context, q *gen.Queries, p search.SearchParams, limit int32) ([]search.SearchHit, error) {
 	after := p.After
 	if after.ID == (uuid.UUID{}) {
 		after = search.SearchCursor{Rank: float32(math.Inf(1)), ID: uuid.Max()}
 	}
 	rows, err := q.SearchText(ctx, gen.SearchTextParams{
-		Query: tsquery(p.Words), UserID: p.UserID, PublicReads: p.PublicReads, ChannelIds: schema.NonNil(p.ChannelIDs), AuthorIds: schema.NonNil(p.AuthorIDs),
+		Query: search.TSQuery(p.Words, false), UserID: p.UserID, PublicReads: p.PublicReads,
+		ChannelIds: schema.NonNil(p.ChannelIDs), AuthorIds: schema.NonNil(p.AuthorIDs),
 		Since: schema.Time(p.Since), Until: schema.Time(p.Until), HasFile: p.HasFile, InThread: p.InThread,
 		ByRank: p.ByRank, AfterRank: after.Rank, AfterID: after.ID, MaxHits: limit,
 	})
@@ -83,24 +89,4 @@ func searchFiltered(ctx context.Context, q *gen.Queries, p search.SearchParams, 
 		out[i] = search.SearchHit{Message: schema.Message(r)}
 	}
 	return out, nil
-}
-
-// minPrefix is the shortest word that matches as a prefix (chat's
-// snippets hold the same rule); one letter matches whole words only.
-const minPrefix = 2
-
-// tsquery joins the words with AND, each quoted and, from two letters
-// on, as a prefix. Quoting hands every word to the parser of chat.search
-// as a whole, so a word or a phrase is split into lexemes exactly as the
-// text was ("e-mail", "example.org", "release plan" as a phrase), and no
-// input is syntax.
-func tsquery(words []string) string {
-	terms := make([]string, len(words))
-	for i, w := range words {
-		terms[i] = "'" + strings.ReplaceAll(strings.ReplaceAll(w, `\`, `\\`), "'", "''") + "'"
-		if utf8.RuneCountInString(w) >= minPrefix {
-			terms[i] += ":*"
-		}
-	}
-	return strings.Join(terms, " & ")
 }

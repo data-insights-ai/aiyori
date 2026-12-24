@@ -33,8 +33,8 @@ func (s *Service) Round(ctx context.Context) error {
 
 // idleAfter is how long a running run may go unmoved before the round
 // enqueues its job again: one step's job ends within jobs.Timeout, so a
-// run idle longer has none, or one River waits to retry, which the
-// enqueue then leaves alone.
+// run idle longer has none, or one River waits to retry; a second job
+// beside that one does no harm, and later rounds add no third.
 const idleAfter = 15 * time.Minute
 
 // endOverdue fails as timedOut the runs past their deadline, queued,

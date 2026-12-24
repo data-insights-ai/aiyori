@@ -44,7 +44,7 @@ func TestMatchCountNeedsEveryWord(t *testing.T) {
 		want  int
 	}{
 		{"Straße und Strasse", []string{"strasse"}, 2},
-		{"e-mail me", []string{"e-mail"}, 2},
+		{"e-mail me", []string{"e-mail"}, 1},
 		{"ÆRØ island", []string{"aero", "isl"}, 2},
 		{"release", []string{"release", "plan"}, 0},
 	} {

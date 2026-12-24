@@ -39,11 +39,11 @@ func core(t *testing.T) module.Core {
 func TestTheModuleOffersItsServiceInBothRoles(t *testing.T) {
 	m := wire.Module()
 	p, err := m.Configure(&module.Env{})(core(t))
-	if _, ok := p.Offers.(*memory.Service); err != nil || !ok || p.API == nil || !p.Personal.Keeps() {
+	if _, ok := p.Offers.(*memory.Service); err != nil || !ok || p.API == nil || !p.Personal.Keeps() || p.Texts == nil {
 		t.Errorf("provides %+v, %v", p, err)
 	}
 	w, err := m.Work(&module.Env{})(core(t))
-	if _, ok := w.Offers.(*memory.Service); err != nil || !ok {
+	if _, ok := w.Offers.(*memory.Service); err != nil || !ok || w.Texts == nil {
 		t.Errorf("works %+v, %v", w, err)
 	}
 }

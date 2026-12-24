@@ -50,7 +50,7 @@ func TestARunsJobIsRetriedAndStaysShort(t *testing.T) {
 func TestARetirementWaitsItsDelay(t *testing.T) {
 	now := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
 	opts := retireOpts(now)
-	if !opts.ScheduledAt.Equal(now.Add(RetireDelay)) || RetireDelay < time.Minute || opts.Queue != QueueName || !opts.UniqueOpts.ByArgs {
+	if !opts.ScheduledAt.Equal(now.Add(RetireDelay)) || RetireDelay < time.Minute || opts.Queue != QueueName || opts.UniqueOpts.ByArgs {
 		t.Errorf("insert options %+v", opts)
 	}
 }

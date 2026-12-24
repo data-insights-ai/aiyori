@@ -9,6 +9,13 @@
   background: color-mix(in srgb, var(--di-chart-category-4) 14%, transparent);
 }
 
+.edit-suggestion,
+.edit-change,
+.edit-change > ins {
+  display: grid;
+  gap: var(--di-gap-8);
+}
+
 .edit-suggestion {
   margin-block: var(--di-space-12);
   padding: var(--di-space-12) var(--di-space-16);
@@ -41,11 +48,16 @@
 }
 
 .edit-change > ins {
-  display: block;
   text-decoration: none;
 }
 
 .edit-change > del {
   display: block;
   color: var(--di-text-muted);
+}
+
+/* The text field around it is a target too, so a link needs its own size. */
+.edit-suggestion .di-textlink {
+  display: inline-block;
+  min-block-size: var(--di-target-min);
 }

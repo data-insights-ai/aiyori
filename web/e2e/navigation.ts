@@ -204,7 +204,7 @@ export async function expectStatus(page: Page, name: string, status: string) {
 /** Searches the messages: the app bar's field at a desk; on a phone the
  * field of the results page, which the start screen's Search opens. */
 export async function searchMessages(page: Page, query: string) {
-  const field = page.getByRole('searchbox', { name: 'Search messages' });
+  const field = page.getByRole('searchbox', { name: 'Search messages and documents' });
   if (onPhone(page) && !(await field.isVisible())) {
     await conversations(page);
     await page.getByRole('main').getByRole('link', { name: 'Search', exact: true }).click();

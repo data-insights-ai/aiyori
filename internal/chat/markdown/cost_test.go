@@ -66,6 +66,7 @@ func TestAPastedTextIsRead(t *testing.T) {
 		"transcript":  "bob: *yes*, see [the plan](https://a.example/b_c) and `run_it`\n",
 		"log":         "10:02:11 [worker_1] <job_id=17> a_b.go:12 (retry) *** [x][y] took_ms=5\n",
 		"code":        "m[i][j] = a_b[i](x, y) * f(_z) // see [1]\n",
+		"sums":        "a = b * c * d * e * f\n",
 		"links alone": "[a](https://a.example)",
 	} {
 		text := strings.Repeat(line, message/len(line))

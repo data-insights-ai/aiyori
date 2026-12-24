@@ -94,7 +94,7 @@ func (ts *toolset) toolsOf(
 		call = ts.kit.WithRun(j, s, call, chain, set)
 	}
 	call = ts.kit.WithWeb(j, s, call, chain, set)
-	searching.WithSearch(ctx, ts.kit, ts.Questions, j, run, searcher(j, asker, keyed), set)
+	searching.WithSearch(ctx, ts.kit, ts.Questions, j, run, searcher(j, asker, keyed), asker.Allows, set)
 	ts.withHandbook(ctx, j, asker, keyed, set)
 	tools.ForAsker(asker, set)
 	if !people.Member(j.AssistantID) {

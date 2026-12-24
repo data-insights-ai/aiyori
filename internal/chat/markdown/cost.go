@@ -134,17 +134,21 @@ func (marks) Parse(block ast.Node, r text.Reader, pc parser.Context) ast.Node {
 		// partner among those before.
 		m.emphasis++
 		m.add(upTo(line, " \t\r\n<>[](),:;\"\\"))
-		if !inWord(r.PrecendingCharacter(), line) {
+		if !plain(r.PrecendingCharacter(), line) {
 			m.add(m.emphasis * emphasisWork)
 		}
 	}
 	return nil
 }
 
-// inWord reports whether line begins with underscores within a word, as in
-// foo_bar, which neither open nor close anything.
-func inWord(before rune, line []byte) bool {
-	after, _ := utf8.DecodeRune(bytes.TrimLeft(line, "_"))
+// plain reports whether line begins with marks that neither open nor close
+// anything: underscores within a word, as in foo_bar, or marks with spaces
+// on both sides, as in a * b.
+func plain(before rune, line []byte) bool {
+	after, size := utf8.DecodeRune(bytes.TrimLeft(line, string(line[0])))
+	if unicode.IsSpace(before) && (size == 0 || unicode.IsSpace(after)) {
+		return true
+	}
 	letter := func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
 	return line[0] == '_' && letter(before) && letter(after)
 }

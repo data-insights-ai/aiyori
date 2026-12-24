@@ -46,7 +46,7 @@ Every control, page frame and token comes from `@data-insights-ai/ui`
 | Path | Holds |
 |---|---|
 | `src/main.tsx` | start: mocks in mock mode, language, render |
-| `src/app/` | the module list (`features.ts`), the frame's routes (`baseRoutes.tsx`), router, query client, the device (`platform.ts`); `shell/` the desk's frame, `phone/` the phone's; `release/`, `failures/` |
+| `src/app/` | the module list (`features.ts`), the frame's routes (`baseRoutes.tsx`), router, query client, the device (`platform.ts`); `shell/` the frame of every page, one at a desk and on a phone, so a turned phone keeps the page; `phone/` what a phone's has (tab bar, start screen); `release/`, `failures/` |
 | `src/api/` | the typed client; `schema.gen.ts` is generated from `api/openapi.yaml` |
 | `src/ui/` | the page patterns (`lists/`, `page/`, `navigation/`, `when/`) and what any part needs (`PartBoundary`, `ErrorText`, `loadable`, `motion`) |
 | `src/features/<feature>/` | one feature: manifest, entry, sub-features, mocks, tests |

@@ -394,6 +394,9 @@ func TestARejectedEditSentAgainStaysRejected(t *testing.T) {
 	if err != nil || !out.Rejected || out.InEffect || len(f.edits()) != 0 {
 		t.Errorf("sent again: %+v %v, %d edits", out, err, len(f.edits()))
 	}
+	if out.Foreign != nil {
+		t.Errorf("told what was foreign in it: %v", out.Foreign)
+	}
 	if kept, err := f.Store.Edit(t.Context(), in.Ref); err != nil || string(kept.Text) != "[]" {
 		t.Errorf("kept of it: %s %v", kept.Text, err)
 	}

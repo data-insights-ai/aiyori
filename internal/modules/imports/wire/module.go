@@ -60,7 +60,8 @@ func On(stores Stores) module.Module {
 			s := Settings(env)
 			return func(core module.Core) (module.Provides, error) { return stores.build(core, s) }
 		},
-		Work: func(*module.Env) module.WorkBuild { return stores.work },
+		Work:     func(*module.Env) module.WorkBuild { return stores.work },
+		JobKinds: func(r *periodic.Registry) { jobs.AddWorker(r, nil) },
 		Commands: []module.Command{{
 			Name: "import-archive", API: true, Run: importArchive,
 			Usage: "store a Mattermost bulk export that lies on the host as a new import, as the operator: import-archive /import/export.zip",

@@ -46,6 +46,8 @@ type DocumentsDocument struct {
 	UnsavedBytes         int64
 	ChannelDocument      bool
 	ChannelDocumentUntil *time.Time
+	SearchedAt           *time.Time
+	SearchFailedAt       *time.Time
 }
 
 type DocumentsEdit struct {
@@ -53,6 +55,7 @@ type DocumentsEdit struct {
 	DocumentID   uuid.UUID
 	Suggested    bool
 	Rejected     bool
+	Removed      bool
 	Version      int32
 	Changes      string
 	RangeFroms   []int32
@@ -86,4 +89,13 @@ type DocumentsVersion struct {
 	Tree       string
 	Authors    []uuid.UUID
 	SavedAt    time.Time
+}
+
+type DocumentsWord struct {
+	DocumentID uuid.UUID
+	Version    int32
+	Words      interface{}
+	Places     []int32
+	Texts      []string
+	Folded     []string
 }

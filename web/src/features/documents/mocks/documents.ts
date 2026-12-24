@@ -346,6 +346,9 @@ export function mockTextOf(documentId: string): string | undefined {
   return k && words(k.content);
 }
 
+/** Every document with its text, for the mock's search. */
+export const mockDocuments = (): readonly Kept[] => state.documents;
+
 /** The stored tree of a document. */
 export const mockContentOf = (documentId: string): Tree | undefined =>
   state.documents.find((d) => d.document.id === documentId)?.content;

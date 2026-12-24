@@ -15,7 +15,7 @@ import {
   NamedPerson,
   namedAttribute,
   remarkMentions,
-} from './mentionMarkdown';
+} from './mentions';
 import { slot } from '../../slots';
 import { PartBoundary } from '../../../ui/PartBoundary';
 import '../chat.css';

@@ -112,7 +112,7 @@ func (s *Service) keep(ctx context.Context, tx Store, d Document, state State) (
 	if err := tx.MoveEdits(ctx, d.Version, edits); err != nil {
 		return nil, err
 	}
-	if _, err := tx.DeleteEdits(ctx, gone); err != nil {
+	if _, err := s.removeEdits(ctx, tx, d, gone); err != nil {
 		return nil, err
 	}
 	after, before, err := latest(ctx, tx, d.ID)

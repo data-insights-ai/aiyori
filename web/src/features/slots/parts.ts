@@ -44,6 +44,9 @@ export interface ChannelTab {
   /** The i18n key of its name. */
   label: string;
   shown: (channel: Channel, admin: boolean) => boolean;
+  /** Shown to guests too: what it reads is open to them
+   * (docs/explanation/guests.md). */
+  guests?: boolean;
   /** Ids it had before, whose addresses open it (the AI tab became
    * Agents). */
   formerly?: readonly string[];

@@ -42,3 +42,31 @@ func TestSearchWorkspaceLinksWhatItFinds(t *testing.T) {
 		t.Errorf("result %v", r)
 	}
 }
+
+// A document comes with its title and its message's link, an entry of the
+// record as what it is.
+func TestSearchWorkspaceListsDocumentsAndEntries(t *testing.T) {
+	api := func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"items":[],"byMeaning":false,"channels":[{"id":"0199a5a4-0000-7000-8000-000000000001","kind":"public","name":"general",`+
+			`"topic":"","encrypted":false,"createdBy":"0199a5a4-0000-7000-8000-000000000002","createdAt":"2026-11-01T10:00:00Z","archived":false}],`+
+			`"texts":[{"kind":"document","id":"0199a5a4-0000-7000-8000-000000000020","channelId":"0199a5a4-0000-7000-8000-000000000001",`+
+			`"messageId":"0199a5a4-0000-7000-8000-000000000021","title":"Plan","block":2,"at":"2026-11-27T10:00:00Z","rank":1,`+
+			`"snippet":[{"text":"the ","match":false},{"text":"release","match":true}]},`+
+			`{"kind":"entry","id":"0199a5a4-0000-7000-8000-000000000022","channelId":"0199a5a4-0000-7000-8000-000000000001",`+
+			`"entryKind":"decision","at":"2026-11-27T10:00:00Z","rank":1,"snippet":[]}]}`)
+	}
+	call := map[string]any{"name": "search_workspace", "arguments": map[string]any{"query": "release"}}
+	got := answer(rpc(t, catalog(t), api, nil, "tools/call", call))
+	texts, _ := got["texts"].([]any)
+	if len(texts) != 2 {
+		t.Fatalf("texts %v", texts)
+	}
+	if d := texts[0].(map[string]any); d["link"] != "/messages/0199a5a4-0000-7000-8000-000000000021" || d["kind"] != "document" ||
+		d["title"] != "Plan" || d["text"] != "the release" || d["conversation"] != "#general" {
+		t.Errorf("document %v", d)
+	}
+	if e := texts[1].(map[string]any); e["kind"] != "decision" || e["link"] != nil {
+		t.Errorf("entry %v", e)
+	}
+}
