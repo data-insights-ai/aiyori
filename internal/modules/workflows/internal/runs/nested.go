@@ -182,7 +182,7 @@ func (s *Service) repeat(ctx context.Context, a act) (outcome, error) {
 	}
 	if endedBy != "" {
 		values[key+"rounds"], values[key+"endedBy"] = strconv.Itoa(at.n), endedBy
-		return outcome{values: values, dropped: []string{roundsKey(a.step.ID)}}, nil
+		return outcome{values: values, dropped: []string{roundsKey(a.step.ID)}}, s.closeAwaited(ctx, a)
 	}
 	if at.n > 0 && a.now.Before(next) {
 		if end.Before(next) {
@@ -200,6 +200,27 @@ func (s *Service) repeat(ctx context.Context, a act) (outcome, error) {
 		into: a.prog.Into(a.step.Path, "do"), round: true, dropped: valuesOf(a.r.Data, a.prog.Within(a.step.Path)),
 		values: map[string]string{roundsKey(a.step.ID): at.String()},
 	}, nil
+}
+
+// closeAwaited closes the button the step waited for once it ended without
+// a press: it would stand there and do nothing. Not while another repeat
+// step may still wait for it: one that names it too, or a round to come of
+// one around this one.
+func (s *Service) closeAwaited(ctx context.Context, a act) error {
+	message, err := targetOf(a, "untilPressed")
+	if err != nil {
+		return nil //nolint:nilerr // the step waits for no button, or its message was never posted
+	}
+	field, _ := a.step.Fields["untilPressed"].(string)
+	awaited, _ := definition.WholeReference(field)
+	waiting := a.prog.Count("untilPressed", func(text string) bool {
+		ref, whole := definition.WholeReference(text)
+		return whole && ref == awaited
+	})
+	if waiting > 1 || strings.Contains(a.step.Path, "/do/") {
+		return nil
+	}
+	return s.closeMessages(ctx, a.w, message)
 }
 
 // closeRound closes the buttons the step's last round posted: the next

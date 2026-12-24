@@ -87,25 +87,12 @@ type Asked struct {
 // filled yet gets that one: its call may be repeated, also after a commit
 // whose answer was lost.
 func (s *Service) Create(ctx context.Context, channelID uuid.UUID, in New) (View, error) {
-	p, err := identity.PrincipalFrom(ctx)
+	p, d, c, err := s.checked(ctx, channelID, in)
 	if err != nil {
 		return View{}, err
 	}
 	now := s.now()
-	d := DataSet{
-		ID: uuid.NewV7(), ChannelID: channelID, Name: in.Name, Columns: in.Columns, Key: in.Key, Settings: in.Settings, Version: 1,
-		CreatedBy: p.UserID, CreatedAt: now, UpdatedAt: now,
-	}
-	if err := d.normalize(); err != nil {
-		return View{}, err
-	}
-	c, err := s.writable(ctx, channelID)
-	if err != nil {
-		return View{}, err
-	}
-	if err := s.checkSource(ctx, p, &d, nil); err != nil {
-		return View{}, err
-	}
+	d.ID, d.Version, d.CreatedBy, d.CreatedAt, d.UpdatedAt = uuid.NewV7(), 1, p.UserID, now, now
 	pol, err := s.effective(ctx)
 	if err != nil {
 		return View{}, err
@@ -148,6 +135,32 @@ func (s *Service) insert(ctx context.Context, d DataSet, limit int, asked Asked)
 func (s *Service) MayCreate(ctx context.Context, channelID uuid.UUID) error {
 	_, err := s.writable(ctx, channelID)
 	return err
+}
+
+// Check refuses what Create would, writing nothing. For a channel that is
+// not there yet (the zero id) it checks what holds in any: the name, the
+// columns and the settings.
+func (s *Service) Check(ctx context.Context, channelID uuid.UUID, in New) error {
+	_, _, _, err := s.checked(ctx, channelID, in)
+	return err
+}
+
+// checked is in as the data set the caller may create, without its id.
+func (s *Service) checked(ctx context.Context, channelID uuid.UUID, in New) (identity.Principal, DataSet, chat.ChannelView, error) {
+	d := DataSet{ChannelID: channelID, Name: in.Name, Columns: in.Columns, Key: in.Key, Settings: in.Settings}
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return p, d, chat.ChannelView{}, err
+	}
+	err = d.normalize()
+	if err != nil || channelID == (uuid.UUID{}) {
+		return p, d, chat.ChannelView{}, err
+	}
+	c, err := s.writable(ctx, channelID)
+	if err != nil {
+		return p, d, c, err
+	}
+	return p, d, c, s.checkSource(ctx, p, &d, nil)
 }
 
 // normalize checks a data set's name, columns and settings.
@@ -275,17 +288,39 @@ func (s *Service) List(ctx context.Context, channelID, before uuid.UUID, limit i
 // Delete removes a data set with its rows, for its creator, the channel's
 // owners and admins. What a legal hold covers is copied for it.
 func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
+	_, err := s.delete(ctx, id, func(context.Context, Store) (bool, error) { return false, nil })
+	return err
+}
+
+// DeleteUnused is Delete of a data set without rows that no workflow
+// fills, and reports whether it was one. It looks under the data set's
+// lock, so that a first row written meanwhile keeps it.
+func (s *Service) DeleteUnused(ctx context.Context, id uuid.UUID) (bool, error) {
+	return s.delete(ctx, id, func(ctx context.Context, tx Store) (bool, error) {
+		rows, err := tx.CountRows(ctx, []uuid.UUID{id})
+		if err != nil || rows[id] > 0 {
+			return true, err
+		}
+		fillers, err := tx.Fillers(ctx, []uuid.UUID{id})
+		return len(fillers[id]) > 0, err
+	})
+}
+
+// delete is Delete unless kept, asked once the data set is locked, says it
+// stays; it reports whether it deleted it.
+func (s *Service) delete(ctx context.Context, id uuid.UUID, kept func(context.Context, Store) (bool, error)) (bool, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	d, c, err := s.inChannel(ctx, id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if !manages(p, c, d) && !p.ActsAsAdminIn(c.ID) {
-		return ErrForbidden
+		return false, ErrForbidden
 	}
+	stays := false
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		if err := tx.LockHolds(ctx); err != nil {
 			return err
@@ -294,27 +329,36 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		if err != nil {
 			return err
 		}
-		if _, err := s.removeEach(ctx, tx, d, func(limit int) ([]Row, error) { return tx.RowsNotBy(ctx, id, uuid.UUID{}, limit) }); err != nil {
+		if stays, err = kept(ctx, tx); stays || err != nil {
 			return err
 		}
-		asked, err := s.dropPending(ctx, tx, d)
-		if err != nil {
-			return err
-		}
-		if err := tx.Delete(ctx, id); err != nil {
-			return err
-		}
-		events := []Event{d.event()}
-		if asked {
-			events = append(events, Event{ChannelID: d.ChannelID})
-		}
-		return emitAll(ctx, tx, events)
+		return s.deleteLocked(ctx, tx, d)
 	})
+	if stays || err != nil {
+		return false, err
+	}
+	s.record(ctx, p, audit.DataSetDeleted, chat.ChannelTarget(d.ChannelID), map[string]string{"dataSetId": id.String()})
+	return true, nil
+}
+
+// deleteLocked removes d, which the transaction has locked, with its rows
+// and what waits for a person.
+func (s *Service) deleteLocked(ctx context.Context, tx Store, d DataSet) error {
+	if _, err := s.removeEach(ctx, tx, d, func(limit int) ([]Row, error) { return tx.RowsNotBy(ctx, d.ID, uuid.UUID{}, limit) }); err != nil {
+		return err
+	}
+	asked, err := s.dropPending(ctx, tx, d)
 	if err != nil {
 		return err
 	}
-	s.record(ctx, p, audit.DataSetDeleted, chat.ChannelTarget(d.ChannelID), map[string]string{"dataSetId": id.String()})
-	return nil
+	if err := tx.Delete(ctx, d.ID); err != nil {
+		return err
+	}
+	events := []Event{d.event()}
+	if asked {
+		events = append(events, Event{ChannelID: d.ChannelID})
+	}
+	return emitAll(ctx, tx, events)
 }
 
 func (s *Service) record(ctx context.Context, p identity.Principal, action audit.Action, target string, details map[string]string) {

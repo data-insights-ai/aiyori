@@ -9,6 +9,7 @@ package applying
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"uuid"
@@ -26,7 +27,8 @@ type Outcome string
 
 // The outcomes of the contract's AppliedAssistantTemplateRemovedPart.
 const (
-	// Removed is a deleted skill or workflow, or a membership taken back.
+	// Removed is a deleted skill, workflow, data set or document, or a
+	// membership taken back.
 	Removed Outcome = "removed"
 	// Disabled is the assistant the template created.
 	Disabled Outcome = "disabled"
@@ -34,7 +36,9 @@ const (
 	Archived Outcome = "archived"
 	// Gone is a part removed by hand before.
 	Gone Outcome = "gone"
-	// Kept is a part left as it was: an existing assistant, one kept
+	// Kept is a part left as it was: a document someone changed or replied
+	// to since, a data set with rows or one such a document may show, text
+	// in the channel's document, an existing assistant, one kept
 	// (Removal.KeepAssistant), a channel (Removal.ArchiveChannels), a membership applying did not create, or one the
 	// caller did not add or that was added again since.
 	Kept Outcome = "kept"
@@ -68,7 +72,8 @@ func (r Removal) keeps(part AppliedPart) bool {
 
 // Remove removes the applied template id the caller sees (Get): skills
 // and workflows it created are deleted, the membership it created is
-// taken back where the caller added it, and an assistant and a channel
+// taken back where the caller added it, a document nobody touched since and
+// an empty data set are deleted, and an assistant and a channel
 // it created are disabled and archived as r says. When a part's operation fails, the
 // parts removed before it stay removed, the applied template stays, and
 // the answer is a templates.PartError; removing again goes on, finding
@@ -85,12 +90,17 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, r Removal) ([]Remove
 		}
 	}
 	out := make([]RemovedPart, len(a.Parts))
+	shown := false // a document stays, which may show the data set
 	for i, part := range slices.Backward(a.Parts) {
-		outcome, err := s.removePart(ctx, part, assistantID, r)
+		outcome, err := s.removePart(ctx, part, assistantID, r, shown)
+		if outcome == Gone {
+			err = s.stillReads(ctx, a, part)
+		}
 		if err != nil {
 			return nil, &templates.PartError{Index: part.Index, Kind: part.Kind, Removing: true, Err: err}
 		}
 		out[i] = RemovedPart{AppliedPart: part, Outcome: outcome}
+		shown = shown || part.Kind == definition.KindDocument && outcome == Kept
 	}
 	if err := s.p.Store.Delete(ctx, a.ID, a.event()); err != nil {
 		return nil, err
@@ -99,11 +109,46 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, r Removal) ([]Remove
 	return out, nil
 }
 
+// stillReads refuses to take a part that was not found for a part that is
+// gone while the caller does not read its channel: there it may well be,
+// and the applied template, which alone knows of it, stays. A workflow
+// applied before its channel was kept is in one its memberships are in.
+func (s *Service) stillReads(ctx context.Context, a Applied, part AppliedPart) error {
+	var in []uuid.UUID
+	switch {
+	case part.ChannelID != (uuid.UUID{}):
+		in = append(in, part.ChannelID)
+	case part.Kind == definition.KindWorkflow:
+		for _, other := range a.Parts {
+			if other.Kind == definition.KindMembership {
+				in = append(in, other.ID)
+			}
+		}
+	}
+	if len(in) == 0 {
+		return nil
+	}
+	cctx, err := as(ctx, identity.ScopeChatRead)
+	if err != nil {
+		return err
+	}
+	for _, id := range in {
+		if _, err := s.p.Chat.Channel(cctx, id); err != nil {
+			return fmt.Errorf("the part's channel: %w", err)
+		}
+	}
+	return nil
+}
+
 // removePart runs the part's removal as the caller with its operation's
-// scope; what is not there any more is gone.
-func (s *Service) removePart(ctx context.Context, part AppliedPart, assistantID uuid.UUID, r Removal) (Outcome, error) {
+// scope; what is not found is gone, once the caller reads where it was
+// (stillReads).
+func (s *Service) removePart(ctx context.Context, part AppliedPart, assistantID uuid.UUID, r Removal, shown bool) (Outcome, error) {
 	if !part.Created || r.keeps(part) {
 		return Kept, nil
+	}
+	if part.Kind == definition.KindDataSet || part.Kind == definition.KindDocument {
+		return s.removeContent(ctx, part, shown)
 	}
 	scope, remove, done := s.remover(part, assistantID)
 	if remove == nil {

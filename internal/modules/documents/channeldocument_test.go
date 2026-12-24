@@ -5,8 +5,10 @@ package documents_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -149,6 +151,154 @@ func TestThePolicyHoldsForAChannelsDocument(t *testing.T) {
 	}
 	if _, err := f.Service.OpenChannelDocument(f.ben, f.channel); err != nil {
 		t.Errorf("a member once it is there: %v", err)
+	}
+}
+
+// Where the channel has no document of its own to write into, the check
+// of a section says so as writing does.
+func TestASectionIsCheckedWhereItCouldBeWritten(t *testing.T) {
+	f := newTeam(t)
+	dm, err := f.Channels.OpenDirect(f.ada, []uuid.UUID{f.benID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.Service.CheckSection(f.ada, dm.ID, documents.SectionPurpose, "Plans.")
+	if !errors.Is(err, documents.ErrConflict) {
+		t.Errorf("a direct conversation: %v", err)
+	}
+	_, err = f.Service.CheckSection(f.eve, f.channel, documents.SectionPurpose, "Plans.")
+	if !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("someone outside: %v", err)
+	}
+}
+
+// Text goes under a heading of the layout only while nothing stands there,
+// whatever language the heading is in.
+func TestASectionOfTheChannelsDocumentIsFilledOnce(t *testing.T) {
+	german := documents.WithLanguage(func(context.Context) (string, error) { return "de", nil })
+	f := newTeam(t, entriesOnly(), german)
+	writes, err := f.Service.CheckSection(f.ada, f.channel, documents.SectionPurpose, "Plans.")
+	if err != nil || !writes {
+		t.Fatalf("before the document exists: %v %v", writes, err)
+	}
+	got, err := f.Service.FillSection(f.ada, f.channel, documents.SectionPurpose, "Plans.\n\nAnd dates.")
+	if err != nil || len(got.Blocks) != 2 || !got.Document.ChannelDocument {
+		t.Fatalf("filled %+v %v", got, err)
+	}
+	read := func() string {
+		text, err := f.Service.Get(f.ada, got.Document.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f.Service.Markdown(text.Tree)
+	}
+	filled := read()
+	if !strings.Contains(filled, "## Zweck\n\nPlans.\n\nAnd dates.\n\n## Entscheidungen") {
+		t.Errorf("reads\n%s", filled)
+	}
+	writes, err = f.Service.CheckSection(f.ada, f.channel, documents.SectionPurpose, "Other.")
+	if err != nil || writes {
+		t.Errorf("with text: %v %v", writes, err)
+	}
+	again, err := f.Service.FillSection(f.ada, f.channel, documents.SectionPurpose, "Other.")
+	if err != nil || len(again.Blocks) != 0 || read() != filled {
+		t.Errorf("filled again: %+v %v\n%s", again, err, read())
+	}
+}
+
+// addAfter writes text as ctx right after the document's block that reads
+// after.
+func (f team) addAfter(ctx context.Context, id uuid.UUID, after, text string) {
+	f.T.Helper()
+	d, err := f.Service.Get(ctx, id)
+	if err != nil {
+		f.T.Fatal(err)
+	}
+	blocks := f.Service.Outline(d.Tree)
+	at := slices.IndexFunc(blocks, func(b documents.Block) bool { return b.Markdown == after })
+	_, err = f.Service.Edit(ctx, documents.NewEdit{DocumentID: id, Ref: uuid.NewV7(), Edits: []documents.BlockEdit{
+		{Op: documents.OpInsertAfter, Block: blocks[at].Name, Markdown: text},
+	}})
+	if err != nil {
+		f.T.Fatal(err)
+	}
+}
+
+// What FillSection wrote is named by the edit itself: not a paragraph
+// someone adds there right after it, and also when the read after it
+// fails. Taking those blocks out leaves the rest.
+func TestWhatWasFilledIsNamedByItsOwnEdit(t *testing.T) {
+	broken := errors.New("the store broke")
+	for name, fails := range map[string]error{"read": nil, "a failed read": broken} {
+		f := newTeam(t, entriesOnly())
+		d, err := f.Service.OpenChannelDocument(f.ada, f.channel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := len(f.Store.Events())
+		f.Store.BeforeDocument = func() error {
+			if len(f.Store.Events()) == before {
+				return nil
+			}
+			f.Store.BeforeDocument = nil // the text is stored
+			f.addAfter(f.ben, d.ID, "Plans.", "Ben's.")
+			return fails
+		}
+		got, err := f.Service.FillSection(f.ada, f.channel, documents.SectionPurpose, "Plans.")
+		if !errors.Is(err, fails) || len(got.Blocks) != 1 || got.Document.ID != d.ID {
+			t.Fatalf("%s: filled %+v %v", name, got, err)
+		}
+		_, err = f.Service.Edit(f.ada, documents.NewEdit{DocumentID: d.ID, Ref: uuid.NewV7(), Edits: []documents.BlockEdit{
+			{Op: documents.OpReplace, Block: got.Blocks[0]},
+		}})
+		if err != nil {
+			t.Fatalf("%s: taken back: %v", name, err)
+		}
+		text, err := f.Service.Get(f.ada, d.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if md := f.Service.Markdown(text.Tree); !strings.Contains(md, "## Purpose\n\nBen's.\n\n## Decisions") {
+			t.Errorf("%s: left\n%s", name, md)
+		}
+	}
+}
+
+// Only a document that is as its creator left it goes with DeleteUntouched.
+func TestADocumentSomeoneTouchedIsNotDeletedWithIt(t *testing.T) {
+	for name, c := range map[string]struct {
+		touch func(f team, d documents.Text)
+		gone  bool
+	}{
+		"untouched": {func(team, documents.Text) {}, true},
+		"renamed": {func(f team, d documents.Text) {
+			f.Now = f.Now.Add(time.Minute)
+			if _, err := f.Service.Rename(f.ben, d.ID, "Other"); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		"replied to": {func(f team, d documents.Text) {
+			if _, err := f.Messages.Post(f.ben, f.channel, chat.NewMessage{Markdown: "Why?", ThreadRootID: d.MessageID}); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		"the channel's": {func(f team, d documents.Text) {
+			if _, err := f.Service.SetChannelDocument(f.ada, f.channel, d.ID); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+	} {
+		f := newTeam(t)
+		d := f.Document(f.ada, f.channel, "Plan")
+		c.touch(f, d)
+		gone, err := f.Service.DeleteUntouched(f.ada, d.ID, d.UpdatedAt)
+		if err != nil || gone != c.gone {
+			t.Errorf("%s: %v %v", name, gone, err)
+		}
+		_, err = f.Service.Document(f.ada, d.ID)
+		if errors.Is(err, documents.ErrNotFound) != c.gone {
+			t.Errorf("%s: afterwards %v", name, err)
+		}
 	}
 }
 

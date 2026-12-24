@@ -27,7 +27,7 @@ var moduleEdges = map[string][]string{
 	"memory":            {"reminders"},
 	"scheduledmessages": {"drafts", "reminders"},
 	"scim":              {"groups"},
-	"templates":         {"assistant", "workflows"},
+	"templates":         {"assistant", "datasets", "documents", "workflows"},
 	"workflows":         {"connectors", "datasets", "documents", "integrations", "memory", "reminders"},
 }
 

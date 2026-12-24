@@ -64,7 +64,7 @@ func (s *Service) Validate(ctx context.Context, raw []byte) ([]Problem, error) {
 		// The examples are checked already, so rendering refuses none.
 		parts, _ := definition.Render(d, definition.Examples(d), s.catalog)
 		var err error
-		problems, err = definition.CheckParts(ctx, parts, s.p.Workflows, s.p.Skills)
+		problems, err = definition.CheckParts(ctx, parts, s.p.Owners)
 		if err != nil {
 			return nil, err
 		}

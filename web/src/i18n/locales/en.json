@@ -4659,7 +4659,13 @@
       "showValues": "Show the values of {{name}}",
       "agent": "Agent"
     },
+    "section": {
+      "purpose": "Purpose",
+      "links": "Links and files"
+    },
     "part": {
+      "dataset": "Data set {{name}}",
+      "document": "Document {{name}}",
       "channel": "Channel {{name}}",
       "membership": "Membership in {{name}}",
       "workflow": "Workflow {{name}}",
@@ -4667,6 +4673,16 @@
       "agent": "Agent {{name}}"
     },
     "preview": {
+      "workflowOwn": "A workflow of your own, which only you see.",
+      "turnedOn": "It is turned on once applied.",
+      "turnedOff": "Stays turned off until you have checked it and turn it on",
+      "directWith": "Your direct conversation with {{agent}}",
+      "dataSetIn": "A new, empty data set of {{channel}}. Once applied, you can change who sees it.",
+      "documentIn": "A new document in {{channel}}.",
+      "fillsSection": "The section is empty: this text goes into the document of {{channel}}.",
+      "keepsSection": "The document of {{channel}} already has text there, or no longer has this section.",
+      "staysAsItIs": "Stays as it is",
+      "text": "Text",
       "publicChannel": "A new public channel, which you will own.",
       "privateChannel": "A new private channel, which you will own.",
       "topic": "Topic",
@@ -4690,12 +4706,13 @@
       "noKey": "No key of {{provider}} for you",
       "instructions": "Instructions",
       "keepsInstructions": "This agent keeps its own instructions.",
-      "workflowIn": "A workflow of {{channel}}, turned on once applied.",
+      "workflowIn": "A workflow of {{channel}}.",
       "trigger": "Starts: {{kind}}",
       "step": "Step {{n}}: {{kind}}",
       "pays": "Who pays",
       "channelPays": "{{channel}} pays for this step.",
       "runChannelPays": "The channel of each run pays for this step.",
+      "youPay": "Your key or your budget pays for this step.",
       "approves": "Approved by applying",
       "waits": "Waits for approval",
       "agentIs": "Agent"
@@ -4707,6 +4724,8 @@
       "invalid": "This part does not hold:"
     },
     "problem": {
+      "unknownColumn": "The data set has no column {{name}}.",
+      "titleOrSection": "A document needs a title or a section, not both.",
       "address": "An email address, such as name@example.com.",
       "unknownLabel": "The workspace has no label {{name}}. An admin creates labels."
     },
@@ -4716,8 +4735,8 @@
     },
     "removal": {
       "title": "Remove the applied template",
-      "body": "Deletes the workflows and skills it created and takes the agent out of the channels where applying added it. Messages stay.",
-      "bodyDisables": "Deletes the workflows and skills it created, takes the agent out of the channels where applying added it and turns off the agent it created. Messages stay.",
+      "body": "Deletes the workflows and skills it created, and its documents and data sets nobody has used yet, and takes the agent out of the channels where applying added it. Messages and everything people changed stay.",
+      "bodyDisables": "Deletes the workflows and skills it created, and its documents and data sets nobody has used yet, takes the agent out of the channels where applying added it and turns off the agent it created. Messages and everything people changed stay.",
       "action": "Remove",
       "confirm": "Remove",
       "done": "The template is removed. Here is what became of each part.",
@@ -4756,6 +4775,8 @@
       "uninvited": "Not invited yet. Give these addresses to an admin, who invites them as guests of the channel:",
       "parts": "What it created",
       "kind": {
+        "dataset": "Data set",
+        "document": "Document",
         "channel": "Channel",
         "membership": "Membership",
         "workflow": "Workflow",
@@ -4838,6 +4859,7 @@
       "member": "When someone joins",
       "command": "With /{{command}}",
       "recordChanged": "When the record or a document changes",
+      "webhook": "When an outside system posts to it",
       "quiet": "When it gets quiet",
       "form": "On a form's answer",
       "poll": "When a poll closes"
@@ -5050,6 +5072,7 @@
       "optionComma": "An option without a comma: the step's results separate the options with commas.",
       "remindBeforeDeadline": "Fewer minutes than the deadline of {{deadline}} minutes.",
       "pollsNotAllowed": "Only admins create polls in this workspace, so only an admin adds a poll step.",
+      "documentsNotAllowed": "Only channel owners and admins create documents in this workspace, so only they add a step that creates one in this channel.",
       "intervalAlone": "An interval stands alone, without weekdays, day of the month or time zone.",
       "limitCeiling": "{{min}} to {{max}}, the operator's ceiling.",
       "limitFloor": "{{min}} to {{max}}, the operator's floor.",

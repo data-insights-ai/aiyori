@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+
+import { german as de } from './texts';
 
 /** The ids a screen's path needs, read from the mocks once a page is up. */
 export interface Ids {
@@ -27,3 +29,11 @@ export interface Screen {
    * page out anew. */
   shown?: (page: Page) => Promise<void>;
 }
+
+export const channel = (ids: Ids) => `/channels/${ids.engineering}`;
+
+export const feed = (page: Page) => page.getByRole('feed', { name: de('Messages') });
+
+export const feedReady = async (page: Page) => {
+  await expect(feed(page).getByRole('article').first()).toBeVisible();
+};

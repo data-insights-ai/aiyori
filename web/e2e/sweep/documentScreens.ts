@@ -1,19 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { expect, type Page } from '@playwright/test';
 
-import type { Ids, Screen } from './screen';
+import { channel, feedReady, type Screen } from './screen';
 import { german as de } from './texts';
 
-const channel = (ids: Ids) => `/channels/${ids.engineering}`;
-const ready = async (page: Page) => {
-  await expect(
-    page
-      .getByRole('feed', { name: de('Messages') })
-      .getByRole('article')
-      .first(),
-  ).toBeVisible();
-};
-
+/** A new document with a heading, a list, a callout and a table. */
 async function emptyDocument(page: Page) {
   await page.getByRole('button', { name: de('Add'), exact: true }).click();
   await page.getByRole('button', { name: de('Document…') }).click();
@@ -222,13 +213,13 @@ async function newDocument(page: Page) {
 }
 
 export const documentScreens: Screen[] = [
-  { name: 'document', path: channel, ready, open: newDocument },
-  { name: 'live-blocks', path: channel, ready, open: liveBlocks },
-  { name: 'recent-block', path: channel, ready, open: recentDigest },
-  { name: 'dashboard', path: channel, ready, open: dashboard, shown: block(0) },
-  { name: 'dashboard-end', path: channel, ready, open: dashboard, shown: block(2) },
-  { name: 'dialog-data-block', path: channel, ready, open: dataBlock },
-  { name: 'dialog-data-set', path: channel, ready, open: newDataSet },
-  { name: 'document-edits', path: channel, ready, open: edited },
-  { name: 'suggestions-waiting', path: channel, ready, open: suggestionsWaiting },
+  { name: 'document', path: channel, ready: feedReady, open: newDocument },
+  { name: 'live-blocks', path: channel, ready: feedReady, open: liveBlocks },
+  { name: 'recent-block', path: channel, ready: feedReady, open: recentDigest },
+  { name: 'dashboard', path: channel, ready: feedReady, open: dashboard, shown: block(0) },
+  { name: 'dashboard-end', path: channel, ready: feedReady, open: dashboard, shown: block(2) },
+  { name: 'dialog-data-block', path: channel, ready: feedReady, open: dataBlock },
+  { name: 'dialog-data-set', path: channel, ready: feedReady, open: newDataSet },
+  { name: 'document-edits', path: channel, ready: feedReady, open: edited },
+  { name: 'suggestions-waiting', path: channel, ready: feedReady, open: suggestionsWaiting },
 ];

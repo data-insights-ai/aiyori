@@ -5,11 +5,14 @@ package definition
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
 	"slices"
 	"strings"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -26,11 +29,20 @@ type Skills interface {
 	CheckSkill(files map[string][]byte) error
 }
 
+// Owners are the modules that would create the parts.
+type Owners struct {
+	Workflows Workflows
+	Skills    Skills
+	DataSets  DataSets
+	Documents Documents
+}
+
 // CheckParts checks each rendered part against the module that would
 // create it: a channel's name and topic, an assistant's name and
-// instructions, a workflow's definition and name, a skill's format. A
-// workflow part rendered once per channel is checked once.
-func CheckParts(ctx context.Context, parts []Part, w Workflows, s Skills) ([]Problem, error) {
+// instructions, a workflow's definition and name, a skill's format,
+// a data set and a document. A part rendered once per channel is checked
+// once.
+func CheckParts(ctx context.Context, parts []Part, o Owners) ([]Problem, error) {
 	var out []Problem
 	checked := map[int]bool{}
 	for _, p := range parts {
@@ -45,15 +57,21 @@ func CheckParts(ctx context.Context, parts []Part, w Workflows, s Skills) ([]Pro
 		case KindAgent:
 			out = append(out, assistantProblems(path, p.Fields)...)
 		case KindWorkflow:
-			problems, err := workflowProblems(ctx, path, p.Fields, w)
+			problems, err := workflowProblems(ctx, path, p.Fields, o.Workflows)
 			if err != nil {
 				return nil, err
 			}
 			out = append(out, problems...)
 		case KindSkill:
-			if err := s.CheckSkill(skillFiles(p.Fields["files"])); err != nil {
+			if err := o.Skills.CheckSkill(skillFiles(p.Fields["files"])); err != nil {
 				out = append(out, refused(path+"/files", "agent", err))
 			}
+		case KindDataSet, KindDocument:
+			problems, err := ownerProblems(ctx, path, p, o)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, problems...)
 		}
 	}
 	slices.SortStableFunc(out, func(a, b Problem) int { return strings.Compare(a.Path, b.Path) })
@@ -102,6 +120,18 @@ func workflowProblems(ctx context.Context, path string, fields map[string]any, w
 // its error is no code a client could translate.
 func refused(path, owner string, err error) Problem {
 	return NewProblem(path, CodeRefused, workflows.Params{"owner": owner, "error": err.Error()})
+}
+
+// refusedInput is err as a part's problem when its owner refuses what the
+// part says; any other error is no answer to a definition.
+func refusedInput(path, owner string, err error) ([]Problem, error) {
+	switch {
+	case err == nil:
+		return nil, nil
+	case errors.Is(err, datasets.ErrInvalidInput), errors.Is(err, documents.ErrInvalidInput):
+		return []Problem{refused(path, owner, err)}, nil
+	}
+	return nil, err
 }
 
 // skillFiles are a skill part's files by path.

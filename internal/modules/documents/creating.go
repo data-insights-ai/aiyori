@@ -44,7 +44,7 @@ func (s *Service) CreateDocument(ctx context.Context, in NewDocument) (Text, Edi
 	if err != nil {
 		return Text{}, Edited{}, err
 	}
-	_, pol, err := s.mayCreate(ctx, p, in.ChannelID)
+	_, pol, err := s.mayCreate(ctx, p, in.ChannelID, in.Run)
 	if err != nil {
 		return Text{}, Edited{}, err
 	}
@@ -67,6 +67,30 @@ func (s *Service) CreateDocument(ctx context.Context, in NewDocument) (Text, Edi
 	}
 	t, err := s.Get(ctx, d.ID)
 	return t, wrote, err
+}
+
+// CheckDocument refuses what CreateDocument would, writing nothing. For a
+// conversation that is not there yet (no ChannelID) it checks what holds
+// in any: the title and the text.
+func (s *Service) CheckDocument(ctx context.Context, in NewDocument) error {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return err
+	}
+	if _, err := title(in.Title); err != nil {
+		return err
+	}
+	pol, err := s.effective(ctx)
+	if err != nil {
+		return err
+	}
+	if in.ChannelID != (uuid.UUID{}) {
+		if _, _, err := s.mayCreate(ctx, p, in.ChannelID, in.Run); err != nil {
+			return err
+		}
+	}
+	_, err = s.starting(ctx, p, in, pol.Limits)
+	return err
 }
 
 // created is the document of in's id, if p created it before.
@@ -167,8 +191,8 @@ func (s *Service) create(
 }
 
 // mayCreate is the conversation and the policy as it applies, once it lets p create a document
-// in the conversation.
-func (s *Service) mayCreate(ctx context.Context, p identity.Principal, channelID uuid.UUID) (chat.ChannelView, Policy, error) {
+// in the conversation, in run.
+func (s *Service) mayCreate(ctx context.Context, p identity.Principal, channelID uuid.UUID, run Run) (chat.ChannelView, Policy, error) {
 	c, err := s.writable(ctx, channelID)
 	if err != nil {
 		return chat.ChannelView{}, Policy{}, err
@@ -177,8 +201,52 @@ func (s *Service) mayCreate(ctx context.Context, p identity.Principal, channelID
 	if err != nil {
 		return chat.ChannelView{}, Policy{}, err
 	}
-	if pol.Creators == CreatorsManagers && !manages(p, c) {
+	may, err := s.creates(ctx, pol, p, c, run)
+	if err != nil {
+		return chat.ChannelView{}, Policy{}, err
+	}
+	if !may {
 		return chat.ChannelView{}, Policy{}, fmt.Errorf("%w: the workspace's policy lets the conversation's owners and admins alone create documents", ErrForbidden)
 	}
 	return c, pol, nil
+}
+
+// creates reports whether the policy lets p create a document in c. What a
+// workflow creates is its owner's to create, as a poll is
+// (docs/explanation/workflows.md, "Identity"): its account manages nothing.
+func (s *Service) creates(ctx context.Context, pol Policy, p identity.Principal, c chat.ChannelView, run Run) (bool, error) {
+	if pol.Creators != CreatorsManagers || run.OfAdmins || manages(p, c) {
+		return true, nil
+	}
+	if run.Owner == (uuid.UUID{}) {
+		return false, nil
+	}
+	owner, err := s.accounts.PrincipalOf(ctx, run.Owner, uuid.UUID{})
+	if err != nil {
+		return false, err
+	}
+	seen, err := s.chat.DocumentsChannel(identity.WithPrincipal(ctx, owner), c.ID)
+	if err != nil {
+		return false, err
+	}
+	return manages(owner, seen), nil
+}
+
+// MayCreate reports whether the workspace's policy lets the caller create
+// documents in a conversation they read, so whether a workflow of theirs
+// may. Whether they may post there now is for the moment one is created.
+func (s *Service) MayCreate(ctx context.Context, channelID uuid.UUID) (bool, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	c, err := s.chat.DocumentsChannel(ctx, channelID)
+	if err != nil {
+		return false, err
+	}
+	pol, err := s.effective(ctx)
+	if err != nil {
+		return false, err
+	}
+	return s.creates(ctx, pol, p, c, Run{})
 }

@@ -120,7 +120,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
 		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
 		Integrations: copies.Rotating{Integrations: n.calls, Retiring: retiring},
-		Connectors:   n.tools, DataSets: n.dataSets,
+		Connectors:   n.tools, DataSets: n.dataSets, Documents: n.documents,
 		Messages: material{core.Chat, core.ChatParts.Messages},
 		Held:     held(core),
 	})

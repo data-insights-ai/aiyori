@@ -9,6 +9,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strings"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -70,7 +71,7 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	v.Problems = slices.Concat(textProblems(r, checked), more)
 	for _, check := range []func() ([]Problem, error){
 		func() ([]Problem, error) { return s.otherCommand(ctx, r.Definition) },
-		func() ([]Problem, error) { return s.checkNamed(ctx, checked) },
+		func() ([]Problem, error) { return s.checkNamed(ctx, r, checked) },
 		func() ([]Problem, error) { return s.checkStarted(ctx, r, checked) },
 		func() ([]Problem, error) { return s.checkTools(ctx, r, checked) },
 		func() ([]Problem, error) { return s.checkURLs(ctx, r, checked) },
@@ -109,6 +110,46 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	v.Places = places(r.ChannelID, checked)
 	v.Payers = payers(r.ChannelID, checked)
 	return v, nil
+}
+
+// MayCreate checks, without storing anything, that the caller may create
+// r as Create would, and returns the name it may have: a channel's owner
+// or an admin where the policy lets them write, an admin for a workspace
+// workflow. A name taken there, or by taken, is ErrNameTaken for a
+// channel's or the workspace's, where a second one is rarely meant; a
+// person's own gets a number after it. The definition is Validate's to
+// check; an assistant template previews and applies its workflow parts
+// with both (docs/explanation/templates.md).
+func (s *Service) MayCreate(ctx context.Context, r Request, taken ...string) (string, error) {
+	p, _, err := s.creator(ctx, r)
+	if err != nil {
+		return "", err
+	}
+	var there []Workflow
+	if r.Scope == ScopePerson {
+		there, err = s.p.Store.PersonWorkflows(ctx, p.UserID)
+	} else {
+		there, err = s.p.Store.Workflows(ctx, r.ChannelID)
+	}
+	if err != nil {
+		return "", err
+	}
+	held := map[string]bool{}
+	for _, name := range taken {
+		held[name] = true
+	}
+	for _, w := range there {
+		held[w.Name] = true
+	}
+	base := strings.TrimSpace(r.Name)
+	name := Numbered(base, 1)
+	for n := 2; held[name]; n++ {
+		if r.Scope != ScopePerson {
+			return "", ErrNameTaken
+		}
+		name = Numbered(base, n)
+	}
+	return name, nil
 }
 
 // ValidateInNewChannel checks a channel's workflow as MayCreate and

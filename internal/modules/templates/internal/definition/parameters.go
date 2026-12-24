@@ -29,6 +29,11 @@ const (
 	TypeWeekdays  Type = "weekdays"
 	TypeTimeZone  Type = "timeZone"
 	TypeChoice    Type = "choice"
+	// The types of what a part creates, named by its `as`: the applier's
+	// direct conversation with the assistant and a data set. No parameter
+	// has them.
+	typeDirect  Type = "agent"
+	typeDataSet Type = "dataset"
 )
 
 // Types are every parameter type.

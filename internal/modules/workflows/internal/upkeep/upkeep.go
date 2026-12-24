@@ -20,7 +20,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
-	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/names"
 )
 
 // name is the built-in workflow's name, numbered where the channel has a
@@ -85,7 +84,7 @@ func (s *Service) Set(ctx context.Context, in Settings) (workflows.Workflow, err
 			return w, fields(err)
 		}
 		w, err = s.workflows.Create(ctx, workflows.Request{
-			Scope: workflows.ScopeChannel, ChannelID: in.ChannelID, Name: names.Numbered(name, n), Definition: def, BuiltIn: workflows.BuiltInUpkeep,
+			Scope: workflows.ScopeChannel, ChannelID: in.ChannelID, Name: workflows.Numbered(name, n), Definition: def, BuiltIn: workflows.BuiltInUpkeep,
 		})
 		// Taken by another workflow, or by the upkeep someone switched on at
 		// the same moment, which the next look finds.

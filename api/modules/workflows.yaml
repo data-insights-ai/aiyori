@@ -1565,6 +1565,7 @@ components:
         - deadlineWithWait
         - dataSet
         - dataSetCells
+        - documentsNotAllowed
         - definition
         - duplicateId
         - eventTrigger
@@ -1689,8 +1690,8 @@ components:
         examples:
           type: array
           description: >-
-            The example values the definition holds where a place, a person
-            or an agent goes, written {"example": "<label>"}: checked for
+            The example values the definition holds where a place, a person,
+            an agent or a data set goes, written {"example": "<label>"}: checked for
             their type only, so a shipped template validates without a
             workspace. createWorkflow and updateWorkflow refuse them; whoever
             applies the template puts an id there.
@@ -1727,7 +1728,7 @@ components:
           description: The field, as a JSON pointer into the request.
         type:
           type: string
-          enum: [place, person, agent]
+          enum: [place, person, agent, dataSet]
         label:
           type: string
     WorkflowKind:

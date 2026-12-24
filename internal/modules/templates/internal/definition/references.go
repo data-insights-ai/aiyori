@@ -36,15 +36,24 @@ type slot struct {
 	// whole takes only one parameter as its whole value: a part's place,
 	// which no run's value names.
 	whole bool
+	// ids is a text that takes a channel or a data set too, as its id;
+	// names one that takes a channel, as its name.
+	ids, names bool
 }
 
 var (
 	none     = slot{}
 	textSlot = slot{text: true}
+	// namingSlot is a workflow's text: its name and what its steps say.
+	namingSlot = slot{text: true, names: true}
 	// textTypes are the parameters put in as text.
 	textTypes = []Type{TypeText, TypeChoice, TypeTimeOfDay, TypeTimeZone}
-	// places are the place of a membership or a workflow part: a workflow
-	// part is applied once per channel of a channels parameter.
+	// idTypes are those put in a document's text as their id.
+	idTypes = []Type{TypeChannel, typeDataSet}
+	// places are the place of a membership or a workflow part, which is
+	// applied once per channel of a channels parameter; place is the one
+	// of a data set or a document.
+	place  = slot{accepts: []Type{TypeChannel}, target: true, whole: true}
 	places = slot{accepts: []Type{TypeChannel, TypeChannels}, target: true, whole: true}
 )
 
@@ -124,14 +133,30 @@ func walkNode(path string, v any, kinds map[string]map[string]field, cat Catalog
 		switch {
 		case name == "kind" || name == "id":
 			out[name] = walkAny(p, item, none, f)
-		case fd.typ == "steps":
+		case fd.typ == "steps" || name == "recover":
 			out[name] = walkSteps(p, item, cat, f)
+		case fd.typ == "branches":
+			out[name] = walkBranches(p, item, cat, f)
 		case fd.typ == "comparisons":
 			// Only an operand is text; a value is a run's reference.
 			out[name] = walkObjects(p, item, "operand", f)
 		default:
 			out[name] = walkField(p, item, fd, f)
 		}
+	}
+	return out
+}
+
+// walkBranches walks a parallel step's branches, each with its steps.
+func walkBranches(path string, v any, cat Catalog, f visit) any {
+	items, ok := v.([]any)
+	if !ok {
+		return walkAny(path, v, none, f)
+	}
+	out := make([]any, len(items))
+	for i, item := range items {
+		// A branch holds its steps, as a workflow does beside its trigger.
+		out[i] = walkWorkflow(itemPath(path, i), item, cat, f)
 	}
 	return out
 }
@@ -185,9 +210,11 @@ func walkObjects(path string, v any, text string, f visit) any {
 func slotOf(fd field) slot {
 	switch fd.typ {
 	case "text":
-		return textSlot
+		return namingSlot
 	case "place":
-		return slot{accepts: []Type{TypeChannel}, target: true}
+		return slot{accepts: []Type{TypeChannel, typeDirect}, target: true}
+	case "dataSet":
+		return slot{accepts: []Type{typeDataSet}, target: true, whole: true}
 	case "person":
 		return slot{accepts: []Type{TypePerson}, target: true}
 	case "agent":
@@ -204,6 +231,9 @@ func slotOf(fd field) slot {
 		return slot{accepts: []Type{TypePeople}}
 	case "words":
 		return slot{accepts: []Type{TypeWords}}
+	case "message", "entry", "document", "workflow", "connector":
+		// Only a run gives one: no parameter stands for it.
+		return slot{target: true}
 	}
 	return none
 }
@@ -229,8 +259,13 @@ func (c *checker) reference(params []Parameter) visit {
 			return v
 		case s.whole && (!isText || !wholeParam.MatchString(str)),
 			s.target && (!isText || !strings.Contains(str, "{{")):
-			// An id of a workspace never goes into a template.
-			c.add(path, CodeParameterType, workflows.Params{"types": joinTypes(s.accepts)})
+			// An id of a workspace never goes into a template, and what only
+			// a run gives has no parameter either.
+			if len(s.accepts) == 0 {
+				c.add(path, workflows.CodeReference, nil)
+			} else {
+				c.add(path, CodeParameterType, workflows.Params{"types": joinTypes(s.accepts)})
+			}
 			return v
 		}
 		var found []Parameter
@@ -264,8 +299,15 @@ func (c *checker) templateAgent(path string, v any) {
 func (c *checker) fits(path string, s slot, str string, found []Parameter) {
 	switch {
 	case s.text:
-		if slices.ContainsFunc(found, func(p Parameter) bool { return !slices.Contains(textTypes, p.Type) }) {
-			c.add(path, CodeParameterType, workflows.Params{"types": joinTypes(textTypes)})
+		types := textTypes
+		switch {
+		case s.ids:
+			types = slices.Concat(textTypes, idTypes)
+		case s.names:
+			types = slices.Concat(textTypes, []Type{TypeChannel})
+		}
+		if slices.ContainsFunc(found, func(p Parameter) bool { return !slices.Contains(types, p.Type) }) {
+			c.add(path, CodeParameterType, workflows.Params{"types": joinTypes(types)})
 		}
 	case len(s.accepts) > 0:
 		p := found[0]

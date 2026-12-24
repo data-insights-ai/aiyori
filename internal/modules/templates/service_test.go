@@ -14,6 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/definitions"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/templatestest"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
@@ -32,7 +33,7 @@ func (skills) CheckSkill(files map[string][]byte) error {
 func service(t *testing.T, shipped fs.FS) (*templates.Service, error) {
 	t.Helper()
 	return templates.NewService(templates.Ports{
-		Workflows: workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), Skills: skills{}, Shipped: shipped,
+		Owners: templatestest.Owners(t, workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), skills{}), Shipped: shipped,
 	})
 }
 

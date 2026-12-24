@@ -29,8 +29,12 @@ func rowScope(sc scope) scope {
 
 // dataSet is a data set's id, written in the definition: data never
 // chooses who reads it (docs/explanation/workflows.md, "Data fills text,
-// never targets").
+// never targets"). A template has an example there, as for a place.
 func (c *checker) dataSet(path string, v any) {
+	if m, isObject := v.(map[string]any); isObject {
+		c.example(path, FieldDataSet, m)
+		return
+	}
 	s, _ := v.(string)
 	if _, err := uuid.Parse(s); err != nil {
 		c.add(path, CodeTargetID, Params{"type": string(FieldDataSet)})

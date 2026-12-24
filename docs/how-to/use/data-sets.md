@@ -22,6 +22,10 @@ There are none in an end-to-end encrypted conversation.
 | **Chosen people and groups** | only they, while they read the channel. The others see that the data is restricted, not its name |
 | **Each reader their own** | nobody shares any: a tool your admin released is called with each reader's own connection, once they agreed to it |
 
+The template **Dashboard** creates a data set, the workflow that fills it
+and a document that shows it in one step
+([Set up an assistant from a template](assistants.md#set-up-an-assistant-from-a-template)).
+
 ## Fill it
 
 - **With a workflow**: add the step **Update data set**, for example after

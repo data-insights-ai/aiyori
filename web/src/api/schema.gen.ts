@@ -15878,7 +15878,7 @@ export interface components {
             de?: components["schemas"]["AgentTemplateTexts"];
             es?: components["schemas"]["AgentTemplateTexts"];
         };
-        /** @description A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run. */
+        /** @description A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone; in a workflow's name and its steps' texts also a channel, as its name); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run. */
         AgentTemplateParameter: {
             name: string;
             /** @enum {string} */
@@ -15890,7 +15890,7 @@ export interface components {
             /** @description A value of its type the definition is checked with; where a channel or a person goes, a neutral label (a list of labels for channels and people), never one of a workspace. */
             example: unknown;
         };
-        /** @description One thing the template creates. channel: a new public or private channel (channelKind) with name, topic, labels (names of the workspace's), members ({{params.<name>}} of a people parameter, or a list of person parameters) and guests ({{params.<name>}} of an addresses parameter); `as` names it, a name no parameter has, and the other parts have the channel as their place with {{params.<as>}}, as if it were a channel parameter. agent: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter, or of a channel part. */
+        /** @description One thing the template creates. channel: a new public or private channel (channelKind) with name, topic, labels (names of the workspace's), members ({{params.<name>}} of a people parameter, or a list of person parameters) and guests ({{params.<name>}} of an addresses parameter); `as` names it, a name no parameter has, and the other parts have the channel as their place with {{params.<as>}}, as if it were a channel parameter. agent: displayName and instructions (an existing assistant keeps its own); its `as` names the applier's direct conversation with it, for a step's place in their own workflow. membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel with channelId, or person; name, definition), once per channel of a channels parameter in channelId, which is that channel throughout the part; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. One that fills a data set is created disabled. dataset: a data set of channelId (name, columns, keyColumn) everyone who reads the channel reads; its `as` names it for a dataset step and a document's live blocks. skill: an Agent Skills folder bound to the assistant, as files. document: markdown as a new document of channelId (title), or as the text of a section of the channel's document (section) that is empty; {{params.<name>}} of a channel or a data set is its id there. channelId is always {{params.<name>}} of a channel or channels parameter, or of a channel part. */
         AgentTemplatePart: {
             kind: components["schemas"]["AgentTemplatePartKind"];
             as?: string;
@@ -15907,11 +15907,21 @@ export interface components {
             instructions?: string;
             channelId?: string;
             /** @enum {string} */
-            scope?: "channel";
+            scope?: "channel" | "person";
             name?: string;
             definition?: components["schemas"]["WorkflowDefinition"];
             files?: components["schemas"]["AgentTemplateFile"][];
+            columns?: components["schemas"]["DataSetColumn"][];
+            keyColumn?: string;
+            title?: string;
+            section?: components["schemas"]["AgentTemplateDocumentSection"];
+            markdown?: string;
         };
+        /**
+         * @description A section of a channel document's default layout that people write themselves, whatever language its heading is in: Purpose, or Links and files.
+         * @enum {string}
+         */
+        AgentTemplateDocumentSection: "purpose" | "links";
         AgentTemplateFile: {
             path: string;
             content: string;
@@ -15955,7 +15965,7 @@ export interface components {
             path: string;
             /** @description A template's own code, or a workflow's for a field's value and for a workflow part's definition. */
             code: components["schemas"]["AgentTemplateProblemCode"] | components["schemas"]["WorkflowProblemCode"];
-            /** @description The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant or workflows) and error (the owner's reason, in English only). */
+            /** @description The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant, chat, datasets, documents or workflows) and error (the owner's reason, in English only). */
             params?: {
                 [key: string]: unknown;
             };
@@ -16008,19 +16018,36 @@ export interface components {
             agent?: components["schemas"]["AgentTemplatePreviewAgent"];
             /**
              * Format: uuid
-             * @description A membership's or a workflow's channel; absent for one applying creates (channelPart).
+             * @description The channel of a membership, a workflow, a data set or a document; absent for one applying creates (channelPart) and for the caller's own workflow.
              */
             channelId?: string;
-            /** @description The channel part whose new channel a membership or a workflow is in, by its index in the definition's parts. */
+            /** @description The channel part whose new channel the part is in, by its index in the definition's parts. */
             channelPart?: number;
             /** @description A membership whose assistant is in the channel already, which applying leaves as it is. */
             alreadyMember?: boolean;
             workflow?: components["schemas"]["AgentTemplatePreviewWorkflow"];
             skill?: components["schemas"]["AgentTemplatePreviewSkill"];
+            dataSet?: components["schemas"]["AgentTemplatePreviewDataSet"];
+            document?: components["schemas"]["AgentTemplatePreviewDocument"];
             refusal?: components["schemas"]["AgentTemplateRefusal"];
         };
         /** @enum {string} */
-        AgentTemplatePartKind: "channel" | "agent" | "membership" | "workflow" | "skill";
+        AgentTemplatePartKind: "channel" | "agent" | "membership" | "dataset" | "workflow" | "skill" | "document";
+        /** @description The data set applying creates, empty. */
+        AgentTemplatePreviewDataSet: {
+            name: string;
+            columns: components["schemas"]["DataSetColumn"][];
+            keyColumn?: string;
+            audience: components["schemas"]["DataSetAudience"];
+        };
+        /** @description What applying writes: a new document (title), or a section of the channel's document (section). In the text the zero id stands for what applying creates first. */
+        AgentTemplatePreviewDocument: {
+            title?: string;
+            section?: components["schemas"]["AgentTemplateDocumentSection"];
+            markdown: string;
+            /** @description False for a section that has text already or that the document no longer has, which applying leaves. */
+            writes: boolean;
+        };
         /** @description The channel applying creates, which the caller will own. */
         AgentTemplatePreviewChannel: {
             name: string;
@@ -16053,7 +16080,15 @@ export interface components {
             keyed: boolean;
         };
         AgentTemplatePreviewWorkflow: {
+            /** @description The name it gets. A name the channel has already is this part's refusal; one of the caller's own gets a number after it. */
             name: string;
+            /**
+             * @description channel, or the caller's own.
+             * @enum {string}
+             */
+            scope: "channel" | "person";
+            /** @description False for one that fills a data set, which a person enables once they checked what it writes and who reads that (updateWorkflow). */
+            enabled: boolean;
             definition: components["schemas"]["WorkflowDefinition"];
             /** @description Who pays each assistant step, as validateWorkflow says. */
             payers: components["schemas"]["WorkflowPayer"][];
@@ -16107,10 +16142,10 @@ export interface components {
             kind: components["schemas"]["AgentTemplatePartKind"];
             /**
              * Format: uuid
-             * @description The channel, the assistant, the channel of a membership, the workflow or the skill.
+             * @description The channel, the assistant, the channel of a membership, the data set, the workflow, the skill or the document.
              */
             id: string;
-            /** @description False for an existing assistant and for a membership the assistant had already. */
+            /** @description False for an existing assistant, a membership the assistant had already and the channel's own document. */
             created: boolean;
             /** @description For a skill, whether applying approved it. */
             approved?: boolean;
@@ -16140,7 +16175,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description archived: a channel the template created, with archiveChannels. removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, a channel without archiveChannels, or a membership the template did not create or someone else's add.
+             * @description archived: a channel the template created, with archiveChannels. removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, a document someone changed or replied to since, a data set with rows or one such a document may show, text in the channel's document, an existing assistant, one kept with keepAgent, a channel without archiveChannels, or a membership the template did not create or someone else's add.
              * @enum {string}
              */
             outcome: "removed" | "disabled" | "archived" | "gone" | "kept";
@@ -16166,7 +16201,7 @@ export interface components {
          * @description What is wrong with a template's own fields, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
          * @enum {string}
          */
-        AgentTemplateProblemCode: "address" | "agentPart" | "duplicateName" | "joinedReference" | "languages" | "noParameter" | "parameterName" | "parameterType" | "refused" | "templateAgent" | "templateId" | "unknownLabel" | "unknownParameter" | "unusedParameter";
+        AgentTemplateProblemCode: "address" | "agentPart" | "duplicateName" | "joinedReference" | "languages" | "noParameter" | "parameterName" | "parameterType" | "refused" | "templateAgent" | "templateId" | "titleOrSection" | "unknownColumn" | "unknownLabel" | "unknownParameter" | "unusedParameter";
         ChannelUpkeep: {
             /**
              * Format: uuid
@@ -16514,7 +16549,7 @@ export interface components {
          * @description What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
          * @enum {string}
          */
-        WorkflowProblemCode: "actionWithWebhook" | "answerFirst" | "agent" | "autonomy" | "boolean" | "branch" | "buttonsWithText" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "connector" | "creators" | "deadlineWithWait" | "dataSet" | "dataSetCells" | "definition" | "duplicateId" | "eventTrigger" | "everywhereCommand" | "example" | "exampleValue" | "fieldName" | "fields" | "fieldsWithEvent" | "https" | "internalHost" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "maxWait" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "personCommand" | "personPlace" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "pressable" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "startsItself" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "textOrWebhook" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tool" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "url" | "webhookTrigger" | "weekdaysOrDay" | "workflow" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
+        WorkflowProblemCode: "actionWithWebhook" | "answerFirst" | "agent" | "autonomy" | "boolean" | "branch" | "buttonsWithText" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "connector" | "creators" | "deadlineWithWait" | "dataSet" | "dataSetCells" | "documentsNotAllowed" | "definition" | "duplicateId" | "eventTrigger" | "everywhereCommand" | "example" | "exampleValue" | "fieldName" | "fields" | "fieldsWithEvent" | "https" | "internalHost" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "maxWait" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "personCommand" | "personPlace" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "pressable" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "startsItself" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "textOrWebhook" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tool" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "url" | "webhookTrigger" | "weekdaysOrDay" | "workflow" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
         WorkflowPayer: {
             stepId: string;
             /**
@@ -16540,7 +16575,7 @@ export interface components {
             places: string[];
             /** @description Who pays each agent step. */
             payers: components["schemas"]["WorkflowPayer"][];
-            /** @description The example values the definition holds where a place, a person or an agent goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there. */
+            /** @description The example values the definition holds where a place, a person, an agent or a data set goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there. */
             examples?: components["schemas"]["WorkflowExample"][];
             allowed: components["schemas"]["WorkflowAllowance"];
         };
@@ -16555,7 +16590,7 @@ export interface components {
             /** @description The field, as a JSON pointer into the request. */
             path: string;
             /** @enum {string} */
-            type: "place" | "person" | "agent";
+            type: "place" | "person" | "agent" | "dataSet";
             label: string;
         };
         WorkflowKind: {
@@ -30764,20 +30799,22 @@ export const scheduledMessageFailureValues: ReadonlyArray<FlattenedDeepRequired<
 export const channelShareStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelShare"]["state"]> = ["invited", "active"];
 export const agentTemplateSourceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateSource"]> = ["shipped"];
 export const agentTemplateParameterTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateParameter"]["type"]> = ["channel", "channels", "person", "people", "addresses", "text", "words", "timeOfDay", "weekdays", "timeZone", "choice"];
-export const agentTemplatePartScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplatePart"]["scope"]> = ["channel"];
+export const agentTemplatePartScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplatePart"]["scope"]> = ["channel", "person"];
+export const agentTemplateDocumentSectionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateDocumentSection"]> = ["purpose", "links"];
 export const agentTemplateAgentChoiceOwnerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateAgentChoice"]["owner"]> = ["organization", "me"];
-export const agentTemplatePartKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplatePartKind"]> = ["channel", "agent", "membership", "workflow", "skill"];
+export const agentTemplatePartKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplatePartKind"]> = ["channel", "agent", "membership", "dataset", "workflow", "skill", "document"];
 export const agentTemplatePreviewChannelKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplatePreviewChannel"]["kind"]> = ["public", "private"];
+export const agentTemplatePreviewWorkflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplatePreviewWorkflow"]["scope"]> = ["channel", "person"];
 export const agentTemplateRefusalCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateRefusal"]["code"]> = ["forbidden", "notFound", "conflict", "invalid"];
 export const appliedAgentTemplateRemovedPartOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppliedAgentTemplateRemovedPart"]["outcome"]> = ["removed", "disabled", "archived", "gone", "kept"];
-export const agentTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateProblemCode"]> = ["address", "agentPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAgent", "templateId", "unknownLabel", "unknownParameter", "unusedParameter"];
+export const agentTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateProblemCode"]> = ["address", "agentPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAgent", "templateId", "titleOrSection", "unknownColumn", "unknownLabel", "unknownParameter", "unusedParameter"];
 export const workflowBuiltInValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowBuiltIn"]> = ["upkeep"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel", "workspace", "person"];
 export const workflowInputOriginKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowInputOrigin"]["kind"]> = ["message", "trigger", "toolResult", "file", "instruction"];
-export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["actionWithWebhook", "answerFirst", "agent", "autonomy", "boolean", "branch", "buttonsWithText", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "connector", "creators", "deadlineWithWait", "dataSet", "dataSetCells", "definition", "duplicateId", "eventTrigger", "everywhereCommand", "example", "exampleValue", "fieldName", "fields", "fieldsWithEvent", "https", "internalHost", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "maxWait", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "personCommand", "personPlace", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "pressable", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "startsItself", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "textOrWebhook", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tool", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "url", "webhookTrigger", "weekdaysOrDay", "workflow", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
+export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["actionWithWebhook", "answerFirst", "agent", "autonomy", "boolean", "branch", "buttonsWithText", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "connector", "creators", "deadlineWithWait", "dataSet", "dataSetCells", "documentsNotAllowed", "definition", "duplicateId", "eventTrigger", "everywhereCommand", "example", "exampleValue", "fieldName", "fields", "fieldsWithEvent", "https", "internalHost", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "maxWait", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "personCommand", "personPlace", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "pressable", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "startsItself", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "textOrWebhook", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tool", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "url", "webhookTrigger", "weekdaysOrDay", "workflow", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
 export const workflowPayerSideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowPayer"]["side"]> = ["channel", "personal"];
-export const workflowExampleTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowExample"]["type"]> = ["place", "person", "agent"];
+export const workflowExampleTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowExample"]["type"]> = ["place", "person", "agent", "dataSet"];
 export const workflowKindRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowKind"]["role"]> = ["trigger", "step"];
 export const workflowRunStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowRunState"]> = ["queued", "running", "waiting", "succeeded", "failed", "canceled", "skipped"];
 export const workflowRunStepStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowRunStep"]["state"]> = ["running", "succeeded", "failed", "skipped"];

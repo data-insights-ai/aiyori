@@ -1,0 +1,80 @@
+# The weekly digest (docs/explanation/templates.md, "Shipped templates"): the
+# applier's own workflow, one per chosen channel. Its agent reads the channel
+# as the applier and writes to them in their direct conversation, so it joins
+# no channel. Its instruction starts with the channel's name, as every digest
+# arrives in that one conversation.
+id: weekly-digest
+version: 1
+texts:
+  en:
+    title: Weekly digest
+    summary: Once a week your agent reads the channels you choose, as you may read them, and tells you alone their decisions, action items and risks in your direct conversation.
+    parameters:
+      channels: Channels to read
+      days: Day of the digest
+      time: Time of the digest
+      timeZone: Time zone
+  de:
+    title: Wochenübersicht
+    summary: Einmal pro Woche liest Ihr Agent die gewählten Kanäle, soweit Sie sie lesen dürfen, und nennt nur Ihnen im Direktchat Entscheidungen, Aufgaben und Risiken.
+    parameters:
+      channels: Kanäle, die gelesen werden
+      days: Tag der Übersicht
+      time: Uhrzeit der Übersicht
+      timeZone: Zeitzone
+  es:
+    title: Resumen semanal
+    summary: Una vez por semana su agente lee los canales que usted elija, tal como usted puede leerlos, y le comunica solo a usted las decisiones, tareas y riesgos en su conversación directa.
+    parameters:
+      channels: Canales que se leen
+      days: Día del resumen
+      time: Hora del resumen
+      timeZone: Zona horaria
+parameters:
+  - name: channels
+    type: channels
+    example: [Team channel]
+  - name: days
+    type: weekdays
+    example: [fri]
+  - name: time
+    type: timeOfDay
+    example: "15:00"
+  - name: timeZone
+    type: timeZone
+    example: Europe/Vienna
+parts:
+  - kind: agent
+    as: direct
+    displayName: Weekly digest
+    instructions: >-
+      You sum up a channel for one person, who reads you instead of the
+      channel. Write in the language the channel is written in, briefly, and
+      only what its messages say. Name who decided or took on what.
+  - kind: workflow
+    scope: person
+    channelId: "{{params.channels}}"
+    name: "Weekly digest: {{params.channels}}"
+    definition:
+      trigger:
+        kind: schedule
+        times: ["{{params.time}}"]
+        weekdays: "{{params.days}}"
+        timeZone: "{{params.timeZone}}"
+      steps:
+        - id: digest
+          kind: agent
+          agentId:
+            example: Weekly digest
+          place: "{{params.direct}}"
+          reads: "{{params.channels}}"
+          thread: none
+          instruction: >-
+            {{params.channels}}: sum up the last seven days of this channel,
+            whose messages you are given, under a heading with its name:
+            first the decisions, then the action items with who has them and
+            until when, then the risks and what is blocked. Leave out a
+            heading with nothing under it; say so in one sentence when the
+            week brought nothing. When older messages were left out and the
+            oldest you got is younger than seven days, say from when on you
+            read.

@@ -4659,7 +4659,13 @@
       "showValues": "Die Werte von {{name}} zeigen",
       "agent": "Agent"
     },
+    "section": {
+      "purpose": "Zweck",
+      "links": "Links und Dateien"
+    },
     "part": {
+      "dataset": "Datentabelle {{name}}",
+      "document": "Dokument {{name}}",
       "channel": "Kanal {{name}}",
       "membership": "Mitgliedschaft in {{name}}",
       "workflow": "Workflow {{name}}",
@@ -4667,6 +4673,16 @@
       "agent": "Agent {{name}}"
     },
     "preview": {
+      "workflowOwn": "Ein eigener Workflow von Ihnen, den nur Sie sehen.",
+      "turnedOn": "Nach dem Anwenden ist er eingeschaltet.",
+      "turnedOff": "Bleibt ausgeschaltet, bis Sie ihn geprüft haben und einschalten",
+      "directWith": "Ihre Direktnachrichten mit {{agent}}",
+      "dataSetIn": "Eine neue, leere Datentabelle von {{channel}}. Nach dem Anwenden können Sie ändern, wer sie sieht.",
+      "documentIn": "Ein neues Dokument in {{channel}}.",
+      "fillsSection": "Der Abschnitt ist leer: Dieser Text kommt in das Dokument von {{channel}}.",
+      "keepsSection": "Im Dokument von {{channel}} steht dort bereits Text, oder es hat diesen Abschnitt nicht mehr.",
+      "staysAsItIs": "Bleibt, wie es ist",
+      "text": "Text",
       "publicChannel": "Ein neuer öffentlicher Kanal, der Ihnen gehört.",
       "privateChannel": "Ein neuer privater Kanal, der Ihnen gehört.",
       "topic": "Thema",
@@ -4690,12 +4706,13 @@
       "noKey": "Kein Schlüssel von {{provider}} für Sie",
       "instructions": "Anweisungen",
       "keepsInstructions": "Dieser Agent behält seine eigenen Anweisungen.",
-      "workflowIn": "Ein Workflow von {{channel}}, nach dem Anwenden eingeschaltet.",
+      "workflowIn": "Ein Workflow von {{channel}}.",
       "trigger": "Startet: {{kind}}",
       "step": "Schritt {{n}}: {{kind}}",
       "pays": "Wer bezahlt",
       "channelPays": "{{channel}} bezahlt diesen Schritt.",
       "runChannelPays": "Der Kanal jedes Laufs bezahlt diesen Schritt.",
+      "youPay": "Ihr Schlüssel oder Ihr Budget bezahlt diesen Schritt.",
       "approves": "Durch das Anwenden freigegeben",
       "waits": "Wartet auf Freigabe",
       "agentIs": "Agent"
@@ -4707,6 +4724,8 @@
       "invalid": "Dieser Teil ist nicht gültig:"
     },
     "problem": {
+      "unknownColumn": "Die Datentabelle hat keine Spalte {{name}}.",
+      "titleOrSection": "Ein Dokument braucht einen Titel oder einen Abschnitt, nicht beides.",
       "address": "Eine E-Mail-Adresse, etwa name@example.com.",
       "unknownLabel": "Der Workspace hat kein Label {{name}}. Labels legt ein Admin an."
     },
@@ -4716,8 +4735,8 @@
     },
     "removal": {
       "title": "Angewendete Vorlage entfernen",
-      "body": "Löscht die Workflows und Skills, die sie angelegt hat, und nimmt den Agenten aus den Kanälen, in die ihn das Anwenden gebracht hat. Nachrichten bleiben.",
-      "bodyDisables": "Löscht die Workflows und Skills, die sie angelegt hat, nimmt den Agenten aus den Kanälen, in die ihn das Anwenden gebracht hat, und schaltet den angelegten Agenten aus. Nachrichten bleiben.",
+      "body": "Löscht die Workflows und Skills, die sie angelegt hat, sowie ihre Dokumente und Datentabellen, die noch niemand benutzt hat, und nimmt den Agenten aus den Kanälen, in die ihn das Anwenden gebracht hat. Nachrichten und alles, was jemand geändert hat, bleiben.",
+      "bodyDisables": "Löscht die Workflows und Skills, die sie angelegt hat, sowie ihre Dokumente und Datentabellen, die noch niemand benutzt hat, nimmt den Agenten aus den Kanälen, in die ihn das Anwenden gebracht hat, und schaltet den angelegten Agenten aus. Nachrichten und alles, was jemand geändert hat, bleiben.",
       "action": "Entfernen",
       "confirm": "Entfernen",
       "done": "Die Vorlage ist entfernt. Das ist aus jedem Teil geworden.",
@@ -4756,6 +4775,8 @@
       "uninvited": "Noch nicht eingeladen. Geben Sie diese Adressen einem Admin, der sie als Gäste des Kanals einlädt:",
       "parts": "Was sie angelegt hat",
       "kind": {
+        "dataset": "Datentabelle",
+        "document": "Dokument",
         "channel": "Kanal",
         "membership": "Mitgliedschaft",
         "workflow": "Workflow",
@@ -4838,6 +4859,7 @@
       "member": "Wenn jemand beitritt",
       "command": "Mit /{{command}}",
       "recordChanged": "Wenn sich das Protokoll oder ein Dokument ändert",
+      "webhook": "Wenn ein externes System ihn aufruft",
       "quiet": "Wenn es ruhig wird",
       "form": "Bei einer Formularantwort",
       "poll": "Wenn eine Umfrage endet"
@@ -5050,6 +5072,7 @@
       "optionComma": "Eine Option ohne Komma: Die Ergebnisse des Schritts trennen die Optionen mit Kommas.",
       "remindBeforeDeadline": "Weniger Minuten als die Frist von {{deadline}} Minuten.",
       "pollsNotAllowed": "In diesem Arbeitsbereich erstellen nur Admins Umfragen, daher fügt nur ein Admin einen Umfrage-Schritt hinzu.",
+      "documentsNotAllowed": "In diesem Arbeitsbereich erstellen nur Kanaleigentümer und Admins Dokumente, daher fügen nur sie einen Schritt hinzu, der in diesem Kanal eines erstellt.",
       "intervalAlone": "Ein Intervall steht allein, ohne Wochentage, Tag des Monats oder Zeitzone.",
       "limitCeiling": "{{min}} bis {{max}}, die Obergrenze des Betreibers.",
       "limitFloor": "{{min}} bis {{max}}, die Untergrenze des Betreibers.",

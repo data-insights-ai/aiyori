@@ -49,7 +49,7 @@ func Transcript(messages []chat.MessageView, r Roster, self uuid.UUID) []Line {
 // Tokens estimates what a turn costs in the model's context, its frame
 // and the frames of its files with it.
 func Tokens(t Line) int {
-	n := Estimated(t.Text) + Estimated(t.Author) + FrameTokens
+	n := Estimated(t.Text) + Estimated(t.Author) + Estimated(t.Thread) + FrameTokens
 	for _, f := range t.Files {
 		n += Estimated(f.Name) + Estimated(f.Type) + FrameTokens
 	}

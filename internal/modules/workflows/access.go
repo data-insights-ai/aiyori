@@ -238,13 +238,3 @@ func (s *Service) creator(ctx context.Context, r Request) (identity.Principal, P
 	pol, err := s.mayWrite(ctx, p, r.ChannelID)
 	return p, pol, err
 }
-
-// MayCreate checks, without storing anything, that the caller may create
-// r as Create would: a channel's owner or an admin where the policy lets
-// them write, an admin for a workspace workflow. The definition is
-// Validate's to check; an assistant template previews and applies its
-// workflow parts with both (docs/explanation/templates.md).
-func (s *Service) MayCreate(ctx context.Context, r Request) error {
-	_, _, err := s.creator(ctx, r)
-	return err
-}

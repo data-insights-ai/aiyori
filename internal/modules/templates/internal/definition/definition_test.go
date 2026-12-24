@@ -91,6 +91,36 @@ func TestTheCheckNamesEachProblemAtItsField(t *testing.T) {
 	}
 }
 
+// Parameters and the template's agent go into the steps a step holds, and
+// what only a run gives takes neither a parameter nor an id.
+func TestTheCheckReadsNestedSteps(t *testing.T) {
+	nested := strings.Replace(standup, `"instruction": "Sum up {{steps.ask.message}}."}`,
+		`"instruction": "Sum up."},
+    {"id": "both", "kind": "parallel", "branches": [
+     {"steps": [{"id": "one", "kind": "agent", "agentId": {"example": "Standup"}, "instruction": "{{params.questions}}"}]},
+     {"steps": [{"id": "two", "kind": "post", "text": "{{params.questions}}", "buttons": ["{{params.zone}}"], "onFailure": "recover",
+      "recover": [{"id": "three", "kind": "agent", "agentId": {"example": "Standup"}, "instruction": "{{params.questions}}"}]}]}]},
+    {"id": "again", "kind": "repeat", "everyMinutes": 60, "rounds": 2, "do": [{"id": "four", "kind": "post", "text": "{{params.questions}}"}]}`, 1)
+	if _, problems := check(t, nested); len(problems) != 0 {
+		t.Fatalf("nested steps: %+v", problems)
+	}
+	const steps = "/parts/2/definition/steps/"
+	for name, c := range map[string]struct {
+		from, to, path string
+		code           workflows.Code
+	}{
+		"a parameter in a branch": {`"text": "{{params.questions}}", "buttons"`, `"text": "{{params.mood}}", "buttons"`,
+			steps + "2/branches/1/steps/0/text", definition.CodeUnknownParameter},
+		"a message by its id":    {`"rounds": 2`, `"untilPressed": "0190a1b2-0000-7000-8000-000000000000"`, steps + "3/untilPressed", workflows.CodeReference},
+		"a parameter as message": {`"rounds": 2`, `"untilPressed": "{{params.zone}}"`, steps + "3/untilPressed", definition.CodeNoParameter},
+	} {
+		_, problems := check(t, strings.Replace(nested, c.from, c.to, 1))
+		if !slices.ContainsFunc(problems, func(p definition.Problem) bool { return p.Path == c.path && p.Code == c.code }) {
+			t.Errorf("%s: %+v", name, problems)
+		}
+	}
+}
+
 func TestRenderingPutsInOnlyTheParameters(t *testing.T) {
 	d, problems := check(t, standup)
 	if len(problems) != 0 {

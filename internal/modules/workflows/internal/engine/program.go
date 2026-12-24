@@ -217,15 +217,35 @@ func (p Program) Within(path string) []string {
 // StepKinds are the kinds of the program's steps by id, nested ones too.
 func (p Program) StepKinds() map[string]string {
 	out := map[string]string{}
+	p.each(func(node map[string]any) {
+		id, _ := node["id"].(string)
+		kind, _ := node["kind"].(string)
+		if id != "" {
+			out[id] = kind
+		}
+	})
+	return out
+}
+
+// Count counts the program's steps, nested ones too, whose field's text is
+// one that names means.
+func (p Program) Count(field string, names func(text string) bool) int {
+	n := 0
+	p.each(func(node map[string]any) {
+		if v, _ := node[field].(string); names(v) {
+			n++
+		}
+	})
+	return n
+}
+
+// each visits the program's steps and branches, nested ones too.
+func (p Program) each(visit func(node map[string]any)) {
 	var walk func(items []any)
 	walk = func(items []any) {
 		for _, it := range items {
 			node, _ := it.(map[string]any)
-			id, _ := node["id"].(string)
-			kind, _ := node["kind"].(string)
-			if id != "" {
-				out[id] = kind
-			}
+			visit(node)
 			for name := range lists {
 				if inner, ok := node[name].([]any); ok && name != "steps" {
 					walk(inner)
@@ -240,5 +260,4 @@ func (p Program) StepKinds() map[string]string {
 		}
 	}
 	walk(p.steps)
-	return out
 }

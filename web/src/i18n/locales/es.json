@@ -4659,7 +4659,13 @@
       "showValues": "Mostrar los valores de {{name}}",
       "agent": "Agente"
     },
+    "section": {
+      "purpose": "Propósito",
+      "links": "Enlaces y archivos"
+    },
     "part": {
+      "dataset": "Tabla de datos {{name}}",
+      "document": "Documento {{name}}",
       "channel": "Canal {{name}}",
       "membership": "Membresía en {{name}}",
       "workflow": "Flujo de trabajo {{name}}",
@@ -4667,6 +4673,16 @@
       "agent": "Agente {{name}}"
     },
     "preview": {
+      "workflowOwn": "Un flujo de trabajo propio, que solo ve usted.",
+      "turnedOn": "Queda activado al aplicarla.",
+      "turnedOff": "Queda desactivado hasta que usted lo revise y lo active",
+      "directWith": "Su conversación directa con {{agent}}",
+      "dataSetIn": "Una tabla de datos nueva y vacía de {{channel}}. Después de aplicarla puede cambiar quién la ve.",
+      "documentIn": "Un documento nuevo en {{channel}}.",
+      "fillsSection": "La sección está vacía: este texto se añade al documento de {{channel}}.",
+      "keepsSection": "El documento de {{channel}} ya tiene texto ahí, o ya no tiene esta sección.",
+      "staysAsItIs": "Queda como está",
+      "text": "Texto",
       "publicChannel": "Un canal público nuevo, del que usted será propietario.",
       "privateChannel": "Un canal privado nuevo, del que usted será propietario.",
       "topic": "Tema",
@@ -4690,12 +4706,13 @@
       "noKey": "No tiene clave de {{provider}}",
       "instructions": "Instrucciones",
       "keepsInstructions": "Este agente conserva sus propias instrucciones.",
-      "workflowIn": "Un flujo de trabajo de {{channel}}, activado al aplicarla.",
+      "workflowIn": "Un flujo de trabajo de {{channel}}.",
       "trigger": "Empieza: {{kind}}",
       "step": "Paso {{n}}: {{kind}}",
       "pays": "Quién paga",
       "channelPays": "{{channel}} paga este paso.",
       "runChannelPays": "El canal de cada ejecución paga este paso.",
+      "youPay": "Su clave o su presupuesto paga este paso.",
       "approves": "Aprobada al aplicarla",
       "waits": "Espera aprobación",
       "agentIs": "Agente"
@@ -4707,6 +4724,8 @@
       "invalid": "Esta parte no es válida:"
     },
     "problem": {
+      "unknownColumn": "La tabla de datos no tiene la columna {{name}}.",
+      "titleOrSection": "Un documento necesita un título o una sección, no ambos.",
       "address": "Una dirección de correo, como nombre@example.com.",
       "unknownLabel": "El espacio de trabajo no tiene la etiqueta {{name}}. Un administrador crea las etiquetas."
     },
@@ -4716,8 +4735,8 @@
     },
     "removal": {
       "title": "Quitar la plantilla aplicada",
-      "body": "Elimina los flujos de trabajo y las habilidades que creó y saca al agente de los canales donde lo añadió al aplicarla. Los mensajes se conservan.",
-      "bodyDisables": "Elimina los flujos de trabajo y las habilidades que creó, saca al agente de los canales donde lo añadió al aplicarla y desactiva el agente que creó. Los mensajes se conservan.",
+      "body": "Elimina los flujos de trabajo y las habilidades que creó, así como sus documentos y tablas de datos que nadie ha usado todavía, y saca al agente de los canales donde lo añadió al aplicarla. Los mensajes y todo lo que alguien haya cambiado se conservan.",
+      "bodyDisables": "Elimina los flujos de trabajo y las habilidades que creó, así como sus documentos y tablas de datos que nadie ha usado todavía, saca al agente de los canales donde lo añadió al aplicarla y desactiva el agente que creó. Los mensajes y todo lo que alguien haya cambiado se conservan.",
       "action": "Quitar",
       "confirm": "Quitar",
       "done": "La plantilla está quitada. Esto es lo que pasó con cada parte.",
@@ -4756,6 +4775,8 @@
       "uninvited": "Aún sin invitar. Entregue estas direcciones a un administrador, que las invita al canal:",
       "parts": "Lo que creó",
       "kind": {
+        "dataset": "Tabla de datos",
+        "document": "Documento",
         "channel": "Canal",
         "membership": "Membresía",
         "workflow": "Flujo de trabajo",
@@ -4838,6 +4859,7 @@
       "member": "Cuando alguien se une",
       "command": "Con /{{command}}",
       "recordChanged": "Cuando cambia el registro o un documento",
+      "webhook": "Cuando un sistema externo lo llama",
       "quiet": "Cuando hay calma",
       "form": "Con una respuesta al formulario",
       "poll": "Cuando se cierra una encuesta"
@@ -5050,6 +5072,7 @@
       "optionComma": "Una opción sin coma: los resultados del paso separan las opciones con comas.",
       "remindBeforeDeadline": "Menos minutos que el plazo de {{deadline}} minutos.",
       "pollsNotAllowed": "En este espacio de trabajo solo los administradores crean encuestas, por lo que solo un administrador añade un paso de encuesta.",
+      "documentsNotAllowed": "En este espacio de trabajo solo los propietarios del canal y los administradores crean documentos, por lo que solo ellos añaden un paso que crea uno en este canal.",
       "intervalAlone": "Un intervalo va solo, sin días de la semana, día del mes ni zona horaria.",
       "limitCeiling": "De {{min}} a {{max}}, el límite superior del operador.",
       "limitFloor": "De {{min}} a {{max}}, el límite inferior del operador.",

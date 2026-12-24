@@ -16,13 +16,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
 // checkNamed checks the ids a definition names against the workspace, as
 // the caller: each place a channel they read and not encrypted, each
 // person a person, each assistant an enabled assistant.
-func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Problem, error) {
+func (s *Service) checkNamed(ctx context.Context, r Request, c definition.Checked) ([]Problem, error) {
 	var out []Problem
 	for _, n := range c.Places {
 		ch, err := s.p.Chat.Channel(ctx, n.ID)
@@ -44,7 +45,11 @@ func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Probl
 		return nil, err
 	}
 	sets, err := s.checkDataSets(ctx, c)
-	return slices.Concat(out, accounts, polls, sets), err
+	if err != nil {
+		return nil, err
+	}
+	docs, err := s.checkDocuments(ctx, r, c)
+	return slices.Concat(out, accounts, polls, sets, docs), err
 }
 
 // checkPolls refuses a poll step to a writer the workspace does not let
@@ -69,6 +74,56 @@ func (s *Service) checkPolls(ctx context.Context, c definition.Checked) ([]Probl
 		return out, nil
 	}
 	return nil, err
+}
+
+// Documents tells who creates documents; the documents module answers it.
+type Documents interface {
+	MayCreate(ctx context.Context, channelID uuid.UUID) (bool, error)
+	// ChannelDocument is documents.ErrNotFound while the channel has none.
+	ChannelDocument(ctx context.Context, channelID uuid.UUID) (documents.Document, error)
+}
+
+// checkDocuments refuses a step that creates a document to a writer the
+// workspace does not let create one there: the workflow creates it for its
+// owner, as it posts a poll (checkPolls). A channel that does not exist yet
+// is the writer's own, and a workspace workflow is an admin's.
+func (s *Service) checkDocuments(ctx context.Context, r Request, c definition.Checked) ([]Problem, error) {
+	var out []Problem
+	for _, d := range c.Documents {
+		if d.Place == (uuid.UUID{}) {
+			d.Place = r.ChannelID
+		}
+		if s.p.Documents == nil || d.Place == (uuid.UUID{}) {
+			continue
+		}
+		may, err := s.mayWriteDocument(ctx, d)
+		if err != nil {
+			return nil, err
+		}
+		if !may {
+			out = append(out, problem("/definition"+d.Path, definition.CodeDocsNotAllowed, nil))
+		}
+	}
+	return out, nil
+}
+
+// mayWriteDocument says yes also for a channel the writer does not read:
+// checkNamed refuses that one.
+func (s *Service) mayWriteDocument(ctx context.Context, d definition.NewDocument) (bool, error) {
+	if d.Channel {
+		_, err := s.p.Documents.ChannelDocument(ctx, d.Place)
+		if err == nil || chat.Unreadable(err) {
+			return true, nil
+		}
+		if !errors.Is(err, documents.ErrNotFound) {
+			return false, err
+		}
+	}
+	may, err := s.p.Documents.MayCreate(ctx, d.Place)
+	if chat.Unreadable(err) {
+		return true, nil
+	}
+	return may, err
 }
 
 // checkAccounts checks the people and assistants a definition names.

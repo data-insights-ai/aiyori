@@ -13,6 +13,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/definitions"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
@@ -36,8 +38,9 @@ func On(newStore func(module.Core) applying.Store) module.Module {
 		Name:   Name,
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
 		// A template's workflow part is checked and created by workflows,
-		// its assistant and skill parts by the assistant module.
-		Needs: []string{workflows.ModuleName, assistant.ModuleName},
+		// its assistant and skill parts by the assistant module, a data set
+		// and a document by theirs.
+		Needs: []string{workflows.ModuleName, assistant.ModuleName, datasets.ModuleName, documents.ModuleName},
 		Configure: func(*module.Env) module.Build {
 			return func(core module.Core) (module.Provides, error) { return build(core, newStore(core)) }
 		},
@@ -61,13 +64,23 @@ func build(core module.Core, store applying.Store) (module.Provides, error) {
 	if err != nil {
 		return module.Provides{}, err
 	}
-	s, err := templates.NewService(templates.Ports{Workflows: flows, Skills: skills, Shipped: definitions.FS})
+	sets, err := module.Need[*datasets.Service](core, datasets.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
+	}
+	docs, err := module.Need[*documents.Service](core, documents.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
+	}
+	s, err := templates.NewService(templates.Ports{
+		Workflows: flows, Skills: skills, DataSets: sets, Documents: docs, Shipped: definitions.FS,
+	})
 	if err != nil {
 		return module.Provides{}, err
 	}
 	apply := applying.NewService(applying.Ports{
-		Templates: s, Assistants: assistants, Channels: core.ChatParts.Channels, NewChannels: core.ChatParts.Channels, Labels: core.ChatParts.Labels,
-		Invitations: core.IdentityParts.Invitations, Workflows: creates, Store: store, Audit: core.Audit, Logger: core.Logger,
+		Templates: s, Assistants: assistants, Chat: core.Chat, Channels: core.ChatParts.Channels, NewChannels: core.ChatParts.Channels, Labels: core.ChatParts.Labels,
+		Invitations: core.IdentityParts.Invitations, Workflows: creates, DataSets: sets, Documents: docs, Store: store, Audit: core.Audit, Logger: core.Logger,
 	})
 	return module.Provides{
 		API:      api.TemplatesPart{TemplatesOperations: httpapi.NewHandlers(s, apply, core.InviteResult, core.Logger)},

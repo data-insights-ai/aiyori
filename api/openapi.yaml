@@ -27385,7 +27385,7 @@ components:
       additionalProperties: false
       required: [name, type, example]
       description: >-
-        A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run.
+        A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone; in a workflow's name and its steps' texts also a channel, as its name); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run.
       properties:
         name:
           type: string
@@ -27416,7 +27416,7 @@ components:
       additionalProperties: false
       required: [kind]
       description: >-
-        One thing the template creates. channel: a new public or private channel (channelKind) with name, topic, labels (names of the workspace's), members ({{params.<name>}} of a people parameter, or a list of person parameters) and guests ({{params.<name>}} of an addresses parameter); `as` names it, a name no parameter has, and the other parts have the channel as their place with {{params.<as>}}, as if it were a channel parameter. agent: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter, or of a channel part.
+        One thing the template creates. channel: a new public or private channel (channelKind) with name, topic, labels (names of the workspace's), members ({{params.<name>}} of a people parameter, or a list of person parameters) and guests ({{params.<name>}} of an addresses parameter); `as` names it, a name no parameter has, and the other parts have the channel as their place with {{params.<as>}}, as if it were a channel parameter. agent: displayName and instructions (an existing assistant keeps its own); its `as` names the applier's direct conversation with it, for a step's place in their own workflow. membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel with channelId, or person; name, definition), once per channel of a channels parameter in channelId, which is that channel throughout the part; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. One that fills a data set is created disabled. dataset: a data set of channelId (name, columns, keyColumn) everyone who reads the channel reads; its `as` names it for a dataset step and a document's live blocks. skill: an Agent Skills folder bound to the assistant, as files. document: markdown as a new document of channelId (title), or as the text of a section of the channel's document (section) that is empty; {{params.<name>}} of a channel or a data set is its id there. channelId is always {{params.<name>}} of a channel or channels parameter, or of a channel part.
       properties:
         kind:
           $ref: "#/components/schemas/AgentTemplatePartKind"
@@ -27444,7 +27444,7 @@ components:
           type: string
         scope:
           type: string
-          enum: [channel]
+          enum: [channel, person]
         name:
           type: string
         definition:
@@ -27453,6 +27453,25 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AgentTemplateFile"
+        columns:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/DataSetColumn"
+        keyColumn:
+          type: string
+        title:
+          type: string
+        section:
+          $ref: "#/components/schemas/AgentTemplateDocumentSection"
+        markdown:
+          type: string
+    AgentTemplateDocumentSection:
+      type: string
+      enum: [purpose, links]
+      description: >-
+        A section of a channel document's default layout that people write themselves, whatever language its heading is in: Purpose, or Links and files.
     AgentTemplateFile:
       type: object
       additionalProperties: false
@@ -27565,7 +27584,7 @@ components:
           type: object
           additionalProperties: true
           description: >-
-            The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant or workflows) and error (the owner's reason, in English only).
+            The values the problem names, by name, as its message puts them in: a workflow's (WorkflowProblem), and max (a number), name (a parameter's), types (the parameter types a field takes, as text), languages (the languages a template's texts may be in, as text) and, for refused, owner (identity, assistant, chat, datasets, documents or workflows) and error (the owner's reason, in English only).
         message:
           type: string
           description: The problem in English, with its params put in.
@@ -27668,10 +27687,10 @@ components:
         channelId:
           type: string
           format: uuid
-          description: A membership's or a workflow's channel; absent for one applying creates (channelPart).
+          description: The channel of a membership, a workflow, a data set or a document; absent for one applying creates (channelPart) and for the caller's own workflow.
         channelPart:
           type: integer
-          description: The channel part whose new channel a membership or a workflow is in, by its index in the definition's parts.
+          description: The channel part whose new channel the part is in, by its index in the definition's parts.
         alreadyMember:
           type: boolean
           description: A membership whose assistant is in the channel already, which applying leaves as it is.
@@ -27679,11 +27698,47 @@ components:
           $ref: "#/components/schemas/AgentTemplatePreviewWorkflow"
         skill:
           $ref: "#/components/schemas/AgentTemplatePreviewSkill"
+        dataSet:
+          $ref: "#/components/schemas/AgentTemplatePreviewDataSet"
+        document:
+          $ref: "#/components/schemas/AgentTemplatePreviewDocument"
         refusal:
           $ref: "#/components/schemas/AgentTemplateRefusal"
     AgentTemplatePartKind:
       type: string
-      enum: [channel, agent, membership, workflow, skill]
+      enum: [channel, agent, membership, dataset, workflow, skill, document]
+    AgentTemplatePreviewDataSet:
+      type: object
+      additionalProperties: false
+      required: [name, columns, audience]
+      description: The data set applying creates, empty.
+      properties:
+        name:
+          type: string
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataSetColumn"
+        keyColumn:
+          type: string
+        audience:
+          $ref: "#/components/schemas/DataSetAudience"
+    AgentTemplatePreviewDocument:
+      type: object
+      additionalProperties: false
+      required: [markdown, writes]
+      description: >-
+        What applying writes: a new document (title), or a section of the channel's document (section). In the text the zero id stands for what applying creates first.
+      properties:
+        title:
+          type: string
+        section:
+          $ref: "#/components/schemas/AgentTemplateDocumentSection"
+        markdown:
+          type: string
+        writes:
+          type: boolean
+          description: False for a section that has text already or that the document no longer has, which applying leaves.
     AgentTemplatePreviewChannel:
       type: object
       additionalProperties: false
@@ -27744,10 +27799,19 @@ components:
     AgentTemplatePreviewWorkflow:
       type: object
       additionalProperties: false
-      required: [name, definition, payers]
+      required: [name, scope, enabled, definition, payers]
       properties:
         name:
           type: string
+          description: >-
+            The name it gets. A name the channel has already is this part's refusal; one of the caller's own gets a number after it.
+        scope:
+          type: string
+          enum: [channel, person]
+          description: channel, or the caller's own.
+        enabled:
+          type: boolean
+          description: False for one that fills a data set, which a person enables once they checked what it writes and who reads that (updateWorkflow).
         definition:
           $ref: "#/components/schemas/WorkflowDefinition"
         payers:
@@ -27835,10 +27899,10 @@ components:
         id:
           type: string
           format: uuid
-          description: The channel, the assistant, the channel of a membership, the workflow or the skill.
+          description: The channel, the assistant, the channel of a membership, the data set, the workflow, the skill or the document.
         created:
           type: boolean
-          description: False for an existing assistant and for a membership the assistant had already.
+          description: False for an existing assistant, a membership the assistant had already and the channel's own document.
         approved:
           type: boolean
           description: For a skill, whether applying approved it.
@@ -27911,7 +27975,7 @@ components:
           type: string
           enum: [removed, disabled, archived, gone, kept]
           description: >-
-            archived: a channel the template created, with archiveChannels. removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, a channel without archiveChannels, or a membership the template did not create or someone else's add.
+            archived: a channel the template created, with archiveChannels. removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, a document someone changed or replied to since, a data set with rows or one such a document may show, text in the channel's document, an existing assistant, one kept with keepAgent, a channel without archiveChannels, or a membership the template did not create or someone else's add.
     AppliedAgentTemplateList:
       type: object
       additionalProperties: false
@@ -27962,6 +28026,8 @@ components:
         - refused
         - templateAgent
         - templateId
+        - titleOrSection
+        - unknownColumn
         - unknownLabel
         - unknownParameter
         - unusedParameter
@@ -28646,6 +28712,7 @@ components:
         - deadlineWithWait
         - dataSet
         - dataSetCells
+        - documentsNotAllowed
         - definition
         - duplicateId
         - eventTrigger
@@ -28768,7 +28835,7 @@ components:
         examples:
           type: array
           description: >-
-            The example values the definition holds where a place, a person or an agent goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there.
+            The example values the definition holds where a place, a person, an agent or a data set goes, written {"example": "<label>"}: checked for their type only, so a shipped template validates without a workspace. createWorkflow and updateWorkflow refuse them; whoever applies the template puts an id there.
           items:
             $ref: "#/components/schemas/WorkflowExample"
         allowed:
@@ -28799,7 +28866,7 @@ components:
           description: The field, as a JSON pointer into the request.
         type:
           type: string
-          enum: [place, person, agent]
+          enum: [place, person, agent, dataSet]
         label:
           type: string
     WorkflowKind:

@@ -382,14 +382,14 @@ type Ports struct {
 	// Integrations keeps the webhook tokens, signing secrets and bearer
 	// tokens of the workflows' webhook triggers and calls.
 	Integrations Integrations
-	// Messages reads the messages an assistant had read when it proposed a
-	// draft, as its person; without it every URL there counts as foreign.
+	// Messages reads, as its person, what an assistant had read for a draft; without it every URL there is foreign.
 	Messages foreign.Chat
 	// Connectors checks the connector steps; nil refuses each.
 	Connectors Connectors
-	// DataSets are what the dataset steps fill; without them no workflow
-	// names one.
+	// DataSets are what the dataset steps fill; nil refuses each.
 	DataSets DataSets
+	// Documents says who creates documents; nil checks no step.
+	Documents Documents
 	// Held reads the legal holds for a deletion or an erasure, which keep
 	// what they cover; nil refuses both (ErrNoHolds).
 	Held Holds
