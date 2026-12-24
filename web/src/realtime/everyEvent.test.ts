@@ -35,6 +35,7 @@ const history: QueryKey[] = [
   ['chat', 'message'],
   ['notify', 'inbox'],
   ['chat', 'search'],
+  ['search', 'workspace'],
 ];
 const saved: QueryKey[] = [
   ['chat', 'saved'],
@@ -134,7 +135,10 @@ const updates: Record<string, QueryKey[]> = {
     ['assistant', 'models'],
   ],
   'channel-entries.changed': [['memory', 'entries', 'c1']],
-  'document.changed': [['documents', 'list', 'c1']],
+  'document.changed': [
+    ['documents', 'list', 'c1'],
+    ['documents', 'ofChannel', 'c1'],
+  ],
   // The list and the inbox follow the positions (positionsKey): one
   // syncChanges, and the entries that moved by id.
   'channel.advanced': [['chat', 'positions']],
@@ -260,7 +264,9 @@ const updates: Record<string, QueryKey[]> = {
     ['chat', 'files', 'c1'],
     ['chat', 'positions'],
     ...changedMessage,
+    // It may have been a comment on a document.
     ['documents', 'comments', 'c1'],
+    ['search', 'workspace'],
   ],
   'message.edited': [['chat', 'messages', 'c1'], ['chat', 'files', 'c1'], ...changedMessage],
   'message.pinned': [['chat', 'pins', 'c1']],
@@ -432,6 +438,7 @@ test('a conversation nobody shows any more is stale in every feature that showed
     ['chat', 'message'],
     ['memory', 'entries', 'c1'],
     ['documents', 'list', 'c1'],
+    ['documents', 'ofChannel', 'c1'],
     ['documents', 'comments', 'c1'],
     ['billing', 'keys'],
     ['assistant', 'models'],

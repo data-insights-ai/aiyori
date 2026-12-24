@@ -280,9 +280,9 @@
         },
         "change": {
           "x-field-type": "choice",
-          "description": "written (proposed or in effect), changed (text, owner, due date, reopened), confirmed by a person, done, or overdue: still open overdueMinutes after its time",
+          "description": "written (proposed or in effect), changed (text, owner, due date, reopened), confirmed by a person, done, overdue: still open overdueMinutes after its time, or documentUpdated: a document of the place got an update",
           "type": "string",
-          "enum": ["written", "changed", "confirmed", "done", "overdue"],
+          "enum": ["written", "changed", "confirmed", "done", "overdue", "documentUpdated"],
           "x-order": 2
         },
         "entryKind": {
@@ -290,7 +290,7 @@
           "enum": ["decision", "question", "actionItem"],
           "x-order": 3,
           "x-field-type": "choice",
-          "description": "only entries of this kind; any when absent"
+          "description": "only entries of this kind; any when absent; not with documentUpdated"
         },
         "overdueMinutes": {
           "x-field-type": "number",
@@ -325,6 +325,9 @@
         },
         "due": {
           "x-value-type": "time"
+        },
+        "document": {
+          "x-value-type": "document"
         },
         "entry": {
           "x-value-type": "entry"

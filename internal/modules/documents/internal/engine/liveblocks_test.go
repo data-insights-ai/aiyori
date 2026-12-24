@@ -61,3 +61,31 @@ func TestALiveBlockIsALinkInMarkdown(t *testing.T) {
 		t.Errorf("of an unknown kind: %s", got)
 	}
 }
+
+// A commit adds no more live blocks than fit; one that is past the bound
+// already is still written in.
+func TestLiveBlocksAreBounded(t *testing.T) {
+	any := func(string, map[string]any) error { return nil }
+	commit := func(doc Doc, node string, all, tickets int) (Doc, error) {
+		l := roomy
+		l.LiveBlock, l.LiveBlocks, l.MostLive = any, all, func(string) int { return tickets }
+		next, _, err := doc.Commit(t.Context(), nil, jsontext.Value(`[`+insert(0, node)+`]`), l)
+		return next, err
+	}
+	doc := Empty()
+	for range 2 {
+		next, err := commit(doc, live(`{"state":"open"}`), 2, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc = next
+	}
+	for name, c := range map[string][2]int{"of all kinds": {2, 5}, "of its kind": {5, 2}} {
+		if _, err := commit(doc, live(`{"state":"open"}`), c[0], c[1]); !errors.Is(err, ErrRefused) || !strings.Contains(err.Error(), "at most 2") {
+			t.Errorf("a third one the same, past the bound %s: %v", name, err)
+		}
+	}
+	if _, err := commit(doc, para("more"), 1, 1); err != nil {
+		t.Errorf("writing in a document past the bound: %v", err)
+	}
+}

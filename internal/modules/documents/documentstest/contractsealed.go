@@ -5,6 +5,7 @@ package documentstest
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -57,6 +58,16 @@ func (f sealedDoc) append(kind documents.EntryKind, version int, after time.Dura
 		return err
 	})
 	return e, stored
+}
+
+// first is the version of the oldest entry kept.
+func (f sealedDoc) first() int {
+	f.t.Helper()
+	history, err := f.s.SealedHistory(f.t.Context(), f.id, documents.Entry{}, 1)
+	if err != nil || len(history) != 1 {
+		f.t.Fatalf("the oldest entry: %+v %v", history, err)
+	}
+	return history[0].Version
 }
 
 func (f sealedDoc) object(version int, by uuid.UUID) (documents.Entry, bool) {
@@ -175,11 +186,23 @@ func holdsSealers(t *testing.T, f sealedDoc, ben uuid.UUID) {
 	if err != nil || len(next) != 1 || next[0].Ref != mine[1].Ref {
 		t.Errorf("their next page: %+v %v", next, err)
 	}
-	for _, person := range []uuid.UUID{f.ada, ben} {
-		if err := s.ErasePerson(ctx, person); err != nil {
-			t.Fatal(err)
-		}
+	history, err := s.SealedHistory(ctx, f.id, documents.Entry{}, 5)
+	if err != nil || len(history) != 4 || history[0].Version != 1 || history[3].Kind != documents.EntrySettling {
+		t.Fatalf("all that was sealed: %+v %v", history, err)
 	}
+	if rest, err := s.SealedHistory(ctx, f.id, history[2], 5); err != nil || len(rest) != 1 || rest[0].Ref != history[3].Ref {
+		t.Errorf("behind the third: %+v %v", rest, err)
+	}
+	people := []uuid.UUID{ben}
+	named, err := s.Naming(ctx, people, []uuid.UUID{f.id})
+	all, allErr := s.NamingAfter(ctx, people, uuid.UUID{}, 5)
+	who, whoErr := s.NamedPeople(ctx, uuid.UUID{}, 5)
+	held, heldErr := s.HeldChannels(ctx, nil, people, time.Time{}, time.Time{})
+	if err := errors.Join(err, allErr, whoErr, heldErr); err != nil || len(named) != 1 || len(all) != 1 || !slices.Contains(who, ben) || len(held) != 1 {
+		t.Errorf("who objected is not found: %v %v %v %v %v", named, all, who, held, err)
+	}
+	forget(ctx, t, s, f.ada, f.id)
+	forget(ctx, t, s, ben, f.id)
 	left, err := s.Objections(ctx, f.id, 1, uuid.UUID{}, 5, 1<<20)
 	if err != nil || len(left) != 2 || left[0].By != (uuid.UUID{}) || left[1].By != (uuid.UUID{}) {
 		t.Errorf("objections once their members are erased: %+v %v", left, err)
@@ -218,7 +241,13 @@ func holdsDue(t *testing.T, s documents.Store) {
 	}
 	prune := func(before time.Duration) {
 		t.Helper()
-		f.in(func(ctx context.Context, tx documents.Store) error { return tx.PruneSealed(ctx, f.id, at.Add(before)) })
+		cut := documents.Cut{Versions: at.Add(before)}
+		count := func() int { return len(f.versions(f.first()-1, 5, 1<<20)) }
+		was, found := count(), versioned{t, s, f.id}.prunable(cut)
+		f.in(func(ctx context.Context, tx documents.Store) error { return tx.Prune(ctx, f.id, cut) })
+		if gone := count() < was; gone != found {
+			t.Errorf("prunable before %s: %t, but pruned: %t", before, found, gone)
+		}
 	}
 	prune(time.Hour)
 	if n := len(f.versions(0, 5, 1<<20)); n != 2 {

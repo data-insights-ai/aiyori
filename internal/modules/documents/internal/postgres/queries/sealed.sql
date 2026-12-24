@@ -89,7 +89,7 @@ UPDATE documents.sealed s SET due = true
 FROM documents.documents d
 WHERE d.id = s.document_id AND NOT s.due AND s.snapshot_at < sqlc.arg(before) AND d.version > s.snapshot_version
   AND (sqlc.narg(channel_id)::uuid IS NULL OR d.channel_id = sqlc.narg(channel_id)::uuid)
-RETURNING d.id, d.channel_id, d.message_id, d.title, d.version, d.created_by, d.updated_by, d.created_at, d.updated_at;
+RETURNING d.id, d.channel_id, d.message_id, d.title, d.version, d.created_by, d.updated_by, d.created_at, d.updated_at, d.channel_document;
 
 -- name: PruneSealedEntries :exec
 -- The entries sent before a time that a later snapshot without open
@@ -122,8 +122,20 @@ WHERE o.sent_by = sqlc.arg(person)::uuid AND (o.document_id, o.ref) > (sqlc.arg(
 ORDER BY document_id, ref
 LIMIT sqlc.arg(row_limit);
 
--- name: ForgetSealer :exec
-UPDATE documents.sealed_entries SET sent_by = NULL WHERE sent_by = sqlc.arg(person)::uuid;
+-- name: SealedHistory :many
+-- What was sealed for a document, by version and ref.
+SELECT document_id, version, kind, ref, sealed, sent_by, sent_at FROM documents.sealed_entries e
+WHERE e.document_id = sqlc.arg(document_id) AND (e.version, e.ref) > (sqlc.arg(after_version)::integer, sqlc.arg(after_ref)::uuid)
+UNION ALL
+SELECT document_id, version, 'objection'::text AS kind, ref, sealed, sent_by, sent_at FROM documents.sealed_objections o
+WHERE o.document_id = sqlc.arg(document_id) AND (o.version, o.ref) > (sqlc.arg(after_version)::integer, sqlc.arg(after_ref)::uuid)
+ORDER BY version, ref
+LIMIT sqlc.arg(row_limit);
 
--- name: ForgetObjector :exec
-UPDATE documents.sealed_objections SET sent_by = NULL WHERE sent_by = sqlc.arg(person)::uuid;
+-- name: ForgetSealers :exec
+UPDATE documents.sealed_entries SET sent_by = NULL
+WHERE document_id = sqlc.arg(document_id) AND sent_by = ANY(sqlc.arg(people)::uuid[]);
+
+-- name: ForgetObjectors :exec
+UPDATE documents.sealed_objections SET sent_by = NULL
+WHERE document_id = sqlc.arg(document_id) AND sent_by = ANY(sqlc.arg(people)::uuid[]);

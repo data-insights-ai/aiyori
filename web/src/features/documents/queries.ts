@@ -29,6 +29,7 @@ export const isSealed = (d: Document) => d.sealed !== undefined;
 export const documentKeys = {
   all: ['documents'] as const,
   list: (channelId: string) => ['documents', 'list', channelId] as const,
+  ofChannel: (channelId: string) => ['documents', 'ofChannel', channelId] as const,
   text: (documentId: string) => ['documents', 'text', documentId] as const,
   comments: (channelId: string) => ['documents', 'comments', channelId] as const,
   commentsOn: (d: { id: string; channelId: string }) =>

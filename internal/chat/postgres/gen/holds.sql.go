@@ -148,22 +148,25 @@ func (q *Queries) ChannelsNamed(ctx context.Context, arg ChannelsNamedParams) ([
 }
 
 const expiredRoots = `-- name: ExpiredRoots :many
-SELECT m.id, m.channel_id FROM chat.messages m
+SELECT m.id, m.channel_id, m.created_at FROM chat.messages m
 WHERE m.thread_root_id IS NULL AND m.created_at < $1::timestamptz
-    AND ($2::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR m.channel_id = $2::uuid)
+    AND (m.created_at, m.id) > ($2::timestamptz, $3::uuid)
+    AND ($4::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR m.channel_id = $4::uuid)
     AND NOT EXISTS (
         SELECT FROM chat.messages t
         WHERE (t.id = m.id OR t.thread_root_id = m.id)
           AND chat.held(t.channel_id, t.author_id, t.created_at,
-              $3::text[], $4::uuid[], $5::timestamptz[], $6::timestamptz[])
+              $5::text[], $6::uuid[], $7::timestamptz[], $8::timestamptz[])
     )
-ORDER BY m.created_at
-LIMIT $7
+ORDER BY m.created_at, m.id
+LIMIT $9
 FOR UPDATE OF m
 `
 
 type ExpiredRootsParams struct {
 	Before   time.Time
+	AfterAt  time.Time
+	AfterID  uuid.UUID
 	Channel  uuid.UUID
 	Kinds    []string
 	Ids      []uuid.UUID
@@ -175,6 +178,7 @@ type ExpiredRootsParams struct {
 type ExpiredRootsRow struct {
 	ID        uuid.UUID
 	ChannelID uuid.UUID
+	CreatedAt time.Time
 }
 
 // Messages outside a thread written before the cut, in one channel or in
@@ -184,6 +188,8 @@ type ExpiredRootsRow struct {
 func (q *Queries) ExpiredRoots(ctx context.Context, arg ExpiredRootsParams) ([]ExpiredRootsRow, error) {
 	rows, err := q.db.Query(ctx, expiredRoots,
 		arg.Before,
+		arg.AfterAt,
+		arg.AfterID,
 		arg.Channel,
 		arg.Kinds,
 		arg.Ids,
@@ -198,7 +204,7 @@ func (q *Queries) ExpiredRoots(ctx context.Context, arg ExpiredRootsParams) ([]E
 	items := []ExpiredRootsRow{}
 	for rows.Next() {
 		var i ExpiredRootsRow
-		if err := rows.Scan(&i.ID, &i.ChannelID); err != nil {
+		if err := rows.Scan(&i.ID, &i.ChannelID, &i.CreatedAt); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

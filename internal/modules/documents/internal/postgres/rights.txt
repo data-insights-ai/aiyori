@@ -1,6 +1,6 @@
 columns documents.comments: UPDATE (range_from, range_to, version)
 columns documents.commits: UPDATE (sent_by)
-columns documents.documents: UPDATE (created_by, saved_version, title, tree, tree_schema, unsaved_bytes, updated_at, updated_by, version)
+columns documents.documents: UPDATE (channel_document, channel_document_until, created_by, saved_version, title, tree, tree_schema, unsaved_bytes, updated_at, updated_by, version)
 columns documents.policy: UPDATE (blocks, commit_bytes, creators, per_conversation, state_bytes, updated_at, updated_by, version)
 columns documents.sealed: UPDATE (due, settled, snapshot_at, snapshot_epoch, snapshot_version)
 columns documents.sealed_entries: UPDATE (sent_by)
@@ -14,4 +14,4 @@ table documents.policy: INSERT, SELECT
 table documents.sealed: INSERT, SELECT
 table documents.sealed_entries: DELETE, INSERT, SELECT
 table documents.sealed_objections: DELETE, INSERT, SELECT
-table documents.versions: INSERT, SELECT
+table documents.versions: DELETE, INSERT, SELECT

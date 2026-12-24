@@ -27,7 +27,12 @@ export function DocumentRow({
         void navigate(documentLink(document));
       }}
     >
-      <RecordDetail>{edited(document)}</RecordDetail>
+      <RecordDetail>
+        {[
+          ...(document.channelDocument ? [t('documents.channel.name')] : []),
+          edited(document),
+        ].join(' · ')}
+      </RecordDetail>
     </RecordRow>
   );
 }

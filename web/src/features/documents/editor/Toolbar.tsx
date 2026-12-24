@@ -29,6 +29,7 @@ import { useTranslation } from 'react-i18next';
 
 import { closingItem } from '../../../ui/page/menus';
 import { moveAlong } from '../../chat/composer/format';
+import type { LiveBlockPart } from '../../slots';
 import { InsertMenu } from '../live';
 
 interface Tool {
@@ -77,11 +78,14 @@ const tools: readonly Tool[] = [
 export function DocumentToolbar({
   editor,
   channelId,
+  onInsert,
   onLink,
   onComment,
 }: {
   editor: Editor;
   channelId: string;
+  /** Asks what a live block shows, to insert it. */
+  onInsert: (block: LiveBlockPart) => void;
   onLink: () => void;
   /** Comments on what is selected. */
   onComment: () => void;
@@ -150,7 +154,7 @@ export function DocumentToolbar({
         <MessageSquarePlus aria-hidden />
       </Button>
       <TableMenu editor={editor} />
-      <InsertMenu editor={editor} channelId={channelId} />
+      <InsertMenu editor={editor} channelId={channelId} onInsert={onInsert} />
     </div>
   );
 }

@@ -145,7 +145,10 @@ func emit(ctx context.Context, tx Store, events []Event) error {
 func (s *Service) apply(
 	ctx context.Context, start time.Time, by uuid.UUID, d Document, tree engine.Doc, since []jsontext.Value, in NewCommit, l Limits,
 ) (Commit, State, error) {
-	next, steps, err := tree.Commit(ctx, since, in.Steps, engine.Limits{Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes, LiveBlock: s.live.check})
+	next, steps, err := tree.Commit(ctx, since, in.Steps, engine.Limits{
+		Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes,
+		LiveBlock: s.live.check, LiveBlocks: MaxLiveBlocks, MostLive: s.live.most,
+	})
 	// The next commit is the one refused: this one is worked out already.
 	if limited := s.count(ctx, by, costOf(time.Since(start), len(in.Steps))); limited != nil && !errors.Is(limited, ErrTooMany) {
 		return Commit{}, State{}, limited
@@ -162,7 +165,7 @@ func (s *Service) apply(
 	if err != nil {
 		return Commit{}, State{}, fmt.Errorf("documents: write the document: %w", err)
 	}
-	c := Commit{DocumentID: d.ID, Version: d.Version + 1, Ref: in.Ref, Steps: steps, By: by, At: s.now()}
+	c := Commit{DocumentID: d.ID, Version: d.Version + 1, Ref: in.Ref, Steps: steps, By: by, At: s.now(), Cause: in.Cause}
 	return c, State{Schema: SchemaVersion, Tree: raw}, nil
 }
 

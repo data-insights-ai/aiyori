@@ -1062,7 +1062,17 @@
       "closeBody": "Una vez cerrada, nadie puede votar ni cambiar un voto.",
       "closeRecords": "La opción con más votos pasa al registro del canal como decisión.",
       "closeAnonymous": "Todos verán cuántos votaron y, a partir de tres votantes, los resultados.",
-      "closeFailed": "No se pudo cerrar la encuesta. Inténtelo de nuevo."
+      "closeFailed": "No se pudo cerrar la encuesta. Inténtelo de nuevo.",
+      "live": {
+        "name": "Encuesta",
+        "title": "Mostrar una encuesta",
+        "show": "Mostrar",
+        "link": "Enlace a la encuesta",
+        "hint": "Lo obtiene con «Copiar enlace» en el menú del mensaje de la encuesta. Solo quien puede leer ese mensaje ve aquí la encuesta.",
+        "wrong": "Este no es un enlace al mensaje de una encuesta.",
+        "wrongSealed": "Este no es un enlace a una encuesta de esta conversación. Un documento de una conversación cifrada solo muestra las encuestas de esta.",
+        "gone": "No puede leer esta encuesta, o ya no existe."
+      }
     },
     "pollDialog": {
       "tool": "Encuesta…",
@@ -2049,7 +2059,8 @@
       "document": {
         "edited": "Documento, hoja de cálculo o presentación editados",
         "created": "Documento creado",
-        "deleted": "Documento eliminado"
+        "deleted": "Documento eliminado",
+        "channel_set": "Documento del canal elegido"
       },
       "connector_app": {
         "added": "App de Google propia añadida",
@@ -2192,6 +2203,21 @@
       "thread": {
         "syntax": "is:thread",
         "text": "En un hilo: respuestas y mensajes con respuestas."
+      }
+    },
+    "live": {
+      "name": "Respuestas de los mensajes",
+      "title": "Mostrar mensajes que responden a una pregunta",
+      "show": "Mostrar",
+      "question": "Pregunta",
+      "hint": "Cada persona ve las respuestas de los mensajes que puede leer. También valen los filtros de la búsqueda, como in:#canal.",
+      "limit": "Número de mensajes (de 1 a 20)",
+      "again": "Buscar de nuevo",
+      "byWords": {
+        "off": "Encontrado solo por palabras: no hay configurado ningún modelo para buscar por significado.",
+        "busy": "Encontrado solo por palabras: demasiadas búsquedas en poco tiempo. Vuelva a buscar más tarde.",
+        "failed": "Encontrado solo por palabras: el modelo no respondió. Vuelva a buscar más tarde.",
+        "refused": "Encontrado solo por palabras: su proveedor de IA o su límite no permite la búsqueda por significado. Consulte Ajustes, Proveedores de IA y uso."
       }
     }
   },
@@ -3662,6 +3688,23 @@
     },
     "waiting": {
       "in": "Registro de {{place}}"
+    },
+    "live": {
+      "name": "Entradas del registro",
+      "title": "Mostrar entradas del registro",
+      "show": "Mostrar",
+      "kind": "Tipo",
+      "all": "Todos los tipos",
+      "which": "Cuáles",
+      "state": {
+        "inEffect": "En vigor",
+        "proposed": "Propuestas",
+        "confirmed": "Confirmadas por una persona"
+      },
+      "openOnly": "Omitir lo respondido o hecho",
+      "open": "Abiertas",
+      "empty": "Todavía no hay entradas",
+      "unreadable": "No puede leer estas entradas, o su canal ya no existe."
     }
   },
   "sections": {
@@ -4598,12 +4641,21 @@
       "agent": "Agente"
     },
     "part": {
+      "channel": "Canal {{name}}",
       "membership": "Membresía en {{name}}",
       "workflow": "Flujo de trabajo {{name}}",
       "skill": "Habilidad",
       "agent": "Agente {{name}}"
     },
     "preview": {
+      "publicChannel": "Un canal público nuevo, del que usted será propietario.",
+      "privateChannel": "Un canal privado nuevo, del que usted será propietario.",
+      "topic": "Tema",
+      "labels": "Etiquetas",
+      "members": "Miembros",
+      "guests": "Invitados",
+      "invites": "Al aplicarla se invita a estas personas solo a este canal, cuando todo lo demás está creado.",
+      "adminInvites": "Al aplicarla no se invita a estas personas: un administrador las invita cuando el canal existe. Verá las direcciones de nuevo después de aplicarla.",
       "title": "Lo que crea al aplicarla",
       "updating": "Actualizando la vista previa …",
       "incomplete": "Complete los campos marcados para ver lo que crea al aplicarla.",
@@ -4636,7 +4688,8 @@
       "invalid": "Esta parte no es válida:"
     },
     "problem": {
-      "address": "Una dirección de correo, como nombre@example.com."
+      "address": "Una dirección de correo, como nombre@example.com.",
+      "unknownLabel": "El espacio de trabajo no tiene la etiqueta {{name}}. Un administrador crea las etiquetas."
     },
     "apply": {
       "submit": "Aplicar",
@@ -4651,12 +4704,14 @@
       "done": "La plantilla está quitada. Esto es lo que pasó con cada parte.",
       "parts": "Qué pasó con cada parte",
       "outcome": {
+        "archived": "Archivado",
         "removed": "Quitado",
         "disabled": "Desactivado",
         "gone": "Ya no estaba",
         "kept": "Conservado"
       },
-      "keepAgent": "Mantener activado el agente que creó"
+      "keepAgent": "Mantener activado el agente que creó",
+      "archiveChannels": "Archivar el canal que creó"
     },
     "applied": {
       "title": "Plantillas aplicadas",
@@ -4676,8 +4731,13 @@
       "noValue": "Ninguno",
       "invitations_one": "{{count}} invitación",
       "invitations_other": "{{count}} invitaciones",
+      "guests": "Invitados",
+      "inviting": "Invitando a las personas",
+      "guestLinks": "Entregue a cada invitado su enlace: solo se muestra ahora.",
+      "uninvited": "Aún sin invitar. Entregue estas direcciones a un administrador, que las invita al canal:",
       "parts": "Lo que creó",
       "kind": {
+        "channel": "Canal",
         "membership": "Membresía",
         "workflow": "Flujo de trabajo",
         "skill": "Habilidad",
@@ -4757,14 +4817,14 @@
       "message": "Con un mensaje",
       "member": "Cuando alguien se une",
       "command": "Con /{{command}}",
-      "recordChanged": "Cuando cambia el registro"
+      "recordChanged": "Cuando cambia el registro o un documento"
     },
     "runTrigger": {
       "schedule": "Horario",
       "message": "Mensaje",
       "member": "Miembro nuevo",
       "command": "Comando",
-      "recordChanged": "Registro"
+      "recordChanged": "Registro o documento"
     },
     "kind": {
       "post": "Publicar un mensaje",
@@ -5060,7 +5120,7 @@
       "personId": "Persona",
       "inMinutes": "En … minutos",
       "agentId": "Agente",
-      "change": "Cuando una entrada",
+      "change": "Cuando",
       "overdueMinutes": "Vencida tras … minutos",
       "branches": "Ramas",
       "join": "Continuar",
@@ -5155,11 +5215,12 @@
         "sun": "Domingo"
       },
       "change": {
-        "written": "se escribe",
-        "changed": "se modifica",
-        "confirmed": "se confirma",
-        "done": "se completa o se responde",
-        "overdue": "está vencida"
+        "written": "se escribe una entrada",
+        "changed": "se modifica una entrada",
+        "confirmed": "se confirma una entrada",
+        "done": "se completa o se responde una entrada",
+        "overdue": "vence una entrada",
+        "documentUpdated": "se modifica un documento"
       },
       "join": {
         "all": "Cuando terminen todas las ramas",
@@ -5198,6 +5259,7 @@
       "owner": "de quién es la entrada",
       "entryKind": "tipo de entrada",
       "due": "fecha límite",
+      "document": "documento",
       "ended": "ramas que terminaron",
       "endedCount": "número de ramas que terminaron",
       "body": "contenido",
@@ -5263,7 +5325,7 @@
       "message": "Cuando se publica un mensaje",
       "member": "Cuando alguien se une",
       "command": "Cuando se inicia con un comando",
-      "recordChanged": "Cuando cambia el registro",
+      "recordChanged": "Cuando cambia el registro o un documento",
       "webhook": "Cuando un sistema externo lo llama"
     },
     "triggerLine": {
@@ -5271,7 +5333,7 @@
       "message": "El mensaje de una persona en un canal, con palabras, un patrón, un remitente o un archivo.",
       "member": "Una persona se une a un canal, una vez por persona.",
       "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal.",
-      "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora."
+      "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora; o se modifica un documento del canal."
     },
     "own": {
       "title": "Flujos de trabajo",
@@ -5701,7 +5763,8 @@
     "renameSave": "Guardar",
     "delete": "Eliminar el documento",
     "deleteTitle": "¿Eliminar «{{title}}»?",
-    "deleteBody": "Su texto y su mensaje se eliminan para todos. No se puede deshacer.",
+    "deleteBody": "Su texto, su mensaje y el hilo del mensaje se eliminan para todos. No se puede deshacer.",
+    "deleteKept": "Este documento debe conservarse por ahora y no se puede eliminar.",
     "alsoHere": "También aquí: {{names}}",
     "standing": {
       "saved": "Guardado",
@@ -5713,6 +5776,10 @@
       "refused": "Sus últimos cambios no se aceptaron y no están guardados.",
       "gone": "Este documento se eliminó, o usted ya no puede leerlo.",
       "copy": "Copiar el texto",
+      "asNew": "Guardar como documento nuevo",
+      "asNewTitle": "{{title}} (mi versión)",
+      "asNewFull": "Este navegador no tiene espacio para el texto. Cópielo en su lugar.",
+      "asNewNames": "No se pudieron leer los nombres mencionados en el texto. Inténtelo de nuevo o copie el texto.",
       "startAgain": "Cargar el documento guardado"
     },
     "tools": {
@@ -5798,7 +5865,12 @@
       "off": "Esta parte de Aiyori está desactivada. Los datos volverán a mostrarse cuando la administración la active.",
       "unknown": "Datos en vivo",
       "unknownBody": "Esta versión de Aiyori no puede mostrar este bloque. Vuelva a cargar la página para obtener la versión actual.",
-      "notHere": "No disponible en una conversación cifrada de extremo a extremo."
+      "notHere": "No disponible en una conversación cifrada de extremo a extremo.",
+      "full": "El documento no admite más bloques de este tipo: {{name}}."
+    },
+    "channel": {
+      "name": "Documento del canal",
+      "set": "Convertir en documento del canal"
     },
     "encrypted": {
       "untitled": "Documento cifrado",

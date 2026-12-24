@@ -10,9 +10,9 @@ import { useThreadReadUpTo } from './followedThreads';
 import { Composer } from '../composer';
 import { composerPlace, FollowButton, replyRequested } from '../actions';
 import { MessageList, useMessageTarget } from '../messages';
-import type { Channel, Message } from '..';
+import { type Channel, type Message, useMessage } from '..';
 import { ReaderNote, voiceIn } from '../channels';
-import { openNewestReplies, openRepliesAt, useMessage, useReplies } from './threadQueries';
+import { openNewestReplies, openRepliesAt, useReplies } from './threadQueries';
 import '../chat.css';
 
 /**

@@ -169,8 +169,8 @@ type part struct {
 }
 
 // conversation writes the part of a conversation at names and moves at on:
-// before the first its channel.json and what modules keep of it, with
-// each its messages, their files and its RSMF file.
+// before the first its channel.json and what modules keep of it, a part at
+// a time, with each its messages, their files and its RSMF file.
 func (x *writer) conversation(id uuid.UUID, at *position) error {
 	c, members, err := x.src.Conversation(x.ctx, id)
 	if err != nil {
@@ -181,11 +181,7 @@ func (x *writer) conversation(id uuid.UUID, at *position) error {
 		if p.history, err = x.src.MemberHistory(x.ctx, id); err != nil {
 			return err
 		}
-		x.head.Summary.Conversations++
-		if err := x.jsonEntry(fmt.Sprintf("conversations/%s/channel.json", id), conversationOf(c, members, p.history)); err != nil {
-			return err
-		}
-		if err := x.kept(id); err != nil {
+		if more, err := x.beside(p, at); err != nil || more {
 			return err
 		}
 	}
@@ -200,7 +196,7 @@ func (x *writer) conversation(id uuid.UUID, at *position) error {
 	if p.split {
 		at.Part, at.After = p.n+1, p.messages[len(p.messages)-1].ID
 	} else {
-		at.Conversation, at.Part, at.After = at.Conversation+1, 0, uuid.UUID{}
+		*at = position{Listed: true, Conversation: at.Conversation + 1}
 	}
 	return nil
 }

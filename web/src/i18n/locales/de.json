@@ -1062,7 +1062,17 @@
       "closeBody": "Danach kann niemand mehr abstimmen oder eine Stimme ändern.",
       "closeRecords": "Die Option mit den meisten Stimmen kommt als Entscheidung ins Protokoll des Kanals.",
       "closeAnonymous": "Alle sehen, wie viele abgestimmt haben, und ab drei Abstimmenden die Ergebnisse.",
-      "closeFailed": "Die Umfrage konnte nicht beendet werden. Bitte versuchen Sie es erneut."
+      "closeFailed": "Die Umfrage konnte nicht beendet werden. Bitte versuchen Sie es erneut.",
+      "live": {
+        "name": "Umfrage",
+        "title": "Umfrage anzeigen",
+        "show": "Anzeigen",
+        "link": "Link zur Umfrage",
+        "hint": "Sie erhalten ihn mit „Link kopieren“ im Menü der Nachricht mit der Umfrage. Nur wer diese Nachricht lesen darf, sieht die Umfrage hier.",
+        "wrong": "Das ist kein Link zur Nachricht einer Umfrage.",
+        "wrongSealed": "Das ist kein Link zu einer Umfrage dieser Unterhaltung. Ein Dokument einer verschlüsselten Unterhaltung zeigt nur deren eigene Umfragen.",
+        "gone": "Sie können diese Umfrage nicht lesen, oder es gibt sie nicht mehr."
+      }
     },
     "pollDialog": {
       "tool": "Umfrage…",
@@ -2049,7 +2059,8 @@
       "document": {
         "edited": "Dokument, Tabelle oder Präsentation bearbeitet",
         "created": "Dokument erstellt",
-        "deleted": "Dokument gelöscht"
+        "deleted": "Dokument gelöscht",
+        "channel_set": "Kanaldokument festgelegt"
       },
       "connector_app": {
         "added": "Eigene Google-App hinzugefügt",
@@ -2192,6 +2203,21 @@
       "thread": {
         "syntax": "is:thread",
         "text": "In einem Thread: Antworten und Nachrichten mit Antworten."
+      }
+    },
+    "live": {
+      "name": "Antworten aus Nachrichten",
+      "title": "Nachrichten zu einer Frage anzeigen",
+      "show": "Anzeigen",
+      "question": "Frage",
+      "hint": "Alle sehen die Antworten aus den Nachrichten, die sie lesen dürfen. Auch die Filter der Suche gelten, etwa in:#kanal.",
+      "limit": "Anzahl der Nachrichten (1 bis 20)",
+      "again": "Erneut suchen",
+      "byWords": {
+        "off": "Nur nach Wörtern gefunden: Es ist kein Modell für die Suche nach Bedeutung eingerichtet.",
+        "busy": "Nur nach Wörtern gefunden: zu viele Suchen in kurzer Zeit. Suchen Sie später noch einmal.",
+        "failed": "Nur nach Wörtern gefunden: Das Modell hat nicht geantwortet. Suchen Sie später noch einmal.",
+        "refused": "Nur nach Wörtern gefunden: Ihr KI-Anbieter oder dessen Limit lässt die Suche nach Bedeutung nicht zu. Siehe Einstellungen, KI-Anbieter und Nutzung."
       }
     }
   },
@@ -3662,6 +3688,23 @@
     },
     "waiting": {
       "in": "Protokoll von {{place}}"
+    },
+    "live": {
+      "name": "Einträge des Protokolls",
+      "title": "Einträge des Protokolls anzeigen",
+      "show": "Anzeigen",
+      "kind": "Art",
+      "all": "Alle Arten",
+      "which": "Welche",
+      "state": {
+        "inEffect": "Gültig",
+        "proposed": "Vorgeschlagen",
+        "confirmed": "Von einer Person bestätigt"
+      },
+      "openOnly": "Beantwortetes und Erledigtes weglassen",
+      "open": "Offen",
+      "empty": "Noch keine Einträge",
+      "unreadable": "Sie können diese Einträge nicht lesen, oder es gibt den Kanal nicht mehr."
     }
   },
   "sections": {
@@ -4598,12 +4641,21 @@
       "agent": "Agent"
     },
     "part": {
+      "channel": "Kanal {{name}}",
       "membership": "Mitgliedschaft in {{name}}",
       "workflow": "Workflow {{name}}",
       "skill": "Skill",
       "agent": "Agent {{name}}"
     },
     "preview": {
+      "publicChannel": "Ein neuer öffentlicher Kanal, der Ihnen gehört.",
+      "privateChannel": "Ein neuer privater Kanal, der Ihnen gehört.",
+      "topic": "Thema",
+      "labels": "Labels",
+      "members": "Mitglieder",
+      "guests": "Gäste",
+      "invites": "Das Anwenden lädt diese Gäste nur in diesen Kanal ein, sobald alles andere angelegt ist.",
+      "adminInvites": "Das Anwenden lädt diese Gäste nicht ein: Ein Admin lädt sie ein, sobald der Kanal besteht. Sie sehen die Adressen nach dem Anwenden noch einmal.",
       "title": "Was das Anwenden anlegt",
       "updating": "Die Vorschau wird aktualisiert …",
       "incomplete": "Füllen Sie die markierten Felder aus, um zu sehen, was das Anwenden anlegt.",
@@ -4636,7 +4688,8 @@
       "invalid": "Dieser Teil ist nicht gültig:"
     },
     "problem": {
-      "address": "Eine E-Mail-Adresse, etwa name@example.com."
+      "address": "Eine E-Mail-Adresse, etwa name@example.com.",
+      "unknownLabel": "Der Workspace hat kein Label {{name}}. Labels legt ein Admin an."
     },
     "apply": {
       "submit": "Anwenden",
@@ -4651,12 +4704,14 @@
       "done": "Die Vorlage ist entfernt. Das ist aus jedem Teil geworden.",
       "parts": "Was daraus wurde",
       "outcome": {
+        "archived": "Archiviert",
         "removed": "Entfernt",
         "disabled": "Ausgeschaltet",
         "gone": "Bereits weg",
         "kept": "Behalten"
       },
-      "keepAgent": "Den angelegten Agenten eingeschaltet lassen"
+      "keepAgent": "Den angelegten Agenten eingeschaltet lassen",
+      "archiveChannels": "Den angelegten Kanal archivieren"
     },
     "applied": {
       "title": "Angewendete Vorlagen",
@@ -4676,8 +4731,13 @@
       "noValue": "Keine",
       "invitations_one": "{{count}} Einladung",
       "invitations_other": "{{count}} Einladungen",
+      "guests": "Gäste",
+      "inviting": "Die Gäste werden eingeladen",
+      "guestLinks": "Geben Sie jedem Gast seinen Link: Er wird nur jetzt angezeigt.",
+      "uninvited": "Noch nicht eingeladen. Geben Sie diese Adressen einem Admin, der sie als Gäste des Kanals einlädt:",
       "parts": "Was sie angelegt hat",
       "kind": {
+        "channel": "Kanal",
         "membership": "Mitgliedschaft",
         "workflow": "Workflow",
         "skill": "Skill",
@@ -4757,14 +4817,14 @@
       "message": "Bei einer Nachricht",
       "member": "Wenn jemand beitritt",
       "command": "Mit /{{command}}",
-      "recordChanged": "Wenn sich das Protokoll ändert"
+      "recordChanged": "Wenn sich das Protokoll oder ein Dokument ändert"
     },
     "runTrigger": {
       "schedule": "Zeitplan",
       "message": "Nachricht",
       "member": "Neues Mitglied",
       "command": "Befehl",
-      "recordChanged": "Protokoll"
+      "recordChanged": "Protokoll oder Dokument"
     },
     "kind": {
       "post": "Eine Nachricht posten",
@@ -5060,7 +5120,7 @@
       "personId": "Person",
       "inMinutes": "In … Minuten",
       "agentId": "Agent",
-      "change": "Wenn ein Eintrag",
+      "change": "Wenn",
       "overdueMinutes": "Überfällig nach … Minuten",
       "branches": "Zweige",
       "join": "Weiter",
@@ -5155,11 +5215,12 @@
         "sun": "Sonntag"
       },
       "change": {
-        "written": "geschrieben wird",
-        "changed": "geändert wird",
-        "confirmed": "bestätigt wird",
-        "done": "erledigt oder beantwortet wird",
-        "overdue": "überfällig ist"
+        "written": "ein Eintrag geschrieben wird",
+        "changed": "ein Eintrag geändert wird",
+        "confirmed": "ein Eintrag bestätigt wird",
+        "done": "ein Eintrag erledigt oder beantwortet wird",
+        "overdue": "ein Eintrag überfällig ist",
+        "documentUpdated": "ein Dokument geändert wird"
       },
       "join": {
         "all": "Wenn alle Zweige beendet sind",
@@ -5198,6 +5259,7 @@
       "owner": "wessen Eintrag",
       "entryKind": "Art des Eintrags",
       "due": "Fälligkeitsdatum",
+      "document": "Dokument",
       "ended": "beendete Zweige",
       "endedCount": "Anzahl beendeter Zweige",
       "body": "Inhalt",
@@ -5263,7 +5325,7 @@
       "message": "Wenn eine Nachricht gepostet wird",
       "member": "Wenn jemand beitritt",
       "command": "Wenn mit einem Befehl gestartet",
-      "recordChanged": "Wenn sich das Protokoll ändert",
+      "recordChanged": "Wenn sich das Protokoll oder ein Dokument ändert",
       "webhook": "Wenn ein externes System ihn aufruft"
     },
     "triggerLine": {
@@ -5271,7 +5333,7 @@
       "message": "Die Nachricht einer Person in einem Kanal, mit Wörtern, einem Muster, einem Absender oder einer Datei.",
       "member": "Eine Person tritt einem Kanal bei, einmal je Person.",
       "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal.",
-      "recordChanged": "Ein Eintrag im Protokoll eines Kanals wird geschrieben, geändert, bestätigt oder erledigt, oder ist einige Minuten nach seiner Zeit noch offen."
+      "recordChanged": "Ein Eintrag im Protokoll eines Kanals wird geschrieben, geändert, bestätigt oder erledigt, oder ist einige Minuten nach seiner Zeit noch offen; oder ein Dokument dort wird geändert."
     },
     "own": {
       "title": "Workflows",
@@ -5701,7 +5763,8 @@
     "renameSave": "Speichern",
     "delete": "Dokument löschen",
     "deleteTitle": "„{{title}}“ löschen?",
-    "deleteBody": "Der Text und die Nachricht werden für alle gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteBody": "Der Text, die Nachricht und ihr Thread werden für alle gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteKept": "Dieses Dokument muss vorerst aufbewahrt werden und lässt sich nicht löschen.",
     "alsoHere": "Auch hier: {{names}}",
     "standing": {
       "saved": "Gespeichert",
@@ -5713,6 +5776,10 @@
       "refused": "Ihre letzten Änderungen wurden nicht angenommen und sind nicht gespeichert.",
       "gone": "Dieses Dokument wurde gelöscht, oder Sie können es nicht mehr lesen.",
       "copy": "Text kopieren",
+      "asNew": "Als neues Dokument speichern",
+      "asNewTitle": "{{title}} (meine Fassung)",
+      "asNewFull": "Dieser Browser hat keinen Platz für den Text. Kopieren Sie ihn stattdessen.",
+      "asNewNames": "Die im Text erwähnten Namen konnten nicht gelesen werden. Versuchen Sie es erneut oder kopieren Sie den Text.",
       "startAgain": "Gespeichertes Dokument laden"
     },
     "tools": {
@@ -5798,7 +5865,12 @@
       "off": "Dieser Teil von Aiyori ist abgeschaltet. Die Daten erscheinen wieder, sobald ihn die Administration einschaltet.",
       "unknown": "Live-Daten",
       "unknownBody": "Diese Version von Aiyori kann diesen Block nicht anzeigen. Laden Sie die Seite neu, um die aktuelle Version zu erhalten.",
-      "notHere": "In einer Ende-zu-Ende-verschlüsselten Unterhaltung nicht verfügbar."
+      "notHere": "In einer Ende-zu-Ende-verschlüsselten Unterhaltung nicht verfügbar.",
+      "full": "Das Dokument nimmt keine weiteren Blöcke dieser Art auf: {{name}}."
+    },
+    "channel": {
+      "name": "Kanaldokument",
+      "set": "Zum Kanaldokument machen"
     },
     "encrypted": {
       "untitled": "Verschlüsseltes Dokument",

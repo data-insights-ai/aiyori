@@ -91,6 +91,7 @@ function exportedAccount(at: string): Export['account'] {
   };
 }
 
+const noDocuments = { documents: [], documentChanges: [], documentVersions: [], sealedDocumentEntries: [] };
 const exportedMessage = (at: string): Export['messages'][number] => ({
   id: '0193a5d0-0000-7000-a000-000000000001',
   channelId: 'c1',
@@ -162,9 +163,7 @@ function exported(): Export {
     agentEnvelopeOptIns: [],
     workflows: [],
     workflowVersions: [],
-    documents: [],
-    documentChanges: [],
-    sealedDocumentEntries: [],
+    ...noDocuments,
     workflowRuns: [],
     appliedTemplates: [],
     agentNotes: [],

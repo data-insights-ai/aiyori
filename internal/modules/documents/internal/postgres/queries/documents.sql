@@ -11,7 +11,7 @@ SELECT sqlc.arg(id), sqlc.arg(channel_id), sqlc.arg(message_id), sqlc.arg(title)
 WHERE (SELECT count(*) FROM documents.documents d WHERE d.channel_id = sqlc.arg(channel_id)) < sqlc.arg(document_limit)::bigint;
 
 -- name: Document :one
-SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
 FROM documents.documents WHERE id = sqlc.arg(id);
 
 -- name: DocumentState :one
@@ -23,7 +23,7 @@ SELECT EXISTS (SELECT 1 FROM documents.documents WHERE message_id = sqlc.arg(mes
 -- name: DocumentsOf :many
 -- A conversation's documents, the newest first, behind the cursor before
 -- (NULL for the first page).
-SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
 FROM documents.documents
 WHERE channel_id = sqlc.arg(channel_id)
   AND (sqlc.narg(before)::uuid IS NULL OR id < sqlc.narg(before)::uuid)
@@ -33,7 +33,21 @@ LIMIT sqlc.arg(row_limit);
 -- name: RenameDocument :one
 UPDATE documents.documents SET title = sqlc.arg(title), updated_by = sqlc.arg(updated_by), updated_at = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id)
-RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at;
+RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document;
+
+-- name: ChannelDocument :one
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
+FROM documents.documents WHERE channel_id = sqlc.arg(channel_id) AND channel_document;
+
+-- name: ReplaceChannelDocument :exec
+-- The one another takes the place of: its retention counts from here.
+UPDATE documents.documents SET channel_document = false, channel_document_until = sqlc.arg(until)::timestamptz
+WHERE channel_id = sqlc.arg(channel_id) AND channel_document AND id <> sqlc.arg(id);
+
+-- name: SetChannelDocument :one
+UPDATE documents.documents SET channel_document = true, channel_document_until = NULL
+WHERE id = sqlc.arg(id) AND channel_id = sqlc.arg(channel_id)
+RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document;
 
 -- name: LockDocument :one
 SELECT id FROM documents.documents WHERE id = sqlc.arg(id) FOR NO KEY UPDATE;
@@ -50,8 +64,9 @@ WHERE id = sqlc.arg(id) AND version = sqlc.arg(version)::integer - 1
     AND NOT EXISTS (SELECT FROM documents.commits c WHERE c.document_id = sqlc.arg(id) AND c.ref = sqlc.arg(ref));
 
 -- name: InsertCommit :exec
-INSERT INTO documents.commits (document_id, version, ref, steps, sent_by, sent_at)
-VALUES (sqlc.arg(document_id), sqlc.arg(version), sqlc.arg(ref), sqlc.arg(steps), sqlc.arg(sent_by), sqlc.arg(sent_at));
+INSERT INTO documents.commits (document_id, version, ref, steps, sent_by, sent_at, workflow_id, run_depth)
+VALUES (sqlc.arg(document_id), sqlc.arg(version), sqlc.arg(ref), sqlc.arg(steps), sqlc.arg(sent_by), sqlc.arg(sent_at),
+    sqlc.arg(workflow_id), sqlc.arg(run_depth));
 
 -- name: CommitByRef :one
 SELECT * FROM documents.commits WHERE document_id = sqlc.arg(document_id) AND ref = sqlc.arg(ref);
@@ -89,7 +104,7 @@ UPDATE documents.policy SET version = sqlc.arg(version), creators = sqlc.arg(cre
 WHERE version = sqlc.arg(from_version);
 
 -- name: DocumentsCreatedBy :many
-SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
 FROM documents.documents WHERE created_by = sqlc.arg(person)::uuid ORDER BY id;
 
 -- name: CommitsBy :many
@@ -97,18 +112,6 @@ SELECT * FROM documents.commits
 WHERE sent_by = sqlc.arg(person)::uuid AND (document_id, version) > (sqlc.arg(after_document)::uuid, sqlc.arg(after_version)::integer)
 ORDER BY document_id, version
 LIMIT sqlc.arg(row_limit);
-
--- name: ForgetCreator :exec
-UPDATE documents.documents SET created_by = NULL WHERE created_by = sqlc.arg(person)::uuid;
-
--- name: ForgetUpdater :exec
-UPDATE documents.documents SET updated_by = NULL WHERE updated_by = sqlc.arg(person)::uuid;
-
--- name: ForgetSender :exec
-UPDATE documents.commits SET sent_by = NULL WHERE sent_by = sqlc.arg(person)::uuid;
-
--- name: ForgetPolicySetter :exec
-UPDATE documents.policy SET updated_by = NULL WHERE updated_by = sqlc.arg(person)::uuid;
 
 -- name: UnsavedDocuments :many
 -- Documents with commits since the version kept last: those nobody changed
@@ -134,6 +137,10 @@ SELECT DISTINCT sent_by::uuid AS author FROM documents.commits
 WHERE document_id = sqlc.arg(document_id) AND version > sqlc.arg(after) AND version <= sqlc.arg(up_to) AND sent_by IS NOT NULL
 ORDER BY author;
 
+-- name: CausesBetween :many
+SELECT DISTINCT workflow_id, run_depth FROM documents.commits
+WHERE document_id = sqlc.arg(document_id) AND version > sqlc.arg(after) AND version <= sqlc.arg(up_to);
+
 -- name: InsertVersion :exec
 INSERT INTO documents.versions (document_id, version, tree_schema, tree, authors, saved_at)
 VALUES (sqlc.arg(document_id), sqlc.arg(version), sqlc.arg(tree_schema), sqlc.arg(tree), sqlc.arg(authors)::uuid[], sqlc.arg(saved_at));
@@ -150,10 +157,6 @@ LIMIT sqlc.arg(row_limit);
 -- name: VersionState :one
 SELECT * FROM documents.versions WHERE document_id = sqlc.arg(document_id) AND version = sqlc.arg(version);
 
--- name: ForgetAuthor :exec
-UPDATE documents.versions SET authors = array_remove(authors, sqlc.arg(person)::uuid)
-WHERE authors @> ARRAY[sqlc.arg(person)::uuid];
-
 -- name: FirstWithText :many
 -- Who sent the first commit after a version whose steps hold a text.
 SELECT sent_by FROM documents.commits
@@ -163,6 +166,9 @@ LIMIT 1;
 
 -- name: CommentsOf :many
 SELECT * FROM documents.comments WHERE document_id = sqlc.arg(document_id) ORDER BY message_id;
+
+-- name: CommentsAmong :many
+SELECT * FROM documents.comments WHERE message_id = ANY(sqlc.arg(message_ids)::uuid[]) ORDER BY message_id;
 
 -- name: InsertComment :exec
 INSERT INTO documents.comments (message_id, document_id, version, range_from, range_to)

@@ -27,9 +27,9 @@ const (
 	// MaxSealed bounds any other entry's: a text's 2 MiB as base64, with
 	// its comments' ranges.
 	MaxSealed = 3 << 20
-	// personalPage is how many sealed entries a person's export reads at
-	// once: each may be a whole text.
-	personalPage = 2
+	// sealedPage is how many sealed entries an export reads at once: each
+	// may be a whole text.
+	sealedPage = 2
 )
 
 // EntryKind is what an entry of a sealed document is.

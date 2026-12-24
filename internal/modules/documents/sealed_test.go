@@ -268,3 +268,39 @@ func TestASnapshotComesDueAtHalfTheRetentionPeriod(t *testing.T) {
 		t.Error("still due after a snapshot")
 	}
 }
+
+// What was sealed goes with its conversation's period once a later snapshot
+// covers it, not while a hold keeps the document, whose export has all of
+// it, objections included, as ciphertext.
+func TestAHoldKeepsWhatWasSealed(t *testing.T) {
+	f := newVault(t)
+	f.sent(documents.EntryCommit, 1)
+	f.sent(documents.EntryObjection, 1)
+	f.sent(documents.EntrySettling, 2)
+	f.Now = f.Now.Add(day)
+	f.sent(documents.EntrySnapshot, 3)
+	f.sent(documents.EntryCommit, 4)
+	hold := chat.Hold{Custodians: []uuid.UUID{f.benID}}
+	f.Holds.Now = chat.Held{hold}
+	expiry := records.Expiry{Channel: f.channel, Before: f.Now}
+	if n := f.expire(expiry); n != (documents.Removed{}) {
+		t.Errorf("removed under a hold: %+v", n)
+	}
+	lines, kinds := f.heldLines(hold)
+	want := []string{"document", "snapshot", "objection", "commit", "settling", "snapshot", "commit"}
+	slices.Sort(kinds[1:3])
+	slices.Sort(want[1:3])
+	if !slices.Equal(kinds, want) {
+		t.Fatalf("exported %v, want %v", kinds, want)
+	}
+	if d := lines[0].Document; d.Sealed == nil || d.Markdown != "" || len(d.Tree) != 0 || lines[1].Sealed.Sealed == "" {
+		t.Errorf("a text the server cannot read: %+v, or no ciphertext", d)
+	}
+	f.Holds.Now = nil
+	if n := f.expire(expiry); n != (documents.Removed{Pruned: 1}) {
+		t.Errorf("removed after the hold: %+v", n)
+	}
+	if _, kinds := f.heldLines(hold); !slices.Equal(kinds, []string{"document", "snapshot", "commit"}) {
+		t.Errorf("left %v, want the newest snapshot and what follows", kinds)
+	}
+}

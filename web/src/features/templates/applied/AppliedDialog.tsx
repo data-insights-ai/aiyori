@@ -20,6 +20,7 @@ import { useListTime } from '../../people/preferences';
 import { type Applied, type Parameter, type Removal, useTemplate } from '../queries';
 import { useTemplateTexts } from '../texts';
 import { AppliedParts } from './AppliedParts';
+import { invitationCount } from './invitations';
 import { RemoveApplied } from './RemoveApplied';
 import '../templates.css';
 
@@ -36,6 +37,12 @@ export function AppliedDialog({ applied, onClose }: { applied: Applied; onClose:
   const labels = template ? (texts(template.definition.texts).parameters ?? {}) : {};
   const value = useValueText();
   const parameters = template?.definition.parameters ?? [];
+  // Of addresses the applied template keeps the invitations' ids on the
+  // channel's part, never the addresses (docs/explanation/templates.md).
+  const invitationsOf = (p: Parameter) =>
+    invitationCount(
+      applied.parts.filter((x) => template?.definition.parts[x.part]?.guests?.includes(p.name)),
+    );
   const [removal, setRemoval] = useState<Removal | undefined>();
   const status = useRef<HTMLDivElement>(null);
   // Once removed, the body holds nothing focusable, so where it scrolls
@@ -71,7 +78,9 @@ export function AppliedDialog({ applied, onClose }: { applied: Applied; onClose:
             <FactList layout="rows">
               {parameters.map((p) => (
                 <Fact key={p.name} label={labels[p.name] ?? p.name}>
-                  <span className="template-text">{value(p, applied.values[p.name])}</span>
+                  <span className="template-text">
+                    {value(p, applied.values[p.name], invitationsOf(p))}
+                  </span>
                 </Fact>
               ))}
             </FactList>
@@ -114,18 +123,17 @@ function AppliedFacts({ applied }: { applied: Applied }) {
   );
 }
 
-/** A value as words: channels and people by name, a list joined. */
+/** A value as words: channels and people by name, a list joined, of
+ * addresses how many were invited. */
 function useValueText() {
   const { t } = useTranslation();
   const channel = useChannelLabel(useMe().data?.id ?? '');
   const person = usePersonLookup();
-  return (p: Parameter, v: unknown): string => {
+  return (p: Parameter, v: unknown, invitations: number): string => {
+    if (p.type === 'addresses') return t('templates.applied.invitations', { count: invitations });
     const items = (Array.isArray(v) ? v : [v]).filter(
       (x): x is string => typeof x === 'string' && x !== '',
     );
-    // Of addresses the applied template keeps the invitations, never the
-    // addresses (docs/explanation/templates.md, "Applied templates").
-    if (p.type === 'addresses') return t('templates.applied.invitations', { count: items.length });
     const named = items.map((x) => {
       if (p.type === 'channel' || p.type === 'channels') return channel(x);
       if (p.type === 'person' || p.type === 'people')

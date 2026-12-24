@@ -4,17 +4,28 @@ import { useNavigate } from '@tanstack/react-router';
 import { Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { ProblemError } from '../../../api/problem';
 import { failedChange } from '../../../ui/ErrorText';
 import { closingItem, useMenuWithDialog } from '../../../ui/page/menus';
 import type { Channel } from '../../chat';
 import { useMe } from '../../identity';
+import { hasChannelDocument, useSetChannelDocument } from '../channel';
 import { type OpenDocument, useSealedChange } from '../encrypted';
 import { type Document, isSealed, useDeleteDocument, useRenameDocument } from '../queries';
 import { TitleDialog } from '../TitleDialog';
 
+/** The channel's document is replaced, not deleted. */
+const mayDelete = (document: Document, channel: Channel, me: ReturnType<typeof useMe>['data']) =>
+  !document.channelDocument &&
+  (channel.role === 'owner' ||
+    channel.kind === 'direct' ||
+    me?.role === 'admin' ||
+    document.createdBy === me?.id);
+
 /** What one does with a document as a whole: rename it, as everyone who
- * writes in the conversation may, and delete it, as its creator, the
- * channel's owners, both in a direct conversation and an admin may; the server decides either way. */
+ * writes in the conversation may, make it the channel's, as the channel's
+ * owners and an admin may, and delete it, as they, its creator and both in a
+ * direct conversation may; the server decides either way. */
 export function DocumentMenu({
   document,
   channel,
@@ -31,13 +42,10 @@ export function DocumentMenu({
   const plain = useRenameDocument(document);
   const sealed = useSealedChange(async (title: string) => open?.text.rename(title));
   const rename = isSealed(document) ? sealed : plain;
+  const set = useSetChannelDocument(document);
   const item = closingItem(menu.close);
   if (channel.mayPost !== true || channel.archived) return null;
-  const mayDelete =
-    document.createdBy === me?.id ||
-    channel.role === 'owner' ||
-    channel.kind === 'direct' ||
-    me?.role === 'admin';
+  const manages = channel.role === 'owner' || me?.role === 'admin';
   return (
     <>
       <Menu
@@ -62,7 +70,13 @@ export function DocumentMenu({
           rename.reset();
           menu.setDialog('rename');
         })}
-        {mayDelete &&
+        {manages &&
+          hasChannelDocument(channel) &&
+          !document.channelDocument &&
+          item(t('documents.channel.set'), () => {
+            set.mutate();
+          })}
+        {mayDelete(document, channel, me) &&
           item(
             t('documents.delete'),
             () => {
@@ -113,7 +127,9 @@ function DeleteDialog({
       cancelLabel={t('ui.cancel')}
       body={t('documents.deleteBody')}
       busy={remove.isPending}
-      {...failedChange(remove.error, t)}
+      {...(remove.error instanceof ProblemError && remove.error.status === 409
+        ? { error: t('documents.deleteKept') }
+        : failedChange(remove.error, t))}
       onClose={onClose}
       onConfirm={() => {
         remove.mutate(undefined, {

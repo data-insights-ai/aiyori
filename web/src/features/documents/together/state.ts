@@ -106,8 +106,23 @@ export function toScreen(state: EditorState, pos: number, side = -1): number {
 const restand = (tr: Transaction, standing: Standing) =>
   tr.setMeta(key, standing).setMeta('addToHistory', false);
 
-/** The most steps of one commit. */
+/** The most steps of one commit, and about how large one gets: under what
+ * the workspace's policy lets a commit be unless an admin lowered it. */
 export const maxSteps = 100;
+export const maxBytes = 200_000;
+
+const bytes = new TextEncoder();
+export const sizeOf = (json: unknown) => bytes.encode(JSON.stringify(json)).length;
+
+/** How many of the steps go in one commit: one at least. */
+function fitting(own: readonly Unconfirmed[]): number {
+  let size = 0;
+  const over = own.slice(0, maxSteps).findIndex((u) => {
+    size += sizeOf(u.step);
+    return size > maxBytes;
+  });
+  return over < 0 ? Math.min(own.length, maxSteps) : Math.max(over, 1);
+}
 
 /** The commit to send now, and the transaction that remembers it as sent;
  * undefined when everything is confirmed. */
@@ -118,7 +133,7 @@ export function sendable(
   const at = standingOf(state);
   if (at.sending) return { commit: at.sending };
   if (at.unconfirmed.length === 0) return undefined;
-  const steps = at.unconfirmed.slice(0, maxSteps);
+  const steps = at.unconfirmed.slice(0, fitting(at.unconfirmed));
   const commit = { version: at.version, ref: ref(), steps: steps.map((u) => u.step) };
   const unconfirmed = at.unconfirmed.map((u, i) =>
     i < steps.length ? { ...u, ref: commit.ref } : u,

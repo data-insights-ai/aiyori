@@ -169,7 +169,7 @@ func toMember(m gen.ChatMember) chat.Member {
 	if m.AddedBy != nil {
 		out.AddedBy = *m.AddedBy
 	}
-	out.HiddenAt = m.HiddenAt
+	out.HiddenAt, out.Looked = m.HiddenAt, m.ReadAt != nil || !m.FirstLook.Bool
 	return out
 }
 
@@ -277,6 +277,11 @@ func (s *Store) MarkRead(ctx context.Context, channelID, userID, messageID uuid.
 // SetReadPosition implements chat.Store.
 func (s *Store) SetReadPosition(ctx context.Context, channelID, userID, messageID uuid.UUID) error {
 	return s.q(ctx).SetReadPosition(ctx, gen.SetReadPositionParams{ChannelID: channelID, UserID: userID, MessageID: nullable(messageID)})
+}
+
+// ChannelNameTaken implements channels.Store.
+func (s *Store) ChannelNameTaken(ctx context.Context, name string) (bool, error) {
+	return s.q(ctx).ChannelNameTaken(ctx, name)
 }
 
 // DefaultChannels implements chat.Store.

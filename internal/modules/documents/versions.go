@@ -72,45 +72,50 @@ func (s *Service) save(ctx context.Context, id uuid.UUID) (bool, error) {
 		if err != nil {
 			return err
 		}
-		kept, err = s.keep(ctx, tx, d, state)
-		if err != nil || !kept {
+		events, err := s.keep(ctx, tx, d, state)
+		if err != nil {
 			return err
 		}
-		return tx.Emit(ctx, d.event(Saved))
+		kept = len(events) > 0
+		return emit(ctx, tx, events)
 	})
 	return kept && err == nil, err
 }
 
-// keep keeps d with its text as a version in the caller's transaction, who
-// emits Saved when it did.
-func (s *Service) keep(ctx context.Context, tx Store, d Document, state State) (bool, error) {
+// keep keeps d with its text as a version in the caller's transaction and
+// answers the events of it, which the caller emits last; none when it kept
+// nothing.
+func (s *Service) keep(ctx context.Context, tx Store, d Document, state State) ([]Event, error) {
 	if d.Version == 0 {
-		return false, nil
+		return nil, nil
 	}
 	// Before MarkSaved locks the document: moving many comments over many
 	// commits must not hold up who writes.
 	comments, err := tx.Comments(ctx, d.ID)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	if comments, err = moved(ctx, tx, d, comments); err != nil {
-		return false, err
+		return nil, err
 	}
 	first, err := tx.MarkSaved(ctx, d.ID, d.Version)
 	if err != nil || !first {
-		return false, err
+		return nil, err
 	}
 	if err := tx.MoveComments(ctx, d.Version, comments); err != nil {
-		return false, err
+		return nil, err
 	}
 	after, before, err := latest(ctx, tx, d.ID)
 	if err != nil || bytes.Equal(before.Tree, state.Tree) {
-		return false, err
+		return nil, err
 	}
 	if err := tx.InsertVersion(ctx, Version{DocumentID: d.ID, Version: d.Version, At: d.UpdatedAt}, state, after); err != nil {
-		return false, err
+		return nil, err
 	}
-	return true, s.mention(ctx, tx, d, state, after, before)
+	if err := s.mention(ctx, tx, d, state, after, before); err != nil {
+		return nil, err
+	}
+	return savedEvents(ctx, tx, d, after)
 }
 
 // keepReplaced keeps the text that c, a restore, is about to replace, so
@@ -123,11 +128,7 @@ func (s *Service) keepReplaced(ctx context.Context, tx Store, c Commit) ([]Event
 	if d.Version != c.Version-1 {
 		return nil, errMoved
 	}
-	kept, err := s.keep(ctx, tx, d, state)
-	if err != nil || !kept {
-		return nil, err
-	}
-	return []Event{d.event(Saved)}, nil
+	return s.keep(ctx, tx, d, state)
 }
 
 // latest is the version kept last with its text; none is version 0.

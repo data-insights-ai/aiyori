@@ -2,4 +2,5 @@
 // Documents in their conversation: which one a message stands for, and
 // where one opens.
 export { documentLink } from './documentLink';
+export { hasChannelDocument, useSetChannelDocument } from './channelDocument';
 export { useDocumentOf } from './useDocumentOf';

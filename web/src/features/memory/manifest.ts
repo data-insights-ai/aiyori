@@ -5,6 +5,7 @@
 import { lazyRouteComponent } from '@tanstack/react-router';
 
 import type { FeatureManifest } from '../slots';
+import { isEntriesParams } from './live/entriesParams';
 import { memoryEventKeys } from './realtime';
 
 export const memory = {
@@ -28,6 +29,16 @@ export const memory = {
     {
       kind: 'recordEntry',
       Part: lazyRouteComponent(() => import('./RecordEntryItem'), 'RecordEntryItem'),
+    },
+  ],
+  // Entries of a record in a document.
+  liveBlocks: [
+    {
+      kind: 'entries',
+      label: 'memory.live.name',
+      accepts: isEntriesParams,
+      Block: lazyRouteComponent(() => import('./live'), 'EntriesBlock'),
+      Settings: lazyRouteComponent(() => import('./live'), 'EntriesSettings'),
     },
   ],
   realtime: { keys: memoryEventKeys },

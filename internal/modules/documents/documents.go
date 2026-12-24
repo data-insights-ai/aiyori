@@ -48,6 +48,8 @@ type Document struct {
 	// Sealed is set for one of an end-to-end encrypted conversation, by the
 	// methods that answer a caller.
 	Sealed *Sealing
+	// ChannelDocument says it is the one its channel shows first.
+	ChannelDocument bool
 }
 
 func (d Document) event(c Change) Event {
@@ -65,6 +67,8 @@ type Commit struct {
 	// By is zero once the account is erased.
 	By uuid.UUID
 	At time.Time
+	// Cause is the workflow run it came from, if one did.
+	Cause Cause
 }
 
 // NewCommit is a commit as sent: Steps made on the document at Version.
@@ -73,6 +77,8 @@ type NewCommit struct {
 	Ref     uuid.UUID
 	Schema  int
 	Steps   jsontext.Value
+	// Cause is for a workflow's edits, never from what a client sends.
+	Cause Cause
 }
 
 // title is raw without space around it and in one line.

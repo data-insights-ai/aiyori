@@ -351,6 +351,9 @@ func (DictationPart) fragment() string { return "api/modules/dictation.yaml" }
 type DocumentsOperations interface {
 	ListDocuments(ctx context.Context, request ListDocumentsRequestObject) (ListDocumentsResponseObject, error)
 	CreateDocument(ctx context.Context, request CreateDocumentRequestObject) (CreateDocumentResponseObject, error)
+	GetChannelDocument(ctx context.Context, request GetChannelDocumentRequestObject) (GetChannelDocumentResponseObject, error)
+	OpenChannelDocument(ctx context.Context, request OpenChannelDocumentRequestObject) (OpenChannelDocumentResponseObject, error)
+	SetChannelDocument(ctx context.Context, request SetChannelDocumentRequestObject) (SetChannelDocumentResponseObject, error)
 	GetDocument(ctx context.Context, request GetDocumentRequestObject) (GetDocumentResponseObject, error)
 	UpdateDocument(ctx context.Context, request UpdateDocumentRequestObject) (UpdateDocumentResponseObject, error)
 	DeleteDocument(ctx context.Context, request DeleteDocumentRequestObject) (DeleteDocumentResponseObject, error)
@@ -712,6 +715,7 @@ type TemplatesOperations interface {
 	ApplyAgentTemplate(ctx context.Context, request ApplyAgentTemplateRequestObject) (ApplyAgentTemplateResponseObject, error)
 	GetAppliedAgentTemplate(ctx context.Context, request GetAppliedAgentTemplateRequestObject) (GetAppliedAgentTemplateResponseObject, error)
 	RemoveAppliedAgentTemplate(ctx context.Context, request RemoveAppliedAgentTemplateRequestObject) (RemoveAppliedAgentTemplateResponseObject, error)
+	InviteAppliedAgentTemplateGuests(ctx context.Context, request InviteAppliedAgentTemplateGuestsRequestObject) (InviteAppliedAgentTemplateGuestsResponseObject, error)
 }
 
 // TemplatesPart answers the operations of api/modules/templates.yaml.
@@ -761,7 +765,7 @@ var PersonalFields = map[string][]string{
 	"delivery":          {"deliveryChoice", "pushSubscriptions"},
 	"demo":              {},
 	"dictation":         {},
-	"documents":         {"documents", "documentChanges", "sealedDocumentEntries"},
+	"documents":         {"documents", "documentChanges", "sealedDocumentEntries", "documentVersions"},
 	"drafts":            {"drafts"},
 	"emoji":             {"customEmoji"},
 	"encryption":        {"encryption"},

@@ -43,21 +43,33 @@ func (q *Queries) AdvanceSealed(ctx context.Context, arg AdvanceSealedParams) (i
 	return result.RowsAffected(), nil
 }
 
-const forgetObjector = `-- name: ForgetObjector :exec
-UPDATE documents.sealed_objections SET sent_by = NULL WHERE sent_by = $1::uuid
+const forgetObjectors = `-- name: ForgetObjectors :exec
+UPDATE documents.sealed_objections SET sent_by = NULL
+WHERE document_id = $1 AND sent_by = ANY($2::uuid[])
 `
 
-func (q *Queries) ForgetObjector(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetObjector, person)
+type ForgetObjectorsParams struct {
+	DocumentID uuid.UUID
+	People     []uuid.UUID
+}
+
+func (q *Queries) ForgetObjectors(ctx context.Context, arg ForgetObjectorsParams) error {
+	_, err := q.db.Exec(ctx, forgetObjectors, arg.DocumentID, arg.People)
 	return err
 }
 
-const forgetSealer = `-- name: ForgetSealer :exec
-UPDATE documents.sealed_entries SET sent_by = NULL WHERE sent_by = $1::uuid
+const forgetSealers = `-- name: ForgetSealers :exec
+UPDATE documents.sealed_entries SET sent_by = NULL
+WHERE document_id = $1 AND sent_by = ANY($2::uuid[])
 `
 
-func (q *Queries) ForgetSealer(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetSealer, person)
+type ForgetSealersParams struct {
+	DocumentID uuid.UUID
+	People     []uuid.UUID
+}
+
+func (q *Queries) ForgetSealers(ctx context.Context, arg ForgetSealersParams) error {
+	_, err := q.db.Exec(ctx, forgetSealers, arg.DocumentID, arg.People)
 	return err
 }
 
@@ -147,7 +159,7 @@ UPDATE documents.sealed s SET due = true
 FROM documents.documents d
 WHERE d.id = s.document_id AND NOT s.due AND s.snapshot_at < $1 AND d.version > s.snapshot_version
   AND ($2::uuid IS NULL OR d.channel_id = $2::uuid)
-RETURNING d.id, d.channel_id, d.message_id, d.title, d.version, d.created_by, d.updated_by, d.created_at, d.updated_at
+RETURNING d.id, d.channel_id, d.message_id, d.title, d.version, d.created_by, d.updated_by, d.created_at, d.updated_at, d.channel_document
 `
 
 type MarkSnapshotsDueParams struct {
@@ -156,15 +168,16 @@ type MarkSnapshotsDueParams struct {
 }
 
 type MarkSnapshotsDueRow struct {
-	ID        uuid.UUID
-	ChannelID uuid.UUID
-	MessageID uuid.UUID
-	Title     string
-	Version   int32
-	CreatedBy *uuid.UUID
-	UpdatedBy *uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID              uuid.UUID
+	ChannelID       uuid.UUID
+	MessageID       uuid.UUID
+	Title           string
+	Version         int32
+	CreatedBy       *uuid.UUID
+	UpdatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	ChannelDocument bool
 }
 
 // The documents whose newest snapshot is older than before and whose text
@@ -188,6 +201,7 @@ func (q *Queries) MarkSnapshotsDue(ctx context.Context, arg MarkSnapshotsDuePara
 			&i.UpdatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ChannelDocument,
 		); err != nil {
 			return nil, err
 		}
@@ -414,6 +428,57 @@ type SealedByRefParams struct {
 // The entry or the objection a device knows by ref.
 func (q *Queries) SealedByRef(ctx context.Context, arg SealedByRefParams) ([]DocumentsSealedEntry, error) {
 	rows, err := q.db.Query(ctx, sealedByRef, arg.DocumentID, arg.Ref)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DocumentsSealedEntry{}
+	for rows.Next() {
+		var i DocumentsSealedEntry
+		if err := rows.Scan(
+			&i.DocumentID,
+			&i.Version,
+			&i.Kind,
+			&i.Ref,
+			&i.Sealed,
+			&i.SentBy,
+			&i.SentAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const sealedHistory = `-- name: SealedHistory :many
+SELECT document_id, version, kind, ref, sealed, sent_by, sent_at FROM documents.sealed_entries e
+WHERE e.document_id = $2 AND (e.version, e.ref) > ($3::integer, $4::uuid)
+UNION ALL
+SELECT document_id, version, 'objection'::text AS kind, ref, sealed, sent_by, sent_at FROM documents.sealed_objections o
+WHERE o.document_id = $2 AND (o.version, o.ref) > ($3::integer, $4::uuid)
+ORDER BY version, ref
+LIMIT $1
+`
+
+type SealedHistoryParams struct {
+	RowLimit     int32
+	DocumentID   uuid.UUID
+	AfterVersion int32
+	AfterRef     uuid.UUID
+}
+
+// What was sealed for a document, by version and ref.
+func (q *Queries) SealedHistory(ctx context.Context, arg SealedHistoryParams) ([]DocumentsSealedEntry, error) {
+	rows, err := q.db.Query(ctx, sealedHistory,
+		arg.RowLimit,
+		arg.DocumentID,
+		arg.AfterVersion,
+		arg.AfterRef,
+	)
 	if err != nil {
 		return nil, err
 	}

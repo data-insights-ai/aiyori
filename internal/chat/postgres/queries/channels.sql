@@ -46,6 +46,10 @@ SELECT * FROM chat.channels
 WHERE observe_pause_reason IN ('spendingLimit', 'billing') AND observe_paused_until > $1
 ORDER BY id;
 
+-- name: ChannelNameTaken :one
+-- Whether a channel, an archived one too, has the name.
+SELECT EXISTS (SELECT 1 FROM chat.channels WHERE name = sqlc.arg(name)::text);
+
 -- name: DefaultChannels :many
 -- The channels every new member joins, by id; archived ones join nobody.
 SELECT * FROM chat.channels WHERE is_default AND archived_at IS NULL ORDER BY id;

@@ -156,22 +156,22 @@ func (s *Store) MarkDue(ctx context.Context, channelID uuid.UUID, before time.Ti
 	return out, err
 }
 
-// PruneSealed implements documents.Store.
-func (s *Store) PruneSealed(ctx context.Context, id uuid.UUID, before time.Time) error {
-	q, err := s.tx(ctx, "PruneSealed")
-	if err != nil {
-		return err
-	}
-	if err := q.PruneSealedEntries(ctx, gen.PruneSealedEntriesParams{DocumentID: id, Before: before}); err != nil {
-		return err
-	}
-	return q.PruneObjections(ctx, id)
-}
-
 // SealedBy implements documents.Store.
 func (s *Store) SealedBy(ctx context.Context, person uuid.UUID, after documents.Entry, limit int) ([]documents.Entry, error) {
 	rows, err := s.q(ctx).SealedBy(ctx, gen.SealedByParams{
 		Person: person, AfterDocument: after.DocumentID, AfterRef: after.Ref, RowLimit: safecast.IntToInt32(limit),
+	})
+	out := make([]documents.Entry, len(rows))
+	for i, r := range rows {
+		out[i] = entryOf(gen.DocumentsSealedEntry(r))
+	}
+	return out, err
+}
+
+// SealedHistory implements documents.Store.
+func (s *Store) SealedHistory(ctx context.Context, id uuid.UUID, after documents.Entry, limit int) ([]documents.Entry, error) {
+	rows, err := s.q(ctx).SealedHistory(ctx, gen.SealedHistoryParams{
+		DocumentID: id, AfterVersion: safecast.IntToInt32(after.Version), AfterRef: after.Ref, RowLimit: safecast.IntToInt32(limit),
 	})
 	out := make([]documents.Entry, len(rows))
 	for i, r := range rows {

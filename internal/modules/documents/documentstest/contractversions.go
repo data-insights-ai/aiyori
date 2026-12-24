@@ -4,6 +4,7 @@ package documentstest
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"slices"
 	"testing"
@@ -87,6 +88,40 @@ func holdsVersions(t *testing.T, s documents.Store) {
 	readsVersions(t, s, d.ID, ada, ben)
 }
 
+// A commit keeps the run it came from, and the causes of a range are each
+// there once, a person's as the zero one.
+func holdsCauses(t *testing.T, s documents.Store) {
+	ctx, by, d := t.Context(), uuid.NewV7(), document(uuid.NewV7(), uuid.NewV7())
+	if err := insert(ctx, t, s, d, 5); err != nil {
+		t.Fatal(err)
+	}
+	run := documents.Cause{WorkflowID: uuid.NewV7(), RunDepth: 2}
+	first := documents.Cause{WorkflowID: run.WorkflowID}
+	for i, cause := range []documents.Cause{{}, first, run, run, {}} {
+		c := documents.Commit{DocumentID: d.ID, Version: i + 1, Ref: uuid.NewV7(), Steps: jsontext.Value(`[]`), By: by, At: at, Cause: cause}
+		err := s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+			_, err := tx.Append(ctx, c, state("changed"))
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.CommitByRef(ctx, d.ID, c.Ref)
+		if err != nil || got.Cause != cause {
+			t.Errorf("commit %d came from %+v, %v; want %+v", c.Version, got.Cause, err, cause)
+		}
+	}
+	for _, c := range []struct {
+		after, upTo int
+		want        []documents.Cause
+	}{{0, 1, []documents.Cause{{}}}, {2, 4, []documents.Cause{run}}, {0, 5, []documents.Cause{{}, first, run}}, {5, 5, nil}} {
+		got, err := s.Causes(ctx, d.ID, c.after, c.upTo)
+		if err != nil || len(got) != len(c.want) || slices.ContainsFunc(c.want, func(w documents.Cause) bool { return !slices.Contains(got, w) }) {
+			t.Errorf("causes after %d up to %d: %+v %v, want %+v", c.after, c.upTo, got, err, c.want)
+		}
+	}
+}
+
 func readsVersions(t *testing.T, s documents.Store, id, ada, ben uuid.UUID) {
 	ctx := t.Context()
 	both := []uuid.UUID{ada, ben}
@@ -107,9 +142,7 @@ func readsVersions(t *testing.T, s documents.Store, id, ada, ben uuid.UUID) {
 	if _, _, err := s.VersionState(ctx, id, 1); !errors.Is(err, documents.ErrNotFound) {
 		t.Errorf("a version not kept: %v", err)
 	}
-	if err := s.ErasePerson(ctx, ada); err != nil {
-		t.Fatal(err)
-	}
+	forget(ctx, t, s, ada, id)
 	all, err = s.Versions(ctx, id, 0, 5)
 	if err != nil || len(all[0].Authors) != 0 || !slices.Equal(all[1].Authors, []uuid.UUID{ben}) {
 		t.Errorf("after an erasure: %+v %v", all, err)

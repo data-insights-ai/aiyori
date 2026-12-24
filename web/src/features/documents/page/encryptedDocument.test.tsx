@@ -6,10 +6,12 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
+import { api } from '../../../api/client';
 import { state } from '../../chat/mocks/chatState';
-import { chatPages, general, openAdd, renderChat } from '../../chat/testing';
+import { chatPages, engineering, general, openAdd, renderChat } from '../../chat/testing';
 import { engineOf } from '../../encryption/engineClient';
 import { ada, bob, bothIn, encrypts } from '../../encryption/testing';
+import { post } from '../../encryption/sealing';
 import { mockSignInAs } from '../../identity/mocks/identity';
 import { preloadSlots } from '../../slots';
 import { openDocumentOf } from '../encrypted/openDocument';
@@ -19,7 +21,7 @@ import { mockSealed } from '../mocks/sealed';
 import { documentSchema } from '../schema';
 import { schemaNumber } from '../schemaNumber';
 import { writeText } from '../sealed';
-import { documentPage } from '../testing';
+import { documentPage, seenBlock } from '../testing';
 
 beforeAll(preloadSlots);
 encrypts(general);
@@ -185,4 +187,29 @@ test('a document opens only in its own conversation, and never in clear once it 
   appOn(ada, `/channels/${other}/documents/${id}`);
   expect(await screen.findByText('Document not opened')).toBeInTheDocument();
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+});
+
+test('of live blocks it takes a poll of its own conversation, tallied on the device', async () => {
+  const poll = { options: ['May', 'June'] };
+  const own = await post(general, { markdown: 'When?', poll });
+  const other = await api.POST('/channels/{channelId}/messages', {
+    params: { path: { channelId: engineering } },
+    body: { markdown: 'Where?', poll },
+  });
+  await created('Offsite');
+  await userEvent.click(await screen.findByRole('button', { name: 'Insert live data' }));
+  expect(screen.getAllByRole('menuitem').map((i) => i.textContent)).toEqual(['Poll']);
+  await userEvent.click(screen.getByRole('menuitem', { name: 'Poll' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Show a poll' }));
+  const link = dialog.getByRole('textbox', { name: 'Link to the poll' });
+  await userEvent.type(link, `https://chat.example.org/messages/${other.data?.id ?? ''}`);
+  await userEvent.click(dialog.getByRole('button', { name: 'Show' }));
+  expect(await dialog.findByText(/no link to a poll of this conversation/)).toBeInTheDocument();
+  await userEvent.clear(link);
+  await userEvent.type(link, `https://chat.example.org/messages/${own.id}`);
+  await userEvent.click(dialog.getByRole('button', { name: 'Show' }));
+  const block = await seenBlock('Poll');
+  await userEvent.click(await block.findByRole('radio', { name: 'June' }));
+  await userEvent.click(block.getByRole('button', { name: 'Vote' }));
+  expect(await block.findByText(/You voted for June\./)).toBeInTheDocument();
 });

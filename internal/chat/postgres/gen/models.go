@@ -223,6 +223,7 @@ type ChatMember struct {
 	ReadAt     *time.Time
 	ReadSeq    int64
 	AddedBy    *uuid.UUID
+	FirstLook  pgtype.Bool
 }
 
 type ChatMemberGroup struct {

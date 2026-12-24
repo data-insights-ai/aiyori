@@ -87,11 +87,9 @@ func (t tx) Sealings(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]document
 }
 
 func (t tx) SealedByRef(_ context.Context, id, ref uuid.UUID) (documents.Entry, error) {
-	if s := t.s.docs[id].sealed; s != nil {
-		for _, e := range slices.Concat(s.entries, s.objections) {
-			if e.Ref == ref {
-				return e, nil
-			}
+	for _, e := range t.s.docs[id].sealed.all() {
+		if e.Ref == ref {
+			return e, nil
 		}
 	}
 	return documents.Entry{}, documents.ErrNotFound
@@ -166,30 +164,13 @@ func (t tx) MarkDue(_ context.Context, channelID uuid.UUID, before time.Time) ([
 	return out, nil
 }
 
-func (t tx) PruneSealed(_ context.Context, id uuid.UUID, before time.Time) error {
-	d := t.s.docs[id]
-	if d.sealed == nil || d.sealed.at().Contested {
-		return nil
-	}
-	next := *d.sealed
-	keep := slices.IndexFunc(next.entries, func(e documents.Entry) bool { return e.Version >= next.Snapshot || !e.At.Before(before) })
-	next.entries = slices.Clone(next.entries[keep:])
-	next.objections = slices.DeleteFunc(slices.Clone(next.objections), func(o documents.Entry) bool { return o.Version < next.entries[0].Version })
-	d.sealed = &next
-	t.s.docs[id] = d
-	return nil
-}
-
 func (t tx) SealedBy(_ context.Context, person uuid.UUID, after documents.Entry, limit int) ([]documents.Entry, error) {
 	order := func(a, b documents.Entry) int {
 		return cmp.Or(a.DocumentID.Compare(b.DocumentID), a.Ref.Compare(b.Ref))
 	}
 	out := []documents.Entry{}
 	for _, d := range t.s.docs {
-		if d.sealed == nil {
-			continue
-		}
-		for _, e := range slices.Concat(d.sealed.entries, d.sealed.objections) {
+		for _, e := range d.sealed.all() {
 			if e.By == person && order(e, after) > 0 {
 				out = append(out, e)
 			}
@@ -199,17 +180,48 @@ func (t tx) SealedBy(_ context.Context, person uuid.UUID, after documents.Entry,
 	return out[:min(limit, len(out))], nil
 }
 
-// forget is s without the person's name.
-func (s sealed) forget(person uuid.UUID) *sealed {
-	s.entries, s.objections = slices.Clone(s.entries), slices.Clone(s.objections)
-	for _, list := range [][]documents.Entry{s.entries, s.objections} {
-		for i, e := range list {
-			if e.By == person {
-				list[i].By = uuid.UUID{}
-			}
+func (t tx) SealedHistory(_ context.Context, id uuid.UUID, after documents.Entry, limit int) ([]documents.Entry, error) {
+	order := func(a, b documents.Entry) int { return cmp.Or(cmp.Compare(a.Version, b.Version), a.Ref.Compare(b.Ref)) }
+	out := slices.DeleteFunc(t.s.docs[id].sealed.all(), func(e documents.Entry) bool { return order(e, after) <= 0 })
+	slices.SortFunc(out, order)
+	return out[:min(limit, len(out))], nil
+}
+
+// all are the entries and objections; none of a document that is not
+// sealed.
+func (s *sealed) all() []documents.Entry {
+	if s == nil {
+		return nil
+	}
+	return slices.Concat(s.entries, s.objections)
+}
+
+// prune is s without what was sent before a time and a later snapshot
+// without open objections covers.
+func (s *sealed) prune(before time.Time) *sealed {
+	if s == nil || s.at().Contested {
+		return s
+	}
+	next := *s
+	keep := slices.IndexFunc(next.entries, func(e documents.Entry) bool { return e.Version >= next.Snapshot || !e.At.Before(before) })
+	next.entries = slices.Clone(next.entries[keep:])
+	next.objections = slices.DeleteFunc(slices.Clone(next.objections), func(o documents.Entry) bool { return o.Version < next.entries[0].Version })
+	return &next
+}
+
+// forget is s without the names of people.
+func (s *sealed) forget(people []uuid.UUID) *sealed {
+	if s == nil {
+		return nil
+	}
+	next := *s
+	next.entries, next.objections = slices.Clone(s.entries), slices.Clone(s.objections)
+	for _, list := range [][]documents.Entry{next.entries, next.objections} {
+		for i := range list {
+			drop(people, &list[i].By)
 		}
 	}
-	return &s
+	return &next
 }
 
 // InsertSealed implements documents.Store.
@@ -229,9 +241,6 @@ func (s *Store) InsertObjection(context.Context, documents.Entry) (bool, error) 
 func (s *Store) MarkDue(context.Context, uuid.UUID, time.Time) ([]documents.Document, error) {
 	return nil, errNoTx
 }
-
-// PruneSealed implements documents.Store.
-func (s *Store) PruneSealed(context.Context, uuid.UUID, time.Time) error { return errNoTx }
 
 // Sealings implements documents.Store.
 func (s *Store) Sealings(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]documents.Sealing, error) {
@@ -261,4 +270,9 @@ func (s *Store) Snapshots(ctx context.Context, id uuid.UUID, before, limit int) 
 // SealedBy implements documents.Store.
 func (s *Store) SealedBy(ctx context.Context, person uuid.UUID, after documents.Entry, limit int) ([]documents.Entry, error) {
 	return locked(ctx, s, func(t tx) ([]documents.Entry, error) { return t.SealedBy(ctx, person, after, limit) })
+}
+
+// SealedHistory implements documents.Store.
+func (s *Store) SealedHistory(ctx context.Context, id uuid.UUID, after documents.Entry, limit int) ([]documents.Entry, error) {
+	return locked(ctx, s, func(t tx) ([]documents.Entry, error) { return t.SealedHistory(ctx, id, after, limit) })
 }

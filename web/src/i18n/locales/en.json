@@ -1062,7 +1062,17 @@
       "closeBody": "Nobody can vote or change a vote once it is closed.",
       "closeRecords": "The option with the most votes goes into the channel's record as a decision.",
       "closeAnonymous": "Everyone sees how many voted and, from three voters on, the results.",
-      "closeFailed": "The poll could not be closed. Please try again."
+      "closeFailed": "The poll could not be closed. Please try again.",
+      "live": {
+        "name": "Poll",
+        "title": "Show a poll",
+        "show": "Show",
+        "link": "Link to the poll",
+        "hint": "“Copy link” in the menu of the poll’s message gives it. Only people who can read that message see the poll here.",
+        "wrong": "This is no link to a poll’s message.",
+        "wrongSealed": "This is no link to a poll of this conversation. A document of an encrypted conversation shows only its own polls.",
+        "gone": "You cannot read this poll, or it is gone."
+      }
     },
     "pollDialog": {
       "tool": "Poll…",
@@ -2049,7 +2059,8 @@
       "document": {
         "edited": "Document, spreadsheet or presentation edited",
         "created": "Document created",
-        "deleted": "Document deleted"
+        "deleted": "Document deleted",
+        "channel_set": "Channel document chosen"
       },
       "connector_app": {
         "added": "Own Google app added",
@@ -2192,6 +2203,21 @@
       "thread": {
         "syntax": "is:thread",
         "text": "In a thread: replies and messages with replies."
+      }
+    },
+    "live": {
+      "name": "Answers from messages",
+      "title": "Show messages that answer a question",
+      "show": "Show",
+      "question": "Question",
+      "hint": "Everyone sees the answers among the messages they can read. The filters of the search work too, such as in:#channel.",
+      "limit": "Number of messages (1 to 20)",
+      "again": "Search again",
+      "byWords": {
+        "off": "Found by words alone: no model for searching by meaning is set up.",
+        "busy": "Found by words alone: too many searches in a short time. Search again later.",
+        "failed": "Found by words alone: the model did not answer. Search again later.",
+        "refused": "Found by words alone: your AI provider or its limit does not allow the search by meaning. See Settings, AI providers and usage."
       }
     }
   },
@@ -3662,6 +3688,23 @@
     },
     "waiting": {
       "in": "Record of {{place}}"
+    },
+    "live": {
+      "name": "Record entries",
+      "title": "Show record entries",
+      "show": "Show",
+      "kind": "Kind",
+      "all": "All kinds",
+      "which": "Which",
+      "state": {
+        "inEffect": "In effect",
+        "proposed": "Proposed",
+        "confirmed": "Confirmed by a person"
+      },
+      "openOnly": "Leave out what is answered or done",
+      "open": "Open",
+      "empty": "No entries yet",
+      "unreadable": "You cannot read these entries, or their channel is gone."
     }
   },
   "sections": {
@@ -4598,12 +4641,21 @@
       "agent": "Agent"
     },
     "part": {
+      "channel": "Channel {{name}}",
       "membership": "Membership in {{name}}",
       "workflow": "Workflow {{name}}",
       "skill": "Skill",
       "agent": "Agent {{name}}"
     },
     "preview": {
+      "publicChannel": "A new public channel, which you will own.",
+      "privateChannel": "A new private channel, which you will own.",
+      "topic": "Topic",
+      "labels": "Labels",
+      "members": "Members",
+      "guests": "Guests",
+      "invites": "Applying invites these guests to this channel alone, once everything else is created.",
+      "adminInvites": "Applying does not invite these guests: an admin invites them once the channel exists. You see the addresses again after applying.",
       "title": "What applying creates",
       "updating": "Updating the preview …",
       "incomplete": "Fill in the marked fields to see what applying creates.",
@@ -4636,7 +4688,8 @@
       "invalid": "This part does not hold:"
     },
     "problem": {
-      "address": "An email address, such as name@example.com."
+      "address": "An email address, such as name@example.com.",
+      "unknownLabel": "The workspace has no label {{name}}. An admin creates labels."
     },
     "apply": {
       "submit": "Apply",
@@ -4651,12 +4704,14 @@
       "done": "The template is removed. Here is what became of each part.",
       "parts": "What became of it",
       "outcome": {
+        "archived": "Archived",
         "removed": "Removed",
         "disabled": "Turned off",
         "gone": "Already gone",
         "kept": "Kept"
       },
-      "keepAgent": "Keep the agent it created turned on"
+      "keepAgent": "Keep the agent it created turned on",
+      "archiveChannels": "Archive the channel it created"
     },
     "applied": {
       "title": "Applied templates",
@@ -4676,8 +4731,13 @@
       "noValue": "None",
       "invitations_one": "{{count}} invitation",
       "invitations_other": "{{count}} invitations",
+      "guests": "Guests",
+      "inviting": "Inviting the guests",
+      "guestLinks": "Hand each guest their link: it is shown only now.",
+      "uninvited": "Not invited yet. Give these addresses to an admin, who invites them as guests of the channel:",
       "parts": "What it created",
       "kind": {
+        "channel": "Channel",
         "membership": "Membership",
         "workflow": "Workflow",
         "skill": "Skill",
@@ -4757,14 +4817,14 @@
       "message": "On a message",
       "member": "When someone joins",
       "command": "With /{{command}}",
-      "recordChanged": "When the record changes"
+      "recordChanged": "When the record or a document changes"
     },
     "runTrigger": {
       "schedule": "Schedule",
       "message": "Message",
       "member": "New member",
       "command": "Command",
-      "recordChanged": "Record"
+      "recordChanged": "Record or document"
     },
     "kind": {
       "post": "Post a message",
@@ -5060,7 +5120,7 @@
       "personId": "Person",
       "inMinutes": "In … minutes",
       "agentId": "Agent",
-      "change": "When an entry is",
+      "change": "When",
       "overdueMinutes": "Overdue after … minutes",
       "branches": "Branches",
       "join": "Go on",
@@ -5155,11 +5215,12 @@
         "sun": "Sunday"
       },
       "change": {
-        "written": "Written",
-        "changed": "Changed",
-        "confirmed": "Confirmed",
-        "done": "Done or answered",
-        "overdue": "Overdue"
+        "written": "An entry is written",
+        "changed": "An entry is changed",
+        "confirmed": "An entry is confirmed",
+        "done": "An entry is done or answered",
+        "overdue": "An entry is overdue",
+        "documentUpdated": "A document is updated"
       },
       "join": {
         "all": "When all branches ended",
@@ -5198,6 +5259,7 @@
       "owner": "whose entry",
       "entryKind": "kind of entry",
       "due": "due date",
+      "document": "document",
       "ended": "branches that ended",
       "endedCount": "number of branches that ended",
       "body": "body",
@@ -5263,7 +5325,7 @@
       "message": "When a message is posted",
       "member": "When someone joins",
       "command": "When started with a command",
-      "recordChanged": "When the record changes",
+      "recordChanged": "When the record or a document changes",
       "webhook": "When an outside system posts to it"
     },
     "triggerLine": {
@@ -5271,7 +5333,7 @@
       "message": "A person's message in a channel, with words, a pattern, a sender or a file.",
       "member": "A person joins a channel, once per person.",
       "command": "A slash command, the Start button or the API, in this channel.",
-      "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time."
+      "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time; or a document there is updated."
     },
     "own": {
       "title": "Workflows",
@@ -5701,7 +5763,8 @@
     "renameSave": "Save",
     "delete": "Delete document",
     "deleteTitle": "Delete “{{title}}”?",
-    "deleteBody": "Its text and its message go for everyone. This cannot be undone.",
+    "deleteBody": "Its text, its message and the message’s thread go for everyone. This cannot be undone.",
+    "deleteKept": "This document has to be kept for now and cannot be deleted.",
     "alsoHere": "Also here: {{names}}",
     "standing": {
       "saved": "Saved",
@@ -5713,6 +5776,10 @@
       "refused": "Your last changes were not accepted and are not saved.",
       "gone": "This document was deleted, or you can no longer read it.",
       "copy": "Copy the text",
+      "asNew": "Save as a new document",
+      "asNewTitle": "{{title}} (my version)",
+      "asNewFull": "This browser has no room for the text. Copy it instead.",
+      "asNewNames": "The names mentioned in the text could not be read. Try again, or copy the text.",
       "startAgain": "Load the saved document"
     },
     "tools": {
@@ -5798,7 +5865,12 @@
       "off": "This part of Aiyori is switched off. The data shows again once an admin switches it on.",
       "unknown": "Live data",
       "unknownBody": "This version of Aiyori cannot show this block. Reload the page to get the current version.",
-      "notHere": "Not available in an end-to-end encrypted conversation."
+      "notHere": "Not available in an end-to-end encrypted conversation.",
+      "full": "The document holds no more blocks of this kind: {{name}}."
+    },
+    "channel": {
+      "name": "Channel document",
+      "set": "Make this the channel document"
     },
     "encrypted": {
       "untitled": "Encrypted document",

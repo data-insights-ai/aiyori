@@ -140,6 +140,15 @@ export class Session {
     return this.#finish();
   }
 
+  /** What was written goes on as another document (asNew): nothing of it
+   * is sent or kept here any more. */
+  handOver() {
+    this.#over = true;
+    clearTimeout(this.#timer);
+    clearTimeout(this.#keeping);
+    this.shelf.clear();
+  }
+
   /** Another session goes on with the same editor. */
   cancel() {
     this.#over = true;

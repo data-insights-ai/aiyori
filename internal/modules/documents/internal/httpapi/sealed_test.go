@@ -3,13 +3,17 @@
 package httpapi_test
 
 import (
+	"iter"
+	"slices"
 	"testing"
+	"uuid"
 
 	"github.com/oapi-codegen/runtime/types"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/api/apitest"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/documentstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/httpapi"
 )
@@ -74,5 +78,49 @@ func TestTheSealedDocumentOperations(t *testing.T) {
 	apitest.Answer(t, against)
 	if got := against.(api.ListSealedDocumentObjections200JSONResponse); err != nil || len(got.Items) != 1 || got.NextCursor != nil {
 		t.Errorf("objections: %+v, %v", got, err)
+	}
+}
+
+// The export of a hold has a sealed document as the ciphertext it is, each
+// line behind the one before.
+func TestTheHoldsExportOfASealedDocument(t *testing.T) {
+	h := documentstest.NewHarness(t)
+	ada, adaID := h.Member()
+	channel := h.Channel(ada, "vault", chat.KindPrivate).ID
+	h.Encrypted(channel)
+	in := h.NewSealed(1)
+	if _, err := h.Service.CreateSealed(ada, channel, in); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []documents.EntryKind{documents.EntryCommit, documents.EntryObjection} {
+		if _, err := h.Service.SendSealed(ada, in.DocumentID, documentstest.Sealed(kind, 1, 1)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	held, after := httpapi.NewHeld(h.Service), ""
+	var got []httpapi.HeldLine
+	for {
+		next, stop := iter.Pull2(held.HeldItems(t.Context(), chat.Hold{Channels: []uuid.UUID{channel}}, channel, after))
+		item, err, ok := next()
+		stop()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !ok {
+			break
+		}
+		line := item.Value.(httpapi.HeldLine)
+		if !slices.Contains(item.People, adaID) || line.Markdown != "" || line.Content != nil {
+			t.Errorf("line %+v of %v", line, item.People)
+		}
+		got, after = append(got, line), item.Cursor
+	}
+	if len(got) != 4 || got[0].Type != "document" || !got[0].Encrypted {
+		t.Fatalf("lines %+v, want the document and three entries", got)
+	}
+	for _, line := range got[1:] {
+		if line.Type != "sealed" || line.Kind == "" || line.Ciphertext == "" || line.By != adaID {
+			t.Errorf("a sealed entry: %+v", line)
+		}
 	}
 }

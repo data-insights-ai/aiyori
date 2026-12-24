@@ -7,10 +7,10 @@ own, whose thread is where people talk about it.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the comments (`comments.go`), the sealed documents of encrypted conversations (`sealed.go`), who is where in a document (`carets.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
+| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the workflow runs a version came from (`causes.go`), the comments (`comments.go`), the sealed documents of encrypted conversations (`sealed.go`), who is where in a document (`carets.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), the document a channel shows first (`channeldocument.go`), retention, a demo visitor's documents and the names an erasure drops (`retention.go`), what legal holds cover and their export (`held.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`) and `held.go` (`Records`), errors and events |
 | `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them and writes Markdown; knows no person and no store |
 | `internal/postgres/` | `Store` on the schema `documents`; migrations, the api login's rights (`rights.txt`), sqlc queries, generated `gen/` |
-| `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `StageData`) |
+| `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `documentVersions`, `StageData`) and its part of a hold's export (`Held`: `documents-NNNNN.jsonl`) |
 | `documentstest/` | an in-memory fake of `Store`, the contract every store holds (`StoreContract`) and `Harness`, the service on the real chat service |
 | `wire/` | the module's composition root, with the operator's ceilings (`DOCUMENTS_MAX_*`); `wire/wiretest` builds it on `documentstest` |
 
@@ -22,8 +22,18 @@ own, whose thread is where people talk about it.
 - Who reads the conversation reads its documents, who may post there
   writes them. An invited agent reads a document only by a grant that
   takes in documents and reaches its message (`chat.DocumentChannel`).
-- Chat refuses to delete a live document's message (`chat.Attached`,
-  which the service implements); deleting the document takes it along.
+- Chat refuses to delete a live document's message and leaves its thread
+  out of its own retention (`chat.Attached`, which the service
+  implements); deleting the document takes the thread along.
+- Retention (`Expire`): a document nobody changed for the period goes as a
+  whole; of the others versions follow the period, and commits it or
+  `CommitsKept`, always the oldest first. The newest version stays, and so
+  do commits `SaveVersions` has not seen.
+- What a legal hold covers (`held`) stays whole, and `Delete` refuses it
+  (`ErrKept`). Every removal locks the document (`Store.Lock`), then the
+  holds (`Store.LockHolds`), then its messages, in this order. A removal
+  of the thread asks the holds again once its first message is locked
+  (`Records.LockThread`), before anything goes: a reply may be under way.
 - Every change sends `document.changed` with identifiers, the version and
   what changed to the conversation's topic; a client fetches the commits
   after its own. `document.caret` goes the way typing does
@@ -33,11 +43,22 @@ own, whose thread is where people talk about it.
   keeps the text it replaces.
   With a version go the mentions written since the last one, each in the
   name of who wrote it (`messages.MentionWithin`).
+- A version kept is also told to the modules, once, as `document.saved`
+  (`module.Provides.Emits`, on the server topic): with the highest depth of
+  the workflow runs that wrote in it, and with the workflow when all its
+  commits are one's (`causes.go`). A commit keeps its run as
+  `NewCommit.Cause`, which no client sends.
 - A comment is a reply in the document's thread with a range. Its range is
   stored at the version it was moved to last: each kept version moves all
   of them, a read moves them over the few commits since.
+- A channel has one channel document at most (a unique index). Opening it
+  first creates it with the default layout. Nobody deletes it, they put
+  another in its place; retention prunes its history and leaves its text,
+  message and thread. `channel_document_until` says when it was replaced:
+  from then the period counts.
 - Erasing a person drops their name from documents, commits and versions; the text
-  stays, as a channel's messages do.
+  stays, as a channel's messages do. A held document keeps the name;
+  `ForgetErased` drops it once no hold covers it.
 
 ## Sealed documents
 
@@ -75,17 +96,19 @@ without a change here.
   their names there (all it requires), and what says how the block shows
   the answer; the object is closed (`additionalProperties: false`). It
   holds ids and choices, never data. A commit that adds a block of another
-  kind or with other parameters is refused (`liveblocks.go`); one a
+  kind, with other parameters or past the limit (`MaxLiveBlocks`, or the
+  kind's own `Most`) is refused (`liveblocks.go`); one a
   document has already stays.
-- **Web**: a `LiveBlockPart` in the feature's manifest (`liveBlocks`):
-  `kind`, `label` (the i18n key of its name), `sealed` where it also serves
-  end-to-end encrypted conversations, `accepts(params)`, `Block`
-  with the data and `Settings`, the dialog that asks for the parameters.
-  `Block` reads the data by the feature's own queries, so with the
-  reader's rights, shows its loading, empty and refused states, and
-  updates by the feature's realtime keys. The document draws the frame:
-  the name, changing, removing, the insert menu, and that a module is
-  switched off.
+- **Web**: a part in the feature's manifest (`liveBlocks`, typed in
+  `web/src/features/slots/parts.ts`): the kind, the i18n key of its
+  name, whether it also serves end-to-end encrypted conversations
+  (`sealed`), which parameters it accepts, the component that shows the data
+  and the dialog that asks for the parameters. The component reads the
+  data by the feature's own queries, so with the reader's rights, shows
+  its loading, empty and refused states, and updates by the feature's
+  realtime keys. The document draws the frame: the name, changing,
+  removing, the insert menu, and that a module is switched off; it loads a
+  block once it comes into view.
 - `listLiveBlocks` answers the kinds with their schemas and whether the
   module of each is on. In Markdown a block is a link named after its
   operation: `[listChannelEntries](<aiyori:live/entries?channelId=…>)`.
