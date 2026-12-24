@@ -200,6 +200,23 @@ func TestADocumentPeopleWriteInIsFound(t *testing.T) {
 	}
 }
 
+// A title that has one of the words does not stand for a block that had
+// another and is gone.
+func TestALargeDocumentIsNotFoundByABlockThatIsGone(t *testing.T) {
+	f := newTeam(t)
+	d := f.Document(f.ada, f.channel, "Offsite")
+	f.replaces(d.ID, 0, 0, 2, "Bring secretword", strings.Repeat("agenda ", 20_000))
+	f.index()
+	f.Now = f.Now.Add(time.Minute)
+	f.replaces(d.ID, 1, 0, 18, "Gone")
+	if got := f.finds(f.ada, "offsite secretword"); len(got) != 0 {
+		t.Errorf("found %+v", got)
+	}
+	if got := f.finds(f.ada, "offsite"); len(got) != 1 || plain(got[0].Snippet) != "Gone" {
+		t.Errorf("by the title: %+v", got)
+	}
+}
+
 // broken keeps a document whose tree is tree.
 func (f team) broken(title, tree string) documents.Document {
 	f.T.Helper()

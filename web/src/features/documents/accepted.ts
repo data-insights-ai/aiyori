@@ -39,11 +39,15 @@ export function safeHref(href: string): boolean {
   return /^[\w.~!$&'()*+,;=:%-]*$/.test(parts[1] ?? '') && URL.canParse(href);
 }
 
-/** Whether the server takes the text as it is: how deep it nests, and
- * where its links lead. */
+/** What no text on the server holds; a plain paste may bring it. */
+const nul = '\u0000';
+
+/** Whether the server takes the text as it is: how deep it nests, where
+ * its links lead, and no NUL. */
 export function takes(doc: Node): boolean {
   const strange: Node[] = [];
   doc.descendants((n) => {
+    if (n.text?.includes(nul)) strange.push(n);
     if (n.marks.some((m) => m.type.name === 'link' && !safeHref(String(m.attrs.href))))
       strange.push(n);
   });
@@ -91,7 +95,8 @@ function acceptedNodes(content: Fragment): Fragment {
     if (n.type.name === 'mention' && !mentioned.test(String(n.attrs.id))) return;
     const marks = acceptedMarks(n.marks);
     if (n.isText) {
-      out.push(n.mark(marks));
+      const text = (n.text ?? '').replaceAll(nul, '');
+      if (text) out.push(n.type.schema.text(text, marks));
       return;
     }
     const attrs = attributes[n.type.name]?.(n.attrs) ?? n.attrs;

@@ -161,27 +161,34 @@ func (s *Service) current(ctx context.Context, h Hit, f Found) (Hit, bool, error
 }
 
 // stands looks for what h shows in the texts as they are now: the block
-// that reads as the index says, wherever it stands, or the one in its place
-// with as many of the phrases. Where the match was the title, the title
-// must still have one. The other phrases of h are not looked for again.
+// that reads as the index says, wherever it stands, or the one in its
+// place, with as many of the phrases as there were. Where the match was the
+// title, the title must still have one. The phrases h found elsewhere are
+// not looked for again.
 func (h Hit) stands(title string, texts []string, f Found) (Match, bool) {
 	f.Any = true
-	least := 1
-	if h.Place != TitlePlace {
-		was, _ := indexOf("", []string{h.Text}).Match(f)
-		least = was.Found
-	}
-	// The first text is what a hit of the title shows.
-	near := make([]string, len(texts))
-	first, same := true, false
-	for i, text := range texts {
-		text = strings.TrimSpace(text)
-		equal := !same && slices.Contains(pieces(strings.ReplaceAll(text, "\x00", " ")), h.Text)
-		if i == h.Place || equal || first && text != "" {
-			near[i] = text
+	if h.Place == TitlePlace {
+		// A title is shown with the document's beginning.
+		m, ok := indexOf(title, nil).Match(f)
+		for _, text := range texts {
+			if start := pieces(strings.TrimSpace(text)); len(start) > 0 {
+				m.Text = start[0]
+				break
+			}
 		}
-		same, first = same || equal, first && text == ""
+		return Match{Found: h.Found, Place: TitlePlace, Text: m.Text}, ok
 	}
-	m, _ := indexOf(title, near).Match(f)
-	return Match{Found: h.Found, Place: m.Place, Text: m.Text}, m.Found >= least
+	was, _ := indexOf("", []string{h.Text}).Match(f)
+	same := slices.IndexFunc(texts, func(text string) bool {
+		return slices.Contains(pieces(strings.TrimSpace(strings.ReplaceAll(text, "\x00", " "))), h.Text)
+	})
+	for _, place := range []int{same, h.Place} {
+		if place < 0 || place >= len(texts) {
+			continue
+		}
+		if m, _ := indexOf("", texts[place:place+1]).Match(f); m.Found >= was.Found {
+			return Match{Found: h.Found, Place: place, Text: m.Text}, true
+		}
+	}
+	return Match{}, false
 }
