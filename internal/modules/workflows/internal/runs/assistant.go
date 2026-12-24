@@ -14,7 +14,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
-	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
@@ -334,7 +333,7 @@ func (s *Service) keepUp(ctx context.Context, a act) (outcome, error) {
 		ID: a.claim.EffectID, AssistantID: agent, ChannelID: place, For: actorID(a.w),
 		WorkflowID: a.w.ID, WorkflowRunID: a.r.ID, RunDepth: a.r.Depth,
 	}
-	u.Document = func(ctx context.Context) (uuid.UUID, error) { return s.keptDocument(ctx, u.ID, agent, place) }
+	u.Document = func(ctx context.Context) (uuid.UUID, error) { return s.keptDocument(ctx, a, agent) }
 	before, err := s.p.Store.Runs(ctx, a.w.ID, place, a.r.ID, maxPerRound)
 	if err != nil {
 		return outcome{}, err
@@ -356,33 +355,4 @@ func (s *Service) keepUp(ctx context.Context, a act) (outcome, error) {
 		return *failed, nil
 	}
 	return outcome{acted: acted(a, place, map[string]string{"agentId": agent.String()})}, nil
-}
-
-// keptDocument is the channel document the assistant keeps, created as the
-// assistant when the channel has none; zero where it may not, as where the
-// channel lets automation only propose: a new document is no proposal.
-func (s *Service) keptDocument(ctx context.Context, run, agent, place uuid.UUID) (uuid.UUID, error) {
-	if s.p.Documents == nil {
-		return uuid.UUID{}, nil
-	}
-	p, err := s.p.Accounts.PrincipalOf(ctx, agent, uuid.UUID{})
-	if err != nil {
-		return uuid.UUID{}, err
-	}
-	p.Channels = []uuid.UUID{place}
-	ctx = identity.WithPrincipal(ctx, p)
-	autonomy, err := s.p.Chat.Autonomy(ctx, place)
-	if err != nil {
-		return uuid.UUID{}, err
-	}
-	var d documents.Document
-	if autonomy == identity.AutonomyAct {
-		d, err = s.p.Documents.OpenChannelDocumentIn(ctx, place, documents.Run{ID: run})
-	} else {
-		d, err = s.p.Documents.ChannelDocument(ctx, place)
-	}
-	if documentRefused(err) {
-		return uuid.UUID{}, nil
-	}
-	return d.ID, err
 }

@@ -267,7 +267,7 @@ was quiet after new messages, an agent reads them and
   **Insert live data → Recent in this channel**.
 
 It posts no message of its own. If the channel has no document yet, the
-first run creates it. In a channel where automation only proposes
+first run creates it, as long as the person it acts for may post there. In a channel where automation only proposes
 ([Autonomy](#autonomy)), it creates none, entries and changes of the
 document wait for a person, and it closes nothing. The record says which agent closed an
 entry; you can reopen it. Nobody checks the digest before it shows, and

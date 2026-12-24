@@ -402,7 +402,8 @@ Aiyori always has.
   `recent` block shows. It has no other tool: it posts, reacts and asks
   nobody. A channel without a document gets one, whose message says so,
   once the run may start (its payer and its rights were checked); where
-  automation only proposes, the run does without. By the channel's autonomy its changes are in effect or
+  automation only proposes, or the workflow's owner may not post, the
+  run does without. By the channel's autonomy its changes are in effect or
   proposals; a closing has no proposal, so where the channel lets
   automation only propose, the run closes nothing. A closed entry names
   the assistant, and a person reopens it. The digest is never a proposal: it is

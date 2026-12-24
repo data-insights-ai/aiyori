@@ -101,11 +101,12 @@ func TestAnUpkeepRunsInPlaceOfAnAnswer(t *testing.T) {
 	}
 }
 
-// A channel without a document gets one once the run asks for it, and not
-// where automation only proposes.
+// A channel without a document gets one once the run asks for it, for the
+// workflow's owner, and not where automation only proposes or the owner
+// may only reply.
 func TestAnUpkeepsDocumentIsCreatedOnlyWhenItRuns(t *testing.T) {
 	w := newWorld(t)
-	f, _ := w.keeping()
+	f, wf := w.keeping()
 	f.docs.docs = nil
 	w.say(w.member, identity.KindPerson)
 	w.later(11 * time.Minute)
@@ -116,9 +117,24 @@ func TestAnUpkeepsDocumentIsCreatedOnlyWhenItRuns(t *testing.T) {
 	if id, err := f.asked[0].Document(t.Context()); err != nil || id != (uuid.UUID{}) || len(f.docs.docs) != 0 {
 		t.Errorf("where automation proposes: %v %v, documents %v", id, err, f.docs.docs)
 	}
-	w.chat.proposes = nil
-	if id, err := f.asked[0].Document(t.Context()); err != nil || len(f.docs.docs) != 1 || id != f.docs.docs[0].ID {
-		t.Errorf("where it acts: %v %v, documents %v", id, err, f.docs.docs)
+	w.chat.proposes, w.chat.repliesOnly = nil, true
+	id, err := f.asked[0].Document(t.Context())
+	if err != nil || id != (uuid.UUID{}) || len(f.docs.docs) != 0 {
+		t.Errorf("for an owner who may only reply: %v %v, documents %v", id, err, f.docs.docs)
+	}
+	w.chat.repliesOnly = false
+	id, err = f.asked[0].Document(t.Context())
+	if err != nil || len(f.docs.docs) != 1 || id != f.docs.docs[0].ID {
+		t.Fatalf("where it acts: %v %v, documents %v", id, err, f.docs.docs)
+	}
+	if by := f.docs.opened[0]; by.For != w.owner || by.ID != w.newest(wf).ID || by.Cause.WorkflowID != wf.ID || by.Cause.RunDepth != w.newest(wf).Depth {
+		t.Errorf("created in the run %+v", by)
+	}
+	// One that is there is kept for them too: what the run writes in it is
+	// a suggestion then.
+	w.chat.repliesOnly = true
+	if kept, err := f.asked[0].Document(t.Context()); err != nil || kept != id {
+		t.Errorf("the document there is: %v %v, want %v", kept, err, id)
 	}
 }
 

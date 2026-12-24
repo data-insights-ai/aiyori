@@ -237,3 +237,41 @@ func documentRefused(err error) bool {
 	}
 	return Refused(err)
 }
+
+// keptDocument is the channel document an upkeep's assistant agent keeps,
+// created as the assistant when the channel has none; zero where it may
+// not. It creates none where the channel lets automation only propose, as
+// a new document is no proposal, nor for an owner who may not post in the
+// channel now, not only reply there: as for the document step.
+func (s *Service) keptDocument(ctx context.Context, a act, agent uuid.UUID) (uuid.UUID, error) {
+	if s.p.Documents == nil {
+		return uuid.UUID{}, nil
+	}
+	place := a.r.ChannelID
+	p, err := s.p.Accounts.PrincipalOf(ctx, agent, uuid.UUID{})
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	p.Channels = []uuid.UUID{place}
+	ctx = identity.WithPrincipal(ctx, p)
+	autonomy, err := s.p.Chat.Autonomy(ctx, place)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	_, refused, err := s.ownerMayPost(a, place, chat.NewMessage{Markdown: a.step.Kind})
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	var d documents.Document
+	if autonomy == identity.AutonomyAct && refused == nil {
+		d, err = s.p.Documents.OpenChannelDocumentIn(ctx, place, documents.Run{
+			ID: a.r.ID, For: actorID(a.w), Cause: documents.Cause{WorkflowID: a.w.ID, RunDepth: a.r.Depth},
+		})
+	} else {
+		d, err = s.p.Documents.ChannelDocument(ctx, place)
+	}
+	if documentRefused(err) {
+		return uuid.UUID{}, nil
+	}
+	return d.ID, err
+}
