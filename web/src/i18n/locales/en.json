@@ -5751,7 +5751,8 @@
       "addColumn": "Add a column after",
       "deleteRow": "Delete the row",
       "deleteColumn": "Delete the column",
-      "deleteTable": "Delete the table"
+      "deleteTable": "Delete the table",
+      "comment": "Comment on the selection"
     },
     "policy": {
       "title": "Document policy",
@@ -5779,6 +5780,27 @@
       "title": "Leave without saving?",
       "body": "Your last changes are not saved, and this device cannot keep them. If you leave now, they are lost.",
       "leave": "Leave"
+    },
+    "comments": {
+      "title": "Comments",
+      "new": "Comment on the text",
+      "text": "Comment",
+      "post": "Post comment",
+      "nothing": "There are no words here. Select what your comment is about.",
+      "unsaved": "These words are not saved yet. Try again in a moment.",
+      "wordsGone": "The words this was about were deleted.",
+      "show": "Show in the document: {{words}}"
+    },
+    "versions": {
+      "title": "Versions",
+      "all": "All versions",
+      "none": "No versions yet",
+      "noneBody": "One is kept once nobody has written for two minutes.",
+      "by": "Changed by {{names}}",
+      "byNobody": "Changed by a deleted account",
+      "text": "Text of {{date}}",
+      "restore": "Restore this version",
+      "restoreHint": "The text as it is now stays among the versions."
     }
   },
   "dataSets": {

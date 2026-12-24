@@ -4198,10 +4198,11 @@ paths:
         (workflowId: listWorkflows, getWorkflow; without it the channel's
         limits changed: getChannelWorkflowLimits), workflow_run.changed
         (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed
-        (documentId, version, change: created, renamed, text or deleted:
-        listDocuments, getDocument, listDocumentCommits),
-        data_set.changed (dataSetId: listDataSets, getDataSet,
-        listDataSetRows), and typing.started (channelId, userId, threadRootId) and
+        (documentId, version, change: created, renamed, text, comments,
+        version or deleted: listDocuments, getDocument, listDocumentCommits,
+        listDocumentComments, listDocumentVersions), data_set.changed
+        (dataSetId: listDataSets, getDataSet, listDataSetRows), and
+        typing.started (channelId, userId, threadRootId) and
         document.caret (documentId, userId, version, anchor, head), which
         are not stored, are the whole news (sendTyping, showDocumentCaret)
         and are not sent in a conversation of 100 members or more.

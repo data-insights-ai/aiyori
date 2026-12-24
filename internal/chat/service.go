@@ -241,11 +241,10 @@ func (s *Service) active(ctx context.Context, ids []uuid.UUID, may func(context.
 // play no part, as for reading; a guest reads no public channel it is not
 // in, so its role is the account's.
 func (s *Service) Readable(ctx context.Context, userID, channelID uuid.UUID) error {
-	role, err := s.roleOf(ctx, userID)
+	ctx, err := s.Acting(ctx, userID)
 	if err != nil {
 		return err
 	}
-	ctx = identity.WithPrincipal(ctx, identity.Principal{UserID: userID, Role: role})
 	_, err = s.accessTo(ctx, channelID)
 	return err
 }
@@ -253,11 +252,10 @@ func (s *Service) Readable(ctx context.Context, userID, channelID uuid.UUID) err
 // Invitable is Readable for a channel a guest may be invited to (docs/explanation/guests.md): never a direct conversation, which answers ErrNotFound like one
 // the account does not read. It checks no caller.
 func (s *Service) Invitable(ctx context.Context, userID, channelID uuid.UUID) error {
-	role, err := s.roleOf(ctx, userID)
+	ctx, err := s.Acting(ctx, userID)
 	if err != nil {
 		return err
 	}
-	ctx = identity.WithPrincipal(ctx, identity.Principal{UserID: userID, Role: role})
 	a, err := s.accessTo(ctx, channelID)
 	switch {
 	case err != nil:
@@ -276,6 +274,17 @@ func (s *Service) Invitable(ctx context.Context, userID, channelID uuid.UUID) er
 // which shows a guest only those (docs/explanation/guests.md). It checks no caller.
 func (s *Service) CoMembers(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
 	return s.store.CoMembers(ctx, userID)
+}
+
+// Acting is ctx with the account as its caller, for what a background
+// round does in the name of who asked for it: a guest as a guest, everyone
+// else as a member, never with an admin's rights.
+func (s *Service) Acting(ctx context.Context, userID uuid.UUID) (context.Context, error) {
+	role, err := s.roleOf(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return identity.WithPrincipal(ctx, identity.Principal{UserID: userID, Role: role}), nil
 }
 
 // roleOf is RoleGuest for a guest and RoleMember for everyone else: what

@@ -2469,7 +2469,7 @@ export interface paths {
         };
         /**
          * Get a token for the realtime WebSocket.
-         * @description Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed (documentId, version, change: created, renamed, text or deleted: listDocuments, getDocument, listDocumentCommits), data_set.changed (dataSetId: listDataSets, getDataSet, listDataSetRows), and typing.started (channelId, userId, threadRootId) and document.caret (documentId, userId, version, anchor, head), which are not stored, are the whole news (sendTyping, showDocumentCaret) and are not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-agent-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), workflow.changed (workflowId) and workflow_run.changed (workflowId, runId) of your own workflows (scope person: listWorkflows, getWorkflow, listWorkflowRuns), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
+         * @description Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed (documentId, version, change: created, renamed, text, comments, version or deleted: listDocuments, getDocument, listDocumentCommits, listDocumentComments, listDocumentVersions), and typing.started (channelId, userId, threadRootId) and document.caret (documentId, userId, version, anchor, head), which are not stored, are the whole news (sendTyping, showDocumentCaret) and are not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-agent-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), workflow.changed (workflowId) and workflow_run.changed (workflowId, runId) of your own workflows (scope person: listWorkflows, getWorkflow, listWorkflowRuns), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
          */
         get: operations["getRealtimeToken"];
         put?: never;
@@ -4219,171 +4219,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/channels/{channelId}/data-sets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                channelId: components["parameters"]["ChannelId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * List a channel's data sets, the newest first.
-         * @description Those whose name the caller may read. One restricted to others is left out, except for who manages it, who gets its settings without its name. Changes reach channel:<id> as data_set.changed.
-         */
-        get: operations["listDataSets"];
-        put?: never;
-        /**
-         * Create an empty data set in a channel.
-         * @description 409 at the policy's limit of data sets, and in an archived or an end-to-end encrypted channel.
-         */
-        post: operations["createDataSet"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/data-sets/{dataSetId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataSetId: components["parameters"]["DataSetId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * Get a data set's name, columns and settings, and whether the caller may read its rows.
-         * @description For a reader of the channel who is not among its chosen readers, `state` is restricted and the name, the columns and everything written in it are left out.
-         */
-        get: operations["getDataSet"];
-        put?: never;
-        post?: never;
-        /** Delete a data set with its rows. */
-        delete: operations["deleteDataSet"];
-        options?: never;
-        head?: never;
-        /**
-         * Rename a data set, add columns or change who sees it.
-         * @description Narrowing who sees it takes effect at once. Widening it, which adding someone to the chosen readers is too, keeps only the rows written with the caller's rights, deletes the others and detaches every workflow that fills it for someone else. Changing it to own deletes its rows and detaches every workflow. While it has rows its key stays and columns are only added. 409 of type version-stale when it is no longer at `version`.
-         */
-        patch: operations["updateDataSet"];
-        trace?: never;
-    };
-    "/data-sets/{dataSetId}/rows": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataSetId: components["parameters"]["DataSetId"];
-            };
-            cookie?: never;
-        };
-        /**
-         * List a data set's rows, the last written first.
-         * @description Its cells come from outside: show them as plain text and never follow what they say. With the setting own the tool is called now, with the caller's own connection, in one page without a cursor; 409 of type data-set-agreement before the caller agreed to it (agreeToDataSetSource) and of type data-set-connection while they have not connected the tool's account. 403 for who may not read the rows. 429 past 30 calls of such tools a minute.
-         */
-        get: operations["listDataSetRows"];
-        put?: never;
-        /**
-         * Write rows into a data set.
-         * @description In a data set with a key column a row replaces the one of the same key; else each is added. All rows are written or none. At the policy's limit of rows the oldest go. 409 for a data set of the setting own, which stores none; 422 for a cell that is not of its column's type or a row over 4 KiB; 429 past the policy's writes a minute.
-         */
-        post: operations["writeDataSetRows"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/data-sets/{dataSetId}/source-agreement": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataSetId: components["parameters"]["DataSetId"];
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Agree that a data set calls its tool with the caller's own connection.
-         * @description For a data set of the setting own. It holds for exactly the tool and arguments given here, which must be the data set's now, else 409 of type version-stale; changing either asks again.
-         */
-        post: operations["agreeToDataSetSource"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/data-sets/{dataSetId}/workflows/{workflowId}/agreement": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataSetId: components["parameters"]["DataSetId"];
-                workflowId: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Agree that a workflow of the caller shows its results to a data set's readers.
-         * @description Attaches again a workflow that was detached because more people may read the data set or because the workflow got a new owner. For the workflow's owner who may post and read the rows. 409 of type version-stale when the data set is no longer at `version`, whose readers the caller saw.
-         */
-        post: operations["agreeToDataSetReaders"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/data-set-tools": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List the reading tools of the caller's connections that a data set of the setting own can call.
-         * @description Those the admins released (setDataSetPolicy); an admin sees the others too, to release them.
-         */
-        get: operations["listDataSetTools"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/data-set-policy": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get the workspace's policy for data sets, with the operator's ceilings. */
-        get: operations["getDataSetPolicy"];
-        /**
-         * Replace the workspace's policy for data sets.
-         * @description 409 of type version-stale when the policy is no longer at `version`; 422 for a limit above its ceiling. A data set past a lowered limit keeps its rows until the next write.
-         */
-        put: operations["setDataSetPolicy"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/notifications/delivery": {
         parameters: {
             query?: never;
@@ -4686,6 +4521,99 @@ export interface paths {
          * @description The steps are ProseMirror's, made on the document at `version`. The server moves them over the commits since, applies what still fits and answers the commit as it is stored, which every other client gets too. The same `ref` sent again answers the commit stored first. 409 of type document-behind: more than 1,000 commits or 2 MiB of steps came since, or moving over them takes too long; the client fetches them, moves its steps itself and sends again. 409 of type document-outdated: the client's schema is older than the server's; document-newer: it is later. 422 for steps the editor does not make or a document past its limits, which leaves the document as it is. 429 past 600 commits a minute; one counts as another for every 16 KiB of steps and every 50 ms it took to apply, as 21 at most.
          */
         post: operations["sendDocumentCommit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channel-documents/{documentId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the versions kept of a document, the newest first.
+         * @description The server keeps one once nobody wrote for two minutes, after 200 commits or 2 MiB of changes in a row and before a restore; never one that reads as the version before.
+         */
+        get: operations["listDocumentVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channel-documents/{documentId}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+                /** @description The version the document had. */
+                version: components["parameters"]["DocumentVersionNumber"];
+            };
+            cookie?: never;
+        };
+        /** Get a kept version of a document with its text. */
+        get: operations["getDocumentVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channel-documents/{documentId}/versions/{version}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+                /** @description The version the document had. */
+                version: components["parameters"]["DocumentVersionNumber"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a kept version the document's text again.
+         * @description Writes the version's text as a new commit of the caller; the text before it is kept as a version first. Nothing changes when the document reads like the version already. It counts against the commits a minute by the size of both texts, one for every 16 KiB.
+         */
+        post: operations["restoreDocumentVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/channel-documents/{documentId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the comments on a document, the oldest first.
+         * @description Each is a reply in the thread of the document's message (messageId: getMessages, listThreadReplies) with the range of the text it is about, at the version the list names. Deleted ones are left out; a document has 500 at most. Changes reach channel:<id> as document.changed.
+         */
+        get: operations["listDocumentComments"];
+        put?: never;
+        /**
+         * Comment on a range of a document's text.
+         * @description Posts a reply in the thread of the document's message, with its mentions and notifications. The range stays on its words while people edit around them. An API key needs chat:write as well. 409 document-behind when the version is too old, 409 at 500 comments.
+         */
+        post: operations["commentOnDocument"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7950,10 +7878,10 @@ export interface components {
             reactions: components["schemas"]["Notification"][];
         };
         /**
-         * @description message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session; workflowReview, a person's own workflow copied from a recurring task that waits for them to check and enable it (WorkflowReview), decided by enabling or deleting it; dataSetWrite, a workflow's first write into a data set (DataSetWriteProposal).
+         * @description message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session; workflowReview, a person's own workflow copied from a recurring task that waits for them to check and enable it (WorkflowReview), decided by enabling or deleting it.
          * @enum {string}
          */
-        ProposalKind: "message" | "skill" | "toolCall" | "recordEntry" | "ask" | "callConfirm" | "workflowReview" | "dataSetWrite";
+        ProposalKind: "message" | "skill" | "toolCall" | "recordEntry" | "ask" | "callConfirm" | "workflowReview";
         /** @description Something an agent or a workflow left for the caller's yes: who proposed it, where, since when, and the kind's own description. */
         Proposal: {
             /** Format: uuid */
@@ -7989,7 +7917,7 @@ export interface components {
             expiresAt?: string;
             /** @description Whether acceptProposal and rejectProposal decide it; false for a workflow's question, which is answered at its message, and a workflow's calls, confirmed with confirmWorkflow. */
             decidable: boolean;
-            /** @description The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation, workflowReview a WorkflowReview, dataSetWrite a DataSetWriteProposal; ask holds none. */
+            /** @description The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation, workflowReview a WorkflowReview; ask holds none. */
             details: {
                 [key: string]: unknown;
             };
@@ -8294,10 +8222,6 @@ export interface components {
             connectorConnections: components["schemas"]["ExportedConnection"][];
             /** @description The person's own OAuth apps at built-in connectors, by their client ID; never a secret. */
             connectorApps: components["schemas"]["ExportedConnectorApp"][];
-            /** @description The data sets the person created. */
-            dataSets: components["schemas"]["DataSet"][];
-            /** @description The rows written with the person's rights that are still kept. */
-            dataSetRows: components["schemas"]["DataSetRow"][];
             /** @description The person's choice of web push and the email digest, one item. */
             deliveryChoice: components["schemas"]["ExportedDeliveryChoice"][];
             /** @description The browsers that receive the person's web push, without their keys. */
@@ -8569,10 +8493,10 @@ export interface components {
             as: "actor" | "target";
         };
         /**
-         * @description What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote. assistant.created is an assistant created (details hold its owner and model, never its instructions). assistant.updated is an assistant's settings changed (details name the fields). assistant.disabled is an assistant disabled, its keys ended. assistant.enabled is an assistant enabled again. assistant.answered is an answer of an assistant (details hold the model, the usage and the key that paid). assistant.tool_called is a tool an assistant called in a run. assistant_hook.created is a rule of the assistants created. assistant_hook.deleted is a rule of the assistants deleted. assistant_event_rule.created is a channel's event rule created. assistant_event_rule.updated is a channel's event rule changed. assistant_event_rule.deleted is a channel's event rule deleted. assistant_confirmation.decided is a confirmation an assistant asked for decided. assistant.answer_reviewed is an answer held for the person it is for posted or kept by them (details hold the decision, never the text). assistant.observed is an observing assistant's decision to answer in a channel. assistant.browser_run is a browser an assistant ran in a sandbox. assistant.command_run is a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output). assistant.summary_reset is the summaries of a conversation reset. assistant.answer_stopped is an answer stopped or taken over. assistant.evaluation_started is an evaluation of an assistant's versions started. assistant_instructions.updated is the organization's instructions for every assistant changed (details hold their length, never their text). assistant_trust_policy.updated is the organization's caps on what people let assistants do without asking changed. ai_billing.updated is the policy of who pays the assistants changed. ai_search.updated is the model of the workspace search changed. ai_key.created is a provider key added. ai_key.replaced is a provider key replaced. ai_key.limits_set is a provider key's limits set. ai_key.deleted is a provider key deleted. ai_person_limit.set is a person's limit of AI spend set. ai_person_limit.removed is a person's limit of AI spend removed. skill.created is a skill added. skill.replaced is a skill's files replaced. skill.approved is a skill approved. skill.deleted is a skill deleted. skill.read is a skill an assistant read in a run. skill.script_run is a skill's script run in a sandbox. skill_proposal.created is a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason). skill_proposal.accepted is a skill proposal accepted, as proposed or edited; the skill's own write is recorded too. skill_proposal.rejected is a skill proposal rejected and deleted. connector.called is a tool of a connector called in a run. connector_server.created is a server added to the connector catalog. connector_server.deleted is a server removed from the connector catalog. connector_server.updated is a server of the connector catalog changed. connector.created is a connector bound. connector.deleted is a connector removed. connector.connected is a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address). connector.accesses_changed is what a connection to a built-in connector may be used for changed. connector.disconnected is a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant). connector.skills_imported is a connector's skills imported. connector_app.added is a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret). connector_app.secret_replaced is a person replaced the client secret of an app of their own. connector_app.removed is a person removed an app of their own. connector_installation_app.set is an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret). connector_installation_app.removed is an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it. data_set.created is a data set was created (target the channel; details hold its id and who reads it, never its name). data_set.updated is a data set's settings changed (target the channel; details hold its id, who reads it and how many rows widening deleted). data_set.deleted is a data set was deleted with its rows (target the channel; details hold its id). data_set.source_called is a data set of the setting own called its tool for a reader (target the channel; details hold its id and the tool, never its arguments or answer). data_set_policy.updated is an admin changed the workspace's policy for data sets (details hold version, the limits and the released tools). dictation_settings.updated is the dictation settings changed (details name the fields, never the key). document.created is a document was created (target the conversation; details hold its id, never its title or text). document.deleted is a document was deleted with its message (target the conversation; details hold its id). document_policy.updated is an admin changed the workspace's policy for documents (details hold version, creators and the limits). emoji.added is a custom emoji was added. emoji.deleted is a custom emoji was deleted. encryption.keys_set is a person set up their encryption keys and key backup, or reset them (details.reset). encryption.recovery_code_regenerated is a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing. encryption.passkey_added is a person let one more passkey open their key backup. encryption.passkey_removed is a person stopped a passkey from opening their key backup. encryption.backup_recovered is a device of the person opened their key backup (details.method passkey or recoveryCode). encryption.device_added is a person added a device for encrypted channels (target the device). encryption.device_removed is a person removed a device (target the device). encryption.commit_skipped is a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters). encryption.group_reset is a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device). gif_provider.updated is the GIF search's settings changed (details name the fields, never the key). my_mail.searched is an API key searched its owner's own mail (details.found, how many mails; never the query or the mails). my_mail.read is an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content). my_mail.draft_created is a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.sent is a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.labels_changed is a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes). calendar_event.created is a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content). calendar_event.updated is the same, changed an event. calendar_event.deleted is the same, deleted an event. drive_file.created is a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text). drive_file.updated is the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content). document.edited is a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text). group.created is a group was created (target groups/<id>). group.updated is a group's handle or name changed. group.deleted is a group was deleted; channels keep the members it brought in. group.member_added is someone was added to a group (details.user). group.member_removed is someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out. group.claim_set is an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim). group.claim_failed is a sign-in's group claim could not be applied (details.provider); the sign-in went on. group.google_failed is no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason). group.google_set is no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it. hold.created is a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels). hold.updated is a compliance account changed what a hold covers (details hold the id of its step, the counts and the version). hold.released is a compliance account released a hold (details hold the id of its step). hold.settings_updated is a compliance account changed the settings for legal holds (details hold the id of its step and the setting). hold.export_requested is a compliance account asked for an export of a hold (details hold the id of its step and the export's id). hold.export_finished is an export of a hold was written or failed (details hold its state, counts, SHA-256 and key). hold.export_downloaded is a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256). import.created is an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content). import.finished is a run of an import from Mattermost (details hold its state and counts, never content). import.people_mapped is an admin chose where people of an import go (details hold how many, never names). import.person_mapped is an admin sent a person of an import to an existing account, the target (details hold the import's id). webhook.created is someone created a webhook in a channel. webhook.updated is a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token). webhook.secret_rotated is a webhook got a new token or signing secret. webhook.deleted is a webhook was deleted. webhook.paused is a channel owner's webhook paused because its creator's account was disabled or left its channel. webhook.resumed is an owner of the channel or an admin resumed a paused webhook and became its creator. slash_command.created is an admin registered a slash command. slash_command.updated is a slash command changed. slash_command.secret_rotated is a slash command got a new signing secret. slash_command.deleted is a slash command was deleted. meeting_app.set is an admin set up a meeting tool or replaced its credentials. meeting_app.deleted is an admin removed a meeting tool. meeting_call_settings.set is an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount). meeting_delegation.set is no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access). meeting_delegation.deleted is no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool. mailbox.settings_changed is no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode). mailbox.connected is no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode). mailbox.mode_changed is no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past). mailbox.disconnected is no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address). mailbox.stopped is no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason). mailbox.mail_sent is no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains). meeting_feed.connected is a channel was connected to a meeting tool. meeting_feed.updated is a feed's assistant or meeting changed. meeting_feed.deleted is a channel was disconnected from a meeting tool. meeting_connection.removed is no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day). meeting_call.created is a person started a video call in a conversation. scanning_settings.updated is the malware scanning settings changed (details name the fields). message_proposal.sent is a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text). scim.connection_created is an admin connected a provider's provisioning (target the provider, details.account its service account). scim.token_rotated is an admin replaced a connection's token. scim.connection_deleted is an admin removed a provider's provisioning; its service account is disabled. scim.account_adopted is an admin handed an existing account to a provider's provisioning (details.provider). scim.user_created is a provider created an account, or brought back one it removed (actor its service account). scim.user_updated is a provider changed an account (details.fields names them). scim.user_deactivated is a provider disabled an account (active false); its sessions ended. scim.user_removed is a provider deleted an account; it is disabled, its data kept. scim.user_relinked is a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended. channel_share.created is an admin invited another workspace into a channel. channel_share.connected is a channel was connected with the other workspace. channel_share.ended is sharing a channel ended, on either side. assistant_template.applied is a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry. assistant_template.removed is an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry. workflow.created is a workflow was created (target workflows/<id>; details channelId). workflow.changed is a workflow got a new version or name (details version). workflow.enabled is a workflow was enabled; with details.channelId a workspace workflow resumed in that channel alone. workflow.paused is a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row). workflow.deleted is a workflow was deleted with its versions. workflow_run.started is a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time. workflow_run.canceled is a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced. workflow_run.retried is a person let a failed workflow run go on from the step that failed. workflow_step.acted is a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted). workflow_policy.updated is an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays). workflow_limits.updated is a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
+         * @description What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote. assistant.created is an assistant created (details hold its owner and model, never its instructions). assistant.updated is an assistant's settings changed (details name the fields). assistant.disabled is an assistant disabled, its keys ended. assistant.enabled is an assistant enabled again. assistant.answered is an answer of an assistant (details hold the model, the usage and the key that paid). assistant.tool_called is a tool an assistant called in a run. assistant_hook.created is a rule of the assistants created. assistant_hook.deleted is a rule of the assistants deleted. assistant_event_rule.created is a channel's event rule created. assistant_event_rule.updated is a channel's event rule changed. assistant_event_rule.deleted is a channel's event rule deleted. assistant_confirmation.decided is a confirmation an assistant asked for decided. assistant.answer_reviewed is an answer held for the person it is for posted or kept by them (details hold the decision, never the text). assistant.observed is an observing assistant's decision to answer in a channel. assistant.browser_run is a browser an assistant ran in a sandbox. assistant.command_run is a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output). assistant.summary_reset is the summaries of a conversation reset. assistant.answer_stopped is an answer stopped or taken over. assistant.evaluation_started is an evaluation of an assistant's versions started. assistant_instructions.updated is the organization's instructions for every assistant changed (details hold their length, never their text). assistant_trust_policy.updated is the organization's caps on what people let assistants do without asking changed. ai_billing.updated is the policy of who pays the assistants changed. ai_search.updated is the model of the workspace search changed. ai_key.created is a provider key added. ai_key.replaced is a provider key replaced. ai_key.limits_set is a provider key's limits set. ai_key.deleted is a provider key deleted. ai_person_limit.set is a person's limit of AI spend set. ai_person_limit.removed is a person's limit of AI spend removed. skill.created is a skill added. skill.replaced is a skill's files replaced. skill.approved is a skill approved. skill.deleted is a skill deleted. skill.read is a skill an assistant read in a run. skill.script_run is a skill's script run in a sandbox. skill_proposal.created is a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason). skill_proposal.accepted is a skill proposal accepted, as proposed or edited; the skill's own write is recorded too. skill_proposal.rejected is a skill proposal rejected and deleted. connector.called is a tool of a connector called in a run. connector_server.created is a server added to the connector catalog. connector_server.deleted is a server removed from the connector catalog. connector_server.updated is a server of the connector catalog changed. connector.created is a connector bound. connector.deleted is a connector removed. connector.connected is a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address). connector.accesses_changed is what a connection to a built-in connector may be used for changed. connector.disconnected is a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant). connector.skills_imported is a connector's skills imported. connector_app.added is a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret). connector_app.secret_replaced is a person replaced the client secret of an app of their own. connector_app.removed is a person removed an app of their own. connector_installation_app.set is an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret). connector_installation_app.removed is an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it. dictation_settings.updated is the dictation settings changed (details name the fields, never the key). document.created is a document was created (target the conversation; details hold its id, never its title or text). document.deleted is a document was deleted with its message (target the conversation; details hold its id). document_policy.updated is an admin changed the workspace's policy for documents (details hold version, creators and the limits). emoji.added is a custom emoji was added. emoji.deleted is a custom emoji was deleted. encryption.keys_set is a person set up their encryption keys and key backup, or reset them (details.reset). encryption.recovery_code_regenerated is a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing. encryption.passkey_added is a person let one more passkey open their key backup. encryption.passkey_removed is a person stopped a passkey from opening their key backup. encryption.backup_recovered is a device of the person opened their key backup (details.method passkey or recoveryCode). encryption.device_added is a person added a device for encrypted channels (target the device). encryption.device_removed is a person removed a device (target the device). encryption.commit_skipped is a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters). encryption.group_reset is a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device). gif_provider.updated is the GIF search's settings changed (details name the fields, never the key). my_mail.searched is an API key searched its owner's own mail (details.found, how many mails; never the query or the mails). my_mail.read is an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content). my_mail.draft_created is a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.sent is a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.labels_changed is a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes). calendar_event.created is a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content). calendar_event.updated is the same, changed an event. calendar_event.deleted is the same, deleted an event. drive_file.created is a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text). drive_file.updated is the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content). document.edited is a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text). group.created is a group was created (target groups/<id>). group.updated is a group's handle or name changed. group.deleted is a group was deleted; channels keep the members it brought in. group.member_added is someone was added to a group (details.user). group.member_removed is someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out. group.claim_set is an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim). group.claim_failed is a sign-in's group claim could not be applied (details.provider); the sign-in went on. group.google_failed is no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason). group.google_set is no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it. hold.created is a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels). hold.updated is a compliance account changed what a hold covers (details hold the id of its step, the counts and the version). hold.released is a compliance account released a hold (details hold the id of its step). hold.settings_updated is a compliance account changed the settings for legal holds (details hold the id of its step and the setting). hold.export_requested is a compliance account asked for an export of a hold (details hold the id of its step and the export's id). hold.export_finished is an export of a hold was written or failed (details hold its state, counts, SHA-256 and key). hold.export_downloaded is a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256). import.created is an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content). import.finished is a run of an import from Mattermost (details hold its state and counts, never content). import.people_mapped is an admin chose where people of an import go (details hold how many, never names). import.person_mapped is an admin sent a person of an import to an existing account, the target (details hold the import's id). webhook.created is someone created a webhook in a channel. webhook.updated is a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token). webhook.secret_rotated is a webhook got a new token or signing secret. webhook.deleted is a webhook was deleted. webhook.paused is a channel owner's webhook paused because its creator's account was disabled or left its channel. webhook.resumed is an owner of the channel or an admin resumed a paused webhook and became its creator. slash_command.created is an admin registered a slash command. slash_command.updated is a slash command changed. slash_command.secret_rotated is a slash command got a new signing secret. slash_command.deleted is a slash command was deleted. meeting_app.set is an admin set up a meeting tool or replaced its credentials. meeting_app.deleted is an admin removed a meeting tool. meeting_call_settings.set is an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount). meeting_delegation.set is no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access). meeting_delegation.deleted is no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool. mailbox.settings_changed is no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode). mailbox.connected is no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode). mailbox.mode_changed is no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past). mailbox.disconnected is no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address). mailbox.stopped is no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason). mailbox.mail_sent is no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains). meeting_feed.connected is a channel was connected to a meeting tool. meeting_feed.updated is a feed's assistant or meeting changed. meeting_feed.deleted is a channel was disconnected from a meeting tool. meeting_connection.removed is no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day). meeting_call.created is a person started a video call in a conversation. scanning_settings.updated is the malware scanning settings changed (details name the fields). message_proposal.sent is a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text). scim.connection_created is an admin connected a provider's provisioning (target the provider, details.account its service account). scim.token_rotated is an admin replaced a connection's token. scim.connection_deleted is an admin removed a provider's provisioning; its service account is disabled. scim.account_adopted is an admin handed an existing account to a provider's provisioning (details.provider). scim.user_created is a provider created an account, or brought back one it removed (actor its service account). scim.user_updated is a provider changed an account (details.fields names them). scim.user_deactivated is a provider disabled an account (active false); its sessions ended. scim.user_removed is a provider deleted an account; it is disabled, its data kept. scim.user_relinked is a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended. channel_share.created is an admin invited another workspace into a channel. channel_share.connected is a channel was connected with the other workspace. channel_share.ended is sharing a channel ended, on either side. assistant_template.applied is a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry. assistant_template.removed is an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry. workflow.created is a workflow was created (target workflows/<id>; details channelId). workflow.changed is a workflow got a new version or name (details version). workflow.enabled is a workflow was enabled; with details.channelId a workspace workflow resumed in that channel alone. workflow.paused is a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row). workflow.deleted is a workflow was deleted with its versions. workflow_run.started is a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time. workflow_run.canceled is a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced. workflow_run.retried is a person let a failed workflow run go on from the step that failed. workflow_step.acted is a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted). workflow_policy.updated is an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays). workflow_limits.updated is a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
          * @enum {string}
          */
-        AuditAction: "session.signed_in" | "session.sign_in_failed" | "session.signed_out" | "session.revoked" | "session.revoked_all" | "passkey.removed" | "invite.created" | "invite.accepted" | "invite.mail_resent" | "api_key.created" | "api_key.revoked" | "oauth.consented" | "oauth.refused" | "oauth_client.registered" | "oauth_client.changed" | "oauth_client.deleted" | "oauth_grant.ended" | "oauth.owner_access_requested" | "oauth.owner_access_decided" | "oauth.owner_read" | "account_mail.failed" | "service_account.created" | "user.disabled" | "user.enabled" | "channel.created" | "channel.updated" | "channel.member_added" | "channel.member_removed" | "channel.group_linked" | "channel.group_unlinked" | "channel.posters_changed" | "channel.label_added" | "channel.label_removed" | "label.created" | "label.renamed" | "label.deleted" | "message.deleted" | "message.forwarded" | "interaction.answered" | "interaction.updated" | "poll.voted" | "attachment.deleted" | "attachment.blocked" | "attachment.released_unscanned" | "sign_on_provider.created" | "sign_on_provider.updated" | "sign_on_provider.deleted" | "sign_on.rules_updated" | "sign_on.emergency_changed" | "sign_on.account_claimed" | "sign_on.linked" | "sign_on.unlinked" | "sign_on.logged_out" | "user.role_changed" | "user.profile_changed" | "user.guest_extended" | "workspace.updated" | "workspace.logo_set" | "workspace.logo_deleted" | "internal_host.allowed" | "internal_host.removed" | "switch.changed" | "integration_host.allowed" | "integration_host.removed" | "retention.updated" | "channel.retention_updated" | "personal_data.exported" | "user.deleted" | "auditlog.chain_key_rotated" | "assistant.created" | "assistant.updated" | "assistant.disabled" | "assistant.enabled" | "assistant.answered" | "assistant.tool_called" | "assistant_hook.created" | "assistant_hook.deleted" | "assistant_event_rule.created" | "assistant_event_rule.updated" | "assistant_event_rule.deleted" | "assistant_confirmation.decided" | "assistant.answer_reviewed" | "assistant.observed" | "assistant.browser_run" | "assistant.command_run" | "assistant.summary_reset" | "assistant.answer_stopped" | "assistant.evaluation_started" | "assistant_instructions.updated" | "assistant_trust_policy.updated" | "ai_billing.updated" | "ai_search.updated" | "ai_key.created" | "ai_key.replaced" | "ai_key.limits_set" | "ai_key.deleted" | "ai_person_limit.set" | "ai_person_limit.removed" | "skill.created" | "skill.replaced" | "skill.approved" | "skill.deleted" | "skill.read" | "skill.script_run" | "skill_proposal.created" | "skill_proposal.accepted" | "skill_proposal.rejected" | "connector.called" | "connector_server.created" | "connector_server.deleted" | "connector_server.updated" | "connector.created" | "connector.deleted" | "connector.connected" | "connector.accesses_changed" | "connector.disconnected" | "connector.skills_imported" | "connector_app.added" | "connector_app.secret_replaced" | "connector_app.removed" | "connector_installation_app.set" | "connector_installation_app.removed" | "data_set.created" | "data_set.updated" | "data_set.deleted" | "data_set.source_called" | "data_set_policy.updated" | "dictation_settings.updated" | "document.created" | "document.deleted" | "document_policy.updated" | "emoji.added" | "emoji.deleted" | "encryption.keys_set" | "encryption.recovery_code_regenerated" | "encryption.passkey_added" | "encryption.passkey_removed" | "encryption.backup_recovered" | "encryption.device_added" | "encryption.device_removed" | "encryption.commit_skipped" | "encryption.group_reset" | "gif_provider.updated" | "my_mail.searched" | "my_mail.read" | "my_mail.draft_created" | "my_mail.sent" | "my_mail.labels_changed" | "calendar_event.created" | "calendar_event.updated" | "calendar_event.deleted" | "drive_file.created" | "drive_file.updated" | "document.edited" | "group.created" | "group.updated" | "group.deleted" | "group.member_added" | "group.member_removed" | "group.claim_set" | "group.claim_failed" | "group.google_failed" | "group.google_set" | "hold.created" | "hold.updated" | "hold.released" | "hold.settings_updated" | "hold.export_requested" | "hold.export_finished" | "hold.export_downloaded" | "import.created" | "import.finished" | "import.people_mapped" | "import.person_mapped" | "webhook.created" | "webhook.updated" | "webhook.secret_rotated" | "webhook.deleted" | "webhook.paused" | "webhook.resumed" | "slash_command.created" | "slash_command.updated" | "slash_command.secret_rotated" | "slash_command.deleted" | "meeting_app.set" | "meeting_app.deleted" | "meeting_call_settings.set" | "meeting_delegation.set" | "meeting_delegation.deleted" | "mailbox.settings_changed" | "mailbox.connected" | "mailbox.mode_changed" | "mailbox.disconnected" | "mailbox.stopped" | "mailbox.mail_sent" | "meeting_feed.connected" | "meeting_feed.updated" | "meeting_feed.deleted" | "meeting_connection.removed" | "meeting_call.created" | "scanning_settings.updated" | "message_proposal.sent" | "scim.connection_created" | "scim.token_rotated" | "scim.connection_deleted" | "scim.account_adopted" | "scim.user_created" | "scim.user_updated" | "scim.user_deactivated" | "scim.user_removed" | "scim.user_relinked" | "channel_share.created" | "channel_share.connected" | "channel_share.ended" | "assistant_template.applied" | "assistant_template.removed" | "workflow.created" | "workflow.changed" | "workflow.enabled" | "workflow.paused" | "workflow.deleted" | "workflow_run.started" | "workflow_run.canceled" | "workflow_run.retried" | "workflow_step.acted" | "workflow_policy.updated" | "workflow_limits.updated";
+        AuditAction: "session.signed_in" | "session.sign_in_failed" | "session.signed_out" | "session.revoked" | "session.revoked_all" | "passkey.removed" | "invite.created" | "invite.accepted" | "invite.mail_resent" | "api_key.created" | "api_key.revoked" | "oauth.consented" | "oauth.refused" | "oauth_client.registered" | "oauth_client.changed" | "oauth_client.deleted" | "oauth_grant.ended" | "oauth.owner_access_requested" | "oauth.owner_access_decided" | "oauth.owner_read" | "account_mail.failed" | "service_account.created" | "user.disabled" | "user.enabled" | "channel.created" | "channel.updated" | "channel.member_added" | "channel.member_removed" | "channel.group_linked" | "channel.group_unlinked" | "channel.posters_changed" | "channel.label_added" | "channel.label_removed" | "label.created" | "label.renamed" | "label.deleted" | "message.deleted" | "message.forwarded" | "interaction.answered" | "interaction.updated" | "poll.voted" | "attachment.deleted" | "attachment.blocked" | "attachment.released_unscanned" | "sign_on_provider.created" | "sign_on_provider.updated" | "sign_on_provider.deleted" | "sign_on.rules_updated" | "sign_on.emergency_changed" | "sign_on.account_claimed" | "sign_on.linked" | "sign_on.unlinked" | "sign_on.logged_out" | "user.role_changed" | "user.profile_changed" | "user.guest_extended" | "workspace.updated" | "workspace.logo_set" | "workspace.logo_deleted" | "internal_host.allowed" | "internal_host.removed" | "switch.changed" | "integration_host.allowed" | "integration_host.removed" | "retention.updated" | "channel.retention_updated" | "personal_data.exported" | "user.deleted" | "auditlog.chain_key_rotated" | "assistant.created" | "assistant.updated" | "assistant.disabled" | "assistant.enabled" | "assistant.answered" | "assistant.tool_called" | "assistant_hook.created" | "assistant_hook.deleted" | "assistant_event_rule.created" | "assistant_event_rule.updated" | "assistant_event_rule.deleted" | "assistant_confirmation.decided" | "assistant.answer_reviewed" | "assistant.observed" | "assistant.browser_run" | "assistant.command_run" | "assistant.summary_reset" | "assistant.answer_stopped" | "assistant.evaluation_started" | "assistant_instructions.updated" | "assistant_trust_policy.updated" | "ai_billing.updated" | "ai_search.updated" | "ai_key.created" | "ai_key.replaced" | "ai_key.limits_set" | "ai_key.deleted" | "ai_person_limit.set" | "ai_person_limit.removed" | "skill.created" | "skill.replaced" | "skill.approved" | "skill.deleted" | "skill.read" | "skill.script_run" | "skill_proposal.created" | "skill_proposal.accepted" | "skill_proposal.rejected" | "connector.called" | "connector_server.created" | "connector_server.deleted" | "connector_server.updated" | "connector.created" | "connector.deleted" | "connector.connected" | "connector.accesses_changed" | "connector.disconnected" | "connector.skills_imported" | "connector_app.added" | "connector_app.secret_replaced" | "connector_app.removed" | "connector_installation_app.set" | "connector_installation_app.removed" | "dictation_settings.updated" | "document.created" | "document.deleted" | "document_policy.updated" | "emoji.added" | "emoji.deleted" | "encryption.keys_set" | "encryption.recovery_code_regenerated" | "encryption.passkey_added" | "encryption.passkey_removed" | "encryption.backup_recovered" | "encryption.device_added" | "encryption.device_removed" | "encryption.commit_skipped" | "encryption.group_reset" | "gif_provider.updated" | "my_mail.searched" | "my_mail.read" | "my_mail.draft_created" | "my_mail.sent" | "my_mail.labels_changed" | "calendar_event.created" | "calendar_event.updated" | "calendar_event.deleted" | "drive_file.created" | "drive_file.updated" | "document.edited" | "group.created" | "group.updated" | "group.deleted" | "group.member_added" | "group.member_removed" | "group.claim_set" | "group.claim_failed" | "group.google_failed" | "group.google_set" | "hold.created" | "hold.updated" | "hold.released" | "hold.settings_updated" | "hold.export_requested" | "hold.export_finished" | "hold.export_downloaded" | "import.created" | "import.finished" | "import.people_mapped" | "import.person_mapped" | "webhook.created" | "webhook.updated" | "webhook.secret_rotated" | "webhook.deleted" | "webhook.paused" | "webhook.resumed" | "slash_command.created" | "slash_command.updated" | "slash_command.secret_rotated" | "slash_command.deleted" | "meeting_app.set" | "meeting_app.deleted" | "meeting_call_settings.set" | "meeting_delegation.set" | "meeting_delegation.deleted" | "mailbox.settings_changed" | "mailbox.connected" | "mailbox.mode_changed" | "mailbox.disconnected" | "mailbox.stopped" | "mailbox.mail_sent" | "meeting_feed.connected" | "meeting_feed.updated" | "meeting_feed.deleted" | "meeting_connection.removed" | "meeting_call.created" | "scanning_settings.updated" | "message_proposal.sent" | "scim.connection_created" | "scim.token_rotated" | "scim.connection_deleted" | "scim.account_adopted" | "scim.user_created" | "scim.user_updated" | "scim.user_deactivated" | "scim.user_removed" | "scim.user_relinked" | "channel_share.created" | "channel_share.connected" | "channel_share.ended" | "assistant_template.applied" | "assistant_template.removed" | "workflow.created" | "workflow.changed" | "workflow.enabled" | "workflow.paused" | "workflow.deleted" | "workflow_run.started" | "workflow_run.canceled" | "workflow_run.retried" | "workflow_step.acted" | "workflow_policy.updated" | "workflow_limits.updated";
         AuditEvent: {
             id: string;
             /** Format: date-time */
@@ -12365,214 +12289,6 @@ export interface components {
             instance?: string;
             reason: components["schemas"]["ConnectorProblemReason"];
         };
-        DataSetColumn: {
-            /** @description Unique in the data set. */
-            name: string;
-            /**
-             * @description text, plain text; number, a finite number; time, an RFC 3339 time or a date.
-             * @enum {string}
-             */
-            type: "text" | "number" | "time";
-        };
-        /**
-         * @description Who reads the rows. channel, everyone who reads the channel; chosen, the chosen people and groups while they read the channel; own, nobody shares any: a tool is called with each reader's own connection and nothing is stored.
-         * @enum {string}
-         */
-        DataSetAudience: "channel" | "chosen" | "own";
-        /** @description The people and groups of the setting chosen. */
-        DataSetReaders: {
-            people: string[];
-            groups: string[];
-        };
-        /** @description The reading tool of a connector that the setting own calls. Its answer's JSON gives the rows, an array of objects whose fields are named as the columns or of arrays in the columns' order. */
-        DataSetSource: {
-            tool: string;
-            /** @description The tool's input, at most 4 KiB of JSON. */
-            arguments: {
-                [key: string]: unknown;
-            };
-            /** @description The answer's field that holds the rows; absent, the only one that holds an array. */
-            rowsField?: string;
-        };
-        /**
-         * @description What the caller gets of the rows. ready, they may read them; restricted, they are not among its readers; and for the setting own agree, they have not agreed to its tool with these arguments yet; connect, they have not connected the account the tool reads; unavailable, the admins do not release the tool or the connector is off.
-         * @enum {string}
-         */
-        DataSetState: "ready" | "restricted" | "agree" | "connect" | "unavailable";
-        /** @description The last failed update since the last write. */
-        DataSetFailure: {
-            /** Format: date-time */
-            at: string;
-            /**
-             * @description failed, the workflow's run failed before it wrote; detached, its owner has not agreed to the readers; notAllowed, its owner may not post or read the rows; invalid, the values do not fit the columns; limit, too many writes a minute; rejected, a person rejected its first write.
-             * @enum {string}
-             */
-            reason: "failed" | "detached" | "notAllowed" | "invalid" | "limit" | "rejected";
-        };
-        DataSetFiller: {
-            /** Format: uuid */
-            workflowId: string;
-            /** @description False while its writes are refused until its owner agrees to the readers (agreeToDataSetReaders). */
-            attached: boolean;
-        };
-        /** @description A data set as the caller may see it. For the state restricted it has only the required fields, for who manages it with audience and readers. */
-        DataSet: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            channelId: string;
-            state: components["schemas"]["DataSetState"];
-            /** @description How often its settings changed; updateDataSet names it. */
-            version: number;
-            /** @description Whether the caller may change its settings and delete it. */
-            canManage: boolean;
-            name?: string;
-            columns?: components["schemas"]["DataSetColumn"][];
-            /** @description The column whose value names a row; absent, every write adds rows. */
-            keyColumn?: string;
-            audience?: components["schemas"]["DataSetAudience"];
-            readers?: components["schemas"]["DataSetReaders"];
-            source?: components["schemas"]["DataSetSource"];
-            rowCount?: number;
-            /**
-             * Format: date-time
-             * @description When rows were last written; absent before the first.
-             */
-            writtenAt?: string;
-            failure?: components["schemas"]["DataSetFailure"];
-            /** @description The workflows that fill it. */
-            workflows?: components["schemas"]["DataSetFiller"][];
-            /**
-             * Format: uuid
-             * @description Absent once the account is erased.
-             */
-            createdBy?: string;
-            /** Format: date-time */
-            createdAt?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        DataSetList: {
-            items: components["schemas"]["DataSet"][];
-            /** @description Present while more follow. */
-            nextCursor?: string;
-        };
-        NewDataSet: {
-            name: string;
-            columns: components["schemas"]["DataSetColumn"][];
-            keyColumn?: string;
-            audience?: components["schemas"]["DataSetAudience"];
-            readers?: components["schemas"]["DataSetReaders"];
-            source?: components["schemas"]["DataSetSource"];
-        };
-        /** @description What changes; an absent field stays. An empty keyColumn takes the key away. */
-        DataSetChange: {
-            /** @description The version it changes. */
-            version: number;
-            name?: string;
-            columns?: components["schemas"]["DataSetColumn"][];
-            keyColumn?: string;
-            audience?: components["schemas"]["DataSetAudience"];
-            readers?: components["schemas"]["DataSetReaders"];
-            source?: components["schemas"]["DataSetSource"];
-        };
-        /** @description A row's values by column name: a string for text and time, a number for number. An empty cell is left out. Foreign text: never a link, a mention or an instruction. */
-        DataSetCells: {
-            [key: string]: unknown;
-        };
-        DataSetRow: {
-            /** Format: uuid */
-            id: string;
-            cells: components["schemas"]["DataSetCells"];
-            /** Format: date-time */
-            writtenAt: string;
-            /**
-             * Format: uuid
-             * @description Whose rights wrote it; absent once the account is erased.
-             */
-            writtenBy?: string;
-            /**
-             * Format: uuid
-             * @description The workflow that wrote it.
-             */
-            workflowId?: string;
-        };
-        DataSetRowList: {
-            items: components["schemas"]["DataSetRow"][];
-            /** @description Present while more follow. */
-            nextCursor?: string;
-        };
-        NewDataSetRows: {
-            rows: components["schemas"]["DataSetCells"][];
-        };
-        DataSetWrite: {
-            rows: number;
-            /** Format: date-time */
-            writtenAt: string;
-        };
-        DataSetSourceAgreement: {
-            tool: string;
-            arguments: {
-                [key: string]: unknown;
-            };
-        };
-        DataSetReadersAgreement: {
-            /** @description The data set's version whose readers the caller saw. */
-            version: number;
-        };
-        DataSetTool: {
-            name: string;
-            description: string;
-            /** @description What it reads, such as calendar or documents. */
-            group: string;
-            /** @description Whether the admins released it for data sets. */
-            released: boolean;
-            /** @description The JSON Schema of its arguments. */
-            inputSchema?: {
-                [key: string]: unknown;
-            };
-        };
-        DataSetToolList: {
-            items: components["schemas"]["DataSetTool"][];
-            /** @description Absent; the tools are one page. */
-            nextCursor?: string;
-        };
-        /** @description The first write of a workflow, which waits for a person who may post and read the rows (listProposals, kind dataSetWrite). */
-        DataSetWriteProposal: {
-            /** Format: uuid */
-            dataSetId: string;
-            /** @description The data set's name. */
-            name: string;
-            /** Format: uuid */
-            workflowId: string;
-            cells: components["schemas"]["DataSetCells"];
-        };
-        DataSetLimits: {
-            /** @description Data sets of one channel. */
-            perChannel: number;
-            /** @description Rows of one data set. */
-            rows: number;
-            /** @description Writes into one data set a minute. */
-            writesPerMinute: number;
-        };
-        DataSetPolicy: {
-            /** @description How often it was set; 0 is the default. */
-            version: number;
-            limits: components["schemas"]["DataSetLimits"];
-            ceilings: components["schemas"]["DataSetLimits"];
-            /** @description The reading tools released for the setting own; none by default. */
-            tools: string[];
-            /** Format: uuid */
-            updatedBy?: string;
-            /** Format: date-time */
-            updatedAt?: string;
-        };
-        DataSetPolicyChange: {
-            /** @description The version it replaces. */
-            version: number;
-            limits: components["schemas"]["DataSetLimits"];
-            tools: string[];
-        };
         /** @description The daily digest's hour, the missed mail's interval, or both; at least one (422 otherwise). What is absent is off. */
         DigestRequest: {
             /** @description The hour in the caller's time zone. The digest lists unread conversations and notifications (as getInbox), never message text; during do not disturb it goes once that ends, later that day, and with nothing unread it does not go. */
@@ -12678,6 +12394,69 @@ export interface components {
         Transcription: {
             /** @description What the service heard, trimmed; empty when it heard nothing. */
             text: string;
+        };
+        /** @description A part of the document by the editor's positions. */
+        DocumentRange: {
+            from: number;
+            to: number;
+        };
+        NewDocumentComment: {
+            /** @description The comment, as a message's text. */
+            markdown: string;
+            /** @description The version of the document the range is in. */
+            version: number;
+            range: components["schemas"]["DocumentRange"];
+        };
+        DocumentComment: {
+            /**
+             * Format: uuid
+             * @description The reply that holds the comment's text.
+             */
+            messageId: string;
+            /** @description The version of the document the range is in. */
+            version: number;
+            range?: components["schemas"]["DocumentRange"];
+            /** @description The words the comment is about as they read now, up to 200 characters. Without range and quote they were deleted. */
+            quote?: string;
+            /**
+             * Format: uuid
+             * @description Who wrote it.
+             */
+            by?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DocumentCommentList: {
+            /** @description The version of the document every range is in. */
+            version: number;
+            items: components["schemas"]["DocumentComment"][];
+            /** @description Not set while all comments fit one page, as they do now. */
+            nextCursor?: string;
+        };
+        DocumentVersion: {
+            /** @description The version the document had. */
+            version: number;
+            /** @description Who changed the text since the version kept before; without erased accounts. */
+            authors: string[];
+            /**
+             * Format: date-time
+             * @description When the last of these changes was made.
+             */
+            createdAt: string;
+        };
+        DocumentVersionWithText: components["schemas"]["DocumentVersion"] & {
+            /** @description The number of the schema the server reads and writes. */
+            schema: number;
+            /** @description The editor's tree (ProseMirror's JSON); with format json. */
+            content?: {
+                [key: string]: unknown;
+            };
+            /** @description The text as Markdown; with format markdown. */
+            markdown?: string;
+        };
+        DocumentVersionList: {
+            items: components["schemas"]["DocumentVersion"][];
+            nextCursor?: string;
         };
         Document: {
             /** Format: uuid */
@@ -15825,7 +15604,7 @@ export interface components {
          * @description What is wrong, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
          * @enum {string}
          */
-        WorkflowProblemCode: "actionWithWebhook" | "answerFirst" | "agent" | "autonomy" | "boolean" | "branch" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "dataSet" | "dataSetCells" | "definition" | "duplicateId" | "eventTrigger" | "everywhereCommand" | "example" | "exampleValue" | "fieldName" | "fields" | "fieldsWithEvent" | "https" | "internalHost" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "personCommand" | "personPlace" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "textOrWebhook" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "url" | "webhookTrigger" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
+        WorkflowProblemCode: "actionWithWebhook" | "answerFirst" | "agent" | "autonomy" | "boolean" | "branch" | "channel" | "command" | "commandBuiltin" | "commandTaken" | "comparison" | "creators" | "deadlineWithWait" | "definition" | "duplicateId" | "eventTrigger" | "everywhereCommand" | "example" | "exampleValue" | "fieldName" | "fields" | "fieldsWithEvent" | "https" | "internalHost" | "intervalAlone" | "joinN" | "label" | "limitCeiling" | "limitFloor" | "limitWorkspace" | "list" | "minutesOrUntil" | "name" | "needed" | "node" | "number" | "oneOf" | "operandWithEmpty" | "optionComma" | "overdueMinutes" | "patternInvalid" | "patternLength" | "person" | "personCommand" | "personPlace" | "placeEncrypted" | "placeUnreadable" | "plainText" | "policyBranches" | "policyInterval" | "policySteps" | "pollsNotAllowed" | "recover" | "reference" | "remindBeforeDeadline" | "retention" | "retentionWithin" | "sameOption" | "sameTime" | "scope" | "scopeField" | "stepId" | "stepKind" | "stepNotAllowed" | "steps" | "targetId" | "targetReference" | "targetValue" | "text" | "textOrWebhook" | "timeOfDay" | "timesOrInterval" | "timeZone" | "tooDeep" | "tooLarge" | "tooManySteps" | "triggerKind" | "unknownField" | "unknownReference" | "url" | "webhookTrigger" | "weekdaysOrDay" | "workspacePlace" | "zoneWithTimes" | "zoneWithUntil";
         WorkflowPayer: {
             stepId: string;
             /**
@@ -16214,8 +15993,9 @@ export interface components {
         ConnectorId: string;
         ConnectionId: string;
         ConnectorAppId: string;
-        DataSetId: string;
         DocumentId: string;
+        /** @description The version the document had. */
+        DocumentVersionNumber: number;
         DraftId: string;
         /** @description The emoji's name, without colons; lower-case letters, digits, "_" and "-". */
         EmojiName: string;
@@ -23188,326 +22968,6 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    listDataSets: {
-        parameters: {
-            query?: {
-                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
-                cursor?: components["parameters"]["Cursor"];
-                limit?: components["parameters"]["Limit"];
-            };
-            header?: never;
-            path: {
-                channelId: components["parameters"]["ChannelId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description One page; nextCursor leads to the next. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataSetList"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    createDataSet: {
-        parameters: {
-            query?: never;
-            header?: {
-                /** @description A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Should the server be lost before it kept the answer, the key is free again after 2 minutes: a retry of a post (postMessage, quoteMessage, an incoming webhook) then gets the message the first request posted and never posts another, and any other operation runs again. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033). */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                channelId: components["parameters"]["ChannelId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NewDataSet"];
-            };
-        };
-        responses: {
-            /** @description The data set. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataSet"];
-                };
-            };
-            403: components["responses"]["CreatedUnreadable"];
-            409: components["responses"]["IdempotencyKeyInFlight"];
-            410: components["responses"]["CreatedGone"];
-            422: components["responses"]["IdempotencyKeyReused"];
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    getDataSet: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataSetId: components["parameters"]["DataSetId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The data set as the caller may see it. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataSet"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    deleteDataSet: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataSetId: components["parameters"]["DataSetId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Deleted. */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    updateDataSet: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataSetId: components["parameters"]["DataSetId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DataSetChange"];
-            };
-        };
-        responses: {
-            /** @description The data set now. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataSet"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    listDataSetRows: {
-        parameters: {
-            query?: {
-                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
-                cursor?: components["parameters"]["Cursor"];
-                limit?: components["parameters"]["Limit"];
-            };
-            header?: never;
-            path: {
-                dataSetId: components["parameters"]["DataSetId"];
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description One page; nextCursor leads to the next. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataSetRowList"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    writeDataSetRows: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataSetId: components["parameters"]["DataSetId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["NewDataSetRows"];
-            };
-        };
-        responses: {
-            /** @description How many rows were written. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataSetWrite"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    agreeToDataSetSource: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataSetId: components["parameters"]["DataSetId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DataSetSourceAgreement"];
-            };
-        };
-        responses: {
-            /** @description The data set, whose tool may now be called for the caller. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataSet"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    agreeToDataSetReaders: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                dataSetId: components["parameters"]["DataSetId"];
-                workflowId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DataSetReadersAgreement"];
-            };
-        };
-        responses: {
-            /** @description The data set, which the workflow fills again. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataSet"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    listDataSetTools: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The tools. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataSetToolList"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    getDataSetPolicy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The policy; until an admin sets one, the defaults. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataSetPolicy"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
-    setDataSetPolicy: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DataSetPolicyChange"];
-            };
-        };
-        responses: {
-            /** @description The policy now. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DataSetPolicy"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-            default: components["responses"]["Problem"];
-        };
-    };
     getDeliveryOptions: {
         parameters: {
             query?: never;
@@ -24054,6 +23514,141 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DocumentCommit"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDocumentVersions: {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page; nextCursor leads to the next. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentVersionList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    getDocumentVersion: {
+        parameters: {
+            query?: {
+                /** @description json (the default) answers content, markdown answers markdown. */
+                format?: "json" | "markdown";
+            };
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+                /** @description The version the document had. */
+                version: components["parameters"]["DocumentVersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentVersionWithText"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    restoreDocumentVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+                /** @description The version the document had. */
+                version: components["parameters"]["DocumentVersionNumber"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The document now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Document"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listDocumentComments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All of them. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentCommentList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    commentOnDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                documentId: components["parameters"]["DocumentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewDocumentComment"];
+            };
+        };
+        responses: {
+            /** @description The comment. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentComment"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -29505,6 +29100,7 @@ export const pathsAuditEventsExportGetParametersQueryFormatValues: ReadonlyArray
 export const pathsAgentModelsGetParametersQueryPurposeValues: ReadonlyArray<FlattenedDeepRequired<paths>["/agent-models"]["get"]["parameters"]["query"]["purpose"]> = ["chat", "search"];
 export const pathsAiUsageGetParametersQueryByValues: ReadonlyArray<FlattenedDeepRequired<paths>["/ai-usage"]["get"]["parameters"]["query"]["by"]> = ["person", "channel", "model"];
 export const pathsChannelDocumentsDocumentIdGetParametersQueryFormatValues: ReadonlyArray<FlattenedDeepRequired<paths>["/channel-documents/{documentId}"]["get"]["parameters"]["query"]["format"]> = ["json", "markdown"];
+export const pathsChannelDocumentsDocumentIdVersionsVersionGetParametersQueryFormatValues: ReadonlyArray<FlattenedDeepRequired<paths>["/channel-documents/{documentId}/versions/{version}"]["get"]["parameters"]["query"]["format"]> = ["json", "markdown"];
 export const pathsEmojiNameImageGetResponses200HeadersXContentTypeOptionsValues: ReadonlyArray<FlattenedDeepRequired<paths>["/emoji/{name}/image"]["get"]["responses"]["200"]["headers"]["X-Content-Type-Options"]> = ["nosniff"];
 export const pathsEncryptionKeysRecoveredPostRequestBodyContentApplicationJsonMethodValues: ReadonlyArray<FlattenedDeepRequired<paths>["/encryption/keys/recovered"]["post"]["requestBody"]["content"]["application/json"]["method"]> = ["passkey", "recoveryCode"];
 export const pathsGifsGifIdImageGetResponses200HeadersXContentTypeOptionsValues: ReadonlyArray<FlattenedDeepRequired<paths>["/gifs/{gifId}/image"]["get"]["responses"]["200"]["headers"]["X-Content-Type-Options"]> = ["nosniff"];
@@ -29514,7 +29110,7 @@ export const notificationLevelValues: ReadonlyArray<FlattenedDeepRequired<compon
 export const notificationSilencedByValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["silencedBy"]> = ["doNotDisturb", "muted", "level"];
 export const notificationAnswerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["answer"]> = ["waiting", "failed"];
 export const notificationPriorityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Notification"]["priority"]> = ["important", "urgent"];
-export const proposalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProposalKind"]> = ["message", "skill", "toolCall", "recordEntry", "ask", "callConfirm", "workflowReview", "dataSetWrite"];
+export const proposalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ProposalKind"]> = ["message", "skill", "toolCall", "recordEntry", "ask", "callConfirm", "workflowReview"];
 export const weekdayValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Weekday"]> = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 export const doNotDisturbStatusReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DoNotDisturbStatus"]["reason"]> = ["manual", "schedule"];
 export const reactionNoticesValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ReactionNotices"]> = ["off", "activity", "push"];
@@ -29523,7 +29119,7 @@ export const missedMailValues: ReadonlyArray<FlattenedDeepRequired<components>["
 export const heldForErasureItemValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HeldForErasure"]["item"]> = ["messages", "files", "reactions", "custodian"];
 export const exportedAuditEventOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedAuditEvent"]["outcome"]> = ["success", "failure", "denied"];
 export const exportedAuditEventAsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ExportedAuditEvent"]["as"]> = ["actor", "target"];
-export const auditActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditAction"]> = ["session.signed_in", "session.sign_in_failed", "session.signed_out", "session.revoked", "session.revoked_all", "passkey.removed", "invite.created", "invite.accepted", "invite.mail_resent", "api_key.created", "api_key.revoked", "oauth.consented", "oauth.refused", "oauth_client.registered", "oauth_client.changed", "oauth_client.deleted", "oauth_grant.ended", "oauth.owner_access_requested", "oauth.owner_access_decided", "oauth.owner_read", "account_mail.failed", "service_account.created", "user.disabled", "user.enabled", "channel.created", "channel.updated", "channel.member_added", "channel.member_removed", "channel.group_linked", "channel.group_unlinked", "channel.posters_changed", "channel.label_added", "channel.label_removed", "label.created", "label.renamed", "label.deleted", "message.deleted", "message.forwarded", "interaction.answered", "interaction.updated", "poll.voted", "attachment.deleted", "attachment.blocked", "attachment.released_unscanned", "sign_on_provider.created", "sign_on_provider.updated", "sign_on_provider.deleted", "sign_on.rules_updated", "sign_on.emergency_changed", "sign_on.account_claimed", "sign_on.linked", "sign_on.unlinked", "sign_on.logged_out", "user.role_changed", "user.profile_changed", "user.guest_extended", "workspace.updated", "workspace.logo_set", "workspace.logo_deleted", "internal_host.allowed", "internal_host.removed", "switch.changed", "integration_host.allowed", "integration_host.removed", "retention.updated", "channel.retention_updated", "personal_data.exported", "user.deleted", "auditlog.chain_key_rotated", "assistant.created", "assistant.updated", "assistant.disabled", "assistant.enabled", "assistant.answered", "assistant.tool_called", "assistant_hook.created", "assistant_hook.deleted", "assistant_event_rule.created", "assistant_event_rule.updated", "assistant_event_rule.deleted", "assistant_confirmation.decided", "assistant.answer_reviewed", "assistant.observed", "assistant.browser_run", "assistant.command_run", "assistant.summary_reset", "assistant.answer_stopped", "assistant.evaluation_started", "assistant_instructions.updated", "assistant_trust_policy.updated", "ai_billing.updated", "ai_search.updated", "ai_key.created", "ai_key.replaced", "ai_key.limits_set", "ai_key.deleted", "ai_person_limit.set", "ai_person_limit.removed", "skill.created", "skill.replaced", "skill.approved", "skill.deleted", "skill.read", "skill.script_run", "skill_proposal.created", "skill_proposal.accepted", "skill_proposal.rejected", "connector.called", "connector_server.created", "connector_server.deleted", "connector_server.updated", "connector.created", "connector.deleted", "connector.connected", "connector.accesses_changed", "connector.disconnected", "connector.skills_imported", "connector_app.added", "connector_app.secret_replaced", "connector_app.removed", "connector_installation_app.set", "connector_installation_app.removed", "data_set.created", "data_set.updated", "data_set.deleted", "data_set.source_called", "data_set_policy.updated", "dictation_settings.updated", "document.created", "document.deleted", "document_policy.updated", "emoji.added", "emoji.deleted", "encryption.keys_set", "encryption.recovery_code_regenerated", "encryption.passkey_added", "encryption.passkey_removed", "encryption.backup_recovered", "encryption.device_added", "encryption.device_removed", "encryption.commit_skipped", "encryption.group_reset", "gif_provider.updated", "my_mail.searched", "my_mail.read", "my_mail.draft_created", "my_mail.sent", "my_mail.labels_changed", "calendar_event.created", "calendar_event.updated", "calendar_event.deleted", "drive_file.created", "drive_file.updated", "document.edited", "group.created", "group.updated", "group.deleted", "group.member_added", "group.member_removed", "group.claim_set", "group.claim_failed", "group.google_failed", "group.google_set", "hold.created", "hold.updated", "hold.released", "hold.settings_updated", "hold.export_requested", "hold.export_finished", "hold.export_downloaded", "import.created", "import.finished", "import.people_mapped", "import.person_mapped", "webhook.created", "webhook.updated", "webhook.secret_rotated", "webhook.deleted", "webhook.paused", "webhook.resumed", "slash_command.created", "slash_command.updated", "slash_command.secret_rotated", "slash_command.deleted", "meeting_app.set", "meeting_app.deleted", "meeting_call_settings.set", "meeting_delegation.set", "meeting_delegation.deleted", "mailbox.settings_changed", "mailbox.connected", "mailbox.mode_changed", "mailbox.disconnected", "mailbox.stopped", "mailbox.mail_sent", "meeting_feed.connected", "meeting_feed.updated", "meeting_feed.deleted", "meeting_connection.removed", "meeting_call.created", "scanning_settings.updated", "message_proposal.sent", "scim.connection_created", "scim.token_rotated", "scim.connection_deleted", "scim.account_adopted", "scim.user_created", "scim.user_updated", "scim.user_deactivated", "scim.user_removed", "scim.user_relinked", "channel_share.created", "channel_share.connected", "channel_share.ended", "assistant_template.applied", "assistant_template.removed", "workflow.created", "workflow.changed", "workflow.enabled", "workflow.paused", "workflow.deleted", "workflow_run.started", "workflow_run.canceled", "workflow_run.retried", "workflow_step.acted", "workflow_policy.updated", "workflow_limits.updated"];
+export const auditActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditAction"]> = ["session.signed_in", "session.sign_in_failed", "session.signed_out", "session.revoked", "session.revoked_all", "passkey.removed", "invite.created", "invite.accepted", "invite.mail_resent", "api_key.created", "api_key.revoked", "oauth.consented", "oauth.refused", "oauth_client.registered", "oauth_client.changed", "oauth_client.deleted", "oauth_grant.ended", "oauth.owner_access_requested", "oauth.owner_access_decided", "oauth.owner_read", "account_mail.failed", "service_account.created", "user.disabled", "user.enabled", "channel.created", "channel.updated", "channel.member_added", "channel.member_removed", "channel.group_linked", "channel.group_unlinked", "channel.posters_changed", "channel.label_added", "channel.label_removed", "label.created", "label.renamed", "label.deleted", "message.deleted", "message.forwarded", "interaction.answered", "interaction.updated", "poll.voted", "attachment.deleted", "attachment.blocked", "attachment.released_unscanned", "sign_on_provider.created", "sign_on_provider.updated", "sign_on_provider.deleted", "sign_on.rules_updated", "sign_on.emergency_changed", "sign_on.account_claimed", "sign_on.linked", "sign_on.unlinked", "sign_on.logged_out", "user.role_changed", "user.profile_changed", "user.guest_extended", "workspace.updated", "workspace.logo_set", "workspace.logo_deleted", "internal_host.allowed", "internal_host.removed", "switch.changed", "integration_host.allowed", "integration_host.removed", "retention.updated", "channel.retention_updated", "personal_data.exported", "user.deleted", "auditlog.chain_key_rotated", "assistant.created", "assistant.updated", "assistant.disabled", "assistant.enabled", "assistant.answered", "assistant.tool_called", "assistant_hook.created", "assistant_hook.deleted", "assistant_event_rule.created", "assistant_event_rule.updated", "assistant_event_rule.deleted", "assistant_confirmation.decided", "assistant.answer_reviewed", "assistant.observed", "assistant.browser_run", "assistant.command_run", "assistant.summary_reset", "assistant.answer_stopped", "assistant.evaluation_started", "assistant_instructions.updated", "assistant_trust_policy.updated", "ai_billing.updated", "ai_search.updated", "ai_key.created", "ai_key.replaced", "ai_key.limits_set", "ai_key.deleted", "ai_person_limit.set", "ai_person_limit.removed", "skill.created", "skill.replaced", "skill.approved", "skill.deleted", "skill.read", "skill.script_run", "skill_proposal.created", "skill_proposal.accepted", "skill_proposal.rejected", "connector.called", "connector_server.created", "connector_server.deleted", "connector_server.updated", "connector.created", "connector.deleted", "connector.connected", "connector.accesses_changed", "connector.disconnected", "connector.skills_imported", "connector_app.added", "connector_app.secret_replaced", "connector_app.removed", "connector_installation_app.set", "connector_installation_app.removed", "dictation_settings.updated", "document.created", "document.deleted", "document_policy.updated", "emoji.added", "emoji.deleted", "encryption.keys_set", "encryption.recovery_code_regenerated", "encryption.passkey_added", "encryption.passkey_removed", "encryption.backup_recovered", "encryption.device_added", "encryption.device_removed", "encryption.commit_skipped", "encryption.group_reset", "gif_provider.updated", "my_mail.searched", "my_mail.read", "my_mail.draft_created", "my_mail.sent", "my_mail.labels_changed", "calendar_event.created", "calendar_event.updated", "calendar_event.deleted", "drive_file.created", "drive_file.updated", "document.edited", "group.created", "group.updated", "group.deleted", "group.member_added", "group.member_removed", "group.claim_set", "group.claim_failed", "group.google_failed", "group.google_set", "hold.created", "hold.updated", "hold.released", "hold.settings_updated", "hold.export_requested", "hold.export_finished", "hold.export_downloaded", "import.created", "import.finished", "import.people_mapped", "import.person_mapped", "webhook.created", "webhook.updated", "webhook.secret_rotated", "webhook.deleted", "webhook.paused", "webhook.resumed", "slash_command.created", "slash_command.updated", "slash_command.secret_rotated", "slash_command.deleted", "meeting_app.set", "meeting_app.deleted", "meeting_call_settings.set", "meeting_delegation.set", "meeting_delegation.deleted", "mailbox.settings_changed", "mailbox.connected", "mailbox.mode_changed", "mailbox.disconnected", "mailbox.stopped", "mailbox.mail_sent", "meeting_feed.connected", "meeting_feed.updated", "meeting_feed.deleted", "meeting_connection.removed", "meeting_call.created", "scanning_settings.updated", "message_proposal.sent", "scim.connection_created", "scim.token_rotated", "scim.connection_deleted", "scim.account_adopted", "scim.user_created", "scim.user_updated", "scim.user_deactivated", "scim.user_removed", "scim.user_relinked", "channel_share.created", "channel_share.connected", "channel_share.ended", "assistant_template.applied", "assistant_template.removed", "workflow.created", "workflow.changed", "workflow.enabled", "workflow.paused", "workflow.deleted", "workflow_run.started", "workflow_run.canceled", "workflow_run.retried", "workflow_step.acted", "workflow_policy.updated", "workflow_limits.updated"];
 export const auditEventOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditEvent"]["outcome"]> = ["success", "failure", "denied"];
 export const channelKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelKind"]> = ["public", "private", "direct"];
 export const channelRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ChannelRole"]> = ["owner", "member"];
@@ -29624,10 +29220,6 @@ export const connectorImportStateValues: ReadonlyArray<FlattenedDeepRequired<com
 export const connectionSideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectionSide"]> = ["organization", "channel", "person"];
 export const connectorAppValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectorApp"]> = ["organization", "own"];
 export const connectorProblemReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConnectorProblemReason"]> = ["unavailable", "noClient", "signIn", "notConnected", "noSkills", "verification", "dynamic", "tooLarge", "invalid", "nameTaken", "disabled", "ownAppsOff"];
-export const dataSetColumnTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DataSetColumn"]["type"]> = ["text", "number", "time"];
-export const dataSetAudienceValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DataSetAudience"]> = ["channel", "chosen", "own"];
-export const dataSetStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DataSetState"]> = ["ready", "restricted", "agree", "connect", "unavailable"];
-export const dataSetFailureReasonValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DataSetFailure"]["reason"]> = ["failed", "detached", "notAllowed", "invalid", "limit", "rejected"];
 export const pushTestDeviceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PushTestDevice"]["status"]> = ["ok", "failed", "expired"];
 export const dictationModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DictationMode"]> = ["off", "browser", "service"];
 export const documentCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DocumentCreators"]> = ["members", "managers"];
@@ -29683,7 +29275,7 @@ export const appliedAgentTemplateRemovedPartOutcomeValues: ReadonlyArray<Flatten
 export const agentTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateProblemCode"]> = ["address", "agentPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAgent", "templateId", "unknownParameter", "unusedParameter"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel", "workspace", "person"];
-export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["actionWithWebhook", "answerFirst", "agent", "autonomy", "boolean", "branch", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "dataSet", "dataSetCells", "definition", "duplicateId", "eventTrigger", "everywhereCommand", "example", "exampleValue", "fieldName", "fields", "fieldsWithEvent", "https", "internalHost", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "personCommand", "personPlace", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "textOrWebhook", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "url", "webhookTrigger", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
+export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["actionWithWebhook", "answerFirst", "agent", "autonomy", "boolean", "branch", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "definition", "duplicateId", "eventTrigger", "everywhereCommand", "example", "exampleValue", "fieldName", "fields", "fieldsWithEvent", "https", "internalHost", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "personCommand", "personPlace", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "textOrWebhook", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "url", "webhookTrigger", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];
 export const workflowPayerSideValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowPayer"]["side"]> = ["channel", "personal"];
 export const workflowExampleTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowExample"]["type"]> = ["place", "person", "agent"];
 export const workflowKindRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowKind"]["role"]> = ["trigger", "step"];

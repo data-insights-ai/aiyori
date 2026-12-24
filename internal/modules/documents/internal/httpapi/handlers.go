@@ -238,16 +238,9 @@ func toText(t documents.Text, markdown bool) (api.DocumentWithText, error) {
 		out.Markdown = new(t.Tree.Markdown())
 		return out, nil
 	}
-	raw, err := t.Tree.JSON()
-	if err != nil {
-		return api.DocumentWithText{}, fmt.Errorf("write the document: %w", err)
-	}
-	var content map[string]any
-	if err := json.Unmarshal(raw, &content); err != nil {
-		return api.DocumentWithText{}, fmt.Errorf("write the document: %w", err)
-	}
-	out.Content = &content
-	return out, nil
+	content, err := treeOf(t.Tree)
+	out.Content = content
+	return out, err
 }
 
 func toCommit(c documents.Commit) (api.DocumentCommit, error) {

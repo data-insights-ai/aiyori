@@ -264,6 +264,8 @@ const updates: Record<string, QueryKey[]> = {
     ['chat', 'files', 'c1'],
     ['chat', 'positions'],
     ...changedMessage,
+    // It may have been a comment on a document.
+    ['documents', 'comments', 'c1'],
   ],
   'message.edited': [['chat', 'messages', 'c1'], ['chat', 'files', 'c1'], ...changedMessage],
   'message.pinned': [['chat', 'pins', 'c1']],
@@ -435,6 +437,7 @@ test('a conversation nobody shows any more is stale in every feature that showed
     ['chat', 'message'],
     ['memory', 'entries', 'c1'],
     ['documents', 'list', 'c1'],
+    ['documents', 'comments', 'c1'],
     ['datasets', 'list', 'c1'],
     ['billing', 'keys'],
     ['assistant', 'models'],

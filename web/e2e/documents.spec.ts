@@ -135,3 +135,53 @@ test('a word composed by an input method stays whole while someone else writes',
   await expect(text).toHaveText(/^Bob .*日本$/);
   await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
 });
+
+test('a comment stays on its words, and an earlier version comes back', async ({ page }) => {
+  await join(page, 'Ada');
+  await openConversation(page, /^general/);
+  const text = await newDocument(page, 'Budget');
+  await text.click();
+  await page.keyboard.type('Travel 400');
+  await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
+  await page.keyboard.press('Shift+ControlOrMeta+ArrowLeft');
+  await page.keyboard.press('Shift+Home');
+  await page
+    .getByRole('toolbar', { name: 'Formatting' })
+    .getByRole('button', { name: 'Comment on the selection' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Comment on the text' });
+  await dialog.getByRole('textbox', { name: 'Comment' }).click();
+  await page.keyboard.type('Is that enough?');
+  await expectAccessible(page);
+  await dialog.getByRole('button', { name: 'Post comment' }).click();
+  const thread = page.getByRole('region', { name: 'Thread' });
+  await expect(thread.getByText('Is that enough?')).toBeVisible();
+  await expect(
+    thread.getByRole('link', { name: /^Show in the document: Travel 400/ }),
+  ).toBeVisible();
+  await expectAccessible(page);
+  await thread.getByRole('button', { name: /^(Close|Back to Budget)$/ }).click();
+  await mock(page, 'mockBobWrites', 'Budget', 'Plan: ');
+  await expect(text.locator('[data-comment]').first()).toHaveText('Travel 400');
+
+  const open = page.getByRole('button', { name: 'Versions' });
+  await open.click();
+  const versions = page.getByRole('region', { name: 'Versions' });
+  await expect(versions.getByText(/^Changed by/)).toHaveCount(1);
+  await expectAccessible(page);
+  await versions.getByRole('button', { name: 'Close' }).click();
+  await mock(page, 'mockBobWrites', 'Budget', 'Old ');
+  await expect(text).toHaveText(/^Old .*Plan: .*Travel 400$/);
+  await open.click();
+  // The newest first: the one before Bob's last words.
+  await expect(versions.getByText(/^Changed by/)).toHaveCount(2);
+  await versions.getByRole('button', { name: /:\d\d/ }).last().click();
+  await expect(page.getByRole('article', { name: /^Text of/ })).toHaveText('Plan: Travel 400');
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Restore this version' }).click();
+  await expect(versions).toBeVisible();
+  await versions.getByRole('button', { name: 'Close' }).click();
+  // Bob's cursor, with his name, stands at the start.
+  await expect(text).toHaveText(/^(Bob)?Plan: .*Travel 400$/);
+  await expect(text.locator('[data-comment]').first()).toHaveText('Travel 400');
+});

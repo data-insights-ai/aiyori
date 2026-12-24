@@ -36,6 +36,7 @@ interface Props {
   nameOf: (id: string) => string;
   onKey: (event: KeyboardEvent) => boolean;
   onLink: () => void;
+  onComment: (messageId: string) => void;
   /** Who is signed in now. */
   signedIn: () => string | undefined;
 }
@@ -73,7 +74,9 @@ export function useDocumentEditor(p: Props) {
   }, [live, editor, editable, p.label]);
   // Within the app a page that closes still sends what it can (Session).
   const leaving = useBlocker({
-    shouldBlockFn: () => standing === 'offline' && live.atRisk(),
+    // What opens beside the text leaves it open.
+    shouldBlockFn: ({ current, next }) =>
+      current.pathname !== next.pathname && standing === 'offline' && live.atRisk(),
     enableBeforeUnload: () => live.atRisk(),
     withResolver: true,
   });
@@ -149,6 +152,9 @@ class Live {
         onKey: (event) => this.props.onKey(event),
         onLink: () => {
           this.props.onLink();
+        },
+        onComment: (messageId) => {
+          this.props.onComment(messageId);
         },
       }),
       content: start.content,

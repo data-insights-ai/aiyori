@@ -2,7 +2,7 @@
 id: CDOC-7
 title: Assistants and workflows edit documents
 status: open
-depends: [CDOC-3, CDOC-5]
+depends: [CDOC-5]
 ---
 
 `docs/explanation/documents-and-polls.md` ("Autonomy", "Documents": proposals, undo of one change). Planned

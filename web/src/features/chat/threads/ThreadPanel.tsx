@@ -25,6 +25,7 @@ import '../chat.css';
 export function ThreadPanel({
   channel,
   channelTitle,
+  backTo = channelTitle,
   rootId,
   me,
   target,
@@ -33,6 +34,8 @@ export function ThreadPanel({
 }: {
   channel: Channel;
   channelTitle: string;
+  /** What closing it returns to on a phone, when not the channel. */
+  backTo?: string | undefined;
   rootId: string;
   me: string;
   /** A reply to bring into view and highlight (`?message=`, a permalink). */
@@ -54,6 +57,7 @@ export function ThreadPanel({
       <ThreadHead
         heading={heading}
         channelTitle={channelTitle}
+        backTo={backTo}
         root={root.data}
         actions={actions}
         onClose={onClose}
@@ -152,12 +156,14 @@ function ThreadReplies({
 function ThreadHead({
   heading,
   channelTitle,
+  backTo,
   root,
   actions,
   onClose,
 }: {
   heading: RefObject<HTMLHeadingElement | null>;
   channelTitle: string;
+  backTo: string;
   root: Message | undefined;
   actions: ReactNode;
   onClose: () => void;
@@ -166,14 +172,14 @@ function ThreadHead({
   return (
     <header className="chat-head">
       {/* On a phone the thread fills the screen as the channel does: its
-          back arrow returns to the channel, in place of the close button. */}
+          back arrow returns there, in place of the close button. */}
       <Button
         variant="ghost"
         size="sm"
         iconOnly
         className="chat-back"
-        aria-label={t('chat.thread.back', { name: channelTitle })}
-        title={t('chat.thread.back', { name: channelTitle })}
+        aria-label={t('chat.thread.back', { name: backTo })}
+        title={t('chat.thread.back', { name: backTo })}
         onClick={onClose}
       >
         <ArrowLeft aria-hidden />

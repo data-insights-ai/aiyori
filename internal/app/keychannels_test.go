@@ -123,7 +123,7 @@ func TestAKeyLimitedToAChannelReachesNoOtherThroughAnyOperation(t *testing.T) {
 	ids := map[string]string{
 		"{channelId}": w.other.String(), "{messageId}": w.message.String(),
 		"{attachmentId}": w.attachment.String(), "{userId}": w.owner.String(),
-		"{emoji}": "%F0%9F%91%8D", "{name}": "shipit", "{gifId}": "abc", "{position}": "0", "{index}": "0", "{epoch}": "0",
+		"{emoji}": "%F0%9F%91%8D", "{name}": "shipit", "{gifId}": "abc", "{position}": "0", "{index}": "0", "{epoch}": "0", "{version}": "1",
 	}
 	bodies := w.bodies()
 	w.withSchedule(t, ids, bodies)

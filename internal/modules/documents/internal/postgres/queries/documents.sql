@@ -35,6 +35,9 @@ UPDATE documents.documents SET title = sqlc.arg(title), updated_by = sqlc.arg(up
 WHERE id = sqlc.arg(id)
 RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at;
 
+-- name: LockDocument :one
+SELECT id FROM documents.documents WHERE id = sqlc.arg(id) FOR NO KEY UPDATE;
+
 -- name: DeleteDocument :execrows
 DELETE FROM documents.documents WHERE id = sqlc.arg(id);
 
@@ -42,7 +45,7 @@ DELETE FROM documents.documents WHERE id = sqlc.arg(id);
 -- The state a commit leads to, only while no other came first, nor the
 -- same one, sent twice at once.
 UPDATE documents.documents SET version = sqlc.arg(version), tree_schema = sqlc.arg(tree_schema), tree = sqlc.arg(tree),
-    updated_by = sqlc.arg(updated_by), updated_at = sqlc.arg(updated_at)
+    updated_by = sqlc.arg(updated_by), updated_at = sqlc.arg(updated_at), unsaved_bytes = unsaved_bytes + sqlc.arg(bytes)::bigint
 WHERE id = sqlc.arg(id) AND version = sqlc.arg(version)::integer - 1
     AND NOT EXISTS (SELECT FROM documents.commits c WHERE c.document_id = sqlc.arg(id) AND c.ref = sqlc.arg(ref));
 
@@ -106,3 +109,72 @@ UPDATE documents.commits SET sent_by = NULL WHERE sent_by = sqlc.arg(person)::uu
 
 -- name: ForgetPolicySetter :exec
 UPDATE documents.policy SET updated_by = NULL WHERE updated_by = sqlc.arg(person)::uuid;
+
+-- name: UnsavedDocuments :many
+-- Documents with commits since the version kept last: those nobody changed
+-- after quiet_since, those with many of them and those with large ones.
+SELECT id FROM documents.documents
+WHERE version > saved_version
+  AND (updated_at <= sqlc.arg(quiet_since) OR version - saved_version >= sqlc.arg(many)::integer
+    OR unsaved_bytes >= sqlc.arg(bytes)::bigint)
+ORDER BY updated_at
+LIMIT sqlc.arg(row_limit);
+
+-- name: MarkSaved :execrows
+-- None when another took this version, or a later one, already. What it
+-- covers is taken off, so a commit that came in meanwhile stays counted.
+UPDATE documents.documents SET saved_version = sqlc.arg(version), unsaved_bytes = greatest(0, unsaved_bytes - (
+    SELECT coalesce(sum(octet_length(c.steps)), 0) FROM documents.commits c
+    WHERE c.document_id = sqlc.arg(id) AND c.version > documents.saved_version AND c.version <= sqlc.arg(version)
+))
+WHERE id = sqlc.arg(id) AND saved_version < sqlc.arg(version);
+
+-- name: AuthorsBetween :many
+SELECT DISTINCT sent_by::uuid AS author FROM documents.commits
+WHERE document_id = sqlc.arg(document_id) AND version > sqlc.arg(after) AND version <= sqlc.arg(up_to) AND sent_by IS NOT NULL
+ORDER BY author;
+
+-- name: InsertVersion :exec
+INSERT INTO documents.versions (document_id, version, tree_schema, tree, authors, saved_at)
+VALUES (sqlc.arg(document_id), sqlc.arg(version), sqlc.arg(tree_schema), sqlc.arg(tree), sqlc.arg(authors)::uuid[], sqlc.arg(saved_at));
+
+-- name: VersionsBefore :many
+-- The versions of a document, the newest first, before one (0 for the
+-- first page).
+SELECT version, authors, saved_at FROM documents.versions
+WHERE document_id = sqlc.arg(document_id)
+  AND (sqlc.arg(before)::integer = 0 OR version < sqlc.arg(before)::integer)
+ORDER BY version DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: VersionState :one
+SELECT * FROM documents.versions WHERE document_id = sqlc.arg(document_id) AND version = sqlc.arg(version);
+
+-- name: ForgetAuthor :exec
+UPDATE documents.versions SET authors = array_remove(authors, sqlc.arg(person)::uuid)
+WHERE authors @> ARRAY[sqlc.arg(person)::uuid];
+
+-- name: FirstWithText :many
+-- Who sent the first commit after a version whose steps hold a text.
+SELECT sent_by FROM documents.commits
+WHERE document_id = sqlc.arg(document_id) AND version > sqlc.arg(after) AND position(sqlc.arg(text)::text IN steps) > 0
+ORDER BY version
+LIMIT 1;
+
+-- name: CommentsOf :many
+SELECT * FROM documents.comments WHERE document_id = sqlc.arg(document_id) ORDER BY message_id;
+
+-- name: InsertComment :exec
+INSERT INTO documents.comments (message_id, document_id, version, range_from, range_to)
+VALUES (sqlc.arg(message_id), sqlc.arg(document_id), sqlc.arg(version), sqlc.arg(range_from), sqlc.arg(range_to));
+
+-- name: MoveComments :exec
+-- Where comments stand at a later version; one that is there already stays.
+UPDATE documents.comments AS c SET version = sqlc.arg(version), range_from = m.range_from, range_to = m.range_to
+FROM (SELECT unnest(sqlc.arg(message_ids)::uuid[]) AS message_id,
+             unnest(sqlc.arg(range_froms)::integer[]) AS range_from,
+             unnest(sqlc.arg(range_tos)::integer[]) AS range_to) AS m
+WHERE c.message_id = m.message_id AND c.version < sqlc.arg(version);
+
+-- name: DeleteComments :exec
+DELETE FROM documents.comments WHERE message_id = ANY(sqlc.arg(message_ids)::uuid[]);

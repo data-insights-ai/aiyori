@@ -62,6 +62,8 @@ func StoreContract(t *testing.T, open func(t *testing.T) documents.Store) {
 		"a conversation's documents":      holdsDocuments,
 		"a failed change leaves nothing":  holdsRollback,
 		"commits in order":                holdsCommits,
+		"versions":                        holdsVersions,
+		"comments":                        holdsComments,
 		"the policy by its version":       holdsPolicy,
 		"a person's data and its erasure": holdsPersonal,
 	} {

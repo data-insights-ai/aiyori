@@ -6,6 +6,7 @@ import { Plugin } from '@tiptap/pm/state';
 
 import { type CaretText, Completion } from '../../chat/composer/editor';
 import { acceptedSlice, takes } from '../accepted';
+import { commentMarks } from '../comments';
 import { DocumentMention, documentNodes } from '../schema';
 import { carets, fromServer, ownEditsOnly, together } from '../together';
 import { DocumentUndo } from './undo';
@@ -26,6 +27,8 @@ export interface EditorHooks {
   onKey: (event: KeyboardEvent) => boolean;
   /** Mod+K: asks for a link's address. */
   onLink: () => void;
+  /** A click on words that have a comment. */
+  onComment: (messageId: string) => void;
 }
 
 /** Every mention on screen, to write its name anew once names are known. */
@@ -71,6 +74,9 @@ function nodes(nameOf: (id: string) => string): Extensions {
   });
 }
 
+/** What shows a document's text to read. */
+export const readingExtensions = (nameOf: (id: string) => string): Extensions => nodes(nameOf);
+
 /** What makes the editor one of several on the same document. */
 export function documentExtensions(hooks: EditorHooks): Extensions {
   return [
@@ -85,6 +91,7 @@ export function documentExtensions(hooks: EditorHooks): Extensions {
         return [
           together({ version, confirmed: this.editor.schema.nodeFromJSON(content) }),
           carets(hooks.nameOf),
+          commentMarks(hooks.onComment),
           new Plugin({
             props: { transformPasted: acceptedSlice, handleClick: opensLinks },
             // The server refuses the edit, and with it all that is
