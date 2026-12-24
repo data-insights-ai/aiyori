@@ -36,6 +36,11 @@ Read `docs/explanation/assistants.md` first.
      documents): it runs as the assistant and `at.ChannelID` alone, asks
      nobody and holds no answer, so its module decides by the channel's
      autonomy and `at.Material` whether a write is in effect.
+   - `Drafts`, for a tool that only stores a draft the asker alone sees and
+     accepts in the web app: it asks nobody and holds no answer, and marks
+     in the draft what `at.Material` shows the asker did not write.
+     Without `at.Private` others read what it answers: it then says nothing
+     that follows from what the asker has or may reach.
    - `Writes`: it changes something in the person's account; a call asks
      them first unless an organization rule trusts it (docs/explanation/trust-rules.md).
    - `Sends`, with `Destinations`: its input may reach other people (a

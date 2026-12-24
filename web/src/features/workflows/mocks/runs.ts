@@ -55,7 +55,7 @@ export const workflowRunsHandlers = [
   http.post('/workflows/{workflowId}/runs', async ({ params, request, response }) => {
     const { workflows, runs } = current();
     const w = workflows.find((x) => x.id === params.workflowId);
-    if (!w) return response('default').json(problem(404), { status: 404 });
+    if (!w || w.proposal) return response('default').json(problem(404), { status: 404 });
     if (!w.enabled || w.definition.trigger.kind !== 'command')
       return response('default').json(problem(409), { status: 409 });
     const body = await request.json();

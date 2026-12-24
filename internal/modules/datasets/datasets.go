@@ -24,7 +24,8 @@ const (
 	MaxRowBytes = 4 << 10
 	// MaxRowsPerWrite bounds one write, as the contract does.
 	MaxRowsPerWrite = 500
-	maxName         = 80
+	// MaxName bounds a name, in characters.
+	MaxName = 80
 )
 
 // DataSet is a data set with its settings, without its rows.
@@ -142,8 +143,8 @@ type View struct {
 
 func nameOf(raw string) (string, error) {
 	name := strings.TrimSpace(raw)
-	if name == "" || utf8.RuneCountInString(name) > maxName || strings.ContainsFunc(name, func(r rune) bool { return r < ' ' }) {
-		return "", fmt.Errorf("%w: name: 1 to %d characters on one line", ErrInvalidInput, maxName)
+	if name == "" || utf8.RuneCountInString(name) > MaxName || strings.ContainsFunc(name, func(r rune) bool { return r < ' ' }) {
+		return "", fmt.Errorf("%w: name: 1 to %d characters on one line", ErrInvalidInput, MaxName)
 	}
 	return name, nil
 }

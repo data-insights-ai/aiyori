@@ -4820,7 +4820,8 @@
       "off": "Desactivado",
       "paused": "En pausa",
       "pausedIn_one": "En pausa en {{count}} canal",
-      "pausedIn_other": "En pausa en {{count}} canales"
+      "pausedIn_other": "En pausa en {{count}} canales",
+      "proposed": "Propuesto"
     },
     "runState": {
       "queued": "En cola",
@@ -5498,6 +5499,31 @@
     },
     "startedBy": "Iniciado por la regla de eventos «{{name}}», ahora un flujo de trabajo",
     "startedByRemoved": "Iniciado por una regla de eventos que se ha eliminado desde entonces",
+    "draft": {
+      "title": "Flujo de trabajo propuesto",
+      "by": "Propuesto por {{name}}, {{at}}.",
+      "byKey": "Propuesto con una clave de API suya, {{at}}.",
+      "someAgent": "un asistente",
+      "waits": "Solo usted lo ve. No ejecuta ni llama a nada hasta que usted lo active; si no, se elimina: {{until}}.",
+      "foreignTitle": "Enlaces, menciones y destinos que usted no escribió",
+      "foreign": "Compruébelos antes de activar el flujo de trabajo. Abajo están marcados en el paso que los contiene:",
+      "notYours": "No escrito por usted",
+      "reach": "Qué lo inicia y qué hace y a qué llega cada paso. Una vez activado, se ejecuta con sus permisos:",
+      "trigger": "Inicio: {{kind}}",
+      "step": "Paso {{n}}: {{kind}}",
+      "saveFirst": "Guarde primero sus cambios: se activa la versión guardada.",
+      "enable": "Activar flujo de trabajo",
+      "conflict": "El flujo de trabajo cambió desde que usted lo abrió, u otro tiene su nombre o su comando, o aquí no cabe ningún flujo de trabajo más.",
+      "delete": "Eliminar propuesta",
+      "deleteTitle": "¿Eliminar el flujo de trabajo propuesto {{name}}?",
+      "deleteBody": "Nunca se ejecutó. No se elimina nada más.",
+      "waiting": "Propuesto a usted. No ejecuta nada hasta que usted lo active.",
+      "waitingBy": "Propuesto por {{name}}. No ejecuta nada hasta que usted lo active.",
+      "within": "En el paso {{n}}: {{part}}",
+      "ownChannel": "el canal propio del flujo de trabajo",
+      "dataSet": "{{name}}. {{sees}}",
+      "confirmsCalls": "Al activarlo también confirma las llamadas a otros sistemas que hacen sus pasos."
+    },
     "upkeep": {
       "name": "Mantenimiento del canal",
       "what": "Un agente mantiene al día el registro y el documento del canal y resume lo ocurrido últimamente cada vez que el canal queda en calma. No escribe mensajes.",
@@ -6095,8 +6121,8 @@
     "invalid": "Compruebe las columnas, los lectores y la herramienta.",
     "delete": "Eliminar conjunto de datos",
     "deleteBody": "Sus filas se eliminan para todos, y los documentos que lo muestran indican que ya no existe. Esto no se puede deshacer.",
-    "fillers_one": "{{count}} flujo de trabajo lo rellena.",
-    "fillers_other": "{{count}} flujos de trabajo lo rellenan.",
+    "fillers_one": "{{count}} flujo de trabajo lo rellena con los permisos de {{names}}, desde conexiones propias o compartidas.",
+    "fillers_other": "{{count}} flujos de trabajo lo rellenan con los permisos de {{names}}, desde conexiones propias o compartidas.",
     "source": {
       "tool": "Herramienta",
       "toolHint": "Una herramienta de lectura que los administradores han autorizado.",

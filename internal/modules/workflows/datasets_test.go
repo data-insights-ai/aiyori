@@ -160,3 +160,27 @@ func TestAWorkflowIsNotSavedWithoutItsDataSets(t *testing.T) {
 		t.Errorf("after both: %+v %v", got, err)
 	}
 }
+
+// A draft fills nothing; the workflow it becomes is stored with what it
+// fills, or stays a draft.
+func TestEnablingADraftConnectsItsDataSets(t *testing.T) {
+	w := newWorld(t)
+	w.sets.id = uuid.NewV7()
+	ctx, broken := w.as(w.owner), errors.New("no connection")
+	d := w.propose(t, filling(w.sets.id, "open"))
+	if len(w.sets.connected) != 0 {
+		t.Errorf("a draft is connected: %v", w.sets.connected)
+	}
+	w.sets.broken = broken
+	if _, err := w.s.Update(ctx, d.ID, workflows.Change{Version: 1, Enabled: new(true)}); !errors.Is(err, broken) {
+		t.Errorf("enabled without its data set: %v", err)
+	}
+	if got, err := w.s.Get(ctx, d.ID); err != nil || got.Enabled || got.Proposal == nil {
+		t.Errorf("no draft any more: %+v, %v", got, err)
+	}
+	w.sets.broken = nil
+	got, err := w.s.Update(ctx, d.ID, workflows.Change{Version: 1, Enabled: new(true)})
+	if err != nil || !got.Enabled || !slices.Equal(w.sets.connected[d.ID], []uuid.UUID{w.sets.id}) {
+		t.Errorf("enabled %+v, %v, connected %v", got, err, w.sets.connected)
+	}
+}

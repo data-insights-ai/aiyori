@@ -41,6 +41,10 @@ type SetStore interface {
 	// Insert stores a new data set unless its channel holds limit already:
 	// then ErrConflict, also when two are created at once. Only inside InTx.
 	Insert(ctx context.Context, d DataSet, limit int) error
+	// EmptyTwin is a data set without rows in d's channel, by its creator,
+	// with its name, columns, key and audience, ErrNotFound for none. No
+	// other is created there until the transaction ends. Only inside InTx.
+	EmptyTwin(ctx context.Context, d DataSet) (DataSet, error)
 	// DataSet reads one, Lock inside InTx for a change of it or its rows;
 	// ErrNotFound for none.
 	DataSet(ctx context.Context, id uuid.UUID) (DataSet, error)

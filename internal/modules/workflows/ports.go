@@ -4,12 +4,12 @@ package workflows
 
 import (
 	"context"
-	"errors"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
@@ -107,7 +107,7 @@ type Store interface {
 	VersionsBy(ctx context.Context, userID uuid.UUID) ([]WrittenVersion, error)
 	// ErasePerson deletes the person's own workflows (scope person), with
 	// their runs, as Delete does under the holds held reads, and returns
-	// them in deleted; it pauses the channels'
+	// them in deleted, with the drafts proposed to them, which go too; it pauses the channels'
 	// workflows the person owns and makes them, the
 	// versions they wrote and every run that names them (RunsOf) name them
 	// no more, as changed at at: a run loses who started it and each
@@ -133,6 +133,7 @@ type Store interface {
 	ChannelRetentions(ctx context.Context) (map[uuid.UUID]int, error)
 	RunStore
 	AskStore
+	DraftStore
 }
 
 // RunStore keeps the workflow runs, their steps and the schedules' next
@@ -381,6 +382,9 @@ type Ports struct {
 	// Integrations keeps the webhook tokens, signing secrets and bearer
 	// tokens of the workflows' webhook triggers and calls.
 	Integrations Integrations
+	// Messages reads the messages an assistant had read when it proposed a
+	// draft, as its person; without it every URL there counts as foreign.
+	Messages foreign.Chat
 	// Connectors checks the connector steps; nil refuses each.
 	Connectors Connectors
 	// DataSets are what the dataset steps fill; without them no workflow
@@ -394,7 +398,3 @@ type Ports struct {
 // Holds reads the legal holds in force (chat's records.HeldScope); the
 // caller holds chat's holds lock.
 type Holds func(ctx context.Context) (records.HeldScope, error)
-
-// ErrNoHolds refuses a removal when the holds cannot be read: what a
-// hold keeps must never go.
-var ErrNoHolds = errors.New("workflows: the legal holds are not wired; nothing is removed")

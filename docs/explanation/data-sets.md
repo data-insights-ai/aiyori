@@ -3,9 +3,8 @@
 A document shows Aiyori's own data through live blocks
 ([Record, documents and polls](../explanation/documents-and-polls.md)).
 Teams also want numbers from elsewhere in it: open tickets, revenue, the
-state of a server. A data set brings them in. Open: the setting `own`
-for tools of connected MCP servers, and rows from the step `connector`
-(CDOC-6). How to use them: [Data sets](../how-to/use/data-sets.md).
+state of a server. A data set brings them in. How to use them:
+[Data sets](../how-to/use/data-sets.md).
 
 ## Words
 
@@ -56,22 +55,27 @@ for tools of connected MCP servers, and rows from the step `connector`
 ## Who sees it
 
 A setting of each data set, which its creator and the channel's owners
-change. Narrowing takes effect at once. Widening it, which adding someone to
-`chosen` is too, shows more people what someone's connection read. So
-each row keeps whose rights wrote it: the person's who called the API, or
-those of the workflow's owner at that run. Widening keeps only the rows
-written with the rights of the person who widens and deletes the others.
-The workflow that fills the set is detached unless they own it, and so it
-is whenever it gets a new owner: its writes are refused and count as failed
+change. Narrowing takes effect at once. Widening it, which adding
+someone to `chosen` is too, shows more people what someone's connection
+read. So each row keeps whose rights wrote it: the person's who called
+the API, or those of the workflow's owner at that run, who also reads
+with their own connections in a workflow of their own. The data set
+names the owners whose workflows fill it. An owner who leaves the
+channel or disconnects writes nothing more: the rows stay and the data
+set says why it is not updated. Widening keeps only the rows written
+with the rights of the person who widens and deletes the others. The
+workflow that fills the set is detached unless they own it, and so it is
+whenever it gets a new owner: its writes are refused and count as failed
 until its owner agrees to the readers. What a run fetched while its
-workflow was detached stays hidden in the run history afterwards. Changing a set to `own` deletes its
-rows and detaches the workflow; changed back, it starts empty.
+workflow was detached stays hidden in the run history afterwards.
+Changing a set to `own` deletes its rows and detaches the workflow;
+changed back, it starts empty.
 
 | Setting | Who reads the rows |
 |---|---|
 | `channel` (default) | everyone who reads the channel. The dialog that connects a source says before saving that the result is shared with them, since it was read with one person's or the admins' connection |
 | `chosen` | the people and groups chosen, as long as they read the channel. Everyone else sees that the block is restricted, not its name or data |
-| `own` | there are no stored rows: the data set names a connector's reading tool and its arguments, and it is called with each reader's own connection, once the reader agreed to this tool with these arguments. Anyone who may post can create such a data set, so nothing is called before, for an assistant answering them neither, and a changed tool or argument asks again. Only reading tools the admins released for this, limited per reader and audited. Who is not connected sees "Connect". No history, so no trend |
+| `own` | there are no stored rows: the data set names a connector's reading tool and its arguments, and it is called with each reader's own connection, once the reader agreed to this tool with these arguments. Anyone who may post can create such a data set, so nothing is called before, for an assistant answering them neither, and a changed tool or argument asks again. Only reading tools the admins released for this, limited per reader and audited. They are the built-in connectors' tools: a data set calls none of a connected MCP server. Who is not connected sees "Connect". No history, so no trend |
 
 The service answers by the reader it authenticated, so the same rule
 holds in the browser, in search, in an export and for an assistant,
@@ -87,12 +91,23 @@ who are also chosen; being chosen alone shows the rows, never a run.
 
 ## Agents build dashboards
 
-Asked for a dashboard, an agent writes the document with its live blocks
-and proposes the workflow that fills the data set (`propose_workflow`). A
-proposed workflow is disabled: a person checks in the builder what it
-calls and whom it shows the result, and enables it. Until then the block
-says that it has no data yet. A dashboard is a document, not a second
-kind of page.
+Asked for a dashboard, an agent creates the data set
+(`create_data_set`), writes the document with its live blocks
+(`create_document`) and proposes the workflow that fills the data set
+(`propose_workflow`). A proposed workflow is disabled: a person checks in
+the builder what it calls and whom it shows the result, and enables it.
+Until then nothing fills the data set, and the block says that it has no
+data yet. A dashboard is a document, not a second kind of page.
+
+`create_data_set` creates an empty data set in the conversation that
+asked, as the assistant, so the channel's owners manage it, and only
+where the person who asked may create one too. Everyone in the channel
+sees its rows: whom else it could show them to is a person's choice. A
+run whose answer is held for the person who asked creates none, since the
+channel would read of their own data in its name and columns. A
+workflow's step has no such tool, as it would create one at every run.
+The same call again answers the data set it made as long as that one is
+empty. The audit log names the run and who asked.
 
 ## Limits
 

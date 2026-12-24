@@ -37,7 +37,7 @@ function widens(k: Kept, body: Change): boolean {
 }
 
 /** Changes a data set by the server's rule: widening keeps only the
- * caller's rows, and to own keeps none; both detach the workflows. */
+ * caller's rows and workflows, and to own keeps none. */
 function change(k: Kept, body: Change) {
   const more = widens(k, body);
   const own = body.audience === 'own' && k.dataSet.audience !== 'own';
@@ -52,10 +52,9 @@ function change(k: Kept, body: Change) {
     version: k.dataSet.version + 1,
     rowCount: k.rows.length,
     updatedAt: new Date().toISOString(),
-    workflows: (kept.workflows ?? []).map((w) => ({
-      ...w,
-      attached: w.attached && !more && !own,
-    })),
+    workflows: (kept.workflows ?? []).map((w) =>
+      own || (more && w.ownerId !== me()) ? { workflowId: w.workflowId, attached: false } : w,
+    ),
   };
   changed(k.dataSet);
 }
@@ -167,7 +166,7 @@ export const dataSetHandlers = [
       k.dataSet = {
         ...k.dataSet,
         workflows: (k.dataSet.workflows ?? []).map((w) =>
-          w.workflowId === params.workflowId ? { ...w, attached: true } : w,
+          w.workflowId === params.workflowId ? { ...w, attached: true, ownerId: me() } : w,
         ),
       };
       changed(k.dataSet);

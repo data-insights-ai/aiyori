@@ -62,15 +62,12 @@ type Example struct {
 // the channel, not to manage it.
 func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	var v Validation
-	v.Problems = append(v.Problems, CheckName(r.Name)...)
 	checked := definition.Check(r.Definition)
 	more, labelPayers, err := s.checkScope(ctx, r, checked)
 	if err != nil {
 		return Validation{}, err
 	}
-	v.Problems = append(v.Problems, more...)
-	v.Problems = append(v.Problems, slices.Concat(scopedElsewhere(r.Scope, checked), unowned(r.Scope, checked))...)
-	v.Problems = append(v.Problems, under("/definition", checked.Problems)...)
+	v.Problems = slices.Concat(textProblems(r, checked), more)
 	for _, check := range []func() ([]Problem, error){
 		func() ([]Problem, error) { return s.otherCommand(ctx, r.Definition) },
 		func() ([]Problem, error) { return s.checkNamed(ctx, checked) },
@@ -97,9 +94,7 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	}
 	v.Problems = append(v.Problems, notAllowed(pol, checked)...)
 	v.Allowed = Allowance{Creators: pol.Creators, StepKinds: slices.Clone(pol.StepKinds), Limits: pol.Limits}
-	for _, e := range checked.Examples {
-		v.Examples = append(v.Examples, Example{Path: "/definition" + e.Path, Type: string(e.Type), Label: e.Label})
-	}
+	v.Examples = examplesOf(checked)
 	if r.Scope == ScopeWorkspace {
 		// Each run's channel pays: a workflow of a label names no place.
 		v.Places, v.Payers = []uuid.UUID{}, labelPayers
@@ -133,20 +128,32 @@ func (s *Service) ValidateInNewChannel(ctx context.Context, r Request) (Validati
 	return s.Validate(ctx, r)
 }
 
-// checkScope checks what the request's scope names: a channel's
-// workflow's channel, or a workspace workflow's label (Workspaces.Check,
-// which also says who pays its agent steps).
-// A command that works in every channel is a workspace workflow's alone,
-// as admins registered commands.
-func (s *Service) checkScope(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error) {
-	out, payers, err := s.scopeChecks(ctx, r, checked)
+// TextProblems is what is wrong with a request to store by its text alone,
+// whoever sends it and whatever they may reach: it says nothing of them.
+func TextProblems(r Request) []Problem {
+	checked := definition.Check(r.Definition)
+	v := Validation{Problems: textProblems(r, checked), Examples: examplesOf(checked)}
+	return storable(v).Problems
+}
+
+// textProblems is TextProblems of what validateWorkflow takes, which may
+// hold example values. A command that works in every channel is a
+// workspace workflow's alone, as admins registered commands.
+func textProblems(r Request, checked definition.Checked) []Problem {
+	out := CheckName(r.Name)
 	if checked.Everywhere && r.Scope != ScopeWorkspace {
 		out = append(out, problem("/definition/trigger/everywhere", definition.CodeScopeField, definition.Params{"scope": ScopeWorkspace}))
 	}
-	return out, payers, err
+	if r.Scope == ScopePerson {
+		out = append(out, personProblems(r, checked)...)
+	}
+	return slices.Concat(out, scopedElsewhere(r.Scope, checked), unowned(r.Scope, checked), under("/definition", checked.Problems))
 }
 
-func (s *Service) scopeChecks(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error) {
+// checkScope checks what the request's scope names: a channel's
+// workflow's channel, or a workspace workflow's label (Workspaces.Check,
+// which also says who pays its agent steps).
+func (s *Service) checkScope(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error) {
 	switch {
 	case r.Scope == ScopeChannel && r.newChannel:
 		return nil, nil, nil
@@ -154,8 +161,8 @@ func (s *Service) scopeChecks(ctx context.Context, r Request, checked definition
 		more, err := s.checkChannel(ctx, r)
 		return more, nil, err
 	case r.Scope == ScopePerson:
-		more, err := s.checkPerson(ctx, r, checked)
-		return more, nil, err
+		_, err := s.person(ctx)
+		return nil, nil, err
 	case r.Scope == ScopeWorkspace && s.p.Workspaces != nil:
 		// Only admins write one, so only they check one.
 		if _, err := admin(ctx); err != nil {
@@ -181,6 +188,14 @@ func (s *Service) checkChannel(ctx context.Context, r Request) ([]Problem, error
 		out = append(out, problem("/channelId", definition.CodeChannel, nil))
 	}
 	return out, nil
+}
+
+func examplesOf(checked definition.Checked) []Example {
+	var out []Example
+	for _, e := range checked.Examples {
+		out = append(out, Example{Path: "/definition" + e.Path, Type: string(e.Type), Label: e.Label})
+	}
+	return out
 }
 
 // storable is v with a problem for each example value: a workflow that

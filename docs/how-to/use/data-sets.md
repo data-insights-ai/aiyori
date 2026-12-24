@@ -33,11 +33,29 @@ There are none in an end-to-end encrypted conversation.
   API key of the scope `datasets:write`.
 
 What a workflow writes was read with one person's or the admins'
-connection. The step says who will see it: check that before you save.
+connection. The step says who will see it: check that before you save. The
+data set names the people with whose rights workflows fill it.
 
 A workflow that proposes instead of acting waits with its first write
 until someone accepts it under **Waiting for you**, where **Show all**
 lists every row. Later writes of the same columns go through unasked.
+
+## Let an assistant build a dashboard
+
+Ask an assistant in the channel: "build a dashboard of our open tickets,
+updated every hour". It creates three things:
+
+1. a **data set** in the channel, empty at first, which everyone in the
+   channel sees;
+2. a **document** that shows it, as a number, a chart or a table;
+3. a **workflow** that fills the data set, as a proposal only you see.
+
+The document says **No data yet.** until you open the proposal, check
+what it calls and who will see the result, and choose **Enable
+workflow** ([Let an assistant propose one](workflows.md#let-an-assistant-propose-one)).
+
+The assistant creates a data set only where you may create one yourself.
+The channel's owners change or delete it.
 
 ## Read it
 

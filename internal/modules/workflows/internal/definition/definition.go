@@ -13,6 +13,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"uuid"
 )
 
@@ -40,6 +41,9 @@ type Checked struct {
 	Workflows []Named
 	// Tools are the connectors' tools the connector steps call.
 	Tools []Tool
+	// Inputs are what those steps tell their tools, and the start steps the
+	// workflows they start.
+	Inputs []Text
 	// Unplaced are the place fields left empty, by path: the workflow's own
 	// channel there, which a person's workflow does not have.
 	Unplaced []string
@@ -333,6 +337,15 @@ func References(s string) []string {
 		out = append(out, m[1])
 	}
 	return out
+}
+
+// Literals are the parts of s between its references, trimmed.
+func Literals(s string) []string {
+	parts := referencePattern.Split(s, -1)
+	for i, p := range parts {
+		parts[i] = strings.TrimSpace(p)
+	}
+	return slices.DeleteFunc(parts, func(p string) bool { return p == "" })
 }
 
 // wholeReference is s's reference when s is one reference and nothing

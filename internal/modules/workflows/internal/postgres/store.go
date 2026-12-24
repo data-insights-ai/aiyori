@@ -185,32 +185,35 @@ func (s *Store) Workflow(ctx context.Context, id uuid.UUID) (workflows.Workflow,
 // Insert implements workflows.Store: it counts the channel's (or the
 // person's) workflows and adds w under its lock, so two at once cannot pass limit.
 func (s *Store) Insert(ctx context.Context, w workflows.Workflow, limit int, ev workflows.Event) error {
-	return s.inTx(ctx, func(q *gen.Queries) error {
-		ownerID, personID := rowOwner(w)
-		n, err := countHeld(ctx, q, w)
-		if err != nil {
-			return err
-		}
-		if w.BuiltIn == "" && n >= int64(limit) {
-			return fmt.Errorf("%w: a channel or a person holds at most %d workflows", workflows.ErrConflict, limit)
-		}
-		err = q.InsertWorkflow(ctx, gen.InsertWorkflowParams{
-			ID: w.ID, Scope: string(w.Scope), ChannelID: rowChannel(w), OwnerID: ownerID, PersonID: personID, Name: w.Name,
-			Enabled: w.Enabled, Version: safecast.IntToInt32(w.Version), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
-			LabelID: nullable(w.LabelID), AccountID: nullable(w.AccountID), Builtin: w.BuiltIn,
-		})
-		if err != nil {
-			return nameTaken(err)
-		}
-		err = q.InsertVersion(ctx, gen.InsertVersionParams{
-			WorkflowID: w.ID, Version: safecast.IntToInt32(w.Version), Definition: w.Definition,
-			CreatedBy: nullable(cmp.Or(w.WrittenBy, w.OwnerID)), CreatedAt: w.CreatedAt,
-		})
-		if err != nil {
-			return err
-		}
-		return setEnabler(ctx, q, w, cmp.Or(w.WrittenBy, w.OwnerID), w.CreatedAt)
-	}, ev)
+	return s.inTx(ctx, func(q *gen.Queries) error { return insertWorkflow(ctx, q, w, limit) }, ev)
+}
+
+// insertWorkflow is Insert in the caller's transaction.
+func insertWorkflow(ctx context.Context, q *gen.Queries, w workflows.Workflow, limit int) error {
+	ownerID, personID := rowOwner(w)
+	n, err := countHeld(ctx, q, w)
+	if err != nil {
+		return err
+	}
+	if w.BuiltIn == "" && n >= int64(limit) {
+		return fmt.Errorf("%w: a channel or a person holds at most %d workflows", workflows.ErrConflict, limit)
+	}
+	err = q.InsertWorkflow(ctx, gen.InsertWorkflowParams{
+		ID: w.ID, Scope: string(w.Scope), ChannelID: rowChannel(w), OwnerID: ownerID, PersonID: personID, Name: w.Name,
+		Enabled: w.Enabled, Version: safecast.IntToInt32(w.Version), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
+		LabelID: nullable(w.LabelID), AccountID: nullable(w.AccountID), Autonomy: string(autonomyOf(w)), Builtin: w.BuiltIn,
+	})
+	if err != nil {
+		return nameTaken(err)
+	}
+	err = q.InsertVersion(ctx, gen.InsertVersionParams{
+		WorkflowID: w.ID, Version: safecast.IntToInt32(w.Version), Definition: w.Definition,
+		CreatedBy: nullable(cmp.Or(w.WrittenBy, w.OwnerID)), CreatedAt: w.CreatedAt,
+	})
+	if err != nil {
+		return err
+	}
+	return setEnabler(ctx, q, w, cmp.Or(w.WrittenBy, w.OwnerID), w.CreatedAt)
 }
 
 // Update implements workflows.Store: it locks the workflow and changes it
@@ -339,20 +342,6 @@ func nameTaken(err error) error {
 		return workflows.ErrBuiltInTaken
 	}
 	return workflows.ErrNameTaken
-}
-
-func nullable(id uuid.UUID) *uuid.UUID {
-	if id == (uuid.UUID{}) {
-		return nil
-	}
-	return &id
-}
-
-func orZero(id *uuid.UUID) uuid.UUID {
-	if id == nil {
-		return uuid.UUID{}
-	}
-	return *id
 }
 
 // ownerOf is the owner a row with owner_id holds for w: a person's

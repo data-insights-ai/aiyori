@@ -4820,7 +4820,8 @@
       "off": "Aus",
       "paused": "Pausiert",
       "pausedIn_one": "In {{count}} Kanal pausiert",
-      "pausedIn_other": "In {{count}} Kanälen pausiert"
+      "pausedIn_other": "In {{count}} Kanälen pausiert",
+      "proposed": "Vorgeschlagen"
     },
     "runState": {
       "queued": "Wartet auf Start",
@@ -5498,6 +5499,31 @@
     },
     "startedBy": "Gestartet von der Ereignisregel „{{name}}“, jetzt ein Workflow",
     "startedByRemoved": "Gestartet von einer Ereignisregel, die inzwischen entfernt wurde",
+    "draft": {
+      "title": "Vorgeschlagener Workflow",
+      "by": "Vorgeschlagen von {{name}}, {{at}}.",
+      "byKey": "Mit einem Ihrer API-Schlüssel vorgeschlagen, {{at}}.",
+      "someAgent": "einem Assistenten",
+      "waits": "Nur Sie sehen ihn. Er führt nichts aus und ruft nichts auf, bis Sie ihn aktivieren; sonst wird er gelöscht: {{until}}.",
+      "foreignTitle": "Links, Erwähnungen und Ziele, die nicht von Ihnen stammen",
+      "foreign": "Prüfen Sie diese, bevor Sie den Workflow aktivieren. Unten sind sie bei dem Schritt markiert, der sie enthält:",
+      "notYours": "Nicht von Ihnen geschrieben",
+      "reach": "Was ihn startet und was jeder Schritt tut und erreicht. Sobald er aktiviert ist, läuft er mit Ihren Rechten:",
+      "trigger": "Start: {{kind}}",
+      "step": "Schritt {{n}}: {{kind}}",
+      "saveFirst": "Speichern Sie zuerst Ihre Änderungen: Aktiviert wird die gespeicherte Version.",
+      "enable": "Workflow aktivieren",
+      "conflict": "Der Workflow wurde geändert, seit Sie ihn geöffnet haben, oder ein anderer hat seinen Namen oder Befehl, oder hier ist kein weiterer Workflow möglich.",
+      "delete": "Vorschlag löschen",
+      "deleteTitle": "Vorgeschlagenen Workflow {{name}} löschen?",
+      "deleteBody": "Er ist nie gelaufen. Sonst wird nichts gelöscht.",
+      "waiting": "Ihnen vorgeschlagen. Er führt nichts aus, bis Sie ihn aktivieren.",
+      "waitingBy": "Vorgeschlagen von {{name}}. Er führt nichts aus, bis Sie ihn aktivieren.",
+      "within": "In Schritt {{n}}: {{part}}",
+      "ownChannel": "der eigene Kanal des Workflows",
+      "dataSet": "{{name}}. {{sees}}",
+      "confirmsCalls": "Mit dem Aktivieren bestätigen Sie auch die Aufrufe anderer Systeme in seinen Schritten."
+    },
     "upkeep": {
       "name": "Kanalpflege",
       "what": "Ein Agent hält das Protokoll und das Kanaldokument aktuell und fasst zusammen, was zuletzt geschah, sobald es im Kanal ruhig wird. Er schreibt keine Nachrichten.",
@@ -6095,8 +6121,8 @@
     "invalid": "Bitte prüfen Sie die Spalten, die Lesenden und das Werkzeug.",
     "delete": "Datentabelle löschen",
     "deleteBody": "Ihre Zeilen werden für alle gelöscht, und Dokumente, die sie anzeigen, melden, dass sie fehlt. Das lässt sich nicht rückgängig machen.",
-    "fillers_one": "{{count}} Workflow füllt sie.",
-    "fillers_other": "{{count}} Workflows füllen sie.",
+    "fillers_one": "{{count}} Workflow füllt sie mit den Rechten von {{names}}, aus eigenen oder geteilten Verbindungen.",
+    "fillers_other": "{{count}} Workflows füllen sie mit den Rechten von {{names}}, aus eigenen oder geteilten Verbindungen.",
     "source": {
       "tool": "Werkzeug",
       "toolHint": "Ein lesendes Werkzeug, das die Admins freigegeben haben.",

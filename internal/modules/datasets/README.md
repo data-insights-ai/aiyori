@@ -8,7 +8,7 @@ fills and that a page shows live ([Live data](../../../docs/explanation/data-set
 | `*.go` | the root: `Service` (`service.go`) with creating, reading and deleting; who sees a data set and what changing that does to its rows (`readers.go`); writing and reading rows (`rows.go`, `columns.go`); the workflows that fill it and their first write, which may wait for a person (`fillers.go`, `fill.go`, `waiting.go`, `proposals.go`); the setting `own`, which calls each reader's connection (`source.go`); the policy (`policy.go`), a person's data and retention (`personal.go`), legal holds (`held.go`), ports in `ports.go`, the live block `data` (`live.go`), errors and events |
 | `internal/postgres/` | `Store` on the schema `datasets`; migrations, the api login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/datasets.yaml`, the proposals of the kind `dataSetWrite`, the personal data (`dataSets`, `dataSetRows`, `StageData`) and the part of a legal hold's export (`data-sets.jsonl`) |
-| `internal/assistanttool/` | the assistants' `read_data_set` |
+| `internal/assistanttool/` | the assistants' `read_data_set` (`tool.go`) and `create_data_set` (`create.go`), which creates one for a dashboard as the assistant |
 | `datasetstest/` | an in-memory fake of `Store`, the contract every store holds (`StoreContract`) and `Harness`, the service on the real chat service |
 | `wire/` | the module's composition root, with the operator's ceilings (`DATASETS_MAX_*`); `wire/wiretest` builds it on `datasetstest` |
 

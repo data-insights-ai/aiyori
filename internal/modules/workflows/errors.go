@@ -60,3 +60,7 @@ func (e *Invalid) Error() string {
 
 // Is makes errors.Is(err, ErrInvalidInput) hold.
 func (e *Invalid) Is(target error) bool { return target == ErrInvalidInput }
+
+// ErrNoHolds refuses a removal when the holds cannot be read: what a
+// hold keeps must never go.
+var ErrNoHolds = errors.New("workflows: the legal holds are not wired; nothing is removed")

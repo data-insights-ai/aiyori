@@ -4820,7 +4820,8 @@
       "off": "Off",
       "paused": "Paused",
       "pausedIn_one": "Paused in {{count}} channel",
-      "pausedIn_other": "Paused in {{count}} channels"
+      "pausedIn_other": "Paused in {{count}} channels",
+      "proposed": "Proposed"
     },
     "runState": {
       "queued": "Queued",
@@ -5498,6 +5499,31 @@
     },
     "startedBy": "Started by the event rule “{{name}}”, now a workflow",
     "startedByRemoved": "Started by an event rule that was removed since",
+    "draft": {
+      "title": "Proposed workflow",
+      "by": "Proposed by {{name}}, {{at}}.",
+      "byKey": "Proposed with an API key of yours, {{at}}.",
+      "someAgent": "an assistant",
+      "waits": "Only you see it. It runs nothing and calls nothing until you enable it; otherwise it is deleted: {{until}}.",
+      "foreignTitle": "Links, mentions and targets you did not write",
+      "foreign": "Check these before you enable the workflow. They are marked below where a step holds them:",
+      "notYours": "Not written by you",
+      "reach": "What starts it, and what each step does and reaches. Once enabled, it runs with your rights:",
+      "trigger": "Starts: {{kind}}",
+      "step": "Step {{n}}: {{kind}}",
+      "saveFirst": "Save your changes first: what you enable is the saved version.",
+      "enable": "Enable workflow",
+      "conflict": "The workflow changed since you opened it, or another one has its name or command, or no further workflow fits here.",
+      "delete": "Delete proposal",
+      "deleteTitle": "Delete the proposed workflow {{name}}?",
+      "deleteBody": "It never ran. Nothing else is deleted.",
+      "waiting": "Proposed to you. It runs nothing until you enable it.",
+      "waitingBy": "Proposed by {{name}}. It runs nothing until you enable it.",
+      "within": "In step {{n}}: {{part}}",
+      "ownChannel": "the workflow's own channel",
+      "dataSet": "{{name}}. {{sees}}",
+      "confirmsCalls": "Enabling it also confirms the calls its steps make to other systems."
+    },
     "upkeep": {
       "name": "Channel upkeep",
       "what": "An agent keeps the channel’s record and its document up to date and writes what happened lately, whenever the channel falls quiet. It writes no messages.",
@@ -6095,8 +6121,8 @@
     "invalid": "Please check the columns, the readers and the tool.",
     "delete": "Delete data set",
     "deleteBody": "Its rows go for everyone, and documents that show it say it is gone. This cannot be undone.",
-    "fillers_one": "{{count}} workflow fills it.",
-    "fillers_other": "{{count}} workflows fill it.",
+    "fillers_one": "{{count}} workflow fills it with the rights of {{names}}, from their own or shared connections.",
+    "fillers_other": "{{count}} workflows fill it with the rights of {{names}}, from their own or shared connections.",
     "source": {
       "tool": "Tool",
       "toolHint": "A reading tool the admins released.",

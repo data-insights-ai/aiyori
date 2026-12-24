@@ -53,7 +53,7 @@ func (s *Service) Kinds() (triggers, steps []Kind) {
 // the workspace workflows its labels bring, each as it stands there (in
 // the channel, with its label; disabled where it paused there). Only
 // admins manage those. A key limited to channels sees only those whose
-// every place is one of them.
+// every place is one of them. The caller's drafts of it come last.
 func (s *Service) List(ctx context.Context, channelID uuid.UUID) ([]Workflow, error) {
 	p, c, err := s.reader(ctx, channelID)
 	if err != nil {
@@ -80,6 +80,11 @@ func (s *Service) List(ctx context.Context, channelID uuid.UUID) ([]Workflow, er
 			out = append(out, w)
 		}
 	}
+	drafts, err := s.drafts(ctx, p, channelID)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, drafts...)
 	return out, s.shadowed(ctx, out)
 }
 
@@ -88,7 +93,8 @@ func (s *Service) List(ctx context.Context, channelID uuid.UUID) ([]Workflow, er
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (Workflow, error) {
 	w, _, manage, err := s.read(ctx, id)
 	if err != nil {
-		return Workflow{}, err
+		d, _, err := s.orDraft(ctx, id, err)
+		return d, err
 	}
 	w.Manageable = manage == nil
 	one := []Workflow{w}
@@ -106,7 +112,12 @@ func (s *Service) Get(ctx context.Context, id uuid.UUID) (Workflow, error) {
 func (s *Service) Versions(ctx context.Context, id uuid.UUID, before, limit int) (vs []Version, next int, err error) {
 	w, p, _, err := s.read(ctx, id)
 	if err != nil {
-		return nil, 0, err
+		d, _, err := s.orDraft(ctx, id, err)
+		if err != nil || before > 0 && before <= d.Version {
+			return nil, 0, err
+		}
+		// A draft keeps only what it is now.
+		return []Version{{Number: d.Version, Definition: d.Definition, CreatedBy: d.Proposal.By, CreatedAt: d.UpdatedAt}}, 0, nil
 	}
 	vs, err = s.p.Store.Versions(ctx, id, before, limit)
 	if err != nil {
@@ -166,12 +177,23 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	return w, nil
 }
 
+// insert stores w at version 1: a workspace workflow with its own
+// account (Workspaces.Insert).
+func (s *Service) insert(ctx context.Context, w Workflow, limit int) (Workflow, error) {
+	if !w.Workspace() {
+		return w, s.p.Store.Insert(ctx, w, limit, eventOf(w))
+	}
+	w, err := s.p.Workspaces.Insert(ctx, w, limit)
+	w.WrittenBy = uuid.UUID{}
+	return w, err
+}
+
 // Update changes a workflow of a channel the caller manages that is still
 // at ch.Version.
 func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow, error) {
 	w, p, manage, err := s.read(ctx, id)
 	if err != nil {
-		return Workflow{}, err
+		return s.updateDraft(ctx, id, ch, err)
 	}
 	if err := mayChange(w, ch, manage); err != nil {
 		return Workflow{}, err
@@ -296,7 +318,7 @@ func (s *Service) changed(ctx context.Context, w Workflow, ch Change, full bool)
 func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	w, p, manage, err := s.read(ctx, id)
 	if err != nil {
-		return err
+		return s.deleteDraft(ctx, id, err)
 	}
 	if manage != nil {
 		return manage
@@ -329,17 +351,6 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 	s.record(ctx, p, audit.WorkflowDeleted, w)
 	return nil
-}
-
-// insert stores w at version 1: a workspace workflow with its own
-// account (Workspaces.Insert).
-func (s *Service) insert(ctx context.Context, w Workflow, limit int) (Workflow, error) {
-	if !w.Workspace() {
-		return w, s.p.Store.Insert(ctx, w, limit, eventOf(w))
-	}
-	w, err := s.p.Workspaces.Insert(ctx, w, limit)
-	w.WrittenBy = uuid.UUID{}
-	return w, err
 }
 
 // save stores next over read as p wrote it: a workspace workflow through

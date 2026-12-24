@@ -40,13 +40,19 @@ func TestARestrictedDataSetIsAnsweredWithoutWhatItHolds(t *testing.T) {
 	if err != nil || string(b) != want {
 		t.Errorf("eve gets %s %v, want %s", b, err, want)
 	}
+	workflow := uuid.NewV7()
+	if err := h.Service.Connect(ada, workflow, []uuid.UUID{d.ID}); err != nil {
+		t.Fatal(err)
+	}
 	got, err = handlers.GetDataSet(ada, api.GetDataSetRequestObject{DataSetId: types.UUID(d.ID)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	apitest.Answer(t, got)
-	b, err = json.Marshal(got)
-	if err != nil || !strings.Contains(string(b), `"name":"Open tickets"`) || !strings.Contains(string(b), `"rowCount":1`) {
+	b, err = json.Marshal(got, json.Deterministic(true))
+	filler := `"attached":true,"ownerId":"` + adaID.String() + `"`
+	if err != nil || !strings.Contains(string(b), `"name":"Open tickets"`) || !strings.Contains(string(b), `"rowCount":1`) ||
+		!strings.Contains(string(b), filler) {
 		t.Errorf("ada gets %s %v", b, err)
 	}
 	rows, err := handlers.ListDataSetRows(ada, api.ListDataSetRowsRequestObject{DataSetId: types.UUID(d.ID)})

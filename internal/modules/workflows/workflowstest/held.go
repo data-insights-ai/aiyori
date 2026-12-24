@@ -183,7 +183,7 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time,
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	deleted = s.deleteOwn(userID, h)
+	deleted = append(s.deleteOwn(userID, h), s.eraseDrafts(userID)...)
 	s.asks = slices.DeleteFunc(s.asks, func(row askRow) bool { return row.person == userID })
 	s.unconfirm(func(c confirmation) bool { return c.by == userID })
 	s.unnameLimits(userID)

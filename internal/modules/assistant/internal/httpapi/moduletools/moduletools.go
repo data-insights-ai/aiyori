@@ -111,14 +111,12 @@ type Ports struct {
 }
 
 // grantedRun is a run as the api granted it: the context its tools act
-// in, what the asker may use, and whether others read the answer.
+// in, and what the asker may use. In a run that is not Private, a
+// mention's, others read the answer, and the run read their messages.
 type grantedRun struct {
 	at module.AssistantToolContext
 	// asker is the person as they asked.
 	asker identity.Principal
-	// shared is a mention's run: its answer goes where others read it,
-	// and the run read their messages.
-	shared bool
 	// limit is which connectors the run's assistant may use.
 	limit assistant.ConnectorLimit
 	// scope is whose rules the run passes, as the work role binds them
@@ -159,13 +157,12 @@ func (p Ports) granted(ctx context.Context, at module.AssistantToolContext) (gra
 	return grantedRun{
 		at: module.AssistantToolContext{
 			RunID: run.ID, PersonID: g.RequestedBy, AssistantID: g.AssistantID, ChannelID: g.ChannelID, KeyID: g.KeyID,
-			Unattended: g.Unattended(), NoAnswer: g.Place == runs.PlaceUpkeep,
+			Unattended: g.Unattended(), NoAnswer: g.Place == runs.PlaceUpkeep, Private: g.Place == runs.PlaceAnswers || g.Place == runs.PlaceCommand,
 			WorkflowID: g.WorkflowID, RunDepth: g.RunDepth,
 		},
-		asker:  asker,
-		shared: g.Shared(),
-		limit:  settings.Connectors,
-		scope:  scopeOf(g),
+		asker: asker,
+		limit: settings.Connectors,
+		scope: scopeOf(g),
 		// Nobody answers its question (answering.looping.canAsk).
 		unattended: g.Unattended(),
 	}, true
@@ -305,14 +302,14 @@ const (
 
 // reach is whether run may use the tool name, and the tool: one it has,
 // and in a shared run only once the answer is held for the asker, as
-// a module's tool reads their own data (Holds), unless it is Inside.
+// a module's tool reads their own data (Holds, module.AssistantTool.OwnData).
 func (p Ports) reach(ctx context.Context, run grantedRun, name string) (module.AssistantTool, reached) {
 	list := p.tools(ctx, run).Tools
 	i := slices.IndexFunc(list, func(t module.AssistantTool) bool { return t.Name == name })
 	if i < 0 {
 		return module.AssistantTool{}, unknownTool
 	}
-	if run.shared && !list[i].Inside {
+	if !run.at.Private && list[i].OwnData() {
 		if err := p.Holds.HoldAnswer(ctx, run.at.RunID, run.at.PersonID); err != nil {
 			p.Log.LogAttrs(ctx, slog.LevelWarn, "hold an answer for its person", slog.Any("error", err))
 			return module.AssistantTool{}, notHeld
@@ -339,7 +336,7 @@ func (p Ports) call(w http.ResponseWriter, r *http.Request, run grantedRun, c ca
 		return
 	case reachable:
 	}
-	if t.Inside {
+	if !t.OwnData() {
 		run.at.Material = foreign.Claimed(c.At.Material)
 	}
 	input := c.Input
