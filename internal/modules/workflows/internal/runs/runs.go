@@ -104,41 +104,66 @@ func (s *Service) Start(ctx context.Context, workflowID uuid.UUID, text string) 
 // may post, unless the workflow paused there. A channel's workflow
 // starts in its own channel, whatever channelID says.
 func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, text string) (Detail, error) {
-	w, p, manages, err := s.p.Definitions.AccessIn(ctx, workflowID, channelID)
+	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return Detail{}, err
 	}
-	prog, err := engine.Parse(w.Definition)
-	if err != nil || prog.TriggerKind() != "command" {
-		return Detail{}, fmt.Errorf("%w: the workflow's trigger is no command", workflows.ErrConflict)
-	}
-	if !w.Acts() {
-		return Detail{}, fmt.Errorf("%w: the workflow is disabled", workflows.ErrConflict)
-	}
-	if err := s.pausedHere(ctx, w); err != nil {
+	w, manages, err := s.startable(ctx, workflowID, channelID)
+	if err != nil {
 		return Detail{}, err
 	}
-	if err := s.personOff(ctx, w); err != nil {
-		return Detail{}, err
-	}
-	data := map[string]string{"trigger.person": p.UserID.String()}
-	// A person's own workflow has no channel: its person starts it
-	// (AccessIn let no one else read it), and each step checks its place.
-	if !w.Personal() {
-		if err := s.p.Chat.CanPost(ctx, w.ChannelID, chat.NewMessage{}); err != nil {
-			return Detail{}, forbidden(err)
-		}
-		data["trigger.place"] = w.ChannelID.String()
-	}
-	if text != "" {
-		data["trigger.text"] = text
-	}
-	r, err := s.Begin(ctx, w, workflows.Started{Trigger: "command", TriggerKey: "command:" + uuid.NewV7().String(), StartedBy: p.UserID, Data: data})
+	r, err := s.Begin(ctx, w, workflows.Started{
+		Trigger: "command", TriggerKey: "command:" + uuid.NewV7().String(), StartedBy: p.UserID, Data: commandData(w, p.UserID, text),
+	})
 	if err != nil {
 		return Detail{}, err
 	}
 	// As a replay of the request gives it: the data only to a manager.
 	return s.detail(ctx, r, manages)
+}
+
+// startable is a workflow the caller may start in channelID now, and
+// whether they manage it: they read it there, its trigger is a command,
+// it is enabled and not paused there, and they may post in its channel.
+func (s *Service) startable(ctx context.Context, workflowID, channelID uuid.UUID) (workflows.Workflow, bool, error) {
+	w, _, manages, err := s.p.Definitions.AccessIn(ctx, workflowID, channelID)
+	if err != nil {
+		return w, false, err
+	}
+	prog, err := engine.Parse(w.Definition)
+	if err != nil || prog.TriggerKind() != "command" {
+		return w, false, fmt.Errorf("%w: the workflow's trigger is no command", workflows.ErrConflict)
+	}
+	if !w.Acts() {
+		return w, false, fmt.Errorf("%w: the workflow is disabled", workflows.ErrConflict)
+	}
+	if err := s.pausedHere(ctx, w); err != nil {
+		return w, false, err
+	}
+	if err := s.personOff(ctx, w); err != nil {
+		return w, false, err
+	}
+	// A person's own workflow has no channel: its person starts it
+	// (AccessIn let no one else read it), and each step checks its place.
+	if !w.Personal() {
+		if err := s.p.Chat.CanPost(ctx, w.ChannelID, chat.NewMessage{}); err != nil {
+			return w, false, forbidden(err)
+		}
+	}
+	return w, manages, nil
+}
+
+// commandData are the trigger's values of w's command with text, started
+// by person.
+func commandData(w workflows.Workflow, person uuid.UUID, text string) map[string]string {
+	data := map[string]string{"trigger.person": person.String()}
+	if !w.Personal() {
+		data["trigger.place"] = w.ChannelID.String()
+	}
+	if text != "" {
+		data["trigger.text"] = text
+	}
+	return data
 }
 
 // Begin inserts a new run of w's current version and audits it.

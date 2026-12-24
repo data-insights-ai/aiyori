@@ -1330,6 +1330,7 @@ components:
         - autonomy
         - boolean
         - branch
+        - buttonsWithText
         - channel
         - command
         - commandBuiltin
@@ -1355,6 +1356,7 @@ components:
         - limitFloor
         - limitWorkspace
         - list
+        - maxWait
         - minutesOrUntil
         - name
         - needed
@@ -1376,6 +1378,7 @@ components:
         - policyInterval
         - policySteps
         - pollsNotAllowed
+        - pressable
         - recover
         - reference
         - remindBeforeDeadline
@@ -1385,6 +1388,7 @@ components:
         - sameTime
         - scope
         - scopeField
+        - startsItself
         - stepId
         - stepKind
         - stepNotAllowed
@@ -1406,6 +1410,7 @@ components:
         - url
         - webhookTrigger
         - weekdaysOrDay
+        - workflow
         - workspacePlace
         - zoneWithTimes
         - zoneWithUntil
@@ -1682,7 +1687,9 @@ components:
             not run yet), stepNotAllowed (a kind the workspace's policy no
             longer allows), dataLimit (its data would pass the policy's data
             per run; the step whose results would pass it fails with the
-            same code), perHour (past the policy's runs per hour).
+            same code), runDepth (a start step past
+            the policy's depth of what runs cause), perHour (past the
+            policy's runs per hour).
         waitUntil:
           type: string
           format: date-time
@@ -1742,16 +1749,21 @@ components:
           format: uuid
         trigger:
           type: string
-          enum: [schedule, message, member, command, recordChanged]
+          enum: [schedule, message, member, command, recordChanged, quiet, form, poll]
         as:
           type: array
-          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner a run of their own workflow or one their entry of the record started.
+          description: How the run names the person; starter is who started a command or answered a form, author who wrote the message or posted the poll that started it, member who joined, owner a run of their own workflow or one their entry of the record started, involved one whose step names them (who answered a question or pressed a button) or that another run started with what they wrote.
           items:
             type: string
-            enum: [starter, author, member, owner]
+            enum: [starter, author, member, owner, involved]
         text:
           type: string
-          description: What the person wrote with the command, when they started it.
+          description: What the person wrote that started the run, with a command they typed or handed on by the run that did; left out when anyone else wrote any of it.
+        answers:
+          type: object
+          description: What the person answered to the questions of the form that started the run, by question.
+          additionalProperties:
+            type: string
         createdAt:
           type: string
           format: date-time

@@ -18,6 +18,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
+// withData is data with the names and values of pairs.
+func withData(data map[string]string, pairs ...string) map[string]string {
+	for i := 0; i < len(pairs); i += 2 {
+		data[pairs[i]] = pairs[i+1]
+	}
+	return data
+}
+
 func people(t *testing.T, s workflows.Store) {
 	w := enabledWorkflow(t, s, memberDef)
 	person, other := uuid.NewV7(), uuid.NewV7()
@@ -34,9 +42,14 @@ func people(t *testing.T, s workflows.Store) {
 	asked := add("command:1", person, map[string]string{"trigger.person": person.String(), "trigger.text": "hi", "trigger.place": "c"})
 	wrote := add("message:1", uuid.UUID{}, map[string]string{"trigger.author": person.String(), "trigger.message": "m"})
 	joined := add("member:1", uuid.UUID{}, map[string]string{"trigger.member": person.String()})
+	owned := add("entry:1", uuid.UUID{}, map[string]string{"trigger.owner": person.String()})
+	answered := map[string]string{"trigger.person": other.String(), "trigger.text": "theirs", "steps.ask.answeredBy": person.String()}
+	workflows.Names(answered, person.String())
+	involved := add("command:2", uuid.UUID{}, answered)
+	handed := add("start:1", uuid.UUID{}, withData(asked.HandOn("hi", true), "trigger.person", other.String(), "trigger.text", "hi"))
 	add("member:2", uuid.UUID{}, map[string]string{"trigger.member": other.String()})
 	named, err := s.RunsOf(t.Context(), person)
-	if err != nil || !slices.Equal(ids(named), []uuid.UUID{asked.ID, wrote.ID, joined.ID}) {
+	if err != nil || !slices.Equal(ids(named), []uuid.UUID{asked.ID, wrote.ID, joined.ID, owned.ID, involved.ID, handed.ID}) {
 		t.Fatalf("the runs naming the person: %v %v", ids(named), err)
 	}
 	if _, _, err := s.ErasePerson(t.Context(), person, runAt.Add(time.Minute), NoHolds); err != nil {
@@ -49,7 +62,16 @@ func people(t *testing.T, s workflows.Store) {
 	if err != nil || got.StartedBy != (uuid.UUID{}) || !maps.Equal(got.Data, map[string]string{"trigger.place": "c"}) {
 		t.Errorf("the run the person started: %+v %v", got, err)
 	}
-	if others, err := s.RunsOf(t.Context(), other); err != nil || len(others) != 1 {
+	// What another person wrote stays, and who is not the erased one.
+	got, err = s.Run(t.Context(), involved.ID)
+	if err != nil || !maps.Equal(got.Data, map[string]string{"trigger.person": other.String(), "trigger.text": "theirs"}) {
+		t.Errorf("the run the person answered in: %+v %v", got, err)
+	}
+	got, err = s.Run(t.Context(), handed.ID)
+	if err != nil || !maps.Equal(got.Data, map[string]string{"trigger.person": other.String()}) {
+		t.Errorf("the run that was handed their words: %+v %v", got, err)
+	}
+	if others, err := s.RunsOf(t.Context(), other); err != nil || len(others) != 3 {
 		t.Errorf("another person's run: %v %v", ids(others), err)
 	}
 	// A job that read the run before the erasure writes nothing back.

@@ -4757,14 +4757,20 @@
       "message": "Bei einer Nachricht",
       "member": "Wenn jemand beitritt",
       "command": "Mit /{{command}}",
-      "recordChanged": "Wenn sich das Protokoll ändert"
+      "recordChanged": "Wenn sich das Protokoll ändert",
+      "quiet": "Wenn es ruhig wird",
+      "form": "Bei einer Formularantwort",
+      "poll": "Wenn eine Umfrage endet"
     },
     "runTrigger": {
       "schedule": "Zeitplan",
       "message": "Nachricht",
       "member": "Neues Mitglied",
       "command": "Befehl",
-      "recordChanged": "Protokoll"
+      "recordChanged": "Protokoll",
+      "quiet": "Ruhiger Kanal",
+      "form": "Formular",
+      "poll": "Umfrage"
     },
     "kind": {
       "post": "Eine Nachricht posten",
@@ -4776,7 +4782,9 @@
       "agent": "Einen Agenten fragen",
       "record": "Ins Protokoll eintragen",
       "parallel": "Zweige parallel ausführen",
-      "call": "Externes System aufrufen"
+      "call": "Externes System aufrufen",
+      "repeat": "Schritte wiederholen",
+      "start": "Anderen Workflow starten"
     },
     "reason": {
       "failures": "Zu viele Läufe nacheinander sind fehlgeschlagen.",
@@ -4794,7 +4802,8 @@
       "agentLost": "Seinen Agenten gibt es nicht mehr.",
       "agentLimit": "Sein Agent hat eine Grenze erreicht.",
       "sourcePaused": "Er wurde aus einer pausierten Ereignisregel übernommen. Aktivieren Sie ihn, damit er läuft.",
-      "review": "Er wurde aus einer wiederkehrenden Aufgabe mit Grenzen kopiert, die ein Workflow nicht kennt. Prüfen Sie ihn und aktivieren Sie ihn dann."
+      "review": "Er wurde aus einer wiederkehrenden Aufgabe mit Grenzen kopiert, die ein Workflow nicht kennt. Prüfen Sie ihn und aktivieren Sie ihn dann.",
+      "runDepth": "Workflows haben einander öfter hintereinander gestartet als erlaubt."
     },
     "record": {
       "eyebrow": "Workflow",
@@ -4931,7 +4940,10 @@
       "newOwnTitle": "Neuer eigener Workflow",
       "fieldName": "Name von Feld {{n}}",
       "fieldValue": "Wert von Feld {{n}}",
-      "fieldTwice": "Ein Feld weiter oben hat diesen Namen bereits; dieses wird nicht gesendet."
+      "fieldTwice": "Ein Feld weiter oben hat diesen Namen bereits; dieses wird nicht gesendet.",
+      "noValue": "Keine Angabe",
+      "unknownWorkflow": "Ein Workflow, den Sie hier nicht sehen",
+      "noStartable": "Hier startet kein Workflow mit einem Befehl. Legen Sie zuerst einen an."
     },
     "problem": {
       "autonomy": "Handeln oder vorschlagen.",
@@ -5018,7 +5030,12 @@
       "internalHost": "Administratoren haben diesen Host als intern eingetragen: Nur ein Workflow eines Kanals, der einem Administrator gehört, oder ein Workflow des Arbeitsbereichs ruft ihn auf, Ihre eigenen Workflows nie.",
       "textOrWebhook": "Entweder ein Text oder die Nachricht des Webhooks.",
       "url": "Eine http- oder https-URL mit höchstens {{max}} Zeichen, mit Host, ohne Benutzer und ohne {{open}}.",
-      "webhookTrigger": "Die Nachricht des Webhooks wird nur mit einem Webhook-Auslöser gepostet."
+      "webhookTrigger": "Die Nachricht des Webhooks wird nur mit einem Webhook-Auslöser gepostet.",
+      "buttonsWithText": "Nur mit dem eigenen Text des Schritts, nicht mit der Nachricht des Webhooks oder der Antwort auf einen Befehl.",
+      "maxWait": "Mindestens die {{quiet}} Minuten, die der Kanal ruhig sein muss.",
+      "pressable": "Wählen Sie die Nachricht eines früheren Schritts „Eine Nachricht posten“, die Schaltflächen hat.",
+      "startsItself": "Dieser Workflow würde sich selbst wieder starten, direkt oder über andere.",
+      "workflow": "Wählen Sie einen Workflow, den Sie hier starten dürfen und der mit einem Befehl startet."
     },
     "field": {
       "id": "Schritt-ID",
@@ -5075,7 +5092,19 @@
       "answer": "Beantwortet den Befehl",
       "argumentHint": "Was er erwartet",
       "overrides": "Eigenen Namen und eigenes Symbol erlauben",
-      "reads": "Liest"
+      "reads": "Liest",
+      "quietMinutes": "Ruhig seit … Minuten",
+      "minMessages": "Nach mindestens … Nachrichten",
+      "maxWaitMinutes": "Spätestens nach … Minuten",
+      "buttons": "Schaltflächen",
+      "questions": "Fragen",
+      "do": "Schritte einer Runde",
+      "untilPressed": "Bis eine Schaltfläche gedrückt wird an",
+      "untilDone": "Bis dieser Eintrag erledigt ist",
+      "forMinutes": "Für … Minuten",
+      "rounds": "Höchstens … Runden",
+      "workflowId": "Workflow",
+      "waitForEnd": "Warten, bis er beendet ist"
     },
     "fieldHint": {
       "id": "Spätere Schritte nennen seine Werte damit: Kleinbuchstaben, Ziffern und _.",
@@ -5083,7 +5112,7 @@
       "weekdays": "Leer: jeden Tag.",
       "dayOfMonth": "Statt Wochentagen.",
       "timeZone": "Nötig mit Uhrzeiten, etwa Europe/Vienna.",
-      "everyMinutes": "Statt Uhrzeiten; mindestens das kürzeste erlaubte Intervall.",
+      "everyMinutes": "Mindestens das kürzeste erlaubte Intervall; bei einem Zeitplan anstelle von Uhrzeiten.",
       "words": "Ganze Wörter oder Wortgruppen; jede davon startet ihn.",
       "pattern": "Ein RE2-Muster, das die Nachricht erfüllen muss.",
       "command": "Ohne Schrägstrich, etwa standup.",
@@ -5104,7 +5133,14 @@
       "answer": "In der Anfrage, dort, wo der Befehl eingegeben wurde; nur für die aufrufende Person bei einem privaten Befehl, einem leeren Text oder einer Direktnachricht.",
       "argumentHint": "Mit „In jedem Kanal“: wird im Menü nach dem Befehl angezeigt, etwa [branch].",
       "overrides": "Nachrichten dürfen den Namen (username) und das Emoji (icon_emoji) festlegen, unter denen sie erscheinen. Sie bleiben als Nachricht einer App gekennzeichnet. Symbol-URLs werden nie geladen. Nur in einem Workflow eines Kanals, der als eigenes Konto postet.",
-      "reads": "Ein Kanal, den der Agent als Sie liest, neben dem Ort, an dem er antwortet. Nur in einem eigenen Workflow."
+      "reads": "Ein Kanal, den der Agent als Sie liest, neben dem Ort, an dem er antwortet. Nur in einem eigenen Workflow.",
+      "quietMinutes": "Leer: 10.",
+      "minMessages": "Nachrichten von Personen seit dem letzten Lauf; leer: 5.",
+      "maxWaitMinutes": "Nach der ersten davon, auch wenn der Kanal nie ruhig wird; leer: 120.",
+      "questions": "Je ein Textfeld über den Schaltflächen: ein Name, unter dem spätere Schritte die Antwort lesen, und die Frage, die alle sehen.",
+      "untilPressed": "Die Nachricht eines früheren Schritts mit Schaltflächen.",
+      "forMinutes": "Danach beginnt keine Runde mehr, gerechnet ab der ersten.",
+      "rounds": "Leer: 200."
     },
     "choice": {
       "thread": {
@@ -5203,7 +5239,12 @@
       "body": "Inhalt",
       "status": "Status",
       "answer": "Antwort",
-      "reply": "Rückmeldung"
+      "reply": "Rückmeldung",
+      "first": "erste Nachricht",
+      "rounds": "Zahl der Runden",
+      "endedBy": "was es beendet hat",
+      "pressedBy": "wer gedrückt hat",
+      "outcome": "wie er geendet hat"
     },
     "overview": {
       "title": "Workflows",
@@ -5256,7 +5297,9 @@
       "condition": "Führt Schritte aus, wenn Vergleiche zutreffen, andere, wenn nicht.",
       "record": "Trägt eine Entscheidung, eine offene Frage oder eine Aufgabe ins Protokoll des Kanals ein.",
       "remind": "Legt eine Erinnerung für eine Person an.",
-      "parallel": "Führt Zweige von Schritten nebeneinander aus und macht weiter, sobald sie beendet sind."
+      "parallel": "Führt Zweige von Schritten nebeneinander aus und macht weiter, sobald sie beendet sind.",
+      "repeat": "Führt seine Schritte alle paar Minuten erneut aus, bis eine Schaltfläche gedrückt wird, ein Eintrag erledigt oder eine Zeit vorbei ist, höchstens 200-mal.",
+      "start": "Startet einen anderen Workflow, der mit einem Befehl startet, und kann auf sein Ende warten."
     },
     "triggerKind": {
       "schedule": "Nach Zeitplan",
@@ -5264,14 +5307,20 @@
       "member": "Wenn jemand beitritt",
       "command": "Wenn mit einem Befehl gestartet",
       "recordChanged": "Wenn sich das Protokoll ändert",
-      "webhook": "Wenn ein externes System ihn aufruft"
+      "webhook": "Wenn ein externes System ihn aufruft",
+      "quiet": "Wenn ein Kanal ruhig wird",
+      "form": "Wenn jemand sein Formular beantwortet",
+      "poll": "Wenn eine Umfrage endet"
     },
     "triggerLine": {
       "schedule": "Zu Uhrzeiten, an einem Tag des Monats oder alle paar Minuten.",
       "message": "Die Nachricht einer Person in einem Kanal, mit Wörtern, einem Muster, einem Absender oder einer Datei.",
       "member": "Eine Person tritt einem Kanal bei, einmal je Person.",
       "command": "Ein Slash-Befehl, die Schaltfläche „Starten“ oder die API, in diesem Kanal.",
-      "recordChanged": "Ein Eintrag im Protokoll eines Kanals wird geschrieben, geändert, bestätigt oder erledigt, oder ist einige Minuten nach seiner Zeit noch offen."
+      "recordChanged": "Ein Eintrag im Protokoll eines Kanals wird geschrieben, geändert, bestätigt oder erledigt, oder ist einige Minuten nach seiner Zeit noch offen.",
+      "quiet": "In einem Kanal wurde geschrieben und dann eine Weile nicht mehr, oder es ist ohnehin Zeit.",
+      "form": "Der Workflow stellt ein Formular in den Kanal, das bleibt; jede Antwort startet einen Lauf, ebenso der Druck auf eine Schaltfläche, die er sendet.",
+      "poll": "Eine Umfrage des Kanals endet, durch ihre Frist oder eine Person."
     },
     "own": {
       "title": "Workflows",

@@ -259,8 +259,8 @@ func (noCalls) ForgetReceived(context.Context, uuid.UUID) error { return nil }
 // no session confirmed, that is paused or off, whose owner cannot act, or
 // that is gone.
 func (s *Service) AnsweredAction(ctx context.Context, messageID, userID uuid.UUID) error {
-	ps, err := s.p.Store.PostOf(ctx, messageID)
-	if errors.Is(err, workflows.ErrNotFound) {
+	ps, err := s.p.Store.StepOf(ctx, messageID)
+	if errors.Is(err, workflows.ErrNotFound) || err == nil && ps.Kind != "post" {
 		return nil
 	}
 	if err != nil {
@@ -282,7 +282,7 @@ func (s *Service) AnsweredAction(ctx context.Context, messageID, userID uuid.UUI
 		privileged = workflows.Privileged(w, owner)
 	}
 	// Read as who posted the message: the account, or a person's own.
-	as, failed, err := s.principal(ctx, posterID(w))
+	as, failed, err := s.principal(ctx, PosterID(w))
 	if err != nil || failed != nil {
 		return err
 	}
@@ -327,7 +327,7 @@ func (s *Service) actionOf(ctx context.Context, ps workflows.PostedStep) (workfl
 	}
 	url, _ := step.Fields["actionUrl"].(string)
 	// A paused or disabled workflow sends nothing out, as its calls do not.
-	if url == "" || posterID(w) == (uuid.UUID{}) || !w.Acts() {
+	if url == "" || PosterID(w) == (uuid.UUID{}) || !w.Acts() {
 		return w, "", nil
 	}
 	confirmed, err := s.p.Definitions.Confirmed(ctx, w, ps.Version)

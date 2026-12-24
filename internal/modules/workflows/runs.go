@@ -3,6 +3,9 @@
 package workflows
 
 import (
+	"cmp"
+	"slices"
+	"strings"
 	"time"
 	"uuid"
 )
@@ -189,13 +192,10 @@ const (
 	// the step whose results would pass it fails with it, or none when
 	// the trigger's values already do.
 	ErrorDataLimit = "dataLimit"
+	// ErrorRunDepth: a start step past the policy's depth of what runs
+	// cause, as a loop between workflows meets.
+	ErrorRunDepth = "runDepth"
 )
-
-// PersonKeys are the values of a run's data that name or quote a person:
-// who asked for a command and what they wrote, who wrote a message, who
-// joined, whose entry of the record it is. Erasing the person removes
-// them; RunsOf finds the runs by them.
-var PersonKeys = []string{"trigger.person", "trigger.text", "trigger.author", "trigger.member", "trigger.owner"}
 
 // Abandoned is a step still running in a run that ended.
 type Abandoned struct {
@@ -209,13 +209,16 @@ type Abandoned struct {
 	Step     StepRun
 }
 
-// PostedStep is a post step of a run, found by its message.
+// PostedStep is a step of a run, found by the message it posted.
 type PostedStep struct {
 	RunID      uuid.UUID
 	WorkflowID uuid.UUID
 	Version    int
 	ChannelID  uuid.UUID
-	Path       string
+	// Depth is the run's.
+	Depth int
+	Path  string
+	Kind  string
 }
 
 // Armed is an enabled workflow and since when it is: last enabled, else
@@ -236,4 +239,50 @@ type Fire func(w Workflow, due time.Time, current bool) (next time.Time, starts 
 type Start struct {
 	Run    Run
 	Limits RunLimits
+}
+
+// A run has one position per open branch (docs/explanation/workflows.md, "Durable state"):
+// Position is the run's own, and each branch of a parallel step the run
+// started keeps where it is in the run's data, under BranchKey, as the
+// run keeps its thread and its reminders there. The value is the path of
+// the branch's step, or BranchEnded once it ended. The join drops a
+// parallel step's branches.
+
+// BranchEnded is a branch that ended with its last step.
+const BranchEnded = "ended"
+
+// branchPrefix starts the names under which a run keeps its branches.
+const branchPrefix = "run.branch."
+
+// BranchKey is the name in a run's data of the branch at path
+// (/steps/2/branches/1).
+func BranchKey(branch string) string { return branchPrefix + branch }
+
+// BranchOfKey is the branch a name of the run's data keeps, if it keeps
+// one.
+func BranchOfKey(key string) (string, bool) { return strings.CutPrefix(key, branchPrefix) }
+
+// Positions are the paths of the steps a run does next: its open
+// branches', the innermost first, so a branch that ends lets its
+// parallel step join in the same move, and the run's own last.
+func (r Run) Positions() []string {
+	var out []string
+	for key, at := range r.Data {
+		if _, ok := BranchOfKey(key); ok && strings.HasPrefix(at, "/") {
+			out = append(out, at)
+		}
+	}
+	slices.SortFunc(out, func(a, b string) int {
+		return cmp.Or(strings.Count(b, "/branches/")-strings.Count(a, "/branches/"), strings.Compare(a, b))
+	})
+	if r.Position != "" {
+		out = append(out, r.Position)
+	}
+	return out
+}
+
+// At reports whether the run does the step at path next: it is the run's
+// position or an open branch's.
+func (r Run) At(path string) bool {
+	return path != "" && slices.Contains(r.Positions(), path)
 }

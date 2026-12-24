@@ -154,15 +154,12 @@ func NoHolds(context.Context) (records.HeldScope, error) { return records.HeldSc
 // a hold in h keeps. The caller holds s.mu.
 func (s *Store) unnameRuns(userID uuid.UUID, at time.Time, h records.HeldScope) {
 	for i, r := range s.runs {
-		if !names(r, userID) || s.heldRun(r, h) {
+		if !r.NamesPerson(userID) || s.heldRun(r, h) {
 			continue
 		}
+		r.Data = r.Unnamed(userID)
 		if r.StartedBy == userID {
 			r.StartedBy = uuid.UUID{}
-		}
-		r.Data = maps.Clone(r.Data)
-		for _, k := range workflows.PersonKeys {
-			delete(r.Data, k)
 		}
 		r.UpdatedAt = at
 		s.runs[i] = r

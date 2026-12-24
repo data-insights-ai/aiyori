@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
 // Package triggers starts the runs of the workflows whose trigger fires:
-// on a message, a member, an entry of the record, a webhook's body, and in
-// a round of each api replica on a schedule's time and an overdue entry
+// on a message, a member, an entry of the record, a webhook's body, a form's
+// answer, a closed poll, and in a round of each api replica on a schedule's
+// time, an overdue entry and a place that went quiet
 // (docs/explanation/workflows.md, "Triggers"). internal/runs, which it
 // builds on, runs what it starts; what a trigger does to runs is tested
 // with them there.
@@ -33,7 +34,8 @@ type Service struct {
 func New(r *runs.Service) *Service { return &Service{p: r.Ports(), runs: r} }
 
 // MessagePosted starts the runs of the workflows whose message trigger
-// listens in the channel and matches the message. It is the relay's, on
+// listens in the channel and matches the message, and counts it for those
+// whose quiet trigger does. It is the relay's, on
 // chat's message.posted, and may run again: a message starts one run per
 // workflow. Each workflow reads the message as its owner, so it hears
 // only where the owner reads. Only a person's message fires one: a
@@ -44,6 +46,10 @@ func New(r *runs.Service) *Service { return &Service{p: r.Ports(), runs: r} }
 // never a place.
 func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.UUID) error {
 	ws, err := s.triggered(ctx, "message", channelID)
+	if err != nil {
+		return err
+	}
+	quiet, err := s.triggered(ctx, "quiet", channelID)
 	if err != nil {
 		return err
 	}
@@ -60,7 +66,7 @@ func (s *Service) MessagePosted(ctx context.Context, channelID, messageID uuid.U
 		return *authorActive, nil
 	}
 	var errs []error
-	for _, w := range ws {
+	for _, w := range append(ws, quiet...) {
 		errs = append(errs, s.heardMessage(ctx, w, channelID, messageID, active))
 	}
 	return errors.Join(errs...)
@@ -83,6 +89,9 @@ func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channe
 	}
 	if ok, err := active(m.AuthorID); err != nil || !ok {
 		return err
+	}
+	if trigger, ok := quietTrigger(w); ok {
+		return s.countQuiet(ctx, w, trigger, channelID, m)
 	}
 	prog, err := engine.Parse(w.Definition)
 	if err != nil {

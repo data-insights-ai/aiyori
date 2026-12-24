@@ -190,6 +190,9 @@ type outcome struct {
 	// step whose branches have not joined. spawned says it started them,
 	// which moves the run on.
 	hold, spawned bool
+	// round moves the run into the step's steps (into) while it goes on
+	// itself: a repeat step's next round, whose last step returns to it.
+	round bool
 	// ended are the steps a join canceled, and dropped the names of the
 	// run's data it no longer needs.
 	ended   []workflows.StepRun
@@ -300,6 +303,7 @@ func (s *Service) move(ctx context.Context, next, from workflows.Run, steps []wo
 	if next.State.Ended() {
 		s.m.Ended.WithLabelValues(string(next.State)).Inc()
 		s.ended(ctx, next)
+		s.startedEnded(ctx, next)
 	}
 	for _, st := range steps {
 		if st.State == workflows.StepRunning {

@@ -20,12 +20,12 @@ UPDATE workflows.runs r SET state = 'running', wait_until = NULL,
 WHERE r.workflow_id = sqlc.arg(workflow_id) AND r.version = sqlc.arg(version) AND r.state = 'waiting' AND r.deadline > sqlc.arg(now)
 RETURNING r.id;
 
--- name: PostOfMessage :one
--- The post step whose message is the effect, with its run: the answers
--- to its buttons go to the step's action URL, after the run went on.
-SELECT r.id AS run_id, r.workflow_id, r.version, r.channel_id, s.path
+-- name: StepOfEffect :one
+-- The step that has the effect, a message it posted, with its run, also
+-- after the run went on: whose buttons someone pressed, whose poll closed.
+SELECT r.id AS run_id, r.workflow_id, r.version, r.channel_id, r.depth, s.path, s.kind
 FROM workflows.run_steps s JOIN workflows.runs r ON r.id = s.run_id
-WHERE s.effect_id = $1 AND s.kind = 'post'
+WHERE s.effect_id = $1
 LIMIT 1;
 
 -- name: SetEnabler :exec

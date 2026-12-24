@@ -41,6 +41,10 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.condition(a)
 	case "parallel":
 		return s.parallel(ctx, a)
+	case "repeat":
+		return s.repeat(ctx, a)
+	case "start":
+		return s.startOther(ctx, a)
 	case "post":
 		return s.post(ctx, a)
 	case "ask":

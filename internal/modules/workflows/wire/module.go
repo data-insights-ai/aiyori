@@ -188,9 +188,12 @@ func hears(s *workflows.Service, r *runs.Service, started *triggers.Service, los
 			return started.MessagePosted(ctx, e.ChannelID, e.MessageID)
 		}),
 		// An answer to an ask's buttons wakes the run that waits for it; one
-		// to a webhook message's goes to its post step's action URL.
+		// to a webhook message's goes to its post step's action URL, and one
+		// to a form or a post's buttons starts the form trigger's runs and
+		// ends the repeat step that waits for it.
 		module.CoreEvent(chat.InteractionAnswered): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return errors.Join(r.Answered(ctx, e.MessageID), r.AnsweredAction(ctx, e.MessageID, e.UserID))
+			return errors.Join(r.Answered(ctx, e.MessageID), r.Pressed(ctx, e.MessageID),
+				r.AnsweredAction(ctx, e.MessageID, e.UserID), started.FormAnswered(ctx, e.MessageID, e.UserID))
 		}),
 		// A deleted poll ends the poll step that waits on it.
 		module.CoreEvent(chat.MessageDeleted): onIDs(func(ctx context.Context, e module.EventIDs) error {
@@ -198,7 +201,7 @@ func hears(s *workflows.Service, r *runs.Service, started *triggers.Service, los
 		}),
 		// A poll that closed wakes the run whose poll step waits on it.
 		module.CoreEvent(chat.PollClosed): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return r.PollClosed(ctx, e.MessageID)
+			return errors.Join(r.PollClosed(ctx, e.MessageID), started.PollEnded(ctx, e.ChannelID, e.MessageID))
 		}),
 		// An answer that closed wakes the run whose agent step waits on it.
 		module.CoreEvent(chat.AnswerUpdated): onIDs(func(ctx context.Context, e module.EventIDs) error {

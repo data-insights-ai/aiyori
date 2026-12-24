@@ -4757,14 +4757,20 @@
       "message": "On a message",
       "member": "When someone joins",
       "command": "With /{{command}}",
-      "recordChanged": "When the record changes"
+      "recordChanged": "When the record changes",
+      "quiet": "When it gets quiet",
+      "form": "On a form's answer",
+      "poll": "When a poll closes"
     },
     "runTrigger": {
       "schedule": "Schedule",
       "message": "Message",
       "member": "New member",
       "command": "Command",
-      "recordChanged": "Record"
+      "recordChanged": "Record",
+      "quiet": "Quiet channel",
+      "form": "Form",
+      "poll": "Poll"
     },
     "kind": {
       "post": "Post a message",
@@ -4776,7 +4782,9 @@
       "agent": "Ask an agent",
       "record": "Add to the record",
       "parallel": "Run branches side by side",
-      "call": "Call an outside system"
+      "call": "Call an outside system",
+      "repeat": "Repeat steps",
+      "start": "Start another workflow"
     },
     "reason": {
       "failures": "Too many runs in a row failed.",
@@ -4794,7 +4802,8 @@
       "agentLost": "Its agent is gone.",
       "agentLimit": "Its agent reached a limit.",
       "sourcePaused": "It was copied from an event rule that was paused. Enable it to run it.",
-      "review": "It was copied from a recurring task with limits a workflow does not keep. Check it, then enable it."
+      "review": "It was copied from a recurring task with limits a workflow does not keep. Check it, then enable it.",
+      "runDepth": "Workflows started each other more often in a row than allowed."
     },
     "record": {
       "eyebrow": "Workflow",
@@ -4931,7 +4940,10 @@
       "newOwnTitle": "New workflow of your own",
       "fieldName": "Name of field {{n}}",
       "fieldValue": "Value of field {{n}}",
-      "fieldTwice": "A field above has this name already; this one is not sent."
+      "fieldTwice": "A field above has this name already; this one is not sent.",
+      "noValue": "None",
+      "unknownWorkflow": "A workflow you cannot see here",
+      "noStartable": "No workflow here starts with a command. Create one first."
     },
     "problem": {
       "autonomy": "Act or propose.",
@@ -5018,7 +5030,12 @@
       "internalHost": "Admins listed this host as internal: only a channel’s workflow an admin owns, or a workspace workflow, calls it; your own workflows never do.",
       "textOrWebhook": "Either a text or the webhook’s message.",
       "url": "An http or https URL of at most {{max}} characters, with a host, without a user and without {{open}}.",
-      "webhookTrigger": "The webhook’s message is posted only with a webhook trigger."
+      "webhookTrigger": "The webhook’s message is posted only with a webhook trigger.",
+      "buttonsWithText": "Only with the step's own text, not with the webhook’s message or a command’s answer.",
+      "maxWait": "At least the {{quiet}} minutes the channel has to be quiet.",
+      "pressable": "Choose the message of an earlier post step that has buttons.",
+      "startsItself": "This workflow would start itself again, directly or through others.",
+      "workflow": "Choose a workflow you may start here, one that starts with a command."
     },
     "field": {
       "id": "Step id",
@@ -5075,7 +5092,19 @@
       "answer": "Answers the command",
       "argumentHint": "What it takes",
       "overrides": "Allow a name and icon of its own",
-      "reads": "Reads"
+      "reads": "Reads",
+      "quietMinutes": "Quiet for … minutes",
+      "minMessages": "After at least … messages",
+      "maxWaitMinutes": "At the latest after … minutes",
+      "buttons": "Buttons",
+      "questions": "Questions",
+      "do": "Steps of a round",
+      "untilPressed": "Until a button is pressed on",
+      "untilDone": "Until this entry is done",
+      "forMinutes": "For … minutes",
+      "rounds": "At most … rounds",
+      "workflowId": "Workflow",
+      "waitForEnd": "Wait until it ended"
     },
     "fieldHint": {
       "id": "Later steps name its values by it: lowercase letters, digits and _.",
@@ -5083,7 +5112,7 @@
       "weekdays": "Every day when empty.",
       "dayOfMonth": "Instead of weekdays.",
       "timeZone": "Needed with times, such as Europe/Vienna.",
-      "everyMinutes": "Instead of times; at least the shortest interval allowed.",
+      "everyMinutes": "At least the shortest interval allowed; on a schedule, instead of times.",
       "words": "Whole words or phrases; any of them starts it.",
       "pattern": "An RE2 pattern the message must match.",
       "command": "Without the slash, such as standup.",
@@ -5104,7 +5133,14 @@
       "answer": "In the request, where the command was typed; privately for a private command, an empty text or a direct conversation.",
       "argumentHint": "With “In every channel”: shown after the command in the menu, such as [branch].",
       "overrides": "Messages may set the name (username) and emoji (icon_emoji) they show under. They stay marked as an app's. Icon URLs are never loaded. Only a channel’s workflow, which posts as its own account.",
-      "reads": "A channel the agent reads as you, beside where it answers. Only in a workflow of your own."
+      "reads": "A channel the agent reads as you, beside where it answers. Only in a workflow of your own.",
+      "quietMinutes": "10 when empty.",
+      "minMessages": "Messages of people since it last ran; 5 when empty.",
+      "maxWaitMinutes": "After the first of them, also when the channel never gets quiet; 120 when empty.",
+      "questions": "Each a text field above the buttons: a name later steps read it by, and the question people see.",
+      "untilPressed": "The message of an earlier step with buttons.",
+      "forMinutes": "No round starts later than this after the first.",
+      "rounds": "200 when empty."
     },
     "choice": {
       "thread": {
@@ -5203,7 +5239,12 @@
       "body": "body",
       "status": "status",
       "answer": "answer",
-      "reply": "reply"
+      "reply": "reply",
+      "first": "first message",
+      "rounds": "number of rounds",
+      "endedBy": "what ended it",
+      "pressedBy": "who pressed",
+      "outcome": "how it ended"
     },
     "overview": {
       "title": "Workflows",
@@ -5256,7 +5297,9 @@
       "condition": "Runs some steps when comparisons hold, others when not.",
       "record": "Writes a decision, an open question or an action item to the channel's record.",
       "remind": "Sets a reminder for a person.",
-      "parallel": "Runs branches of steps side by side and goes on once they ended."
+      "parallel": "Runs branches of steps side by side and goes on once they ended.",
+      "repeat": "Runs its steps again every few minutes until a button is pressed, an entry is done or a time is over, at most 200 times.",
+      "start": "Starts another workflow that starts with a command, and may wait for its end."
     },
     "triggerKind": {
       "schedule": "On a schedule",
@@ -5264,14 +5307,20 @@
       "member": "When someone joins",
       "command": "When started with a command",
       "recordChanged": "When the record changes",
-      "webhook": "When an outside system posts to it"
+      "webhook": "When an outside system posts to it",
+      "quiet": "When a channel gets quiet",
+      "form": "When someone answers its form",
+      "poll": "When a poll closes"
     },
     "triggerLine": {
       "schedule": "At times of day, on a day of the month, or every few minutes.",
       "message": "A person's message in a channel, with words, a pattern, a sender or a file.",
       "member": "A person joins a channel, once per person.",
       "command": "A slash command, the Start button or the API, in this channel.",
-      "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time."
+      "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time.",
+      "quiet": "People wrote in a channel and then nobody did for a while, or it is time anyway.",
+      "form": "The workflow posts a form that stays; each person's answer starts a run, as does a press of a button it posts.",
+      "poll": "Any poll of the channel closes, by its deadline or by a person."
     },
     "own": {
       "title": "Workflows",

@@ -107,11 +107,12 @@ func (s *Service) abandon(ctx context.Context, ab workflows.Abandoned, now time.
 }
 
 // formKinds are the step kinds that leave something open while they
-// wait: an agent's answer, an ask's buttons, a poll.
-var formKinds = []string{"agent", "ask", "poll"}
+// wait: an agent's answer, an ask's buttons, a poll. A repeat step in a
+// round leaves its record, which ends with the run.
+var formKinds = []string{"agent", "ask", "poll", "repeat"}
 
 // closeForm closes what a step that nothing waits for any more left
-// open, as who posted it (posterID): an agent's answer is canceled, an
+// open, as who posted it (PosterID): an agent's answer is canceled, an
 // ask's buttons and a poll close. One the account may no
 // longer close is left.
 func (s *Service) closeForm(ctx context.Context, w workflows.Workflow, runID uuid.UUID, st workflows.StepRun) error {
@@ -119,7 +120,7 @@ func (s *Service) closeForm(ctx context.Context, w workflows.Workflow, runID uui
 	case "agent":
 		return s.cancelAsked(ctx, w, runID, st)
 	case "ask", "poll":
-		p, failed, err := s.principal(ctx, posterID(w))
+		p, failed, err := s.principal(ctx, PosterID(w))
 		if err != nil || failed != nil {
 			return err
 		}
@@ -165,4 +166,43 @@ func running(steps []workflows.StepRun, path string) bool {
 	return slices.ContainsFunc(steps, func(st workflows.StepRun) bool {
 		return st.Path == path && st.State == workflows.StepRunning
 	})
+}
+
+// DropForm closes a form in the chat, as who posted it, and forgets it.
+// One its poster may no longer close is only forgotten.
+func (s *Service) DropForm(ctx context.Context, f workflows.Form) error {
+	if f.PosterID != (uuid.UUID{}) {
+		p, failed, err := s.principal(ctx, f.PosterID)
+		if err != nil {
+			return err
+		}
+		if failed == nil {
+			_, err := s.p.Chat.UpdateInteraction(identity.WithPrincipal(ctx, p), f.MessageID, chat.InteractionChange{Close: true})
+			if err != nil && !Refused(err) {
+				return err
+			}
+		}
+	}
+	return s.p.Store.DeleteForm(ctx, f.MessageID)
+}
+
+// dropFormsIn closes the forms an account posted in a place before it
+// leaves, as only a member may.
+func (s *Service) dropFormsIn(ctx context.Context, accountID, place uuid.UUID) error {
+	var errs []error
+	for after := (uuid.UUID{}); ; {
+		forms, err := s.p.Store.Forms(ctx, after, maxPerRound)
+		if err != nil {
+			return errors.Join(append(errs, err)...)
+		}
+		for _, f := range forms {
+			if f.PosterID == accountID && f.ChannelID == place {
+				errs = append(errs, s.DropForm(ctx, f))
+			}
+		}
+		if len(forms) < maxPerRound {
+			return errors.Join(errs...)
+		}
+		after = forms[len(forms)-1].MessageID
+	}
 }

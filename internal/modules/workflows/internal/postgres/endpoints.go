@@ -99,16 +99,18 @@ func (s *Store) ConfirmedBy(ctx context.Context, workflowID uuid.UUID, version i
 	return s.q(ctx).ConfirmedBy(ctx, gen.ConfirmedByParams{WorkflowID: workflowID, Version: version32(version)})
 }
 
-// PostOf implements workflows.Store.
-func (s *Store) PostOf(ctx context.Context, messageID uuid.UUID) (workflows.PostedStep, error) {
-	r, err := s.q(ctx).PostOfMessage(ctx, messageID)
+// StepOf implements workflows.Store.
+func (s *Store) StepOf(ctx context.Context, effectID uuid.UUID) (workflows.PostedStep, error) {
+	r, err := s.q(ctx).StepOfEffect(ctx, effectID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return workflows.PostedStep{}, workflows.ErrNotFound
 	}
 	if err != nil {
 		return workflows.PostedStep{}, err
 	}
-	return workflows.PostedStep{RunID: r.RunID, WorkflowID: r.WorkflowID, Version: int(r.Version), ChannelID: r.ChannelID, Path: r.Path}, nil
+	return workflows.PostedStep{
+		RunID: r.RunID, WorkflowID: r.WorkflowID, Version: int(r.Version), ChannelID: r.ChannelID, Depth: int(r.Depth), Path: r.Path, Kind: r.Kind,
+	}, nil
 }
 
 // setEnabler records, in the save's transaction, who wrote or enabled

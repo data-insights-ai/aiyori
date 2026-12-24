@@ -32,7 +32,11 @@ import (
 // when it is no such message.
 func (s *Service) postContent(a act) (func() (string, error), func(*chat.NewMessage), bool) {
 	if a.step.Fields["message"] != "webhook" {
-		return func() (string, error) { return s.fill(a, "text") }, nil, true
+		var with func(*chat.NewMessage)
+		if labels, ok := a.step.Fields["buttons"].([]any); ok {
+			with = func(m *chat.NewMessage) { m.Interaction = &chat.NewInteraction{UI: ButtonRow(labels)} }
+		}
+		return func() (string, error) { return s.fill(a, "text") }, with, true
 	}
 	m, err := integrations.ParseWebhookMessage([]byte(a.r.Data["trigger.body"]))
 	if err != nil {

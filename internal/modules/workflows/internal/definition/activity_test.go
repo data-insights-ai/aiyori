@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package definition_test
+
+import (
+	"testing"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+)
+
+const (
+	asks  = `{"id":"q","kind":"post","text":"Done?","buttons":["Yes"]}`
+	again = `{"id":"r","kind":"repeat","everyMinutes":30,"untilPressed":"{{steps.q.message}}","do":[{"id":"n","kind":"post","text":"x"}]}`
+)
+
+// first is the code and path of the first problem of a definition.
+func first(raw string) (string, string) {
+	got := definition.Check([]byte(raw))
+	if len(got.Problems) == 0 {
+		return "", ""
+	}
+	return string(got.Problems[0].Code), got.Problems[0].Path
+}
+
+func TestTheKindsOfActivityHold(t *testing.T) {
+	for name, raw := range map[string]string{
+		"quiet by its defaults": def(`{"kind":"quiet"}`, `{"id":"p","kind":"post","text":"from {{trigger.first}}"}`),
+		"a form with questions": def(`{"kind":"form","text":"Ask","buttons":["Send"],"questions":{"when":"When?"}}`,
+			`{"id":"p","kind":"post","text":"{{trigger.values.when}} {{trigger.action}}"}`),
+		"a poll of any place":       def(`{"kind":"poll"}`, `{"id":"p","kind":"post","text":"{{trigger.winner}}"}`),
+		"a repeat until a press":    def(member, asks, again, `{"id":"s","kind":"post","text":"{{steps.r.endedBy}}"}`),
+		"a start with its result":   def(member, `{"id":"s","kind":"start","workflowId":"`+place+`","waitForEnd":true}`, `{"id":"p","kind":"post","text":"{{steps.s.outcome}}"}`),
+		"a repeat within a repeat":  def(member, `{"id":"o","kind":"repeat","everyMinutes":60,"do":[{"id":"i","kind":"repeat","everyMinutes":5,"rounds":2,"do":[`+wait+`]}]}`),
+		"a repeat until an entry's": def(`{"kind":"recordChanged","change":"overdue","overdueMinutes":60}`, `{"id":"r","kind":"repeat","everyMinutes":60,"untilDone":"{{trigger.entry}}","do":[`+wait+`]}`),
+	} {
+		if code, path := first(raw); code != "" {
+			t.Errorf("%s: %s at %s", name, code, path)
+		}
+	}
+	got := definition.Check([]byte(def(member, `{"id":"s","kind":"start","workflowId":"`+place+`"}`, again)))
+	if len(got.Workflows) != 1 || got.Workflows[0].Path != "/steps/0/workflowId" || len(got.Intervals) != 1 || got.Intervals[0].Minutes != 30 {
+		t.Errorf("named %+v, intervals %+v", got.Workflows, got.Intervals)
+	}
+}
+
+func TestTheKindsOfActivityAreChecked(t *testing.T) {
+	for name, c := range map[string]struct{ raw, code, path string }{
+		"a longest wait below the quiet": {def(`{"kind":"quiet","quietMinutes":60,"maxWaitMinutes":30}`, wait), "maxWait", "/trigger/maxWaitMinutes"},
+		"a form without a button":        {def(`{"kind":"form","text":"Ask"}`, wait), "needed", "/trigger/buttons"},
+		"a press of no button": {def(member, `{"id":"q","kind":"post","text":"Done?"}`, again), "pressable",
+			"/steps/1/untilPressed"},
+		"more than 200 rounds": {def(member, `{"id":"r","kind":"repeat","everyMinutes":5,"rounds":201,"do":[`+wait+`]}`), "number", "/steps/0/rounds"},
+		"a workflow a value names": {def(`{"kind":"command","command":"x"}`, `{"id":"s","kind":"start","workflowId":"{{trigger.text}}"}`), "",
+			"/steps/0/workflowId"},
+		"what a round gave, after it": {def(member, asks, again, `{"id":"p","kind":"post","text":"{{steps.n.message}}"}`), "", "/steps/2/text"},
+	} {
+		code, path := first(c.raw)
+		if path != c.path || code == "" || c.code != "" && code != c.code {
+			t.Errorf("%s: %q at %q; want %q at %q", name, code, path, c.code, c.path)
+		}
+	}
+}

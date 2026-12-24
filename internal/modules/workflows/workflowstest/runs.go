@@ -166,18 +166,11 @@ func (s *Store) RunsOf(_ context.Context, userID uuid.UUID) ([]workflows.Run, er
 	defer s.mu.Unlock()
 	var out []workflows.Run
 	for _, r := range s.sorted() {
-		if names(r, userID) || r.PersonID == userID {
+		if r.NamesPerson(userID) || r.PersonID == userID {
 			out = append(out, cloneRun(r))
 		}
 	}
 	return out, nil
-}
-
-// names reports whether r names the person: started it, or its trigger
-// names them.
-func names(r workflows.Run, userID uuid.UUID) bool {
-	id := userID.String()
-	return r.StartedBy == userID || r.Data["trigger.person"] == id || r.Data["trigger.author"] == id || r.Data["trigger.member"] == id
 }
 
 func (s *Store) sorted() []workflows.Run {

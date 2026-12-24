@@ -4757,14 +4757,20 @@
       "message": "Con un mensaje",
       "member": "Cuando alguien se une",
       "command": "Con /{{command}}",
-      "recordChanged": "Cuando cambia el registro"
+      "recordChanged": "Cuando cambia el registro",
+      "quiet": "Cuando hay calma",
+      "form": "Con una respuesta al formulario",
+      "poll": "Cuando se cierra una encuesta"
     },
     "runTrigger": {
       "schedule": "Horario",
       "message": "Mensaje",
       "member": "Miembro nuevo",
       "command": "Comando",
-      "recordChanged": "Registro"
+      "recordChanged": "Registro",
+      "quiet": "Canal en calma",
+      "form": "Formulario",
+      "poll": "Encuesta"
     },
     "kind": {
       "post": "Publicar un mensaje",
@@ -4776,7 +4782,9 @@
       "agent": "Preguntar a un agente",
       "record": "Añadir al registro",
       "parallel": "Ejecutar ramas en paralelo",
-      "call": "Llamar a un sistema externo"
+      "call": "Llamar a un sistema externo",
+      "repeat": "Repetir pasos",
+      "start": "Iniciar otro flujo de trabajo"
     },
     "reason": {
       "failures": "Demasiadas ejecuciones seguidas han fallado.",
@@ -4794,7 +4802,8 @@
       "agentLost": "Su agente ya no existe.",
       "agentLimit": "Su agente ha alcanzado un límite.",
       "sourcePaused": "Se copió de una regla de eventos que estaba en pausa. Actívelo para que se ejecute.",
-      "review": "Se copió de una tarea recurrente con límites que un flujo de trabajo no conserva. Revíselo y luego actívelo."
+      "review": "Se copió de una tarea recurrente con límites que un flujo de trabajo no conserva. Revíselo y luego actívelo.",
+      "runDepth": "Los flujos de trabajo se iniciaron unos a otros más veces seguidas de lo permitido."
     },
     "record": {
       "eyebrow": "Flujo de trabajo",
@@ -4931,7 +4940,10 @@
       "newOwnTitle": "Nuevo flujo de trabajo propio",
       "fieldName": "Nombre del campo {{n}}",
       "fieldValue": "Valor del campo {{n}}",
-      "fieldTwice": "Un campo anterior ya tiene este nombre; este no se envía."
+      "fieldTwice": "Un campo anterior ya tiene este nombre; este no se envía.",
+      "noValue": "Ninguno",
+      "unknownWorkflow": "Un flujo de trabajo que no puede ver aquí",
+      "noStartable": "Ningún flujo de trabajo de aquí se inicia con un comando. Cree uno primero."
     },
     "problem": {
       "autonomy": "Actuar o proponer.",
@@ -5018,7 +5030,12 @@
       "internalHost": "Los administradores registraron este host como interno: solo lo llama un flujo de trabajo de un canal que pertenece a un administrador o un flujo de trabajo del espacio de trabajo; sus propios flujos de trabajo, nunca.",
       "textOrWebhook": "Un texto o el mensaje del webhook.",
       "url": "Una URL http o https de {{max}} caracteres como máximo, con host, sin usuario y sin {{open}}.",
-      "webhookTrigger": "El mensaje del webhook solo se publica con un desencadenante de webhook."
+      "webhookTrigger": "El mensaje del webhook solo se publica con un desencadenante de webhook.",
+      "buttonsWithText": "Solo con el texto propio del paso, no con el mensaje del webhook ni con la respuesta a un comando.",
+      "maxWait": "Al menos los {{quiet}} minutos que el canal debe estar en calma.",
+      "pressable": "Elija el mensaje de un paso de publicación anterior que tenga botones.",
+      "startsItself": "Este flujo de trabajo volvería a iniciarse a sí mismo, directamente o a través de otros.",
+      "workflow": "Elija un flujo de trabajo que pueda iniciar aquí y que se inicie con un comando."
     },
     "field": {
       "id": "Id del paso",
@@ -5075,7 +5092,19 @@
       "answer": "Responde al comando",
       "argumentHint": "Qué recibe",
       "overrides": "Permitir un nombre y un icono propios",
-      "reads": "Lee"
+      "reads": "Lee",
+      "quietMinutes": "En calma durante … minutos",
+      "minMessages": "Tras al menos … mensajes",
+      "maxWaitMinutes": "Como máximo tras … minutos",
+      "buttons": "Botones",
+      "questions": "Preguntas",
+      "do": "Pasos de una ronda",
+      "untilPressed": "Hasta que se pulse un botón en",
+      "untilDone": "Hasta que esta entrada esté terminada",
+      "forMinutes": "Durante … minutos",
+      "rounds": "Como máximo … rondas",
+      "workflowId": "Flujo de trabajo",
+      "waitForEnd": "Esperar hasta que termine"
     },
     "fieldHint": {
       "id": "Los pasos posteriores nombran sus valores con él: minúsculas, dígitos y _.",
@@ -5083,7 +5112,7 @@
       "weekdays": "Vacío: todos los días.",
       "dayOfMonth": "En lugar de días de la semana.",
       "timeZone": "Necesaria con horas, como Europe/Vienna.",
-      "everyMinutes": "En lugar de horas; al menos el intervalo más corto permitido.",
+      "everyMinutes": "Al menos el intervalo más corto permitido; en una programación, en lugar de horas.",
       "words": "Palabras o frases completas; cualquiera de ellas lo inicia.",
       "pattern": "Un patrón RE2 que el mensaje debe cumplir.",
       "command": "Sin la barra, como standup.",
@@ -5104,7 +5133,14 @@
       "answer": "En la solicitud, donde se escribió el comando; solo para quien lo invoca con un comando privado, un texto vacío o un mensaje directo.",
       "argumentHint": "Con «En todos los canales»: se muestra tras el comando en el menú, por ejemplo [branch].",
       "overrides": "Los mensajes pueden fijar el nombre (username) y el emoji (icon_emoji) con los que aparecen. Siguen marcados como de una aplicación. Las URL de iconos nunca se cargan. Solo en un flujo de trabajo de un canal, que publica como su propia cuenta.",
-      "reads": "Un canal que el agente lee como usted, además de donde responde. Solo en un flujo de trabajo propio."
+      "reads": "Un canal que el agente lee como usted, además de donde responde. Solo en un flujo de trabajo propio.",
+      "quietMinutes": "10 si está vacío.",
+      "minMessages": "Mensajes de personas desde la última ejecución; 5 si está vacío.",
+      "maxWaitMinutes": "Tras el primero de ellos, aunque el canal nunca esté en calma; 120 si está vacío.",
+      "questions": "Cada una es un campo de texto sobre los botones: un nombre con el que la leen los pasos posteriores y la pregunta que se ve.",
+      "untilPressed": "El mensaje de un paso anterior con botones.",
+      "forMinutes": "Pasado ese tiempo desde la primera no empieza ninguna ronda más.",
+      "rounds": "200 si está vacío."
     },
     "choice": {
       "thread": {
@@ -5203,7 +5239,12 @@
       "body": "contenido",
       "status": "estado",
       "answer": "respuesta",
-      "reply": "réplica"
+      "reply": "réplica",
+      "first": "primer mensaje",
+      "rounds": "número de rondas",
+      "endedBy": "qué lo terminó",
+      "pressedBy": "quién pulsó",
+      "outcome": "cómo terminó"
     },
     "overview": {
       "title": "Flujos de trabajo",
@@ -5256,7 +5297,9 @@
       "condition": "Ejecuta unos pasos si se cumplen las comparaciones y otros si no.",
       "record": "Escribe una decisión, una pregunta abierta o una tarea en el registro del canal.",
       "remind": "Crea un recordatorio para una persona.",
-      "parallel": "Ejecuta ramas de pasos a la vez y continúa cuando han terminado."
+      "parallel": "Ejecuta ramas de pasos a la vez y continúa cuando han terminado.",
+      "repeat": "Repite sus pasos cada pocos minutos hasta que se pulse un botón, una entrada esté terminada o pase un tiempo, 200 veces como máximo.",
+      "start": "Inicia otro flujo de trabajo que se inicia con un comando y puede esperar a que termine."
     },
     "triggerKind": {
       "schedule": "Según un horario",
@@ -5264,14 +5307,20 @@
       "member": "Cuando alguien se une",
       "command": "Cuando se inicia con un comando",
       "recordChanged": "Cuando cambia el registro",
-      "webhook": "Cuando un sistema externo lo llama"
+      "webhook": "Cuando un sistema externo lo llama",
+      "quiet": "Cuando un canal queda en calma",
+      "form": "Cuando alguien responde a su formulario",
+      "poll": "Cuando se cierra una encuesta"
     },
     "triggerLine": {
       "schedule": "A horas del día, un día del mes o cada pocos minutos.",
       "message": "El mensaje de una persona en un canal, con palabras, un patrón, un remitente o un archivo.",
       "member": "Una persona se une a un canal, una vez por persona.",
       "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal.",
-      "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora."
+      "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora.",
+      "quiet": "Se escribió en un canal y luego nadie lo hizo durante un rato, o ya es hora de todos modos.",
+      "form": "El flujo de trabajo publica un formulario que permanece; cada respuesta inicia una ejecución, igual que pulsar un botón que publique.",
+      "poll": "Se cierra cualquier encuesta del canal, por su plazo o por una persona."
     },
     "own": {
       "title": "Flujos de trabajo",

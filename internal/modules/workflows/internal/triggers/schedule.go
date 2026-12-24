@@ -19,12 +19,12 @@ import (
 const maxPerRound = 100
 
 // Round fires the schedules that are due and the triggers on overdue
-// entries; every api replica runs it, and each claims different rows. Each
+// entries and quiet places, and posts and closes the standing forms; every api replica runs it, and each claims different rows. Each
 // part goes on whatever the other met: a schedule that keeps failing never
 // stops the other workflows.
 func (s *Service) Round(ctx context.Context) error {
 	now := s.p.Now()
-	return errors.Join(s.fireDue(ctx, now), s.fireOverdue(ctx, now))
+	return errors.Join(s.fireDue(ctx, now), s.fireOverdue(ctx, now), s.fireQuiet(ctx, now), s.keepForms(ctx, now))
 }
 
 // fireDue fires the schedules that are due, up to maxPerRound. One that

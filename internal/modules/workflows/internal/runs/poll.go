@@ -86,7 +86,7 @@ func (s *Service) takePoll(ctx context.Context, a act) (outcome, error) {
 		p.values[key+"deleted"] = "true"
 		return outcome{values: p.values, acted: acted(a, p.place, map[string]string{"messageId": p.m.ID.String(), "deleted": "true"})}, nil
 	}
-	v := pollOf(m)
+	v := PollOf(m)
 	if v != nil && v.ClosedAt == nil {
 		if a.now.Before(deadline) {
 			return outcome{waitUntil: deadline, values: p.values}, nil
@@ -98,14 +98,14 @@ func (s *Service) takePoll(ctx context.Context, a act) (outcome, error) {
 		case err != nil:
 			return outcome{}, err
 		}
-		v = pollOf(m)
+		v = PollOf(m)
 	}
 	if v == nil {
 		// The message is no poll (its poll gone): nothing to read.
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	}
 	p.values[key+"deleted"] = "false"
-	polled(p.values, key, *v)
+	Polled(p.values, key, *v)
 	return outcome{values: p.values, acted: acted(a, p.place, map[string]string{
 		"messageId": p.m.ID.String(), "voters": strconv.Itoa(v.Voters),
 	})}, nil
@@ -135,20 +135,20 @@ func newPoll(a act, deadline time.Time) *chat.NewPoll {
 	return in
 }
 
-// pollOf is the poll of a message as its reader sees it, nil for a
+// PollOf is the poll of a message as its reader sees it, nil for a
 // message that is none.
-func pollOf(m chat.MessageView) *chat.PollView {
+func PollOf(m chat.MessageView) *chat.PollView {
 	if m.Interaction == nil {
 		return nil
 	}
 	return m.Interaction.Poll
 }
 
-// polled puts a closed poll's outcome into the step's results: its
+// Polled puts a closed poll's outcome into the step's results: its
 // options and their counts as text, who voted, and the option with the
 // most votes or a tie, by chat's one rule (polls.Decide): with no vote,
 // or a secret ballot of too few voters, there is neither.
-func polled(values map[string]string, key string, v chat.PollView) {
+func Polled(values map[string]string, key string, v chat.PollView) {
 	labels := make([]string, len(v.Options))
 	counts := make([]string, len(v.Options))
 	for i, o := range v.Options {

@@ -76,30 +76,41 @@ LIMIT $2;
 
 -- name: RunsOf :many
 -- The runs that name a person: started by them, or whose trigger names
--- them as who asked, who wrote, who joined or whose entry it is, and the
--- runs of their own workflows.
+-- them as who asked, who wrote, who joined or whose entry it is, or
+-- which a step's result or the run that started them names them in
+-- (workflows.Run.NamesPerson), and the runs of their own workflows.
 SELECT * FROM workflows.runs
 WHERE started_by = sqlc.arg(user_id)::uuid OR person_id = sqlc.arg(user_id)::uuid
    OR data @> jsonb_build_object('trigger.person', sqlc.arg(user_id)::uuid::text)
    OR data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
    OR data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
    OR data @> jsonb_build_object('trigger.owner', sqlc.arg(user_id)::uuid::text)
+   OR data @> jsonb_build_object('run.names.' || sqlc.arg(user_id)::uuid::text, sqlc.arg(user_id)::uuid::text)
+   OR data @> jsonb_build_object('run.handed.' || sqlc.arg(user_id)::uuid::text, sqlc.arg(user_id)::uuid::text)
 ORDER BY id;
 
 -- name: EraseRunsOf :exec
--- Takes a person out of the runs that name them: who started them, and
--- every trigger value that names or quotes them, but in the runs a legal
--- hold keeps (docs/explanation/legal-holds.md). updated_at moves, so a job that read the run
--- before writes nothing back over it.
+-- Takes a person out of the runs that name them (workflows.Run.Unnamed): who
+-- started them, every value that is them and, where the trigger named them
+-- or the run was handed what they wrote, the text and a form's answers that
+-- started it; but in the runs a legal hold keeps (docs/explanation/legal-holds.md). 
+-- updated_at moves, so a job that read the run before writes nothing back over it.
 UPDATE workflows.runs r
 SET started_by = CASE WHEN r.started_by = sqlc.arg(user_id)::uuid THEN NULL ELSE r.started_by END,
-    data = r.data - ARRAY['trigger.person', 'trigger.text', 'trigger.author', 'trigger.member', 'trigger.owner']::text[],
+    data = (SELECT coalesce(jsonb_object_agg(d.key, d.value), '{}'::jsonb) FROM jsonb_each(r.data) d
+        WHERE d.value <> to_jsonb(sqlc.arg(user_id)::uuid::text) AND NOT (
+            (d.key = 'trigger.text' OR d.key LIKE 'trigger.values.%') AND (
+                coalesce(r.started_by = sqlc.arg(user_id)::uuid, false) OR coalesce(sqlc.arg(user_id)::uuid::text IN (
+                    r.data->>'trigger.person', r.data->>'trigger.author', r.data->>'trigger.member', r.data->>'trigger.owner',
+                    r.data->>('run.handed.' || sqlc.arg(user_id)::uuid::text)), false)))),
     updated_at = sqlc.arg(at)
 WHERE (r.started_by = sqlc.arg(user_id)::uuid
    OR r.data @> jsonb_build_object('trigger.person', sqlc.arg(user_id)::uuid::text)
    OR r.data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
    OR r.data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
-   OR r.data @> jsonb_build_object('trigger.owner', sqlc.arg(user_id)::uuid::text))
+   OR r.data @> jsonb_build_object('trigger.owner', sqlc.arg(user_id)::uuid::text)
+   OR r.data @> jsonb_build_object('run.names.' || sqlc.arg(user_id)::uuid::text, sqlc.arg(user_id)::uuid::text)
+   OR r.data @> jsonb_build_object('run.handed.' || sqlc.arg(user_id)::uuid::text, sqlc.arg(user_id)::uuid::text))
     AND NOT workflows.run_held(r, sqlc.arg(held_channels)::uuid[], sqlc.arg(custodians)::uuid[]);
 
 -- name: UpdateRun :exec
@@ -275,6 +286,8 @@ WHERE r.started_by = sqlc.arg(user_id)::uuid
    OR r.data @> jsonb_build_object('trigger.author', sqlc.arg(user_id)::uuid::text)
    OR r.data @> jsonb_build_object('trigger.member', sqlc.arg(user_id)::uuid::text)
    OR r.data @> jsonb_build_object('trigger.owner', sqlc.arg(user_id)::uuid::text)
+   OR r.data @> jsonb_build_object('run.names.' || sqlc.arg(user_id)::uuid::text, sqlc.arg(user_id)::uuid::text)
+   OR r.data @> jsonb_build_object('run.handed.' || sqlc.arg(user_id)::uuid::text, sqlc.arg(user_id)::uuid::text)
 ORDER BY 1;
 
 -- name: OpenRunCounts :many

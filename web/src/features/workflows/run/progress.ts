@@ -65,7 +65,7 @@ function restsAfter(run: WorkflowRun, path: Path): boolean {
 /**
  * Whether the run went into a list of a step's that not every run enters,
  * a condition's branch or the steps that recover: undefined for a
- * parallel step's branches, which all start, and while it is not known.
+ * parallel step's branches, which all start, and a repeat step's round, and while it is not known.
  * A condition without the branch it would take leaves no step behind, so
  * the other one was passed by once the run is past the condition.
  */
@@ -75,7 +75,7 @@ export function branchTaken(
   list: Path,
 ): boolean | undefined {
   const field = list[list.length - 1];
-  if (field === 'steps') return undefined;
+  if (field === 'steps' || field === 'do') return undefined;
   if (entered(run, list)) return true;
   const owner = list.slice(0, -1);
   const other = field === 'then' ? 'otherwise' : 'then';

@@ -39,6 +39,11 @@ const (
 	FieldURL         FieldType = "url"
 	FieldFields      FieldType = "fields"
 	FieldBranches    FieldType = "branches"
+	// A message and an entry are only ever ones the engine produced, a
+	// workflow only ever one written in the definition.
+	FieldMessage  FieldType = "message"
+	FieldEntry    FieldType = "entry"
+	FieldWorkflow FieldType = "workflow"
 )
 
 // Field is one field of a kind. Max is a text's length, a list's items or
@@ -89,7 +94,7 @@ func (c *checker) checkValue(path string, f Field, v any, scope scope) {
 		}
 	case FieldChoice:
 		c.oneOf(path, v, f.Values)
-	case FieldPlace, FieldPerson, FieldAgent:
+	case FieldPlace, FieldPerson, FieldAgent, FieldWorkflow, FieldMessage, FieldEntry:
 		c.target(path, f.Type, v, scope)
 	case FieldSteps:
 		c.steps(path, v, scope)
@@ -249,10 +254,16 @@ func (c *checker) reference(path string, v any, scope scope) {
 	}
 }
 
+// targetValues are the values that may fill a target; an agent and a
+// workflow are always written in the definition.
+var targetValues = map[FieldType]ValueType{
+	FieldPlace: ValuePlace, FieldPerson: ValuePerson, FieldMessage: ValueMessage, FieldEntry: ValueEntry,
+}
+
 // target is an id written in the definition, or a whole-value reference
 // to an id of the field's type the engine produced.
 func (c *checker) target(path string, t FieldType, v any, scope scope) {
-	if m, isObject := v.(map[string]any); isObject {
+	if m, isObject := v.(map[string]any); isObject && t != FieldMessage && t != FieldEntry {
 		c.example(path, t, m)
 		return
 	}
@@ -261,11 +272,15 @@ func (c *checker) target(path string, t FieldType, v any, scope scope) {
 		c.add(path, CodeTargetValue, nil)
 		return
 	}
-	want := map[FieldType]ValueType{FieldPlace: ValuePlace, FieldPerson: ValuePerson, FieldAgent: ValuePerson}[t]
+	want := targetValues[t]
 	if ref, whole := wholeReference(s); whole {
-		if got, ok := scope.lookup(ref); !ok || got != want || t == FieldAgent {
+		if got, ok := scope.lookup(ref); !ok || want == "" || got != want {
 			c.add(path, CodeTargetReference, Params{"ref": ref, "type": string(t)})
 		}
+		return
+	}
+	if t == FieldMessage || t == FieldEntry {
+		c.add(path, CodeReference, nil)
 		return
 	}
 	id, err := uuid.Parse(s)

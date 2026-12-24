@@ -125,7 +125,9 @@ func (s *Service) details(ctx context.Context, rs []workflows.Run, manages bool)
 			return nil, err
 		}
 		out[i], ids[i] = Detail{Run: r, Steps: steps}, r.ID
-		if !manages {
+		if manages {
+			out[i].Data = r.ShownData()
+		} else {
 			out[i].Data = nil
 		}
 	}

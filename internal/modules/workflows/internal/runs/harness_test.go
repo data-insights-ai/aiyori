@@ -60,6 +60,11 @@ type engine struct {
 
 type started = triggers.Service
 
+// PollClosed is chat's poll.closed, as the wire hears it.
+func (e engine) PollClosed(ctx context.Context, channelID, messageID uuid.UUID) error {
+	return errors.Join(e.Service.PollClosed(ctx, messageID), e.started.PollEnded(ctx, channelID, messageID))
+}
+
 func engineOn(p runs.Ports) engine {
 	r := runs.NewService(p)
 	return engine{r, triggers.New(r)}

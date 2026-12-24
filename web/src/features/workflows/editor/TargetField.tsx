@@ -150,3 +150,34 @@ export function AgentField({ id, field, value, set, text }: FieldProps) {
     </Select>
   );
 }
+
+/** A message or an entry the trigger or an earlier step gave: nothing
+ * else names one, so it is chosen from those alone. */
+export function GivenField({ id, field, value, set, text, references }: FieldProps) {
+  const { t } = useTranslation();
+  const options = useOptions(field.control, references);
+  const current = typeof value === 'string' ? value : '';
+  return (
+    <Select
+      id={id}
+      {...text}
+      required={field.required}
+      value={current}
+      onChange={(e) => {
+        set(e.target.value);
+      }}
+    >
+      <option value="">
+        {t(field.required ? 'workflows.editor.choose' : 'workflows.editor.noValue')}
+      </option>
+      {current !== '' && !options.some((o) => o.value === current) && (
+        <option value={current}>{current}</option>
+      )}
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </Select>
+  );
+}

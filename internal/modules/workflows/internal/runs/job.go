@@ -9,6 +9,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
@@ -45,6 +46,7 @@ type ending struct {
 // run, whatever the step says, and are not kept; a failure the step does
 // not go on from ends the run.
 func (j *job) apply(step engine.Step, claim workflows.StepRun, out outcome, now time.Time) *ending {
+	j.nameThose(out.values)
 	record := claim
 	if out.acted != nil {
 		j.acted = append(j.acted, *out.acted)
@@ -75,6 +77,9 @@ func (j *job) apply(step engine.Step, claim workflows.StepRun, out outcome, now 
 		if !out.waitUntil.IsZero() && (j.waitUntil.IsZero() || out.waitUntil.Before(j.waitUntil)) {
 			j.waitUntil = out.waitUntil
 		}
+	case out.round:
+		maps.Copy(j.next.Data, out.values)
+		j.goTo(step.Path, out.into)
 	default:
 		record.State, record.EndedAt = workflows.StepSucceeded, now
 		j.records = append(j.records, record)
@@ -86,6 +91,22 @@ func (j *job) apply(step engine.Step, claim workflows.StepRun, out outcome, now 
 		j.goTo(step.Path, to)
 	}
 	return nil
+}
+
+// nameThose adds the people among a step's results to them, by a name an
+// erasure and an export find (workflows.Names).
+func (j *job) nameThose(values map[string]string) {
+	if len(values) == 0 {
+		return
+	}
+	types := definition.TypesOf(j.prog.TriggerKind(), j.prog.StepKinds())
+	var people []string
+	for name, v := range values {
+		if types[name] == definition.ValuePerson && v != "" {
+			people = append(people, v)
+		}
+	}
+	workflows.Names(values, people...)
 }
 
 // failed records a step that failed and goes on as it says: on with the

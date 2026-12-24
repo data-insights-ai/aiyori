@@ -190,8 +190,12 @@ func (s *Service) LeaveIdle(ctx context.Context, w workflows.Workflow, place uui
 	s.leave(ctx, w.AccountID, place)
 }
 
-// drop takes the account out of place and forgets it was there.
+// drop takes the account out of place and forgets it was there,
+// once it closed the form it kept there.
 func (s *Service) drop(ctx context.Context, accountID, place uuid.UUID) error {
+	if err := s.dropFormsIn(ctx, accountID, place); err != nil {
+		return err
+	}
 	if err := s.p.Chat.DropMember(ctx, place, accountID); err != nil && !errors.Is(err, chat.ErrNotFound) {
 		return fmt.Errorf("the workflow's account leaves %s: %w", place, err)
 	}
@@ -232,11 +236,32 @@ func (s *Service) poster(ctx context.Context, a act, place uuid.UUID, msg *chat.
 	return a.owner, nil, nil
 }
 
-// posterID is who posted a step's messages (poster), so who closes their
+// PosterFor is who posts w's standing message msg in place, as a post step
+// posts (poster), or the code of why nothing may post there; owner acts
+// for w.
+func (s *Service) PosterFor(ctx, owner context.Context, w workflows.Workflow, place uuid.UUID, msg *chat.NewMessage) (context.Context, string, error) {
+	as, failed, err := s.poster(ctx, act{owner: owner, w: w}, place, msg)
+	if err != nil || failed != nil {
+		return nil, deref(failed).failed, err
+	}
+	return as, "", nil
+}
+
+// Reading is a context that reads and closes what accountID posted; false
+// while that account is disabled.
+func (s *Service) Reading(ctx context.Context, accountID uuid.UUID) (context.Context, bool, error) {
+	p, failed, err := s.principal(ctx, accountID)
+	if err != nil || failed != nil {
+		return nil, false, err
+	}
+	return identity.WithPrincipal(ctx, p), true, nil
+}
+
+// PosterID is who posted a step's messages (poster), so who closes their
 // buttons and polls and whom Activity names as asking: a person's
 // workflow's person, any other workflow's own account. actorID differs
 // for a channel's workflow, whose owner decides but whose account posts.
-func posterID(w workflows.Workflow) uuid.UUID {
+func PosterID(w workflows.Workflow) uuid.UUID {
 	if w.Personal() {
 		return w.OwnerID
 	}

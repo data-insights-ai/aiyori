@@ -38,6 +38,8 @@ type Store struct {
 	runs      []workflows.Run
 	steps     map[uuid.UUID][]workflows.StepRun
 	schedules map[uuid.UUID]schedule
+	quiets    []quiet
+	forms     []workflows.Form
 	enqueued  []uuid.UUID
 	runEvents []workflows.RunEvent
 	retired   []Retirement

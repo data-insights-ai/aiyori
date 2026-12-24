@@ -281,7 +281,7 @@ func (c *fakeChat) ask(id, sender uuid.UUID, ui chat.NewInteraction) {
 	c.asks[id] = &fakeAsk{sender: sender, ui: ui}
 }
 
-func (c *fakeChat) InteractionAnswers(ctx context.Context, messageID, _ uuid.UUID, _ int) (chat.Page[chat.InteractionAnswer], error) {
+func (c *fakeChat) InteractionAnswers(ctx context.Context, messageID, after uuid.UUID, limit int) (chat.Page[chat.InteractionAnswer], error) {
 	c.mu.Lock()
 	a, ok := c.asks[messageID]
 	if !ok || a.sender != c.caller(ctx) {
@@ -290,7 +290,9 @@ func (c *fakeChat) InteractionAnswers(ctx context.Context, messageID, _ uuid.UUI
 	}
 	listing := c.listing
 	c.listing = nil
-	page := chat.Page[chat.InteractionAnswer]{Items: slices.Clone(a.answers)}
+	items := slices.DeleteFunc(slices.Clone(a.answers), func(ans chat.InteractionAnswer) bool { return ans.UserID.Compare(after) <= 0 })
+	slices.SortFunc(items, func(x, y chat.InteractionAnswer) int { return x.UserID.Compare(y.UserID) })
+	page := chat.Page[chat.InteractionAnswer]{Items: items[:min(limit, len(items))]}
 	c.mu.Unlock()
 	// An answer that comes now is not in the page the sender read.
 	if listing != nil {
@@ -325,13 +327,13 @@ func (c *fakeChat) senderReads(messageID uuid.UUID) bool {
 }
 
 // answer answers a message's buttons as a person, as chat holds it: only
-// one of the people it names, once, while open; the first closes it unless
+// one of the people it names, if any, once, while open; the first closes it unless
 // each answers. It returns whether chat took the answer.
 func (c *fakeChat) answer(messageID, person uuid.UUID, action string, at time.Time) bool {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	a, ok := c.asks[messageID]
-	if !ok || a.closed || !slices.Contains(a.ui.People, person) {
+	if !ok || a.closed || len(a.ui.People) > 0 && !slices.Contains(a.ui.People, person) {
 		return false
 	}
 	for _, ans := range a.answers {

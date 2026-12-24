@@ -527,13 +527,20 @@ func (q *Queries) EndStep(ctx context.Context, arg EndStepParams) (int64, error)
 const eraseRunsOf = `-- name: EraseRunsOf :exec
 UPDATE workflows.runs r
 SET started_by = CASE WHEN r.started_by = $1::uuid THEN NULL ELSE r.started_by END,
-    data = r.data - ARRAY['trigger.person', 'trigger.text', 'trigger.author', 'trigger.member', 'trigger.owner']::text[],
+    data = (SELECT coalesce(jsonb_object_agg(d.key, d.value), '{}'::jsonb) FROM jsonb_each(r.data) d
+        WHERE d.value <> to_jsonb($1::uuid::text) AND NOT (
+            (d.key = 'trigger.text' OR d.key LIKE 'trigger.values.%') AND (
+                coalesce(r.started_by = $1::uuid, false) OR coalesce($1::uuid::text IN (
+                    r.data->>'trigger.person', r.data->>'trigger.author', r.data->>'trigger.member', r.data->>'trigger.owner',
+                    r.data->>('run.handed.' || $1::uuid::text)), false)))),
     updated_at = $2
 WHERE (r.started_by = $1::uuid
    OR r.data @> jsonb_build_object('trigger.person', $1::uuid::text)
    OR r.data @> jsonb_build_object('trigger.author', $1::uuid::text)
    OR r.data @> jsonb_build_object('trigger.member', $1::uuid::text)
-   OR r.data @> jsonb_build_object('trigger.owner', $1::uuid::text))
+   OR r.data @> jsonb_build_object('trigger.owner', $1::uuid::text)
+   OR r.data @> jsonb_build_object('run.names.' || $1::uuid::text, $1::uuid::text)
+   OR r.data @> jsonb_build_object('run.handed.' || $1::uuid::text, $1::uuid::text))
     AND NOT workflows.run_held(r, $3::uuid[], $4::uuid[])
 `
 
@@ -544,10 +551,11 @@ type EraseRunsOfParams struct {
 	Custodians   []uuid.UUID
 }
 
-// Takes a person out of the runs that name them: who started them, and
-// every trigger value that names or quotes them, but in the runs a legal
-// hold keeps (docs/explanation/legal-holds.md). updated_at moves, so a job that read the run
-// before writes nothing back over it.
+// Takes a person out of the runs that name them (workflows.Run.Unnamed): who
+// started them, every value that is them and, where the trigger named them
+// or the run was handed what they wrote, the text and a form's answers that
+// started it; but in the runs a legal hold keeps (docs/explanation/legal-holds.md).
+// updated_at moves, so a job that read the run before writes nothing back over it.
 func (q *Queries) EraseRunsOf(ctx context.Context, arg EraseRunsOfParams) error {
 	_, err := q.db.Exec(ctx, eraseRunsOf,
 		arg.UserID,
@@ -1217,12 +1225,15 @@ WHERE started_by = $1::uuid OR person_id = $1::uuid
    OR data @> jsonb_build_object('trigger.author', $1::uuid::text)
    OR data @> jsonb_build_object('trigger.member', $1::uuid::text)
    OR data @> jsonb_build_object('trigger.owner', $1::uuid::text)
+   OR data @> jsonb_build_object('run.names.' || $1::uuid::text, $1::uuid::text)
+   OR data @> jsonb_build_object('run.handed.' || $1::uuid::text, $1::uuid::text)
 ORDER BY id
 `
 
 // The runs that name a person: started by them, or whose trigger names
-// them as who asked, who wrote, who joined or whose entry it is, and the
-// runs of their own workflows.
+// them as who asked, who wrote, who joined or whose entry it is, or
+// which a step's result or the run that started them names them in
+// (workflows.Run.NamesPerson), and the runs of their own workflows.
 func (q *Queries) RunsOf(ctx context.Context, userID uuid.UUID) ([]WorkflowsRun, error) {
 	rows, err := q.db.Query(ctx, runsOf, userID)
 	if err != nil {
@@ -1713,6 +1724,8 @@ WHERE r.started_by = $1::uuid
    OR r.data @> jsonb_build_object('trigger.author', $1::uuid::text)
    OR r.data @> jsonb_build_object('trigger.member', $1::uuid::text)
    OR r.data @> jsonb_build_object('trigger.owner', $1::uuid::text)
+   OR r.data @> jsonb_build_object('run.names.' || $1::uuid::text, $1::uuid::text)
+   OR r.data @> jsonb_build_object('run.handed.' || $1::uuid::text, $1::uuid::text)
 ORDER BY 1
 `
 

@@ -7,6 +7,7 @@ package workflows
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"uuid"
 
@@ -34,6 +35,11 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	}
 	v.Problems = append(v.Problems, more...)
 	more, err = s.checkNamed(ctx, checked)
+	if err != nil {
+		return Validation{}, err
+	}
+	v.Problems = append(v.Problems, more...)
+	more, err = s.checkStarted(ctx, r, checked)
 	if err != nil {
 		return Validation{}, err
 	}
@@ -148,4 +154,82 @@ func scopedElsewhere(scope Scope, c definition.Checked) []Problem {
 		}
 	}
 	return out
+}
+
+// checkStarted checks each workflow the definition starts: one its writer
+// reads where the workflow runs, whose trigger is a command, and that does
+// not start r's workflow again. Two workflows changed at once may still
+// form a loop; the depth of what runs cause ends it.
+func (s *Service) checkStarted(ctx context.Context, r Request, c definition.Checked) ([]Problem, error) {
+	var out []Problem
+	for _, n := range c.Workflows {
+		ok, err := s.mayStart(ctx, r, n.ID)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			out = append(out, problem("/definition"+n.Path, definition.CodeWorkflow, nil))
+			continue
+		}
+		loops, err := s.startsAgain(ctx, n.ID, r.WorkflowID)
+		if err != nil {
+			return nil, err
+		}
+		if loops {
+			out = append(out, problem("/definition"+n.Path, definition.CodeStartsItself, nil))
+		}
+	}
+	return out, nil
+}
+
+// mayStart reports whether a run of r could start the workflow id, as the
+// caller reads it: a workspace workflow, which acts as its own account in
+// every labeled channel, starts only others of the workspace.
+func (s *Service) mayStart(ctx context.Context, r Request, id uuid.UUID) (bool, error) {
+	var w Workflow
+	var err error
+	if r.Scope == ScopeChannel {
+		w, _, _, err = s.AccessIn(ctx, id, r.ChannelID)
+	} else {
+		w, _, _, err = s.Access(ctx, id)
+	}
+	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrForbidden) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	everywhere, _ := definition.EverywhereOf(w.Definition)
+	sameReach := w.Workspace() == (r.Scope == ScopeWorkspace) || w.Workspace() && r.Scope == ScopeChannel
+	return sameReach && !everywhere && definition.TriggerKindOf(w.Definition) == "command", nil
+}
+
+// startsAgain reports whether the workflow from starts the workflow id,
+// directly or through those it starts, by their current versions.
+func (s *Service) startsAgain(ctx context.Context, from, id uuid.UUID) (bool, error) {
+	if id == (uuid.UUID{}) {
+		return false, nil // not stored yet, so nothing starts it
+	}
+	seen := map[uuid.UUID]bool{}
+	next := []uuid.UUID{from}
+	for len(next) > 0 {
+		at := next[0]
+		next = next[1:]
+		if at == id {
+			return true, nil
+		}
+		if seen[at] {
+			continue
+		}
+		seen[at] = true
+		w, err := s.p.Store.Workflow(ctx, at)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		next = append(next, definition.StartedBy(w.Definition)...)
+	}
+	return false, nil
 }

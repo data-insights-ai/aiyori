@@ -3135,16 +3135,19 @@ func (e ExportedRunTrigger) Valid() bool {
 
 // Defines values for ExportedWorkflowRunAs.
 const (
-	ExportedWorkflowRunAsAuthor  ExportedWorkflowRunAs = "author"
-	ExportedWorkflowRunAsMember  ExportedWorkflowRunAs = "member"
-	ExportedWorkflowRunAsOwner   ExportedWorkflowRunAs = "owner"
-	ExportedWorkflowRunAsStarter ExportedWorkflowRunAs = "starter"
+	ExportedWorkflowRunAsAuthor   ExportedWorkflowRunAs = "author"
+	ExportedWorkflowRunAsInvolved ExportedWorkflowRunAs = "involved"
+	ExportedWorkflowRunAsMember   ExportedWorkflowRunAs = "member"
+	ExportedWorkflowRunAsOwner    ExportedWorkflowRunAs = "owner"
+	ExportedWorkflowRunAsStarter  ExportedWorkflowRunAs = "starter"
 )
 
 // Valid indicates whether the value is a known member of the ExportedWorkflowRunAs enum.
 func (e ExportedWorkflowRunAs) Valid() bool {
 	switch e {
 	case ExportedWorkflowRunAsAuthor:
+		return true
+	case ExportedWorkflowRunAsInvolved:
 		return true
 	case ExportedWorkflowRunAsMember:
 		return true
@@ -3160,8 +3163,11 @@ func (e ExportedWorkflowRunAs) Valid() bool {
 // Defines values for ExportedWorkflowRunTrigger.
 const (
 	ExportedWorkflowRunTriggerCommand       ExportedWorkflowRunTrigger = "command"
+	ExportedWorkflowRunTriggerForm          ExportedWorkflowRunTrigger = "form"
 	ExportedWorkflowRunTriggerMember        ExportedWorkflowRunTrigger = "member"
 	ExportedWorkflowRunTriggerMessage       ExportedWorkflowRunTrigger = "message"
+	ExportedWorkflowRunTriggerPoll          ExportedWorkflowRunTrigger = "poll"
+	ExportedWorkflowRunTriggerQuiet         ExportedWorkflowRunTrigger = "quiet"
 	ExportedWorkflowRunTriggerRecordChanged ExportedWorkflowRunTrigger = "recordChanged"
 	ExportedWorkflowRunTriggerSchedule      ExportedWorkflowRunTrigger = "schedule"
 )
@@ -3171,9 +3177,15 @@ func (e ExportedWorkflowRunTrigger) Valid() bool {
 	switch e {
 	case ExportedWorkflowRunTriggerCommand:
 		return true
+	case ExportedWorkflowRunTriggerForm:
+		return true
 	case ExportedWorkflowRunTriggerMember:
 		return true
 	case ExportedWorkflowRunTriggerMessage:
+		return true
+	case ExportedWorkflowRunTriggerPoll:
+		return true
+	case ExportedWorkflowRunTriggerQuiet:
 		return true
 	case ExportedWorkflowRunTriggerRecordChanged:
 		return true
@@ -4824,6 +4836,7 @@ const (
 	WorkflowProblemCodeAutonomy             WorkflowProblemCode = "autonomy"
 	WorkflowProblemCodeBoolean              WorkflowProblemCode = "boolean"
 	WorkflowProblemCodeBranch               WorkflowProblemCode = "branch"
+	WorkflowProblemCodeButtonsWithText      WorkflowProblemCode = "buttonsWithText"
 	WorkflowProblemCodeChannel              WorkflowProblemCode = "channel"
 	WorkflowProblemCodeCommand              WorkflowProblemCode = "command"
 	WorkflowProblemCodeCommandBuiltin       WorkflowProblemCode = "commandBuiltin"
@@ -4849,6 +4862,7 @@ const (
 	WorkflowProblemCodeLimitFloor           WorkflowProblemCode = "limitFloor"
 	WorkflowProblemCodeLimitWorkspace       WorkflowProblemCode = "limitWorkspace"
 	WorkflowProblemCodeList                 WorkflowProblemCode = "list"
+	WorkflowProblemCodeMaxWait              WorkflowProblemCode = "maxWait"
 	WorkflowProblemCodeMinutesOrUntil       WorkflowProblemCode = "minutesOrUntil"
 	WorkflowProblemCodeName                 WorkflowProblemCode = "name"
 	WorkflowProblemCodeNeeded               WorkflowProblemCode = "needed"
@@ -4870,6 +4884,7 @@ const (
 	WorkflowProblemCodePolicyInterval       WorkflowProblemCode = "policyInterval"
 	WorkflowProblemCodePolicySteps          WorkflowProblemCode = "policySteps"
 	WorkflowProblemCodePollsNotAllowed      WorkflowProblemCode = "pollsNotAllowed"
+	WorkflowProblemCodePressable            WorkflowProblemCode = "pressable"
 	WorkflowProblemCodeRecover              WorkflowProblemCode = "recover"
 	WorkflowProblemCodeReference            WorkflowProblemCode = "reference"
 	WorkflowProblemCodeRemindBeforeDeadline WorkflowProblemCode = "remindBeforeDeadline"
@@ -4879,6 +4894,7 @@ const (
 	WorkflowProblemCodeSameTime             WorkflowProblemCode = "sameTime"
 	WorkflowProblemCodeScope                WorkflowProblemCode = "scope"
 	WorkflowProblemCodeScopeField           WorkflowProblemCode = "scopeField"
+	WorkflowProblemCodeStartsItself         WorkflowProblemCode = "startsItself"
 	WorkflowProblemCodeStepId               WorkflowProblemCode = "stepId"
 	WorkflowProblemCodeStepKind             WorkflowProblemCode = "stepKind"
 	WorkflowProblemCodeStepNotAllowed       WorkflowProblemCode = "stepNotAllowed"
@@ -4900,6 +4916,7 @@ const (
 	WorkflowProblemCodeUrl                  WorkflowProblemCode = "url"
 	WorkflowProblemCodeWebhookTrigger       WorkflowProblemCode = "webhookTrigger"
 	WorkflowProblemCodeWeekdaysOrDay        WorkflowProblemCode = "weekdaysOrDay"
+	WorkflowProblemCodeWorkflow             WorkflowProblemCode = "workflow"
 	WorkflowProblemCodeWorkspacePlace       WorkflowProblemCode = "workspacePlace"
 	WorkflowProblemCodeZoneWithTimes        WorkflowProblemCode = "zoneWithTimes"
 	WorkflowProblemCodeZoneWithUntil        WorkflowProblemCode = "zoneWithUntil"
@@ -4919,6 +4936,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeBoolean:
 		return true
 	case WorkflowProblemCodeBranch:
+		return true
+	case WorkflowProblemCodeButtonsWithText:
 		return true
 	case WorkflowProblemCodeChannel:
 		return true
@@ -4970,6 +4989,8 @@ func (e WorkflowProblemCode) Valid() bool {
 		return true
 	case WorkflowProblemCodeList:
 		return true
+	case WorkflowProblemCodeMaxWait:
+		return true
 	case WorkflowProblemCodeMinutesOrUntil:
 		return true
 	case WorkflowProblemCodeName:
@@ -5012,6 +5033,8 @@ func (e WorkflowProblemCode) Valid() bool {
 		return true
 	case WorkflowProblemCodePollsNotAllowed:
 		return true
+	case WorkflowProblemCodePressable:
+		return true
 	case WorkflowProblemCodeRecover:
 		return true
 	case WorkflowProblemCodeReference:
@@ -5029,6 +5052,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeScope:
 		return true
 	case WorkflowProblemCodeScopeField:
+		return true
+	case WorkflowProblemCodeStartsItself:
 		return true
 	case WorkflowProblemCodeStepId:
 		return true
@@ -5071,6 +5096,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeWebhookTrigger:
 		return true
 	case WorkflowProblemCodeWeekdaysOrDay:
+		return true
+	case WorkflowProblemCodeWorkflow:
 		return true
 	case WorkflowProblemCodeWorkspacePlace:
 		return true
@@ -9838,12 +9865,15 @@ type ExportedWorkflow struct {
 
 // ExportedWorkflowRun defines model for ExportedWorkflowRun.
 type ExportedWorkflowRun struct {
-	// As How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner a run of their own workflow or one their entry of the record started.
+	// Answers What the person answered to the questions of the form that started the run, by question.
+	Answers *map[string]string `json:"answers,omitempty"`
+
+	// As How the run names the person; starter is who started a command or answered a form, author who wrote the message or posted the poll that started it, member who joined, owner a run of their own workflow or one their entry of the record started, involved one whose step names them (who answered a question or pressed a button) or that another run started with what they wrote.
 	As        []ExportedWorkflowRunAs `json:"as"`
 	CreatedAt time.Time               `json:"createdAt"`
 	Id        openapi_types.UUID      `json:"id"`
 
-	// Text What the person wrote with the command, when they started it.
+	// Text What the person wrote that started the run, with a command they typed or handed on by the run that did; left out when anyone else wrote any of it.
 	Text       *string                    `json:"text,omitempty"`
 	Trigger    ExportedWorkflowRunTrigger `json:"trigger"`
 	WorkflowId openapi_types.UUID         `json:"workflowId"`
@@ -14563,7 +14593,7 @@ type WorkflowRun struct {
 	Data    *map[string]string `json:"data,omitempty"`
 	EndedAt *time.Time         `json:"endedAt,omitempty"`
 
-	// Error Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), perHour (past the policy's runs per hour).
+	// Error Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), runDepth (a start step past the policy's depth of what runs cause), perHour (past the policy's runs per hour).
 	Error *string            `json:"error,omitempty"`
 	Id    openapi_types.UUID `json:"id"`
 

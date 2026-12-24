@@ -30,6 +30,9 @@ export type Control =
   | 'url'
   | 'fields'
   | 'branches'
+  | 'message'
+  | 'entry'
+  | 'workflow'
   | 'unknown';
 
 const controls = new Set<string>([
@@ -54,6 +57,9 @@ const controls = new Set<string>([
   'url',
   'fields',
   'branches',
+  'message',
+  'entry',
+  'workflow',
 ]);
 
 /** A field's JSON Schema, as far as the editor reads it. */

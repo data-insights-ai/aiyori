@@ -185,6 +185,9 @@ type Request struct {
 	Name       string
 	Enabled    *bool
 	Definition []byte
+	// WorkflowID is the workflow the request changes, zero for a new one:
+	// none of those it starts may start it again.
+	WorkflowID uuid.UUID
 }
 
 // Change changes a workflow that is still at Version; only the fields set
@@ -305,21 +308,6 @@ type Kind struct {
 	Kind    string
 	Fields  map[string]any
 	Results map[string]any
-}
-
-// PersonalData is what the module keeps of one person: the workflows they
-// own and the versions they wrote, also of others' workflows.
-type PersonalData struct {
-	Workflows []Workflow
-	Versions  []WrittenVersion
-}
-
-// WrittenVersion is a version a person wrote, without its definition,
-// which is the channel's.
-type WrittenVersion struct {
-	WorkflowID uuid.UUID
-	Number     int
-	CreatedAt  time.Time
 }
 
 // AccountName is how a workflow's account is shown: as a workflow.
