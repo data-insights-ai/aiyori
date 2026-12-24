@@ -5,7 +5,7 @@ import { type ReactNode, type RefObject, createContext, useContext, useId } from
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import { usePhoneLayout } from '../../../ui/media';
+import { usePhoneLayoutOnOpen } from '../../../ui/media';
 import './composer.css';
 
 /** The composer's pill: what a button in it opens rises over the whole
@@ -41,7 +41,7 @@ export function ComposerPanel({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
-  const phone = usePhoneLayout();
+  const phone = usePhoneLayoutOnOpen(open);
   const id = useId();
   const pill = useContext(ComposerPill);
   const button = (

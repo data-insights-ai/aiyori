@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { useHoldDialog } from '../../../../ui/page/heldDialog';
 import { CreateChannelDialog, useMayCreateChannel } from '../../channels';
 
 /** The "+" at the channels' heading, as Mattermost's: browse the public
@@ -14,47 +15,38 @@ export function AddChannelsMenu() {
   const navigate = useNavigate();
   const mayCreate = useMayCreateChannel();
   const [open, setOpen] = useState(false);
-  const [creating, setCreating] = useState(false);
+  const hold = useHoldDialog();
   const label = t('sidebar.addChannels');
   return (
-    <>
-      <Menu
-        open={open}
-        onOpenChange={setOpen}
-        label={label}
-        align="end"
-        trigger={(props) => (
-          <Button {...props} variant="ghost" size="sm" iconOnly aria-label={label} title={label}>
-            <Plus aria-hidden />
-          </Button>
-        )}
+    <Menu
+      open={open}
+      onOpenChange={setOpen}
+      label={label}
+      align="end"
+      trigger={(props) => (
+        <Button {...props} variant="ghost" size="sm" iconOnly aria-label={label} title={label}>
+          <Plus aria-hidden />
+        </Button>
+      )}
+    >
+      <MenuItem
+        onSelect={() => {
+          setOpen(false);
+          void navigate({ to: '/channels' });
+        }}
       >
+        {t('navigation.browse')}
+      </MenuItem>
+      {mayCreate && (
         <MenuItem
           onSelect={() => {
             setOpen(false);
-            void navigate({ to: '/channels' });
+            hold((close) => <CreateChannelDialog onClose={close} />);
           }}
         >
-          {t('navigation.browse')}
+          {t('chat.create.title')}
         </MenuItem>
-        {mayCreate && (
-          <MenuItem
-            onSelect={() => {
-              setOpen(false);
-              setCreating(true);
-            }}
-          >
-            {t('chat.create.title')}
-          </MenuItem>
-        )}
-      </Menu>
-      {creating && (
-        <CreateChannelDialog
-          onClose={() => {
-            setCreating(false);
-          }}
-        />
       )}
-    </>
+    </Menu>
   );
 }

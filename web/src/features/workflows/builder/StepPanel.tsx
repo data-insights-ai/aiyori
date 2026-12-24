@@ -3,7 +3,7 @@ import { Stack } from '@data-insights-ai/ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { usePhoneLayout } from '../../../ui/media';
+import { usePhoneLayout, usePhoneLayoutOnOpen } from '../../../ui/media';
 import { SideDialog } from '../../../ui/page/dialogs';
 import {
   type WorkflowNode,
@@ -38,14 +38,16 @@ function SelectedForm() {
  * The selected step's form (docs/explanation/workflows.md, "Authoring"): at a desk a panel
  * beside the list and the graph; on a phone, where the list stands
  * alone, a dialog over it that `onClose` (Done, Escape) closes, back to
- * the list. Its fields change the draft at once.
+ * the list. Turned to a desk's width, an open dialog stays until it is
+ * closed. Its fields change the draft at once.
  */
 export function StepPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const phone = usePhoneLayout();
+  const openedAsDialog = usePhoneLayoutOnOpen(open);
   const title = useSelectedTitle();
   const headingId = useId();
   if (title === undefined) return null;
-  if (phone) {
+  if (phone || openedAsDialog) {
     if (!open) return null;
     return (
       <SideDialog title={title} onClose={onClose}>

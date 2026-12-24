@@ -8,6 +8,7 @@ import en from '../../../i18n/locales/en.json';
 import es from '../../../i18n/locales/es.json';
 import { http } from '../../../mocks/http';
 import { server } from '../../../mocks/server';
+import { matchOnly } from '../../../test/media';
 import { signal } from '../../../test/requests';
 import { general, renderPage } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
@@ -667,4 +668,15 @@ test("a call's body: a removed field's name is free again, and typing past a nam
   await userEvent.type(value(3), 'four');
   const def = await save(page);
   expect(def?.steps[0]).toMatchObject({ fields: { name2: 'x', field3: 'three', field4: 'four' } });
+});
+
+test("on a phone a step's open form stays when the phone is turned, and closes into the panel", async () => {
+  const turn = matchOnly('(max-width: 720px)');
+  const page = await edit({ trigger: member, steps: [{ id: 'c', kind: 'call', url: '' }] });
+  await userEvent.click(within(row(page, 1)).getByRole('button', { name: /^Step 1:/ }));
+  const form = await screen.findByRole('dialog', { name: /^Step 1:/ });
+  turn();
+  expect(form).toBeInTheDocument();
+  await userEvent.click(within(form).getByRole('button', { name: 'Close' }));
+  expect(await screen.findByRole('region', { name: /^Step 1:/ })).toBeInTheDocument();
 });

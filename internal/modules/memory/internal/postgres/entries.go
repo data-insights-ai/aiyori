@@ -32,7 +32,7 @@ func (s *Store) InsertEntry(ctx context.Context, e memory.Entry) error {
 		ByKind: maybe.Of(string(e.By.Kind)), ByRun: idPtr(e.By.RunID), Acting: e.Acting, ForeignInput: foreign,
 	})
 	// A fixed id (a closed poll's, a retried job's) another transaction
-	// inserted in the meantime: the caller tries again and finds it.
+	// inserted in the meantime: record's insert tries again and finds it.
 	if pg, ok := errors.AsType[*pgconn.PgError](err); ok && pg.Code == "23505" && pg.ConstraintName == "entries_pkey" {
 		return fmt.Errorf("%w: an entry of the id was stored meanwhile", memory.ErrConflict)
 	}

@@ -217,11 +217,10 @@ versions, checks them against the catalog of kinds, and runs them.
 - The round (`Round`, every 30 seconds in each api replica) wakes the
   runs whose wait ended, fails as `timedOut` every run open after 30
   days, queued, running or waiting, enqueues again the job of a running
-  run nothing moved for 15 minutes (River gave up on it; the job's
-  uniqueness adds nothing while one waits), and fires the schedules that
-  are due, each under its workflow's lock. A schedule's missed times
-  fire once; a time that passed while the workflow was disabled fires
-  nothing.
+  run nothing moved for 15 minutes (River gave up on it), one until
+  that job is done, and fires the schedules that are due, each under its
+  workflow's lock. A schedule's missed times fire once; a time that
+  passed while the workflow was disabled fires nothing.
 - `post` posts as the workflow's own service account ("Workflow:
   <name>", made at its first post, keyless in identity: no key or grant
   ever authenticates it), as identity authenticates it at that moment,
