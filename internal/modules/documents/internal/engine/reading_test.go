@@ -93,12 +93,18 @@ func TestMarkdownTooDeepIsRefused(t *testing.T) {
 	}
 }
 
-// Markup that would take the parser minutes is refused, and a long list of
-// tasks is read once.
+// Markup that would take the parser minutes is refused; a text in many
+// pieces and a long list of tasks are read once.
 func TestCostlyMarkdownIsRefused(t *testing.T) {
-	for _, piece := range []string{">", "[", "[a](", "![]("} {
+	for _, piece := range []string{">", "[a](", "![]("} {
 		if _, err := Written(strings.Repeat(piece, 250<<10/len(piece)), nil); !errors.Is(err, ErrRefused) {
 			t.Errorf("%q: %v", piece, err)
+		}
+	}
+	for _, piece := range []string{"[", "<b>a"} {
+		text := strings.Repeat(piece, 250<<10/len(piece))
+		if words := fromText(t, text).node.Child(0).Child(0).Text(); words != text {
+			t.Errorf("%q was read as %d bytes", piece, len(words))
 		}
 	}
 	got := fromText(t, strings.Repeat("- [ ] a\n", 5000))
