@@ -15,7 +15,8 @@ module, so one owner asks the others.
   by default; a channel may only shorten it. A thread goes with its
   first message, so no reply is left without its thread. What derives
   from a message (notifications, record entries, summaries) goes with
-  it or before it. Documents, a connected MCP tool's grant and the rest
+  it or before it; a document's thread goes with the document, by its
+  last change. A connected MCP tool's grant and the rest
   have periods of their own in the workspace's policy or the
   configuration ([Security](../explanation/security.md#retention-export-and-deletion));
   a draft goes once it was not saved for 90 days (`DRAFT_MAX_AGE`).

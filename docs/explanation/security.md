@@ -561,6 +561,9 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
 
 - Admins set how long messages and notifications are kept; a channel may
   only shorten it. The privacy page shows the periods.
+- A document goes with its message and thread once nobody changed it for
+  the conversation's period, its earlier versions each by that period, and
+  the changes that led to the text after 90 days or that period.
 - A person exports everything held about them as one JSON file, without
   tokens, hashes or secrets.
 - Erasing an account removes sign-in, keys, profile and settings;

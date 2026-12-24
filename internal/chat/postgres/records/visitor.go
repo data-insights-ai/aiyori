@@ -19,9 +19,9 @@ import (
 // then drops those whose thread a reply committed meanwhile brings under
 // a hold; in InTx. When it dropped every one it chooses again, which now
 // leaves those out, so an empty answer means none is left.
-func (s *Store) VisitorMessages(ctx context.Context, visitorID uuid.UUID, h chat.Held, limit int) ([]records.ExpiredRoot, error) {
+func (s *Store) VisitorMessages(ctx context.Context, visitorID uuid.UUID, h chat.Held, after uuid.UUID, limit int) ([]records.ExpiredRoot, error) {
 	for {
-		out, chose, err := s.visitorMessages(ctx, visitorID, h, limit)
+		out, chose, err := s.visitorMessages(ctx, visitorID, h, after, limit)
 		if err != nil || len(out) > 0 || !chose {
 			return out, err
 		}
@@ -29,11 +29,11 @@ func (s *Store) VisitorMessages(ctx context.Context, visitorID uuid.UUID, h chat
 }
 
 // visitorMessages chooses once; chose says whether the query found any.
-func (s *Store) visitorMessages(ctx context.Context, visitorID uuid.UUID, h chat.Held, limit int) ([]records.ExpiredRoot, bool, error) {
+func (s *Store) visitorMessages(ctx context.Context, visitorID uuid.UUID, h chat.Held, after uuid.UUID, limit int) ([]records.ExpiredRoot, bool, error) {
 	a := heldArgs(h)
 	rows, err := s.q(ctx).VisitorMessages(ctx, gen.VisitorMessagesParams{
 		Visitor: visitorID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos,
-		RowLimit: safecast.IntToInt32(min(limit, 10000)),
+		After: after, RowLimit: safecast.IntToInt32(min(limit, 10000)),
 	})
 	if err != nil || len(rows) == 0 {
 		return nil, false, err
@@ -42,7 +42,7 @@ func (s *Store) visitorMessages(ctx context.Context, visitorID uuid.UUID, h chat
 	for i, r := range rows {
 		ids[i] = r.ID
 	}
-	held, err := s.q(ctx).HeldThreads(ctx, gen.HeldThreadsParams{Roots: ids, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos})
+	held, err := s.HeldThreads(ctx, ids, h)
 	if err != nil {
 		return nil, true, err
 	}

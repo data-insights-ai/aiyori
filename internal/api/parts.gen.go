@@ -756,7 +756,7 @@ var PersonalFields = map[string][]string{
 	"delivery":          {"deliveryChoice", "pushSubscriptions"},
 	"demo":              {},
 	"dictation":         {},
-	"documents":         {"documents", "documentChanges"},
+	"documents":         {"documents", "documentChanges", "documentVersions"},
 	"drafts":            {"drafts"},
 	"emoji":             {"customEmoji"},
 	"encryption":        {"encryption"},

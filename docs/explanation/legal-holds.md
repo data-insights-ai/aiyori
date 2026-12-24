@@ -15,7 +15,8 @@ does not ask, or asks outside its transaction, is no hold.
   range, never a search query. It keeps their messages with versions,
   reactions, acknowledgements, answers to buttons and forms, poll
   votes, and files, and the record of their
-  conversations: decisions, action items and questions ([Record, documents and polls](../explanation/documents-and-polls.md)).
+  conversations: decisions, action items and questions, and their
+  documents ([Record, documents and polls](../explanation/documents-and-polls.md)).
   A reaction or acknowledgement taken back from a message a hold covers
   leaves the chat as any other and stays for the hold, so the chat shows
   no one that a hold exists; deleting the message moves them and its
@@ -42,7 +43,12 @@ does not ask, or asks outside its transaction, is no hold.
   is deleted, when the hold names its conversation. Before a held entry
   changes or leaves the record, `memory` copies what it was to
   `memory.kept_entries` in the same transaction, so the channel works as
-  without a hold and shows no one that one exists.
+  without a hold and shows no one that one exists. `documents` answers it
+  with the documents and every version and commit of them. A document is
+  held when the hold names its conversation, when a custodian created it
+  or wrote in it, and with any message of its thread; retention then
+  leaves all of it, and deleting it is refused with words that name no
+  hold.
 - **The compliance role** acts on holds and nothing else. An admin is
   not compliance by being admin; only an admin grants the role.
 - **Every removal for good** takes the advisory lock `chat.holds`
@@ -55,7 +61,8 @@ does not ask, or asks outside its transaction, is no hold.
   which admins read, records the step by its id without the reason.
 - **The export** is one zip: JSON Lines per conversation, with
   `record.jsonl` (each entry with every state it had, who changed or
-  removed it and when) beside the messages, the files, the same
+  removed it and when) and `documents-NNNNN.jsonl` (each document with its
+  versions and commits, in parts as the messages are) beside the messages, the files, the same
   conversations as RSMF 2.0 (what review platforms import for chat), and
   a manifest of SHA-256 sums signed with Ed25519. It is downloaded once.
   It is written in steps of a few minutes, each saved with how far the

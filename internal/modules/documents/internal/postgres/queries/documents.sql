@@ -99,18 +99,6 @@ WHERE sent_by = sqlc.arg(person)::uuid AND (document_id, version) > (sqlc.arg(af
 ORDER BY document_id, version
 LIMIT sqlc.arg(row_limit);
 
--- name: ForgetCreator :exec
-UPDATE documents.documents SET created_by = NULL WHERE created_by = sqlc.arg(person)::uuid;
-
--- name: ForgetUpdater :exec
-UPDATE documents.documents SET updated_by = NULL WHERE updated_by = sqlc.arg(person)::uuid;
-
--- name: ForgetSender :exec
-UPDATE documents.commits SET sent_by = NULL WHERE sent_by = sqlc.arg(person)::uuid;
-
--- name: ForgetPolicySetter :exec
-UPDATE documents.policy SET updated_by = NULL WHERE updated_by = sqlc.arg(person)::uuid;
-
 -- name: UnsavedDocuments :many
 -- Documents with commits since the version kept last: those nobody changed
 -- after quiet_since, those with many of them and those with large ones.
@@ -155,10 +143,6 @@ LIMIT sqlc.arg(row_limit);
 -- name: VersionState :one
 SELECT * FROM documents.versions WHERE document_id = sqlc.arg(document_id) AND version = sqlc.arg(version);
 
--- name: ForgetAuthor :exec
-UPDATE documents.versions SET authors = array_remove(authors, sqlc.arg(person)::uuid)
-WHERE authors @> ARRAY[sqlc.arg(person)::uuid];
-
 -- name: FirstWithText :many
 -- Who sent the first commit after a version whose steps hold a text.
 SELECT sent_by FROM documents.commits
@@ -168,6 +152,9 @@ LIMIT 1;
 
 -- name: CommentsOf :many
 SELECT * FROM documents.comments WHERE document_id = sqlc.arg(document_id) ORDER BY message_id;
+
+-- name: CommentsAmong :many
+SELECT * FROM documents.comments WHERE message_id = ANY(sqlc.arg(message_ids)::uuid[]) ORDER BY message_id;
 
 -- name: InsertComment :exec
 INSERT INTO documents.comments (message_id, document_id, version, range_from, range_to)

@@ -14,7 +14,9 @@ note names no poll and no vote. It goes once no anonymous poll in that
 conversation is open, when its poll is deleted, or when the person is
 erased.
 
-Older messages are deleted with their threads, files and reactions. A
+Older messages are deleted with their threads, files and reactions, and
+so are documents nobody changed for that time and the earlier versions of
+the others. A
 channel owner can set a shorter time for a channel under **Retention** in
 the channel. The page also shows how long the server keeps the audit log
 and who asked an assistant; you cannot change those here. Drafts
