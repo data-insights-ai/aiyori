@@ -31,6 +31,8 @@ type fakeDocuments struct {
 	created  []documents.NewDocument
 	by       []uuid.UUID
 	changing int
+	// opened are the runs that opened a channel document.
+	opened []documents.Run
 }
 
 func (f *fakeDocuments) Document(ctx context.Context, id uuid.UUID) (documents.Document, error) {

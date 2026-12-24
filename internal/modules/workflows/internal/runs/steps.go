@@ -188,16 +188,8 @@ func (s *Service) ownerPosts(a act, text func() (string, error)) (uuid.UUID, cha
 
 // ownerPostsIn is ownerPosts in a place the step found itself.
 func (s *Service) ownerPostsIn(a act, place uuid.UUID, text func() (string, error)) (chat.NewMessage, *outcome, error) {
-	lost := &outcome{failed: workflows.ErrorPlaceLost, lost: true}
-	c, err := s.p.Chat.Channel(a.owner, place)
-	// A person's own workflow posts in their direct conversations too, as
-	// they may (ADR 0037: an encrypted one alone is never a place).
-	direct := err == nil && c.Kind == chat.KindDirect && !a.w.Personal()
-	if Refused(err) || err == nil && (c.Encrypted || direct) {
-		return chat.NewMessage{}, lost, nil
-	}
-	if err != nil {
-		return chat.NewMessage{}, nil, err
+	if failed, err := s.ownerWorksIn(a, place); err != nil || failed != nil {
+		return chat.NewMessage{}, failed, err
 	}
 	markdown, err := text()
 	if err != nil {
@@ -207,10 +199,37 @@ func (s *Service) ownerPostsIn(a act, place uuid.UUID, text func() (string, erro
 	if err != nil {
 		return chat.NewMessage{}, nil, err
 	}
-	msg := chat.NewMessage{Markdown: markdown, ThreadRootID: root}
+	return s.ownerCanPost(a, place, chat.NewMessage{Markdown: markdown, ThreadRootID: root})
+}
+
+// ownerMayPost is ownerPostsIn of the message msg as it is.
+func (s *Service) ownerMayPost(a act, place uuid.UUID, msg chat.NewMessage) (chat.NewMessage, *outcome, error) {
+	if failed, err := s.ownerWorksIn(a, place); err != nil || failed != nil {
+		return msg, failed, err
+	}
+	return s.ownerCanPost(a, place, msg)
+}
+
+// ownerWorksIn fails a step in a place that is none for a or that the
+// owner lost.
+func (s *Service) ownerWorksIn(a act, place uuid.UUID) (*outcome, error) {
+	c, err := s.p.Chat.Channel(a.owner, place)
+	// A person's own workflow posts in their direct conversations too, as
+	// they may (ADR 0037: an encrypted one alone is never a place).
+	direct := err == nil && c.Kind == chat.KindDirect && !a.w.Personal()
+	if Refused(err) || err == nil && (c.Encrypted || direct) {
+		return placeLost(), nil
+	}
+	return nil, err
+}
+
+func placeLost() *outcome { return &outcome{failed: workflows.ErrorPlaceLost, lost: true} }
+
+// ownerCanPost asks chat whether the owner may post msg in place.
+func (s *Service) ownerCanPost(a act, place uuid.UUID, msg chat.NewMessage) (chat.NewMessage, *outcome, error) {
 	if err := s.p.Chat.CanPost(a.owner, place, msg); err != nil {
 		if Refused(err) {
-			return msg, lost, nil
+			return msg, placeLost(), nil
 		}
 		return msg, nil, err
 	}

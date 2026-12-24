@@ -165,7 +165,7 @@ type Documents interface {
 	Document(ctx context.Context, id uuid.UUID) (documents.Document, error)
 	// OpenChannelDocument is the document a channel shows first, created
 	// when it has none.
-	OpenChannelDocument(ctx context.Context, channelID uuid.UUID) (documents.Document, error)
+	OpenChannelDocumentIn(ctx context.Context, channelID uuid.UUID, run documents.Run) (documents.Document, error)
 	// Blocks are a document's, by whose names Edit changes it.
 	Blocks(ctx context.Context, id uuid.UUID) ([]documents.Block, error)
 	// CreateDocument and Edit write once for the id they are given.

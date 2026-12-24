@@ -162,9 +162,11 @@ func (w *world) run(id uuid.UUID) runs.Detail {
 
 // fakeChat answers runs.Chat and workflows.Chat from a table of members.
 type fakeChat struct {
-	mu        sync.Mutex
-	members   map[uuid.UUID]map[uuid.UUID]chat.Role
-	encrypted map[uuid.UUID]bool
+	mu sync.Mutex
+	// repliesOnly lets nobody post but in threads.
+	repliesOnly bool
+	members     map[uuid.UUID]map[uuid.UUID]chat.Role
+	encrypted   map[uuid.UUID]bool
 	// archived are the archived channels.
 	archived map[uuid.UUID]bool
 	messages map[uuid.UUID]chat.MessageView
@@ -289,9 +291,12 @@ func (c *fakeChat) Bodies(ctx context.Context, channelID uuid.UUID, ids []uuid.U
 	return out, nil
 }
 
-func (c *fakeChat) CanPost(ctx context.Context, channelID uuid.UUID, _ chat.NewMessage) error {
+func (c *fakeChat) CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if c.repliesOnly && in.ThreadRootID == (uuid.UUID{}) {
+		return chat.ErrForbidden
+	}
 	if _, member := c.members[channelID][c.caller(ctx)]; !member {
 		return chat.ErrNotFound
 	}

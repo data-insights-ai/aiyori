@@ -5,6 +5,8 @@ package runs
 import (
 	"context"
 	"errors"
+	"fmt"
+	"regexp"
 	"strconv"
 	"strings"
 	"uuid"
@@ -42,8 +44,9 @@ func (s *Service) document(ctx context.Context, a act) (outcome, error) {
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
-	// Who may post in a place writes its documents; the text is no message.
-	msg, failed, err := s.ownerPostsIn(a, place, func() (string, error) { return a.step.Kind, nil })
+	// Who may post in a place, not only reply there, writes its documents;
+	// the text is no message.
+	msg, failed, err := s.ownerMayPost(a, place, chat.NewMessage{Markdown: a.step.Kind})
 	if failed != nil && failed.lost {
 		s.leave(ctx, a.w.AccountID, place)
 	}
@@ -123,7 +126,7 @@ func (s *Service) writeDocument(as context.Context, a act, place, target uuid.UU
 	}
 	var d documents.Document
 	if target == (uuid.UUID{}) {
-		d, err = s.p.Documents.OpenChannelDocument(as, place)
+		d, err = s.p.Documents.OpenChannelDocumentIn(as, place, run)
 	} else {
 		d, err = s.p.Documents.Document(as, target)
 	}
@@ -146,6 +149,9 @@ func (s *Service) writeSection(as context.Context, a act, in documents.NewEdit, 
 	heading, err := s.line(a, "heading")
 	if err != nil {
 		return documents.Edited{}, err
+	}
+	if heading == "" {
+		return documents.Edited{}, fmt.Errorf("%w: the heading is empty", documents.ErrInvalidInput)
 	}
 	for try := 1; ; try++ {
 		blocks, err := s.p.Documents.Blocks(as, in.DocumentID)
@@ -174,13 +180,13 @@ func (s *Service) line(a act, field string) (string, error) {
 func sectionEdits(blocks []documents.Block, heading, text string) []documents.BlockEdit {
 	at, level := -1, 0
 	for i, b := range blocks {
-		if n, words := headingOf(b); n > 0 && strings.EqualFold(words, heading) {
+		if n, words := headingOf(b); n > 0 && (strings.EqualFold(words, heading) || strings.EqualFold(unescaped(words), heading)) {
 			at, level = i, n
 			break
 		}
 	}
 	if at < 0 {
-		return []documents.BlockEdit{{Op: documents.OpAppend, Markdown: "## " + heading + "\n\n" + text}}
+		return []documents.BlockEdit{{Op: documents.OpAppend, Markdown: "## " + escaped(heading) + "\n\n" + text}}
 	}
 	var out []documents.BlockEdit
 	for _, b := range blocks[at+1:] {
@@ -195,6 +201,18 @@ func sectionEdits(blocks []documents.Block, heading, text string) []documents.Bl
 	out[0].Markdown = text
 	return out
 }
+
+// punctuation is what Markdown may read as more than text.
+var punctuation = regexp.MustCompile("[!-/:-@\\[-`{-~]")
+
+// escaped is text as Markdown that reads as it stands: a value in it
+// mentions nobody, and links, formats and starts nothing.
+func escaped(text string) string { return punctuation.ReplaceAllString(text, `\$0`) }
+
+var escapes = regexp.MustCompile("\\\\([!-/:-@\\[-`{-~])")
+
+// unescaped is the text that a heading's Markdown escapes.
+func unescaped(markdown string) string { return escapes.ReplaceAllString(markdown, "$1") }
 
 // headingOf is a block's level and words when it is a heading, else 0.
 func headingOf(b documents.Block) (level int, words string) {

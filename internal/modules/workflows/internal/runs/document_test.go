@@ -15,7 +15,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-func (f *fakeDocuments) OpenChannelDocument(ctx context.Context, channelID uuid.UUID) (documents.Document, error) {
+func (f *fakeDocuments) OpenChannelDocumentIn(ctx context.Context, channelID uuid.UUID, run documents.Run) (documents.Document, error) {
+	f.opened = append(f.opened, run)
 	for _, d := range f.docs {
 		if d.ChannelID == channelID {
 			return f.Document(ctx, d.ID)
@@ -128,11 +129,14 @@ func TestADocumentStepWritesUnderAHeading(t *testing.T) {
 		{Name: "1", Type: "heading", Markdown: "# Plan"}, {Name: "2", Type: "heading", Markdown: "## Next  steps"},
 		{Name: "3", Type: "paragraph", Markdown: "old"}, {Name: "4", Type: "heading", Markdown: "### Detail"},
 		{Name: "5", Type: "heading", Markdown: "## Links"}, {Name: "6", Type: "paragraph", Markdown: "## Other"},
+		{Name: "7", Type: "heading", Markdown: `## Q&A \*2027\*`},
 	}
 	for heading, want := range map[string][]documents.BlockEdit{
 		"next steps": {{Op: documents.OpReplace, Block: "3", Markdown: "new"}, {Op: documents.OpReplace, Block: "4"}},
 		"Detail":     {{Op: documents.OpInsertAfter, Block: "4", Markdown: "new"}},
 		"Other":      {{Op: documents.OpAppend, Markdown: "## Other\n\nnew"}},
+		// What the document escapes is found again.
+		"Q&A *2027*": {{Op: documents.OpInsertAfter, Block: "7", Markdown: "new"}},
 	} {
 		t.Run(heading, func(t *testing.T) {
 			w := newWorld(t)
@@ -143,6 +147,38 @@ func TestADocumentStepWritesUnderAHeading(t *testing.T) {
 				t.Errorf("edits %+v, run %s %s", f.edits, r.State, r.Error)
 			}
 		})
+	}
+}
+
+// A value in a heading that is new reads as it stands: it mentions nobody
+// and is no Markdown.
+func TestADocumentStepsNewHeadingIsNoMarkdown(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(documentStep(`"write":"section","heading":"On {{trigger.text}}","text":"new"`))
+	f, _ := w.ran(wf, func(f *fakeDocuments) { f.docs[0].Title = "<!channel> [pay](https://evil.example)" })
+	want := `## On \<\!channel\> \[pay\]\(https\:\/\/evil\.example\)` + "\n\nnew"
+	if len(f.edits) != 1 || len(f.edits[0].Edits) != 1 || f.edits[0].Edits[0].Markdown != want {
+		t.Errorf("edits %+v; want %s", f.edits, want)
+	}
+}
+
+// A channel document that a person's own workflow opens is marked as the
+// workflow's, as its message is the person's.
+func TestAPersonsWorkflowMarksTheChannelDocumentItOpens(t *testing.T) {
+	w := newWorld(t)
+	f, _ := w.withDocument()
+	f.docs = nil
+	wf, err := w.defs.Create(w.as(w.owner), workflows.Request{Scope: workflows.ScopePerson, Name: "Mine", Definition: []byte(
+		`{"trigger":{"kind":"command"},"steps":[{"id":"d","kind":"document","place":"` + w.channel.String() + `","write":"append","text":"x"}]}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.runs.Start(w.as(w.owner), wf.ID, ""); err != nil {
+		t.Fatal(err)
+	}
+	w.work()
+	if len(f.opened) != 1 || f.opened[0].Automation == nil || f.opened[0].Automation.WorkflowID != wf.ID || len(f.edits) != 1 {
+		t.Errorf("opened %+v, edits %+v", f.opened, f.edits)
 	}
 }
 
@@ -168,7 +204,8 @@ func TestADocumentStepNeedsItsOwnersRight(t *testing.T) {
 			f.docs[0].ChannelID = w.second
 			w.chat.leave(w.second, w.owner)
 		},
-		"archived": func(w *world, _ *fakeDocuments) { w.chat.archived[w.channel] = true },
+		"only replies": func(w *world, _ *fakeDocuments) { w.chat.repliesOnly = true },
+		"archived":     func(w *world, _ *fakeDocuments) { w.chat.archived[w.channel] = true },
 	} {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
