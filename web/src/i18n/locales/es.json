@@ -6121,8 +6121,8 @@
     "invalid": "Compruebe las columnas, los lectores y la herramienta.",
     "delete": "Eliminar conjunto de datos",
     "deleteBody": "Sus filas se eliminan para todos, y los documentos que lo muestran indican que ya no existe. Esto no se puede deshacer.",
-    "fillers_one": "{{count}} flujo de trabajo lo rellena.",
-    "fillers_other": "{{count}} flujos de trabajo lo rellenan.",
+    "fillers_one": "{{count}} flujo de trabajo lo rellena con los permisos de {{names}}, desde conexiones propias o compartidas.",
+    "fillers_other": "{{count}} flujos de trabajo lo rellenan con los permisos de {{names}}, desde conexiones propias o compartidas.",
     "source": {
       "tool": "Herramienta",
       "toolHint": "Una herramienta de lectura que los administradores han autorizado.",

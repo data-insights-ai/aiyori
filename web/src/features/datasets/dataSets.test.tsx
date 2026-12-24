@@ -203,19 +203,24 @@ test('widening warns, and a detached workflow’s owner agrees to the readers', 
       columns: numbers,
       audience: 'chosen',
       readers: { people: [mockAccounts()[0]?.id ?? ''], groups: [] },
-      workflows: [{ workflowId: crypto.randomUUID(), attached: true }],
+      workflows: [{ workflowId: crypto.randomUUID(), attached: true, ownerId: bob() }],
     },
     [{ open: 1 }],
   );
   write(kept, [{ open: 2 }], bob());
   renderChat(page, [channelDetailsPage]);
   await userEvent.click(await screen.findByRole('button', { name: /Revenue/ }));
+  expect(
+    await screen.findByText(/^1 workflow fills it with the rights of Bob/),
+  ).toBeInTheDocument();
   await userEvent.click(await screen.findByRole('button', { name: 'Edit' }));
   await userEvent.click(await screen.findByRole('radio', { name: /^Everyone in the channel/ }));
   expect(screen.getByText(/keeps only the rows written with your rights/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   await userEvent.click(await screen.findByRole('button', { name: 'Agree' }));
-  expect(await screen.findByText('1 workflow fills it.')).toBeInTheDocument();
+  expect(
+    await screen.findByText(/^1 workflow fills it with the rights of Ada Admin,/),
+  ).toBeInTheDocument();
   expect(kept.rows.map((r) => r.cells)).toEqual([{ open: 1 }]);
 });
 
