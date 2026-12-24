@@ -44,7 +44,8 @@ export function ForeignInput({
       <ul>
         {values.map((f) => (
           <li key={f.value}>
-            <code className="foreign-value">{show ? show(f.value) : f.value}</code> <Origins from={f.from} />
+            <code className="foreign-value">{show ? show(f.value) : f.value}</code>{' '}
+            <Origins from={f.from} />
           </li>
         ))}
       </ul>

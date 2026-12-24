@@ -70,7 +70,8 @@ steps:
   took from a web page, a file or somebody else's message or chose
   itself, with where it read them. Check each one: whoever wrote that
   text may want your workflow to send something there;
-- what starts it, and what each step does and reaches.
+- what starts it, and what each step does and reaches. A value in double
+  braces is filled in when it runs: check the step it comes from.
 
 Change what you like and choose **Save version**. Then choose **Enable
 workflow**: it is now yours and runs with your rights, as if you had

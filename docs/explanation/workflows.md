@@ -189,12 +189,18 @@ later change of the engine reads.
   assistant read it: URLs and mentions, the places, agents, workflows,
   connectors and data sets a step names, and what it tells a connector's
   tool, whose recipient may look like nothing (a channel id of a chat
-  system, a phone number, a host alone). This conversation and the
-  proposing agent need no mark.
+  system, a phone number, a host alone). The workflow's own channel is
+  marked too, at every step that acts there without naming a place. This
+  conversation and the proposing agent need no mark. A value that a run
+  fills in, such as a recipient taken from an agent step's answer, stands
+  there as its reference and has no mark: read what the step before it is
+  told.
 - **What vouches for a value.** Only a message the person wrote
   themselves, read again, that holds it: not the words they quoted, not
   what a workflow posted as them, and with an API key nothing, since a
-  program may have posted under their name. A URL a step calls is
+  program may have posted under their name. Asked in the browser, a
+  message a program posted earlier with the person's own key does vouch,
+  as a message does not say that a key posted it. A URL a step calls is
   compared whole. An address nobody here wrote is text, never a link. A
   draft with 50 such values or more is refused, as the rest would stand
   unmarked.

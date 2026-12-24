@@ -96,6 +96,9 @@ func TestAPersonsTextVouchesForWhatItNames(t *testing.T) {
 		{tool("example.com"), connector + " send example.com.", true},
 		{tool("example.com"), connector + " send example.com.evil.example", false},
 		{tool("example.com"), connector + " send not-example.com", false},
+		{tool("https://ok.example"), connector + " send to https://ok.example", true},
+		{tool("https://ok.example/#C0ATTACKER"), connector + " send to https://ok.example", false},
+		{tool("https://ok.example/#C0123ABC"), connector + " send to https://ok.example/#C0123ABC", true},
 		{steps(`{"id":"a","kind":"post","place":"` + place + `","text":"Hi"}`), "in <#" + strings.ToUpper(place) + ">", true},
 		{steps(`{"id":"a","kind":"post","place":"` + place + `","text":"Hi"}`), "in #team", false},
 	} {

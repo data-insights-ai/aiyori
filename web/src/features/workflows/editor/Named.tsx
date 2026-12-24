@@ -35,6 +35,10 @@ export function People({ ids }: { ids: readonly string[] }) {
   return <>{ids.map((id) => lookup(id)?.displayName ?? id).join(', ')}</>;
 }
 
+export function Person({ id }: { id: string }) {
+  return <People ids={[id]} />;
+}
+
 /** A workflow another one starts. */
 export function StartedWorkflow({ id }: { id: string }) {
   return <>{useStoredWorkflow(id, true).data?.name ?? id}</>;

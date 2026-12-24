@@ -115,8 +115,12 @@ func (ms *Marks) targets(c definition.Checked) {
 // system's channel id, a phone number, a host alone).
 func (ms *Marks) input(t definition.Text) {
 	whole := strings.TrimSpace(t.Text)
-	if vs := foreign.Values(whole); slices.Contains(vs, foreign.NormalURL(whole)) || slices.Contains(vs, "mailto:"+strings.ToLower(whole)) {
-		return // marked as the URL or address it is
+	vs := foreign.Values(whole)
+	url := slices.Contains(vs, foreign.NormalURL(whole)) || slices.Contains(vs, "mailto:"+strings.ToLower(whole))
+	// Marked as the URL or address it is, but for a fragment, which the
+	// comparison of URLs leaves out and a tool may read.
+	if url && !strings.Contains(whole, "#") {
+		return
 	}
 	var needs []string
 	for _, part := range definition.Literals(whole) {

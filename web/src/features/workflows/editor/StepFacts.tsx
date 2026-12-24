@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Badge, Fact, FactList, Section, Stack } from '@data-insights-ai/ui';
+import type { ComponentType } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { type Field, fieldsOf, holdsSteps, kindOf } from './catalog';
@@ -11,6 +12,7 @@ import {
   FilledDataSet,
   NamingText,
   People,
+  Person,
   Place,
   StartedWorkflow,
 } from './Named';
@@ -122,22 +124,30 @@ function NodeFacts({
   );
 }
 
+/** What shows the target of a field by its name. */
+const named: Partial<Record<Field['control'], ComponentType<{ id: string }>>> = {
+  place: Place,
+  agent: Agent,
+  connector: Connector,
+  person: Person,
+  workflow: StartedWorkflow,
+  dataSet: FilledDataSet,
+};
+
 /** A field's value to read: a target by name, anything else as written. */
 function Value({ field, value }: { field: Field; value: unknown }) {
   const { t } = useTranslation();
   const id = typeof value === 'string' && !value.startsWith('{{') ? value : undefined;
-  if (id !== undefined && field.control === 'place') return <Place id={id} />;
-  if (id !== undefined && field.control === 'agent') return <Agent id={id} />;
-  if (id !== undefined && field.control === 'connector') return <Connector id={id} />;
-  if (id !== undefined && field.control === 'person') return <People ids={[id]} />;
-  if (id !== undefined && field.control === 'workflow') return <StartedWorkflow id={id} />;
-  if (id !== undefined && field.control === 'dataSet') return <FilledDataSet id={id} />;
+  const Named = id === undefined ? undefined : named[field.control];
+  if (id !== undefined && Named) return <Named id={id} />;
   if (field.control === 'people' && Array.isArray(value)) return <People ids={value.map(String)} />;
   if (field.control === 'choice' && typeof value === 'string')
     return <>{t(`workflows.choice.${field.name}.${value}`, { defaultValue: value })}</>;
-  return <span className="workflow-fact-text">
+  return (
+    <span className="workflow-fact-text">
       <NamingText text={written(value)} />
-    </span>;
+    </span>
+  );
 }
 
 /** A value as text: a list by its items, an object by its members. */
