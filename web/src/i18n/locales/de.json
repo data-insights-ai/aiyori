@@ -2051,6 +2051,13 @@
         "created": "Dokument erstellt",
         "deleted": "Dokument gelöscht"
       },
+      "document_edit": {
+        "applied": "Dokument durch Automatisierung bearbeitet",
+        "suggested": "Dokumentänderung durch Automatisierung vorgeschlagen",
+        "accepted": "Vorgeschlagene Dokumentänderung angenommen",
+        "rejected": "Vorgeschlagene Dokumentänderung abgelehnt",
+        "undone": "Dokumentänderung durch Automatisierung rückgängig gemacht"
+      },
       "connector_app": {
         "added": "Eigene Google-App hinzugefügt",
         "secret_replaced": "Secret einer eigenen Google-App ersetzt",
@@ -2719,6 +2726,18 @@
       "title": "Wartet auf Sie",
       "count_one": "{{count}} Eintrag",
       "count_other": "{{count}} Einträge"
+    },
+    "foreign": {
+      "title": "Warum er wartet",
+      "intro": "Er enthält Links oder Erwähnungen, die nur in Text standen, den niemand geschrieben hat, der hier schreiben darf:",
+      "from": "aus",
+      "message": "einer Nachricht in diesem Kanal",
+      "messageElsewhere": "einer Nachricht an anderer Stelle",
+      "trigger": "dem Auslöser des Workflows",
+      "toolResult": "dem Ergebnis eines Werkzeugs",
+      "file": "einer Datei",
+      "instruction": "einer Anweisung",
+      "self": "von der Automatisierung selbst geschrieben"
     }
   },
   "billing": {
@@ -3613,17 +3632,7 @@
       "agentGone": "von einem Agenten"
     },
     "foreign": {
-      "title": "Warum er wartet",
-      "intro": "Er enthält Links oder Erwähnungen, die nur in Text standen, den niemand geschrieben hat, der hier schreiben darf:",
-      "short": "Enthält Text, den niemand hier geschrieben hat",
-      "from": "aus",
-      "message": "einer Nachricht in diesem Kanal",
-      "messageElsewhere": "einer Nachricht an anderer Stelle",
-      "trigger": "dem Auslöser des Workflows",
-      "toolResult": "dem Ergebnis eines Werkzeugs",
-      "file": "einer Datei",
-      "instruction": "einer Anweisung",
-      "self": "von der Automatisierung selbst geschrieben"
+      "short": "Enthält Text, den niemand hier geschrieben hat"
     },
     "message": {
       "label": "Einträge im Protokoll aus dieser Nachricht"
@@ -5799,6 +5808,27 @@
       "off": "Dieser Teil von Aiyori ist abgeschaltet. Die Daten erscheinen wieder, sobald ihn die Administration einschaltet.",
       "unknown": "Live-Daten",
       "unknownBody": "Diese Version von Aiyori kann diesen Block nicht anzeigen. Laden Sie die Seite neu, um die aktuelle Version zu erhalten."
+    },
+    "edits": {
+      "title": "Änderungen durch Automatisierung",
+      "someone": "Ein gelöschtes Konto",
+      "suggestion": "Vorschlag von {{name}}",
+      "suggests": "Vorgeschlagen von {{by}}",
+      "alsoPart": "Teil desselben Vorschlags",
+      "for": "für {{name}}",
+      "acceptedBy": "angenommen von {{name}}",
+      "written": "Geschrieben von {{by}}",
+      "replaces": "Ersetzt den durchgestrichenen Text darüber:",
+      "removes": "Entfernt den durchgestrichenen Text darüber.",
+      "gone": "Der Text, den dies ändern würde, ist nicht mehr da. Sie können den Vorschlag nur ablehnen.",
+      "accept": "Annehmen",
+      "reject": "Ablehnen",
+      "conflict": "Der Text hat sich inzwischen geändert, der Vorschlag passt nicht mehr.",
+      "undo": "Rückgängig machen",
+      "undoNamed": "Änderung von {{name}} rückgängig machen",
+      "undoConflict": "Jemand hat diesen Text seitdem geändert. Kehren Sie zu einer früheren Version zurück, oder bearbeiten Sie ihn von Hand.",
+      "inDocument": "Vorgeschlagene Änderung in „{{title}}“",
+      "show": "Dokument in {{place}} öffnen"
     }
   }
 }

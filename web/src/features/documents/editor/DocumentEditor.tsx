@@ -17,6 +17,7 @@ import {
   useMentionNames,
 } from '../../chat/composer/completion';
 import { safeHref } from '../accepted';
+import { EditsInText } from '../automation';
 import { askComment, CommentDialog, useCommentMarks } from '../comments';
 import type { DocumentWithText } from '../queries';
 import { peopleIn, type Shelf } from '../together';
@@ -102,6 +103,7 @@ export function DocumentEditor({
       />
       <div className="document-scroll">
         <EditorContent editor={editor} className="document-page" />
+        <EditsInText editor={editor} documentId={document.id} writes={writes} />
       </div>
       <Leaving leaving={leaving} />
       {list.open && <OptionList list={list} style={atCaret(editor)} />}

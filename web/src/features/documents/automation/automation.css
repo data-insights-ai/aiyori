@@ -1,0 +1,51 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.document-text .edit-written {
+  padding-inline-start: var(--di-space-12);
+  border-inline-start: 3px solid var(--di-chart-category-2);
+}
+
+.document-text .edit-replaced {
+  text-decoration: line-through;
+  background: color-mix(in srgb, var(--di-chart-category-4) 14%, transparent);
+}
+
+.edit-suggestion {
+  margin-block: var(--di-space-12);
+  padding: var(--di-space-12) var(--di-space-16);
+  background: var(--di-bg-subtle);
+  border: 1px dashed var(--di-border-strong);
+  border-radius: var(--di-radius-control);
+}
+
+.edit-by,
+.edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  align-items: center;
+}
+
+.edit-by {
+  justify-content: space-between;
+}
+
+.edit-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.edit-change {
+  max-block-size: 20rem;
+  overflow-y: auto;
+}
+
+.edit-change > ins {
+  display: block;
+  text-decoration: none;
+}
+
+.edit-change > del {
+  display: block;
+  color: var(--di-text-muted);
+}
