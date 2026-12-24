@@ -2,7 +2,8 @@
 import { act, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
-import { mockAccounts } from '../../identity/mocks/identity';
+import { state } from '../../chat/mocks/chatState';
+import { mockAccounts, mockMeAs } from '../../identity/mocks/identity';
 import {
   channelDetailsPage,
   chatPages,
@@ -42,6 +43,25 @@ test('the details list the conversation’s documents with who edited them, and 
   expect(await screen.findByText(/^Edited .* by Bob$/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'New document' }));
   expect(await screen.findByRole('dialog', { name: 'New document' })).toBeInTheDocument();
+});
+
+test('where only channel owners create documents, a member is offered none', async () => {
+  mockPolicy().creators = 'managers';
+  const plain = state.channels.find((c) => c.name === 'design')?.id ?? '';
+  const router = renderChat(`/channels/${plain}`, [...chatPages, channelDetailsPage]);
+  mockMeAs('member');
+  const add = await openAdd();
+  expect(add.getByRole('button', { name: /Attach/ })).toBeInTheDocument();
+  expect(add.queryByRole('button', { name: 'Document…' })).not.toBeInTheDocument();
+  await act(() =>
+    router.navigate({
+      to: '/channels/$channelId/details/$tab',
+      params: { channelId: plain, tab: 'documents' },
+    }),
+  );
+  expect(await screen.findByText(/^No documents/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'New document' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Channel document' })).not.toBeInTheDocument();
 });
 
 test('the policy keeps to the operator’s ceilings and saves sizes in bytes', async () => {

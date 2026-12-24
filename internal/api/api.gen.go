@@ -9704,9 +9704,13 @@ type DocumentPolicy struct {
 	Ceilings DocumentLimits `json:"ceilings"`
 
 	// Creators Who creates documents. members, whoever may post in the conversation; managers, its owners and the admins.
-	Creators  DocumentCreators    `json:"creators"`
-	Limits    DocumentLimits      `json:"limits"`
-	UpdatedAt *time.Time          `json:"updatedAt,omitempty"`
+	Creators DocumentCreators `json:"creators"`
+	Limits   DocumentLimits   `json:"limits"`
+
+	// UpdatedAt When it was set; for admins alone.
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+
+	// UpdatedBy Who set it; for admins alone.
 	UpdatedBy *openapi_types.UUID `json:"updatedBy,omitempty"`
 
 	// Version How often it was set; 0 is the default.

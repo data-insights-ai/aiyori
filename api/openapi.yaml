@@ -7989,8 +7989,11 @@ paths:
     get:
       operationId: getDocumentPolicy
       summary: Get the workspace's policy for documents, with the operator's ceilings.
+      description: >-
+        Everyone reads it, as it decides what they may do: with creators managers only a conversation's owners and the admins create documents there. Who set it and when is for admins alone.
       tags: [channel-documents]
-      x-permission: admin
+      x-guests: true
+      x-permission: signed-in
       responses:
         "200":
           description: The policy; until an admin sets one, the defaults.
@@ -23067,9 +23070,11 @@ components:
         updatedBy:
           type: string
           format: uuid
+          description: Who set it; for admins alone.
         updatedAt:
           type: string
           format: date-time
+          description: When it was set; for admins alone.
     DocumentPolicyChange:
       type: object
       required: [version, creators, limits]

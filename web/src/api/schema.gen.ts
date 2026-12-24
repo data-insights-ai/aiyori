@@ -4913,7 +4913,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get the workspace's policy for documents, with the operator's ceilings. */
+        /**
+         * Get the workspace's policy for documents, with the operator's ceilings.
+         * @description Everyone reads it, as it decides what they may do: with creators managers only a conversation's owners and the admins create documents there. Who set it and when is for admins alone.
+         */
         get: operations["getDocumentPolicy"];
         /**
          * Replace the workspace's policy for documents.
@@ -13363,9 +13366,15 @@ export interface components {
             creators: components["schemas"]["DocumentCreators"];
             limits: components["schemas"]["DocumentLimits"];
             ceilings: components["schemas"]["DocumentLimits"];
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description Who set it; for admins alone.
+             */
             updatedBy?: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it was set; for admins alone.
+             */
             updatedAt?: string;
         };
         DocumentPolicyChange: {

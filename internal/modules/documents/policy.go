@@ -98,12 +98,18 @@ func DefaultPolicy() Policy { return Policy{Creators: CreatorsMembers, Limits: D
 // Ceilings are the operator's ceilings on every limit.
 func (s *Service) Ceilings() Limits { return s.ceilings }
 
-// Policy is the workspace's policy as stored, for admins alone.
+// Policy is the workspace's policy as stored, for everyone, as it says what
+// they may do; who set it and when for admins alone.
 func (s *Service) Policy(ctx context.Context) (Policy, error) {
-	if _, err := admin(ctx); err != nil {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
 		return Policy{}, err
 	}
-	return s.store.Policy(ctx)
+	pol, err := s.store.Policy(ctx)
+	if !p.ActsAsAdmin() {
+		pol.UpdatedBy, pol.UpdatedAt = uuid.UUID{}, time.Time{}
+	}
+	return pol, err
 }
 
 // SetPolicy replaces the policy at in.Version; admins alone.
