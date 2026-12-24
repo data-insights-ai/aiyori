@@ -265,13 +265,21 @@ export const appliedHandlers = [
   http.post(
     '/applied-agent-templates/{appliedId}/guest-invitations',
     async ({ params, request, response }) => {
-      const { part, addresses } = await request.json();
+      const { channels } = await request.json();
       const a = state.applied.find((x) => x.id === params.appliedId);
-      const room = a?.parts.find((p) => p.part === part && p.kind === 'channel');
-      if (!room) return response('default').json(problem(404), { status: 404 });
-      const items = addresses.map(invitation);
-      room.invitationIds = [...(room.invitationIds ?? []), ...items.map((i) => i.invite.id)];
-      return response(200).json({ items });
+      const rooms = channels.map(({ part }) =>
+        a?.parts.find((p) => p.part === part && p.kind === 'channel'),
+      );
+      if (rooms.includes(undefined)) return response('default').json(problem(404), { status: 404 });
+      // One invitation per address, for all its channels.
+      const items = new Map(
+        channels.flatMap((c) => c.addresses).map((address) => [address, invitation(address)]),
+      );
+      for (const [i, room] of rooms.entries()) {
+        const ids = (channels[i]?.addresses ?? []).flatMap((x) => items.get(x)?.invite.id ?? []);
+        if (room) room.invitationIds = [...(room.invitationIds ?? []), ...ids];
+      }
+      return response(200).json({ items: [...items.values()] });
     },
   ),
   http.delete('/applied-agent-templates/{appliedId}', ({ params, request, response }) => {

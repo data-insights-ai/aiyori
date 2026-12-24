@@ -22,8 +22,10 @@ import { useTimeZone } from '../../people';
 import { AppliedGuests, AppliedParts } from '../applied';
 import {
   type Application,
+  type ChannelGuests,
   type Preview,
   type Template,
+  guestsOf,
   useApply,
   useInviteGuests,
   usePreview,
@@ -74,6 +76,8 @@ function ApplyForm({ template, onClose }: { template: Template; onClose: () => v
     useApplication(template);
   const apply = useApply();
   const invite = useInviteGuests();
+  // Whom the template was applied with, as its preview listed them.
+  const [guests, setGuests] = useState<ChannelGuests[]>([]);
   const problemText = useProblemText();
   const problems = problemsByField(preview.data?.problems ?? [], problemText);
   return (
@@ -87,18 +91,18 @@ function ApplyForm({ template, onClose }: { template: Template; onClose: () => v
       canSubmit={current?.applicable === true}
       onSubmit={() => {
         if (!current) return;
-        const invites = current.parts.some(
-          (p) => p.channel?.invites && p.channel.guests.length > 0,
-        );
+        const channels = guestsOf(current);
+        const invites = channels.length > 0 && current.parts.some((p) => p.channel?.invites);
+        setGuests(channels);
         apply.mutate(withPreview(body, current), {
           // Last, once every part is there: an invitation gives access.
           onSuccess: (applied) => {
-            if (invites) invite.mutate(applied);
+            if (invites) invite.mutate({ id: applied.id, channels });
           },
         });
       }}
       onClose={onClose}
-      done={apply.data && <Applied applied={apply.data} invite={invite} />}
+      done={apply.data && <Applied applied={apply.data} guests={guests} invite={invite} />}
     >
       <Split variant="preview">
         <SplitMain>
@@ -207,9 +211,11 @@ function PreviewColumn({
 
 function Applied({
   applied,
+  guests,
   invite,
 }: {
   applied: NonNullable<ReturnType<typeof useApply>['data']>;
+  guests: ChannelGuests[];
   invite: ReturnType<typeof useInviteGuests>;
 }) {
   const { t } = useTranslation();
@@ -222,7 +228,7 @@ function Applied({
       </Notice>
       <AppliedParts applied={applied} />
       <AppliedGuests
-        applied={applied}
+        guests={guests}
         invites={invite.data}
         pending={invite.isPending}
         error={invite.error}

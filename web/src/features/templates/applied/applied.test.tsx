@@ -7,7 +7,6 @@ import { useTopic } from '../../../realtime/useTopic';
 import { openRecord } from '../../../test/dialogs';
 import { me } from '../../chat/mocks/chatState';
 import { general, renderPage } from '../../chat/testing';
-import type { Applied } from '../queries';
 import { TemplatesPage } from '../TemplatesPage';
 import { AppliedGuests } from './AppliedGuests';
 
@@ -104,18 +103,7 @@ test('removing archives the channel the template created when asked', async () =
 });
 
 test('the addresses nobody was invited at are listed for an admin', async () => {
-  const applied: Applied = {
-    id: 'a',
-    templateId: 'project-channel',
-    source: 'shipped',
-    templateVersion: 1,
-    values: {},
-    appliedAt: '2026-12-18T09:00:00Z',
-    parts: [
-      { part: 0, kind: 'channel', id: 'c', created: true, uninvited: ['eve@client.example'] },
-    ],
-  };
-  renderPage(() => <AppliedGuests applied={applied} />);
+  renderPage(() => <AppliedGuests guests={[{ part: 0, addresses: ['eve@client.example'] }]} />);
   expect(await screen.findByText(/Give these addresses to an admin/)).toBeInTheDocument();
   expect(screen.getByText('eve@client.example')).toBeInTheDocument();
 });

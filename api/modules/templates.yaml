@@ -268,18 +268,19 @@ paths:
       - $ref: "#/components/parameters/AppliedId"
     post:
       operationId: inviteAppliedAgentTemplateGuests
-      summary: Invite the guests of a channel an applied template created.
+      summary: Invite the guests of the channels an applied template created.
       description: >-
         The last step of applying a template with guests: invites each
-        address as a guest of the channel of the named part alone, as
-        createInvites does with its default end of access. Each row gets a
-        one-time link to hand on, or a problem; rows succeed or fail
-        independently, in the order sent, and a new invitation revokes the
-        address's older pending ones. The applied template keeps the
+        address once, as a guest of the channels it is listed at alone, as
+        createInvites does with its default end of access. Name every
+        channel part in one call: a new invitation revokes the address's
+        older pending ones. Each address gets a one-time link to hand on,
+        or a problem, and one that fails, for whatever reason, leaves the
+        others invited. The applied template keeps the
         invitations' ids (invitationIds), never the addresses. Only an
         admin's browser session invites, never an API key. 404 for an
         applied template the caller does not see (getAppliedAgentTemplate)
-        and for a part that created no channel.
+        and for a part that created no channel, with nobody invited.
       tags: [template]
       x-permission: admin
       x-api-key: false
@@ -291,7 +292,7 @@ paths:
               $ref: "#/components/schemas/AppliedAgentTemplateGuests"
       responses:
         "200":
-          description: One result per address, in the order sent.
+          description: One result per address, in the order first sent.
           content:
             application/json:
               schema:
@@ -872,21 +873,30 @@ components:
     AppliedAgentTemplateGuests:
       type: object
       additionalProperties: false
-      required: [part, addresses]
+      required: [channels]
       properties:
-        part:
-          type: integer
-          minimum: 0
-          description: The channel part's index in the definition's parts.
-        addresses:
+        channels:
           type: array
           minItems: 1
-          maxItems: 10
-          description: The email addresses to invite.
+          maxItems: 30
           items:
-            type: string
-            minLength: 1
-            maxLength: 254
+            type: object
+            additionalProperties: false
+            required: [part, addresses]
+            properties:
+              part:
+                type: integer
+                minimum: 0
+                description: The channel part's index in the definition's parts.
+              addresses:
+                type: array
+                minItems: 1
+                maxItems: 10
+                description: The email addresses to invite to its channel.
+                items:
+                  type: string
+                  minLength: 1
+                  maxLength: 254
     AppliedAgentTemplateRemoval:
       type: object
       additionalProperties: false

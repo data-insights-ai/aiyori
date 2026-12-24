@@ -181,10 +181,12 @@ func (pl plan) guests() map[int][]string {
 	return out
 }
 
-// InviteGuests invites addresses as guests of the channel that part, an
-// index in the definition, of the applied template id created, and of no
-// other, and keeps the invitations' ids. Each address has its own outcome.
-func (s *Service) InviteGuests(ctx context.Context, id uuid.UUID, part int, addresses []string) ([]invitations.InviteResult, error) {
+// InviteGuests invites guests, the addresses by a channel part's index in
+// the definition, to the channels those parts of the applied template id
+// created, and to no other, and keeps the invitations' ids. An address
+// gets one invitation for all its channels, as a second would revoke the
+// first, and its own outcome.
+func (s *Service) InviteGuests(ctx context.Context, id uuid.UUID, guests map[int][]string) ([]invitations.InviteResult, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return nil, err
@@ -196,52 +198,86 @@ func (s *Service) InviteGuests(ctx context.Context, id uuid.UUID, part int, addr
 	if err != nil {
 		return nil, err
 	}
-	i := slices.IndexFunc(a.Parts, func(p AppliedPart) bool { return p.Index == part && p.Kind == definition.KindChannel })
-	if i < 0 {
-		return nil, templates.ErrNotFound
-	}
-	results, err := s.p.Invitations.Invites(ctx, guestRows(addresses, a.Parts[i].ID))
+	rows, err := guestRows(a, guests)
 	if err != nil {
 		return nil, err
 	}
-	var ids []uuid.UUID
-	for _, r := range results {
-		if r.Err == nil {
-			ids = append(ids, r.Issued.Invite.ID)
+	results, err := s.inviteAll(ctx, rows)
+	if err != nil {
+		return nil, err
+	}
+	issued := map[uuid.UUID][]uuid.UUID{}
+	for i, r := range results {
+		if r.Err != nil {
+			continue
+		}
+		for _, channel := range rows[i].Guest.ChannelIDs {
+			issued[channel] = append(issued[channel], r.Issued.Invite.ID)
 		}
 	}
-	if len(ids) == 0 {
+	if len(issued) == 0 {
 		return results, nil
 	}
 	// The invitations are issued and their links are in this answer alone:
 	// failing to keep their ids, or a canceled request, must not lose them.
-	if err := s.p.Store.AddInvitations(context.WithoutCancel(ctx), a.ID, part, ids, a.event()); err != nil {
+	if err := s.p.Store.AddInvitations(context.WithoutCancel(ctx), a.ID, issued, a.event()); err != nil {
 		s.p.Logger.ErrorContext(ctx, "keep an applied template's invitations", "applied_id", a.ID, "error", err)
 	}
 	return results, nil
 }
 
-// WithInvitations are parts with ids added to the invitations of the
-// channel part with index part.
-func WithInvitations(parts []AppliedPart, part int, ids []uuid.UUID) []AppliedPart {
+// inviteAll invites rows, as many at once as identity takes. Once a first
+// call went through, a later one's failure is its rows' outcome, so that
+// the links issued before it are not lost.
+func (s *Service) inviteAll(ctx context.Context, rows []invitations.InviteRequest) ([]invitations.InviteResult, error) {
+	var results []invitations.InviteResult
+	for some := range slices.Chunk(rows, invitations.MaxInvites) {
+		out, err := s.p.Invitations.Invites(ctx, some)
+		if err != nil && len(results) == 0 {
+			return nil, err
+		}
+		if err != nil {
+			out = make([]invitations.InviteResult, len(some))
+			for i, row := range some {
+				out[i] = invitations.InviteResult{Email: row.Email, Err: err}
+			}
+		}
+		results = append(results, out...)
+	}
+	return results, nil
+}
+
+// WithInvitations are parts with the ids issued for a channel added to
+// the invitations of the part that created it.
+func WithInvitations(parts []AppliedPart, issued map[uuid.UUID][]uuid.UUID) []AppliedPart {
 	for i := range parts {
-		if parts[i].Index == part && parts[i].Kind == definition.KindChannel {
-			parts[i].Invitations = slices.Concat(parts[i].Invitations, ids)
+		if parts[i].Kind == definition.KindChannel {
+			parts[i].Invitations = slices.Concat(parts[i].Invitations, issued[parts[i].ID])
 		}
 	}
 	return parts
 }
 
-// guestRows invite each address as a guest of the channel alone, for as
-// long as a guest invitation lasts by default.
-func guestRows(addresses []string, channel uuid.UUID) []invitations.InviteRequest {
-	rows := make([]invitations.InviteRequest, len(addresses))
-	for i, address := range addresses {
-		rows[i] = invitations.InviteRequest{
-			Email: address, Role: identity.RoleGuest, Guest: invitations.GuestTerms{ChannelIDs: []uuid.UUID{channel}},
+// guestRows invite each address once, as a guest of the channels it is
+// listed at alone, for as long as a guest invitation lasts by default. A
+// part that created no channel is templates.ErrNotFound.
+func guestRows(a Applied, guests map[int][]string) ([]invitations.InviteRequest, error) {
+	var rows []invitations.InviteRequest
+	for _, part := range slices.Sorted(maps.Keys(guests)) {
+		at := slices.IndexFunc(a.Parts, func(p AppliedPart) bool { return p.Index == part && p.Kind == definition.KindChannel })
+		if at < 0 {
+			return nil, templates.ErrNotFound
+		}
+		for _, address := range distinct(guests[part]) {
+			row := slices.IndexFunc(rows, func(r invitations.InviteRequest) bool { return strings.EqualFold(r.Email, address) })
+			if row < 0 {
+				row = len(rows)
+				rows = append(rows, invitations.InviteRequest{Email: address, Role: identity.RoleGuest})
+			}
+			rows[row].Guest.ChannelIDs = append(rows[row].Guest.ChannelIDs, a.Parts[at].ID)
 		}
 	}
-	return rows
+	return rows, nil
 }
 
 // memberIDs are the accounts of a rendered members field, each once and

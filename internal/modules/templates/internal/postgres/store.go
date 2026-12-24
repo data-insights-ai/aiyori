@@ -89,7 +89,7 @@ func (s *Store) Insert(ctx context.Context, a applying.Applied, ev templates.App
 
 // AddInvitations implements applying.Store: the row is locked while its
 // parts are read and written, so two calls at once keep each other's ids.
-func (s *Store) AddInvitations(ctx context.Context, id uuid.UUID, part int, ids []uuid.UUID, ev templates.AppliedEvent) error {
+func (s *Store) AddInvitations(ctx context.Context, id uuid.UUID, issued map[uuid.UUID][]uuid.UUID, ev templates.AppliedEvent) error {
 	payload, err := ev.Payload()
 	if err != nil {
 		return fmt.Errorf("encode the event: %w", err)
@@ -106,7 +106,7 @@ func (s *Store) AddInvitations(ctx context.Context, id uuid.UUID, part int, ids 
 		if err := json.Unmarshal(raw, &parts); err != nil {
 			return fmt.Errorf("decode the parts of %s: %w", id, err)
 		}
-		if raw, err = json.Marshal(applying.WithInvitations(parts, part, ids)); err != nil {
+		if raw, err = json.Marshal(applying.WithInvitations(parts, issued)); err != nil {
 			return fmt.Errorf("encode the parts: %w", err)
 		}
 		if err := s.q(ctx).SetAppliedParts(ctx, gen.SetAppliedPartsParams{ID: id, Parts: raw}); err != nil {

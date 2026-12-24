@@ -6931,11 +6931,13 @@ type AppliedAgentTemplate struct {
 
 // AppliedAgentTemplateGuests defines model for AppliedAgentTemplateGuests.
 type AppliedAgentTemplateGuests struct {
-	// Addresses The email addresses to invite.
-	Addresses []string `json:"addresses"`
+	Channels []struct {
+		// Addresses The email addresses to invite to its channel.
+		Addresses []string `json:"addresses"`
 
-	// Part The channel part's index in the definition's parts.
-	Part int `json:"part"`
+		// Part The channel part's index in the definition's parts.
+		Part int `json:"part"`
+	} `json:"channels"`
 }
 
 // AppliedAgentTemplateList defines model for AppliedAgentTemplateList.
@@ -17602,7 +17604,7 @@ type ServerInterface interface {
 	// GetAppliedAgentTemplate Get an applied template with what each part created.
 	// (GET /applied-agent-templates/{appliedId})
 	GetAppliedAgentTemplate(w http.ResponseWriter, r *http.Request, appliedId AppliedId)
-	// InviteAppliedAgentTemplateGuests Invite the guests of a channel an applied template created.
+	// InviteAppliedAgentTemplateGuests Invite the guests of the channels an applied template created.
 	// (POST /applied-agent-templates/{appliedId}/guest-invitations)
 	InviteAppliedAgentTemplateGuests(w http.ResponseWriter, r *http.Request, appliedId AppliedId)
 	// DeleteAttachment Delete one of the caller's uploads that is not attached yet.
@@ -77788,7 +77790,7 @@ type StrictServerInterface interface {
 	// GetAppliedAgentTemplate Get an applied template with what each part created.
 	// (GET /applied-agent-templates/{appliedId})
 	GetAppliedAgentTemplate(ctx context.Context, request GetAppliedAgentTemplateRequestObject) (GetAppliedAgentTemplateResponseObject, error)
-	// InviteAppliedAgentTemplateGuests Invite the guests of a channel an applied template created.
+	// InviteAppliedAgentTemplateGuests Invite the guests of the channels an applied template created.
 	// (POST /applied-agent-templates/{appliedId}/guest-invitations)
 	InviteAppliedAgentTemplateGuests(ctx context.Context, request InviteAppliedAgentTemplateGuestsRequestObject) (InviteAppliedAgentTemplateGuestsResponseObject, error)
 	// DeleteAttachment Delete one of the caller's uploads that is not attached yet.

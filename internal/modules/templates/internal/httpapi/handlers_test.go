@@ -45,7 +45,7 @@ func handlersOf(t *testing.T, shipped fs.FS) *Handlers {
 	return NewHandlers(s, applying.NewService(applying.Ports{
 		Templates: s, Assistants: assistants{}, Channels: members{}, NewChannels: members{}, Labels: customerLabel{},
 		Invitations: guestList{}, Workflows: flows{}, Store: &templatestest.Store{}, Audit: auditLog{}, Logger: slog.New(slog.DiscardHandler),
-	}), inviteResult)
+	}), inviteResult, slog.New(slog.DiscardHandler))
 }
 
 // validate checks definition and its answer against the contract.

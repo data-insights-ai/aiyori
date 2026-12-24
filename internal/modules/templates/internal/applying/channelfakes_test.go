@@ -4,6 +4,7 @@ package applying_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"uuid"
 
@@ -115,11 +116,18 @@ type guestList struct {
 	issued []uuid.UUID
 	// refuses is each row's refusal.
 	refuses error
+	// most is how many rows go through before the calls fail; 0 for all.
+	most int
 }
+
+var errInvites = errors.New("the database is gone")
 
 func (g *guestList) Invites(ctx context.Context, rows []invitations.InviteRequest) ([]invitations.InviteResult, error) {
 	if caller(ctx).ViaKey() || !caller(ctx).ActsAsAdmin() {
 		return nil, identity.ErrForbidden
+	}
+	if g.most > 0 && len(g.rows)+len(rows) > g.most {
+		return nil, errInvites
 	}
 	g.rows = append(g.rows, rows...)
 	out := make([]invitations.InviteResult, len(rows))

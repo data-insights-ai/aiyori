@@ -41,7 +41,10 @@ applied template, written templates and the policy follow.
   0009), and its link may be in no answer an `Idempotency-Key` replays,
   as applying's is. The row keeps the invitations' ids
   (`Store.AddInvitations`); the addresses are only in the answer to
-  applying (`Applied.Uninvited`), never in the row or the audit log.
+  applying (`Applied.Uninvited`), never in the row or the audit log. An
+  address in several channel parts gets one invitation for all of them,
+  as a second revokes the first, and a row's failure is its own outcome,
+  so that no link issued beside it is lost.
 - A part that fails after others were created undoes them in reverse:
   a channel is archived and renamed so that its name is free
   (`channels.Service.Discard`), a workflow or skill is deleted, a membership taken back, a new

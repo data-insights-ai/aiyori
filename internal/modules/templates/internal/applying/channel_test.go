@@ -7,12 +7,14 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
@@ -82,7 +84,7 @@ func TestTheChannelComesFirstAndTheOtherPartsGoIntoIt(t *testing.T) {
 func TestAnAdminsSessionInvitesTheGuests(t *testing.T) {
 	w := newWorldOf(t, templatestest.Project)
 	a := w.apply(w.as(w.admin), w.project())
-	results, err := w.s.InviteGuests(w.as(w.admin), a.ID, 2, a.Uninvited[2])
+	results, err := w.s.InviteGuests(w.as(w.admin), a.ID, a.Uninvited)
 	if err != nil || len(results) != 1 || results[0].Issued.Link == "" {
 		t.Fatalf("invited %+v, %v", results, err)
 	}
@@ -94,10 +96,69 @@ func TestAnAdminsSessionInvitesTheGuests(t *testing.T) {
 	if !slices.Equal(got.Parts[0].Invitations, w.invites.issued) || strings.Contains(raw, "client.example") || strings.Contains(raw, "invite#") {
 		t.Errorf("stored %s", raw)
 	}
+	before := len(w.invites.rows)
 	for _, part := range []int{0, 9} {
-		if _, err := w.s.InviteGuests(w.as(w.admin), a.ID, part, []string{guest}); !errors.Is(err, templates.ErrNotFound) {
+		if _, err := w.s.InviteGuests(w.as(w.admin), a.ID, map[int][]string{2: {guest}, part: {guest}}); !errors.Is(err, templates.ErrNotFound) {
 			t.Errorf("part %d, which created no channel: %v", part, err)
 		}
+	}
+	if len(w.invites.rows) != before {
+		t.Errorf("invited %+v", w.invites.rows[before:])
+	}
+}
+
+// twoChannels stores a template applied with two channel parts.
+func (w *world) twoChannels() applying.Applied {
+	w.t.Helper()
+	a := applying.Applied{ID: uuid.NewV7(), TemplateID: "two", Version: 1, AppliedBy: w.admin, OwnerID: w.admin, Parts: []applying.AppliedPart{
+		{Index: 0, Kind: definition.KindChannel, ID: uuid.NewV7(), Created: true},
+		{Index: 1, Kind: definition.KindChannel, ID: uuid.NewV7(), Created: true},
+	}}
+	if err := w.store.Insert(w.t.Context(), a, templates.AppliedEvent{AppliedID: a.ID, OwnerID: w.admin}); err != nil {
+		w.t.Fatal(err)
+	}
+	return a
+}
+
+// A guest of two channels gets one invitation for both, as a second would
+// revoke the first; each channel's part keeps its id.
+func TestAGuestOfTwoChannelsGetsOneInvitation(t *testing.T) {
+	w := newWorldOf(t, templatestest.Project)
+	a := w.twoChannels()
+	one, two := a.Parts[0].ID, a.Parts[1].ID
+	results, err := w.s.InviteGuests(w.as(w.admin), a.ID, map[int][]string{0: {guest}, 1: {"bob@client.example", " Eve@client.example"}})
+	if err != nil || len(results) != 2 {
+		t.Fatalf("invited %+v, %v", results, err)
+	}
+	rows := w.invites.rows
+	if len(rows) != 2 || !slices.Equal(rows[0].Guest.ChannelIDs, []uuid.UUID{one, two}) || !slices.Equal(rows[1].Guest.ChannelIDs, []uuid.UUID{two}) {
+		t.Errorf("rows %+v", rows)
+	}
+	got, _ := w.stored(a.ID)
+	if !slices.Equal(got.Parts[0].Invitations, w.invites.issued[:1]) || !slices.Equal(got.Parts[1].Invitations, w.invites.issued) {
+		t.Errorf("stored %+v, issued %v", got.Parts, w.invites.issued)
+	}
+}
+
+// More guests than one call to identity takes: when the second call
+// fails, the links of the first are answered and their ids kept.
+func TestALaterFailureKeepsTheInvitationsIssued(t *testing.T) {
+	w := newWorldOf(t, templatestest.Project)
+	a := w.twoChannels()
+	w.invites.most = invitations.MaxInvites
+	many := make([]string, invitations.MaxInvites+1)
+	for i := range many {
+		many[i] = strconv.Itoa(i) + "@client.example"
+	}
+	results, err := w.s.InviteGuests(w.as(w.admin), a.ID, map[int][]string{0: many})
+	if err != nil || len(results) != len(many) {
+		t.Fatalf("%d results, %v", len(results), err)
+	}
+	if results[0].Issued.Link == "" || !errors.Is(results[len(many)-1].Err, errInvites) || results[len(many)-1].Email != many[len(many)-1] {
+		t.Errorf("first %+v, last %+v", results[0], results[len(many)-1])
+	}
+	if got, _ := w.stored(a.ID); len(got.Parts[0].Invitations) != invitations.MaxInvites {
+		t.Errorf("kept %d ids", len(got.Parts[0].Invitations))
 	}
 }
 
@@ -132,7 +193,7 @@ func TestNobodyElseInvitesTheGuests(t *testing.T) {
 		if !slices.Equal(a.Uninvited[2], []string{guest}) {
 			t.Errorf("%s: answer %+v", name, a.Uninvited)
 		}
-		if _, err := w.s.InviteGuests(ctx, a.ID, 2, []string{guest}); !errors.Is(err, identity.ErrForbidden) {
+		if _, err := w.s.InviteGuests(ctx, a.ID, a.Uninvited); !errors.Is(err, identity.ErrForbidden) {
 			t.Errorf("%s: invites: %v", name, err)
 		}
 		if _, raw := w.stored(a.ID); strings.Contains(raw, "client.example") {
@@ -170,7 +231,7 @@ func TestARefusedInvitationLeavesTheTemplateApplied(t *testing.T) {
 	w := newWorldOf(t, templatestest.Project)
 	w.invites.refuses = identity.ErrConflict
 	a := w.apply(w.as(w.admin), w.project())
-	results, err := w.s.InviteGuests(w.as(w.admin), a.ID, 2, a.Uninvited[2])
+	results, err := w.s.InviteGuests(w.as(w.admin), a.ID, a.Uninvited)
 	if err != nil || len(results) != 1 || !errors.Is(results[0].Err, identity.ErrConflict) {
 		t.Errorf("refused: %+v, %v", results, err)
 	}

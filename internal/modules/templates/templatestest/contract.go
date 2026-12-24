@@ -27,16 +27,19 @@ func StoreContract(t *testing.T, open func(t *testing.T) applying.Store) {
 func invited(t *testing.T, s applying.Store) {
 	ada := uuid.NewV7()
 	a, other := applied(ada, ada), applied(ada, ada)
-	a.Parts = append(a.Parts, applying.AppliedPart{Index: 3, Kind: "channel", ID: uuid.NewV7(), Created: true})
+	a.Parts = append(a.Parts,
+		applying.AppliedPart{Index: 3, Kind: "channel", ID: uuid.NewV7(), Created: true},
+		applying.AppliedPart{Index: 4, Kind: "channel", ID: uuid.NewV7(), Created: true})
+	room, second := a.Parts[1].ID, a.Parts[2].ID
 	insert(t, s, a, other)
 	ev := templates.AppliedEvent{AppliedID: a.ID, OwnerID: ada}
-	first, second := uuid.NewV7(), uuid.NewV7()
-	for _, id := range []uuid.UUID{first, second} {
-		if err := s.AddInvitations(t.Context(), a.ID, 3, []uuid.UUID{id}, ev); err != nil {
+	eve, bob := uuid.NewV7(), uuid.NewV7()
+	for _, issued := range []map[uuid.UUID][]uuid.UUID{{room: {eve}, second: {eve}}, {room: {bob}}} {
+		if err := s.AddInvitations(t.Context(), a.ID, issued, ev); err != nil {
 			t.Fatal(err)
 		}
 	}
-	a.Parts[1].Invitations = []uuid.UUID{first, second}
+	a.Parts[1].Invitations, a.Parts[2].Invitations = []uuid.UUID{eve, bob}, []uuid.UUID{eve}
 	got, err := s.Applied(t.Context(), a.ID)
 	if err != nil || !reflect.DeepEqual(got.Parts, a.Parts) {
 		t.Errorf("read %+v, %v", got.Parts, err)
@@ -45,7 +48,7 @@ func invited(t *testing.T, s applying.Store) {
 	if err != nil || !reflect.DeepEqual(got.Parts, other.Parts) {
 		t.Errorf("another: %+v, %v", got.Parts, err)
 	}
-	err = s.AddInvitations(t.Context(), uuid.NewV7(), 3, []uuid.UUID{first}, ev)
+	err = s.AddInvitations(t.Context(), uuid.NewV7(), map[uuid.UUID][]uuid.UUID{room: {eve}}, ev)
 	if !errors.Is(err, templates.ErrNotFound) {
 		t.Errorf("one not there: %v", err)
 	}

@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
 import { InviteResults } from '../../identity/invitations';
-import type { Applied, InviteResult } from '../queries';
+import type { ChannelGuests, InviteResult } from '../queries';
 import '../templates.css';
 
 /**
@@ -22,18 +22,18 @@ import '../templates.css';
  * admin to invite.
  */
 export function AppliedGuests({
-  applied,
+  guests,
   invites,
   pending = false,
   error = null,
 }: {
-  applied: Applied;
+  guests: ChannelGuests[];
   invites?: InviteResult[] | undefined;
   pending?: boolean;
   error?: Error | null;
 }) {
   const { t } = useTranslation();
-  const uninvited = applied.parts.flatMap((p) => p.uninvited ?? []);
+  const uninvited = [...new Set(guests.flatMap((g) => g.addresses.map((a) => a.toLowerCase())))];
   if (uninvited.length === 0) return null;
   return (
     <Section title={t('templates.applied.guests')} heading={3}>
@@ -41,7 +41,7 @@ export function AppliedGuests({
         <ErrorText error={error} />
         {invites ? (
           <>
-            <p>{t('templates.applied.guestLinks')}</p>
+            {invites.some((r) => r.invite) && <p>{t('templates.applied.guestLinks')}</p>}
             <InviteResults results={invites} />
           </>
         ) : pending ? (

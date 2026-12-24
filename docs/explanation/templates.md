@@ -132,16 +132,19 @@ asks for.
   address through the existing guest invitation, limited to that
   channel ([Guests](../explanation/guests.md)), only when an admin
   applies in a browser session, and last, after every other part
-  succeeded, since a sent invitation cannot be taken back. Applied by anyone else or with an API key, the channel is
-  created without them, and the preview and the answer list the
-  addresses for an admin to invite. The preview lists the channel, its
+  succeeded, since a sent invitation cannot be taken back. Applied by
+  anyone else or with an API key, the channel is created without them,
+  and the preview and the answer list the addresses for an admin to
+  invite. The preview lists the channel, its
   members and each invitation. Inviting is an operation of its own,
   `inviteAppliedAgentTemplateGuests`, which only a browser session
   reaches and which the web app calls as applying's last step: its
   answer holds the invitations' links, once, and the answer to applying
   may hold no secret, as an `Idempotency-Key` replays it
   ([API compatibility](../explanation/api-compatibility.md)). An address
-  that cannot be invited undoes nothing. When a later part fails, the
+  in several channel parts gets one invitation for all their channels,
+  as a second would revoke the first. An address that cannot be invited
+  undoes nothing and leaves the others invited. When a later part fails, the
   channel is archived and gives its name back, as chat deletes no channel.
 - An admin creates an assistant of the organization; everyone creates
   their own; an existing assistant is used by whoever may add it to the

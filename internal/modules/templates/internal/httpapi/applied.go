@@ -58,20 +58,27 @@ func (h *Handlers) ApplyAgentTemplate(
 	return api.ApplyAgentTemplate201JSONResponse(out), nil
 }
 
-// InviteAppliedAgentTemplateGuests implements api.TemplatesOperations. As
-// with createInvites, a row that fails for a reason of its own gets a
-// problem and any other failure fails the request.
+// InviteAppliedAgentTemplateGuests implements api.TemplatesOperations. A
+// row that failed for a reason that is no refusal is logged and answered
+// as an internal problem: failing the request would lose the links of the
+// guests invited beside it.
 func (h *Handlers) InviteAppliedAgentTemplateGuests(
 	ctx context.Context, r api.InviteAppliedAgentTemplateGuestsRequestObject,
 ) (api.InviteAppliedAgentTemplateGuestsResponseObject, error) {
-	results, err := h.applying.InviteGuests(ctx, uuid.UUID(r.AppliedId), r.Body.Part, r.Body.Addresses)
+	guests := map[int][]string{}
+	for _, c := range r.Body.Channels {
+		guests[c.Part] = append(guests[c.Part], c.Addresses...)
+	}
+	results, err := h.applying.InviteGuests(ctx, uuid.UUID(r.AppliedId), guests)
 	if err != nil {
 		return nil, err
 	}
 	items := make([]api.InviteResult, len(results))
 	for i, result := range results {
 		if items[i], err = h.invites(ctx, result); err != nil {
-			return nil, err
+			h.logger.ErrorContext(ctx, "invite an applied template's guest", "applied_id", r.AppliedId, "error", err)
+			p := api.ProblemInternal.Problem(ctx, "")
+			items[i] = api.InviteResult{Email: result.Email, Problem: &api.InviteProblem{Type: p.Type, Title: p.Title, Status: p.Status, Instance: p.Instance}}
 		}
 	}
 	return api.InviteAppliedAgentTemplateGuests200JSONResponse{Items: items}, nil

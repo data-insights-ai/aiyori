@@ -70,7 +70,7 @@ func build(core module.Core, store applying.Store) (module.Provides, error) {
 		Invitations: core.IdentityParts.Invitations, Workflows: creates, Store: store, Audit: core.Audit, Logger: core.Logger,
 	})
 	return module.Provides{
-		API:      api.TemplatesPart{TemplatesOperations: httpapi.NewHandlers(s, apply, core.InviteResult)},
+		API:      api.TemplatesPart{TemplatesOperations: httpapi.NewHandlers(s, apply, core.InviteResult, core.Logger)},
 		Status:   httpapi.Status,
 		Detail:   httpapi.Detail,
 		Personal: httpapi.Personal(apply),

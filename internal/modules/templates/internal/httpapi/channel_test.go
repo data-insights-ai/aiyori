@@ -5,6 +5,8 @@ package httpapi
 import (
 	"context"
 	"encoding/json/v2"
+	"errors"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -52,13 +54,20 @@ func (customerLabel) Labels(context.Context) ([]labels.Label, error) {
 }
 func (customerLabel) Add(context.Context, uuid.UUID, uuid.UUID) error { return nil }
 
-// guestList invites every address.
+// errRow is a failure that is no refusal of a row's.
+var errRow = errors.New("the database is gone")
+
+// guestList invites every address but broken@, whose row fails.
 type guestList struct{}
 
 func (guestList) Invites(_ context.Context, rows []invitations.InviteRequest) ([]invitations.InviteResult, error) {
 	out := make([]invitations.InviteResult, len(rows))
 	for i, r := range rows {
 		out[i].Email = r.Email
+		if strings.HasPrefix(r.Email, "broken@") {
+			out[i].Err = errRow
+			continue
+		}
 		out[i].Issued = invitations.IssuedInvite{Invite: identity.Invite{ID: uuid.NewV7(), Email: r.Email}, Link: "https://aiyori.example/invite#x"}
 	}
 	return out, nil
@@ -66,6 +75,9 @@ func (guestList) Invites(_ context.Context, rows []invitations.InviteRequest) ([
 
 // inviteResult stands for identity's adapter (module.Core.InviteResult).
 func inviteResult(_ context.Context, r invitations.InviteResult) (api.InviteResult, error) {
+	if r.Err != nil {
+		return api.InviteResult{}, r.Err
+	}
 	return api.InviteResult{Email: r.Email, Invite: &api.Invite{
 		Id: types.UUID(r.Issued.Invite.ID), Email: types.Email(r.Email), Role: api.RoleGuest,
 		ExpiresAt: time.Date(2026, 12, 19, 9, 0, 0, 0, time.UTC), Link: &r.Issued.Link,
@@ -82,8 +94,17 @@ func projectBody() api.AgentTemplateApplication {
 	return body
 }
 
+func guestsOf(part int, addresses ...string) *api.AppliedAgentTemplateGuests {
+	body := &api.AppliedAgentTemplateGuests{}
+	body.Channels = append(body.Channels, struct {
+		Addresses []string `json:"addresses"`
+		Part      int      `json:"part"`
+	}{addresses, part})
+	return body
+}
+
 // Applying lists the guests' addresses, inviting them answers with each
-// link, and reading the applied template again shows neither, only the
+// link, a row's failure beside them, and reading the applied template again shows neither, only the
 // invitations' ids.
 func TestTheGuestsAreInvitedOnceTheTemplateIsApplied(t *testing.T) {
 	h := handlersOf(t, templatestest.Project)
@@ -108,13 +129,14 @@ func TestTheGuestsAreInvitedOnceTheTemplateIsApplied(t *testing.T) {
 		t.Errorf("applied %+v", room)
 	}
 	invited, err := h.InviteAppliedAgentTemplateGuests(ctx, api.InviteAppliedAgentTemplateGuestsRequestObject{
-		AppliedId: a.Id, Body: &api.AppliedAgentTemplateGuests{Part: 2, Addresses: *a.Parts[0].Uninvited},
+		AppliedId: a.Id, Body: guestsOf(2, "broken@client.example", (*a.Parts[0].Uninvited)[0]),
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	apitest.Answer(t, invited)
-	if items := invited.(api.InviteAppliedAgentTemplateGuests200JSONResponse).Items; len(items) != 1 || items[0].Invite == nil || items[0].Invite.Link == nil {
+	if items := invited.(api.InviteAppliedAgentTemplateGuests200JSONResponse).Items; len(items) != 2 ||
+		items[0].Problem == nil || items[0].Problem.Status != http.StatusInternalServerError || items[1].Invite == nil || items[1].Invite.Link == nil {
 		t.Errorf("invited %+v", items)
 	}
 	got, err := h.GetAppliedAgentTemplate(ctx, api.GetAppliedAgentTemplateRequestObject{AppliedId: a.Id})

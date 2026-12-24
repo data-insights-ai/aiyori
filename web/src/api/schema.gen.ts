@@ -7310,8 +7310,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Invite the guests of a channel an applied template created.
-         * @description The last step of applying a template with guests: invites each address as a guest of the channel of the named part alone, as createInvites does with its default end of access. Each row gets a one-time link to hand on, or a problem; rows succeed or fail independently, in the order sent, and a new invitation revokes the address's older pending ones. The applied template keeps the invitations' ids (invitationIds), never the addresses. Only an admin's browser session invites, never an API key. 404 for an applied template the caller does not see (getAppliedAgentTemplate) and for a part that created no channel.
+         * Invite the guests of the channels an applied template created.
+         * @description The last step of applying a template with guests: invites each address once, as a guest of the channels it is listed at alone, as createInvites does with its default end of access. Name every channel part in one call: a new invitation revokes the address's older pending ones. Each address gets a one-time link to hand on, or a problem, and one that fails, for whatever reason, leaves the others invited. The applied template keeps the invitations' ids (invitationIds), never the addresses. Only an admin's browser session invites, never an API key. 404 for an applied template the caller does not see (getAppliedAgentTemplate) and for a part that created no channel, with nobody invited.
          */
         post: operations["inviteAppliedAgentTemplateGuests"];
         delete?: never;
@@ -15351,10 +15351,12 @@ export interface components {
             uninvited?: string[];
         };
         AppliedAgentTemplateGuests: {
-            /** @description The channel part's index in the definition's parts. */
-            part: number;
-            /** @description The email addresses to invite. */
-            addresses: string[];
+            channels: {
+                /** @description The channel part's index in the definition's parts. */
+                part: number;
+                /** @description The email addresses to invite to its channel. */
+                addresses: string[];
+            }[];
         };
         AppliedAgentTemplateRemoval: {
             /** Format: uuid */
@@ -28371,7 +28373,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description One result per address, in the order sent. */
+            /** @description One result per address, in the order first sent. */
             200: {
                 headers: {
                     [name: string]: unknown;

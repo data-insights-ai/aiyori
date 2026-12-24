@@ -92,10 +92,10 @@ type Workflows interface {
 type Store interface {
 	// Insert stores a and writes ev in its transaction.
 	Insert(ctx context.Context, a Applied, ev templates.AppliedEvent) error
-	// AddInvitations keeps the ids of the invitations issued for a channel
-	// part, by its index, beside those it has, and writes ev in its
-	// transaction; an applied template not there is templates.ErrNotFound.
-	AddInvitations(ctx context.Context, id uuid.UUID, part int, ids []uuid.UUID, ev templates.AppliedEvent) error
+	// AddInvitations keeps the ids of the invitations issued, by the
+	// channel they are for, at the part that created it, beside those it
+	// has (WithInvitations), and writes ev in its transaction; an applied template not there is templates.ErrNotFound.
+	AddInvitations(ctx context.Context, id uuid.UUID, issued map[uuid.UUID][]uuid.UUID, ev templates.AppliedEvent) error
 	// Delete deletes the applied template id and writes ev in its
 	// transaction; one not there is templates.ErrNotFound.
 	Delete(ctx context.Context, id uuid.UUID, ev templates.AppliedEvent) error
