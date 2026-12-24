@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/httpapi"
@@ -78,6 +79,10 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 		Detail:   httpapi.Detail,
 		Personal: httpapi.Personal(service),
 		Ports:    module.Ports{Attached: service},
+		// The workflows module starts the runs of its recordChanged trigger
+		// on a version kept, and reads the document's title for them.
+		Emits:  map[module.CoreEvent]string{documents.DocumentSaved: identity.ServerTopic},
+		Offers: service,
 	}, nil
 }
 
