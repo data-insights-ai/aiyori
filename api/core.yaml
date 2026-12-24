@@ -6810,7 +6810,7 @@ components:
           description: The newest message the caller has read here, in the answers of getChannel, updateChannel and joinChannel; absent in the lists, for a visitor, before anything was read, and in joinChannel's answer to a new member (getChannel then has it). A client draws its "new messages" line after it.
         firstLook:
           type: boolean
-          description: True for a member who joined on or after 24 December 2026 and has marked nothing read here since, in the answers of one channel, not in lists; absent otherwise. A client shows them the channel's document first (getChannelDocument).
+          description: True for a member who has marked nothing read here since they joined, in the answers of one channel, not in lists; absent otherwise, and for members from before the server knew this field. A client shows them the channel's document first (getChannelDocument).
         mentionCount:
           type: integer
           minimum: 0

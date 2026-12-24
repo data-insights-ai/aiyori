@@ -8715,7 +8715,7 @@ export interface components {
              * @description The newest message the caller has read here, in the answers of getChannel, updateChannel and joinChannel; absent in the lists, for a visitor, before anything was read, and in joinChannel's answer to a new member (getChannel then has it). A client draws its "new messages" line after it.
              */
             lastReadId?: string;
-            /** @description True for a member who joined on or after 24 December 2026 and has marked nothing read here since, in the answers of one channel, not in lists; absent otherwise. A client shows them the channel's document first (getChannelDocument). */
+            /** @description True for a member who has marked nothing read here since they joined, in the answers of one channel, not in lists; absent otherwise, and for members from before the server knew this field. A client shows them the channel's document first (getChannelDocument). */
             firstLook?: boolean;
             /** @description Messages after the caller's read position, shown in the channel, that mention them (<@user-id>), counted up to 100; only in listMyChannels. A reply that stays in its thread does not count here: the person it mentions follows the thread, where listMyThreads counts it unread. */
             mentionCount?: number;
