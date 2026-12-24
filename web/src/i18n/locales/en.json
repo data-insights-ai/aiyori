@@ -4598,12 +4598,21 @@
       "agent": "Agent"
     },
     "part": {
+      "channel": "Channel {{name}}",
       "membership": "Membership in {{name}}",
       "workflow": "Workflow {{name}}",
       "skill": "Skill",
       "agent": "Agent {{name}}"
     },
     "preview": {
+      "publicChannel": "A new public channel, which you will own.",
+      "privateChannel": "A new private channel, which you will own.",
+      "topic": "Topic",
+      "labels": "Labels",
+      "members": "Members",
+      "guests": "Guests",
+      "invites": "Applying invites these guests to this channel alone, once everything else is created.",
+      "adminInvites": "Applying does not invite these guests: an admin invites them once the channel exists. You see the addresses again after applying.",
       "title": "What applying creates",
       "updating": "Updating the preview …",
       "incomplete": "Fill in the marked fields to see what applying creates.",
@@ -4636,7 +4645,8 @@
       "invalid": "This part does not hold:"
     },
     "problem": {
-      "address": "An email address, such as name@example.com."
+      "address": "An email address, such as name@example.com.",
+      "unknownLabel": "The workspace has no label {{name}}. An admin creates labels."
     },
     "apply": {
       "submit": "Apply",
@@ -4651,12 +4661,14 @@
       "done": "The template is removed. Here is what became of each part.",
       "parts": "What became of it",
       "outcome": {
+        "archived": "Archived",
         "removed": "Removed",
         "disabled": "Turned off",
         "gone": "Already gone",
         "kept": "Kept"
       },
-      "keepAgent": "Keep the agent it created turned on"
+      "keepAgent": "Keep the agent it created turned on",
+      "archiveChannels": "Archive the channel it created"
     },
     "applied": {
       "title": "Applied templates",
@@ -4676,8 +4688,13 @@
       "noValue": "None",
       "invitations_one": "{{count}} invitation",
       "invitations_other": "{{count}} invitations",
+      "guests": "Guests",
+      "inviting": "Inviting the guests",
+      "guestLinks": "Hand each guest their link: it is shown only now.",
+      "uninvited": "Not invited yet. Give these addresses to an admin, who invites them as guests of the channel:",
       "parts": "What it created",
       "kind": {
+        "channel": "Channel",
         "membership": "Membership",
         "workflow": "Workflow",
         "skill": "Skill",
@@ -5703,7 +5720,8 @@
     "renameSave": "Save",
     "delete": "Delete document",
     "deleteTitle": "Delete “{{title}}”?",
-    "deleteBody": "Its text and its message go for everyone. This cannot be undone.",
+    "deleteBody": "Its text, its message and the message’s thread go for everyone. This cannot be undone.",
+    "deleteKept": "This document has to be kept for now and cannot be deleted.",
     "alsoHere": "Also here: {{names}}",
     "standing": {
       "saved": "Saved",
@@ -5714,6 +5732,10 @@
       "refused": "Your last changes were not accepted and are not saved.",
       "gone": "This document was deleted, or you can no longer read it.",
       "copy": "Copy the text",
+      "asNew": "Save as a new document",
+      "asNewTitle": "{{title}} (my version)",
+      "asNewFull": "This browser has no room for the text. Copy it instead.",
+      "asNewNames": "The names mentioned in the text could not be read. Try again, or copy the text.",
       "startAgain": "Load the saved document"
     },
     "tools": {

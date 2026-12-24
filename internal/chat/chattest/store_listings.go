@@ -95,6 +95,17 @@ func (s *Store) ChannelsPausedForBilling(_ context.Context, now time.Time) ([]ch
 	return out, nil
 }
 
+// ChannelNameTaken implements channels.Store.
+func (s *Store) ChannelNameTaken(_ context.Context, name string) (bool, error) {
+	defer s.lock()()
+	for _, c := range s.data.channels {
+		if c.Kind != chat.KindDirect && c.Name == name {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 // DefaultChannels implements chat.Store.
 func (s *Store) DefaultChannels(context.Context) ([]chat.Channel, error) {
 	defer s.lock()()

@@ -11,6 +11,7 @@ import (
 	"io"
 	"math/rand/v2"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/blobparts"
 	"github.com/data-insights-ai/aiyori/internal/modules/holds"
 	"github.com/data-insights-ai/aiyori/internal/modules/holds/holdstest"
@@ -220,6 +222,31 @@ func TestAnExportInStepsSurvivesInterruptions(t *testing.T) {
 	}
 	if left := s.blobs.stored; len(left) != 0 {
 		t.Errorf("after the download: %v", left)
+	}
+}
+
+// What a module keeps with cursors is split into parts, and an export that
+// is interrupted between them has each line once.
+func TestAModulesLinesAreExportedInParts(t *testing.T) {
+	src := large(1)
+	items := make([]module.HeldItem, export.EventsPerFile+1)
+	for i := range items {
+		items[i] = module.HeldItem{Value: i, Cursor: strconv.Itoa(i)}
+	}
+	src.kept = []export.KeptFile{{Name: "documents.jsonl", Items: lines(items...)}, {Name: "record.jsonl", Items: lines(module.HeldItem{Value: 0})}}
+	s := newStepping(t, src)
+	for s.interruptedStep(t) {
+	}
+	if done := s.export(t); done.State != export.StateReady || done.Summary.Conversations != 1 {
+		t.Fatalf("export %+v", done)
+	}
+	zr, dir := mustZip(t, s.download(t)), "conversations/"+src.channel.ID.String()
+	first, second := readLines(t, zr, dir+"/documents-00000.jsonl"), readLines(t, zr, dir+"/documents-00001.jsonl")
+	if len(first) != export.EventsPerFile || len(second) != 1 || string(second[0]) != strconv.Itoa(export.EventsPerFile) {
+		t.Errorf("%d lines, then %s", len(first), second)
+	}
+	if got := readLines(t, zr, dir+"/record.jsonl"); len(got) != 1 {
+		t.Errorf("record %s", got)
 	}
 }
 

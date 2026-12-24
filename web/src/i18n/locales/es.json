@@ -4598,12 +4598,21 @@
       "agent": "Agente"
     },
     "part": {
+      "channel": "Canal {{name}}",
       "membership": "Membresía en {{name}}",
       "workflow": "Flujo de trabajo {{name}}",
       "skill": "Habilidad",
       "agent": "Agente {{name}}"
     },
     "preview": {
+      "publicChannel": "Un canal público nuevo, del que usted será propietario.",
+      "privateChannel": "Un canal privado nuevo, del que usted será propietario.",
+      "topic": "Tema",
+      "labels": "Etiquetas",
+      "members": "Miembros",
+      "guests": "Invitados",
+      "invites": "Al aplicarla se invita a estas personas solo a este canal, cuando todo lo demás está creado.",
+      "adminInvites": "Al aplicarla no se invita a estas personas: un administrador las invita cuando el canal existe. Verá las direcciones de nuevo después de aplicarla.",
       "title": "Lo que crea al aplicarla",
       "updating": "Actualizando la vista previa …",
       "incomplete": "Complete los campos marcados para ver lo que crea al aplicarla.",
@@ -4636,7 +4645,8 @@
       "invalid": "Esta parte no es válida:"
     },
     "problem": {
-      "address": "Una dirección de correo, como nombre@example.com."
+      "address": "Una dirección de correo, como nombre@example.com.",
+      "unknownLabel": "El espacio de trabajo no tiene la etiqueta {{name}}. Un administrador crea las etiquetas."
     },
     "apply": {
       "submit": "Aplicar",
@@ -4651,12 +4661,14 @@
       "done": "La plantilla está quitada. Esto es lo que pasó con cada parte.",
       "parts": "Qué pasó con cada parte",
       "outcome": {
+        "archived": "Archivado",
         "removed": "Quitado",
         "disabled": "Desactivado",
         "gone": "Ya no estaba",
         "kept": "Conservado"
       },
-      "keepAgent": "Mantener activado el agente que creó"
+      "keepAgent": "Mantener activado el agente que creó",
+      "archiveChannels": "Archivar el canal que creó"
     },
     "applied": {
       "title": "Plantillas aplicadas",
@@ -4676,8 +4688,13 @@
       "noValue": "Ninguno",
       "invitations_one": "{{count}} invitación",
       "invitations_other": "{{count}} invitaciones",
+      "guests": "Invitados",
+      "inviting": "Invitando a las personas",
+      "guestLinks": "Entregue a cada invitado su enlace: solo se muestra ahora.",
+      "uninvited": "Aún sin invitar. Entregue estas direcciones a un administrador, que las invita al canal:",
       "parts": "Lo que creó",
       "kind": {
+        "channel": "Canal",
         "membership": "Membresía",
         "workflow": "Flujo de trabajo",
         "skill": "Habilidad",
@@ -5703,7 +5720,8 @@
     "renameSave": "Guardar",
     "delete": "Eliminar el documento",
     "deleteTitle": "¿Eliminar «{{title}}»?",
-    "deleteBody": "Su texto y su mensaje se eliminan para todos. No se puede deshacer.",
+    "deleteBody": "Su texto, su mensaje y el hilo del mensaje se eliminan para todos. No se puede deshacer.",
+    "deleteKept": "Este documento debe conservarse por ahora y no se puede eliminar.",
     "alsoHere": "También aquí: {{names}}",
     "standing": {
       "saved": "Guardado",
@@ -5714,6 +5732,10 @@
       "refused": "Sus últimos cambios no se aceptaron y no están guardados.",
       "gone": "Este documento se eliminó, o usted ya no puede leerlo.",
       "copy": "Copiar el texto",
+      "asNew": "Guardar como documento nuevo",
+      "asNewTitle": "{{title}} (mi versión)",
+      "asNewFull": "Este navegador no tiene espacio para el texto. Cópielo en su lugar.",
+      "asNewNames": "No se pudieron leer los nombres mencionados en el texto. Inténtelo de nuevo o copie el texto.",
       "startAgain": "Cargar el documento guardado"
     },
     "tools": {

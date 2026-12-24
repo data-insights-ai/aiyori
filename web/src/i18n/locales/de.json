@@ -4598,12 +4598,21 @@
       "agent": "Agent"
     },
     "part": {
+      "channel": "Kanal {{name}}",
       "membership": "Mitgliedschaft in {{name}}",
       "workflow": "Workflow {{name}}",
       "skill": "Skill",
       "agent": "Agent {{name}}"
     },
     "preview": {
+      "publicChannel": "Ein neuer öffentlicher Kanal, der Ihnen gehört.",
+      "privateChannel": "Ein neuer privater Kanal, der Ihnen gehört.",
+      "topic": "Thema",
+      "labels": "Labels",
+      "members": "Mitglieder",
+      "guests": "Gäste",
+      "invites": "Das Anwenden lädt diese Gäste nur in diesen Kanal ein, sobald alles andere angelegt ist.",
+      "adminInvites": "Das Anwenden lädt diese Gäste nicht ein: Ein Admin lädt sie ein, sobald der Kanal besteht. Sie sehen die Adressen nach dem Anwenden noch einmal.",
       "title": "Was das Anwenden anlegt",
       "updating": "Die Vorschau wird aktualisiert …",
       "incomplete": "Füllen Sie die markierten Felder aus, um zu sehen, was das Anwenden anlegt.",
@@ -4636,7 +4645,8 @@
       "invalid": "Dieser Teil ist nicht gültig:"
     },
     "problem": {
-      "address": "Eine E-Mail-Adresse, etwa name@example.com."
+      "address": "Eine E-Mail-Adresse, etwa name@example.com.",
+      "unknownLabel": "Der Workspace hat kein Label {{name}}. Labels legt ein Admin an."
     },
     "apply": {
       "submit": "Anwenden",
@@ -4651,12 +4661,14 @@
       "done": "Die Vorlage ist entfernt. Das ist aus jedem Teil geworden.",
       "parts": "Was daraus wurde",
       "outcome": {
+        "archived": "Archiviert",
         "removed": "Entfernt",
         "disabled": "Ausgeschaltet",
         "gone": "Bereits weg",
         "kept": "Behalten"
       },
-      "keepAgent": "Den angelegten Agenten eingeschaltet lassen"
+      "keepAgent": "Den angelegten Agenten eingeschaltet lassen",
+      "archiveChannels": "Den angelegten Kanal archivieren"
     },
     "applied": {
       "title": "Angewendete Vorlagen",
@@ -4676,8 +4688,13 @@
       "noValue": "Keine",
       "invitations_one": "{{count}} Einladung",
       "invitations_other": "{{count}} Einladungen",
+      "guests": "Gäste",
+      "inviting": "Die Gäste werden eingeladen",
+      "guestLinks": "Geben Sie jedem Gast seinen Link: Er wird nur jetzt angezeigt.",
+      "uninvited": "Noch nicht eingeladen. Geben Sie diese Adressen einem Admin, der sie als Gäste des Kanals einlädt:",
       "parts": "Was sie angelegt hat",
       "kind": {
+        "channel": "Kanal",
         "membership": "Mitgliedschaft",
         "workflow": "Workflow",
         "skill": "Skill",
@@ -5703,7 +5720,8 @@
     "renameSave": "Speichern",
     "delete": "Dokument löschen",
     "deleteTitle": "„{{title}}“ löschen?",
-    "deleteBody": "Der Text und die Nachricht werden für alle gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteBody": "Der Text, die Nachricht und ihr Thread werden für alle gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteKept": "Dieses Dokument muss vorerst aufbewahrt werden und lässt sich nicht löschen.",
     "alsoHere": "Auch hier: {{names}}",
     "standing": {
       "saved": "Gespeichert",
@@ -5714,6 +5732,10 @@
       "refused": "Ihre letzten Änderungen wurden nicht angenommen und sind nicht gespeichert.",
       "gone": "Dieses Dokument wurde gelöscht, oder Sie können es nicht mehr lesen.",
       "copy": "Text kopieren",
+      "asNew": "Als neues Dokument speichern",
+      "asNewTitle": "{{title}} (meine Fassung)",
+      "asNewFull": "Dieser Browser hat keinen Platz für den Text. Kopieren Sie ihn stattdessen.",
+      "asNewNames": "Die im Text erwähnten Namen konnten nicht gelesen werden. Versuchen Sie es erneut oder kopieren Sie den Text.",
       "startAgain": "Gespeichertes Dokument laden"
     },
     "tools": {

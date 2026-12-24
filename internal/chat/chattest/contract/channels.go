@@ -217,6 +217,11 @@ func channelLists(t *testing.T, s Store) {
 	if defaults, err := s.DefaultChannels(ctx); err != nil || !slices.Equal(channelIDs(defaults, chanID), []uuid.UUID{general.ID}) {
 		t.Errorf("default channels: %v, %v", channelIDs(defaults, chanID), err)
 	}
+	for name, want := range map[string]bool{"general": true, "news": true, "ada:bob": false, "sales": false} {
+		if taken, err := s.ChannelNameTaken(ctx, name); err != nil || taken != want {
+			t.Errorf("the name %s is taken: %v, %v; want %v", name, taken, err, want)
+		}
+	}
 	if directs, err := s.DirectChannelsOf(ctx, bob); err != nil || !slices.Equal(channelIDs(directs, chanID), []uuid.UUID{direct.ID}) {
 		t.Errorf("bob's direct conversations: %v, %v", channelIDs(directs, chanID), err)
 	}

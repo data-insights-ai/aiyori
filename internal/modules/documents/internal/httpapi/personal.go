@@ -4,22 +4,41 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 	"iter"
+	"log/slog"
 	"uuid"
 
+	"github.com/oapi-codegen/runtime/types"
+
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 )
 
 // Personal is the module's part of a person's data: the documents they
-// created and the commits they sent. Erasing drops their name and keeps the
-// text, as for a channel's messages; nothing of the module writes as them
-// (StageData).
-func Personal(s *documents.Service) module.Personal {
+// created, the commits they sent and the versions they wrote in; their
+// comments are messages, which chat exports. Erasing drops their name and
+// keeps the text, as for a channel's messages; nothing of the module writes
+// as them (StageData). It logs to log how many documents a legal hold keeps
+// with the name, which the retention sweep drops once no hold keeps them,
+// asking people which accounts are erased.
+func Personal(s *documents.Service, log *slog.Logger, people identity.Erasures) module.Personal {
 	return module.Personal{
 		Stage: module.StageData,
-		Erase: func(ctx context.Context, e module.Erasure) error { return s.ErasePerson(ctx, e.Person) },
+		Traces: func(ctx context.Context, e module.Erasure) error {
+			return s.EraseVisitor(ctx, e.Trace.Messages, e.Trace.Created)
+		},
+		Erase: func(ctx context.Context, e module.Erasure) error {
+			kept, err := s.ErasePerson(ctx, e.Person)
+			if err == nil && kept > 0 {
+				// What a legal hold keeps, an erasure names (GDPR Art. 17(3)(e), docs/explanation/legal-holds.md).
+				log.InfoContext(ctx, "erasure keeps the name on documents a legal hold covers",
+					slog.String("user", e.Person.String()), slog.Int("documents", kept))
+			}
+			return err
+		},
 		Export: func(ctx context.Context, me uuid.UUID) (func(module.ExportWriter), error) {
 			created, err := s.CreatedBy(ctx, me)
 			if err != nil {
@@ -28,7 +47,15 @@ func Personal(s *documents.Service) module.Personal {
 			return func(w module.ExportWriter) {
 				w.Items("documents", module.All(created, toDocument))
 				w.Items("documentChanges", changes(s.CommitsBy(ctx, me)))
+				w.Items("documentVersions", module.Each(s.VersionsBy(ctx, me), func(v documents.Version) api.DocumentAuthorship {
+					return api.DocumentAuthorship{DocumentId: types.UUID(v.DocumentID), Version: v.Version, CreatedAt: v.At}
+				}))
 			}, nil
+		},
+		Retain: func(ctx context.Context, r module.Retention) (module.Removed, error) {
+			n, err := s.Expire(ctx, r.Now, r.Expiries)
+			forgetErr := s.ForgetErased(ctx, people)
+			return module.Removed{"documents": n.Documents, "documentsPruned": n.Pruned}, errors.Join(err, forgetErr)
 		},
 	}
 }

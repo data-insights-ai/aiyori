@@ -56,11 +56,11 @@ export function useProblemText() {
 }
 
 /** The problems by the field they belong to: a parameter's name, or
- * "assistant" for the assistant's choice. */
+ * "agent" for the assistant's choice. */
 export function problemsByField(problems: readonly Problem[], text: (p: Problem) => string) {
   const out = new Map<string, string[]>();
   for (const p of problems) {
-    const field = /^\/(?:values\/([^/]+)|(assistant))/.exec(p.path);
+    const field = /^\/(?:values\/([^/]+)|(agent))/.exec(p.path);
     const name = field?.[1] ?? field?.[2] ?? '';
     out.set(name, [...(out.get(name) ?? []), text(p)]);
   }

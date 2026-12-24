@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useChannelLabel } from '../../chat/channels';
 import { useMe } from '../../identity';
 import type { Preview, PreviewPart } from '../queries';
+import { ChannelPart } from './ChannelPart';
 import { useProblemText } from './values';
 import '../templates.css';
 
@@ -23,7 +24,8 @@ type Node = Record<string, unknown> & { kind?: unknown; id?: unknown };
 type Payer = NonNullable<PreviewPart['workflow']>['payers'][number];
 
 /**
- * What applying creates, part by part, as the server rendered it: the
+ * What applying creates, part by part, as the server rendered it: a new
+ * channel with its members and each guest; the
  * assistant with its instructions, provider, model and whether a key is
  * in place; each membership; each workflow with its trigger, every step's
  * texts and who pays each assistant step; each skill with its files and
@@ -32,22 +34,38 @@ type Payer = NonNullable<PreviewPart['workflow']>['payers'][number];
  */
 export function PreviewParts({ preview }: { preview: Preview }) {
   const assistant = preview.parts.find((p) => p.agent)?.agent?.displayName ?? '';
+  // A channel applying creates has no id yet: the parts in it name its part.
+  const created = (part: number) =>
+    preview.parts.find((p) => p.part === part && p.channel)?.channel?.name ?? '';
   return (
     <Stack gap={16}>
       {preview.parts.map((p, i) => (
-        <PartView key={`${String(p.part)}-${String(i)}`} part={p} assistant={assistant} />
+        <PartView
+          key={`${String(p.part)}-${String(i)}`}
+          part={p}
+          assistant={assistant}
+          {...(p.channelPart === undefined ? {} : { newChannel: `#${created(p.channelPart)}` })}
+        />
       ))}
     </Stack>
   );
 }
 
-function PartView({ part, assistant }: { part: PreviewPart; assistant: string }) {
+function PartView({
+  part,
+  assistant,
+  newChannel,
+}: {
+  part: PreviewPart;
+  assistant: string;
+  /** The name of the channel applying creates for this part. */
+  newChannel?: string;
+}) {
   const { t } = useTranslation();
   const id = useId();
   const channel = useChannelLabel(useMe().data?.id ?? '');
-  const place = part.channelId === undefined ? '' : channel(part.channelId);
-  const title =
-    part.agent?.displayName ?? part.workflow?.name ?? (part.kind === 'membership' ? place : '');
+  const place = newChannel ?? (part.channelId === undefined ? '' : channel(part.channelId));
+  const title = titleOf(part, place);
   const joins = part.alreadyMember ? 'templates.preview.alreadyMember' : 'templates.preview.joins';
   return (
     <section className="template-part" aria-labelledby={id}>
@@ -56,12 +74,14 @@ function PartView({ part, assistant }: { part: PreviewPart; assistant: string })
       </h4>
       <Stack gap={12}>
         {part.refusal && <Refusal refusal={part.refusal} />}
+        {part.channel && <ChannelPart channel={part.channel} />}
         {part.agent && <AssistantPart assistant={part.agent} />}
         {part.kind === 'membership' && <p>{t(joins, { agent: assistant, channel: place })}</p>}
         {part.workflow && (
           <WorkflowPart
             workflow={part.workflow}
             channel={place}
+            inNewChannel={newChannel !== undefined}
             assistant={assistant}
             channelName={channel}
           />
@@ -70,6 +90,13 @@ function PartView({ part, assistant }: { part: PreviewPart; assistant: string })
       </Stack>
     </section>
   );
+}
+
+/** What a part is called in its heading; a skill has no name here. */
+function titleOf(part: PreviewPart, place: string): string {
+  if (part.channel) return `#${part.channel.name}`;
+  if (part.kind === 'membership') return place;
+  return part.agent?.displayName ?? part.workflow?.name ?? '';
 }
 
 function Refusal({ refusal }: { refusal: NonNullable<PreviewPart['refusal']> }) {
@@ -84,7 +111,7 @@ function Refusal({ refusal }: { refusal: NonNullable<PreviewPart['refusal']> }) 
           <NoticeBody>
             <ul className="template-problems">
               {(refusal.problems ?? []).map((p) => (
-                <li key={`${p.path}-${p.code}`}>{problem(p)}</li>
+                <li key={`${p.path}-${p.code}-${p.message}`}>{problem(p)}</li>
               ))}
             </ul>
           </NoticeBody>
@@ -124,11 +151,13 @@ function AssistantPart({ assistant: a }: { assistant: NonNullable<PreviewPart['a
 function WorkflowPart({
   workflow,
   channel,
+  inNewChannel,
   assistant,
   channelName,
 }: {
   workflow: NonNullable<PreviewPart['workflow']>;
   channel: string;
+  inNewChannel: boolean;
   assistant: string;
   channelName: (id: string) => string;
 }) {
@@ -159,6 +188,7 @@ function WorkflowPart({
           assistant={assistant}
           channelName={channelName}
           payers={workflow.payers.filter((p) => p.stepId === step.id)}
+          {...(inNewChannel ? { newChannel: channel } : {})}
         />
       ))}
     </>
@@ -184,13 +214,18 @@ function NodeView({
   assistant,
   channelName,
   payers = [],
+  newChannel,
 }: {
   title: string;
   node: Node;
   assistant: string;
   channelName: (id: string) => string;
   payers?: readonly Payer[];
+  /** The channel applying creates for the workflow, which has no id a
+   * payer could name. */
+  newChannel?: string;
 }) {
+  const paying = (p: Payer) => (p.channelId ? channelName(p.channelId) : newChannel);
   const { t, i18n } = useTranslation();
   const fields = Object.entries(node).filter(([name]) => name !== 'kind' && name !== 'id');
   const label = (name: string) =>
@@ -209,8 +244,8 @@ function NodeView({
         })}
         {payers.map((p) => (
           <Fact key={`payer-${p.stepId}`} label={t('templates.preview.pays')}>
-            {p.channelId
-              ? t('templates.preview.channelPays', { channel: channelName(p.channelId) })
+            {paying(p)
+              ? t('templates.preview.channelPays', { channel: paying(p) })
               : t('templates.preview.runChannelPays')}
           </Fact>
         ))}
@@ -236,6 +271,9 @@ function valueText(
     if (value.some((v) => isNode(v))) return undefined;
     return value.map((v) => (typeof v === 'string' ? v : JSON.stringify(v))).join(', ');
   }
+  // A channel applying creates stands as an example with its name.
+  if (typeof value === 'object' && value && 'example' in value && typeof value.example === 'string')
+    return `#${value.example}`;
   return value === null || value === undefined ? undefined : JSON.stringify(value);
 }
 
