@@ -189,109 +189,50 @@ func ModuleHookCall(t module.AssistantTool, p ToolArgs, channelID uuid.UUID, una
 	return hc
 }
 
-// guardsOf are the guarded actions a call of t is: t's own, and those of
-// the boolean inputs it sets (module.AssistantTool.GuardWhen).
+// guardsOf are the guarded actions a call of t is (module.AssistantTool.GuardsOf).
 func guardsOf(t module.AssistantTool, input map[string]any) []string {
 	var out []string
-	for _, g := range t.Guards {
+	for _, g := range t.GuardsOf(input) {
 		out = append(out, string(g))
 	}
-	for name, g := range t.GuardWhen {
-		if input[name] == true {
-			out = append(out, string(g))
-		}
-	}
-	slices.Sort(out)
-	return slices.Compact(out)
+	return out
 }
 
 // ErrUnresolved: the module could not say whom a call reaches; the call
 // counts as reaching people unknown and outside (docs/explanation/trust-rules.md).
 var ErrUnresolved = errors.New("the call's recipients are unknown")
 
-// destinationsOf are where a call of t sends: each string, or string in
-// a list, of the inputs t names as destinations (module.ToolDestination),
-// each in the one form rules match (module.ToolDestination.Normal: an
-// address lower case, without its name; a file by its id, not its link,
-// as the module that declares the tool writes its ids). An address in the call's
-// input takes that form too, so what runs is what was checked; an id or
-// a link stays as written, since the module reads the same id from it
-// and a mail's link names the account to use. A value that has no such
-// form refuses the call: a rule could not tell where it goes. A reply's
-// thread and an event stand for recipients the call does not name
+// destinationsOf are where a call of t sends
+// (module.AssistantTool.DestinationsOf); a value that names no
+// destination refuses the call, which the model reads. A reply's thread
+// and an event stand for recipients the call does not name
 // (runs.Destination.Implicit) until resolved.
 func destinationsOf(t module.AssistantTool, input map[string]any) ([]runs.Destination, error) {
-	var out []runs.Destination
-	norm := func(d module.ToolDestination, v any) (any, error) {
-		s, ok := v.(string)
-		if !ok || strings.TrimSpace(s) == "" {
-			return v, nil
-		}
-		value, err := d.Normal(s)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, runs.Destination{Kind: string(d.Kind), Value: value})
-		if d.Kind != module.DestinationMail {
-			// A link stays as written: a mail's carries its account
-			// (authuser), and the module takes the same id from it
-			// (module.IDFormat) as was checked here.
-			return v, nil
-		}
-		return value, nil
+	ds, err := t.DestinationsOf(input)
+	if err != nil {
+		return nil, refusal{err.Error()}
 	}
-	for _, d := range t.Destinations {
-		switch v := input[d.Input].(type) {
-		case []any:
-			for i, item := range v {
-				n, err := norm(d, item)
-				if err != nil {
-					return nil, refusal{d.Input + ": " + err.Error()}
-				}
-				v[i] = n
-			}
-		case nil:
-		default:
-			n, err := norm(d, v)
-			if err != nil {
-				return nil, refusal{d.Input + ": " + err.Error()}
-			}
-			input[d.Input] = n
-		}
-	}
-	return out, nil
+	return runDestinations(ds), nil
 }
 
-// resolved replaces ds' implicit destinations (a reply's thread, an
-// event's attendees) by the addresses the module says the call reaches,
-// so rules and checks see them (docs/explanation/trust-rules.md). Without an answer they stay:
-// unknown and outside the organization.
+func runDestinations(ds []module.Destination) []runs.Destination {
+	var out []runs.Destination
+	for _, d := range ds {
+		out = append(out, runs.Destination{Kind: string(d.Kind), Value: d.Value})
+	}
+	return out
+}
+
+// resolved replaces ds' implicit destinations by the addresses the module
+// says the call reaches (module.ResolveDestinations).
 func resolved(
 	ctx context.Context, mt ModuleTools, at module.AssistantToolContext, name string, input map[string]any, ds []runs.Destination,
 ) []runs.Destination {
-	if !slices.ContainsFunc(ds, runs.Destination.Implicit) {
-		return ds
+	of := make([]module.Destination, len(ds))
+	for i, d := range ds {
+		of[i] = module.Destination{Kind: module.DestinationKind(d.Kind), Value: d.Value}
 	}
-	raw, err := json.Marshal(input)
-	if err != nil {
-		return ds
-	}
-	to, err := mt.Recipients(ctx, at, name, raw)
-	if err != nil {
-		return ds
-	}
-	out := slices.DeleteFunc(slices.Clone(ds), runs.Destination.Implicit)
-	for _, a := range to {
-		value, err := module.ToolDestination{Kind: module.DestinationMail}.Normal(a)
-		if err != nil {
-			return ds
-		}
-		d := runs.Destination{Kind: string(module.DestinationMail), Value: value}
-		if !slices.Contains(out, d) {
-			out = append(out, d)
-		}
-	}
-	return out
+	return runDestinations(module.ResolveDestinations(ctx, mt, at, name, input, of))
 }
 
 // channelTargets are the channels a call of t names

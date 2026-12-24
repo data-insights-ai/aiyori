@@ -21,22 +21,25 @@ type ConnectorsApp struct {
 }
 
 type ConnectorsCall struct {
-	ID        uuid.UUID
-	ServerID  uuid.UUID
-	Tool      string
-	Input     []byte
-	ChannelID *uuid.UUID
-	PersonID  *uuid.UUID
-	Guests    bool
-	Depth     int32
-	People    []uuid.UUID
-	State     string
-	Allowed   bool
-	Guarded   bool
-	ToolGroup string
-	Answer    string
-	CreatedAt time.Time
-	ChangedAt time.Time
+	ID         uuid.UUID
+	ServerID   uuid.UUID
+	Tool       string
+	Input      []byte
+	ChannelID  *uuid.UUID
+	PersonID   *uuid.UUID
+	Guests     bool
+	Depth      int32
+	People     []uuid.UUID
+	Filled     []string
+	State      string
+	Allowed    bool
+	Guarded    bool
+	ToolGroup  string
+	Recipients []string
+	Digest     string
+	Answer     string
+	CreatedAt  time.Time
+	ChangedAt  time.Time
 }
 
 type ConnectorsConnection struct {

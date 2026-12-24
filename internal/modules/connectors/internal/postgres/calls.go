@@ -22,13 +22,9 @@ func (s *Connectors) InsertCall(ctx context.Context, c connectors.Call) error {
 	if err != nil {
 		return fmt.Errorf("encode the call's input: %w", err)
 	}
-	people := c.People
-	if people == nil {
-		people = []uuid.UUID{}
-	}
 	return s.changes.q(ctx).InsertCall(ctx, gen.InsertCallParams{
 		ID: c.ID, ServerID: c.ServerID, Tool: c.Tool, Input: input, ChannelID: nullable(c.ChannelID), PersonID: nullable(c.PersonID),
-		Guests: c.Guests, Depth: int32(c.Depth), People: people, State: string(c.State), CreatedAt: c.CreatedAt, ChangedAt: c.ChangedAt, //nolint:gosec // bounded by the runs' depth
+		Guests: c.Guests, Depth: int32(c.Depth), People: listed(c.People), Filled: listed(c.Filled), State: string(c.State), CreatedAt: c.CreatedAt, ChangedAt: c.ChangedAt, //nolint:gosec // bounded by the runs' depth
 	})
 }
 
@@ -44,11 +40,13 @@ func (s *Connectors) Call(ctx context.Context, id uuid.UUID) (connectors.Call, e
 	out := connectors.Call{
 		NewCall: connectors.NewCall{
 			ID: r.ID, ServerID: r.ServerID, Tool: r.Tool, ChannelID: valueOf(r.ChannelID), PersonID: valueOf(r.PersonID),
-			Guests: r.Guests, Depth: int(r.Depth), People: r.People,
+			Guests: r.Guests, Depth: int(r.Depth), People: r.People, Filled: r.Filled,
 		},
 		State: connectors.CallState(r.State), Allowed: r.Allowed,
-		CallOutcome: connectors.CallOutcome{Answer: r.Answer, Guarded: r.Guarded, Group: r.ToolGroup},
-		CreatedAt:   r.CreatedAt, ChangedAt: r.ChangedAt,
+		CallOutcome: connectors.CallOutcome{Answer: r.Answer, CallQuestion: connectors.CallQuestion{
+			Group: r.ToolGroup, Guarded: r.Guarded, Recipients: r.Recipients, Digest: r.Digest,
+		}},
+		CreatedAt: r.CreatedAt, ChangedAt: r.ChangedAt,
 	}
 	if err := json.Unmarshal(r.Input, &out.Input); err != nil {
 		return connectors.Call{}, fmt.Errorf("decode the call's input: %w", err)
@@ -57,8 +55,8 @@ func (s *Connectors) Call(ctx context.Context, id uuid.UUID) (connectors.Call, e
 }
 
 // AllowCall implements connectors.CallStore.
-func (s *Connectors) AllowCall(ctx context.Context, id uuid.UUID, guests bool, at time.Time) (bool, error) {
-	n, err := s.changes.q(ctx).AllowCall(ctx, gen.AllowCallParams{ID: id, Guests: guests, ChangedAt: at})
+func (s *Connectors) AllowCall(ctx context.Context, id uuid.UUID, digest string, guests bool, at time.Time) (bool, error) {
+	n, err := s.changes.q(ctx).AllowCall(ctx, gen.AllowCallParams{ID: id, Digest: digest, Guests: guests, ChangedAt: at})
 	return n > 0, err
 }
 
@@ -73,6 +71,7 @@ func (s *Connectors) SettleCall(ctx context.Context, id uuid.UUID, state connect
 	return s.changes.db.InTx(ctx, func(ctx context.Context) error {
 		n, err := s.changes.q(ctx).SettleCall(ctx, gen.SettleCallParams{
 			ID: id, State: string(state), Guarded: out.Guarded, ToolGroup: out.Group, Answer: out.Answer, ChangedAt: at,
+			Recipients: listed(out.Recipients), Digest: out.Digest,
 		})
 		if err != nil || n == 0 {
 			return err
@@ -111,6 +110,14 @@ func (c changes) settled(ctx context.Context, id uuid.UUID) error {
 		return fmt.Errorf("encode the call's end: %w", err)
 	}
 	return c.write(ctx, connectors.Event{Module: &connectors.ModuleEvent{Name: connectors.CallSettled, Payload: payload}}, nil)
+}
+
+// listed is list, empty rather than NULL.
+func listed[T any](list []T) []T {
+	if list == nil {
+		return []T{}
+	}
+	return list
 }
 
 // valueOf is id, zero for NULL.

@@ -14,17 +14,24 @@ import (
 
 const allowCall = `-- name: AllowCall :execrows
 UPDATE connectors.calls SET state = 'queued', allowed = true, guests = $2, changed_at = $3
-WHERE id = $1 AND state = 'asks'
+WHERE id = $1 AND state = 'asks' AND digest = $4
 `
 
 type AllowCallParams struct {
 	ID        uuid.UUID
 	Guests    bool
 	ChangedAt time.Time
+	Digest    string
 }
 
+// Only what was asked: a yes to a question since replaced allows nothing.
 func (q *Queries) AllowCall(ctx context.Context, arg AllowCallParams) (int64, error) {
-	result, err := q.db.Exec(ctx, allowCall, arg.ID, arg.Guests, arg.ChangedAt)
+	result, err := q.db.Exec(ctx, allowCall,
+		arg.ID,
+		arg.Guests,
+		arg.ChangedAt,
+		arg.Digest,
+	)
 	if err != nil {
 		return 0, err
 	}
@@ -126,7 +133,7 @@ func (q *Queries) BeginCall(ctx context.Context, arg BeginCallParams) (int64, er
 }
 
 const call = `-- name: Call :one
-SELECT id, server_id, tool, input, channel_id, person_id, guests, depth, people, state, allowed, guarded, tool_group, answer, created_at, changed_at FROM connectors.calls WHERE id = $1
+SELECT id, server_id, tool, input, channel_id, person_id, guests, depth, people, filled, state, allowed, guarded, tool_group, recipients, digest, answer, created_at, changed_at FROM connectors.calls WHERE id = $1
 `
 
 func (q *Queries) Call(ctx context.Context, id uuid.UUID) (ConnectorsCall, error) {
@@ -142,10 +149,13 @@ func (q *Queries) Call(ctx context.Context, id uuid.UUID) (ConnectorsCall, error
 		&i.Guests,
 		&i.Depth,
 		&i.People,
+		&i.Filled,
 		&i.State,
 		&i.Allowed,
 		&i.Guarded,
 		&i.ToolGroup,
+		&i.Recipients,
+		&i.Digest,
 		&i.Answer,
 		&i.CreatedAt,
 		&i.ChangedAt,
@@ -729,7 +739,7 @@ func (q *Queries) DeleteUnusedApp(ctx context.Context, id uuid.UUID) (int64, err
 
 const emptyCallsOfPerson = `-- name: EmptyCallsOfPerson :exec
 UPDATE connectors.calls
-SET input = '{}'::jsonb, answer = '', people = array_remove(people, $1::uuid),
+SET input = '{}'::jsonb, answer = '', recipients = '{}', people = array_remove(people, $1::uuid),
     person_id = nullif(person_id, $1::uuid),
     state = CASE WHEN state = 'succeeded' THEN state ELSE 'failed' END
 WHERE person_id = $1::uuid OR $1::uuid = ANY(people)
@@ -790,8 +800,8 @@ func (q *Queries) InsertApp(ctx context.Context, arg InsertAppParams) error {
 }
 
 const insertCall = `-- name: InsertCall :exec
-INSERT INTO connectors.calls (id, server_id, tool, input, channel_id, person_id, guests, depth, people, state, created_at, changed_at)
-VALUES ($1, $2, $3, $4, $11, $12, $5, $6, $7, $8, $9, $10)
+INSERT INTO connectors.calls (id, server_id, tool, input, channel_id, person_id, guests, depth, people, filled, state, created_at, changed_at)
+VALUES ($1, $2, $3, $4, $12, $13, $5, $6, $7, $8, $9, $10, $11)
 ON CONFLICT (id) DO NOTHING
 `
 
@@ -803,6 +813,7 @@ type InsertCallParams struct {
 	Guests    bool
 	Depth     int32
 	People    []uuid.UUID
+	Filled    []string
 	State     string
 	CreatedAt time.Time
 	ChangedAt time.Time
@@ -819,6 +830,7 @@ func (q *Queries) InsertCall(ctx context.Context, arg InsertCallParams) error {
 		arg.Guests,
 		arg.Depth,
 		arg.People,
+		arg.Filled,
 		arg.State,
 		arg.CreatedAt,
 		arg.ChangedAt,
@@ -1312,18 +1324,20 @@ func (q *Queries) SetServerOwnApps(ctx context.Context, arg SetServerOwnAppsPara
 
 const settleCall = `-- name: SettleCall :execrows
 UPDATE connectors.calls
-SET state = $2, guarded = $3, tool_group = $4, answer = $5, changed_at = $6,
+SET state = $2, guarded = $3, tool_group = $4, answer = $5, changed_at = $6, recipients = $7, digest = $8,
     input = CASE WHEN $2 = 'asks' THEN input ELSE '{}'::jsonb END
 WHERE id = $1 AND state IN ('queued', 'running')
 `
 
 type SettleCallParams struct {
-	ID        uuid.UUID
-	State     string
-	Guarded   bool
-	ToolGroup string
-	Answer    string
-	ChangedAt time.Time
+	ID         uuid.UUID
+	State      string
+	Guarded    bool
+	ToolGroup  string
+	Answer     string
+	ChangedAt  time.Time
+	Recipients []string
+	Digest     string
 }
 
 // Only a call that asks keeps its input, which goes out once allowed.
@@ -1335,6 +1349,8 @@ func (q *Queries) SettleCall(ctx context.Context, arg SettleCallParams) (int64, 
 		arg.ToolGroup,
 		arg.Answer,
 		arg.ChangedAt,
+		arg.Recipients,
+		arg.Digest,
 	)
 	if err != nil {
 		return 0, err

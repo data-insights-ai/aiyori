@@ -50,7 +50,10 @@ func (s *Connectors) change(id uuid.UUID, fn func(*connectors.Call), from ...con
 }
 
 // AllowCall implements connectors.CallStore.
-func (s *Connectors) AllowCall(_ context.Context, id uuid.UUID, guests bool, at time.Time) (bool, error) {
+func (s *Connectors) AllowCall(_ context.Context, id uuid.UUID, digest string, guests bool, at time.Time) (bool, error) {
+	if c, err := s.Call(context.Background(), id); err != nil || c.Digest != digest {
+		return false, nil //nolint:nilerr // a call that is gone is not allowed
+	}
 	return s.change(id, func(c *connectors.Call) {
 		c.State, c.Allowed, c.Guests, c.ChangedAt = connectors.CallQueued, true, guests, at
 	}, connectors.CallAsks), nil
@@ -123,7 +126,7 @@ func calls(t *testing.T, s connectors.Store) {
 	add := func() connectors.Call {
 		c := connectors.Call{NewCall: connectors.NewCall{
 			ID: uuid.NewV7(), ServerID: uuid.NewV7(), Tool: "create", Input: map[string]string{"title": "words"},
-			PersonID: person, People: []uuid.UUID{writer}, Depth: 2,
+			PersonID: person, People: []uuid.UUID{writer}, Depth: 2, Filled: []string{"title"},
 		}, State: connectors.CallQueued, CreatedAt: at, ChangedAt: at}
 		if err := s.InsertCall(t.Context(), c); err != nil {
 			t.Fatal(err)
@@ -143,18 +146,23 @@ func calls(t *testing.T, s connectors.Store) {
 	if err := s.InsertCall(t.Context(), c); err != nil {
 		t.Fatal(err)
 	}
-	if got := want(c.ID, connectors.CallQueued, "words", ""); got.Tool != "create" || got.Depth != 2 || !slices.Equal(got.People, []uuid.UUID{writer}) || !got.CreatedAt.Equal(at) {
+	if got := want(c.ID, connectors.CallQueued, "words", ""); got.Tool != "create" || got.Depth != 2 || !slices.Equal(got.People, []uuid.UUID{writer}) || !slices.Equal(got.Filled, c.Filled) || !got.CreatedAt.Equal(at) {
 		t.Errorf("stored %+v", got)
 	}
-	asks := connectors.CallOutcome{Guarded: true, Group: "mail"}
+	asks := connectors.CallOutcome{CallQuestion: connectors.CallQuestion{Guarded: true, Group: "mail", Recipients: []string{"a@example.com"}, Digest: "now"}}
 	if err := s.SettleCall(t.Context(), c.ID, connectors.CallAsks, asks, at); err != nil {
 		t.Fatal(err)
 	}
-	if got := want(c.ID, connectors.CallAsks, "words", ""); !got.Guarded || got.Group != "mail" {
+	if got := want(c.ID, connectors.CallAsks, "words", ""); !got.Guarded || got.Group != "mail" || got.Digest != "now" || !slices.Equal(got.Recipients, asks.Recipients) {
 		t.Errorf("a call that asks: %+v", got)
 	}
-	allowed, err := s.AllowCall(t.Context(), c.ID, true, at)
-	again, errAgain := s.AllowCall(t.Context(), c.ID, true, at)
+	stale, err := s.AllowCall(t.Context(), c.ID, "before", true, at)
+	if err != nil || stale {
+		t.Errorf("a yes to what it asked before: %v, %v", stale, err)
+	}
+	want(c.ID, connectors.CallAsks, "words", "")
+	allowed, err := s.AllowCall(t.Context(), c.ID, "now", true, at)
+	again, errAgain := s.AllowCall(t.Context(), c.ID, "now", true, at)
 	if err != nil || errAgain != nil || !allowed || again {
 		t.Errorf("allowed %v, again %v; %v %v", allowed, again, err, errAgain)
 	}

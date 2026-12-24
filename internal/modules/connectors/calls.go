@@ -4,19 +4,12 @@ package connectors
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
-	"log/slog"
-	"maps"
 	"slices"
-	"strconv"
-	"strings"
 	"time"
 	"uuid"
-
-	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
 // Call is one call of one tool that nobody waits on: a workflow's
@@ -26,8 +19,8 @@ import (
 type Call struct {
 	NewCall
 	State CallState
-	// Allowed says who asked has the yes for a call that writes, given for
-	// a guarded one when Guarded is set too.
+	// Allowed says who asked has the yes for the CallQuestion the call
+	// asked with; for any other it asks again.
 	Allowed bool
 	CallOutcome
 	CreatedAt time.Time
@@ -45,6 +38,10 @@ type NewCall struct {
 	// Input are the tool's inputs as texts, converted to the types its
 	// schema names.
 	Input map[string]string
+	// Filled names the inputs that hold data, which whoever wrote the call
+	// did not write: one that says where the call goes needs a yes to that
+	// very call.
+	Filled []string
 	// ChannelID is the channel whose connectors the call may use, PersonID
 	// the person whose own.
 	ChannelID, PersonID uuid.UUID
@@ -55,14 +52,27 @@ type NewCall struct {
 	People []uuid.UUID
 }
 
-// CallOutcome is what a call came to: its answer, or that it needs a yes,
-// and then whether its tool is guarded and of which group.
+// CallOutcome is what a call came to: its answer, or what it needs a yes
+// for.
 type CallOutcome struct {
-	Answer  string
-	Guarded bool
+	Answer string
+	CallQuestion
+}
+
+// CallQuestion is what a call that writes would do, as its yes judges it.
+type CallQuestion struct {
 	// Group is the tool's group in the trust policy (module.ToolGroup…,
 	// "connectors" for a remote server's).
 	Group string
+	// Guarded says no policy gives the yes, only a person to this very
+	// call: a guarded action (docs/explanation/trust-rules.md), a tool that
+	// always asks, or a call whose destination is data or unknown.
+	Guarded bool
+	// Recipients are the mail addresses the call reaches, those a reply's
+	// thread or an event stands for included.
+	Recipients []string
+	// Digest binds a yes to the tool, its input and all of the above.
+	Digest string
 }
 
 // CallState is how far a call got.
@@ -101,8 +111,9 @@ type CallStore interface {
 	// InsertCall stores a new call as queued; one with its id stays as it is.
 	InsertCall(ctx context.Context, c Call) error
 	Call(ctx context.Context, id uuid.UUID) (Call, error)
-	// AllowCall queues a call that asks, now allowed; false for any other.
-	AllowCall(ctx context.Context, id uuid.UUID, guests bool, at time.Time) (bool, error)
+	// AllowCall queues a call that asks with digest, now allowed; false for
+	// any other, also one that asks something else by now.
+	AllowCall(ctx context.Context, id uuid.UUID, digest string, guests bool, at time.Time) (bool, error)
 	// BeginCall moves a queued call to running; false for any other, so a
 	// call goes out once.
 	BeginCall(ctx context.Context, id uuid.UUID, at time.Time) (bool, error)
@@ -181,10 +192,11 @@ func (s *Service) CallOf(ctx context.Context, id uuid.UUID) (Call, error) {
 	return s.store.Call(ctx, id)
 }
 
-// AllowCall makes a call that asks go on, with the yes for what it asked
-// for: guests says whether a guest is in its channel now.
-func (s *Service) AllowCall(ctx context.Context, id uuid.UUID, guests bool) error {
-	ok, err := s.store.AllowCall(ctx, id, guests, s.now())
+// AllowCall makes a call that asks go on, with the yes for the question of
+// digest (CallQuestion): one that asks something else by now stays as it
+// is. guests says whether a guest is in its channel now.
+func (s *Service) AllowCall(ctx context.Context, id uuid.UUID, digest string, guests bool) error {
+	ok, err := s.store.AllowCall(ctx, id, digest, guests, s.now())
 	if err != nil || !ok {
 		return err
 	}
@@ -219,95 +231,6 @@ func (s *Service) advanceCall(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	return s.store.SettleCall(ctx, id, state, out, s.now())
-}
-
-// callBuiltin calls a built-in connector's tool as the call's person, who
-// alone has accounts there; a channel's workflow has none. The state is ""
-// when another replica makes the call.
-func (s *Service) callBuiltin(ctx context.Context, srv Server, c Call) (CallState, CallOutcome, error) {
-	b, err := s.builtinOf(srv)
-	if err != nil || c.PersonID == (uuid.UUID{}) {
-		return CallFailed, CallOutcome{}, nil //nolint:nilerr // a provider not built, or nobody's account: the call can never work
-	}
-	tools := builtinTools{s}
-	offer, err := tools.offer(ctx, b, c.PersonID)
-	if err != nil {
-		return "", CallOutcome{}, err
-	}
-	i := slices.IndexFunc(offer.Tools, func(t module.AssistantTool) bool { return t.Name == c.Tool })
-	if i < 0 {
-		return CallFailed, CallOutcome{}, nil
-	}
-	t := offer.Tools[i]
-	input := typedInput(t.Schema, c.Input)
-	out := CallOutcome{Guarded: guardedInput(t, input), Group: t.Group}
-	if c.asksFirst(t.Writes || t.Sends, out.Guarded) {
-		return CallAsks, out, nil
-	}
-	raw, err := json.Marshal(input)
-	if err != nil {
-		return "", CallOutcome{}, err
-	}
-	if ok, err := s.store.BeginCall(ctx, c.ID, s.now()); err != nil || !ok {
-		return "", CallOutcome{}, err
-	}
-	callCtx, cancel := context.WithTimeout(ctx, builtinCallTimeout)
-	defer cancel()
-	res, err := tools.Call(callCtx, module.AssistantToolContext{PersonID: c.PersonID, Unattended: true}, t.Name, jsontext.Value(raw))
-	if err != nil {
-		s.log.LogAttrs(ctx, slog.LevelWarn, "a workflow's connector call failed", slog.String("tool", t.Name), slog.Any("error", err))
-		return CallFailed, out, nil
-	}
-	out.Answer = boundedAnswer([]string{res.Text})
-	return CallSucceeded, out, nil
-}
-
-// asksFirst reports whether the call needs a yes it does not have: for a
-// tool that writes, and once more for one that proved guarded only after
-// the yes for a plain write.
-func (c Call) asksFirst(writes, guarded bool) bool {
-	return (writes || guarded) && (!c.Allowed || guarded && !c.Guarded)
-}
-
-// guardedInput reports whether a call of t with input is a guarded action
-// (docs/explanation/trust-rules.md), or one that asks whatever the rules
-// say.
-func guardedInput(t module.AssistantTool, input map[string]any) bool {
-	return t.Confirm || len(t.Guards) > 0 ||
-		slices.ContainsFunc(slices.Collect(maps.Keys(t.GuardWhen)), func(name string) bool { return input[name] == true })
-}
-
-// typedInput is a call's input with each text as the type schema names
-// for it; one that does not read as that type stays a text, which the
-// tool refuses in its own words.
-func typedInput(schema map[string]any, input map[string]string) map[string]any {
-	props, _ := schema["properties"].(map[string]any)
-	out := make(map[string]any, len(input))
-	for name, text := range input {
-		out[name] = text
-		prop, _ := props[name].(map[string]any)
-		switch prop["type"] {
-		case "boolean":
-			if v, err := strconv.ParseBool(strings.TrimSpace(text)); err == nil {
-				out[name] = v
-			}
-		case "integer", "number", "array", "object":
-			var v any
-			if err := json.Unmarshal([]byte(text), &v); err == nil {
-				out[name] = v
-			}
-		}
-	}
-	return out
-}
-
-// boundedAnswer joins a tool's texts, cut to what a call keeps.
-func boundedAnswer(texts []string) string {
-	out := strings.Join(texts, "\n")
-	if len(out) > maxCallBytes {
-		out = strings.ToValidUTF8(out[:maxCallBytes], "")
-	}
-	return out
 }
 
 // CallProblem is why a workflow's step may not call a tool.

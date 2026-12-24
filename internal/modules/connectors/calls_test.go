@@ -3,7 +3,10 @@
 package connectors_test
 
 import (
+	"context"
 	"errors"
+	"net/url"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -96,7 +99,7 @@ func TestAWritingCallAsksFirst(t *testing.T) {
 			t.Errorf("%s asks: %+v, called %v", tool, c, w.remote.Called())
 		}
 		for range 2 {
-			if err := w.service.AllowCall(t.Context(), id, false); err != nil {
+			if err := w.service.AllowCall(t.Context(), id, c.Digest, false); err != nil {
 				t.Fatal(err)
 			}
 			w.workCalls()
@@ -113,13 +116,29 @@ func TestAWritingCallAsksFirst(t *testing.T) {
 func TestAToolThatTurnsGuardedAsksAgain(t *testing.T) {
 	w := callable(t)
 	id := w.call("send", nil)
+	plain := w.wantCall(id, connectors.CallAsks, "")
 	w.remote.ToolList[1].Destructive = true
-	if err := w.service.AllowCall(t.Context(), id, false); err != nil {
-		t.Fatal(err)
+	allow := func(digest string) connectors.Call {
+		if err := w.service.AllowCall(t.Context(), id, digest, false); err != nil {
+			t.Fatal(err)
+		}
+		w.workCalls()
+		c, err := w.service.CallOf(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
 	}
-	w.workCalls()
-	if c := w.wantCall(id, connectors.CallAsks, ""); !c.Guarded || len(w.remote.Called()) != 0 {
-		t.Errorf("%+v, called %v", c, w.remote.Called())
+	guarded := allow(plain.Digest)
+	if guarded.State != connectors.CallAsks || !guarded.Guarded || guarded.Digest == plain.Digest || len(w.remote.Called()) != 0 {
+		t.Errorf("%+v, called %v", guarded, w.remote.Called())
+	}
+	// A yes to what it asked before, seen late, allows nothing.
+	if c := allow(plain.Digest); c.State != connectors.CallAsks || len(w.remote.Called()) != 0 {
+		t.Errorf("a stale yes: %+v, called %v", c, w.remote.Called())
+	}
+	if c := allow(guarded.Digest); c.State != connectors.CallSucceeded || len(w.remote.Called()) != 1 {
+		t.Errorf("a yes to the guarded call: %+v, called %v", c, w.remote.Called())
 	}
 }
 
@@ -156,11 +175,12 @@ func TestACallGoesOutOnce(t *testing.T) {
 	w := callable(t)
 	down := errors.New("server down")
 	w.remote.Err = down
+	unreachable := "did not answer"
 	in := connectors.NewCall{ID: uuid.NewV7(), ServerID: w.server.ID, Tool: "search", ChannelID: w.channel}
 	if err := w.service.StartCall(t.Context(), in); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.runtime.RunCall(t.Context(), in.ID); !errors.Is(err, down) {
+	if err := w.runtime.RunCall(t.Context(), in.ID); err == nil || !strings.Contains(err.Error(), unreachable) || strings.Contains(err.Error(), down.Error()) {
 		t.Errorf("a server that is down: %v", err)
 	}
 	w.wantCall(in.ID, connectors.CallQueued, "")
@@ -207,7 +227,7 @@ func TestABuiltinCallUsesThePersonsAccount(t *testing.T) {
 		}
 		return in.ID
 	}
-	w.wantCall(start("drive_search", w.adaID, uuid.UUID{}, map[string]string{"q": "plan"}), connectors.CallSucceeded, `{"q":"plan"}`)
+	w.wantCall(start("drive_search", w.adaID, uuid.UUID{}, map[string]string{"q": "plan"}), connectors.CallSucceeded, `{"q":"plan","account":"ada@example.com"}`)
 	w.wantCall(start("drive_search", uuid.UUID{}, w.channel, nil), connectors.CallFailed, "")
 	w.wantCall(start("calendar_free_busy", w.adaID, uuid.UUID{}, nil), connectors.CallFailed, "")
 	for formulas, guarded := range map[string]bool{"false": false, "true": true} {
@@ -218,6 +238,76 @@ func TestABuiltinCallUsesThePersonsAccount(t *testing.T) {
 	}
 	if len(g.calls) != 1 || len(w.queue.calls) != 0 {
 		t.Errorf("called %v, enqueued %v", g.calls, w.queue.calls)
+	}
+}
+
+// A built-in tool's call is judged by whom it really reaches: the people
+// of a reply's thread, read again before it goes out; unknown ones, and a
+// destination the run's data chose, need a yes to that very call.
+func TestABuiltinCallIsJudgedByItsRealRecipients(t *testing.T) {
+	w := newWorld(t)
+	g, srv := w.withGoogle()
+	g.writes = []connectors.BuiltinTool{{
+		Name: "mail_send", Group: module.ToolGroupMail, Access: "personalMailSend", Writes: true, Sends: true,
+		Destinations: []module.ToolDestination{
+			{Input: "to", Kind: module.DestinationMail}, {Input: "reply", Kind: module.DestinationThread, Format: module.IDFormat{ID: "[a-z0-9]+"}},
+		},
+		Schema: map[string]any{"properties": map[string]any{"to": map[string]any{"type": "array"}}},
+	}}
+	w.connectGoogle(w.ada, g, srv, "ada@example.com", "personalMailSend")
+	start := func(input map[string]string, filled ...string) uuid.UUID {
+		t.Helper()
+		in := connectors.NewCall{ID: uuid.NewV7(), ServerID: srv.ID, Tool: "mail_send", Input: input, Filled: filled, PersonID: w.adaID}
+		if err := w.service.StartCall(t.Context(), in); err != nil {
+			t.Fatal(err)
+		}
+		return in.ID
+	}
+	asks := func(id uuid.UUID, guarded bool, recipients ...string) connectors.Call {
+		t.Helper()
+		c := w.wantCall(id, connectors.CallAsks, "")
+		if c.Guarded != guarded || !slices.Equal(c.Recipients, recipients) {
+			t.Errorf("asks %+v; want guarded %v for %v", c.CallQuestion, guarded, recipients)
+		}
+		return c
+	}
+	asks(start(map[string]string{"to": `["Bob <Bob@Example.com>"]`}), false, "bob@example.com")
+	asks(start(map[string]string{"to": `["bob@example.com"]`}, "to"), true, "bob@example.com")
+	asks(start(map[string]string{"reply": "t1"}), true) // nobody knows its people
+	w.wantCall(start(map[string]string{"to": `["bob"]`}), connectors.CallFailed, "")
+
+	g.thread = []string{"Bob@example.com"}
+	id := start(map[string]string{"reply": "t1"})
+	c := asks(id, false, "bob@example.com")
+	g.thread = append(g.thread, "eve@elsewhere.example")
+	if err := w.service.AllowCall(t.Context(), id, c.Digest, false); err != nil {
+		t.Fatal(err)
+	}
+	c = asks(id, false, "bob@example.com", "eve@elsewhere.example") // someone joined the thread
+	if len(g.calls) != 0 {
+		t.Fatalf("called %v", g.calls)
+	}
+	if err := w.service.AllowCall(t.Context(), id, c.Digest, false); err != nil {
+		t.Fatal(err)
+	}
+	w.wantCall(id, connectors.CallSucceeded, `{"reply":"t1","account":"ada@example.com"}`)
+}
+
+// What a provider says of a failed call may hold its input or a URL: the
+// log names the call, its tool and the kind of failure.
+func TestAFailedCallLogsNoneOfTheProvidersWords(t *testing.T) {
+	w := newWorld(t)
+	g, srv := w.withGoogle()
+	w.connectGoogle(w.ada, g, srv, "ada@example.com", "drive")
+	g.err = &url.Error{Op: "Get", URL: "https://drive.example/search?q=secret-plan", Err: context.DeadlineExceeded}
+	in := connectors.NewCall{ID: uuid.NewV7(), ServerID: srv.ID, Tool: "drive_search", Input: map[string]string{"q": "secret-plan"}, PersonID: w.adaID}
+	if err := w.service.StartCall(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	w.wantCall(in.ID, connectors.CallFailed, "")
+	log := w.log.String()
+	if strings.Contains(log, "secret-plan") || !strings.Contains(log, in.ID.String()) || !strings.Contains(log, "kind=timeout") {
+		t.Errorf("logged %s", log)
 	}
 }
 

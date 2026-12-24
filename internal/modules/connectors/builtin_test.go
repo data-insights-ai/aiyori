@@ -34,6 +34,10 @@ type google struct {
 	entry connectors.BuiltinEntry
 	// writes are the tools that write, beside those that read.
 	writes []connectors.BuiltinTool
+	// thread is whom a reply reaches (Recipients), unknown when nil; err
+	// fails every call.
+	thread []string
+	err    error
 }
 
 func newGoogle() *google {
@@ -86,7 +90,14 @@ func (g *google) Groups() []module.ToolGroup {
 
 func (g *google) Call(_ context.Context, at module.AssistantToolContext, name string, input jsontext.Value) (module.ToolResult, error) {
 	g.calls = append(g.calls, at.PersonID.String()+" "+name+" "+string(input))
-	return module.ToolResult{Text: string(input)}, nil
+	return module.ToolResult{Text: string(input)}, g.err
+}
+
+func (g *google) Recipients(context.Context, module.AssistantToolContext, string, jsontext.Value) ([]string, error) {
+	if g.thread == nil {
+		return nil, errors.New("no such thread")
+	}
+	return g.thread, nil
 }
 
 // withGoogle is the world with the built-in connector google, its
