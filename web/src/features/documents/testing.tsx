@@ -12,6 +12,13 @@ export const documentPage = {
   validateSearch: documentSearch,
 };
 
+/** A step that writes text at a position. */
+export const typed = (pos: number, text: string) => ({
+  stepType: 'replace',
+  from: pos,
+  to: pos,
+  slice: { content: [{ type: 'text', text }] },
+});
 /** Scrolls to a live block, by its name, which loads its data then. */
 export async function seenBlock(name: string) {
   const block = await screen.findByRole('region', { name });

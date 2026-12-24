@@ -181,9 +181,16 @@ const (
 	// A document was created, deleted or made its channel's first one
 	// (docs/adr/0038-documents.md), and an admin changed the workspace's
 	// policy for them.
-	DocumentCreated       Action = "document.created"
-	DocumentDeleted       Action = "document.deleted"
-	DocumentChannelSet    Action = "document.channel_set"
+	DocumentCreated    Action = "document.created"
+	DocumentDeleted    Action = "document.deleted"
+	DocumentChannelSet Action = "document.channel_set"
+	// Automation edited a document, in effect or as a suggestion, a person
+	// decided about a suggestion or undid an edit.
+	DocumentEditApplied   Action = "document_edit.applied"
+	DocumentEditSuggested Action = "document_edit.suggested"
+	DocumentEditAccepted  Action = "document_edit.accepted"
+	DocumentEditRejected  Action = "document_edit.rejected"
+	DocumentEditUndone    Action = "document_edit.undone"
 	DocumentPolicyUpdated Action = "document_policy.updated"
 	// A data set was created, changed or deleted, one of the setting own
 	// called its tool for a reader (docs/explanation/data-sets.md), and an

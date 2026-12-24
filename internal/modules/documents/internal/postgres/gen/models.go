@@ -50,6 +50,26 @@ type DocumentsDocument struct {
 	SearchFailedAt       *time.Time
 }
 
+type DocumentsEdit struct {
+	ID           uuid.UUID
+	DocumentID   uuid.UUID
+	Suggested    bool
+	Rejected     bool
+	Removed      bool
+	Version      int32
+	Changes      string
+	RangeFroms   []int32
+	RangeTos     []int32
+	EditedBy     *uuid.UUID
+	ForPerson    *uuid.UUID
+	AcceptedBy   *uuid.UUID
+	RunID        *uuid.UUID
+	WorkflowID   *uuid.UUID
+	RunDepth     pgtype.Int4
+	ForeignInput *string
+	CreatedAt    time.Time
+}
+
 type DocumentsPolicy struct {
 	ID              bool
 	Version         int32

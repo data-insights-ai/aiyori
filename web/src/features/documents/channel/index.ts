@@ -3,3 +3,4 @@
 // which one the channel shows first.
 export { hasChannelDocument, useSetChannelDocument } from './channelDocument';
 export { useDocumentOf } from './useDocumentOf';
+export { documentLink } from './documentLink';

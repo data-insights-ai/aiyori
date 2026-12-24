@@ -45,9 +45,11 @@ does not ask, or asks outside its transaction, is no hold.
   changes or leaves the record, `memory` copies what it was to
   `memory.kept_entries` in the same transaction, so the channel works as
   without a hold and shows no one that one exists. `documents` answers it
-  with the documents and every version and commit of them. A document is
+  with the documents, every version and commit of them and automation's
+  edits, also a suggestion rejected and an edit undone or written over while the
+  hold covered it. A document is
   held when the hold names its conversation, when a custodian created it
-  or wrote in it, and with any message of its thread; retention then
+  or wrote in it, when automation edited it for one, and with any message of its thread; retention then
   leaves all of it, and deleting it is refused with words that name no
   hold.
 - **The compliance role** acts on holds and nothing else. An admin is
@@ -63,9 +65,9 @@ does not ask, or asks outside its transaction, is no hold.
 - **The export** is one zip: JSON Lines per conversation, with
   `record.jsonl` (each entry with every state it had, who changed or
   removed it and when), `documents-NNNNN.jsonl` (each document with its
-  versions and commits, in parts as the messages are) and
-  `data-sets-NNNNN.jsonl` (each row of the data sets, as it is and as it
-  was) beside the messages, the files, the same
+  versions, commits and edits by automation, in parts as the messages are)
+  and `data-sets-NNNNN.jsonl` (each row of the data sets, as it is and as
+  it was, and each write that waits) beside the messages, the files, the same
   conversations as RSMF 2.0 (what review platforms import for chat), and
   a manifest of SHA-256 sums signed with Ed25519. It is downloaded once.
   It is written in steps of a few minutes, each saved with how far the

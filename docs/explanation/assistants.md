@@ -222,6 +222,19 @@ the provider's own tool search where rho-llm reports
 - A failing source drops only its own tools
   (`module.AssistantToolSources`).
 
+### Inside the conversation
+
+A module's tool that reads and changes what the conversation itself holds
+(`module.AssistantTool.Inside`: `list_documents`, `read_document`,
+`create_document`, `edit_document`) runs as the assistant, held to the
+conversation that asked. It is offered from the first round, holds no
+answer and asks nobody; a rule may still deny it. A workflow's step gets
+it too; observers, event rules and a visitor get none.
+The call carries what the run read (`ToolArgs.Material`), of which the
+module trusts only messages it reads again, and the grant names the
+workflow's run it comes from (`run_tool_grants.workflow_id`). Whether a
+change is in effect or a suggestion is the module's to say ([Record, documents and polls](../explanation/documents-and-polls.md)).
+
 ### The person's own accounts
 
 The modules' tools (Google calendar, Drive, documents, mail) follow the

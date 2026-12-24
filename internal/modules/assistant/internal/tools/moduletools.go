@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
@@ -98,19 +99,57 @@ func WithModuleTools(ctx context.Context, mt ModuleTools, run ToolRun) (module.T
 		if _, taken := run.Tools[t.Name]; taken || !run.Chain.Offers(t.Name) {
 			continue
 		}
-		run.Tools[t.Name] = Tool{
-			Spec: runs.ToolSpec{Name: t.Name, Description: t.Description, Schema: t.Schema}, Needs: t.Needs, From: groupSource(t, offer.Groups),
-			Writes: t.Writes, Confirm: t.Confirm, ConfirmByDefault: t.Writes, ConfirmAfterResult: t.Sends, Group: t.Group, CountedByAPI: true,
-			Prepare: func(ctx context.Context, call *runs.ToolCall) (ToolArgs, error) {
-				return ModuleCall(ctx, mt, at, t, call.Input)
-			},
-			Run: func(ctx context.Context, p ToolArgs) (ToolOutput, error) {
-				return callModuleTool(ctx, mt, at, t.Name, p.input, p.Confirmation)
-			},
-		}
+		run.Tools[t.Name] = moduleTool(mt, at, t, offer.Groups)
 		added.Tools = append(added.Tools, t)
 	}
 	return added, nil
+}
+
+// moduleTool is t of the run at as the rounds call it.
+func moduleTool(mt ModuleTools, at module.AssistantToolContext, t module.AssistantTool, groups []module.ToolGroup) Tool {
+	out := Tool{
+		Spec: runs.ToolSpec{Name: t.Name, Description: t.Description, Schema: t.Schema}, Needs: t.Needs, Inside: t.Inside,
+		Writes: t.Writes, Confirm: t.Confirm, ConfirmByDefault: asks(t), ConfirmAfterResult: t.Sends, Group: t.Group, CountedByAPI: true,
+		Prepare: func(ctx context.Context, call *runs.ToolCall) (ToolArgs, error) {
+			return ModuleCall(ctx, mt, at, t, call.Input)
+		},
+		Run: func(ctx context.Context, p ToolArgs) (ToolOutput, error) {
+			at := at
+			at.Material = carried(p.Material)
+			return callModuleTool(ctx, mt, at, t.Name, p.input, p.Confirmation)
+		},
+	}
+	if !t.Inside {
+		out.From = groupSource(t, groups)
+	}
+	return out
+}
+
+// asks says a call of t asks the person unless a rule lifts it: it writes in
+// their own account, not inside the conversation.
+func asks(t module.AssistantTool) bool { return t.Writes && !t.Inside }
+
+// maxCarried bounds the texts of a run's material a call carries to the api.
+const maxCarried = 256 << 10
+
+// carried is material as a call takes it: every message by its id, which
+// the api reads itself, and the other texts, the newest first, while they
+// fit. One left out only leaves unsaid where a foreign URL came from: what
+// no text carries is foreign all the same.
+func carried(material []foreign.Material) []foreign.Material {
+	var out []foreign.Material
+	left := maxCarried
+	for _, m := range slices.Backward(material) {
+		if m.Origin.Kind == foreign.OriginMessage {
+			m.Text = ""
+		}
+		if len(m.Text) > left {
+			continue
+		}
+		left -= len(m.Text)
+		out = append(out, m)
+	}
+	return out
 }
 
 // InGroup are the module tools of group for the person at, as the
@@ -179,7 +218,7 @@ func ModuleCall(ctx context.Context, mt ModuleTools, at module.AssistantToolCont
 // by default, as the work role's Tool says (WithModuleTools).
 func ModuleHookCall(t module.AssistantTool, p ToolArgs, channelID uuid.UUID, unattended bool) runs.HookCall {
 	hc := runs.HookCall{
-		Tool: t.Name, Writes: t.Writes, Asks: t.Writes, Outbound: t.Sends, Group: t.Group, ChannelID: channelID, Unattended: unattended,
+		Tool: t.Name, Writes: t.Writes, Asks: asks(t), Outbound: t.Sends, Group: t.Group, ChannelID: channelID, Unattended: unattended,
 		Confirm:      t.Confirm,
 		Destinations: p.Destinations, Guards: p.Guards, Targets: slices.Clone(p.Targets),
 	}

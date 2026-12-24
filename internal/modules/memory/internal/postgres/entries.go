@@ -40,45 +40,20 @@ func (s *Store) InsertEntry(ctx context.Context, e memory.Entry) error {
 	return err
 }
 
-// foreignInput is an entry's foreign input as the column keeps it.
-type foreignInput struct {
-	Value string          `json:"value"`
-	From  []foreignOrigin `json:"from,omitempty"`
-}
-
-type foreignOrigin struct {
-	Kind string `json:"kind"`
-	ID   string `json:"id,omitempty"`
-}
-
 // foreignJSON is fs as the column keeps it, nil for none.
 func foreignJSON(fs []memory.Foreign) ([]byte, error) {
 	if len(fs) == 0 {
 		return nil, nil
 	}
-	out := make([]foreignInput, len(fs))
-	for i, f := range fs {
-		out[i].Value = f.Value
-		for _, o := range f.From {
-			out[i].From = append(out[i].From, foreignOrigin{Kind: string(o.Kind), ID: o.ID})
-		}
-	}
-	return json.Marshal(out)
+	return json.Marshal(fs)
 }
 
 // foreignOf reads the column; what it cannot read is no foreign input
 // named, as the entry stays what its acting says.
 func foreignOf(raw []byte) []memory.Foreign {
-	var in []foreignInput
-	if len(raw) == 0 || json.Unmarshal(raw, &in) != nil {
+	var out []memory.Foreign
+	if len(raw) == 0 || json.Unmarshal(raw, &out) != nil {
 		return nil
-	}
-	out := make([]memory.Foreign, len(in))
-	for i, f := range in {
-		out[i].Value = f.Value
-		for _, o := range f.From {
-			out[i].From = append(out[i].From, memory.Origin{Kind: memory.OriginKind(o.Kind), ID: o.ID})
-		}
 	}
 	return out
 }

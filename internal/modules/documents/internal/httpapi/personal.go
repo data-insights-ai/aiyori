@@ -18,7 +18,8 @@ import (
 )
 
 // Personal is the module's part of a person's data: the documents they
-// created, the commits they sent and the versions they wrote in; their
+// created, the commits they sent, the versions they wrote in and
+// automation's edits they asked for or accepted; their
 // comments are messages, which chat exports. Erasing drops their name and
 // keeps the text, as for a channel's messages; nothing of the module writes
 // as them (StageData). It logs to log how many documents a legal hold keeps
@@ -49,6 +50,12 @@ func Personal(s *documents.Service, log *slog.Logger, people identity.Erasures) 
 				w.Items("documentChanges", changes(s.CommitsBy(ctx, me)))
 				w.Items("documentVersions", module.Each(s.VersionsBy(ctx, me), func(v documents.Version) api.DocumentAuthorship {
 					return api.DocumentAuthorship{DocumentId: types.UUID(v.DocumentID), Version: v.Version, CreatedAt: v.At}
+				}))
+				w.Items("documentEdits", module.Each(s.EditsBy(ctx, me), func(e documents.Edit) api.DocumentEditRecord {
+					return api.DocumentEditRecord{
+						DocumentId: types.UUID(e.DocumentID), EditId: types.UUID(e.ID), Suggested: e.Suggested, Rejected: e.Rejected,
+						Asked: e.For == me, Accepted: e.AcceptedBy == me, CreatedAt: e.At,
+					}
 				}))
 			}, nil
 		},

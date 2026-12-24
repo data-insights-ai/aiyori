@@ -9,7 +9,9 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/core/v2/safecast"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
@@ -22,6 +24,7 @@ func grantParams(runID uuid.UUID, g runs.ToolGrant, at time.Time) gen.PutToolGra
 		RunID: runID, RequestedBy: g.RequestedBy, AssistantID: g.AssistantID, ChannelID: nullable(g.ChannelID),
 		Contexts: []string{string(g.Place)}, DraftContexts: nonNil(g.DraftContexts), MessageID: nullable(g.MessageID),
 		KeyID: nullable(g.KeyID), Woken: g.Woken, WokenFrom: nullable(g.WokenFrom), PersonSet: g.PersonSet, CreatedAt: at, ExpiresAt: g.ExpiresAt,
+		WorkflowID: nullable(g.WorkflowID), RunDepth: pgtype.Int4{Int32: safecast.IntToInt32(g.RunDepth), Valid: g.WorkflowID != uuid.UUID{}},
 	}
 }
 
@@ -66,6 +69,7 @@ func (s *Store) ToolGrant(ctx context.Context, runID uuid.UUID) (runs.ToolGrant,
 		ChannelID: maybe.Value(row.ChannelID), Place: placeOf(row.Contexts),
 		DraftContexts: row.DraftContexts, MessageID: maybe.Value(row.MessageID), Woken: row.Woken, ExpiresAt: row.ExpiresAt,
 		WokenFrom: maybe.Value(row.WokenFrom), PersonSet: row.PersonSet,
+		WorkflowID: maybe.Value(row.WorkflowID), RunDepth: int(row.RunDepth.Int32),
 	}
 	if row.KeyID != nil {
 		g.KeyID = *row.KeyID
@@ -95,6 +99,7 @@ func (s *Store) WakeGrantTx(ctx context.Context, itemID uuid.UUID) (runs.ToolGra
 	case row.GrantRequestedBy != nil && *row.GrantRequestedBy == row.UserID && row.GrantAssistantID != nil && *row.GrantAssistantID == row.AssistantID &&
 		(row.ChannelID == nil || maybe.Value(row.GrantChannelID) == *row.ChannelID):
 		g.KeyID, g.Place = maybe.Value(row.GrantKeyID), placeOf(row.GrantContexts)
+		g.WorkflowID, g.RunDepth = maybe.Value(row.GrantWorkflowID), int(row.GrantRunDepth.Int32)
 	default:
 		return runs.ToolGrant{}, false, nil
 	}

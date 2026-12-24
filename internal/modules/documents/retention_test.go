@@ -393,6 +393,8 @@ func (f team) heldLines(hold chat.Hold) (lines []documents.HeldLine, kinds []str
 			kind = "document"
 		case l.Version != nil:
 			kind = "version"
+		case l.Edit != nil:
+			kind = "edit"
 		}
 		lines, kinds = append(lines, l), append(kinds, kind)
 	}
@@ -430,5 +432,36 @@ func TestAHoldsExportHasTheDocuments(t *testing.T) {
 	channels, err := f.Service.HeldConversations(t.Context(), chat.Hold{Custodians: []uuid.UUID{f.adaID}})
 	if err != nil || !slices.Equal(channels, []uuid.UUID{f.channel}) {
 		t.Errorf("conversations: %v %v", channels, err)
+	}
+}
+
+// Automation's edits go with the versions of their time, with the text they
+// replaced or suggest. A hold keeps them, also a suggestion a person rejects
+// meanwhile, which nobody but its export shows.
+func TestEditsFollowRetentionAndHolds(t *testing.T) {
+	f := newDesk(t)
+	f.edit(f.bot, f.forAda(), documents.BlockEdit{Op: documents.OpReplace, Block: f.block(1), Markdown: "eins"})
+	f.proposes()
+	waits := f.edit(f.bot, f.forAda(), documents.BlockEdit{Op: documents.OpReplace, Block: f.block(2), Markdown: "zwei"})
+	hold := chat.Hold{ID: uuid.NewV7(), Channels: []uuid.UUID{f.channel}}
+	f.Holds.Now = chat.Held{hold}
+	if err := f.Service.Reject(f.ada, waits.EditID); err != nil {
+		t.Fatal(err)
+	}
+	if all := f.edits(); len(all) != 1 || all[0].ID == waits.EditID {
+		t.Errorf("shown once rejected: %+v", all)
+	}
+	f.Now = f.Now.Add(2 * day)
+	f.Send(f.ben, f.doc, documentstest.Typing(1, "0 "))
+	expiry := records.Expiry{Before: f.Now.Add(-day)}
+	f.expire(expiry)
+	got := f.heldEdits(hold)
+	i := slices.IndexFunc(got, func(e documents.HeldEdit) bool { return e.ID == waits.EditID })
+	if len(got) != 2 || i < 0 || !got[i].Rejected || len(got[i].Changes) != 1 || got[i].Changes[0].Before != "two" || got[i].Changes[0].After != "zwei" {
+		t.Fatalf("exported: %+v", got)
+	}
+	f.Holds.Now = nil
+	if n := f.expire(expiry); n.Pruned == 0 || len(f.heldEdits(hold)) != 0 {
+		t.Errorf("released: %+v, left %+v", n, f.heldEdits(hold))
 	}
 }
