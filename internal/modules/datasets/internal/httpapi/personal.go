@@ -121,9 +121,10 @@ func (h Held) items(ctx context.Context, hold chat.Hold, channelID uuid.UUID, af
 			from = r.ID
 			item, err := h.item(ctx, r)
 			if errors.Is(err, datasets.ErrNotFound) {
-				// Decided or taken back since: its copies come later.
+				// Decided or taken back since: its copies come right
+				// behind it, maybe before rows of this page.
 				more = true
-				continue
+				break
 			}
 			if err != nil {
 				return err

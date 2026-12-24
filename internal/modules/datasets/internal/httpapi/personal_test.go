@@ -77,7 +77,8 @@ func TestAHoldsExportHasTheRowsWhateverTheSetting(t *testing.T) {
 }
 
 // A write that waits is one line with all its rows; one whose wait ends
-// while the export is on it is there as the copy the hold kept.
+// while the export is on it is there as the copies the hold kept, before
+// the rows behind them.
 func TestAHoldsExportHasTheWritesThatWait(t *testing.T) {
 	h := datasetstest.NewHarness(t)
 	ada, adaID := h.Member()
@@ -99,6 +100,17 @@ func TestAHoldsExportHasTheWritesThatWait(t *testing.T) {
 		return in.EffectID
 	}
 	first, second := wait(1), wait(2)
+	// On the page read before the wait ends, and behind the copies: a row
+	// of another data set.
+	other := h.DataSet(ada, channel, datasetstest.Tickets(datasets.Settings{}))
+	last := datasets.Row{
+		ID: uuid.MustParse("ffffffff-ffff-7fff-bfff-ffffffffffff"), DataSetID: other.ID, Cells: datasets.Cells{"open": 3.0}, By: adaID, WrittenAt: h.Now,
+	}
+	if err := h.Store.InTx(t.Context(), func(ctx context.Context, tx datasets.Store) error {
+		return tx.InsertRows(ctx, []datasets.Row{last})
+	}); err != nil {
+		t.Fatal(err)
+	}
 	var got []httpapi.HeldRow
 	for item, err := range httpapi.NewHeld(h.Service, covering(h.Scope)).HeldItems(t.Context(), chat.Hold{}, channel, "") {
 		r, ok := item.Value.(httpapi.HeldRow)
@@ -111,10 +123,10 @@ func TestAHoldsExportHasTheWritesThatWait(t *testing.T) {
 			}
 		}
 	}
-	if len(got) != 3 || got[0].ID != first || len(got[0].Waiting) != 2 || got[0].Cells != nil || got[0].WrittenBy != adaID {
+	if len(got) != 4 || got[3].ID != last.ID || got[0].ID != first || len(got[0].Waiting) != 2 || got[0].Cells != nil || got[0].WrittenBy != adaID {
 		t.Fatalf("exported %+v", got)
 	}
-	for _, r := range got[1:] {
+	for _, r := range got[1:3] {
 		if r.Cells["open"] != 2.0 || r.RemovedAt.IsZero() || r.Waiting != nil {
 			t.Errorf("the copy %+v", r)
 		}
