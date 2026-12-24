@@ -35,6 +35,9 @@ type Harness struct {
 	// decided.
 	Owners map[uuid.UUID]uuid.UUID
 	Woken  []uuid.UUID
+	// Unlocked are the workflows whose owner was read outside a
+	// transaction, where it may change at once.
+	Unlocked []uuid.UUID
 	// Ended are the steps, by effect id, whose runs ended.
 	Ended map[uuid.UUID]bool
 }
@@ -62,7 +65,10 @@ func (h *Harness) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]ident
 }
 
 // OwnerOf implements datasets.Workflows.
-func (h *Harness) OwnerOf(_ context.Context, id uuid.UUID) (uuid.UUID, error) {
+func (h *Harness) OwnerOf(ctx context.Context, id uuid.UUID) (uuid.UUID, error) {
+	if h.Store.inTx(ctx) != nil {
+		h.Unlocked = append(h.Unlocked, id)
+	}
 	return h.Owners[id], nil
 }
 

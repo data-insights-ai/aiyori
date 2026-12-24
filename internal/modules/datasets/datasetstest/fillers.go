@@ -157,11 +157,6 @@ func (s *Store) PendingByID(ctx context.Context, id uuid.UUID) (datasets.Waiting
 	return out[0], nil
 }
 
-// DropPending implements datasets.Store.
-func (s *Store) DropPending(ctx context.Context, id uuid.UUID) (bool, error) {
-	return s.refill(ctx, func(_ fill, f datasets.Filler) bool { return f.Pending != nil && f.Pending.ID == id }, func(f *datasets.Filler) { f.Pending = nil })
-}
-
 // ExpirePending implements datasets.Store.
 func (s *Store) ExpirePending(ctx context.Context, before time.Time, channelID uuid.UUID, held records.HeldScope) ([]uuid.UUID, error) {
 	var out []uuid.UUID
@@ -173,7 +168,7 @@ func (s *Store) ExpirePending(ctx context.Context, before time.Time, channelID u
 		}
 		out = append(out, in)
 		return true
-	}, func(f *datasets.Filler) { f.Pending = nil })
+	}, func(f *datasets.Filler) { f.Rejected, f.Pending = f.Pending.ID, nil })
 	return out, err
 }
 

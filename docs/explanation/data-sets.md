@@ -105,10 +105,10 @@ At its limit the oldest rows go. A schedule runs at most every 5
 minutes, as for every workflow; a webhook brings data sooner. Rows follow
 the channel's retention period from when they were last written, with a
 key or without: a source that stops writing a row lets it go. A write that
-waits for a person goes by the same period. A data set
+waits for a person goes by the same period, and its run fails. A data set
 with a key holds the present and has no trend. A row a legal hold covers is
-copied for the hold in the transaction that replaces or removes it, as the
-record's entries are ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
+copied for the hold in the transaction that replaces or removes it, one
+that waited for a person too, as the record's entries are ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
 A person's export lists the rows they wrote and the data sets they created,
 one they may no longer read without its name and settings;
 erasure drops the name.

@@ -330,6 +330,7 @@ const namedPeople = `-- name: NamedPeople :many
 SELECT person FROM (
     SELECT created_by AS person FROM datasets.data_sets WHERE created_by > $1::uuid
     UNION SELECT written_by FROM datasets.rows WHERE written_by > $1::uuid
+    UNION SELECT pending_by FROM datasets.fillers WHERE pending_by > $1::uuid
 ) p ORDER BY person LIMIT $2
 `
 

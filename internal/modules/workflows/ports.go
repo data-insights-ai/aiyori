@@ -20,7 +20,9 @@ import (
 // change writes ev in its transaction.
 type Store interface {
 	// InTx runs fn so that what it changes through the store, and through
-	// another module's, commits together or not at all.
+	// another module's, commits together or not at all. It takes chat's
+	// holds shared first: a removal does so before it locks a workflow
+	// (Delete), and the data sets a workflow fills do it after.
 	InTx(ctx context.Context, fn func(ctx context.Context) error) error
 	// Workflows returns a channel's workflows, oldest first.
 	Workflows(ctx context.Context, channelID uuid.UUID) ([]Workflow, error)

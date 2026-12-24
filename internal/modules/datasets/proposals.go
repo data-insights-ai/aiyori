@@ -87,6 +87,15 @@ func (s *Service) Decide(ctx context.Context, id uuid.UUID, accepted bool) error
 		return err
 	}
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		d, f, err := s.lockWaiting(ctx, tx, w)
+		if err != nil {
+			return err
+		}
+		if !accepted {
+			if err := s.keepWaiting(ctx, tx, d, f); err != nil {
+				return err
+			}
+		}
 		found, err := tx.Decide(ctx, id, accepted)
 		if err != nil {
 			return err

@@ -5955,7 +5955,7 @@
       "notAllowed": "el propietario del flujo de trabajo no puede escribir aquí o leer las filas.",
       "invalid": "los valores no encajan en las columnas.",
       "limit": "demasiadas escrituras en un minuto.",
-      "rejected": "una persona rechazó su primera escritura."
+      "rejected": "su primera escritura no fue aceptada."
     },
     "waiting": {
       "title": "Un flujo de trabajo quiere escribir en «{{name}}»",

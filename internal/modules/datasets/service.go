@@ -259,8 +259,17 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		if _, err := s.removeEach(ctx, tx, d, func(limit int) ([]Row, error) { return tx.RowsNotBy(ctx, id, uuid.UUID{}, limit) }); err != nil {
 			return err
 		}
+		asked, err := s.dropPending(ctx, tx, d)
+		if err != nil {
+			return err
+		}
 		if err := tx.Delete(ctx, id); err != nil {
 			return err
+		}
+		if asked {
+			if err := tx.Emit(ctx, Event{ChannelID: d.ChannelID}); err != nil {
+				return err
+			}
 		}
 		return tx.Emit(ctx, d.event())
 	})

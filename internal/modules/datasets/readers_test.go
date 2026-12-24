@@ -189,6 +189,11 @@ func TestADetachedRunStaysHidden(t *testing.T) {
 		t.Fatal(err)
 	}
 	reads("ben agrees again", agreed, true)
+	f.Owners[w] = f.eveID
+	reads("another owns the workflow", agreed, false)
+	delete(f.Owners, w)
+	reads("nobody owns it", agreed, false)
+	f.Owners[w] = f.benID
 	if err := f.Service.Disconnect(t.Context(), w); err != nil {
 		t.Fatal(err)
 	}
@@ -223,6 +228,28 @@ func TestANewOwnerIsAskedToAgree(t *testing.T) {
 	}
 	if _, err := f.Service.Fill(f.ada, fill(d.ID, w, 1.0)); err != nil {
 		t.Errorf("agreed: %v", err)
+	}
+}
+
+// Only the workflow's owner agrees, read under the lock a new owner's
+// Connect takes too: read before, the last owner could agree for them.
+func TestTheLastOwnerNoLongerAgrees(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{}))
+	w := f.flow(f.ben, f.benID, d.ID)
+	f.Owners[w] = f.adaID
+	if err := f.Service.Connect(f.ada, w, []uuid.UUID{d.ID}); err != nil {
+		t.Fatal(err)
+	}
+	f.Unlocked = nil
+	if _, err := f.Service.Reattach(f.ben, d.ID, w, 1); !errors.Is(err, datasets.ErrForbidden) {
+		t.Errorf("ben agrees: %v", err)
+	}
+	if len(f.Unlocked) != 0 {
+		t.Errorf("the owner read outside the transaction: %v", f.Unlocked)
+	}
+	if v := f.get(f.ada, d.ID); v.Fillers[0].AgreedBy != (uuid.UUID{}) {
+		t.Errorf("fillers %+v", v.Fillers)
 	}
 }
 

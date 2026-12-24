@@ -239,7 +239,7 @@ func (s *Service) show(ctx context.Context, tx Store, p identity.Principal, befo
 		return shown{}, err
 	}
 	out := shown{rows: n}
-	if out.asked, err = dropPending(ctx, tx, before); err != nil {
+	if out.asked, err = s.dropPending(ctx, tx, before); err != nil {
 		return shown{}, err
 	}
 	if err := tx.Detach(ctx, before.ID, keeps); err != nil {

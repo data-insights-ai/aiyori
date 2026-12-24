@@ -104,7 +104,7 @@ test('a chart has its rows as a table, with the columns it has no line for', asy
   );
   renderPage(() => <DataSetView dataSetId={kept.dataSet.id} shown={{ as: 'line', axis: 'day' }} />);
   expect(await screen.findByText('1 more column is only in the table.')).toBeInTheDocument();
-  await userEvent.click(screen.getByText('Show as a table'));
+  await userEvent.click(screen.getByRole('button', { name: 'Show as a table' }));
   const table = within(screen.getByRole('table', { name: 'Queues' }));
   expect(table.getByRole('cell', { name: '12/23/26' })).toBeInTheDocument();
   expect(table.getByRole('cell', { name: '55' })).toBeInTheDocument();

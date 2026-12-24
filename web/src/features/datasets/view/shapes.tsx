@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import {
   DataTable,
+  Disclosure,
   Figure,
   FigureNote,
   Sparkline,
@@ -143,15 +144,14 @@ export function RowsChart({
         legend={series.length > 1}
       />
       {left > 0 && <p className="hint">{t('dataSets.view.leftOut', { count: left })}</p>}
-      <details>
-        <summary>{t('dataSets.view.asTable')}</summary>
+      <Disclosure title={t('dataSets.view.asTable')} headingLevel={4}>
         <RowsTable
           name={name}
           columns={axis ? [axis, ...columns] : columns}
           rows={rows}
           dated={!axis}
         />
-      </details>
+      </Disclosure>
     </>
   );
 }

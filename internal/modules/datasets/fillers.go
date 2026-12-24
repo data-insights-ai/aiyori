@@ -36,7 +36,7 @@ type Filler struct {
 	AcceptedID     uuid.UUID
 	AcceptedDigest string
 	Pending        *Pending
-	// Rejected is the write a person rejected last.
+	// Rejected is the write last not accepted (ReasonRejected).
 	Rejected uuid.UUID
 }
 
@@ -132,18 +132,39 @@ func (s *Service) refill(ctx context.Context, workflowID, owner uuid.UUID, ids [
 		return nil
 	}
 	return s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		if err := tx.Connect(ctx, workflowID, owner, ids, s.now()); err != nil {
+		if err := tx.LockHolds(ctx); err != nil {
 			return err
 		}
+		var events []Event
 		for _, id := range touched {
-			d, err := tx.DataSet(ctx, id)
+			d, err := tx.Lock(ctx, id)
 			if errors.Is(err, ErrNotFound) {
 				continue
 			}
 			if err != nil {
 				return err
 			}
-			if err := tx.Emit(ctx, d.event()); err != nil {
+			events = append(events, d.event())
+			f, _, err := tx.Filler(ctx, id, workflowID)
+			if err != nil {
+				return err
+			}
+			if f.AgreedBy == owner && slices.Contains(ids, id) {
+				continue
+			}
+			asked, err := s.takeBack(ctx, tx, d, f)
+			if err != nil {
+				return err
+			}
+			if asked {
+				events = append(events, Event{ChannelID: d.ChannelID})
+			}
+		}
+		if err := tx.Connect(ctx, workflowID, owner, ids, s.now()); err != nil {
+			return err
+		}
+		for _, e := range events {
+			if err := tx.Emit(ctx, e); err != nil {
 				return err
 			}
 		}
@@ -168,13 +189,6 @@ func (s *Service) Reattach(ctx context.Context, id, workflowID uuid.UUID, versio
 	if s.workflows == nil {
 		return View{}, ErrNotFound
 	}
-	owner, err := s.workflows.OwnerOf(ctx, workflowID)
-	if err != nil {
-		return View{}, err
-	}
-	if owner != p.UserID {
-		return View{}, fmt.Errorf("%w: only the workflow's owner agrees to who reads what it writes", ErrForbidden)
-	}
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		now, err := tx.Lock(ctx, id)
 		if err != nil {
@@ -183,12 +197,25 @@ func (s *Service) Reattach(ctx context.Context, id, workflowID uuid.UUID, versio
 		if now.Version != version {
 			return ErrStale
 		}
-		found, err := tx.Attach(ctx, id, workflowID, p.UserID, s.now())
+		// A new owner of the workflow is stored with Connect, which locks the
+		// filler too: the owner read under that lock is the one until this
+		// commits, or Connect detaches the workflow afterwards.
+		_, found, err := tx.Filler(ctx, id, workflowID)
 		if err != nil {
 			return err
 		}
 		if !found {
 			return ErrNotFound
+		}
+		owner, err := s.workflows.OwnerOf(ctx, workflowID)
+		if err != nil {
+			return err
+		}
+		if owner != p.UserID {
+			return fmt.Errorf("%w: only the workflow's owner agrees to who reads what it writes", ErrForbidden)
+		}
+		if _, err := tx.Attach(ctx, id, workflowID, p.UserID, s.now()); err != nil {
+			return err
 		}
 		return tx.Emit(ctx, d.event())
 	})
@@ -338,6 +365,9 @@ func (s *Service) propose(ctx context.Context, tx Store, d DataSet, f Filler, ro
 			return waits, err
 		}
 	}
+	if _, err := s.takeBack(ctx, tx, d, f); err != nil {
+		return false, err
+	}
 	pending := &Pending{
 		ID: effect, Rows: cells, Count: len(cells), Digest: digest, Columns: columns, By: rows[0].By, At: rows[0].WrittenAt,
 	}
@@ -367,12 +397,58 @@ func (s *Service) Withdraw(ctx context.Context, effectID uuid.UUID) error {
 		return err
 	}
 	return s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		found, err := tx.DropPending(ctx, effectID)
-		if err != nil || !found {
+		d, f, err := s.lockWaiting(ctx, tx, w)
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if _, err := s.takeBack(ctx, tx, d, f); err != nil {
 			return err
 		}
 		return tx.Emit(ctx, Event{ChannelID: w.ChannelID})
 	})
+}
+
+// lockWaiting locks a write that waits, with the holds and its data set;
+// ErrNotFound when it waits no more.
+func (s *Service) lockWaiting(ctx context.Context, tx Store, w Waiting) (DataSet, Filler, error) {
+	if err := tx.LockHolds(ctx); err != nil {
+		return DataSet{}, Filler{}, err
+	}
+	d, err := tx.Lock(ctx, w.DataSetID)
+	if err != nil {
+		return DataSet{}, Filler{}, err
+	}
+	f, _, err := tx.Filler(ctx, d.ID, w.WorkflowID)
+	if err == nil && (f.Pending == nil || f.Pending.ID != w.ID) {
+		err = ErrNotFound
+	}
+	return d, f, err
+}
+
+// takeBack ends the write of a locked filler that waits, keeping its rows
+// for a legal hold that covers them; the caller took the holds' lock. It
+// reports whether any waited.
+func (s *Service) takeBack(ctx context.Context, tx Store, d DataSet, f Filler) (bool, error) {
+	if f.Pending == nil {
+		return false, nil
+	}
+	if err := s.keepWaiting(ctx, tx, d, f); err != nil {
+		return false, err
+	}
+	return true, tx.SetPending(ctx, d.ID, f.WorkflowID, nil)
+}
+
+// keepWaiting copies the rows that wait, as rows that went, if a hold
+// covers them.
+func (s *Service) keepWaiting(ctx context.Context, tx Store, d DataSet, f Filler) error {
+	rows := make([]Row, len(f.Pending.Rows))
+	for i, cells := range f.Pending.Rows {
+		rows[i] = Row{ID: uuid.NewV7(), DataSetID: d.ID, Cells: cells, By: f.Pending.By, WorkflowID: f.WorkflowID, WrittenAt: f.Pending.At}
+	}
+	return s.keep(ctx, tx, d, rows)
 }
 
 // digestOf names rows by all they hold.
@@ -385,10 +461,11 @@ func digestOf(rows []Cells) (string, error) {
 	return hex.EncodeToString(sum[:]), nil
 }
 
-// dropPending takes back what waits for a data set whose readers change:
-// it is asked anew once the workflow is attached again. It reports
+// dropPending takes back what waits for a locked data set whose readers
+// change, where it is asked anew once the workflow is attached again, or
+// that is deleted. It reports
 // whether anything waited.
-func dropPending(ctx context.Context, tx Store, d DataSet) (bool, error) {
+func (s *Service) dropPending(ctx context.Context, tx Store, d DataSet) (bool, error) {
 	fillers, err := tx.Fillers(ctx, []uuid.UUID{d.ID})
 	if err != nil {
 		return false, err
@@ -398,10 +475,16 @@ func dropPending(ctx context.Context, tx Store, d DataSet) (bool, error) {
 		if f.Pending == nil {
 			continue
 		}
-		if err := tx.SetPending(ctx, d.ID, f.WorkflowID, nil); err != nil {
+		// The list has no rows.
+		whole, _, err := tx.Filler(ctx, d.ID, f.WorkflowID)
+		if err != nil {
 			return false, err
 		}
-		dropped = true
+		took, err := s.takeBack(ctx, tx, d, whole)
+		if err != nil {
+			return false, err
+		}
+		dropped = dropped || took
 	}
 	return dropped, nil
 }
@@ -473,14 +556,28 @@ func (s *Service) RunFailed(ctx context.Context, workflowID uuid.UUID, began tim
 
 // ReadsRun reports whether the caller may read what a workflow's run that
 // began at began wrote into the data sets ids: the history of its runs
-// shows it. What a run read while its owner had not agreed to the readers
-// stays hidden, also once they agree, or no longer fill the set. More people reading a data set does not show them what was
-// written before, there neither; of one that is gone nobody knows who
-// might read it. A key limited to other channels, and who does not read
+// shows it. What a run read while the workflow's owner had not agreed to
+// the readers stays hidden, also once they agree, once another owns the
+// workflow, or once it no longer fills the set. More people reading a data
+// set does not show them what was written before, there neither; of one
+// that is gone nobody knows who might read it. A key limited to other channels, and who does not read
 // the data set's channel, reads none of it; one of AudienceOwn shares
 // nothing.
 func (s *Service) ReadsRun(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID, began time.Time) (bool, error) {
 	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	if len(ids) == 0 {
+		return true, nil
+	}
+	if s.workflows == nil {
+		return false, nil
+	}
+	owner, err := s.workflows.OwnerOf(ctx, workflowID)
+	if errors.Is(err, ErrNotFound) || err == nil && owner == (uuid.UUID{}) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
@@ -497,7 +594,7 @@ func (s *Service) ReadsRun(ctx context.Context, workflowID uuid.UUID, ids []uuid
 			return false, err
 		}
 		attached := slices.ContainsFunc(fillers[id], func(f Filler) bool {
-			return f.WorkflowID == workflowID && f.AgreedBy != uuid.UUID{} && !began.Before(f.AttachedAt)
+			return f.WorkflowID == workflowID && f.AgreedBy == owner && !began.Before(f.AttachedAt)
 		})
 		if !attached || d.Audience == AudienceOwn || began.Before(d.WidenedAt) {
 			return false, nil

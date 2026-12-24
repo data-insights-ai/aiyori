@@ -12517,7 +12517,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             /**
-             * @description failed, the workflow's run failed before it wrote; detached, its owner has not agreed to the readers; notAllowed, its owner may not post or read the rows; invalid, the values do not fit the columns; limit, too many writes a minute; rejected, a person rejected its first write.
+             * @description failed, the workflow's run failed before it wrote; detached, its owner has not agreed to the readers; notAllowed, its owner may not post or read the rows; invalid, the values do not fit the columns; limit, too many writes a minute; rejected, a person rejected its first write or nobody accepted it within the channel's retention period.
              * @enum {string}
              */
             reason: "failed" | "detached" | "notAllowed" | "invalid" | "limit" | "rejected";

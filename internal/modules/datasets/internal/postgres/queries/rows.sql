@@ -94,4 +94,5 @@ ORDER BY channel_id;
 SELECT person FROM (
     SELECT created_by AS person FROM datasets.data_sets WHERE created_by > sqlc.arg(after)::uuid
     UNION SELECT written_by FROM datasets.rows WHERE written_by > sqlc.arg(after)::uuid
+    UNION SELECT pending_by FROM datasets.fillers WHERE pending_by > sqlc.arg(after)::uuid
 ) p ORDER BY person LIMIT sqlc.arg(row_limit);

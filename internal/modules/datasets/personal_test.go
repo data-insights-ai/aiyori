@@ -3,6 +3,7 @@
 package datasets_test
 
 import (
+	"context"
 	"slices"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets/datasetstest"
 )
@@ -106,4 +108,103 @@ func TestAPersonsDataAndErasure(t *testing.T) {
 	if err != nil || len(page.Items) != 2 || named || f.get(f.ada, d.ID).CreatedBy != (uuid.UUID{}) {
 		t.Errorf("left %+v %v", page, err)
 	}
+}
+
+// A write that waits is a person's data as a written row is: a hold keeps
+// its rows however it ends.
+func TestAHoldKeepsWhatWaits(t *testing.T) {
+	for name, end := range map[string]func(f team, d datasets.View, w, id uuid.UUID) error{
+		"its run ended": func(f team, _ datasets.View, _, id uuid.UUID) error { return f.Service.Withdraw(t.Context(), id) },
+		"a new owner": func(f team, d datasets.View, w, _ uuid.UUID) error {
+			return f.Service.Connect(f.ada, w, []uuid.UUID{d.ID})
+		},
+		"the workflow is gone": func(f team, _ datasets.View, w, _ uuid.UUID) error { return f.Service.Disconnect(t.Context(), w) },
+		"rejected":             func(f team, _ datasets.View, _, id uuid.UUID) error { return f.Service.Decide(f.ada, id, false) },
+		"other readers": func(f team, d datasets.View, _, _ uuid.UUID) error {
+			f.widen(f.ada, d.ID)
+			return nil
+		},
+		"deleted": func(f team, d datasets.View, _, _ uuid.UUID) error { return f.Service.Delete(f.ada, d.ID) },
+		"the next run's": func(f team, d datasets.View, w, id uuid.UUID) error {
+			f.Ended[id] = true
+			in := fill(d.ID, w, 2.0)
+			in.Propose = true
+			_, err := f.Service.Fill(f.ben, in)
+			return err
+		},
+	} {
+		for _, covered := range []bool{true, false} {
+			f := newTeam(t)
+			d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(chosen(f.adaID, f.benID)))
+			w := f.flow(f.ben, f.benID, d.ID)
+			in := fill(d.ID, w, 1.0)
+			in.Propose = true
+			if _, err := f.Service.Fill(f.ben, in); err != nil {
+				t.Fatal(err)
+			}
+			scope := records.HeldScope{Custodians: []uuid.UUID{f.benID}}
+			if covered {
+				f.Scope = scope
+			}
+			if err := end(f, d, w, in.EffectID); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			rows := f.held(scope, chat.Hold{})
+			if !covered {
+				if len(rows) != 0 {
+					t.Errorf("%s, without a hold: kept %+v", name, rows)
+				}
+				continue
+			}
+			if len(rows) != 1 || rows[0].Cells["open"] != 1.0 || rows[0].By != f.benID || rows[0].WorkflowID != w || rows[0].RemovedAt.IsZero() {
+				t.Errorf("%s: kept %+v", name, rows)
+			}
+		}
+	}
+}
+
+// erased is one account identity erased.
+type erased uuid.UUID
+
+// ErasedAfter implements identity.Erasures.
+func (e erased) ErasedAfter(_ context.Context, after uuid.UUID, _ int) ([]uuid.UUID, error) {
+	if after == uuid.UUID(e) {
+		return nil, nil
+	}
+	return []uuid.UUID{uuid.UUID(e)}, nil
+}
+
+// AccountsOf implements identity.Erasures.
+func (erased) AccountsOf(context.Context, []uuid.UUID) ([]identity.User, error) { return nil, nil }
+
+// An erasure leaves a held person's name on the write that waits, so the
+// sweep finds the hold; it goes once no hold covers it.
+func TestAnErasureWaitsForTheHoldOnWhatWaits(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{}))
+	in := fill(d.ID, f.flow(f.ben, f.benID, d.ID), 1.0)
+	in.Propose = true
+	if _, err := f.Service.Fill(f.ben, in); err != nil {
+		t.Fatal(err)
+	}
+	by := func(want uuid.UUID) {
+		t.Helper()
+		w, err := f.Store.PendingByID(t.Context(), in.EffectID)
+		if err != nil || w.By != want {
+			t.Errorf("waits by %s %v, want %s", w.By, err, want)
+		}
+	}
+	f.Scope = records.HeldScope{Custodians: []uuid.UUID{f.benID}}
+	if err := f.Service.ErasePerson(t.Context(), f.benID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Service.Expire(t.Context(), f.Now.Add(time.Hour), uuid.UUID{}); err != nil {
+		t.Fatal(err)
+	}
+	by(f.benID)
+	f.Scope = records.HeldScope{}
+	if err := f.Service.ForgetErased(t.Context(), erased(f.benID)); err != nil {
+		t.Fatal(err)
+	}
+	by(uuid.UUID{})
 }

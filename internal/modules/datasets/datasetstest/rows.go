@@ -120,6 +120,14 @@ func (s *Store) ForgetWriters(ctx context.Context, people, held []uuid.UUID) err
 			s.rows[id] = r
 		}
 	}
+	for k, f := range s.fillers {
+		if f.Pending != nil && slices.Contains(people, f.Pending.By) && !slices.Contains(held, s.sets[k.dataSet].ChannelID) {
+			p := *f.Pending
+			p.By = uuid.UUID{}
+			f.Pending = &p
+			s.fillers[k] = f
+		}
+	}
 	return nil
 }
 

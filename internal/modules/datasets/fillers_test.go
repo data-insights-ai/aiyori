@@ -268,4 +268,11 @@ func TestAWriteWaitsNoLongerThanItsRun(t *testing.T) {
 	if _, err := f.Service.WaitingWrite(f.ben, old.EffectID); !errors.Is(err, datasets.ErrNotFound) {
 		t.Errorf("past the retention: %v", err)
 	}
+	// Its run still waits, and looks again: it ends instead of asking anew.
+	if _, err := f.Service.Fill(f.ada, old); !errors.Is(err, datasets.ErrRejected) {
+		t.Errorf("the run looks again: %v", err)
+	}
+	if _, err := f.Service.WaitingWrite(f.ben, old.EffectID); !errors.Is(err, datasets.ErrNotFound) {
+		t.Errorf("waits again: %v", err)
+	}
 }

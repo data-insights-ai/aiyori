@@ -64,14 +64,11 @@ UPDATE datasets.fillers SET rejected_id = pending_id,
     pending_id = NULL, pending = NULL, pending_digest = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
 WHERE pending_id = sqlc.arg(id)::uuid;
 
--- name: DropPending :execrows
-UPDATE datasets.fillers SET pending_id = NULL, pending = NULL, pending_digest = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
-WHERE pending_id = sqlc.arg(id)::uuid;
-
 -- name: ExpirePending :many
 -- Drops the writes that wait since before a time, in one channel unless it
 -- is NULL, but for those a legal hold covers; the channels they were in.
-UPDATE datasets.fillers f SET pending_id = NULL, pending = NULL, pending_digest = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
+-- Each counts as rejected: its run would ask again with the same rows.
+UPDATE datasets.fillers f SET rejected_id = f.pending_id, pending_id = NULL, pending = NULL, pending_digest = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
 FROM datasets.data_sets d
 WHERE d.id = f.data_set_id AND f.pending_at < sqlc.arg(before)::timestamptz
   AND (sqlc.narg(in_channel)::uuid IS NULL OR d.channel_id = sqlc.narg(in_channel)::uuid)
@@ -82,4 +79,6 @@ RETURNING d.channel_id;
 UPDATE datasets.fillers SET agreed_by = NULL, attached_at = NULL WHERE agreed_by = sqlc.arg(person)::uuid;
 
 -- name: ForgetPendingBy :exec
-UPDATE datasets.fillers SET pending_by = NULL WHERE pending_by = sqlc.arg(person)::uuid;
+-- As ForgetWriters, on the writes that wait.
+UPDATE datasets.fillers f SET pending_by = NULL FROM datasets.data_sets d
+WHERE d.id = f.data_set_id AND f.pending_by = ANY(sqlc.arg(people)::uuid[]) AND NOT d.channel_id = ANY(sqlc.arg(held)::uuid[]);

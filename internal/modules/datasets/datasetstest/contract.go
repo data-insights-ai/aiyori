@@ -28,7 +28,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) datasets.Store) {
 		"rows in the order of writing":   holdsRows,
 		"who fills a data set":           holdsFillers,
 		"writes that wait":               holdsPending,
-		"writes that wait no more":       holdsWithdrawn,
+		"writes that wait too long":      holdsExpired,
 		"the policy by its version":      holdsPolicy,
 		"a person's data and erasure":    holdsPersonal,
 		"what holds keep":                holdsHeld,
@@ -281,9 +281,8 @@ func holdsFillers(t *testing.T, s datasets.Store) {
 	agreed(uuid.UUID{}, time.Time{})
 }
 
-// Writes whose run ended, and those older than the retention, wait no
-// more; a hold on their channel or on whose rights they are of keeps them.
-func holdsWithdrawn(t *testing.T, s datasets.Store) {
+// Writes older than the retention wait no more, and count as rejected; a hold on their channel or on whose rights they are of keeps them.
+func holdsExpired(t *testing.T, s datasets.Store) {
 	ctx, ada, ben := t.Context(), uuid.NewV7(), uuid.NewV7()
 	d, e := set(uuid.NewV7(), ada), set(uuid.NewV7(), ada)
 	insert(t, s, d, e)
@@ -297,13 +296,6 @@ func holdsWithdrawn(t *testing.T, s datasets.Store) {
 			return tx.SetPending(ctx, to.ID, flow, p)
 		})
 		return p.ID
-	}
-	withdrawn := wait(d, ada, at)
-	for _, want := range []bool{true, false} {
-		found, err := s.DropPending(ctx, withdrawn)
-		if err != nil || found != want {
-			t.Errorf("withdrawn: %v %v, want %v", found, err, want)
-		}
 	}
 	old, bens, elsewhere, young := wait(d, ada, at), wait(d, ben, at), wait(e, ada, at), wait(d, ada, at.Add(time.Hour))
 	expire := func(channel uuid.UUID, held records.HeldScope, left ...uuid.UUID) {
@@ -321,6 +313,10 @@ func holdsWithdrawn(t *testing.T, s datasets.Store) {
 	expire(d.ChannelID, records.HeldScope{Channels: []uuid.UUID{d.ChannelID}}, old, bens, elsewhere, young)
 	expire(d.ChannelID, records.HeldScope{Custodians: []uuid.UUID{ben}}, bens, elsewhere, young)
 	expire(uuid.UUID{}, records.HeldScope{}, young)
+	fillers, err := s.Fillers(ctx, []uuid.UUID{e.ID})
+	if err != nil || len(fillers[e.ID]) != 1 || fillers[e.ID][0].Rejected != elsewhere {
+		t.Errorf("once expired: %+v %v", fillers, err)
+	}
 }
 
 func holdsPending(t *testing.T, s datasets.Store) {
@@ -423,8 +419,22 @@ func holdsPersonal(t *testing.T, s datasets.Store) {
 	if err != nil || !slices.Equal(rowIDs(rows), []uuid.UUID{b.ID}) {
 		t.Errorf("written, second page: %v %v", rowIDs(rows), err)
 	}
+	// eve is named by writes that wait alone.
+	eve, waits := uuid.NewV7(), map[uuid.UUID]uuid.UUID{mine.ID: uuid.NewV7(), theirs.ID: uuid.NewV7()}
+	in(t, s, func(ctx context.Context, tx datasets.Store) error {
+		for to, id := range waits {
+			other := uuid.NewV7()
+			if err := tx.Connect(ctx, other, ben, []uuid.UUID{to}, at); err != nil {
+				return err
+			}
+			if err := tx.SetPending(ctx, to, other, &datasets.Pending{ID: id, Digest: "d", Columns: "open", By: eve, At: at}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
 	named, err := s.NamedPeople(ctx, uuid.UUID{}, 5)
-	want := slices.SortedFunc(slices.Values([]uuid.UUID{ada, ben}), uuid.UUID.Compare)
+	want := slices.SortedFunc(slices.Values([]uuid.UUID{ada, ben, eve}), uuid.UUID.Compare)
 	if err != nil || !slices.Equal(named, want) {
 		t.Errorf("named %v %v, want %v", named, err, want)
 	}
@@ -433,8 +443,17 @@ func holdsPersonal(t *testing.T, s datasets.Store) {
 		if err := tx.Forget(ctx, ada); err != nil {
 			return err
 		}
-		return tx.ForgetWriters(ctx, []uuid.UUID{ada}, []uuid.UUID{theirs.ChannelID})
+		if err := tx.Forget(ctx, eve); err != nil {
+			return err
+		}
+		return tx.ForgetWriters(ctx, []uuid.UUID{ada, eve}, []uuid.UUID{theirs.ChannelID})
 	})
+	for to, by := range map[uuid.UUID]uuid.UUID{mine.ID: {}, theirs.ID: eve} {
+		w, err := s.PendingByID(ctx, waits[to])
+		if err != nil || w.By != by {
+			t.Errorf("waiting once erased: by %s %v, want %s", w.By, err, by)
+		}
+	}
 	left, err := s.DataSet(ctx, theirs.ID)
 	if err != nil || !slices.Equal(left.People, []uuid.UUID{ben}) || left.Audience != datasets.AudienceChosen {
 		t.Errorf("its readers: %+v %v", left, err)
@@ -448,7 +467,7 @@ func holdsPersonal(t *testing.T, s datasets.Store) {
 		t.Errorf("created once erased: %+v %v", created, err)
 	}
 	fillers, err := s.Fillers(ctx, []uuid.UUID{mine.ID})
-	if err != nil || fillers[mine.ID][0].AgreedBy != (uuid.UUID{}) {
+	if err != nil || slices.ContainsFunc(fillers[mine.ID], func(f datasets.Filler) bool { return f.AgreedBy == ada }) {
 		t.Errorf("fillers once erased: %+v %v", fillers, err)
 	}
 	expiring, err := s.Expiring(ctx, at.Add(time.Second), mine.ChannelID, uuid.UUID{}, 5)

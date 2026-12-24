@@ -26,9 +26,12 @@ fills and that a page shows live ([Live data](../../../docs/explanation/data-set
   (`Workflows.Waits`).
 - Rows are in the order of writing by their id (UUIDv7); a row that
   replaces another of the same key gets a new one.
-- What a legal hold covers is copied to `kept_rows` before it is
-  replaced, removed or deleted; the retention sweep drops the copies no
+- What a legal hold covers, a write that waits too (`takeBack`), is
+  copied to `kept_rows` before it is replaced, removed or deleted; the retention sweep drops the copies no
   hold covers any more.
 - `workflows` needs this module (`Provides.Offers`), so what this one
   asks of it is set late (`UseWorkflows`).
+- Locks are taken in this order: the holds, the data set, its filler. A
+  workflow's new owner is stored in one transaction with `Connect`, so an
+  owner read under the filler's lock (`Reattach`) is the current one.
 - Nothing of a data set is indexed for search.

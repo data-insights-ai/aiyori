@@ -122,7 +122,7 @@ func (s *Store) Forget(ctx context.Context, person uuid.UUID) error {
 		return err
 	}
 	for _, forget := range []func(context.Context, uuid.UUID) error{
-		q.ForgetCreator, q.ForgetReader, q.ForgetAgreements, q.ForgetAgreed, q.ForgetPendingBy, q.ForgetPolicySetter,
+		q.ForgetCreator, q.ForgetReader, q.ForgetAgreements, q.ForgetAgreed, q.ForgetPolicySetter,
 	} {
 		if err := forget(ctx, person); err != nil {
 			return err
@@ -133,7 +133,14 @@ func (s *Store) Forget(ctx context.Context, person uuid.UUID) error {
 
 // ForgetWriters implements datasets.Store.
 func (s *Store) ForgetWriters(ctx context.Context, people, held []uuid.UUID) error {
-	return s.q(ctx).ForgetWriters(ctx, gen.ForgetWritersParams{People: list(people), Held: list(held)})
+	q, err := s.tx(ctx, "ForgetWriters")
+	if err != nil {
+		return err
+	}
+	if err := q.ForgetWriters(ctx, gen.ForgetWritersParams{People: list(people), Held: list(held)}); err != nil {
+		return err
+	}
+	return q.ForgetPendingBy(ctx, gen.ForgetPendingByParams{People: list(people), Held: list(held)})
 }
 
 // NamedPeople implements datasets.Store.

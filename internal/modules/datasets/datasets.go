@@ -98,7 +98,8 @@ const (
 	ReasonInvalid Reason = "invalid"
 	// ReasonLimit: too many writes a minute.
 	ReasonLimit Reason = "limit"
-	// ReasonRejected: a person rejected its first write.
+	// ReasonRejected: a person rejected its first write, or nobody
+	// accepted it within the retention period.
 	ReasonRejected Reason = "rejected"
 )
 

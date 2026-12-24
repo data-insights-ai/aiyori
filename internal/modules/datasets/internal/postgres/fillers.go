@@ -117,12 +117,6 @@ func (s *Store) PendingByID(ctx context.Context, id uuid.UUID) (datasets.Waiting
 	return waitingOf(gen.PendingRow(rows[0]))
 }
 
-// DropPending implements datasets.Store.
-func (s *Store) DropPending(ctx context.Context, id uuid.UUID) (bool, error) {
-	n, err := s.q(ctx).DropPending(ctx, id)
-	return n > 0, err
-}
-
 // ExpirePending implements datasets.Store.
 func (s *Store) ExpirePending(ctx context.Context, before time.Time, channelID uuid.UUID, held records.HeldScope) ([]uuid.UUID, error) {
 	return s.q(ctx).ExpirePending(ctx, gen.ExpirePendingParams{

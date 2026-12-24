@@ -8595,11 +8595,11 @@ type DataSetColumnType string
 type DataSetFailure struct {
 	At time.Time `json:"at"`
 
-	// Reason failed, the workflow's run failed before it wrote; detached, its owner has not agreed to the readers; notAllowed, its owner may not post or read the rows; invalid, the values do not fit the columns; limit, too many writes a minute; rejected, a person rejected its first write.
+	// Reason failed, the workflow's run failed before it wrote; detached, its owner has not agreed to the readers; notAllowed, its owner may not post or read the rows; invalid, the values do not fit the columns; limit, too many writes a minute; rejected, a person rejected its first write or nobody accepted it within the channel's retention period.
 	Reason DataSetFailureReason `json:"reason"`
 }
 
-// DataSetFailureReason failed, the workflow's run failed before it wrote; detached, its owner has not agreed to the readers; notAllowed, its owner may not post or read the rows; invalid, the values do not fit the columns; limit, too many writes a minute; rejected, a person rejected its first write.
+// DataSetFailureReason failed, the workflow's run failed before it wrote; detached, its owner has not agreed to the readers; notAllowed, its owner may not post or read the rows; invalid, the values do not fit the columns; limit, too many writes a minute; rejected, a person rejected its first write or nobody accepted it within the channel's retention period.
 type DataSetFailureReason string
 
 // DataSetFiller defines model for DataSetFiller.

@@ -110,21 +110,8 @@ func (q *Queries) DropFillers(ctx context.Context, arg DropFillersParams) error 
 	return err
 }
 
-const dropPending = `-- name: DropPending :execrows
-UPDATE datasets.fillers SET pending_id = NULL, pending = NULL, pending_digest = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
-WHERE pending_id = $1::uuid
-`
-
-func (q *Queries) DropPending(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, dropPending, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const expirePending = `-- name: ExpirePending :many
-UPDATE datasets.fillers f SET pending_id = NULL, pending = NULL, pending_digest = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
+UPDATE datasets.fillers f SET rejected_id = f.pending_id, pending_id = NULL, pending = NULL, pending_digest = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
 FROM datasets.data_sets d
 WHERE d.id = f.data_set_id AND f.pending_at < $1::timestamptz
   AND ($2::uuid IS NULL OR d.channel_id = $2::uuid)
@@ -141,6 +128,7 @@ type ExpirePendingParams struct {
 
 // Drops the writes that wait since before a time, in one channel unless it
 // is NULL, but for those a legal hold covers; the channels they were in.
+// Each counts as rejected: its run would ask again with the same rows.
 func (q *Queries) ExpirePending(ctx context.Context, arg ExpirePendingParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, expirePending,
 		arg.Before,
@@ -250,11 +238,18 @@ func (q *Queries) ForgetAgreed(ctx context.Context, person uuid.UUID) error {
 }
 
 const forgetPendingBy = `-- name: ForgetPendingBy :exec
-UPDATE datasets.fillers SET pending_by = NULL WHERE pending_by = $1::uuid
+UPDATE datasets.fillers f SET pending_by = NULL FROM datasets.data_sets d
+WHERE d.id = f.data_set_id AND f.pending_by = ANY($1::uuid[]) AND NOT d.channel_id = ANY($2::uuid[])
 `
 
-func (q *Queries) ForgetPendingBy(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetPendingBy, person)
+type ForgetPendingByParams struct {
+	People []uuid.UUID
+	Held   []uuid.UUID
+}
+
+// As ForgetWriters, on the writes that wait.
+func (q *Queries) ForgetPendingBy(ctx context.Context, arg ForgetPendingByParams) error {
+	_, err := q.db.Exec(ctx, forgetPendingBy, arg.People, arg.Held)
 	return err
 }
 

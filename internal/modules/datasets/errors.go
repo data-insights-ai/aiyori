@@ -28,8 +28,9 @@ var (
 	ErrConnection = errors.New("datasets: the reader has not connected the account")
 	// ErrDetached: the workflow's owner has not agreed to the readers.
 	ErrDetached = errors.New("datasets: the workflow is detached")
-	// ErrRejected: a person rejected the workflow's first write.
-	ErrRejected = errors.New("datasets: the first write was rejected")
+	// ErrRejected: the workflow's first write was not accepted
+	// (ReasonRejected).
+	ErrRejected = errors.New("datasets: the first write was not accepted")
 )
 
 // errNoHolds is a removal without chat's answer on legal holds: it does

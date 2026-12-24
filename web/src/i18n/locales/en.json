@@ -5955,7 +5955,7 @@
       "notAllowed": "the workflow’s owner may not write here or read the rows.",
       "invalid": "the values do not fit the columns.",
       "limit": "too many writes in a minute.",
-      "rejected": "a person rejected its first write."
+      "rejected": "its first write was not accepted."
     },
     "waiting": {
       "title": "A workflow wants to write into “{{name}}”",

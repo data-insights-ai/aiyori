@@ -5955,7 +5955,7 @@
       "notAllowed": "Der Eigentümer des Workflows darf hier nicht schreiben oder die Zeilen nicht lesen.",
       "invalid": "Die Werte passen nicht zu den Spalten.",
       "limit": "Zu viele Schreibvorgänge in einer Minute.",
-      "rejected": "Eine Person hat das erste Schreiben abgelehnt."
+      "rejected": "Das erste Schreiben wurde nicht angenommen."
     },
     "waiting": {
       "title": "Ein Workflow möchte in „{{name}}“ schreiben",

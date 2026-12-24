@@ -235,6 +235,11 @@ func (s *Store) NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]
 	for _, r := range s.rows {
 		out = append(out, r.By)
 	}
+	for _, f := range s.fillers {
+		if f.Pending != nil {
+			out = append(out, f.Pending.By)
+		}
+	}
 	return page(out, after, limit), nil
 }
 
@@ -257,11 +262,6 @@ func (s *Store) Forget(ctx context.Context, person uuid.UUID) error {
 	for k, f := range s.fillers {
 		if f.AgreedBy == person {
 			f.AgreedBy, f.AttachedAt = uuid.UUID{}, time.Time{}
-		}
-		if f.Pending != nil && f.Pending.By == person {
-			p := *f.Pending
-			p.By = uuid.UUID{}
-			f.Pending = &p
 		}
 		s.fillers[k] = f
 	}
