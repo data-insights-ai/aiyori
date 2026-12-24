@@ -24,6 +24,11 @@ and with how many, everything an agent or a workflow left for your yes:
   you: confirm or refuse it, or answer it, as under the answer;
 - an **entry** an assistant proposes for a conversation's record:
   **Accept** or **Reject** it;
+- a **change to a document** that automation suggests in a conversation
+  you post in: **Accept** or **Reject** it, as in
+  [the document](documents.md#let-an-assistant-write);
+- the **first write of a workflow** into a data set you may write to:
+  **Show all rows** lists what it writes; **Accept** or **Reject** it;
 - a **question of a workflow** that asks you: **Answer on the message**
   leads to its message, where its buttons answer it;
 - a **workflow whose calls wait** for you to confirm them (a version

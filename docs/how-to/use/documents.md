@@ -34,6 +34,8 @@ stays up to date by itself:
 - **Record entries**: the channel's decisions, questions or action items.
 - **Poll**: a poll by the link to its message. You can vote in the document.
 - **Answers from messages**: what a search of the messages finds.
+- **Data set**: the rows of a channel's [data set](data-sets.md) as a
+  table, a number with its trend, a line or a bar chart.
 - **Recent in this channel**: a digest of the last days, which the agent of
   the channel's [upkeep](workflows.md#keep-a-channel-up-to-date) writes.
 
