@@ -21,15 +21,18 @@ export function ChannelDocumentsTab({ channel }: { channel: Channel }) {
   const edited = useEdited();
   const navigate = useNavigate();
   const list = useDocuments(channel.id);
+  const writes = channel.mayPost === true && !channel.archived;
+  const mayCreate = useMayCreateDocuments(channel) && writes;
+  const invitation = mayCreate ? { body: t('documents.noneBody') } : {};
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <Stack gap={16}>
       <p>{t('documents.intro')}</p>
-      {channel.mayPost === true && !channel.archived && <Adding channel={channel} />}
+      {writes && <Adding channel={channel} mayCreate={mayCreate} />}
       <ErrorText error={list.error} />
       {list.isPending && <Loading label={t('ui.loading')} />}
       {list.isSuccess && items.length === 0 && (
-        <EmptyState title={t('documents.none')} body={t('documents.noneBody')} />
+        <EmptyState {...invitation} title={t('documents.none')} />
       )}
       <div>
         {items.map((d) => (
@@ -61,12 +64,11 @@ export function ChannelDocumentsTab({ channel }: { channel: Channel }) {
 
 /** What who writes in the conversation starts here: a new document where the
  * workspace lets them create one, and the channel document. */
-function Adding({ channel }: { channel: Channel }) {
+function Adding({ channel, mayCreate }: { channel: Channel; mayCreate: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const open = useOpenChannelDocument(channel.id);
-  const mayCreate = useMayCreateDocuments(channel);
   const opens = useOffersChannelDocument(channel);
   if (!mayCreate && !opens) return null;
   return (

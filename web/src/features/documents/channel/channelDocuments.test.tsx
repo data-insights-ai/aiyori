@@ -60,6 +60,7 @@ test('where only channel owners create documents, a member is offered none', asy
     }),
   );
   expect(await screen.findByText(/^No documents/)).toBeInTheDocument();
+  expect(screen.queryByText(/^Create one here/)).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'New document' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Channel document' })).not.toBeInTheDocument();
 });
