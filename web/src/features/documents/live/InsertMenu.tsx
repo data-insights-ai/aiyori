@@ -103,9 +103,11 @@ function insert(editor: Editor, kind: string, params: LiveBlockParams) {
     .insertContentAt(at, { type: LiveBlock.name, attrs: { kind, params } })
     .command(({ tr }) => {
       const end = tr.selection.to;
-      const next = tr.doc.resolve(end).nodeAfter;
+      const { nodeAfter, parent } = tr.doc.resolve(end);
       const line = editor.schema.nodes.paragraph;
-      if (line && (!next || next.isAtom)) tr.insert(end, line.create());
+      // In a text, the rest of it after the block is the line.
+      if (line && !parent.isTextblock && (!nodeAfter || nodeAfter.isAtom))
+        tr.insert(end, line.create());
       tr.setSelection(Selection.near(tr.doc.resolve(end)));
       return true;
     })

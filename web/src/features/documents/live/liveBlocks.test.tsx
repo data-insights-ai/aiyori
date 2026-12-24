@@ -93,6 +93,21 @@ test('what comes after a new block does not replace it', async () => {
   });
 });
 
+test('a block put into a text splits it, without empty lines', async () => {
+  const { document, field } = await opened();
+  await userEvent.click(field);
+  await userEvent.keyboard('abcd{ArrowLeft}{ArrowLeft}');
+  await userEvent.click(await screen.findByRole('button', { name: 'Insert live data' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Document' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Choose' }));
+  const text = (words: string) => ({ type: 'paragraph', content: [{ type: 'text', text: words }] });
+  await waitFor(() => {
+    expect(mockContentOf(document.id)).toMatchObject({
+      content: [text('ab'), { type: 'liveBlock' }, text('cd')],
+    });
+  });
+});
+
 test('a block of a module that is off, or unknown here, says so', async () => {
   mockLiveBlock('tickets', false);
   await opened(block('tickets', { queue: 'sales' }), block('charts', {}));
