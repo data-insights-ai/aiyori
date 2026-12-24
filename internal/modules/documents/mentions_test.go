@@ -122,6 +122,18 @@ func TestAMentionWhereItsWriterMayNotPostTellsNobody(t *testing.T) {
 	}
 }
 
+// An account disabled before the edits pause tells nobody any more.
+func TestAMentionByADisabledAccountTellsNobody(t *testing.T) {
+	f := newTeam(t)
+	d := f.Document(f.ada, f.channel, "Plan")
+	f.Send(f.ben, d.ID, mentioning(0, f.adaID.String()))
+	f.Accounts[f.benID] = false
+	f.paused()
+	if got := f.told(); len(got) != 0 || len(f.versions(d.ID)) != 1 {
+		t.Errorf("ada hears %+v", got)
+	}
+}
+
 // Someone who left a private channel tells nobody either.
 func TestAMentionOfSomeoneWhoLeftTellsNobody(t *testing.T) {
 	f := newTeam(t)

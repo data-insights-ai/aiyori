@@ -179,7 +179,7 @@ func (s *Store) Append(ctx context.Context, c documents.Commit, state documents.
 	}
 	n, err := q.AdvanceDocument(ctx, gen.AdvanceDocumentParams{
 		ID: c.DocumentID, Version: safecast.IntToInt32(c.Version), TreeSchema: safecast.IntToInt32(state.Schema), Tree: string(state.Tree),
-		UpdatedBy: idPtr(c.By), UpdatedAt: c.At, Ref: c.Ref,
+		UpdatedBy: idPtr(c.By), UpdatedAt: c.At, Ref: c.Ref, Bytes: int64(len(c.Steps)),
 	})
 	if err != nil || n == 0 {
 		return false, err

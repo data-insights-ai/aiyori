@@ -165,7 +165,7 @@ into a document; anonymous sealed polls follow an outside review
   document and where their cursor is goes the way typing does, outside
   the outbox (ADR 0007).
 - **Versions a person sees.** The server keeps the whole state when
-  edits pause and every 200 commits, never one equal to the last, and tells modules so once
+  edits pause and every 200 commits or 2 MiB of changes, never one equal to the last, and tells modules so once
   (`document.saved`; `document.changed` is for screens alone), with the
   highest run depth of the commits in it. With an assistant's or a
   workflow's commit it keeps the blocks it touched as they were, for undo. `listDocumentVersions` names each

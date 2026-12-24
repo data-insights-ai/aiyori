@@ -58,8 +58,9 @@ type Store interface {
 	FirstCommit(ctx context.Context, id uuid.UUID) (int, error)
 
 	// Unsaved lists up to limit documents with commits MarkSaved has not
-	// seen: unchanged since quietSince, or with at least many of them.
-	Unsaved(ctx context.Context, quietSince time.Time, many, limit int) ([]uuid.UUID, error)
+	// seen: unchanged since quietSince, with at least many of them, or with
+	// steps of at least bytes.
+	Unsaved(ctx context.Context, quietSince time.Time, many, bytes, limit int) ([]uuid.UUID, error)
 	// MarkSaved notes that a version was looked at for keeping; false when
 	// that one or a later one was already. Only inside InTx.
 	MarkSaved(ctx context.Context, id uuid.UUID, version int) (bool, error)

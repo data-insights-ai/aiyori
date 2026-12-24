@@ -78,6 +78,24 @@ test('a click on commented words opens the comment, and one whose words are gone
   expect(await screen.findByText('The words this was about were deleted.')).toBeInTheDocument();
 });
 
+test('a mention among commented words reads as its name', async () => {
+  const document = mockDocument(general, 'Plan', bob(), {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'mention', attrs: { id: bob() } }] }],
+  });
+  renderChat(`/channels/${general}/documents/${document.id}`, [documentPage]);
+  await userEvent.click(await screen.findByRole('textbox', { name: 'Text of Plan' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Comment on the selection' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Comment on the text' });
+  expect(within(dialog).getByText('@Bob')).toBeInTheDocument();
+  await userEvent.click(await within(dialog).findByRole('textbox', { name: 'Comment' }));
+  await userEvent.paste('Sure?');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Post comment' }));
+  expect(
+    await screen.findByRole('link', { name: 'Show in the document: @Bob' }),
+  ).toBeInTheDocument();
+});
+
 test('a version shows beside the text and is restored', async () => {
   const { document, field } = await opened('');
   await act(() => mockCommitFrom(bob(), document.id, [typed(1, 'First words')]));
