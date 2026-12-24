@@ -545,7 +545,13 @@ WHERE to_tsvector('memory.search'::regconfig, text) @@ to_tsquery('memory.search
   AND (state = 'confirmed' OR acting) AND channel_id = ANY($2::uuid[])
   AND ($3::timestamptz IS NULL OR updated_at >= $3::timestamptz)
   AND ($4::timestamptz IS NULL OR updated_at < $4::timestamptz)
-ORDER BY updated_at DESC, id DESC LIMIT $5
+ORDER BY CASE WHEN $5::boolean THEN (
+             SELECT count(*) FROM unnest($6::text[]) AS q(query)
+             WHERE to_tsvector('memory.search'::regconfig, text) @@ to_tsquery('memory.search'::regconfig, q.query)) ELSE 0 END DESC,
+         CASE WHEN $5::boolean
+              THEN ts_rank(to_tsvector('memory.search'::regconfig, text), to_tsquery('memory.search'::regconfig, $1::text)) ELSE 0 END DESC,
+         updated_at DESC, id DESC
+LIMIT $7
 `
 
 type FindEntriesParams struct {
@@ -553,17 +559,22 @@ type FindEntriesParams struct {
 	ChannelIds []uuid.UUID
 	Since      *time.Time
 	Until      *time.Time
+	ByRank     bool
+	Queries    []string
 	RowLimit   int32
 }
 
 // The entries in effect with the words of query, through the index
-// entries_text; waiting proposals never.
+// entries_text; waiting proposals never. queries has one element per word:
+// the rank counts those found first, then how well the text matches.
 func (q *Queries) FindEntries(ctx context.Context, arg FindEntriesParams) ([]MemoryEntry, error) {
 	rows, err := q.db.Query(ctx, findEntries,
 		arg.Query,
 		arg.ChannelIds,
 		arg.Since,
 		arg.Until,
+		arg.ByRank,
+		arg.Queries,
 		arg.RowLimit,
 	)
 	if err != nil {

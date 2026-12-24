@@ -89,7 +89,6 @@ export function DocumentEditor({
   keys.list = list;
   useListAttributes(editor, list);
   useCommentMarks(editor, document, comment);
-  useFoundBlock(editor, block);
   const people = useEditorState({ editor, selector: ({ editor: e }) => peopleIn(e.state).join() });
   return (
     <>
@@ -113,7 +112,19 @@ export function DocumentEditor({
       <span className="sr-only" role="status">
         {list.open ? list.count : ''}
       </span>
+      <Found editor={editor} block={block} />
     </>
+  );
+}
+
+/** Leads to the block a search result names and says so. */
+function Found({ editor, block }: { editor: Editor; block: number | undefined }) {
+  const { t } = useTranslation();
+  const found = useFoundBlock(editor, block);
+  return (
+    <span className="sr-only" role="status">
+      {found ? t('documents.found') : ''}
+    </span>
   );
 }
 

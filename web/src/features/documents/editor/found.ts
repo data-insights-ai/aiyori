@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { Editor } from '@tiptap/core';
 import type { Node } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
+import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { useEditorState } from '@tiptap/react';
 import { useEffect } from 'react';
 
 interface Range {
@@ -53,13 +54,20 @@ export const foundBlock = () =>
     },
   });
 
-/** Brings the block a search result leads to into view. The text may have
- * changed since the search: without a block there it opens at its start. */
-export function useFoundBlock(editor: Editor, place: number | undefined) {
+/** Brings the block a search result leads to into view and puts the focus
+ * there, with the caret at its start where the reader writes, so a screen
+ * reader reads on from it. The text may have changed since the search:
+ * without a block there it opens at its start. Answers whether it is there. */
+export function useFoundBlock(editor: Editor, place: number | undefined): boolean {
   useEffect(() => {
     if (editor.isDestroyed) return;
     const found = place === undefined ? null : blockAt(editor.state.doc, place);
-    editor.view.dispatch(editor.state.tr.setMeta(key, { found }).setMeta('addToHistory', false));
+    const tr = editor.state.tr.setMeta(key, { found }).setMeta('addToHistory', false);
+    if (found) tr.setSelection(TextSelection.near(tr.doc.resolve(found.from + 1)));
+    editor.view.dispatch(tr);
+    if (!found) return;
+    editor.view.dom.focus({ preventScroll: true });
     editor.view.dom.querySelector('.is-found')?.scrollIntoView({ block: 'center' });
   }, [editor, place]);
+  return useEditorState({ editor, selector: ({ editor: e }) => key.getState(e.state) != null });
 }

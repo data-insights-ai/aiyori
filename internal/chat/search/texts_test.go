@@ -4,6 +4,7 @@ package search_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -255,5 +256,42 @@ func TestAnAnswerFindsTheTextsItsWholeAudienceReads(t *testing.T) {
 	none := func(string) bool { return false }
 	if got := ask(search.WorkspaceQuery{Within: team.ID, Allows: none}); len(got) != 0 {
 		t.Errorf("for a key without the scopes: %v", got)
+	}
+}
+
+// failing is a source that fails, or with late answers only when the search
+// gave it up.
+type failing struct {
+	kept
+	late bool
+}
+
+func (f *failing) FindTexts(ctx context.Context, _ search.TextQuery) ([]search.TextHit, error) {
+	if f.late {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	return nil, errors.New("the database is gone")
+}
+
+// A source that fails or is late is left out: the messages and the other
+// sources' texts are found.
+func TestASourceThatFailsOrIsLateIsLeftOut(t *testing.T) {
+	for _, late := range []bool{false, true} {
+		h := newTexts(t)
+		s := search.New(h.Service, h.Store, search.WithTextsTimeout(50*time.Millisecond))
+		s.SetTexts(func() []search.Texts {
+			return []search.Texts{&failing{kept{kind: search.TextDocument}, late}, h.entries}
+		})
+		ada, _ := h.Member()
+		general := h.Channel(ada, "general", chat.KindPublic)
+		said, decided := h.Post(ada, general.ID, "launch"), h.entry(general.ID, "launch")
+		page, err := s.Search(ada, "launch", search.Newest, "", 0)
+		if err != nil || len(page.Items) != 1 || page.Items[0].ID != said.ID {
+			t.Fatalf("late %v: %+v, %v", late, page, err)
+		}
+		if !same(textIDs(page), decided.ID) {
+			t.Errorf("late %v: the other source's texts: %v", late, textIDs(page))
+		}
 	}
 }

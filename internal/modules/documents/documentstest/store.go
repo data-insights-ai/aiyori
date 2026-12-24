@@ -26,7 +26,7 @@ type kept struct {
 	saved    int
 	versions []keptVersion
 	comments []documents.Comment
-	words    words
+	index    indexed
 }
 
 // Store is a documents.Store in memory.

@@ -204,8 +204,11 @@ into a document; anonymous sealed polls follow an outside review
   are found by words, not by meaning, and not under a filter only a
   message can pass (`from:`, `has:file`, `is:thread`). A document is one
   hit: the block with the most of the words, which the link opens. A round
-  writes the words of changed documents every 15 seconds; a hit is read
-  from the text as it is now, so deleted words are never found.
+  writes the words and block texts of changed documents every 15 seconds
+  (`documents.words`), so a search parses no document. A document changed
+  since is not shown from its index, so deleted words are never found; a
+  few small ones are read as they are, others wait for the round. A source
+  that fails or is late (`SEARCH_TIMEOUT`) is left out, never the messages.
 - **Retention.** Versions follow the conversation's period from when each
   was written. Commits go after 90 days, or after that period where it is
   shorter: the versions are the history, commits only bring devices up to

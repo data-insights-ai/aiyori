@@ -9,6 +9,7 @@ import { zoned } from '../../ui/when';
 import { ErrorText } from '../../ui/ErrorText';
 import { useChannel } from '../chat';
 import { voiceIn } from '../chat/channels';
+import { useMe } from '../identity';
 import { useTimeZone } from '../people';
 import { useNames } from '../people/directory';
 import { ForeignInput, useBy } from './Automation';
@@ -218,7 +219,9 @@ function KeeperActions({
  * whoever may post there (voiceIn), not in an archived channel. */
 export function useMayKeep(channelId: string): boolean {
   const channel = useChannel(channelId).data;
+  const guest = useMe().data?.role === 'guest';
   return (
+    !guest &&
     channel !== undefined &&
     channel.role !== undefined &&
     !channel.archived &&

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"time"
 	"unicode/utf8"
 	"uuid"
@@ -41,17 +42,18 @@ type Texts interface {
 	// Kind is what the source keeps, Scope what an API key needs to read it.
 	Kind() TextKind
 	Scope() string
-	// FindTexts lists up to q.Limit hits, the newest first. It checks no
-	// caller.
+	// FindTexts lists about q.Limit hits, the newest, or ByRank those with
+	// the most of the words, whatever their order. It checks no caller.
 	FindTexts(ctx context.Context, q TextQuery) ([]TextHit, error)
 }
 
 // TextQuery asks a source for the texts with every word of Words, or with
 // Any of them, by the search's rules (Matches), in one of ChannelIDs and
-// changed in [Since, Until), a zero time for no bound.
+// changed in [Since, Until), a zero time for no bound. Which hits the Limit
+// keeps, ByRank decides.
 type TextQuery struct {
 	Words        []string
-	Any          bool
+	Any, ByRank  bool
 	ChannelIDs   []uuid.UUID
 	Since, Until time.Time
 	Limit        int
@@ -72,6 +74,9 @@ type TextHit struct {
 	// from 0; nil when only the title has the words.
 	Block *int
 	Text  string
+	// Found is how many of the words the whole of a document has, of which
+	// Text is a part; 0 for a hit whose Text is all there is.
+	Found int
 	// At is when the text last changed.
 	At time.Time
 }
@@ -104,6 +109,33 @@ type textSearch struct {
 // files and its thread.
 func (p SearchParams) aboutMessages() bool { return len(p.AuthorIDs) > 0 || p.HasFile || p.InThread }
 
+// DefaultTextsTimeout is how long the search waits for the texts outside
+// messages unless WithTextsTimeout says otherwise.
+const DefaultTextsTimeout = 5 * time.Second
+
+// WithTextsTimeout bounds how long one search looks for texts outside
+// messages, all sources together: they are asked at once.
+func WithTextsTimeout(d time.Duration) Option { return func(s *Service) { s.textsTimeout = d } }
+
+// withTexts is page with the hits outside messages. They come beside the
+// messages: when they fail or are late, the page is whole without them, and
+// only the caller who gave up ends the search.
+func (s *Service) withTexts(ctx context.Context, page SearchPage, t textSearch) (SearchPage, error) {
+	late, cancel := context.WithTimeout(ctx, s.textsTimeout)
+	defer cancel()
+	with := page
+	with.Channels = slices.Clone(page.Channels)
+	err := s.findTexts(late, &with, t)
+	if ctx.Err() != nil {
+		return page, ctx.Err()
+	}
+	if err != nil {
+		s.k.Logger().WarnContext(ctx, "search without texts outside messages", "error", err)
+		return page, nil
+	}
+	return with, nil
+}
+
 // findTexts adds the hits outside messages to page, with their channels.
 // The audience's channels are read first and the sources asked for those
 // alone; each hit's channel and message are checked again.
@@ -120,17 +152,11 @@ func (s *Service) findTexts(ctx context.Context, page *SearchPage, t textSearch)
 	if err != nil || len(channels) == 0 {
 		return err
 	}
-	q := TextQuery{Words: words, Any: t.anyWord, ChannelIDs: channels, Since: t.params.Since, Until: t.params.Until, Limit: 2 * MaxTexts}
+	q := TextQuery{Words: words, Any: t.anyWord, ByRank: t.params.ByRank, ChannelIDs: channels, Since: t.params.Since, Until: t.params.Until, Limit: 2 * MaxTexts}
 	var hits []TextResult
-	for _, source := range sources {
-		found, err := source.FindTexts(ctx, q)
-		if err != nil {
-			return err
-		}
-		for _, h := range found {
-			if rank := textRank(h, words, t.anyWord); rank > 0 && slices.Contains(channels, h.ChannelID) {
-				hits = append(hits, TextResult{TextHit: h, Rank: rank, Snippet: snippet(h.Text, words)})
-			}
+	for _, h := range s.ask(ctx, sources, q) {
+		if rank := textRank(h, words, t.anyWord); rank > 0 && slices.Contains(channels, h.ChannelID) {
+			hits = append(hits, TextResult{TextHit: h, Rank: rank, Snippet: snippet(h.Text, words)})
 		}
 	}
 	if hits, err = s.readTexts(ctx, t.within, hits); err != nil {
@@ -147,6 +173,27 @@ func (s *Service) findTexts(ctx context.Context, page *SearchPage, t textSearch)
 	return s.textChannels(ctx, page, t.within.Channel.ID != uuid.UUID{})
 }
 
+// ask asks every source at once and leaves out one that fails or is late.
+// A fifth of the time stays for checking the hits of the others.
+func (s *Service) ask(ctx context.Context, sources []Texts, q TextQuery) []TextHit {
+	ctx, cancel := context.WithTimeout(ctx, s.textsTimeout*4/5)
+	defer cancel()
+	found := make([][]TextHit, len(sources))
+	var asked sync.WaitGroup
+	for i, source := range sources {
+		asked.Go(func() {
+			hits, err := source.FindTexts(ctx, q)
+			if err != nil {
+				s.k.Logger().WarnContext(ctx, "search without a source of texts", "kind", source.Kind(), "error", err)
+				return
+			}
+			found[i] = hits
+		})
+	}
+	asked.Wait()
+	return slices.Concat(found...)
+}
+
 // reads reports whether an agent that is no member of the conversation it
 // answers in finds texts of this kind at all: documents only by a grant
 // that takes them in (ADR 0040).
@@ -160,7 +207,7 @@ func (t textSearch) reads(kind TextKind) bool {
 // textRank orders the hits of every source alike: by how many of the words
 // a text has, then by how often; 0 for one that has none, or not every one
 // where each must be there. A document's words may stand in other blocks
-// than the one shown, which its source has checked.
+// than the one shown (TextHit.Found).
 func textRank(h TextHit, words []string, anyWord bool) float32 {
 	found, times := 0, 0
 	for _, n := range Matches(h.Title+"\n"+h.Text, words) {
@@ -169,7 +216,8 @@ func textRank(h TextHit, words []string, anyWord bool) float32 {
 			found++
 		}
 	}
-	if found == 0 || !anyWord && h.Kind == TextEntry && found < len(words) {
+	found = max(found, h.Found)
+	if found == 0 || !anyWord && found < len(words) {
 		return 0
 	}
 	return float32(found) + float32(times)/float32(times+1)

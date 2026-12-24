@@ -177,7 +177,8 @@ function texts(q: Query, byRank: boolean): SearchText[] {
       const counts = blocks.map((b) => q.words.filter((w) => rank(b, [w]) > 0).length);
       const best = Math.max(0, ...counts);
       const inTitle = q.words.filter((w) => rank(x.title ?? '', [w]) > 0).length;
-      const block = best > inTitle ? counts.indexOf(best) : undefined;
+      // A block before the title, as on the server.
+      const block = best > 0 && best >= inTitle ? counts.indexOf(best) : undefined;
       return {
         ...x,
         ...(x.kind === 'document' && block !== undefined ? { block } : {}),

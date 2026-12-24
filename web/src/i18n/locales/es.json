@@ -2152,7 +2152,7 @@
     }
   },
   "search": {
-    "label": "Buscar mensajes",
+    "label": "Buscar mensajes y documentos",
     "placeholder": "Buscar",
     "title": "Búsqueda",
     "intro": "Encuentre mensajes, documentos y entradas del registro en los canales que puede leer.",
@@ -3059,7 +3059,7 @@
     "others": "Otros canales",
     "people": "Personas",
     "search": "Búsqueda",
-    "searchFor": "Buscar mensajes con «{{q}}»",
+    "searchFor": "Buscar «{{q}}»",
     "none": "Aún no hay conversaciones",
     "hintMove": "↑↓ mover",
     "hintOpen": "↵ abrir",
@@ -5686,6 +5686,7 @@
     "text": "Texto de {{title}}",
     "placeholder": "Escriba, o mencione a alguien con @",
     "empty": "Este documento está vacío.",
+    "found": "El resultado de la búsqueda está marcado en el texto.",
     "open": "Abrir",
     "openNamed": "Abrir {{title}}",
     "edited": "Editado el {{date}}",

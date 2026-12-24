@@ -1,7 +1,7 @@
 # Search
 
 1. Type in **Search** at the top, or press **Ctrl+K** (⌘+K on a Mac) and
-   choose **Search messages for** your words.
+   choose **Search for** your words.
 2. Add filters to narrow the results:
 
    | Filter | Finds |

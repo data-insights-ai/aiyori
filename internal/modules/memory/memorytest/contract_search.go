@@ -34,6 +34,10 @@ func entriesFound(t *testing.T, s memory.Store) {
 		{"the newest alone", func(q *search.TextQuery) { q.Limit = 1 }, []uuid.UUID{acts.ID}},
 		{"every word, without accents", func(q *search.TextQuery) { q.Words = []string{"launch", "plan"} }, []uuid.UUID{done.ID}},
 		{"any word", func(q *search.TextQuery) { q.Words, q.Any = []string{"plan", "friday"}, true }, []uuid.UUID{done.ID, launch.ID}},
+		{"the most words before the limit", func(q *search.TextQuery) {
+			q.Words, q.Any, q.ByRank, q.Limit = []string{"launch", "friday"}, true, true, 1
+		}, []uuid.UUID{launch.ID}},
+		{"a phrase", func(q *search.TextQuery) { q.Words, q.Limit = []string{"is on friday"}, 1 }, []uuid.UUID{launch.ID}},
 		{"by time", func(q *search.TextQuery) { q.Since, q.Until = done.UpdatedAt, acts.UpdatedAt }, []uuid.UUID{done.ID}},
 	} {
 		q := search.TextQuery{Words: []string{"launch"}, ChannelIDs: []uuid.UUID{channel}, Limit: 10}

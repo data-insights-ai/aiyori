@@ -189,10 +189,9 @@ func (s *Service) Search(ctx context.Context, q string, order Order, cursor stri
 	if err := s.results(ctx, &page, hits, query.Words); err != nil || cursor != "" {
 		return page, err
 	}
-	err = s.findTexts(ctx, &page, textSearch{
+	return s.withTexts(ctx, page, textSearch{
 		params: params, audience: Audience{IDs: []uuid.UUID{p.UserID}, PublicReads: p.ReadsPublic()}, allows: p.Allows, limit: limit,
 	})
-	return page, err
 }
 
 // searchParams resolves in: names to channel ids and from: names and

@@ -3,6 +3,7 @@
 package memorytest
 
 import (
+	"cmp"
 	"context"
 	"slices"
 
@@ -23,5 +24,23 @@ func (s *Store) FindEntries(_ context.Context, q search.TextQuery) ([]memory.Ent
 	})
 	slices.Reverse(out)
 	slices.SortStableFunc(out, func(a, b memory.Entry) int { return b.UpdatedAt.Compare(a.UpdatedAt) })
+	if q.ByRank {
+		slices.SortStableFunc(out, func(a, b memory.Entry) int {
+			foundA, timesA := matched(a, q.Words)
+			foundB, timesB := matched(b, q.Words)
+			return cmp.Or(cmp.Compare(foundB, foundA), cmp.Compare(timesB, timesA))
+		})
+	}
 	return out[:min(q.Limit, len(out))], nil
+}
+
+// matched is how many of the words an entry has, and how often.
+func matched(e memory.Entry, words []string) (found, times int) {
+	for _, n := range search.Matches(e.Text, words) {
+		times += n
+		if n > 0 {
+			found++
+		}
+	}
+	return found, times
 }

@@ -2152,7 +2152,7 @@
     }
   },
   "search": {
-    "label": "Nachrichten durchsuchen",
+    "label": "Nachrichten und Dokumente durchsuchen",
     "placeholder": "Suchen",
     "title": "Suche",
     "intro": "Finden Sie Nachrichten, Dokumente und Einträge des Protokolls in den Kanälen, die Sie lesen können.",
@@ -3059,7 +3059,7 @@
     "others": "Weitere Kanäle",
     "people": "Personen",
     "search": "Suche",
-    "searchFor": "Nachrichten nach „{{q}}“ durchsuchen",
+    "searchFor": "Nach „{{q}}“ suchen",
     "none": "Noch keine Unterhaltungen",
     "hintMove": "↑↓ bewegen",
     "hintOpen": "↵ öffnen",
@@ -5686,6 +5686,7 @@
     "text": "Text von {{title}}",
     "placeholder": "Schreiben Sie, oder erwähnen Sie jemanden mit @",
     "empty": "Dieses Dokument ist leer.",
+    "found": "Das Suchergebnis ist im Text markiert.",
     "open": "Öffnen",
     "openNamed": "{{title}} öffnen",
     "edited": "Bearbeitet am {{date}}",

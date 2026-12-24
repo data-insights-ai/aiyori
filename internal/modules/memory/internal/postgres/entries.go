@@ -139,8 +139,12 @@ func (s *Store) Remembered(ctx context.Context, channelID uuid.UUID, limit int) 
 
 // FindEntries implements memory.Store.
 func (s *Store) FindEntries(ctx context.Context, q search.TextQuery) ([]memory.Entry, error) {
+	each := make([]string, len(q.Words))
+	for i, w := range q.Words {
+		each[i] = search.TSQuery([]string{w}, false)
+	}
 	rows, err := s.q(ctx).FindEntries(ctx, gen.FindEntriesParams{
-		Query: search.TSQuery(q.Words, q.Any), ChannelIds: q.ChannelIDs, Since: timePtr(q.Since), Until: timePtr(q.Until), RowLimit: limit32(q.Limit),
+		Query: search.TSQuery(q.Words, q.Any), Queries: each, ByRank: q.ByRank, ChannelIds: q.ChannelIDs, Since: timePtr(q.Since), Until: timePtr(q.Until), RowLimit: limit32(q.Limit),
 	})
 	return entriesOf(rows), err
 }

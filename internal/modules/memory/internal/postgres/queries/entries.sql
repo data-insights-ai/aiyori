@@ -56,14 +56,21 @@ ORDER BY id DESC LIMIT $2;
 
 -- name: FindEntries :many
 -- The entries in effect with the words of query, through the index
--- entries_text; waiting proposals never.
+-- entries_text; waiting proposals never. queries has one element per word:
+-- the rank counts those found first, then how well the text matches.
 SELECT *
 FROM memory.entries
 WHERE to_tsvector('memory.search'::regconfig, text) @@ to_tsquery('memory.search'::regconfig, sqlc.arg(query)::text)
   AND (state = 'confirmed' OR acting) AND channel_id = ANY(sqlc.arg(channel_ids)::uuid[])
   AND (sqlc.narg(since)::timestamptz IS NULL OR updated_at >= sqlc.narg(since)::timestamptz)
   AND (sqlc.narg(until)::timestamptz IS NULL OR updated_at < sqlc.narg(until)::timestamptz)
-ORDER BY updated_at DESC, id DESC LIMIT sqlc.arg(row_limit);
+ORDER BY CASE WHEN sqlc.arg(by_rank)::boolean THEN (
+             SELECT count(*) FROM unnest(sqlc.arg(queries)::text[]) AS q(query)
+             WHERE to_tsvector('memory.search'::regconfig, text) @@ to_tsquery('memory.search'::regconfig, q.query)) ELSE 0 END DESC,
+         CASE WHEN sqlc.arg(by_rank)::boolean
+              THEN ts_rank(to_tsvector('memory.search'::regconfig, text), to_tsquery('memory.search'::regconfig, sqlc.arg(query)::text)) ELSE 0 END DESC,
+         updated_at DESC, id DESC
+LIMIT sqlc.arg(row_limit);
 
 -- name: FollowUpsDue :many
 -- A channel's open entries in effect (confirmed, or acting) of a kind that

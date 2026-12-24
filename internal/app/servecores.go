@@ -69,7 +69,7 @@ func (cfg serveConfig) chatAndNotify(
 	if cfg.storage.Quota != nil { // a config built without LoadStorage keeps the defaults
 		chatOpts.Files = append(chatOpts.Files, cfg.storage.Quota)
 	}
-	chatOpts.Search = []search.Option{search.WithNames(identityParts.People), search.WithMaxSearches(cfg.maxSearches)}
+	chatOpts.Search = []search.Option{search.WithNames(identityParts.People), search.WithMaxSearches(cfg.maxSearches), search.WithTextsTimeout(cfg.searchTimeout)}
 	rt.Chats, chatParts = cores.Chat(chatStore, rt.Identities, blobs, chatOpts)
 	rt.Presence, rt.Heads = chatParts.Presence, chatParts.Changes.HeadTopics
 	notifyStore := notifypostgres.NewStore(pool, events)

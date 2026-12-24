@@ -195,7 +195,7 @@ test('Ctrl+K jumps to a conversation, or searches the messages', async () => {
   await userEvent.keyboard('{Control>}k{/Control}');
   const again = await screen.findByRole('dialog', { name: 'Jump to' });
   await userEvent.type(within(again).getByRole('combobox'), 'migration');
-  await userEvent.click(within(again).getByRole('option', { name: /Search messages for/ }));
+  await userEvent.click(within(again).getByRole('option', { name: /Search for/ }));
   expect(router.state.location.search).toEqual({ q: 'migration' });
 });
 
@@ -232,7 +232,7 @@ test("the switcher finds one's private channels, not archived or another's", asy
   for (const name of ['launch', 'leadership']) {
     await userEvent.clear(box);
     await userEvent.type(box, name);
-    await within(dialog).findByRole('option', { name: /Search messages for/ });
+    await within(dialog).findByRole('option', { name: /Search for/ });
     expect(within(dialog).queryByRole('option', { name: new RegExp(`^#?${name}`) })).toBeNull();
   }
 });

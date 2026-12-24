@@ -8,6 +8,7 @@ package search
 
 import (
 	"errors"
+	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/runtime/v2/concurrency"
@@ -28,8 +29,10 @@ type Service struct {
 	// meaning answers the workspace search by meaning
 	// (SetWorkspaceSearch); not found without it.
 	meaning WorkspaceSearch
-	// texts are the sources of texts outside messages (SetTexts).
-	texts func() []Texts
+	// texts are the sources of texts outside messages (SetTexts), which one
+	// search waits for at most textsTimeout.
+	texts        func() []Texts
+	textsTimeout time.Duration
 }
 
 // Option configures the service.
@@ -37,7 +40,7 @@ type Option func(*Service)
 
 // New builds the search on chat's core and store.
 func New(core *chat.Service, store Store, opts ...Option) *Service {
-	s := &Service{k: core.Kernel(), store: store, maxSearches: DefaultMaxSearches, meaning: noWorkspaceSearch{}, texts: func() []Texts { return nil }}
+	s := &Service{k: core.Kernel(), store: store, maxSearches: DefaultMaxSearches, meaning: noWorkspaceSearch{}, texts: func() []Texts { return nil }, textsTimeout: DefaultTextsTimeout}
 	for _, opt := range opts {
 		opt(s)
 	}

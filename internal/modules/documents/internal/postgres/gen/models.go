@@ -66,5 +66,9 @@ type DocumentsVersion struct {
 
 type DocumentsWord struct {
 	DocumentID uuid.UUID
+	Version    int32
 	Words      interface{}
+	Places     []int32
+	Texts      []string
+	Folded     []string
 }

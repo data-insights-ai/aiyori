@@ -128,10 +128,9 @@ func (s *Service) SearchWorkspace(ctx context.Context, q WorkspaceQuery) (Search
 		return page, err
 	}
 	params.ByRank = true
-	err = s.findTexts(ctx, &page, textSearch{
+	return s.withTexts(ctx, page, textSearch{
 		params: params, audience: audience, within: within, allows: allowed(p, q.Allows), anyWord: true, limit: limit,
 	})
-	return page, err
 }
 
 // fused ranks the hits of both lists by reciprocal rank fusion, best

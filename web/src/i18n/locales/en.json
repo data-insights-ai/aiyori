@@ -2152,7 +2152,7 @@
     }
   },
   "search": {
-    "label": "Search messages",
+    "label": "Search messages and documents",
     "placeholder": "Search",
     "title": "Search",
     "intro": "Find messages, documents and entries of the record in the channels you can read.",
@@ -3059,7 +3059,7 @@
     "others": "Other channels",
     "people": "People",
     "search": "Search",
-    "searchFor": "Search messages for “{{q}}”",
+    "searchFor": "Search for “{{q}}”",
     "none": "No conversations yet",
     "hintMove": "↑↓ move",
     "hintOpen": "↵ open",
@@ -5686,6 +5686,7 @@
     "text": "Text of {{title}}",
     "placeholder": "Write, or type @ to mention someone",
     "empty": "This document is empty.",
+    "found": "The search result is marked in the text.",
     "open": "Open",
     "openNamed": "Open {{title}}",
     "edited": "Edited {{date}}",

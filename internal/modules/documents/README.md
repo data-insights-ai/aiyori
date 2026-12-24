@@ -35,9 +35,10 @@ own, whose thread is where people talk about it.
 - A comment is a reply in the document's thread with a range. Its range is
   stored at the version it was moved to last: each kept version moves all
   of them, a read moves them over the few commits since.
-- `IndexTexts`, a round of the module, writes the folded words of each
-  changed document (`documents.words`); `FindTexts`, chat's
-  `search.Texts`, finds candidates by them and reads each as it is now, in
-  the api and in the work role. It checks no caller: the search does.
+- `IndexTexts`, a round of the module, writes what the search finds a
+  changed document by (`index.go`, `documents.words`): its folded words and
+  the texts of its title and blocks. `FindTexts`, chat's `search.Texts`,
+  ranks by them in the store, in the api and in the work role, and reads
+  only a few small documents that changed since. It checks no caller: the search does.
 - Erasing a person drops their name from documents, commits and versions; the text
   stays, as a channel's messages do.

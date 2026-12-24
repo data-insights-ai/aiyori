@@ -5,7 +5,9 @@ package documents_test
 import (
 	"context"
 	"encoding/json/jsontext"
+	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -116,5 +118,39 @@ func TestWhoDoesNotReadTheConversationFindsNoDocumentOfIt(t *testing.T) {
 	}
 	if got := f.finds(f.eve, "merger"); len(got) != 0 {
 		t.Errorf("someone else finds %+v", got)
+	}
+}
+
+// The best document is found however many newer ones have one of the words.
+func TestAQuestionFindsTheBestDocumentBehindManyNewerOnes(t *testing.T) {
+	f := newTeam(t)
+	best := f.Document(f.ada, f.channel, "Zeppelin")
+	f.Send(f.ada, best.ID, documentstest.Typing(0, "when does it leave"))
+	for range 25 {
+		f.Now = f.Now.Add(time.Minute)
+		f.Document(f.ada, f.channel, "It does")
+	}
+	f.index()
+	page, err := f.searched().SearchWorkspace(f.ada, search.WorkspaceQuery{Q: "when does the zeppelin leave"})
+	if err != nil || len(page.Texts) == 0 || page.Texts[0].ID != best.ID {
+		t.Errorf("found %+v, %v; want %s first", page.Texts, err, best.ID)
+	}
+}
+
+// A document people write in right now is found by its text as it is, but a
+// large one, which costs too much to read, only once the round wrote it.
+func TestADocumentTheIndexIsBehindOfIsReadWhenSmall(t *testing.T) {
+	f := newTeam(t)
+	small, large := f.Document(f.ada, f.channel, "Zeppelin"), f.Document(f.ada, f.channel, "Zeppelin")
+	f.index()
+	f.Now = f.Now.Add(time.Minute)
+	f.Send(f.ada, small.ID, documentstest.Typing(0, "leaves"))
+	f.Send(f.ada, large.ID, documentstest.Typing(0, strings.Repeat("leaves ", 20_000)))
+	if got := f.finds(f.ada, "zeppelin leaves"); len(got) != 1 || got[0].ID != small.ID || *got[0].Block != 0 {
+		t.Errorf("before the round: %d hits", len(got))
+	}
+	f.index()
+	if got := f.finds(f.ada, "zeppelin leaves"); len(got) != 2 {
+		t.Errorf("after it: %d hits", len(got))
 	}
 }
