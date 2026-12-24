@@ -4199,8 +4199,9 @@ paths:
         limits changed: getChannelWorkflowLimits), workflow_run.changed
         (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed
         (documentId, version, change: created, renamed, text, comments,
-        version or deleted: listDocuments, getDocument, listDocumentCommits,
-        listDocumentComments, listDocumentVersions), and
+        version, objections, due or deleted: listDocuments, getDocument,
+        listDocumentCommits, listDocumentComments, listDocumentVersions,
+        listSealedDocumentEntries, listSealedDocumentObjections), and
         typing.started (channelId, userId, threadRootId) and
         document.caret (documentId, userId, version, anchor, head), which
         are not stored, are the whole news (sendTyping, showDocumentCaret)

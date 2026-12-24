@@ -26,6 +26,12 @@ var (
 	ErrOutdated = errors.New("documents: the client's schema is outdated")
 	// ErrNewer: a later release wrote the document, or the client does.
 	ErrNewer = errors.New("documents: written by a later release")
+	// ErrUnsettled: members' devices hold different texts of a sealed
+	// document; somebody chooses one first.
+	ErrUnsettled = errors.New("documents: a text has to be chosen first")
+	// ErrStaleEpoch: an entry was sealed in an epoch the conversation's
+	// group left; the device seals it again (chat.ErrStaleEpoch).
+	ErrStaleEpoch = errors.New("documents: sealed in an epoch the group left")
 	// ErrTooMany: the person sent more commits than the policy allows.
 	ErrTooMany = errors.New("documents: too many changes")
 )

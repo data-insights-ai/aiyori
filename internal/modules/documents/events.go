@@ -40,6 +40,10 @@ const (
 	Deleted   Change = "deleted"
 	Commented Change = "comments"
 	Saved     Change = "version"
+	// Objected and Due ask the members' devices for a sealed document:
+	// somebody's text is not the snapshot's, and it needs another snapshot.
+	Objected Change = "objections"
+	Due      Change = "due"
 )
 
 // Topic is the realtime channel the event goes to.

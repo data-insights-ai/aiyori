@@ -116,6 +116,18 @@ that answers the same, read the document anew with getDocument.
 409. The commit names an older schema than the server's. Reload the app or
 update the program; reading as Markdown still works.
 
+### document-unsettled
+
+409. Members' devices hold different texts of a document of an end-to-end
+encrypted conversation. It takes no change until somebody chose one of
+them (a settling, sendSealedDocumentEntry).
+
+### stale-epoch
+
+409. The entry was sealed in an epoch the conversation's encryption group
+left, or while a removed member or device is still in the group. Process
+the group's commits, commit the removal and seal it again.
+
 ### document-newer
 
 409. A later release wrote the document, or the commit names a later

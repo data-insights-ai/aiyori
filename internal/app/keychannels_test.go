@@ -427,6 +427,8 @@ func queryOf(operationID string, ids map[string]string) string {
 		"ListCommits":              "?since=0",
 		"ListDocumentCommits":      "?after=0",
 		"PruneBackupEntries":       "?before=1",
+
+		"ListSealedDocumentEntries": "?after=0", "ListSealedDocumentObjections": "?version=1",
 	}[operationID]
 }
 

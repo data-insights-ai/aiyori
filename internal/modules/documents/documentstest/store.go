@@ -26,6 +26,8 @@ type kept struct {
 	saved    int
 	versions []keptVersion
 	comments []documents.Comment
+	// sealed is nil for one the server reads.
+	sealed *sealed
 }
 
 // Store is a documents.Store in memory.
@@ -350,6 +352,9 @@ func (t tx) ErasePerson(_ context.Context, person uuid.UUID) error {
 		d.versions = slices.Clone(d.versions)
 		for i, v := range d.versions {
 			d.versions[i].Authors = slices.DeleteFunc(slices.Clone(v.Authors), func(a uuid.UUID) bool { return a == person })
+		}
+		if d.sealed != nil {
+			d.sealed = d.sealed.forget(person)
 		}
 		t.s.docs[id] = d
 	}

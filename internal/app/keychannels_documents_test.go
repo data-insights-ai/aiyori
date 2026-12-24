@@ -24,10 +24,14 @@ func (w *keyWorld) withDocuments(t *testing.T, ids, bodies map[string]string) {
 		t.Fatalf("create a document: %d %s, %v", rec.Code, rec.Body, err)
 	}
 	ids["{documentId}"] = uuid.UUID(created.Id).String()
+	sealed := `"ref":"` + uuid.NewV7().String() + `","schema":2,"epoch":1}`
 	maps.Copy(bodies, map[string]string{
 		"CreateDocument": request, "UpdateDocument": request,
-		"ShowDocumentCaret": `{"version":0}`,
-		"CommentOnDocument": `{"version":0,"markdown":"hi","range":{"from":1,"to":2}}`,
+		"ShowDocumentCaret":       `{"version":0}`,
+		"CommentOnDocument":       `{"version":0,"markdown":"hi","range":{"from":1,"to":2}}`,
+		"SendSealedDocumentEntry": `{"kind":"commit","version":1,"sealed":"x",` + sealed,
+		"CreateSealedDocument": `{"documentId":"` + uuid.NewV7().String() + `","messageId":"` + uuid.NewV7().String() +
+			`","ciphertext":"YWJj","snapshot":"x",` + sealed,
 		"SendDocumentCommit": `{"version":0,"ref":"` + uuid.NewV7().String() + `","schema":1,` +
 			`"steps":[{"stepType":"replace","from":1,"to":1,"slice":{"content":[{"type":"text","text":"x"}]}}]}`,
 	})

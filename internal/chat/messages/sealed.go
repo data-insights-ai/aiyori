@@ -87,6 +87,27 @@ func sealedParts(ctx context.Context, tx chat.Store, m chat.Message, in chat.New
 	return polls.AttachSealed(ctx, tx, m, in)
 }
 
+// Seal runs store for what a module keeps of what the caller's device
+// sealed for the channel beside its messages (a document's entries), in
+// the group's current epoch: for whoever may post there. ErrStaleEpoch when
+// the group moved on.
+func (s *Service) Seal(ctx context.Context, channelID uuid.UUID, epoch int64, store func(context.Context) error) error {
+	a, err := s.k.AccessTo(ctx, channelID)
+	if err != nil {
+		return err
+	}
+	if !a.Joined() {
+		return chat.ErrForbidden
+	}
+	if err := chat.CiphertextWritable(a.Channel); err != nil {
+		return err
+	}
+	if err := s.k.MayAct(ctx, a, chat.ActOf(uuid.UUID{}, false)); err != nil {
+		return err
+	}
+	return s.k.Admits(ctx, channelID, epoch, store)
+}
+
 // SealedIDSkew is how far a sealed message's id, which the browser
 // chose, may say another time than the server's clock.
 const SealedIDSkew = 5 * time.Minute

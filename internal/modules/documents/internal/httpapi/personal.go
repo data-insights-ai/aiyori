@@ -28,7 +28,12 @@ func Personal(s *documents.Service) module.Personal {
 			return func(w module.ExportWriter) {
 				w.Items("documents", module.All(created, toDocument))
 				w.Items("documentChanges", changes(s.CommitsBy(ctx, me)))
+				w.Items("sealedDocumentEntries", module.Each(s.SealedBy(ctx, me), toSealedAuthorship))
 			}, nil
+		},
+		// The devices seal what retention lets go again in time.
+		Retain: func(ctx context.Context, r module.Retention) (module.Removed, error) {
+			return nil, s.MarkDue(ctx, r.Now, r.Expiries)
 		},
 	}
 }

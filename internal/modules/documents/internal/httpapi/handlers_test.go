@@ -149,6 +149,8 @@ func TestTheModulesErrorsMapToTheirStatus(t *testing.T) {
 		documents.ErrBehind:       {status: http.StatusConflict, typed: api.ProblemDocumentBehind},
 		documents.ErrOutdated:     {status: http.StatusConflict, typed: api.ProblemDocumentOutdated},
 		documents.ErrNewer:        {status: http.StatusConflict, typed: api.ProblemDocumentNewer},
+		documents.ErrUnsettled:    {status: http.StatusConflict, typed: api.ProblemDocumentUnsettled},
+		documents.ErrStaleEpoch:   {status: http.StatusConflict, typed: api.ProblemStaleEpoch},
 	} {
 		wrapped := fmt.Errorf("x: %w", err)
 		status, ok := httpapi.Status(wrapped)

@@ -4130,7 +4130,7 @@ paths:
       x-channels: true
       summary: Get a token for the realtime WebSocket.
       description: >-
-        Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed (documentId, version, change: created, renamed, text, comments, version or deleted: listDocuments, getDocument, listDocumentCommits, listDocumentComments, listDocumentVersions), and typing.started (channelId, userId, threadRootId) and document.caret (documentId, userId, version, anchor, head), which are not stored, are the whole news (sendTyping, showDocumentCaret) and are not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-agent-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), workflow.changed (workflowId) and workflow_run.changed (workflowId, runId) of your own workflows (scope person: listWorkflows, getWorkflow, listWorkflowRuns), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
+        Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed (documentId, version, change: created, renamed, text, comments, version, objections, due or deleted: listDocuments, getDocument, listDocumentCommits, listDocumentComments, listDocumentVersions, listSealedDocumentEntries, listSealedDocumentObjections), and typing.started (channelId, userId, threadRootId) and document.caret (documentId, userId, version, anchor, head), which are not stored, are the whole news (sendTyping, showDocumentCaret) and are not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-agent-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), workflow.changed (workflowId) and workflow_run.changed (workflowId, runId) of your own workflows (scope person: listWorkflows, getWorkflow, listWorkflowRuns), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
       tags: [chat]
       x-guests: true
       x-permission: signed-in
@@ -7189,7 +7189,7 @@ paths:
       operationId: createDocument
       summary: Create an empty document in a conversation.
       description: >-
-        Posts the document's message as the caller, whose thread is where people talk about it. 403 when the policy lets only the conversation's owners and admins create one (getDocumentPolicy); 409 at the policy's limit of documents, and in an archived or an end-to-end encrypted conversation.
+        Posts the document's message as the caller, whose thread is where people talk about it. 403 when the policy lets only the conversation's owners and admins create one (getDocumentPolicy); 409 at the policy's limit of documents, and in an archived or an end-to-end encrypted conversation, whose documents createSealedDocument makes.
       tags: [channel-documents]
       x-guests: true
       x-permission: channel member
@@ -7229,7 +7229,7 @@ paths:
       operationId: getDocument
       summary: Get a document with its text, as the editor's tree or as Markdown.
       description: >-
-        The tree (`content`) comes with the number of the schema it is written in (`schema`), which a commit names. 409 of type document-newer when a later release wrote it with blocks this one does not know.
+        The tree (`content`) comes with the number of the schema it is written in (`schema`), which a commit names. 409 of type document-newer when a later release wrote it with blocks this one does not know. A document of an end-to-end encrypted conversation comes without a text and with `sealed`: its members' devices read it (listSealedDocumentEntries), and the operations that change or read a text by the server are 409 there.
       tags: [channel-documents]
       x-guests: true
       x-permission: channel reader
@@ -7354,6 +7354,130 @@ paths:
           $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/Problem"
+  /channels/{channelId}/sealed-documents:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    post:
+      operationId: createSealedDocument
+      summary: Create a document in an end-to-end encrypted conversation.
+      description: >-
+        The caller's device chooses the document's id and seals its message and its first snapshot, which is version 1, both in the group's current epoch; the server stores them together and reads neither. Sent again with the same documentId it answers the document made first. Only a person, by the same policy as createDocument. 409 of type stale-epoch when the group moved on or still holds a removed member: process its commits and seal both again. 409 also in a conversation that is not encrypted.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      x-body-limit: 3276800
+      x-idempotent: get getDocument
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewSealedDocument"
+      responses:
+        "201":
+          description: The document, whose title and text the server does not know.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentWithText"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}/sealed-entries:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      operationId: listSealedDocumentEntries
+      summary: List the sealed entries of an encrypted conversation's document after a version, in order.
+      description: >-
+        Commits, snapshots and settlings, each the next version of the document; the members' devices open and check them (docs/explanation/documents-and-polls.md, "Documents, sealed"). A device that holds nothing starts right before the snapshot getDocument names. A page ends early once its entries reach 2 MiB. 409 of type document-behind when the entry after the version is no longer kept.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      parameters:
+        - name: after
+          in: query
+          required: true
+          description: The version the client holds; cursor goes on from there.
+          schema:
+            type: integer
+            minimum: 0
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: The next entries.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SealedDocumentEntryList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: sendSealedDocumentEntry
+      summary: Add a sealed entry to an encrypted conversation's document.
+      description: >-
+        The server orders entries it cannot read: it takes one only in the group's current epoch (409 stale-epoch), only on the document's newest version (409 document-behind: fetch the entries since, move your own steps and seal them again) and only of its own schema number (409 document-outdated or document-newer). The same `ref` sent again answers the entry stored first. An objection names the newest snapshot as its version, makes no version and is one per member and snapshot. While that snapshot has objections, commits are 409 of type document-unsettled until a settling chose a text; a further snapshot then waits for the next epoch. Only a person sends one. A commit is at most 384 KiB, the others 3 MiB. 429 past 600 commits a minute, where every 16 KiB counts as another.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      x-body-limit: 3276800
+      x-idempotent: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewSealedDocumentEntry"
+      responses:
+        "200":
+          description: The entry as stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SealedDocumentEntry"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}/objections:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      operationId: listSealedDocumentObjections
+      summary: List the objections to a snapshot of an encrypted conversation's document.
+      description: >-
+        Each holds the text its member's device has instead of the snapshot's; a settling chooses between them. A page ends early once its entries reach 2 MiB.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      parameters:
+        - name: version
+          in: query
+          required: true
+          description: The snapshot's version.
+          schema:
+            type: integer
+            minimum: 1
+        - $ref: "#/components/parameters/Cursor"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SealedDocumentEntryList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /channel-documents/{documentId}/versions:
     parameters:
       - $ref: "#/components/parameters/DocumentId"
@@ -7361,7 +7485,7 @@ paths:
       operationId: listDocumentVersions
       summary: List the versions kept of a document, the newest first.
       description: >-
-        The server keeps one once nobody wrote for two minutes, after 200 commits or 2 MiB of changes in a row and before a restore; never one that reads as the version before.
+        The server keeps one once nobody wrote for two minutes, after 200 commits or 2 MiB of changes in a row and before a restore; never one that reads as the version before. Of a document of an end-to-end encrypted conversation they are its snapshots, whose text the members' devices keep.
       tags: [channel-documents]
       x-guests: true
       x-permission: channel reader
@@ -13630,7 +13754,7 @@ components:
       type: object
       additionalProperties: false
       description: Everything the workspace keeps about one person. Ids name channels, messages and other accounts; a removed account's id resolves to nothing.
-      required: [exportedAt, account, preferences, sessions, passkeys, apiKeys, signOnLinks, notificationSettings, channelNotificationSettings, channelMemberships, channelRemovals, savedMessages, pins, files, interactionAnswers, messages, reactions, notifications, auditEvents, agentRuns, answerRatings, agentVersions, evaluationSets, evaluations, evaluationStarts, aiProviders, aiRules, aiEventRules, aiConfirmations, aiSummaries, skills, skillProposals, aiWorkspaceFiles, connectors, connectorConnections, connectorApps, deliveryChoice, pushSubscriptions, documents, documentChanges, drafts, customEmoji, encryption, groups, legalHolds, importedAccounts, agentWebhooks, agentInvocations, ownedAgentInvocations, agentConsents, agentPolicies, agentSwitches, agentNotices, agentEnvelopeOptIns, meetingFeeds, followedCalls, agentNotes, channelEntries, reminders, scheduledMessages, messageProposals, appliedTemplates, workflowRuns, workflows, workflowVersions]
+      required: [exportedAt, account, preferences, sessions, passkeys, apiKeys, signOnLinks, notificationSettings, channelNotificationSettings, channelMemberships, channelRemovals, savedMessages, pins, files, interactionAnswers, messages, reactions, notifications, auditEvents, agentRuns, answerRatings, agentVersions, evaluationSets, evaluations, evaluationStarts, aiProviders, aiRules, aiEventRules, aiConfirmations, aiSummaries, skills, skillProposals, aiWorkspaceFiles, connectors, connectorConnections, connectorApps, deliveryChoice, pushSubscriptions, documents, documentChanges, sealedDocumentEntries, drafts, customEmoji, encryption, groups, legalHolds, importedAccounts, agentWebhooks, agentInvocations, ownedAgentInvocations, agentConsents, agentPolicies, agentSwitches, agentNotices, agentEnvelopeOptIns, meetingFeeds, followedCalls, agentNotes, channelEntries, reminders, scheduledMessages, messageProposals, appliedTemplates, workflowRuns, workflows, workflowVersions]
       properties:
         exportedAt:
           type: string
@@ -13841,6 +13965,12 @@ components:
           description: The commits the person sent that are still kept, with their steps.
           items:
             $ref: "#/components/schemas/DocumentCommit"
+        sealedDocumentEntries:
+          type: array
+          description: >-
+            The changes and texts the person's devices sealed for documents of end-to-end encrypted conversations, still kept, as ciphertext.
+          items:
+            $ref: "#/components/schemas/SealedDocumentAuthorship"
         drafts:
           type: array
           items:
@@ -21605,6 +21735,123 @@ components:
         updatedAt:
           type: string
           format: date-time
+        sealed:
+          $ref: "#/components/schemas/DocumentSealing"
+    DocumentSealing:
+      type: object
+      required: [snapshot, contested, due]
+      description: >-
+        Set for a document of an end-to-end encrypted conversation, whose title, text and changes only its members' devices read (listSealedDocumentEntries); title is then "encrypted".
+      properties:
+        snapshot:
+          type: integer
+          description: The version of the newest snapshot, which holds the whole text.
+        contested:
+          type: boolean
+          description: A member's device objected to that snapshot and nobody chose a text yet; no commit is taken meanwhile.
+        due:
+          type: boolean
+          description: Half the conversation's retention period passed since that snapshot and the text changed; the next member's device seals another.
+    SealedEntryText:
+      type: string
+      minLength: 1
+      maxLength: 3145728
+      description: >-
+        What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server stores it as it is.
+    SealedEntryKind:
+      type: string
+      enum: [commit, snapshot, settling, objection]
+      description: >-
+        commit, changes to the text; snapshot, the whole text, for who joined since and for the history; objection, a member's text that is not the snapshot's; settling, the choice of one of these texts.
+    NewSealedDocument:
+      type: object
+      additionalProperties: false
+      required: [documentId, messageId, ciphertext, epoch, schema, ref, snapshot]
+      properties:
+        documentId:
+          type: string
+          format: uuid
+          description: A UUIDv7 the device chose, which the snapshot is bound to.
+        messageId:
+          type: string
+          format: uuid
+          description: The message's id, a UUIDv7 of now.
+        ciphertext:
+          $ref: "#/components/schemas/Ciphertext"
+        epoch:
+          $ref: "#/components/schemas/Epoch"
+        schema:
+          type: integer
+          description: The number of the schema the snapshot is written in.
+        ref:
+          type: string
+          format: uuid
+          description: The snapshot's own id, chosen by the device.
+        snapshot:
+          $ref: "#/components/schemas/SealedEntryText"
+    NewSealedDocumentEntry:
+      type: object
+      additionalProperties: false
+      required: [kind, version, ref, schema, epoch, sealed]
+      properties:
+        kind:
+          $ref: "#/components/schemas/SealedEntryKind"
+        version:
+          type: integer
+          minimum: 1
+          description: The version it is made on; an objection's, the snapshot's.
+        ref:
+          type: string
+          format: uuid
+          description: The device's own id of it; the same one sent again counts once.
+        schema:
+          type: integer
+          description: The number of the schema it is written in.
+        epoch:
+          $ref: "#/components/schemas/Epoch"
+        sealed:
+          $ref: "#/components/schemas/SealedEntryText"
+    SealedDocumentEntry:
+      type: object
+      required: [version, kind, ref, sealed, createdAt]
+      properties:
+        version:
+          type: integer
+          description: The version the document has with it; an objection's, the snapshot's it is against.
+        kind:
+          $ref: "#/components/schemas/SealedEntryKind"
+        ref:
+          type: string
+          format: uuid
+        by:
+          type: string
+          format: uuid
+          description: Who sent it; absent once the account is erased.
+        sealed:
+          $ref: "#/components/schemas/SealedEntryText"
+        createdAt:
+          type: string
+          format: date-time
+    SealedDocumentAuthorship:
+      allOf:
+        - $ref: "#/components/schemas/SealedDocumentEntry"
+        - type: object
+          required: [documentId]
+          properties:
+            documentId:
+              type: string
+              format: uuid
+    SealedDocumentEntryList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SealedDocumentEntry"
+        nextCursor:
+          type: string
+          description: Present while more follow.
     DocumentWithText:
       allOf:
         - $ref: "#/components/schemas/Document"

@@ -356,6 +356,10 @@ type DocumentsOperations interface {
 	DeleteDocument(ctx context.Context, request DeleteDocumentRequestObject) (DeleteDocumentResponseObject, error)
 	ListDocumentCommits(ctx context.Context, request ListDocumentCommitsRequestObject) (ListDocumentCommitsResponseObject, error)
 	SendDocumentCommit(ctx context.Context, request SendDocumentCommitRequestObject) (SendDocumentCommitResponseObject, error)
+	CreateSealedDocument(ctx context.Context, request CreateSealedDocumentRequestObject) (CreateSealedDocumentResponseObject, error)
+	ListSealedDocumentEntries(ctx context.Context, request ListSealedDocumentEntriesRequestObject) (ListSealedDocumentEntriesResponseObject, error)
+	SendSealedDocumentEntry(ctx context.Context, request SendSealedDocumentEntryRequestObject) (SendSealedDocumentEntryResponseObject, error)
+	ListSealedDocumentObjections(ctx context.Context, request ListSealedDocumentObjectionsRequestObject) (ListSealedDocumentObjectionsResponseObject, error)
 	ListDocumentVersions(ctx context.Context, request ListDocumentVersionsRequestObject) (ListDocumentVersionsResponseObject, error)
 	GetDocumentVersion(ctx context.Context, request GetDocumentVersionRequestObject) (GetDocumentVersionResponseObject, error)
 	RestoreDocumentVersion(ctx context.Context, request RestoreDocumentVersionRequestObject) (RestoreDocumentVersionResponseObject, error)
@@ -757,7 +761,7 @@ var PersonalFields = map[string][]string{
 	"delivery":          {"deliveryChoice", "pushSubscriptions"},
 	"demo":              {},
 	"dictation":         {},
-	"documents":         {"documents", "documentChanges"},
+	"documents":         {"documents", "documentChanges", "sealedDocumentEntries"},
 	"drafts":            {"drafts"},
 	"emoji":             {"customEmoji"},
 	"encryption":        {"encryption"},

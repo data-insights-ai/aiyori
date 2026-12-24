@@ -43,7 +43,8 @@ func Status(err error) (int, bool) {
 	case errors.Is(err, documents.ErrTooMany):
 		return http.StatusTooManyRequests, true
 	case errors.Is(err, documents.ErrConflict), errors.Is(err, documents.ErrStale), errors.Is(err, documents.ErrBehind),
-		errors.Is(err, documents.ErrOutdated), errors.Is(err, documents.ErrNewer):
+		errors.Is(err, documents.ErrOutdated), errors.Is(err, documents.ErrNewer), errors.Is(err, documents.ErrUnsettled),
+		errors.Is(err, documents.ErrStaleEpoch):
 		return http.StatusConflict, true
 	}
 	return 0, false
@@ -52,6 +53,7 @@ func Status(err error) (int, bool) {
 // Types are the problem types of the module's own (module.Provides.Types).
 var Types = []api.ProblemType{
 	api.ProblemVersionStale, api.ProblemDocumentBehind, api.ProblemDocumentOutdated, api.ProblemDocumentNewer,
+	api.ProblemDocumentUnsettled, api.ProblemStaleEpoch,
 }
 
 // Type names the conflicts a client acts on in ways of their own.
@@ -65,6 +67,10 @@ func Type(err error) (api.ProblemType, bool) {
 		return api.ProblemDocumentOutdated, true
 	case errors.Is(err, documents.ErrNewer):
 		return api.ProblemDocumentNewer, true
+	case errors.Is(err, documents.ErrUnsettled):
+		return api.ProblemDocumentUnsettled, true
+	case errors.Is(err, documents.ErrStaleEpoch):
+		return api.ProblemStaleEpoch, true
 	}
 	return api.ProblemType{}, false
 }
@@ -225,6 +231,7 @@ func toDocument(d documents.Document) api.Document {
 	return api.Document{
 		Id: types.UUID(d.ID), ChannelId: types.UUID(d.ChannelID), MessageId: types.UUID(d.MessageID), Title: d.Title, Version: d.Version,
 		CreatedBy: optionalID(d.CreatedBy), UpdatedBy: optionalID(d.UpdatedBy), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		Sealed: toSealing(d.Sealed),
 	}
 }
 
@@ -233,6 +240,10 @@ func (h *Handlers) toText(t documents.Text, markdown bool) (api.DocumentWithText
 	out := api.DocumentWithText{
 		Id: d.Id, ChannelId: d.ChannelId, MessageId: d.MessageId, Title: d.Title, Version: d.Version, CreatedBy: d.CreatedBy,
 		UpdatedBy: d.UpdatedBy, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Schema: documents.SchemaVersion,
+		Sealed: d.Sealed,
+	}
+	if t.Sealed != nil {
+		return out, nil
 	}
 	if markdown {
 		out.Markdown = new(h.service.Markdown(t.Tree))

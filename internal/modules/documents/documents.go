@@ -45,6 +45,9 @@ type Document struct {
 	UpdatedBy uuid.UUID
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	// Sealed is set for one of an end-to-end encrypted conversation, by the
+	// methods that answer a caller.
+	Sealed *Sealing
 }
 
 func (d Document) event(c Change) Event {

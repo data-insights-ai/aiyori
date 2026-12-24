@@ -80,6 +80,38 @@ type Store interface {
 	MoveComments(ctx context.Context, version int, comments []Comment) error
 	DeleteComments(ctx context.Context, messageIDs []uuid.UUID) error
 
+	// InsertSealed makes a stored document of version 0 a sealed one, with
+	// its first snapshot, sealed in epoch; AppendSealed stores the entry
+	// that makes the next version, false when the document is no longer at
+	// the one before; InsertObjection false when the member objected to that
+	// snapshot already. All only inside InTx.
+	InsertSealed(ctx context.Context, first Entry, epoch int64) error
+	AppendSealed(ctx context.Context, e Entry, epoch int64) (bool, error)
+	InsertObjection(ctx context.Context, e Entry) (bool, error)
+	// Sealings is what is known of those of ids that are sealed.
+	Sealings(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Sealing, error)
+	// SealedByRef is the entry or objection a device knows by ref;
+	// ErrNotFound for none.
+	SealedByRef(ctx context.Context, id, ref uuid.UUID) (Entry, error)
+	// SealedAfter lists entries as Commits lists commits; Objections those
+	// to the snapshot of a version by their refs, behind after.
+	SealedAfter(ctx context.Context, id uuid.UUID, after, limit, bytes int) ([]Entry, error)
+	Objections(ctx context.Context, id uuid.UUID, version int, after uuid.UUID, limit, bytes int) ([]Entry, error)
+	// Snapshots lists up to limit snapshots as versions, the newest first,
+	// before one (zero for the first page), each by who sealed it.
+	Snapshots(ctx context.Context, id uuid.UUID, before, limit int) ([]Version, error)
+	// MarkDue marks and lists the sealed documents whose newest snapshot is
+	// older than before and whose text changed since: in one conversation,
+	// or in every one for the zero id. Only inside InTx.
+	MarkDue(ctx context.Context, channelID uuid.UUID, before time.Time) ([]Document, error)
+	// PruneSealed deletes a sealed document's entries sent before a time
+	// that a later snapshot without open objections covers, the oldest
+	// first, and their objections. Only inside InTx. It asks no legal hold.
+	PruneSealed(ctx context.Context, id uuid.UUID, before time.Time) error
+	// SealedBy reads what a person's devices sealed, for their export, by
+	// document and ref, up to limit behind after.
+	SealedBy(ctx context.Context, person uuid.UUID, after Entry, limit int) ([]Entry, error)
+
 	// Policy is the workspace's policy, the default until an admin set one.
 	Policy(ctx context.Context) (Policy, error)
 	// SetPolicy stores p while the stored one is at version from, else
@@ -111,6 +143,10 @@ type Chat interface {
 	// CanPost checks a post there: who may post writes documents.
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
 	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
+	// Seal runs store for what the caller's device sealed in epoch for an
+	// end-to-end encrypted conversation, while its group stays in that
+	// epoch, once they may post there; else chat.ErrStaleEpoch.
+	Seal(ctx context.Context, channelID uuid.UUID, epoch int64, store func(context.Context) error) error
 	// MessagesByID are the messages of ids the caller reads, and the ids of
 	// the others, at most chat.MaxMessagesByID.
 	MessagesByID(ctx context.Context, ids []uuid.UUID) (views []chat.MessageView, unavailable []uuid.UUID, err error)

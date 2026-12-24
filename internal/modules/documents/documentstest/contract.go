@@ -66,6 +66,9 @@ func StoreContract(t *testing.T, open func(t *testing.T) documents.Store) {
 		"comments":                        holdsComments,
 		"the policy by its version":       holdsPolicy,
 		"a person's data and its erasure": holdsPersonal,
+		"sealed entries in order":         holdsSealed,
+		"a snapshot and its objections":   holdsObjections,
+		"a snapshot that comes due":       holdsDue,
 	} {
 		t.Run(name, func(t *testing.T) { holds(t, open(t)) })
 	}

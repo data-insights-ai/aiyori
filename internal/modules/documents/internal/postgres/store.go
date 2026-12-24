@@ -268,7 +268,10 @@ func (s *Store) CommitsBy(ctx context.Context, person uuid.UUID, after documents
 func (s *Store) ErasePerson(ctx context.Context, person uuid.UUID) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
-		for _, forget := range []func(context.Context, uuid.UUID) error{q.ForgetCreator, q.ForgetUpdater, q.ForgetSender, q.ForgetPolicySetter, q.ForgetAuthor} {
+		for _, forget := range []func(context.Context, uuid.UUID) error{
+			q.ForgetCreator, q.ForgetUpdater, q.ForgetSender, q.ForgetPolicySetter, q.ForgetAuthor,
+			q.ForgetSealer, q.ForgetObjector,
+		} {
 			if err := forget(ctx, person); err != nil {
 				return err
 			}
