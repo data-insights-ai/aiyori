@@ -4793,14 +4793,14 @@
       "message": "On a message",
       "member": "When someone joins",
       "command": "With /{{command}}",
-      "recordChanged": "When the record changes"
+      "recordChanged": "When the record or a document changes"
     },
     "runTrigger": {
       "schedule": "Schedule",
       "message": "Message",
       "member": "New member",
       "command": "Command",
-      "recordChanged": "Record"
+      "recordChanged": "Record or document"
     },
     "kind": {
       "post": "Post a message",
@@ -5096,7 +5096,7 @@
       "personId": "Person",
       "inMinutes": "In … minutes",
       "agentId": "Agent",
-      "change": "When an entry is",
+      "change": "When",
       "overdueMinutes": "Overdue after … minutes",
       "branches": "Branches",
       "join": "Go on",
@@ -5191,11 +5191,12 @@
         "sun": "Sunday"
       },
       "change": {
-        "written": "Written",
-        "changed": "Changed",
-        "confirmed": "Confirmed",
-        "done": "Done or answered",
-        "overdue": "Overdue"
+        "written": "An entry is written",
+        "changed": "An entry is changed",
+        "confirmed": "An entry is confirmed",
+        "done": "An entry is done or answered",
+        "overdue": "An entry is overdue",
+        "documentUpdated": "A document is updated"
       },
       "join": {
         "all": "When all branches ended",
@@ -5234,6 +5235,7 @@
       "owner": "whose entry",
       "entryKind": "kind of entry",
       "due": "due date",
+      "document": "document",
       "ended": "branches that ended",
       "endedCount": "number of branches that ended",
       "body": "body",
@@ -5299,7 +5301,7 @@
       "message": "When a message is posted",
       "member": "When someone joins",
       "command": "When started with a command",
-      "recordChanged": "When the record changes",
+      "recordChanged": "When the record or a document changes",
       "webhook": "When an outside system posts to it"
     },
     "triggerLine": {
@@ -5307,7 +5309,7 @@
       "message": "A person's message in a channel, with words, a pattern, a sender or a file.",
       "member": "A person joins a channel, once per person.",
       "command": "A slash command, the Start button or the API, in this channel.",
-      "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time."
+      "recordChanged": "An entry of a channel's record is written, changed, confirmed or done, or still open some minutes after its time; or a document there is updated."
     },
     "own": {
       "title": "Workflows",
@@ -5737,7 +5739,8 @@
     "renameSave": "Save",
     "delete": "Delete document",
     "deleteTitle": "Delete “{{title}}”?",
-    "deleteBody": "Its text and its message go for everyone. This cannot be undone.",
+    "deleteBody": "Its text, its message and the message’s thread go for everyone. This cannot be undone.",
+    "deleteKept": "This document has to be kept for now and cannot be deleted.",
     "alsoHere": "Also here: {{names}}",
     "standing": {
       "saved": "Saved",
@@ -5748,6 +5751,9 @@
       "refused": "Your last changes were not accepted and are not saved.",
       "gone": "This document was deleted, or you can no longer read it.",
       "copy": "Copy the text",
+      "asNew": "Save as a new document",
+      "asNewTitle": "{{title}} (my version)",
+      "asNewFull": "This browser has no room for the text. Copy it instead.",
       "startAgain": "Load the saved document"
     },
     "tools": {

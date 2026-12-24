@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { Ellipsis } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
+import { ProblemError } from '../../../api/problem';
 import { failedChange } from '../../../ui/ErrorText';
 import { closingItem, useMenuWithDialog } from '../../../ui/page/menus';
 import type { Channel } from '../../chat';
@@ -99,7 +100,9 @@ function DeleteDialog({ document, onClose }: { document: Document; onClose: () =
       cancelLabel={t('ui.cancel')}
       body={t('documents.deleteBody')}
       busy={remove.isPending}
-      {...failedChange(remove.error, t)}
+      {...(remove.error instanceof ProblemError && remove.error.status === 409
+        ? { error: t('documents.deleteKept') }
+        : failedChange(remove.error, t))}
       onClose={onClose}
       onConfirm={() => {
         remove.mutate(undefined, {

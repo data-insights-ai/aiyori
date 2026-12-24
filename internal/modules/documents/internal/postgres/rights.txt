@@ -8,4 +8,4 @@ table documents.comments: DELETE, INSERT, SELECT
 table documents.commits: DELETE, INSERT, SELECT
 table documents.documents: DELETE, INSERT, SELECT
 table documents.policy: INSERT, SELECT
-table documents.versions: INSERT, SELECT
+table documents.versions: DELETE, INSERT, SELECT

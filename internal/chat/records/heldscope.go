@@ -24,6 +24,27 @@ func (s *Service) HeldAmong(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, 
 	return s.store.HeldAmong(ctx, ids, held)
 }
 
+// HeldThreads lists which of roots, first messages of threads, the holds in
+// force keep in any message of their thread, for a module whose content
+// goes with a thread. The caller holds chat.HoldsLock as for HeldAmong. It
+// checks no caller.
+func (s *Service) HeldThreads(ctx context.Context, roots []uuid.UUID) ([]uuid.UUID, error) {
+	held, err := s.k.Held(ctx)
+	if err != nil || len(held) == 0 || len(roots) == 0 {
+		return []uuid.UUID{}, err
+	}
+	return s.store.HeldThreads(ctx, roots, held)
+}
+
+// HeldThreadsBy is HeldThreads for one hold, for a module's part of its
+// export. It checks no caller.
+func (s *Service) HeldThreadsBy(ctx context.Context, hold chat.Hold, roots []uuid.UUID) ([]uuid.UUID, error) {
+	if len(roots) == 0 {
+		return []uuid.UUID{}, nil
+	}
+	return s.store.HeldThreads(ctx, roots, chat.Held{hold})
+}
+
 // HeldBy lists which of the messages ids hold covers, for a module's part
 // of the hold's export. It checks no caller.
 func (s *Service) HeldBy(ctx context.Context, hold chat.Hold, ids []uuid.UUID) ([]uuid.UUID, error) {

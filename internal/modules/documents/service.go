@@ -28,6 +28,8 @@ type Service struct {
 	live     *LiveBlocks
 	// language is the workspace's, for the text of a new channel document.
 	language func(context.Context) (string, error)
+	records  Records
+	demo     bool
 	ceilings Limits
 	now      func() time.Time
 }
@@ -183,6 +185,13 @@ func (s *Service) editable(ctx context.Context, id uuid.UUID) (Document, error) 
 	return d, err
 }
 
+// Document is a document without its text for a caller who reads its
+// conversation.
+func (s *Service) Document(ctx context.Context, id uuid.UUID) (Document, error) {
+	d, _, err := s.readable(ctx, id)
+	return d, err
+}
+
 // Text is a document with its text.
 type Text struct {
 	Document
@@ -249,8 +258,9 @@ func (s *Service) Rename(ctx context.Context, id uuid.UUID, raw string) (Documen
 	return d, err
 }
 
-// Delete removes a document with its commits and its message; for whoever
-// created it and who manages the conversation, never an agent.
+// Delete removes a document with its commits, versions and comments, its
+// message and the message's thread; for whoever created it and who manages
+// the conversation, never an agent. ErrKept while a legal hold covers it.
 func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
@@ -270,17 +280,21 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	if kinds[p.UserID] != identity.KindPerson {
 		return fmt.Errorf("%w: a person deletes a document", ErrForbidden)
 	}
-	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		// Read anew under the lock: it may have become the channel's since.
-		if err := tx.Lock(ctx, id); err != nil {
-			return err
+	// Read anew under its lock: it may have become the channel's since. The
+	// document's row is locked before its messages, as
+	// everywhere.
+	deleted, err := s.unlessHeld(ctx, id, func(ctx context.Context, tx Store, now Document) error {
+		if now.ChannelDocument {
+			return fmt.Errorf("%w: this is the channel's document; make another one that first", ErrConflict)
 		}
-		d, err := tx.Document(ctx, id)
+		// A reply under way that a hold covers was not seen yet. Asked before
+		// anything goes: chat audits each message as soon as it removed it.
+		free, err := s.records.LockThread(ctx, d.MessageID)
 		if err != nil {
 			return err
 		}
-		if d.ChannelDocument {
-			return fmt.Errorf("%w: this is the channel's document; make another one that first", ErrConflict)
+		if !free {
+			return ErrKept
 		}
 		if err := tx.Delete(ctx, id); err != nil {
 			return err
@@ -292,6 +306,9 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	})
 	if err != nil {
 		return err
+	}
+	if !deleted { // another delete came first
+		return ErrNotFound
 	}
 	s.record(ctx, p, audit.DocumentDeleted, chat.ChannelTarget(d.ChannelID), map[string]string{"documentId": id.String()})
 	return nil

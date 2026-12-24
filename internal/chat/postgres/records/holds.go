@@ -126,11 +126,13 @@ func (s *Store) SealPoll(ctx context.Context, messageID uuid.UUID) ([]uuid.UUID,
 // ExpiredRoots implements chat.Store: it locks the roots it chose, then
 // drops those whose thread a reply committed meanwhile brings under a
 // hold; in InTx.
-func (s *Store) ExpiredRoots(ctx context.Context, before time.Time, channelID uuid.UUID, h chat.Held, limit int) ([]records.ExpiredRoot, error) {
+func (s *Store) ExpiredRoots(
+	ctx context.Context, before time.Time, channelID uuid.UUID, h chat.Held, after records.ExpiredRoot, limit int,
+) ([]records.ExpiredRoot, error) {
 	a := heldArgs(h)
 	rows, err := s.q(ctx).ExpiredRoots(ctx, gen.ExpiredRootsParams{
 		Before: before, Channel: channelID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos,
-		RowLimit: safecast.IntToInt32(min(limit, 10000)),
+		AfterAt: after.CreatedAt, AfterID: after.ID, RowLimit: safecast.IntToInt32(min(limit, 10000)),
 	})
 	if err != nil || len(rows) == 0 {
 		return nil, err
@@ -139,17 +141,23 @@ func (s *Store) ExpiredRoots(ctx context.Context, before time.Time, channelID uu
 	for i, r := range rows {
 		roots[i] = r.ID
 	}
-	held, err := s.q(ctx).HeldThreads(ctx, gen.HeldThreadsParams{Roots: roots, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos})
+	held, err := s.HeldThreads(ctx, roots, h)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]records.ExpiredRoot, 0, len(rows))
 	for _, r := range rows {
 		if !slices.Contains(held, r.ID) {
-			out = append(out, records.ExpiredRoot{ID: r.ID, ChannelID: r.ChannelID})
+			out = append(out, records.ExpiredRoot{ID: r.ID, ChannelID: r.ChannelID, CreatedAt: r.CreatedAt})
 		}
 	}
 	return out, nil
+}
+
+// HeldThreads implements chat.Store.
+func (s *Store) HeldThreads(ctx context.Context, roots []uuid.UUID, h chat.Held) ([]uuid.UUID, error) {
+	a := heldArgs(h)
+	return s.q(ctx).HeldThreads(ctx, gen.HeldThreadsParams{Roots: roots, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos})
 }
 
 // ReleaseUnheld implements chat.Store; the caller runs it in InTx. What

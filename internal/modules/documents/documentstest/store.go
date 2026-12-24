@@ -184,12 +184,6 @@ func (s *Store) CommitsBy(ctx context.Context, person uuid.UUID, after documents
 	return locked(ctx, s, func(t tx) ([]documents.Commit, error) { return t.CommitsBy(ctx, person, after, limit) })
 }
 
-// ErasePerson implements documents.Store.
-func (s *Store) ErasePerson(ctx context.Context, person uuid.UUID) error {
-	defer s.lock(ctx)()
-	return tx{s}.ErasePerson(ctx, person)
-}
-
 func (t tx) InTx(ctx context.Context, fn func(context.Context, documents.Store) error) error {
 	return fn(ctx, t)
 }
@@ -367,27 +361,4 @@ func (t tx) CommitsBy(_ context.Context, person uuid.UUID, after documents.Commi
 	}
 	slices.SortFunc(out, order)
 	return out[:min(limit, len(out))], nil
-}
-
-func (t tx) ErasePerson(_ context.Context, person uuid.UUID) error {
-	forget := func(id *uuid.UUID) {
-		if *id == person {
-			*id = uuid.UUID{}
-		}
-	}
-	for id, d := range t.s.docs {
-		forget(&d.CreatedBy)
-		forget(&d.UpdatedBy)
-		d.commits = slices.Clone(d.commits)
-		for i := range d.commits {
-			forget(&d.commits[i].By)
-		}
-		d.versions = slices.Clone(d.versions)
-		for i, v := range d.versions {
-			d.versions[i].Authors = slices.DeleteFunc(slices.Clone(v.Authors), func(a uuid.UUID) bool { return a == person })
-		}
-		t.s.docs[id] = d
-	}
-	forget(&t.s.policy.UpdatedBy)
-	return nil
 }

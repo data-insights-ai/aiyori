@@ -196,7 +196,8 @@ into a document; anonymous sealed polls follow an outside review
   blocks and titles, `memory` with entries. The search filters by the
   audience's conversations before it asks, and a hit links to the block.
 - **Retention.** Versions follow the conversation's period from when each
-  was written. Commits go after 90 days, or after that period where it is
+  was written; the newest stays until the next is kept, since its text is
+  the current one. Commits go after 90 days, or after that period where it is
   shorter: the versions are the history, commits only bring devices up to
   date. The current state, which holds none of the text deleted since,
   stays. A legal hold keeps both. The document's
@@ -206,18 +207,25 @@ into a document; anonymous sealed polls follow an outside review
   below (ADR 0016).
 - **Deleting.** While a document lives, deleting its message is
   refused (409). `deleteDocument` removes the document with its message
-  and thread, under the holds lock ([Legal holds and eDiscovery](../explanation/legal-holds.md)). The channel document
+  and thread, under the holds lock ([Legal holds and eDiscovery](../explanation/legal-holds.md)),
+  and is refused (409) while a hold covers the document; the answer says
+  that it has to be kept, not why. The channel document
   cannot be deleted, only replaced with `setChannelDocument`. Only the
   document's creator, the channel's owners and admins delete one; no
   assistant tool or workflow step deletes a document.
 - **Legal holds and eDiscovery** follow [Legal holds and eDiscovery](../explanation/legal-holds.md): a held document is
   kept with every version and commit, each removal takes the holds lock
   shared and asks in its transaction, and `documents` answers the slot
-  `module.Held` with what it keeps of a held conversation, as `memory`
-  does for the record (`record.jsonl`), so the export holds it too.
+  `module.Held` with `documents-NNNNN.jsonl`, as `memory` does with
+  `record.jsonl`. A hold covers a document by its conversation, by a
+  custodian who created it or wrote in it, and by a message of its thread.
+  Every removal locks the document before the holds and its messages.
 - **Personal data.** A person's export lists the documents they
-  created and the commits they sent (`documentChanges`); erasure drops
-  the name and keeps the text, as for messages of a channel.
+  created, the commits they sent (`documentChanges`) and the kept versions
+  they wrote in (`documentVersions`); their comments are among their
+  messages. Erasure drops the name and keeps the text, as for messages of
+  a channel; a held document keeps the name until the hold is released. A
+  demo visitor's documents go with their messages and channels.
 - **What automation wrote** keeps its visible mark as ranges the server
   stores beside the text and moves like a comment's. It sets them when an
   assistant or a workflow writes and takes away what a person rewrites.
@@ -292,8 +300,11 @@ Aiyori always has.
   commit it receives, and sends again.
 - **How long a device may be away**: as long as the server keeps commits,
   90 days, or the conversation's retention period where that is shorter. A
-  device that comes back later is told so and offers its text to be copied
-  before it loads the current one; nothing is thrown away unasked.
+  device that comes back later is told so and offers to save its text as a
+  new document of the conversation, or to copy it, before it loads the
+  current one; nothing is thrown away unasked. The new document has each
+  mention as plain text, so nobody the old one mentioned is notified
+  again; like a name someone typed, it stays when the account is erased.
 - **The schema has a number**, which `getDocument` answers and every
   commit names. A node or mark is only ever added, only in a new minor,
   and raises it; that release marks it as a break of the API (ADR 0033),

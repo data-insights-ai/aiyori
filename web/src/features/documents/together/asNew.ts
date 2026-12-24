@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { Fragment, type Node, Slice } from '@tiptap/pm/model';
+import { ReplaceStep } from '@tiptap/pm/transform';
+
+import { DocumentMention, emptyDocument } from '../schema';
+import { takeShelf } from './shelf';
+import { type Kept, maxBytes, sizeOf } from './state';
+
+/** A text as unsent edits of a new, empty document: its blocks, as many in
+ * a step as one commit takes. */
+export function asNew(text: Node): Kept {
+  const empty = text.type.schema.nodeFromJSON(emptyDocument);
+  const steps: Kept['steps'] = [];
+  let blocks: Node[] = [];
+  let size = 0;
+  let end = 0;
+  const put = () => {
+    // The first ones take the place of the empty paragraph.
+    const upTo = steps.length === 0 ? empty.content.size : end;
+    const added = Fragment.from(blocks);
+    steps.push({ step: new ReplaceStep(end, upTo, new Slice(added, 0, 0)).toJSON() as unknown });
+    end += added.size;
+    blocks = [];
+    size = 0;
+  };
+  text.forEach((block) => {
+    const more = sizeOf(block);
+    if (blocks.length > 0 && size + more > maxBytes / 2) put();
+    blocks.push(block);
+    size += more;
+  });
+  put();
+  return { version: 0, confirmed: emptyDocument, steps };
+}
+
+/** The nodes with each mention as the name it shows: those the text
+ * mentions heard of it from the document it is a copy of. */
+export const asNames = (nodes: Fragment, nameOf: (id: string) => string): Fragment =>
+  Fragment.fromArray(
+    nodes.content.map((node) =>
+      node.type.name === DocumentMention.name
+        ? node.type.schema.text(`@${nameOf(String(node.attrs.id))}`, node.marks)
+        : node.copy(asNames(node.content, nameOf)),
+    ),
+  );
+
+/** Lays a text on this device's shelf of a new document, whose page then
+ * sends it as it sends every edit kept here: also after a reload, or once
+ * the server can be reached again. It mentions nobody anew (asNames).
+ * False when this device has no room. */
+export async function bringTo(
+  person: string,
+  documentId: string,
+  text: Node,
+  nameOf: (id: string) => string,
+): Promise<boolean> {
+  const open = new AbortController();
+  try {
+    const shelf = await takeShelf(person, documentId, open.signal);
+    shelf.put(asNew(text.copy(asNames(text.content, nameOf))));
+    return shelf.lasting();
+  } finally {
+    open.abort();
+  }
+}

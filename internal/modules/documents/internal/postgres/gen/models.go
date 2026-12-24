@@ -7,6 +7,7 @@ package gen
 import (
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -25,6 +26,8 @@ type DocumentsCommit struct {
 	Steps      string
 	SentBy     *uuid.UUID
 	SentAt     time.Time
+	WorkflowID *uuid.UUID
+	RunDepth   pgtype.Int4
 }
 
 type DocumentsDocument struct {
