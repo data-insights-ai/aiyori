@@ -771,7 +771,7 @@ with `setDocumentPolicy`.
 | size of one commit | 256 KiB | `DOCUMENTS_MAX_COMMIT_BYTES` |
 | blocks one edit changes, suggestions that wait in a document, edits it keeps for undo | 50, 20, 100 | fixed |
 | text of the suggestions, and of the edits kept, past which none is added or the oldest go | 2 MiB each | fixed |
-| markup of a Markdown text: one that would take the parser more than a fraction of a second is refused | | fixed |
+| markup of a Markdown text: one that would take the parser up to seconds is refused | | fixed |
 | commits per person and minute | 600, one more for every 16 KiB and 50 ms of one, the reading of its Markdown included | fixed |
 
 `setDocumentPolicy` also narrows who creates documents (default:
