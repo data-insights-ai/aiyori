@@ -668,7 +668,7 @@ func testCore(
 	t.Helper()
 	core := moduletest.Core(t)
 	core.Blobs, core.Identity, core.IdentityParts, core.Chat, core.ChatParts, core.Audit = membackend.New(), service, parts, chats, chatParts, audits
-	core.SignIns, core.Message = identityhttp.SignIns{}, chathttp.ToMessage
+	core.SignIns, core.Message, core.InviteResult = identityhttp.SignIns{}, chathttp.ToMessage, identityhttp.ToInviteResult
 	core.PublicURL, core.MCPTools = &url.URL{Scheme: "https", Host: "chat.example"}, module.MCPToolsOf(featurestest.List())
 	return core
 }

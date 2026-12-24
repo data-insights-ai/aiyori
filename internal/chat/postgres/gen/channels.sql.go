@@ -146,6 +146,18 @@ func (q *Queries) ChannelForUpdate(ctx context.Context, id uuid.UUID) (ChatChann
 	return i, err
 }
 
+const channelNameTaken = `-- name: ChannelNameTaken :one
+SELECT EXISTS (SELECT 1 FROM chat.channels WHERE name = $1::text)
+`
+
+// Whether a channel, an archived one too, has the name.
+func (q *Queries) ChannelNameTaken(ctx context.Context, name string) (bool, error) {
+	row := q.db.QueryRow(ctx, channelNameTaken, name)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const channelsObservedBy = `-- name: ChannelsObservedBy :many
 SELECT id, kind, name, topic, direct_key, encrypted, created_by, created_at, archived_at, description, is_default, assistant_mode, observer_id, observe_paused_until, observe_pause_reason, observe_pause_lifted_at, posting_mode, reader_reactions, reader_replies, link_previews, autonomy FROM chat.channels WHERE observer_id = $1 ORDER BY id
 `

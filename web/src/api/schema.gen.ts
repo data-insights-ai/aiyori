@@ -7454,7 +7454,7 @@ export interface paths {
         put?: never;
         /**
          * Show what applying a template would create, without creating it.
-         * @description Takes the same body as applyAgentTemplate and writes nothing. Returns the values' problems and each part as applying would create it: the assistant with its rendered name and instructions, its model and whether a key of its provider is in place for the caller; each membership with whether the assistant is in the channel already; each workflow with its rendered definition and who pays each assistant step (validateWorkflow); each skill with its files, the digest applying names and whether applying approves it. A part the caller may not create carries the refusal its own operation gives: each part needs the caller's rights and, with an API key, the scope of its operation (createAgent, addChannelMember, createWorkflow, createSkill and approveSkill). templateVersion, if given, is ignored: the preview shows the template's current version.
+         * @description Takes the same body as applyAgentTemplate and writes nothing. Returns the values' problems and each part as applying would create it: a new channel with its members, its labels and each guest invitation; the assistant with its rendered name and instructions, its model and whether a key of its provider is in place for the caller; each membership with whether the assistant is in the channel already; each workflow with its rendered definition and who pays each assistant step (validateWorkflow); each skill with its files, the digest applying names and whether applying approves it. A part the caller may not create carries the refusal its own operation gives: each part needs the caller's rights and, with an API key, the scope of its operation (createChannel, createAgent, addChannelMember, createWorkflow, createSkill and approveSkill). templateVersion, if given, is ignored: the preview shows the template's current version. A guest invitation creates access, so the channel's `invites` is true only for an admin in a browser session, who invites the guests once the template is applied (inviteAppliedAgentTemplateGuests); for anyone else its guests are the addresses to give to an admin.
          */
         post: operations["previewAgentTemplate"];
         delete?: never;
@@ -7478,7 +7478,7 @@ export interface paths {
         put?: never;
         /**
          * Apply a template, creating its parts as the caller.
-         * @description Creates the parts in the order assistant, membership, workflow and skill, each through its own operation as the caller, with the caller's rights and, with an API key, that operation's scope. A template adds no permission of its own. The request names the templateVersion and each skill's digest the preview showed; a template or a skill that changed since is 409, a missing templateVersion or a value with a problem 422. While a part is refused (previewAgentTemplate shows the refusal) nothing is created and the answer is that part's refusal, its detail naming the part. A part that fails after others were created undoes those in reverse, and the answer is the failing part's error, its detail naming the part and that the parts before it were undone. An existing assistant keeps its instructions; a new assistant gets the template's. A workflow is created enabled. A skill is approved where approveSkill would let the caller approve it by hand, otherwise it waits for approval. Send an Idempotency-Key: a retry answers the applied template instead of applying it twice.
+         * @description Creates the parts in the order channel, assistant, membership, workflow and skill, each through its own operation as the caller, with the caller's rights and, with an API key, that operation's scope. A template adds no permission of its own. The request names the templateVersion and each skill's digest the preview showed; a template or a skill that changed since is 409, a missing templateVersion or a value with a problem 422. While a part is refused (previewAgentTemplate shows the refusal) nothing is created and the answer is that part's refusal, its detail naming the part. A part that fails after others were created undoes those in reverse, and the answer is the failing part's error, its detail naming the part and that the parts before it were undone. An existing assistant keeps its instructions; a new assistant gets the template's. A workflow is created enabled. A skill is approved where approveSkill would let the caller approve it by hand, otherwise it waits for approval. A channel part creates the channel (createChannel), adds its members (addChannelMember) and labels; undoing it archives the channel and frees its name. Its guests are not invited by this operation, as an invitation creates access: `uninvited` lists their addresses, for an admin in a browser session to invite last, once every part succeeded (inviteAppliedAgentTemplateGuests). Send an Idempotency-Key: a retry answers the applied template instead of applying it twice, without `uninvited`, as addresses are not kept.
          */
         post: operations["applyAgentTemplate"];
         delete?: never;
@@ -7505,9 +7505,31 @@ export interface paths {
         post?: never;
         /**
          * Remove an applied template, taking back what it created.
-         * @description Runs each part's operation as the caller, with the caller's rights and, with an API key, that operation's scope, in the order skill, workflow, membership, assistant. Deletes the skills and workflows the template created that still exist. Takes the assistant out of the channel only where applying added it and the caller is who added it; a membership the assistant had before, or got again since, stays. Disables an assistant the template created unless keepAgent; an existing assistant is left as it was. Messages stay. A part removed by hand since is reported gone. When a part's operation fails, the parts before it stay removed, the applied template stays, and the answer is that operation's error, its detail naming the part; removing again goes on from there. 404 for an applied template the caller does not see (getAppliedAgentTemplate).
+         * @description Runs each part's operation as the caller, with the caller's rights and, with an API key, that operation's scope, in the order skill, workflow, membership, assistant, channel. Deletes the skills and workflows the template created that still exist. Takes the assistant out of the channel only where applying added it and the caller is who added it; a membership the assistant had before, or got again since, stays. Disables an assistant the template created unless keepAgent; an existing assistant is left as it was. A channel the template created stays with its members and guests, unless archiveChannels archives it, which the caller must be allowed to (updateChannel). Messages stay. A part removed by hand since is reported gone. When a part's operation fails, the parts before it stay removed, the applied template stays, and the answer is that operation's error, its detail naming the part; removing again goes on from there. 404 for an applied template the caller does not see (getAppliedAgentTemplate).
          */
         delete: operations["removeAppliedAgentTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applied-agent-templates/{appliedId}/guest-invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appliedId: components["parameters"]["AppliedId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite the guests of the channels an applied template created.
+         * @description The last step of applying a template with guests: invites each address once, as a guest of the channels it is listed at alone, as createInvites does with its default end of access. Name every channel part in one call: a new invitation revokes the address's older pending ones. Each address gets a one-time link to hand on, or a problem, and one that fails, for whatever reason, leaves the others invited. The applied template keeps the invitations' ids (invitationIds), never the addresses. Only an admin's browser session invites, never an API key. 404 for an applied template the caller does not see (getAppliedAgentTemplate) and for a part that created no channel, with nobody invited.
+         */
+        post: operations["inviteAppliedAgentTemplateGuests"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -15574,9 +15596,19 @@ export interface components {
             /** @description A value of its type the definition is checked with; where a channel or a person goes, a neutral label (a list of labels for channels and people), never one of a workspace. */
             example: unknown;
         };
-        /** @description One thing the template creates. assistant: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter. */
+        /** @description One thing the template creates. channel: a new public or private channel (channelKind) with name, topic, labels (names of the workspace's), members ({{params.<name>}} of a people parameter, or a list of person parameters) and guests ({{params.<name>}} of an addresses parameter); `as` names it, a name no parameter has, and the other parts have the channel as their place with {{params.<as>}}, as if it were a channel parameter. agent: displayName and instructions (an existing assistant keeps its own). membership: the assistant as a member of channelId. workflow: what createWorkflow takes (scope channel, channelId, name, definition), once per channel of a channels parameter; where an assistant goes it holds {"example": "<label>"}, which the template's assistant fills. skill: an Agent Skills folder bound to the assistant, as files. channelId is always {{params.<name>}} of a channel or channels parameter, or of a channel part. */
         AgentTemplatePart: {
             kind: components["schemas"]["AgentTemplatePartKind"];
+            as?: string;
+            /** @description public or private, or {{params.<name>}} of a choice parameter of these values. */
+            channelKind?: string;
+            topic?: string;
+            /** @description A list of texts, or {{params.<name>}} of a words parameter. */
+            labels?: unknown;
+            /** @description A list of {{params.<name>}} of person parameters, or {{params.<name>}} of a people parameter. */
+            members?: unknown;
+            /** @description {{params.<name>}} of an addresses parameter. */
+            guests?: string;
             displayName?: string;
             instructions?: string;
             channelId?: string;
@@ -15678,12 +15710,15 @@ export interface components {
             /** @description The part's index in the definition's parts. */
             part: number;
             kind: components["schemas"]["AgentTemplatePartKind"];
+            channel?: components["schemas"]["AgentTemplatePreviewChannel"];
             agent?: components["schemas"]["AgentTemplatePreviewAgent"];
             /**
              * Format: uuid
-             * @description A membership's or a workflow's channel.
+             * @description A membership's or a workflow's channel; absent for one applying creates (channelPart).
              */
             channelId?: string;
+            /** @description The channel part whose new channel a membership or a workflow is in, by its index in the definition's parts. */
+            channelPart?: number;
             /** @description A membership whose assistant is in the channel already, which applying leaves as it is. */
             alreadyMember?: boolean;
             workflow?: components["schemas"]["AgentTemplatePreviewWorkflow"];
@@ -15691,7 +15726,22 @@ export interface components {
             refusal?: components["schemas"]["AgentTemplateRefusal"];
         };
         /** @enum {string} */
-        AgentTemplatePartKind: "agent" | "membership" | "workflow" | "skill";
+        AgentTemplatePartKind: "channel" | "agent" | "membership" | "workflow" | "skill";
+        /** @description The channel applying creates, which the caller will own. */
+        AgentTemplatePreviewChannel: {
+            name: string;
+            /** @enum {string} */
+            kind: "public" | "private";
+            topic: string;
+            /** @description The labels' names. */
+            labels: string[];
+            /** @description The accounts applying adds. */
+            members: string[];
+            /** @description The addresses to invite as guests of this channel alone. */
+            guests: string[];
+            /** @description Whether the caller may invite the guests once the template is applied (inviteAppliedAgentTemplateGuests): an admin in a browser session. Otherwise an admin does. */
+            invites: boolean;
+        };
         AgentTemplatePreviewAgent: {
             /**
              * Format: uuid
@@ -15730,7 +15780,7 @@ export interface components {
             code: "forbidden" | "notFound" | "conflict" | "invalid";
             /** @description The refusal in English. */
             message: string;
-            /** @description For invalid, a workflow's problems as validateWorkflow lists them. */
+            /** @description For invalid, a workflow's problems as validateWorkflow lists them; for notFound, a channel's labels the workspace does not have. */
             problems?: components["schemas"]["AgentTemplateProblem"][];
         };
         AppliedAgentTemplate: {
@@ -15739,7 +15789,7 @@ export interface components {
             templateId: string;
             source: components["schemas"]["AgentTemplateSource"];
             templateVersion: number;
-            /** @description The parameters' values it was applied with. */
+            /** @description The parameters' values it was applied with; never those of an addresses parameter. */
             values: {
                 [key: string]: unknown;
             };
@@ -15763,13 +15813,25 @@ export interface components {
             kind: components["schemas"]["AgentTemplatePartKind"];
             /**
              * Format: uuid
-             * @description The assistant, the channel of a membership, the workflow or the skill.
+             * @description The channel, the assistant, the channel of a membership, the workflow or the skill.
              */
             id: string;
             /** @description False for an existing assistant and for a membership the assistant had already. */
             created: boolean;
             /** @description For a skill, whether applying approved it. */
             approved?: boolean;
+            /** @description For a channel, the guest invitations issued with the template. */
+            invitationIds?: string[];
+            /** @description For a channel, the guests' addresses, for an admin to invite (inviteAppliedAgentTemplateGuests); only in applyAgentTemplate's answer. */
+            uninvited?: string[];
+        };
+        AppliedAgentTemplateGuests: {
+            channels: {
+                /** @description The channel part's index in the definition's parts. */
+                part: number;
+                /** @description The email addresses to invite to its channel. */
+                addresses: string[];
+            }[];
         };
         AppliedAgentTemplateRemoval: {
             /** Format: uuid */
@@ -15784,10 +15846,10 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, or a membership the template did not create or someone else's add.
+             * @description archived: a channel the template created, with archiveChannels. removed: deleted, or the membership taken back. disabled: the assistant the template created. gone: removed by hand before. kept: left as it was, an existing assistant, one kept with keepAgent, a channel without archiveChannels, or a membership the template did not create or someone else's add.
              * @enum {string}
              */
-            outcome: "removed" | "disabled" | "gone" | "kept";
+            outcome: "removed" | "disabled" | "archived" | "gone" | "kept";
         };
         AppliedAgentTemplateList: {
             items: components["schemas"]["AppliedAgentTemplate"][];
@@ -15810,7 +15872,7 @@ export interface components {
          * @description What is wrong with a template's own fields, for a client to say in its own language with params; a later release may add codes, and a client shows the message of one it does not know.
          * @enum {string}
          */
-        AgentTemplateProblemCode: "address" | "agentPart" | "duplicateName" | "joinedReference" | "languages" | "noParameter" | "parameterName" | "parameterType" | "refused" | "templateAgent" | "templateId" | "unknownParameter" | "unusedParameter";
+        AgentTemplateProblemCode: "address" | "agentPart" | "duplicateName" | "joinedReference" | "languages" | "noParameter" | "parameterName" | "parameterType" | "refused" | "templateAgent" | "templateId" | "unknownLabel" | "unknownParameter" | "unusedParameter";
         /**
          * @description Who may create a channel's workflow, write a version of one or enable it: `managers`, the channel's owners and the workspace's admins (the default), or `admins` alone. Renaming, disabling and deleting stay with the managers.
          * @enum {string}
@@ -29166,6 +29228,8 @@ export interface operations {
             query?: {
                 /** @description Keep an assistant the template created enabled. */
                 keepAgent?: boolean;
+                /** @description Archive the channels the template created. */
+                archiveChannels?: boolean;
             };
             header?: never;
             path: {
@@ -29182,6 +29246,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppliedAgentTemplateRemoval"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    inviteAppliedAgentTemplateGuests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appliedId: components["parameters"]["AppliedId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppliedAgentTemplateGuests"];
+            };
+        };
+        responses: {
+            /** @description One result per address, in the order first sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteResults"];
                 };
             };
             429: components["responses"]["TooManyRequests"];
@@ -30167,10 +30259,11 @@ export const agentTemplateSourceValues: ReadonlyArray<FlattenedDeepRequired<comp
 export const agentTemplateParameterTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateParameter"]["type"]> = ["channel", "channels", "person", "people", "addresses", "text", "words", "timeOfDay", "weekdays", "timeZone", "choice"];
 export const agentTemplatePartScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplatePart"]["scope"]> = ["channel"];
 export const agentTemplateAgentChoiceOwnerValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateAgentChoice"]["owner"]> = ["organization", "me"];
-export const agentTemplatePartKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplatePartKind"]> = ["agent", "membership", "workflow", "skill"];
+export const agentTemplatePartKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplatePartKind"]> = ["channel", "agent", "membership", "workflow", "skill"];
+export const agentTemplatePreviewChannelKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplatePreviewChannel"]["kind"]> = ["public", "private"];
 export const agentTemplateRefusalCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateRefusal"]["code"]> = ["forbidden", "notFound", "conflict", "invalid"];
-export const appliedAgentTemplateRemovedPartOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppliedAgentTemplateRemovedPart"]["outcome"]> = ["removed", "disabled", "gone", "kept"];
-export const agentTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateProblemCode"]> = ["address", "agentPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAgent", "templateId", "unknownParameter", "unusedParameter"];
+export const appliedAgentTemplateRemovedPartOutcomeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AppliedAgentTemplateRemovedPart"]["outcome"]> = ["removed", "disabled", "archived", "gone", "kept"];
+export const agentTemplateProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AgentTemplateProblemCode"]> = ["address", "agentPart", "duplicateName", "joinedReference", "languages", "noParameter", "parameterName", "parameterType", "refused", "templateAgent", "templateId", "unknownLabel", "unknownParameter", "unusedParameter"];
 export const workflowCreatorsValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowCreators"]> = ["managers", "admins"];
 export const workflowScopeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowScope"]> = ["channel", "workspace", "person"];
 export const workflowProblemCodeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkflowProblemCode"]> = ["actionWithWebhook", "answerFirst", "agent", "autonomy", "boolean", "branch", "channel", "command", "commandBuiltin", "commandTaken", "comparison", "creators", "deadlineWithWait", "dataSet", "dataSetCells", "definition", "duplicateId", "eventTrigger", "everywhereCommand", "example", "exampleValue", "fieldName", "fields", "fieldsWithEvent", "https", "internalHost", "intervalAlone", "joinN", "label", "limitCeiling", "limitFloor", "limitWorkspace", "list", "minutesOrUntil", "name", "needed", "node", "number", "oneOf", "operandWithEmpty", "optionComma", "overdueMinutes", "patternInvalid", "patternLength", "person", "personCommand", "personPlace", "placeEncrypted", "placeUnreadable", "plainText", "policyBranches", "policyInterval", "policySteps", "pollsNotAllowed", "recover", "reference", "remindBeforeDeadline", "retention", "retentionWithin", "sameOption", "sameTime", "scope", "scopeField", "stepId", "stepKind", "stepNotAllowed", "steps", "targetId", "targetReference", "targetValue", "text", "textOrWebhook", "timeOfDay", "timesOrInterval", "timeZone", "tooDeep", "tooLarge", "tooManySteps", "triggerKind", "unknownField", "unknownReference", "url", "webhookTrigger", "weekdaysOrDay", "workspacePlace", "zoneWithTimes", "zoneWithUntil"];

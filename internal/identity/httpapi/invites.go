@@ -33,14 +33,17 @@ func (h *Handlers) CreateInvites(ctx context.Context, r api.CreateInvitesRequest
 	}
 	items := make([]api.InviteResult, len(results))
 	for i, res := range results {
-		if items[i], err = toInviteResult(ctx, res); err != nil {
+		if items[i], err = ToInviteResult(ctx, res); err != nil {
 			return nil, err
 		}
 	}
 	return api.CreateInvites200JSONResponse{Items: items}, nil
 }
 
-func toInviteResult(ctx context.Context, res invitations.InviteResult) (api.InviteResult, error) {
+// ToInviteResult is a row's outcome as createInvites answers it, with the
+// link of an invitation that was not mailed; an error that is no refusal
+// of the row's is returned.
+func ToInviteResult(ctx context.Context, res invitations.InviteResult) (api.InviteResult, error) {
 	out := api.InviteResult{Email: res.Email}
 	if res.Err == nil {
 		i := toInvite(res.Issued.Invite)
