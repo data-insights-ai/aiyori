@@ -27,6 +27,8 @@ export interface KeptEdit {
   foreignInput?: components['schemas']['DocumentForeignInputs'] | undefined;
   before?: string;
   after: string;
+  /** The text above an insertion. */
+  below?: string | undefined;
   from: number;
   to: number;
 }

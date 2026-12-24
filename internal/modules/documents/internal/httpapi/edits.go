@@ -70,7 +70,7 @@ func toEdit(e documents.EditView) api.DocumentEdit {
 		Changes: make([]api.DocumentEditChange, len(e.Changes)), Written: make([]api.DocumentEditRange, len(e.Written)),
 	}
 	for i, c := range e.Changes {
-		out.Changes[i] = api.DocumentEditChange{Range: toRange(c.Range), Before: optionalText(c.Before), After: optionalText(c.After), Gone: c.Gone}
+		out.Changes[i] = api.DocumentEditChange{Range: toRange(c.Range), Before: optionalText(c.Before), After: optionalText(c.After), Below: c.Below, Gone: c.Gone}
 	}
 	for i, w := range e.Written {
 		out.Written[i] = toRange(w)

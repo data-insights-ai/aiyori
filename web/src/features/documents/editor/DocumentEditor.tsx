@@ -100,7 +100,12 @@ export function DocumentEditor({
       />
       <div className="document-scroll">
         <EditorContent editor={editor} className="document-page" />
-        <EditsInText editor={editor} documentId={document.id} writes={writes} />
+        <EditsInText
+          editor={editor}
+          documentId={document.id}
+          channelId={document.channelId}
+          writes={writes}
+        />
       </div>
       <Leaving leaving={leaving} />
       {list.open && <OptionList list={list} style={atCaret(editor)} />}

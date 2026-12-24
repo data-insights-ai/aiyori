@@ -20,10 +20,13 @@ import './automation.css';
 export function EditsInText({
   editor,
   documentId,
+  channelId,
   writes,
 }: {
   editor: Editor;
   documentId: string;
+  /** The conversation of the document. */
+  channelId: string;
   writes: boolean;
 }) {
   usePlaced(editor, useDocumentEdits(documentId), showEdits);
@@ -43,7 +46,7 @@ export function EditsInText({
   return spots.map((s) =>
     createPortal(
       s.change ? (
-        <Suggestion {...inText} spot={s} change={s.change} />
+        <Suggestion {...inText} channelId={channelId} spot={s} change={s.change} />
       ) : (
         <Written {...inText} edit={s.edit} />
       ),
@@ -66,8 +69,9 @@ function Suggestion({
   change,
   documentId,
   writes,
+  channelId,
   onDone,
-}: InText & { spot: Spot; change: DocumentEditChange }) {
+}: InText & { channelId: string; spot: Spot; change: DocumentEditChange }) {
   const { t } = useTranslation();
   const { writer, line } = useWriter();
   const takes = change.after === undefined ? 'documents.edits.removes' : 'documents.edits.replaces';
@@ -81,7 +85,9 @@ function Suggestion({
       </p>
       {change.gone && <p>{t('documents.edits.gone')}</p>}
       {change.before !== undefined && <p className="hint">{t(takes)}</p>}
-      {change.after !== undefined && <ChangePreview id={key} text={change.after} />}
+      {change.after !== undefined && (
+        <ChangePreview id={key} text={change.after} channelId={channelId} />
+      )}
       {first && <ForeignInput values={edit.foreignInput} />}
       {first && writes && <Decision edit={edit} documentId={documentId} onDone={onDone} />}
     </section>

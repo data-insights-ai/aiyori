@@ -10,6 +10,7 @@ import (
 	"encoding/json/v2"
 	"fmt"
 	"slices"
+	"strings"
 
 	prosemirror "github.com/zweiundeins/prosemirror-go"
 )
@@ -32,6 +33,36 @@ func (d Doc) Standing(swaps []Swap) ([]Swap, error) {
 		return nil, &ErrChanged{Blocks: gone}
 	}
 	return out, nil
+}
+
+// TextAbove is the start of the nearest text above a place between blocks,
+// at most limit characters of it; "" where there is none.
+func (d Doc) TextAbove(at, limit int) string {
+	nodes := d.children()
+	starts := startsOf(nodes)
+	for i, n := range slices.Backward(nodes) {
+		if starts[i+1] > at {
+			continue
+		}
+		var words strings.Builder
+		read := func(n *node) {
+			if n.IsTextblock() {
+				words.WriteByte(' ')
+			}
+			if n.IsText() && words.Len() < 8*limit {
+				words.WriteString(n.Text())
+			}
+		}
+		read(n)
+		n.Descendants(func(n *node, _ int, _ *node, _ int) bool {
+			read(n)
+			return true
+		})
+		if text := []rune(strings.Join(strings.Fields(words.String()), " ")); len(text) > 0 {
+			return string(text[:min(limit, len(text))])
+		}
+	}
+	return ""
 }
 
 // Digest says what swaps take away and put there, for who decides on them.

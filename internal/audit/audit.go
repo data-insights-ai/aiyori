@@ -186,9 +186,9 @@ const (
 	// A document was created, deleted or made its channel's first one
 	// (docs/adr/0038-documents.md), and an admin changed the workspace's
 	// policy for them.
-	DocumentCreated       Action = "document.created"
-	DocumentDeleted       Action = "document.deleted"
-	DocumentChannelSet    Action = "document.channel_set"
+	DocumentCreated    Action = "document.created"
+	DocumentDeleted    Action = "document.deleted"
+	DocumentChannelSet Action = "document.channel_set"
 	// Automation edited a document, in effect or as a suggestion, a person
 	// decided about a suggestion or undid an edit.
 	DocumentEditApplied   Action = "document_edit.applied"

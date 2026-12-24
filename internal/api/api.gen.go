@@ -8859,6 +8859,9 @@ type DocumentEditChange struct {
 	// Before The blocks it takes away, as Markdown; absent when it only inserts.
 	Before *string `json:"before,omitempty"`
 
+	// Below Where an insertion stands, by the start of the nearest text above it, without markup; empty at the start of the document, absent for a change that takes blocks away or whose place is gone.
+	Below *string `json:"below,omitempty"`
+
 	// Gone Whether its blocks are no longer there; the suggestion is refused then.
 	Gone bool `json:"gone"`
 

@@ -611,3 +611,22 @@ func TestEditsNameNoErasedPerson(t *testing.T) {
 		t.Errorf("edits: %+v", all)
 	}
 }
+
+// A suggestion that only inserts says where, by the text above it.
+func TestAnInsertionSaysWhereItStands(t *testing.T) {
+	f := newDesk(t)
+	f.proposes()
+	f.edit(f.bot, f.forAda(), documents.BlockEdit{Op: documents.OpAppend, Markdown: "[new](https://example.com)"})
+	f.edit(f.bot, f.forAda(), documents.BlockEdit{Op: documents.OpInsertAfter, Block: f.block(1), Markdown: "more"})
+	f.edit(f.bot, f.forAda(), documents.BlockEdit{Op: documents.OpReplace, Block: f.block(1), Markdown: "1"})
+	all := f.edits()
+	if len(all) != 3 {
+		t.Fatalf("suggested: %+v", all)
+	}
+	for i, want := range []*string{new("three"), new("one"), nil} {
+		got := all[i].Changes[0].Below
+		if (got == nil) != (want == nil) || got != nil && *got != *want {
+			t.Errorf("suggestion %d stands below %v, want %v", i, got, want)
+		}
+	}
+}

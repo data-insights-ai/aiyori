@@ -37,12 +37,17 @@ type Suggested struct {
 	Document Document
 }
 
+// belowRunes is how much of the text above an insertion says where it is.
+const belowRunes = 80
+
 // ChangeView is one change of a suggestion: the blocks in Range, "" when it
 // only inserts, become After, "" when it deletes them. Gone is one whose
-// blocks are no longer there.
+// blocks are no longer there. Below is the start of the nearest text above
+// an insertion, nil for any other change.
 type ChangeView struct {
 	Range         Range
 	Before, After string
+	Below         *string
 	Gone          bool
 }
 
@@ -81,34 +86,6 @@ func (s *Service) views(ctx context.Context, id uuid.UUID) (Document, []EditView
 		}
 	}
 	return d, out, nil
-}
-
-// viewed is e as a reader sees it, and whether there is anything to see: an
-// edit in effect whose every block someone rewrote has no mark, and its
-// undo would be refused. One that only deleted blocks may still be undone.
-func (s *Service) viewed(tree engine.Doc, e Edit) (EditView, bool, error) {
-	swaps, err := engine.ReadSwaps(e.Text, e.Places)
-	if err != nil {
-		return EditView{}, false, err
-	}
-	v := EditView{Edit: e}
-	if !e.Suggested {
-		v.Written = tree.Kept(swaps)
-		return v, len(v.Written) > 0 || !wrote(swaps), nil
-	}
-	for i, w := range swaps {
-		c := ChangeView{Range: w.At, After: s.Markdown(w.New)}
-		now, err := tree.Standing([]engine.Swap{w})
-		if c.Gone = err != nil; !c.Gone {
-			swaps[i] = now[0]
-			c.Before = s.Markdown(now[0].Old)
-		}
-		v.Changes = append(v.Changes, c)
-	}
-	if !slices.ContainsFunc(v.Changes, func(c ChangeView) bool { return c.Gone }) {
-		v.Digest, err = engine.Digest(swaps)
-	}
-	return v, true, err
 }
 
 // Waiting lists up to limit suggestions that wait for the caller, a person

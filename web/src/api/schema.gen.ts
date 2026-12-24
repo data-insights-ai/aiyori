@@ -12590,6 +12590,8 @@ export interface components {
             before?: string;
             /** @description The blocks it puts there, as Markdown; absent when it only deletes. */
             after?: string;
+            /** @description Where an insertion stands, by the start of the nearest text above it, without markup; empty at the start of the document, absent for a change that takes blocks away or whose place is gone. */
+            below?: string;
             /** @description Whether its blocks are no longer there; the suggestion is refused then. */
             gone: boolean;
         };

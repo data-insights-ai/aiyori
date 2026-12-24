@@ -2,10 +2,12 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
+import { scrollToEnds } from '../../../test/intersection';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { chatPages, general, renderChat } from '../../chat/testing';
 import { state as chat } from '../../chat/mocks/chatState';
 import { WaitingForYou } from '../../notify';
+import { installedFeatures, installFeatures } from '../../slots';
 import { mockCommitFrom, mockDocument, mockTextOf } from '../mocks/documents';
 import { mockEdit } from '../mocks/edits';
 import { documentPage, typed } from '../testing';
@@ -119,6 +121,47 @@ test('who decides sees where the links of a suggestion lead, in the text and in 
   await waitFor(() => {
     expect(mockTextOf(document.id)).toBe(`${link}Second`);
   });
+});
+
+test('a suggested live block shows by its name with its data, never as an address', async () => {
+  const before = installedFeatures();
+  installFeatures([
+    ...before,
+    {
+      liveBlocks: [
+        {
+          kind: 'tickets',
+          label: 'documents.kind',
+          accepts: (p) => typeof p.queue === 'string' && p.limit === 5,
+          Block: ({ params }) => <p>Open in {String(params.queue)}: 3</p>,
+          Settings: () => null,
+        },
+      ],
+    },
+  ]);
+  try {
+    const live = 'Below:\n\n[listTickets](<aiyori:live/tickets?limit=5&queue=first+line>)\n';
+    const { field } = await opened(bob(), live, { suggested: true });
+    const suggestion = await within(field).findByRole('region', { name: 'Suggestion by Bob' });
+    scrollToEnds();
+    const block = within(suggestion).getByRole('region', { name: 'Document' });
+    expect(await within(block).findByText('Open in first line: 3')).toBeInTheDocument();
+    expect(suggestion).toHaveTextContent('Below:');
+    expect(suggestion).not.toHaveTextContent(/aiyori:|listTickets/);
+  } finally {
+    installFeatures(before);
+  }
+});
+
+test('Waiting for you says what goes, what comes and where an insertion stands', async () => {
+  const { document } = await opened(bob(), 'Third', { suggested: true });
+  await mockEdit(document.id, bob(), 'Better', { block: 1, suggested: true });
+  cleanup();
+  renderChat(`/channels/${general}`, chatPages, () => <WaitingForYou />);
+  const items = await screen.findAllByRole('region', { name: 'Suggested change in “Plan”' });
+  const said = items.map((i) => i.textContent);
+  expect(said.some((s) => s.includes('Adds below “Second”:Third'))).toBe(true);
+  expect(said.some((s) => s.includes('Now:FirstThen:Better'))).toBe(true);
 });
 
 test('a suggestion whose text is gone can only be rejected', async () => {
