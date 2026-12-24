@@ -24,6 +24,7 @@ import {
 import { emitChannelsChanged } from '../mocks/chat';
 import { mockMessageFromBob } from '../mocks/fromBob';
 import { newestIn, state } from '../mocks/chatState';
+import { HeldDialogs } from '../../../ui/page/heldDialog';
 import { SignedInTopics } from '../../../realtime/useTopic';
 import { ConversationNav } from './ConversationNav';
 import { engineering, general } from '../testing';
@@ -39,7 +40,9 @@ function renderNav(path = '/', expanded = true) {
       <SidebarProvider defaultExpanded={expanded}>
         <Sidebar label="Workspace" closeLabel="Close">
           <SidebarContent>
-            <ConversationNav me={ada.id} />
+            <HeldDialogs>
+              <ConversationNav me={ada.id} />
+            </HeldDialogs>
           </SidebarContent>
         </Sidebar>
         <SignedInTopics me={ada.id} />

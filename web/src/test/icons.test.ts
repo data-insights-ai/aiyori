@@ -8,7 +8,7 @@ const sources = import.meta.glob<string>(
 );
 
 /** The files that may show a bell: Activity's button and its phone tab. */
-const activity = ['../app/phone/PhoneShell.tsx', '../features/notify/inbox/NotificationBell.tsx'];
+const activity = ['../app/phone/PhoneFrame.tsx', '../features/notify/inbox/NotificationBell.tsx'];
 
 /** Every import from lucide-react, named or not, from any of its paths. */
 const lucideImport = /import\s+([^;]*?)\s+from\s*['"](lucide-react[^'"]*)['"]/g;
