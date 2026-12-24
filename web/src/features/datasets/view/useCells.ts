@@ -18,12 +18,13 @@ export function useCells() {
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' });
   const dateTime = useDateTime();
   const dateHere = new Intl.DateTimeFormat(locale, { dateStyle: 'short', ...zoned(useTimeZone()) });
-  const time = (v: string) => {
+  const written = (instant: (v: string) => string) => (v: string) => {
     if (Number.isNaN(Date.parse(v))) return v;
-    return v.includes('T') ? dateTime(v) : day.format(new Date(v));
+    return v.includes('T') ? instant(v) : day.format(new Date(v));
   };
+  const time = written(dateTime);
   /** The day of a time, for where its hour says nothing more. */
-  const date = (v: string) => (v.includes('T') ? dateHere.format(new Date(v)) : time(v));
+  const date = written((v) => dateHere.format(new Date(v)));
   return {
     date,
     number: (n: number) => number.format(n),
