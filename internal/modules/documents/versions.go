@@ -95,7 +95,11 @@ func (s *Service) keep(ctx context.Context, tx Store, d Document, state State) (
 	if err != nil {
 		return nil, err
 	}
-	if comments, err = moved(ctx, tx, d, comments); err != nil {
+	if comments, err = movedComments(ctx, tx, d, comments); err != nil {
+		return nil, err
+	}
+	edits, gone, err := standingEdits(ctx, tx, d, state)
+	if err != nil {
 		return nil, err
 	}
 	first, err := tx.MarkSaved(ctx, d.ID, d.Version)
@@ -103,6 +107,12 @@ func (s *Service) keep(ctx context.Context, tx Store, d Document, state State) (
 		return nil, err
 	}
 	if err := tx.MoveComments(ctx, d.Version, comments); err != nil {
+		return nil, err
+	}
+	if err := tx.MoveEdits(ctx, d.Version, edits); err != nil {
+		return nil, err
+	}
+	if _, err := tx.DeleteEdits(ctx, gone); err != nil {
 		return nil, err
 	}
 	after, before, err := latest(ctx, tx, d.ID)
@@ -233,6 +243,9 @@ func (s *Service) Restore(ctx context.Context, id uuid.UUID, version int) (Docum
 		return Document{}, err
 	}
 	if _, err := s.editable(ctx, id); err != nil {
+		return Document{}, err
+	}
+	if err := s.byHand(ctx, p.UserID); err != nil {
 		return Document{}, err
 	}
 	if err := s.count(ctx, p.UserID, 1); err != nil {

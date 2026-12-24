@@ -25,6 +25,7 @@ import type {
   ChannelMenuPart,
   ChannelTab,
   ChannelNoticePart,
+  LiveBlockPart,
   MentionAgents,
   ExternalAgentPart,
   ProposalPart,
@@ -113,6 +114,8 @@ export interface FeatureManifest {
   /** How it shows and decides the kinds of proposal its module keeps in
    * Waiting for you (Activity). */
   proposals?: readonly ProposalPart[];
+  /** The kinds of live block its module brings to documents. */
+  liveBlocks?: readonly LiveBlockPart[];
   /** Which agents that are no member the mention list offers; the first
    * installed serves. */
   mentionAgents?: readonly MentionAgents[];

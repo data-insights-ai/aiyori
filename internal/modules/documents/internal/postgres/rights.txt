@@ -1,11 +1,13 @@
 columns documents.comments: UPDATE (range_from, range_to, version)
 columns documents.commits: UPDATE (sent_by)
 columns documents.documents: UPDATE (created_by, saved_version, title, tree, tree_schema, unsaved_bytes, updated_at, updated_by, version)
+columns documents.edits: UPDATE (accepted_by, changes, edited_by, for_person, range_froms, range_tos, suggested, version)
 columns documents.policy: UPDATE (blocks, commit_bytes, creators, per_conversation, state_bytes, updated_at, updated_by, version)
 columns documents.versions: UPDATE (authors)
 schema documents: USAGE
 table documents.comments: DELETE, INSERT, SELECT
 table documents.commits: DELETE, INSERT, SELECT
 table documents.documents: DELETE, INSERT, SELECT
+table documents.edits: DELETE, INSERT, SELECT
 table documents.policy: INSERT, SELECT
 table documents.versions: INSERT, SELECT

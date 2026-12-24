@@ -44,6 +44,27 @@ around them.
 - Click marked words to open their comment.
 - When the words are deleted, the comment stays and says so.
 
+## Let an assistant write
+
+Ask an assistant in the conversation to create a document, or to change one:
+“Add the decisions of this thread to the plan”. A workflow's agent step can
+do it too.
+
+- Where the channel lets automation act, the change is in the text at once,
+  with a line beside it and **Written by** below. **Undo** there puts the
+  text back as it was. The mark goes once someone edits the text.
+- Where automation only proposes, the change waits as a **suggestion** in
+  the text. Everyone who may write there can **Accept** or **Reject** it, in
+  the document or under **Waiting for you** in Activity. When someone
+  changed the text it replaces since you saw it, you look at it again first.
+- A change with a link or a mention that only came from outside, such as a
+  website the assistant read, always waits, and says where it is from. Every
+  suggestion lists where its links lead.
+
+Undo is refused when someone changed the same text since. Go back to an
+earlier version then, or edit it by hand. **Versions** also lists the changes
+by automation you can still undo, such as text it removed.
+
 ## Go back to an earlier version
 
 **Versions** at the top lists the text as it was, with who changed it. One

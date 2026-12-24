@@ -83,6 +83,8 @@ type Store interface {
 	MoveComments(ctx context.Context, version int, comments []Comment) error
 	DeleteComments(ctx context.Context, messageIDs []uuid.UUID) error
 
+	EditStore
+
 	// Policy is the workspace's policy, the default until an admin set one.
 	Policy(ctx context.Context) (Policy, error)
 	// SetPolicy stores p while the stored one is at version from, else
@@ -91,10 +93,42 @@ type Store interface {
 
 	// CreatedBy and CommitsBy read what a person made, for their export, the
 	// commits by document and version, up to limit behind after (the zero
-	// Commit for the first); ErasePerson makes documents and commits name them no more.
+	// Commit for the first); ErasePerson makes documents, commits and edits name them no more.
 	CreatedBy(ctx context.Context, person uuid.UUID) ([]Document, error)
 	CommitsBy(ctx context.Context, person uuid.UUID, after Commit, limit int) ([]Commit, error)
 	ErasePerson(ctx context.Context, person uuid.UUID) error
+}
+
+// EditStore keeps automation's edits (Edit). What writes works only inside
+// InTx.
+type EditStore interface {
+	// Edits are a document's, the oldest first, without rejected ones; Edit
+	// is one, ErrNotFound for none.
+	Edits(ctx context.Context, documentID uuid.UUID) ([]Edit, error)
+	Edit(ctx context.Context, id uuid.UUID) (Edit, error)
+	// InsertEdit answers ErrKept for an id there is one of.
+	InsertEdit(ctx context.Context, e Edit) error
+	// AcceptEdit stores a suggestion as e, in effect; ErrNotFound when it
+	// was decided already.
+	AcceptEdit(ctx context.Context, e Edit) error
+	// MoveEdits stores where edits stand at a later version; one that is
+	// there already stays.
+	MoveEdits(ctx context.Context, version int, edits []Edit) error
+	// DeleteEdits removes edits and answers how many there were.
+	DeleteEdits(ctx context.Context, ids []uuid.UUID) (int, error)
+	// RejectEdit keeps of a suggestion that a person rejected it and nothing
+	// of its text; ErrNotFound when it was decided already.
+	RejectEdit(ctx context.Context, id uuid.UUID) error
+	// SuggestedIn is how many suggestions wait in a document, and how many
+	// bytes of text they have.
+	SuggestedIn(ctx context.Context, documentID uuid.UUID) (n, bytes int, err error)
+	// TrimEdits removes a document's oldest edits in effect past keep, and
+	// those behind bytes of newer ones, and its oldest rejected ones past
+	// keep.
+	TrimEdits(ctx context.Context, documentID uuid.UUID, keep, bytes int) error
+	// Suggestions lists up to limit that wait in conversations, the oldest
+	// first behind the one made at afterAt with afterID.
+	Suggestions(ctx context.Context, channelIDs []uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]Edit, error)
 }
 
 // State is a document's text as stored: the editor's tree and the schema
@@ -114,6 +148,10 @@ type Chat interface {
 	// CanPost checks a post there: who may post writes documents.
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
 	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
+	// MyChannels pages through the conversations the caller is in.
+	MyChannels(ctx context.Context, after uuid.UUID, limit int, readableBy *uuid.UUID) (chat.Page[chat.ChannelView], error)
+	// Autonomy is whether automation's edits there are in effect at once.
+	Autonomy(ctx context.Context, channelID uuid.UUID) (identity.Autonomy, error)
 	// MessagesByID are the messages of ids the caller reads, and the ids of
 	// the others, at most chat.MaxMessagesByID.
 	MessagesByID(ctx context.Context, ids []uuid.UUID) (views []chat.MessageView, unavailable []uuid.UUID, err error)
@@ -136,6 +174,8 @@ type Limiter interface {
 
 // Accounts tells people from agents; *identity.Service is one.
 type Accounts interface {
+	// PrincipalOf rebuilds a person as they sign in now.
+	PrincipalOf(ctx context.Context, userID, keyID uuid.UUID) (identity.Principal, error)
 	Kinds(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error)
 }
 

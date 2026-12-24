@@ -52,7 +52,7 @@ func (h *Handlers) GetDocumentVersion(ctx context.Context, r api.GetDocumentVers
 	v := toVersion(t.Version)
 	out := api.GetDocumentVersion200JSONResponse{Version: v.Version, Authors: v.Authors, CreatedAt: v.CreatedAt, Schema: documents.SchemaVersion}
 	if maybe.Value(r.Params.Format) == api.GetDocumentVersionParamsFormatMarkdown {
-		out.Markdown = new(t.Tree.Markdown())
+		out.Markdown = new(h.service.Markdown(t.Tree))
 		return out, nil
 	}
 	out.Content, err = treeOf(t.Tree)

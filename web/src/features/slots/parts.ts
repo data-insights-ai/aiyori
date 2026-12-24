@@ -289,6 +289,36 @@ export type NotificationSettingsPart = Part<{
  * device does. */
 export type PushReceiver = (pushOn: boolean) => boolean;
 
+/** The parameters of a live block: JSON its module's schema takes. */
+export type LiveBlockParams = Record<string, unknown>;
+
+/** A kind of live block in documents, by the feature of the module that
+ * brings it (module.LiveBlock in internal/module): a document holds the
+ * kind and the parameters, and the block reads its data itself, with the
+ * reader's rights. The document names the block, says when its module is
+ * switched off and holds the buttons that change and remove it. */
+export interface LiveBlockPart {
+  /** The kind, as the server's side names it. */
+  kind: string;
+  /** The i18n key of its name, over the block and in the insert menu. */
+  label: string;
+  /** Whether it can show these parameters; what is pasted with others is
+   * left out, as the server refuses it. */
+  accepts: (params: LiveBlockParams) => boolean;
+  /** The data. `channelId` is the document's conversation, whose topic the
+   * page follows; a block of another one follows that itself (useTopic),
+   * and its feature's realtime keys make its queries stale. */
+  Block: Part<{ params: LiveBlockParams; channelId: string }>;
+  /** A dialog that asks for the parameters of a new block, or changes
+   * those of one; onDone with what the document stores, then it closes. */
+  Settings: Part<{
+    channelId: string;
+    params: LiveBlockParams | undefined;
+    onDone: (params: LiveBlockParams) => void;
+    onClose: () => void;
+  }>;
+}
+
 /** What the signed-in frame keeps mounted that shows nothing (keeping this
  * device's push subscription fresh). */
 export type BackgroundPart = Part<object>;

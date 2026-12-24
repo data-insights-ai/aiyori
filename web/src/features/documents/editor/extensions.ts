@@ -6,8 +6,10 @@ import { Plugin } from '@tiptap/pm/state';
 
 import { type CaretText, Completion } from '../../chat/composer/editor';
 import { acceptedSlice, takes } from '../accepted';
+import { editMarks } from '../automation';
 import { commentMarks } from '../comments';
-import { DocumentMention, documentNodes } from '../schema';
+import { shownLiveBlock } from '../live';
+import { DocumentMention, documentNodes, LiveBlock } from '../schema';
 import { carets, fromServer, ownEditsOnly, together } from '../together';
 import { DocumentUndo } from './undo';
 
@@ -19,6 +21,8 @@ export interface Start {
 
 export interface EditorHooks {
   start: Start;
+  /** The conversation the document belongs to. */
+  channelId: string;
   placeholder: () => string;
   /** The name an account id reads as. */
   nameOf: (id: string) => string;
@@ -66,21 +70,23 @@ const SharedTable = Table.extend({
 });
 
 /** The document's nodes, those with a part of their own on screen replaced. */
-function nodes(nameOf: (id: string) => string): Extensions {
+function nodes(channelId: string, nameOf: (id: string) => string): Extensions {
   return documentNodes.flatMap((e) => {
     if (e.name === DocumentMention.name) return [NamedMention(nameOf)];
+    if (e.name === LiveBlock.name) return [shownLiveBlock(channelId)];
     if (e.name === TableKit.name) return [TableKit.configure({ table: false }), SharedTable];
     return [e];
   });
 }
 
 /** What shows a document's text to read. */
-export const readingExtensions = (nameOf: (id: string) => string): Extensions => nodes(nameOf);
+export const readingExtensions = (channelId: string, nameOf: (id: string) => string): Extensions =>
+  nodes(channelId, nameOf);
 
 /** What makes the editor one of several on the same document. */
 export function documentExtensions(hooks: EditorHooks): Extensions {
   return [
-    ...nodes(hooks.nameOf),
+    ...nodes(hooks.channelId, hooks.nameOf),
     DocumentUndo,
     Placeholder.configure({ placeholder: hooks.placeholder }),
     Completion.configure({ onCaret: hooks.onCaret, onKey: hooks.onKey }),
@@ -92,6 +98,7 @@ export function documentExtensions(hooks: EditorHooks): Extensions {
           together({ version, confirmed: this.editor.schema.nodeFromJSON(content) }),
           carets(hooks.nameOf),
           commentMarks(hooks.onComment),
+          editMarks(),
           new Plugin({
             props: { transformPasted: acceptedSlice, handleClick: opensLinks },
             // The server refuses the edit, and with it all that is

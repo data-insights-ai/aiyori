@@ -32,7 +32,7 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   and in every channel when it carries foreign input: a URL or mention,
   or an action item's owner automation chose, that the run's material
   (`Proposal.Material`) carries only in text no person who may post
-  there wrote (`ForeignInput`, `record/autonomy.go`; docs/explanation/documents-and-polls.md). The
+  there wrote (`internal/chat/foreign`, `record/autonomy.go`; docs/explanation/documents-and-polls.md). The
   entry names where those came from (`Entry.Foreign`), as far as the
   channel's readers may see it: a message of the channel by its id,
   every other text by its kind alone. An entry in

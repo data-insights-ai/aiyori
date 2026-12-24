@@ -8,3 +8,11 @@ export const documentPage = {
   component: DocumentPage,
   validateSearch: documentSearch,
 };
+
+/** A step that writes text at a position. */
+export const typed = (pos: number, text: string) => ({
+  stepType: 'replace',
+  from: pos,
+  to: pos,
+  slice: { content: [{ type: 'text', text }] },
+});

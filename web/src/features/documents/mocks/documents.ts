@@ -8,7 +8,8 @@ import { mayPost } from '../../chat/mocks/channelSettings';
 import { addMessage, me, reads, state as chat } from '../../chat/mocks/chatState';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { emitMessage, emitPosted } from '../../chat/mocks/fromBob';
-import { type KeptComment, type KeptVersion, moveComments } from './kept';
+import { schemaNumber } from '../schemaNumber';
+import { type KeptComment, type KeptEdit, type KeptVersion, movePlaces } from './kept';
 
 type Document = components['schemas']['Document'];
 type Commit = components['schemas']['DocumentCommit'];
@@ -17,7 +18,7 @@ type Policy = components['schemas']['DocumentPolicy'];
 type Tree = Record<string, unknown>;
 
 /** The schema the mock's server reads and writes. */
-export const schema = 1;
+export const schema = schemaNumber;
 const empty = (): Tree => ({ type: 'doc', content: [{ type: 'paragraph' }] });
 const ceilings = {
   perConversation: 1000,
@@ -37,6 +38,7 @@ export interface Kept {
   content: Tree;
   commits: Commit[];
   comments: KeptComment[];
+  edits: KeptEdit[];
   versions: KeptVersion[];
 }
 
@@ -47,6 +49,7 @@ export function resetDocuments() {
   state.policy = defaults();
 }
 
+export const allKept = () => state.documents;
 const channelOf = (id: string) => chat.channels.find((c) => c.id === id && reads(c));
 export const documentOf = (id: string) =>
   state.documents.find((d) => d.document.id === id && channelOf(d.document.channelId));
@@ -57,7 +60,7 @@ export const mayWrite = (k: Kept) => {
 
 export function changed(
   d: Document,
-  change: 'created' | 'renamed' | 'text' | 'comments' | 'version' | 'deleted',
+  change: 'created' | 'renamed' | 'text' | 'comments' | 'version' | 'edits' | 'deleted',
 ) {
   mockRealtime.emit(`channel:${d.channelId}`, {
     type: 'document.changed',
@@ -90,6 +93,7 @@ export function mockDocument(channelId: string, title: string, by = me(), conten
     content,
     commits: [],
     comments: [],
+    edits: [],
     versions: [],
   };
   state.documents.push(kept);
@@ -127,7 +131,7 @@ export async function stored(k: Kept, body: NewCommit, by: string): Promise<Comm
       createdAt,
     };
     k.content = doc.toJSON() as Tree;
-    moveComments(k, kept);
+    movePlaces(k, kept);
     k.commits.push(commit);
     k.document = { ...k.document, version, updatedBy: by, updatedAt: createdAt };
     changed(k.document, 'text');
@@ -275,6 +279,10 @@ export function mockTextOf(documentId: string): string | undefined {
   const k = state.documents.find((d) => d.document.id === documentId);
   return k && words(k.content);
 }
+
+/** The stored tree of a document. */
+export const mockContentOf = (documentId: string): Tree | undefined =>
+  state.documents.find((d) => d.document.id === documentId)?.content;
 
 export const mockPolicy = () => state.policy;
 

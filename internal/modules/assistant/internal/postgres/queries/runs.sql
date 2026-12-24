@@ -79,9 +79,9 @@ FROM assistant.runs WHERE requested_by = $1 AND id < $2 ORDER BY id DESC LIMIT $
 -- What the api lets a run's module tools do (moduletools): written by the
 -- api only, when it starts the run or queues its job, once.
 INSERT INTO assistant.run_tool_grants (run_id, requested_by, assistant_id, channel_id, contexts, draft_contexts, message_id, key_id, woken, woken_from, person_set,
-    created_at, expires_at)
+    workflow_id, run_depth, created_at, expires_at)
 VALUES (@run_id, @requested_by, @assistant_id, sqlc.narg(channel_id)::uuid, @contexts, @draft_contexts, sqlc.narg(message_id)::uuid, sqlc.narg(key_id)::uuid, @woken,
-    sqlc.narg(woken_from)::uuid, @person_set, @created_at, @expires_at)
+    sqlc.narg(woken_from)::uuid, @person_set, sqlc.narg(workflow_id)::uuid, sqlc.narg(run_depth)::integer, @created_at, @expires_at)
 ON CONFLICT (run_id) DO NOTHING;
 
 -- name: ExtendToolGrant :exec
@@ -89,7 +89,7 @@ ON CONFLICT (run_id) DO NOTHING;
 UPDATE assistant.run_tool_grants SET expires_at = greatest(expires_at, @expires_at) WHERE run_id = @run_id;
 
 -- name: ToolGrant :one
-SELECT run_id, requested_by, assistant_id, channel_id, contexts, draft_contexts, message_id, key_id, woken, woken_from, person_set, expires_at
+SELECT run_id, requested_by, assistant_id, channel_id, contexts, draft_contexts, message_id, key_id, woken, woken_from, person_set, workflow_id, run_depth, expires_at
 FROM assistant.run_tool_grants WHERE run_id = $1;
 
 -- name: ForgetToolGrantsOf :exec

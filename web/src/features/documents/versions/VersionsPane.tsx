@@ -10,6 +10,7 @@ import { RecordRow } from '../../../ui/lists/collection';
 import { AutoLoad } from '../../../ui/lists/LoadMore';
 import { useNames } from '../../people/directory';
 import { useDateTime } from '../../people/preferences';
+import { EditList } from '../automation';
 import type { Document } from '../queries';
 import { useRestoreVersion, useVersion, useVersions } from './queries';
 import { VersionText } from './VersionText';
@@ -47,7 +48,13 @@ export function VersionsPane({
       {chosen ? (
         <OneVersion document={document} version={chosen} writes={writes} onRestored={back} />
       ) : (
-        <VersionList documentId={document.id} at={at} by={by} onChoose={setChosen} />
+        <VersionList
+          documentId={document.id}
+          writes={writes}
+          at={at}
+          by={by}
+          onChoose={setChosen}
+        />
       )}
     </section>
   );
@@ -105,11 +112,13 @@ function PaneHead({
 
 function VersionList({
   documentId,
+  writes,
   at,
   by,
   onChoose,
 }: {
   documentId: string;
+  writes: boolean;
   at: (date: string) => string;
   by: (version: Version) => string;
   onChoose: (version: Version) => void;
@@ -119,6 +128,7 @@ function VersionList({
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <div className="document-versions">
+      <EditList documentId={documentId} writes={writes} />
       <ErrorText error={list.error} />
       {list.isPending && <Loading label={t('ui.loading')} />}
       {list.isSuccess && items.length === 0 && (
@@ -178,6 +188,7 @@ function OneVersion({
       {text.data && (
         <div className="document-scroll">
           <VersionText
+            channelId={document.channelId}
             content={text.data.content ?? {}}
             label={t('documents.versions.text', { date: at(version.createdAt) })}
           />

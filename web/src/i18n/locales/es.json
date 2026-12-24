@@ -2051,6 +2051,13 @@
         "created": "Documento creado",
         "deleted": "Documento eliminado"
       },
+      "document_edit": {
+        "applied": "Documento editado por la automatización",
+        "suggested": "Cambio de documento sugerido por la automatización",
+        "accepted": "Cambio de documento sugerido aceptado",
+        "rejected": "Cambio de documento sugerido rechazado",
+        "undone": "Cambio de documento de la automatización deshecho"
+      },
       "connector_app": {
         "added": "App de Google propia añadida",
         "secret_replaced": "Secreto de una app de Google propia reemplazado",
@@ -2719,6 +2726,18 @@
       "title": "Esperándole",
       "count_one": "{{count}} elemento",
       "count_other": "{{count}} elementos"
+    },
+    "foreign": {
+      "title": "Por qué espera",
+      "intro": "Contiene enlaces o menciones que solo aparecían en texto que no escribió nadie que pueda publicar aquí:",
+      "from": "de",
+      "message": "un mensaje de este canal",
+      "messageElsewhere": "un mensaje de otro lugar",
+      "trigger": "lo que inició el flujo de trabajo",
+      "toolResult": "un resultado de una herramienta",
+      "file": "un archivo",
+      "instruction": "una instrucción",
+      "self": "escrito por la propia automatización"
     }
   },
   "billing": {
@@ -3613,17 +3632,7 @@
       "agentGone": "por un agente"
     },
     "foreign": {
-      "title": "Por qué espera",
-      "intro": "Contiene enlaces o menciones que solo aparecían en texto que no escribió nadie que pueda publicar aquí:",
-      "short": "Contiene texto que nadie de aquí escribió",
-      "from": "de",
-      "message": "un mensaje de este canal",
-      "messageElsewhere": "un mensaje de otro lugar",
-      "trigger": "lo que inició el flujo de trabajo",
-      "toolResult": "un resultado de una herramienta",
-      "file": "un archivo",
-      "instruction": "una instrucción",
-      "self": "escrito por la propia automatización"
+      "short": "Contiene texto que nadie de aquí escribió"
     },
     "message": {
       "label": "Entradas del registro de este mensaje"
@@ -5853,6 +5862,36 @@
       "text": "Texto del {{date}}",
       "restore": "Restaurar esta versión",
       "restoreHint": "El texto actual se conserva entre las versiones."
+    },
+    "live": {
+      "insert": "Insertar datos en vivo",
+      "change": "Cambiar {{name}}",
+      "remove": "Quitar {{name}}",
+      "off": "Esta parte de Aiyori está desactivada. Los datos volverán a mostrarse cuando la administración la active.",
+      "unknown": "Datos en vivo",
+      "unknownBody": "Esta versión de Aiyori no puede mostrar este bloque. Vuelva a cargar la página para obtener la versión actual."
+    },
+    "edits": {
+      "title": "Cambios de la automatización",
+      "someone": "Una cuenta eliminada",
+      "suggestion": "Sugerencia de {{name}}",
+      "suggests": "Sugerido por {{by}}",
+      "alsoPart": "Parte de la misma sugerencia",
+      "for": "para {{name}}",
+      "acceptedBy": "aceptado por {{name}}",
+      "written": "Escrito por {{by}}",
+      "replaces": "Sustituye el texto tachado de arriba:",
+      "removes": "Elimina el texto tachado de arriba.",
+      "gone": "El texto que esto cambiaría ya no está. Solo puede rechazar la sugerencia.",
+      "accept": "Aceptar",
+      "reject": "Rechazar",
+      "conflict": "El texto ha cambiado desde que se mostró. Revise de nuevo la sugerencia y decida.",
+      "targets": "Enlaces y menciones de esta sugerencia",
+      "undo": "Deshacer",
+      "undoNamed": "Deshacer el cambio de {{name}}",
+      "undoConflict": "Alguien ha cambiado este texto desde entonces. Vuelva a una versión anterior o edítelo a mano.",
+      "inDocument": "Cambio sugerido en «{{title}}»",
+      "show": "Abrir el documento en {{place}}"
     }
   }
 }

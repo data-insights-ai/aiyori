@@ -237,6 +237,10 @@ type Core struct {
 	// as SlashCommands, whatever the providing module's switch says, as a
 	// hold keeps what a switched-off module wrote.
 	Held func() []Held
+	// LiveBlocks are the kinds of live block of the core and every module
+	// (Provides.LiveBlocks), for the documents module; bound late as
+	// SlashCommands, a switched-off module's too, as documents hold them.
+	LiveBlocks func() []OfferedLiveBlock
 	// MCPTools are every module's MCP tools (Module.MCPTools), for the
 	// mcp module's endpoint.
 	MCPTools []MCPTool
@@ -322,6 +326,9 @@ type Provides struct {
 	// Held is what it keeps of held conversations (memory's record),
 	// which Core.Held hands the holds module.
 	Held Held
+	// LiveBlocks are the kinds of live block it brings to documents, which
+	// Core.LiveBlocks hands the documents module.
+	LiveBlocks []LiveBlock
 	// Builtins are its built-in connectors (google module), which
 	// Core.Builtins hands the connectors module.
 	Builtins []Builtin
@@ -395,5 +402,6 @@ func BuildAll(modules []Module, env *Env, core Core) ([]Built, error) {
 	for _, b := range out {
 		errs = append(errs, b.check(known))
 	}
+	errs = append(errs, checkLiveBlocks(out))
 	return out, errors.Join(errs...)
 }

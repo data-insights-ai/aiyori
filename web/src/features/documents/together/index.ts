@@ -15,4 +15,5 @@ export {
   together,
   toScreen,
 } from './state';
+export { usePlaced } from './usePlaced';
 export { shownFor, Telling } from './telling';

@@ -35,6 +35,7 @@ func grant(minute int) runs.ToolGrant {
 func keptGrants(t *testing.T, s Stores) {
 	ctx, runID := t.Context(), uuid.NewV7()
 	in := grant(30)
+	in.WorkflowID, in.RunDepth = uuid.NewV7(), 3
 	if err := s.Grants.PutToolGrantTx(ctx, runID, in, at(1)); err != nil {
 		t.Fatal(err)
 	}
@@ -45,7 +46,8 @@ func keptGrants(t *testing.T, s Stores) {
 	got := must(s.Grants.ToolGrant(ctx, runID))(t)
 	got.ExpiresAt = got.ExpiresAt.UTC()
 	if got.RequestedBy != in.RequestedBy || got.AssistantID != in.AssistantID || got.ChannelID != in.ChannelID || got.Place != runs.PlaceMentions ||
-		got.MessageID != in.MessageID || got.KeyID != in.KeyID || got.Woken || len(got.DraftContexts) != 0 || !got.ExpiresAt.Equal(at(30)) {
+		got.MessageID != in.MessageID || got.KeyID != in.KeyID || got.Woken ||
+		got.WorkflowID != in.WorkflowID || got.RunDepth != 3 || len(got.DraftContexts) != 0 || !got.ExpiresAt.Equal(at(30)) {
 		t.Errorf("the first grant: %+v", got)
 	}
 	draft := runs.ToolGrant{RequestedBy: uuid.NewV7(), AssistantID: uuid.NewV7(), Place: runs.PlaceCommand,

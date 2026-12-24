@@ -15,9 +15,28 @@ export interface KeptComment {
   to: number;
 }
 
-/** Moves the comments over a commit's steps, by the server's rule. */
-export function moveComments(k: { comments: KeptComment[] }, steps: readonly { step: Step }[]) {
-  for (const c of k.comments)
+/** An edit of automation: the block its range holds, `before`, becomes a
+ * paragraph `after`; without `before` it is written at `from`. */
+export interface KeptEdit {
+  id: string;
+  suggested: boolean;
+  by: string;
+  for: string;
+  acceptedBy?: string;
+  createdAt: string;
+  foreignInput?: components['schemas']['DocumentForeignInputs'] | undefined;
+  before?: string;
+  after: string;
+  from: number;
+  to: number;
+}
+
+/** Moves the comments and edits over a commit's steps, by the server's rule. */
+export function movePlaces(
+  k: { comments: KeptComment[]; edits?: KeptEdit[] },
+  steps: readonly { step: Step }[],
+) {
+  for (const c of [...k.comments, ...(k.edits ?? [])])
     for (const { step } of steps) {
       const map = step.getMap();
       const gone = c.from >= c.to;

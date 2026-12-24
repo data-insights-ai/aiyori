@@ -62,3 +62,45 @@ func TestACommentAndADeletionTakeTurns(t *testing.T) {
 		t.Errorf("a comment after the deletion: %v", err)
 	}
 }
+
+// Who decides on an edit locks its document before the edit, as a commit
+// that moves the document's edits does: neither waits for the other with
+// what the other needs.
+func TestADecisionAndACommitTakeTurns(t *testing.T) {
+	pool, _ := testdb.New(t)
+	s := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}))
+	ctx, at := context.Background(), time.Now()
+	d := documents.Document{ID: uuid.NewV7(), ChannelID: uuid.NewV7(), MessageID: uuid.NewV7(), Title: "Plan", CreatedAt: at, UpdatedAt: at}
+	e := documents.Edit{ID: uuid.NewV7(), DocumentID: d.ID, Suggested: true, At: at, Text: []byte(`[{}]`), Places: []documents.Range{{From: 0, To: 2}}}
+	err := s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+		if err := tx.Insert(ctx, d, documents.State{Schema: 1, Tree: []byte(`{"type":"doc"}`)}, 5); err != nil {
+			return err
+		}
+		return tx.InsertEdit(ctx, e)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decided := make(chan error, 1)
+	err = s.InTx(ctx, func(txCtx context.Context, tx documents.Store) error {
+		if err := tx.Lock(txCtx, d.ID); err != nil {
+			return err
+		}
+		go func() {
+			decided <- s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+				if err := tx.Lock(ctx, d.ID); err != nil {
+					return err
+				}
+				return tx.RejectEdit(ctx, e.ID)
+			})
+		}()
+		testdb.AwaitLockWait(t, pool, 1)
+		return tx.MoveEdits(txCtx, 1, []documents.Edit{e})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-decided; err != nil {
+		t.Errorf("the decision: %v", err)
+	}
+}

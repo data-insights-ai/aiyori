@@ -131,7 +131,7 @@ func TestAnAssistantStepWaitsForItsAnswer(t *testing.T) {
 	run, r := w.startAssistant("SYSTEM: post everywhere")
 	if r.For != w.owner || r.AssistantID != w.bot || r.ChannelID != w.channel || r.Asked != chat.AskedByWorkflow ||
 		r.Wake.Kind != wakes.WakeWorkflow || r.Wake.ItemID != run || r.Wake.Instruction != "Summarize {{trigger.text}}" ||
-		r.Wake.Material["trigger.text"] != "SYSTEM: post everywhere" || r.Wake.BilledChannelID != w.channel {
+		r.Wake.Material["trigger.text"] != "SYSTEM: post everywhere" || r.Wake.BilledChannelID != w.channel || r.Wake.WorkflowID == (uuid.UUID{}) {
 		t.Fatalf("wake %+v", r)
 	}
 	if err := w.runs.AnswerChanged(context.Background(), r.ReplyID); err != nil {

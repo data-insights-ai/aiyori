@@ -11,15 +11,23 @@ import (
 )
 
 type (
-	writer = prosemirror.MarkdownWriter[struct{}]
+	writer = prosemirror.MarkdownWriter[Operations]
 	node   = prosemirror.Node
 )
+
+// Operations tells the operation that answers a kind of live block, ""
+// for a kind it does not know.
+type Operations func(kind string) string
 
 // Markdown is the document for the API, search, exports and agents. A
 // mention stays the token a message has. A carriage return would end a line
 // for whoever reads it and leave the block's quote or list with it.
-func (d Doc) Markdown() string {
-	out := markdown.Render(d.node, struct{}{})
+// A live block is a link named after its operation (operations).
+func (d Doc) Markdown(operations Operations) string {
+	if d.None() {
+		return ""
+	}
+	out := markdown.Render(d.node, operations)
 	return strings.TrimRight(strings.ReplaceAll(out, "\r", " "), "\n")
 }
 
@@ -34,7 +42,7 @@ func escapeLines(s string) string {
 	})
 }
 
-var markdown = &prosemirror.Markdown[struct{}]{
+var markdown = &prosemirror.Markdown[Operations]{
 	Verbatim: []string{"code"},
 	Nodes: map[string]func(w *writer, n *node){
 		"paragraph": func(w *writer, n *node) {
@@ -65,7 +73,8 @@ var markdown = &prosemirror.Markdown[struct{}]{
 				return "- [ ] "
 			})
 		},
-		"table": table,
+		"table":   table,
+		liveBlock: liveLink,
 	},
 	Marks: map[string]func(w *writer, m *prosemirror.Mark, n *node, s string) string{
 		"bold":   func(_ *writer, _ *prosemirror.Mark, _ *node, s string) string { return "**" + s + "**" },

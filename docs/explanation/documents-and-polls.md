@@ -25,9 +25,9 @@ Four principles hold for the record, documents and polls, for workflows (ADR 003
 - **One engine.** The upkeep of documents runs on the workflow engine;
   nothing stands in for it.
 
-Polls, the record and its autonomy are built, and documents people write
-together; their versions and comments, the channel document, upkeep and
-sealed documents are planned (the tickets CDOC);
+Polls, the record and its autonomy are built, and documents people and
+automation write together, with versions and comments; the channel
+document, upkeep and sealed documents are planned (the tickets CDOC);
 [data sets](../explanation/data-sets.md) bring numbers from outside
 into a document; anonymous sealed polls follow an outside review
 (POLL-9).
@@ -94,7 +94,11 @@ into a document; anonymous sealed polls follow an outside review
   normalising: scheme and host in lower case, without fragment and
   trailing slash. An action item's owner that automation chose counts
   as a mention. This holds for entries from 0.5.0 (a `record` step,
-  `propose_entries`) and for documents from 0.6.0. The proposal names
+  `propose_entries`) and for documents from 0.6.0. What a document
+  shows already is not foreign to it, a link in it counts as its whole
+  address, a run that works for nobody who may
+  post suggests, and a run whose answer is held for the asker writes
+  nothing others read. The proposal names
   where the URL or mention came from only as far as every reader of the
   channel may see it: a message of the channel by its id, anything else
   (another channel's message or file the run reached through the asking
@@ -155,7 +159,10 @@ into a document; anonymous sealed polls follow an outside review
   exports and holds documents and lets the API, assistants and
   workflows edit them: an `editDocumentBlocks` call names blocks and
   Markdown, and the server makes the change a commit of its own, with
-  its `by`. A commit's `by` is the sender the server authenticated.
+  its `by`. A block's name stands for what it reads, so a call made
+  on a text that changed meanwhile finds its block or is refused
+  (`document-blocks-changed`). Automation edits this way alone: its steps
+  would carry neither mark nor suggestion. A commit's `by` is the sender the server authenticated.
 - **Realtime.** A client sends its steps with `sendDocumentCommit`,
   naming the version it made them on and an id of its own, so one sent
   again after a lost answer counts once. `document.changed` with the
@@ -167,15 +174,15 @@ into a document; anonymous sealed polls follow an outside review
 - **Versions a person sees.** The server keeps the whole state when
   edits pause and every 200 commits or 2 MiB of changes, never one equal to the last, and tells modules so once
   (`document.saved`; `document.changed` is for screens alone), with the
-  highest run depth of the commits in it. With an assistant's or a
-  workflow's commit it keeps the blocks it touched as they were, for undo. `listDocumentVersions` names each
+  highest run depth of the commits in it. `listDocumentVersions` names each
   with its time and the `by` of what changed since.
   `restoreDocumentVersion` writes the old content as a new commit, so a
   restore is itself in the history. Undoing one change of an assistant
-  or a workflow puts the blocks it touched back as they were kept with its
-  commit, as long as the server keeps commits. When someone else changed one of those blocks since, the undo is
-  refused and names the blocks; the person then restores a version or
-  edits by hand.
+  or a workflow (`undoDocumentEdit`) puts the blocks it touched back as they
+  were: the server keeps them with the edit, for a document's newest 100
+  edits and 2 MiB of them, until nothing of what one wrote is left. When someone else changed
+  one of those blocks since, the undo is refused and names the blocks; the
+  person then restores a version or edits by hand.
 - **Comments** are replies in the thread of the document's message,
   each anchored to a range of the document. The server moves the range
   with every commit, so it stays on its words while people edit around
@@ -184,13 +191,19 @@ into a document; anonymous sealed polls follow an outside review
   notifications, search and holds of comments are chat's; their
   retention is the document's (below).
 - **Proposals in a document.** A proposal is stored as the
-  `editDocumentBlocks` request (blocks and Markdown), not as steps, since the
-  text it was made on changes until someone decides. The editor shows
-  the proposal as a suggestion. A person who may post accepts it, and
+  blocks it puts there and where, not as steps, since the
+  text it was made on changes until someone decides; its place moves with
+  the text as a comment's does. The editor shows
+  the proposal as a suggestion, and it waits in `listProposals` (kind
+  `documentEdit`). A person who may post accepts it, and
   only then the server writes the commit against the current state, with
-  the automation's `by` and the person who accepted; or rejects it, and
-  the request is deleted. A proposal whose blocks are gone is refused on
-  accepting and says which.
+  the automation's `by` and the person who accepted. What is accepted is
+  what was shown: the acceptance names the `digest` of the text the
+  proposal takes away and puts there, and when someone changed that text
+  since, or deleted it, it is refused, says which blocks, and the person
+  looks at it again. Text beside it may change. A rejected proposal keeps
+  its id alone, so that a run that sends it again does not bring it back.
+  A document holds 20 at most, and takes none once those have 2 MiB.
 - **Search.** Chat's search defines a narrow port for texts a
   conversation keeps outside messages; `documents` fills it with text
   blocks and titles, `memory` with entries. The search filters by the
@@ -220,7 +233,8 @@ into a document; anonymous sealed polls follow an outside review
   the name and keeps the text, as for messages of a channel.
 - **What automation wrote** keeps its visible mark as ranges the server
   stores beside the text and moves like a comment's. It sets them when an
-  assistant or a workflow writes and takes away what a person rewrites.
+  assistant or a workflow writes (`listDocumentEdits`); a block a person
+  changes loses its mark.
   They are no part of the document, so no commit can forge or remove one.
 - **Not an assistant's workspace file** ([Agent tools and sandbox](../explanation/agent-tools.md#the-workspace)): that stays a file
   of one conversation's sandbox. An assistant that wants people to edit
@@ -733,7 +747,10 @@ with `setDocumentPolicy`.
 | steps of one commit, depth of blocks in each other | 200, 32 | fixed |
 | time to apply one commit, versions and steps it may be behind | 1 s, 1,000, 2 MiB | fixed |
 | size of one commit | 256 KiB | `DOCUMENTS_MAX_COMMIT_BYTES` |
-| commits per person and minute | 600, one more for every 16 KiB and 50 ms of one | fixed |
+| blocks one edit changes, suggestions that wait in a document, edits it keeps for undo | 50, 20, 100 | fixed |
+| text of the suggestions, and of the edits kept, past which none is added or the oldest go | 2 MiB each | fixed |
+| markup of a Markdown text: one that would take the parser more than a fraction of a second is refused | | fixed |
+| commits per person and minute | 600, one more for every 16 KiB and 50 ms of one, the reading of its Markdown included | fixed |
 
 `setDocumentPolicy` also narrows who creates documents (default:
 whoever may post). Who creates polls (the same default) and the

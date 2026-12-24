@@ -65,6 +65,10 @@ func StoreContract(t *testing.T, open func(t *testing.T) documents.Store) {
 		"versions":                        holdsVersions,
 		"where commits came from":         holdsCauses,
 		"comments":                        holdsComments,
+		"edits":                           holdsEdits,
+		"edits that go":                   letsEditsGo,
+		"rejected suggestions":            keepsRejections,
+		"suggestions that wait":           listsSuggestions,
 		"the policy by its version":       holdsPolicy,
 		"a person's data and its erasure": holdsPersonal,
 	} {

@@ -4,9 +4,14 @@
 // refuse the edit.
 import { Fragment, type Mark, type Node, Slice } from '@tiptap/pm/model';
 
+import { slot } from '../slots';
+
 const mentioned = /^((group:)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|channel|here)$/;
 const language = /^[A-Za-z0-9+#._-]{1,40}$/;
 const callouts = ['info', 'success', 'warning', 'danger'];
+/** Whether a module brings the live block, and takes its parameters. */
+const live = ({ kind, params }: Node['attrs']) =>
+  slot('liveBlocks').some((b) => b.kind === kind && b.accepts(params as Record<string, unknown>));
 const listTypes = ['1', 'a', 'A', 'i', 'I'];
 const aligns = ['left', 'center', 'right'];
 
@@ -89,6 +94,7 @@ function acceptedNodes(content: Fragment): Fragment {
   const out: Node[] = [];
   content.forEach((n) => {
     if (n.type.name === 'mention' && !mentioned.test(String(n.attrs.id))) return;
+    if (n.type.name === 'liveBlock' && !live(n.attrs)) return;
     const marks = acceptedMarks(n.marks);
     if (n.isText) {
       out.push(n.mark(marks));
