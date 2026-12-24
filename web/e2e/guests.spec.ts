@@ -51,7 +51,7 @@ test('a guest sees only its channels and the people in them', async ({ page }) =
 
   // "The office is closed on Friday" is in public #general, which a guest does not read.
   await searchMessages(page, 'office');
-  await expect(page.getByText('No messages found')).toBeVisible();
+  await expect(page.getByText('Nothing found')).toBeVisible();
   await searchMessages(page, 'figma');
   await expect(page.getByRole('region', { name: '#design' })).toBeVisible();
   await expectAccessible(page);

@@ -3,9 +3,11 @@ import type { components } from '../../../api/schema.gen';
 import { state, me, reads, viewChannel, viewMessage } from '../../chat/mocks/chatState';
 import { http } from '../../../mocks/http';
 import { mockAccounts } from '../../identity/mocks/identity';
+import { keptTexts } from './texts';
 
 type Message = components['schemas']['Message'];
 type SnippetPart = components['schemas']['SnippetPart'];
+type SearchText = components['schemas']['SearchText'];
 
 // searchMessages on the chat mock, with the server's syntax and rules
 // (internal/chat/searchquery.go): words as prefixes ignoring case and
@@ -86,18 +88,21 @@ function filter(query: Query, key: string, value: string): boolean {
   return false;
 }
 
-function readable(m: Message): boolean {
+/** What stands in a channel: a message, or a text outside messages. */
+type Placed = Pick<Message, 'channelId'>;
+
+function readable(m: Placed): boolean {
   const c = state.channels.find((x) => x.id === m.channelId);
   return !!c && !c.encrypted && reads(c);
 }
 
-function inPlace(m: Message, q: Query): boolean {
+function inPlace(m: Placed, q: Query): boolean {
   const name = state.channels.find((x) => x.id === m.channelId)?.name ?? '';
   return q.channels.length === 0 || q.channels.includes(name) || q.channels.includes(m.channelId);
 }
 
-function inTime(m: Message, q: Query): boolean {
-  const at = Date.parse(m.createdAt);
+function inTime(when: string, q: Query): boolean {
+  const at = Date.parse(when);
   return (q.since === undefined || at >= q.since) && (q.until === undefined || at < q.until);
 }
 
@@ -108,7 +113,7 @@ function matches(m: Message, q: Query): boolean {
     !m.deleted &&
     readable(m) &&
     inPlace(m, q) &&
-    inTime(m, q) &&
+    inTime(m.createdAt, q) &&
     (q.authors.length === 0 || q.authors.includes(m.authorId)) &&
     (!q.hasFile || m.attachments.length > 0) &&
     (!q.inThread || thread)
@@ -161,6 +166,29 @@ function snippet(markdown: string, words: string[]): SnippetPart[] {
   return parts;
 }
 
+/** The documents and entries with every word, at most ten; none for a
+ * filter only a message can pass. */
+function texts(q: Query, byRank: boolean): SearchText[] {
+  if (q.words.length === 0 || q.authors.length > 0 || q.hasFile || q.inThread) return [];
+  return keptTexts()
+    .flatMap(({ blocks, ...x }) => {
+      const all = rank([x.title ?? '', ...blocks].join('\n'), q.words);
+      if (all === 0 || !readable(x) || !inPlace(x, q) || !inTime(x.at, q)) return [];
+      const counts = blocks.map((b) => q.words.filter((w) => rank(b, [w]) > 0).length);
+      const best = Math.max(0, ...counts);
+      const inTitle = q.words.filter((w) => rank(x.title ?? '', [w]) > 0).length;
+      const block = best > inTitle ? counts.indexOf(best) : undefined;
+      return {
+        ...x,
+        ...(x.kind === 'document' && block !== undefined ? { block } : {}),
+        rank: all,
+        snippet: snippet(blocks[block ?? blocks.findIndex((b) => b !== '')] ?? '', q.words),
+      };
+    })
+    .sort((a, b) => (byRank ? b.rank - a.rank : 0) || b.at.localeCompare(a.at))
+    .slice(0, 10);
+}
+
 export const searchHandlers = [
   http.get('/search/messages', ({ query, response }) => {
     const q = parse(query.get('q'));
@@ -188,7 +216,9 @@ export const searchHandlers = [
     const offset = Number(query.get('cursor') ?? 0);
     const limit = Number(query.get('limit') ?? 50);
     const page = ranked.slice(offset, offset + limit);
-    const channels = [...new Set(page.map((r) => r.m.channelId))].flatMap((id) => {
+    const found = offset === 0 ? texts(q, byRank) : [];
+    const ids = [...page.map((r) => r.m.channelId), ...found.map((x) => x.channelId)];
+    const channels = [...new Set(ids)].flatMap((id) => {
       const c = state.channels.find((x) => x.id === id);
       return c ? [viewChannel(c)] : [];
     });
@@ -198,6 +228,7 @@ export const searchHandlers = [
         rank,
         snippet: snippet(m.markdown, q.words),
       })),
+      ...(found.length > 0 ? { texts: found } : {}),
       channels,
       ...(offset + limit < ranked.length ? { nextCursor: String(offset + limit) } : {}),
     });

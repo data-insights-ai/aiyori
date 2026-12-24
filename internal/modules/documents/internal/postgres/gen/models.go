@@ -40,6 +40,7 @@ type DocumentsDocument struct {
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
 	SavedVersion int32
+	SearchedAt   *time.Time
 }
 
 type DocumentsPolicy struct {
@@ -61,4 +62,9 @@ type DocumentsVersion struct {
 	Tree       string
 	Authors    []uuid.UUID
 	SavedAt    time.Time
+}
+
+type DocumentsWord struct {
+	DocumentID uuid.UUID
+	Words      interface{}
 }

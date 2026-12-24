@@ -276,6 +276,9 @@ export function mockTextOf(documentId: string): string | undefined {
   return k && words(k.content);
 }
 
+/** Every document with its text, for the mock's search. */
+export const mockDocuments = (): readonly Kept[] => state.documents;
+
 export const mockPolicy = () => state.policy;
 
 /** Bob writes in the open document while the caller does: at its start,

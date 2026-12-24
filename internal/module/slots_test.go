@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
@@ -24,7 +25,7 @@ func working(name string, w module.Work, err error) module.Module {
 }
 
 // The work role builds the modules that work, each with what it registers
-// and the client it enqueues on, by its name, or with its ports alone; a
+// and the client it enqueues on, by its name, or with its ports or texts alone; a
 // module with one of Register and Use, or with nothing, stops it.
 func TestTheWorkRoleBuildsTheModulesThatWork(t *testing.T) {
 	work := module.Work{Register: func(*periodic.Registry) {}, Use: func(*river.Client[pgx.Tx]) {}}
@@ -39,6 +40,10 @@ func TestTheWorkRoleBuildsTheModulesThatWork(t *testing.T) {
 	ports := module.Work{Ports: module.Ports{EmojiNames: noEmoji{}}}
 	if got, err := module.BuildWork([]module.Module{working("ported", ports, nil)}, &module.Env{}, module.Core{}); err != nil || len(got) != 1 {
 		t.Errorf("a work of ports alone: %d, %v", len(got), err)
+	}
+	texts := module.Work{Texts: noTexts{}}
+	if got, err := module.BuildWork([]module.Module{working("searched", texts, nil)}, &module.Env{}, module.Core{}); err != nil || len(got) != 1 || got[0].Texts == nil {
+		t.Errorf("a work of texts alone: %d, %v", len(got), err)
 	}
 	_, err = module.BuildWork([]module.Module{working("empty", module.Work{}, nil)}, &module.Env{}, module.Core{})
 	if err == nil || !strings.Contains(err.Error(), "empty") {
@@ -118,3 +123,6 @@ func TestAWorkThatNeedsAModuleWithoutWorkGetsNoOffer(t *testing.T) {
 		t.Errorf("needed %v, built %d, %v", got, len(b), err)
 	}
 }
+
+// noTexts is a source of texts for chat's search that nothing asks.
+type noTexts struct{ search.Texts }

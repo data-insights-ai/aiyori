@@ -3,7 +3,8 @@
 // Package wire is the documents module's composition root
 // (docs/adr/0018-feature-modules.md): it builds the service on its store,
 // chat, identity and the audit log, and returns its operations, its
-// personal data and the port by which chat keeps a document's message.
+// personal data, the port by which chat keeps a document's message and what
+// the search finds of them, in the api and in the work role.
 // Only the module list in internal/app imports it.
 package wire
 
@@ -41,6 +42,12 @@ func On(newStore func(module.Core) documents.Store) module.Module {
 			ceilings := ceilingsOf(env)
 			return func(core module.Core) (module.Provides, error) { return build(core, newStore(core), ceilings) }
 		},
+		// Assistants' runs in the work role search the documents.
+		Work: func(*module.Env) module.WorkBuild {
+			return func(core module.Core) (module.Work, error) {
+				return module.Work{Texts: documents.NewService(newStore(core), chatsOf(core), core.Accounts(), core.Audit)}, nil
+			}
+		},
 	}
 }
 
@@ -68,8 +75,9 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 	if limiter != nil { // a nil module.Limiter would be a limiter that is set
 		opts = append(opts, documents.WithLimiter(limiter))
 	}
-	service := documents.NewService(store, chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Presence}, core.Accounts(), core.Audit, opts...)
+	service := documents.NewService(store, chatsOf(core), core.Accounts(), core.Audit, opts...)
 	core.Background("document-versions", module.Round(core.Logger, "document versions round", documents.SaveEvery, service.SaveVersions))
+	core.Background("document-words", module.Round(core.Logger, "document words round", documents.IndexEvery, service.IndexTexts))
 	return module.Provides{
 		API:      api.DocumentsPart{DocumentsOperations: httpapi.NewHandlers(service)},
 		Status:   httpapi.Status,
@@ -78,6 +86,7 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 		Detail:   httpapi.Detail,
 		Personal: httpapi.Personal(service),
 		Ports:    module.Ports{Attached: service},
+		Texts:    service,
 	}, nil
 }
 
@@ -87,6 +96,10 @@ type chats struct {
 	core     *chat.Service
 	messages *messages.Service
 	presence *presence.Service
+}
+
+func chatsOf(core module.Core) chats {
+	return chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Presence}
 }
 
 func (c chats) DocumentsChannel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {

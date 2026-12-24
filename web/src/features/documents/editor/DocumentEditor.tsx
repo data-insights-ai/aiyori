@@ -20,6 +20,7 @@ import { safeHref } from '../accepted';
 import { askComment, CommentDialog, useCommentMarks } from '../comments';
 import type { DocumentWithText } from '../queries';
 import { peopleIn, type Shelf } from '../together';
+import { useFoundBlock } from './found';
 import { DocumentToolbar } from './Toolbar';
 import { Ended, Standing } from './Standing';
 import { useDocumentEditor } from './useDocumentEditor';
@@ -38,6 +39,7 @@ export function DocumentEditor({
   editable,
   onStartAgain,
   comment,
+  block,
   onComment,
   head,
 }: {
@@ -50,6 +52,8 @@ export function DocumentEditor({
   onStartAgain: () => void;
   /** The comment the reader looks at, by its message. */
   comment: string | undefined;
+  /** The block a search result leads to, by its place among them. */
+  block: number | undefined;
   /** Opens a comment. */
   onComment: (messageId: string) => void;
   head: (people: ReactNode, standing: ReactNode) => ReactNode;
@@ -85,6 +89,7 @@ export function DocumentEditor({
   keys.list = list;
   useListAttributes(editor, list);
   useCommentMarks(editor, document, comment);
+  useFoundBlock(editor, block);
   const people = useEditorState({ editor, selector: ({ editor: e }) => peopleIn(e.state).join() });
   return (
     <>

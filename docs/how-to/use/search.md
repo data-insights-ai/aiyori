@@ -16,10 +16,15 @@
    first, choose **Most relevant** above the results.
 4. Choose a result to open the message in its conversation.
 
+**Documents and record** at the top lists up to ten documents and entries
+of a channel's record with your words. A document opens at the place that
+matches, an entry in the record. They are left out when you filter by
+person, file or thread. New text in a document is found after a few seconds.
+
 For example, `budget in:#finance from:@ada after:2026-10-01` finds Ada's
 messages about the budget in #finance since October.
 
-Search finds only messages in channels and conversations you can read.
+Search finds only what is in channels and conversations you can read.
 
 If nothing comes up, try fewer or shorter words.
 

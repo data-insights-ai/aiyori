@@ -269,3 +269,13 @@ func FuzzCommit(f *testing.F) {
 		}
 	})
 }
+
+// The search counts a document's blocks of text as the web app does: by
+// their place, wherever they stand, empty ones too.
+func TestTheTextsAreTheBlocksInTheirOrder(t *testing.T) {
+	d := read(t, `{"type":"doc","content":[{"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"Goals"}]},{"type":"paragraph"},`+
+		`{"type":"bulletList","content":[{"type":"listItem","content":[`+para("one")+`,`+para("two")+`]}]}]}`)
+	if got, want := d.Texts(), []string{"Goals", "", "one", "two"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("texts %q, want %q", got, want)
+	}
+}

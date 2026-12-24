@@ -191,10 +191,21 @@ into a document; anonymous sealed polls follow an outside review
   the automation's `by` and the person who accepted; or rejects it, and
   the request is deleted. A proposal whose blocks are gone is refused on
   accepting and says which.
-- **Search.** Chat's search defines a narrow port for texts a
-  conversation keeps outside messages; `documents` fills it with text
-  blocks and titles, `memory` with entries. The search filters by the
-  audience's conversations before it asks, and a hit links to the block.
+- **Search.** Chat's search has a narrow port for texts a conversation
+  keeps outside messages (`search.Texts`, the slot `Provides.Texts` and
+  `Work.Texts`): `documents` fills it with text blocks and titles,
+  `memory` with the entries in effect. The search reads which
+  conversations its audience reads before it asks a source for those
+  alone, and checks each hit's conversation and message again. An API key
+  needs `channel-documents:read` or `memory:read`, also when it asked an
+  assistant; an agent that is no member finds documents only by a grant
+  that takes them in. The hits are the `texts` of `searchMessages` and
+  `searchWorkspace`, at most ten beside the first page of messages; they
+  are found by words, not by meaning, and not under a filter only a
+  message can pass (`from:`, `has:file`, `is:thread`). A document is one
+  hit: the block with the most of the words, which the link opens. A round
+  writes the words of changed documents every 15 seconds; a hit is read
+  from the text as it is now, so deleted words are never found.
 - **Retention.** Versions follow the conversation's period from when each
   was written. Commits go after 90 days, or after that period where it is
   shorter: the versions are the history, commits only bring devices up to

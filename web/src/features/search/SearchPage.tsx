@@ -2,7 +2,6 @@
 import {
   EmptyState,
   EmptyStateIcon,
-  Highlight,
   Loading,
   Page,
   PageHeader,
@@ -10,15 +9,14 @@ import {
   Panel,
 } from '@data-insights-ai/ui';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { Fragment, useId } from 'react';
+import { useId } from 'react';
 import { SearchX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { useListTime } from '../people/preferences';
-import { useNamedMentions } from '../chat/markdown';
 
 import { usePageTitle } from '../../app/pageTitle';
-import { type Channel, ServerText, messageLink, useTitle } from '../chat';
+import { type Channel, messageLink, useTitle } from '../chat';
 import { useMe } from '../identity';
 import { ErrorText } from '../../ui/ErrorText';
 import { type SearchResult, useSearchMessages } from './queries';
@@ -29,6 +27,8 @@ import { ListFilters } from '../../ui/lists/ListFilters';
 import { usePhoneLayout } from '../../ui/media';
 import { SearchBox } from './SearchBox';
 import type { SearchSort } from './searchParams';
+import { Snippet } from './Snippet';
+import { TextHits } from './TextHits';
 
 const route = getRouteApi('/signed-in/search');
 const sorts: SearchSort[] = ['newest', 'relevance'];
@@ -58,7 +58,7 @@ function groupsOf(results: SearchResult[], channels: Map<string, Channel>): Grou
 }
 
 /** The results of a search, grouped by channel, newest first or the best
- * match first; a result opens its message in its channel, a reply with its
+ * match first, after the documents and entries of the record; a result opens its message in its channel, a reply with its
  * thread open and the channel at its root. */
 function SearchPage({ q, sort }: { q: string; sort: SearchSort }) {
   const { t } = useTranslation();
@@ -69,6 +69,8 @@ function SearchPage({ q, sort }: { q: string; sort: SearchSort }) {
   usePageTitle(t('search.title'));
   const pages = search.data?.pages ?? [];
   const results = pages.flatMap((p) => p.items);
+  const texts = pages.flatMap((p) => p.texts ?? []);
+  const found = results.length + texts.length;
   const channels = new Map(pages.flatMap((p) => p.channels).map((c) => [c.id, c]));
   const groups = groupsOf(results, channels);
   // A phone has no app bar: the field is on this page, which its start
@@ -100,15 +102,15 @@ function SearchPage({ q, sort }: { q: string; sort: SearchSort }) {
         ]}
       />
       <p className="search-count" role="status">
-        {search.isSuccess ? t('search.count', { count: results.length }) : ''}
+        {search.isSuccess ? t('search.count', { count: found }) : ''}
       </p>
       {/* Until there are hits, what went wrong, the loading line and the
           empty state stand on the card the hits stand on. */}
-      {q !== '' && groups.length === 0 && (
+      {q !== '' && groups.length === 0 && texts.length === 0 && (
         <Panel>
           <ErrorText error={search.error} />
           {search.isPending && <Loading label={t('search.searching')} />}
-          {search.isSuccess && results.length === 0 && (
+          {search.isSuccess && found === 0 && (
             <EmptyState title={t('search.none')} body={t('search.noneHint')}>
               <EmptyStateIcon>
                 <SearchX />
@@ -117,6 +119,7 @@ function SearchPage({ q, sort }: { q: string; sort: SearchSort }) {
           )}
         </Panel>
       )}
+      <TextHits texts={texts} channels={channels} me={me} />
       {groups.map((g) => (
         <HitGroup key={g.channel.id} title={title(g.channel, me)} results={g.results} />
       ))}
@@ -151,7 +154,6 @@ function Hit({ result }: { result: SearchResult }) {
   const { t } = useTranslation();
   const listTime = useListTime();
   const name = useNames();
-  const named = useNamedMentions();
   const m = result.message;
   const root = m.threadRootId;
   const when = listTime(m.createdAt);
@@ -171,17 +173,11 @@ function Hit({ result }: { result: SearchResult }) {
           )}
         </span>
         <span className="search-hit-text">
-          <ServerText channelId={m.channelId}>
-            {result.snippet.length === 0
-              ? t('search.files', { count: m.attachments.length })
-              : result.snippet.map((part, i) =>
-                  part.match ? (
-                    <Highlight key={i}>{named(part.text)}</Highlight>
-                  ) : (
-                    <Fragment key={i}>{named(part.text)}</Fragment>
-                  ),
-                )}
-          </ServerText>
+          {result.snippet.length === 0 ? (
+            t('search.files', { count: m.attachments.length })
+          ) : (
+            <Snippet channelId={m.channelId} parts={result.snippet} />
+          )}
         </span>
       </Link>
     </li>

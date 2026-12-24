@@ -7,9 +7,9 @@ own, whose thread is where people talk about it.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the comments (`comments.go`), who is where in a document (`carets.go`), the policy (`policy.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
+| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the comments (`comments.go`), what chat's search finds (`search.go`: `IndexTexts`, `FindTexts`), who is where in a document (`carets.go`), the policy (`policy.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
 | `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them and writes Markdown; knows no person and no store |
-| `internal/postgres/` | `Store` on the schema `documents`; migrations, the api login's rights (`rights.txt`), sqlc queries, generated `gen/` |
+| `internal/postgres/` | `Store` on the schema `documents`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `StageData`) |
 | `documentstest/` | an in-memory fake of `Store`, the contract every store holds (`StoreContract`) and `Harness`, the service on the real chat service |
 | `wire/` | the module's composition root, with the operator's ceilings (`DOCUMENTS_MAX_*`); `wire/wiretest` builds it on `documentstest` |
@@ -35,5 +35,9 @@ own, whose thread is where people talk about it.
 - A comment is a reply in the document's thread with a range. Its range is
   stored at the version it was moved to last: each kept version moves all
   of them, a read moves them over the few commits since.
+- `IndexTexts`, a round of the module, writes the folded words of each
+  changed document (`documents.words`); `FindTexts`, chat's
+  `search.Texts`, finds candidates by them and reads each as it is now, in
+  the api and in the work role. It checks no caller: the search does.
 - Erasing a person drops their name from documents, commits and versions; the text
   stays, as a channel's messages do.

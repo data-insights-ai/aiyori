@@ -2,9 +2,10 @@
 import type { QueryKey } from '@tanstack/react-query';
 
 import type { RealtimeEvent } from '../../realtime/contract';
+import { chatKeys } from '../chat';
 import { memoryKeys } from './queries';
 
-/** A channel's record, on the channel's topic; the person's notes for an
+/** A channel's record and a search that found of it, on the channel's topic; the person's notes for an
  * assistant, on their own. Undefined for other events. */
 export function memoryEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
   // Changed, or left: its entries are no longer heard of.
@@ -12,7 +13,7 @@ export function memoryEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
     (event.type === 'channel-entries.changed' || event.type === 'channel.stale') &&
     event.channelId
   )
-    return [memoryKeys.entries(event.channelId)];
+    return [memoryKeys.entries(event.channelId), chatKeys.search];
   if (event.type === 'agent-notes.changed')
     return [event.agentId ? memoryKeys.notes(event.agentId) : memoryKeys.allNotes];
   return undefined;

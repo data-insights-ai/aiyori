@@ -76,6 +76,15 @@ type Store interface {
 	MoveComments(ctx context.Context, version int, comments []Comment) error
 	DeleteComments(ctx context.Context, messageIDs []uuid.UUID) error
 
+	// Unindexed lists up to limit documents that changed since SetWords
+	// wrote their words, the newest change first. SetWords writes those of d
+	// for the search, unless it changed again or is gone. Find lists up to
+	// f.Limit documents by them, the newest change first; a word of two
+	// letters or more finds those it starts.
+	Unindexed(ctx context.Context, limit int) ([]uuid.UUID, error)
+	SetWords(ctx context.Context, d Document, words []string) error
+	Find(ctx context.Context, f Found) ([]uuid.UUID, error)
+
 	// Policy is the workspace's policy, the default until an admin set one.
 	Policy(ctx context.Context) (Policy, error)
 	// SetPolicy stores p while the stored one is at version from, else

@@ -15,8 +15,7 @@ import (
 )
 
 // Search implements chat.Store with the rules of the postgres queries;
-// the rank is the number of matching words (search.MatchCount), and
-// phrases match as their words.
+// the rank is the number of matching words (search.MatchCount).
 func (s *Store) Search(_ context.Context, p search.SearchParams) ([]search.SearchHit, error) {
 	defer s.lock()()
 	var out []search.SearchHit
@@ -118,6 +117,18 @@ func (s *Store) ChannelIDsByName(_ context.Context, names []string) ([]uuid.UUID
 	var out []uuid.UUID
 	for _, c := range s.data.channels {
 		if c.Name != "" && slices.Contains(names, c.Name) {
+			out = append(out, c.ID)
+		}
+	}
+	return out, nil
+}
+
+// AudienceChannels implements chat.Store.
+func (s *Store) AudienceChannels(_ context.Context, audience search.Audience, among []uuid.UUID) ([]uuid.UUID, error) {
+	defer s.lock()()
+	var out []uuid.UUID
+	for _, c := range s.data.channels {
+		if s.forAudience(c, audience) && (len(among) == 0 || slices.Contains(among, c.ID)) {
 			out = append(out, c.ID)
 		}
 	}

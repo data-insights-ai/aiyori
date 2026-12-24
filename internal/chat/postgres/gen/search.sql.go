@@ -12,6 +12,52 @@ import (
 	"uuid"
 )
 
+const audienceChannels = `-- name: AudienceChannels :many
+SELECT c.id
+FROM chat.channels c
+WHERE NOT c.encrypted
+  AND cardinality($1::uuid[]) > 0
+  AND (c.kind = 'public' OR NOT $2::boolean)
+  AND ((c.kind = 'public' AND $3::boolean) OR NOT EXISTS (
+       SELECT 1 FROM unnest($1::uuid[]) a(id)
+       WHERE NOT EXISTS (SELECT 1 FROM chat.members mb WHERE mb.channel_id = c.id AND mb.user_id = a.id)))
+  AND (cardinality($4::uuid[]) = 0 OR c.id = ANY($4::uuid[]))
+`
+
+type AudienceChannelsParams struct {
+	Audience    []uuid.UUID
+	PublicOnly  bool
+	PublicReads bool
+	ChannelIds  []uuid.UUID
+}
+
+// The channels an audience reads, by the rules of the workspace search
+// (embeddings.sql), of channel_ids unless that is empty.
+func (q *Queries) AudienceChannels(ctx context.Context, arg AudienceChannelsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, audienceChannels,
+		arg.Audience,
+		arg.PublicOnly,
+		arg.PublicReads,
+		arg.ChannelIds,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const channelIDsByName = `-- name: ChannelIDsByName :many
 SELECT id FROM chat.channels WHERE name = ANY($1::text[])
 `

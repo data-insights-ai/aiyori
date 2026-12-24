@@ -8,9 +8,11 @@ import { chatKeys } from '../chat';
 import type { SearchSort } from './searchParams';
 
 export type SearchResult = components['schemas']['SearchResult'];
+export type SearchText = components['schemas']['SearchText'];
 
 // Under chatKeys.search: a resync, an edit or delete of a message,
-// retention and an import refetch it (chat/realtime.ts, compliance).
+// retention and an import refetch it (chat/realtime.ts, compliance), and
+// changes of documents and the record (their realtime.ts).
 const searchKey = (q: string, sort: SearchSort) => [...chatKeys.search, q, sort] as const;
 
 /** The results of a search in the order asked for; more pages load on

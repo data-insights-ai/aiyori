@@ -5,8 +5,11 @@ package httpapi
 import (
 	"context"
 
+	"github.com/oapi-codegen/runtime/types"
+
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat/search"
+	"github.com/data-insights-ai/aiyori/internal/maybe"
 )
 
 // SearchMessages implements api.StrictServerInterface.
@@ -32,10 +35,26 @@ func (h *Handlers) SearchMessages(ctx context.Context, r api.SearchMessagesReque
 	for i, c := range page.Channels {
 		out.Channels[i] = toChannel(c)
 	}
+	out.Texts = toTexts(page.Texts)
 	if page.Next != "" {
 		out.NextCursor = &page.Next
 	}
 	return out, nil
+}
+
+// toTexts are the hits outside messages; nil without any.
+func toTexts(hits []search.TextResult) *[]api.SearchText {
+	if len(hits) == 0 {
+		return nil
+	}
+	out := make([]api.SearchText, len(hits))
+	for i, h := range hits {
+		out[i] = api.SearchText{
+			Kind: api.SearchTextKind(h.Kind), Id: types.UUID(h.ID), ChannelId: types.UUID(h.ChannelID), Title: maybe.Of(h.Title), MessageId: maybe.Of(types.UUID(h.MessageID)),
+			EntryKind: maybe.Of(api.SearchTextEntryKind(h.EntryKind)), Block: h.Block, At: h.At, Rank: h.Rank, Snippet: toSnippet(h.Snippet),
+		}
+	}
+	return &out
 }
 
 func toSnippet(parts []search.SnippetPart) []api.SnippetPart {

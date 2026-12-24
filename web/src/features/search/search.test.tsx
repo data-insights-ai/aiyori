@@ -4,7 +4,11 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { chooseFilter } from '../../test/filters';
 
-import { chatPages, engineering, renderChat } from '../chat/testing';
+import { channelDetailsPage, chatPages, engineering, renderChat } from '../chat/testing';
+import { mockDocument } from '../documents/mocks/documents';
+import { documentPage } from '../documents/testing';
+import { mockAccounts } from '../identity/mocks/identity';
+import { mockAutomationEntries } from '../memory/mocks/memory';
 import { SearchBox } from './SearchBox';
 import { SearchRoute } from './SearchPage';
 import { searchParams } from './searchParams';
@@ -16,6 +20,8 @@ function renderAt(path: string) {
     path,
     [
       ...chatPages,
+      channelDetailsPage,
+      documentPage,
       { path: '/', component: () => null },
       { path: '/search', component: SearchRoute, validateSearch: searchParams },
     ],
@@ -86,7 +92,7 @@ test('filters narrow, and nothing found is said', async () => {
 
 test('a search without matches says so', async () => {
   renderAt('/search?q=nonexistentword');
-  expect(await screen.findByText('No messages found')).toBeInTheDocument();
+  expect(await screen.findByText('Nothing found')).toBeInTheDocument();
   expect(screen.getByRole('searchbox', { name: 'Search messages' })).toHaveValue('nonexistentword');
 });
 
@@ -130,4 +136,39 @@ test('a hit reads as plain text, without the marks of emphasis', async () => {
     expect(group).toHaveTextContent('Deployed v0.4 to staging');
   });
   expect(group).not.toHaveTextContent('_staging_');
+});
+
+const paragraph = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+
+test('a document that matches opens at the block with the words', async () => {
+  const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+  const d = mockDocument(engineering, 'Offsite', mockAccounts()[1]?.id, {
+    type: 'doc',
+    content: [paragraph('Where we go'), paragraph('The zeppelin leaves at nine')],
+  });
+  const router = renderAt('/search?q=zeppelin');
+  const group = await screen.findByRole('region', { name: 'Documents and record' });
+  expect(screen.getAllByRole('status').some((s) => s.textContent.includes('1 result'))).toBe(true);
+  const link = await within(group).findByRole('link', {
+    name: /Offsite.*Document · #engineering.*zeppelin/,
+  });
+  expect(link.querySelector('mark')).toHaveTextContent('zeppelin');
+  await userEvent.click(link);
+
+  const text = await screen.findByRole('textbox', { name: 'Text of Offsite' });
+  expect(router.state.location.pathname).toBe(`/channels/${engineering}/documents/${d.id}`);
+  await waitFor(() => {
+    expect(text.querySelector('.is-found')).toHaveTextContent('The zeppelin leaves at nine');
+  });
+  expect(scrolled.mock.contexts).toContain(text.querySelector('.is-found'));
+});
+
+test('an entry of the record that matches opens in it', async () => {
+  mockAutomationEntries(engineering, crypto.randomUUID(), 1);
+  renderAt('/search?q=standup%20note');
+  const group = await screen.findByRole('region', { name: 'Documents and record' });
+  await userEvent.click(
+    await within(group).findByRole('link', { name: /Decision.*Standup note 1/ }),
+  );
+  expect(await screen.findByRole('dialog', { name: 'Standup note 1' })).toBeInTheDocument();
 });

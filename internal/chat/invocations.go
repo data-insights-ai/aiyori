@@ -157,6 +157,14 @@ func (a Access) Reads(m Message) bool {
 	return a.readsAll() || slices.ContainsFunc(a.Invocations, func(i Invocation) bool { return i.Reads(m) })
 }
 
+// ReadsDocument reports whether the caller reads the document whose message
+// m is: who reads the conversation, and an agent that is no member only by
+// an invocation whose grant reads the message and takes in documents
+// (ADR 0040).
+func (a Access) ReadsDocument(m Message) bool {
+	return a.readsAll() || slices.ContainsFunc(a.Invocations, func(i Invocation) bool { return i.Grant.Documents && i.Reads(m) })
+}
+
 // Writes reports whether the caller may write the reply: a member may
 // write any of its own, an agent that is no member only an open
 // invocation's reply.
@@ -373,16 +381,13 @@ func (s *Service) DocumentsChannel(ctx context.Context, id uuid.UUID) (ChannelVi
 }
 
 // DocumentChannel is the conversation of the document whose message this
-// is, for whoever reads the document: who reads the conversation, and an
-// agent that is no member only by an invocation whose grant reads the
-// message and takes in documents (ADR 0040).
+// is, for whoever reads the document (Access.ReadsDocument).
 func (s *Service) DocumentChannel(ctx context.Context, messageID uuid.UUID) (ChannelView, error) {
 	m, a, err := s.readMessage(ctx, messageID)
 	if err != nil {
 		return ChannelView{}, err
 	}
-	granted := func(i Invocation) bool { return i.Grant.Documents && i.Reads(m) }
-	if !a.CanRead() && !slices.ContainsFunc(a.Invocations, granted) {
+	if !a.ReadsDocument(m) {
 		return ChannelView{}, ErrNotFound
 	}
 	return a.View(), nil

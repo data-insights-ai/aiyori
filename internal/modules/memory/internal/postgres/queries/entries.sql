@@ -54,6 +54,17 @@ FROM memory.entries
 WHERE channel_id = $1 AND (state = 'confirmed' OR acting) AND closed_at IS NULL
 ORDER BY id DESC LIMIT $2;
 
+-- name: FindEntries :many
+-- The entries in effect with the words of query, through the index
+-- entries_text; waiting proposals never.
+SELECT *
+FROM memory.entries
+WHERE to_tsvector('memory.search'::regconfig, text) @@ to_tsquery('memory.search'::regconfig, sqlc.arg(query)::text)
+  AND (state = 'confirmed' OR acting) AND channel_id = ANY(sqlc.arg(channel_ids)::uuid[])
+  AND (sqlc.narg(since)::timestamptz IS NULL OR updated_at >= sqlc.narg(since)::timestamptz)
+  AND (sqlc.narg(until)::timestamptz IS NULL OR updated_at < sqlc.narg(until)::timestamptz)
+ORDER BY updated_at DESC, id DESC LIMIT sqlc.arg(row_limit);
+
 -- name: FollowUpsDue :many
 -- A channel's open entries in effect (confirmed, or acting) of a kind that
 -- name a person, whose time came in [from, to): a question's

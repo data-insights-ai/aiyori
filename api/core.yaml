@@ -4077,7 +4077,10 @@ paths:
       description: >-
         Searches only channels the caller reads, never end-to-end encrypted
         ones; being admin opens no private channel. The syntax is in the q
-        parameter.
+        parameter. The first page also has texts: the documents and entries
+        of the record with every word, unless a filter only a message can
+        pass is set (`from:`, `has:file`, `is:thread`). An API key gets
+        documents with channel-documents:read and entries with memory:read.
       tags: [chat]
       x-guests: true
       x-permission: signed-in
@@ -4134,7 +4137,8 @@ paths:
         pays, AI_SEARCHES_PER_PERSON_PER_HOUR applies). Without a vector it
         finds by words alone, and problem says why: off (no model),
         rateLimited, a billing refusal, or unavailable (no vector within
-        AI_SEARCH_WAIT).
+        AI_SEARCH_WAIT). texts are documents and entries of the record with
+        any of the words, as searchMessages has them, never found by meaning.
       tags: [assistant]
       x-guests: true
       x-permission: signed-in
@@ -8779,6 +8783,12 @@ components:
           description: The results, in the order asked for.
           items:
             $ref: "#/components/schemas/SearchResult"
+        texts:
+          type: array
+          maxItems: 10
+          description: Documents and entries of the record that match, in the order asked for; on the first page only, absent without any.
+          items:
+            $ref: "#/components/schemas/SearchText"
         channels:
           type: array
           description: The channels of this page's results, as the caller sees them.
@@ -8797,6 +8807,12 @@ components:
           description: The results, best first; `rank` is the fused score.
           items:
             $ref: "#/components/schemas/SearchResult"
+        texts:
+          type: array
+          maxItems: 10
+          description: Documents and entries of the record that match, best first; absent without any.
+          items:
+            $ref: "#/components/schemas/SearchText"
         nextCursor:
           type: string
           description: Absent after the last page.
@@ -8834,6 +8850,51 @@ components:
         snippet:
           type: array
           description: The text around the first match on one line, in parts; the matching words are parts with match true. Empty for a message of files only.
+          items:
+            $ref: "#/components/schemas/SnippetPart"
+    SearchText:
+      type: object
+      additionalProperties: false
+      description: A match outside messages - a document of a conversation or an entry of its record.
+      required: [kind, id, channelId, at, rank, snippet]
+      properties:
+        kind:
+          type: string
+          enum: [document, entry]
+        id:
+          type: string
+          format: uuid
+          description: The document's or the entry's.
+        channelId:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+          description: The document's message, or the one an entry came from; absent when an entry has none.
+        title:
+          type: string
+          description: A document's title.
+        entryKind:
+          type: string
+          enum: [decision, question, actionItem]
+          description: What an entry is.
+        block:
+          type: integer
+          minimum: 0
+          description: The place, from 0, of the matching block among the document's paragraphs, headings and code blocks in their order; absent when only the title matches.
+        at:
+          type: string
+          format: date-time
+          description: When it last changed.
+        rank:
+          type: number
+          format: float
+          minimum: 0
+          description: How well it matches the words, to compare with other texts only.
+        snippet:
+          type: array
+          description: The text around the first match, as SearchResult has it; a document's beginning when only its title matches.
           items:
             $ref: "#/components/schemas/SnippetPart"
     SnippetPart:

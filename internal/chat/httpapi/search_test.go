@@ -3,13 +3,17 @@
 package httpapi_test
 
 import (
+	"context"
 	"net/http"
 	"net/url"
+	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 )
 
 func TestSearchOverHTTP(t *testing.T) {
@@ -53,6 +57,41 @@ func TestSearchOverHTTP(t *testing.T) {
 	} {
 		if rec := c.do(http.MethodGet, "/search/messages?"+query, nil); rec.Code != http.StatusUnprocessableEntity {
 			t.Errorf("%s: %d", query, rec.Code)
+		}
+	}
+}
+
+// oneEntry is a source of texts that finds one entry of a record.
+type oneEntry struct{ hit search.TextHit }
+
+func (oneEntry) Kind() search.TextKind { return search.TextEntry }
+func (oneEntry) Scope() string         { return "" }
+
+func (e oneEntry) FindTexts(context.Context, search.TextQuery) ([]search.TextHit, error) {
+	return []search.TextHit{e.hit}, nil
+}
+
+// Both searches answer what they find outside messages, without what an
+// entry lacks, and leave the field out when they find nothing.
+func TestTheSearchesAnswerTextsOverHTTP(t *testing.T) {
+	ada := uuid.NewV7()
+	c := newClient(t, chattest.Accounts{ada: true})
+	c.as = ada
+	general := decode[api.Channel](t, c.do(http.MethodPost, "/channels", map[string]string{"name": "general", "kind": "public"}))
+	for _, path := range []string{"/search/messages?q=launch", "/search/workspace?q=launch"} {
+		if rec := c.do(http.MethodGet, path, nil); rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), `"texts"`) {
+			t.Errorf("%s without texts: %d %s", path, rec.Code, rec.Body)
+		}
+	}
+	hit := search.TextHit{Kind: search.TextEntry, ID: uuid.NewV7(), ChannelID: uuid.UUID(general.Id), EntryKind: "decision", Text: "launch", At: time.Now()}
+	c.texts = []search.Texts{oneEntry{hit}}
+	for _, path := range []string{"/search/messages?q=launch", "/search/workspace?q=launch"} {
+		got := decode[struct {
+			Texts []api.SearchText `json:"texts"`
+		}](t, c.do(http.MethodGet, path, nil)).Texts
+		if len(got) != 1 || uuid.UUID(got[0].Id) != hit.ID || got[0].Kind != "entry" || got[0].EntryKind == nil || *got[0].EntryKind != "decision" ||
+			got[0].Title != nil || got[0].MessageId != nil || got[0].Block != nil || len(got[0].Snippet) != 1 || !got[0].Snippet[0].Match {
+			t.Errorf("%s: %+v", path, got)
 		}
 	}
 }

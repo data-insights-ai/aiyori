@@ -7,6 +7,7 @@ import {
   RecordDetail,
   Stack,
 } from '@data-insights-ai/ui';
+import { useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -25,13 +26,19 @@ type Editing = { entry: ChannelEntry; mode: EntryMode } | null;
  * channel acts, marked with who wrote them. A row opens its entry
  * (`EntryRecord`), where its actions are; only a proposal's Confirm stays
  * in the row. Who may post in the channel keeps it; the API refuses
- * anyone else.
+ * anyone else. `item` is the entry to open first.
  */
-export function ChannelRecord({ channelId }: { channelId: string }) {
+export function ChannelRecord({
+  channelId,
+  item,
+}: {
+  channelId: string;
+  item?: string | undefined;
+}) {
   const { t } = useTranslation();
   const entries = useChannelEntries(channelId);
   const [editing, setEditing] = useState<Editing>(null);
-  const opened = useOpened<string>();
+  const opened = useOpened(item);
   const items = entries.data ?? [];
   const open = items.find((e) => e.id === opened.opened);
   const edit = (entry: ChannelEntry) => (mode: EntryMode) => {
@@ -126,7 +133,9 @@ function EntryRow({
   );
 }
 
-/** The record as a tab of a conversation's details. */
+/** The record as a tab of a conversation's details, with the entry open
+ * that a search result leads to. */
 export function ChannelRecordTab({ channel }: { channel: { id: string } }) {
-  return <ChannelRecord channelId={channel.id} />;
+  const { item } = useSearch({ strict: false });
+  return <ChannelRecord key={item} channelId={channel.id} item={item} />;
 }
