@@ -6,6 +6,7 @@ import { adminRoute, signedInRoute } from '../../app/baseRoutes';
 import type { FeatureManifest } from '../slots';
 import { detailsSearch } from './channels/details/detailsSearch';
 import { channelSearch } from './conversation';
+import { isPollParams } from './polls/pollParams';
 import { chatEventKeys } from './realtime';
 
 const channelsRoute = createRoute({
@@ -98,5 +99,15 @@ export const chat = {
   composerActions: [() => import('./polls').then((m) => m.pollAction)],
   // An encrypted channel's poll is sealed by the sealing slot's post.
   sealedComposerActions: [() => import('./polls').then((m) => m.pollAction)],
+  // A poll in a document.
+  liveBlocks: [
+    {
+      kind: 'poll',
+      label: 'chat.poll.live.name',
+      accepts: isPollParams,
+      Block: lazyRouteComponent(() => import('./polls/PollBlock'), 'PollBlock'),
+      Settings: lazyRouteComponent(() => import('./polls/PollBlock'), 'PollSettings'),
+    },
+  ],
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
 } satisfies FeatureManifest;

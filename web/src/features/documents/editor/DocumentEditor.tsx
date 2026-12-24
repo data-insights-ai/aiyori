@@ -16,8 +16,10 @@ import {
   useMentionList,
   useMentionNames,
 } from '../../chat/composer/completion';
+import type { LiveBlockPart } from '../../slots';
 import { safeHref } from '../accepted';
 import { askComment, CommentDialog, useCommentMarks } from '../comments';
+import { InsertDialog } from '../live';
 import type { DocumentWithText } from '../queries';
 import { peopleIn, type Shelf } from '../together';
 import { useFoundBlock } from './found';
@@ -124,7 +126,8 @@ function Found({ editor, block }: { editor: Editor; block: number | undefined })
 }
 
 /** The tools above the text, and what they ask for: a link's address, a
- * comment's text. */
+ * comment's text, what a live block shows. Their dialogs lie beside the
+ * toolbar, which would take the arrow keys and the mouse in them. */
 function Tools({
   editor,
   document,
@@ -139,6 +142,7 @@ function Tools({
   onComment: (messageId: string) => void;
 }) {
   const [commenting, setCommenting] = useState(false);
+  const [inserting, setInserting] = useState<LiveBlockPart>();
   const ask = (on: boolean) => {
     editor.view.dispatch(askComment(editor.state, on));
     setCommenting(on);
@@ -148,6 +152,7 @@ function Tools({
     <>
       <DocumentToolbar
         editor={editor}
+        onInsert={setInserting}
         onLink={link.ask}
         onComment={() => {
           ask(true);
@@ -157,6 +162,16 @@ function Tools({
         <div className="document-link">
           <AskedLink editor={editor} link={link} allowed={safeHref} />
         </div>
+      )}
+      {inserting && (
+        <InsertDialog
+          block={inserting}
+          editor={editor}
+          channelId={document.channelId}
+          onClose={() => {
+            setInserting(undefined);
+          }}
+        />
       )}
       {commenting && (
         <CommentDialog

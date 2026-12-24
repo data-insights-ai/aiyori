@@ -11,7 +11,7 @@ SELECT sqlc.arg(id), sqlc.arg(channel_id), sqlc.arg(message_id), sqlc.arg(title)
 WHERE (SELECT count(*) FROM documents.documents d WHERE d.channel_id = sqlc.arg(channel_id)) < sqlc.arg(document_limit)::bigint;
 
 -- name: Document :one
-SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
 FROM documents.documents WHERE id = sqlc.arg(id);
 
 -- name: DocumentState :one
@@ -23,7 +23,7 @@ SELECT EXISTS (SELECT 1 FROM documents.documents WHERE message_id = sqlc.arg(mes
 -- name: DocumentsOf :many
 -- A conversation's documents, the newest first, behind the cursor before
 -- (NULL for the first page).
-SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
 FROM documents.documents
 WHERE channel_id = sqlc.arg(channel_id)
   AND (sqlc.narg(before)::uuid IS NULL OR id < sqlc.narg(before)::uuid)
@@ -33,7 +33,21 @@ LIMIT sqlc.arg(row_limit);
 -- name: RenameDocument :one
 UPDATE documents.documents SET title = sqlc.arg(title), updated_by = sqlc.arg(updated_by), updated_at = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id)
-RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at;
+RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document;
+
+-- name: ChannelDocument :one
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
+FROM documents.documents WHERE channel_id = sqlc.arg(channel_id) AND channel_document;
+
+-- name: ReplaceChannelDocument :exec
+-- The one another takes the place of: its retention counts from here.
+UPDATE documents.documents SET channel_document = false, channel_document_until = sqlc.arg(until)::timestamptz
+WHERE channel_id = sqlc.arg(channel_id) AND channel_document AND id <> sqlc.arg(id);
+
+-- name: SetChannelDocument :one
+UPDATE documents.documents SET channel_document = true, channel_document_until = NULL
+WHERE id = sqlc.arg(id) AND channel_id = sqlc.arg(channel_id)
+RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document;
 
 -- name: LockDocument :one
 SELECT id FROM documents.documents WHERE id = sqlc.arg(id) FOR NO KEY UPDATE;
@@ -90,7 +104,7 @@ UPDATE documents.policy SET version = sqlc.arg(version), creators = sqlc.arg(cre
 WHERE version = sqlc.arg(from_version);
 
 -- name: DocumentsCreatedBy :many
-SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
 FROM documents.documents WHERE created_by = sqlc.arg(person)::uuid ORDER BY id;
 
 -- name: CommitsBy :many

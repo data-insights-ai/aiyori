@@ -1062,7 +1062,16 @@
       "closeBody": "Danach kann niemand mehr abstimmen oder eine Stimme ändern.",
       "closeRecords": "Die Option mit den meisten Stimmen kommt als Entscheidung ins Protokoll des Kanals.",
       "closeAnonymous": "Alle sehen, wie viele abgestimmt haben, und ab drei Abstimmenden die Ergebnisse.",
-      "closeFailed": "Die Umfrage konnte nicht beendet werden. Bitte versuchen Sie es erneut."
+      "closeFailed": "Die Umfrage konnte nicht beendet werden. Bitte versuchen Sie es erneut.",
+      "live": {
+        "name": "Umfrage",
+        "title": "Umfrage anzeigen",
+        "show": "Anzeigen",
+        "link": "Link zur Umfrage",
+        "hint": "Sie erhalten ihn mit „Link kopieren“ im Menü der Nachricht mit der Umfrage. Nur wer diese Nachricht lesen darf, sieht die Umfrage hier.",
+        "wrong": "Das ist kein Link zur Nachricht einer Umfrage.",
+        "gone": "Sie können diese Umfrage nicht lesen, oder es gibt sie nicht mehr."
+      }
     },
     "pollDialog": {
       "tool": "Umfrage…",
@@ -2049,7 +2058,8 @@
       "document": {
         "edited": "Dokument, Tabelle oder Präsentation bearbeitet",
         "created": "Dokument erstellt",
-        "deleted": "Dokument gelöscht"
+        "deleted": "Dokument gelöscht",
+        "channel_set": "Kanaldokument festgelegt"
       },
       "connector_app": {
         "added": "Eigene Google-App hinzugefügt",
@@ -2193,6 +2203,21 @@
       "thread": {
         "syntax": "is:thread",
         "text": "In einem Thread: Antworten und Nachrichten mit Antworten."
+      }
+    },
+    "live": {
+      "name": "Antworten aus Nachrichten",
+      "title": "Nachrichten zu einer Frage anzeigen",
+      "show": "Anzeigen",
+      "question": "Frage",
+      "hint": "Alle sehen die Antworten aus den Nachrichten, die sie lesen dürfen. Auch die Filter der Suche gelten, etwa in:#kanal.",
+      "limit": "Anzahl der Nachrichten (1 bis 20)",
+      "again": "Erneut suchen",
+      "byWords": {
+        "off": "Nur nach Wörtern gefunden: Es ist kein Modell für die Suche nach Bedeutung eingerichtet.",
+        "busy": "Nur nach Wörtern gefunden: zu viele Suchen in kurzer Zeit. Suchen Sie später noch einmal.",
+        "failed": "Nur nach Wörtern gefunden: Das Modell hat nicht geantwortet. Suchen Sie später noch einmal.",
+        "refused": "Nur nach Wörtern gefunden: Ihr KI-Anbieter oder dessen Limit lässt die Suche nach Bedeutung nicht zu. Siehe Einstellungen, KI-Anbieter und Nutzung."
       }
     }
   },
@@ -3663,6 +3688,23 @@
     },
     "waiting": {
       "in": "Protokoll von {{place}}"
+    },
+    "live": {
+      "name": "Einträge des Protokolls",
+      "title": "Einträge des Protokolls anzeigen",
+      "show": "Anzeigen",
+      "kind": "Art",
+      "all": "Alle Arten",
+      "which": "Welche",
+      "state": {
+        "inEffect": "Gültig",
+        "proposed": "Vorgeschlagen",
+        "confirmed": "Von einer Person bestätigt"
+      },
+      "openOnly": "Beantwortetes und Erledigtes weglassen",
+      "open": "Offen",
+      "empty": "Noch keine Einträge",
+      "unreadable": "Sie können diese Einträge nicht lesen, oder es gibt den Kanal nicht mehr."
     }
   },
   "sections": {
@@ -5798,6 +5840,19 @@
       "text": "Text vom {{date}}",
       "restore": "Diese Version wiederherstellen",
       "restoreHint": "Der jetzige Text bleibt als Version erhalten."
+    },
+    "live": {
+      "insert": "Live-Daten einfügen",
+      "change": "{{name}} ändern",
+      "remove": "{{name}} entfernen",
+      "off": "Dieser Teil von Aiyori ist abgeschaltet. Die Daten erscheinen wieder, sobald ihn die Administration einschaltet.",
+      "unknown": "Live-Daten",
+      "unknownBody": "Diese Version von Aiyori kann diesen Block nicht anzeigen. Laden Sie die Seite neu, um die aktuelle Version zu erhalten.",
+      "full": "Das Dokument nimmt keine weiteren Blöcke dieser Art auf: {{name}}."
+    },
+    "channel": {
+      "name": "Kanaldokument",
+      "set": "Zum Kanaldokument machen"
     }
   }
 }

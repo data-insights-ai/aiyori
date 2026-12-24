@@ -9,14 +9,65 @@ import {
 } from '@data-insights-ai/ui';
 import { useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { RecordRow, useOpened } from '../../ui/lists/collection';
 import { ErrorText } from '../../ui/ErrorText';
-import { useMe } from '../identity';
 import { EntryDialog, type EntryMode } from './EntryDialog';
 import { ConfirmButton, EntryRecord, useEntryFacts, useMayKeep } from './EntryRecord';
-import { type ChannelEntry, useChannelEntries } from './queries';
+import { type ChannelEntry, useShownEntries } from './queries';
+
+/** Rows of entries, each opening its entry, whose actions may move it out
+ * of `items`: it stays open while it is in `all`. `first` is open at the
+ * start. */
+export function EntryRows({
+  items,
+  all = items,
+  first,
+}: {
+  items: readonly ChannelEntry[];
+  all?: readonly ChannelEntry[];
+  first?: string | undefined;
+}) {
+  const [editing, setEditing] = useState<Editing>(null);
+  const opened = useOpened(first);
+  const open = all.find((e) => e.id === opened.opened);
+  const edit = (entry: ChannelEntry) => (mode: EntryMode) => {
+    opened.close();
+    setEditing({ entry, mode });
+  };
+  return (
+    <>
+      {items.map((e) => (
+        <EntryRow
+          key={e.id}
+          entry={e}
+          onOpen={() => {
+            opened.open(e.id);
+          }}
+          onEdit={edit(e)}
+        />
+      ))}
+      {/* Beside what shows the rows: a document's text would take the keys. */}
+      {createPortal(
+        <>
+          {open && <EntryRecord entry={open} onEdit={edit(open)} onClose={opened.close} />}
+          {editing && (
+            <EntryDialog
+              entry={editing.entry}
+              mode={editing.mode}
+              onClose={() => {
+                setEditing(null);
+              }}
+            />
+          )}
+        </>,
+        document.body,
+      )}
+    </>
+  );
+}
 
 type Editing = { entry: ChannelEntry; mode: EntryMode } | null;
 
@@ -38,56 +89,30 @@ export function ChannelRecord({
   item?: string | undefined;
 }) {
   const { t } = useTranslation();
-  const entries = useChannelEntries(channelId);
-  const [editing, setEditing] = useState<Editing>(null);
-  const opened = useOpened(item);
-  const me = useMe().data;
-  const guest = me?.role === 'guest';
-  const items = (entries.data ?? []).filter((e) => e.inEffect || !guest);
-  const open = items.find((e) => e.id === opened.opened);
-  const edit = (entry: ChannelEntry) => (mode: EntryMode) => {
-    opened.close();
-    setEditing({ entry, mode });
-  };
+  const { ready, items, guest, error } = useShownEntries(channelId);
   const sections = useSections(items, guest);
   return (
     <Stack gap={16}>
       <p>{t('memory.record.intro')}</p>
-      <ErrorText error={entries.error} />
-      {(entries.isPending || !me) && <Loading label={t('ui.loading')} />}
-      {entries.isSuccess &&
-        me &&
+      <ErrorText error={error} />
+      {!ready && !error && <Loading label={t('ui.loading')} />}
+      {ready &&
         sections.map((s) => (
           <Panel key={s.title} title={s.title} heading={3}>
             {s.items.length === 0 && <EmptyState title={s.empty} body={s.emptyBody} />}
-            {s.items.map((e) => (
-              <EntryRow
-                key={e.id}
-                entry={e}
-                onOpen={() => {
-                  opened.open(e.id);
-                }}
-                onEdit={edit(e)}
-              />
-            ))}
+            <EntryRows
+              items={s.items}
+              all={items}
+              first={s.items.some((e) => e.id === item) ? item : undefined}
+            />
           </Panel>
         ))}
-      {me && open && <EntryRecord entry={open} onEdit={edit(open)} onClose={opened.close} />}
-      {editing && (
-        <EntryDialog
-          entry={editing.entry}
-          mode={editing.mode}
-          onClose={() => {
-            setEditing(null);
-          }}
-        />
-      )}
     </Stack>
   );
 }
 
 /** The record's panels: what waits, for a guest left out, then what counts. */
-function useSections(items: ChannelEntry[], guest: boolean) {
+function useSections(items: readonly ChannelEntry[], guest: boolean) {
   const { t } = useTranslation();
   // What counts: confirmed entries, and automation's where the channel acts.
   const inEffect = items.filter((e) => e.inEffect);

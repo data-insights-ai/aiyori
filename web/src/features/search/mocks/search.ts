@@ -190,48 +190,64 @@ function texts(q: Query, byRank: boolean): SearchText[] {
     .slice(0, 10);
 }
 
+/** What a search finds, as searchMessages and searchWorkspace answer it. */
+function found(q: Query, byRank: boolean, offset: number, limit: number) {
+  const ranked = state.messages
+    .filter((m) => matches(m, q))
+    .map((m) => ({ m, rank: q.words.length ? rank(m.markdown, q.words) : 0 }))
+    .filter((r) => q.words.length === 0 || r.rank > 0)
+    .sort(
+      (a, b) =>
+        (byRank ? b.rank - a.rank : 0) ||
+        b.m.createdAt.localeCompare(a.m.createdAt) ||
+        b.m.id.localeCompare(a.m.id),
+    );
+  const page = ranked.slice(offset, offset + limit);
+  const kept = offset === 0 ? texts(q, byRank) : [];
+  const ids = [...page.map((r) => r.m.channelId), ...kept.map((x) => x.channelId)];
+  const channels = [...new Set(ids)].flatMap((id) => {
+    const c = state.channels.find((x) => x.id === id);
+    return c ? [viewChannel(c)] : [];
+  });
+  return {
+    items: page.map(({ m, rank }) => ({
+      message: viewMessage(m),
+      rank,
+      snippet: snippet(m.markdown, q.words),
+    })),
+    ...(kept.length > 0 ? { texts: kept } : {}),
+    channels,
+    ...(offset + limit < ranked.length ? { nextCursor: String(offset + limit) } : {}),
+  };
+}
+
+const noQuery = {
+  type: 'about:blank',
+  title: 'Unprocessable',
+  status: 422,
+  detail: 'q: a word or a filter',
+};
+
 export const searchHandlers = [
+  // By words alone, as a server without an embedding model.
+  http.get('/search/workspace', ({ query, response }) => {
+    const q = parse(query.get('q'));
+    if (!q) return response('default').json(noQuery, { status: 422 });
+    const { items, texts, channels } = found(q, true, 0, Number(query.get('limit') ?? 10));
+    return response(200).json({
+      items,
+      ...(texts ? { texts } : {}),
+      channels,
+      byMeaning: false,
+      problem: 'off',
+    });
+  }),
   http.get('/search/messages', ({ query, response }) => {
     const q = parse(query.get('q'));
-    if (!q)
-      return response('default').json(
-        {
-          type: 'about:blank',
-          title: 'Unprocessable',
-          status: 422,
-          detail: 'q: a word or a filter',
-        },
-        { status: 422 },
-      );
+    if (!q) return response('default').json(noQuery, { status: 422 });
     const byRank = query.get('sort') === 'relevance';
-    const ranked = state.messages
-      .filter((m) => matches(m, q))
-      .map((m) => ({ m, rank: q.words.length ? rank(m.markdown, q.words) : 0 }))
-      .filter((r) => q.words.length === 0 || r.rank > 0)
-      .sort(
-        (a, b) =>
-          (byRank ? b.rank - a.rank : 0) ||
-          b.m.createdAt.localeCompare(a.m.createdAt) ||
-          b.m.id.localeCompare(a.m.id),
-      );
-    const offset = Number(query.get('cursor') ?? 0);
-    const limit = Number(query.get('limit') ?? 50);
-    const page = ranked.slice(offset, offset + limit);
-    const found = offset === 0 ? texts(q, byRank) : [];
-    const ids = [...page.map((r) => r.m.channelId), ...found.map((x) => x.channelId)];
-    const channels = [...new Set(ids)].flatMap((id) => {
-      const c = state.channels.find((x) => x.id === id);
-      return c ? [viewChannel(c)] : [];
-    });
-    return response(200).json({
-      items: page.map(({ m, rank }) => ({
-        message: viewMessage(m),
-        rank,
-        snippet: snippet(m.markdown, q.words),
-      })),
-      ...(found.length > 0 ? { texts: found } : {}),
-      channels,
-      ...(offset + limit < ranked.length ? { nextCursor: String(offset + limit) } : {}),
-    });
+    return response(200).json(
+      found(q, byRank, Number(query.get('cursor') ?? 0), Number(query.get('limit') ?? 50)),
+    );
   }),
 ];

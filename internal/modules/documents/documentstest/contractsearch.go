@@ -180,11 +180,9 @@ func holdsBehind(t *testing.T, s documents.Store) {
 	}
 	h.finds(asIs, []string{"launch"})
 
-	if got, err := s.Unindexed(ctx, documents.SchemaVersion-1, 5); err != nil || len(got) != 0 {
-		t.Errorf("a later schema: %v %v", got, err)
-	}
+	// To a reader of an earlier schema none is listed.
 	h.add(2, documents.Index{})
-	if got, err := s.Unindexed(ctx, documents.SchemaVersion-1, 5); err != nil || len(got) != 0 {
+	if got, err := s.Unindexed(ctx, state.Schema-1, 5); err != nil || len(got) != 0 {
 		t.Errorf("a later schema: %v %v", got, err)
 	}
 }

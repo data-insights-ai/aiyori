@@ -2,6 +2,7 @@
 import {
   type QueryClient,
   type QueryKey,
+  queryOptions,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -112,6 +113,25 @@ export function useMembers(channelId: string) {
       return data.items;
     },
   });
+}
+
+/** One message as the server has it. */
+export function messageQuery(messageId: string) {
+  return queryOptions({
+    queryKey: chatKeys.message(messageId),
+    queryFn: async () => {
+      const { data, error, response } = await api.GET('/messages/{messageId}', {
+        params: { path: { messageId } },
+      });
+      if (error) fail(error, response);
+      return data;
+    },
+  });
+}
+
+/** One message: the first of a thread, a poll in a document. */
+export function useMessage(messageId: string) {
+  return useQuery(messageQuery(messageId));
 }
 
 /** A channel's messages, newest page first; older pages load on demand,

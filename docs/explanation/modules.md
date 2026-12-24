@@ -76,6 +76,9 @@ needs an unlisted module; a needed module is built first.
   comes through `Provides.Texts` and, as assistants search in the work
   role, `Work.Texts` ([Record, documents and polls](../explanation/documents-and-polls.md)).
   Chat's search decides who reads a hit.
+- **Live blocks** come through `Provides.LiveBlocks`: the kinds of block
+  that show a module's data in a document, by an operation and its
+  parameters ([Record, documents and polls](../explanation/documents-and-polls.md)).
 
 Other shared parts (round metrics, web realtime events, demo seed, alert
 rules) get a slot only when a first module needs one.

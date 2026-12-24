@@ -23,7 +23,9 @@ type kept struct {
 	state   documents.State
 	commits []documents.Commit
 	// saved is the version MarkSaved noted last.
-	saved    int
+	saved int
+	// until is when another became the channel's document.
+	until    time.Time
 	versions []keptVersion
 	comments []documents.Comment
 	index    indexed
@@ -142,6 +144,16 @@ func (s *Store) Rename(ctx context.Context, id uuid.UUID, title string, by uuid.
 	return locked(ctx, s, func(t tx) (documents.Document, error) { return t.Rename(ctx, id, title, by, at) })
 }
 
+// ChannelDocument implements documents.Store.
+func (s *Store) ChannelDocument(ctx context.Context, channelID uuid.UUID) (documents.Document, error) {
+	return locked(ctx, s, func(t tx) (documents.Document, error) { return t.ChannelDocument(ctx, channelID) })
+}
+
+// SetChannelDocument implements documents.Store.
+func (s *Store) SetChannelDocument(context.Context, uuid.UUID, uuid.UUID, time.Time) (documents.Document, error) {
+	return documents.Document{}, errNoTx
+}
+
 // CommitByRef implements documents.Store.
 func (s *Store) CommitByRef(ctx context.Context, id, ref uuid.UUID) (documents.Commit, error) {
 	return locked(ctx, s, func(t tx) (documents.Commit, error) { return t.CommitByRef(ctx, id, ref) })
@@ -247,6 +259,29 @@ func (t tx) Rename(_ context.Context, id uuid.UUID, title string, by uuid.UUID, 
 		return documents.Document{}, documents.ErrNotFound
 	}
 	d.Title, d.UpdatedBy, d.UpdatedAt = title, by, at
+	t.s.docs[id] = d
+	return d.Document, nil
+}
+
+func (t tx) ChannelDocument(_ context.Context, channelID uuid.UUID) (documents.Document, error) {
+	of := t.where(func(d documents.Document) bool { return d.ChannelID == channelID && d.ChannelDocument })
+	if len(of) == 0 {
+		return documents.Document{}, documents.ErrNotFound
+	}
+	return of[0], nil
+}
+
+func (t tx) SetChannelDocument(ctx context.Context, channelID, id uuid.UUID, at time.Time) (documents.Document, error) {
+	d, ok := t.s.docs[id]
+	if !ok || d.ChannelID != channelID {
+		return documents.Document{}, documents.ErrNotFound
+	}
+	if before, err := t.ChannelDocument(ctx, channelID); err == nil && before.ID != id {
+		old := t.s.docs[before.ID]
+		old.ChannelDocument, old.until = false, at
+		t.s.docs[before.ID] = old
+	}
+	d.ChannelDocument, d.until = true, time.Time{}
 	t.s.docs[id] = d
 	return d.Document, nil
 }

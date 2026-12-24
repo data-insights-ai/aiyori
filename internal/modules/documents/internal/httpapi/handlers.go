@@ -101,7 +101,7 @@ func (h *Handlers) CreateDocument(ctx context.Context, r api.CreateDocumentReque
 	if err != nil {
 		return nil, err
 	}
-	out, err := toText(t, false)
+	out, err := h.toText(t, false)
 	return api.CreateDocument201JSONResponse(out), err
 }
 
@@ -111,7 +111,7 @@ func (h *Handlers) GetDocument(ctx context.Context, r api.GetDocumentRequestObje
 	if err != nil {
 		return nil, err
 	}
-	out, err := toText(t, maybe.Value(r.Params.Format) == api.GetDocumentParamsFormatMarkdown)
+	out, err := h.toText(t, maybe.Value(r.Params.Format) == api.GetDocumentParamsFormatMarkdown)
 	return api.GetDocument200JSONResponse(out), err
 }
 
@@ -225,17 +225,19 @@ func toDocument(d documents.Document) api.Document {
 	return api.Document{
 		Id: types.UUID(d.ID), ChannelId: types.UUID(d.ChannelID), MessageId: types.UUID(d.MessageID), Title: d.Title, Version: d.Version,
 		CreatedBy: optionalID(d.CreatedBy), UpdatedBy: optionalID(d.UpdatedBy), CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		ChannelDocument: d.ChannelDocument,
 	}
 }
 
-func toText(t documents.Text, markdown bool) (api.DocumentWithText, error) {
+func (h *Handlers) toText(t documents.Text, markdown bool) (api.DocumentWithText, error) {
 	d := toDocument(t.Document)
 	out := api.DocumentWithText{
 		Id: d.Id, ChannelId: d.ChannelId, MessageId: d.MessageId, Title: d.Title, Version: d.Version, CreatedBy: d.CreatedBy,
-		UpdatedBy: d.UpdatedBy, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, Schema: documents.SchemaVersion,
+		UpdatedBy: d.UpdatedBy, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt,
+		ChannelDocument: d.ChannelDocument, Schema: documents.SchemaVersion,
 	}
 	if markdown {
-		out.Markdown = new(t.Tree.Markdown())
+		out.Markdown = new(h.service.Markdown(t.Tree))
 		return out, nil
 	}
 	content, err := treeOf(t.Tree)

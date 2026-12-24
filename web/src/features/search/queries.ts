@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { api } from '../../api/client';
 import { fail } from '../../api/problem';
@@ -41,3 +41,40 @@ export function queryOf(search: unknown): string {
     ? search.q
     : '';
 }
+
+/** The live block `query`'s results. Not under chatKeys.search: each read
+ * embeds the question at the reader's cost, so an edit anywhere does not
+ * ask again; a message taken away does (realtime.ts). */
+export const workspaceSearchKey = ['search', 'workspace'] as const;
+
+/** The question asked last, answered or not. */
+let last: Promise<unknown> = Promise.resolve();
+
+/** Asks once the one before is answered: the server embeds one question of
+ * a person at a time and answers another by words alone. */
+function inTurn<T>(ask: () => Promise<T>): Promise<T> {
+  const turn = last.then(ask);
+  last = turn.catch(() => undefined);
+  return turn;
+}
+
+/** The messages that answer a question by meaning and by words, as the
+ * reader's own search; asked anew when a page opens it. */
+export function useWorkspaceSearch(q: string, limit: number | undefined) {
+  return useQuery({
+    queryKey: [...workspaceSearchKey, q, limit],
+    staleTime: 60_000,
+    queryFn: ({ signal }) =>
+      inTurn(async () => {
+        signal.throwIfAborted();
+        const { data, error, response } = await api.GET('/search/workspace', {
+          params: { query: limit === undefined ? { q } : { q, limit } },
+          signal,
+        });
+        if (error) fail(error, response);
+        return data;
+      }),
+  });
+}
+
+export type SearchProblem = components['schemas']['WorkspaceSearchProblem'];

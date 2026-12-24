@@ -3,7 +3,7 @@
 SELECT pg_advisory_xact_lock_shared(hashtextextended('chat.holds', 0));
 
 -- name: DocumentsOfMessages :many
-SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
 FROM documents.documents WHERE message_id = ANY(sqlc.arg(message_ids)::uuid[]) ORDER BY id;
 
 -- name: FirstCommit :one
@@ -12,9 +12,10 @@ SELECT coalesce(min(version), 0)::integer AS version FROM documents.commits WHER
 
 -- name: ExpiringDocuments :many
 -- Documents nobody changed since before, in one conversation or, without
--- one, in all.
+-- one, in all; not a channel's document, nor one that was until then.
 SELECT id FROM documents.documents
-WHERE updated_at < sqlc.arg(before)
+WHERE updated_at < sqlc.arg(before) AND NOT channel_document
+  AND (channel_document_until IS NULL OR channel_document_until < sqlc.arg(before))
   AND (sqlc.narg(channel_id)::uuid IS NULL OR channel_id = sqlc.narg(channel_id)::uuid)
   AND id > sqlc.arg(after)
 ORDER BY id

@@ -36,6 +36,12 @@ type Store interface {
 	// Of lists up to limit of a conversation's documents, the newest first,
 	// behind the cursor before (zero for the first page).
 	Of(ctx context.Context, channelID, before uuid.UUID, limit int) ([]Document, error)
+	// ChannelDocument is the one a channel shows first; ErrNotFound for
+	// none.
+	ChannelDocument(ctx context.Context, channelID uuid.UUID) (Document, error)
+	// SetChannelDocument makes a document of the channel its channel
+	// document and notes at on the one before; only inside InTx.
+	SetChannelDocument(ctx context.Context, channelID, id uuid.UUID, at time.Time) (Document, error)
 	// Rename stores the title, by and at.
 	Rename(ctx context.Context, id uuid.UUID, title string, by uuid.UUID, at time.Time) (Document, error)
 	// Lock keeps others from changing or deleting a document until the
@@ -123,7 +129,8 @@ type KeepStore interface {
 	// document is locked before it. Only inside InTx.
 	LockHolds(ctx context.Context) error
 	// Expiring lists up to limit documents nobody changed since e.Before in
-	// e.Channel, or anywhere for the zero id, by id behind after.
+	// e.Channel, or anywhere for the zero id, by id behind after; none that is
+	// its channel's document or was until e.Before.
 	Expiring(ctx context.Context, e records.Expiry, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	// Prunable lists up to limit documents Prune removes something of, by
 	// id behind after.

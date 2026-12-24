@@ -178,6 +178,7 @@ function OneVersion({
       {text.data && (
         <div className="document-scroll">
           <VersionText
+            channelId={document.channelId}
             content={text.data.content ?? {}}
             label={t('documents.versions.text', { date: at(version.createdAt) })}
           />

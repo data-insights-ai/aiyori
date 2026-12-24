@@ -56,11 +56,11 @@ func (s *Service) Expire(ctx context.Context, now time.Time, expiries []records.
 	return out, errors.Join(errs...)
 }
 
-// expireWhole removes the documents nobody changed since e.Before. The
-// channel document (CDOC-5) will be the exception here: its text stays, as
-// the channel's topic does, and only its history is pruned.
+// expireWhole removes the documents nobody changed since e.Before, but a
+// channel's document: its text stays, as the channel's topic does, and only
+// its history is pruned. One that was replaced counts from then on.
 func (s *Service) expireWhole(ctx context.Context, e records.Expiry) (int, error) {
-	due := func(d Document) bool { return d.UpdatedAt.Before(e.Before) }
+	due := func(d Document) bool { return !d.ChannelDocument && d.UpdatedAt.Before(e.Before) }
 	return s.each(ctx, func(ctx context.Context, after uuid.UUID) ([]uuid.UUID, error) {
 		return s.store.Expiring(ctx, e, after, sweepPage)
 	}, func(ctx context.Context, id uuid.UUID) (bool, error) { return s.removeWhole(ctx, id, due) })

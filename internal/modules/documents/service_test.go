@@ -44,8 +44,8 @@ func newTeam(t *testing.T, opts ...documents.Option) team {
 func TestADocumentIsCreatedWithItsMessage(t *testing.T) {
 	f := newTeam(t)
 	d := f.Document(f.ada, f.channel, "  Plan for\n<@channel> ")
-	if d.Title != "Plan for <@channel>" || d.Version != 0 || d.CreatedBy != f.adaID || d.Tree.Markdown() != "" {
-		t.Errorf("created: %+v %q", d.Document, d.Tree.Markdown())
+	if d.Title != "Plan for <@channel>" || d.Version != 0 || d.CreatedBy != f.adaID || d.Tree.Markdown(nil) != "" {
+		t.Errorf("created: %+v %q", d.Document, d.Tree.Markdown(nil))
 	}
 	m, err := f.Stack.Service.Message(f.ben, d.MessageID)
 	if err != nil || m.AuthorID != f.adaID || m.ChannelID != f.channel || m.Markdown != mentions.Escape(d.Title) || m.Markdown == d.Title {
@@ -212,7 +212,7 @@ func TestAPersonsDocumentsAreExportedAndErased(t *testing.T) {
 		t.Fatalf("kept %d: %v", kept, err)
 	}
 	got, err := f.Service.Get(f.ben, d.ID)
-	if err != nil || got.CreatedBy != (uuid.UUID{}) || got.Tree.Markdown() != "oh hello" {
-		t.Errorf("after: %+v %q %v", got.Document, got.Tree.Markdown(), err)
+	if err != nil || got.CreatedBy != (uuid.UUID{}) || got.Tree.Markdown(nil) != "oh hello" {
+		t.Errorf("after: %+v %q %v", got.Document, got.Tree.Markdown(nil), err)
 	}
 }

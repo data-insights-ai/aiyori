@@ -87,20 +87,21 @@ func (q *Queries) DocumentsNamingAfter(ctx context.Context, arg DocumentsNamingA
 }
 
 const documentsOfMessages = `-- name: DocumentsOfMessages :many
-SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
 FROM documents.documents WHERE message_id = ANY($1::uuid[]) ORDER BY id
 `
 
 type DocumentsOfMessagesRow struct {
-	ID        uuid.UUID
-	ChannelID uuid.UUID
-	MessageID uuid.UUID
-	Title     string
-	Version   int32
-	CreatedBy *uuid.UUID
-	UpdatedBy *uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID              uuid.UUID
+	ChannelID       uuid.UUID
+	MessageID       uuid.UUID
+	Title           string
+	Version         int32
+	CreatedBy       *uuid.UUID
+	UpdatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	ChannelDocument bool
 }
 
 func (q *Queries) DocumentsOfMessages(ctx context.Context, messageIds []uuid.UUID) ([]DocumentsOfMessagesRow, error) {
@@ -122,6 +123,7 @@ func (q *Queries) DocumentsOfMessages(ctx context.Context, messageIds []uuid.UUI
 			&i.UpdatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ChannelDocument,
 		); err != nil {
 			return nil, err
 		}
@@ -135,7 +137,8 @@ func (q *Queries) DocumentsOfMessages(ctx context.Context, messageIds []uuid.UUI
 
 const expiringDocuments = `-- name: ExpiringDocuments :many
 SELECT id FROM documents.documents
-WHERE updated_at < $1
+WHERE updated_at < $1 AND NOT channel_document
+  AND (channel_document_until IS NULL OR channel_document_until < $1)
   AND ($2::uuid IS NULL OR channel_id = $2::uuid)
   AND id > $3
 ORDER BY id
@@ -150,7 +153,7 @@ type ExpiringDocumentsParams struct {
 }
 
 // Documents nobody changed since before, in one conversation or, without
-// one, in all.
+// one, in all; not a channel's document, nor one that was until then.
 func (q *Queries) ExpiringDocuments(ctx context.Context, arg ExpiringDocumentsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, expiringDocuments,
 		arg.Before,

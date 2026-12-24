@@ -8,26 +8,23 @@ import {
   PageHeaderTitle,
   Panel,
 } from '@data-insights-ai/ui';
-import { getRouteApi, Link } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { useId } from 'react';
 import { SearchX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { useListTime } from '../people/preferences';
-
 import { usePageTitle } from '../../app/pageTitle';
-import { type Channel, messageLink, useTitle } from '../chat';
+import { type Channel, useTitle } from '../chat';
 import { useMe } from '../identity';
 import { ErrorText } from '../../ui/ErrorText';
+import { Hit } from './Hit';
 import { type SearchResult, useSearchMessages } from './queries';
 import './search.css';
-import { useNames } from '../people/directory';
 import { AutoLoad } from '../../ui/lists/LoadMore';
 import { ListFilters } from '../../ui/lists/ListFilters';
 import { usePhoneLayout } from '../../ui/media';
 import { SearchBox } from './SearchBox';
 import type { SearchSort } from './searchParams';
-import { Snippet } from './Snippet';
 import { TextHits } from './TextHits';
 
 const route = getRouteApi('/signed-in/search');
@@ -147,40 +144,6 @@ function HitGroup({ title, results }: { title: string; results: SearchResult[] }
         </ol>
       </Panel>
     </section>
-  );
-}
-
-function Hit({ result }: { result: SearchResult }) {
-  const { t } = useTranslation();
-  const listTime = useListTime();
-  const name = useNames();
-  const m = result.message;
-  const root = m.threadRootId;
-  const when = listTime(m.createdAt);
-  return (
-    <li className="search-hit">
-      <Link className="search-hit-link" {...messageLink(m)}>
-        <span className="search-hit-head">
-          <span className="msg-author">{name(m.authorId)}</span>{' '}
-          <time className="msg-time" dateTime={m.createdAt}>
-            {when}
-          </time>
-          {root !== undefined && (
-            <>
-              {' '}
-              <span className="msg-time">· {t('search.inThread')}</span>
-            </>
-          )}
-        </span>
-        <span className="search-hit-text">
-          {result.snippet.length === 0 ? (
-            t('search.files', { count: m.attachments.length })
-          ) : (
-            <Snippet channelId={m.channelId} parts={result.snippet} />
-          )}
-        </span>
-      </Link>
-    </li>
   );
 }
 

@@ -118,6 +118,7 @@ func (cfg serveConfig) withCores(core module.Core, m *modules) module.Core {
 	core.Builtins = func() []module.Builtin { return builtinsOf(m.features) }
 	m.chatParts.Search.SetTexts(func() []search.Texts { return textsOf(m.features, core.On) })
 	core.Held = func() []module.Held { return heldOf(m.features) }
+	core.LiveBlocks = func() []module.OfferedLiveBlock { return liveBlocksOf(m.features, core.On) }
 	m.notifyParts.Waiting.SetSources(func() []waiting.Source { return proposalSources(m.features, core.On) })
 	core.Identity, core.IdentityParts = m.identities, m.identityParts
 	core.Chat, core.ChatParts = m.chats, m.chatParts

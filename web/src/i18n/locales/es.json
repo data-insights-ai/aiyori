@@ -1062,7 +1062,16 @@
       "closeBody": "Una vez cerrada, nadie puede votar ni cambiar un voto.",
       "closeRecords": "La opción con más votos pasa al registro del canal como decisión.",
       "closeAnonymous": "Todos verán cuántos votaron y, a partir de tres votantes, los resultados.",
-      "closeFailed": "No se pudo cerrar la encuesta. Inténtelo de nuevo."
+      "closeFailed": "No se pudo cerrar la encuesta. Inténtelo de nuevo.",
+      "live": {
+        "name": "Encuesta",
+        "title": "Mostrar una encuesta",
+        "show": "Mostrar",
+        "link": "Enlace a la encuesta",
+        "hint": "Lo obtiene con «Copiar enlace» en el menú del mensaje de la encuesta. Solo quien puede leer ese mensaje ve aquí la encuesta.",
+        "wrong": "Este no es un enlace al mensaje de una encuesta.",
+        "gone": "No puede leer esta encuesta, o ya no existe."
+      }
     },
     "pollDialog": {
       "tool": "Encuesta…",
@@ -2049,7 +2058,8 @@
       "document": {
         "edited": "Documento, hoja de cálculo o presentación editados",
         "created": "Documento creado",
-        "deleted": "Documento eliminado"
+        "deleted": "Documento eliminado",
+        "channel_set": "Documento del canal elegido"
       },
       "connector_app": {
         "added": "App de Google propia añadida",
@@ -2193,6 +2203,21 @@
       "thread": {
         "syntax": "is:thread",
         "text": "En un hilo: respuestas y mensajes con respuestas."
+      }
+    },
+    "live": {
+      "name": "Respuestas de los mensajes",
+      "title": "Mostrar mensajes que responden a una pregunta",
+      "show": "Mostrar",
+      "question": "Pregunta",
+      "hint": "Cada persona ve las respuestas de los mensajes que puede leer. También valen los filtros de la búsqueda, como in:#canal.",
+      "limit": "Número de mensajes (de 1 a 20)",
+      "again": "Buscar de nuevo",
+      "byWords": {
+        "off": "Encontrado solo por palabras: no hay configurado ningún modelo para buscar por significado.",
+        "busy": "Encontrado solo por palabras: demasiadas búsquedas en poco tiempo. Vuelva a buscar más tarde.",
+        "failed": "Encontrado solo por palabras: el modelo no respondió. Vuelva a buscar más tarde.",
+        "refused": "Encontrado solo por palabras: su proveedor de IA o su límite no permite la búsqueda por significado. Consulte Ajustes, Proveedores de IA y uso."
       }
     }
   },
@@ -3663,6 +3688,23 @@
     },
     "waiting": {
       "in": "Registro de {{place}}"
+    },
+    "live": {
+      "name": "Entradas del registro",
+      "title": "Mostrar entradas del registro",
+      "show": "Mostrar",
+      "kind": "Tipo",
+      "all": "Todos los tipos",
+      "which": "Cuáles",
+      "state": {
+        "inEffect": "En vigor",
+        "proposed": "Propuestas",
+        "confirmed": "Confirmadas por una persona"
+      },
+      "openOnly": "Omitir lo respondido o hecho",
+      "open": "Abiertas",
+      "empty": "Todavía no hay entradas",
+      "unreadable": "No puede leer estas entradas, o su canal ya no existe."
     }
   },
   "sections": {
@@ -5798,6 +5840,19 @@
       "text": "Texto del {{date}}",
       "restore": "Restaurar esta versión",
       "restoreHint": "El texto actual se conserva entre las versiones."
+    },
+    "live": {
+      "insert": "Insertar datos en vivo",
+      "change": "Cambiar {{name}}",
+      "remove": "Quitar {{name}}",
+      "off": "Esta parte de Aiyori está desactivada. Los datos volverán a mostrarse cuando la administración la active.",
+      "unknown": "Datos en vivo",
+      "unknownBody": "Esta versión de Aiyori no puede mostrar este bloque. Vuelva a cargar la página para obtener la versión actual.",
+      "full": "El documento no admite más bloques de este tipo: {{name}}."
+    },
+    "channel": {
+      "name": "Documento del canal",
+      "set": "Convertir en documento del canal"
     }
   }
 }

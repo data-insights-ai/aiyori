@@ -93,6 +93,7 @@ test('each event makes exactly its queries stale', () => {
     ['chat', 'saved'],
     ['chat', 'messages-by-id'],
     ['chat', 'search'],
+    ['search', 'workspace'],
   ]);
   // A change of a channel or its members leaves a system message.
   expect(keysFor({ type: 'channel.updated', channelId: c })).toEqual([

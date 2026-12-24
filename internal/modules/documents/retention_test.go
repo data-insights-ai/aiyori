@@ -143,6 +143,57 @@ func TestADocumentExpiresWithItsThread(t *testing.T) {
 	}
 }
 
+// A channel's document keeps its text, message and thread, and loses its
+// history; one that was replaced follows the period from then on.
+func TestAChannelsDocumentStaysWhileItsHistoryExpires(t *testing.T) {
+	f := newTeam(t)
+	d, reply := f.replied("Handbook")
+	if _, err := f.Service.SetChannelDocument(f.ada, f.channel, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.Send(f.ada, d.ID, documentstest.Typing(0, "one"))
+	f.paused()
+	f.Send(f.ada, d.ID, documentstest.Typing(1, "two"))
+	f.paused()
+	sweep := func() documents.Removed {
+		t.Helper()
+		e := records.Expiry{Before: f.Now.Add(-day), Channel: f.channel}
+		if _, err := f.Records.ExpireMessages(t.Context(), e); err != nil {
+			t.Fatal(err)
+		}
+		return f.expire(e)
+	}
+	f.Now = f.Now.Add(30 * day)
+	if got := sweep(); got != (documents.Removed{Pruned: 1}) {
+		t.Errorf("removed %+v, want the history of one document", got)
+	}
+	if doc, left := f.there(d, reply); !doc || left != 2 {
+		t.Errorf("the channel's document is there %v with %d messages", doc, left)
+	}
+	text, err := f.Service.Get(f.ada, d.ID)
+	versions, _, versionsErr := f.Service.Versions(f.ada, d.ID, 0, 10)
+	if err != nil || versionsErr != nil || text.Tree.Markdown(nil) == "" || len(versions) != 1 {
+		t.Errorf("its text %q with %d versions: %v %v", text.Tree.Markdown(nil), len(versions), err, versionsErr)
+	}
+	next := f.Document(f.ada, f.channel, "Next")
+	if _, err := f.Service.SetChannelDocument(f.ada, f.channel, next.ID); err != nil {
+		t.Fatal(err)
+	}
+	if got := sweep(); got.Documents != 0 {
+		t.Errorf("right after it was replaced: %+v", got)
+	}
+	f.Now = f.Now.Add(2 * day)
+	if got := sweep(); got.Documents != 1 {
+		t.Errorf("a period after it was replaced: %+v", got)
+	}
+	if doc, left := f.there(d, reply); doc || left != 0 {
+		t.Errorf("the one before is there %v with %d messages", doc, left)
+	}
+	if doc, _ := f.there(next); !doc {
+		t.Error("the channel's document went")
+	}
+}
+
 // Without a period commits go after CommitsKept and versions stay; with one
 // both follow it, and the newest version stays as the text still there.
 func TestHistoryIsPruned(t *testing.T) {
@@ -185,6 +236,10 @@ func TestAVisitorsDocumentsGo(t *testing.T) {
 	d, c := f.commented()
 	elsewhere := f.Channel(f.ben, "visit", chat.KindPrivate).ID
 	inTheirs := f.Document(f.ben, elsewhere, "Visit")
+	// The channel's document is no exception to an erasure.
+	if _, err := f.Service.SetChannelDocument(f.ben, elsewhere, inTheirs.ID); err != nil {
+		t.Fatal(err)
+	}
 	if err := f.Service.EraseVisitor(t.Context(), []uuid.UUID{theirs.MessageID, reply, c.MessageID}, []uuid.UUID{elsewhere}); err != nil {
 		t.Fatal(err)
 	}

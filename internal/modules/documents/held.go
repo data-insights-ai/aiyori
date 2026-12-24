@@ -233,14 +233,14 @@ func (s *Service) heldDocument(ctx context.Context, id uuid.UUID) (*HeldDocument
 		return nil, err
 	}
 	comments, err := s.store.Comments(ctx, id)
-	now := heldText(Version{DocumentID: id, Version: d.Version, At: d.UpdatedAt}, state)
+	now := s.heldText(Version{DocumentID: id, Version: d.Version, At: d.UpdatedAt}, state)
 	return &HeldDocument{Document: d, HeldText: now, Comments: comments}, err
 }
 
-func heldText(v Version, state State) HeldText {
+func (s *Service) heldText(v Version, state State) HeldText {
 	out := HeldText{Version: v, Schema: state.Schema, Tree: state.Tree}
 	if tree, err := engine.Read(state.Tree); err == nil && state.Schema <= SchemaVersion {
-		out.Markdown = tree.Markdown()
+		out.Markdown = s.Markdown(tree)
 	}
 	return out
 }
@@ -260,7 +260,7 @@ func (s *Service) versionsOf(ctx context.Context, id uuid.UUID, before int) iter
 				if errors.Is(err, ErrNotFound) {
 					continue
 				}
-				if !yield(heldText(v, state), err) || err != nil {
+				if !yield(s.heldText(v, state), err) || err != nil {
 					return
 				}
 			}
