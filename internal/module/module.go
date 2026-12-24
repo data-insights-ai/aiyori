@@ -33,6 +33,7 @@ import (
 	chatparts "github.com/data-insights-ai/aiyori/internal/chat/parts"
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
@@ -190,6 +191,10 @@ type Core struct {
 	// a module's operation that answers with one it posted; chat's adapter
 	// implements it.
 	Message func(context.Context, chat.MessageView) api.Message
+	// InviteResult shows an invitation's outcome as identity's own handlers
+	// do (createInvites), for a module's operation that invites guests;
+	// identity's adapter implements it.
+	InviteResult func(context.Context, invitations.InviteResult) (api.InviteResult, error)
 	// SlashCommands are the other modules' slash command sources
 	// (Provides.SlashCommands), for the integrations module's menu; bound
 	// late like EraseVisitor, as every module is built by then.
@@ -373,25 +378,4 @@ func (b Built) check(known map[CoreEvent]string) error {
 		}
 	}
 	return errors.Join(errs...)
-}
-
-// BuildAll configures and builds the modules in their order; a setting,
-// a build or a check that fails fails the whole, with every error.
-func BuildAll(modules []Module, env *Env, core Core) ([]Built, error) {
-	builds := make([]Build, len(modules))
-	for i, m := range modules {
-		builds[i] = m.Configure(env)
-	}
-	if err := env.Err(); err != nil {
-		return nil, err
-	}
-	out, errs := inOrder(modules, core, func(int) bool { return false }, func(i int, c Core) (Built, any, error) {
-		p, err := builds[i](c)
-		return Built{Module: modules[i], Provides: p}, p.Offers, err
-	})
-	known := Heard(out)
-	for _, b := range out {
-		errs = append(errs, b.check(known))
-	}
-	return out, errors.Join(errs...)
 }

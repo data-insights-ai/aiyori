@@ -4598,12 +4598,21 @@
       "agent": "Agent"
     },
     "part": {
+      "channel": "Kanal {{name}}",
       "membership": "Mitgliedschaft in {{name}}",
       "workflow": "Workflow {{name}}",
       "skill": "Skill",
       "agent": "Agent {{name}}"
     },
     "preview": {
+      "publicChannel": "Ein neuer öffentlicher Kanal, der Ihnen gehört.",
+      "privateChannel": "Ein neuer privater Kanal, der Ihnen gehört.",
+      "topic": "Thema",
+      "labels": "Labels",
+      "members": "Mitglieder",
+      "guests": "Gäste",
+      "invites": "Das Anwenden lädt diese Gäste nur in diesen Kanal ein, sobald alles andere angelegt ist.",
+      "adminInvites": "Das Anwenden lädt diese Gäste nicht ein: Ein Admin lädt sie ein, sobald der Kanal besteht. Sie sehen die Adressen nach dem Anwenden noch einmal.",
       "title": "Was das Anwenden anlegt",
       "updating": "Die Vorschau wird aktualisiert …",
       "incomplete": "Füllen Sie die markierten Felder aus, um zu sehen, was das Anwenden anlegt.",
@@ -4636,7 +4645,8 @@
       "invalid": "Dieser Teil ist nicht gültig:"
     },
     "problem": {
-      "address": "Eine E-Mail-Adresse, etwa name@example.com."
+      "address": "Eine E-Mail-Adresse, etwa name@example.com.",
+      "unknownLabel": "Der Workspace hat kein Label {{name}}. Labels legt ein Admin an."
     },
     "apply": {
       "submit": "Anwenden",
@@ -4651,12 +4661,14 @@
       "done": "Die Vorlage ist entfernt. Das ist aus jedem Teil geworden.",
       "parts": "Was daraus wurde",
       "outcome": {
+        "archived": "Archiviert",
         "removed": "Entfernt",
         "disabled": "Ausgeschaltet",
         "gone": "Bereits weg",
         "kept": "Behalten"
       },
-      "keepAgent": "Den angelegten Agenten eingeschaltet lassen"
+      "keepAgent": "Den angelegten Agenten eingeschaltet lassen",
+      "archiveChannels": "Den angelegten Kanal archivieren"
     },
     "applied": {
       "title": "Angewendete Vorlagen",
@@ -4676,8 +4688,13 @@
       "noValue": "Keine",
       "invitations_one": "{{count}} Einladung",
       "invitations_other": "{{count}} Einladungen",
+      "guests": "Gäste",
+      "inviting": "Die Gäste werden eingeladen",
+      "guestLinks": "Geben Sie jedem Gast seinen Link: Er wird nur jetzt angezeigt.",
+      "uninvited": "Noch nicht eingeladen. Geben Sie diese Adressen einem Admin, der sie als Gäste des Kanals einlädt:",
       "parts": "Was sie angelegt hat",
       "kind": {
+        "channel": "Kanal",
         "membership": "Mitgliedschaft",
         "workflow": "Workflow",
         "skill": "Skill",

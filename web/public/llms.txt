@@ -602,7 +602,7 @@ Provisioning of accounts and groups by an identity provider over SCIM 2.0, and i
 
 ## API: template
 
-Agent templates: a definition that names, for one use, an assistant and the parts around it (its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary assistant, membership, workflow or skill.
+Agent templates: a definition that names, for one use, an assistant and the parts around it (a new channel, its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary channel, assistant, membership, workflow or skill.
 
 - `applyAgentTemplate` (POST /api/v1/applied-agent-templates, template:write): Apply a template, creating its parts as the caller.
 - `getAgentTemplate` (GET /api/v1/agent-templates/{templateId}, template:read): Get a template with its definition.
