@@ -270,10 +270,18 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	if kinds[p.UserID] != identity.KindPerson {
 		return fmt.Errorf("%w: a person deletes a document", ErrForbidden)
 	}
-	if d.ChannelDocument {
-		return fmt.Errorf("%w: this is the channel's document; make another one that first", ErrConflict)
-	}
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		// Read anew under the lock: it may have become the channel's since.
+		if err := tx.Lock(ctx, id); err != nil {
+			return err
+		}
+		d, err := tx.Document(ctx, id)
+		if err != nil {
+			return err
+		}
+		if d.ChannelDocument {
+			return fmt.Errorf("%w: this is the channel's document; make another one that first", ErrConflict)
+		}
 		if err := tx.Delete(ctx, id); err != nil {
 			return err
 		}

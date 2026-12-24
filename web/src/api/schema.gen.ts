@@ -4568,7 +4568,7 @@ export interface paths {
         };
         /**
          * List the versions kept of a document, the newest first.
-         * @description The server keeps one once nobody wrote for two minutes, after 200 commits in a row and before a restore; never one that reads as the version before.
+         * @description The server keeps one once nobody wrote for two minutes, after 200 commits or 2 MiB of changes in a row and before a restore; never one that reads as the version before.
          */
         get: operations["listDocumentVersions"];
         put?: never;
@@ -4641,7 +4641,7 @@ export interface paths {
         put?: never;
         /**
          * Comment on a range of a document's text.
-         * @description Posts a reply in the thread of the document's message, with its mentions and notifications. The range stays on its words while people edit around them. 409 document-behind when the version is too old, 409 at 500 comments.
+         * @description Posts a reply in the thread of the document's message, with its mentions and notifications. The range stays on its words while people edit around them. An API key needs chat:write as well. 409 document-behind when the version is too old, 409 at 500 comments.
          */
         post: operations["commentOnDocument"];
         delete?: never;

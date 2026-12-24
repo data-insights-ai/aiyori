@@ -5,7 +5,11 @@
 package postgres_test
 
 import (
+	"context"
+	"errors"
 	"testing"
+	"time"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
@@ -21,4 +25,40 @@ func TestTheStoreHoldsTheStoreContract(t *testing.T) {
 		pool, _ := testdb.New(t)
 		return postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}))
 	})
+}
+
+// A comment locks its document before the message, as a deletion does: the
+// deletion waits for it, and a comment that comes second finds none.
+func TestACommentAndADeletionTakeTurns(t *testing.T) {
+	pool, _ := testdb.New(t)
+	s := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}))
+	ctx, at := context.Background(), time.Now()
+	d := documents.Document{ID: uuid.NewV7(), ChannelID: uuid.NewV7(), MessageID: uuid.NewV7(), Title: "Plan", CreatedAt: at, UpdatedAt: at}
+	err := s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+		return tx.Insert(ctx, d, documents.State{Schema: 1, Tree: []byte(`{"type":"doc"}`)}, 5)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deleted := make(chan error, 1)
+	err = s.InTx(ctx, func(txCtx context.Context, tx documents.Store) error {
+		if err := tx.Lock(txCtx, d.ID); err != nil {
+			return err
+		}
+		go func() {
+			deleted <- s.InTx(ctx, func(ctx context.Context, tx documents.Store) error { return tx.Delete(ctx, d.ID) })
+		}()
+		testdb.AwaitLockWait(t, pool, 1)
+		return tx.InsertComment(txCtx, documents.Comment{MessageID: uuid.NewV7(), DocumentID: d.ID})
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-deleted; err != nil {
+		t.Fatal(err)
+	}
+	err = s.InTx(ctx, func(ctx context.Context, tx documents.Store) error { return tx.Lock(ctx, d.ID) })
+	if !errors.Is(err, documents.ErrNotFound) {
+		t.Errorf("a comment after the deletion: %v", err)
+	}
 }

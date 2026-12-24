@@ -180,10 +180,6 @@ func holdsChannelDocument(t *testing.T, s documents.Store) {
 	if err := set(other.ID); !errors.Is(err, documents.ErrNotFound) {
 		t.Errorf("another channel's document: %v", err)
 	}
-	err = s.InTx(ctx, func(ctx context.Context, tx documents.Store) error { return tx.Delete(ctx, second.ID) })
-	if !errors.Is(err, documents.ErrNotFound) {
-		t.Errorf("deleting the channel's document: %v", err)
-	}
 }
 
 func holdsCommits(t *testing.T, s documents.Store) {

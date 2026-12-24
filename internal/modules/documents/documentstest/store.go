@@ -106,6 +106,9 @@ func (s *Store) Insert(context.Context, documents.Document, documents.State, int
 	return errNoTx
 }
 
+// Lock implements documents.Store.
+func (s *Store) Lock(context.Context, uuid.UUID) error { return errNoTx }
+
 // Delete implements documents.Store.
 func (s *Store) Delete(context.Context, uuid.UUID) error { return errNoTx }
 
@@ -288,8 +291,13 @@ func (t tx) SetChannelDocument(ctx context.Context, channelID, id uuid.UUID, at 
 	return d.Document, nil
 }
 
+func (t tx) Lock(ctx context.Context, id uuid.UUID) error {
+	_, err := t.Document(ctx, id)
+	return err
+}
+
 func (t tx) Delete(_ context.Context, id uuid.UUID) error {
-	if d, ok := t.s.docs[id]; !ok || d.ChannelDocument {
+	if _, ok := t.s.docs[id]; !ok {
 		return documents.ErrNotFound
 	}
 	delete(t.s.docs, id)

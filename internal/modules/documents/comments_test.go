@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
+	"strings"
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/documentstest"
 )
@@ -42,6 +44,51 @@ func (f team) commented() (documents.Text, documents.CommentView) {
 		f.T.Fatal(err)
 	}
 	return d, c
+}
+
+// A comment is a message: an API key that may only write documents makes
+// none.
+func TestACommentNeedsTheScopeToWriteMessages(t *testing.T) {
+	f := newTeam(t)
+	d, _ := f.commented()
+	ben, err := identity.PrincipalFrom(f.ben)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		scopes []string
+		want   error
+	}{
+		"documents alone":        {[]string{identity.ScopeChannelDocumentsWrite}, identity.ErrForbidden},
+		"documents and messages": {[]string{identity.ScopeChannelDocumentsWrite, identity.ScopeChatWrite}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			keyed := ben
+			keyed.KeyID, keyed.Scopes = uuid.NewV7(), tc.scopes
+			before := len(f.comments(d.ID))
+			_, err := f.Service.Comment(identity.WithPrincipal(t.Context(), keyed), d.ID,
+				documents.NewComment{Markdown: "and this?", Version: 1, Range: documents.Range{From: 1, To: 6}})
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("got %v, want %v", err, tc.want)
+			}
+			added := len(f.comments(d.ID)) - before
+			if (added == 1) != (tc.want == nil) {
+				t.Fatalf("%d comments added", added)
+			}
+		})
+	}
+}
+
+// A long quote ends before a mention it would cut in two.
+func TestAQuoteEndsBeforeHalfAMention(t *testing.T) {
+	f := newTeam(t)
+	d := f.Document(f.ada, f.channel, "Plan")
+	f.Send(f.ada, d.ID, mentioning(0, f.benID.String()))
+	f.Send(f.ada, d.ID, documentstest.Typing(1, strings.Repeat("a", 190)))
+	c, err := f.Service.Comment(f.ada, d.ID, documents.NewComment{Markdown: "long", Version: 2, Range: documents.Range{From: 1, To: 192}})
+	if want := strings.Repeat("a", 190) + "…"; err != nil || c.Words != want {
+		t.Errorf("quotes %q, %v", c.Words, err)
+	}
 }
 
 // A comment is a reply in the document's thread and stays on its words

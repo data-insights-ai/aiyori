@@ -264,6 +264,7 @@ const updates: Record<string, QueryKey[]> = {
     ['chat', 'files', 'c1'],
     ['chat', 'positions'],
     ...changedMessage,
+    // It may have been a comment on a document.
     ['documents', 'comments', 'c1'],
     ['search', 'workspace'],
   ],
