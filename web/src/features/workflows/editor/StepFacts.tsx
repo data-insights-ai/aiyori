@@ -21,7 +21,8 @@ import { useKindLabel } from './StepForm';
  * read before a proposed workflow is enabled: whom and what each reaches
  * by name, and every text and address as it is written, never as a link.
  * `foreign` are the fields (JSON pointers) that hold what the reader did
- * not write; each is marked.
+ * not write; each is marked, the workflow's channel at every place it
+ * stands in for.
  */
 export function StepFacts({ foreign }: { foreign: readonly string[] }) {
   const { t } = useTranslation();
@@ -103,7 +104,10 @@ function NodeFacts({
         <FactList>
           {own && (
             <Fact label={t('workflows.field.place')} wide>
-              <Place id={own} /> ({t('workflows.draft.ownChannel')})
+              <Place id={own} /> ({t('workflows.draft.ownChannel')}){' '}
+              {foreign.includes('/channelId') && (
+                <Badge tone="warn">{t('workflows.draft.notYours')}</Badge>
+              )}
             </Fact>
           )}
           {set.map((f) => (

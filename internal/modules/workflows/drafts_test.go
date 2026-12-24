@@ -234,7 +234,7 @@ func TestADraftMarksWhatThePersonDidNotWrite(t *testing.T) {
 func TestADraftByKeyMarksEveryAddress(t *testing.T) {
 	w := newWorld(t)
 	d, err := w.s.Propose(w.keyed(w.owner), w.request(calling), workflows.Proposed{})
-	if err != nil || len(d.Proposal.Foreign) != 2 || d.Proposal.By != w.owner {
+	if err != nil || len(d.Proposal.Foreign) != 3 || d.Proposal.By != w.owner {
 		t.Errorf("with a key: %+v, %v", d.Proposal, err)
 	}
 	d, err = w.s.Propose(w.as(w.owner), w.request(calling), workflows.Proposed{})
@@ -305,6 +305,46 @@ func TestOnlyWhatThePersonWroteVouchesForATarget(t *testing.T) {
 			for _, f := range d.Proposal.Foreign {
 				if len(f.From) != 1 || f.From[0].ID != id.String() {
 					t.Errorf("%s does not say where it was read: %+v", f.Value, f.From)
+				}
+			}
+		})
+	}
+}
+
+// A step without a place acts in the workflow's channel: one that is not
+// the conversation that asked is a target like any other, and stays marked
+// through a change.
+func TestADraftForAnotherChannelMarksIt(t *testing.T) {
+	asked, said := uuid.NewV7(), uuid.NewV7()
+	for name, c := range map[string]struct {
+		text   string
+		marked bool
+	}{
+		"chosen by the assistant": {"welcome new members", true},
+		"named by the person":     {"welcome new members of ", false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, func(w world, p *workflows.Ports) {
+				text := c.text
+				if !c.marked {
+					text += "<#" + w.channel.String() + ">"
+				}
+				p.Messages = messages{said: view(said, asked, w.owner, text)}
+			})
+			d, err := w.s.Propose(w.as(w.owner), w.request(w.welcome()), workflows.Proposed{By: w.bot, ChannelID: asked, Material: []foreign.Material{
+				{Origin: foreign.Origin{Kind: foreign.OriginMessage, ID: said.String()}},
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			next, err := w.s.Update(w.as(w.owner), d.ID, workflows.Change{Version: 1, Name: new("Hello")})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, d := range []workflows.Workflow{d, next} {
+				at := slices.IndexFunc(d.Proposal.Foreign, func(f workflows.ForeignInput) bool { return slices.Contains(f.Paths, "/channelId") })
+				if (at >= 0) != c.marked {
+					t.Errorf("version %d: %+v", d.Version, d.Proposal.Foreign)
 				}
 			}
 		})

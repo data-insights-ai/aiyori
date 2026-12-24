@@ -261,3 +261,25 @@ func TestTheKindsAndIdsADefinitionNames(t *testing.T) {
 		t.Errorf("one kind: %v", one)
 	}
 }
+
+// What the request's own text has wrong is said in full where others read
+// along, as it tells nothing of the person.
+func TestASharedRefusalNamesWhatTheTextHasWrong(t *testing.T) {
+	person := uuid.NewV7()
+	s := proposing.Source{Workflows: &service{err: workflows.ErrForeign}, Accounts: people{person: {Role: identity.RoleMember}}}
+	at := run(person)
+	at.Private = false
+	for name, c := range map[string]struct{ where, says string }{
+		"no scope":           {``, "scope: channel or person"},
+		"a scope of admins":  {`"scope":"workspace",`, "scope: channel or person"},
+		"no channel":         {`"scope":"channel",`, "channel: with the scope channel"},
+		"too many to check":  {`"scope":"person",`, "fewer than 50 links"},
+		"too many in a room": {`"scope":"channel","channel":"` + uuid.NewV7().String() + `",`, "fewer than 50 links"},
+	} {
+		_, err := s.Call(t.Context(), at, proposing.ProposeTool, jsontext.Value(`{`+c.where+`"name":"Hook","definition":{}}`))
+		problem, ok := errors.AsType[*module.ToolProblem](err)
+		if !ok || !strings.Contains(problem.Error(), c.says) || strings.Contains(problem.Error(), "direct conversation") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

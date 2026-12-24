@@ -15332,7 +15332,7 @@ type WorkflowForeignInput struct {
 	// From What the assistant read that carries it; empty when no text it read does.
 	From []WorkflowInputOrigin `json:"from"`
 
-	// Paths The fields that hold it, as JSON pointers into the workflow, such as /definition/steps/0/url.
+	// Paths The fields that hold it, as JSON pointers into the workflow, such as /definition/steps/0/url or /channelId.
 	Paths []string `json:"paths"`
 
 	// Value The URL, the mention's token, <#id> for a place, workflow:id, dataSet:id, connector:id/tool, or a connector's input as written.

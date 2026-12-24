@@ -16267,7 +16267,7 @@ export interface components {
         WorkflowForeignInput: {
             /** @description The URL, the mention's token, <#id> for a place, workflow:id, dataSet:id, connector:id/tool, or a connector's input as written. */
             value: string;
-            /** @description The fields that hold it, as JSON pointers into the workflow, such as /definition/steps/0/url. */
+            /** @description The fields that hold it, as JSON pointers into the workflow, such as /definition/steps/0/url or /channelId. */
             paths: string[];
             /** @description What the assistant read that carries it; empty when no text it read does. */
             from: components["schemas"]["WorkflowInputOrigin"][];

@@ -158,7 +158,7 @@ func (s *Service) foreignIn(ctx context.Context, p identity.Principal, d Workflo
 	if by.By == (uuid.UUID{}) && !p.ViaKey() {
 		return nil, nil
 	}
-	held := marks.Of(d.Name, d.Definition, by.ChannelID, by.By)
+	held := marks.Of(d.Name, d.ChannelID, d.Definition, by.ChannelID, by.By)
 	if len(held) == 0 {
 		return nil, nil
 	}
@@ -193,7 +193,7 @@ func shownDraft(d Workflow) Workflow {
 	if d.Proposal == nil || len(d.Proposal.Foreign) == 0 {
 		return d
 	}
-	at := marks.Of(d.Name, d.Definition).Paths()
+	at := marks.Of(d.Name, d.ChannelID, d.Definition).Paths()
 	p := *d.Proposal
 	p.Foreign = nil
 	for _, f := range d.Proposal.Foreign {
@@ -291,7 +291,7 @@ func (s *Service) changeDraft(ctx context.Context, p identity.Principal, d Workf
 	}
 	next.Proposal = new(*d.Proposal)
 	next.Proposal.Foreign = slices.Clone(d.Proposal.Foreign)
-	had := marks.Of(d.Name, d.Definition).Values()
+	had := marks.Of(d.Name, d.ChannelID, d.Definition).Values()
 	for _, f := range added {
 		if !slices.Contains(had, f.Value) {
 			next.Proposal.Foreign = append(next.Proposal.Foreign, f)

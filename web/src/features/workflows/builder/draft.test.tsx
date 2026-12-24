@@ -89,6 +89,7 @@ function reaching(): { draft: Workflow; started: Workflow } {
     [
       { value: `workflow:${started.id}`, paths: ['/definition/steps/0/workflowId'], from: [] },
       { value: mention, paths: ['/definition/steps/1/text'], from: [{ kind: 'file' }] },
+      { value: `<#${general}>`, paths: ['/channelId'], from: [] },
     ],
   );
   resetWorkflowsMock([draft, started]);
@@ -143,6 +144,8 @@ test('what a step reaches stands there by name', async () => {
   const post = within(panel).getByRole('region', { name: /^Step 2:/ });
   expect(await within(post).findByText(`@${name}`)).toBeInTheDocument();
   expect(await within(post).findByText(/general.*the workflow's own channel/)).toBeInTheDocument();
+  // Its text and the channel it acts in without naming one.
+  expect(within(post).getAllByText('Not written by you')).toHaveLength(2);
   const foreign = within(panel).getByRole('region', {
     name: 'Links, mentions and targets you did not write',
   });

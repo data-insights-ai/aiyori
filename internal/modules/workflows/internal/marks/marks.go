@@ -39,10 +39,11 @@ var placePattern = regexp.MustCompile(`(?i)<#([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-
 // Place is the token of a place.
 func Place(id uuid.UUID) string { return "<#" + id.String() + ">" }
 
-// Of are the marks of a workflow's name and definition, but
-// for what names one of own: the conversation that asked and the
-// agent that proposes.
-func Of(name string, raw []byte, own ...uuid.UUID) Marks {
+// Of are the marks of a workflow's name, its channel, where every step
+// without a place acts (zero for a person's own), and its definition, but
+// for what names one of own: the conversation that asked and the agent
+// that proposes.
+func Of(name string, channelID uuid.UUID, raw []byte, own ...uuid.UUID) Marks {
 	c := definition.Check(raw)
 	urls := map[string]string{}
 	for _, u := range c.URLs {
@@ -62,6 +63,9 @@ func Of(name string, raw []byte, own ...uuid.UUID) Marks {
 		out[i].Path = "/definition" + out[i].Path
 	}
 	out.text("/name", name)
+	if channelID != (uuid.UUID{}) {
+		out.add(Place(channelID), "/channelId", channelID.String())
+	}
 	mine := make([]string, 0, 2*len(own))
 	for _, id := range own {
 		mine = append(mine, Place(id), foreign.MentionOf(id))

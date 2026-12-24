@@ -1189,7 +1189,7 @@ components:
             dataSet:id, connector:id/tool, or a connector's input as written.
         paths:
           type: array
-          description: The fields that hold it, as JSON pointers into the workflow, such as /definition/steps/0/url.
+          description: The fields that hold it, as JSON pointers into the workflow, such as /definition/steps/0/url or /channelId.
           items:
             type: string
         from:

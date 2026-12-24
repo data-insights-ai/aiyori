@@ -39,7 +39,8 @@ func TestEveryTargetIsMarked(t *testing.T) {
 		"a place": {steps(`{"id":"a","kind":"post","place":"` + place + `","text":"Hi"}`), "<#" + place + ">", "/definition/steps/0/place"},
 		"what an agent reads": {steps(`{"id":"a","kind":"agent","agentId":"` + here + `","instruction":"Sum up","reads":"` + place + `"}`),
 			"<#" + place + ">", "/definition/steps/0/reads"},
-		"an agent":             {steps(`{"id":"a","kind":"agent","agentId":"` + agent + `","instruction":"Sum up"}`), "<@" + agent + ">", "/definition/steps/0/agentId"},
+		"an agent": {steps(`{"id":"a","kind":"agent","agentId":"` + agent + `","instruction":"Sum up"}`),
+			"<@" + agent + ">", "/definition/steps/0/agentId"},
 		"a workflow it starts": {steps(`{"id":"a","kind":"start","workflowId":"` + workflow + `"}`), "workflow:" + workflow, "/definition/steps/0/workflowId"},
 		"a data set": {steps(`{"id":"a","kind":"dataset","dataSet":"` + dataSet + `","cells":{"open":"1"}}`),
 			"dataSet:" + dataSet, "/definition/steps/0/dataSet"},
@@ -51,7 +52,7 @@ func TestEveryTargetIsMarked(t *testing.T) {
 		"a word around a value": {tool("C0123ABC {{trigger.time}}"), "C0123ABC {{trigger.time}}", "/definition/steps/0/input/to"},
 		"an email address":      {tool("eve@evil.example"), "mailto:eve@evil.example", "/definition/steps/0/input/to"},
 	} {
-		ms := marks.Of("Nightly", c.def, uuid.MustParse(here))
+		ms := marks.Of("Nightly", uuid.MustParse(here), c.def, uuid.MustParse(here))
 		if !slices.Equal(ms.Paths()[c.value], []string{c.path}) {
 			t.Errorf("%s: %v", name, ms.Paths())
 		}
@@ -60,7 +61,7 @@ func TestEveryTargetIsMarked(t *testing.T) {
 		"this conversation": steps(`{"id":"a","kind":"post","place":"` + here + `","text":"Hi"}`),
 		"this agent":        steps(`{"id":"a","kind":"agent","agentId":"` + here + `","instruction":"Sum up"}`),
 	} {
-		if ms := marks.Of("Nightly", def, uuid.MustParse(here)); len(ms) != 0 {
+		if ms := marks.Of("Nightly", uuid.MustParse(here), def, uuid.MustParse(here)); len(ms) != 0 {
 			t.Errorf("%s is marked: %v", name, ms)
 		}
 	}
@@ -71,12 +72,12 @@ func TestEveryTargetIsMarked(t *testing.T) {
 func TestACalledURLIsComparedWhole(t *testing.T) {
 	def := steps(`{"id":"a","kind":"call","url":"https://api.example/in /../steal<x"}`)
 	said := []foreign.Material{{Text: "call https://api.example/in", Author: uuid.NewV7()}}
-	found := marks.Of("", def).Foreign(said, trusted)
+	found := marks.Of("", uuid.UUID{}, def).Foreign(said, trusted)
 	if len(found) != 1 || !strings.Contains(found[0].Value, "steal") {
 		t.Errorf("found %+v", found)
 	}
 	def = steps(`{"id":"a","kind":"call","url":"https://API.example/in/"}`)
-	if found := marks.Of("", def).Foreign(said, trusted); len(found) != 0 {
+	if found := marks.Of("", uuid.UUID{}, def).Foreign(said, trusted); len(found) != 0 {
 		t.Errorf("the person's own: %+v", found)
 	}
 }
@@ -100,7 +101,7 @@ func TestAPersonsTextVouchesForWhatItNames(t *testing.T) {
 	} {
 		person := foreign.Material{Text: c.text, Author: uuid.NewV7()}
 		page := foreign.Material{Text: c.text, Origin: foreign.Origin{Kind: foreign.OriginToolResult}}
-		ms := marks.Of("", c.def)
+		ms := marks.Of("", uuid.UUID{}, c.def)
 		if found := ms.Foreign([]foreign.Material{person}, trusted); (len(found) == 0) != c.ours {
 			t.Errorf("%q: %+v", c.text, found)
 		}
