@@ -5510,6 +5510,7 @@
       "deleteBody": "Nunca se ejecutó. No se elimina nada más.",
       "waiting": "Propuesto a usted. No ejecuta nada hasta que usted lo active.",
       "waitingBy": "Propuesto por {{name}}. No ejecuta nada hasta que usted lo active.",
+      "within": "En el paso {{n}}: {{part}}",
       "ownChannel": "el canal propio del flujo de trabajo",
       "dataSet": "{{name}}. {{sees}}",
       "confirmsCalls": "Al activarlo también confirma las llamadas a otros sistemas que hacen sus pasos."

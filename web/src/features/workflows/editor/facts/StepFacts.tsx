@@ -43,6 +43,7 @@ export function StepFacts({ foreign }: { foreign: readonly string[] }) {
       />
       {steps.map((path, i) => (
         <NodeFacts
+          within={holderOf(path, steps)}
           key={pointer(path)}
           path={path}
           role="step"
@@ -69,16 +70,26 @@ function inOrder(a: Path, b: Path): number {
   return a.length - b.length;
 }
 
+/** Where the step at `path` stands inside another: that step's number and
+ * which of its lists of steps. */
+function holderOf(path: Path, steps: readonly Path[]) {
+  const holds = steps.filter((p) => p.length < path.length && p.every((key, i) => key === path[i]));
+  const nearest = holds.at(-1);
+  return nearest && { n: steps.indexOf(nearest) + 1, field: String(path[nearest.length]) };
+}
+
 /** One node's fields that are set, those the catalog does not know too. */
 function NodeFacts({
   path,
   role,
   title,
+  within,
   foreign,
 }: {
   path: Path;
   role: 'trigger' | 'step';
   title: string;
+  within?: { n: number; field: string } | undefined;
   foreign: readonly string[];
 }) {
   const { t } = useTranslation();
@@ -97,11 +108,24 @@ function NodeFacts({
     const here = pointer([...path, name]);
     return foreign.some((p) => p === here || p.startsWith(`${here}/`));
   };
-  // Without a place it acts or listens in the workflow's own channel.
+  // Without a place it acts or listens in the workflow's own channel, but
+  // for a document it was given, which lies in a place of its own.
   const own =
-    node.place === undefined && fields.some((f) => f.name === 'place') ? home.channelId : undefined;
+    node.place === undefined &&
+    node.document === undefined &&
+    fields.some((f) => f.name === 'place')
+      ? home.channelId
+      : undefined;
   return (
     <Section title={title} heading={3}>
+      {within && (
+        <p>
+          {t('workflows.draft.within', {
+            n: within.n,
+            part: t(`workflows.field.${within.field}`),
+          })}
+        </p>
+      )}
       {(set.length > 0 || own) && (
         <FactList>
           {own && (

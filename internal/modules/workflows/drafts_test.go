@@ -169,6 +169,16 @@ func TestADraftIsCheckedAsAWorkflowIs(t *testing.T) {
 	if _, err := w.s.Propose(w.as(w.admin), r, by); !errors.Is(err, workflows.ErrInvalidInput) {
 		t.Errorf("a workspace workflow: %v", err)
 	}
+	upkeep := w.request(w.welcome())
+	upkeep.BuiltIn = workflows.BuiltInUpkeep
+	if _, err := w.s.Propose(w.as(w.owner), upkeep, by); !errors.Is(err, workflows.ErrInvalidInput) {
+		t.Errorf("a channel's upkeep: %v", err)
+	}
+	unread := w.request(`{"trigger":{"kind":"member"},"steps":[
+	  {"id":"a","kind":"document","write":"append","document":"` + uuid.NewV7().String() + `","text":"Hi"}]}`)
+	if _, err := w.s.Propose(w.as(w.owner), unread, by); !errors.Is(err, workflows.ErrInvalidInput) {
+		t.Errorf("a document written by its id: %v", err)
+	}
 	guest := identity.WithPrincipal(t.Context(), identity.Principal{UserID: w.owner, Role: identity.RoleGuest})
 	if _, err := w.s.Propose(guest, w.own("Mine"), by); !errors.Is(err, workflows.ErrForbidden) {
 		t.Errorf("a guest's: %v", err)

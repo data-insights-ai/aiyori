@@ -4,6 +4,7 @@ package runs_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -167,6 +168,31 @@ func TestAStandingYesNeedsAConfirmedVersion(t *testing.T) {
 	w.wantRun(wf, workflows.RunSucceeded)
 	if posts := w.chat.posted(); !slices.Equal(w.tools.allowed, []string{"one"}) || len(posts) != 1 {
 		t.Errorf("allowed %v, posts %+v", w.tools.allowed, posts)
+	}
+}
+
+// A proposed workflow brings no yes: nothing starts it, and enabled with
+// an API key its tool waits for the person, where a standing yes counts.
+func TestAProposedWorkflowBringsNoYesToItsTools(t *testing.T) {
+	w := newWorld(t)
+	w.tools.next, w.tools.standing = []connectors.CallQuestion{{Group: "connectors", Digest: "one"}}, true
+	draft, err := w.defs.Propose(w.as(w.owner), workflows.Request{
+		Scope: workflows.ScopeChannel, ChannelID: w.channel, Name: "Tickets", Definition: []byte(toolFlow),
+	}, workflows.Proposed{By: w.other})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.runs.Start(w.as(w.owner), draft.ID, "Printer"); !errors.Is(err, workflows.ErrNotFound) {
+		t.Errorf("a draft started: %v", err)
+	}
+	wf, err := w.defs.Update(key(w.owner), draft.ID, workflows.Change{Version: draft.Version, Enabled: new(true)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.typed(wf, "Printer")
+	w.wantRun(wf, workflows.RunWaiting)
+	if asked := w.confirmNotices(); len(asked) == 0 || asked[0] != w.owner || len(w.tools.allowed) != 0 {
+		t.Errorf("asked %v, allowed %v", asked, w.tools.allowed)
 	}
 }
 

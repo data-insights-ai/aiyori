@@ -55,6 +55,22 @@ const propose = (page: Page) =>
           { id: 'say', kind: 'post', text },
           { id: 'call', kind: 'call', url: hook },
           { id: 'start', kind: 'start', workflowId: standup.id },
+          {
+            id: 'again',
+            kind: 'repeat',
+            everyMinutes: 60,
+            rounds: 3,
+            do: [
+              {
+                id: 'tell',
+                kind: 'connector',
+                connectorId: crypto.randomUUID(),
+                tool: 'send_message',
+                input: { channel: 'C0123ABC', text: '{{trigger.text}}' },
+              },
+              { id: 'log', kind: 'document', write: 'section', heading: 'Builds', text: 'Failed.' },
+            ],
+          },
         ],
       },
       createdAt: at,
@@ -62,6 +78,7 @@ const propose = (page: Page) =>
     };
     const draft = asDraftMock(base, by, [
       { value: hook, paths: ['/definition/steps/1/url'], from: [{ kind: 'toolResult' }] },
+      { value: 'C0123ABC', paths: ['/definition/steps/3/do/0/input/channel'], from: [] },
       { value: `<@${by}>`, paths: ['/definition/steps/0/text'], from: [{ kind: 'file' }] },
     ]);
     workflows.push(draft);

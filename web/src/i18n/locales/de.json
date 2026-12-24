@@ -5510,6 +5510,7 @@
       "deleteBody": "Er ist nie gelaufen. Sonst wird nichts gelöscht.",
       "waiting": "Ihnen vorgeschlagen. Er führt nichts aus, bis Sie ihn aktivieren.",
       "waitingBy": "Vorgeschlagen von {{name}}. Er führt nichts aus, bis Sie ihn aktivieren.",
+      "within": "In Schritt {{n}}: {{part}}",
       "ownChannel": "der eigene Kanal des Workflows",
       "dataSet": "{{name}}. {{sees}}",
       "confirmsCalls": "Mit dem Aktivieren bestätigen Sie auch die Aufrufe anderer Systeme in seinen Schritten."

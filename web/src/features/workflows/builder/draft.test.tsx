@@ -96,6 +96,51 @@ function reaching(): { draft: Workflow; started: Workflow } {
   return { draft, started };
 }
 
+/** A draft of a form whose answers a document keeps, and of a call that a
+ * repeat makes again. */
+function holding(): Workflow {
+  const { draft } = reaching();
+  const foreign = (value: string, path: string) => ({ value, paths: [path], from: [] });
+  const next: Workflow = {
+    ...draft,
+    definition: {
+      trigger: { kind: 'form', place: general, text: 'Who is on call?', buttons: ['Send'] },
+      steps: [
+        { id: 'new', kind: 'document', write: 'create', title: 'On call', text: 'Names' },
+        {
+          id: 'again',
+          kind: 'repeat',
+          everyMinutes: 60,
+          do: [
+            {
+              id: 'call',
+              kind: 'connector',
+              connectorId: crypto.randomUUID(),
+              tool: 'send',
+              input: { to: 'C0123ABC' },
+            },
+            {
+              id: 'note',
+              kind: 'document',
+              write: 'append',
+              document: '{{steps.new.document}}',
+              text: 'See https://elsewhere.example/x',
+            },
+          ],
+        },
+      ],
+    },
+  };
+  if (next.proposal)
+    next.proposal.foreignInput = [
+      foreign('C0123ABC', '/definition/steps/1/do/0/input/to'),
+      foreign('https://elsewhere.example/x', '/definition/steps/1/do/1/text'),
+      foreign(`<#${general}>`, '/channelId'),
+    ];
+  resetWorkflowsMock([next]);
+  return next;
+}
+
 /** The builder of the workflow as it is stored, as its page shows it. */
 function Stored({ id }: { id: string }) {
   const w = useStoredWorkflow(id, true).data;
@@ -152,6 +197,27 @@ test('what a step reaches stands there by name', async () => {
   expect(await within(foreign).findByText(started.name)).toBeInTheDocument();
   expect(within(foreign).getByText(`@${name}`)).toBeInTheDocument();
   expect(within(panel).queryByText(/also confirms the calls/)).not.toBeInTheDocument();
+});
+
+test('forms, documents and what a repeat holds stand there with their marks', async () => {
+  const panel = await open(holding());
+  const part = (name: RegExp) => within(panel).getByRole('region', { name });
+  const form = part(/^Starts:/);
+  expect(within(form).getByText('Who is on call?')).toBeInTheDocument();
+  expect(within(form).getByText('Send')).toBeInTheDocument();
+  expect(within(part(/^Step 1:/)).getByText('On call')).toBeInTheDocument();
+  expect(within(part(/^Step 2:/)).queryByText(/^In step/)).not.toBeInTheDocument();
+  const call = part(/^Step 3:/);
+  expect(within(call).getByText('In step 2: Steps of a round')).toBeInTheDocument();
+  expect(within(call).getByText('to: C0123ABC')).toBeInTheDocument();
+  // Its input, and the channel it asks in.
+  expect(within(call).getAllByText('Not written by you')).toHaveLength(2);
+  const note = part(/^Step 4:/);
+  expect(within(note).getByText('{{steps.new.document}}')).toBeInTheDocument();
+  // The document it was given lies where it lies, not in the own channel.
+  expect(within(note).queryByText(/the workflow's own channel/)).not.toBeInTheDocument();
+  expect(within(note).getAllByText('Not written by you')).toHaveLength(1);
+  expect(within(panel).getByText(/also confirms the calls/)).toBeInTheDocument();
 });
 
 test('enabling says it confirms the calls, and no mark stands on a step moved since', async () => {

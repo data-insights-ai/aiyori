@@ -177,7 +177,10 @@ later change of the engine reads.
   that it holds too much the person did not write;
   that a place, workflow, connector, right or limit of the person's
   stood against it is one sentence that names none. No
-  workspace workflow: that is an admin's decision for every channel.
+  workspace workflow: that is an admin's decision for every channel. And
+  no channel upkeep, which a person switches on. A draft holds no yes to
+  a connector's calls either: only enabling it in a browser session
+  gives one, where the trust policy lets it (Autonomy).
 - **Who may propose.** An assistant answering a person who waits. Not a
   workflow's step, an event rule, a follow-up, a visitor or a guest's
   run: there nobody asked for it. The call asks no yes and holds no
@@ -187,8 +190,9 @@ later change of the engine reads.
   the person did not write, each at its field and with where the
   assistant read it: URLs and mentions, the places, agents, workflows,
   connectors and data sets a step names, and what it tells a connector's
-  tool, whose recipient may look like nothing (a channel id of a chat
-  system, a phone number, a host alone). The workflow's own channel is
+  tool or a workflow it starts, where a recipient may look like nothing
+  (a channel id of a chat system, a phone number, a host alone). A step
+  inside another says which one. The workflow's own channel is
   marked too, at every step that acts there without naming a place. This
   conversation and the proposing agent need no mark. A value that a run
   fills in, such as a recipient taken from an agent step's answer, stands

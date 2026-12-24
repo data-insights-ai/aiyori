@@ -3,7 +3,7 @@
 // Package marks reads out of a proposed workflow what sends something
 // somewhere or acts on something: its URLs and mentions, the places,
 // agents, workflows, connectors and data sets it names, and what it tells
-// a connector's tool (docs/explanation/workflows.md, "Proposed by an
+// a connector's tool or a workflow it starts (docs/explanation/workflows.md, "Proposed by an
 // assistant"). Its person sees which of them they did not write.
 package marks
 
@@ -87,7 +87,8 @@ func (ms *Marks) text(path, text string) {
 	}
 }
 
-// targets adds what the definition names by id, and the connectors' inputs.
+// targets adds what the definition names by id, and what it tells a
+// connector's tool or a workflow it starts.
 func (ms *Marks) targets(c definition.Checked) {
 	for _, n := range slices.Concat(c.People, c.Assistants) {
 		ms.add(foreign.MentionOf(n.ID), n.Path)
@@ -112,7 +113,8 @@ func (ms *Marks) targets(c definition.Checked) {
 
 // input marks what an input holds beside the values a run fills in: a
 // tool's recipient or address may look like nothing a text shows (a chat
-// system's channel id, a phone number, a host alone).
+// system's channel id, a phone number, a host alone), and a started
+// workflow may hand its text to one.
 func (ms *Marks) input(t definition.Text) {
 	whole := strings.TrimSpace(t.Text)
 	vs := foreign.Values(whole)

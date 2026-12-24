@@ -96,10 +96,14 @@ type DraftStore interface {
 
 // Propose stores r as a draft for the caller, a person who may create it:
 // checked in full as Create checks it, never enabled whatever r says, and
-// with none of its calls confirmed.
+// with none of its calls confirmed. A built-in workflow is switched on by
+// a person alone (its own operation), so none is proposed.
 func (s *Service) Propose(ctx context.Context, r Request, by Proposed) (Workflow, error) {
 	if r.Scope == ScopeWorkspace {
 		return Workflow{}, fmt.Errorf("%w: scope: a workspace workflow has no draft", ErrInvalidInput)
+	}
+	if r.BuiltIn != "" {
+		return Workflow{}, fmt.Errorf("%w: a built-in workflow has no draft", ErrInvalidInput)
 	}
 	p, err := s.person(ctx)
 	if err != nil {

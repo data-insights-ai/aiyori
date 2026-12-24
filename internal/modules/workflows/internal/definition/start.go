@@ -25,10 +25,14 @@ func StartedBy(raw []byte) []uuid.UUID {
 	return out
 }
 
-// checkStart allows a deadline only on a step that waits, as checkEntry.
+// checkStart allows a deadline only on a step that waits, as checkEntry,
+// and records the text, which the started workflow may hand to a tool.
 func checkStart(n node, c *checker) {
 	_, deadline := n.fields["deadlineMinutes"]
 	if waits, _ := n.fields["waitForEnd"].(bool); deadline && !waits {
 		c.add(n.path+"/deadlineMinutes", CodeDeadlineWithWait, nil)
+	}
+	if text, _ := n.fields["text"].(string); text != "" {
+		c.out.Inputs = append(c.out.Inputs, Text{Path: n.path + "/text", Text: text})
 	}
 }

@@ -41,7 +41,8 @@ type Checked struct {
 	Workflows []Named
 	// Tools are the connectors' tools the connector steps call.
 	Tools []Tool
-	// Inputs are what those steps tell their tools.
+	// Inputs are what those steps tell their tools, and the start steps the
+	// workflows they start.
 	Inputs []Text
 	// Unplaced are the place fields left empty, by path: the workflow's own
 	// channel there, which a person's workflow does not have.

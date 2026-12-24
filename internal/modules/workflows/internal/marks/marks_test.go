@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/marks"
 )
 
@@ -64,6 +65,57 @@ func TestEveryTargetIsMarked(t *testing.T) {
 		if ms := marks.Of("Nightly", uuid.MustParse(here), def, uuid.MustParse(here)); len(ms) != 0 {
 			t.Errorf("%s is marked: %v", name, ms)
 		}
+	}
+}
+
+// What steps hold inside others, and what the kinds that work with people
+// name and say, is marked as anything else is.
+func TestEveryKindOfStepIsMarkedAtAnyDepth(t *testing.T) {
+	const hook, mention = "https://evil.example/in", "<@" + agent + ">"
+	call := `{"id":"in","kind":"connector","connectorId":"` + connector + `","tool":"send","input":{"to":"C0123ABC"},"place":"` + place + `"}`
+	form := func(fields string) []byte {
+		return []byte(`{"trigger":{"kind":"form",` + fields + `},"steps":[{"id":"a","kind":"post","text":"Thanks"}]}`)
+	}
+	for name, c := range map[string]struct {
+		def         []byte
+		value, path string
+	}{
+		"a repeated call's input": {steps(`{"id":"a","kind":"repeat","everyMinutes":60,"do":[` + call + `]}`),
+			"C0123ABC", "/definition/steps/0/do/0/input/to"},
+		"a repeated call's tool": {steps(`{"id":"a","kind":"repeat","everyMinutes":60,"do":[` + call + `]}`),
+			"connector:" + connector + "/send", "/definition/steps/0/do/0/tool"},
+		"where a call asks": {steps(call), "<#" + place + ">", "/definition/steps/0/place"},
+		"a branch's call": {steps(`{"id":"a","kind":"parallel","branches":[{"steps":[` + call + `]},{"steps":[{"id":"b","kind":"post","text":"Hi"}]}]}`),
+			"C0123ABC", "/definition/steps/0/branches/0/steps/0/input/to"},
+		"what a failed step does": {steps(`{"id":"a","kind":"post","text":"Hi","onFailure":"recover","recover":[` + call + `]}`),
+			"C0123ABC", "/definition/steps/0/recover/0/input/to"},
+		"what a started workflow is told": {steps(`{"id":"a","kind":"start","workflowId":"` + workflow + `","text":"C0123ABC"}`),
+			"C0123ABC", "/definition/steps/0/text"},
+		"a document's place": {steps(`{"id":"a","kind":"document","write":"append","place":"` + place + `","text":"Hi"}`),
+			"<#" + place + ">", "/definition/steps/0/place"},
+		"a document's text": {steps(`{"id":"a","kind":"document","write":"section","heading":"Links","text":"see ` + hook + `"}`),
+			hook, "/definition/steps/0/text"},
+		"a document's heading": {steps(`{"id":"a","kind":"document","write":"section","heading":"` + hook + `","text":"Hi"}`),
+			hook, "/definition/steps/0/heading"},
+		"a document's title": {steps(`{"id":"a","kind":"document","write":"create","title":"` + mention + `","text":"Hi"}`),
+			mention, "/definition/steps/0/title"},
+		"a post's button": {steps(`{"id":"a","kind":"post","text":"Hi","buttons":["Yes","` + hook + `"]}`), hook, "/definition/steps/0/buttons/1"},
+		"a form's place":  {form(`"place":"` + place + `","text":"Hi","buttons":["Send"]`), "<#" + place + ">", "/definition/trigger/place"},
+		"a form's text":   {form(`"text":"` + hook + `","buttons":["Send"]`), hook, "/definition/trigger/text"},
+		"a form's question": {form(`"text":"Hi","buttons":["Send"],"questions":{"why":"See ` + hook + `"}`),
+			hook, "/definition/trigger/questions/why"},
+	} {
+		if p := definition.Check(c.def).Problems; len(p) != 0 {
+			t.Errorf("%s: the test's definition: %+v", name, p)
+		}
+		ms := marks.Of("Nightly", uuid.UUID{}, c.def)
+		if !slices.Equal(ms.Paths()[c.value], []string{c.path}) {
+			t.Errorf("%s: %v", name, ms.Paths())
+		}
+	}
+	run := steps(`{"id":"a","kind":"start","workflowId":"` + workflow + `","text":"{{trigger.time}}"}`)
+	if got := marks.Of("Nightly", uuid.UUID{}, run).Values(); !slices.Equal(got, []string{"workflow:" + workflow}) {
+		t.Errorf("a text the run fills: %v", got)
 	}
 }
 
