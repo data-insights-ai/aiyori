@@ -3,8 +3,9 @@
 A document shows Aiyori's own data through live blocks
 ([Record, documents and polls](../explanation/documents-and-polls.md)).
 Teams also want numbers from elsewhere in it: open tickets, revenue, the
-state of a server. A data set brings them in. Planned for 0.6.0
-(CDOC-6).
+state of a server. A data set brings them in. Open: the setting `own`
+for tools of connected MCP servers, and rows from the step `connector`
+(CDOC-6). How to use them: [Data sets](../how-to/use/data-sets.md).
 
 ## Words
 
@@ -21,7 +22,9 @@ state of a server. A data set brings them in. Planned for 0.6.0
   documents can use data sets through the API.
 - **Filled by a workflow**: a schedule or a webhook, then a `connector`
   or `call` step, then the step `dataset` ("Update data set"), which maps
-  fields of the answer to columns. Or with the API (`writeDataSetRows`) by
+  fields of the answer to columns: one row, or one for each object of a
+  JSON list. A workspace workflow has no owner whose rights a row could
+  keep, so it fills none. Or with the API (`writeDataSetRows`) by
   whoever may write it ("Who sees it"). The data set keeps the last failure
   of the workflow that fills it. A step whose workflow or channel is set to
   `propose` waits, for its first write alone, until a person who may post
@@ -32,9 +35,10 @@ state of a server. A data set brings them in. Planned for 0.6.0
   material, so nothing in them acts unseen
   ([Trust rules](../explanation/trust-rules.md)).
 - **Operations**: `listDataSets`, `createDataSet`, `getDataSet`,
-  `updateDataSet`, `deleteDataSet`, `listDataSetRows`, `writeDataSetRows`
-  and `setDataSetPolicy` for the admins' limits, under the scopes
-  `datasets:read` and `datasets:write`. Whoever may post in the channel
+  `updateDataSet`, `deleteDataSet`, `listDataSetRows`, `writeDataSetRows`,
+  `agreeToDataSetSource` and `agreeToDataSetReaders`, under the scopes
+  `datasets:read` and `datasets:write`; `setDataSetPolicy` for the
+  admins' limits and the tools they release for `own`. Whoever may post in the channel
   creates one; its creator, the channel's owners and admins delete it.
 - **The live block `data`** shows it as a number with its trend, a table,
   or a line or bar chart with the design system's charts. The block
@@ -103,7 +107,7 @@ record's entries are ([Legal holds and eDiscovery](../explanation/legal-holds.md
 A person's export lists the data sets they created and the rows they wrote;
 erasure drops the name.
 
-## Not planned for 0.6.0
+## Not planned
 
 Formulas, SQL, embedded pages from outside, data sets across channels,
 and data sets in end-to-end encrypted channels, whose server may not read

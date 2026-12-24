@@ -18,7 +18,7 @@ export function apiSidebar(docs: string): Item[] {
 
 /** The pages of the handbook, in the sidebar's order, under /how-to/use/
  * and /how-to/administer/. */
-const usePages = ['get-started', 'write', 'documents', 'later', 'search', 'notifications', 'assistants', 'agents', 'workflows', 'own-google-app', 'settings-and-privacy', 'problems'] as const;
+const usePages = ['get-started', 'write', 'documents', 'data-sets', 'later', 'search', 'notifications', 'assistants', 'agents', 'workflows', 'own-google-app', 'settings-and-privacy', 'problems'] as const;
 const administerPages = ['set-up', 'people', 'sign-on', 'provisioning', 'rules', 'integrations', 'scan-attachments', 'google-workspace', 'data', 'legal-holds', 'ai', 'agents', 'workflows'] as const;
 
 type Titles = Record<(typeof usePages)[number] | (typeof administerPages)[number], string>;
@@ -34,6 +34,7 @@ function handbook(): Item[] {
 const titles: Titles = {
   'get-started': 'Get started',
   documents: 'Documents',
+  'data-sets': 'Data sets',
   write: 'Write and organize',
   later: 'Drafts, scheduled messages and reminders',
   search: 'Search',

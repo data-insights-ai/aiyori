@@ -33,6 +33,19 @@ changes that.
 
 [Documents](../use/documents.md) says how people write them.
 
+## Data sets
+
+1. Go to **Administration → Data sets** and choose **Edit**.
+2. Set how many data sets a channel may have, how many rows one keeps and
+   how often it may be written. The page shows the highest value your
+   operator allows. At its limit of rows the oldest go.
+3. Under **Tools for each reader's own data**, choose the reading tools a
+   data set may call with each reader's own connection. None is released
+   until you choose it, and each reader is still asked first.
+4. Choose **Save**.
+
+[Data sets](../use/data-sets.md) says how people use them.
+
 ## Import from Mattermost
 
 Brings the history of one Mattermost team into Aiyori.

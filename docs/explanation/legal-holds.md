@@ -15,7 +15,8 @@ does not ask, or asks outside its transaction, is no hold.
   range, never a search query. It keeps their messages with versions,
   reactions, acknowledgements, answers to buttons and forms, poll
   votes, and files, and the record of their
-  conversations: decisions, action items and questions ([Record, documents and polls](../explanation/documents-and-polls.md)).
+  conversations: decisions, action items and questions ([Record, documents and polls](../explanation/documents-and-polls.md)),
+  and the rows of their channels' data sets ([Data sets](../explanation/data-sets.md)).
   A reaction or acknowledgement taken back from a message a hold covers
   leaves the chat as any other and stays for the hold, so the chat shows
   no one that a hold exists; deleting the message moves them and its

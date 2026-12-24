@@ -1,0 +1,59 @@
+# Data sets
+
+A **data set** is a small table of a channel that is filled from
+elsewhere: open tickets, revenue, the state of a server. A workflow or a
+program writes it, and it updates on every screen by itself.
+
+There are none in an end-to-end encrypted conversation.
+
+## Create a data set
+
+1. Open the channel's details and choose **Data sets**, then **New data
+   set**.
+2. Enter a **Name** and the **Columns**, each a text, a number or a time.
+3. Choose a **Key column** if each row stands for something, such as a
+   queue: writing the same key again replaces its row. Without one every
+   write adds rows, which gives a number its trend.
+4. Under **Who sees the rows**, choose who reads them.
+
+| Setting | Who sees the rows |
+|---|---|
+| **Everyone in the channel** | everyone who reads the channel |
+| **Chosen people and groups** | only they, while they read the channel. The others see that the data is restricted, not its name |
+| **Each reader their own** | nobody shares any: a tool your admin released is called with each reader's own connection, once they agreed to it |
+
+## Fill it
+
+- **With a workflow**: add the step **Update data set**, for example after
+  **Call an outside system** or in a workflow that a webhook starts.
+  Choose the data set and enter a value for each column. For many rows at
+  once, name a JSON list under **List of rows** and its fields as
+  `row.name` between double braces.
+- **With a program**: `POST /api/v1/data-sets/{dataSetId}/rows` with an
+  API key of the scope `datasets:write`.
+
+What a workflow writes was read with one person's or the admins'
+connection. The step says who will see it: check that before you save.
+
+A workflow that proposes instead of acting waits with its first write
+until someone accepts it under **Waiting for you**.
+
+## Read it
+
+Open it under **Data sets** in the channel's details. It says when it was
+last written, and when and why an update failed since. In a document it
+can stand as a table, a number with its trend, a line or a bar chart.
+
+**Agree and show** asks before anything is called with your own
+connection. It names the tool and what it is asked; if either changes,
+you are asked again.
+
+## Change who sees it
+
+The person who created it and the channel's owners choose **Edit**.
+
+- Showing it to fewer people takes effect at once.
+- Showing it to more people keeps only the rows written with your own
+  rights and deletes the others. Workflows of other people stop filling it
+  until their owners open it and choose **Agree**.
+- Changing it to **Each reader their own** deletes all rows.
