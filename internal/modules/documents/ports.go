@@ -42,6 +42,8 @@ type Store interface {
 	// SetChannelDocument makes a document of the channel its channel
 	// document and notes at on the one before; only inside InTx.
 	SetChannelDocument(ctx context.Context, channelID, id uuid.UUID, at time.Time) (Document, error)
+	// SetMessage gives a document another message; only inside InTx.
+	SetMessage(ctx context.Context, id, messageID uuid.UUID) (Document, error)
 	// Rename stores the title, by and at.
 	Rename(ctx context.Context, id uuid.UUID, title string, by uuid.UUID, at time.Time) (Document, error)
 	// Lock keeps others from changing or deleting a document until the

@@ -32,10 +32,7 @@ export function InstructionDialog({
       size="sm"
       closeLabel={t('agents.draftHelp.cancel')}
       onSubmit={(event) => {
-        // React passes the event on through the portal to the composer's
-        // form, which would send the draft.
         event.preventDefault();
-        event.stopPropagation();
         if (!empty) onAsk(instruction.trim());
       }}
     >

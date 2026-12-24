@@ -76,6 +76,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) documents.Store) {
 		"a failed change leaves nothing":  holdsRollback,
 		"commits in order":                holdsCommits,
 		"a channel's one document":        holdsChannelDocument,
+		"a document's other message":      holdsAnotherMessage,
 		"a replaced channel document":     holdsReplacedRetention,
 		"versions":                        holdsVersions,
 		"where commits came from":         holdsCauses,
@@ -213,6 +214,30 @@ func holdsChannelDocument(t *testing.T, s documents.Store) {
 	}
 	if err := set(other.ID); !errors.Is(err, documents.ErrNotFound) {
 		t.Errorf("another channel's document: %v", err)
+	}
+}
+
+// A document found by its message is found by the new one alone.
+func holdsAnotherMessage(t *testing.T, s documents.Store) {
+	ctx, message, d := t.Context(), uuid.NewV7(), document(uuid.NewV7(), uuid.NewV7())
+	if err := insert(ctx, t, s, d, 5); err != nil {
+		t.Fatal(err)
+	}
+	err := s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+		got, err := tx.SetMessage(ctx, d.ID, message)
+		if err == nil && (got.ID != d.ID || got.MessageID != message) {
+			t.Errorf("set: %+v", got)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[uuid.UUID]bool{message: true, d.MessageID: false} {
+		found, err := s.ByMessage(ctx, id)
+		if err != nil || found != want {
+			t.Errorf("by message %s: %v %v, want %v", id, found, err, want)
+		}
 	}
 }
 

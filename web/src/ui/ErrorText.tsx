@@ -1,18 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import {
-  Button,
-  Notice,
-  NoticeAction,
-  NoticeBody,
-  NoticeTitle,
-  TechnicalDetails,
-} from '@data-insights-ai/ui';
+import { Button, Notice, NoticeAction, NoticeBody, NoticeTitle } from '@data-insights-ai/ui';
 import { type QueryClient, QueryClientContext } from '@tanstack/react-query';
-import { useContext, useId } from 'react';
+import { useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Declined, Explained, ProblemError, Unreachable } from '../api/problem';
 import { saysError } from './failedChanges';
+import { FailureDetails } from './FailureDetails';
 
 /** What went wrong, in words a person can act on; announced to screen readers (a danger Notice is an alert). A page
  * passes `rejected`, `invalid`, `conflict`, `forbidden` and `limited` when it knows what a request not
@@ -42,7 +36,6 @@ export function ErrorText({
 }) {
   const { t } = useTranslation();
   const client = useContext(QueryClientContext);
-  const detailsId = useId();
   if (!error || error instanceof Declined) return null;
   saysError(error);
   const byStatus = {
@@ -60,14 +53,7 @@ export function ErrorText({
       <NoticeTitle>{text}</NoticeTitle>
       {requestId && (
         <NoticeBody>
-          <TechnicalDetails
-            id={detailsId}
-            title={t('ui.failure.detailsTitle')}
-            toggleLabel={t('ui.failure.details')}
-            copyLabel={(label) => t('ui.failure.copy', { label })}
-            copiedLabel={t('ui.failure.copied')}
-            values={[{ key: 'requestId', label: t('ui.error.requestId'), value: requestId }]}
-          />
+          <FailureDetails label={t('ui.error.requestId')} value={requestId} />
         </NoticeBody>
       )}
       {retry && (

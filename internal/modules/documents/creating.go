@@ -167,8 +167,7 @@ func (s *Service) create(
 		d.ID = uuid.NewV7()
 	}
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		// A title is no message of its own: it mentions nobody.
-		m, err := s.chat.Post(ctx, in.ChannelID, chat.NewMessage{Markdown: mentions.Escape(in.Title), Automation: in.Run.Automation})
+		m, err := s.chat.Post(ctx, in.ChannelID, titleMessage(in.Title, in.Run))
 		if err != nil {
 			return err
 		}
@@ -188,6 +187,11 @@ func (s *Service) create(
 	}
 	s.record(ctx, p, audit.DocumentCreated, chat.ChannelTarget(in.ChannelID), map[string]string{"documentId": d.ID.String()})
 	return d, nil
+}
+
+// titleMessage is the message of a document: its title, which mentions nobody.
+func titleMessage(title string, run Run) chat.NewMessage {
+	return chat.NewMessage{Markdown: mentions.Escape(title), Automation: run.Automation}
 }
 
 // mayCreate is the conversation and the policy as it applies, once it lets p create a document

@@ -8,7 +8,6 @@ import {
 } from '@tiptap/react';
 import { Settings2, Trash2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { PartBoundary } from '../../../ui/PartBoundary';
@@ -86,23 +85,19 @@ function LiveBlockView({
         channelId={channelId}
         onTitle={setTitle}
       />
-      {/* Beside the editor, which would take the dialog's keys as its own. */}
-      {changing &&
-        part &&
-        createPortal(
-          <PartBoundary>
-            <part.Settings
-              channelId={channelId}
-              params={params}
-              onDone={(next) => {
-                close();
-                if (editor.isEditable) updateAttributes({ params: next });
-              }}
-              onClose={close}
-            />
-          </PartBoundary>,
-          document.body,
-        )}
+      {changing && part && (
+        <PartBoundary>
+          <part.Settings
+            channelId={channelId}
+            params={params}
+            onDone={(next) => {
+              close();
+              if (editor.isEditable) updateAttributes({ params: next });
+            }}
+            onClose={close}
+          />
+        </PartBoundary>
+      )}
     </NodeViewWrapper>
   );
 }

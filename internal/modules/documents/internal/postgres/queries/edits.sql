@@ -68,7 +68,7 @@ SELECT o.id FROM (
 
 -- name: SuggestionsIn :many
 -- The suggestions that wait in conversations, the oldest first, behind the
--- cursor. A document holds 20 at most, read through its index.
+-- cursor: by edits_waiting, which holds no edit in effect.
 SELECT sqlc.embed(e), d.channel_id FROM documents.edits e
 JOIN documents.documents d ON d.id = e.document_id
 WHERE d.channel_id = ANY(sqlc.arg(channel_ids)::uuid[]) AND e.suggested AND NOT e.removed

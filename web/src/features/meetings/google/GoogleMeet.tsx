@@ -73,6 +73,7 @@ function Transcripts({ settings }: { settings: CallSettings }) {
             value={settings.eventUrl}
             copyLabel={t('meetings.google.copyPush')}
             copiedLabel={t('meetings.google.copied')}
+            failedLabel={t('ui.copyFailed')}
             mono
           />
         </Fact>

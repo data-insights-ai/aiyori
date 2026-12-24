@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { ChoiceGroup, Checkbox, TextArea } from '@data-insights-ai/ui';
-import { type SyntheticEvent, useEffect, useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
@@ -49,8 +48,7 @@ function useFocusAfter() {
  * the ballot's mode, when it closes and reminds, and whether closing
  * records a decision; posted with postMessage in the composer's place.
  * Problems show on their field once the person posts, and the first one
- * takes the focus. In a portal: the composer is a form, and a form inside
- * a form submits the outer one.
+ * takes the focus.
  */
 export function PollDialog({
   channelId,
@@ -99,38 +97,29 @@ export function PollDialog({
       { onSuccess: onDone },
     );
   };
-  return createPortal(
-    // The submit stays here: React hands it on through the portal to the
-    // composer's form otherwise.
-    <div
-      onSubmit={(e: SyntheticEvent) => {
-        e.stopPropagation();
-      }}
+  return (
+    <FormDialog
+      title={t('chat.pollDialog.title')}
+      submitLabel={t('chat.pollDialog.post')}
+      pending={post.isPending}
+      onSubmit={submit}
+      onClose={onClose}
     >
-      <FormDialog
-        title={t('chat.pollDialog.title')}
-        submitLabel={t('chat.pollDialog.post')}
-        pending={post.isPending}
-        onSubmit={submit}
-        onClose={onClose}
-      >
-        <Question id={id} value={draft.question} problem={problems.question} set={set} />
-        <OptionsField
-          idPrefix={id}
-          options={draft.options}
-          most={most}
-          problems={problems}
-          onChange={(options) => {
-            set({ options });
-          }}
-          focus={focus}
-        />
-        <Modes draft={draft} set={set} name={id} sealed={sealed} />
-        <Times draft={draft} set={set} id={id} problems={problems} sealed={sealed} />
-        <ErrorText error={post.error} forbidden={t('chat.pollDialog.forbidden')} />
-      </FormDialog>
-    </div>,
-    document.body,
+      <Question id={id} value={draft.question} problem={problems.question} set={set} />
+      <OptionsField
+        idPrefix={id}
+        options={draft.options}
+        most={most}
+        problems={problems}
+        onChange={(options) => {
+          set({ options });
+        }}
+        focus={focus}
+      />
+      <Modes draft={draft} set={set} name={id} sealed={sealed} />
+      <Times draft={draft} set={set} id={id} problems={problems} sealed={sealed} />
+      <ErrorText error={post.error} forbidden={t('chat.pollDialog.forbidden')} />
+    </FormDialog>
   );
 }
 

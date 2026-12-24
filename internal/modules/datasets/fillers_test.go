@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets/datasetstest"
 )
@@ -219,6 +220,42 @@ func TestWideningTakesBackWhatWaits(t *testing.T) {
 	f.widen(f.ada, d.ID)
 	if _, err := f.Service.WaitingWrite(f.ada, in.EffectID); !errors.Is(err, datasets.ErrNotFound) {
 		t.Errorf("still waits: %v", err)
+	}
+}
+
+// The list of what waits asks for each channel once, however many writes
+// wait there, and shows what the caller may decide alone.
+func TestTheListOfWaitingWritesAsksOncePerChannel(t *testing.T) {
+	f := newTeam(t)
+	var want []uuid.UUID
+	propose := func(d datasets.View) uuid.UUID {
+		t.Helper()
+		in := fill(d.ID, f.flow(f.ada, f.adaID, d.ID), 1.0)
+		in.Propose = true
+		f.Now = f.Now.Add(time.Second)
+		if _, err := f.Service.Fill(f.ada, in); err != nil {
+			t.Fatal(err)
+		}
+		return in.EffectID
+	}
+	for range 2 {
+		d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{}))
+		want = append(want, propose(d), propose(d))
+	}
+	propose(f.DataSet(f.ada, f.channel, datasetstest.Tickets(chosen(f.adaID))))
+	elsewhere := f.Channel(f.ada, "else", chat.KindPrivate).ID
+	propose(f.DataSet(f.ada, elsewhere, datasetstest.Tickets(datasets.Settings{})))
+	f.ChannelReads = 0
+	list, err := f.Service.WaitingWrites(f.ben, uuid.UUID{}, time.Time{}, uuid.UUID{}, 10)
+	got := make([]uuid.UUID, len(list))
+	for i, w := range list {
+		got[i] = w.ID
+	}
+	if err != nil || !slices.Equal(got, want) {
+		t.Errorf("listed %v %v, want %v", got, err, want)
+	}
+	if f.ChannelReads != 2 {
+		t.Errorf("read a channel %d times for 2 channels", f.ChannelReads)
 	}
 }
 

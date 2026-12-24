@@ -9,7 +9,6 @@ import {
   Stack,
 } from '@data-insights-ai/ui';
 import { type ReactNode, type SyntheticEvent, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { useBackCloses } from '../navigation/backCloses';
@@ -112,10 +111,6 @@ export function FormDialog({
       {...(done === undefined
         ? {
             onSubmit: (event: SyntheticEvent) => {
-              // A question in the fields (ConfirmedRemoval's ConfirmDialog)
-              // is a form of its own, whose submit bubbles here through
-              // React, through its portal too: it is not this form's.
-              if (event.target !== event.currentTarget) return;
               event.preventDefault();
               onSubmit();
             },
@@ -199,6 +194,7 @@ export function DangerPanel({
           >
             <Button
               variant={a.variant ?? 'danger'}
+              wrap
               loading={a.pending ?? false}
               onClick={a.onClick}
             >
@@ -302,26 +298,19 @@ export function ConfirmedRemoval({
     >
       {choice}
       {error}
-      {/* The question is a form of its own and may be opened from a
-          record's form (FormDialog): the portal keeps it out of that form
-          until ConfirmDialog portals itself
-          (https://github.com/data-insights-ai/storybook/issues/8). */}
-      {createPortal(
-        <ConfirmDialog
-          open={asking}
-          tone="danger"
-          title={title}
-          body={body}
-          confirmLabel={confirmLabel}
-          cancelLabel={t('ui.cancel')}
-          busy={pending}
-          onConfirm={() => {
-            remove(close);
-          }}
-          onClose={close}
-        />,
-        document.body,
-      )}
+      <ConfirmDialog
+        open={asking}
+        tone="danger"
+        title={title}
+        body={body}
+        confirmLabel={confirmLabel}
+        cancelLabel={t('ui.cancel')}
+        busy={pending}
+        onConfirm={() => {
+          remove(close);
+        }}
+        onClose={close}
+      />
     </DangerPanel>
   );
 }

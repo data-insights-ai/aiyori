@@ -239,7 +239,7 @@ export interface AgentKind {
    * administration. `onCreated` hears of the new agent. */
   New: Part<{ place: AgentPlace; onCreated: () => void; onClose: () => void }>;
   /** What a row says of the agent beyond its runtime and grant (an
-   * assistant's model), if anything. */
+   * assistant's model), as MetaLineItems, if anything. */
   Detail?: Part<{ agentId: string }>;
   /** What its runtime says above the list on the page (the organization's
    * instructions, a missing AI provider), if anything. */

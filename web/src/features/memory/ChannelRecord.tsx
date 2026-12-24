@@ -9,7 +9,6 @@ import {
 } from '@data-insights-ai/ui';
 import { useSearch } from '@tanstack/react-router';
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { RecordRow, useOpened } from '../../ui/lists/collection';
@@ -49,21 +48,15 @@ export function EntryRows({
           onEdit={edit(e)}
         />
       ))}
-      {/* Beside what shows the rows: a document's text would take the keys. */}
-      {createPortal(
-        <>
-          {open && <EntryRecord entry={open} onEdit={edit(open)} onClose={opened.close} />}
-          {editing && (
-            <EntryDialog
-              entry={editing.entry}
-              mode={editing.mode}
-              onClose={() => {
-                setEditing(null);
-              }}
-            />
-          )}
-        </>,
-        document.body,
+      {open && <EntryRecord entry={open} onEdit={edit(open)} onClose={opened.close} />}
+      {editing && (
+        <EntryDialog
+          entry={editing.entry}
+          mode={editing.mode}
+          onClose={() => {
+            setEditing(null);
+          }}
+        />
       )}
     </>
   );

@@ -179,6 +179,7 @@ function NewAction({
       ref={ref}
       variant="primary"
       size="sm"
+      wrap
       iconOnly={phone}
       {...(phone ? { 'aria-label': label, title: label } : {})}
       onClick={onNew}

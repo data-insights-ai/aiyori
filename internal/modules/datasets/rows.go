@@ -69,20 +69,27 @@ func (s *Service) fillable(ctx context.Context, p identity.Principal, id uuid.UU
 	if err != nil {
 		return DataSet{}, err
 	}
+	if err := s.takesRows(ctx, p, d); err != nil {
+		return DataSet{}, err
+	}
+	_, err = s.writable(ctx, d.ChannelID)
+	return d, err
+}
+
+// takesRows refuses rows of p, who may write in the channel, in a data set
+// whose rows they do not read or that keeps none.
+func (s *Service) takesRows(ctx context.Context, p identity.Principal, d DataSet) error {
 	ok, err := s.chosen(ctx, p.UserID, d)
 	if err != nil {
-		return DataSet{}, err
+		return err
 	}
 	if !ok {
-		return DataSet{}, ErrForbidden
-	}
-	if _, err := s.writable(ctx, d.ChannelID); err != nil {
-		return DataSet{}, err
+		return ErrForbidden
 	}
 	if d.Audience == AudienceOwn {
-		return DataSet{}, fmt.Errorf("%w: a data set of the setting own keeps no rows", ErrConflict)
+		return fmt.Errorf("%w: a data set of the setting own keeps no rows", ErrConflict)
 	}
-	return d, nil
+	return nil
 }
 
 // rowsOf are the rows raw gives, each like model. Of two with the same key

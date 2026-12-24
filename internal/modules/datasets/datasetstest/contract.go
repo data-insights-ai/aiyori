@@ -35,6 +35,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) datasets.Store) {
 		"writes that wait too long":      holdsExpired,
 		"the policy by its version":      holdsPolicy,
 		"a person's data":                holdsPersonal,
+		"everyone named":                 holdsNamed,
 		"a person's erasure":             holdsErased,
 		"a person's writes that wait":    holdsPersonalWaiting,
 		"rows past the retention":        holdsExpiring,
@@ -300,7 +301,7 @@ func holdsPolicy(t *testing.T, s datasets.Store) {
 			t.Errorf("from %d again: %v", v, err)
 		}
 	}
-	in(t, s, func(ctx context.Context, tx datasets.Store) error { return tx.Forget(ctx, admin) })
+	in(t, s, func(ctx context.Context, tx datasets.Store) error { return tx.Forget(ctx, []uuid.UUID{admin}) })
 	p, err = s.Policy(ctx)
 	if err != nil || p.Version != 2 || p.Limits != next.Limits || !slices.Equal(p.Tools, next.Tools) || p.UpdatedBy != (uuid.UUID{}) || !p.UpdatedAt.Equal(at) {
 		t.Errorf("after, once the admin is erased: %+v %v", p, err)

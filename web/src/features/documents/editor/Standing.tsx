@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Button, Notice, NoticeAction, NoticeTitle } from '@data-insights-ai/ui';
+import { Button, Notice, NoticeAction, NoticeTitle, toast } from '@data-insights-ai/ui';
 import type { Editor } from '@tiptap/core';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -72,7 +72,14 @@ export function Ended({
               variant="secondary"
               size="sm"
               onClick={() => {
-                void navigator.clipboard.writeText(editor.getText({ blockSeparator: '\n' }));
+                navigator.clipboard.writeText(editor.getText({ blockSeparator: '\n' })).then(
+                  () => {
+                    toast({ title: t('documents.standing.copied') });
+                  },
+                  () => {
+                    toast({ title: t('documents.standing.notCopied') });
+                  },
+                );
               }}
             >
               {t('documents.standing.copy')}

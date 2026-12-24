@@ -269,6 +269,7 @@ function KeepMine({ open, shown }: { open: OpenDocument; shown: Shown }) {
       <Button
         variant="ghost"
         size="sm"
+        wrap
         loading={create.isPending}
         onClick={() => {
           create.mutate(text, { onSuccess: (made) => void navigate(documentLink(made)) });

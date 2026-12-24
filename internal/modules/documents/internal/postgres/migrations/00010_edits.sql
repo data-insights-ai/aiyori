@@ -1,6 +1,7 @@
 -- What automation wrote into a document or suggests (edits.go): the mark
 -- and the undo of an edit in effect, and the suggestions that wait for a
--- person.
+-- person. And a channel's document gets another message once its own is
+-- gone (channeldocument.go).
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
@@ -36,9 +37,12 @@ CREATE TABLE documents.edits (
     created_at    timestamptz NOT NULL
 );
 CREATE INDEX edits_document ON documents.edits (document_id, created_at, id);
+CREATE INDEX edits_waiting ON documents.edits (created_at, id) WHERE suggested AND NOT removed;
 CREATE INDEX edits_edited_by ON documents.edits (edited_by);
 CREATE INDEX edits_for_person ON documents.edits (for_person);
 CREATE INDEX edits_accepted_by ON documents.edits (accepted_by);
 GRANT SELECT, INSERT, DELETE,
     UPDATE (id, suggested, rejected, removed, version, changes, range_froms, range_tos, edited_by, for_person, accepted_by, foreign_input)
     ON documents.edits TO aiyori_app;
+
+GRANT UPDATE (message_id) ON documents.documents TO aiyori_app;
