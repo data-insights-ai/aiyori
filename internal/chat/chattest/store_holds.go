@@ -230,6 +230,12 @@ func (s *Store) HeldAmong(_ context.Context, ids []uuid.UUID, held chat.Held) ([
 	return out, nil
 }
 
+// HeldThreads implements chat.Store.
+func (s *Store) HeldThreads(_ context.Context, roots []uuid.UUID, held chat.Held) ([]uuid.UUID, error) {
+	defer s.lock()()
+	return slices.DeleteFunc(slices.Clone(roots), func(id uuid.UUID) bool { return !s.threadHeld(id, held) }), nil
+}
+
 // ChannelsNamed implements chat.Store.
 func (s *Store) ChannelsNamed(_ context.Context, text string, limit int) ([]chat.Channel, error) {
 	defer s.lock()()

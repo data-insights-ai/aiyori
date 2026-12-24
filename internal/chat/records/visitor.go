@@ -14,10 +14,10 @@ import (
 // VisitorStore is what erasing a demo visitor needs of the store.
 type VisitorStore interface {
 	// VisitorMessages returns up to limit of the visitor's messages and
-	// the assistants' answers to it (answer_for), with their channels,
-	// leaving out those whose thread held covers in any message, so it
-	// never returns them again; in InTx, it locks those it returns.
-	VisitorMessages(ctx context.Context, visitorID uuid.UUID, held chat.Held, limit int) ([]ExpiredRoot, error)
+	// the assistants' answers to it (answer_for), with their channels, by
+	// id behind after, leaving out those whose thread held covers in any
+	// message; in InTx, it locks those it returns.
+	VisitorMessages(ctx context.Context, visitorID uuid.UUID, held chat.Held, after uuid.UUID, limit int) ([]ExpiredRoot, error)
 	// DeleteReactionsBy removes a person's reactions but those on a message
 	// held covers.
 	DeleteReactionsBy(ctx context.Context, userID uuid.UUID, held chat.Held) error
@@ -78,7 +78,9 @@ func (s *Service) VisitorTrace(ctx context.Context, visitorID uuid.UUID) (Visito
 // reactions elsewhere, its unsent files, memberships and sidebar (the
 // emoji module erases the custom emoji it added). A channel it created
 // loses its messages and is archived under a neutral name, so nothing the
-// visitor wrote stays, the name included. Each channel touched is told
+// visitor wrote stays, the name included. The message of a document that
+// is still there stays with it: the documents module removed those that go
+// (module.Personal.Traces). Each channel touched is told
 // (messages.expired, channel.updated). What a legal hold covers stays, as
 // in every removal (docs/explanation/legal-holds.md): each step asks the holds in its own
 // transaction under their lock (Kernel.HeldNow). It may run again; it
@@ -87,14 +89,15 @@ func (s *Service) EraseVisitor(ctx context.Context, visitorID uuid.UUID) error {
 	if err := s.EraseMember(ctx, visitorID, nil); err != nil {
 		return err
 	}
-	for {
-		chosen, err := s.eraseVisitorBatch(ctx, visitorID)
+	for after := (uuid.UUID{}); ; {
+		chosen, err := s.eraseVisitorBatch(ctx, visitorID, after)
 		if err != nil {
 			return err
 		}
-		if chosen == 0 {
+		if len(chosen) == 0 {
 			break
 		}
+		after = chosen[len(chosen)-1].ID
 	}
 	channels, err := s.store.ChannelsCreatedBy(ctx, visitorID)
 	if err != nil {
@@ -132,21 +135,18 @@ func (s *Service) EraseVisitor(ctx context.Context, visitorID uuid.UUID) error {
 
 // eraseVisitorBatch deletes one batch of the visitor's messages with their
 // threads, chosen in its transaction under the holds' lock, and returns
-// how many it chose: none ends the loop, which ends since a held message
-// is never chosen again.
-func (s *Service) eraseVisitorBatch(ctx context.Context, visitorID uuid.UUID) (int, error) {
-	chosen := 0
+// those it chose: none ends the loop.
+func (s *Service) eraseVisitorBatch(ctx context.Context, visitorID, after uuid.UUID) ([]ExpiredRoot, error) {
+	var chosen []ExpiredRoot
 	err := chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, _ *chat.Events) error {
 		held, err := s.k.HeldNow(ctx, tx)
 		if err != nil {
 			return err
 		}
-		roots, err := tx.VisitorMessages(ctx, visitorID, held, expireBatch)
-		if err != nil || len(roots) == 0 {
+		if chosen, err = tx.VisitorMessages(ctx, visitorID, held, after, expireBatch); err != nil {
 			return err
 		}
-		chosen = len(roots)
-		_, err = s.deleteThreads(ctx, tx, roots)
+		_, err = s.deleteUnattached(ctx, tx, chosen)
 		return err
 	})
 	return chosen, err

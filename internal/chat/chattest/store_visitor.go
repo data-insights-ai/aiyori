@@ -13,11 +13,11 @@ import (
 )
 
 // VisitorMessages implements chat.Store.
-func (s *Store) VisitorMessages(_ context.Context, visitorID uuid.UUID, held chat.Held, limit int) ([]records.ExpiredRoot, error) {
+func (s *Store) VisitorMessages(_ context.Context, visitorID uuid.UUID, held chat.Held, after uuid.UUID, limit int) ([]records.ExpiredRoot, error) {
 	defer s.lock()()
 	var out []records.ExpiredRoot
 	for _, m := range s.data.messages {
-		if (m.AuthorID == visitorID || m.Answer.For == visitorID) && !s.threadHeld(m.ID, held) {
+		if (m.AuthorID == visitorID || m.Answer.For == visitorID) && m.ID.Compare(after) > 0 && !s.threadHeld(m.ID, held) {
 			out = append(out, records.ExpiredRoot{ID: m.ID, ChannelID: m.ChannelID})
 		}
 	}

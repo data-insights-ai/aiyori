@@ -5720,7 +5720,8 @@
     "renameSave": "Guardar",
     "delete": "Eliminar el documento",
     "deleteTitle": "¿Eliminar «{{title}}»?",
-    "deleteBody": "Su texto y su mensaje se eliminan para todos. No se puede deshacer.",
+    "deleteBody": "Su texto, su mensaje y el hilo del mensaje se eliminan para todos. No se puede deshacer.",
+    "deleteKept": "Este documento debe conservarse por ahora y no se puede eliminar.",
     "alsoHere": "También aquí: {{names}}",
     "standing": {
       "saved": "Guardado",
@@ -5731,6 +5732,10 @@
       "refused": "Sus últimos cambios no se aceptaron y no están guardados.",
       "gone": "Este documento se eliminó, o usted ya no puede leerlo.",
       "copy": "Copiar el texto",
+      "asNew": "Guardar como documento nuevo",
+      "asNewTitle": "{{title}} (mi versión)",
+      "asNewFull": "Este navegador no tiene espacio para el texto. Cópielo en su lugar.",
+      "asNewNames": "No se pudieron leer los nombres mencionados en el texto. Inténtelo de nuevo o copie el texto.",
       "startAgain": "Cargar el documento guardado"
     },
     "tools": {

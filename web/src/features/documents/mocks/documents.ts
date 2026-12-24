@@ -197,8 +197,8 @@ export const documentHandlers = [
     if (k.document.createdBy !== me() && channelOf(k.document.channelId)?.createdBy !== me())
       return response('default').json(problem(403), { status: 403 });
     state.documents = state.documents.filter((d) => d !== k);
-    const m = chat.messages.find((x) => x.id === k.document.messageId);
-    if (m) {
+    const root = k.document.messageId;
+    for (const m of chat.messages.filter((x) => x.id === root || x.threadRootId === root)) {
       m.deleted = true;
       m.markdown = '';
       emitMessage('message.deleted', m);

@@ -30,14 +30,24 @@ func expiredThreads(t *testing.T, s Store) {
 	post(t, s, c.ID, bob, held.ID, 22)
 	post(t, s, c.ID, ada, uuid.UUID{}, 20)
 	holds := chat.Held{{ID: uuid.NewV7(), Custodians: []uuid.UUID{bob}}}
-	got := must(s.ExpiredRoots(ctx, at(10), uuid.UUID{}, chat.Held{{ID: uuid.NewV7(), Custodians: []uuid.UUID{bob}, To: at(22)}}, 10))(t)
-	if want := []records.ExpiredRoot{{ID: held.ID, ChannelID: c.ID}, {ID: elsewhere.ID, ChannelID: other.ID}}; !slices.Equal(got, want) {
+	got := must(s.ExpiredRoots(ctx, at(10), uuid.UUID{}, chat.Held{{ID: uuid.NewV7(), Custodians: []uuid.UUID{bob}, To: at(22)}}, records.ExpiredRoot{}, 10))(t)
+	same := func(a, b records.ExpiredRoot) bool {
+		return a.ID == b.ID && a.ChannelID == b.ChannelID && a.CreatedAt.Equal(b.CreatedAt)
+	}
+	want := []records.ExpiredRoot{{ID: held.ID, ChannelID: c.ID, CreatedAt: at(3)}, {ID: elsewhere.ID, ChannelID: other.ID, CreatedAt: at(4)}}
+	if !slices.EqualFunc(got, want, same) {
 		t.Errorf("expired, but the thread whose reply a hold covers: %v, want %v", got, want)
 	}
-	if got := must(s.ExpiredRoots(ctx, at(10), c.ID, holds, 10))(t); len(got) != 0 {
+	if got := must(s.ExpiredRoots(ctx, at(10), uuid.UUID{}, nil, want[0], 10))(t); !slices.EqualFunc(got, want[1:], same) {
+		t.Errorf("those behind the first: %v, want %v", got, want[1:])
+	}
+	if got := must(s.HeldThreads(ctx, []uuid.UUID{old.ID, elsewhere.ID}, holds))(t); !slices.Equal(got, []uuid.UUID{old.ID}) {
+		t.Errorf("held for a reply: %v, want %v alone", got, old.ID)
+	}
+	if got := must(s.ExpiredRoots(ctx, at(10), c.ID, holds, records.ExpiredRoot{}, 10))(t); len(got) != 0 {
 		t.Errorf("expired in general, both threads held: %v", got)
 	}
-	if got := must(s.ExpiredRoots(ctx, at(10), uuid.UUID{}, nil, 1))(t); len(got) != 1 || got[0].ID != old.ID {
+	if got := must(s.ExpiredRoots(ctx, at(10), uuid.UUID{}, nil, records.ExpiredRoot{}, 1))(t); len(got) != 1 || got[0].ID != old.ID {
 		t.Errorf("the oldest one: %v", got)
 	}
 	quote := chat.Message{
