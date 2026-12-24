@@ -4,6 +4,9 @@ package datasets
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"maps"
@@ -25,7 +28,11 @@ type Filler struct {
 	// Accepted is the fingerprint of the columns a person accepted for a
 	// workflow that proposes.
 	Accepted string
-	Pending  *Pending
+	// AcceptedID is the write they accepted, AcceptedDigest its rows as they
+	// saw them (digestOf): that write is let through with no others.
+	AcceptedID     uuid.UUID
+	AcceptedDigest string
+	Pending        *Pending
 	// Rejected is the write a person rejected last.
 	Rejected uuid.UUID
 }
@@ -33,12 +40,20 @@ type Filler struct {
 // Pending is a workflow's first write, which waits for a person.
 type Pending struct {
 	// ID is the step's effect id, by which its run is woken.
-	ID      uuid.UUID
-	Cells   Cells
+	ID uuid.UUID
+	// Rows are all it writes, Count how many: a list holds the first
+	// PreviewRows alone (Store.Pending), a data set's fillers neither.
+	Rows    []Cells
+	Count   int
+	Digest  string
 	Columns string
 	By      uuid.UUID
 	At      time.Time
 }
+
+// PreviewRows is how many rows of each write a list of those that wait
+// holds.
+const PreviewRows = 10
 
 // Waiting is a Pending with where it writes.
 type Waiting struct {
@@ -250,7 +265,7 @@ func (s *Service) fill(ctx context.Context, in Fill) (Filled, error) {
 			return false, err
 		}
 		if propose {
-			out.Waits, err = s.propose(ctx, tx, d, f, rows[0], columnsOf(in.Rows), in.EffectID)
+			out.Waits, err = s.propose(ctx, tx, d, f, rows, columnsOf(in.Rows), in.EffectID)
 			return !out.Waits, err
 		}
 		return true, nil
@@ -288,8 +303,23 @@ func columnsOf(rows []map[string]any) string {
 
 // propose reports whether the write waits for a person, keeping what they
 // decide on. Another run's write that waits already is not replaced: its
-// answer holds for this one too.
-func (s *Service) propose(ctx context.Context, tx Store, d DataSet, f Filler, first Row, columns string, effect uuid.UUID) (bool, error) {
+// answer holds for this one too. The write a person accepted goes through
+// only with the rows they saw.
+func (s *Service) propose(ctx context.Context, tx Store, d DataSet, f Filler, rows []Row, columns string, effect uuid.UUID) (bool, error) {
+	cells := make([]Cells, len(rows))
+	for i, r := range rows {
+		cells[i] = r.Cells
+	}
+	digest, err := digestOf(cells)
+	if err != nil {
+		return false, err
+	}
+	if f.AcceptedID == effect {
+		if f.AcceptedDigest != digest {
+			return false, fmt.Errorf("%w: the rows are not those a person accepted", ErrInvalidInput)
+		}
+		return false, nil
+	}
 	if f.Accepted == columns {
 		return false, nil
 	}
@@ -299,11 +329,23 @@ func (s *Service) propose(ctx context.Context, tx Store, d DataSet, f Filler, fi
 	if f.Pending != nil && f.Pending.Columns == columns {
 		return true, nil
 	}
-	pending := &Pending{ID: effect, Cells: first.Cells, Columns: columns, By: first.By, At: first.WrittenAt}
+	pending := &Pending{
+		ID: effect, Rows: cells, Count: len(cells), Digest: digest, Columns: columns, By: rows[0].By, At: rows[0].WrittenAt,
+	}
 	if err := tx.SetPending(ctx, d.ID, f.WorkflowID, pending); err != nil {
 		return false, err
 	}
 	return true, tx.Emit(ctx, Event{ChannelID: d.ChannelID})
+}
+
+// digestOf names rows by all they hold.
+func digestOf(rows []Cells) (string, error) {
+	b, err := json.Marshal(rows, json.Deterministic(true))
+	if err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:]), nil
 }
 
 // dropPending takes back what waits for a data set whose readers change:
@@ -389,21 +431,23 @@ func (s *Service) RunFailed(ctx context.Context, workflowID uuid.UUID) error {
 // began wrote into the data sets ids: the history of a workflow's runs
 // shows it. More people reading a data set does not show them what was
 // written before, there neither; of one that is gone nobody knows who
-// might read it.
+// might read it. A key limited to other channels, and who does not read
+// the data set's channel, reads none of it; one of AudienceOwn shares
+// nothing.
 func (s *Service) ReadsRun(ctx context.Context, ids []uuid.UUID, began time.Time) (bool, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return false, err
 	}
 	for _, id := range ids {
-		d, err := s.store.DataSet(ctx, id)
-		if errors.Is(err, ErrNotFound) {
+		d, _, err := s.inChannel(ctx, id)
+		if errors.Is(err, ErrNotFound) || errors.Is(err, chat.ErrConflict) {
 			return false, nil
 		}
 		if err != nil {
 			return false, err
 		}
-		if began.Before(d.WidenedAt) {
+		if d.Audience == AudienceOwn || began.Before(d.WidenedAt) {
 			return false, nil
 		}
 		ok, err := s.chosen(ctx, p.UserID, d)

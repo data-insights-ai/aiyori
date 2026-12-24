@@ -3,10 +3,12 @@
 package datasets_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets/datasetstest"
 )
@@ -165,3 +167,43 @@ func TestAnotherOwnerDetachesAWorkflow(t *testing.T) {
 }
 
 func second(_ datasets.Filled, err error) error { return err }
+
+// What a run wrote is read only by who reads the channel now, with a key
+// that reaches it, and of the setting own by nobody.
+func TestARunsDataNeedsTheChannel(t *testing.T) {
+	f := newTeam(t)
+	everyone := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{})).ID
+	named := f.DataSet(f.ada, f.channel, datasetstest.Tickets(chosen(f.adaID, f.zoeID))).ID
+	own := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{})).ID
+	d, err := f.Store.DataSet(t.Context(), own)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.Audience = datasets.AudienceOwn
+	if err := f.Store.InTx(t.Context(), func(ctx context.Context, tx datasets.Store) error { return tx.Update(ctx, d) }); err != nil {
+		t.Fatal(err)
+	}
+	p, err := identity.PrincipalFrom(f.ada)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.Channels = []uuid.UUID{uuid.NewV7()}
+	key := identity.WithPrincipal(t.Context(), p)
+	for name, c := range map[string]struct {
+		as   context.Context
+		id   uuid.UUID
+		want bool
+	}{
+		"a member":                             {f.ben, everyone, true},
+		"who is chosen":                        {f.ada, named, true},
+		"who never was in the channel":         {f.zoe, everyone, false},
+		"who is chosen, but not in it":         {f.zoe, named, false},
+		"a key limited to another channel":     {key, everyone, false},
+		"the setting own, which shares no row": {f.ada, own, false},
+	} {
+		got, err := f.Service.ReadsRun(c.as, []uuid.UUID{c.id}, f.Now)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %v %v, want %v", name, got, err, c.want)
+		}
+	}
+}

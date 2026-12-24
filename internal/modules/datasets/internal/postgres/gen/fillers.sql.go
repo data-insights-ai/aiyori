@@ -13,7 +13,8 @@ import (
 )
 
 const acceptPending = `-- name: AcceptPending :execrows
-UPDATE datasets.fillers SET accepted = pending_as, pending_id = NULL, pending = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
+UPDATE datasets.fillers SET accepted = pending_as, accepted_id = pending_id, accepted_digest = pending_digest,
+    pending_id = NULL, pending = NULL, pending_digest = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
 WHERE pending_id = $1::uuid
 `
 
@@ -117,29 +118,42 @@ func (q *Queries) FilledBy(ctx context.Context, workflowID uuid.UUID) ([]uuid.UU
 }
 
 const fillersOf = `-- name: FillersOf :many
-SELECT data_set_id, workflow_id, agreed_by, accepted, pending_id, pending, pending_as, pending_by, pending_at, rejected_id FROM datasets.fillers WHERE data_set_id = ANY($1::uuid[]) ORDER BY data_set_id, workflow_id
+SELECT data_set_id, workflow_id, agreed_by, accepted, rejected_id, pending_id, pending_as, pending_by, pending_at
+FROM datasets.fillers WHERE data_set_id = ANY($1::uuid[]) ORDER BY data_set_id, workflow_id
 `
 
-func (q *Queries) FillersOf(ctx context.Context, ids []uuid.UUID) ([]DatasetsFiller, error) {
+type FillersOfRow struct {
+	DataSetID  uuid.UUID
+	WorkflowID uuid.UUID
+	AgreedBy   *uuid.UUID
+	Accepted   *string
+	RejectedID *uuid.UUID
+	PendingID  *uuid.UUID
+	PendingAs  *string
+	PendingBy  *uuid.UUID
+	PendingAt  *time.Time
+}
+
+// Without the rows that wait, which are up to 2 MB of each.
+func (q *Queries) FillersOf(ctx context.Context, ids []uuid.UUID) ([]FillersOfRow, error) {
 	rows, err := q.db.Query(ctx, fillersOf, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	items := []DatasetsFiller{}
+	items := []FillersOfRow{}
 	for rows.Next() {
-		var i DatasetsFiller
+		var i FillersOfRow
 		if err := rows.Scan(
 			&i.DataSetID,
 			&i.WorkflowID,
 			&i.AgreedBy,
 			&i.Accepted,
+			&i.RejectedID,
 			&i.PendingID,
-			&i.Pending,
 			&i.PendingAs,
 			&i.PendingBy,
 			&i.PendingAt,
-			&i.RejectedID,
 		); err != nil {
 			return nil, err
 		}
@@ -170,7 +184,7 @@ func (q *Queries) ForgetPendingBy(ctx context.Context, person uuid.UUID) error {
 }
 
 const lockFiller = `-- name: LockFiller :many
-SELECT data_set_id, workflow_id, agreed_by, accepted, pending_id, pending, pending_as, pending_by, pending_at, rejected_id FROM datasets.fillers WHERE data_set_id = $1 AND workflow_id = $2 FOR UPDATE
+SELECT data_set_id, workflow_id, agreed_by, accepted, accepted_id, accepted_digest, pending_id, pending, pending_digest, pending_as, pending_by, pending_at, rejected_id FROM datasets.fillers WHERE data_set_id = $1 AND workflow_id = $2 FOR UPDATE
 `
 
 type LockFillerParams struct {
@@ -192,8 +206,11 @@ func (q *Queries) LockFiller(ctx context.Context, arg LockFillerParams) ([]Datas
 			&i.WorkflowID,
 			&i.AgreedBy,
 			&i.Accepted,
+			&i.AcceptedID,
+			&i.AcceptedDigest,
 			&i.PendingID,
 			&i.Pending,
+			&i.PendingDigest,
 			&i.PendingAs,
 			&i.PendingBy,
 			&i.PendingAt,
@@ -210,7 +227,8 @@ func (q *Queries) LockFiller(ctx context.Context, arg LockFillerParams) ([]Datas
 }
 
 const pending = `-- name: Pending :many
-SELECT f.data_set_id, f.workflow_id, f.agreed_by, f.accepted, f.pending_id, f.pending, f.pending_as, f.pending_by, f.pending_at, f.rejected_id, d.channel_id, d.name FROM datasets.fillers f JOIN datasets.data_sets d ON d.id = f.data_set_id
+SELECT f.data_set_id, f.workflow_id, f.pending_id, jsonb_path_query_array(f.pending, '$[0 to 9]')::jsonb AS pending, 
+    jsonb_array_length(coalesce(f.pending, '[]'))::integer AS pending_count, f.pending_as, f.pending_by, f.pending_at, d.channel_id, d.name FROM datasets.fillers f JOIN datasets.data_sets d ON d.id = f.data_set_id
 WHERE f.pending_id IS NOT NULL
   AND ($1::uuid IS NULL OR d.channel_id = $1::uuid)
   AND (f.pending_at, f.pending_id) > ($2::timestamptz, $3::uuid)
@@ -225,21 +243,20 @@ type PendingParams struct {
 }
 
 type PendingRow struct {
-	DataSetID  uuid.UUID
-	WorkflowID uuid.UUID
-	AgreedBy   *uuid.UUID
-	Accepted   *string
-	PendingID  *uuid.UUID
-	Pending    []byte
-	PendingAs  *string
-	PendingBy  *uuid.UUID
-	PendingAt  *time.Time
-	RejectedID *uuid.UUID
-	ChannelID  uuid.UUID
-	Name       string
+	DataSetID    uuid.UUID
+	WorkflowID   uuid.UUID
+	PendingID    *uuid.UUID
+	Pending      []byte
+	PendingCount int32
+	PendingAs    *string
+	PendingBy    *uuid.UUID
+	PendingAt    *time.Time
+	ChannelID    uuid.UUID
+	Name         string
 }
 
-// The first writes that wait, the oldest first, behind the cursor.
+// The first writes that wait, the oldest first, behind the cursor, each
+// with its first rows (datasets.PreviewRows).
 func (q *Queries) Pending(ctx context.Context, arg PendingParams) ([]PendingRow, error) {
 	rows, err := q.db.Query(ctx, pending,
 		arg.InChannel,
@@ -257,14 +274,12 @@ func (q *Queries) Pending(ctx context.Context, arg PendingParams) ([]PendingRow,
 		if err := rows.Scan(
 			&i.DataSetID,
 			&i.WorkflowID,
-			&i.AgreedBy,
-			&i.Accepted,
 			&i.PendingID,
 			&i.Pending,
+			&i.PendingCount,
 			&i.PendingAs,
 			&i.PendingBy,
 			&i.PendingAt,
-			&i.RejectedID,
 			&i.ChannelID,
 			&i.Name,
 		); err != nil {
@@ -279,25 +294,25 @@ func (q *Queries) Pending(ctx context.Context, arg PendingParams) ([]PendingRow,
 }
 
 const pendingByID = `-- name: PendingByID :many
-SELECT f.data_set_id, f.workflow_id, f.agreed_by, f.accepted, f.pending_id, f.pending, f.pending_as, f.pending_by, f.pending_at, f.rejected_id, d.channel_id, d.name FROM datasets.fillers f JOIN datasets.data_sets d ON d.id = f.data_set_id
+SELECT f.data_set_id, f.workflow_id, f.pending_id, coalesce(f.pending, '[]')::jsonb AS pending, 
+    jsonb_array_length(coalesce(f.pending, '[]'))::integer AS pending_count, f.pending_as, f.pending_by, f.pending_at, d.channel_id, d.name FROM datasets.fillers f JOIN datasets.data_sets d ON d.id = f.data_set_id
 WHERE f.pending_id = $1::uuid
 `
 
 type PendingByIDRow struct {
-	DataSetID  uuid.UUID
-	WorkflowID uuid.UUID
-	AgreedBy   *uuid.UUID
-	Accepted   *string
-	PendingID  *uuid.UUID
-	Pending    []byte
-	PendingAs  *string
-	PendingBy  *uuid.UUID
-	PendingAt  *time.Time
-	RejectedID *uuid.UUID
-	ChannelID  uuid.UUID
-	Name       string
+	DataSetID    uuid.UUID
+	WorkflowID   uuid.UUID
+	PendingID    *uuid.UUID
+	Pending      []byte
+	PendingCount int32
+	PendingAs    *string
+	PendingBy    *uuid.UUID
+	PendingAt    *time.Time
+	ChannelID    uuid.UUID
+	Name         string
 }
 
+// One with all its rows.
 func (q *Queries) PendingByID(ctx context.Context, id uuid.UUID) ([]PendingByIDRow, error) {
 	rows, err := q.db.Query(ctx, pendingByID, id)
 	if err != nil {
@@ -310,14 +325,12 @@ func (q *Queries) PendingByID(ctx context.Context, id uuid.UUID) ([]PendingByIDR
 		if err := rows.Scan(
 			&i.DataSetID,
 			&i.WorkflowID,
-			&i.AgreedBy,
-			&i.Accepted,
 			&i.PendingID,
 			&i.Pending,
+			&i.PendingCount,
 			&i.PendingAs,
 			&i.PendingBy,
 			&i.PendingAt,
-			&i.RejectedID,
 			&i.ChannelID,
 			&i.Name,
 		); err != nil {
@@ -332,7 +345,8 @@ func (q *Queries) PendingByID(ctx context.Context, id uuid.UUID) ([]PendingByIDR
 }
 
 const rejectPending = `-- name: RejectPending :execrows
-UPDATE datasets.fillers SET rejected_id = pending_id, pending_id = NULL, pending = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
+UPDATE datasets.fillers SET rejected_id = pending_id,
+    pending_id = NULL, pending = NULL, pending_digest = NULL, pending_as = NULL, pending_by = NULL, pending_at = NULL
 WHERE pending_id = $1::uuid
 `
 
@@ -346,18 +360,20 @@ func (q *Queries) RejectPending(ctx context.Context, id uuid.UUID) (int64, error
 
 const setPending = `-- name: SetPending :exec
 UPDATE datasets.fillers SET pending_id = $1, pending = $2, pending_as = $3,
-    pending_by = $4, pending_at = $5
-WHERE data_set_id = $6 AND workflow_id = $7
+    pending_digest = $4,
+    pending_by = $5, pending_at = $6
+WHERE data_set_id = $7 AND workflow_id = $8
 `
 
 type SetPendingParams struct {
-	PendingID  *uuid.UUID
-	Pending    []byte
-	PendingAs  *string
-	PendingBy  *uuid.UUID
-	PendingAt  *time.Time
-	DataSetID  uuid.UUID
-	WorkflowID uuid.UUID
+	PendingID     *uuid.UUID
+	Pending       []byte
+	PendingAs     *string
+	PendingDigest *string
+	PendingBy     *uuid.UUID
+	PendingAt     *time.Time
+	DataSetID     uuid.UUID
+	WorkflowID    uuid.UUID
 }
 
 func (q *Queries) SetPending(ctx context.Context, arg SetPendingParams) error {
@@ -365,6 +381,7 @@ func (q *Queries) SetPending(ctx context.Context, arg SetPendingParams) error {
 		arg.PendingID,
 		arg.Pending,
 		arg.PendingAs,
+		arg.PendingDigest,
 		arg.PendingBy,
 		arg.PendingAt,
 		arg.DataSetID,

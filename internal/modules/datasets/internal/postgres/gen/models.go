@@ -40,16 +40,19 @@ type DatasetsDataSet struct {
 }
 
 type DatasetsFiller struct {
-	DataSetID  uuid.UUID
-	WorkflowID uuid.UUID
-	AgreedBy   *uuid.UUID
-	Accepted   *string
-	PendingID  *uuid.UUID
-	Pending    []byte
-	PendingAs  *string
-	PendingBy  *uuid.UUID
-	PendingAt  *time.Time
-	RejectedID *uuid.UUID
+	DataSetID      uuid.UUID
+	WorkflowID     uuid.UUID
+	AgreedBy       *uuid.UUID
+	Accepted       *string
+	AcceptedID     *uuid.UUID
+	AcceptedDigest *string
+	PendingID      *uuid.UUID
+	Pending        []byte
+	PendingDigest  *string
+	PendingAs      *string
+	PendingBy      *uuid.UUID
+	PendingAt      *time.Time
+	RejectedID     *uuid.UUID
 }
 
 type DatasetsKeptRow struct {

@@ -66,25 +66,30 @@ GRANT SELECT, INSERT, DELETE, UPDATE (written_by) ON datasets.rows TO aiyori_app
 -- its readers: while it is another than the workflow's owner, or NULL, the
 -- workflow is detached and its writes are refused. accepted is the
 -- fingerprint of the columns a person accepted for a workflow that
--- proposes; pending_* is the first write that waits for that.
+-- proposes, accepted_id and accepted_digest the write they accepted and
+-- the digest of its rows; pending_* is the first write that waits for
+-- that, pending all its rows.
 CREATE TABLE datasets.fillers (
-    data_set_id uuid NOT NULL REFERENCES datasets.data_sets (id) ON DELETE CASCADE,
-    workflow_id uuid NOT NULL,
-    agreed_by   uuid,
-    accepted    text,
-    pending_id  uuid,
-    pending     jsonb,
-    pending_as  text,
-    pending_by  uuid,
-    pending_at  timestamptz,
-    rejected_id uuid,
+    data_set_id     uuid NOT NULL REFERENCES datasets.data_sets (id) ON DELETE CASCADE,
+    workflow_id     uuid NOT NULL,
+    agreed_by       uuid,
+    accepted        text,
+    accepted_id     uuid,
+    accepted_digest text,
+    pending_id      uuid,
+    pending         jsonb,
+    pending_digest  text,
+    pending_as      text,
+    pending_by      uuid,
+    pending_at      timestamptz,
+    rejected_id     uuid,
     PRIMARY KEY (data_set_id, workflow_id)
 );
 CREATE INDEX fillers_workflow ON datasets.fillers (workflow_id);
 CREATE UNIQUE INDEX fillers_pending ON datasets.fillers (pending_id) WHERE pending_id IS NOT NULL;
 CREATE INDEX fillers_agreed_by ON datasets.fillers (agreed_by) WHERE agreed_by IS NOT NULL;
 CREATE INDEX fillers_pending_by ON datasets.fillers (pending_by) WHERE pending_by IS NOT NULL;
-GRANT SELECT, INSERT, DELETE, UPDATE (agreed_by, accepted, pending_id, pending, pending_as, pending_by, pending_at, rejected_id)
+GRANT SELECT, INSERT, DELETE, UPDATE (agreed_by, accepted, accepted_id, accepted_digest, pending_id, pending, pending_digest, pending_as, pending_by, pending_at, rejected_id)
     ON datasets.fillers TO aiyori_app;
 
 -- A reader's agreement that a data set of the audience own calls its tool

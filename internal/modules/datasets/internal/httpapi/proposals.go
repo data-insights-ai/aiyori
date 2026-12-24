@@ -72,11 +72,19 @@ func (p Proposals) Reject(ctx context.Context, w waiting.Proposal) error {
 	return p.s.Decide(ctx, w.ID, false)
 }
 
+func cellsOf(rows []datasets.Cells) []api.DataSetCells {
+	out := make([]api.DataSetCells, len(rows))
+	for i, r := range rows {
+		out[i] = api.DataSetCells(r)
+	}
+	return out
+}
+
 func toProposal(w datasets.Waiting) waiting.Proposal {
 	return waiting.Proposal{
 		ID: w.ID, Kind: waiting.KindDataSetWrite, ProposedBy: w.By, ChannelID: w.ChannelID, CreatedAt: w.At, Decidable: true,
 		Details: api.DataSetWriteProposal{
-			DataSetId: types.UUID(w.DataSetID), Name: w.Name, WorkflowId: types.UUID(w.WorkflowID), Cells: api.DataSetCells(w.Cells),
+			DataSetId: types.UUID(w.DataSetID), Name: w.Name, WorkflowId: types.UUID(w.WorkflowID), Rows: cellsOf(w.Rows), RowCount: w.Count,
 		},
 	}
 }

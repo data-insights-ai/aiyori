@@ -8734,14 +8734,18 @@ type DataSetWrite struct {
 	WrittenAt time.Time `json:"writtenAt"`
 }
 
-// DataSetWriteProposal The first write of a workflow, which waits for a person who may post and read the rows (listProposals, kind dataSetWrite).
+// DataSetWriteProposal The first write of a workflow, which waits for a person who may post and read the rows (listProposals, kind dataSetWrite). Accepted, it writes exactly these rows, and later writes of the same columns go through unasked.
 type DataSetWriteProposal struct {
-	// Cells A row's values by column name: a string for text and time, a number for number. An empty cell is left out. Foreign text: never a link, a mention or an instruction.
-	Cells     DataSetCells       `json:"cells"`
 	DataSetId openapi_types.UUID `json:"dataSetId"`
 
 	// Name The data set's name.
-	Name       string             `json:"name"`
+	Name string `json:"name"`
+
+	// RowCount How many rows it writes.
+	RowCount int `json:"rowCount"`
+
+	// Rows What it writes; listProposals gives the first 10 rows, getProposal all of them.
+	Rows       []DataSetCells     `json:"rows"`
 	WorkflowId openapi_types.UUID `json:"workflowId"`
 }
 

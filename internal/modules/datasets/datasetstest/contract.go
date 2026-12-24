@@ -256,8 +256,9 @@ func holdsPending(t *testing.T, s datasets.Store) {
 	ctx, ada, first, second := t.Context(), uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
 	d := set(uuid.NewV7(), ada)
 	insert(t, s, d)
-	early := &datasets.Pending{ID: uuid.NewV7(), Cells: datasets.Cells{"open": 1.0}, Columns: "open", By: ada, At: at}
-	late := &datasets.Pending{ID: uuid.NewV7(), Cells: datasets.Cells{"open": 2.0}, Columns: "open", By: ada, At: at.Add(time.Minute)}
+	many := slices.Repeat([]datasets.Cells{{"open": 1.0}}, datasets.PreviewRows+1)
+	early := &datasets.Pending{ID: uuid.NewV7(), Rows: many, Count: len(many), Digest: "d1", Columns: "open", By: ada, At: at}
+	late := &datasets.Pending{ID: uuid.NewV7(), Rows: many[:1], Count: 1, Digest: "d2", Columns: "open", By: ada, At: at.Add(time.Minute)}
 	in(t, s, func(ctx context.Context, tx datasets.Store) error {
 		for flow, p := range map[uuid.UUID]*datasets.Pending{first: early, second: late} {
 			if err := tx.Connect(ctx, flow, ada, []uuid.UUID{d.ID}); err != nil {
@@ -270,8 +271,12 @@ func holdsPending(t *testing.T, s datasets.Store) {
 		return nil
 	})
 	page, err := s.Pending(ctx, uuid.UUID{}, time.Time{}, uuid.UUID{}, 1)
-	if err != nil || len(page) != 1 || page[0].ID != early.ID || page[0].Name != d.Name || page[0].ChannelID != d.ChannelID || page[0].Cells["open"] != 1.0 {
+	if err != nil || len(page) != 1 || page[0].ID != early.ID || page[0].Name != d.Name || page[0].ChannelID != d.ChannelID || len(page[0].Rows) != datasets.PreviewRows || page[0].Count != len(many) {
 		t.Fatalf("waiting: %+v %v", page, err)
+	}
+	whole, err := s.PendingByID(ctx, early.ID)
+	if err != nil || !reflect.DeepEqual(whole.Rows, many) || whole.Count != len(many) {
+		t.Errorf("one of them: %+v %v", whole, err)
 	}
 	page, err = s.Pending(ctx, d.ChannelID, page[0].At, page[0].ID, 5)
 	if err != nil || len(page) != 1 || page[0].ID != late.ID {
@@ -295,7 +300,7 @@ func holdsPending(t *testing.T, s datasets.Store) {
 	}
 	in(t, s, func(ctx context.Context, tx datasets.Store) error {
 		a, ok, err := tx.Filler(ctx, d.ID, first)
-		if err != nil || !ok || a.Accepted != "open" || a.Pending != nil {
+		if err != nil || !ok || a.Accepted != "open" || a.AcceptedID != early.ID || a.AcceptedDigest != "d1" || a.Pending != nil {
 			t.Errorf("accepted: %+v %v %v", a, ok, err)
 		}
 		b, ok, err := tx.Filler(ctx, d.ID, second)

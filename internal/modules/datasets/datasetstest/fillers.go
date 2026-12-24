@@ -18,6 +18,12 @@ func (s *Store) Fillers(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]d
 	out := map[uuid.UUID][]datasets.Filler{}
 	for k, f := range s.fillers {
 		if slices.Contains(ids, k.dataSet) {
+			if f.Pending != nil {
+				p := *f.Pending
+				p.Rows, p.Count, p.Digest = nil, 0, ""
+				f.Pending = &p
+			}
+			f.AcceptedID, f.AcceptedDigest = uuid.UUID{}, ""
 			out[k.dataSet] = append(out[k.dataSet], f)
 		}
 	}
@@ -126,7 +132,11 @@ func (s *Store) Pending(ctx context.Context, channelID uuid.UUID, afterAt time.T
 	out := s.waiting(func(w datasets.Waiting) bool {
 		return (channelID == uuid.UUID{} || w.ChannelID == channelID) && compare(w, afterAt, after) > 0
 	})
-	return out[:min(limit, len(out))], nil
+	out = out[:min(limit, len(out))]
+	for i, w := range out {
+		out[i].Rows = w.Rows[:min(datasets.PreviewRows, len(w.Rows))]
+	}
+	return out, nil
 }
 
 // PendingByID implements datasets.Store.
@@ -143,7 +153,7 @@ func (s *Store) PendingByID(ctx context.Context, id uuid.UUID) (datasets.Waiting
 func (s *Store) Decide(ctx context.Context, id uuid.UUID, accepted bool) (bool, error) {
 	return s.refill(ctx, func(_ fill, f datasets.Filler) bool { return f.Pending != nil && f.Pending.ID == id }, func(f *datasets.Filler) {
 		if accepted {
-			f.Accepted = f.Pending.Columns
+			f.Accepted, f.AcceptedID, f.AcceptedDigest = f.Pending.Columns, id, f.Pending.Digest
 		} else {
 			f.Rejected = id
 		}

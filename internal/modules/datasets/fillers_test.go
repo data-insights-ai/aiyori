@@ -153,6 +153,40 @@ func TestTheFirstWriteWaitsForAPerson(t *testing.T) {
 	}
 }
 
+// Who accepts a write sees all its rows, and only those are let through.
+func TestAPersonAcceptsTheRowsTheySee(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{}))
+	in := fill(d.ID, f.flow(f.ada, f.adaID, d.ID), 0.0)
+	in.Propose, in.Rows = true, nil
+	for i := range datasets.PreviewRows + 2 {
+		in.Rows = append(in.Rows, map[string]any{"open": float64(i)})
+	}
+	if out, err := f.Service.Fill(f.ada, in); err != nil || !out.Waits {
+		t.Fatalf("filled %+v %v", out, err)
+	}
+	list, err := f.Service.WaitingWrites(f.ben, f.channel, time.Time{}, uuid.UUID{}, 5)
+	if err != nil || len(list) != 1 || len(list[0].Rows) != datasets.PreviewRows || list[0].Count != len(in.Rows) {
+		t.Errorf("listed %+v %v", list, err)
+	}
+	w, err := f.Service.WaitingWrite(f.ben, in.EffectID)
+	if err != nil || len(w.Rows) != len(in.Rows) || w.Rows[11]["open"] != 11.0 {
+		t.Errorf("to decide on: %+v %v", w, err)
+	}
+	if err := f.Service.Decide(f.ben, in.EffectID, true); err != nil {
+		t.Fatal(err)
+	}
+	other := in
+	other.Rows = slices.Clone(in.Rows)
+	other.Rows[11] = map[string]any{"open": 99.0}
+	if _, err := f.Service.Fill(f.ada, other); !errors.Is(err, datasets.ErrInvalidInput) || len(f.Rows(f.ada, d.ID)) != 0 {
+		t.Errorf("another row in the write that was accepted: %v", err)
+	}
+	if out, err := f.Service.Fill(f.ada, in); err != nil || out.Rows != len(in.Rows) {
+		t.Errorf("the rows that were accepted: %+v %v", out, err)
+	}
+}
+
 // Other readers take back what waits: it was asked for fewer eyes.
 func TestWideningTakesBackWhatWaits(t *testing.T) {
 	f := newTeam(t)

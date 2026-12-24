@@ -643,8 +643,12 @@ components:
           description: Absent; the tools are one page.
     DataSetWriteProposal:
       type: object
-      required: [dataSetId, name, workflowId, cells]
-      description: The first write of a workflow, which waits for a person who may post and read the rows (listProposals, kind dataSetWrite).
+      required: [dataSetId, name, workflowId, rows, rowCount]
+      description: >-
+        The first write of a workflow, which waits for a person who may post
+        and read the rows (listProposals, kind dataSetWrite). Accepted, it
+        writes exactly these rows, and later writes of the same columns go
+        through unasked.
       properties:
         dataSetId:
           type: string
@@ -655,8 +659,14 @@ components:
         workflowId:
           type: string
           format: uuid
-        cells:
-          $ref: "#/components/schemas/DataSetCells"
+        rows:
+          type: array
+          description: What it writes; listProposals gives the first 10 rows, getProposal all of them.
+          items:
+            $ref: "#/components/schemas/DataSetCells"
+        rowCount:
+          type: integer
+          description: How many rows it writes.
     DataSetLimits:
       type: object
       required: [perChannel, rows, writesPerMinute]

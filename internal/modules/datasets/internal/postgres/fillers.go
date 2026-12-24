@@ -20,7 +20,10 @@ func (s *Store) Fillers(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID][]d
 	rows, err := s.q(ctx).FillersOf(ctx, list(ids))
 	out := map[uuid.UUID][]datasets.Filler{}
 	for _, r := range rows {
-		f, err := fillerOf(r)
+		f, err := fillerOf(gen.DatasetsFiller{
+			WorkflowID: r.WorkflowID, AgreedBy: r.AgreedBy, Accepted: r.Accepted, RejectedID: r.RejectedID,
+			PendingID: r.PendingID, PendingAs: r.PendingAs, PendingBy: r.PendingBy, PendingAt: r.PendingAt,
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -80,11 +83,12 @@ func (s *Store) Detach(ctx context.Context, id, except uuid.UUID) error {
 func (s *Store) SetPending(ctx context.Context, id, workflowID uuid.UUID, p *datasets.Pending) error {
 	in := gen.SetPendingParams{DataSetID: id, WorkflowID: workflowID}
 	if p != nil {
-		cells, err := json.Marshal(p.Cells)
+		rows, err := json.Marshal(p.Rows)
 		if err != nil {
-			return fmt.Errorf("encode cells: %w", err)
+			return fmt.Errorf("encode rows: %w", err)
 		}
-		in.PendingID, in.Pending, in.PendingAs, in.PendingBy, in.PendingAt = idPtr(p.ID), cells, &p.Columns, idPtr(p.By), timePtr(p.At)
+		in.PendingDigest = &p.Digest
+		in.PendingID, in.Pending, in.PendingAs, in.PendingBy, in.PendingAt = idPtr(p.ID), rows, &p.Columns, idPtr(p.By), timePtr(p.At)
 	}
 	return s.q(ctx).SetPending(ctx, in)
 }
@@ -123,13 +127,20 @@ func (s *Store) Decide(ctx context.Context, id uuid.UUID, accepted bool) (bool, 
 }
 
 func fillerOf(r gen.DatasetsFiller) (datasets.Filler, error) {
-	f := datasets.Filler{WorkflowID: r.WorkflowID, AgreedBy: idOf(r.AgreedBy), Accepted: textOf(r.Accepted), Rejected: idOf(r.RejectedID)}
+	f := datasets.Filler{
+		WorkflowID: r.WorkflowID, AgreedBy: idOf(r.AgreedBy), Accepted: textOf(r.Accepted), Rejected: idOf(r.RejectedID),
+		AcceptedID: idOf(r.AcceptedID), AcceptedDigest: textOf(r.AcceptedDigest),
+	}
 	if r.PendingID == nil {
 		return f, nil
 	}
-	p := datasets.Pending{ID: *r.PendingID, Columns: textOf(r.PendingAs), By: idOf(r.PendingBy), At: timeOf(r.PendingAt)}
-	if err := json.Unmarshal(r.Pending, &p.Cells); err != nil {
-		return datasets.Filler{}, fmt.Errorf("read the write %s that waits: %w", p.ID, err)
+	p := datasets.Pending{
+		ID: *r.PendingID, Digest: textOf(r.PendingDigest), Columns: textOf(r.PendingAs), By: idOf(r.PendingBy), At: timeOf(r.PendingAt),
+	}
+	if r.Pending != nil {
+		if err := json.Unmarshal(r.Pending, &p.Rows); err != nil {
+			return datasets.Filler{}, fmt.Errorf("read the write %s that waits: %w", p.ID, err)
+		}
 	}
 	f.Pending = &p
 	return f, nil
@@ -137,11 +148,12 @@ func fillerOf(r gen.DatasetsFiller) (datasets.Filler, error) {
 
 func waitingOf(r gen.PendingRow) (datasets.Waiting, error) {
 	f, err := fillerOf(gen.DatasetsFiller{
-		DataSetID: r.DataSetID, WorkflowID: r.WorkflowID, PendingID: r.PendingID, Pending: r.Pending, PendingAs: r.PendingAs, PendingBy: r.PendingBy,
-		PendingAt: r.PendingAt,
+		DataSetID: r.DataSetID, WorkflowID: r.WorkflowID, PendingID: r.PendingID, Pending: r.Pending,
+		PendingAs: r.PendingAs, PendingBy: r.PendingBy, PendingAt: r.PendingAt,
 	})
 	if err != nil {
 		return datasets.Waiting{}, err
 	}
+	f.Pending.Count = int(r.PendingCount)
 	return datasets.Waiting{Pending: *f.Pending, WorkflowID: r.WorkflowID, DataSetID: r.DataSetID, ChannelID: r.ChannelID, Name: r.Name}, nil
 }
