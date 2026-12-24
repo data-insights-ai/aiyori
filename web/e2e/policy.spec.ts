@@ -142,3 +142,26 @@ test.describe('an AI tool connecting', () => {
     await expect(page).toHaveURL(`${back}?code=mockcode&state=st`);
   });
 });
+
+// The dev server loads every style; a build only those of the modules the
+// app imports. Without the design system's frame a desk's page lost its
+// gutters and a conversation its height.
+test('the built app has the frame of a desk and of a phone', async ({ page }) => {
+  const main = page.getByRole('main');
+  const gutter = () => main.evaluate((el) => getComputedStyle(el).paddingInlineStart);
+  const desk = page.viewportSize() ?? { width: 1280, height: 720 };
+  await join(page, 'Ada');
+  await conversations(page);
+  expect(parseFloat(await gutter())).toBeGreaterThan(0);
+  await openConversation(page, /^general/);
+  await expect(page.getByRole('textbox', { name: 'Message #general' })).toBeInViewport();
+  const box = await main.boundingBox();
+  expect(Math.abs((box?.y ?? 0) + (box?.height ?? 0) - desk.height)).toBeLessThanOrEqual(1);
+
+  // A phone's conversation is the whole screen, without the tab bar.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: 'Show or hide the navigation' })).toBeHidden();
+  await expect(page.getByRole('navigation', { name: 'Sections of the app' })).toBeHidden();
+  expect(await gutter()).toBe('0px');
+  expect(await main.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 });
+});

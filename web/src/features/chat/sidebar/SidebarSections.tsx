@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 
 import { useIsGuest, useMe } from '../../identity';
 import { ErrorText } from '../../../ui/ErrorText';
+import { useHoldDialog } from '../../../ui/page/heldDialog';
 import { slot } from '../../slots';
 import { NewDirectDialog } from '../channels';
 import {
@@ -61,7 +62,7 @@ export function SidebarSections({ arranged, ctx }: { arranged: Arranged[]; ctx: 
   const { t } = useTranslation();
   const { edit } = useEditSidebar();
   const failed = useSidebarError();
-  const [adding, setAdding] = useState(false);
+  const hold = useHoldDialog();
   // The unread section is no section of the person's: nothing moves there.
   const unreads = arranged.find((a) => a.unreads);
   const own = arranged.filter((a) => !a.unreads);
@@ -99,7 +100,15 @@ export function SidebarSections({ arranged, ctx }: { arranged: Arranged[]; ctx: 
               label={t('sidebar.add')}
               aria-haspopup="dialog"
               onClick={() => {
-                setAdding(true);
+                hold((close) => (
+                  <SectionNameDialog
+                    title={t('sidebar.add')}
+                    onSave={(name) => {
+                      edit((s) => addSection(s, name));
+                    }}
+                    onClose={close}
+                  />
+                ));
               }}
             >
               <Plus />
@@ -112,17 +121,6 @@ export function SidebarSections({ arranged, ctx }: { arranged: Arranged[]; ctx: 
           conflict={failed?.closing ? t('sidebar.closeConflict') : t('sidebar.conflict')}
         />
       </div>
-      {adding && (
-        <SectionNameDialog
-          title={t('sidebar.add')}
-          onSave={(name) => {
-            edit((s) => addSection(s, name));
-          }}
-          onClose={() => {
-            setAdding(false);
-          }}
-        />
-      )}
     </SidebarFocus>
   );
 }
@@ -267,26 +265,18 @@ function useItem(ctx: SectionsContext, sections: Section[], sectionName: (s: Sec
 function NewDirect() {
   const { t } = useTranslation();
   const me = useMe().data?.id ?? '';
-  const [open, setOpen] = useState(false);
+  const hold = useHoldDialog();
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
         label={t('navigation.newDirect')}
         aria-haspopup="dialog"
         onClick={() => {
-          setOpen(true);
+          hold((close) => <NewDirectDialog me={me} onClose={close} />);
         }}
       >
         <SquarePen />
       </SidebarMenuButton>
-      {open && (
-        <NewDirectDialog
-          me={me}
-          onClose={() => {
-            setOpen(false);
-          }}
-        />
-      )}
     </SidebarMenuItem>
   );
 }
