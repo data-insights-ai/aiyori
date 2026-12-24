@@ -160,6 +160,9 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	if err := s.confirmIn(ctx, p, w); err != nil {
 		return Workflow{}, err
 	}
+	if err := s.connect(ctx, w.ID, nil, w.Definition); err != nil {
+		return Workflow{}, err
+	}
 	s.record(ctx, p, audit.WorkflowCreated, w)
 	return w, nil
 }
@@ -244,6 +247,11 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 	}
 	if err := s.save(ctx, p, next, w, newVersion, enabling); err != nil {
 		return Workflow{}, err
+	}
+	if newVersion {
+		if err := s.connect(ctx, w.ID, w.Definition, next.Definition); err != nil {
+			return Workflow{}, err
+		}
 	}
 	s.recordChange(ctx, p, w, next)
 	next.Manageable = true
@@ -375,6 +383,11 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	// delete: it leaves its places and is disabled, retried until done.
 	if err := s.p.Store.Delete(ctx, id, s.p.Held, ev); err != nil {
 		return err
+	}
+	if s.p.DataSets != nil {
+		if err := s.p.DataSets.Disconnect(ctx, id); err != nil {
+			return err
+		}
 	}
 	s.record(ctx, p, audit.WorkflowDeleted, w)
 	return nil

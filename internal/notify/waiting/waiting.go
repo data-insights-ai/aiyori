@@ -40,6 +40,9 @@ const (
 	// paused from a recurring task, which waits for them to check and
 	// enable it (workflows module).
 	KindWorkflowReview Kind = "workflowReview"
+	// KindDataSetWrite is a workflow's first write into a data set (datasets
+	// module).
+	KindDataSetWrite Kind = "dataSetWrite"
 )
 
 // Proposal is one thing that waits for the caller's decision.

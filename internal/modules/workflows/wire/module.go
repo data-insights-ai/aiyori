@@ -29,6 +29,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
@@ -79,7 +80,8 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
 		// The steps propose entries to a channel's record and remind people.
 		// Its webhook triggers and calls go through integrations.
-		Needs: []string{memory.ModuleName, reminders.ModuleName, integrations.ModuleName},
+		// Its dataset steps fill data sets.
+		Needs: []string{memory.ModuleName, reminders.ModuleName, integrations.ModuleName, datasets.ModuleName},
 		Configure: func(env *module.Env) module.Build {
 			ceilings := loadCeilings(env)
 			return func(core module.Core) (module.Provides, error) {
@@ -103,6 +105,10 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	if err != nil {
 		return module.Provides{}, err
 	}
+	filled, err := module.Need[*datasets.Service](core, datasets.ModuleName)
+	if err != nil {
+		return module.Provides{}, err
+	}
 	// Each change of a workflow the upgrade copied sets its source at once
 	// (docs/explanation/workflows.md, "Rollback widens nothing").
 	copier := copier(core, store, calls)
@@ -114,6 +120,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
 		Integrations: copies.Rotating{Integrations: calls, Retiring: retiring},
 		Held:         held(core),
+		DataSets:     filled,
 	})
 	// Each attempt of a call asks whether the workflow may still reach an
 	// internal host; integrations cannot need this module, which needs it.
@@ -135,7 +142,10 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		// A command that works everywhere is an invocation of its account,
 		// as the registered command it was copied from (ADR 0040).
 		Invocations: calls,
+		DataSets:    filled,
 	})
+	// datasets cannot need this module, which needs it.
+	filled.UseWorkflows(fillers{store, r})
 	// A copied incoming webhook's old URL posts through its workflow in the
 	// request, as integrations cannot need this module either.
 	calls.UseWorkflowPosts(r)
@@ -317,6 +327,26 @@ func otherCommands(core module.Core) func(ctx context.Context) ([]string, error)
 		}
 		return out, nil
 	}
+}
+
+// fillers are the workflows as the data sets they fill ask for them.
+type fillers struct {
+	store workflows.Store
+	runs  *runs.Service
+}
+
+// OwnerOf implements datasets.Workflows.
+func (f fillers) OwnerOf(ctx context.Context, workflowID uuid.UUID) (uuid.UUID, error) {
+	w, err := f.store.Workflow(ctx, workflowID)
+	if errors.Is(err, workflows.ErrNotFound) {
+		return uuid.UUID{}, datasets.ErrNotFound
+	}
+	return w.OwnerID, err
+}
+
+// WriteDecided implements datasets.Workflows.
+func (f fillers) WriteDecided(ctx context.Context, effectID uuid.UUID) error {
+	return f.runs.Decided(ctx, effectID)
 }
 
 // held is chat's reading of the legal holds, when chat's records are

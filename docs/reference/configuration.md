@@ -83,6 +83,7 @@ holds the value of `NAME`. `secrets.sh` creates what this page marks
 | `WORKFLOWS_MAX_DATA_PER_RUN` | ceiling of a workflow run's data in bytes, the names and values its trigger and steps gave (default `8388608`, 8 MiB; `1024` to `1073741824`); a run that would pass the policy's value fails as `dataLimit` |
 | `DOCUMENTS_MAX_PER_CONVERSATION`, `DOCUMENTS_MAX_BLOCKS` | ceilings of the documents policy's documents per conversation (default `1000`) and blocks per document (default `10000`); a policy value above one counts as the ceiling |
 | `DOCUMENTS_MAX_STATE_BYTES`, `DOCUMENTS_MAX_COMMIT_BYTES` | ceilings of a document's size in bytes (default `8388608`, 8 MiB; `1024` to `16777216`) and of one change sent to it (default `1048576`, 1 MiB; `1024` to `1048576`) |
+| `DATASETS_MAX_PER_CHANNEL`, `DATASETS_MAX_ROWS`, `DATASETS_MAX_WRITES_PER_MINUTE` | ceilings of the data sets policy's data sets per channel (default `500`), rows of one data set (default `100000`) and writes into one a minute (default `600`); a policy value above one counts as the ceiling |
 | `ALLOWED_PEERS` | comma-separated SPIFFE IDs that may call the public port |
 | `TRUSTED_PROXIES` | comma-separated networks whose `X-Forwarded-For` is believed |
 | `PUBLIC_URL` | https origin people open (`https://chat.example.org`) |

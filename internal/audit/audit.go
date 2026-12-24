@@ -189,6 +189,14 @@ const (
 	DocumentCreated       Action = "document.created"
 	DocumentDeleted       Action = "document.deleted"
 	DocumentPolicyUpdated Action = "document_policy.updated"
+	// A data set was created, changed or deleted, one of the setting own
+	// called its tool for a reader (docs/explanation/data-sets.md), and an
+	// admin changed the workspace's policy for them.
+	DataSetCreated       Action = "data_set.created"
+	DataSetUpdated       Action = "data_set.updated"
+	DataSetDeleted       Action = "data_set.deleted"
+	DataSetSourceCalled  Action = "data_set.source_called"
+	DataSetPolicyUpdated Action = "data_set_policy.updated"
 	// An admin changed the workspace's policy for workflows.
 	WorkflowPolicyUpdated Action = "workflow_policy.updated"
 	// A channel's owner or an admin changed the channel's own workflow

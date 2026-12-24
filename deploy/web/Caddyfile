@@ -247,6 +247,13 @@
 		request_body @replaceSkillFiles {
 			max_size 2861740
 		}
+		@writeDataSetRows {
+			path /api/v1/data-sets/*/rows
+			method POST
+		}
+		request_body @writeDataSetRows {
+			max_size 524288
+		}
 		@transcribeAudio {
 			path /api/v1/transcriptions
 			method POST
@@ -485,6 +492,10 @@
 			not {
 				path /api/v1/skills/*/files
 				method PUT
+			}
+			not {
+				path /api/v1/data-sets/*/rows
+				method POST
 			}
 			not {
 				path /api/v1/transcriptions

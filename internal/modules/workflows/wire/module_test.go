@@ -14,6 +14,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets/datasetstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/integrationstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
@@ -33,6 +35,7 @@ func core(t *testing.T) module.Core {
 		memory.ModuleName:       memory.NewService(memorytest.NewStore(), nil, nil, nil),
 		reminders.ModuleName:    reminders.NewService(reminderstest.NewStore(time.Now), nil, nil),
 		integrations.ModuleName: integrationsOf(t),
+		datasets.ModuleName:     datasets.NewService(datasetstest.NewStore(), nil, nil, nil),
 	}
 	return c
 }

@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package datasets_test
+
+import (
+	"errors"
+	"slices"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets/datasetstest"
+)
+
+// A step done twice writes once; the row keeps whose rights and which
+// workflow wrote it.
+func TestAStepWritesOnce(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{}))
+	w := f.flow(f.ben, f.benID, d.ID)
+	in := fill(d.ID, w, "4")
+	for range 2 {
+		out, err := f.Service.Fill(f.ben, in)
+		if err != nil || out.Rows != 1 || out.Waits {
+			t.Errorf("filled %+v %v", out, err)
+		}
+	}
+	page, err := f.Service.Rows(f.ada, d.ID, uuid.UUID{}, 5)
+	if err != nil || len(page.Items) != 1 || page.Items[0].By != f.benID || page.Items[0].WorkflowID != w {
+		t.Errorf("rows %+v %v", page, err)
+	}
+	if v := f.get(f.ada, d.ID); len(v.Fillers) != 1 || v.Fillers[0].WorkflowID != w || v.Fillers[0].AgreedBy != f.benID {
+		t.Errorf("fillers %+v", v.Fillers)
+	}
+}
+
+// A workflow is saved only with a data set its owner may fill, and
+// columns it has.
+func TestWhatAWorkflowMayFill(t *testing.T) {
+	f := newTeam(t)
+	open := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{})).ID
+	mine := f.DataSet(f.ada, f.channel, datasetstest.Tickets(chosen(f.adaID))).ID
+	keyed := f.DataSet(f.ada, f.channel, datasetstest.Keyed()).ID
+	for name, c := range map[string]struct {
+		id      uuid.UUID
+		columns []string
+		want    error
+	}{
+		"its columns":         {open, []string{"open", "day"}, nil},
+		"an unknown column":   {open, []string{"x"}, datasets.ErrInvalidInput},
+		"without the key":     {keyed, []string{"open"}, datasets.ErrInvalidInput},
+		"for others' eyes":    {mine, []string{"open"}, datasets.ErrForbidden},
+		"one that is no more": {uuid.NewV7(), nil, datasets.ErrNotFound},
+	} {
+		if err := f.Service.CheckFill(f.ben, c.id, c.columns); !errors.Is(err, c.want) {
+			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+	}
+}
+
+// A run that failed before it wrote is the data set's last failure; the
+// next write clears it. A workflow that is gone fills nothing.
+func TestTheLastFailureIsKept(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{}))
+	w := f.flow(f.ada, f.adaID, d.ID)
+	if err := f.Service.RunFailed(t.Context(), w); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.get(f.ben, d.ID); v.Failure != (datasets.Failure{At: f.Now, Reason: datasets.ReasonFailed}) {
+		t.Errorf("failure %+v", v.Failure)
+	}
+	if _, err := f.Service.Fill(f.ada, fill(d.ID, w, "many")); !errors.Is(err, datasets.ErrInvalidInput) {
+		t.Errorf("a word for a number: %v", err)
+	}
+	if v := f.get(f.ben, d.ID); v.Failure.Reason != datasets.ReasonInvalid {
+		t.Errorf("failure %+v", v.Failure)
+	}
+	if _, err := f.Service.Fill(f.ada, fill(d.ID, w, 1.0)); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.get(f.ben, d.ID); v.Failure.Reason != "" {
+		t.Errorf("failure %+v", v.Failure)
+	}
+	if err := f.Service.Disconnect(t.Context(), w); err != nil {
+		t.Fatal(err)
+	}
+	if v := f.get(f.ben, d.ID); len(v.Fillers) != 0 || v.Rows != 1 {
+		t.Errorf("once the workflow is gone: %+v", v)
+	}
+}
+
+// A workflow that proposes waits with its first write until a person who
+// may write there accepts it; later ones of the same columns go through,
+// others ask again.
+func TestTheFirstWriteWaitsForAPerson(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(chosen(f.adaID, f.benID)))
+	w := f.flow(f.ada, f.adaID, d.ID)
+	first := fill(d.ID, w, 1.0)
+	first.Propose = true
+	waits := func(in datasets.Fill, want bool) {
+		t.Helper()
+		out, err := f.Service.Fill(f.ada, in)
+		if err != nil || out.Waits != want {
+			t.Errorf("filled %+v %v, want it to wait: %v", out, err, want)
+		}
+	}
+	waits(first, true)
+	if rows := f.Rows(f.ada, d.ID); len(rows) != 0 {
+		t.Errorf("written before the yes: %v", rows)
+	}
+	for name, c := range map[string]struct {
+		writes int
+		err    error
+	}{"ben": {1, nil}, "eve": {0, datasets.ErrNotFound}} {
+		ctx := f.ben
+		if name == "eve" {
+			ctx = f.eve
+		}
+		list, err := f.Service.WaitingWrites(ctx, uuid.UUID{}, time.Time{}, uuid.UUID{}, 5)
+		if err != nil || len(list) != c.writes {
+			t.Errorf("waiting for %s: %+v %v", name, list, err)
+		}
+		if _, err := f.Service.WaitingWrite(ctx, first.EffectID); !errors.Is(err, c.err) {
+			t.Errorf("%s's: %v", name, err)
+		}
+	}
+	f.Agents[f.benID] = true
+	if err := f.Service.Decide(f.ben, first.EffectID, true); !errors.Is(err, datasets.ErrNotFound) {
+		t.Errorf("an agent accepts: %v", err)
+	}
+	delete(f.Agents, f.benID)
+	if err := f.Service.Decide(f.ben, first.EffectID, true); err != nil || !slices.Equal(f.Woken, []uuid.UUID{first.EffectID}) {
+		t.Fatalf("accepted: %v, woke %v", err, f.Woken)
+	}
+	waits(first, false)
+	next := fill(d.ID, w, 2.0)
+	next.Propose = true
+	waits(next, false)
+	other := fill(d.ID, w, 3.0)
+	other.Propose, other.Rows = true, []map[string]any{{"note": "x"}}
+	waits(other, true)
+	if err := f.Service.Decide(f.ada, other.EffectID, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Service.Fill(f.ada, other); !errors.Is(err, datasets.ErrRejected) {
+		t.Errorf("rejected: %v", err)
+	}
+	if v := f.get(f.ada, d.ID); v.Rows != 2 || v.Failure.Reason != datasets.ReasonRejected {
+		t.Errorf("in the end: %+v", v)
+	}
+}
+
+// Other readers take back what waits: it was asked for fewer eyes.
+func TestWideningTakesBackWhatWaits(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(chosen(f.adaID, f.benID)))
+	in := fill(d.ID, f.flow(f.ben, f.benID, d.ID), 1.0)
+	in.Propose = true
+	if _, err := f.Service.Fill(f.ben, in); err != nil {
+		t.Fatal(err)
+	}
+	f.widen(f.ada, d.ID)
+	if _, err := f.Service.WaitingWrite(f.ada, in.EffectID); !errors.Is(err, datasets.ErrNotFound) {
+		t.Errorf("still waits: %v", err)
+	}
+}

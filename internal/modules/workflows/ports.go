@@ -375,9 +375,25 @@ type Ports struct {
 	// Integrations keeps the webhook tokens, signing secrets and bearer
 	// tokens of the workflows' webhook triggers and calls.
 	Integrations Integrations
+	// DataSets are what the dataset steps fill; without them no workflow
+	// names one.
+	DataSets DataSets
 	// Held reads the legal holds for a deletion or an erasure, which keep
 	// what they cover; nil refuses both (ErrNoHolds).
 	Held Holds
+}
+
+// DataSets checks and connects what a workflow's dataset steps fill; the
+// datasets module answers it.
+type DataSets interface {
+	// CheckFill checks that the caller may fill these columns of a data
+	// set: datasets.ErrInvalidInput for the columns, another refusal for
+	// the data set itself.
+	CheckFill(ctx context.Context, id uuid.UUID, columns []string) error
+	// Connect makes a workflow the caller saved fill exactly these data
+	// sets; Disconnect ends it with the workflow.
+	Connect(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID) error
+	Disconnect(ctx context.Context, workflowID uuid.UUID) error
 }
 
 // Holds reads the legal holds in force (chat's records.HeldScope); the

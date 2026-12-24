@@ -1,0 +1,109 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package datasets_test
+
+import (
+	"slices"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets/datasetstest"
+)
+
+func (f team) held(scope records.HeldScope, hold chat.Hold) []datasets.KeptRow {
+	f.T.Helper()
+	rows, err := f.Service.HeldRows(f.T.Context(), hold, scope, f.channel, uuid.UUID{})
+	if err != nil {
+		f.T.Fatal(err)
+	}
+	return rows
+}
+
+// A legal hold keeps what is replaced, removed or deleted, whatever the
+// setting; once released, the sweep drops the copies.
+func TestAHoldKeepsWhatGoes(t *testing.T) {
+	f := newTeam(t)
+	f.Scope = records.HeldScope{Channels: []uuid.UUID{f.channel}}
+	in := datasetstest.Keyed()
+	in.Settings = chosen(f.adaID)
+	d := f.DataSet(f.ada, f.channel, in)
+	f.Write(f.ada, d.ID, map[string]any{"queue": "a", "open": 1.0})
+	f.Write(f.ada, d.ID, map[string]any{"queue": "a", "open": 2.0})
+	rows := f.held(f.Scope, chat.Hold{})
+	if len(rows) != 2 || rows[0].RemovedAt.IsZero() || !rows[1].RemovedAt.IsZero() || rows[0].Name != d.Name {
+		t.Errorf("held %+v", rows)
+	}
+	if err := f.Service.Delete(f.ada, d.ID); err != nil {
+		t.Fatal(err)
+	}
+	if rows = f.held(f.Scope, chat.Hold{}); len(rows) != 2 || rows[1].RemovedAt.IsZero() {
+		t.Errorf("held once deleted %+v", rows)
+	}
+	if err := f.Service.ReleaseKept(t.Context()); err != nil || len(f.held(f.Scope, chat.Hold{})) != 2 {
+		t.Errorf("a sweep while it holds: %v", err)
+	}
+	covers := f.Scope
+	f.Scope = records.HeldScope{}
+	if err := f.Service.ReleaseKept(t.Context()); err != nil || len(f.held(covers, chat.Hold{})) != 0 {
+		t.Errorf("a sweep once released: %v", err)
+	}
+}
+
+// Retention drops old rows, but for those a hold covers.
+func TestRetention(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{}))
+	f.Write(f.ada, d.ID, map[string]any{"open": 1.0})
+	f.Write(f.ben, d.ID, map[string]any{"open": 2.0})
+	f.Now = f.Now.Add(time.Hour)
+	f.Write(f.ada, d.ID, map[string]any{"open": 3.0})
+	f.Scope = records.HeldScope{Custodians: []uuid.UUID{f.benID}}
+	if n, err := f.Service.Expire(t.Context(), f.Now, uuid.NewV7()); err != nil || n != 0 {
+		t.Errorf("another channel: %d %v", n, err)
+	}
+	n, err := f.Service.Expire(t.Context(), f.Now, uuid.UUID{})
+	if rows := f.Rows(f.ada, d.ID); err != nil || n != 1 || len(rows) != 2 || rows[1]["open"] != 2.0 {
+		t.Errorf("expired %d %v, left %v", n, err, rows)
+	}
+}
+
+// A person's export has the data sets they created and the rows their
+// rights wrote; erasing drops their name and keeps the rows, a held one
+// with its name.
+func TestAPersonsDataAndErasure(t *testing.T) {
+	f := newTeam(t)
+	d := f.DataSet(f.ben, f.channel, datasetstest.Tickets(datasets.Settings{}))
+	f.Write(f.ben, d.ID, map[string]any{"open": 1.0})
+	f.Write(f.ada, d.ID, map[string]any{"open": 2.0})
+	written := func() int {
+		n := 0
+		for _, err := range f.Service.RowsBy(t.Context(), f.benID) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			n++
+		}
+		return n
+	}
+	created, err := f.Service.CreatedBy(t.Context(), f.benID)
+	if err != nil || len(created) != 1 || created[0].ID != d.ID || written() != 1 {
+		t.Errorf("created %+v %v, wrote %d", created, err, written())
+	}
+	f.Scope = records.HeldScope{Custodians: []uuid.UUID{f.benID}}
+	if err := f.Service.ErasePerson(t.Context(), f.benID); err != nil || written() != 1 {
+		t.Errorf("erased while held: %v, wrote %d", err, written())
+	}
+	f.Scope = records.HeldScope{}
+	if err := f.Service.ErasePerson(t.Context(), f.benID); err != nil || written() != 0 {
+		t.Errorf("erased: %v, wrote %d", err, written())
+	}
+	page, err := f.Service.Rows(f.ada, d.ID, uuid.UUID{}, 5)
+	named := slices.ContainsFunc(page.Items, func(r datasets.Row) bool { return r.By == f.benID })
+	if err != nil || len(page.Items) != 2 || named || f.get(f.ada, d.ID).CreatedBy != (uuid.UUID{}) {
+		t.Errorf("left %+v %v", page, err)
+	}
+}

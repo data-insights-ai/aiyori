@@ -1337,6 +1337,8 @@ components:
         - comparison
         - creators
         - deadlineWithWait
+        - dataSet
+        - dataSetCells
         - definition
         - duplicateId
         - eventTrigger

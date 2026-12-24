@@ -39,6 +39,10 @@ const (
 	FieldURL         FieldType = "url"
 	FieldFields      FieldType = "fields"
 	FieldBranches    FieldType = "branches"
+	// FieldDataSet names a data set (datasets module) by its id alone, and
+	// FieldCells its columns with a text each.
+	FieldDataSet FieldType = "dataSet"
+	FieldCells   FieldType = "cells"
 )
 
 // Field is one field of a kind. Max is a text's length, a list's items or
@@ -99,6 +103,10 @@ func (c *checker) checkValue(path string, f Field, v any, scope scope) {
 		c.pairs(path, v, f.Max, scope)
 	case FieldBranches:
 		c.branches(path, f, v, scope)
+	case FieldDataSet:
+		c.dataSet(path, v)
+	case FieldCells:
+		c.pairs(path, v, f.Max, rowScope(scope))
 	default:
 		c.checkList(path, f, v, scope)
 	}

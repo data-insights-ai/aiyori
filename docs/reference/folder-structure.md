@@ -52,7 +52,7 @@ Where each domain lives, and the shared pieces to reuse.
 Every core and module has a `README.md` with its parts. Cores: `audit`,
 `chat`, `compliance`, `identity`, `notify`, `realtime`. Modules under
 `internal/modules/`: `agents` (A2A, AG-UI), `assistant`, `connectors`
-([Connectors](../explanation/connectors.md)), `delivery` (web push, email digest), `demo`, `dictation`,
+([Connectors](../explanation/connectors.md)), `delivery` (web push, email digest), `datasets` (tables workflows fill, [Live data](../explanation/data-sets.md)), `demo`, `dictation`,
 `documents` (written together, ADR 0038), `drafts`, `emoji`, `encryption` (MLS, ADR 0006), `gifs`, `groups`,
 `google` (a person's calendars, Drive, documents, mail), `holds`,
 `imports`, `integrations`, `invocations` (the log and grants of agent calls, ADR 0040), `mcp` (MCP endpoint, `llms.txt`), `meetings`,

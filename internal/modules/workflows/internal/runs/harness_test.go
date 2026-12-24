@@ -40,6 +40,7 @@ type world struct {
 	labels                    *fakeLabels
 	integrations              *workflowstest.Integrations
 	invocations               *fakeInvocations
+	sets                      *fakeDataSets
 	audit                     *auditLog
 	now                       time.Time
 	owner, member, other, bot uuid.UUID
@@ -56,7 +57,7 @@ func newWorld(t *testing.T) *world {
 	w := &world{
 		t: t, store: &workflowstest.Store{}, audit: &auditLog{}, reminders: &fakeReminders{}, now: time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC),
 		owner: uuid.NewV7(), member: uuid.NewV7(), other: uuid.NewV7(), bot: uuid.NewV7(), channel: uuid.NewV7(), second: uuid.NewV7(),
-		admin: uuid.NewV7(), customer: uuid.NewV7(), integrations: &workflowstest.Integrations{}, invocations: &fakeInvocations{},
+		admin: uuid.NewV7(), customer: uuid.NewV7(), integrations: &workflowstest.Integrations{}, invocations: &fakeInvocations{}, sets: &fakeDataSets{},
 	}
 	w.chat = &fakeChat{members: map[uuid.UUID]map[uuid.UUID]chat.Role{
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
@@ -73,12 +74,13 @@ func newWorld(t *testing.T) *world {
 	w.defs = workflows.NewService(workflows.Ports{
 		Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now,
 		Integrations: w.integrations,
+		DataSets:     w.sets,
 		Held:         func(context.Context) (records.HeldScope, error) { return w.held, nil },
 		Workspaces:   workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
 	})
 	w.runs = runs.NewService(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
-		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Invocations: w.invocations,
+		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Invocations: w.invocations, DataSets: w.sets,
 	})
 	w.orphans = &orphans.Service{Store: w.store, Definitions: w.defs, Runs: w.runs, Chat: w.chat, Now: now}
 	return w

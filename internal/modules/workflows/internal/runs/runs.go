@@ -47,6 +47,9 @@ type Ports struct {
 	// Held reads the legal holds, which keep run data past its retention;
 	// without it no data expires.
 	Held workflows.Holds
+	// DataSets are what the dataset steps fill; without them such a step
+	// fails.
+	DataSets DataSets
 	// Costs tells the runs' history what agent steps cost; without it
 	// (no assistant module) a run costs nothing.
 	Costs Costs

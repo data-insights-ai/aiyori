@@ -125,6 +125,12 @@ const (
 	CodeInternalHost Code = "internalHost"
 	// CodeHTTPS: http to a host no admin listed.
 	CodeHTTPS Code = "https"
+	// CodeDataSet: a data set the writer may not fill, or in a workflow
+	// that has no owner, whose rights a row keeps.
+	CodeDataSet Code = "dataSet"
+	// CodeDataSetCells: a column the data set does not have, or its key
+	// column left out.
+	CodeDataSetCells Code = "dataSetCells"
 )
 
 var texts = map[Code]string{
@@ -213,6 +219,8 @@ var texts = map[Code]string{
 	CodeAnswerFirst:          "answers the command only at the top, after nothing but calls",
 	CodeInternalHost:         "a host admins listed as internal, which only a workflow an admin owns or a workspace workflow calls",
 	CodeHTTPS:                "https; http only to a host admins listed as internal",
+	CodeDataSet:              "a data set you may read and post beside, which keeps rows, in a channel's or a person's workflow",
+	CodeDataSetCells:         "a value for columns the data set has, its key column among them",
 }
 
 // Codes are every code, in a fixed order: the contract's enum holds them.

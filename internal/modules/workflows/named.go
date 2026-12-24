@@ -40,7 +40,8 @@ func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Probl
 	if err != nil {
 		return nil, err
 	}
-	return slices.Concat(out, accounts, polls), nil
+	sets, err := s.checkDataSets(ctx, c)
+	return slices.Concat(out, accounts, polls, sets), err
 }
 
 // checkPolls refuses a poll step to a writer the workspace does not let

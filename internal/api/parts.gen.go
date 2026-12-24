@@ -305,6 +305,27 @@ type ConnectorsPart struct{ ConnectorsOperations }
 
 func (ConnectorsPart) fragment() string { return "api/modules/connectors.yaml" }
 
+// DatasetsOperations are the operations of api/modules/datasets.yaml.
+type DatasetsOperations interface {
+	ListDataSets(ctx context.Context, request ListDataSetsRequestObject) (ListDataSetsResponseObject, error)
+	CreateDataSet(ctx context.Context, request CreateDataSetRequestObject) (CreateDataSetResponseObject, error)
+	GetDataSet(ctx context.Context, request GetDataSetRequestObject) (GetDataSetResponseObject, error)
+	UpdateDataSet(ctx context.Context, request UpdateDataSetRequestObject) (UpdateDataSetResponseObject, error)
+	DeleteDataSet(ctx context.Context, request DeleteDataSetRequestObject) (DeleteDataSetResponseObject, error)
+	ListDataSetRows(ctx context.Context, request ListDataSetRowsRequestObject) (ListDataSetRowsResponseObject, error)
+	WriteDataSetRows(ctx context.Context, request WriteDataSetRowsRequestObject) (WriteDataSetRowsResponseObject, error)
+	AgreeToDataSetSource(ctx context.Context, request AgreeToDataSetSourceRequestObject) (AgreeToDataSetSourceResponseObject, error)
+	AgreeToDataSetReaders(ctx context.Context, request AgreeToDataSetReadersRequestObject) (AgreeToDataSetReadersResponseObject, error)
+	ListDataSetTools(ctx context.Context, request ListDataSetToolsRequestObject) (ListDataSetToolsResponseObject, error)
+	GetDataSetPolicy(ctx context.Context, request GetDataSetPolicyRequestObject) (GetDataSetPolicyResponseObject, error)
+	SetDataSetPolicy(ctx context.Context, request SetDataSetPolicyRequestObject) (SetDataSetPolicyResponseObject, error)
+}
+
+// DatasetsPart answers the operations of api/modules/datasets.yaml.
+type DatasetsPart struct{ DatasetsOperations }
+
+func (DatasetsPart) fragment() string { return "api/modules/datasets.yaml" }
+
 // DeliveryOperations are the operations of api/modules/delivery.yaml.
 type DeliveryOperations interface {
 	GetDeliveryOptions(ctx context.Context, request GetDeliveryOptionsRequestObject) (GetDeliveryOptionsResponseObject, error)
@@ -748,6 +769,7 @@ var PersonalFields = map[string][]string{
 	"agents":            {},
 	"assistant":         {"agentRuns", "answerRatings", "agentVersions", "evaluationSets", "evaluations", "evaluationStarts", "aiProviders", "aiRules", "aiEventRules", "aiConfirmations", "aiSummaries", "skills", "skillProposals", "aiWorkspaceFiles"},
 	"connectors":        {"connectors", "connectorConnections", "connectorApps"},
+	"datasets":          {"dataSets", "dataSetRows"},
 	"delivery":          {"deliveryChoice", "pushSubscriptions"},
 	"demo":              {},
 	"dictation":         {},
@@ -784,6 +806,7 @@ type assembled struct {
 	CoreOperations
 	AssistantOperations
 	ConnectorsOperations
+	DatasetsOperations
 	DeliveryOperations
 	DemoOperations
 	DictationOperations
@@ -832,6 +855,11 @@ func Assemble(parts ...Part) (StrictServerInterface, error) {
 				errs = append(errs, fmt.Errorf("api: api/modules/connectors.yaml needs exactly one part"))
 			}
 			s.ConnectorsOperations = p.ConnectorsOperations
+		case DatasetsPart:
+			if s.DatasetsOperations != nil || p.DatasetsOperations == nil {
+				errs = append(errs, fmt.Errorf("api: api/modules/datasets.yaml needs exactly one part"))
+			}
+			s.DatasetsOperations = p.DatasetsOperations
 		case DeliveryPart:
 			if s.DeliveryOperations != nil || p.DeliveryOperations == nil {
 				errs = append(errs, fmt.Errorf("api: api/modules/delivery.yaml needs exactly one part"))
@@ -962,6 +990,9 @@ func Assemble(parts ...Part) (StrictServerInterface, error) {
 	}
 	if s.ConnectorsOperations == nil {
 		errs = append(errs, errors.New("api: no part answers api/modules/connectors.yaml"))
+	}
+	if s.DatasetsOperations == nil {
+		errs = append(errs, errors.New("api: no part answers api/modules/datasets.yaml"))
 	}
 	if s.DeliveryOperations == nil {
 		errs = append(errs, errors.New("api: no part answers api/modules/delivery.yaml"))

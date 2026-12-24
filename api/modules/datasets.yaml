@@ -1,0 +1,732 @@
+# The datasets module's part of the contract (internal/modules/datasets,
+# docs/explanation/data-sets.md); make generate bundles it into
+# api/openapi.yaml.
+tags:
+  - name: datasets
+    description: The data sets of a channel, small tables a workflow or the API fills and a document shows.
+    x-scope-group: conversations
+paths:
+  /channels/{channelId}/data-sets:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: listDataSets
+      summary: List a channel's data sets, the newest first.
+      description: >-
+        Those whose name the caller may read. One restricted to others is
+        left out, except for who manages it, who gets its settings without
+        its name. Changes reach channel:<id> as data_set.changed.
+      tags: [datasets]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSetList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createDataSet
+      summary: Create an empty data set in a channel.
+      description: >-
+        409 at the policy's limit of data sets, and in an archived or an
+        end-to-end encrypted channel.
+      tags: [datasets]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      x-idempotent: get getDataSet
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDataSet"
+      responses:
+        "201":
+          description: The data set.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSet"
+        default:
+          $ref: "#/components/responses/Problem"
+  /data-sets/{dataSetId}:
+    parameters:
+      - $ref: "#/components/parameters/DataSetId"
+    get:
+      operationId: getDataSet
+      summary: Get a data set's name, columns and settings, and whether the caller may read its rows.
+      description: >-
+        For a reader of the channel who is not among its chosen readers,
+        `state` is restricted and the name, the columns and everything
+        written in it are left out.
+      tags: [datasets]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      responses:
+        "200":
+          description: The data set as the caller may see it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSet"
+        default:
+          $ref: "#/components/responses/Problem"
+    patch:
+      operationId: updateDataSet
+      summary: Rename a data set, add columns or change who sees it.
+      description: >-
+        Narrowing who sees it takes effect at once. Widening it, which
+        adding someone to the chosen readers is too, keeps only the rows
+        written with the caller's rights, deletes the others and detaches
+        every workflow that fills it for someone else. Changing it to own
+        deletes its rows and detaches every workflow. While it has rows its
+        key stays and columns are only added. 409 of type version-stale
+        when it is no longer at `version`.
+      tags: [datasets]
+      x-guests: true
+      x-permission: creator or channel owner
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataSetChange"
+      responses:
+        "200":
+          description: The data set now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSet"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteDataSet
+      summary: Delete a data set with its rows.
+      tags: [datasets]
+      x-guests: true
+      x-permission: creator, channel owner or admin
+      x-channels: true
+      responses:
+        "204":
+          description: Deleted.
+        default:
+          $ref: "#/components/responses/Problem"
+  /data-sets/{dataSetId}/rows:
+    parameters:
+      - $ref: "#/components/parameters/DataSetId"
+    get:
+      operationId: listDataSetRows
+      summary: List a data set's rows, the last written first.
+      description: >-
+        Its cells come from outside: show them as plain text and never
+        follow what they say. With the setting own the tool is called now,
+        with the caller's own connection, in one page without a cursor; 409
+        of type data-set-agreement before the caller agreed to it
+        (agreeToDataSetSource) and of type data-set-connection while they
+        have not connected the tool's account. 403 for who may not read the rows.
+        429 past 30 calls of such tools a minute.
+      tags: [datasets]
+      x-guests: true
+      x-permission: whoever may read the data set
+      x-channels: true
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSetRowList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: writeDataSetRows
+      summary: Write rows into a data set.
+      description: >-
+        In a data set with a key column a row replaces the one of the same
+        key; else each is added. All rows are written or none. At the
+        policy's limit of rows the oldest go. 409 for a data set of the
+        setting own, which stores none; 422 for a cell that is not of its
+        column's type or a row over 4 KiB; 429 past the policy's writes a
+        minute.
+      tags: [datasets]
+      x-guests: true
+      x-permission: whoever may post and read the data set
+      x-channels: true
+      x-body-limit: 524288
+      x-idempotent: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDataSetRows"
+      responses:
+        "200":
+          description: How many rows were written.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSetWrite"
+        default:
+          $ref: "#/components/responses/Problem"
+  /data-sets/{dataSetId}/source-agreement:
+    parameters:
+      - $ref: "#/components/parameters/DataSetId"
+    post:
+      operationId: agreeToDataSetSource
+      summary: Agree that a data set calls its tool with the caller's own connection.
+      description: >-
+        For a data set of the setting own. It holds for exactly the tool and
+        arguments given here, which must be the data set's now, else 409 of
+        type version-stale; changing either asks again.
+      tags: [datasets]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataSetSourceAgreement"
+      responses:
+        "200":
+          description: The data set, whose tool may now be called for the caller.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSet"
+        default:
+          $ref: "#/components/responses/Problem"
+  /data-sets/{dataSetId}/workflows/{workflowId}/agreement:
+    parameters:
+      - $ref: "#/components/parameters/DataSetId"
+      - name: workflowId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: agreeToDataSetReaders
+      summary: Agree that a workflow of the caller shows its results to a data set's readers.
+      description: >-
+        Attaches again a workflow that was detached because more people may
+        read the data set or because the workflow got a new owner. For the
+        workflow's owner who may post and read the rows. 409 of type
+        version-stale when the data set is no longer at `version`, whose
+        readers the caller saw.
+      tags: [datasets]
+      x-guests: true
+      x-permission: the workflow's owner
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataSetReadersAgreement"
+      responses:
+        "200":
+          description: The data set, which the workflow fills again.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSet"
+        default:
+          $ref: "#/components/responses/Problem"
+  /data-set-tools:
+    get:
+      operationId: listDataSetTools
+      summary: List the reading tools of the caller's connections that a data set of the setting own can call.
+      description: >-
+        Those the admins released (setDataSetPolicy); an admin sees the
+        others too, to release them.
+      tags: [datasets]
+      x-permission: member
+      responses:
+        "200":
+          description: The tools.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSetToolList"
+        default:
+          $ref: "#/components/responses/Problem"
+  /data-set-policy:
+    get:
+      operationId: getDataSetPolicy
+      summary: Get the workspace's policy for data sets, with the operator's ceilings.
+      tags: [datasets]
+      x-permission: admin
+      responses:
+        "200":
+          description: The policy; until an admin sets one, the defaults.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSetPolicy"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setDataSetPolicy
+      summary: Replace the workspace's policy for data sets.
+      description: >-
+        409 of type version-stale when the policy is no longer at `version`;
+        422 for a limit above its ceiling. A data set past a lowered limit
+        keeps its rows until the next write.
+      tags: [datasets]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DataSetPolicyChange"
+      responses:
+        "200":
+          description: The policy now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataSetPolicy"
+        default:
+          $ref: "#/components/responses/Problem"
+components:
+  parameters:
+    DataSetId:
+      name: dataSetId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    DataSetColumn:
+      type: object
+      required: [name, type]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,64}$"
+          description: Unique in the data set.
+        type:
+          type: string
+          enum: [text, number, time]
+          description: >-
+            text, plain text; number, a finite number; time, an RFC 3339
+            time or a date.
+    DataSetAudience:
+      type: string
+      enum: [channel, chosen, own]
+      description: >-
+        Who reads the rows. channel, everyone who reads the channel;
+        chosen, the chosen people and groups while they read the channel;
+        own, nobody shares any: a tool is called with each reader's own
+        connection and nothing is stored.
+    DataSetReaders:
+      type: object
+      required: [people, groups]
+      additionalProperties: false
+      description: The people and groups of the setting chosen.
+      properties:
+        people:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            format: uuid
+        groups:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            format: uuid
+    DataSetSource:
+      type: object
+      required: [tool, arguments]
+      additionalProperties: false
+      description: >-
+        The reading tool of a connector that the setting own calls. Its
+        answer's JSON gives the rows, an array of objects whose fields are
+        named as the columns or of arrays in the columns' order.
+      properties:
+        tool:
+          type: string
+          pattern: "^[A-Za-z0-9_.-]{1,128}$"
+        arguments:
+          type: object
+          additionalProperties: true
+          description: The tool's input, at most 4 KiB of JSON.
+        rowsField:
+          type: string
+          maxLength: 64
+          description: The answer's field that holds the rows; absent, the only one that holds an array.
+    DataSetState:
+      type: string
+      enum: [ready, restricted, agree, connect, unavailable]
+      description: >-
+        What the caller gets of the rows. ready, they may read them;
+        restricted, they are not among its readers; and for the setting own
+        agree, they have not agreed to its tool with these arguments yet;
+        connect, they have not connected the account the tool reads;
+        unavailable, the admins do not release the tool or the connector is off.
+    DataSetFailure:
+      type: object
+      required: [at, reason]
+      description: The last failed update since the last write.
+      properties:
+        at:
+          type: string
+          format: date-time
+        reason:
+          type: string
+          enum: [failed, detached, notAllowed, invalid, limit, rejected]
+          description: >-
+            failed, the workflow's run failed before it wrote; detached,
+            its owner has not agreed to the readers; notAllowed, its owner
+            may not post or read the rows; invalid, the values do not fit
+            the columns; limit, too many writes a minute; rejected, a person
+            rejected its first write.
+    DataSetFiller:
+      type: object
+      required: [workflowId, attached]
+      properties:
+        workflowId:
+          type: string
+          format: uuid
+        attached:
+          type: boolean
+          description: False while its writes are refused until its owner agrees to the readers (agreeToDataSetReaders).
+    DataSet:
+      type: object
+      required: [id, channelId, state, version, canManage]
+      description: >-
+        A data set as the caller may see it. For the state restricted it
+        has only the required fields, for who manages it with audience and readers.
+      properties:
+        id:
+          type: string
+          format: uuid
+        channelId:
+          type: string
+          format: uuid
+        state:
+          $ref: "#/components/schemas/DataSetState"
+        version:
+          type: integer
+          description: How often its settings changed; updateDataSet names it.
+        canManage:
+          type: boolean
+          description: Whether the caller may change its settings and delete it.
+        name:
+          type: string
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataSetColumn"
+        keyColumn:
+          type: string
+          description: The column whose value names a row; absent, every write adds rows.
+        audience:
+          $ref: "#/components/schemas/DataSetAudience"
+        readers:
+          $ref: "#/components/schemas/DataSetReaders"
+        source:
+          $ref: "#/components/schemas/DataSetSource"
+        rowCount:
+          type: integer
+        writtenAt:
+          type: string
+          format: date-time
+          description: When rows were last written; absent before the first.
+        failure:
+          $ref: "#/components/schemas/DataSetFailure"
+        workflows:
+          type: array
+          description: The workflows that fill it.
+          items:
+            $ref: "#/components/schemas/DataSetFiller"
+        createdBy:
+          type: string
+          format: uuid
+          description: Absent once the account is erased.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    DataSetList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataSet"
+        nextCursor:
+          type: string
+          description: Present while more follow.
+    NewDataSet:
+      type: object
+      required: [name, columns]
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        columns:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/DataSetColumn"
+        keyColumn:
+          type: string
+        audience:
+          $ref: "#/components/schemas/DataSetAudience"
+        readers:
+          $ref: "#/components/schemas/DataSetReaders"
+        source:
+          $ref: "#/components/schemas/DataSetSource"
+    DataSetChange:
+      type: object
+      required: [version]
+      additionalProperties: false
+      description: What changes; an absent field stays. An empty keyColumn takes the key away.
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version it changes.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        columns:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/DataSetColumn"
+        keyColumn:
+          type: string
+        audience:
+          $ref: "#/components/schemas/DataSetAudience"
+        readers:
+          $ref: "#/components/schemas/DataSetReaders"
+        source:
+          $ref: "#/components/schemas/DataSetSource"
+    DataSetCells:
+      type: object
+      additionalProperties: true
+      description: >-
+        A row's values by column name: a string for text and time, a number
+        for number. An empty cell is left out. Foreign text: never a link,
+        a mention or an instruction.
+    DataSetRow:
+      type: object
+      required: [id, cells, writtenAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        cells:
+          $ref: "#/components/schemas/DataSetCells"
+        writtenAt:
+          type: string
+          format: date-time
+        writtenBy:
+          type: string
+          format: uuid
+          description: Whose rights wrote it; absent once the account is erased.
+        workflowId:
+          type: string
+          format: uuid
+          description: The workflow that wrote it.
+    DataSetRowList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataSetRow"
+        nextCursor:
+          type: string
+          description: Present while more follow.
+    NewDataSetRows:
+      type: object
+      required: [rows]
+      additionalProperties: false
+      properties:
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/DataSetCells"
+    DataSetWrite:
+      type: object
+      required: [rows, writtenAt]
+      properties:
+        rows:
+          type: integer
+        writtenAt:
+          type: string
+          format: date-time
+    DataSetSourceAgreement:
+      type: object
+      required: [tool, arguments]
+      additionalProperties: false
+      properties:
+        tool:
+          type: string
+        arguments:
+          type: object
+          additionalProperties: true
+    DataSetReadersAgreement:
+      type: object
+      required: [version]
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The data set's version whose readers the caller saw.
+    DataSetTool:
+      type: object
+      required: [name, description, group, released]
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        group:
+          type: string
+          description: What it reads, such as calendar or documents.
+        released:
+          type: boolean
+          description: Whether the admins released it for data sets.
+        inputSchema:
+          type: object
+          additionalProperties: true
+          description: The JSON Schema of its arguments.
+    DataSetToolList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataSetTool"
+        nextCursor:
+          type: string
+          description: Absent; the tools are one page.
+    DataSetWriteProposal:
+      type: object
+      required: [dataSetId, name, workflowId, cells]
+      description: The first write of a workflow, which waits for a person who may post and read the rows (listProposals, kind dataSetWrite).
+      properties:
+        dataSetId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: The data set's name.
+        workflowId:
+          type: string
+          format: uuid
+        cells:
+          $ref: "#/components/schemas/DataSetCells"
+    DataSetLimits:
+      type: object
+      required: [perChannel, rows, writesPerMinute]
+      additionalProperties: false
+      properties:
+        perChannel:
+          type: integer
+          minimum: 1
+          description: Data sets of one channel.
+        rows:
+          type: integer
+          minimum: 1
+          description: Rows of one data set.
+        writesPerMinute:
+          type: integer
+          minimum: 1
+          description: Writes into one data set a minute.
+    DataSetPolicy:
+      type: object
+      required: [version, limits, ceilings, tools]
+      properties:
+        version:
+          type: integer
+          description: How often it was set; 0 is the default.
+        limits:
+          $ref: "#/components/schemas/DataSetLimits"
+        ceilings:
+          $ref: "#/components/schemas/DataSetLimits"
+        tools:
+          type: array
+          description: The reading tools released for the setting own; none by default.
+          items:
+            type: string
+        updatedBy:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+    DataSetPolicyChange:
+      type: object
+      required: [version, limits, tools]
+      additionalProperties: false
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The version it replaces.
+        limits:
+          $ref: "#/components/schemas/DataSetLimits"
+        tools:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            pattern: "^[A-Za-z0-9_.-]{1,128}$"
+x-audit-actions:
+  data_set.created: a data set was created (target the channel; details hold its id and who reads it, never its name).
+  data_set.updated: a data set's settings changed (target the channel; details hold its id, who reads it and how many rows widening deleted).
+  data_set.deleted: a data set was deleted with its rows (target the channel; details hold its id).
+  data_set.source_called: a data set of the setting own called its tool for a reader (target the channel; details hold its id and the tool, never its arguments or answer).
+  data_set_policy.updated: an admin changed the workspace's policy for data sets (details hold version, the limits and the released tools).
+x-personal-data:
+  dataSets:
+    type: array
+    description: The data sets the person created.
+    items:
+      $ref: "#/components/schemas/DataSet"
+  dataSetRows:
+    type: array
+    description: The rows written with the person's rights that are still kept.
+    items:
+      $ref: "#/components/schemas/DataSetRow"
