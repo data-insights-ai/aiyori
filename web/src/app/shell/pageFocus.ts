@@ -2,6 +2,10 @@
 import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 
+/** The id of the frame's <main>, which the design system's skip link leads
+ * to. */
+export const pageId = 'di-content';
+
 /** Where the focus stays when the page changes: in the page itself (a
  * section's own navigation, a field the page focused), in a dialog, or in a
  * field one types in (the search box, whose text opens the results). */
@@ -17,7 +21,7 @@ function staysPut(active: Element | null, main: HTMLElement): boolean {
  * sidebar that opened it would otherwise keep it, and the new page would
  * go unannounced (WCAG 2.4.3). It moves without scrolling, after the page
  * has rendered; a page that placed the focus itself keeps it. */
-export function useFocusOnPage(mainId: string) {
+export function useFocusOnPage() {
   const path = useRouterState({ select: (s) => s.location.pathname });
   const previous = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -25,7 +29,7 @@ export function useFocusOnPage(mainId: string) {
     previous.current = path;
     if (from === undefined || from === path) return;
     const frame = requestAnimationFrame(() => {
-      const main = document.getElementById(mainId);
+      const main = document.getElementById(pageId);
       if (!main || staysPut(document.activeElement, main)) return;
       const heading = main.querySelector<HTMLElement>('h1');
       // A heading takes the focus without entering the tab order.
@@ -35,5 +39,5 @@ export function useFocusOnPage(mainId: string) {
     return () => {
       cancelAnimationFrame(frame);
     };
-  }, [path, mainId]);
+  }, [path]);
 }

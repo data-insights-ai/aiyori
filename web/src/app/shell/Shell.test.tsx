@@ -6,6 +6,7 @@ import {
   createRootRoute,
   createRouter,
 } from '@tanstack/react-router';
+import { useState } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { matchOnly } from '../../test/media';
@@ -20,6 +21,7 @@ import { mockRealtime } from '../../mocks/realtime';
 import { notifyState } from '../../features/notify/mocks/notifyState';
 import { notifyKeys } from '../../features/notify';
 import { createQueryClient } from '../queryClient';
+import { SideDialog } from '../../ui/page/dialogs';
 import { SignedInTopics } from '../../realtime/useTopic';
 import { updateStore } from '../../worker/register';
 import { UpdateDialog } from '../../worker/WorkerNotices';
@@ -29,7 +31,7 @@ import { Shell } from './Shell';
 /** The router of the shell last rendered. */
 let history = createMemoryHistory();
 
-function renderShell(path = '/', client = createQueryClient()) {
+function renderShell(path = '/', client = createQueryClient(), page = <h1>Page</h1>) {
   resetIdentityMock(true);
   const [ada] = mockAccounts();
   if (!ada) throw new Error('no mock account');
@@ -39,7 +41,7 @@ function renderShell(path = '/', client = createQueryClient()) {
       component: () => (
         <Shell me={ada}>
           <SignedInTopics me={ada.id} />
-          <h1>Page</h1>
+          {page}
         </Shell>
       ),
     }),
@@ -241,7 +243,7 @@ test('on a phone the start screen is the conversation list, with a tab bar and n
   // The link tapped goes with the list: the new screen takes the focus.
   await userEvent.click(within(home).getByRole('link', { name: /^engineering/ }));
   await waitFor(() => {
-    expect(document.getElementById('main')?.contains(document.activeElement)).toBe(true);
+    expect(screen.getByRole('main').contains(document.activeElement)).toBe(true);
   });
   // Back on the list, the focus is on the conversation one left.
   act(() => {
@@ -303,4 +305,84 @@ test('on a phone a profile without a time zone takes the device’s on every scr
   await waitFor(async () => {
     expect(await zone()).toBe(new Intl.DateTimeFormat().resolvedOptions().timeZone);
   });
+});
+
+/** A page with a field and a dialog that shows a secret once. */
+function SecretPage() {
+  const [secret, setSecret] = useState<string>();
+  return (
+    <>
+      <h1>Page</h1>
+      <input aria-label="Name" />
+      <button
+        onClick={() => {
+          setSecret('shown-once');
+        }}
+      >
+        Create
+      </button>
+      {secret !== undefined && (
+        <SideDialog title="New key" onClose={() => undefined}>
+          <p>{secret}</p>
+          <input aria-label="Note" />
+        </SideDialog>
+      )}
+    </>
+  );
+}
+
+const phoneWidth = '(max-width: 720px)';
+
+test.each([
+  ['upright to lying', [phoneWidth], []],
+  ['lying to upright', [], [phoneWidth]],
+])('a phone turned from %s keeps the page, its open dialog and the focus', async (_, from, to) => {
+  const turn = matchOnly(...from);
+  renderShell('/settings', createQueryClient(), <SecretPage />);
+  const name = await screen.findByLabelText('Name');
+  await userEvent.type(name, 'Backup');
+  await userEvent.click(screen.getByRole('button', { name: 'Create' }));
+  const dialog = await screen.findByRole('dialog', { name: 'New key' });
+  const note = within(dialog).getByLabelText('Note');
+  await userEvent.type(note, 'for the server');
+  const tabs = () =>
+    screen.queryByRole('navigation', { name: 'Sections of the app', hidden: true });
+  for (const [width, phone] of [
+    [to, to.length > 0],
+    [from, from.length > 0],
+  ] as const) {
+    turn(...width);
+    expect(tabs() !== null).toBe(phone);
+    expect(name).toBeInTheDocument();
+    expect(name).toHaveValue('Backup');
+    expect(dialog).toBeInTheDocument();
+    expect(dialog).toHaveTextContent('shown-once');
+    expect(note).toHaveValue('for the server');
+    expect(note).toHaveFocus();
+    expect(screen.getAllByRole('main', { hidden: true })).toHaveLength(1);
+  }
+});
+
+test('a turned phone stays where the page was scrolled to, and the skip link leads to the page', async () => {
+  const turn = matchOnly(phoneWidth);
+  renderShell('/settings');
+  const main = await screen.findByRole('main');
+  const sizes = (el: Element, scrollHeight: number) =>
+    Object.defineProperty(el, 'scrollHeight', { configurable: true, value: scrollHeight });
+  sizes(main, 2000);
+  sizes(document.documentElement, 1000);
+  onTestFinished(() => {
+    Reflect.deleteProperty(document.documentElement, 'scrollHeight');
+    document.documentElement.scrollTop = 0;
+  });
+  main.scrollTop = 500;
+  main.dispatchEvent(new Event('scroll'));
+  turn();
+  expect(document.documentElement.scrollTop).toBe(250);
+  document.documentElement.scrollTop = 100;
+  window.dispatchEvent(new Event('scroll'));
+  turn(phoneWidth);
+  expect(main.scrollTop).toBe(200);
+  await userEvent.click(screen.getByRole('link', { name: 'Skip to the page' }));
+  expect(main).toHaveFocus();
 });

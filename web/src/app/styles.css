@@ -928,7 +928,7 @@ body {
   overscroll-behavior-y: none;
 }
 
-/* The phone's app (PhoneShell): the screen, then on a tab screen the tab
+/* The phone's app (Shell): the screen, then on a tab screen the tab
  * bar, which never covers what is above it. A conversation is the whole
  * height and has no tab bar. With the keyboard in, iOS moves the visual
  * viewport down the page, and the app follows it (useKeyboardInset), so

@@ -1,70 +1,43 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { SidebarProvider, useKeyboardInset } from '@data-insights-ai/ui';
 import { Link, useRouterState } from '@tanstack/react-router';
 import { Bell, CircleUserRound, MessagesSquare } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { components } from '../../api/schema.gen';
-import { ForgetDeviceDialog } from '../../features/identity';
-import { NotifyAlerts, useActivityCount } from '../../features/notify/inbox';
-import { OfflineStatus } from '../../worker/WorkerNotices';
-import { RealtimeNotice } from '../../realtime/RealtimeNotice';
+import { useActivityCount } from '../../features/notify/inbox';
 import { PartBoundary } from '../../ui/PartBoundary';
 import { ScreenMeasurements } from '../measurements/ScreenMeasurements';
-import { BackgroundParts, Notices } from '../shell/slotParts';
-import { PhoneHome } from './PhoneHome';
+import { pageId } from '../shell/pageFocus';
 import { useSwipeBack } from './swipeBack';
 
-type User = components['schemas']['User'];
+/*
+ * What the frame of the signed-in pages (shell/Shell.tsx) has on a phone,
+ * as the phone chat apps are built: no drawer and no bar. The start screen
+ * is the conversation list (PhoneHome); a conversation fills the screen;
+ * the tab bar at the bottom reaches the activity (the inbox) and the
+ * person's own page (YouPage) from every other screen.
+ */
 
 /** A conversation, its details or a message: a screen of its own, full
  * height, left by its back arrow or a swipe, without the tab bar. */
 const conversation = /^\/(channels|direct|messages)\/[^/]+/;
 
-/**
- * The app on a phone, as the phone chat apps are built: no drawer and no
- * bar. The start screen is the conversation list (PhoneHome); a
- * conversation fills the screen; the tab bar at the bottom reaches the
- * activity (the inbox) and the person's own page (YouPage) from every
- * other screen. Notices show on the start screen, under its header, in
- * their own place: never over the list or a conversation.
- */
-export function PhoneShell({ me, children }: { me: User; children: ReactNode }) {
-  const { t } = useTranslation();
-  useKeyboardInset();
+/** Whether the screen is a conversation's or one with the tab bar. */
+export function usePhoneScreen(): 'conversation' | 'tab' {
+  return useRouterState({
+    select: (s) => (conversation.test(s.location.pathname) ? 'conversation' : 'tab'),
+  });
+}
+
+/** How a phone moves between its screens: a swipe back and the focus; and
+ * its measurements over them. Mounted only on a phone. */
+export function PhoneScreens() {
   useSwipeBack();
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  const full = conversation.test(path);
-  useFocusOnScreen(path);
+  useFocusOnScreen();
   return (
-    // The conversation list is the sidebar's, which reads its provider.
-    <SidebarProvider skipLabel={t('navigation.skip')}>
-      <div className="phone-app" data-screen={full ? 'conversation' : 'tab'}>
-        <main id="main" tabIndex={-1} className="phone-main">
-          {path === '/' ? (
-            <PartBoundary>
-              <PhoneHome me={me.id}>
-                <OfflineStatus />
-                <RealtimeNotice />
-                <Notices />
-              </PhoneHome>
-            </PartBoundary>
-          ) : (
-            children
-          )}
-        </main>
-        {!full && <PhoneTabs path={path} me={me.id} />}
-        <PartBoundary>
-          <NotifyAlerts me={me.id} />
-        </PartBoundary>
-        <BackgroundParts />
-        <ForgetDeviceDialog />
-      </div>
-      <PartBoundary>
-        <ScreenMeasurements />
-      </PartBoundary>
-    </SidebarProvider>
+    <PartBoundary>
+      <ScreenMeasurements />
+    </PartBoundary>
   );
 }
 
@@ -73,7 +46,8 @@ export function PhoneShell({ me, children }: { me: User; children: ReactNode }) 
  * where it takes the focus, else its main, without scrolling (WCAG 2.4.3);
  * back on the list, the conversation one came from. A screen that places
  * the focus itself (a thread, a dialog) keeps it. */
-function useFocusOnScreen(path: string) {
+function useFocusOnScreen() {
+  const path = useRouterState({ select: (s) => s.location.pathname });
   const previous = useRef<string | undefined>(undefined);
   useEffect(() => {
     const from = previous.current;
@@ -82,7 +56,7 @@ function useFocusOnScreen(path: string) {
     const frame = requestAnimationFrame(() => {
       // The screen before left the focus on main or nowhere; elsewhere a
       // screen placed it itself.
-      const main = document.getElementById('main');
+      const main = document.getElementById(pageId);
       const active = document.activeElement;
       if (active && active !== document.body && active !== main && active.isConnected) return;
       const links = path === '/' && main ? [...main.querySelectorAll<HTMLElement>('a[href]')] : [];
@@ -101,8 +75,9 @@ function useFocusOnScreen(path: string) {
 /** The tab bar: the conversations, Activity with the count of what it
  * lists, and the person's own page. The count reads the inbox, a feature of
  * its own: it stands in quiet boundaries, so the tabs outlive it. */
-function PhoneTabs({ path, me }: { path: string; me: string }) {
+export function PhoneTabs({ me }: { me: string }) {
   const { t } = useTranslation();
+  const path = useRouterState({ select: (s) => s.location.pathname });
   const tab = (
     to: '/' | '/activity' | '/you',
     label: string,

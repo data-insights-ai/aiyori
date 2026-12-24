@@ -149,6 +149,8 @@ function fallbackFor(row: HTMLElement) {
   return heading ?? null;
 }
 
+const focusLost = () => document.activeElement === null || document.activeElement === document.body;
+
 const inDialog = (el: unknown) =>
   el instanceof Element && el.closest('[role=dialog], [role=alertdialog], dialog') !== null;
 
@@ -192,8 +194,7 @@ export function RecordRow({
       // After the row and any dialog it opened are gone: the dialog hands
       // the focus back to the row, which is no longer there.
       setTimeout(() => {
-        const at = document.activeElement;
-        if ((!at || at === document.body) && target.isConnected) target.focus();
+        if (focusLost() && target.isConnected) target.focus();
       });
     };
   }, []);
@@ -240,7 +241,10 @@ export function useOpened<T>() {
   };
 }
 
-/** Whether a collection's create dialog is open. */
+/** Whether a collection's create dialog is open. Closed, it gives the focus
+ * back to the "New …" that opened it; a phone turned meanwhile moved that
+ * action between the top bar and the card (`useHeadAction`), as another
+ * button, which then takes the focus. */
 export function useCreating() {
   const [opened, setOpened] = useState(false);
   return {
@@ -250,6 +254,9 @@ export function useCreating() {
     },
     close: () => {
       setOpened(false);
+      setTimeout(() => {
+        if (focusLost()) document.querySelector<HTMLElement>('main [data-collection-new]')?.focus();
+      });
     },
   };
 }

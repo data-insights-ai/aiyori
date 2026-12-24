@@ -3,7 +3,7 @@ import { type Page } from '@playwright/test';
 
 import { expect, test } from './test';
 
-import { chooseSegment, conversations, openConversation, openTab } from './navigation';
+import { chooseSegment, conversations, openConversation, openNew, openTab } from './navigation';
 import { openReleaseThread } from './chat';
 import { expectAccessible } from './accessibility';
 import { join } from './passkeys';
@@ -228,4 +228,39 @@ test('back from a thread returns to the place in the channel the reader left', a
   await expect(replies).toBeInViewport();
   await expect(feed.getByText('Later 39', { exact: true })).not.toBeInViewport();
   expect(Math.abs(((await replies.boundingBox())?.y ?? 0) - (before?.y ?? 0))).toBeLessThan(2);
+});
+
+// The frame of a desk replaced the phone's, and with it the page: a new
+// key's secret, shown once, was gone for good.
+test('a turned phone keeps the dialog with a new key, and the focus finds its way back', async ({
+  page,
+}) => {
+  const upright = { width: 390, height: 844 };
+  await page.setViewportSize(upright);
+  await join(page, 'Ada');
+  await openTab(page, 'Settings', 'API keys');
+  const form = await openNew(page, 'New key');
+  await form.getByLabel('Name of the key').fill('agent');
+  await form
+    .getByLabel('Start from, then adjust each area')
+    .selectOption({ label: 'Read my conversations' });
+  const tabs = page.locator('.phone-tabs');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(tabs).toHaveCount(0);
+  await expect(form.getByLabel('Name of the key')).toHaveValue('agent');
+  await form.getByRole('button', { name: 'Create key' }).click();
+  const secret = page.getByRole('dialog').getByText(/_mocksecret$/);
+  await expect(secret).toBeVisible();
+  const shown = await secret.textContent();
+  await page.setViewportSize(upright);
+  await expect(tabs).toHaveCount(1);
+  await expect(secret).toHaveText(shown ?? '');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(tabs).toHaveCount(0);
+  await expect(secret).toHaveText(shown ?? '');
+  await expectAccessible(page);
+  await page.getByRole('dialog').getByRole('button', { name: 'Done' }).click();
+  await expect(page.getByRole('button', { name: 'New key', exact: true })).toBeFocused();
+  await expect(page.getByRole('main')).toHaveCount(1);
+  await expectAccessible(page);
 });
