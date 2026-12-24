@@ -61,8 +61,11 @@ top, and your changes join what others wrote once you are back. They also
 last when you close the page on this device, until you sign out: open the
 document there again to send them.
 
-When your changes can no longer be saved, the page says why. Choose
-**Copy the text** before you load the saved document.
+When your changes can no longer be saved, the page says why. After a long
+time away (90 days, or less where your workspace keeps messages for less)
+choose **Save as a new document**: your text becomes a document of its own
+in the same conversation. Otherwise choose **Copy the text** before you
+load the saved document.
 
 ## Rename or delete a document
 
@@ -70,5 +73,7 @@ Open **…** at the top of the document.
 
 - **Rename** is there for everyone who may write in it.
 - **Delete document** is for the person who created it, the channel's
-  owners and admins, and for everyone in a direct message. It removes the text and the message for everyone and
-  cannot be undone.
+  owners and admins, and for everyone in a direct message. It
+  removes the text, the message and its thread for everyone and cannot be
+  undone. When your organization has to keep the document for now, the
+  dialog says so and nothing is deleted.

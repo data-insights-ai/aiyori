@@ -5,6 +5,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 
+import { problemType } from '../../../api/problem';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
@@ -309,6 +310,78 @@ test('an edit the server refuses is said, with a way back to the saved text', as
   expect(again).toHaveTextContent('First words');
   expect(again).not.toHaveTextContent('Refused');
   expect(mockTextOf(document.id)).toBe('First words');
+});
+
+test('a device away longer than commits are kept brings its text as a new document', async () => {
+  const document = mockDocument(general, 'Plan', bob(), paragraph('First words'));
+  const key = `aiyori.document.${me()}.${document.id}`;
+  localStorage.setItem(
+    key,
+    JSON.stringify({
+      version: 0,
+      confirmed: paragraph('First words'),
+      steps: [{ step: insert(1, 'Mine. ') }],
+    }),
+  );
+  await mockCommitFrom(bob(), document.id, [insert(1, 'Later. ')]);
+  const behind = () => ({ type: problemType('document-behind'), title: 'Behind', status: 409 });
+  server.use(
+    http.get('/channel-documents/{documentId}/commits', ({ params, response }) =>
+      params.documentId === document.id
+        ? response('default').json(behind(), { status: 409 })
+        : undefined,
+    ),
+    http.post('/channel-documents/{documentId}/commits', ({ params, response }) =>
+      params.documentId === document.id
+        ? response('default').json(behind(), { status: 409 })
+        : undefined,
+    ),
+  );
+  const router = renderChat(at(document.id), [documentPage]);
+  // The first try finds no room, and the second makes no second document.
+  const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('full');
+  });
+  const save = await screen.findByRole('button', { name: 'Save as a new document' });
+  await userEvent.click(save);
+  expect(await screen.findByText(/no room for the text/)).toBeInTheDocument();
+  expect(localStorage.getItem(key)).not.toBeNull();
+  full.mockRestore();
+  const create = vi.fn();
+  server.use(
+    http.post('/channels/{channelId}/documents', () => {
+      create();
+      return undefined;
+    }),
+  );
+  await userEvent.click(save);
+  const title = 'Plan (my version)';
+  const field = await screen.findByRole('textbox', { name: `Text of ${title}` });
+  expect(field).toHaveTextContent('Mine. First words');
+  const id = router.state.location.pathname.split('/').at(-1) ?? '';
+  expect(id).not.toBe(document.id);
+  expect(create).not.toHaveBeenCalled();
+  await waitFor(() => {
+    expect(mockTextOf(id)).toBe('Mine. First words');
+  });
+  expect(mockTextOf(document.id)).toBe('Later. First words');
+  expect(localStorage.getItem(key)).toBeNull();
+});
+
+test('a document the workspace has to keep is not deleted, and says why', async () => {
+  const mine = mockDocument(general, 'Draft');
+  server.use(
+    http.delete('/channel-documents/{documentId}', ({ response }) =>
+      response('default').json(problem(409), { status: 409 }),
+    ),
+  );
+  renderChat(at(mine.id), [documentPage]);
+  await userEvent.click(await screen.findByRole('button', { name: 'Document actions' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete document' }));
+  const ask = within(await screen.findByRole('dialog', { name: 'Delete “Draft”?' }));
+  await userEvent.click(ask.getByRole('button', { name: 'Delete document' }));
+  expect(await ask.findByText(/has to be kept for now/)).toBeInTheDocument();
+  expect(mockTextOf(mine.id)).toBe('');
 });
 
 test('a document is renamed and deleted from its menu', async () => {

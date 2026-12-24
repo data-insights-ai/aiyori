@@ -5701,7 +5701,8 @@
     "renameSave": "Speichern",
     "delete": "Dokument löschen",
     "deleteTitle": "„{{title}}“ löschen?",
-    "deleteBody": "Der Text und die Nachricht werden für alle gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteBody": "Der Text, die Nachricht und ihr Thread werden für alle gelöscht. Das lässt sich nicht rückgängig machen.",
+    "deleteKept": "Dieses Dokument muss vorerst aufbewahrt werden und lässt sich nicht löschen.",
     "alsoHere": "Auch hier: {{names}}",
     "standing": {
       "saved": "Gespeichert",
@@ -5712,6 +5713,9 @@
       "refused": "Ihre letzten Änderungen wurden nicht angenommen und sind nicht gespeichert.",
       "gone": "Dieses Dokument wurde gelöscht, oder Sie können es nicht mehr lesen.",
       "copy": "Text kopieren",
+      "asNew": "Als neues Dokument speichern",
+      "asNewTitle": "{{title}} (meine Fassung)",
+      "asNewFull": "Dieser Browser hat keinen Platz für den Text. Kopieren Sie ihn stattdessen.",
       "startAgain": "Gespeichertes Dokument laden"
     },
     "tools": {
