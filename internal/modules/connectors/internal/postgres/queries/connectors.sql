@@ -216,15 +216,15 @@ UPDATE connectors.calls SET state = 'running', changed_at = $2 WHERE id = $1 AND
 
 -- name: SettleCall :execrows
 -- Only a call that asks keeps its input, which goes out once allowed. One
--- that ended meanwhile asks nobody and keeps no word.
+-- that ended while it was out keeps no word.
 UPDATE connectors.calls
-SET state = CASE WHEN ended AND sqlc.arg(state)::text = 'asks' THEN 'failed' ELSE sqlc.arg(state)::text END,
+SET state = sqlc.arg(state)::text,
     guarded = sqlc.arg(guarded), tool_group = sqlc.arg(tool_group), digest = sqlc.arg(digest), changed_at = sqlc.arg(changed_at),
     answer = CASE WHEN ended THEN '' ELSE sqlc.arg(answer)::text END,
     account = CASE WHEN ended THEN '' ELSE sqlc.arg(account)::text END,
     recipients = CASE WHEN ended THEN '{}' ELSE sqlc.arg(recipients)::text[] END,
-    input = CASE WHEN sqlc.arg(state)::text = 'asks' AND NOT ended THEN input ELSE '{}'::jsonb END
-WHERE id = $1 AND state IN ('queued', 'running');
+    input = CASE WHEN sqlc.arg(state)::text = 'asks' THEN input ELSE '{}'::jsonb END
+WHERE id = $1 AND state = sqlc.arg(from_state)::text;
 
 -- name: EndCall :exec
 UPDATE connectors.calls

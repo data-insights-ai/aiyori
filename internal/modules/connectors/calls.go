@@ -123,10 +123,12 @@ type CallStore interface {
 	// BeginCall moves a queued call to running; false for any other, so a
 	// call goes out once.
 	BeginCall(ctx context.Context, id uuid.UUID, at time.Time) (bool, error)
-	// SettleCall ends a queued or running call as state (asks, succeeded
-	// or failed) and tells CallSettled; a call that settled stays. Only one
-	// that asks keeps its input.
-	SettleCall(ctx context.Context, id uuid.UUID, state CallState, out CallOutcome, at time.Time) error
+	// SettleCall moves a call from its state from to state (asks, succeeded
+	// or failed) and tells CallSettled; one in any other state stays, so a
+	// job that only judged a queued call (from CallQueued) changes nothing
+	// of one another job has out (CallRunning). Only one that asks keeps
+	// its input.
+	SettleCall(ctx context.Context, id uuid.UUID, from, state CallState, out CallOutcome, at time.Time) error
 	// EndCall ends a call nothing waits for any more: one that has not
 	// gone out never does, and neither it nor an answer that comes later
 	// keeps a word. EndCalls ends a workflow's.
@@ -197,7 +199,7 @@ func (s *Service) CallOf(ctx context.Context, id uuid.UUID) (Call, error) {
 			return Call{}, err
 		}
 	case c.State == CallRunning && s.now().Sub(c.ChangedAt) > callLost:
-		if err := s.store.SettleCall(ctx, id, CallFailed, CallOutcome{}, s.now()); err != nil {
+		if err := s.store.SettleCall(ctx, id, CallRunning, CallFailed, CallOutcome{}, s.now()); err != nil {
 			return Call{}, err
 		}
 	default:
@@ -242,7 +244,7 @@ func (s *Service) advanceCall(ctx context.Context, id uuid.UUID) error {
 	}
 	srv, err := s.store.Server(ctx, c.ServerID)
 	if errors.Is(err, ErrNotFound) {
-		return s.store.SettleCall(ctx, id, CallFailed, CallOutcome{}, s.now())
+		return s.store.SettleCall(ctx, id, CallQueued, CallFailed, CallOutcome{}, s.now())
 	}
 	if err != nil {
 		return err
@@ -255,11 +257,7 @@ func (s *Service) advanceCall(ctx context.Context, id uuid.UUID) error {
 		}
 		return s.queue.EnqueueCall(ctx, id, yes)
 	}
-	state, out, err := s.callBuiltin(ctx, srv, c)
-	if err != nil || state == "" {
-		return err
-	}
-	return s.store.SettleCall(ctx, id, state, out, s.now())
+	return s.callBuiltin(ctx, srv, c)
 }
 
 // CallProblem is why a workflow's step may not call a tool.

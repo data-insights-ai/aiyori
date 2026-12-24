@@ -4,8 +4,6 @@ package runs
 
 import (
 	"context"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,9 +15,9 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
-	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/callquestion"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 	"github.com/data-insights-ai/aiyori/internal/notify"
@@ -254,7 +252,9 @@ func (s *Service) askForCall(ctx context.Context, a act, c connectors.Call) (boo
 	if who == (uuid.UUID{}) {
 		return false, failed, nil
 	}
-	a.question = questionID(a, c.Digest, who)
+	if a.question, err = s.openQuestion(a, c.Digest, who); err != nil {
+		return false, outcome{}, err
+	}
 	p, able, lost, err := s.postQuestion(ctx, a, c, who)
 	if err != nil || lost != nil {
 		return false, deref(lost), err
@@ -271,31 +271,68 @@ func (s *Service) askForCall(ctx context.Context, a act, c connectors.Call) (boo
 		return false, out, err
 	}
 	if !out.waitUntil.IsZero() {
-		// Whose yes counts may change without an event that wakes the run.
-		if soon := a.now.Add(callRecheck); soon.Before(out.waitUntil) {
-			out.waitUntil = soon
-		}
-		return false, out, nil
+		out.waitUntil, err = s.lookAgain(ctx, a, c, out.waitUntil)
+		return false, out, err
 	}
 	yes := len(page.Items) > 0 && page.Items[0].UserID == who && page.Items[0].Action == "a1"
 	return yes, failed, nil
 }
 
-// questionID is the message that asks who for the step's call as digest
-// says it. An answer thus counts for what its message showed, whatever a
-// job kept or lost: only the same question has the same id.
-func questionID(a act, digest string, who uuid.UUID) uuid.UUID {
-	return notify.DerivedID(a.claim.EffectID, "workflows.callQuestion:"+digest, who)
+// lookAgain is when a step that waits for a yes to c looks again: whose
+// yes counts may change without an event that wakes the run, and a call
+// that asks something else by now, told to another job, closed that
+// question here.
+func (s *Service) lookAgain(ctx context.Context, a act, c connectors.Call, until time.Time) (time.Time, error) {
+	now, err := s.p.Connectors.CallOf(ctx, c.ID)
+	if err != nil {
+		return time.Time{}, err
+	}
+	soon := a.now.Add(callRecheck)
+	if now.Digest != c.Digest {
+		soon = a.now.Add(time.Minute)
+	}
+	if soon.Before(until) {
+		return soon, nil
+	}
+	return until, nil
 }
 
-// postQuestion posts a.question for who, closing the ones asked before it. It waits for who before its answers are read, so one given
-// meanwhile wakes the run (Answered finds the step by whom it waits for).
+// openQuestion is the message that asks who for the step's call as digest
+// says it: the first of its ids whose message is not closed without an
+// answer, as one is that another question, or another owner's, replaced
+// and that is asked again. An answer thus counts for what its message
+// showed, whatever a job kept or lost: only the same question has the
+// same ids.
+func (s *Service) openQuestion(a act, digest string, who uuid.UUID) (uuid.UUID, error) {
+	for n := 0; ; n++ {
+		id := notify.DerivedID(a.claim.EffectID, fmt.Sprintf("workflows.callQuestion:%s:%d", digest, n), who)
+		m, err := s.p.Chat.Message(a.owner, id)
+		if Refused(err) {
+			return id, nil // not asked yet
+		}
+		if err != nil {
+			return uuid.UUID{}, err
+		}
+		if m.Interaction == nil || !m.Interaction.Closed() || m.Interaction.Answers.Count > 0 {
+			return id, nil
+		}
+	}
+}
+
+// postQuestion posts a.question for who, closing the ones asked before it.
+// The run knows of it first, so a job lost right after leaves no buttons a
+// cancel does not find, and an answer given at once wakes it (Answered
+// finds the step by whom it waits for).
 func (s *Service) postQuestion(ctx context.Context, a act, c connectors.Call, who uuid.UUID) (posted, []uuid.UUID, *outcome, error) {
 	language, err := s.p.Accounts.LanguageOf(ctx, who)
 	if err != nil {
 		return posted{}, nil, nil, err
 	}
-	question, err := s.callQuestion(ctx, language, c)
+	title, err := s.p.Connectors.TitleOf(ctx, c.ServerID)
+	if err != nil {
+		return posted{}, nil, nil, err
+	}
+	question, err := callquestion.Text(language, title, c)
 	if err != nil {
 		return posted{}, nil, nil, err
 	}
@@ -304,20 +341,25 @@ func (s *Service) postQuestion(ctx context.Context, a act, c connectors.Call, wh
 	}
 	a.step.Fields = maps.Clone(a.step.Fields)
 	a.step.Fields["people"] = []any{who.String()}
-	a.step.Fields["actions"] = []any{allowLine.Say(language, ""), refuseLine.Say(language, "")}
+	a.step.Fields["actions"] = callquestion.Actions(language)
 	_, able, lost, err := s.askable(ctx, a)
-	if err != nil || lost != nil {
-		return posted{}, nil, lost, err
-	}
-	p, lost, err := s.postText(ctx, a, func() (string, error) { return question, nil }, func(m *chat.NewMessage) {
-		m.Interaction = &chat.NewInteraction{UI: ButtonRow(actionsOf(a)), People: []uuid.UUID{who}}
-	})
 	if err != nil || lost != nil {
 		return posted{}, nil, lost, err
 	}
 	before, err := s.p.Store.Questions(ctx, a.r.ID, a.claim.EffectID)
 	if err != nil {
 		return posted{}, nil, nil, err
+	}
+	if !slices.Contains(before, a.question) {
+		if err := s.noteQuestion(ctx, a, able); err != nil {
+			return posted{}, nil, nil, err
+		}
+	}
+	p, lost, err := s.postText(ctx, a, func() (string, error) { return question, nil }, func(m *chat.NewMessage) {
+		m.Interaction = &chat.NewInteraction{UI: ButtonRow(actionsOf(a)), People: []uuid.UUID{who}}
+	})
+	if err != nil || lost != nil {
+		return posted{}, nil, lost, err
 	}
 	for _, id := range before {
 		if id == p.m.ID {
@@ -330,51 +372,20 @@ func (s *Service) postQuestion(ctx context.Context, a act, c connectors.Call, wh
 	if slices.Contains(before, p.m.ID) && len(before) == 1 {
 		return p, able, nil, nil
 	}
-	if err := s.unask(ctx, a, p.m.ID); err != nil {
-		return posted{}, nil, nil, err
-	}
-	return p, able, nil, s.p.Store.SetAsked(ctx, askedFor(a, p), able)
+	return p, able, nil, s.unask(ctx, a, p.m.ID)
 }
 
-// What the message that asks for a call says, in the language of whoever
-// is asked.
-var (
-	callLine = notify.Line{
-		"en": "May this workflow call the tool %s of %s?",
-		"de": "Darf dieser Workflow das Werkzeug %s von %s aufrufen?",
-		"es": "¿Puede este flujo de trabajo llamar a la herramienta %s de %s?",
-	}
-	accountLine = notify.Line{"en": "With the account: %s", "de": "Mit dem Konto: %s", "es": "Con la cuenta: %s"}
-	reachesLine = notify.Line{"en": "It reaches: %s", "de": "Es erreicht: %s", "es": "Llega a: %s"}
-	allowLine   = notify.Line{"en": "Allow", "de": "Erlauben", "es": "Permitir"}
-	refuseLine  = notify.Line{"en": "Refuse", "de": "Ablehnen", "es": "Rechazar"}
-)
-
-// callQuestion is the message that asks for c. Its values are JSON in a
-// code block with every < and > escaped, so none ends the block, mentions
-// anyone or looks like a part of the question; characters that show as
-// nothing or turn text around show by their code point.
-func (s *Service) callQuestion(ctx context.Context, language string, c connectors.Call) (string, error) {
-	title, err := s.p.Connectors.TitleOf(ctx, c.ServerID)
+// noteQuestion keeps that a.question, which is about to be posted, waits
+// for people.
+func (s *Service) noteQuestion(ctx context.Context, a act, people []uuid.UUID) error {
+	place, err := s.place(a)
 	if err != nil {
-		return "", err
+		return err
 	}
-	input, err := json.Marshal(c.Input, json.Deterministic(true), jsontext.WithIndent("  "), jsontext.EscapeForHTML(true))
+	root, err := s.thread(a, place)
 	if err != nil {
-		return "", err
+		return err
 	}
-	text := fmt.Sprintf(callLine.Say(language, ""), codeSpan(c.Tool), codeSpan(title)) + "\n\n```json\n" + module.Revealed(string(input)) + "\n```"
-	if c.Account != "" {
-		text += "\n\n" + fmt.Sprintf(accountLine.Say(language, ""), codeSpan(c.Account))
-	}
-	if len(c.Recipients) > 0 {
-		text += "\n\n" + fmt.Sprintf(reachesLine.Say(language, ""), codeSpan(strings.Join(c.Recipients, ", ")))
-	}
-	return text, nil
-}
-
-// codeSpan is s as Markdown code of one line, whatever it holds, with
-// hidden characters shown.
-func codeSpan(s string) string {
-	return "`" + strings.NewReplacer("`", "'", "\n", " ", "\r", " ", "<", "‹", ">", "›").Replace(module.Revealed(s)) + "`"
+	m := chat.MessageView{ID: a.question, ThreadRootID: root}
+	return s.p.Store.SetAsked(ctx, askedFor(a, posted{place: place, m: m}), people)
 }

@@ -38,6 +38,9 @@ type google struct {
 	// fails every call.
 	thread []string
 	err    error
+	// lookingUp and calling, when set, run in the next lookup of the
+	// recipients and the next call.
+	lookingUp, calling func()
 }
 
 func newGoogle() *google {
@@ -89,11 +92,21 @@ func (g *google) Groups() []module.ToolGroup {
 }
 
 func (g *google) Call(_ context.Context, at module.AssistantToolContext, name string, input jsontext.Value) (module.ToolResult, error) {
+	once(&g.calling)
 	g.calls = append(g.calls, at.PersonID.String()+" "+name+" "+string(input))
 	return module.ToolResult{Text: string(input)}, g.err
 }
 
+// once runs a hook that is set, and only once.
+func once(hook *func()) {
+	if fn := *hook; fn != nil {
+		*hook = nil
+		fn()
+	}
+}
+
 func (g *google) Recipients(context.Context, module.AssistantToolContext, string, jsontext.Value) ([]string, error) {
+	once(&g.lookingUp)
 	if g.thread == nil {
 		return nil, errors.New("no such thread")
 	}

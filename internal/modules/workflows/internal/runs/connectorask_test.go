@@ -238,3 +238,53 @@ func TestAYesToALostJobsQuestionIsNoYesToAnother(t *testing.T) {
 		t.Errorf("allowed %v", w.tools.allowed)
 	}
 }
+
+// Who is asked A, then B, then A again gets a message they can answer each
+// time: the first one closed without their answer. A job that knew only
+// the older question closes the newer the same way.
+func TestAQuestionAskedAgainCanBeAnswered(t *testing.T) {
+	w, wf, first := callAsks(t)
+	call := w.tools.calls[w.tools.order[0]]
+	asks := func(digest string) uuid.UUID {
+		t.Helper()
+		call.Digest = digest
+		w.later(time.Hour)
+		posts := w.chat.posted()
+		return posts[len(posts)-1].id
+	}
+	asks("two")
+	again := asks("one")
+	if len(w.chat.posted()) != 3 || !w.chat.askOf(first).closed || w.chat.askOf(again).closed {
+		t.Fatalf("posts %+v", w.chat.posted())
+	}
+	w.answers(again, w.owner, "a1")
+	w.wantRun(wf, workflows.RunSucceeded)
+	if !slices.Equal(w.tools.allowed, []string{"one"}) {
+		t.Errorf("allowed %v", w.tools.allowed)
+	}
+}
+
+// A job lost right after it posted the question leaves nothing open once
+// the run is canceled.
+func TestALostJobsQuestionClosesWithItsRun(t *testing.T) {
+	w := newWorld(t)
+	w.tools.next = []connectors.CallQuestion{{Group: "mail", Guarded: true, Digest: "one"}}
+	started, err := w.runs.Start(w.as(w.member), w.create(toolFlow).ID, "Printer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.chat.posting = func() {
+		if n, err := w.store.Questions(t.Context(), started.ID, w.call().ID); err != nil || len(n) != 1 {
+			t.Errorf("the run knows of %v, %v before the question shows", n, err)
+		}
+	}
+	if err := w.runs.Advance(t.Context(), started.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.runs.Cancel(w.as(w.owner), started.ID); err != nil {
+		t.Fatal(err)
+	}
+	if !w.chat.askOf(w.chat.posted()[0].id).closed {
+		t.Error("its question is still open")
+	}
+}

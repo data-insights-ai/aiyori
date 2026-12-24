@@ -24,8 +24,9 @@ import (
 
 // RunCall makes a queued call of a remote server's tool. A server that
 // cannot be reached before the call is an error, so the job tries again;
-// the call itself goes out once: one found running was interrupted and
-// failed, since it may have acted.
+// the call itself goes out once. One found running is another job's (a
+// yes has its own), or was interrupted: after callLost it failed, since it
+// may have acted.
 func (r *Runtime) RunCall(ctx context.Context, id uuid.UUID) error {
 	c, err := r.store.Call(ctx, id)
 	if errors.Is(err, ErrNotFound) {
@@ -36,7 +37,10 @@ func (r *Runtime) RunCall(ctx context.Context, id uuid.UUID) error {
 	}
 	switch c.State {
 	case CallRunning:
-		return r.FailCall(ctx, id)
+		if r.now().Sub(c.ChangedAt) <= callLost {
+			return nil
+		}
+		return r.store.SettleCall(ctx, id, CallRunning, CallFailed, CallOutcome{}, r.now())
 	case CallQueued:
 	default:
 		return nil
@@ -65,7 +69,7 @@ func (r *Runtime) callRemote(ctx context.Context, run Run, c Call, t Tool) error
 		return err
 	}
 	if c.asksFirst(t.Writes, q) {
-		return r.store.SettleCall(ctx, c.ID, CallAsks, CallOutcome{CallQuestion: q}, r.now())
+		return r.store.SettleCall(ctx, c.ID, CallQueued, CallAsks, CallOutcome{CallQuestion: q}, r.now())
 	}
 	if ok, err := r.store.BeginCall(ctx, c.ID, r.now()); err != nil || !ok {
 		return err
@@ -79,7 +83,7 @@ func (r *Runtime) callRemote(ctx context.Context, run Run, c Call, t Tool) error
 		out.Answer = boundedAnswer(res.Texts)
 	}
 	// Settled also when the job's time is up: the call went out.
-	if settled := r.store.SettleCall(context.WithoutCancel(ctx), c.ID, state, out, r.now()); settled != nil {
+	if settled := r.store.SettleCall(context.WithoutCancel(ctx), c.ID, CallRunning, state, out, r.now()); settled != nil {
 		return settled
 	}
 	return nil
@@ -100,9 +104,10 @@ func (r *Runtime) noTool(ctx context.Context, c Call, offer Offer) error {
 // stay out of the job's error, which is stored and logged.
 var errCallServer = errors.New("connectors: the call's server did not answer")
 
-// FailCall gives a call up, after its last attempt.
+// FailCall gives a call up that never went out, after its last attempt;
+// one another job has out stays that job's.
 func (r *Runtime) FailCall(ctx context.Context, id uuid.UUID) error {
-	return r.store.SettleCall(ctx, id, CallFailed, CallOutcome{}, r.now())
+	return r.store.SettleCall(ctx, id, CallQueued, CallFailed, CallOutcome{}, r.now())
 }
 
 // run is the call as a run whose scope decides what it may use and whose
@@ -114,21 +119,24 @@ func (c Call) run() Run {
 }
 
 // callBuiltin calls a built-in connector's tool as the call's person, who
-// alone has accounts there; a channel's workflow has none. The state is ""
-// when another replica makes the call.
-func (s *Service) callBuiltin(ctx context.Context, srv Server, c Call) (CallState, CallOutcome, error) {
+// alone has accounts there; a channel's workflow has none. What it finds
+// before it sends settles a queued call only: another one may have it out.
+func (s *Service) callBuiltin(ctx context.Context, srv Server, c Call) error {
+	unsent := func(state CallState, out CallOutcome) error {
+		return s.store.SettleCall(ctx, c.ID, CallQueued, state, out, s.now())
+	}
 	b, err := s.builtinOf(srv)
 	if err != nil || c.PersonID == (uuid.UUID{}) {
-		return CallFailed, CallOutcome{}, nil //nolint:nilerr // a provider not built, or nobody's account: the call can never work
+		return unsent(CallFailed, CallOutcome{}) // a provider not built, or nobody's account: the call can never work
 	}
 	tools := builtinTools{s}
 	offer, err := tools.offer(ctx, b, c.PersonID)
 	if err != nil {
-		return "", CallOutcome{}, err
+		return err
 	}
 	i := slices.IndexFunc(offer.Tools, func(t module.AssistantTool) bool { return t.Name == c.Tool })
 	if i < 0 {
-		return CallFailed, CallOutcome{}, nil
+		return unsent(CallFailed, CallOutcome{})
 	}
 	t := offer.Tools[i]
 	at := module.AssistantToolContext{PersonID: c.PersonID, Unattended: true}
@@ -136,27 +144,28 @@ func (s *Service) callBuiltin(ctx context.Context, srv Server, c Call) (CallStat
 	q, err := s.builtinQuestion(ctx, tools, at, t, c, input)
 	if err != nil {
 		s.logCall(ctx, c, err)
-		return CallFailed, CallOutcome{}, nil
+		return unsent(CallFailed, CallOutcome{})
 	}
-	out := CallOutcome{CallQuestion: q}
 	if c.asksFirst(t.Writes || t.Sends, q) {
-		return CallAsks, out, nil
+		return unsent(CallAsks, CallOutcome{CallQuestion: q})
 	}
 	raw, err := json.Marshal(input, json.Deterministic(true))
 	if err != nil {
-		return "", CallOutcome{}, err
+		return err
 	}
 	if ok, err := s.store.BeginCall(ctx, c.ID, s.now()); err != nil || !ok {
-		return "", CallOutcome{}, err
+		return err
 	}
 	callCtx, cancel := context.WithTimeout(ctx, builtinCallTimeout)
 	defer cancel()
 	res, err := tools.Call(callCtx, at, t.Name, jsontext.Value(raw))
+	state, out := CallSucceeded, CallOutcome{Answer: boundedAnswer([]string{res.Text})}
 	if err != nil {
 		s.logCall(ctx, c, err)
-		return CallFailed, out, nil
+		state, out = CallFailed, CallOutcome{CallQuestion: q}
 	}
-	return CallSucceeded, CallOutcome{Answer: boundedAnswer([]string{res.Text})}, nil
+	// Settled also when the api stops meanwhile: the call went out.
+	return s.store.SettleCall(context.WithoutCancel(ctx), c.ID, CallRunning, state, out, s.now())
 }
 
 // builtinQuestion is what the call of t with input would do, judged as an

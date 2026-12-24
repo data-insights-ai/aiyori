@@ -66,10 +66,12 @@ func (s *Connectors) BeginCall(ctx context.Context, id uuid.UUID, at time.Time) 
 }
 
 // SettleCall implements connectors.CallStore.
-func (s *Connectors) SettleCall(ctx context.Context, id uuid.UUID, state connectors.CallState, out connectors.CallOutcome, at time.Time) error {
+func (s *Connectors) SettleCall(
+	ctx context.Context, id uuid.UUID, from, state connectors.CallState, out connectors.CallOutcome, at time.Time,
+) error {
 	return s.changes.db.InTx(ctx, func(ctx context.Context) error {
 		n, err := s.changes.q(ctx).SettleCall(ctx, gen.SettleCallParams{
-			ID: id, State: string(state), Guarded: out.Guarded, ToolGroup: out.Group, Answer: out.Answer, ChangedAt: at,
+			ID: id, FromState: string(from), State: string(state), Guarded: out.Guarded, ToolGroup: out.Group, Answer: out.Answer, ChangedAt: at,
 			Recipients: listed(out.Recipients), Digest: out.Digest, Account: out.Account,
 		})
 		if err != nil || n == 0 {

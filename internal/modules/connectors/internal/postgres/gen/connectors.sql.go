@@ -1368,13 +1368,13 @@ func (q *Queries) SetServerOwnApps(ctx context.Context, arg SetServerOwnAppsPara
 
 const settleCall = `-- name: SettleCall :execrows
 UPDATE connectors.calls
-SET state = CASE WHEN ended AND $2::text = 'asks' THEN 'failed' ELSE $2::text END,
+SET state = $2::text,
     guarded = $3, tool_group = $4, digest = $5, changed_at = $6,
     answer = CASE WHEN ended THEN '' ELSE $7::text END,
     account = CASE WHEN ended THEN '' ELSE $8::text END,
     recipients = CASE WHEN ended THEN '{}' ELSE $9::text[] END,
-    input = CASE WHEN $2::text = 'asks' AND NOT ended THEN input ELSE '{}'::jsonb END
-WHERE id = $1 AND state IN ('queued', 'running')
+    input = CASE WHEN $2::text = 'asks' THEN input ELSE '{}'::jsonb END
+WHERE id = $1 AND state = $10::text
 `
 
 type SettleCallParams struct {
@@ -1387,10 +1387,11 @@ type SettleCallParams struct {
 	Answer     string
 	Account    string
 	Recipients []string
+	FromState  string
 }
 
 // Only a call that asks keeps its input, which goes out once allowed. One
-// that ended meanwhile asks nobody and keeps no word.
+// that ended while it was out keeps no word.
 func (q *Queries) SettleCall(ctx context.Context, arg SettleCallParams) (int64, error) {
 	result, err := q.db.Exec(ctx, settleCall,
 		arg.ID,
@@ -1402,6 +1403,7 @@ func (q *Queries) SettleCall(ctx context.Context, arg SettleCallParams) (int64, 
 		arg.Answer,
 		arg.Account,
 		arg.Recipients,
+		arg.FromState,
 	)
 	if err != nil {
 		return 0, err

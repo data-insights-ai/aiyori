@@ -264,6 +264,8 @@ func (c *fakeChat) Message(ctx context.Context, id uuid.UUID) (chat.MessageView,
 	c.reading = nil
 	if p, ok := c.polls[id]; ok {
 		m.Interaction = p.view(id)
+	} else if a, ok := c.asks[id]; ok {
+		m.Interaction = a.view()
 	}
 	c.mu.Unlock()
 	if hook != nil {

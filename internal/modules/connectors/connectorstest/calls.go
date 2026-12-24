@@ -66,18 +66,18 @@ func (s *Connectors) BeginCall(_ context.Context, id uuid.UUID, at time.Time) (b
 }
 
 // SettleCall implements connectors.CallStore.
-func (s *Connectors) SettleCall(_ context.Context, id uuid.UUID, state connectors.CallState, out connectors.CallOutcome, at time.Time) error {
+func (s *Connectors) SettleCall(
+	_ context.Context, id uuid.UUID, from, state connectors.CallState, out connectors.CallOutcome, at time.Time,
+) error {
 	settled := s.change(id, func(c *connectors.Call) {
 		if c.Ended {
-			if out = (connectors.CallOutcome{}); state == connectors.CallAsks {
-				state = connectors.CallFailed
-			}
+			out = connectors.CallOutcome{}
 		}
 		c.State, c.CallOutcome, c.ChangedAt = state, out, at
 		if state != connectors.CallAsks {
 			c.Input = map[string]string{}
 		}
-	}, connectors.CallQueued, connectors.CallRunning)
+	}, from)
 	if settled {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -187,7 +187,7 @@ func calls(t *testing.T, s connectors.Store) {
 		t.Errorf("stored %+v", got)
 	}
 	asks := connectors.CallOutcome{Guarded: true, Group: "mail", Recipients: []string{"a@example.com"}, Digest: "now", Account: "work"}
-	if err := s.SettleCall(t.Context(), c.ID, connectors.CallAsks, asks, at); err != nil {
+	if err := s.SettleCall(t.Context(), c.ID, connectors.CallQueued, connectors.CallAsks, asks, at); err != nil {
 		t.Fatal(err)
 	}
 	got = want(c.ID, connectors.CallAsks, "words", "")
@@ -221,8 +221,15 @@ func goesOutOnce(t *testing.T, s connectors.Store, id uuid.UUID) {
 	if err != nil || errAgain != nil || !began || again {
 		t.Errorf("began %v, again %v; %v %v", began, again, err, errAgain)
 	}
+	// Another job that judged the call while it was queued finds it out.
+	for _, state := range []connectors.CallState{connectors.CallAsks, connectors.CallFailed} {
+		if err := s.SettleCall(t.Context(), id, connectors.CallQueued, state, connectors.CallOutcome{Digest: "late"}, at); err != nil {
+			t.Fatal(err)
+		}
+		wantStored(t, s, id, connectors.CallRunning, "words", "")
+	}
 	for _, answer := range []string{"made", "twice"} {
-		if err := s.SettleCall(t.Context(), id, connectors.CallSucceeded, connectors.CallOutcome{Answer: answer}, at); err != nil {
+		if err := s.SettleCall(t.Context(), id, connectors.CallRunning, connectors.CallSucceeded, connectors.CallOutcome{Answer: answer}, at); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -275,7 +282,9 @@ func ended(t *testing.T, s connectors.Store, add func() connectors.Call, workflo
 	asks := connectors.CallOutcome{Digest: "now", Account: "work", Recipients: []string{"a@example.com"}}
 	queued, asking, running, late, other := add(), add(), add(), add(), add()
 	steps := []func() error{
-		func() error { return s.SettleCall(ctx, asking.ID, connectors.CallAsks, asks, at) },
+		func() error {
+			return s.SettleCall(ctx, asking.ID, connectors.CallQueued, connectors.CallAsks, asks, at)
+		},
 		func() error { return began(ctx, s, running.ID) },
 		func() error { return began(ctx, s, late.ID) },
 		func() error { return s.EndCall(ctx, queued.ID, at) },
@@ -283,9 +292,11 @@ func ended(t *testing.T, s connectors.Store, add func() connectors.Call, workflo
 		func() error { return s.EndCall(ctx, running.ID, at) },
 		func() error { return s.EndCall(ctx, late.ID, at) },
 		func() error {
-			return s.SettleCall(ctx, running.ID, connectors.CallSucceeded, connectors.CallOutcome{Answer: "words"}, at)
+			return s.SettleCall(ctx, running.ID, connectors.CallRunning, connectors.CallSucceeded, connectors.CallOutcome{Answer: "words"}, at)
 		},
-		func() error { return s.SettleCall(ctx, late.ID, connectors.CallAsks, asks, at) },
+		func() error {
+			return s.SettleCall(ctx, late.ID, connectors.CallRunning, connectors.CallFailed, asks, at)
+		},
 	}
 	for i, step := range steps {
 		if err := step(); err != nil {

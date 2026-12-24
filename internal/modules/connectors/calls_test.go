@@ -223,11 +223,21 @@ func TestACallGoesOutOnce(t *testing.T) {
 	if err != nil || !began {
 		t.Fatal(began, err)
 	}
-	w.wantCall(in.ID, connectors.CallRunning, "")
+	// Another job has it out: neither running it nor giving it up touches
+	// it, until its job must have been lost.
+	for _, job := range []func(context.Context, uuid.UUID) error{w.runtime.RunCall, w.runtime.FailCall} {
+		if err := job(t.Context(), in.ID); err != nil {
+			t.Fatal(err)
+		}
+		w.wantCall(in.ID, connectors.CallRunning, "")
+	}
+	w.now = w.now.Add(31 * time.Minute)
 	if err := w.runtime.RunCall(t.Context(), in.ID); err != nil {
 		t.Fatal(err)
 	}
-	w.wantCall(in.ID, connectors.CallFailed, "")
+	if c, err := w.store.Call(t.Context(), in.ID); err != nil || c.State != connectors.CallFailed {
+		t.Errorf("an interrupted call: %+v, %v", c, err)
+	}
 	if len(w.remote.Called()) != 0 {
 		t.Errorf("called %v", w.remote.Called())
 	}
@@ -316,6 +326,48 @@ func TestABuiltinCallIsJudgedByItsRealRecipients(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.wantCall(id, connectors.CallSucceeded, `{"account":"ada@example.com","reply":"t1"}`)
+}
+
+// A lookup that began before the yes and ends while the call is out
+// settles nothing: the call answers once, and no later yes sends it again.
+// The api stopping meanwhile loses no result.
+func TestAnotherJobsVerdictDoesNotTouchACallThatIsOut(t *testing.T) {
+	w := newWorld(t)
+	g, srv := w.withGoogle()
+	g.thread = []string{"bob@example.com"}
+	g.writes = []connectors.BuiltinTool{{
+		Name: "mail_send", Group: module.ToolGroupMail, Access: "personalMailSend", Writes: true, Sends: true,
+		Destinations: []module.ToolDestination{{Input: "reply", Kind: module.DestinationThread, Format: module.IDFormat{ID: "[a-z0-9]+"}}},
+		Schema: map[string]any{"type": "object"},
+	}}
+	w.connectGoogle(w.ada, g, srv, "ada@example.com", "personalMailSend")
+	in := connectors.NewCall{ID: uuid.NewV7(), ServerID: srv.ID, Tool: "mail_send", Input: map[string]string{"reply": "t1"}, PersonID: w.adaID}
+	out, answer, done := make(chan struct{}), make(chan struct{}), make(chan error, 1)
+	var digest string
+	api, stop := context.WithCancel(t.Context())
+	g.lookingUp = func() {
+		// Meanwhile the next look asks, gets its yes and sends.
+		digest = w.wantCall(in.ID, connectors.CallAsks, "").Digest
+		g.calling = func() { close(out); <-answer }
+		go func() { done <- w.service.AllowCall(api, in.ID, digest, false) }()
+		<-out
+	}
+	if err := w.service.StartCall(t.Context(), in); err != nil {
+		t.Fatal(err)
+	}
+	w.wantCall(in.ID, connectors.CallRunning, "")
+	stop()
+	close(answer)
+	if err := <-done; err != nil {
+		t.Error(err)
+	}
+	if err := w.service.AllowCall(t.Context(), in.ID, digest, false); err != nil {
+		t.Fatal(err)
+	}
+	w.wantCall(in.ID, connectors.CallSucceeded, `{"account":"ada@example.com","reply":"t1"}`)
+	if len(g.calls) != 1 {
+		t.Errorf("sent %v", g.calls)
+	}
 }
 
 // What a provider says of a failed call may hold its input or a URL: the
