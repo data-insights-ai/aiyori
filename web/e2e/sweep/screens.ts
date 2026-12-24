@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { expect, type Page } from '@playwright/test';
 
-import type { Ids, Screen } from './screen';
+import { channel, feed, feedReady, type Ids, type Screen } from './screen';
 import { german as de, germanPattern } from './texts';
 import { agentScreens } from './agentScreens';
 import { documentScreens } from './documentScreens';
+import { draftScreens } from './draftScreens';
 import { templateScreens } from './templateScreens';
 import { workflowScreens } from './workflowScreens';
 
@@ -12,7 +13,6 @@ export type { Ids, Screen } from './screen';
 
 const nav = (page: Page) => page.getByRole('navigation', { name: de('Workspace') });
 const header = (page: Page) => page.locator('main');
-const feed = (page: Page) => page.getByRole('feed', { name: de('Messages') });
 const message = (page: Page, text: string) =>
   feed(page).getByRole('article').filter({ hasText: text });
 
@@ -47,6 +47,7 @@ const admin = [
   'limits',
   'retention',
   'documents',
+  'data-sets',
   'labels',
   'workflows',
   'imports',
@@ -62,7 +63,6 @@ const admin = [
   'audit',
 ];
 
-const channel = (ids: Ids) => `/channels/${ids.engineering}`;
 const details = (ids: Ids) => `/channels/${ids.engineering}/details`;
 const detailsTab = (tab: string) => (ids: Ids) => `${details(ids)}/${tab}`;
 const generalRecord = (ids: Ids) => `/channels/${ids.general}/details/record`;
@@ -78,9 +78,6 @@ const directDetails = async (page: Page) => {
     'aria-current',
     'page',
   );
-};
-const feedReady = async (page: Page) => {
-  await expect(feed(page).getByRole('article').first()).toBeVisible();
 };
 /** The composer's notice of the host an outside agent sends to: the
  * workspace lets people ask agents that are no member, and a draft in
@@ -113,7 +110,7 @@ async function newPoll(page: Page) {
   await page.getByRole('button', { name: de('Post poll') }).click();
 }
 
-/** A new document with a heading, a list, a callout and a table. */
+/** Every route, every tab and every dialog, in German. */
 export const screens: Screen[] = [
   { name: 'sign-in', path: () => '/sign-in', signedOut: true },
   { name: 'join', path: () => '/join#mock-invite', signedOut: true },
@@ -159,10 +156,12 @@ export const screens: Screen[] = [
   { name: 'details-record', path: generalRecord },
   ...agentScreens,
   ...workflowScreens,
+  ...draftScreens,
   ...templateScreens,
   { name: 'details-meetings', path: detailsTab('meetings') },
   { name: 'details-agents', path: detailsTab('agents') },
   { name: 'details-documents', path: detailsTab('documents') },
+  { name: 'details-data-sets', path: detailsTab('data-sets') },
   { name: 'details-retention', path: detailsTab('retention') },
   { name: 'details-direct', path: direct, ready: feedReady, open: directDetails },
   { name: 'agent-badges', path: (ids) => `/channels/${ids.agents}`, ready: feedReady },

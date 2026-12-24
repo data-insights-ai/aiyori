@@ -52,7 +52,9 @@ func (members) TakeBackAdd(context.Context, uuid.UUID, uuid.UUID, time.Time) err
 func (flows) Validate(context.Context, workflows.Request) (workflows.Validation, error) {
 	return workflows.Validation{Payers: []workflows.Payer{{StepID: "summary", Side: workflows.SideChannel, ChannelID: uuid.NewV7()}}}, nil
 }
-func (flows) MayCreate(context.Context, workflows.Request) error { return nil }
+func (flows) MayCreate(_ context.Context, r workflows.Request, _ ...string) (string, error) {
+	return r.Name, nil
+}
 func (flows) Create(_ context.Context, r workflows.Request) (workflows.Workflow, error) {
 	return workflows.Workflow{ID: uuid.NewV7(), ChannelID: r.ChannelID}, nil
 }

@@ -58,6 +58,19 @@ func CheckName(name string) []Problem {
 	return nil
 }
 
+// Numbered is name, or name with " (n)" after it, within MaxNameLen.
+func Numbered(name string, n int) string {
+	suffix := ""
+	if n > 1 {
+		suffix = fmt.Sprintf(" (%d)", n)
+	}
+	limit := MaxNameLen - utf8.RuneCountInString(suffix)
+	if r := []rune(name); len(r) > limit {
+		name = strings.TrimSpace(string(r[:limit]))
+	}
+	return name + suffix
+}
+
 // Workflow is a workflow at its latest version.
 type Workflow struct {
 	ID    uuid.UUID
@@ -99,7 +112,10 @@ type Workflow struct {
 	CopyLimits bool
 	// BuiltIn is the kind of a built-in workflow (BuiltInUpkeep); empty for
 	// one people wrote.
-	BuiltIn   string
+	BuiltIn string
+	// Proposal makes it a draft (drafts.go), which is no workflow yet; nil for
+	// every workflow.
+	Proposal  *Proposal
 	CreatedAt time.Time
 	UpdatedAt time.Time
 	// Manageable: the caller may change it; set by the service.
@@ -252,6 +268,7 @@ const (
 	CodePlainText    = definition.CodePlainText
 	CodeNumber       = definition.CodeNumber
 	CodeOneOf        = definition.CodeOneOf
+	CodeReference    = definition.CodeReference
 	CodeTimeOfDay    = definition.CodeTimeOfDay
 	CodeTimeZone     = definition.CodeTimeZone
 	CodeList         = definition.CodeList

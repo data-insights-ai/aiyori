@@ -7,7 +7,6 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 	"uuid"
 
@@ -59,6 +58,13 @@ type Run struct {
 	// For is the person it writes for: for nobody, or for one who may not
 	// post in the conversation, it only suggests.
 	For uuid.UUID
+	// Owner is the person whose right to create a document decides where
+	// the policy lets managers alone create them, not the account's that
+	// writes: a workflow's owner. OfAdmins is a workspace workflow, which
+	// has no owner and which admins alone write. An assistant's run has
+	// neither.
+	Owner    uuid.UUID
+	OfAdmins bool
 	// Propose makes it a suggestion in any conversation (a workflow's own
 	// setting).
 	Propose bool
@@ -94,6 +100,9 @@ type Edited struct {
 	// nothing waits any more.
 	Rejected bool
 	Foreign  []foreign.Found
+	// Blocks are the names of the blocks an edit in effect wrote, as the
+	// document read with it. They come with an error that followed it too.
+	Blocks []string
 }
 
 // Edit is a change by automation as stored: a suggestion that waits, or
@@ -243,12 +252,19 @@ func (s *Service) attempt(ctx context.Context, w writing) (Edited, error) {
 	if err != nil {
 		return Edited{}, err
 	}
-	out := Edited{InEffect: true}
-	if w.kept && c.Version > 0 {
-		out.EditID = w.in.Ref
+	out := Edited{Document: d, InEffect: true}
+	if c.Version > 0 {
+		out.Blocks = tree.Wrote(swaps)
+		if w.kept {
+			out.EditID = w.in.Ref
+		}
 	}
-	out.Document, err = s.store.Document(ctx, d.ID)
-	return out, err
+	now, err := s.store.Document(ctx, d.ID)
+	if err != nil {
+		return out, err
+	}
+	out.Document = now
+	return out, nil
 }
 
 func (w writing) edit(d Document, version int, places []Range, text jsontext.Value) Edit {
@@ -372,15 +388,4 @@ func (s *Service) written(ctx context.Context, by uuid.UUID, in []BlockEdit, l L
 		return nil, err
 	}
 	return out, refused
-}
-
-// planError is what the engine says of an edit, for the caller.
-func planError(err error) error {
-	if errors.Is(err, engine.ErrRefused) {
-		return commitError(err)
-	}
-	if changed, ok := errors.AsType[*engine.ErrChanged](err); ok {
-		return fmt.Errorf("%w: %s", ErrChanged, strings.Join(changed.Blocks, ", "))
-	}
-	return err
 }

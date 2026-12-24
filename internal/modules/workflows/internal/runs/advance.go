@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"time"
 	"uuid"
@@ -291,6 +292,7 @@ func (s *Service) fail(ctx context.Context, w workflows.Workflow, from, at workf
 	if err := settled(s.move(ctx, next, from, records, ev)); err != nil {
 		return fmt.Errorf("fail run: %w", err)
 	}
+	s.sourceFailed(ctx, w, next)
 	return nil
 }
 
@@ -347,4 +349,16 @@ func (s *Service) withAccount(ctx context.Context, w workflows.Workflow) workflo
 		w.AccountID = fresh.AccountID
 	}
 	return w
+}
+
+// sourceFailed keeps a failed run on the data sets the workflow fills, so
+// their readers learn why nothing new came. The run has ended: an error
+// here is only logged.
+func (s *Service) sourceFailed(ctx context.Context, w workflows.Workflow, r workflows.Run) {
+	if s.p.DataSets == nil {
+		return
+	}
+	if err := s.p.DataSets.RunFailed(ctx, w.ID, r.CreatedAt); err != nil {
+		s.p.Logger.ErrorContext(ctx, "a failed run is not on its data sets", slog.String("workflow", w.ID.String()), slog.Any("error", err))
+	}
 }

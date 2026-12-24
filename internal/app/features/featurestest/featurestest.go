@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/module"
 	assistant "github.com/data-insights-ai/aiyori/internal/modules/assistant/wire/wiretest"
 	connectors "github.com/data-insights-ai/aiyori/internal/modules/connectors/wire/wiretest"
+	datasets "github.com/data-insights-ai/aiyori/internal/modules/datasets/wire/wiretest"
 	delivery "github.com/data-insights-ai/aiyori/internal/modules/delivery/wire/wiretest"
 	dictation "github.com/data-insights-ai/aiyori/internal/modules/dictation/wire/wiretest"
 	documents "github.com/data-insights-ai/aiyori/internal/modules/documents/wire/wiretest"
@@ -58,6 +59,7 @@ func inMemory() []module.Module {
 		holds.Module(),
 		invocations.Module(),
 		encryption.Module(),
+		datasets.Module(),
 		connectors.Module(),
 		imports.Module(),
 		assistant.Module(),

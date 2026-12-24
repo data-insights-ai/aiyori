@@ -57,7 +57,7 @@ func TestPartsNameANewChannelAsTheirPlace(t *testing.T) {
 		t.Errorf("channel %+v, %+v", c, parts[3].Fields)
 	}
 	id := uuid.NewV7()
-	parts, problems = definition.RenderIn(d, values, map[string]uuid.UUID{"room": id}, catalog())
+	parts, problems = definition.RenderIn(d, values, definition.Known{Created: map[string]uuid.UUID{"room": id}}, catalog())
 	if len(problems) != 0 || parts[1].Fields["channelId"] != id.String() {
 		t.Errorf("once it exists: %+v %+v", parts, problems)
 	}
@@ -116,7 +116,7 @@ func TestAChannelPartsNameIsChecked(t *testing.T) {
 		t.Fatal(problems)
 	}
 	flows := workflows.NewService(workflows.Ports{})
-	problems, err := definition.CheckParts(t.Context(), parts, flows, nil)
+	problems, err := definition.CheckParts(t.Context(), parts, definition.Owners{Workflows: flows})
 	if err != nil || len(problems) != 2 || problems[0].Path != "/parts/2/name" || problems[0].Code != definition.CodeRefused {
 		t.Errorf("problems %+v, %v", problems, err)
 	}

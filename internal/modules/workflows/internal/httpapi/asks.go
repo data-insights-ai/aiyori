@@ -3,6 +3,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -123,16 +124,20 @@ func (s Proposals) reviewOne(ctx context.Context, id uuid.UUID) (waiting.Proposa
 	return s.reviewWaiting(ctx)(r), true, nil
 }
 
-// reviewWaiting is a workflow that waits for its person to check it: they
-// proposed it themselves, as the recurring task it was copied from was
-// theirs, and decide it by enabling or deleting it.
+// reviewWaiting is a workflow that waits for its person to check it, who
+// decides it by enabling or deleting it: a draft somebody proposed, or a
+// copy of their recurring task, which they proposed themselves.
 func (Proposals) reviewWaiting(ctx context.Context) func(workflows.Review) waiting.Proposal {
 	p, _ := identity.PrincipalFrom(ctx)
 	return func(r workflows.Review) waiting.Proposal {
-		return waiting.Proposal{
-			ID: r.WorkflowID, Kind: waiting.KindWorkflowReview, ProposedBy: p.UserID, CreatedAt: r.CreatedAt,
+		out := waiting.Proposal{
+			ID: r.WorkflowID, Kind: waiting.KindWorkflowReview, ProposedBy: p.UserID, ChannelID: r.ChannelID, CreatedAt: r.CreatedAt,
 			DecidedWhere: "by enabling or deleting the workflow (updateWorkflow, deleteWorkflow)",
-			Details:      api.WorkflowReview{WorkflowId: types.UUID(r.WorkflowID), Name: r.Name},
+			Details:      api.WorkflowReview{WorkflowId: types.UUID(r.WorkflowID), Name: r.Name, Draft: optionalTrue(r.Draft)},
 		}
+		if r.Draft {
+			out.ProposedBy, out.ExpiresAt = cmp.Or(r.ProposedBy, p.UserID), workflows.Proposal{At: r.CreatedAt}.ExpiresAt()
+		}
+		return out
 	}
 }

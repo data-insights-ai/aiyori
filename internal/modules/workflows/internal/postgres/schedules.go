@@ -280,7 +280,7 @@ func (s *Store) AbandonedSteps(ctx context.Context, kind string, workflowID uuid
 // SettleAbandoned implements workflows.RunStore.
 func (s *Store) SettleAbandoned(ctx context.Context, ab workflows.Abandoned, end workflows.StepRun, cancel func(ctx context.Context) error) (bool, error) {
 	settled := false
-	err := s.pool.InTx(ctx, func(ctx context.Context) error {
+	err := s.InTx(ctx, func(ctx context.Context) error {
 		q := s.q(ctx)
 		if err := q.LockWorkflowRuns(ctx, ab.WorkflowID); err != nil {
 			return err

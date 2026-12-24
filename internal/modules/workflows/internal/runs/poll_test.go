@@ -256,28 +256,33 @@ func TestAPollStepGoesOnWhenTheRulesChangeMidPoll(t *testing.T) {
 // Where only admins create polls, the workflow's account, no admin, posts
 // the poll of an owner who is one: the owner's rights decide (docs/explanation/workflows.md,
 // "Identity"); for an owner who is no admin the step fails, posting
-// nothing.
+// nothing. A workspace workflow has no owner, and only admins write one.
 func TestAPollStepPostsWhereItsOwnerMayCreatePolls(t *testing.T) {
-	for name, admin := range map[string]bool{"an admin": true, "a member": false} {
+	for name, c := range map[string]struct{ admin, workspace bool }{"an admin": {admin: true}, "a member": {}, "a workspace workflow": {workspace: true}} {
 		t.Run(name, func(t *testing.T) {
+			may := c.admin || c.workspace
 			w := newWorld(t)
-			wf := w.create(pollThen)
+			create := w.create
+			if c.workspace {
+				create = w.workspace
+			}
+			wf := create(pollThen)
 			w.accounts.mu.Lock()
-			w.accounts.admins = map[uuid.UUID]bool{w.owner: admin}
+			w.accounts.admins = map[uuid.UUID]bool{w.owner: c.admin}
 			w.accounts.mu.Unlock()
 			w.chat.mu.Lock()
 			w.chat.adminPolls = true
 			w.chat.mu.Unlock()
-			started, err := w.runs.Start(w.as(w.member), wf.ID, "")
+			started, err := w.runs.StartIn(w.as(w.member), wf.ID, w.channel, "")
 			if err != nil {
 				t.Fatal(err)
 			}
 			w.work()
 			d, posts := w.run(started.ID), w.chat.posted()
 			switch {
-			case admin && (d.State != workflows.RunWaiting || len(posts) != 1 || w.chat.PollOf(posts[0].id).sender == w.owner):
+			case may && (d.State != workflows.RunWaiting || len(posts) != 1 || w.chat.PollOf(posts[0].id).sender == w.owner):
 				t.Errorf("run %s %s, posts %+v; want the account's poll, waiting", d.State, d.Error, posts)
-			case !admin && (d.State != workflows.RunFailed || d.Error != workflows.ErrorStepFailed || len(posts) != 0):
+			case !may && (d.State != workflows.RunFailed || d.Error != workflows.ErrorStepFailed || len(posts) != 0):
 				t.Errorf("run %s %s, posts %+v; want the step failed, nothing posted", d.State, d.Error, posts)
 			}
 		})

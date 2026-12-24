@@ -20,6 +20,7 @@ import { type Draft, useDraft } from './draftState';
 import { BuilderGraph } from './Graph';
 import { BuilderHead, NameFields, SaveError } from './HeadFields';
 import { StepList } from './Outline';
+import { DiscardDraft, ProposedDraft } from './ProposedDraft';
 import { type Selection, SelectionContext, useSelection } from './selection';
 import { AddStepDialog, MoveToBranchDialog } from './StepDialogs';
 import { StepPanel } from './StepPanel';
@@ -85,6 +86,7 @@ export function Builder({
       {draft.editing ? (
         <EditingContext value={draft.editing}>
           {readOnly && <p>{t('workflows.builder.readOnly')}</p>}
+          <ProposedDraft draft={draft} />
           <NameFields
             draft={draft}
             nameTaken={nameTaken}
@@ -101,6 +103,7 @@ export function Builder({
             }}
           />
           <Layout />
+          {draft.base?.proposal && <DiscardDraft workflow={draft.base} />}
           <p role="status" className="visually-hidden">
             {[draft.said, saved].filter(Boolean).join(' ')}
           </p>

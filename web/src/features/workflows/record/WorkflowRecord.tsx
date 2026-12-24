@@ -13,7 +13,7 @@ import { type Back, WorkflowDialog } from './WorkflowDialog';
  * The workflow the address opens (`?workflow=`), as its dialog, the run it
  * names (`&run=`) or the start of a command's run; its Edit opens the
  * builder of its trigger and steps, a page of its own; nothing while it names
- * none of `workflows`. Opening a run and going back are steps of the
+ * none of `workflows`, or one proposed, which the builder shows. Opening a run and going back are steps of the
  * address, so the browser's Back leads back too.
  *
  * These dialogs replace each other, so none of them knows what opened
@@ -38,7 +38,7 @@ export function WorkflowRecord({
   // another workflow, opened from its row, starts without it.
   const [closed, setBack] = useState<{ workflow: string; action: Back }>();
   const navigate = useNavigate();
-  const workflow = workflows?.find((w) => w.id === opened.workflow);
+  const workflow = workflows?.find((w) => w.id === opened.workflow && !w.proposal);
   // The record's end, by its close or the browser's Back, and the next
   // action forget it too.
   useReturnFocus(workflow?.id, setBack);

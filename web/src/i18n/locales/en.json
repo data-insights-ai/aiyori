@@ -2061,6 +2061,15 @@
         "deleted": "Document deleted",
         "channel_set": "Channel document chosen"
       },
+      "data_set": {
+        "created": "Data set created",
+        "updated": "Settings of a data set changed",
+        "deleted": "Data set deleted",
+        "source_called": "Tool of a data set called for a reader"
+      },
+      "data_set_policy": {
+        "updated": "Data set policy changed"
+      },
       "document_edit": {
         "applied": "Document edited by automation",
         "suggested": "Document edit suggested by automation",
@@ -4651,7 +4660,13 @@
       "showValues": "Show the values of {{name}}",
       "agent": "Agent"
     },
+    "section": {
+      "purpose": "Purpose",
+      "links": "Links and files"
+    },
     "part": {
+      "dataset": "Data set {{name}}",
+      "document": "Document {{name}}",
       "channel": "Channel {{name}}",
       "membership": "Membership in {{name}}",
       "workflow": "Workflow {{name}}",
@@ -4659,6 +4674,16 @@
       "agent": "Agent {{name}}"
     },
     "preview": {
+      "workflowOwn": "A workflow of your own, which only you see.",
+      "turnedOn": "It is turned on once applied.",
+      "turnedOff": "Stays turned off until you have checked it and turn it on",
+      "directWith": "Your direct conversation with {{agent}}",
+      "dataSetIn": "A new, empty data set of {{channel}}. Once applied, you can change who sees it.",
+      "documentIn": "A new document in {{channel}}.",
+      "fillsSection": "The section is empty: this text goes into the document of {{channel}}.",
+      "keepsSection": "The document of {{channel}} already has text there, or no longer has this section.",
+      "staysAsItIs": "Stays as it is",
+      "text": "Text",
       "publicChannel": "A new public channel, which you will own.",
       "privateChannel": "A new private channel, which you will own.",
       "topic": "Topic",
@@ -4682,12 +4707,13 @@
       "noKey": "No key of {{provider}} for you",
       "instructions": "Instructions",
       "keepsInstructions": "This agent keeps its own instructions.",
-      "workflowIn": "A workflow of {{channel}}, turned on once applied.",
+      "workflowIn": "A workflow of {{channel}}.",
       "trigger": "Starts: {{kind}}",
       "step": "Step {{n}}: {{kind}}",
       "pays": "Who pays",
       "channelPays": "{{channel}} pays for this step.",
       "runChannelPays": "The channel of each run pays for this step.",
+      "youPay": "Your key or your budget pays for this step.",
       "approves": "Approved by applying",
       "waits": "Waits for approval",
       "agentIs": "Agent"
@@ -4699,6 +4725,8 @@
       "invalid": "This part does not hold:"
     },
     "problem": {
+      "unknownColumn": "The data set has no column {{name}}.",
+      "titleOrSection": "A document needs a title or a section, not both.",
       "address": "An email address, such as name@example.com.",
       "unknownLabel": "The workspace has no label {{name}}. An admin creates labels."
     },
@@ -4708,8 +4736,8 @@
     },
     "removal": {
       "title": "Remove the applied template",
-      "body": "Deletes the workflows and skills it created and takes the agent out of the channels where applying added it. Messages stay.",
-      "bodyDisables": "Deletes the workflows and skills it created, takes the agent out of the channels where applying added it and turns off the agent it created. Messages stay.",
+      "body": "Deletes the workflows and skills it created, and its documents and data sets nobody has used yet, and takes the agent out of the channels where applying added it. Messages and everything people changed stay.",
+      "bodyDisables": "Deletes the workflows and skills it created, and its documents and data sets nobody has used yet, takes the agent out of the channels where applying added it and turns off the agent it created. Messages and everything people changed stay.",
       "action": "Remove",
       "confirm": "Remove",
       "done": "The template is removed. Here is what became of each part.",
@@ -4748,6 +4776,8 @@
       "uninvited": "Not invited yet. Give these addresses to an admin, who invites them as guests of the channel:",
       "parts": "What it created",
       "kind": {
+        "dataset": "Data set",
+        "document": "Document",
         "channel": "Channel",
         "membership": "Membership",
         "workflow": "Workflow",
@@ -4812,7 +4842,8 @@
       "off": "Off",
       "paused": "Paused",
       "pausedIn_one": "Paused in {{count}} channel",
-      "pausedIn_other": "Paused in {{count}} channels"
+      "pausedIn_other": "Paused in {{count}} channels",
+      "proposed": "Proposed"
     },
     "runState": {
       "queued": "Queued",
@@ -4829,6 +4860,7 @@
       "member": "When someone joins",
       "command": "With /{{command}}",
       "recordChanged": "When the record or a document changes",
+      "webhook": "When an outside system posts to it",
       "quiet": "When it gets quiet",
       "form": "On a form's answer",
       "poll": "When a poll closes"
@@ -4857,6 +4889,7 @@
       "repeat": "Repeat steps",
       "start": "Start another workflow",
       "connector": "Use a connector",
+      "dataset": "Update data set",
       "document": "Write in a document"
     },
     "reason": {
@@ -5019,7 +5052,8 @@
       "unknownWorkflow": "A workflow you cannot see here",
       "noStartable": "No workflow here starts with a command. Create one first.",
       "unknownConnector": "A connector you cannot see here",
-      "noConnector": "No connector is set up yet; admins add them."
+      "noConnector": "No connector is set up yet; admins add them.",
+      "unknownDataSet": "A data set you cannot read"
     },
     "problem": {
       "autonomy": "Act or propose.",
@@ -5039,6 +5073,7 @@
       "optionComma": "An option without a comma: the step's results separate the options with commas.",
       "remindBeforeDeadline": "Fewer minutes than the deadline of {{deadline}} minutes.",
       "pollsNotAllowed": "Only admins create polls in this workspace, so only an admin adds a poll step.",
+      "documentsNotAllowed": "Only channel owners and admins create documents in this workspace, so only they add a step that creates one in this channel.",
       "intervalAlone": "An interval stands alone, without weekdays, day of the month or time zone.",
       "limitCeiling": "{{min}} to {{max}}, the operator's ceiling.",
       "limitFloor": "{{min}} to {{max}}, the operator's floor.",
@@ -5113,7 +5148,9 @@
       "startsItself": "This workflow would start itself again, directly or through others.",
       "workflow": "Choose a workflow you may start here, one that starts with a command.",
       "connector": "Choose a connector this workflow may use where it runs.",
-      "tool": "The connector has no tool of this name."
+      "tool": "The connector has no tool of this name.",
+      "dataSet": "A data set you may write to. A workspace workflow cannot fill one.",
+      "dataSetCells": "Only columns of the data set, with its key column."
     },
     "field": {
       "id": "Step id",
@@ -5186,6 +5223,9 @@
       "connectorId": "Connector",
       "tool": "Tool",
       "input": "Inputs",
+      "dataSet": "Data set",
+      "rows": "List of rows",
+      "cells": "Values",
       "write": "Writes",
       "title": "Title",
       "heading": "Heading",
@@ -5228,6 +5268,9 @@
       "rounds": "200 when empty.",
       "tool": "Its name at the connector, written here, never taken from a value.",
       "input": "Each a text; values of the trigger and earlier steps go between double braces. A tool that writes then asks for a yes to each call.",
+      "dataSet": "Whoever may read it sees what this step writes.",
+      "rows": "A reference to a JSON list, for a row per entry. One row when empty.",
+      "cells": "With a list of rows, name a field of the entry as row.name between double braces.",
       "document": "The channel document when empty, or one the trigger or an earlier step gave. Not with a new document.",
       "title": "Only for a new document.",
       "heading": "Only with “Under a heading”: the text replaces what stands there up to the next heading of its level."
@@ -5341,7 +5384,8 @@
       "rounds": "number of rounds",
       "endedBy": "what ended it",
       "pressedBy": "who pressed",
-      "outcome": "how it ended"
+      "outcome": "how it ended",
+      "rows": "rows written"
     },
     "overview": {
       "title": "Workflows",
@@ -5398,6 +5442,7 @@
       "repeat": "Runs its steps again every few minutes until a button is pressed, an entry is done or a time is over, at most 200 times.",
       "start": "Starts another workflow that starts with a command, and may wait for its end.",
       "connector": "Calls a tool of a connector and reads its answer; one that writes asks for a yes.",
+      "dataset": "Writes values into a data set of a channel, which documents show.",
       "document": "Creates a document, or writes at the end of one or under one of its headings."
     },
     "triggerKind": {
@@ -5478,6 +5523,31 @@
     },
     "startedBy": "Started by the event rule “{{name}}”, now a workflow",
     "startedByRemoved": "Started by an event rule that was removed since",
+    "draft": {
+      "title": "Proposed workflow",
+      "by": "Proposed by {{name}}, {{at}}.",
+      "byKey": "Proposed with an API key of yours, {{at}}.",
+      "someAgent": "an assistant",
+      "waits": "Only you see it. It runs nothing and calls nothing until you enable it; otherwise it is deleted: {{until}}.",
+      "foreignTitle": "Links, mentions and targets you did not write",
+      "foreign": "Check these before you enable the workflow. They are marked below where a step holds them:",
+      "notYours": "Not written by you",
+      "reach": "What starts it, and what each step does and reaches. Once enabled, it runs with your rights:",
+      "trigger": "Starts: {{kind}}",
+      "step": "Step {{n}}: {{kind}}",
+      "saveFirst": "Save your changes first: what you enable is the saved version.",
+      "enable": "Enable workflow",
+      "conflict": "The workflow changed since you opened it, or another one has its name or command, or no further workflow fits here.",
+      "delete": "Delete proposal",
+      "deleteTitle": "Delete the proposed workflow {{name}}?",
+      "deleteBody": "It never ran. Nothing else is deleted.",
+      "waiting": "Proposed to you. It runs nothing until you enable it.",
+      "waitingBy": "Proposed by {{name}}. It runs nothing until you enable it.",
+      "within": "In step {{n}}: {{part}}",
+      "ownChannel": "the workflow's own channel",
+      "dataSet": "{{name}}. {{sees}}",
+      "confirmsCalls": "Enabling it also confirms the calls its steps make to other systems."
+    },
     "upkeep": {
       "name": "Channel upkeep",
       "what": "An agent keeps the channel’s record and its document up to date and writes what happened lately, whenever the channel falls quiet. It writes no messages.",
@@ -6016,6 +6086,157 @@
       "undoConflict": "Someone changed this text since. Go back to an earlier version, or edit it by hand.",
       "inDocument": "Suggested change in “{{title}}”",
       "show": "Open the document in {{place}}"
+    }
+  },
+  "dataSets": {
+    "plural": "Data sets",
+    "one": "Data set",
+    "kind": "Data set",
+    "new": "New data set",
+    "create": "Create",
+    "edit": "Edit data set",
+    "intro": "Small tables that a workflow or a program fills, such as open tickets or revenue. A document can show them live.",
+    "none": "No data sets yet",
+    "noneBody": "Create one, then let a workflow fill it with the step “Update data set”.",
+    "restricted": "Restricted data set",
+    "lastFailed": "The last update failed",
+    "name": "Name",
+    "columns": "Columns",
+    "columnName": "Name of column {{n}}",
+    "columnType": "Type of column {{n}}",
+    "columnHint": "Letters without accents, digits, _ and -, each name once.",
+    "removeColumn": "Remove column {{name}}",
+    "addColumn": "Add a column",
+    "type": {
+      "text": "Text",
+      "number": "Number",
+      "time": "Time"
+    },
+    "key": "Key column",
+    "keyHint": "Writing the same key again replaces the row. Without one every write adds rows, which gives a trend.",
+    "keyFixed": "It stays while there are rows. Columns can only be added.",
+    "noKey": "None",
+    "audience": "Who sees the rows",
+    "audienceMode": {
+      "channel": "Everyone in the channel",
+      "chosen": "Chosen people and groups",
+      "own": "Each reader their own"
+    },
+    "audienceHint": {
+      "channel": "What a workflow writes here is shared with everyone who reads the channel, although it was read with one person’s or the admins’ connection.",
+      "chosen": "Only while they read the channel. The others see that it is restricted, not its name or data.",
+      "own": "No rows are stored. A tool is called with each reader’s own connection, once they agreed to it."
+    },
+    "readers": "People and groups",
+    "readersHint": "Add yourself to read the rows, too.",
+    "hiddenFromYou": "You are not among its readers, so its name and columns are not shown. You can change who sees it.",
+    "sees": {
+      "channel": "Everyone who reads {{place}} sees what is written here.",
+      "chosen": "Only {{names}} see what is written here, while they read {{place}}.",
+      "own": "Each reader sees what their own connection gives.",
+      "group": "a group"
+    },
+    "effect": {
+      "dropped": "Saving deletes all rows. Workflows can no longer fill it.",
+      "widened": "More people will see it. Saving keeps only the rows written with your rights, and workflows of others stop filling it until their owners agree."
+    },
+    "full": "No data set can be added here: the channel is at its limit, archived or end-to-end encrypted.",
+    "conflict": "It was changed meanwhile, or its rows keep this column or key. Close this and open it again.",
+    "invalid": "Please check the columns, the readers and the tool.",
+    "delete": "Delete data set",
+    "deleteBody": "Its rows go for everyone, and documents that show it say it is gone. This cannot be undone.",
+    "fillers_one": "{{count}} workflow fills it with the rights of {{names}}, from their own or shared connections.",
+    "fillers_other": "{{count}} workflows fill it with the rights of {{names}}, from their own or shared connections.",
+    "source": {
+      "tool": "Tool",
+      "toolHint": "A reading tool the admins released.",
+      "none": "The admins have released no tool for this.",
+      "choose": "Choose a tool",
+      "arguments": "Arguments",
+      "argumentsHint": "A JSON object. Changing it asks each reader again.",
+      "argumentsWrong": "This is not a JSON object.",
+      "rowsField": "Field with the rows",
+      "rowsFieldHint": "Needed only when the answer holds several lists."
+    },
+    "agree": {
+      "source": "To show this, Aiyori calls the tool {{tool}} with your own connection, with these arguments. Only you see the result.",
+      "sourceAction": "Agree and show",
+      "changed": "It was changed meanwhile. Check it again.",
+      "detached": "A workflow no longer fills it",
+      "readers": "Its owner has to agree to who reads what it writes. {{who}}",
+      "readersAction": "Agree",
+      "notOwner": "Only the workflow’s owner can agree, if they may write here and read the rows."
+    },
+    "view": {
+      "missing": "This data set was deleted, or you cannot read its channel.",
+      "restricted": "This data is restricted to others.",
+      "unavailable": "The tool behind this data is not available. An admin can release it.",
+      "connect": "This data comes from your own account, which is not connected yet.",
+      "connectAction": "Connect",
+      "empty": "No data yet.",
+      "noNumber": "It has no number column to show this way.",
+      "noValue": "No value",
+      "limited": "Too many calls. Try again in a minute.",
+      "more": "Show older rows",
+      "written": "Last written {{at}}",
+      "writtenAt": "Written",
+      "asTable": "Show as a table",
+      "leftOut_one": "{{count}} more column is only in the table.",
+      "leftOut_other": "{{count}} more columns are only in the table.",
+      "failed": "The update of {{at}} failed: {{reason}}",
+      "same": "Unchanged",
+      "up": "Up {{by}}",
+      "down": "Down {{by}}",
+      "trend_one": "The last {{count}} value, from {{from}} to {{to}}",
+      "trend_other": "The last {{count}} values, from {{from}} to {{to}}"
+    },
+    "failure": {
+      "failed": "the workflow failed before it wrote.",
+      "detached": "the workflow’s owner has not agreed to the readers.",
+      "notAllowed": "the workflow’s owner may not write here or read the rows.",
+      "invalid": "the values do not fit the columns.",
+      "limit": "too many writes in a minute.",
+      "rejected": "its first write was not accepted."
+    },
+    "waiting": {
+      "title": "A workflow wants to write into “{{name}}”",
+      "body": "Once accepted, it goes on writing there without asking.",
+      "accept": "Accept",
+      "reject": "Reject",
+      "all_one": "Show the {{count}} row",
+      "all_other": "Show all {{count}} rows"
+    },
+    "policy": {
+      "title": "Data set policy",
+      "intro": "Data sets belong to a channel, and whoever may post there creates them.",
+      "limits": {
+        "perChannel": "Data sets per channel",
+        "rows": "Rows per data set",
+        "writesPerMinute": "Writes per data set and minute"
+      },
+      "between": "1 to {{hi}}",
+      "tools": "Tools for each reader’s own data",
+      "toolsHint": "A data set can call a released tool with each reader’s own connection. Only tools that read are listed.",
+      "noTools": "None",
+      "conflict": "Another admin changed the policy meanwhile.",
+      "invalid": "A value is outside its range."
+    },
+    "block": {
+      "title": "{{name}}: {{column}}",
+      "as": "Show as",
+      "shape": {
+        "table": "Table",
+        "number": "Number with its trend",
+        "line": "Line chart",
+        "bar": "Bar chart"
+      },
+      "columnsHint": "All that fit when none is chosen.",
+      "axis": "Along the axis",
+      "axisWritten": "When the row was written",
+      "choose": "Choose a data set",
+      "insert": "Insert",
+      "column": "Column",
+      "more": "Show more data sets"
     }
   }
 }

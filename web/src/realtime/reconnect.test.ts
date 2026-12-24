@@ -76,6 +76,12 @@ function connect() {
   return heard;
 }
 
+// A connection looks at its clock for as long as the page lives: a real
+// interval would still run when the next file's page is gone.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+});
+
 afterEach(() => {
   resetRealtimeStatus();
   vi.useRealTimers();

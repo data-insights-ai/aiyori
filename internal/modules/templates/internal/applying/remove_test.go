@@ -93,6 +93,48 @@ func TestRemovingFindsPartsDeletedByHandGone(t *testing.T) {
 	}
 }
 
+// A template applied before its parts named their channel is removed by
+// the channel its assistant joined: a workflow not found there is gone,
+// one out of the caller's sight keeps the applied template.
+func TestRemovingATemplateWhosePartsNameNoChannel(t *testing.T) {
+	for name, c := range map[string]struct {
+		deleted, outside bool
+		want             applying.Outcome
+	}{
+		"in the channel":  {want: applying.Removed},
+		"deleted by hand": {deleted: true, want: applying.Gone},
+		"outside":         {deleted: true, outside: true},
+	} {
+		w := newWorld(t)
+		a := w.apply(w.as(w.owner), w.standup())
+		if err := w.store.Delete(t.Context(), a.ID, templates.AppliedEvent{}); err != nil {
+			t.Fatal(err)
+		}
+		for i := range a.Parts {
+			a.Parts[i].ChannelID = uuid.UUID{}
+		}
+		if err := w.store.Insert(t.Context(), a, templates.AppliedEvent{}); err != nil {
+			t.Fatal(err)
+		}
+		if c.deleted { // or, outside, not found
+			w.flows.deleted = append(w.flows.deleted, partOf(a, "workflow").ID)
+		}
+		if c.outside {
+			delete(w.channels.members[w.channel], w.owner)
+		}
+		parts, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{})
+		if c.outside {
+			if !errors.Is(err, chat.ErrNotFound) || w.store.Len() != 1 {
+				t.Errorf("%s: %v, %d stored", name, err, w.store.Len())
+			}
+			continue
+		}
+		if err != nil || outcomes(parts)["workflow"] != c.want || w.store.Len() != 0 {
+			t.Errorf("%s: %v %v", name, outcomes(parts), err)
+		}
+	}
+}
+
 // An existing assistant that was in the channel before stays in it and
 // enabled: removing takes back only what applying created.
 func TestAnAssistantInTheChannelBeforeStaysAfterRemoving(t *testing.T) {

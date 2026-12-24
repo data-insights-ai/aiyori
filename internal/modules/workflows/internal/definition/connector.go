@@ -3,6 +3,8 @@
 package definition
 
 import (
+	"maps"
+	"slices"
 	"strings"
 	"uuid"
 )
@@ -37,5 +39,17 @@ func checkConnector(n node, c *checker) {
 	raw, _ := n.fields["connectorId"].(string)
 	if id, err := uuid.Parse(raw); err == nil && name != "" {
 		c.out.Tools = append(c.out.Tools, Tool{Path: n.path, ConnectorID: id, Name: name})
+		c.out.Inputs = append(c.out.Inputs, inputsOf(n)...)
 	}
+}
+
+func inputsOf(n node) []Text {
+	inputs, _ := n.fields["input"].(map[string]any)
+	var out []Text
+	for _, name := range slices.Sorted(maps.Keys(inputs)) {
+		if s, ok := inputs[name].(string); ok {
+			out = append(out, Text{Path: n.path + "/input/" + pointerKey.Replace(name), Text: s})
+		}
+	}
+	return out
 }

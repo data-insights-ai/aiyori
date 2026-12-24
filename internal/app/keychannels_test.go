@@ -130,6 +130,7 @@ func TestAKeyLimitedToAChannelReachesNoOtherThroughAnyOperation(t *testing.T) {
 	w.withMemory(t, ids, bodies)
 	w.withWorkflows(t, ids, bodies)
 	w.withDocuments(t, ids, bodies)
+	w.withDataSets(t, ids, bodies)
 	// Open to the key but naming no channel: the listings are checked
 	// below, a new direct conversation is refused.
 	unscoped := map[string]int{

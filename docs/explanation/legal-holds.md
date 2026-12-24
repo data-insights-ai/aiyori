@@ -16,7 +16,8 @@ does not ask, or asks outside its transaction, is no hold.
   reactions, acknowledgements, answers to buttons and forms, poll
   votes, and files, and the record of their
   conversations: decisions, action items and questions, and their
-  documents ([Record, documents and polls](../explanation/documents-and-polls.md)).
+  documents ([Record, documents and polls](../explanation/documents-and-polls.md)),
+  and the rows of their data sets ([Data sets](../explanation/data-sets.md)).
   A reaction or acknowledgement taken back from a message a hold covers
   leaves the chat as any other and stays for the hold, so the chat shows
   no one that a hold exists; deleting the message moves them and its
@@ -63,8 +64,10 @@ does not ask, or asks outside its transaction, is no hold.
   which admins read, records the step by its id without the reason.
 - **The export** is one zip: JSON Lines per conversation, with
   `record.jsonl` (each entry with every state it had, who changed or
-  removed it and when) and `documents-NNNNN.jsonl` (each document with its
-  versions, commits and edits by automation, in parts as the messages are) beside the messages, the files, the same
+  removed it and when), `documents-NNNNN.jsonl` (each document with its
+  versions, commits and edits by automation, in parts as the messages are)
+  and `data-sets-NNNNN.jsonl` (each row of the data sets, as it is and as
+  it was, and each write that waits) beside the messages, the files, the same
   conversations as RSMF 2.0 (what review platforms import for chat), and
   a manifest of SHA-256 sums signed with Ed25519. It is downloaded once.
   It is written in steps of a few minutes, each saved with how far the

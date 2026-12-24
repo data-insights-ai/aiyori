@@ -98,3 +98,38 @@ func orEmpty(s *string) string {
 func expired(data []byte) bool {
 	return len(data) == 0 || string(data) == "{}"
 }
+
+func nullable(id uuid.UUID) *uuid.UUID {
+	if id == (uuid.UUID{}) {
+		return nil
+	}
+	return &id
+}
+
+func orZero(id *uuid.UUID) uuid.UUID {
+	if id == nil {
+		return uuid.UUID{}
+	}
+	return *id
+}
+
+// rowChannel is w's channel_id as the row holds it: a person's own
+// workflow has its person there, as the column is never NULL and no
+// channel has that id, so the release before finds no channel for it
+// and so neither lists, reads, changes, runs nor counts it (migration
+// 00021). Not the zero uuid, the workspace workflows'.
+func rowChannel(w workflows.Workflow) uuid.UUID {
+	if w.Personal() {
+		return w.OwnerID
+	}
+	return w.ChannelID
+}
+
+// runChannel is r's channel_id as the row holds it: a person's own
+// workflow's run has its person there, as its workflow does.
+func runChannel(r workflows.Run) uuid.UUID {
+	if r.PersonID != (uuid.UUID{}) {
+		return r.PersonID
+	}
+	return r.ChannelID
+}

@@ -68,9 +68,9 @@ SELECT count(*) FROM workflows.workflows WHERE channel_id = $1 AND scope = $2 AN
 SELECT count(*) FROM workflows.workflows WHERE person_id = $1 AND deleted_at IS NULL;
 
 -- name: InsertWorkflow :exec
-INSERT INTO workflows.workflows (id, scope, channel_id, owner_id, name, enabled, version, created_at, updated_at, label_id, account_id, person_id,
+INSERT INTO workflows.workflows (id, scope, channel_id, owner_id, name, enabled, version, created_at, updated_at, label_id, account_id, person_id, autonomy,
     builtin)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, sqlc.narg(label_id), sqlc.narg(account_id), sqlc.narg(person_id), sqlc.arg(builtin));
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, sqlc.narg(label_id), sqlc.narg(account_id), sqlc.narg(person_id), sqlc.arg(autonomy), sqlc.arg(builtin));
 
 -- name: PauseInChannel :execrows
 -- Pauses a workspace workflow in one channel; one paused there stays

@@ -100,7 +100,10 @@ export function current() {
 }
 
 /** A workflow as the caller reads it. */
-export const viewed = (w: Workflow): Workflow => ({ ...w, manageable: state.manageable });
+export const viewed = (w: Workflow): Workflow => ({
+  ...w,
+  manageable: w.proposal !== undefined || state.manageable,
+});
 
 /** The other sources' command names, which the integrations' mock binds
  * (it imports this mock, so not the other way round); none until then. */
@@ -139,8 +142,8 @@ export function ownedByCaller(): { ownerId?: string } {
  * their own, the admin (the mock's
  * caller) without any, as the server tells every admin. */
 export function changed(w: Workflow) {
-  if (w.scope === 'person') {
-    // A person's own: only its person hears of it, without a channel.
+  if (w.scope === 'person' || w.proposal) {
+    // A person's own, or proposed to them: only its person hears of it, without a channel.
     if (w.ownerId)
       mockRealtime.emit(`user:${w.ownerId}`, { type: 'workflow.changed', workflowId: w.id });
     return;

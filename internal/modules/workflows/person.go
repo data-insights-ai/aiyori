@@ -23,8 +23,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
-// ListOwn returns the caller's own workflows, oldest first: one page, as
-// a person holds at most the policy's workflows. A key limited to
+// ListOwn returns the caller's own workflows, oldest first, then the
+// drafts of one: one page, as a person holds at most the policy's
+// workflows and MaxDrafts. A key limited to
 // channels gets none, as it reaches no workflow without a channel.
 func (s *Service) ListOwn(ctx context.Context) ([]Workflow, error) {
 	p, err := s.person(ctx)
@@ -35,10 +36,14 @@ func (s *Service) ListOwn(ctx context.Context) ([]Workflow, error) {
 		return []Workflow{}, nil
 	}
 	out, err := s.p.Store.PersonWorkflows(ctx, p.UserID)
+	if err != nil {
+		return nil, err
+	}
 	for i := range out {
 		out[i].Manageable = true
 	}
-	return out, err
+	drafts, err := s.drafts(ctx, p, uuid.UUID{})
+	return append(out, drafts...), err
 }
 
 // person is the caller when they are a person and no guest: only a
@@ -72,14 +77,11 @@ func readOwn(p identity.Principal, w Workflow) (Workflow, error) {
 	return w, nil
 }
 
-// checkPerson checks what a person's workflow names: no channel and no
+// personProblems is what a person's workflow names wrongly: no channel and no
 // label, a place on every trigger and step that acts in one, since it
 // has no channel to stand in for an empty one, and no slash command,
-// which is a channel's. The caller must be a person.
-func (s *Service) checkPerson(ctx context.Context, r Request, checked definition.Checked) ([]Problem, error) {
-	if _, err := s.person(ctx); err != nil {
-		return nil, err
-	}
+// which is a channel's.
+func personProblems(r Request, checked definition.Checked) []Problem {
 	var out []Problem
 	if r.ChannelID != (uuid.UUID{}) {
 		out = append(out, problem("/channelId", definition.CodeScopeField, definition.Params{"scope": ScopeChannel}))
@@ -93,7 +95,7 @@ func (s *Service) checkPerson(ctx context.Context, r Request, checked definition
 	if definition.CommandOf(r.Definition) != "" {
 		out = append(out, problem(commandPath, definition.CodePersonCommand, nil))
 	}
-	return out, nil
+	return out
 }
 
 // personalPayers are a person's workflow's agent steps, each paid by
@@ -121,10 +123,15 @@ func (s *Service) personPolicy(ctx context.Context) (Policy, error) {
 }
 
 // PersonalData is what the module keeps of a person for their export
-// (docs/adr/0016-retention-and-personal-data.md): the workflows they own
-// and the versions they wrote, which erasure unnames.
+// (docs/adr/0016-retention-and-personal-data.md): the workflows they own,
+// the drafts proposed to them, and the versions they wrote, which erasure
+// unnames.
 func (s *Service) PersonalData(ctx context.Context, userID uuid.UUID) (PersonalData, error) {
 	owned, err := s.p.Store.OwnedBy(ctx, userID)
+	if err != nil {
+		return PersonalData{}, err
+	}
+	drafts, err := s.p.Store.DraftsOf(ctx, userID)
 	if err != nil {
 		return PersonalData{}, err
 	}
@@ -132,10 +139,11 @@ func (s *Service) PersonalData(ctx context.Context, userID uuid.UUID) (PersonalD
 	if err != nil {
 		return PersonalData{}, err
 	}
-	return PersonalData{Workflows: owned, Versions: written}, nil
+	return PersonalData{Workflows: append(owned, drafts...), Versions: written}, nil
 }
 
-// ErasePerson deletes the person's own workflows with their runs, which
+// ErasePerson deletes the person's own workflows with their runs and the
+// drafts proposed to them, which
 // go with the account (docs/explanation/workflows.md, "Identity"), pauses the channels'
 // workflows they own, which are their channels' and stay, and takes the
 // person's id off them and off the versions they wrote. A workflow
@@ -150,6 +158,12 @@ func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) error {
 	}
 	for _, w := range owned {
 		if w.Personal() {
+			// It goes with the account, and so does what it fills.
+			if s.p.DataSets != nil {
+				if err := s.p.DataSets.Disconnect(ctx, w.ID); err != nil {
+					return err
+				}
+			}
 			continue
 		}
 		if err := s.Pause(ctx, w, ErrorOwnerLost, s.p.Now()); err != nil {
@@ -164,7 +178,11 @@ func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) error {
 		s.record(ctx, identity.Principal{}, audit.WorkflowPaused, w)
 	}
 	for _, w := range deleted {
-		s.record(ctx, identity.Principal{}, audit.WorkflowDeleted, w)
+		var details map[string]string
+		if w.Proposal != nil {
+			details = map[string]string{"draft": "true"}
+		}
+		s.record(ctx, identity.Principal{}, audit.WorkflowDeleted, w, details)
 	}
 	return nil
 }

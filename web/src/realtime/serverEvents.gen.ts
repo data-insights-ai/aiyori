@@ -41,6 +41,7 @@ export const serverEvents: readonly string[] = [
   'connector_app.updated',
   'connector_connection.updated',
   'connector_server.updated',
+  'data_set.changed',
   'delivery.updated',
   'dictation.changed',
   'document.caret',

@@ -81,13 +81,13 @@ func (s *Service) createAll(ctx context.Context, pl plan) ([]AppliedPart, []undo
 	var undos []undo
 	assistantID := pl.choice.ID
 	for i := range pl.steps {
-		st := pl.steps[i] // read again each time: a new channel fills the steps after it (named)
+		st := pl.steps[i] // read again each time: what is created fills the steps after it (named)
 		part, back, err := s.create(ctx, pl, st, &assistantID)
 		if back != nil {
 			undos = append(undos, undo{index: st.part.Index, run: back})
 		}
-		if err == nil && st.part.Kind == definition.KindChannel {
-			err = s.named(pl, st, part.ID)
+		if err == nil {
+			err = s.named(ctx, pl, st, part.ID)
 		}
 		if err != nil {
 			return nil, nil, s.undone(ctx, undos, &templates.PartError{Index: st.part.Index, Kind: st.part.Kind, Created: len(undos) > 0, Err: err})
@@ -115,7 +115,7 @@ func storedValues(def definition.Definition, values map[string]any) map[string]a
 // nothing (an existing assistant, a membership there already). With an
 // error it takes back what the part created before it failed.
 func (s *Service) create(ctx context.Context, pl plan, st step, assistantID *uuid.UUID) (AppliedPart, func(context.Context) error, error) {
-	part := AppliedPart{Index: st.part.Index, Kind: st.part.Kind, Hash: hashOf(st.part.Fields)}
+	part := AppliedPart{Index: st.part.Index, Kind: st.part.Kind, ChannelID: st.preview.ChannelID, Hash: hashOf(st.part.Fields)}
 	switch st.part.Kind {
 	case definition.KindChannel:
 		return s.createChannel(ctx, pl, st, part)
@@ -127,6 +127,10 @@ func (s *Service) create(ctx context.Context, pl plan, st step, assistantID *uui
 		return s.createWorkflow(ctx, st, part, *assistantID)
 	case definition.KindSkill:
 		return s.createSkill(ctx, st, part, *assistantID)
+	case definition.KindDataSet:
+		return s.createDataSet(ctx, st, part)
+	case definition.KindDocument:
+		return s.createDocument(ctx, st, part)
 	}
 	return part, nil, fmt.Errorf("templates/applying: a part of kind %q", st.part.Kind)
 }
@@ -196,14 +200,15 @@ func (s *Service) addMember(ctx context.Context, st step, part AppliedPart, assi
 	}), nil
 }
 
-// createWorkflow creates the workflow, enabled, naming the assistant
-// where the definition names the template's.
+// createWorkflow creates the workflow, naming the assistant where the
+// definition names the template's.
 func (s *Service) createWorkflow(ctx context.Context, st step, part AppliedPart, assistantID uuid.UUID) (AppliedPart, func(context.Context) error, error) {
 	wctx, err := as(ctx, identity.ScopeWorkflowWrite)
 	if err != nil {
 		return part, nil, err
 	}
-	fields := definition.WithAssistant(st.part, assistantID.String(), s.p.Templates.Catalog())
+	fields := maps.Clone(definition.WithAssistant(st.part, assistantID.String(), s.p.Templates.Catalog()))
+	fields["name"] = st.preview.Workflow.Name // as the preview showed it
 	r, err := workflowRequest(st.preview.ChannelID, fields)
 	if err != nil {
 		return part, nil, err

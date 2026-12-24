@@ -58,6 +58,8 @@ paths:
         the admin it was given to.
         A key limited to channels gets, with channelId, only the workflows
         whose every place is one of them.
+        A channel's list and scope person end with the caller's own drafts
+        there (Workflow.proposal), which nobody else gets.
       tags: [workflow]
       x-permission: signed-in; without channelId an admin, but for scope person every member, no guest
       x-channels: true
@@ -118,6 +120,8 @@ paths:
         name taken in the channel is 409 of type name-taken, a channel at
         the policy's limit of workflows 409 too; 403 for a channel's owner when the policy lets
         admins alone create workflows.
+        With draft true nothing is created yet: it is stored as a draft
+        that only the caller sees, checked in the same way.
       tags: [workflow]
       x-permission: an owner of the channel, or an admin (validateWorkflow's allowed.creators says which); scope workspace an admin; scope person every member for themselves, no guest
       x-channels: true
@@ -202,6 +206,9 @@ paths:
         it is 403 while the policy's personWorkflows is off. A workspace workflow is the admins' and keeps
         no owner; enabling it, also while it is enabled, resumes it in
         every channel it paused in.
+        The caller's draft (Workflow.proposal) changes in place; enabled
+        true makes it their workflow, with what else is sent, checked as
+        createWorkflow checks one.
       tags: [workflow]
       x-permission: an owner of the channel, or an admin; a workspace workflow an admin; a person's own workflow its person alone
       x-channels: true
@@ -1245,12 +1252,81 @@ components:
             resumeWorkflow ends one. Absent while there is none.
           items:
             $ref: "#/components/schemas/WorkflowPause"
+        proposal:
+          $ref: "#/components/schemas/WorkflowProposal"
         createdAt:
           type: string
           format: date-time
         updatedAt:
           type: string
           format: date-time
+    WorkflowProposal:
+      type: object
+      additionalProperties: false
+      required: [proposedAt, expiresAt, foreignInput]
+      description: >-
+        Present on a draft, a workflow proposed to the caller, which nobody
+        else sees, no overview lists and nothing starts (startWorkflowRun and
+        its endpoints are 404). updateWorkflow with enabled true makes it a
+        workflow of the same id at version 1, checked against the caller's
+        rights as they are then; deleteWorkflow discards it. Every change of
+        a draft counts its version up, and listWorkflowVersions has the
+        current one alone.
+      properties:
+        proposedBy:
+          type: string
+          format: uuid
+          description: The assistant that proposed it, or the caller with an API key of their own; absent once it was deleted.
+        proposedAt:
+          type: string
+          format: date-time
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the draft is deleted unless it was enabled.
+        foreignInput:
+          type: array
+          maxItems: 50
+          description: >-
+            What the draft names that the caller did not write, with where the
+            assistant read it: its URLs and mentions, the places, agents,
+            workflows, connectors and data sets, and what it tells a
+            connector's tool. With an API key, every one.
+          items:
+            $ref: "#/components/schemas/WorkflowForeignInput"
+    WorkflowForeignInput:
+      type: object
+      additionalProperties: false
+      required: [value, paths, from]
+      properties:
+        value:
+          type: string
+          description: >-
+            The URL, the mention's token, <#id> for a place, workflow:id,
+            dataSet:id, connector:id/tool, or a connector's input as written.
+        paths:
+          type: array
+          description: The fields that hold it, as JSON pointers into the workflow, such as /definition/steps/0/url or /channelId.
+          items:
+            type: string
+        from:
+          type: array
+          maxItems: 50
+          description: What the assistant read that carries it; empty when no text it read does.
+          items:
+            $ref: "#/components/schemas/WorkflowInputOrigin"
+    WorkflowInputOrigin:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [message, trigger, toolResult, file, instruction]
+        messageId:
+          type: string
+          format: uuid
+          description: A message of the conversation the assistant was asked in; absent for any other text.
     WorkflowList:
       type: object
       additionalProperties: false
@@ -1285,6 +1361,15 @@ components:
         enabled:
           type: boolean
           description: Whether it runs; true when absent.
+        draft:
+          type: boolean
+          description: >-
+            True stores it as a draft for the caller alone (Workflow.proposal),
+            whatever enabled says: it runs, calls and answers nothing until
+            they enable it with updateWorkflow. An agent proposes a workflow
+            to the person it works for this way. Scope channel or person, 422
+            for workspace. Checked as a workflow is; at most 20 wait for one
+            person (409), each for 30 days.
         definition:
           $ref: "#/components/schemas/WorkflowDefinition"
     WorkflowChange:
@@ -1354,17 +1439,21 @@ components:
       additionalProperties: false
       required: [workflowId, name]
       description: >-
-        A person's own workflow the upgrade copied paused from a recurring
-        task with limits a workflow does not keep (pausedReason review),
-        which waits for its person to check it (listProposals, kind
-        workflowReview): it is decided by enabling or deleting it, never
-        through acceptProposal.
+        A workflow that waits for the caller to check it (listProposals, kind
+        workflowReview): a draft proposed to them (draft, getWorkflow has
+        its proposal), or their own the upgrade copied paused from a
+        recurring task with limits a workflow does not keep (pausedReason
+        review). It is decided by enabling or deleting it, never through
+        acceptProposal.
       properties:
         workflowId:
           type: string
           format: uuid
         name:
           type: string
+        draft:
+          type: boolean
+          description: True for a draft; absent for a copy.
 
     WorkflowConfirmation:
       type: object
@@ -1474,6 +1563,9 @@ components:
         - connector
         - creators
         - deadlineWithWait
+        - dataSet
+        - dataSetCells
+        - documentsNotAllowed
         - definition
         - duplicateId
         - eventTrigger
@@ -1598,8 +1690,8 @@ components:
         examples:
           type: array
           description: >-
-            The example values the definition holds where a place, a person
-            or an agent goes, written {"example": "<label>"}: checked for
+            The example values the definition holds where a place, a person,
+            an agent or a data set goes, written {"example": "<label>"}: checked for
             their type only, so a shipped template validates without a
             workspace. createWorkflow and updateWorkflow refuse them; whoever
             applies the template puts an id there.
@@ -1636,7 +1728,7 @@ components:
           description: The field, as a JSON pointer into the request.
         type:
           type: string
-          enum: [place, person, agent]
+          enum: [place, person, agent, dataSet]
         label:
           type: string
     WorkflowKind:
@@ -1925,9 +2017,12 @@ components:
           $ref: "#/components/schemas/WorkflowScope"
         definition:
           $ref: "#/components/schemas/WorkflowDefinition"
-          description: The trigger and steps of the person's own workflow (scope person); absent for a channel's, whose steps are the channel's.
+          description: The trigger and steps of the person's own workflow (scope person); of a draft too; absent for a channel's, whose steps are the channel's.
         name:
           type: string
+        draft:
+          type: boolean
+          description: True for a draft proposed to the person, which was no workflow yet.
         createdAt:
           type: string
           format: date-time
@@ -1946,11 +2041,11 @@ components:
           type: string
           format: date-time
 x-audit-actions:
-  workflow.created: a workflow was created (target workflows/<id>; details channelId).
-  workflow.changed: a workflow got a new version or name (details version).
-  workflow.enabled: a workflow was enabled; with details.channelId a workspace workflow resumed in that channel alone.
+  workflow.created: a workflow was created (target workflows/<id>; details channelId), or, with details.draft, one was proposed to its actor as a draft (details proposedBy, and run for an assistant's).
+  workflow.changed: a workflow got a new version or name (details version); with details.draft a draft.
+  workflow.enabled: a workflow was enabled, a draft among them, which makes it a workflow; with details.channelId a workspace workflow resumed in that channel alone.
   workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row).
-  workflow.deleted: a workflow was deleted with its versions.
+  workflow.deleted: a workflow was deleted with its versions; with details.draft a draft, by its person or, with reason expired and no actor, because nobody enabled it.
   workflow_run.started: a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time.
   workflow_run.canceled: a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced.
   workflow_run.retried: a person let a failed workflow run go on from the step that failed.
@@ -1965,7 +2060,7 @@ x-personal-data:
       $ref: "#/components/schemas/ExportedWorkflowRun"
   workflows:
     type: array
-    description: The workflows the person owns; they are their channels' and stay, paused and without owner, when the account is deleted.
+    description: The workflows the person owns and the drafts proposed to them, which are deleted with the account; the others are their channels' and stay, paused and without owner, when the account is deleted.
     items:
       $ref: "#/components/schemas/ExportedWorkflow"
   workflowVersions:

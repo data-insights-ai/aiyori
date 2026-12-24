@@ -314,6 +314,13 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   erasure. Deleting any workflow, and that erasure, keep the runs a legal
   hold covers ([Legal holds and eDiscovery](../explanation/legal-holds.md)): the workflow is gone for every reader, and the
   sweep deletes it with them once no hold covers them.
+- A workflow an assistant writes is a draft for the person who asked,
+  kept apart from the workflows, so nothing it names runs or is called:
+  text an assistant read cannot set up a call by itself. The person sees
+  each link, mention, target and connector input they did not write marked
+  with where it was read,
+  and enabling it is their own act, under their rights
+  ([Workflows](../explanation/workflows.md#proposed-by-an-assistant)).
 - A skill's script gets a read key for its channel only after the asking
   person says yes, without admin rights, ending with the run.
 - A key approves an assistant's call only with
@@ -349,6 +356,7 @@ Annex A 5.15, 8.3.
 | Files                                                   | through the API only, by the channel's readers; no presigned URLs                                                                                                                                                           |
 | Notifications, web push, email digest                   | the recipient; no message text. Push is encrypted for the browser (RFC 8291); the digest goes to a confirmed address only.                                                                                                  |
 | A channel's record                                      | its readers; assistants propose, a person confirms                                                                                                                                                                          |
+| A channel's data sets                                   | its readers, or those chosen among them: the others get neither the name nor a row, in the app, the API or an answer. What a tool reads with a person's own connection only that person, after they agreed                             |
 | A person's notes for their assistant                    | that person; admins get 404                                                                                                                                                                                                 |
 | Personal command answers, translations, draft revisions | the caller; Redis only, expiring after `AI_COMMAND_ANSWER_TTL`                                                                                                                                                              |
 | Workspace statistics                                    | admins: weekly counts of public channels, no content or names                                                                                                                                                               |

@@ -85,27 +85,3 @@ func unconfirmed(r gen.UnconfirmedOneRow, person uuid.UUID) workflows.Unconfirme
 
 // version32 is a version as the tables keep it.
 func version32(v int) int32 { return safecast.IntToInt32(min(v, 1<<30)) }
-
-// Reviewing implements workflows.AskStore.
-func (s *Store) Reviewing(ctx context.Context, person uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]workflows.Review, error) {
-	if afterAt.IsZero() {
-		afterAt = time.Unix(0, 0)
-	}
-	rows, err := s.q(ctx).Reviewing(ctx, gen.ReviewingParams{
-		PersonID: &person, AfterAt: afterAt, AfterID: afterID, RowLimit: safecast.IntToInt32(limit),
-	})
-	out := make([]workflows.Review, len(rows))
-	for i, r := range rows {
-		out[i] = workflows.Review{WorkflowID: r.ID, Name: r.Name, CreatedAt: r.CreatedAt}
-	}
-	return out, err
-}
-
-// ReviewingOne implements workflows.AskStore.
-func (s *Store) ReviewingOne(ctx context.Context, person, id uuid.UUID) (workflows.Review, error) {
-	r, err := s.q(ctx).ReviewingOne(ctx, gen.ReviewingOneParams{PersonID: &person, ID: id})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return workflows.Review{}, workflows.ErrNotFound
-	}
-	return workflows.Review{WorkflowID: r.ID, Name: r.Name, CreatedAt: r.CreatedAt}, err
-}

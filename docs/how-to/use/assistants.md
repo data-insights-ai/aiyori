@@ -214,7 +214,9 @@ for them. To have an agent answer every message with certain words, or
 remind someone of an unanswered question or an overdue action item,
 channel owners write a workflow under **Details → Workflows**
 ([Workflows](workflows.md)) with an **Ask an agent** or a **Remind
-someone** step. The event
+someone** step, or
+ask an assistant to write it: it proposes the workflow, and you
+[check and enable it](workflows.md#let-an-assistant-propose-one). The event
 rules of releases before 0.5.0 became such workflows; an answer one
 started names its workflow.
 
@@ -258,9 +260,15 @@ an API key it is `getAgentCapabilities` (`GET /agents/{agentId}/capabilities`).
 ## Set up an assistant from a template
 
 A template sets up an assistant for one use in one step: the assistant,
-its membership in a channel and the channel's workflow. Aiyori ships the
-**Daily standup**: it posts your questions in a channel and sums up the
-answers and blockers in that thread.
+its membership in a channel, a workflow and, where the use needs them, a
+data set and a document. Aiyori ships these:
+
+| Template | What it does |
+|---|---|
+| **Daily standup** | posts your questions in a channel and sums up the answers and blockers in that thread |
+| **Incident companion** | `/incident` opens an incident, whose thread asks for the current state until someone presses the button; then the assistant writes the timeline and drafts the postmortem as a document |
+| **Weekly digest** | once a week an assistant of yours reads the channels you choose, as you may read them, and tells you alone their decisions, action items and risks |
+| **Dashboard** | a document that shows a figure as a number, a chart and a table; another system sends the values |
 
 1. Go to **Settings → AI → Templates** and choose the template.
 2. Under **Assistant**, choose a new assistant of yours, for an admin
@@ -274,10 +282,47 @@ answers and blockers in that thread.
 4. Choose **Apply**.
 
 Applying creates each part with your rights, as if you made it by hand:
-you need to own the channel, or be an admin, for its workflow. A part
+you need to own the channel, or be an admin, for its workflow. A channel
+holds one workflow of a name, so it takes one Daily standup and one
+Dashboard per figure. A part
 you may not create says why in the preview, and **Apply** stays
 unavailable until you change it. If a part fails while applying, the
-parts created before it are undone. The workflow is on once applied.
+parts created before it are undone. The workflow is on once applied,
+unless it fills a data set.
+
+### Open and end an incident
+
+1. In the channel of the Incident companion, type `/incident` and what
+   happened, such as `/incident The shop is down`.
+2. Write what you see and do in the thread of the new message. Every 30
+   minutes it asks for the current state.
+3. Once everything works again, press the button under the first
+   message. After 8 hours the questions end by themselves and the button
+   closes.
+
+The assistant then writes the timeline in the thread and drafts the
+postmortem from it, which opens as a document in the channel. Check
+both: the assistant knows only what the thread says. While an incident
+runs, `/incident` opens another one, with questions of its own.
+
+### Turn on a dashboard
+
+Everyone who reads the channel sees what lands in the dashboard's data
+set. The workflow that fills it therefore stays off until you have
+checked it:
+
+1. Open **Workflows** and choose **Dashboard:** with the name of your
+   figure. Check its step
+   **Update data set**.
+2. Turn the workflow on. Under **Webhook and calls** choose **Create a
+   new URL** and copy it
+   ([Hear and call outside systems](workflows.md#hear-and-call-outside-systems)).
+3. Let the other system post a JSON object with `time` (such as
+   `2026-12-24T09:00:00Z`), `value` (a number) and, if you like, `note`
+   (a text) to that URL. The same `time` again replaces its value.
+
+To show the figures to fewer people, change **Who sees the rows**
+([Data sets](data-sets.md#change-who-sees-it)).
 
 A template can also open a new channel, which you then own, with its
 members, labels and guests. **What applying creates** names each of
@@ -299,7 +344,9 @@ An assistant the template created is turned off, unless you tick
 **Keep the assistant it created turned on**; an assistant that existed
 before is left as it was. A channel the template created stays with its
 members and guests, unless you tick **Archive the channel it created**.
-Messages stay. Afterwards each part says what became of it: **Removed**,
+Messages stay. A document the template created goes only if nobody has
+edited, renamed or replied to it, and its data set only while it is
+empty; text it put into the channel's document stays. Afterwards each part says what became of it: **Removed**,
 **Turned off**, **Archived**, **Kept**, or **Already gone** when someone
 had removed it by hand.
 

@@ -5,6 +5,7 @@
 import contract from '../../../api/openapi.yaml?raw';
 import { everyPage } from '../api/client';
 import { me, state as chat } from '../features/chat/mocks/chatState';
+import { mockDataSet } from '../features/datasets/mocks/state';
 import { mockCommitFrom, mockDocument } from '../features/documents/mocks/documents';
 import { mockReadImport, resetImportsMock } from '../features/imports/mocks/imports';
 
@@ -67,6 +68,12 @@ const ids: Record<string, (before: string) => string | Promise<string>> = {
   importId: () => firstOf('/imports'),
   workflowId: () => firstOf('/workflows'),
   documentId: writtenDocument,
+  dataSetId: () =>
+    mockDataSet(
+      thread().channelId,
+      { name: 'Tickets', columns: [{ name: 'open', type: 'number' }] },
+      [{ open: 1 }, { open: 2 }],
+    ).dataSet.id,
 };
 
 /** Lists the demo's admin has none of, or may not read. */

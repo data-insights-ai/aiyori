@@ -15,13 +15,15 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
 // checkNamed checks the ids a definition names against the workspace, as
 // the caller: each place a channel they read and not encrypted, each
 // person a person, each assistant an enabled assistant.
-func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Problem, error) {
+func (s *Service) checkNamed(ctx context.Context, r Request, c definition.Checked) ([]Problem, error) {
 	var out []Problem
 	for _, n := range c.Places {
 		ch, err := s.p.Chat.Channel(ctx, n.ID)
@@ -42,7 +44,12 @@ func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Probl
 	if err != nil {
 		return nil, err
 	}
-	return slices.Concat(out, accounts, polls), nil
+	sets, err := s.checkDataSets(ctx, c)
+	if err != nil {
+		return nil, err
+	}
+	docs, err := s.checkDocuments(ctx, r, c)
+	return slices.Concat(out, accounts, polls, sets, docs), err
 }
 
 // checkPolls refuses a poll step to a writer the workspace does not let
@@ -67,6 +74,56 @@ func (s *Service) checkPolls(ctx context.Context, c definition.Checked) ([]Probl
 		return out, nil
 	}
 	return nil, err
+}
+
+// Documents tells who creates documents; the documents module answers it.
+type Documents interface {
+	MayCreate(ctx context.Context, channelID uuid.UUID) (bool, error)
+	// ChannelDocument is documents.ErrNotFound while the channel has none.
+	ChannelDocument(ctx context.Context, channelID uuid.UUID) (documents.Document, error)
+}
+
+// checkDocuments refuses a step that creates a document to a writer the
+// workspace does not let create one there: the workflow creates it for its
+// owner, as it posts a poll (checkPolls). A channel that does not exist yet
+// is the writer's own, and a workspace workflow is an admin's.
+func (s *Service) checkDocuments(ctx context.Context, r Request, c definition.Checked) ([]Problem, error) {
+	var out []Problem
+	for _, d := range c.Documents {
+		if d.Place == (uuid.UUID{}) {
+			d.Place = r.ChannelID
+		}
+		if s.p.Documents == nil || d.Place == (uuid.UUID{}) {
+			continue
+		}
+		may, err := s.mayWriteDocument(ctx, d)
+		if err != nil {
+			return nil, err
+		}
+		if !may {
+			out = append(out, problem("/definition"+d.Path, definition.CodeDocsNotAllowed, nil))
+		}
+	}
+	return out, nil
+}
+
+// mayWriteDocument says yes also for a channel the writer does not read:
+// checkNamed refuses that one.
+func (s *Service) mayWriteDocument(ctx context.Context, d definition.NewDocument) (bool, error) {
+	if d.Channel {
+		_, err := s.p.Documents.ChannelDocument(ctx, d.Place)
+		if err == nil || chat.Unreadable(err) {
+			return true, nil
+		}
+		if !errors.Is(err, documents.ErrNotFound) {
+			return false, err
+		}
+	}
+	may, err := s.p.Documents.MayCreate(ctx, d.Place)
+	if chat.Unreadable(err) {
+		return true, nil
+	}
+	return may, err
 }
 
 // checkAccounts checks the people and assistants a definition names.
@@ -166,6 +223,90 @@ func (s *Service) checkTools(ctx context.Context, r Request, c definition.Checke
 		}
 	}
 	return out, nil
+}
+
+// checkDataSets checks as the caller that the steps may fill what they
+// name.
+func (s *Service) checkDataSets(ctx context.Context, c definition.Checked) ([]Problem, error) {
+	var out []Problem
+	for _, d := range c.DataSets {
+		if s.p.DataSets == nil {
+			out = append(out, problem("/definition"+d.Path+"/dataSet", definition.CodeDataSet, nil))
+			continue
+		}
+		err := s.p.DataSets.CheckFill(ctx, d.ID, d.Columns)
+		switch {
+		case err == nil:
+		case errors.Is(err, datasets.ErrInvalidInput):
+			out = append(out, problem("/definition"+d.Path+"/cells", definition.CodeDataSetCells, nil))
+		case refusedFill(err):
+			out = append(out, problem("/definition"+d.Path+"/dataSet", definition.CodeDataSet, nil))
+		default:
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func refusedFill(err error) bool {
+	return errors.Is(err, datasets.ErrNotFound) || errors.Is(err, datasets.ErrForbidden) || errors.Is(err, datasets.ErrConflict) ||
+		chat.Unreadable(err) || errors.Is(err, chat.ErrForbidden) || errors.Is(err, chat.ErrArchived) || errors.Is(err, chat.ErrConflict) ||
+		identity.Refused(err)
+}
+
+// unowned refuses a data set in a workspace workflow: each row keeps whose
+// rights wrote it, and that workflow has no owner.
+func unowned(scope Scope, c definition.Checked) []Problem {
+	if scope != ScopeWorkspace {
+		return nil
+	}
+	var out []Problem
+	for _, d := range c.DataSets {
+		out = append(out, problem("/definition"+d.Path+"/dataSet", definition.CodeDataSet, nil))
+	}
+	return out
+}
+
+// DataSets checks and connects what a workflow's dataset steps fill; the
+// datasets module answers it.
+type DataSets interface {
+	// CheckFill checks that the caller may fill these columns of a data
+	// set: datasets.ErrInvalidInput for the columns, another refusal for
+	// the data set itself.
+	CheckFill(ctx context.Context, id uuid.UUID, columns []string) error
+	// Connect makes a workflow the caller saved fill exactly these data
+	// sets; Disconnect ends it with the workflow.
+	Connect(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID) error
+	Disconnect(ctx context.Context, workflowID uuid.UUID) error
+}
+
+// connected runs save, the caller's save of w over before (zero for a new
+// one), and makes it fill what its definition names, where a new version
+// does or did name any: both or neither, so no workflow is left that fills
+// nothing. A new owner has not agreed to who reads what it writes.
+func (s *Service) connected(ctx context.Context, before, w Workflow, save func(ctx context.Context) error) error {
+	ids := dataSetsOf(w.Definition)
+	same := before.Version == w.Version && before.OwnerID == w.OwnerID
+	if s.p.DataSets == nil || same || len(ids) == 0 && len(dataSetsOf(before.Definition)) == 0 {
+		return save(ctx)
+	}
+	return s.p.Store.InTx(ctx, func(ctx context.Context) error {
+		if err := save(ctx); err != nil {
+			return err
+		}
+		return s.p.DataSets.Connect(ctx, w.ID, ids)
+	})
+}
+
+func dataSetsOf(def []byte) []uuid.UUID {
+	if len(def) == 0 {
+		return nil
+	}
+	var out []uuid.UUID
+	for _, d := range definition.Check(def).DataSets {
+		out = append(out, d.ID)
+	}
+	return out
 }
 
 // BuiltInUpkeep keeps its channel's record and document up to date

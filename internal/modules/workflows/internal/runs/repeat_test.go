@@ -4,6 +4,7 @@ package runs_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -111,6 +112,38 @@ func TestARepeatIsBounded(t *testing.T) {
 				t.Errorf("%s %s, last %q; want %q", d.State, d.Error, w.lastText(), c.last)
 			}
 		})
+	}
+}
+
+// firstClosed reports whether the first message's button is closed.
+func (w *world) firstClosed() bool {
+	first := w.chat.posted()[0].id
+	w.chat.mu.Lock()
+	defer w.chat.mu.Unlock()
+	return w.chat.asks[first].closed
+}
+
+// Ended without a press, a repeat closes the button it waited for, but
+// leaves it to a later one that waits for it too.
+func TestARepeatClosesTheButtonNobodyPressed(t *testing.T) {
+	w := newWorld(t)
+	w.startAs(w.create(nagging(`,"rounds":2`)))
+	if w.firstClosed() {
+		t.Fatal("closed after the first round")
+	}
+	w.later(30 * time.Minute)
+	w.later(30 * time.Minute)
+	if !w.firstClosed() {
+		t.Error("still open after the last round")
+	}
+
+	w = newWorld(t)
+	later := `{"id":"later","kind":"repeat","everyMinutes":60,"untilPressed":"{{ steps.ask.message }}","do":[{"id":"nag2","kind":"post","text":"Really open"}]},
+	  {"id":"say"`
+	w.startAs(w.create(strings.Replace(nagging(`,"rounds":1`), `{"id":"say"`, later, 1)))
+	w.later(30 * time.Minute)
+	if w.lastText() != "Really open" || w.firstClosed() {
+		t.Errorf("last %q, closed %t; want the second repeat waiting for the open button", w.lastText(), w.firstClosed())
 	}
 }
 

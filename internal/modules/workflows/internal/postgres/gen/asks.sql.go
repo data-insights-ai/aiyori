@@ -232,31 +232,45 @@ func (q *Queries) QuestionsOf(ctx context.Context, arg QuestionsOfParams) ([]uui
 }
 
 const reviewing = `-- name: Reviewing :many
-SELECT w.id, w.name, w.created_at
-FROM workflows.workflows w
-WHERE w.person_id = $1 AND NOT w.enabled AND w.paused_reason = 'review' AND w.deleted_at IS NULL
-  AND (w.created_at, w.id) > ($2::timestamptz, $3::uuid)
-ORDER BY w.created_at, w.id
-LIMIT $4
+SELECT r.id, r.name, r.created_at, r.channel_id, r.proposed_by, r.draft
+FROM (
+    SELECT w.id, w.name, w.created_at, NULL::uuid AS channel_id, NULL::uuid AS proposed_by, false AS draft
+    FROM workflows.workflows w
+    WHERE w.person_id = $1::uuid AND NOT w.enabled AND w.paused_reason = 'review' AND w.deleted_at IS NULL
+    UNION ALL
+    SELECT d.id, d.name, d.created_at, d.channel_id, d.proposed_by, true AS draft
+    FROM workflows.drafts d
+    WHERE d.person_id = $1::uuid
+) r
+WHERE ($2::uuid = '00000000-0000-0000-0000-000000000000' OR r.channel_id = $2::uuid)
+  AND (r.created_at, r.id) > ($3::timestamptz, $4::uuid)
+ORDER BY r.created_at, r.id
+LIMIT $5
 `
 
 type ReviewingParams struct {
-	PersonID *uuid.UUID
-	AfterAt  time.Time
-	AfterID  uuid.UUID
-	RowLimit int32
+	PersonID  uuid.UUID
+	ChannelID uuid.UUID
+	AfterAt   time.Time
+	AfterID   uuid.UUID
+	RowLimit  int32
 }
 
 type ReviewingRow struct {
-	ID        uuid.UUID
-	Name      string
-	CreatedAt time.Time
+	ID         uuid.UUID
+	Name       string
+	CreatedAt  time.Time
+	ChannelID  *uuid.UUID
+	ProposedBy *uuid.UUID
+	Draft      bool
 }
 
-// A person's own workflows the upgrade copied paused for them to check.
+// The workflows that wait for the person to check and enable them: their
+// own the upgrade copied paused, and the drafts proposed to them.
 func (q *Queries) Reviewing(ctx context.Context, arg ReviewingParams) ([]ReviewingRow, error) {
 	rows, err := q.db.Query(ctx, reviewing,
 		arg.PersonID,
+		arg.ChannelID,
 		arg.AfterAt,
 		arg.AfterID,
 		arg.RowLimit,
@@ -268,7 +282,14 @@ func (q *Queries) Reviewing(ctx context.Context, arg ReviewingParams) ([]Reviewi
 	items := []ReviewingRow{}
 	for rows.Next() {
 		var i ReviewingRow
-		if err := rows.Scan(&i.ID, &i.Name, &i.CreatedAt); err != nil {
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.CreatedAt,
+			&i.ChannelID,
+			&i.ProposedBy,
+			&i.Draft,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -280,25 +301,39 @@ func (q *Queries) Reviewing(ctx context.Context, arg ReviewingParams) ([]Reviewi
 }
 
 const reviewingOne = `-- name: ReviewingOne :one
-SELECT w.id, w.name, w.created_at
+SELECT w.id, w.name, w.created_at, NULL::uuid AS channel_id, NULL::uuid AS proposed_by, false AS draft
 FROM workflows.workflows w
-WHERE w.person_id = $1 AND w.id = $2 AND NOT w.enabled AND w.paused_reason = 'review' AND w.deleted_at IS NULL
+WHERE w.person_id = $1::uuid AND w.id = $2 AND NOT w.enabled AND w.paused_reason = 'review' AND w.deleted_at IS NULL
+UNION ALL
+SELECT d.id, d.name, d.created_at, d.channel_id, d.proposed_by, true AS draft
+FROM workflows.drafts d
+WHERE d.person_id = $1::uuid AND d.id = $2
 `
 
 type ReviewingOneParams struct {
-	PersonID *uuid.UUID
+	PersonID uuid.UUID
 	ID       uuid.UUID
 }
 
 type ReviewingOneRow struct {
-	ID        uuid.UUID
-	Name      string
-	CreatedAt time.Time
+	ID         uuid.UUID
+	Name       string
+	CreatedAt  time.Time
+	ChannelID  *uuid.UUID
+	ProposedBy *uuid.UUID
+	Draft      bool
 }
 
 func (q *Queries) ReviewingOne(ctx context.Context, arg ReviewingOneParams) (ReviewingOneRow, error) {
 	row := q.db.QueryRow(ctx, reviewingOne, arg.PersonID, arg.ID)
 	var i ReviewingOneRow
-	err := row.Scan(&i.ID, &i.Name, &i.CreatedAt)
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.CreatedAt,
+		&i.ChannelID,
+		&i.ProposedBy,
+		&i.Draft,
+	)
 	return i, err
 }
