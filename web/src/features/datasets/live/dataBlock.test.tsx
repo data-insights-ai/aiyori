@@ -4,9 +4,11 @@ import { userEvent } from '@testing-library/user-event';
 
 import { scrollToEnds } from '../../../test/intersection';
 import { mockContentOf, mockDocument } from '../../documents/mocks/documents';
+import { mockEdit } from '../../documents/mocks/edits';
 import { documentPage, seenBlock } from '../../documents/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { general, renderChat } from '../../chat/testing';
+import { WaitingForYou } from '../../notify';
 import { preloadSlots } from '../../slots';
 import { changed, mockDataSet } from '../mocks/state';
 import { isDataParams } from './params';
@@ -96,6 +98,27 @@ test('a block is titled after its data set, and after the column where it shows 
     expect(screen.getAllByRole('region', { name: 'Data set' })).toHaveLength(2);
   });
   expect(document.body).not.toHaveTextContent('Tickets');
+});
+
+test('a suggested block in Waiting for you loses name and rows once they are restricted', async () => {
+  const kept = mockDataSet(general, { name: 'Salaries', columns }, [{ open: 7411 }]);
+  const plan = mockDocument(general, 'Plan', bob());
+  const live = `[listDataSetRows](<aiyori:live/data?as=table&dataSetId=${kept.dataSet.id}>)`;
+  await mockEdit(plan.id, bob(), live, { suggested: true });
+  // The layout alone shows: no page of the conversation follows its changes.
+  renderChat(`/channels/${general}`, undefined, () => <WaitingForYou />);
+  await screen.findByRole('region', { name: 'Suggested change in “Plan”' });
+  scrollToEnds();
+  expect(await screen.findByRole('cell', { name: '7,411' })).toBeInTheDocument();
+  kept.dataSet = {
+    ...kept.dataSet,
+    createdBy: bob(),
+    audience: 'chosen',
+    readers: { people: [bob()], groups: [] },
+  };
+  changed(kept.dataSet);
+  expect(await screen.findByText('This data is restricted to others.')).toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent(/Salaries|7,?411/);
 });
 
 test('the dialog runs a chart along the first time column', async () => {
