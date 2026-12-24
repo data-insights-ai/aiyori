@@ -36,6 +36,7 @@ CREATE TABLE documents.edits (
     created_at    timestamptz NOT NULL
 );
 CREATE INDEX edits_document ON documents.edits (document_id, created_at, id);
+CREATE INDEX edits_waiting ON documents.edits (created_at, id) WHERE suggested AND NOT removed;
 CREATE INDEX edits_edited_by ON documents.edits (edited_by);
 CREATE INDEX edits_for_person ON documents.edits (for_person);
 CREATE INDEX edits_accepted_by ON documents.edits (accepted_by);
