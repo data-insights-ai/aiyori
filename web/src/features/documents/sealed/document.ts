@@ -20,7 +20,9 @@ import { writeEdit, writeText } from './text';
 import { type Position, Writer, apart, isProblem, older, problem } from './writer';
 
 /** The stops a device answers with its own text, for the others to compare
- * and a person to choose: the rest is not about the text. */
+ * and a person to choose: the rest is not about the text. A sender not
+ * trusted may be, once the person says so, and is answered when they left
+ * the channel or somebody starts anew. */
 const answered: ReadonlySet<Why> = new Set([
   'forged',
   'split',
@@ -42,6 +44,8 @@ export class SealedDocument extends Follower {
   /** The fork between two windows it answered: once, as its own answer
    * does not end that. */
   #told: Stop | undefined;
+  /** The person starts anew: no sender stops this device just now. */
+  #anew = false;
 
   constructor(p: Parts) {
     super(p);
@@ -61,13 +65,17 @@ export class SealedDocument extends Follower {
     }
   }
 
+  #answers({ why, left }: Stop): boolean {
+    return answered.has(why) || (why === 'sender' && (left === true || this.#anew));
+  }
+
   /** Answers a stop with the text this device accepted last: against the
    * newest snapshot while that is open, or else as a snapshot of its own
    * for the others to compare. Once for each newest entry. */
   async #answer(stop: Stop) {
     const newest = this.ahead.at(-1);
     const stood = this.stood;
-    if (!stood || !newest || !answered.has(stop.why) || this.#asked === newest.opened.hash) return;
+    if (!stood || !newest || !this.#answers(stop) || this.#asked === newest.opened.hash) return;
     if (this.forked && this.#told === this.forked) return;
     this.#told = this.forked;
     this.#asked = newest.opened.hash;
@@ -140,8 +148,9 @@ export class SealedDocument extends Follower {
     return this.stood;
   }
 
-  /** Seals and sends an edit made on the newest version. */
-  async #edit(ref: string, edit: { steps: unknown[]; title?: string }) {
+  /** Seals and sends an edit made on the newest version; it answers the
+   * version it made. */
+  async #edit(ref: string, edit: { steps: unknown[]; title?: string }): Promise<number> {
     const { held } = this.#writing();
     // Every device would leave it out.
     if (!applied(documentSchema, held.text.doc, edit.steps))
@@ -159,6 +168,7 @@ export class SealedDocument extends Follower {
       }
       if (stored.version === held.version + 1) await this.take(await this.open([stored]));
       else await this.catchUp();
+      return stored.version;
     } catch (e) {
       if (isProblem(e, 'document-unsettled')) await this.sync();
       throw e;
@@ -187,18 +197,19 @@ export class SealedDocument extends Follower {
     },
   };
 
-  /** Edits the text as it is now, trying again where others were first; false
-   * where there was nothing to change. */
+  /** Edits the text as it is now, trying again where others were first; it
+   * answers the version it made, none where there was nothing to change.
+   * `first` is done before each try. */
   #change(
     edit: (held: Held) => { steps: unknown[]; title?: string } | undefined,
-  ): Promise<boolean> {
+    first?: () => Promise<void>,
+  ): Promise<number | undefined> {
     return this.next(async () => {
       for (let i = 1; ; i++) {
-        const made = edit(this.#writing().held);
-        if (!made) return false;
         try {
-          await this.#edit(crypto.randomUUID(), made);
-          return true;
+          await first?.();
+          const made = edit(this.#writing().held);
+          return made && (await this.#edit(crypto.randomUUID(), made));
         } catch (e) {
           if (!isProblem(e, 'document-behind') || i === attempts) throw e;
           await this.catchUp();
@@ -212,19 +223,25 @@ export class SealedDocument extends Follower {
   }
 
   /** Makes the text that of an earlier version, in as many edits as its size
-   * takes; the one it had stays among the versions. */
+   * takes; the one it had stays among the versions, and so does what others
+   * write between two of them. */
   async restore(doc: Node): Promise<void> {
-    await this.next(async () => {
-      const { held } = this.#writing();
-      if (held.version > held.snapshot.version) await this.#snapshot();
-    });
+    let last: number | undefined;
+    const kept = () => {
+      const { version, snapshot } = this.#writing().held;
+      return version === last || version === snapshot.version;
+    };
+    const keep = async () => {
+      if (!kept()) await this.#snapshot();
+      if (!kept()) throw problem('document-behind');
+    };
     for (let i = 0; i < pieces; i++) {
-      const changed = await this.#change(({ text }) => {
+      last = await this.#change(({ text }) => {
         const fits = (steps: unknown[]) => applied(documentSchema, text.doc, steps) !== undefined;
         const step = towards(text.doc, doc, limits.commit, fits);
         return step && { steps: [step.toJSON()] };
-      });
-      if (!changed) return;
+      }, keep);
+      if (last === undefined) return;
     }
     throw problem('document-behind');
   }
@@ -259,12 +276,25 @@ export class SealedDocument extends Follower {
 
   /** Starts from the newest snapshot, on the person's word: the entries
    * between it and what this device accepted are deleted, so whether the
-   * two belong together can no longer be told. */
+   * two belong together can no longer be told. Where a sender it does not
+   * trust stops it again, it seals the text from before that, so everyone
+   * goes on after it; where the newest snapshot is such a sender's, that is
+   * the text it had. */
   startAnew(): Promise<void> {
     return this.next(async () => {
-      this.clear();
+      const had = this.stood;
       this.#asked = '';
-      await this.sync();
+      this.#anew = true;
+      try {
+        this.clear();
+        await this.sync();
+        if (this.stood || !this.stopped || !had) return;
+        this.stood = had;
+        this.history.stand(had);
+        await this.sync();
+      } finally {
+        this.#anew = false;
+      }
     });
   }
 

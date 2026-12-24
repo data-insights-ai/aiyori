@@ -36,12 +36,20 @@ export interface SealedEntry {
  * the leaf it names. unknown: it claims an epoch this device was not in
  * (it joined later, or was away from the group), so nobody vouches for
  * anything it says. closed: signed, and this device has no secret of its
- * epoch any more. broken: signed, and opens to nothing. */
+ * epoch any more. broken: signed, and opens to nothing. left: its sender is
+ * no longer of the channel. */
 export type OpenedEntry = { hash: string } & (
   | { state: 'none' }
   | { state: 'unknown'; head: EntryHead; at: Place }
-  | { state: 'closed' | 'broken'; head: EntryHead; at: Place; sender: Sender }
-  | { state: 'open'; head: EntryHead; at: Place; sender: Sender; plain: string }
+  | { state: 'closed' | 'broken'; head: EntryHead; at: Place; sender: Sender; left: boolean }
+  | {
+      state: 'open';
+      head: EntryHead;
+      at: Place;
+      sender: Sender;
+      left: boolean;
+      plain: string;
+    }
 );
 
 /** A document a message brings along, with its first snapshot's text. */
@@ -134,10 +142,11 @@ export class Documents {
     const bound = boundTo(channelId, env);
     if (!(await isSealedBy(from.signatureKey, bound, env))) return { hash, state: 'none' };
     const { sender } = from;
+    const signed = { ...about, sender, left: !synced.people.has(sender.userId) };
     const secret = await secretAt(store, 'document', channelId, env);
-    if (!secret) return { ...about, state: 'closed', sender };
+    if (!secret) return { ...signed, state: 'closed' };
     const plain = await openUnder(fromBase64(secret), bound, env);
-    if (!plain) return { ...about, state: 'broken', sender };
-    return { ...about, state: 'open', sender, plain: new TextDecoder().decode(plain) };
+    if (!plain) return { ...signed, state: 'broken' };
+    return { ...signed, state: 'open', plain: new TextDecoder().decode(plain) };
   }
 }

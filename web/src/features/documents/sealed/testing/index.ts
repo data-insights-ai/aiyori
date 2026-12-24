@@ -48,6 +48,10 @@ export class Channel {
   readonly documentId = crypto.randomUUID();
   readonly world = new World();
   readonly listed = new Listed();
+  /** People whose identity key changed: no device trusts what theirs sealed. */
+  readonly distrusted = new Set<string>();
+  /** Runs before the server hears of a person's entry. */
+  before: ((by: Person, kind: NewEntry['kind']) => Promise<void>) | undefined;
 
   private constructor() {}
 
@@ -76,9 +80,18 @@ export class Channel {
       channelId,
       documentId,
       messageId: 'message',
-      engine: engineOf(p.device),
+      engine: { ...engineOf(p.device), openEntries: (c, e) => this.#open(p, c, e) },
       server,
     });
+  }
+
+  async #open(p: Person, channelId: string, entries: readonly string[]) {
+    const all = await p.device.documents.open(channelId, entries);
+    return all.map((o) =>
+      'sender' in o && this.distrusted.has(o.sender.userId)
+        ? { ...o, sender: { ...o.sender, verified: false } }
+        : o,
+    );
   }
 
   /** Makes a person's device one that never had the document. */
@@ -130,33 +143,37 @@ export class Channel {
         last?.kind === 'snapshot' && listed.objections.some((o) => o.version === snapshot);
       return { version: newest(), snapshot, contested, due: listed.due };
     };
+    const order = ({ epoch, ...e }: NewEntry): Promise<StoredEntry> => {
+      const { contested, snapshot } = about();
+      const settled = listed.entries.some((x) => x.kind === 'settling' && x.version > snapshot);
+      const refused = (name: string) => Promise.reject(problem(name));
+      const known = listed.entries.find((x) => x.ref === e.ref);
+      if (known) return Promise.resolve(known);
+      if (stale(epoch)) return refused('stale-epoch');
+      const entry = { ...e, by: p.userId, at: '' };
+      if (e.kind === 'objection') {
+        const had = listed.objections.some((o) => o.version === e.version && o.by === p.userId);
+        if (e.version !== snapshot || had || settled) return refused('document-behind');
+        listed.objections.push(entry);
+        return Promise.resolve(entry);
+      }
+      if (e.version !== newest()) return refused('document-behind');
+      const over = e.kind === 'commit' || (e.kind === 'snapshot' && epoch === listed.epoch);
+      if (contested && over) return refused('document-unsettled');
+      if (!contested && e.kind === 'settling') return refused('document-behind');
+      listed.entries.push({ ...entry, version: e.version + 1 });
+      if (e.kind === 'snapshot') Object.assign(listed, { due: false, epoch });
+      return Promise.resolve({ ...entry, version: e.version + 1 });
+    };
     return {
       about: () => Promise.resolve(about()),
       entries: (after) =>
         Promise.resolve(listed.entries.filter((e) => e.version > after).slice(0, 2)),
       objections: (version) =>
         Promise.resolve(listed.objections.filter((o) => o.version === version)),
-      send: ({ epoch, ...e }) => {
-        const { contested, snapshot } = about();
-        const settled = listed.entries.some((x) => x.kind === 'settling' && x.version > snapshot);
-        const refused = (name: string) => Promise.reject(problem(name));
-        const known = listed.entries.find((x) => x.ref === e.ref);
-        if (known) return Promise.resolve(known);
-        if (stale(epoch)) return refused('stale-epoch');
-        const entry = { ...e, by: p.userId, at: '' };
-        if (e.kind === 'objection') {
-          const had = listed.objections.some((o) => o.version === e.version && o.by === p.userId);
-          if (e.version !== snapshot || had || settled) return refused('document-behind');
-          listed.objections.push(entry);
-          return Promise.resolve(entry);
-        }
-        if (e.version !== newest()) return refused('document-behind');
-        const over = e.kind === 'commit' || (e.kind === 'snapshot' && epoch === listed.epoch);
-        if (contested && over) return refused('document-unsettled');
-        if (!contested && e.kind === 'settling') return refused('document-behind');
-        listed.entries.push({ ...entry, version: e.version + 1 });
-        if (e.kind === 'snapshot') Object.assign(listed, { due: false, epoch });
-        return Promise.resolve({ ...entry, version: e.version + 1 });
+      send: async (e) => {
+        await this.before?.(p, e.kind);
+        return order(e);
       },
     };
   }

@@ -326,6 +326,31 @@ describe('an earlier version larger than one edit may be', () => {
     expect(standsAlike(a, b)).toBe(true);
   });
 
+  test('what someone writes between two of them stays among the versions', async () => {
+    const { channel, alice, bob, a, b } = await pair();
+    const commits = () =>
+      channel.listed.entries.filter((e) => e.kind === 'commit' && e.by === alice.userId).length;
+    let wrote = false;
+    channel.before = async (by, kind) => {
+      if (wrote || by !== alice || kind !== 'commit' || commits() !== 1) return;
+      wrote = true;
+      await b.heard();
+      await type(b, 'in between');
+    };
+    const { doc } = many(1, 'word '.repeat(120_000));
+    await a.restore(doc);
+    expect(a.shown().stood?.held.text.doc.eq(doc)).toBe(true);
+    const snapshots = channel.listed.entries.filter((e) => e.kind === 'snapshot');
+    const read = await bob.device.documents.open(
+      channel.channelId,
+      snapshots.map((e) => e.sealed),
+    );
+    const texts = read.map((o) => (o.state === 'open' ? o.plain : ''));
+    expect(texts.filter((plain) => plain.includes('in between'))).toHaveLength(1);
+    await b.heard();
+    expect(standsAlike(a, b)).toBe(true);
+  });
+
   test('is refused where it breaks a rule, and nothing changes', async () => {
     const { channel, a, b } = await pair();
     await expect(a.restore(many(2001, 'x').doc)).rejects.toThrow('breaks a rule');

@@ -6,7 +6,7 @@ import { fail } from '../../../api/problem';
 import { useMyChannels } from '../../chat';
 import { type EngineOps, useEncryptionStatus, useEngine } from '../../encryption';
 import { documentKeys } from '../queries';
-import { forgetSealed } from './openDocument';
+import { forgetGoneDocument } from './gone';
 
 async function listed(channelId: string): Promise<Set<string>> {
   const all = await everyPage(async (cursor) => {
@@ -25,13 +25,7 @@ async function forgetGone(engine: EngineOps, channelId: string) {
   const kept = await engine.keptDocuments(channelId);
   if (kept.length === 0) return null;
   const there = await listed(channelId);
-  for (const id of kept) {
-    if (there.has(id)) continue;
-    const { response } = await api.GET('/channel-documents/{documentId}', {
-      params: { path: { documentId: id } },
-    });
-    if (response.status === 404) forgetSealed(engine, { channelId, id });
-  }
+  for (const id of kept) if (!there.has(id)) await forgetGoneDocument(engine, { channelId, id });
   return null;
 }
 

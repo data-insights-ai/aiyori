@@ -7,6 +7,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { api } from '../../../api/client';
+import { http } from '../../../mocks/http';
 import { server } from '../../../mocks/server';
 import { state } from '../../chat/mocks/chatState';
 import {
@@ -22,7 +23,7 @@ import { ada, bob, bothIn, encrypts } from '../../encryption/testing';
 import { post } from '../../encryption/sealing';
 import { mockSignInAs } from '../../identity/mocks/identity';
 import { preloadSlots } from '../../slots';
-import { GoneWatch } from '../encrypted';
+import { forgetGoneDocument, GoneWatch } from '../encrypted';
 import { openDocumentOf } from '../encrypted/openDocument';
 import { serverOf } from '../encrypted/server';
 import { documentOf, mockDocument } from '../mocks/documents';
@@ -267,4 +268,25 @@ test('a document deleted while nothing shows it leaves this device, also one the
   expect(await engineOf(ada).search('lake')).toEqual([]);
   // Of a conversation the person is not in it keeps what it has.
   expect(await engineOf(ada).keptDocuments('left')).toEqual([elsewhere.documentId]);
+});
+
+test('who was removed from the conversation keeps what this device has of its document', async () => {
+  const { id, field } = await created('Offsite');
+  await write(field, 'By the lake.');
+  await stored(id, 2);
+  const missing = { type: 'about:blank', title: 'Not Found', status: 404 };
+  // The page has the conversation from before, and hears of the document first.
+  server.use(
+    http.get('/channel-documents/{documentId}', ({ response }) =>
+      response('default').json(missing, { status: 404 }),
+    ),
+    http.get('/channels/{channelId}', ({ response }) =>
+      response('default').json(missing, { status: 404 }),
+    ),
+  );
+  await forgetGoneDocument(engineOf(ada), { channelId: general, id });
+  expect(await engineOf(ada).keptDocuments(general)).toEqual([id]);
+  appOn(ada, at(id));
+  expect(await screen.findByText('Document not found')).toBeInTheDocument();
+  expect(await engineOf(ada).keptDocuments(general)).toEqual([id]);
 });

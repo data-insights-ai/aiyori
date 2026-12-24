@@ -607,7 +607,7 @@ members' devices, with the server storing and bounding ciphertext.
   |---|---|---|---|
   | not vouched for: no signature that fits, another account than the signer's, another place, or an epoch earlier than the entry held | stays; the device stops, and answers with its own text | leads nowhere: what follows it alone is not followed | nothing |
   | of a later epoch this device was not in, so it cannot tell who signed it | stays; it stops and waits for a snapshot it can check | leads nowhere | nothing |
-  | signed, by a device not trusted | stays; it stops, until the person trusts it or starts anew | leads nowhere | nothing |
+  | signed, by a device not trusted (its person's identity key changed) | stays; it stops, until the person trusts it. Once its person is no longer in the channel, or somebody starts anew, the device answers with its own text and everyone goes on after the entry | leads nowhere | nothing |
   | signed, in a newer schema | stays; it stops and asks to reload | leads nowhere | nothing |
   | vouched, does not follow the entry held (after a split), or is of an earlier epoch | stays; it stops | leads nowhere | nothing |
   | commit on this device's text | its steps, or none where it breaks a rule | from there | the text |
@@ -689,7 +689,11 @@ members' devices, with the server storing and bounding ciphertext.
   sender it does not trust, or that is listed a document again which the
   server had said was deleted, has no text of its own to offer the others: it
   says so and goes on only when the person has it start from the newest
-  snapshot, without comparing. Of a deleted document a device erases the
+  snapshot, without comparing. An entry of a sender it does not trust that
+  stops it again there it answers with a snapshot of the text before, so the
+  others go on after it too; where the newest snapshot is itself such a
+  sender's, the device keeps the text it had and offers that. So no one
+  member can end a document. Of a deleted document a device erases the
   text, the snapshots and the unsent edits, and keeps its id with the last
   version it had. It asks which are gone as the page starts, after its key
   backup was restored, as the conversation is opened and when it hears of a
@@ -699,7 +703,8 @@ members' devices, with the server storing and bounding ciphertext.
 - **Comments and versions** are the devices' work: a comment's range is
   sealed with its reply and every device moves it; the versions a person
   sees are the snapshots they can open, and restoring one first seals the
-  text it replaces. One larger than a commit may be is restored in several;
+  text it replaces. One larger than a commit may be is restored in several, with
+  another snapshot where someone wrote between two of them;
   one the rules do not allow is refused with an error.
 - **What there is not.** No agent reads an encrypted channel, so nothing
   that automation does is there: no edit or suggestion of an assistant or

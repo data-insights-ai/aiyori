@@ -60,6 +60,14 @@ test('an entry opens on every member’s device with its sender and all it says 
   expect(entry.sealed).not.toContain('the text');
 });
 
+test('an entry says once its sender left the channel', async () => {
+  const { w, alice, bob } = await group();
+  const { sealed } = await bob.device.documents.seal(channel, head(), 'the text');
+  expect(await one(alice.device, sealed)).toMatchObject({ state: 'open', left: false });
+  w.members.get(channel)?.delete(bob.userId);
+  expect(await one(alice.device, sealed)).toMatchObject({ state: 'open', left: true });
+});
+
 test('an entry changed in any of its clear parts, or shown in another channel, is none', async () => {
   const { w, alice, bob } = await group();
   const { sealed } = await alice.device.documents.seal(channel, head(), 'the text');

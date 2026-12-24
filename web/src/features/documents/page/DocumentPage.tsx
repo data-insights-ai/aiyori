@@ -12,7 +12,7 @@ import { useMe } from '../../identity';
 import { DocumentEditor } from '../editor';
 import { type DocumentWithText, isSealed, useDocuments, useDocumentText } from '../queries';
 import { forgetDocument, type Shelf, takeShelf } from '../together';
-import { forgetSealed, useKnownSealed } from '../encrypted';
+import { forgetGoneDocument, useKnownSealed } from '../encrypted';
 import { EncryptedSheet } from './EncryptedSheet';
 import { Pane } from './Frame';
 import { useSheet } from './useSheet';
@@ -82,15 +82,13 @@ function useOpening(channelId: string, documentId: string, me: string | undefine
   const missing = isMissing(text.error) || isMissing(channel.error);
   const plain = channel.data?.encrypted === false;
   const known = useKnownSealed(documentId, plain);
-  // Of a conversation the person left, what was sealed stays as its
-  // messages do.
-  const gone = isMissing(text.error) && channel.data?.encrypted === true;
+  const gone = isMissing(text.error);
   useEffect(() => {
     if (!missing || me === undefined) return;
     // Nothing of it stays on the device of who may not read it any more.
     forgetDocument(me, documentId);
     if (gone && engine)
-      forgetSealed(engine, { channelId, id: documentId });
+      forgetGoneDocument(engine, { channelId, id: documentId }).catch(() => undefined);
   }, [missing, gone, me, engine, channelId, documentId]);
   const as = () => {
     if (missing) return 'missing';

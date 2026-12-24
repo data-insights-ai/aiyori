@@ -53,7 +53,7 @@ export interface Held {
  * place. split: it does not follow what this device accepted. text: made on
  * another text. snapshot: a snapshot whose text is not this device's.
  * order: sealed in an earlier epoch than what it follows. sender: by a
- * device not trusted. unknown: a settling names a text the server does not
+ * device not trusted, whose person may yet be. unknown: a settling names a text the server does not
  * list. closed: this device was away longer than an epoch's secret stays,
  * and waits for a snapshot it can open. gap: entries since are deleted.
  * back: the server's list ends before what this device accepted.
@@ -78,6 +78,8 @@ export interface Stop {
   version: number;
   /** Whom the entry's own signature names, where it has one. */
   by?: string | undefined;
+  /** That person is no longer of the channel. */
+  left?: boolean;
 }
 
 /** What an entry changed on screen: no steps where it was dropped, or left
@@ -137,7 +139,7 @@ export function unvouched(e: Entry, documentId: string): Stop | undefined {
   const { sender } = opened;
   // Another member sent it: that says nothing of the device that signed it.
   if (e.by !== undefined && e.by !== sender.userId) return stop('forged', e);
-  if (!sender.verified) return stop('sender', e);
+  if (!sender.verified) return { ...stop('sender', e), left: opened.left };
   return head.schema > schemaNumber ? stop('outdated', e) : undefined;
 }
 
