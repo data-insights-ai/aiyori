@@ -5,10 +5,11 @@
 // revoked device, and an epoch kept before leaves were kept with keys.
 import * as account from '../account';
 import { toBase64 } from '../bytes';
+import * as mls from '../mls';
 import { getJson, putJson } from '../store';
 import { World, enroll, listed, person, prfOf, text } from '../testing';
 import { newDevice } from '../testing/devices';
-import { impostor, postAs } from '../testing/impostor';
+import { anyone, impostor, postAs } from '../testing/impostor';
 import { revoke } from '../trust';
 import { fingerprint } from '../trust/trust';
 
@@ -201,4 +202,19 @@ test('what a person wrote before they left stays theirs in the next group, unles
   // The server tells the revocations of a channel's members.
   w.members.get(c)?.add(carol.userId);
   expect(await shown(bob, w, two)).toMatchObject(open('two', false));
+});
+
+test('who left and moves the old group on by themselves after a reset is not in it there', async () => {
+  const { w, alice, carol } = await three();
+  const state = mls.decodeState((await carol.store.get(`group:${c}`)) ?? new Uint8Array());
+  const epoch = Number(mls.epoch(state));
+  w.members.get(c)?.delete(carol.userId);
+  await restarted(w, alice);
+  const { deviceId } = carol.device.device;
+  const made = await mls.commit(await anyone(), state, [], []);
+  const { commit, groupInfo } = made;
+  const who = { deviceId, userId: carol.userId, added: [], removed: [], welcomes: [] };
+  w.groups.get(c)?.left?.push({ epoch, commit, groupInfo, ...who });
+  const m = await postAs(w, c, made.state, { authorId: carol.userId, text: 'still here' });
+  expect(await shown(alice, w, m.id)).toMatchObject(open('still here', false));
 });
