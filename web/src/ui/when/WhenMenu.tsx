@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Menu, MenuDivider, MenuItem } from '@data-insights-ai/ui';
 import { type ReactNode, type RefObject, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { WhenDialog } from './WhenDialog';
@@ -81,23 +80,17 @@ export function WhenMenu({
       >
         {times}
       </Menu>
-      {
-        // In a portal: the menu may sit in a form (the composer), and a form
-        // inside a form submits the outer one.
-        choosing &&
-          createPortal(
-            <WhenDialog
-              title={dialogTitle}
-              zone={zone}
-              initial={presets(now, zone)[0]?.at ?? now}
-              onClose={() => {
-                setChoosing(false);
-              }}
-              onPick={pick}
-            />,
-            document.body,
-          )
-      }
+      {choosing && (
+        <WhenDialog
+          title={dialogTitle}
+          zone={zone}
+          initial={presets(now, zone)[0]?.at ?? now}
+          onClose={() => {
+            setChoosing(false);
+          }}
+          onPick={pick}
+        />
+      )}
     </>
   );
 }

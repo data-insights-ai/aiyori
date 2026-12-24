@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { TextField } from '@data-insights-ai/ui';
 import { useId, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../ui/ErrorText';
 import { FormDialog } from '../../ui/page/dialogs';
 
-/** A document's title, for a new one and to rename it. In a portal: the
- * composer, which opens it too, is a form, and forms do not nest. */
+/** A document's title, for a new one and to rename it. */
 export function TitleDialog({
   title,
   lede,
@@ -31,7 +29,7 @@ export function TitleDialog({
   const { t } = useTranslation();
   const id = useId();
   const [value, setValue] = useState(initial);
-  return createPortal(
+  return (
     <FormDialog
       title={title}
       lede={lede}
@@ -54,7 +52,6 @@ export function TitleDialog({
         }}
       />
       <ErrorText error={error} />
-    </FormDialog>,
-    document.body,
+    </FormDialog>
   );
 }

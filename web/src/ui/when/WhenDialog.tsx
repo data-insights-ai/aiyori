@@ -48,10 +48,7 @@ export function WhenDialog({
       size="sm"
       onClose={onClose}
       onSubmit={(event) => {
-        // The dialog may open from inside a form (the composer); its submit
-        // is its own.
         event.preventDefault();
-        event.stopPropagation();
         const at = fromFields(day, time, zone);
         if (!at || at.getTime() <= Date.now()) {
           setPast(true);

@@ -24,7 +24,7 @@ test('the settings list one’s own agents and the organization’s, each by how
   renderPage(AgentsSettingsPage);
   expect(await screen.findByRole('tab', { name: 'Yours', selected: true })).toBeInTheDocument();
   expect(await row('Research Aid')).toHaveTextContent(
-    'In Aiyori · Reads where it is no member: The thread',
+    'In AiyoriReads where it is no member: The thread',
   );
   await userEvent.click(screen.getByRole('tab', { name: 'Organization' }));
   const organization = screen.getByRole('tabpanel', { name: 'Organization' });
@@ -32,7 +32,7 @@ test('the settings list one’s own agents and the organization’s, each by how
     await within(organization).findByRole('button', { name: /^Release Helper/ }),
   ).toBeVisible();
   expect(await row('Research agent')).toHaveTextContent(
-    `Outside · ${mockAgentHost} · Reads where it is no member: The message that asks it`,
+    `Outside${mockAgentHost}Reads where it is no member: The message that asks it`,
   );
 });
 

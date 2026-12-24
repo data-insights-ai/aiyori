@@ -28,7 +28,8 @@ async function openApplied(page: Page) {
   await openStandup(page);
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: de('Apply'), exact: true }).click();
-  await dialog.getByRole('button', { name: de('Done'), exact: true }).click();
+  // "Done" is another word in German where a thing is done, not closed.
+  await dialog.getByRole('button', { name: 'Fertig', exact: true }).click();
   await page
     .getByRole('region', { name: de('Applied templates') })
     .getByRole('button', { name: 'Tägliches Standup' })

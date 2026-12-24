@@ -3760,6 +3760,7 @@
   },
   "ui": {
     "cancel": "Cancelar",
+    "copyFailed": "No se pudo copiar. El texto está seleccionado para que pueda copiarlo usted.",
     "close": "Cerrar",
     "done": "Listo",
     "loading": "Cargando",

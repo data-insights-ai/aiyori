@@ -192,6 +192,7 @@ function AddOwnApp({
                 value={server.redirectUri}
                 copyLabel={t('connectors.ownApps.copyRedirect')}
                 copiedLabel={t('connectors.ownApps.copied')}
+                failedLabel={t('ui.copyFailed')}
                 mono
               />
             </Fact>

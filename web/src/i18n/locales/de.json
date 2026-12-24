@@ -3760,6 +3760,7 @@
   },
   "ui": {
     "cancel": "Abbrechen",
+    "copyFailed": "Konnte nicht kopiert werden. Der Text ist markiert, Sie können ihn selbst kopieren.",
     "close": "Schließen",
     "done": "Fertig",
     "loading": "Wird geladen",

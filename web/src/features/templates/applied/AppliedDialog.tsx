@@ -9,7 +9,7 @@ import {
   Section,
   Stack,
 } from '@data-insights-ai/ui';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { DoneButton, SideDialog } from '../../../ui/page/dialogs';
@@ -44,14 +44,6 @@ export function AppliedDialog({ applied, onClose }: { applied: Applied; onClose:
       applied.parts.filter((x) => template?.definition.parts[x.part]?.guests?.includes(p.name)),
     );
   const [removal, setRemoval] = useState<Removal | undefined>();
-  const status = useRef<HTMLDivElement>(null);
-  // Once removed, the body holds nothing focusable, so where it scrolls
-  // (a phone) the keyboard could not scroll it: the body takes the focus
-  // itself until the design system's Dialog does
-  // (https://github.com/data-insights-ai/storybook/issues/9).
-  useEffect(() => {
-    if (removal) status.current?.closest('.di-dialog-body')?.setAttribute('tabindex', '0');
-  }, [removal]);
   return (
     <SideDialog
       size="lg"
@@ -63,7 +55,7 @@ export function AppliedDialog({ applied, onClose }: { applied: Applied; onClose:
       <Stack gap={24}>
         {/* Said once it is removed; the record stays open with what became
             of each part until the person closes it. */}
-        <div role="status" ref={status}>
+        <div role="status">
           {removal && (
             <Notice tone="ok">
               <NoticeText>

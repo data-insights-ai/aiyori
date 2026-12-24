@@ -2,7 +2,6 @@
 import { Menu, MenuDivider, MenuGroup, MenuItem } from '@data-insights-ai/ui';
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
@@ -123,9 +122,7 @@ export function DraftHelp({
   );
 }
 
-/** The person's own instruction, or their question to the calendar. In a
- * portal: the composer is a form, and a form inside a form submits the
- * outer one. */
+/** The person's own instruction, or their question to the calendar. */
 function WritingDialog({
   calendar,
   onClose,
@@ -135,15 +132,14 @@ function WritingDialog({
   onClose: () => void;
   onAsk: (ask: Ask) => void;
 }) {
-  return createPortal(
+  return (
     <InstructionDialog
       calendar={calendar}
       onClose={onClose}
       onAsk={(instruction) => {
         onAsk(calendar ? { instruction, context: ['calendar'] } : { instruction });
       }}
-    />,
-    document.body,
+    />
   );
 }
 

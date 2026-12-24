@@ -3760,6 +3760,7 @@
   },
   "ui": {
     "cancel": "Cancel",
+    "copyFailed": "Could not copy. The text is selected, so you can copy it yourself.",
     "close": "Close",
     "done": "Done",
     "loading": "Loading",
