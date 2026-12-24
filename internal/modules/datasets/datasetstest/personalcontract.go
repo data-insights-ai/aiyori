@@ -4,6 +4,7 @@ package datasetstest
 
 import (
 	"context"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -156,5 +157,46 @@ func holdsHeld(t *testing.T, s datasets.Store) {
 	got, err = s.HeldRows(ctx, datasets.HeldQuery{ChannelID: d.ChannelID, WholeChannel: true}, uuid.UUID{}, 5)
 	if err != nil || !slices.Equal(keptIDs(got), []uuid.UUID{there.ID}) {
 		t.Errorf("once released: %v %v", keptIDs(got), err)
+	}
+}
+
+// A hold covers a write that waits, by its channel and by whose rights it
+// has: one item, without its rows.
+func holdsHeldWaiting(t *testing.T, s datasets.Store) {
+	ctx, ada, ben := t.Context(), uuid.NewV7(), uuid.NewV7()
+	d := set(uuid.NewV7(), ada)
+	insert(t, s, d)
+	p := pending(ben, at)
+	flow := waits(t, s, d, p)
+	want := datasets.KeptRow{ID: p.ID, DataSetID: d.ID, By: ben, WorkflowID: flow, WrittenAt: at, ChannelID: d.ChannelID, Name: d.Name, Waits: true}
+	for name, c := range map[string]struct {
+		q     datasets.HeldQuery
+		after uuid.UUID
+		found bool
+	}{
+		"the channel":    {datasets.HeldQuery{WholeChannel: true}, uuid.UUID{}, true},
+		"a custodian":    {datasets.HeldQuery{People: []uuid.UUID{ben}}, uuid.UUID{}, true},
+		"someone else":   {datasets.HeldQuery{People: []uuid.UUID{ada}}, uuid.UUID{}, false},
+		"before":         {datasets.HeldQuery{WholeChannel: true, To: at}, uuid.UUID{}, false},
+		"the next items": {datasets.HeldQuery{WholeChannel: true}, p.ID, false},
+	} {
+		c.q.ChannelID = d.ChannelID
+		got, err := s.HeldRows(ctx, c.q, c.after, 5)
+		if err != nil || len(got) > 0 != c.found {
+			t.Errorf("%s: %+v %v", name, got, err)
+			continue
+		}
+		if c.found {
+			got[0].WrittenAt = got[0].WrittenAt.UTC()
+			if !reflect.DeepEqual(got, []datasets.KeptRow{want}) {
+				t.Errorf("%s: %+v, want %+v", name, got, want)
+			}
+		}
+	}
+	for _, scope := range []records.HeldScope{{Channels: []uuid.UUID{d.ChannelID}}, {Custodians: []uuid.UUID{ben}}} {
+		channels, err := s.HeldChannels(ctx, scope)
+		if err != nil || !slices.Equal(channels, []uuid.UUID{d.ChannelID}) {
+			t.Errorf("channels %v %v", channels, err)
+		}
 	}
 }

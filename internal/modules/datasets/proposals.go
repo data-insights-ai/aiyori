@@ -91,10 +91,9 @@ func (s *Service) Decide(ctx context.Context, id uuid.UUID, accepted bool) error
 		if err != nil {
 			return err
 		}
-		if !accepted {
-			if err := s.keepWaiting(ctx, tx, d, f); err != nil {
-				return err
-			}
+		// Accepted too: the step may still not write them.
+		if err := s.keepWaiting(ctx, tx, d, f); err != nil {
+			return err
 		}
 		found, err := tx.Decide(ctx, id, accepted)
 		if err != nil {

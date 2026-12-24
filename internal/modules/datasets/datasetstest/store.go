@@ -295,12 +295,20 @@ func inScope(scope records.HeldScope, r datasets.KeptRow) bool {
 	return slices.Contains(scope.Channels, r.ChannelID) || r.By != uuid.UUID{} && slices.Contains(scope.Custodians, r.By)
 }
 
-// all are the rows that are there and those kept.
+// all are the rows that are there, those kept and the writes that wait.
 func (s *Store) all() []datasets.KeptRow {
 	out := slices.Collect(maps.Values(s.kept))
 	for _, r := range s.rows {
 		d := s.sets[r.DataSetID]
 		out = append(out, datasets.KeptRow{Row: r, ChannelID: d.ChannelID, Name: d.Name})
+	}
+	for k, f := range s.fillers {
+		if p := f.Pending; p != nil {
+			d := s.sets[k.dataSet]
+			out = append(out, datasets.KeptRow{
+				ID: p.ID, DataSetID: d.ID, By: p.By, WorkflowID: k.workflow, WrittenAt: p.At, ChannelID: d.ChannelID, Name: d.Name, Waits: true,
+			})
+		}
 	}
 	return out
 }

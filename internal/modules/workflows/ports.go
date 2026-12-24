@@ -223,8 +223,9 @@ type RunStore interface {
 	// the run while the step waited. Of workflowID's runs, or of every
 	// workflow's with the zero id.
 	AbandonedSteps(ctx context.Context, kind string, workflowID uuid.UUID, limit int) ([]Abandoned, error)
-	// SettleAbandoned ends such a step as end says, under the locks a
-	// retry takes (the workflow's runs and the run's row), if the run is
+	// SettleAbandoned ends such a step as end says, under chat's holds,
+	// which cancel may take, and then the locks a retry takes (the
+	// workflow's runs and the run's row), if the run is
 	// still ended and the step still runs with the effect ab found, and
 	// calls cancel in the same transaction: a failing cancel ends nothing.
 	// False when the run or the step moved on meanwhile (a retry), which

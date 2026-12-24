@@ -65,14 +65,18 @@ WHERE NOT channel_id = ANY(sqlc.arg(channels)::uuid[]) AND (written_by IS NULL O
 
 -- name: HeldRows :many
 -- The rows a hold covers in a channel, as they are and as they were kept,
--- behind the cursor after.
-SELECT id, data_set_id, channel_id, name, cells, written_by, workflow_id, written_at, removed_at FROM (
-    SELECT r.id, r.data_set_id, d.channel_id, d.name, r.cells, r.written_by, r.workflow_id, r.written_at, NULL::timestamptz AS removed_at
+-- and the writes that wait, without their rows, behind the cursor after.
+SELECT id, data_set_id, channel_id, name, cells, written_by, workflow_id, written_at, removed_at, waits FROM (
+    SELECT r.id, r.data_set_id, d.channel_id, d.name, r.cells, r.written_by, r.workflow_id, r.written_at, NULL::timestamptz AS removed_at, false AS waits
     FROM datasets.rows r JOIN datasets.data_sets d ON d.id = r.data_set_id
     WHERE d.channel_id = sqlc.arg(channel_id)
     UNION ALL
-    SELECT k.id, k.data_set_id, k.channel_id, k.name, k.cells, k.written_by, k.workflow_id, k.written_at, k.removed_at
+    SELECT k.id, k.data_set_id, k.channel_id, k.name, k.cells, k.written_by, k.workflow_id, k.written_at, k.removed_at, false
     FROM datasets.kept_rows k WHERE k.channel_id = sqlc.arg(channel_id)
+    UNION ALL
+    SELECT f.pending_id, f.data_set_id, p.channel_id, p.name, '{}'::jsonb, f.pending_by, f.workflow_id, f.pending_at, NULL::timestamptz, true
+    FROM datasets.fillers f JOIN datasets.data_sets p ON p.id = f.data_set_id
+    WHERE f.pending_id IS NOT NULL AND p.channel_id = sqlc.arg(channel_id)
 ) h
 WHERE h.id > sqlc.arg(after)::uuid
   AND (sqlc.arg(whole_channel)::boolean OR h.written_by = ANY(sqlc.arg(people)::uuid[]))
@@ -81,12 +85,15 @@ WHERE h.id > sqlc.arg(after)::uuid
 ORDER BY h.id LIMIT sqlc.arg(row_limit);
 
 -- name: HeldChannels :many
--- The channels with a row a hold may cover.
+-- The channels with a row, or a write that waits, a hold may cover.
 SELECT d.channel_id FROM datasets.rows r JOIN datasets.data_sets d ON d.id = r.data_set_id
 WHERE d.channel_id = ANY(sqlc.arg(channels)::uuid[]) OR r.written_by = ANY(sqlc.arg(people)::uuid[])
 UNION
 SELECT k.channel_id FROM datasets.kept_rows k
 WHERE k.channel_id = ANY(sqlc.arg(channels)::uuid[]) OR k.written_by = ANY(sqlc.arg(people)::uuid[])
+UNION
+SELECT p.channel_id FROM datasets.fillers f JOIN datasets.data_sets p ON p.id = f.data_set_id
+WHERE f.pending_id IS NOT NULL AND (p.channel_id = ANY(sqlc.arg(channels)::uuid[]) OR f.pending_by = ANY(sqlc.arg(people)::uuid[]))
 ORDER BY channel_id;
 
 -- name: NamedPeople :many
