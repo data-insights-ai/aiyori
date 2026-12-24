@@ -2,6 +2,8 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
+import { http } from '../../../mocks/http';
+import { problem } from '../../../mocks/problem';
 import { server } from '../../../mocks/server';
 import { useTopic } from '../../../realtime/useTopic';
 import { openRecord } from '../../../test/dialogs';
@@ -105,4 +107,101 @@ test('applying sends an Idempotency-Key, shows what it created and lists the app
   // The channel chosen, and the assistant's membership in it.
   expect(applied.getAllByText('#general')).toHaveLength(2);
   expect(applied.getByText('Yours')).toBeInTheDocument();
+});
+
+/** Applies the template with a new channel, with a guest. */
+async function applyProject() {
+  renderPage(TemplatesPage);
+  const dialog = await openRecord('Project channel');
+  await userEvent.type(
+    dialog.getByRole('textbox', { name: /Guests/ }),
+    'eve@client.example{Enter}',
+  );
+  const preview = dialog.getByRole('complementary', { name: 'What applying creates' });
+  await within(preview).findByText('eve@client.example');
+  const apply = dialog.getByRole('button', { name: 'Apply' });
+  await waitFor(() => {
+    expect(apply).toBeEnabled();
+  });
+  await userEvent.click(apply);
+  return within(await dialog.findByRole('region', { name: 'Guests' }));
+}
+
+test('a retried apply, whose answer has no addresses, still invites the guests', async () => {
+  server.use(
+    http.post('/applied-agent-templates', async ({ request, response }) => {
+      const body = await request.json();
+      return response(201).json({
+        id: '0190a1b2-0000-7000-8000-000000000001',
+        templateId: body.templateId,
+        source: 'shipped',
+        templateVersion: 1,
+        values: {},
+        appliedAt: '2026-12-18T09:00:00Z',
+        parts: [{ part: 0, kind: 'channel', id: 'c', created: true }],
+      });
+    }),
+    http.post(
+      '/applied-agent-templates/{appliedId}/guest-invitations',
+      async ({ request, response }) => {
+        const { channels } = await request.json();
+        return response(200).json({
+          items: channels.flatMap((c) =>
+            c.addresses.map((email) => ({ email: `${email} at ${String(c.part)}` })),
+          ),
+        });
+      },
+    ),
+  );
+  const guests = await applyProject();
+  expect(await guests.findByText('eve@client.example at 0')).toBeInTheDocument();
+});
+
+test('when inviting fails, the error is shown with the addresses nobody was invited at', async () => {
+  server.use(
+    http.post('/applied-agent-templates/{appliedId}/guest-invitations', ({ response }) =>
+      response('default').json(problem(500), { status: 500 }),
+    ),
+  );
+  const guests = await applyProject();
+  expect(await guests.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
+  expect(guests.getByText('eve@client.example')).toBeInTheDocument();
+});
+
+test('a template with a new channel shows it with each guest, invites them and gives their links once', async () => {
+  renderPage(TemplatesPage, <MyTopic />);
+  const dialog = await openRecord('Project channel');
+  const preview = dialog.getByRole('complementary', { name: 'What applying creates' });
+  await userEvent.type(
+    dialog.getByRole('textbox', { name: /Guests/ }),
+    'eve@client.example{Enter}',
+  );
+  expect(
+    await within(preview).findByRole('heading', { name: 'Channel #acme' }),
+  ).toBeInTheDocument();
+  expect(await within(preview).findByText('eve@client.example')).toBeInTheDocument();
+  expect(
+    within(preview).getByText('A new private channel, which you will own.'),
+  ).toBeInTheDocument();
+  expect(within(preview).getByText(/Applying invites these guests/)).toBeInTheDocument();
+  // A part in the new channel names it, though it has no id yet.
+  expect(within(preview).getByText('Project helper joins #acme.')).toBeInTheDocument();
+
+  const apply = dialog.getByRole('button', { name: 'Apply' });
+  await waitFor(() => {
+    expect(apply).toBeEnabled();
+  });
+  await userEvent.click(apply);
+  const guests = await dialog.findByRole('region', { name: 'Guests' });
+  expect(await within(guests).findByText('eve@client.example')).toBeInTheDocument();
+  expect(guests).toHaveTextContent(/aiyori\.example\/invite/);
+  await userEvent.click(dialog.getByRole('button', { name: 'Done' }));
+
+  // The applied template says how many were invited, never whom.
+  const applied = await openRecord(
+    'Project channel',
+    screen.getByRole('region', { name: 'Applied templates' }),
+  );
+  expect(await applied.findByText('1 invitation')).toBeInTheDocument();
+  expect(applied.queryByText('eve@client.example')).not.toBeInTheDocument();
 });

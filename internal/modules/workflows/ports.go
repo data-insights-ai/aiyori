@@ -4,7 +4,6 @@ package workflows
 
 import (
 	"context"
-	"errors"
 	"time"
 	"uuid"
 
@@ -20,6 +19,11 @@ import (
 // implements it. A lookup that finds nothing returns ErrNotFound. Each
 // change writes ev in its transaction.
 type Store interface {
+	// InTx runs fn so that what it changes through the store, and through
+	// another module's, commits together or not at all. It takes chat's
+	// holds shared first: a removal does so before it locks a workflow
+	// (Delete), and the data sets a workflow fills do it after.
+	InTx(ctx context.Context, fn func(ctx context.Context) error) error
 	// Workflows returns a channel's workflows, oldest first.
 	Workflows(ctx context.Context, channelID uuid.UUID) ([]Workflow, error)
 	Workflow(ctx context.Context, id uuid.UUID) (Workflow, error)
@@ -383,6 +387,9 @@ type Ports struct {
 	Messages foreign.Chat
 	// Connectors checks the connector steps; nil refuses each.
 	Connectors Connectors
+	// DataSets are what the dataset steps fill; without them no workflow
+	// names one.
+	DataSets DataSets
 	// Held reads the legal holds for a deletion or an erasure, which keep
 	// what they cover; nil refuses both (ErrNoHolds).
 	Held Holds
@@ -391,7 +398,3 @@ type Ports struct {
 // Holds reads the legal holds in force (chat's records.HeldScope); the
 // caller holds chat's holds lock.
 type Holds func(ctx context.Context) (records.HeldScope, error)
-
-// ErrNoHolds refuses a removal when the holds cannot be read: what a
-// hold keeps must never go.
-var ErrNoHolds = errors.New("workflows: the legal holds are not wired; nothing is removed")

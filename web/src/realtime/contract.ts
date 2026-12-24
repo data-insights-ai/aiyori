@@ -45,6 +45,9 @@ export interface RealtimeEvent {
    * that a person is in (document.caret, with their selection's ends at a
    * version; without them they left). */
   documentId?: string;
+  /** The data set that changed, was written or whose update failed
+   * (data_set.changed). */
+  dataSetId?: string;
   version?: number;
   anchor?: number;
   head?: number;
@@ -134,6 +137,7 @@ const kinds: { [K in keyof RealtimeEvent]-?: 'string' | 'number' | 'list' } = {
   entryId: 'string',
   change: 'string',
   documentId: 'string',
+  dataSetId: 'string',
   version: 'number',
   anchor: 'number',
   head: 'number',

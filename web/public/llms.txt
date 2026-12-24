@@ -413,6 +413,23 @@ Connectors: remote MCP servers and outside A2A agents, and the connectors built 
 - `updateConnectorConnection` (PATCH /api/v1/connector-connections/{connectionId}, connector:write): Set what a connection to a built-in connector may be used for.
 - `updateConnectorServer` (PATCH /api/v1/connector-servers/{serverId}, connector:admin-write): Set whether channels may sign in to a server with the organization's connection, or whether a built-in connector is on.
 
+## API: datasets
+
+The data sets of a channel, small tables a workflow or the API fills and a document shows.
+
+- `agreeToDataSetReaders` (POST /api/v1/data-sets/{dataSetId}/workflows/{workflowId}/agreement, datasets:write): Agree that a workflow of the caller shows its results to a data set's readers.
+- `agreeToDataSetSource` (POST /api/v1/data-sets/{dataSetId}/source-agreement, datasets:write): Agree that a data set calls its tool with the caller's own connection.
+- `createDataSet` (POST /api/v1/channels/{channelId}/data-sets, datasets:write): Create an empty data set in a channel.
+- `deleteDataSet` (DELETE /api/v1/data-sets/{dataSetId}, datasets:write): Delete a data set with its rows.
+- `getDataSet` (GET /api/v1/data-sets/{dataSetId}, datasets:read): Get a data set's name, columns and settings, and whether the caller may read its rows.
+- `getDataSetPolicy` (GET /api/v1/data-set-policy, datasets:admin-read): Get the workspace's policy for data sets, with the operator's ceilings.
+- `listDataSetRows` (GET /api/v1/data-sets/{dataSetId}/rows, datasets:read): List a data set's rows, the last written first.
+- `listDataSetTools` (GET /api/v1/data-set-tools, datasets:read): List the reading tools of the caller's connections that a data set of the setting own can call.
+- `listDataSets` (GET /api/v1/channels/{channelId}/data-sets, datasets:read): List a channel's data sets, the newest first.
+- `setDataSetPolicy` (PUT /api/v1/data-set-policy, datasets:admin-write): Replace the workspace's policy for data sets.
+- `updateDataSet` (PATCH /api/v1/data-sets/{dataSetId}, datasets:write): Rename a data set, add columns or change who sees it.
+- `writeDataSetRows` (POST /api/v1/data-sets/{dataSetId}/rows, datasets:write): Write rows into a data set.
+
 ## API: dictation
 
 Dictation in the message field: how the workspace turns speech into text (off, the browser's own recognition, or a speech-to-text service the server calls), and transcribing a recording through that service.
@@ -614,7 +631,7 @@ Provisioning of accounts and groups by an identity provider over SCIM 2.0, and i
 
 ## API: template
 
-Agent templates: a definition that names, for one use, an assistant and the parts around it (its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary assistant, membership, workflow or skill.
+Agent templates: a definition that names, for one use, an assistant and the parts around it (a new channel, its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary channel, assistant, membership, workflow or skill.
 
 - `applyAgentTemplate` (POST /api/v1/applied-agent-templates, template:write): Apply a template, creating its parts as the caller.
 - `getAgentTemplate` (GET /api/v1/agent-templates/{templateId}, template:read): Get a template with its definition.

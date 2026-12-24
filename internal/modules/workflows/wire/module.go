@@ -30,6 +30,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
@@ -88,8 +89,10 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 		MCPTools: httpapi.MCPTools(),
 		// The steps propose entries to a channel's record and remind people.
 		// Its webhook triggers and calls go through integrations; a trigger
-		// reads documents; a step calls a connector's tool.
-		Needs: []string{memory.ModuleName, reminders.ModuleName, integrations.ModuleName, documents.ModuleName, connectors.ModuleName},
+		// reads documents; a step calls a connector's tool or fills a data set.
+		Needs: []string{
+			memory.ModuleName, reminders.ModuleName, integrations.ModuleName, documents.ModuleName, connectors.ModuleName, datasets.ModuleName,
+		},
 		Configure: func(env *module.Env) module.Build {
 			ceilings := loadCeilings(env)
 			return func(core module.Core) (module.Provides, error) {
@@ -115,9 +118,9 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
 		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
 		Integrations: copies.Rotating{Integrations: n.calls, Retiring: retiring},
-		Connectors:   n.tools,
-		Messages:     material{core.Chat, core.ChatParts.Messages},
-		Held:         held(core),
+		Connectors:   n.tools, DataSets: n.dataSets,
+		Messages: material{core.Chat, core.ChatParts.Messages},
+		Held:     held(core),
 	})
 	// Each attempt of a call asks whether the workflow may still reach an
 	// internal host; integrations cannot need this module, which needs it.
@@ -136,11 +139,13 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Logger: core.Logger, Held: held(core),
 		// What its agent steps cost, as the core hands it on from the
 		// assistant module; nil without it, so a run costs nothing.
-		Costs: core.RunCosts,
+		Costs: core.RunCosts, DataSets: n.dataSets,
 		// A command that works everywhere is an invocation of its account,
 		// as the registered command it was copied from (ADR 0040).
 		Invocations: n.calls,
 	})
+	// datasets cannot need this module, which needs it.
+	n.dataSets.UseWorkflows(fillers{store, r})
 	// A copied incoming webhook's old URL posts through its workflow in the
 	// request, as integrations cannot need this module either.
 	n.calls.UseWorkflowPosts(r)
@@ -173,26 +178,6 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		// command; the integrations module lists and runs it.
 		SlashCommands: r.Commands(),
 	}, nil
-}
-
-// needs are the services of the modules it needs.
-type needs struct {
-	reminders *reminders.Service
-	record    *memory.Service
-	calls     *integrations.Service
-	documents *documents.Service
-	tools     *connectors.Service
-}
-
-func needsOf(core module.Core) (needs, error) {
-	var n needs
-	var errs [5]error
-	n.reminders, errs[0] = module.Need[*reminders.Service](core, reminders.ModuleName)
-	n.record, errs[1] = module.Need[*memory.Service](core, memory.ModuleName)
-	n.calls, errs[2] = module.Need[*integrations.Service](core, integrations.ModuleName)
-	n.documents, errs[3] = module.Need[*documents.Service](core, documents.ModuleName)
-	n.tools, errs[4] = module.Need[*connectors.Service](core, connectors.ModuleName)
-	return n, errors.Join(errs[:]...)
 }
 
 // rounds are what each api replica looks after without an event.

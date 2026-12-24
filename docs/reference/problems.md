@@ -129,6 +129,18 @@ listDocumentEdits) and decide whether the edit still applies.
 schema than the server's. Nothing changed; it works again once the server
 is updated.
 
+### data-set-agreement
+
+409. The data set calls a connector's tool with each reader's own
+connection, and you have not agreed to this tool with these arguments.
+Read both with getDataSet and agree with agreeToDataSetSource; nothing is
+called before.
+
+### data-set-connection
+
+409. The data set's tool reads an account you have not connected. Connect
+it under Settings, Connections, and ask again.
+
 ### idempotency-key-in-flight
 
 409. A request with the same `Idempotency-Key` is still being answered.

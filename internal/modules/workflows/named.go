@@ -14,6 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
@@ -41,7 +42,8 @@ func (s *Service) checkNamed(ctx context.Context, c definition.Checked) ([]Probl
 	if err != nil {
 		return nil, err
 	}
-	return slices.Concat(out, accounts, polls), nil
+	sets, err := s.checkDataSets(ctx, c)
+	return slices.Concat(out, accounts, polls, sets), err
 }
 
 // checkPolls refuses a poll step to a writer the workspace does not let
@@ -165,4 +167,88 @@ func (s *Service) checkTools(ctx context.Context, r Request, c definition.Checke
 		}
 	}
 	return out, nil
+}
+
+// checkDataSets checks as the caller that the steps may fill what they
+// name.
+func (s *Service) checkDataSets(ctx context.Context, c definition.Checked) ([]Problem, error) {
+	var out []Problem
+	for _, d := range c.DataSets {
+		if s.p.DataSets == nil {
+			out = append(out, problem("/definition"+d.Path+"/dataSet", definition.CodeDataSet, nil))
+			continue
+		}
+		err := s.p.DataSets.CheckFill(ctx, d.ID, d.Columns)
+		switch {
+		case err == nil:
+		case errors.Is(err, datasets.ErrInvalidInput):
+			out = append(out, problem("/definition"+d.Path+"/cells", definition.CodeDataSetCells, nil))
+		case refusedFill(err):
+			out = append(out, problem("/definition"+d.Path+"/dataSet", definition.CodeDataSet, nil))
+		default:
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+func refusedFill(err error) bool {
+	return errors.Is(err, datasets.ErrNotFound) || errors.Is(err, datasets.ErrForbidden) || errors.Is(err, datasets.ErrConflict) ||
+		chat.Unreadable(err) || errors.Is(err, chat.ErrForbidden) || errors.Is(err, chat.ErrArchived) || errors.Is(err, chat.ErrConflict) ||
+		identity.Refused(err)
+}
+
+// unowned refuses a data set in a workspace workflow: each row keeps whose
+// rights wrote it, and that workflow has no owner.
+func unowned(scope Scope, c definition.Checked) []Problem {
+	if scope != ScopeWorkspace {
+		return nil
+	}
+	var out []Problem
+	for _, d := range c.DataSets {
+		out = append(out, problem("/definition"+d.Path+"/dataSet", definition.CodeDataSet, nil))
+	}
+	return out
+}
+
+// DataSets checks and connects what a workflow's dataset steps fill; the
+// datasets module answers it.
+type DataSets interface {
+	// CheckFill checks that the caller may fill these columns of a data
+	// set: datasets.ErrInvalidInput for the columns, another refusal for
+	// the data set itself.
+	CheckFill(ctx context.Context, id uuid.UUID, columns []string) error
+	// Connect makes a workflow the caller saved fill exactly these data
+	// sets; Disconnect ends it with the workflow.
+	Connect(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID) error
+	Disconnect(ctx context.Context, workflowID uuid.UUID) error
+}
+
+// connected runs save, the caller's save of w over before (zero for a new
+// one), and makes it fill what its definition names, where a new version
+// does or did name any: both or neither, so no workflow is left that fills
+// nothing. A new owner has not agreed to who reads what it writes.
+func (s *Service) connected(ctx context.Context, before, w Workflow, save func(ctx context.Context) error) error {
+	ids := dataSetsOf(w.Definition)
+	same := before.Version == w.Version && before.OwnerID == w.OwnerID
+	if s.p.DataSets == nil || same || len(ids) == 0 && len(dataSetsOf(before.Definition)) == 0 {
+		return save(ctx)
+	}
+	return s.p.Store.InTx(ctx, func(ctx context.Context) error {
+		if err := save(ctx); err != nil {
+			return err
+		}
+		return s.p.DataSets.Connect(ctx, w.ID, ids)
+	})
+}
+
+func dataSetsOf(def []byte) []uuid.UUID {
+	if len(def) == 0 {
+		return nil
+	}
+	var out []uuid.UUID
+	for _, d := range definition.Check(def).DataSets {
+		out = append(out, d.ID)
+	}
+	return out
 }

@@ -32,6 +32,7 @@ function shown(doc: Node, e: KeptEdit): Edit {
   const { from, to, after } = e;
   const gone = e.before !== undefined && from >= to;
   const before = from < to ? words(doc, from, to) : undefined;
+  const above = words(doc, 0, from).split('\n\n').filter(Boolean).at(-1) ?? '';
   return {
     id: e.id,
     suggested: e.suggested,
@@ -42,7 +43,14 @@ function shown(doc: Node, e: KeptEdit): Edit {
     ...(e.foreignInput && { foreignInput: e.foreignInput }),
     ...(e.suggested && !gone && { digest: digest(before, after) }),
     changes: e.suggested
-      ? [{ range: { from, to }, gone, after, ...(before !== undefined && { before }) }]
+      ? [
+          {
+            range: { from, to },
+            gone,
+            after,
+            ...(before === undefined ? !gone && { below: above } : { before }),
+          },
+        ]
       : [],
     written: !e.suggested && asWritten(doc, e) ? [{ from, to }] : [],
   };
@@ -90,6 +98,7 @@ export async function mockEdit(
     foreignInput: more.foreignInput,
     ...(from < to && { before: words(doc, from, to) }),
     after: text,
+    below: words(doc, 0, from).split('\n\n').filter(Boolean).at(-1),
     from,
     to,
   };
@@ -140,7 +149,7 @@ const asProposal = ({ k, e }: { k: Kept; e: KeptEdit }) => ({
           range: { from: e.from, to: e.to },
           gone: e.before !== undefined && e.from >= e.to,
           after: e.after,
-          ...(e.before !== undefined && { before: e.before }),
+          ...(e.before === undefined ? { below: e.below ?? '' } : { before: e.before }),
         },
       ],
       written: [],

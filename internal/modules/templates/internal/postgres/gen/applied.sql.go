@@ -69,6 +69,17 @@ func (q *Queries) AppliedOwnedBy(ctx context.Context, ownerID *uuid.UUID) ([]Tem
 	return items, nil
 }
 
+const appliedPartsForUpdate = `-- name: AppliedPartsForUpdate :one
+SELECT parts FROM templates.applied WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) AppliedPartsForUpdate(ctx context.Context, id uuid.UUID) ([]byte, error) {
+	row := q.db.QueryRow(ctx, appliedPartsForUpdate, id)
+	var parts []byte
+	err := row.Scan(&parts)
+	return parts, err
+}
+
 const deleteApplied = `-- name: DeleteApplied :execrows
 DELETE FROM templates.applied WHERE id = $1
 `
@@ -128,6 +139,20 @@ func (q *Queries) InsertApplied(ctx context.Context, arg InsertAppliedParams) er
 		arg.AppliedAt,
 		arg.Parts,
 	)
+	return err
+}
+
+const setAppliedParts = `-- name: SetAppliedParts :exec
+UPDATE templates.applied SET parts = $2 WHERE id = $1
+`
+
+type SetAppliedPartsParams struct {
+	ID    uuid.UUID
+	Parts []byte
+}
+
+func (q *Queries) SetAppliedParts(ctx context.Context, arg SetAppliedPartsParams) error {
+	_, err := q.db.Exec(ctx, setAppliedParts, arg.ID, arg.Parts)
 	return err
 }
 

@@ -11,9 +11,11 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/history"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
@@ -162,4 +164,19 @@ type Documents interface {
 	// Document reads one without its text for a caller who reads its
 	// channel; documents.ErrNotFound for anyone else.
 	Document(ctx context.Context, id uuid.UUID) (documents.Document, error)
+}
+
+// DataSets are what the dataset steps fill; the datasets module answers
+// it.
+type DataSets interface {
+	// Fill writes a step's rows as the workflow's owner in ctx, or keeps
+	// them until a person accepts them (Filled.Waits).
+	Fill(ctx context.Context, in datasets.Fill) (datasets.Filled, error)
+	// Withdraw takes back a first write that waits under a step's effect
+	// id, whose run ended without it.
+	Withdraw(ctx context.Context, effectID uuid.UUID) error
+	// RunFailed keeps on the data sets a workflow fills that its run,
+	// begun at began, failed before it wrote; one written since is left.
+	RunFailed(ctx context.Context, workflowID uuid.UUID, began time.Time) error
+	history.DataSets
 }

@@ -60,6 +60,9 @@ type Store interface {
 	// only those channels.
 	SharedChannels(ctx context.Context, userID, otherID uuid.UUID, reach []uuid.UUID, after uuid.UUID, limit int) ([]chat.Channel, error)
 	ChannelByDirectKey(ctx context.Context, key string) (chat.Channel, error)
+	// ChannelNameTaken reports whether a channel, an archived one too, has
+	// the name.
+	ChannelNameTaken(ctx context.Context, name string) (bool, error)
 	// InsertChannel stores c; ErrConflict when its name or direct key is taken.
 	InsertChannel(ctx context.Context, c chat.Channel) error
 	// InsertMember stores m with its read position at the newest message the

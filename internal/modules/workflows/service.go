@@ -164,11 +164,13 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	if w.Personal() {
 		limit = pol.WorkflowsPerPerson
 	}
-	w, err = s.insert(ctx, w, limit)
+	err = s.connected(ctx, Workflow{}, w, func(ctx context.Context) error {
+		if w, err = s.insert(ctx, w, limit); err != nil {
+			return err
+		}
+		return s.confirmIn(ctx, p, w)
+	})
 	if err != nil {
-		return Workflow{}, err
-	}
-	if err := s.confirmIn(ctx, p, w); err != nil {
 		return Workflow{}, err
 	}
 	s.record(ctx, p, audit.WorkflowCreated, w)
@@ -219,7 +221,8 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 			return Workflow{}, err
 		}
 	}
-	if err := s.save(ctx, p, next, w, newVersion, enabling); err != nil {
+	err = s.connected(ctx, w, next, func(ctx context.Context) error { return s.save(ctx, p, next, w, newVersion, enabling) })
+	if err != nil {
 		return Workflow{}, err
 	}
 	s.recordChange(ctx, p, w, next)
@@ -256,24 +259,6 @@ func (s *Service) nextOf(ctx context.Context, p identity.Principal, w Workflow, 
 	}
 	next.UpdatedAt = s.p.Now()
 	return next, nil
-}
-
-// save stores next over read as p wrote it: a workspace workflow through
-// its part, which resumes it everywhere when it is enabled. A version p
-// wrote or enabled in a browser session is confirmed with it.
-func (s *Service) save(ctx context.Context, p identity.Principal, next, read Workflow, newVersion, enabling bool) error {
-	var err error
-	if read.Workspace() {
-		err = s.p.Workspaces.Save(ctx, next, read, newVersion, p.UserID, enabling)
-	} else {
-		ev := eventOf(read, next)
-		ev.Enables = newVersion || enabling
-		err = s.p.Store.Update(ctx, next, read, newVersion, p.UserID, ev)
-	}
-	if err != nil || !newVersion && !enabling {
-		return err
-	}
-	return s.confirmIn(ctx, p, next)
 }
 
 // takesOver reports whether ch makes its caller the workflow's owner:
@@ -355,9 +340,33 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 	// The store retires the workflow's account in a job enqueued with the
 	// delete: it leaves its places and is disabled, retried until done.
-	if err := s.p.Store.Delete(ctx, id, s.p.Held, ev); err != nil {
+	err = s.p.Store.InTx(ctx, func(ctx context.Context) error {
+		if err := s.p.Store.Delete(ctx, id, s.p.Held, ev); err != nil || s.p.DataSets == nil {
+			return err
+		}
+		return s.p.DataSets.Disconnect(ctx, id)
+	})
+	if err != nil {
 		return err
 	}
 	s.record(ctx, p, audit.WorkflowDeleted, w)
 	return nil
+}
+
+// save stores next over read as p wrote it: a workspace workflow through
+// its part, which resumes it everywhere when it is enabled. A version p
+// wrote or enabled in a browser session is confirmed with it.
+func (s *Service) save(ctx context.Context, p identity.Principal, next, read Workflow, newVersion, enabling bool) error {
+	var err error
+	if read.Workspace() {
+		err = s.p.Workspaces.Save(ctx, next, read, newVersion, p.UserID, enabling)
+	} else {
+		ev := eventOf(read, next)
+		ev.Enables = newVersion || enabling
+		err = s.p.Store.Update(ctx, next, read, newVersion, p.UserID, ev)
+	}
+	if err != nil || !newVersion && !enabling {
+		return err
+	}
+	return s.confirmIn(ctx, p, next)
 }

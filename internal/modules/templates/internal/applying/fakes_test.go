@@ -5,6 +5,8 @@ package applying_test
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"log/slog"
 	"slices"
 	"sync"
 	"testing"
@@ -30,30 +32,42 @@ type world struct {
 	s                    *applying.Service
 	store                *templatestest.Store
 	assistants           *assistants
-	channels             *channels
+	channels             *chats
 	flows                *flows
 	audit                *auditLog
+	labels               *labelSet
+	invites              *guestList
 	owner, member, admin uuid.UUID
 	channel              uuid.UUID
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
+	return newWorldOf(t, definitions.FS)
+}
+
+// newWorldOf is a world whose templates are shipped's.
+func newWorldOf(t *testing.T, shipped fs.FS) *world {
+	t.Helper()
 	w := &world{t: t, store: &templatestest.Store{}, audit: &auditLog{},
 		owner: uuid.NewV7(), member: uuid.NewV7(), admin: uuid.NewV7(), channel: uuid.NewV7()}
-	w.channels = &channels{members: map[uuid.UUID]map[uuid.UUID]chat.Role{
+	w.channels = &chats{members: map[uuid.UUID]map[uuid.UUID]chat.Role{
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
 	}}
+	w.channels.people = []uuid.UUID{w.owner, w.member, w.admin}
+	w.labels = &labelSet{customer: uuid.NewV7(), put: map[uuid.UUID][]uuid.UUID{}}
+	w.invites = &guestList{}
 	w.assistants = &assistants{all: map[uuid.UUID]assistant.Assistant{}, skills: &skills{}}
 	w.flows = &flows{channels: w.channels}
 	tpl, err := templates.NewService(templates.Ports{
-		Workflows: workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), Skills: skillFormat{}, Shipped: definitions.FS,
+		Workflows: workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), Skills: skillFormat{}, Shipped: shipped,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	w.s = applying.NewService(applying.Ports{
-		Templates: tpl, Assistants: w.assistants, Channels: w.channels, Workflows: w.flows, Store: w.store, Audit: w.audit,
+		Templates: tpl, Assistants: w.assistants, Channels: w.channels, NewChannels: w.channels, Labels: w.labels, Invitations: w.invites,
+		Workflows: w.flows, Store: w.store, Audit: w.audit, Logger: slog.New(slog.DiscardHandler),
 		Now: func() time.Time { return time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC) },
 	})
 	return w
@@ -201,24 +215,29 @@ func (*skills) Create(context.Context, uuid.UUID, map[string][]byte) (uuid.UUID,
 func (*skills) Approve(context.Context, uuid.UUID, string) error { return nil }
 func (*skills) Delete(context.Context, uuid.UUID) error          { return nil }
 
-// channels answers as chat: a member adds others and takes back their
+// chats answers as chat: a member adds others and takes back their
 // own add.
-type channels struct {
+type chats struct {
 	mu      sync.Mutex
 	members map[uuid.UUID]map[uuid.UUID]chat.Role
 	adds    map[[2]uuid.UUID]chat.Member
 	joins   int64
 	removed []uuid.UUID
+	// people are who may be added, names the channels' names taken, made
+	// the channels created, discarded and archived what became of them.
+	people                    []uuid.UUID
+	names                     map[string]bool
+	made, discarded, archived []uuid.UUID
 }
 
-func (c *channels) role(channel, user uuid.UUID) (chat.Role, bool) {
+func (c *chats) role(channel, user uuid.UUID) (chat.Role, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	r, ok := c.members[channel][user]
 	return r, ok
 }
 
-func (c *channels) MayAddMember(ctx context.Context, channel, user, _ uuid.UUID) (bool, error) {
+func (c *chats) MayAddMember(ctx context.Context, channel, user, _ uuid.UUID) (bool, error) {
 	if _, ok := c.role(channel, caller(ctx).UserID); !ok {
 		return false, chat.ErrNotFound
 	}
@@ -226,7 +245,7 @@ func (c *channels) MayAddMember(ctx context.Context, channel, user, _ uuid.UUID)
 	return already, nil
 }
 
-func (c *channels) AddNewMember(ctx context.Context, channel, user uuid.UUID) (chat.Member, bool, error) {
+func (c *chats) AddNewMember(ctx context.Context, channel, user uuid.UUID) (chat.Member, bool, error) {
 	already, err := c.MayAddMember(ctx, channel, user, uuid.UUID{})
 	if err != nil || already {
 		return chat.Member{ChannelID: channel, UserID: user}, false, err
@@ -245,7 +264,7 @@ func (c *channels) AddNewMember(ctx context.Context, channel, user uuid.UUID) (c
 
 // TakeBackAdd answers as chat: only the caller's own add of this very
 // membership.
-func (c *channels) TakeBackAdd(ctx context.Context, channel, user uuid.UUID, joinedAt time.Time) error {
+func (c *chats) TakeBackAdd(ctx context.Context, channel, user uuid.UUID, joinedAt time.Time) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -270,7 +289,7 @@ func (c *channels) TakeBackAdd(ctx context.Context, channel, user uuid.UUID, joi
 // flows answers as workflows: a channel's owner creates one.
 type flows struct {
 	mu       sync.Mutex
-	channels *channels
+	channels *chats
 	created  []workflows.Request
 	deleted  []uuid.UUID
 	fails    error

@@ -92,11 +92,11 @@ func fieldSchema(f Field) map[string]any {
 		s["type"], s["pattern"] = "string", timeOfDay.String()
 	case FieldCommand:
 		s["type"], s["pattern"] = "string", command.String()
-	case FieldTimeZone, FieldPattern, FieldPlace, FieldPerson, FieldAgent, FieldWorkflow, FieldConnector, FieldMessage, FieldEntry:
+	case FieldTimeZone, FieldPattern, FieldPlace, FieldPerson, FieldAgent, FieldWorkflow, FieldConnector, FieldDataSet, FieldMessage, FieldEntry:
 		s["type"] = "string"
 	case FieldURL:
 		s["type"], s["format"], s["maxLength"] = "string", "uri", maxURL
-	case FieldFields:
+	case FieldFields, FieldCells:
 		s["type"], s["minProperties"], s["maxProperties"] = "object", 1, f.Max
 		s["propertyNames"] = map[string]any{"pattern": openName.String()}
 		s["additionalProperties"] = map[string]any{"type": "string", "minLength": 1, "maxLength": maxFieldValue}

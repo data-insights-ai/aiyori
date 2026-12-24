@@ -83,6 +83,17 @@ func (s *Store) inTx(ctx context.Context, fn func(q *gen.Queries) error, evs ...
 	})
 }
 
+// InTx implements workflows.Store: the transaction is carried by ctx, on
+// the pool every module's store shares.
+func (s *Store) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		if err := s.q(ctx).LockHolds(ctx); err != nil {
+			return err
+		}
+		return fn(ctx)
+	})
+}
+
 // tell writes ev in ctx's transaction: the lists' event, its notices
 // and, for a review, the person's Waiting for you.
 func (s *Store) tell(ctx context.Context, ev workflows.Event) error {
@@ -357,25 +368,4 @@ func countHeld(ctx context.Context, q *gen.Queries, w workflows.Workflow) (int64
 		return q.CountPersonWorkflows(ctx, &holder)
 	}
 	return q.CountChannelWorkflows(ctx, gen.CountChannelWorkflowsParams{ChannelID: holder, Scope: string(w.Scope)})
-}
-
-// rowChannel is w's channel_id as the row holds it: a person's own
-// workflow has its person there, as the column is never NULL and no
-// channel has that id, so the release before finds no channel for it
-// and so neither lists, reads, changes, runs nor counts it (migration
-// 00021). Not the zero uuid, the workspace workflows'.
-func rowChannel(w workflows.Workflow) uuid.UUID {
-	if w.Personal() {
-		return w.OwnerID
-	}
-	return w.ChannelID
-}
-
-// runChannel is r's channel_id as the row holds it: a person's own
-// workflow's run has its person there, as its workflow does.
-func runChannel(r workflows.Run) uuid.UUID {
-	if r.PersonID != (uuid.UUID{}) {
-		return r.PersonID
-	}
-	return r.ChannelID
 }

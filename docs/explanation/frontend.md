@@ -269,6 +269,7 @@ exact keys of each event and fails for an event from
 | custom emoji, GIFs, dictation, malware scanning and, for an admin, how many stored files it still has to check, slash commands | `emoji.changed`, `gifs.changed`, `dictation.changed`, `scanning.changed`, `commands.changed` |
 | service accounts' webhooks, deliveries, meeting tools, feeds and imports | `account_webhook.changed`, `delivery.updated`, `meeting_apps.changed`, `meeting_feeds.changed`, `meeting_import.updated` |
 | a channel's record, an assistant's notes and tasks | `channel-entries.changed`, `agent-notes.changed`, `agent-tasks.changed` |
+| a data set that changed, was written or whose update failed (its id alone, since the topic reaches people who may not read it) | `data_set.changed` |
 | a channel's workflows and their limits | `workflow.changed` |
 | a workflow's runs | `workflow_run.changed` |
 | the admins' overview of workflows (to every admin, without ids) | `workflow_overview.changed` |

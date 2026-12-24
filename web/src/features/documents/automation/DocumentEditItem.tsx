@@ -5,10 +5,10 @@ import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
 import { usePlaceName } from '../../chat';
-import { Markdown } from '../../chat/markdown';
 import { ForeignInput, type Proposal } from '../../notify';
 import { documentLink } from '../channel';
-import { ChangePreview } from './ChangePreview';
+import { ChangePreview, ChangeText } from './ChangePreview';
+import type { DocumentEditChange } from './queries';
 import { Decision } from './Decision';
 import { useWriter } from './useWriter';
 import './automation.css';
@@ -24,6 +24,13 @@ export function DocumentEditItem({ proposal }: { proposal: Proposal }) {
   const { documentId, title, edit } = proposal.details as unknown as Suggested;
   const channelId = proposal.channelId ?? '';
   const name = t('documents.edits.inDocument', { title });
+  const comes = (c: DocumentEditChange) => {
+    if (c.before !== undefined) return t('documents.edits.new');
+    if (c.below === undefined) return t('documents.edits.comes');
+    return c.below === ''
+      ? t('documents.edits.comesFirst')
+      : t('documents.edits.comesBelow', { text: c.below });
+  };
   return (
     <section aria-label={name}>
       <Notice tone="neutral">
@@ -42,14 +49,22 @@ export function DocumentEditItem({ proposal }: { proposal: Proposal }) {
               <div key={id} className="edit-change">
                 {c.gone && <p>{t('documents.edits.gone')}</p>}
                 {c.before !== undefined && (
-                  <del>
-                    <Markdown id={`${id}:before`} text={c.before} />
-                  </del>
+                  <>
+                    <p>
+                      {t(c.after === undefined ? 'documents.edits.goes' : 'documents.edits.old')}
+                    </p>
+                    <del>
+                      <ChangeText id={`${id}:before`} text={c.before} channelId={channelId} />
+                    </del>
+                  </>
                 )}
                 {c.after !== undefined && (
-                  <ins>
-                    <ChangePreview id={id} text={c.after} />
-                  </ins>
+                  <>
+                    <p>{comes(c)}</p>
+                    <ins>
+                      <ChangePreview id={id} text={c.after} channelId={channelId} />
+                    </ins>
+                  </>
                 )}
               </div>
             );

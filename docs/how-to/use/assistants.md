@@ -281,6 +281,14 @@ you may not create says why in the preview, and **Apply** stays
 unavailable until you change it. If a part fails while applying, the
 parts created before it are undone. The workflow is on once applied.
 
+A template can also open a new channel, which you then own, with its
+members, labels and guests. **What applying creates** names each of
+them. If you are an admin, the app invites the guests to that channel
+alone, once everything else is created, and shows each guest's link this
+one time: copy it and hand it to the guest. Otherwise nobody is invited,
+and you see the addresses to give to an admin, who invites them
+([Invite guests](../administer/people.md#invite-guests)).
+
 **Applied templates**, under the gallery, lists what you applied, and
 for admins what was applied for the organization. Open one to see the
 values it was applied with and what each part created.
@@ -291,15 +299,19 @@ template created and takes the assistant out of the channels where
 applying added it; a membership the assistant had before stays.
 An assistant the template created is turned off, unless you tick
 **Keep the assistant it created turned on**; an assistant that existed
-before is left as it was. Messages stay. Afterwards each part says what
-became of it: **Removed**, **Turned off**, **Kept**, or **Already gone**
-when someone had removed it by hand.
+before is left as it was. A channel the template created stays with its
+members and guests, unless you tick **Archive the channel it created**.
+Messages stay. Afterwards each part says what became of it: **Removed**,
+**Turned off**, **Archived**, **Kept**, or **Already gone** when someone
+had removed it by hand.
 
 With an API key, `POST /agent-template-previews` shows the preview,
 `POST /applied-agent-templates` applies (send an `Idempotency-Key`
 so that a retry does not apply it twice) and
-`DELETE /applied-agent-templates/{appliedId}?keepAssistant=true`
-removes.
+`DELETE /applied-agent-templates/{appliedId}` removes, with
+`keepAgent=true` and `archiveChannels=true` as the two boxes. An API key
+invites no guests: the answer to applying lists their addresses under
+`uninvited`.
 
 ## Get a morning summary
 

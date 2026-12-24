@@ -34,6 +34,7 @@ type limitCase struct {
 // patterns are a value that matches each pattern of the contract and one
 // that does not.
 var patterns = map[string][2]string{
+	`^[A-Za-z0-9_.-]{1,128}$`:                 {"google_calendar_list_events", "a tool"},
 	"^[0-9]{4}-(0[1-9]|1[0-2])$":              {"2026-11", "2026-13"},
 	"^([01][0-9]|2[0-3]):[0-5][0-9]$":         {"23:59", "24:00"},
 	"^(([01][0-9]|2[0-3]):[0-5][0-9]|24:00)$": {"24:00", "24:01"},

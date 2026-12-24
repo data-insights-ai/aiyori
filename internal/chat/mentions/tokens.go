@@ -50,17 +50,32 @@ type Set struct {
 // and its broadcast: <@channel> over <@here>. A token
 // counts only where it stands in the source as written, in text: not in
 // code, raw HTML or an image's alt text, not spelt with entities
-// (&lt;@…&gt;) and not after a backslash. The web app's remarkMentions reads the same rule, and
+// (&lt;@…&gt;) and not after a backslash. A text too costly to read
+// (markdown.ErrCostly) mentions nobody, as its code is unknown. The web app's remarkMentions reads the same rule, and
 // testdata/mention-tokens.json holds the cases both sides run.
 func Parse(markdown string) Set {
 	var out Set
-	countedTokens([]byte(markdown), func(_ int, token string) { out.add(token) })
+	notifying(markdown, func(token string) { out.add(token) })
 	return out
 }
 
+// notifying calls visit with each token that counts, in order: none in a
+// text too costly to read, where one may stand in code.
+func notifying(text string, visit func(token string)) {
+	source := []byte(text)
+	doc, err := markdown.Read(source)
+	if err != nil {
+		return
+	}
+	textSpansOf(doc, func(start, stop int) {
+		visitTokens(source, mentionToken, start, stop, func(_ int, token string) { visit(token) })
+	})
+}
+
 // countedTokens calls visit with the offset and name of each token that
-// counts, in the order they stand: Parse reads them, quoteText
-// escapes them.
+// counts, in the order they stand, and with every one of a text too costly
+// to read: Escape makes them harmless, which a part of such a text may
+// need.
 func countedTokens(source []byte, visit func(at int, token string)) {
 	tokensOf(source, mentionToken, visit)
 }
@@ -74,7 +89,10 @@ func tokensOf(source []byte, pattern *regexp.Regexp, visit func(at int, token st
 // textSpans calls visit with each span of source that Markdown reads as
 // text, in order: never code, raw HTML or an image's alt text.
 func textSpans(source []byte, visit func(start, stop int)) {
-	doc := markdown.Parse(source)
+	textSpansOf(markdown.Parse(source), visit)
+}
+
+func textSpansOf(doc ast.Node, visit func(start, stop int)) {
 	start, stop := -1, -1
 	flush := func() {
 		if start >= 0 {
@@ -119,7 +137,7 @@ func visitTokens(source []byte, pattern *regexp.Regexp, start, stop int, visit f
 // an image's alt text, or escaped, mentions nobody. Other modules read a
 // message's mentions with it, never with a pattern of their own.
 func IDs(markdown string) (people, groups []uuid.UUID) {
-	countedTokens([]byte(markdown), func(_ int, token string) {
+	notifying(markdown, func(token string) {
 		switch id, group, ok := mentionedID(token); {
 		case !ok:
 		case group && !slices.Contains(groups, id):

@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 
 import type { Workflow, WorkflowKind } from '../queries';
 import type { Field } from './catalog';
-import type { Definition, Reference } from './draft';
+import type { Definition, Path, Reference } from './draft';
 
 /** Whose a workflow is, a channel's with its channel, and its id. */
 export interface Home {
@@ -44,6 +44,8 @@ export interface Editing {
 export interface FieldProps {
   id: string;
   field: Field;
+  /** Where the field is in the definition, for one read with another. */
+  path: Path;
   value: unknown;
   set: (value: unknown) => void;
   text: { label: string; hint: string; hintTone: 'neutral' | 'error' };

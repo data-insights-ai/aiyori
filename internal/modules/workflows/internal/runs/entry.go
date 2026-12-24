@@ -21,6 +21,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
+// The steps that leave something with another module for people: an entry
+// of the record, a reminder.
+
 // Record keeps a channel's record of decisions, questions and action
 // items; the memory module answers it.
 type Record interface {

@@ -191,6 +191,9 @@ type Request struct {
 	// WorkflowID is the workflow the request changes, zero for a new one:
 	// none of those it starts may start it again.
 	WorkflowID uuid.UUID
+	// newChannel is a channel's workflow whose channel does not exist yet
+	// (ValidateInNewChannel).
+	newChannel bool
 }
 
 // Change changes a workflow that is still at Version; only the fields set
@@ -263,47 +266,6 @@ func under(prefix string, problems []Problem) []Problem {
 		out[i] = p
 	}
 	return out
-}
-
-// Payer is who pays an agent step: the channel side of the run's
-// channel (docs/explanation/assistants.md#who-pays, ADR 0037 "Billing"): a channel's workflow's channel,
-// or for a workspace workflow each channel with LabelID, the one a run
-// belongs to.
-type Payer struct {
-	StepID    string
-	Side      string
-	ChannelID uuid.UUID
-	LabelID   uuid.UUID
-}
-
-// The sides that pay an agent step: the channel side of the run's
-// channel, or the personal side of a person's workflow's owner.
-const (
-	SideChannel  = "channel"
-	SidePersonal = "personal"
-)
-
-// Validation is a checked request.
-type Validation struct {
-	Problems []Problem
-	// Places are the channels the definition names, the workflow's own
-	// first.
-	Places []uuid.UUID
-	Payers []Payer
-	// Examples are the example values where an id goes; only Validate
-	// takes them.
-	Examples []Example
-	// Allowed is what the workspace's policy allows whoever writes a
-	// workflow, with the limits as they apply in its channel.
-	Allowed Allowance
-}
-
-// Example is an example value where a place (Type place), a person or an
-// assistant goes, at its path in the request.
-type Example struct {
-	Path  string
-	Type  string
-	Label string
 }
 
 // Kind is a trigger or step kind as JSON Schema of its fields and results.

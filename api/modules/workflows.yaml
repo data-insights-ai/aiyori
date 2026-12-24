@@ -1442,6 +1442,8 @@ components:
         - connector
         - creators
         - deadlineWithWait
+        - dataSet
+        - dataSetCells
         - definition
         - duplicateId
         - eventTrigger

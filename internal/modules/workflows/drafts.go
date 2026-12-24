@@ -350,10 +350,13 @@ func (s *Service) enableDraft(ctx context.Context, p identity.Principal, d Workf
 	if w.Personal() {
 		limit = pol.WorkflowsPerPerson
 	}
-	if err := s.p.Store.EnableDraft(ctx, w, d.Version, limit, eventOf(w)); err != nil {
-		return Workflow{}, err
-	}
-	if err := s.confirmIn(ctx, p, w); err != nil {
+	err := s.connected(ctx, Workflow{}, w, func(ctx context.Context) error {
+		if err := s.p.Store.EnableDraft(ctx, w, d.Version, limit, eventOf(w)); err != nil {
+			return err
+		}
+		return s.confirmIn(ctx, p, w)
+	})
+	if err != nil {
 		return Workflow{}, err
 	}
 	s.record(ctx, p, audit.WorkflowEnabled, w)

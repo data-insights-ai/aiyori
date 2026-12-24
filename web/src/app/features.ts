@@ -24,6 +24,7 @@ import { scim } from '../features/scim/manifest';
 import { delivery } from '../features/delivery/manifest';
 import { dictation } from '../features/dictation/manifest';
 import { scanning } from '../features/scanning/manifest';
+import { datasets } from '../features/datasets/manifest';
 import { documents } from '../features/documents/manifest';
 import { drafts } from '../features/drafts/manifest';
 import { emoji } from '../features/emoji/manifest';
@@ -52,6 +53,7 @@ export const features = [
   files,
   memory,
   documents,
+  datasets,
   connectors,
   assistant,
   integrations,

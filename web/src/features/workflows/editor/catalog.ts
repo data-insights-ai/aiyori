@@ -29,6 +29,8 @@ export type Control =
   | 'steps'
   | 'url'
   | 'fields'
+  | 'dataSet'
+  | 'cells'
   | 'branches'
   | 'message'
   | 'entry'
@@ -57,6 +59,8 @@ const controls = new Set<string>([
   'steps',
   'url',
   'fields',
+  'dataSet',
+  'cells',
   'branches',
   'message',
   'entry',

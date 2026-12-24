@@ -156,3 +156,33 @@ func standingEdits(ctx context.Context, store Store, d Document, state State) ([
 func wrote(swaps []engine.Swap) bool {
 	return slices.ContainsFunc(swaps, func(w engine.Swap) bool { return !w.New.None() })
 }
+
+// viewed is e as a reader sees it, and whether there is anything to see: an
+// edit in effect whose every block someone rewrote has no mark, and its
+// undo would be refused. One that only deleted blocks may still be undone.
+func (s *Service) viewed(tree engine.Doc, e Edit) (EditView, bool, error) {
+	swaps, err := engine.ReadSwaps(e.Text, e.Places)
+	if err != nil {
+		return EditView{}, false, err
+	}
+	v := EditView{Edit: e}
+	if !e.Suggested {
+		v.Written = tree.Kept(swaps)
+		return v, len(v.Written) > 0 || !wrote(swaps), nil
+	}
+	for i, w := range swaps {
+		c := ChangeView{Range: w.At, After: s.Markdown(w.New)}
+		now, err := tree.Standing([]engine.Swap{w})
+		if c.Gone = err != nil; !c.Gone {
+			swaps[i] = now[0]
+			if c.Before = s.Markdown(now[0].Old); w.At.From == w.At.To {
+				c.Below = new(tree.TextAbove(w.At.From, belowRunes))
+			}
+		}
+		v.Changes = append(v.Changes, c)
+	}
+	if !slices.ContainsFunc(v.Changes, func(c ChangeView) bool { return c.Gone }) {
+		v.Digest, err = engine.Digest(swaps)
+	}
+	return v, true, err
+}

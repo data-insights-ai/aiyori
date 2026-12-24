@@ -17,6 +17,7 @@ import type { Field } from './catalog';
 import { ConnectorField } from './ConnectorField';
 import { type FieldProps, useEditing } from './context';
 import { type Path, type Reference, at, pointer, setAt } from './draft';
+import { CellsField, DataSetField } from './DataSetFields';
 import { BranchesField, ComparisonsField, LabelsField, ListField } from './ListFields';
 import { PairsField } from './PairsField';
 import { AgentField, GivenField, PeopleField, PlaceField } from './TargetField';
@@ -57,6 +58,7 @@ export function FieldControl({
   const props: FieldProps = {
     id,
     field,
+    path,
     value: at(definition, path),
     set: (v) => {
       change((d) => setAt(d, path, v === '' ? undefined : v));
@@ -244,6 +246,8 @@ const controls: Record<Field['control'], (p: FieldProps) => React.JSX.Element | 
   agent: AgentField,
   url: PlainText,
   fields: PairsField,
+  dataSet: DataSetField,
+  cells: CellsField,
   // A step's lists are the builder's list, not its form.
   steps: () => null,
   branches: BranchesField,

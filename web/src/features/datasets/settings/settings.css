@@ -1,0 +1,20 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+/* The fields under one legend: a data set's columns, the policy's tools. */
+.data-set-fields {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Name, type and Remove on a line, wrapping where the dialog is narrow. */
+.data-set-column {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  align-items: flex-end;
+}
+
+.data-set-column > :first-child {
+  flex: 1 1 10rem;
+}

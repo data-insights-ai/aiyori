@@ -42,6 +42,8 @@ type world struct {
 	others *[]string
 	// held are the legal holds in force, which a test changes.
 	held *records.HeldScope
+	// sets are the data sets the steps fill.
+	sets *dataSets
 }
 
 // newWorld is a world whose service has the ports each of with changed.
@@ -52,7 +54,7 @@ func newWorld(t *testing.T, with ...func(world, *workflows.Ports)) world {
 		owner: uuid.NewV7(), member: uuid.NewV7(), admin: uuid.NewV7(), bot: uuid.NewV7(), coowner: uuid.NewV7(),
 		channel: uuid.NewV7(), other: uuid.NewV7(), sealed: uuid.NewV7(),
 		customer: uuid.NewV7(), unused: uuid.NewV7(), account: uuid.NewV7(),
-		held: &records.HeldScope{},
+		held: &records.HeldScope{}, sets: &dataSets{},
 	}
 	c := chats{
 		{w.channel, w.owner}: {Role: chat.RoleOwner}, {w.channel, w.member}: {Role: chat.RoleMember},
@@ -74,7 +76,7 @@ func newWorld(t *testing.T, with ...func(world, *workflows.Ports)) world {
 	l := labelSet{chats: c, names: map[uuid.UUID]string{w.customer: "customer", w.unused: "unused"}, on: w.labeled}
 	spaces := workspace.New(workspace.Ports{Store: w.store, Labels: l, Accounts: accounts})
 	ports := workflows.Ports{
-		Store: w.store, Chat: c, Workspaces: spaces, Accounts: accounts, Audit: w.audit, Cursors: cursors(t),
+		Store: w.store, Chat: c, Workspaces: spaces, Accounts: accounts, Audit: w.audit, Cursors: cursors(t), DataSets: w.sets,
 		// An assistant's /ask and /gif come before the workflows' commands.
 		OtherCommands: func(context.Context) ([]string, error) { return *w.others, nil },
 		Held:          func(context.Context) (records.HeldScope, error) { return *w.held, nil },
@@ -607,4 +609,26 @@ func (c chats) OwnerIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, er
 		}
 	}
 	return out, nil
+}
+
+// A workflow is checked for a channel its writer is about to create: as
+// its owner under the workspace's policy, with the channel an example.
+func TestAWorkflowIsCheckedForAChannelThatDoesNotExistYet(t *testing.T) {
+	w := newWorld(t)
+	r := w.request(`{"trigger":{"kind":"member"},"steps":[{"id":"tell","kind":"post","place":{"example":"acme"},"text":"Hello."}]}`)
+	r.ChannelID = uuid.UUID{}
+	v, err := w.s.ValidateInNewChannel(w.as(w.member), r)
+	if err != nil || len(v.Problems) != 0 {
+		t.Errorf("a member: %+v, %v", v.Problems, err)
+	}
+	r.Definition = []byte(`{"trigger":{"kind":"member"},"steps":[]}`)
+	v, err = w.s.ValidateInNewChannel(w.as(w.member), r)
+	if err != nil || len(v.Problems) == 0 {
+		t.Errorf("no steps: %+v, %v", v.Problems, err)
+	}
+	w.setPolicy(t, func(p *workflows.Policy) { p.Creators = workflows.CreatorsAdmins })
+	_, err = w.s.ValidateInNewChannel(w.as(w.member), r)
+	if !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("where only admins write workflows: %v", err)
+	}
 }
