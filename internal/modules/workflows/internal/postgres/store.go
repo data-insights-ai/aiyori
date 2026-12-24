@@ -57,15 +57,6 @@ type Store struct {
 	audit  workflows.Audit
 }
 
-// Queue enqueues the module's jobs in a transaction: a run's next step,
-// and the retirement of a workflow's account; internal/jobs
-// implements it.
-type Queue interface {
-	EnqueueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error
-	RequeueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error
-	RetireTx(ctx context.Context, tx pgx.Tx, accountID, workflowID uuid.UUID) error
-}
-
 // NewStore returns a store on pool that writes events through events and
 // enqueues runs' jobs on queue.
 func NewStore(pool *pgxbackend.Pool, events *outbox.Writer, queue Queue, audit workflows.Audit) *Store {

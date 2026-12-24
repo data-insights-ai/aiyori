@@ -20,6 +20,15 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres/gen"
 )
 
+// Queue enqueues the module's jobs in a transaction: a run's next step,
+// and the retirement of a workflow's account; internal/jobs
+// implements it.
+type Queue interface {
+	EnqueueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error
+	RequeueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error
+	RetireTx(ctx context.Context, tx pgx.Tx, accountID, workflowID uuid.UUID) error
+}
+
 // WakeRuns implements workflows.RunStore.
 func (s *Store) WakeRuns(ctx context.Context, now time.Time, limit int) (int, error) {
 	var n int
