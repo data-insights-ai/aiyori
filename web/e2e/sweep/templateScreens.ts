@@ -36,9 +36,37 @@ async function openApplied(page: Page) {
   await expect(page.getByRole('dialog', { name: 'Tägliches Standup' })).toBeVisible();
 }
 
+/** Opens the template with a new channel and names a guest. */
+async function openProject(page: Page) {
+  await page.getByRole('button', { name: 'Projektkanal' }).click();
+  const dialog = page.getByRole('dialog');
+  const guests = dialog.getByRole('textbox', { name: /Gäste/ });
+  await guests.fill('eva@kunde.example');
+  await guests.press('Enter');
+  await expect(
+    dialog.getByText(
+      de('Applying invites these guests to this channel alone, once everything else is created.'),
+    ),
+  ).toBeVisible();
+}
+
 export const templateScreens: Screen[] = [
   { name: 'dialog-template', path, open: openStandup },
   { name: 'dialog-template-applied', path, open: openApplied },
+  { name: 'dialog-template-channel', path, open: openProject },
+  {
+    // Applied: the guests' links, shown this once.
+    name: 'dialog-template-invited',
+    path,
+    open: async (page) => {
+      await openProject(page);
+      const dialog = page.getByRole('dialog');
+      await dialog.getByRole('button', { name: de('Apply'), exact: true }).click();
+      await expect(
+        dialog.getByText(de('Hand each guest their link: it is shown only now.')),
+      ).toBeVisible();
+    },
+  },
   {
     // Removed: what became of each part, in the record that stays open.
     name: 'dialog-template-removed',

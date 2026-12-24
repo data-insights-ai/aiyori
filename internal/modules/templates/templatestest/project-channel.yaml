@@ -1,0 +1,48 @@
+# A template with a channel part, which no shipped one has yet: a client's
+# private channel with an assistant, a workflow, members and guests.
+id: project-channel
+version: 1
+texts:
+  en:
+    title: Project channel
+    summary: Opens a private channel for a project with its team and the client's guests.
+    parameters: &labels
+      project: Project
+      team: Team
+      topics: Labels
+      guests: Guests
+  de:
+    title: Projektkanal
+    summary: Eröffnet einen privaten Kanal für ein Projekt.
+    parameters: *labels
+  es:
+    title: Canal de proyecto
+    summary: Abre un canal privado para un proyecto.
+    parameters: *labels
+parameters:
+  - { name: project, type: text, maxLength: 60, example: acme }
+  - { name: team, type: people, example: [Bob] }
+  - { name: topics, type: words, example: [customer] }
+  - { name: guests, type: addresses, example: [guest@example.com] }
+parts:
+  - kind: agent
+    displayName: "{{params.project}} assistant"
+    instructions: Answers questions about the project.
+  - kind: membership
+    channelId: "{{params.room}}"
+  - kind: channel
+    as: room
+    channelKind: private
+    name: "{{params.project}}"
+    topic: "The project {{params.project}}"
+    labels: "{{params.topics}}"
+    members: "{{params.team}}"
+    guests: "{{params.guests}}"
+  - kind: workflow
+    scope: channel
+    channelId: "{{params.room}}"
+    name: Welcome
+    definition:
+      trigger: { kind: member }
+      steps:
+        - { id: tell, kind: post, text: "Welcome to {{params.project}}, {{trigger.member}}." }

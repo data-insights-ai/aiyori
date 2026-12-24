@@ -104,7 +104,7 @@ func identityOptions(infra kitapp.Infrastructure, rt *realtime.Server, audits *a
 func (cfg serveConfig) withCores(core module.Core, m *modules) module.Core {
 	core.PublicURL, core.RunRetention = cfg.publicURL, cfg.retention.RunRetention
 	core.AIKeys, core.Secrets, core.SecretOf = cfg.aiKeysKEK, cfg.kek, cfg.secretOf
-	core.Message = chathttp.ToMessage
+	core.Message, core.InviteResult = chathttp.ToMessage, identityhttp.ToInviteResult
 	core.SlashCommands = func() []module.SlashCommands { return commandSources(m.features, core.On) }
 	core.AssistantTools = func() []module.AssistantTools { return toolSources(m.features, core.On) }
 	// on reads core when asked, as the slots above do: its switches are
