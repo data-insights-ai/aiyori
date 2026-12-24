@@ -86,6 +86,10 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 		Personal: httpapi.Personal(service, core.Logger, erasuresOf(core)),
 		Held:     httpapi.NewHeld(service),
 		Ports:    module.Ports{Attached: service},
+		// The workflows module starts the runs of its recordChanged trigger
+		// on a version kept, and reads the document's title for them.
+		Emits:  map[module.CoreEvent]string{documents.DocumentSaved: identity.ServerTopic},
+		Offers: service,
 	}, nil
 }
 
