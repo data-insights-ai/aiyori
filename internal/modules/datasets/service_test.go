@@ -177,7 +177,8 @@ func TestLimits(t *testing.T) {
 		t.Errorf("a write too many: %v", err)
 	}
 	f.Now = f.Now.Add(time.Minute)
-	if _, err := f.Service.SetPolicy(admin, datasets.Policy{Limits: datasets.Limits{PerChannel: 3, Rows: 1, WritesPerMinute: 1}}); !errors.Is(err, datasets.ErrInvalidInput) {
+	low := datasets.Policy{Limits: datasets.Limits{PerChannel: 3, Rows: 1, WritesPerMinute: 1}}
+	if _, err := f.Service.SetPolicy(admin, low); !errors.Is(err, datasets.ErrInvalidInput) {
 		t.Errorf("above the ceiling: %v", err)
 	}
 	set, err := f.Service.SetPolicy(admin, datasets.Policy{Limits: datasets.Limits{PerChannel: 1, Rows: 1, WritesPerMinute: 1}})

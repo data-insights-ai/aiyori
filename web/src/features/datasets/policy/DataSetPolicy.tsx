@@ -4,6 +4,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
+import { ListStates } from '../../../ui/lists/listStates';
 import { SaveProblem } from '../../../ui/page/conflict';
 import { SettingsSection, useSettingsDraft } from '../../../ui/page/settings';
 import { NumberField } from '../../workspace/settings';
@@ -52,19 +53,18 @@ export function DataSetPolicy() {
   return (
     <Stack gap={16}>
       <p className="hint">{t('dataSets.policy.intro')}</p>
-      <ErrorText error={policy.error} />
+      <ListStates pending={policy.isPending} error={<ErrorText error={policy.error} />} />
       {policy.data && <PolicyForm stored={policy.data} reload={policy.refetch} />}
     </Stack>
   );
 }
 
-function PolicyForm({
-  stored,
-  reload,
-}: {
+interface Stored {
   stored: Policy;
-  reload: () => Promise<{ data?: Policy | undefined }>;
-}) {
+  reload: ReturnType<typeof useDataSetPolicy>['refetch'];
+}
+
+function PolicyForm({ stored, reload }: Stored) {
   const { t } = useTranslation();
   const id = useId();
   const save = useSetDataSetPolicy();

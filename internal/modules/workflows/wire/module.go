@@ -119,8 +119,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
 		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
 		Integrations: copies.Rotating{Integrations: calls, Retiring: retiring},
-		Held:         held(core),
-		DataSets:     filled,
+		Held:         held(core), DataSets: filled,
 	})
 	// Each attempt of a call asks whether the workflow may still reach an
 	// internal host; integrations cannot need this module, which needs it.
@@ -129,8 +128,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	// workflow may.
 	copier.UsePrivileges(s)
 	r := runs.NewService(runs.Ports{
-		Store: store, Definitions: s, Labels: places,
-		Calls: calls,
+		Store: store, Definitions: s, Labels: places, Calls: calls,
 		Chat: chats{
 			core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers,
 			core.ChatParts.History,
@@ -138,11 +136,10 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Accounts: core.Accounts(), Audit: core.Audit, Reminders: reminding, Record: record, Entries: record, Logger: core.Logger, Held: held(core),
 		// What its agent steps cost, as the core hands it on from the
 		// assistant module; nil without it, so a run costs nothing.
-		Costs: core.RunCosts,
+		Costs: core.RunCosts, DataSets: filled,
 		// A command that works everywhere is an invocation of its account,
 		// as the registered command it was copied from (ADR 0040).
 		Invocations: calls,
-		DataSets:    filled,
 	})
 	// datasets cannot need this module, which needs it.
 	filled.UseWorkflows(fillers{store, r})
@@ -327,35 +324,6 @@ func otherCommands(core module.Core) func(ctx context.Context) ([]string, error)
 		}
 		return out, nil
 	}
-}
-
-// fillers are the workflows as the data sets they fill ask for them.
-type fillers struct {
-	store workflows.Store
-	runs  *runs.Service
-}
-
-// OwnerOf implements datasets.Workflows.
-func (f fillers) OwnerOf(ctx context.Context, workflowID uuid.UUID) (uuid.UUID, error) {
-	w, err := f.store.Workflow(ctx, workflowID)
-	if errors.Is(err, workflows.ErrNotFound) {
-		return uuid.UUID{}, datasets.ErrNotFound
-	}
-	return w.OwnerID, err
-}
-
-// Waits implements datasets.Workflows.
-func (f fillers) Waits(ctx context.Context, effectID uuid.UUID) (bool, error) {
-	_, err := f.store.RunAtStep(ctx, effectID)
-	if errors.Is(err, workflows.ErrNotFound) {
-		return false, nil
-	}
-	return err == nil, err
-}
-
-// WriteDecided implements datasets.Workflows.
-func (f fillers) WriteDecided(ctx context.Context, effectID uuid.UUID) error {
-	return f.runs.Decided(ctx, effectID)
 }
 
 // held is chat's reading of the legal holds, when chat's records are

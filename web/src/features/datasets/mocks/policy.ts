@@ -21,9 +21,9 @@ export const policyHandlers = [
     if (limits.some((l) => body.limits[l] < 1 || body.limits[l] > ceilings[l]))
       return response('default').json(problem(422), { status: 422 });
     state.policy = {
+      ...state.policy,
       ...body,
       version: body.version + 1,
-      ceilings,
       updatedBy: me(),
       updatedAt: new Date().toISOString(),
     };

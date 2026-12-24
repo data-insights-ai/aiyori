@@ -58,7 +58,8 @@ func TestAGroupIsChosen(t *testing.T) {
 	f := newTeam(t)
 	group := uuid.NewV7()
 	f.Groups[group] = []uuid.UUID{f.eveID}
-	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{Audience: datasets.AudienceChosen, People: []uuid.UUID{f.adaID}, Groups: []uuid.UUID{group}}))
+	readers := datasets.Settings{Audience: datasets.AudienceChosen, People: []uuid.UUID{f.adaID}, Groups: []uuid.UUID{group}}
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(readers))
 	if v := f.get(f.eve, d.ID); v.State != datasets.StateReady {
 		t.Errorf("a member of the group gets %+v", v)
 	}

@@ -163,7 +163,7 @@ func (s *Store) ExpirePending(ctx context.Context, before time.Time, channelID u
 	_, err := s.refill(ctx, func(k fill, f datasets.Filler) bool {
 		in := s.sets[k.dataSet].ChannelID
 		if f.Pending == nil || !f.Pending.At.Before(before) || channelID != (uuid.UUID{}) && in != channelID ||
-			inScope(held, datasets.KeptRow{Row: datasets.Row{By: f.Pending.By}, ChannelID: in}) {
+			inScope(held, datasets.KeptRow{By: f.Pending.By, ChannelID: in}) {
 			return false
 		}
 		out = append(out, in)

@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ChannelField } from '../../assistant';
-import { type DataSet, useAudienceText, useDataSet, useDataSets } from '../../datasets';
+import {
+  type DataSet,
+  DataSetOptions,
+  useAudienceText,
+  useDataSet,
+  useDataSets,
+} from '../../datasets';
 import { type FieldProps, useEditing } from './context';
 import { at } from './draft';
 import { FieldGroup } from './ListFields';
@@ -30,7 +36,6 @@ export function DataSetField({ id, field, value, set, text }: FieldProps) {
   const channelId = picked ?? chosen?.channelId ?? editing.channelId ?? '';
   const list = useDataSets(channelId, channelId !== '');
   const offered = fillable(list.data?.pages);
-  const known = offered.some((d) => d.id === current);
   const seen = chosen?.audience && sees(chosen);
   return (
     <Stack gap={8}>
@@ -53,15 +58,11 @@ export function DataSetField({ id, field, value, set, text }: FieldProps) {
           set(e.target.value);
         }}
       >
-        <option value="">{t('workflows.editor.choose')}</option>
-        {current !== '' && !known && (
-          <option value={current}>{chosen?.name ?? t('workflows.editor.unknownDataSet')}</option>
-        )}
-        {offered.map((d) => (
-          <option key={d.id} value={d.id}>
-            {d.name}
-          </option>
-        ))}
+        <DataSetOptions
+          choose={t('workflows.editor.choose')}
+          picked={{ id: current, label: chosen?.name ?? t('workflows.editor.unknownDataSet') }}
+          offered={offered}
+        />
       </Select>
     </Stack>
   );

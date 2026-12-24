@@ -26,7 +26,7 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		return Validation{}, err
 	}
 	v.Problems = append(v.Problems, more...)
-	v.Problems = append(v.Problems, scopedElsewhere(r.Scope, checked)...)
+	v.Problems = append(v.Problems, slices.Concat(scopedElsewhere(r.Scope, checked), unowned(r.Scope, checked))...)
 	v.Problems = append(v.Problems, under("/definition", checked.Problems)...)
 	more, err = s.otherCommand(ctx, r.Definition)
 	if err != nil {
@@ -43,7 +43,6 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 		return Validation{}, err
 	}
 	v.Problems = append(v.Problems, more...)
-	v.Problems = append(v.Problems, unowned(r.Scope, checked)...)
 	// A channel's workflow under its channel's limits, which checkScope
 	// confirmed the caller reads; a workspace or a person's workflow under
 	// the workspace's, whatever channel the request names.

@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
 import { FormDialog } from '../../../ui/page/dialogs';
-import type { LiveBlockParams } from '../../slots';
+import type { LiveBlockSettings } from '../../slots';
+import { DataSetOptions } from '../DataSetOptions';
 import { type DataSet, type DataSetColumn, useDataSet, useDataSets } from '../queries';
 import { NewDataSetDialog } from '../settings';
 import { useAudienceText } from '../useAudienceText';
@@ -14,17 +15,7 @@ import { type DataParams, isDataParams } from './params';
 
 /** Asks which data set of the conversation a block shows, and how. One
  * that is missing is created on the way. */
-export function DataBlockSettings({
-  channelId,
-  params,
-  onDone,
-  onClose,
-}: {
-  channelId: string;
-  params: LiveBlockParams | undefined;
-  onDone: (params: LiveBlockParams) => void;
-  onClose: () => void;
-}) {
+export function DataBlockSettings({ channelId, params, onDone, onClose }: LiveBlockSettings) {
   const { t } = useTranslation();
   const id = useId();
   const [chosen, setChosen] = useState<DataParams>(
@@ -102,7 +93,6 @@ function DataSetChoice({
   const offered = (list.data?.pages.flatMap((p) => p.items) ?? []).filter(
     (d) => d.state !== 'restricted',
   );
-  const known = offered.some((d) => d.id === value);
   return (
     <>
       <Select
@@ -115,15 +105,11 @@ function DataSetChoice({
           onChange(e.target.value);
         }}
       >
-        <option value="">{t('dataSets.block.choose')}</option>
-        {value !== '' && !known && (
-          <option value={value}>{dataSet?.name ?? t('dataSets.view.restricted')}</option>
-        )}
-        {offered.map((d) => (
-          <option key={d.id} value={d.id}>
-            {d.name}
-          </option>
-        ))}
+        <DataSetOptions
+          choose={t('dataSets.block.choose')}
+          picked={{ id: value, label: dataSet?.name ?? t('dataSets.view.restricted') }}
+          offered={offered}
+        />
       </Select>
       {list.hasNextPage && (
         <div>
@@ -143,18 +129,16 @@ function DataSetChoice({
   );
 }
 
-/** The shape, and which columns it draws along which. */
-function ShapeFields({
-  id,
-  columns,
-  chosen,
-  onChange,
-}: {
+/** How a block draws a data set of these columns. */
+interface Drawing {
   id: string;
   columns: readonly DataSetColumn[];
   chosen: DataParams;
   onChange: (next: DataParams) => void;
-}) {
+}
+
+/** The shape, and which columns it draws along which. */
+function ShapeFields({ id, columns, chosen, onChange }: Drawing) {
   const { t } = useTranslation();
   const { dataSetId, as } = chosen;
   const drawn = columns.filter((c) => as === 'table' || c.type === 'number');
@@ -188,11 +172,7 @@ function ShapeFields({
             put([e.target.value]);
           }}
         >
-          {drawn.map((c) => (
-            <option key={c.name} value={c.name}>
-              {c.name}
-            </option>
-          ))}
+          <ColumnOptions columns={drawn} />
         </Select>
       )}
       {as !== 'number' && drawn.length > 0 && (
@@ -220,19 +200,17 @@ function ShapeFields({
   );
 }
 
+function ColumnOptions({ columns }: { columns: readonly DataSetColumn[] }) {
+  return columns.map(({ name }) => (
+    <option key={name} value={name}>
+      {name}
+    </option>
+  ));
+}
+
 /** What a chart runs along: a text or time column, else when the rows were
  * written. */
-function AxisField({
-  id,
-  columns,
-  chosen,
-  onChange,
-}: {
-  id: string;
-  columns: readonly DataSetColumn[];
-  chosen: DataParams;
-  onChange: (next: DataParams) => void;
-}) {
+function AxisField({ id, columns, chosen, onChange }: Drawing) {
   const { t } = useTranslation();
   const along = columns.filter((c) => c.type !== 'number');
   if (along.length === 0) return null;
@@ -248,11 +226,7 @@ function AxisField({
       }}
     >
       <option value="">{t('dataSets.block.axisWritten')}</option>
-      {along.map((c) => (
-        <option key={c.name} value={c.name}>
-          {c.name}
-        </option>
-      ))}
+      <ColumnOptions columns={along} />
     </Select>
   );
 }

@@ -5856,7 +5856,6 @@
     "intro": "Small tables that a workflow or a program fills, such as open tickets or revenue. A document can show them live.",
     "none": "No data sets yet",
     "noneBody": "Create one, then let a workflow fill it with the step “Update data set”.",
-    "more": "Show older data sets",
     "restricted": "Restricted data set",
     "lastFailed": "The last update failed",
     "name": "Name",

@@ -12,6 +12,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/paging"
@@ -70,22 +71,35 @@ func Detail(err error) bool {
 
 // ListDataSets implements api.DatasetsOperations.
 func (h *Handlers) ListDataSets(ctx context.Context, r api.ListDataSetsRequestObject) (api.ListDataSetsResponseObject, error) {
-	before, err := paging.Cursor(r.Params.Cursor, datasets.ErrInvalidInput)
+	items, next, err := pageOf(ctx, h.service.List, uuid.UUID(r.ChannelId), r.Params.Cursor, r.Params.Limit, toDataSet)
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.service.List(ctx, uuid.UUID(r.ChannelId), before, maybe.Value(r.Params.Limit))
+	return api.ListDataSets200JSONResponse{Items: items, NextCursor: next}, nil
+}
+
+// pageOf is the page of list behind a request's cursor, each item as to
+// has it, and the next cursor.
+func pageOf[T, V any](
+	ctx context.Context, list func(ctx context.Context, of, before uuid.UUID, limit int) (chat.Page[T], error),
+	of uuid.UUID, cursor *string, limit *int, to func(T) V,
+) ([]V, *string, error) {
+	before, err := paging.Cursor(cursor, datasets.ErrInvalidInput)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	out := api.ListDataSets200JSONResponse{Items: make([]api.DataSet, len(page.Items))}
-	for i, v := range page.Items {
-		out.Items[i] = toDataSet(v)
+	page, err := list(ctx, of, before, maybe.Value(limit))
+	if err != nil {
+		return nil, nil, err
 	}
-	if page.Next != (uuid.UUID{}) {
-		out.NextCursor = new(page.Next.String())
+	out := make([]V, len(page.Items))
+	for i, item := range page.Items {
+		out[i] = to(item)
 	}
-	return out, nil
+	if page.Next == (uuid.UUID{}) {
+		return out, nil, nil
+	}
+	return out, new(page.Next.String()), nil
 }
 
 // CreateDataSet implements api.DatasetsOperations.
@@ -136,22 +150,11 @@ func (h *Handlers) DeleteDataSet(ctx context.Context, r api.DeleteDataSetRequest
 
 // ListDataSetRows implements api.DatasetsOperations.
 func (h *Handlers) ListDataSetRows(ctx context.Context, r api.ListDataSetRowsRequestObject) (api.ListDataSetRowsResponseObject, error) {
-	before, err := paging.Cursor(r.Params.Cursor, datasets.ErrInvalidInput)
+	items, next, err := pageOf(ctx, h.service.Rows, uuid.UUID(r.DataSetId), r.Params.Cursor, r.Params.Limit, toRow)
 	if err != nil {
 		return nil, err
 	}
-	page, err := h.service.Rows(ctx, uuid.UUID(r.DataSetId), before, maybe.Value(r.Params.Limit))
-	if err != nil {
-		return nil, err
-	}
-	out := api.ListDataSetRows200JSONResponse{Items: make([]api.DataSetRow, len(page.Items))}
-	for i, row := range page.Items {
-		out.Items[i] = toRow(row)
-	}
-	if page.Next != (uuid.UUID{}) {
-		out.NextCursor = new(page.Next.String())
-	}
-	return out, nil
+	return api.ListDataSetRows200JSONResponse{Items: items, NextCursor: next}, nil
 }
 
 // WriteDataSetRows implements api.DatasetsOperations.

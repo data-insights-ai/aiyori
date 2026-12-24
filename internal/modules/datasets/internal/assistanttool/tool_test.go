@@ -34,7 +34,6 @@ func TestAnAssistantTellsNobodyWhatTheyMayNotRead(t *testing.T) {
 	_, eveID := h.Member()
 	_, bot := h.Member()
 	_, agent := h.Member()
-	h.Agents[bot], h.Agents[agent] = true, true
 	room := func(name string, kind chat.Kind, people ...uuid.UUID) uuid.UUID {
 		id := h.Channel(ada, name, kind).ID
 		for _, person := range people {
@@ -43,19 +42,14 @@ func TestAnAssistantTellsNobodyWhatTheyMayNotRead(t *testing.T) {
 		return id
 	}
 	all := room("all", chat.KindPrivate, benID, eveID)
-	two, open := room("two", chat.KindPrivate, benID, bot), room("open", chat.KindPublic)
-	outside := room("outside", chat.KindPrivate, benID, agent)
+	two, outside, open := room("two", chat.KindPrivate, benID, bot), room("outside", chat.KindPrivate, benID, agent), room("open", chat.KindPublic)
 	chosen := h.DataSet(ada, all, datasetstest.Tickets(datasets.Settings{Audience: datasets.AudienceChosen, People: []uuid.UUID{adaID, benID}}))
 	h.Write(ada, chosen.ID, map[string]any{"note": "secret"})
 	plain := datasetstest.Tickets(datasets.Settings{})
 	plain.Name = "For all"
 	shared := h.DataSet(ada, all, plain)
 	h.Write(ada, shared.ID, map[string]any{"note": "common"})
-	s := assistanttool.Source{DataSets: h.Service, Accounts: accounts{h}, Chat: h.Stack.Service}
-	call := func(person, channel uuid.UUID, input string) (string, error) {
-		res, err := s.Call(t.Context(), module.AssistantToolContext{PersonID: person, AssistantID: bot, ChannelID: channel}, assistanttool.Name, jsontext.Value(input))
-		return res.Text, err
-	}
+	call := caller(h, bot)
 	read := func(id uuid.UUID) string { return `{"dataSetId":"` + id.String() + `"}` }
 	for name, c := range map[string]struct {
 		person, channel, id uuid.UUID
@@ -89,5 +83,15 @@ func TestAnAssistantTellsNobodyWhatTheyMayNotRead(t *testing.T) {
 	}
 	if _, err := call(adaID, all, `{"dataSetId":"x"}`); err == nil {
 		t.Error("an id that is none")
+	}
+}
+
+// caller calls the tool in bot's name, for a person in a channel.
+func caller(h *datasetstest.Harness, bot uuid.UUID) func(person, channel uuid.UUID, input string) (string, error) {
+	s := assistanttool.Source{DataSets: h.Service, Accounts: accounts{h}, Chat: h.Stack.Service}
+	return func(person, channel uuid.UUID, input string) (string, error) {
+		at := module.AssistantToolContext{PersonID: person, AssistantID: bot, ChannelID: channel}
+		res, err := s.Call(h.T.Context(), at, assistanttool.Name, jsontext.Value(input))
+		return res.Text, err
 	}
 }

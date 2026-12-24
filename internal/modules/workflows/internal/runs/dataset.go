@@ -7,10 +7,10 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"log/slog"
 	"slices"
 	"strconv"
 	"time"
-	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
@@ -18,23 +18,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 )
-
-// DataSets are what the dataset steps fill; the datasets module answers
-// it.
-type DataSets interface {
-	// Fill writes a step's rows as the workflow's owner in ctx, or keeps
-	// them until a person accepts them (Filled.Waits).
-	Fill(ctx context.Context, in datasets.Fill) (datasets.Filled, error)
-	// Withdraw takes back a first write that waits under a step's effect
-	// id, whose run ended without it.
-	Withdraw(ctx context.Context, effectID uuid.UUID) error
-	// RunFailed keeps on the data sets a workflow fills that its run,
-	// begun at began, failed before it wrote; one written since is left.
-	RunFailed(ctx context.Context, workflowID uuid.UUID, began time.Time) error
-	// ReadsRun reports whether the caller may read what a workflow's run
-	// that began at began wrote into the data sets ids.
-	ReadsRun(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID, began time.Time) (bool, error)
-}
 
 // decisionRecheck is how long a first write that waits for a person looks
 // again by itself, should the wake of their decision be lost.
@@ -157,38 +140,6 @@ func (s *Service) sourceFailed(ctx context.Context, w workflows.Workflow, r work
 		return
 	}
 	if err := s.p.DataSets.RunFailed(ctx, w.ID, r.CreatedAt); err != nil {
-		s.p.Logger.ErrorContext(ctx, "a failed run is not on its data sets", "workflowId", w.ID, "error", err)
+		s.p.Logger.ErrorContext(ctx, "a failed run is not on its data sets", slog.String("workflow", w.ID.String()), slog.Any("error", err))
 	}
-}
-
-// hide leaves the runs' data out for who does not manage the workflow,
-// and for a manager who may not read what a run wrote into a data set.
-func (s *Service) hide(ctx context.Context, rs []Detail, manages bool) error {
-	filled := map[int][]uuid.UUID{}
-	for i, r := range rs {
-		shown := manages
-		if manages && s.p.DataSets != nil {
-			ids, known := filled[r.Version]
-			if !known {
-				def, err := s.p.Store.VersionOf(ctx, r.WorkflowID, r.Version)
-				if err != nil && !errors.Is(err, workflows.ErrNotFound) {
-					return err
-				}
-				if err == nil {
-					for _, d := range definition.Check(def).DataSets {
-						ids = append(ids, d.ID)
-					}
-				}
-				filled[r.Version] = ids
-			}
-			var err error
-			if shown, err = s.p.DataSets.ReadsRun(ctx, r.WorkflowID, ids, r.CreatedAt); err != nil {
-				return err
-			}
-		}
-		if !shown {
-			rs[i].Data = nil
-		}
-	}
-	return nil
 }

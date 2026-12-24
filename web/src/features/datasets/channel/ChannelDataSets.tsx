@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Button, EmptyState, Loading, RecordDetail, Stack } from '@data-insights-ai/ui';
+import { Button, RecordDetail, Stack } from '@data-insights-ai/ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
 import { RecordRow } from '../../../ui/lists/collection';
+import { ListStates } from '../../../ui/lists/listStates';
+import { AutoLoad } from '../../../ui/lists/LoadMore';
 import type { Channel } from '../../chat';
 import { useDateTime } from '../../people/preferences';
 import { type DataSet, useDataSets } from '../queries';
@@ -34,11 +36,14 @@ export function ChannelDataSetsTab({ channel }: { channel: Channel }) {
           </Button>
         </div>
       )}
-      <ErrorText error={list.error} />
-      {list.isPending && <Loading label={t('ui.loading')} />}
-      {list.isSuccess && items.length === 0 && (
-        <EmptyState title={t('dataSets.none')} body={t('dataSets.noneBody')} />
-      )}
+      <ListStates
+        pending={list.isPending}
+        error={<ErrorText error={list.error} />}
+        empty={
+          list.isSuccess &&
+          items.length === 0 && { title: t('dataSets.none'), body: t('dataSets.noneBody') }
+        }
+      />
       <div>
         {items.map((d) => (
           <RecordRow
@@ -52,15 +57,7 @@ export function ChannelDataSetsTab({ channel }: { channel: Channel }) {
           </RecordRow>
         ))}
       </div>
-      {list.hasNextPage && (
-        <Button
-          variant="secondary"
-          loading={list.isFetchingNextPage}
-          onClick={() => void list.fetchNextPage()}
-        >
-          {t('dataSets.more')}
-        </Button>
-      )}
+      <AutoLoad list={list} />
       {adding && (
         <NewDataSetDialog
           channelId={channel.id}

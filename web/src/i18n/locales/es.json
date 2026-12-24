@@ -5856,7 +5856,6 @@
     "intro": "Tablas pequeñas que rellena un flujo de trabajo o un programa, como los tickets abiertos o los ingresos. Un documento puede mostrarlas en directo.",
     "none": "Aún no hay conjuntos de datos",
     "noneBody": "Cree uno y deje que un flujo de trabajo lo rellene con el paso «Actualizar conjunto de datos».",
-    "more": "Mostrar conjuntos de datos anteriores",
     "restricted": "Conjunto de datos restringido",
     "lastFailed": "La última actualización falló",
     "name": "Nombre",

@@ -311,12 +311,16 @@ export interface LiveBlockPart {
   Block: Part<{ params: LiveBlockParams; channelId: string }>;
   /** A dialog that asks for the parameters of a new block, or changes
    * those of one; onDone with what the document stores, then it closes. */
-  Settings: Part<{
-    channelId: string;
-    params: LiveBlockParams | undefined;
-    onDone: (params: LiveBlockParams) => void;
-    onClose: () => void;
-  }>;
+  Settings: Part<LiveBlockSettings>;
+}
+
+/** What the dialog of a live block's parameters gets: those it has now,
+ * none for a new block. */
+export interface LiveBlockSettings {
+  channelId: string;
+  params: LiveBlockParams | undefined;
+  onDone: (params: LiveBlockParams) => void;
+  onClose: () => void;
 }
 
 /** What the signed-in frame keeps mounted that shows nothing (keeping this

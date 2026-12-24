@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -145,12 +146,11 @@ func (s *Service) expirePending(ctx context.Context, before time.Time, channelID
 		if err != nil {
 			return err
 		}
+		events := make([]Event, 0, len(channels))
 		for _, c := range sorted(channels) {
-			if err := tx.Emit(ctx, Event{ChannelID: c}); err != nil {
-				return err
-			}
+			events = append(events, Event{ChannelID: c})
 		}
-		return nil
+		return emitAll(ctx, tx, events)
 	})
 }
 
@@ -167,17 +167,7 @@ func (s *Service) expireOnce(ctx context.Context, before time.Time, channelID, a
 		if err != nil {
 			return err
 		}
-		var ids []uuid.UUID
-		var events []Event
-		for _, r := range page {
-			if covers(h, r.ChannelID, r.Row) {
-				continue
-			}
-			ids = append(ids, r.ID)
-			if e := (Event{ChannelID: r.ChannelID, DataSetID: r.DataSetID}); !slices.Contains(events, e) {
-				events = append(events, e)
-			}
-		}
+		ids, events := uncovered(h, page)
 		if len(ids) == 0 {
 			return nil
 		}
@@ -185,12 +175,22 @@ func (s *Service) expireOnce(ctx context.Context, before time.Time, channelID, a
 			return err
 		}
 		gone = len(ids)
-		for _, e := range events {
-			if err := tx.Emit(ctx, e); err != nil {
-				return err
-			}
-		}
-		return nil
+		return emitAll(ctx, tx, events)
 	})
 	return page, gone, err
+}
+
+// uncovered are the rows of page no hold keeps, and what to tell of their
+// data sets.
+func uncovered(h records.HeldScope, page []KeptRow) (ids []uuid.UUID, events []Event) {
+	for _, r := range page {
+		if covers(h, r.ChannelID, r.Row) {
+			continue
+		}
+		ids = append(ids, r.ID)
+		if e := (Event{ChannelID: r.ChannelID, DataSetID: r.DataSetID}); !slices.Contains(events, e) {
+			events = append(events, e)
+		}
+	}
+	return ids, events
 }

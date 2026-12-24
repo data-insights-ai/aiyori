@@ -4,22 +4,12 @@ import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { FormDialog } from '../../../ui/page/dialogs';
-import type { LiveBlockParams } from '../../slots';
+import type { LiveBlockSettings } from '../../slots';
 import { isEntriesParams, kinds, states } from './entriesParams';
 
 /** Asks which entries a block shows: of the document's channel, or of the
  * one it names already. */
-export function EntriesSettings({
-  channelId,
-  params,
-  onDone,
-  onClose,
-}: {
-  channelId: string;
-  params: LiveBlockParams | undefined;
-  onDone: (params: LiveBlockParams) => void;
-  onClose: () => void;
-}) {
+export function EntriesSettings({ channelId, params, onDone, onClose }: LiveBlockSettings) {
   const { t } = useTranslation();
   const id = useId();
   const before = params && isEntriesParams(params) ? params : { channelId };

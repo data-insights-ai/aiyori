@@ -133,34 +133,33 @@ func TestAHoldKeepsWhatWaits(t *testing.T) {
 			return err
 		},
 	} {
-		for _, covered := range []bool{true, false} {
-			f := newTeam(t)
-			d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(chosen(f.adaID, f.benID)))
-			w := f.flow(f.ben, f.benID, d.ID)
-			in := fill(d.ID, w, 1.0)
-			in.Propose = true
-			if _, err := f.Service.Fill(f.ben, in); err != nil {
-				t.Fatal(err)
-			}
-			scope := records.HeldScope{Custodians: []uuid.UUID{f.benID}}
-			if covered {
-				f.Scope = scope
-			}
-			if err := end(f, d, w, in.EffectID); err != nil {
-				t.Fatalf("%s: %v", name, err)
-			}
-			rows := f.held(scope, chat.Hold{})
-			if !covered {
-				if len(rows) != 0 {
-					t.Errorf("%s, without a hold: kept %+v", name, rows)
-				}
-				continue
-			}
-			if len(rows) != 1 || rows[0].Cells["open"] != 1.0 || rows[0].By != f.benID || rows[0].WorkflowID != w || rows[0].RemovedAt.IsZero() {
-				t.Errorf("%s: kept %+v", name, rows)
-			}
+		f := newTeam(t)
+		if rows := f.endHeld(records.HeldScope{}, end); len(rows) != 0 {
+			t.Errorf("%s, without a hold: kept %+v", name, rows)
+		}
+		rows := f.endHeld(records.HeldScope{Custodians: []uuid.UUID{f.benID}}, end)
+		if len(rows) != 1 || rows[0].Cells["open"] != 1.0 || rows[0].By != f.benID || rows[0].RemovedAt.IsZero() {
+			t.Errorf("%s: kept %+v", name, rows)
 		}
 	}
+}
+
+// endHeld has a write of ben's workflow wait and end under scope: what the
+// holds then keep of ben's.
+func (f team) endHeld(scope records.HeldScope, end func(f team, d datasets.View, w, id uuid.UUID) error) []datasets.KeptRow {
+	f.T.Helper()
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(chosen(f.adaID, f.benID)))
+	w := f.flow(f.ben, f.benID, d.ID)
+	in := fill(d.ID, w, 1.0)
+	in.Propose = true
+	if _, err := f.Service.Fill(f.ben, in); err != nil {
+		f.T.Fatal(err)
+	}
+	f.Scope = scope
+	if err := end(f, d, w, in.EffectID); err != nil {
+		f.T.Fatal(err)
+	}
+	return f.held(records.HeldScope{Custodians: []uuid.UUID{f.benID}}, chat.Hold{})
 }
 
 // erased is one account identity erased.

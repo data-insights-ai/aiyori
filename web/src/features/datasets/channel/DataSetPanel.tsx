@@ -84,11 +84,11 @@ function Settings({
           title={t('dataSets.delete')}
           body={t('dataSets.deleteBody')}
           confirmLabel={t('ui.delete')}
-          pending={remove.isPending}
-          error={<ErrorText error={remove.error} />}
           remove={(close) => {
             remove.mutate(undefined, { onSuccess: onDeleted, onSettled: close });
           }}
+          pending={remove.isPending}
+          error={<ErrorText error={remove.error} />}
         />
       )}
     </>

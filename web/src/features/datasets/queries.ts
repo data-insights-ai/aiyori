@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query';
 
 import { api } from '../../api/client';
+import { byCursor, pageAt } from '../../api/pages';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 
@@ -37,20 +38,19 @@ const at = (dataSetId: string) => ({ path: { dataSetId } });
 /** A conversation's data sets the reader may know of, the newest first. */
 export function useDataSets(channelId: string, enabled = true) {
   return useInfiniteQuery({
+    ...byCursor,
     queryKey: dataSetKeys.list(channelId),
     enabled,
-    initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const { data, error, response } = await api.GET('/channels/{channelId}/data-sets', {
         params: {
           path: { channelId },
-          query: { limit: 200, ...(pageParam && { cursor: pageParam }) },
+          query: pageAt(pageParam),
         },
       });
       if (error) fail(error, response);
       return data;
     },
-    getNextPageParam: (page) => page.nextCursor,
   });
 }
 
@@ -75,21 +75,20 @@ export function useDataSet(dataSetId: string, enabled = true) {
  * the window does not read it again. */
 export function useDataSetRows(dataSetId: string, enabled: boolean) {
   return useInfiniteQuery({
+    ...byCursor,
     queryKey: dataSetKeys.rows(dataSetId),
     enabled,
     refetchOnWindowFocus: false,
-    initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {
       const { data, error, response } = await api.GET('/data-sets/{dataSetId}/rows', {
         params: {
           ...at(dataSetId),
-          query: { limit: 200, ...(pageParam && { cursor: pageParam }) },
+          query: pageAt(pageParam),
         },
       });
       if (error) fail(error, response);
       return data;
     },
-    getNextPageParam: (page) => page.nextCursor,
   });
 }
 

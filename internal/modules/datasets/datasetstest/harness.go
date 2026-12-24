@@ -89,7 +89,8 @@ func (h *Harness) HeldScope(context.Context) (records.HeldScope, error) { return
 // NewHarness builds the harness with opts after its own.
 func NewHarness(t *testing.T, opts ...datasets.Option) *Harness {
 	h := &Harness{
-		Stack: chattest.NewStack(t), Store: NewStore(), Agents: map[uuid.UUID]bool{}, Groups: chattest.Groups{}, Owners: map[uuid.UUID]uuid.UUID{}, Ended: map[uuid.UUID]bool{},
+		Stack: chattest.NewStack(t), Store: NewStore(), Agents: map[uuid.UUID]bool{}, Groups: chattest.Groups{},
+		Owners: map[uuid.UUID]uuid.UUID{}, Ended: map[uuid.UUID]bool{},
 		Connections: &Connections{Connected: map[uuid.UUID]bool{}, Answer: map[uuid.UUID]string{}},
 	}
 	h.Stack.Service.SetGroups(h.Groups)

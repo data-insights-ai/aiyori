@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
 // List returns up to limit runs of a workflow the caller reads, below
@@ -242,4 +243,42 @@ func (s *Service) Retain(ctx context.Context, r module.Retention) (module.Remove
 		}
 	}
 	return out, nil
+}
+
+// hide leaves the runs' data out for who does not manage the workflow,
+// and for a manager who may not read what a run wrote into a data set.
+func (s *Service) hide(ctx context.Context, rs []Detail, manages bool) error {
+	filled := map[int][]uuid.UUID{}
+	for i, r := range rs {
+		shown := manages
+		if manages && s.p.DataSets != nil {
+			var err error
+			if shown, err = s.readsRun(ctx, r.Run, filled); err != nil {
+				return err
+			}
+		}
+		if !shown {
+			rs[i].Data = nil
+		}
+	}
+	return nil
+}
+
+// readsRun reports whether the caller may read what r wrote into data
+// sets; filled keeps which the workflow's versions fill.
+func (s *Service) readsRun(ctx context.Context, r workflows.Run, filled map[int][]uuid.UUID) (bool, error) {
+	ids, known := filled[r.Version]
+	if !known {
+		def, err := s.p.Store.VersionOf(ctx, r.WorkflowID, r.Version)
+		if err != nil && !errors.Is(err, workflows.ErrNotFound) {
+			return false, err
+		}
+		if err == nil {
+			for _, d := range definition.Check(def).DataSets {
+				ids = append(ids, d.ID)
+			}
+		}
+		filled[r.Version] = ids
+	}
+	return s.p.DataSets.ReadsRun(ctx, r.WorkflowID, ids, r.CreatedAt)
 }

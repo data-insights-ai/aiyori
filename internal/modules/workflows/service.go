@@ -153,7 +153,7 @@ func (s *Service) Create(ctx context.Context, r Request) (Workflow, error) {
 	if w.Personal() {
 		limit = pol.WorkflowsPerPerson
 	}
-	err = s.connected(ctx, w.ID, nil, w.Definition, func(ctx context.Context) error {
+	err = s.connected(ctx, Workflow{}, w, func(ctx context.Context) error {
 		if w, err = s.insert(ctx, w, limit); err != nil {
 			return err
 		}
@@ -200,17 +200,6 @@ func (s *Service) creator(ctx context.Context, r Request) (identity.Principal, P
 	return p, pol, err
 }
 
-// insert stores w at version 1: a workspace workflow with its own
-// account (Workspaces.Insert).
-func (s *Service) insert(ctx context.Context, w Workflow, limit int) (Workflow, error) {
-	if !w.Workspace() {
-		return w, s.p.Store.Insert(ctx, w, limit, eventOf(w))
-	}
-	w, err := s.p.Workspaces.Insert(ctx, w, limit)
-	w.WrittenBy = uuid.UUID{}
-	return w, err
-}
-
 // Update changes a workflow of a channel the caller manages that is still
 // at ch.Version.
 func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow, error) {
@@ -244,13 +233,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 			return Workflow{}, err
 		}
 	}
-	save := func(ctx context.Context) error { return s.save(ctx, p, next, w, newVersion, enabling) }
-	if newVersion || next.OwnerID != w.OwnerID {
-		// A new owner has not agreed to who reads what it writes.
-		err = s.connected(ctx, w.ID, w.Definition, next.Definition, save)
-	} else {
-		err = save(ctx)
-	}
+	err = s.connected(ctx, w, next, func(ctx context.Context) error { return s.save(ctx, p, next, w, newVersion, enabling) })
 	if err != nil {
 		return Workflow{}, err
 	}
@@ -288,24 +271,6 @@ func (s *Service) nextOf(ctx context.Context, p identity.Principal, w Workflow, 
 	}
 	next.UpdatedAt = s.p.Now()
 	return next, nil
-}
-
-// save stores next over read as p wrote it: a workspace workflow through
-// its part, which resumes it everywhere when it is enabled. A version p
-// wrote or enabled in a browser session is confirmed with it.
-func (s *Service) save(ctx context.Context, p identity.Principal, next, read Workflow, newVersion, enabling bool) error {
-	var err error
-	if read.Workspace() {
-		err = s.p.Workspaces.Save(ctx, next, read, newVersion, p.UserID, enabling)
-	} else {
-		ev := eventOf(read, next)
-		ev.Enables = newVersion || enabling
-		err = s.p.Store.Update(ctx, next, read, newVersion, p.UserID, ev)
-	}
-	if err != nil || !newVersion && !enabling {
-		return err
-	}
-	return s.confirmIn(ctx, p, next)
 }
 
 // takesOver reports whether ch makes its caller the workflow's owner:
@@ -403,4 +368,33 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 func (s *Service) MayCreate(ctx context.Context, r Request) error {
 	_, _, err := s.creator(ctx, r)
 	return err
+}
+
+// insert stores w at version 1: a workspace workflow with its own
+// account (Workspaces.Insert).
+func (s *Service) insert(ctx context.Context, w Workflow, limit int) (Workflow, error) {
+	if !w.Workspace() {
+		return w, s.p.Store.Insert(ctx, w, limit, eventOf(w))
+	}
+	w, err := s.p.Workspaces.Insert(ctx, w, limit)
+	w.WrittenBy = uuid.UUID{}
+	return w, err
+}
+
+// save stores next over read as p wrote it: a workspace workflow through
+// its part, which resumes it everywhere when it is enabled. A version p
+// wrote or enabled in a browser session is confirmed with it.
+func (s *Service) save(ctx context.Context, p identity.Principal, next, read Workflow, newVersion, enabling bool) error {
+	var err error
+	if read.Workspace() {
+		err = s.p.Workspaces.Save(ctx, next, read, newVersion, p.UserID, enabling)
+	} else {
+		ev := eventOf(read, next)
+		ev.Enables = newVersion || enabling
+		err = s.p.Store.Update(ctx, next, read, newVersion, p.UserID, ev)
+	}
+	if err != nil || !newVersion && !enabling {
+		return err
+	}
+	return s.confirmIn(ctx, p, next)
 }

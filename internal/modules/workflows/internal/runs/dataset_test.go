@@ -162,7 +162,7 @@ func TestAFirstWriteWaitsForItsDecision(t *testing.T) {
 	}
 }
 
-// A run that is cancelled while its first write waits takes it back.
+// A run that is canceled while its first write waits takes it back.
 func TestACancelledRunTakesItsWriteBack(t *testing.T) {
 	w := newWorld(t)
 	wf := w.create(oneRow)

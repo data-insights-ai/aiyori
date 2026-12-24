@@ -252,8 +252,8 @@ func jsonOf(d datasets.DataSet) (columns, source []byte, err error) {
 func dataSetOf(r gen.DatasetsDataSet) (datasets.DataSet, error) {
 	d := datasets.DataSet{
 		ID: r.ID, ChannelID: r.ChannelID, Name: r.Name, Key: textOf(r.KeyColumn),
-		Settings: datasets.Settings{Audience: datasets.Audience(r.Audience), People: r.People, Groups: r.Groups},
-		Version:  int(r.Version), WrittenAt: timeOf(r.WrittenAt), WidenedAt: timeOf(r.WidenedAt),
+		Audience: datasets.Audience(r.Audience), People: r.People, Groups: r.Groups,
+		Version: int(r.Version), WrittenAt: timeOf(r.WrittenAt), WidenedAt: timeOf(r.WidenedAt),
 		Failure: datasets.Failure{At: timeOf(r.FailedAt), Reason: datasets.Reason(textOf(r.Failure))}, Minute: timeOf(r.Minute), Writes: int(r.Writes),
 		CreatedBy: idOf(r.CreatedBy), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	}

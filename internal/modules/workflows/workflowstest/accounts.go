@@ -4,6 +4,7 @@ package workflowstest
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"uuid"
 
@@ -114,4 +115,19 @@ func (s *Store) RetireAccount(_ context.Context, accountID, workflowID uuid.UUID
 	defer s.mu.Unlock()
 	s.retired = append(s.retired, Retirement{AccountID: accountID, WorkflowID: workflowID})
 	return nil
+}
+
+// InTx implements workflows.Store: a failed fn leaves the workflows as
+// they were.
+func (s *Store) InTx(ctx context.Context, fn func(ctx context.Context) error) error {
+	s.mu.Lock()
+	kept, versions, events, enablers := slices.Clone(s.workflows), maps.Clone(s.versions), slices.Clone(s.events), slices.Clone(s.enablers)
+	s.mu.Unlock()
+	err := fn(ctx)
+	if err != nil {
+		s.mu.Lock()
+		s.workflows, s.versions, s.events, s.enablers = kept, versions, events, enablers
+		s.mu.Unlock()
+	}
+	return err
 }

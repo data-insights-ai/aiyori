@@ -5856,7 +5856,6 @@
     "intro": "Kleine Tabellen, die ein Workflow oder ein Programm füllt, etwa offene Tickets oder Umsätze. Ein Dokument kann sie live anzeigen.",
     "none": "Noch keine Datentabellen",
     "noneBody": "Legen Sie eine an und lassen Sie sie von einem Workflow mit dem Schritt „Datentabelle aktualisieren“ füllen.",
-    "more": "Ältere Datentabellen anzeigen",
     "restricted": "Eingeschränkte Datentabelle",
     "lastFailed": "Die letzte Aktualisierung ist fehlgeschlagen",
     "name": "Name",

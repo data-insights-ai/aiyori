@@ -178,33 +178,12 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (View, er
 		return View{}, err
 	}
 	var gone shown
+	if read.Version != ch.Version {
+		return View{}, ErrStale
+	}
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		if err := tx.LockHolds(ctx); err != nil {
-			return err
-		}
-		before, err := tx.Lock(ctx, id)
-		if err != nil {
-			return err
-		}
-		if before.Version != ch.Version || read.Version != ch.Version {
-			return ErrStale
-		}
-		next.Version, next.UpdatedAt = before.Version+1, s.now()
-		if gone, err = s.show(ctx, tx, p, before, &next); err != nil {
-			return err
-		}
-		if err := keepsShape(ctx, tx, before, next); err != nil {
-			return err
-		}
-		if err := tx.Update(ctx, next); err != nil {
-			return err
-		}
-		if gone.asked {
-			if err := tx.Emit(ctx, Event{ChannelID: next.ChannelID}); err != nil {
-				return err
-			}
-		}
-		return tx.Emit(ctx, next.event())
+		gone, err = s.change(ctx, tx, p, next)
+		return err
 	})
 	if err != nil {
 		return View{}, err
@@ -213,6 +192,37 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (View, er
 		"dataSetId": id.String(), "audience": string(next.Audience), "rowsDeleted": strconv.Itoa(gone.rows),
 	})
 	return s.Get(ctx, id)
+}
+
+// change stores next in the place of the version it was made from, and
+// takes away what its readers may not see.
+func (s *Service) change(ctx context.Context, tx Store, p identity.Principal, next DataSet) (shown, error) {
+	if err := tx.LockHolds(ctx); err != nil {
+		return shown{}, err
+	}
+	before, err := tx.Lock(ctx, next.ID)
+	if err != nil {
+		return shown{}, err
+	}
+	if before.Version != next.Version {
+		return shown{}, ErrStale
+	}
+	next.Version, next.UpdatedAt = before.Version+1, s.now()
+	gone, err := s.show(ctx, tx, p, before, &next)
+	if err != nil {
+		return shown{}, err
+	}
+	if err := keepsShape(ctx, tx, before, next); err != nil {
+		return shown{}, err
+	}
+	if err := tx.Update(ctx, next); err != nil {
+		return shown{}, err
+	}
+	events := []Event{next.event()}
+	if gone.asked {
+		events = append(events, Event{ChannelID: next.ChannelID})
+	}
+	return gone, emitAll(ctx, tx, events)
 }
 
 // shown is what showing a data set to other readers took away: rows, and

@@ -11,6 +11,7 @@ import (
 	"github.com/oapi-codegen/runtime/types"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/api/apitest"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets/datasetstest"
@@ -33,6 +34,7 @@ func TestARestrictedDataSetIsAnsweredWithoutWhatItHolds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	apitest.Answer(t, got)
 	b, err := json.Marshal(got, json.Deterministic(true))
 	want := `{"canManage":false,"channelId":"` + channel.String() + `","id":"` + d.ID.String() + `","state":"restricted","version":1}`
 	if err != nil || string(b) != want {
@@ -42,11 +44,13 @@ func TestARestrictedDataSetIsAnsweredWithoutWhatItHolds(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	apitest.Answer(t, got)
 	b, err = json.Marshal(got)
 	if err != nil || !strings.Contains(string(b), `"name":"Open tickets"`) || !strings.Contains(string(b), `"rowCount":1`) {
 		t.Errorf("ada gets %s %v", b, err)
 	}
 	rows, err := handlers.ListDataSetRows(ada, api.ListDataSetRowsRequestObject{DataSetId: types.UUID(d.ID)})
+	apitest.Answer(t, rows)
 	page, ok := rows.(api.ListDataSetRows200JSONResponse)
 	if err != nil || !ok || len(page.Items) != 1 || page.Items[0].Cells["open"] != 41.0 || *page.Items[0].WrittenBy != types.UUID(adaID) {
 		t.Errorf("ada's rows %+v %v", rows, err)

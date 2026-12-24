@@ -3,6 +3,7 @@
 package datasets_test
 
 import (
+	"context"
 	"errors"
 	"slices"
 	"testing"
@@ -134,18 +135,15 @@ func TestTheFirstWriteWaitsForAPerson(t *testing.T) {
 		t.Errorf("written before the yes: %v", rows)
 	}
 	for name, c := range map[string]struct {
+		as     context.Context
 		writes int
 		err    error
-	}{"ben": {1, nil}, "eve": {0, datasets.ErrNotFound}} {
-		ctx := f.ben
-		if name == "eve" {
-			ctx = f.eve
-		}
-		list, err := f.Service.WaitingWrites(ctx, uuid.UUID{}, time.Time{}, uuid.UUID{}, 5)
+	}{"ben": {f.ben, 1, nil}, "eve": {f.eve, 0, datasets.ErrNotFound}} {
+		list, err := f.Service.WaitingWrites(c.as, uuid.UUID{}, time.Time{}, uuid.UUID{}, 5)
 		if err != nil || len(list) != c.writes {
 			t.Errorf("waiting for %s: %+v %v", name, list, err)
 		}
-		if _, err := f.Service.WaitingWrite(ctx, first.EffectID); !errors.Is(err, c.err) {
+		if _, err := f.Service.WaitingWrite(c.as, first.EffectID); !errors.Is(err, c.err) {
 			t.Errorf("%s's: %v", name, err)
 		}
 	}

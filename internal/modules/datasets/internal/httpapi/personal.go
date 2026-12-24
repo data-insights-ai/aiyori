@@ -111,7 +111,8 @@ func (h Held) HeldItems(ctx context.Context, hold chat.Hold, channelID uuid.UUID
 		for _, r := range page {
 			after = r.ID
 			out = append(out, module.HeldItem{People: []uuid.UUID{r.By}, Value: HeldRow{
-				ID: r.ID, DataSetID: r.DataSetID, DataSet: r.Name, Cells: r.Cells, WrittenBy: r.By, WorkflowID: r.WorkflowID, WrittenAt: r.WrittenAt, RemovedAt: r.RemovedAt,
+				ID: r.ID, DataSetID: r.DataSetID, DataSet: r.Name, Cells: r.Cells, WrittenBy: r.By, WorkflowID: r.WorkflowID, WrittenAt: r.WrittenAt,
+				RemovedAt: r.RemovedAt,
 			}})
 		}
 		if len(page) < datasets.HeldPage {

@@ -266,12 +266,11 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		if err := tx.Delete(ctx, id); err != nil {
 			return err
 		}
+		events := []Event{d.event()}
 		if asked {
-			if err := tx.Emit(ctx, Event{ChannelID: d.ChannelID}); err != nil {
-				return err
-			}
+			events = append(events, Event{ChannelID: d.ChannelID})
 		}
-		return tx.Emit(ctx, d.event())
+		return emitAll(ctx, tx, events)
 	})
 	if err != nil {
 		return err

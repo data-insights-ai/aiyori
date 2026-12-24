@@ -9,7 +9,7 @@ import { ListStates } from '../../ui/lists/listStates';
 import { FormDialog } from '../../ui/page/dialogs';
 import { useTitle } from '../chat';
 import { useMe } from '../identity';
-import type { LiveBlockParams } from '../slots';
+import type { LiveBlockParams, LiveBlockSettings } from '../slots';
 import { Hit } from './Hit';
 import { useWorkspaceSearch } from './queries';
 import { isQueryParams, longestQuestion, mostHits, type QueryParams } from './queryParams';
@@ -58,15 +58,7 @@ function Answers({ params: { q, limit } }: { params: QueryParams }) {
 const usualHits = 10;
 
 /** Asks for the question a block answers. */
-export function QuerySettings({
-  params,
-  onDone,
-  onClose,
-}: {
-  params: LiveBlockParams | undefined;
-  onDone: (params: LiveBlockParams) => void;
-  onClose: () => void;
-}) {
+export function QuerySettings({ params, onDone, onClose }: LiveBlockSettings) {
   const { t } = useTranslation();
   const id = useId();
   const before = params && isQueryParams(params) ? params : undefined;

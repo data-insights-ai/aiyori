@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 )
@@ -142,3 +143,20 @@ func (noInvocations) FireCommand(context.Context, uuid.UUID, uuid.UUID, uuid.UUI
 }
 
 func (noInvocations) CommandDelivered(context.Context, uuid.UUID, bool) error { return nil }
+
+// DataSets are what the dataset steps fill; the datasets module answers
+// it.
+type DataSets interface {
+	// Fill writes a step's rows as the workflow's owner in ctx, or keeps
+	// them until a person accepts them (Filled.Waits).
+	Fill(ctx context.Context, in datasets.Fill) (datasets.Filled, error)
+	// Withdraw takes back a first write that waits under a step's effect
+	// id, whose run ended without it.
+	Withdraw(ctx context.Context, effectID uuid.UUID) error
+	// RunFailed keeps on the data sets a workflow fills that its run,
+	// begun at began, failed before it wrote; one written since is left.
+	RunFailed(ctx context.Context, workflowID uuid.UUID, began time.Time) error
+	// ReadsRun reports whether the caller may read what a workflow's run
+	// that began at began wrote into the data sets ids.
+	ReadsRun(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID, began time.Time) (bool, error)
+}

@@ -133,7 +133,8 @@ func TestTheScopesComeFromTheContract(t *testing.T) {
 		"workspace:admin-read workspace:admin-write chat:admin-write audit:admin-read integrations:admin-read " +
 		"integrations:admin-write compliance:admin-write assistant:admin-read assistant:admin-write billing:admin-read " +
 		"billing:admin-write skill:admin-read skill:admin-write connector:admin-read connector:admin-write " +
-		"datasets:admin-read datasets:admin-write dictation:admin-write channel-documents:admin-read channel-documents:admin-write agent:admin-read agent:admin-write " +
+		"datasets:admin-read datasets:admin-write " +
+		"dictation:admin-write channel-documents:admin-read channel-documents:admin-write agent:admin-read agent:admin-write " +
 		"scanning:admin-write scim:admin-read scim:admin-write workflow:admin-read workflow:admin-write"
 	if strings.Join(names, " ") != want {
 		t.Errorf("scopes %v", names)
