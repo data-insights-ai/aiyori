@@ -33,16 +33,29 @@ export function asNew(text: Node): Kept {
   return { version: 0, confirmed: emptyDocument, steps };
 }
 
-/** The nodes with each mention as the name it shows: those the text
- * mentions heard of it from the document it is a copy of. */
-export const asNames = (nodes: Fragment, nameOf: (id: string) => string): Fragment =>
+/** The name of whom a mention is of; undefined for a deleted account or
+ * group, whose mention stays one: it notifies nobody. */
+export type NameOf = (id: string) => string | undefined;
+
+/** The nodes with each mention as a name: those the text mentions heard of
+ * it from the document it is a copy of. */
+export const asNames = (nodes: Fragment, nameOf: NameOf): Fragment =>
   Fragment.fromArray(
-    nodes.content.map((node) =>
-      node.type.name === DocumentMention.name
-        ? node.type.schema.text(`@${nameOf(String(node.attrs.id))}`, node.marks)
-        : node.copy(asNames(node.content, nameOf)),
-    ),
+    nodes.content.map((node) => {
+      if (node.type.name !== DocumentMention.name) return node.copy(asNames(node.content, nameOf));
+      const name = nameOf(String(node.attrs.id));
+      return name === undefined ? node : node.type.schema.text(`@${name}`, node.marks);
+    }),
   );
+
+/** The ids a text mentions, each once. */
+export function mentionedIn(text: Node): string[] {
+  const ids = new Set<string>();
+  text.descendants((node) => {
+    if (node.type.name === DocumentMention.name) ids.add(String(node.attrs.id));
+  });
+  return [...ids];
+}
 
 /** Lays a text on this device's shelf of a new document, whose page then
  * sends it as it sends every edit kept here: also after a reload, or once
@@ -52,7 +65,7 @@ export async function bringTo(
   person: string,
   documentId: string,
   text: Node,
-  nameOf: (id: string) => string,
+  nameOf: NameOf,
 ): Promise<boolean> {
   const open = new AbortController();
   try {

@@ -5718,6 +5718,7 @@
       "asNew": "Save as a new document",
       "asNewTitle": "{{title}} (my version)",
       "asNewFull": "This browser has no room for the text. Copy it instead.",
+      "asNewNames": "The names mentioned in the text could not be read. Try again, or copy the text.",
       "startAgain": "Load the saved document"
     },
     "tools": {

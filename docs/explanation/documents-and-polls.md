@@ -305,6 +305,8 @@ Aiyori always has.
   current one; nothing is thrown away unasked. The new document has each
   mention as plain text, so nobody the old one mentioned is notified
   again; like a name someone typed, it stays when the account is erased.
+  The mention of an account or group that is gone stays a mention. While
+  the names cannot be read, nothing is saved and the page says so.
 - **The schema has a number**, which `getDocument` answers and every
   commit names. A node or mark is only ever added, only in a new minor,
   and raises it; that release marks it as a break of the API (ADR 0033),

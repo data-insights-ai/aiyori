@@ -5718,6 +5718,7 @@
       "asNew": "Als neues Dokument speichern",
       "asNewTitle": "{{title}} (meine Fassung)",
       "asNewFull": "Dieser Browser hat keinen Platz für den Text. Kopieren Sie ihn stattdessen.",
+      "asNewNames": "Die im Text erwähnten Namen konnten nicht gelesen werden. Versuchen Sie es erneut oder kopieren Sie den Text.",
       "startAgain": "Gespeichertes Dokument laden"
     },
     "tools": {

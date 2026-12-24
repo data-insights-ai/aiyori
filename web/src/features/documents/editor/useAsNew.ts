@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Explained } from '../../../api/problem';
 import { useCreateDocument } from '../queries';
 import { bringTo } from '../together';
+import { useMentionedNames } from './useMentionedNames';
 
 /** The most characters of a title. */
 const titleLength = 200;
@@ -21,12 +22,10 @@ export function useAsNew(
     document,
     title,
     me,
-    nameOf,
   }: {
     document: { channelId: string };
     title: string;
     me: string;
-    nameOf: (id: string) => string;
   },
   /** The text is on its way, so the old document keeps none of it. */
   onSaved: () => void,
@@ -35,13 +34,17 @@ export function useAsNew(
   const { t } = useTranslation();
   const navigate = useNavigate();
   const create = useCreateDocument(channelId);
+  const namesIn = useMentionedNames();
   const named = (of: string) => t('documents.standing.asNewTitle', { title: of });
   // A second try writes into the document the first one made.
   const made = useRef<{ id: string }>(undefined);
   return useMutation({
     mutationFn: async () => {
+      // Before anything is made: the names stay in the text for good.
+      const nameOf = await namesIn(editor.state.doc);
       const short = Array.from(title).slice(0, titleLength - named('').length);
       made.current ??= await create.mutateAsync(named(short.join('')));
+      // Read only now, with what was typed meanwhile.
       if (!(await bringTo(me, made.current.id, editor.state.doc, nameOf))) {
         throw new Explained('documents.standing.asNewFull');
       }
