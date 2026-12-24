@@ -98,7 +98,9 @@ func (t tx) idsAfter(after uuid.UUID, limit int, keep func(kept) bool) []uuid.UU
 func in(channel uuid.UUID, d kept) bool { return channel == (uuid.UUID{}) || d.ChannelID == channel }
 
 func (t tx) Expiring(_ context.Context, e records.Expiry, after uuid.UUID, limit int) ([]uuid.UUID, error) {
-	return t.idsAfter(after, limit, func(d kept) bool { return in(e.Channel, d) && d.UpdatedAt.Before(e.Before) }), nil
+	return t.idsAfter(after, limit, func(d kept) bool {
+		return in(e.Channel, d) && d.UpdatedAt.Before(e.Before) && !d.ChannelDocument && d.until.Before(e.Before)
+	}), nil
 }
 
 // pruned is the document once c cut it.

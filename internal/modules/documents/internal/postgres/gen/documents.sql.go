@@ -118,6 +118,42 @@ func (q *Queries) CausesBetween(ctx context.Context, arg CausesBetweenParams) ([
 	return items, nil
 }
 
+const channelDocument = `-- name: ChannelDocument :one
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
+FROM documents.documents WHERE channel_id = $1 AND channel_document
+`
+
+type ChannelDocumentRow struct {
+	ID              uuid.UUID
+	ChannelID       uuid.UUID
+	MessageID       uuid.UUID
+	Title           string
+	Version         int32
+	CreatedBy       *uuid.UUID
+	UpdatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	ChannelDocument bool
+}
+
+func (q *Queries) ChannelDocument(ctx context.Context, channelID uuid.UUID) (ChannelDocumentRow, error) {
+	row := q.db.QueryRow(ctx, channelDocument, channelID)
+	var i ChannelDocumentRow
+	err := row.Scan(
+		&i.ID,
+		&i.ChannelID,
+		&i.MessageID,
+		&i.Title,
+		&i.Version,
+		&i.CreatedBy,
+		&i.UpdatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ChannelDocument,
+	)
+	return i, err
+}
+
 const commentsAmong = `-- name: CommentsAmong :many
 SELECT message_id, document_id, version, range_from, range_to FROM documents.comments WHERE message_id = ANY($1::uuid[]) ORDER BY message_id
 `
@@ -329,20 +365,21 @@ func (q *Queries) DeleteDocument(ctx context.Context, id uuid.UUID) (int64, erro
 }
 
 const document = `-- name: Document :one
-SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
 FROM documents.documents WHERE id = $1
 `
 
 type DocumentRow struct {
-	ID        uuid.UUID
-	ChannelID uuid.UUID
-	MessageID uuid.UUID
-	Title     string
-	Version   int32
-	CreatedBy *uuid.UUID
-	UpdatedBy *uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID              uuid.UUID
+	ChannelID       uuid.UUID
+	MessageID       uuid.UUID
+	Title           string
+	Version         int32
+	CreatedBy       *uuid.UUID
+	UpdatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	ChannelDocument bool
 }
 
 func (q *Queries) Document(ctx context.Context, id uuid.UUID) (DocumentRow, error) {
@@ -358,12 +395,13 @@ func (q *Queries) Document(ctx context.Context, id uuid.UUID) (DocumentRow, erro
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ChannelDocument,
 	)
 	return i, err
 }
 
 const documentState = `-- name: DocumentState :one
-SELECT id, channel_id, message_id, title, version, tree_schema, tree, created_by, updated_by, created_at, updated_at, saved_version, unsaved_bytes FROM documents.documents WHERE id = $1
+SELECT id, channel_id, message_id, title, version, tree_schema, tree, created_by, updated_by, created_at, updated_at, saved_version, unsaved_bytes, channel_document, channel_document_until FROM documents.documents WHERE id = $1
 `
 
 func (q *Queries) DocumentState(ctx context.Context, id uuid.UUID) (DocumentsDocument, error) {
@@ -383,25 +421,28 @@ func (q *Queries) DocumentState(ctx context.Context, id uuid.UUID) (DocumentsDoc
 		&i.UpdatedAt,
 		&i.SavedVersion,
 		&i.UnsavedBytes,
+		&i.ChannelDocument,
+		&i.ChannelDocumentUntil,
 	)
 	return i, err
 }
 
 const documentsCreatedBy = `-- name: DocumentsCreatedBy :many
-SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
 FROM documents.documents WHERE created_by = $1::uuid ORDER BY id
 `
 
 type DocumentsCreatedByRow struct {
-	ID        uuid.UUID
-	ChannelID uuid.UUID
-	MessageID uuid.UUID
-	Title     string
-	Version   int32
-	CreatedBy *uuid.UUID
-	UpdatedBy *uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID              uuid.UUID
+	ChannelID       uuid.UUID
+	MessageID       uuid.UUID
+	Title           string
+	Version         int32
+	CreatedBy       *uuid.UUID
+	UpdatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	ChannelDocument bool
 }
 
 func (q *Queries) DocumentsCreatedBy(ctx context.Context, person uuid.UUID) ([]DocumentsCreatedByRow, error) {
@@ -423,6 +464,7 @@ func (q *Queries) DocumentsCreatedBy(ctx context.Context, person uuid.UUID) ([]D
 			&i.UpdatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ChannelDocument,
 		); err != nil {
 			return nil, err
 		}
@@ -435,7 +477,7 @@ func (q *Queries) DocumentsCreatedBy(ctx context.Context, person uuid.UUID) ([]D
 }
 
 const documentsOf = `-- name: DocumentsOf :many
-SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+SELECT id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
 FROM documents.documents
 WHERE channel_id = $1
   AND ($2::uuid IS NULL OR id < $2::uuid)
@@ -450,15 +492,16 @@ type DocumentsOfParams struct {
 }
 
 type DocumentsOfRow struct {
-	ID        uuid.UUID
-	ChannelID uuid.UUID
-	MessageID uuid.UUID
-	Title     string
-	Version   int32
-	CreatedBy *uuid.UUID
-	UpdatedBy *uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID              uuid.UUID
+	ChannelID       uuid.UUID
+	MessageID       uuid.UUID
+	Title           string
+	Version         int32
+	CreatedBy       *uuid.UUID
+	UpdatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	ChannelDocument bool
 }
 
 // A conversation's documents, the newest first, behind the cursor before
@@ -482,6 +525,7 @@ func (q *Queries) DocumentsOf(ctx context.Context, arg DocumentsOfParams) ([]Doc
 			&i.UpdatedBy,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.ChannelDocument,
 		); err != nil {
 			return nil, err
 		}
@@ -808,7 +852,7 @@ func (q *Queries) Policy(ctx context.Context) ([]DocumentsPolicy, error) {
 const renameDocument = `-- name: RenameDocument :one
 UPDATE documents.documents SET title = $1, updated_by = $2, updated_at = $3
 WHERE id = $4
-RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at
+RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
 `
 
 type RenameDocumentParams struct {
@@ -819,15 +863,16 @@ type RenameDocumentParams struct {
 }
 
 type RenameDocumentRow struct {
-	ID        uuid.UUID
-	ChannelID uuid.UUID
-	MessageID uuid.UUID
-	Title     string
-	Version   int32
-	CreatedBy *uuid.UUID
-	UpdatedBy *uuid.UUID
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	ID              uuid.UUID
+	ChannelID       uuid.UUID
+	MessageID       uuid.UUID
+	Title           string
+	Version         int32
+	CreatedBy       *uuid.UUID
+	UpdatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	ChannelDocument bool
 }
 
 func (q *Queries) RenameDocument(ctx context.Context, arg RenameDocumentParams) (RenameDocumentRow, error) {
@@ -848,6 +893,66 @@ func (q *Queries) RenameDocument(ctx context.Context, arg RenameDocumentParams) 
 		&i.UpdatedBy,
 		&i.CreatedAt,
 		&i.UpdatedAt,
+		&i.ChannelDocument,
+	)
+	return i, err
+}
+
+const replaceChannelDocument = `-- name: ReplaceChannelDocument :exec
+UPDATE documents.documents SET channel_document = false, channel_document_until = $1::timestamptz
+WHERE channel_id = $2 AND channel_document AND id <> $3
+`
+
+type ReplaceChannelDocumentParams struct {
+	Until     time.Time
+	ChannelID uuid.UUID
+	ID        uuid.UUID
+}
+
+// The one another takes the place of: its retention counts from here.
+func (q *Queries) ReplaceChannelDocument(ctx context.Context, arg ReplaceChannelDocumentParams) error {
+	_, err := q.db.Exec(ctx, replaceChannelDocument, arg.Until, arg.ChannelID, arg.ID)
+	return err
+}
+
+const setChannelDocument = `-- name: SetChannelDocument :one
+UPDATE documents.documents SET channel_document = true, channel_document_until = NULL
+WHERE id = $1 AND channel_id = $2
+RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
+`
+
+type SetChannelDocumentParams struct {
+	ID        uuid.UUID
+	ChannelID uuid.UUID
+}
+
+type SetChannelDocumentRow struct {
+	ID              uuid.UUID
+	ChannelID       uuid.UUID
+	MessageID       uuid.UUID
+	Title           string
+	Version         int32
+	CreatedBy       *uuid.UUID
+	UpdatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	ChannelDocument bool
+}
+
+func (q *Queries) SetChannelDocument(ctx context.Context, arg SetChannelDocumentParams) (SetChannelDocumentRow, error) {
+	row := q.db.QueryRow(ctx, setChannelDocument, arg.ID, arg.ChannelID)
+	var i SetChannelDocumentRow
+	err := row.Scan(
+		&i.ID,
+		&i.ChannelID,
+		&i.MessageID,
+		&i.Title,
+		&i.Version,
+		&i.CreatedBy,
+		&i.UpdatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ChannelDocument,
 	)
 	return i, err
 }

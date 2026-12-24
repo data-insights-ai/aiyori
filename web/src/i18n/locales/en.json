@@ -1062,7 +1062,16 @@
       "closeBody": "Nobody can vote or change a vote once it is closed.",
       "closeRecords": "The option with the most votes goes into the channel's record as a decision.",
       "closeAnonymous": "Everyone sees how many voted and, from three voters on, the results.",
-      "closeFailed": "The poll could not be closed. Please try again."
+      "closeFailed": "The poll could not be closed. Please try again.",
+      "live": {
+        "name": "Poll",
+        "title": "Show a poll",
+        "show": "Show",
+        "link": "Link to the poll",
+        "hint": "“Copy link” in the menu of the poll’s message gives it. Only people who can read that message see the poll here.",
+        "wrong": "This is no link to a poll’s message.",
+        "gone": "You cannot read this poll, or it is gone."
+      }
     },
     "pollDialog": {
       "tool": "Poll…",
@@ -2049,7 +2058,8 @@
       "document": {
         "edited": "Document, spreadsheet or presentation edited",
         "created": "Document created",
-        "deleted": "Document deleted"
+        "deleted": "Document deleted",
+        "channel_set": "Channel document chosen"
       },
       "connector_app": {
         "added": "Own Google app added",
@@ -2192,6 +2202,21 @@
       "thread": {
         "syntax": "is:thread",
         "text": "In a thread: replies and messages with replies."
+      }
+    },
+    "live": {
+      "name": "Answers from messages",
+      "title": "Show messages that answer a question",
+      "show": "Show",
+      "question": "Question",
+      "hint": "Everyone sees the answers among the messages they can read. The filters of the search work too, such as in:#channel.",
+      "limit": "Number of messages (1 to 20)",
+      "again": "Search again",
+      "byWords": {
+        "off": "Found by words alone: no model for searching by meaning is set up.",
+        "busy": "Found by words alone: too many searches in a short time. Search again later.",
+        "failed": "Found by words alone: the model did not answer. Search again later.",
+        "refused": "Found by words alone: your AI provider or its limit does not allow the search by meaning. See Settings, AI providers and usage."
       }
     }
   },
@@ -3662,6 +3687,23 @@
     },
     "waiting": {
       "in": "Record of {{place}}"
+    },
+    "live": {
+      "name": "Record entries",
+      "title": "Show record entries",
+      "show": "Show",
+      "kind": "Kind",
+      "all": "All kinds",
+      "which": "Which",
+      "state": {
+        "inEffect": "In effect",
+        "proposed": "Proposed",
+        "confirmed": "Confirmed by a person"
+      },
+      "openOnly": "Leave out what is answered or done",
+      "open": "Open",
+      "empty": "No entries yet",
+      "unreadable": "You cannot read these entries, or their channel is gone."
     }
   },
   "sections": {
@@ -5813,6 +5855,19 @@
       "text": "Text of {{date}}",
       "restore": "Restore this version",
       "restoreHint": "The text as it is now stays among the versions."
+    },
+    "live": {
+      "insert": "Insert live data",
+      "change": "Change {{name}}",
+      "remove": "Remove {{name}}",
+      "off": "This part of Aiyori is switched off. The data shows again once an admin switches it on.",
+      "unknown": "Live data",
+      "unknownBody": "This version of Aiyori cannot show this block. Reload the page to get the current version.",
+      "full": "The document holds no more blocks of this kind: {{name}}."
+    },
+    "channel": {
+      "name": "Channel document",
+      "set": "Make this the channel document"
     }
   }
 }

@@ -25,6 +25,7 @@ func BuildAll(modules []Module, env *Env, core Core) ([]Built, error) {
 	for _, b := range out {
 		errs = append(errs, b.check(known))
 	}
+	errs = append(errs, checkLiveBlocks(out))
 	return out, errors.Join(errs...)
 }
 

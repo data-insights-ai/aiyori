@@ -351,6 +351,9 @@ func (DictationPart) fragment() string { return "api/modules/dictation.yaml" }
 type DocumentsOperations interface {
 	ListDocuments(ctx context.Context, request ListDocumentsRequestObject) (ListDocumentsResponseObject, error)
 	CreateDocument(ctx context.Context, request CreateDocumentRequestObject) (CreateDocumentResponseObject, error)
+	GetChannelDocument(ctx context.Context, request GetChannelDocumentRequestObject) (GetChannelDocumentResponseObject, error)
+	OpenChannelDocument(ctx context.Context, request OpenChannelDocumentRequestObject) (OpenChannelDocumentResponseObject, error)
+	SetChannelDocument(ctx context.Context, request SetChannelDocumentRequestObject) (SetChannelDocumentResponseObject, error)
 	GetDocument(ctx context.Context, request GetDocumentRequestObject) (GetDocumentResponseObject, error)
 	UpdateDocument(ctx context.Context, request UpdateDocumentRequestObject) (UpdateDocumentResponseObject, error)
 	DeleteDocument(ctx context.Context, request DeleteDocumentRequestObject) (DeleteDocumentResponseObject, error)
@@ -362,6 +365,7 @@ type DocumentsOperations interface {
 	ListDocumentComments(ctx context.Context, request ListDocumentCommentsRequestObject) (ListDocumentCommentsResponseObject, error)
 	CommentOnDocument(ctx context.Context, request CommentOnDocumentRequestObject) (CommentOnDocumentResponseObject, error)
 	ShowDocumentCaret(ctx context.Context, request ShowDocumentCaretRequestObject) (ShowDocumentCaretResponseObject, error)
+	ListLiveBlocks(ctx context.Context, request ListLiveBlocksRequestObject) (ListLiveBlocksResponseObject, error)
 	GetDocumentPolicy(ctx context.Context, request GetDocumentPolicyRequestObject) (GetDocumentPolicyResponseObject, error)
 	SetDocumentPolicy(ctx context.Context, request SetDocumentPolicyRequestObject) (SetDocumentPolicyResponseObject, error)
 }

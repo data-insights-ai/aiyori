@@ -28,11 +28,18 @@ func readPositions(t *testing.T, s Store) {
 	join(t, s, c.ID, bob, chat.RoleMember, 1)
 	first, second := post(t, s, c.ID, ada, uuid.UUID{}, 2), post(t, s, c.ID, ada, uuid.UUID{}, 3)
 	position := func() uuid.UUID { t.Helper(); return must(s.Member(ctx, c.ID, bob))(t).LastReadID }
+	looked := func() bool { t.Helper(); return must(s.Member(ctx, c.ID, bob))(t).Looked }
+	if looked() {
+		t.Error("a new member has looked already")
+	}
 	if err := s.MarkRead(ctx, c.ID, bob, second.ID, at(4)); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.MarkRead(ctx, c.ID, bob, first.ID, at(5)); err != nil {
 		t.Fatal(err)
+	}
+	if !looked() {
+		t.Error("a member who marked something read has not looked")
 	}
 	if got := position(); got != second.ID {
 		t.Errorf("marking an older one read moved the position back: %v", got)

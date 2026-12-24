@@ -385,3 +385,27 @@ func TestMayAddMemberAnswersAsAddingWouldWithoutAdding(t *testing.T) {
 		t.Errorf("an account whose owner is no member: %v", err)
 	}
 }
+
+// Who joins has not looked at the channel until they mark something read.
+func TestANewMembersFirstLook(t *testing.T) {
+	h := newHarness(t)
+	ada, _ := h.Member()
+	bob, bobID := h.Member()
+	c := h.Channel(ada, "general", chat.KindPublic)
+	m := h.Post(ada, c.ID, "hello")
+	opened := func(want bool, when string) {
+		t.Helper()
+		if v, err := h.Service.Channel(bob, c.ID); err != nil || v.FirstLook != want {
+			t.Errorf("%s: %v %v, want %v", when, v.FirstLook, err, want)
+		}
+	}
+	opened(false, "a visitor")
+	if v, err := h.Channels.Join(bob, c.ID); err != nil || !v.FirstLook {
+		t.Errorf("joined: %v %v", v.FirstLook, err)
+	}
+	opened(true, "a new member")
+	if err := h.Store.MarkRead(bob, c.ID, bobID, m.ID, h.Now); err != nil {
+		t.Fatal(err)
+	}
+	opened(false, "once they read")
+}

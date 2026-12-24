@@ -26,7 +26,7 @@ func TestTwoCommitsOfOneVersionBothCount(t *testing.T) {
 	if err != nil || got.Version != 2 || got.UpdatedBy != f.benID {
 		t.Errorf("the document: %+v %v", got.Document, err)
 	}
-	if text := got.Tree.Markdown(); text != "worldhello " && text != "hello world" {
+	if text := got.Tree.Markdown(nil); text != "worldhello " && text != "hello world" {
 		t.Errorf("text %q lost something", text)
 	}
 	if e := f.Store.Events(); e[len(e)-1] != (documents.Event{ChannelID: f.channel, DocumentID: d.ID, Version: 2, Change: documents.TextMoved}) {

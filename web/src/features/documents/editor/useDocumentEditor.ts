@@ -170,6 +170,7 @@ class Live {
     return {
       extensions: documentExtensions({
         start,
+        channelId: document.channelId,
         placeholder: () => this.props.placeholder,
         nameOf: (id) => this.props.nameOf(id),
         onCaret,

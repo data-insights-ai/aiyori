@@ -50,6 +50,47 @@ func holdsRetention(t *testing.T, s documents.Store) {
 	prunes(t, s, d, ada)
 }
 
+// holdsReplacedRetention: a channel's document does not expire, and counts
+// from its replacement afterwards.
+func holdsReplacedRetention(t *testing.T, s documents.Store) {
+	ctx, channel := t.Context(), uuid.NewV7()
+	first, second := document(channel, uuid.NewV7()), document(channel, uuid.NewV7())
+	for _, d := range []documents.Document{first, second} {
+		if err := insert(ctx, t, s, d, 5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	replaced := at.Add(time.Hour)
+	for _, set := range []struct {
+		id   uuid.UUID
+		when time.Time
+	}{{first.ID, at}, {second.ID, replaced}} {
+		err := s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+			_, err := tx.SetChannelDocument(ctx, channel, set.id, set.when)
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	for what, c := range map[string]struct {
+		before time.Time
+		want   []uuid.UUID
+	}{
+		"up to the replacement": {replaced, nil},
+		"after it":              {replaced.Add(time.Second), []uuid.UUID{first.ID}},
+	} {
+		got, err := s.Expiring(ctx, records.Expiry{Before: c.before, Channel: channel}, uuid.UUID{}, 5)
+		if err != nil || !slices.Equal(got, c.want) {
+			t.Errorf("expiring %s: %v %v, want %v", what, got, err, c.want)
+		}
+	}
+	of, err := s.OfMessages(ctx, []uuid.UUID{second.MessageID})
+	if err != nil || len(of) != 1 || !of[0].ChannelDocument {
+		t.Errorf("the channel's by its message: %+v %v", of, err)
+	}
+}
+
 // prunable reports whether a cut removes something of the document.
 func (v versioned) prunable(c documents.Cut) bool {
 	v.t.Helper()

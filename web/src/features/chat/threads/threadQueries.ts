@@ -3,7 +3,6 @@ import {
   type QueryClient,
   useInfiniteQuery,
   useMutation,
-  useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
 
@@ -13,20 +12,6 @@ import { closeReadAlerts } from '../../../worker/register';
 import { notifyKeys } from '../../notify';
 import { bothWays, chatKeys, openPagesAt, replyPage } from '..';
 import { quietChange } from '../../../ui/failedChanges';
-
-/** One message, the first of a thread. */
-export function useMessage(messageId: string) {
-  return useQuery({
-    queryKey: chatKeys.message(messageId),
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/messages/{messageId}', {
-        params: { path: { messageId } },
-      });
-      if (error) fail(error, response);
-      return data;
-    },
-  });
-}
 
 /** A thread's replies, newest page first; older pages load on demand,
  * and newer ones too when the pages start around a reply (openRepliesAt,

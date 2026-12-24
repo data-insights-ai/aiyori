@@ -124,6 +124,7 @@ func (s *Store) State(ctx context.Context, id uuid.UUID) (documents.Document, do
 	d := documentOf(gen.DocumentRow{
 		ID: r.ID, ChannelID: r.ChannelID, MessageID: r.MessageID, Title: r.Title, Version: r.Version,
 		CreatedBy: r.CreatedBy, UpdatedBy: r.UpdatedBy, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		ChannelDocument: r.ChannelDocument,
 	})
 	return d, documents.State{Schema: int(r.TreeSchema), Tree: jsontext.Value(r.Tree)}, nil
 }
@@ -141,6 +142,29 @@ func (s *Store) Of(ctx context.Context, channelID, before uuid.UUID, limit int) 
 		out[i] = documentOf(gen.DocumentRow(r))
 	}
 	return out, err
+}
+
+// ChannelDocument implements documents.Store.
+func (s *Store) ChannelDocument(ctx context.Context, channelID uuid.UUID) (documents.Document, error) {
+	row, err := s.q(ctx).ChannelDocument(ctx, channelID)
+	return documentOf(gen.DocumentRow(row)), mapErr(err)
+}
+
+// SetChannelDocument implements documents.Store.
+func (s *Store) SetChannelDocument(ctx context.Context, channelID, id uuid.UUID, at time.Time) (documents.Document, error) {
+	q, err := s.tx(ctx, "SetChannelDocument")
+	if err != nil {
+		return documents.Document{}, err
+	}
+	// Two at once would each see the other's place still taken.
+	if err := q.LockConversation(ctx, channelID); err != nil {
+		return documents.Document{}, err
+	}
+	if err := q.ReplaceChannelDocument(ctx, gen.ReplaceChannelDocumentParams{ChannelID: channelID, ID: id, Until: at}); err != nil {
+		return documents.Document{}, err
+	}
+	row, err := q.SetChannelDocument(ctx, gen.SetChannelDocumentParams{ID: id, ChannelID: channelID})
+	return documentOf(gen.DocumentRow(row)), mapErr(err)
 }
 
 // Rename implements documents.Store.
@@ -271,6 +295,7 @@ func documentOf(r gen.DocumentRow) documents.Document {
 	return documents.Document{
 		ID: r.ID, ChannelID: r.ChannelID, MessageID: r.MessageID, Title: r.Title, Version: int(r.Version),
 		CreatedBy: idOf(r.CreatedBy), UpdatedBy: idOf(r.UpdatedBy), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		ChannelDocument: r.ChannelDocument,
 	}
 }
 

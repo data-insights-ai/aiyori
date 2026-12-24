@@ -8,6 +8,7 @@ import { mayPost } from '../../chat/mocks/channelSettings';
 import { addMessage, me, reads, state as chat } from '../../chat/mocks/chatState';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { emitMessage, emitPosted } from '../../chat/mocks/fromBob';
+import { schemaNumber } from '../schemaNumber';
 import { type KeptComment, type KeptVersion, moveComments } from './kept';
 
 type Document = components['schemas']['Document'];
@@ -17,7 +18,7 @@ type Policy = components['schemas']['DocumentPolicy'];
 type Tree = Record<string, unknown>;
 
 /** The schema the mock's server reads and writes. */
-export const schema = 1;
+export const schema = schemaNumber;
 const empty = (): Tree => ({ type: 'doc', content: [{ type: 'paragraph' }] });
 const ceilings = {
   perConversation: 1000,
@@ -57,7 +58,7 @@ export const mayWrite = (k: Kept) => {
 
 export function changed(
   d: Document,
-  change: 'created' | 'renamed' | 'text' | 'comments' | 'version' | 'deleted',
+  change: 'created' | 'renamed' | 'text' | 'comments' | 'version' | 'deleted' | 'channel',
 ) {
   mockRealtime.emit(`channel:${d.channelId}`, {
     type: 'document.changed',
@@ -86,6 +87,7 @@ export function mockDocument(channelId: string, title: string, by = me(), conten
       updatedBy: by,
       createdAt: now,
       updatedAt: now,
+      channelDocument: false,
     },
     content,
     commits: [],
@@ -95,6 +97,46 @@ export function mockDocument(channelId: string, title: string, by = me(), conten
   state.documents.push(kept);
   changed(kept.document, 'created');
   return kept.document;
+}
+
+const section = (text: string, under: Tree) => [
+  { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text }] },
+  under,
+];
+const entries = (params: Tree) => ({ type: 'liveBlock', attrs: { kind: 'entries', params } });
+
+/** The server's default layout, in English. */
+const layout = (channelId: string): Tree => ({
+  type: 'doc',
+  content: [
+    ...section('Purpose', { type: 'paragraph' }),
+    ...section('Decisions', entries({ channelId, kind: 'decision' })),
+    ...section('Open questions', entries({ channelId, kind: 'question', open: true })),
+    ...section('Action items', entries({ channelId, kind: 'actionItem', open: true })),
+    ...section('Links and files', { type: 'paragraph' }),
+  ],
+});
+
+const ofChannel = (channelId: string) =>
+  state.documents.find((d) => d.document.channelId === channelId && d.document.channelDocument);
+
+/** Makes a document its channel's; the one before is an ordinary one. */
+function setOfChannel(k: Kept) {
+  const before = ofChannel(k.document.channelId);
+  if (before) before.document = { ...before.document, channelDocument: false };
+  k.document = { ...k.document, channelDocument: true };
+  changed(k.document, 'channel');
+  return k.document;
+}
+
+/** The channel's document, as if a person had opened it first. */
+export function mockChannelDocument(channelId: string, by = me()) {
+  const there = ofChannel(channelId);
+  if (there) return there.document;
+  const name = chat.channels.find((c) => c.id === channelId)?.name ?? '';
+  const made = mockDocument(channelId, name, by, layout(channelId));
+  const k = documentOf(made.id);
+  return k ? setOfChannel(k) : made;
 }
 
 /** Stores a commit by the server's rule, one sent twice once: moved over the commits since, a
@@ -157,6 +199,30 @@ const conflict = (name: string, title: string) => ({
 });
 
 export const documentHandlers = [
+  http.get('/channels/{channelId}/document', ({ params, response }) => {
+    const k = channelOf(params.channelId) && ofChannel(params.channelId);
+    if (!k) return response('default').json(problem(404), { status: 404 });
+    return response(200).json(k.document);
+  }),
+  http.post('/channels/{channelId}/document', ({ params, response }) => {
+    const c = channelOf(params.channelId);
+    if (!c) return response('default').json(problem(404), { status: 404 });
+    const there = ofChannel(c.id);
+    if (there) return response(200).json(there.document);
+    if (!mayPost(c)) return response('default').json(problem(403), { status: 403 });
+    if (c.encrypted || c.kind === 'direct')
+      return response('default').json(problem(409), { status: 409 });
+    return response(200).json(mockChannelDocument(c.id));
+  }),
+  http.put('/channels/{channelId}/document', async ({ params, request, response }) => {
+    const c = channelOf(params.channelId);
+    const { documentId } = await request.json();
+    const k = documentOf(documentId);
+    if (!c || k?.document.channelId !== c.id)
+      return response('default').json(problem(404), { status: 404 });
+    if (c.createdBy !== me()) return response('default').json(problem(403), { status: 403 });
+    return response(200).json(k.document.channelDocument ? k.document : setOfChannel(k));
+  }),
   http.get('/channels/{channelId}/documents', ({ params, response }) => {
     if (!channelOf(params.channelId))
       return response('default').json(problem(404), { status: 404 });
@@ -196,6 +262,7 @@ export const documentHandlers = [
     if (!k) return response('default').json(problem(404), { status: 404 });
     if (k.document.createdBy !== me() && channelOf(k.document.channelId)?.createdBy !== me())
       return response('default').json(problem(403), { status: 403 });
+    if (k.document.channelDocument) return response('default').json(problem(409), { status: 409 });
     state.documents = state.documents.filter((d) => d !== k);
     const root = k.document.messageId;
     for (const m of chat.messages.filter((x) => x.id === root || x.threadRootId === root)) {
@@ -275,6 +342,10 @@ export function mockTextOf(documentId: string): string | undefined {
   const k = state.documents.find((d) => d.document.id === documentId);
   return k && words(k.content);
 }
+
+/** The stored tree of a document. */
+export const mockContentOf = (documentId: string): Tree | undefined =>
+  state.documents.find((d) => d.document.id === documentId)?.content;
 
 export const mockPolicy = () => state.policy;
 
