@@ -6,7 +6,7 @@ import type { ClientState } from 'ts-mls';
 
 import type { Membership } from './groups';
 import * as mls from './mls';
-import type { Sender } from './payload';
+import type { Listed, Opened, Payload, Sender } from './payload';
 import { type Store, getJson } from './store';
 import type { ChannelTrust } from './trust';
 
@@ -95,4 +95,34 @@ export class Opening {
       return undefined;
     }
   }
+}
+
+/** A message as this device keeps it. */
+export type Stored = { payload: Payload; sender: Sender };
+
+/** A message this device could not open: one sent before it joined, or
+ * one it cannot read yet. */
+export function unopened(m: Listed, joined: number): Opened {
+  const sent = mls.epochOf(m.ciphertext);
+  return sent !== undefined && Number(sent) < joined
+    ? { state: 'beforeJoined' }
+    : { state: 'notYet' };
+}
+
+/** An opened message, unverified when misplaced or listed before an
+ * earlier one of its sender; last holds each sender's highest count. */
+export function inOrder(
+  o: Stored & { misplaced?: true | undefined },
+  last: Map<string, number>,
+): Opened {
+  const { payload, sender, misplaced } = o;
+  const seen = last.get(sender.deviceId) ?? 0;
+  last.set(sender.deviceId, Math.max(seen, payload.seq));
+  const verified = sender.verified && seen < payload.seq && !misplaced;
+  return {
+    state: 'open',
+    payload,
+    sender: { ...sender, verified },
+    ...(misplaced ? { misplaced } : {}),
+  };
 }

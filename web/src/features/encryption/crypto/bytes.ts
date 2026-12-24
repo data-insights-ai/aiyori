@@ -12,6 +12,12 @@ export const fromBase64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charC
 export const sameBytes = (a: Uint8Array, b: Uint8Array) =>
   a.length === b.length && a.every((x, i) => x === b[i]);
 
+/** Bytes' SHA-256 in base64: what a device knows sealed bytes, or a text,
+ * by. */
+export async function digestOf(bytes: Uint8Array): Promise<string> {
+  return toBase64(new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes))));
+}
+
 /** A new UUIDv7: the time in milliseconds, then random bits (RFC 9562). */
 export function uuidV7(now = Date.now()): string {
   const b = globalThis.crypto.getRandomValues(new Uint8Array(16));

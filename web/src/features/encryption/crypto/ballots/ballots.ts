@@ -1,20 +1,27 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // A sealed poll's open ballots on the device (docs/explanation/documents-and-polls.md, "Polls, sealed"):
 // a ballot names the poll and the choice, sealed under its epoch's ballot
-// secret and signed by the voting device's leaf (ballotSeal.ts), which
+// secret and signed by the voting device's leaf (seal.ts), which
 // every member's device opens and tallies. The server checks only the
 // epoch a ballot claims, so what a device opens is kept with the sender
 // the group names, and admit.ts holds each ballot, kept or opened now, to
 // every check of the ADR in one function. Opened ballots go to the
 // key backup, as messages do: a person's restored device knows them.
-import { fromBase64 } from '../bytes';
-import { type Membership, type Synced, ballotSecretAt, sweepBallotSecrets } from '../groups';
+import { digestOf, fromBase64 } from '../bytes';
+import {
+  type Membership,
+  type Synced,
+  placeOf as placeOfState,
+  secretAt,
+  senderAt,
+  sweepSecrets,
+} from '../groups';
 import * as mls from '../mls';
 import type { Sender } from '../payload';
 import { Conflict, type Server } from '../server';
 import { type Store, getJson, putJson } from '../store';
 import { type Admitted, type Found, admit } from './admit';
-import { type Envelope, digestOf, envelopeOf, seal, unseal } from './seal';
+import { type Envelope, envelopeOf, seal, unseal } from './seal';
 
 /** A ballot's plaintext: the poll's id (its message's), the values of
  * the options chosen, and when the voter's device sealed it. kind sets it
@@ -72,8 +79,6 @@ export function decodeBallot(bytes: Uint8Array): Ballot | undefined {
 }
 
 const keyOf = (channelId: string, digest: string) => `ballot:${channelId}:${digest}`;
-
-type Owner = { leaf: number; userId: string; deviceId: string; signatureKey?: string };
 
 export class Ballots {
   constructor(
@@ -140,10 +145,7 @@ export class Ballots {
    */
   async open(channelId: string, poll: ListedPoll, rows: ListedBallot[]): Promise<Admitted[]> {
     const synced = await this.p.groups.sync(channelId);
-    if (synced) {
-      const at = { g: mls.groupGeneration(synced.state), e: Number(mls.epoch(synced.state)) };
-      await sweepBallotSecrets(this.p.store, channelId, at);
-    }
+    if (synced) await sweepSecrets(this.p.store, channelId, placeOfState(synced.state));
     const at = placeOf(fromBase64(poll.ciphertext));
     const place = at && { ...at, id: poll.id, options: poll.options, multiple: poll.multiple };
     const out: Admitted[] = [];
@@ -178,30 +180,16 @@ export class Ballots {
    * device kept them for that epoch (GroupStates.record). */
   private async fresh(
     channelId: string,
-    { trust, state }: Synced,
+    synced: Synced,
     env: Envelope,
   ): Promise<{ sender: Sender; ballot: Ballot } | 'notBallot' | 'unopened'> {
-    const secret = await ballotSecretAt(this.p.store, channelId, env);
-    const at = `${mls.groupIdOf(channelId, env.g)}:${String(env.e)}`;
-    const owner = (await getJson<Owner[]>(this.p.store, `leaves:${at}`))?.find(
-      (o) => o.leaf === env.l,
-    );
-    if (!secret || !owner?.signatureKey) return 'unopened';
-    const plain = await unseal(channelId, env, {
-      secret: fromBase64(secret),
-      signatureKey: fromBase64(owner.signatureKey),
-    });
+    const secret = await secretAt(this.p.store, 'ballot', channelId, env);
+    const from = await senderAt(this.p.store, channelId, synced, env);
+    if (!secret || !from) return 'unopened';
+    const { sender, signatureKey } = from;
+    const plain = await unseal(channelId, env, { secret: fromBase64(secret), signatureKey });
     const ballot = plain && decodeBallot(plain);
-    if (!ballot) return 'notBallot';
-    const people = await getJson<string[]>(this.p.store, `peopleAt:${at}`);
-    // Trusted then, and in the group by a member's add then; an earlier
-    // generation's sender only while trusted now.
-    const current = env.g === mls.groupGeneration(state);
-    const valid = current
-      ? trust.validAt(owner.deviceId, owner.userId, env.e)
-      : trust.current.get(owner.deviceId)?.userId === owner.userId;
-    const verified = valid && (people?.includes(owner.userId) ?? false);
-    return { sender: { userId: owner.userId, deviceId: owner.deviceId, verified }, ballot };
+    return ballot ? { sender, ballot } : 'notBallot';
   }
 }
 

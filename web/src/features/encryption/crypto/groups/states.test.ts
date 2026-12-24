@@ -8,7 +8,7 @@
 import { Changes } from './changes';
 import { memberAuthentication } from '../trust/identity';
 import * as mls from '../mls';
-import { ballotSecretAt } from './ballotSecrets';
+import { secretAt } from './epochSecrets';
 import { Stuck } from './groupErrors';
 import { GroupStates, leftOf } from './states';
 import { MemoryStore, putJson } from '../store';
@@ -73,6 +73,6 @@ test('a state of an earlier generation, walked forward to read its messages, get
   const { old, next, store, states } = await generations();
   await states.record(channelId, next);
   await states.record(channelId, old);
-  expect(await ballotSecretAt(store, channelId, { g: 0, e: 0 })).toBeUndefined();
-  expect(await ballotSecretAt(store, channelId, { g: 1, e: 0 })).toBeDefined();
+  expect(await secretAt(store, 'ballot', channelId, { g: 0, e: 0 })).toBeUndefined();
+  expect(await secretAt(store, 'ballot', channelId, { g: 1, e: 0 })).toBeDefined();
 });

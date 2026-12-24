@@ -11,10 +11,11 @@ import type { ClientState } from 'ts-mls';
 
 import { Ballots, type KeptBallot } from './ballots';
 import { fromBase64, toBase64, uuidV7 } from './bytes';
+import { Documents, type KeptSnapshot } from './documents';
 import { Stuck, Membership, type Synced } from './groups';
 import { certify, holdsStrangers } from './trust';
 import * as mls from './mls';
-import { Opening } from './opening';
+import { Opening, type Stored, inOrder, unopened } from './opening';
 import {
   type Content,
   type Kept,
@@ -35,6 +36,7 @@ import type { PinBackup, ChannelTrust } from './trust';
 export interface Backup {
   message: (entry: Kept) => Promise<void>;
   ballot: (entry: KeptBallot) => Promise<void>;
+  document: (entry: KeptSnapshot) => Promise<void>;
   pins: PinBackup;
   people: PeopleBackup;
 }
@@ -70,8 +72,6 @@ interface Saved {
   publicKey: string;
 }
 
-type Stored = { payload: Payload; sender: Sender };
-
 /** What a sent message names in clear beside its ciphertext: its thread,
  * its files and, for a poll, the poll's modes. */
 export interface Extra {
@@ -97,36 +97,14 @@ function ignoreConflict(e: unknown) {
 const kept = (channelId: string, id: string, misplaced = false) =>
   `${misplaced ? 'misplaced' : 'msg'}:${channelId}:${id}`;
 
-/** A message this device could not open: one sent before it joined, or
- * one it cannot read yet. */
-function unopened(m: Listed, joined: number): Opened {
-  const sent = mls.epochOf(m.ciphertext);
-  return sent !== undefined && Number(sent) < joined
-    ? { state: 'beforeJoined' }
-    : { state: 'notYet' };
-}
-
-/** An opened message, unverified when misplaced or listed before an
- * earlier one of its sender; last holds each sender's highest count. */
-function inOrder(o: Stored & { misplaced?: true | undefined }, last: Map<string, number>): Opened {
-  const { payload, sender, misplaced } = o;
-  const seen = last.get(sender.deviceId) ?? 0;
-  last.set(sender.deviceId, Math.max(seen, payload.seq));
-  const verified = sender.verified && seen < payload.seq && !misplaced;
-  return {
-    state: 'open',
-    payload,
-    sender: { ...sender, verified },
-    ...(misplaced ? { misplaced } : {}),
-  };
-}
-
 export class Client {
   private readonly groups: Membership;
   private readonly opening: Opening;
   private readonly unsent: UnsentMessages<Extra>;
   /** A sealed poll's ballots, cast and opened in the channel's group. */
   readonly ballots: Ballots;
+  /** Sealed documents' entries, and what this device keeps of the texts. */
+  readonly documents: Documents;
 
   private constructor(
     private readonly server: Server,
@@ -144,6 +122,13 @@ export class Client {
       device,
       synced: (channelId) => this.synced(channelId),
       backup: (b) => backup.ballot(b),
+    });
+    this.documents = new Documents({
+      store,
+      groups: this.groups,
+      device,
+      synced: (channelId) => this.synced(channelId),
+      backup: (s) => backup.document(s),
     });
   }
 

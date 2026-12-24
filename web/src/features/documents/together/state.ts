@@ -7,10 +7,17 @@ import {
   TextSelection,
   type Transaction,
 } from '@tiptap/pm/state';
-import { Mapping, ReplaceStep, Step } from '@tiptap/pm/transform';
+import { Mapping, Step } from '@tiptap/pm/transform';
 import type { Node, Schema } from '@tiptap/pm/model';
 
-import { applySteps, type Commit, type CommitJson, moveOver, readCommit } from '../steps';
+import {
+  applySteps,
+  type Commit,
+  type CommitJson,
+  moveOver,
+  readCommit,
+  replacing,
+} from '../steps';
 
 /** A step of this browser that the server has not confirmed. */
 export interface Unconfirmed {
@@ -251,12 +258,8 @@ function selectSomething(tr: Transaction) {
 
 /** Replaces what differs between the screen and the document it must show. */
 function correct(tr: Transaction, doc: Node) {
-  const from = tr.doc.content.findDiffStart(doc.content);
-  const to = tr.doc.content.findDiffEnd(doc.content);
-  if (from === null || to === null) return;
-  // The same text can count for the start and for the end: apart again.
-  const overlap = Math.max(0, from - Math.min(to.a, to.b));
-  tr.step(new ReplaceStep(from, to.a + overlap, doc.slice(from, to.b + overlap)));
+  const step = replacing(tr.doc, doc);
+  if (step) tr.step(step);
 }
 
 /** The standing as this device keeps it, over a reload and offline. */

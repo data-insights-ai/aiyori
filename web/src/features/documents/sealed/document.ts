@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// One sealed document on this device: it follows the server's entries
+// (follower.ts), seals this person's, and does what a member's device owes the
+// others: a snapshot at each epoch, an objection to one whose text is not
+// its own, and after a split a snapshot to compare
+// (docs/explanation/documents-and-polls.md, "Documents, sealed").
+import type { Node } from '@tiptap/pm/model';
+
+import { ProblemError } from '../../../api/problem';
+import { documentSchema } from '../schema';
+import { type CommitJson, replacing } from '../steps';
+import { type Held, type Stop, type Why, openSnapshot } from './chain';
+import { Follower, type Parts } from './follower';
+import type { Stood } from './kept';
+import { applied } from './rules';
+import type { About } from './server';
+import { writeEdit, writeText } from './text';
+import { type Position, Writer, apart, isProblem, older, problem } from './writer';
+
+/** The stops a device answers with its own text, for the others to compare
+ * and a person to choose: the rest is not about the text. */
+const answered: ReadonlySet<Why> = new Set([
+  'forged',
+  'split',
+  'text',
+  'snapshot',
+  'order',
+  'unknown',
+]);
+
+const attempts = 4;
+
+export class SealedDocument extends Follower {
+  readonly #writer: Writer;
+  /** The newest entry this device answered with its own text. */
+  #asked = '';
+
+  constructor(p: Parts) {
+    super(p);
+    this.#writer = new Writer(p);
+  }
+
+  /** What this device owes the others now. The server may refuse it, as
+   * the person may not write here: another member's device does it then. */
+  protected async owed(about: About, moved: boolean) {
+    try {
+      if (this.stopped) await this.#answer(this.stopped);
+      else if (about.due) await this.#snapshot();
+      else if (moved) await this.#handOver();
+    } catch (e) {
+      if (isProblem(e, 'document-behind')) await this.catchUp();
+      else if (!(e instanceof ProblemError) || e.status >= 500) throw e;
+    }
+  }
+
+  /** Answers a stop with the text this device accepted last: against the
+   * newest snapshot while that is open, or else as a snapshot of its own
+   * for the others to compare. Once for each newest entry. */
+  async #answer(stop: Stop) {
+    const newest = this.ahead.at(-1);
+    const stood = this.stood;
+    if (!stood || !newest || !answered.has(stop.why) || this.#asked === newest.opened.hash) return;
+    this.#asked = newest.opened.hash;
+    const { held } = stood;
+    const against = openSnapshot(this.ahead);
+    if (!against) {
+      this.stood = { ...stood, split: stop };
+      await this.#writer.write('snapshot', writeText(held.text, stood.placed.ranges), {
+        version: newest.version,
+        previous: newest.opened.hash,
+        others: [held.hash],
+      });
+      await this.catchUp();
+      return;
+    }
+    await this.#writer.write('objection', writeText(held.text, stood.placed.ranges), {
+      version: held.version,
+      previous: held.hash,
+      others: [],
+      names: against.opened.hash,
+      against: against.version,
+    });
+    await this.compare(true);
+  }
+
+  /** Seals the text again once the group is in a later epoch than the last
+   * snapshot, so who was added since can open it. */
+  async #handOver() {
+    const held = this.stood?.held;
+    if (!held || !older(held.snapshot.place, await this.p.engine.groupPlace(this.p.channelId)))
+      return;
+    await this.#writer.write('snapshot', this.#text(), this.#onTop());
+    await this.catchUp();
+  }
+
+  async #snapshot() {
+    if (!this.stood || this.contest) return;
+    await this.#writer.write('snapshot', this.#text(), this.#onTop());
+    await this.catchUp();
+  }
+
+  #text() {
+    if (!this.stood) throw new Error('no text');
+    return writeText(this.stood.held.text, this.stood.placed.ranges);
+  }
+
+  /** The place right after what this device accepted. While a snapshot is
+   * contested, the next one names every half, so none is lost. */
+  #onTop(): Position {
+    if (!this.stood) throw new Error('no text');
+    const { version, hash } = this.stood.held;
+    const others = (this.contest?.options ?? []).flatMap((o) => o.follows);
+    return { version, previous: hash, others: apart(others, hash) };
+  }
+
+  /** Whether edits can go: throws the problem the editor waits on. */
+  #writing(): Stood {
+    if (!this.stood || this.stopped || this.contest || this.waiting)
+      throw problem(this.stopped?.why === 'outdated' ? 'document-outdated' : 'document-unsettled');
+    return this.stood;
+  }
+
+  /** Seals and sends an edit made on the newest version. */
+  async #edit(ref: string, edit: { steps: unknown[]; title?: string }) {
+    const { held } = this.#writing();
+    const plain = writeEdit({ base: held.base, ...edit });
+    try {
+      const stored = await this.#writer.write('commit', plain, this.#onTop(), {
+        ref,
+        // Whoever was added since could open the edit, not the text.
+        fits: (at) => !older(held.snapshot.place, at),
+      });
+      if (!stored) {
+        await this.#handOver();
+        throw problem('document-behind');
+      }
+      if (stored.version === held.version + 1) await this.take(await this.open([stored]));
+      else await this.catchUp();
+    } catch (e) {
+      if (isProblem(e, 'document-unsettled')) await this.sync();
+      throw e;
+    } finally {
+      this.tell();
+    }
+  }
+
+  /** The server as the editor's session knows it. */
+  readonly wire = {
+    send: (c: CommitJson) =>
+      this.next(async () => {
+        const { held } = this.#writing();
+        if (c.version !== held.version) throw problem('document-behind');
+        // Every device would leave it out.
+        if (!applied(documentSchema, held.text.doc, c.steps))
+          throw new ProblemError(422, 'the edit breaks a rule');
+        await this.#edit(c.ref, { steps: c.steps });
+        const made = this.history.made(c.ref);
+        if (!made) throw problem('document-behind');
+        return made;
+      }),
+    after: async (version: number) => {
+      if (this.history.since(version).length === 0) await this.heard();
+      return this.history.since(version);
+    },
+  };
+
+  /** Edits the text as it is now, trying again where others were first. */
+  #change(edit: (held: Held) => { steps: unknown[]; title?: string } | undefined): Promise<void> {
+    return this.next(async () => {
+      for (let i = 1; ; i++) {
+        const made = edit(this.#writing().held);
+        if (!made) return;
+        try {
+          await this.#edit(crypto.randomUUID(), made);
+          return;
+        } catch (e) {
+          if (!isProblem(e, 'document-behind') || i === attempts) throw e;
+          await this.catchUp();
+        }
+      }
+    });
+  }
+
+  rename(title: string): Promise<void> {
+    return this.#change(() => ({ steps: [], title }));
+  }
+
+  /** Makes the text that of an earlier version. */
+  restore(doc: Node): Promise<void> {
+    return this.#change((held) => {
+      const step = replacing(held.text.doc, doc);
+      return step && { steps: [step.toJSON()] };
+    });
+  }
+
+  /** Chooses one of the contested texts for everyone. */
+  settle(hash: string): Promise<void> {
+    return this.next(async () => {
+      const contest = this.contest;
+      const held = this.stood?.held;
+      if (!contest || !held) throw problem('document-behind');
+      const newest = this.ahead.at(-1);
+      const previous = newest?.opened.hash ?? held.hash;
+      await this.#writer.write('settling', JSON.stringify({ v: 1 }), {
+        version: newest?.version ?? held.version,
+        previous,
+        others: apart(
+          contest.options.flatMap((o) => o.follows),
+          previous,
+        ),
+        names: hash,
+      });
+      await this.sync();
+    });
+  }
+
+  /** The person read that the document had split. */
+  acknowledge(): Promise<void> {
+    return this.next(async () => {
+      if (!this.stood) return;
+      this.stood = { ...this.stood, split: undefined };
+      await this.keep([]);
+      this.tell();
+    });
+  }
+
+  /** Starts from the newest snapshot, on the person's word: the entries
+   * between it and what this device accepted are deleted, so whether the
+   * two belong together can no longer be told. */
+  startAnew(): Promise<void> {
+    return this.next(async () => {
+      this.stood = undefined;
+      this.stopped = undefined;
+      this.history.clear();
+      this.anew = true;
+      await this.sync();
+    });
+  }
+
+  /** Where a comment's words are now, from where it was written. */
+  place(comments: readonly { id: string; version: number; range: [number, number] }[]) {
+    return this.next(async () => {
+      const stood = this.stood;
+      if (!stood) return;
+      let { placed } = stood;
+      for (const c of comments) placed = placed.add(c.id, c.version, c.range, stood.held.version);
+      if (placed === stood.placed) return;
+      this.stood = { ...stood, placed };
+      this.history.stand(this.stood);
+      await this.keep([]);
+      this.tell();
+    });
+  }
+}

@@ -4,8 +4,8 @@
 // in internal/modules/documents). After @stepwisehq/prosemirror-collab-commit
 // (MIT, Stepwise), which is after prosemirror-collab (MIT, Marijn Haverbeke
 // and others).
-import type { Node, Schema } from '@tiptap/pm/model';
-import { Mapping, Step, Transform } from '@tiptap/pm/transform';
+import { type Node, type Schema, Slice } from '@tiptap/pm/model';
+import { Mapping, ReplaceStep, Step, Transform } from '@tiptap/pm/transform';
 
 /** The steps one sender sent together, as the version they made. */
 export interface Commit {
@@ -60,6 +60,19 @@ export function moveOver(
     kept.push({ index, step: moved, before });
   });
   return { doc: tr.doc, kept };
+}
+
+/** The step that makes one document of another: only what differs, or all
+ * of it where the two do not fit into each other there. */
+export function replacing(from: Node, to: Node): Step | undefined {
+  const start = from.content.findDiffStart(to.content);
+  const end = from.content.findDiffEnd(to.content);
+  if (start === null || end === null) return undefined;
+  // The same text can count for the start and for the end: apart again.
+  const overlap = Math.max(0, start - Math.min(end.a, end.b));
+  const step = new ReplaceStep(start, end.a + overlap, to.slice(start, end.b + overlap));
+  if (step.apply(from).doc?.eq(to)) return step;
+  return new ReplaceStep(0, from.content.size, new Slice(to.content, 0, 0));
 }
 
 /** Applies steps that are known to fit. */

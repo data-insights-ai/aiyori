@@ -3,12 +3,12 @@
 // current one, with who sat at each leaf and who was in the group in each
 // epoch, which a message's sender is checked against, the devices that
 // left its tree, and the last state of each earlier generation, to open
-// its messages; and each recent epoch's ballot secret (ballotSecrets.ts).
+// its messages; and each recent epoch's ballot secret (epochSecrets.ts).
 import type { ClientState } from 'ts-mls';
 
 import type { Chain } from './chain';
 import type { Changes } from './changes';
-import { eraseBallotSecrets, keepBallotSecret } from './ballotSecrets';
+import { eraseSecrets, keepEpochSecrets } from './epochSecrets';
 import { Stuck } from './groupErrors';
 import { toBase64 } from '../bytes';
 import * as mls from '../mls';
@@ -38,7 +38,7 @@ export class GroupStates {
     }
     await this.store.delete(`group:${channelId}`);
     // Out of the group: no ballot of it is opened from here on.
-    await eraseBallotSecrets(this.store, channelId);
+    await eraseSecrets(this.store, channelId);
     if (state) await this.forget(mls.groupIdOf(channelId, mls.groupGeneration(state)));
   }
 
@@ -72,7 +72,7 @@ export class GroupStates {
       signatureKey: toBase64(l.signatureKey),
     }));
     await putJson(this.store, `leaves:${group}:${String(mls.epoch(state))}`, owners);
-    await keepBallotSecret(this.store, channelId, state);
+    await keepEpochSecrets(this.store, channelId, state);
     await this.track(
       group,
       owners.map((o) => o.deviceId),

@@ -11,7 +11,7 @@ import type { ClientState, MlsContext } from 'ts-mls';
 
 import { fromBase64, toBase64 } from '../bytes';
 import { Packages } from '../mls';
-import { erasingOnLeave } from './ballotSecrets';
+import { erasingOnLeave } from './epochSecrets';
 import { type Change, Changes } from './changes';
 import type { Known, PinBackup } from '../trust';
 import * as mls from '../mls';

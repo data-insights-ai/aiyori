@@ -6,7 +6,7 @@
 import * as account from './account';
 import { toBase64 } from './bytes';
 import { Engine } from './engine';
-import { ballotGraceMs } from './groups';
+import { secretGraceMs } from './groups';
 import { serialized } from './rpc';
 import { MemoryStore, putJson } from './store';
 import { World, prfOf, text } from './testing';
@@ -262,7 +262,7 @@ test('a quiet channel’s superseded ballot secret is erased when the engine sta
   const secret = { secret: 'c2VjcmV0' };
   await putJson(store, `ballotKey:${channel}:0`, { ...secret, supersededAt: Date.now() });
   await putJson(store, `ballotKey:${channel}:1`, secret);
-  vi.setSystemTime(Date.now() + ballotGraceMs + 60_000);
+  vi.setSystemTime(Date.now() + secretGraceMs + 60_000);
   const e = new Engine(w.as(userId), store, userId);
   await e.status();
   expect(await store.keys(`ballotKey:${channel}`)).toEqual([`ballotKey:${channel}:1`]);

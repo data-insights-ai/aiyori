@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// What this device keeps of sealed documents, in its sealed store: the text
+// as far as it accepted it, the edits not sent yet, and the snapshots it
+// opened, which are the versions a person sees and go to the key backup as
+// messages do.
+import type { Sender } from '../payload';
+import { type Store, getJson, putJson } from '../store';
+
+/** A document as far as this device accepted it. What it is made of is the
+ * documents feature's; here only what keeping and searching it takes. */
+export interface KeptText {
+  channelId: string;
+  documentId: string;
+  /** The message that shows the document, a hit of the search. */
+  messageId: string;
+  version: number;
+  /** The hash of the entry that made the version. */
+  hash: string;
+  /** The text without its form, for the search on this device. */
+  words: string;
+  state: unknown;
+}
+
+/** A snapshot this device opened. */
+export interface KeptSnapshot {
+  channelId: string;
+  documentId: string;
+  version: number;
+  hash: string;
+  sender: Sender;
+  plain: string;
+}
+
+const textKey = (channelId: string, documentId = '') => `docText:${channelId}:${documentId}`;
+const snapshotKey = (channelId: string, documentId: string, hash = '') =>
+  `docSnapshot:${channelId}:${documentId}:${hash}`;
+const draftKey = (channelId: string, documentId: string, slot = '') =>
+  `docDraft:${channelId}:${documentId}:${slot}`;
+
+export class DocumentTexts {
+  constructor(
+    private readonly store: Store,
+    private readonly backup: (s: KeptSnapshot) => Promise<void>,
+  ) {}
+
+  text(channelId: string, documentId: string) {
+    return getJson<KeptText>(this.store, textKey(channelId, documentId));
+  }
+
+  /** Keeps a text unless this device has a later one. Another entry under
+   * the same version means the server showed two of this person's windows
+   * different ones: it answers false and keeps the first. anew: the person let go of what it had. */
+  async keep(t: KeptText, anew = false): Promise<boolean> {
+    const had = anew ? undefined : await this.text(t.channelId, t.documentId);
+    if (had?.version === t.version && had.hash !== t.hash) return false;
+    if (!had || had.version <= t.version)
+      await putJson(this.store, textKey(t.channelId, t.documentId), t);
+    return true;
+  }
+
+  /** The texts kept, of one channel or all. */
+  async *texts(channelId?: string): AsyncGenerator<KeptText> {
+    const prefix = channelId ? textKey(channelId) : 'docText:';
+    for (const key of await this.store.keys(prefix)) {
+      const t = await getJson<KeptText>(this.store, key);
+      if (t) yield t;
+    }
+  }
+
+  async keepSnapshot(s: KeptSnapshot) {
+    const key = snapshotKey(s.channelId, s.documentId, s.hash);
+    if (await this.store.get(key)) return;
+    await putJson(this.store, key, s);
+    await this.backup(s);
+  }
+
+  /** The snapshots kept of a document; those not `listed` by the server
+   * any more, whose period is over, are let go. */
+  async snapshots(
+    channelId: string,
+    documentId: string,
+    listed: readonly string[],
+  ): Promise<KeptSnapshot[]> {
+    const out: KeptSnapshot[] = [];
+    for (const key of await this.store.keys(snapshotKey(channelId, documentId))) {
+      const s = await getJson<KeptSnapshot>(this.store, key);
+      if (s && listed.includes(s.hash)) out.push(s);
+      else await this.store.delete(key);
+    }
+    return out;
+  }
+
+  /** Takes snapshots from the key backup; one kept already stays. */
+  async restore(entries: KeptSnapshot[]) {
+    for (const s of entries) {
+      const key = snapshotKey(s.channelId, s.documentId, s.hash);
+      if (!(await this.store.get(key))) await putJson(this.store, key, s);
+    }
+  }
+
+  /** Edits not sent yet, one slot per window; undefined clears it. */
+  async keepDraft(channelId: string, documentId: string, slot: string, draft?: string) {
+    const key = draftKey(channelId, documentId, slot);
+    if (draft === undefined) await this.store.delete(key);
+    else await putJson(this.store, key, draft);
+  }
+
+  draft(channelId: string, documentId: string, slot: string) {
+    return getJson<string>(this.store, draftKey(channelId, documentId, slot));
+  }
+
+  /** Lets go of a document that was deleted. */
+  async forget(channelId: string, documentId: string) {
+    await this.store.delete(textKey(channelId, documentId));
+    for (const prefix of [snapshotKey(channelId, documentId), draftKey(channelId, documentId)])
+      for (const key of await this.store.keys(prefix)) await this.store.delete(key);
+  }
+}

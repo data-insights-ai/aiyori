@@ -18,3 +18,14 @@ export {
   useVerifyPerson,
   useDeviceName,
 } from './queries';
+export { digestOf } from './crypto';
+export type {
+  EngineOps,
+  EntryHead,
+  EntryKind,
+  KeptSnapshot,
+  KeptText,
+  OpenedEntry,
+  Place,
+  SealedEntry,
+} from './crypto';
