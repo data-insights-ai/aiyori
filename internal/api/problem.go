@@ -98,6 +98,10 @@ var (
 	// ProblemDataSetConnection is one whose tool reads an account the caller
 	// has not connected.
 	ProblemDataSetConnection = ProblemType{"data-set-connection", http.StatusConflict, "Not connected"}
+	// ProblemDocumentBlocksChanged is an edit, an accepted suggestion or an
+	// undo that names blocks which read otherwise by now; the detail names
+	// them.
+	ProblemDocumentBlocksChanged = ProblemType{"document-blocks-changed", http.StatusConflict, "Document blocks changed"}
 	// ProblemSwitchedOff is an operation of a module an admin or the
 	// operator switched off (listSwitches): retry once it is on again.
 	ProblemSwitchedOff = ProblemType{"switched-off", http.StatusServiceUnavailable, "Switched off"}
@@ -110,7 +114,7 @@ var (
 // ProblemTypes are every problem type, for the handbook's check.
 func ProblemTypes() []ProblemType {
 	return append(CoreProblemTypes(), ProblemNameTaken, ProblemVersionStale, ProblemDocumentBehind, ProblemDocumentOutdated, ProblemDocumentNewer,
-		ProblemDataSetAgreement, ProblemDataSetConnection)
+		ProblemDataSetAgreement, ProblemDataSetConnection, ProblemDocumentBlocksChanged)
 }
 
 // SharedProblemTypes mean the same for every module's resources, so any

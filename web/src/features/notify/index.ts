@@ -12,9 +12,9 @@ export {
   useSettingsMutation,
   useUpdateSettings,
 } from './queries';
-export { WaitingForYou } from './waiting';
 export {
   acceptProposal,
+  ForeignInput,
   ProposalRefused,
   rejectProposal,
   useAcceptProposal,
@@ -22,6 +22,7 @@ export {
   useProposal,
   useProposals,
   useRejectProposal,
+  WaitingForYou,
   waitingKeys,
 } from './waiting';
 export type { Proposal, ProposalKind } from './waiting';

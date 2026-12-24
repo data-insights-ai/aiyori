@@ -28,6 +28,7 @@ type kept struct {
 	until    time.Time
 	versions []keptVersion
 	comments []documents.Comment
+	edits    []documents.Edit
 }
 
 // Store is a documents.Store in memory.

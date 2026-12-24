@@ -62,7 +62,10 @@ func (s *Store) Prune(ctx context.Context, id uuid.UUID, c documents.Cut) error 
 	if err := q.PruneCommits(ctx, gen.PruneCommitsParams{DocumentID: id, Before: c.Commits}); err != nil {
 		return err
 	}
-	return q.PruneVersions(ctx, gen.PruneVersionsParams{DocumentID: id, Before: c.Versions})
+	if err := q.PruneVersions(ctx, gen.PruneVersionsParams{DocumentID: id, Before: c.Versions}); err != nil {
+		return err
+	}
+	return q.PruneEdits(ctx, gen.PruneEditsParams{DocumentID: id, Before: c.Versions})
 }
 
 // Naming implements documents.Store.
@@ -92,7 +95,10 @@ func (s *Store) ForgetPeople(ctx context.Context, id uuid.UUID, people []uuid.UU
 	if err := q.ForgetSenders(ctx, gen.ForgetSendersParams{DocumentID: id, People: people}); err != nil {
 		return err
 	}
-	return q.ForgetAuthors(ctx, gen.ForgetAuthorsParams{DocumentID: id, People: people})
+	if err := q.ForgetAuthors(ctx, gen.ForgetAuthorsParams{DocumentID: id, People: people}); err != nil {
+		return err
+	}
+	return q.ForgetInEdits(ctx, gen.ForgetInEditsParams{DocumentID: id, People: people})
 }
 
 // ForgetSetters implements documents.Store.

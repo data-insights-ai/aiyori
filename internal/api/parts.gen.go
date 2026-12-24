@@ -380,6 +380,9 @@ type DocumentsOperations interface {
 	DeleteDocument(ctx context.Context, request DeleteDocumentRequestObject) (DeleteDocumentResponseObject, error)
 	ListDocumentCommits(ctx context.Context, request ListDocumentCommitsRequestObject) (ListDocumentCommitsResponseObject, error)
 	SendDocumentCommit(ctx context.Context, request SendDocumentCommitRequestObject) (SendDocumentCommitResponseObject, error)
+	ListDocumentEdits(ctx context.Context, request ListDocumentEditsRequestObject) (ListDocumentEditsResponseObject, error)
+	EditDocumentBlocks(ctx context.Context, request EditDocumentBlocksRequestObject) (EditDocumentBlocksResponseObject, error)
+	UndoDocumentEdit(ctx context.Context, request UndoDocumentEditRequestObject) (UndoDocumentEditResponseObject, error)
 	ListDocumentVersions(ctx context.Context, request ListDocumentVersionsRequestObject) (ListDocumentVersionsResponseObject, error)
 	GetDocumentVersion(ctx context.Context, request GetDocumentVersionRequestObject) (GetDocumentVersionResponseObject, error)
 	RestoreDocumentVersion(ctx context.Context, request RestoreDocumentVersionRequestObject) (RestoreDocumentVersionResponseObject, error)
@@ -783,7 +786,7 @@ var PersonalFields = map[string][]string{
 	"delivery":          {"deliveryChoice", "pushSubscriptions"},
 	"demo":              {},
 	"dictation":         {},
-	"documents":         {"documents", "documentChanges", "documentVersions"},
+	"documents":         {"documents", "documentChanges", "documentVersions", "documentEdits"},
 	"drafts":            {"drafts"},
 	"emoji":             {"customEmoji"},
 	"encryption":        {"encryption"},

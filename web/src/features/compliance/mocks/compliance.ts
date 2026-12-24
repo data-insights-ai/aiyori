@@ -91,7 +91,7 @@ function exportedAccount(at: string): Export['account'] {
   };
 }
 
-const noDocuments = { documents: [], documentChanges: [], documentVersions: [] };
+const noDocuments = { documents: [], documentChanges: [], documentVersions: [], documentEdits: [] };
 const noDataSets = { dataSets: [], dataSetRows: [] };
 
 function exported(): Export {

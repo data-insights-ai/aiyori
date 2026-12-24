@@ -4133,7 +4133,7 @@ paths:
       x-channels: true
       summary: Get a token for the realtime WebSocket.
       description: >-
-        Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed (documentId, version, change: created, renamed, text, comments, version or deleted: listDocuments, getDocument, listDocumentCommits, listDocumentComments, listDocumentVersions), data_set.changed (dataSetId: listDataSets, getDataSet, listDataSetRows), and typing.started (channelId, userId, threadRootId) and document.caret (documentId, userId, version, anchor, head), which are not stored, are the whole news (sendTyping, showDocumentCaret) and are not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-agent-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), workflow.changed (workflowId) and workflow_run.changed (workflowId, runId) of your own workflows (scope person: listWorkflows, getWorkflow, listWorkflowRuns), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
+        Connect a Centrifuge client to /api/v1/realtime/connection with it and get a new one before it expires. The server subscribes the connection itself to user:<your id> and to head:<id> of each of your conversations of 100 members or more; a token of a key limited to channels gets no user:<id> and head:<id> of each of its channels, whatever their size. Subscribe yourself, at most 50 at a time, to public-channels, directory and channel:<id> of a conversation you read; a key limited to channels to directory and its channels. A message names what changed, with identifiers only; fetch the change through the API. On user:<id> and head:<id>: channel.advanced (channelId and its positions: a conversation's list entry moved; on user:<id> for one of fewer than 100 members, on head:<id>, at most once in two seconds, for a larger one) and, on user:<id>, thread.advanced (channelId, threadRootId: a thread you follow got a reply). listChannelChanges and syncChanges read what came after a position. On channel:<id>: message.posted (channelId, messageId, userId, threadRootId for a reply), message.previewed, answer.updated (an assistant's answer streams or closes), attachment.scanned (channelId, messageId, threadRootId, attachmentId: the malware scanner is done with a file of a message), webhooks.changed, delivery.updated (webhookId), meeting_feeds.changed, meeting_import.updated (feedId), share.changed, workflow.changed (workflowId: listWorkflows, getWorkflow; without it the channel's limits changed: getChannelWorkflowLimits), workflow_run.changed (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed (documentId, version, change: created, renamed, text, comments, version, edits or deleted: listDocuments, getDocument, listDocumentCommits, listDocumentComments, listDocumentVersions, listDocumentEdits), data_set.changed (dataSetId: listDataSets, getDataSet, listDataSetRows), and typing.started (channelId, userId, threadRootId) and document.caret (documentId, userId, version, anchor, head), which are not stored, are the whole news (sendTyping, showDocumentCaret) and are not sent in a conversation of 100 members or more. On user:<id>: account_webhook.changed and delivery.updated (accountId, webhookId) of your own service accounts' webhooks, and for an admin of the workspace's service accounts' webhooks, channel.read (another of your sessions read a channel), channels.changed (your conversations changed; channelId when one did, also when the other person of a direct conversation was disabled, erased or enabled again), role.changed, preferences.changed, sidebar.changed, command.answer.updated (answerId), attachment.scanned (channelId, attachmentId: the malware scanner is done with an upload of yours that no message holds yet), applied-agent-template.changed (appliedId: an applied template of yours or one you applied, and for an admin one of the organization's: listAppliedAgentTemplates, getAppliedAgentTemplate), workflow.changed (workflowId) and workflow_run.changed (workflowId, runId) of your own workflows (scope person: listWorkflows, getWorkflow, listWorkflowRuns), and for an admin scanning.changed (the count of stored files still waiting for the malware scanner changed: getScanningSettings, backfillWaiting). On directory: profile.updated (userId: name, profile or avatar changed, or the account was disabled or enabled) and group.updated (groupId). On public-channels: commands.changed (integrations, assistants and workflows with a command), emoji.changed, gifs.changed, dictation.changed and scanning.changed. A session's connection counts towards presence (listPresence); the presence, status and do not disturb of the people the connection names come on the connection itself (watchPresence). A connection refused with code 111 (too many requests) comes back after its backoff: a replica admits new connections at a bounded rate.
       tags: [chat]
       x-guests: true
       x-permission: signed-in
@@ -4258,12 +4258,12 @@ paths:
       operationId: listProposals
       summary: List what waits for the caller's decision, oldest first.
       description: >-
-        Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), a workflow's question to the caller (ask), which is answered at its message, not here, and a workflow's version whose calls wait for the caller's confirmation (callConfirm), which is confirmed with confirmWorkflow in a browser session, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record, on channel:<id>.
+        Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), an edit automation suggests in a document there (documentEdit), a workflow's question to the caller (ask), which is answered at its message, not here, and a workflow's version whose calls wait for the caller's confirmation (callConfirm), which is confirmed with confirmWorkflow in a browser session, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id> or, for an entry of a channel's record and an edit of a document, on channel:<id>.
       tags: [proposals]
       x-guests: true
       x-permission: signed-in
       x-channels: true
-      x-any-scopes: ['schedule:read', 'skill:read', 'assistant:read', 'memory:read', 'workflow:read']
+      x-any-scopes: ['schedule:read', 'skill:read', 'assistant:read', 'memory:read', 'channel-documents:read', 'workflow:read']
       parameters:
         - name: kind
           in: query
@@ -4301,7 +4301,7 @@ paths:
       x-guests: true
       x-permission: the person who decides it
       x-channels: true
-      x-any-scopes: ['schedule:read', 'skill:read', 'assistant:read', 'memory:read', 'workflow:read']
+      x-any-scopes: ['schedule:read', 'skill:read', 'assistant:read', 'memory:read', 'channel-documents:read', 'workflow:read']
       responses:
         "200":
           description: The proposal.
@@ -4324,12 +4324,12 @@ paths:
       x-body-limit: 2861740
       summary: Accept a proposal, as proposed or with the caller's edits.
       description: >-
-        The module that keeps the proposal decides, by its rules, and the proposal is gone after. A message is posted as the agent that proposed it, with the key it proposed with (409 when that key or account can no longer post there; 403 when the caller may no longer issue the agent a key or read the conversation; a send whose answer was lost posts nothing new when sent again after a minute). A skill is written as replaceSkillFiles or createSkill would, as the caller, and approved when the caller may; 409 when the skill changed since `skillDigest`, 422 (`reason`, `where`) when the files break the format. A tool call runs, or a question is answered; 409 when it no longer waits or is not the call the caller saw (`callHash`); `always` needs a browser session. An entry of a channel's record counts, with the caller's edits; an action item needs an owner who reads the channel and a due date within a year. A workflow's question (ask) is 409: it is answered at its message; so are a workflow's calls (callConfirm): they are confirmed with confirmWorkflow in a browser session. A key with proposals:write decides every kind as proposed; one with a module's write scope instead (schedule:write, skill:write, assistant:write, memory:write) decides that module's kinds. Edits are the caller's own content: they need the module's write scope (chat:write and schedule:write for a message, skill:write, assistant:write, memory:write), and so does a call, whose edits name it. To approve a call a key needs assistant-confirmation:write as well; 403 without them.
+        The module that keeps the proposal decides, by its rules, and the proposal is gone after. A message is posted as the agent that proposed it, with the key it proposed with (409 when that key or account can no longer post there; 403 when the caller may no longer issue the agent a key or read the conversation; a send whose answer was lost posts nothing new when sent again after a minute). A skill is written as replaceSkillFiles or createSkill would, as the caller, and approved when the caller may; 409 when the skill changed since `skillDigest`, 422 (`reason`, `where`) when the files break the format. A tool call runs, or a question is answered; 409 when it no longer waits or is not the call the caller saw (`callHash`); `always` needs a browser session. An entry of a channel's record counts, with the caller's edits; an action item needs an owner who reads the channel and a due date within a year. An edit of a document is written where its blocks stand now, by who suggested it; 409 of type document-blocks-changed names the ones that are gone. A workflow's question (ask) is 409: it is answered at its message; so are a workflow's calls (callConfirm): they are confirmed with confirmWorkflow in a browser session. A key with proposals:write decides every kind as proposed; one with a module's write scope instead (schedule:write, skill:write, assistant:write, memory:write, channel-documents:write) decides that module's kinds. Edits are the caller's own content: they need the module's write scope (chat:write and schedule:write for a message, skill:write, assistant:write, memory:write), and so does a call, whose edits name it. To approve a call a key needs assistant-confirmation:write as well; 403 without them.
       tags: [proposals]
       x-guests: true
       x-permission: the person who decides it
       x-channels: true
-      x-any-scopes: ['schedule:write', 'skill:write', 'assistant:write', 'memory:write']
+      x-any-scopes: ['schedule:write', 'skill:write', 'assistant:write', 'memory:write', 'channel-documents:write']
       x-also-scopes: ['assistant-confirmation:write']
       requestBody:
         content:
@@ -4356,12 +4356,12 @@ paths:
       operationId: rejectProposal
       summary: Reject a proposal; nothing of it takes effect.
       description: >-
-        A message is discarded, a skill's proposal deleted with its files, a tool call refused or a question declined (the answer goes on without it), an entry of a channel's record removed. A workflow that waits on the entry goes on with the rejection. A workflow's question (ask) is 409: it is answered at its message; so are a workflow's calls (callConfirm), confirmed with confirmWorkflow in a browser session. A key with proposals:write rejects every kind; one with a module's write scope instead rejects that module's kinds, 403 otherwise.
+        A message is discarded, a skill's proposal deleted with its files, a tool call refused or a question declined (the answer goes on without it), an entry of a channel's record or an edit suggested in a document removed. A workflow that waits on the entry goes on with the rejection. A workflow's question (ask) is 409: it is answered at its message; so are a workflow's calls (callConfirm), confirmed with confirmWorkflow in a browser session. A key with proposals:write rejects every kind; one with a module's write scope instead rejects that module's kinds, 403 otherwise.
       tags: [proposals]
       x-guests: true
       x-permission: the person who decides it
       x-channels: true
-      x-any-scopes: ['schedule:write', 'skill:write', 'assistant:write', 'memory:write']
+      x-any-scopes: ['schedule:write', 'skill:write', 'assistant:write', 'memory:write', 'channel-documents:write']
       responses:
         "204":
           description: Rejected.
@@ -7494,14 +7494,15 @@ paths:
           $ref: "#/components/responses/Problem"
     post:
       operationId: createDocument
-      summary: Create an empty document in a conversation.
+      summary: Create a document in a conversation, empty or with a text.
       description: >-
-        Posts the document's message as the caller, whose thread is where people talk about it. 403 when the policy lets only the conversation's owners and admins create one (getDocumentPolicy); 409 at the policy's limit of documents, and in an archived or an end-to-end encrypted conversation.
+        Posts the document's message as the caller, whose thread is where people talk about it. With `markdown` its text is written as editDocumentBlocks writes: in a conversation where automation only proposes, an assistant's or a workflow's waits as a suggestion (`suggestionId`) in an empty document. 403 when the policy lets only the conversation's owners and admins create one (getDocumentPolicy); 409 at the policy's limit of documents, and in an archived or an end-to-end encrypted conversation.
       tags: [channel-documents]
       x-guests: true
       x-permission: channel member
       x-channels: true
       x-idempotent: get getDocument
+      x-body-limit: 1114112
       requestBody:
         required: true
         content:
@@ -7510,25 +7511,15 @@ paths:
               $ref: "#/components/schemas/NewDocument"
       responses:
         "201":
-          description: The document, with its empty text as content.
+          description: The document, with its text as content.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/DocumentWithText"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-        "403":
-          $ref: "#/components/responses/CreatedUnreadable"
-        "409":
-          $ref: "#/components/responses/IdempotencyKeyInFlight"
-        "410":
-          $ref: "#/components/responses/CreatedGone"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
         default:
           $ref: "#/components/responses/Problem"
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
   /channels/{channelId}/document:
     parameters:
       - $ref: "#/components/parameters/ChannelId"
@@ -7614,10 +7605,10 @@ paths:
         - name: format
           in: query
           required: false
-          description: json (the default) answers content, markdown answers markdown.
+          description: json (the default) answers content, markdown answers markdown, blocks the blocks an edit names (editDocumentBlocks).
           schema:
             type: string
-            enum: [json, markdown]
+            enum: [json, markdown, blocks]
       responses:
         "200":
           description: The document as it is now.
@@ -7706,7 +7697,7 @@ paths:
       operationId: sendDocumentCommit
       summary: Change a document's text by the editor's steps.
       description: >-
-        The steps are ProseMirror's, made on the document at `version`. The server moves them over the commits since, applies what still fits and answers the commit as it is stored, which every other client gets too. The same `ref` sent again answers the commit stored first. 409 of type document-behind: more than 1,000 commits or 2 MiB of steps came since, or moving over them takes too long; the client fetches them, moves its steps itself and sends again. 409 of type document-outdated: the client's schema is older than the server's; document-newer: it is later. 422 for steps the editor does not make or a document past its limits, which leaves the document as it is. 429 past 600 commits a minute; one counts as another for every 16 KiB of steps and every 50 ms it took to apply, as 21 at most.
+        For people: an assistant, a workflow or another service account edits with editDocumentBlocks, 403 here. The steps are ProseMirror's, made on the document at `version`. The server moves them over the commits since, applies what still fits and answers the commit as it is stored, which every other client gets too. The same `ref` sent again answers the commit stored first. 409 of type document-behind: more than 1,000 commits or 2 MiB of steps came since, or moving over them takes too long; the client fetches them, moves its steps itself and sends again. 409 of type document-outdated: the client's schema is older than the server's; document-newer: it is later. 422 for steps the editor does not make or a document past its limits, which leaves the document as it is. 429 past 600 commits a minute; one counts as another for every 16 KiB of steps and every 50 ms it took to apply, as 21 at most.
       tags: [channel-documents]
       x-guests: true
       x-permission: channel member
@@ -7726,6 +7717,87 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DocumentCommit"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}/edits:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      operationId: listDocumentEdits
+      summary: List what automation wrote or suggests in a document, the oldest first.
+      description: >-
+        Edits of assistants, workflows and other service accounts: a suggestion (`suggested`) with what it would change, decided with acceptProposal and rejectProposal by its id, and an edit in effect with the blocks that still read as it wrote them (`written`), which carry its mark, undone with undoDocumentEdit. A document keeps the newest 100 in effect and 20 suggestions at most. Changes reach channel:<id> as document.changed.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      responses:
+        "200":
+          description: All of them, with every range at the version it names.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentEditList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: editDocumentBlocks
+      summary: Change a document's text by its blocks, with Markdown.
+      description: >-
+        Names blocks as getDocument with format blocks gives them, all or none changed. Markdown is what getDocument answers: GitHub's, with `<@id>` for a mention, `> [!INFO]` for a callout and a live block's link (listLiveBlocks) alone in a paragraph. A person's edit is in effect. An edit of an assistant, a workflow or another service account is in effect where the conversation's autonomy is act, it writes for a person who may post there and every URL and mention it adds is a person's of the conversation; otherwise it is a suggestion a person decides. 409 of type document-blocks-changed names the blocks that read otherwise by now, which changes nothing: read the document again. 409 at 20 suggestions that wait. 422 for a document past its limits. 429 as for sendDocumentCommit.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      x-body-limit: 1114112
+      x-idempotent: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDocumentEdit"
+      responses:
+        "200":
+          description: What became of it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentBlocksEdited"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}/edits/{editId}/undo:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+      - name: editId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: undoDocumentEdit
+      summary: Put the blocks an edit of automation changed back as they were.
+      description: >-
+        For a person, as a commit of theirs. 409 of type document-blocks-changed names the blocks someone changed since, and nothing is undone: restore a version or edit by hand. 404 for a suggestion, which is rejected instead (rejectProposal).
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      x-idempotent: false
+      responses:
+        "200":
+          description: The document now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
         "429":
           $ref: "#/components/responses/TooManyRequests"
         default:
@@ -7794,7 +7866,7 @@ paths:
       operationId: restoreDocumentVersion
       summary: Make a kept version the document's text again.
       description: >-
-        Writes the version's text as a new commit of the caller; the text before it is kept as a version first. Nothing changes when the document reads like the version already. It counts against the commits a minute by the size of both texts, one for every 16 KiB.
+        For a person. Writes the version's text as a new commit of the caller; the text before it is kept as a version first. Nothing changes when the document reads like the version already. It counts against the commits a minute by the size of both texts, one for every 16 KiB.
       tags: [channel-documents]
       x-guests: true
       x-permission: channel member
@@ -13594,9 +13666,9 @@ components:
             $ref: "#/components/schemas/Notification"
     ProposalKind:
       type: string
-      enum: [message, skill, toolCall, recordEntry, ask, callConfirm, workflowReview, dataSetWrite]
+      enum: [message, skill, toolCall, recordEntry, documentEdit, ask, callConfirm, workflowReview, dataSetWrite]
       description: >-
-        message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session; workflowReview, a person's own workflow copied from a recurring task that waits for them to check and enable it (WorkflowReview), decided by enabling or deleting it; dataSetWrite, a workflow's first write into a data set (DataSetWriteProposal).
+        message, a message an agent proposes to post (MessageProposal); skill, a new skill or a change of one (SkillProposal); toolCall, an assistant's tool call, or its question (tool ask_person), that waits for the person who asked (AgentConfirmation); recordEntry, an entry of a channel's record (ChannelEntry); documentEdit, an edit of a document (DocumentEditProposal); ask, a workflow's question to named people, answered at its message; callConfirm, a workflow's version whose calls wait for the person who confirms them (WorkflowCallConfirmation), with confirmWorkflow in a browser session; workflowReview, a person's own workflow copied from a recurring task that waits for them to check and enable it (WorkflowReview), decided by enabling or deleting it; dataSetWrite, a workflow's first write into a data set (DataSetWriteProposal).
     Proposal:
       type: object
       additionalProperties: false
@@ -13643,7 +13715,7 @@ components:
           type: object
           additionalProperties: true
           description: >-
-            The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, callConfirm a WorkflowCallConfirmation, workflowReview a WorkflowReview, dataSetWrite a DataSetWriteProposal; ask holds none.
+            The kind's own description, as its module's operations have it: message a MessageProposal, skill a SkillProposal (getProposal: a SkillProposalDetails, with the files to compare), toolCall an AgentConfirmation, recordEntry a ChannelEntry, documentEdit a DocumentEditProposal, callConfirm a WorkflowCallConfirmation, workflowReview a WorkflowReview, dataSetWrite a DataSetWriteProposal; ask holds none.
     ProposalList:
       type: object
       additionalProperties: false
@@ -13664,7 +13736,7 @@ components:
           type: object
           additionalProperties: true
           description: >-
-            The kind's edits, checked as its module's schema: message a MessageProposalSend (`markdown`), skill a SkillProposalAcceptance (`skillDigest`, `files`), toolCall an AgentConfirmationAcceptance (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`, `ownerId`, `dueAt`). Absent, it is accepted as proposed; a tool call needs its `callHash`.
+            The kind's edits, checked as its module's schema: message a MessageProposalSend (`markdown`), skill a SkillProposalAcceptance (`skillDigest`, `files`), toolCall an AgentConfirmationAcceptance (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`, `ownerId`, `dueAt`), documentEdit a DocumentEditAcceptance (`digest` required). Absent, it is accepted as proposed; a tool call needs its `callHash`, a documentEdit its `digest`.
     ProposalOutcome:
       type: object
       additionalProperties: false
@@ -13677,7 +13749,7 @@ components:
           type: object
           additionalProperties: true
           description: >-
-            What it made, as its module's operations have it: message the Message posted, skill the SkillDetails written, toolCall the decided AgentConfirmation, recordEntry the ChannelEntry now in effect.
+            What it made, as its module's operations have it: message the Message posted, skill the SkillDetails written, toolCall the decided AgentConfirmation, recordEntry the ChannelEntry now in effect, documentEdit the Document.
     ProposalRefusedProblem:
       description: The kind's module refused the edits; `reason` and `where` say why and where (for a skill, as SkillProblem).
       allOf:
@@ -14047,7 +14119,7 @@ components:
       type: object
       additionalProperties: false
       description: Everything the workspace keeps about one person. Ids name channels, messages and other accounts; a removed account's id resolves to nothing.
-      required: [exportedAt, account, preferences, sessions, passkeys, apiKeys, signOnLinks, notificationSettings, channelNotificationSettings, channelMemberships, channelRemovals, savedMessages, pins, files, interactionAnswers, messages, reactions, notifications, auditEvents, agentRuns, answerRatings, agentVersions, evaluationSets, evaluations, evaluationStarts, aiProviders, aiRules, aiEventRules, aiConfirmations, aiSummaries, skills, skillProposals, aiWorkspaceFiles, connectors, connectorConnections, connectorApps, dataSets, dataSetRows, deliveryChoice, pushSubscriptions, documents, documentChanges, documentVersions, drafts, customEmoji, encryption, groups, legalHolds, importedAccounts, agentWebhooks, agentInvocations, ownedAgentInvocations, agentConsents, agentPolicies, agentSwitches, agentNotices, agentEnvelopeOptIns, meetingFeeds, followedCalls, agentNotes, channelEntries, reminders, scheduledMessages, messageProposals, appliedTemplates, workflowRuns, workflows, workflowVersions]
+      required: [exportedAt, account, preferences, sessions, passkeys, apiKeys, signOnLinks, notificationSettings, channelNotificationSettings, channelMemberships, channelRemovals, savedMessages, pins, files, interactionAnswers, messages, reactions, notifications, auditEvents, agentRuns, answerRatings, agentVersions, evaluationSets, evaluations, evaluationStarts, aiProviders, aiRules, aiEventRules, aiConfirmations, aiSummaries, skills, skillProposals, aiWorkspaceFiles, connectors, connectorConnections, connectorApps, dataSets, dataSetRows, deliveryChoice, pushSubscriptions, documents, documentChanges, documentVersions, documentEdits, drafts, customEmoji, encryption, groups, legalHolds, importedAccounts, agentWebhooks, agentInvocations, ownedAgentInvocations, agentConsents, agentPolicies, agentSwitches, agentNotices, agentEnvelopeOptIns, meetingFeeds, followedCalls, agentNotes, channelEntries, reminders, scheduledMessages, messageProposals, appliedTemplates, workflowRuns, workflows, workflowVersions]
       properties:
         exportedAt:
           type: string
@@ -14273,6 +14345,11 @@ components:
           description: The kept versions of documents the person is an author of, without the text, which others wrote too.
           items:
             $ref: "#/components/schemas/DocumentAuthorship"
+        documentEdits:
+          type: array
+          description: Edits by assistants and workflows that are still kept and were made for the person or accepted by them, without the text, which is the conversation's.
+          items:
+            $ref: "#/components/schemas/DocumentEditRecord"
         drafts:
           type: array
           items:
@@ -14789,7 +14866,7 @@ components:
           description: Whether the entry names the person as who acted or as what it was done to.
     AuditAction:
       type: string
-      description: What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote. assistant.created is an assistant created (details hold its owner and model, never its instructions). assistant.updated is an assistant's settings changed (details name the fields). assistant.disabled is an assistant disabled, its keys ended. assistant.enabled is an assistant enabled again. assistant.answered is an answer of an assistant (details hold the model, the usage and the key that paid). assistant.tool_called is a tool an assistant called in a run. assistant_hook.created is a rule of the assistants created. assistant_hook.deleted is a rule of the assistants deleted. assistant_event_rule.created is a channel's event rule created. assistant_event_rule.updated is a channel's event rule changed. assistant_event_rule.deleted is a channel's event rule deleted. assistant_confirmation.decided is a confirmation an assistant asked for decided. assistant.answer_reviewed is an answer held for the person it is for posted or kept by them (details hold the decision, never the text). assistant.observed is an observing assistant's decision to answer in a channel. assistant.browser_run is a browser an assistant ran in a sandbox. assistant.command_run is a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output). assistant.summary_reset is the summaries of a conversation reset. assistant.answer_stopped is an answer stopped or taken over. assistant.evaluation_started is an evaluation of an assistant's versions started. assistant_instructions.updated is the organization's instructions for every assistant changed (details hold their length, never their text). assistant_trust_policy.updated is the organization's caps on what people let assistants do without asking changed. ai_billing.updated is the policy of who pays the assistants changed. ai_search.updated is the model of the workspace search changed. ai_key.created is a provider key added. ai_key.replaced is a provider key replaced. ai_key.limits_set is a provider key's limits set. ai_key.deleted is a provider key deleted. ai_person_limit.set is a person's limit of AI spend set. ai_person_limit.removed is a person's limit of AI spend removed. skill.created is a skill added. skill.replaced is a skill's files replaced. skill.approved is a skill approved. skill.deleted is a skill deleted. skill.read is a skill an assistant read in a run. skill.script_run is a skill's script run in a sandbox. skill_proposal.created is a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason). skill_proposal.accepted is a skill proposal accepted, as proposed or edited; the skill's own write is recorded too. skill_proposal.rejected is a skill proposal rejected and deleted. connector.called is a tool of a connector called in a run. connector_server.created is a server added to the connector catalog. connector_server.deleted is a server removed from the connector catalog. connector_server.updated is a server of the connector catalog changed. connector.created is a connector bound. connector.deleted is a connector removed. connector.connected is a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address). connector.accesses_changed is what a connection to a built-in connector may be used for changed. connector.disconnected is a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant). connector.skills_imported is a connector's skills imported. connector_app.added is a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret). connector_app.secret_replaced is a person replaced the client secret of an app of their own. connector_app.removed is a person removed an app of their own. connector_installation_app.set is an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret). connector_installation_app.removed is an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it. data_set.created is a data set was created (target the channel; details hold its id and who reads it, never its name). data_set.updated is a data set's settings changed (target the channel; details hold its id, who reads it and how many rows widening deleted). data_set.deleted is a data set was deleted with its rows (target the channel; details hold its id). data_set.source_called is a data set of the setting own called its tool for a reader (target the channel; details hold its id and the tool, never its arguments or answer). data_set_policy.updated is an admin changed the workspace's policy for data sets (details hold version, the limits and the released tools). dictation_settings.updated is the dictation settings changed (details name the fields, never the key). document.created is a document was created (target the conversation; details hold its id, never its title or text). document.deleted is a document was deleted with its message and thread (target the conversation; details hold its id). document.channel_set is a document became the one its channel shows first (target the conversation; details hold its id). document_policy.updated is an admin changed the workspace's policy for documents (details hold version, creators and the limits). emoji.added is a custom emoji was added. emoji.deleted is a custom emoji was deleted. encryption.keys_set is a person set up their encryption keys and key backup, or reset them (details.reset). encryption.recovery_code_regenerated is a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing. encryption.passkey_added is a person let one more passkey open their key backup. encryption.passkey_removed is a person stopped a passkey from opening their key backup. encryption.backup_recovered is a device of the person opened their key backup (details.method passkey or recoveryCode). encryption.device_added is a person added a device for encrypted channels (target the device). encryption.device_removed is a person removed a device (target the device). encryption.commit_skipped is a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters). encryption.group_reset is a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device). gif_provider.updated is the GIF search's settings changed (details name the fields, never the key). my_mail.searched is an API key searched its owner's own mail (details.found, how many mails; never the query or the mails). my_mail.read is an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content). my_mail.draft_created is a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.sent is a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.labels_changed is a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes). calendar_event.created is a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content). calendar_event.updated is the same, changed an event. calendar_event.deleted is the same, deleted an event. drive_file.created is a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text). drive_file.updated is the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content). document.edited is a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text). group.created is a group was created (target groups/<id>). group.updated is a group's handle or name changed. group.deleted is a group was deleted; channels keep the members it brought in. group.member_added is someone was added to a group (details.user). group.member_removed is someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out. group.claim_set is an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim). group.claim_failed is a sign-in's group claim could not be applied (details.provider); the sign-in went on. group.google_failed is no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason). group.google_set is no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it. hold.created is a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels). hold.updated is a compliance account changed what a hold covers (details hold the id of its step, the counts and the version). hold.released is a compliance account released a hold (details hold the id of its step). hold.settings_updated is a compliance account changed the settings for legal holds (details hold the id of its step and the setting). hold.export_requested is a compliance account asked for an export of a hold (details hold the id of its step and the export's id). hold.export_finished is an export of a hold was written or failed (details hold its state, counts, SHA-256 and key). hold.export_downloaded is a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256). import.created is an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content). import.finished is a run of an import from Mattermost (details hold its state and counts, never content). import.people_mapped is an admin chose where people of an import go (details hold how many, never names). import.person_mapped is an admin sent a person of an import to an existing account, the target (details hold the import's id). webhook.created is someone created a webhook in a channel. webhook.updated is a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token). webhook.secret_rotated is a webhook got a new token or signing secret. webhook.deleted is a webhook was deleted. webhook.paused is a channel owner's webhook paused because its creator's account was disabled or left its channel. webhook.resumed is an owner of the channel or an admin resumed a paused webhook and became its creator. slash_command.created is an admin registered a slash command. slash_command.updated is a slash command changed. slash_command.secret_rotated is a slash command got a new signing secret. slash_command.deleted is a slash command was deleted. meeting_app.set is an admin set up a meeting tool or replaced its credentials. meeting_app.deleted is an admin removed a meeting tool. meeting_call_settings.set is an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount). meeting_delegation.set is no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access). meeting_delegation.deleted is no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool. mailbox.settings_changed is no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode). mailbox.connected is no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode). mailbox.mode_changed is no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past). mailbox.disconnected is no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address). mailbox.stopped is no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason). mailbox.mail_sent is no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains). meeting_feed.connected is a channel was connected to a meeting tool. meeting_feed.updated is a feed's assistant or meeting changed. meeting_feed.deleted is a channel was disconnected from a meeting tool. meeting_connection.removed is no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day). meeting_call.created is a person started a video call in a conversation. scanning_settings.updated is the malware scanning settings changed (details name the fields). message_proposal.sent is a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text). scim.connection_created is an admin connected a provider's provisioning (target the provider, details.account its service account). scim.token_rotated is an admin replaced a connection's token. scim.connection_deleted is an admin removed a provider's provisioning; its service account is disabled. scim.account_adopted is an admin handed an existing account to a provider's provisioning (details.provider). scim.user_created is a provider created an account, or brought back one it removed (actor its service account). scim.user_updated is a provider changed an account (details.fields names them). scim.user_deactivated is a provider disabled an account (active false); its sessions ended. scim.user_removed is a provider deleted an account; it is disabled, its data kept. scim.user_relinked is a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended. channel_share.created is an admin invited another workspace into a channel. channel_share.connected is a channel was connected with the other workspace. channel_share.ended is sharing a channel ended, on either side. assistant_template.applied is a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry. assistant_template.removed is an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry. workflow.created is a workflow was created (target workflows/<id>; details channelId). workflow.changed is a workflow got a new version or name (details version). workflow.enabled is a workflow was enabled; with details.channelId a workspace workflow resumed in that channel alone. workflow.paused is a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row). workflow.deleted is a workflow was deleted with its versions. workflow_run.started is a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time. workflow_run.canceled is a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced. workflow_run.retried is a person let a failed workflow run go on from the step that failed. workflow_step.acted is a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted). workflow_policy.updated is an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays). workflow_limits.updated is a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
+      description: What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote. assistant.created is an assistant created (details hold its owner and model, never its instructions). assistant.updated is an assistant's settings changed (details name the fields). assistant.disabled is an assistant disabled, its keys ended. assistant.enabled is an assistant enabled again. assistant.answered is an answer of an assistant (details hold the model, the usage and the key that paid). assistant.tool_called is a tool an assistant called in a run. assistant_hook.created is a rule of the assistants created. assistant_hook.deleted is a rule of the assistants deleted. assistant_event_rule.created is a channel's event rule created. assistant_event_rule.updated is a channel's event rule changed. assistant_event_rule.deleted is a channel's event rule deleted. assistant_confirmation.decided is a confirmation an assistant asked for decided. assistant.answer_reviewed is an answer held for the person it is for posted or kept by them (details hold the decision, never the text). assistant.observed is an observing assistant's decision to answer in a channel. assistant.browser_run is a browser an assistant ran in a sandbox. assistant.command_run is a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output). assistant.summary_reset is the summaries of a conversation reset. assistant.answer_stopped is an answer stopped or taken over. assistant.evaluation_started is an evaluation of an assistant's versions started. assistant_instructions.updated is the organization's instructions for every assistant changed (details hold their length, never their text). assistant_trust_policy.updated is the organization's caps on what people let assistants do without asking changed. ai_billing.updated is the policy of who pays the assistants changed. ai_search.updated is the model of the workspace search changed. ai_key.created is a provider key added. ai_key.replaced is a provider key replaced. ai_key.limits_set is a provider key's limits set. ai_key.deleted is a provider key deleted. ai_person_limit.set is a person's limit of AI spend set. ai_person_limit.removed is a person's limit of AI spend removed. skill.created is a skill added. skill.replaced is a skill's files replaced. skill.approved is a skill approved. skill.deleted is a skill deleted. skill.read is a skill an assistant read in a run. skill.script_run is a skill's script run in a sandbox. skill_proposal.created is a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason). skill_proposal.accepted is a skill proposal accepted, as proposed or edited; the skill's own write is recorded too. skill_proposal.rejected is a skill proposal rejected and deleted. connector.called is a tool of a connector called in a run. connector_server.created is a server added to the connector catalog. connector_server.deleted is a server removed from the connector catalog. connector_server.updated is a server of the connector catalog changed. connector.created is a connector bound. connector.deleted is a connector removed. connector.connected is a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address). connector.accesses_changed is what a connection to a built-in connector may be used for changed. connector.disconnected is a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant). connector.skills_imported is a connector's skills imported. connector_app.added is a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret). connector_app.secret_replaced is a person replaced the client secret of an app of their own. connector_app.removed is a person removed an app of their own. connector_installation_app.set is an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret). connector_installation_app.removed is an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it. data_set.created is a data set was created (target the channel; details hold its id and who reads it, never its name). data_set.updated is a data set's settings changed (target the channel; details hold its id, who reads it and how many rows widening deleted). data_set.deleted is a data set was deleted with its rows (target the channel; details hold its id). data_set.source_called is a data set of the setting own called its tool for a reader (target the channel; details hold its id and the tool, never its arguments or answer). data_set_policy.updated is an admin changed the workspace's policy for data sets (details hold version, the limits and the released tools). dictation_settings.updated is the dictation settings changed (details name the fields, never the key). document.created is a document was created (target the conversation; details hold its id, never its title or text). document.deleted is a document was deleted with its message and thread (target the conversation; details hold its id). document.channel_set is a document became the one its channel shows first (target the conversation; details hold its id). document_edit.applied is an assistant, a workflow or another service account edited a document (target the conversation; details hold documentId, editId, the count of blocks, and run, for and workflow where there are any, never the text). document_edit.suggested is as document_edit.applied, for an edit that waits for a person. document_edit.accepted is a person accepted a suggested edit (target the conversation; details hold documentId, editId and by, who suggested it). document_edit.rejected is a person rejected a suggested edit (details as document_edit.accepted). document_edit.undone is a person undid an edit of automation (details as document_edit.accepted). document_policy.updated is an admin changed the workspace's policy for documents (details hold version, creators and the limits). emoji.added is a custom emoji was added. emoji.deleted is a custom emoji was deleted. encryption.keys_set is a person set up their encryption keys and key backup, or reset them (details.reset). encryption.recovery_code_regenerated is a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing. encryption.passkey_added is a person let one more passkey open their key backup. encryption.passkey_removed is a person stopped a passkey from opening their key backup. encryption.backup_recovered is a device of the person opened their key backup (details.method passkey or recoveryCode). encryption.device_added is a person added a device for encrypted channels (target the device). encryption.device_removed is a person removed a device (target the device). encryption.commit_skipped is a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters). encryption.group_reset is a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device). gif_provider.updated is the GIF search's settings changed (details name the fields, never the key). my_mail.searched is an API key searched its owner's own mail (details.found, how many mails; never the query or the mails). my_mail.read is an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content). my_mail.draft_created is a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.sent is a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.labels_changed is a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes). calendar_event.created is a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content). calendar_event.updated is the same, changed an event. calendar_event.deleted is the same, deleted an event. drive_file.created is a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text). drive_file.updated is the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content). document.edited is a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text). group.created is a group was created (target groups/<id>). group.updated is a group's handle or name changed. group.deleted is a group was deleted; channels keep the members it brought in. group.member_added is someone was added to a group (details.user). group.member_removed is someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out. group.claim_set is an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim). group.claim_failed is a sign-in's group claim could not be applied (details.provider); the sign-in went on. group.google_failed is no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason). group.google_set is no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it. hold.created is a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels). hold.updated is a compliance account changed what a hold covers (details hold the id of its step, the counts and the version). hold.released is a compliance account released a hold (details hold the id of its step). hold.settings_updated is a compliance account changed the settings for legal holds (details hold the id of its step and the setting). hold.export_requested is a compliance account asked for an export of a hold (details hold the id of its step and the export's id). hold.export_finished is an export of a hold was written or failed (details hold its state, counts, SHA-256 and key). hold.export_downloaded is a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256). import.created is an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content). import.finished is a run of an import from Mattermost (details hold its state and counts, never content). import.people_mapped is an admin chose where people of an import go (details hold how many, never names). import.person_mapped is an admin sent a person of an import to an existing account, the target (details hold the import's id). webhook.created is someone created a webhook in a channel. webhook.updated is a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token). webhook.secret_rotated is a webhook got a new token or signing secret. webhook.deleted is a webhook was deleted. webhook.paused is a channel owner's webhook paused because its creator's account was disabled or left its channel. webhook.resumed is an owner of the channel or an admin resumed a paused webhook and became its creator. slash_command.created is an admin registered a slash command. slash_command.updated is a slash command changed. slash_command.secret_rotated is a slash command got a new signing secret. slash_command.deleted is a slash command was deleted. meeting_app.set is an admin set up a meeting tool or replaced its credentials. meeting_app.deleted is an admin removed a meeting tool. meeting_call_settings.set is an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount). meeting_delegation.set is no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access). meeting_delegation.deleted is no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool. mailbox.settings_changed is no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode). mailbox.connected is no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode). mailbox.mode_changed is no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past). mailbox.disconnected is no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address). mailbox.stopped is no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason). mailbox.mail_sent is no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains). meeting_feed.connected is a channel was connected to a meeting tool. meeting_feed.updated is a feed's assistant or meeting changed. meeting_feed.deleted is a channel was disconnected from a meeting tool. meeting_connection.removed is no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day). meeting_call.created is a person started a video call in a conversation. scanning_settings.updated is the malware scanning settings changed (details name the fields). message_proposal.sent is a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text). scim.connection_created is an admin connected a provider's provisioning (target the provider, details.account its service account). scim.token_rotated is an admin replaced a connection's token. scim.connection_deleted is an admin removed a provider's provisioning; its service account is disabled. scim.account_adopted is an admin handed an existing account to a provider's provisioning (details.provider). scim.user_created is a provider created an account, or brought back one it removed (actor its service account). scim.user_updated is a provider changed an account (details.fields names them). scim.user_deactivated is a provider disabled an account (active false); its sessions ended. scim.user_removed is a provider deleted an account; it is disabled, its data kept. scim.user_relinked is a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended. channel_share.created is an admin invited another workspace into a channel. channel_share.connected is a channel was connected with the other workspace. channel_share.ended is sharing a channel ended, on either side. assistant_template.applied is a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry. assistant_template.removed is an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry. workflow.created is a workflow was created (target workflows/<id>; details channelId). workflow.changed is a workflow got a new version or name (details version). workflow.enabled is a workflow was enabled; with details.channelId a workspace workflow resumed in that channel alone. workflow.paused is a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row). workflow.deleted is a workflow was deleted with its versions. workflow_run.started is a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time. workflow_run.canceled is a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced. workflow_run.retried is a person let a failed workflow run go on from the step that failed. workflow_step.acted is a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted). workflow_policy.updated is an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays). workflow_limits.updated is a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
       enum:
         - session.signed_in
         - session.sign_in_failed
@@ -14922,6 +14999,11 @@ components:
         - document.created
         - document.deleted
         - document.channel_set
+        - document_edit.applied
+        - document_edit.suggested
+        - document_edit.accepted
+        - document_edit.rejected
+        - document_edit.undone
         - document_policy.updated
         - emoji.added
         - emoji.deleted
@@ -22297,6 +22379,209 @@ components:
         nextCursor:
           type: string
           description: Not set while all kinds fit one page, as they do now.
+    DocumentBlock:
+      type: object
+      required: [block, number, type, markdown]
+      properties:
+        block:
+          type: string
+          description: Its name for editDocumentBlocks, which stands for what it reads now.
+        number:
+          type: integer
+          description: Its place, the first being 1.
+        type:
+          type: string
+          description: What it is in the editor's tree, such as paragraph, heading, bulletList, table or liveBlock.
+        markdown:
+          type: string
+    DocumentMarkdown:
+      type: string
+      maxLength: 1048576
+    DocumentBlockEdit:
+      type: object
+      required: [op]
+      additionalProperties: false
+      properties:
+        op:
+          type: string
+          enum: [replace, insertAfter, append]
+          description: >-
+            replace puts markdown in the block's place, or deletes it without; insertAfter puts it behind the block, or at the start without one; append puts it at the document's end.
+        block:
+          type: string
+          maxLength: 100
+          description: The block's name.
+        markdown:
+          $ref: "#/components/schemas/DocumentMarkdown"
+    NewDocumentEdit:
+      type: object
+      required: [edits]
+      additionalProperties: false
+      properties:
+        ref:
+          type: string
+          format: uuid
+          description: The client's own id of the edit; the same one sent again changes nothing more.
+        edits:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/DocumentBlockEdit"
+    DocumentBlocksEdited:
+      type: object
+      required: [inEffect, document]
+      properties:
+        inEffect:
+          type: boolean
+          description: Whether the document reads so now; false for a suggestion that waits for a person.
+        rejected:
+          type: boolean
+          description: True for an edit sent again whose suggestion a person rejected, which nothing brings back.
+        document:
+          $ref: "#/components/schemas/Document"
+        editId:
+          type: string
+          format: uuid
+          description: The edit, for undoDocumentEdit or as the proposal's id; absent for a person's, and when it changed nothing.
+        foreignInput:
+          $ref: "#/components/schemas/DocumentForeignInputs"
+    DocumentForeignInputs:
+      type: array
+      description: The URLs and mentions that made it a suggestion because no person of the conversation wrote them.
+      items:
+        $ref: "#/components/schemas/DocumentForeignInput"
+    DocumentForeignInput:
+      type: object
+      required: [value, from]
+      properties:
+        value:
+          type: string
+          description: The URL, or the mention's token.
+        from:
+          type: array
+          description: What the run read that carries it; empty when the run itself wrote it.
+          items:
+            $ref: "#/components/schemas/DocumentInputOrigin"
+    DocumentInputOrigin:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [message, trigger, toolResult, file, instruction]
+        messageId:
+          type: string
+          format: uuid
+          description: A message of this conversation; absent for any other text.
+    DocumentEditRange:
+      type: object
+      required: [from, to]
+      description: Blocks by the editor's positions; from and to are the same where a change only inserts.
+      properties:
+        from:
+          type: integer
+          minimum: 0
+        to:
+          type: integer
+          minimum: 0
+    DocumentEditChange:
+      type: object
+      required: [range, gone]
+      properties:
+        range:
+          $ref: "#/components/schemas/DocumentEditRange"
+        before:
+          type: string
+          description: The blocks it takes away, as Markdown; absent when it only inserts.
+        after:
+          type: string
+          description: The blocks it puts there, as Markdown; absent when it only deletes.
+        below:
+          type: string
+          description: Where an insertion stands, by the start of the nearest text above it, without markup; empty at the start of the document, absent for a change that takes blocks away or whose place is gone.
+        gone:
+          type: boolean
+          description: Whether its blocks are no longer there; the suggestion is refused then.
+    DocumentEdit:
+      type: object
+      required: [id, suggested, createdAt, changes, written]
+      properties:
+        id:
+          type: string
+          format: uuid
+        suggested:
+          type: boolean
+          description: Whether it waits for a person; otherwise it is in effect.
+        digest:
+          type: string
+          description: Says what a suggestion's changes show, which who accepts it sends back; absent when a block of it is gone.
+        by:
+          type: string
+          format: uuid
+          description: The account that wrote it, an assistant's, a workflow's or another service account's.
+        for:
+          type: string
+          format: uuid
+          description: The person it wrote for.
+        acceptedBy:
+          type: string
+          format: uuid
+          description: Who accepted it as a suggestion.
+        createdAt:
+          type: string
+          format: date-time
+        foreignInput:
+          $ref: "#/components/schemas/DocumentForeignInputs"
+        changes:
+          type: array
+          description: What a suggestion would change; empty for an edit in effect.
+          items:
+            $ref: "#/components/schemas/DocumentEditChange"
+        written:
+          type: array
+          description: The blocks of an edit in effect that read as it wrote them; empty for a suggestion.
+          items:
+            $ref: "#/components/schemas/DocumentEditRange"
+    DocumentEditList:
+      type: object
+      required: [version, items]
+      properties:
+        version:
+          type: integer
+          description: The version of the document every range is in.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentEdit"
+        nextCursor:
+          type: string
+          description: Not set while all edits fit one page, as they do now.
+    DocumentEditAcceptance:
+      type: object
+      required: [digest]
+      additionalProperties: false
+      description: What acceptProposal takes as the edits of kind documentEdit.
+      properties:
+        digest:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            The `digest` of the DocumentEdit that was shown to who accepts it. 409 of type document-blocks-changed when the blocks read otherwise by now: show it again.
+    DocumentEditProposal:
+      type: object
+      required: [documentId, title, edit]
+      description: An edit suggested in a document, as listProposals describes it (kind documentEdit).
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: The document's title.
+        edit:
+          $ref: "#/components/schemas/DocumentEdit"
     DocumentRange:
       type: object
       required: [from, to]
@@ -22391,6 +22676,30 @@ components:
           type: string
           format: date-time
           description: When the last change of the version was made.
+    DocumentEditRecord:
+      type: object
+      required: [documentId, editId, suggested, rejected, asked, accepted, createdAt]
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        editId:
+          type: string
+          format: uuid
+        suggested:
+          type: boolean
+          description: Whether it still waits for a person.
+        rejected:
+          type: boolean
+        asked:
+          type: boolean
+          description: Whether an assistant or a workflow made it for the person.
+        accepted:
+          type: boolean
+          description: Whether the person accepted it as a suggestion.
+        createdAt:
+          type: string
+          format: date-time
     DocumentVersionWithText:
       allOf:
         - $ref: "#/components/schemas/DocumentVersion"
@@ -22478,6 +22787,15 @@ components:
             markdown:
               type: string
               description: The text as Markdown; with format markdown.
+            blocks:
+              type: array
+              description: The blocks that lie in no other, in their order; with format blocks.
+              items:
+                $ref: "#/components/schemas/DocumentBlock"
+            suggestionId:
+              type: string
+              format: uuid
+              description: With createDocument, the proposal the text waits as; absent when it is in effect.
     DocumentList:
       type: object
       required: [items]
@@ -22495,6 +22813,8 @@ components:
       properties:
         title:
           $ref: "#/components/schemas/DocumentTitle"
+        markdown:
+          $ref: "#/components/schemas/DocumentMarkdown"
     DocumentChange:
       type: object
       required: [title]

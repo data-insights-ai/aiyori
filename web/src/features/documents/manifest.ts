@@ -54,6 +54,13 @@ export const documents = {
       Part: lazyRouteComponent(() => import('./comments/CommentWords'), 'CommentWords'),
     },
   ],
+  // The edits automation suggests, in Waiting for you.
+  proposals: [
+    {
+      kind: 'documentEdit',
+      Part: lazyRouteComponent(() => import('./automation/DocumentEditItem'), 'DocumentEditItem'),
+    },
+  ],
   composerActions: [() => import('./channel/composerAction').then((m) => m.documentAction)],
   realtime: { keys: documentEventKeys },
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),

@@ -141,6 +141,7 @@ func (q *AnswerQueue) grantOf(ctx context.Context, tx pgx.Tx, j chat.AnswerJob) 
 		}
 		return runs.ToolGrant{
 			RequestedBy: j.RequestedBy, AssistantID: j.AssistantID, ChannelID: j.ChannelID, Place: place, Woken: true, PersonSet: true,
+			WorkflowID: j.Wake.WorkflowID, RunDepth: j.Wake.RunDepth,
 		}, true, nil
 	case j.Wake == nil:
 		return runs.ToolGrant{

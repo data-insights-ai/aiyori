@@ -23,7 +23,7 @@ const sweepPage = 100
 
 // Cut is what a sweep removes of the documents of Channel, or of every
 // conversation for the zero id: commits sent before Commits and versions
-// written before Versions, none for a zero time.
+// and automation's edits written before Versions, none for a zero time.
 type Cut struct {
 	Channel           uuid.UUID
 	Commits, Versions time.Time
@@ -35,7 +35,8 @@ type Removed struct{ Documents, Pruned int }
 
 // Expire applies the retention (ADR 0016). A document whose last change is
 // older than its conversation's period goes as a whole, with its message
-// and thread; of the others the versions follow the period from when each
+// and thread; of the others the versions and automation's edits, with the text they
+// replaced or suggest, follow the period from when each
 // was written, and commits go with it or after CommitsKept. What a legal
 // hold covers stays whole. It checks no caller; compliance does.
 func (s *Service) Expire(ctx context.Context, now time.Time, expiries []records.Expiry) (Removed, error) {

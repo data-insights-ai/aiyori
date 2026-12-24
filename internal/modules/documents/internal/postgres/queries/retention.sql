@@ -22,7 +22,8 @@ ORDER BY id
 LIMIT sqlc.arg(row_limit);
 
 -- name: PrunableDocuments :many
--- Documents with a commit PruneCommits or a version PruneVersions removes.
+-- Documents with a commit PruneCommits, a version PruneVersions or an edit
+-- PruneEdits removes.
 SELECT d.id FROM documents.documents d
 WHERE d.id > sqlc.arg(after)
   AND (sqlc.narg(channel_id)::uuid IS NULL OR d.channel_id = sqlc.narg(channel_id)::uuid)
@@ -33,6 +34,8 @@ WHERE d.id > sqlc.arg(after)
       SELECT FROM documents.versions v
       WHERE v.document_id = d.id AND v.saved_at < sqlc.arg(versions_before)::timestamptz
         AND v.version < (SELECT max(l.version) FROM documents.versions l WHERE l.document_id = d.id)
+  ) OR EXISTS (
+      SELECT FROM documents.edits e WHERE e.document_id = d.id AND e.created_at < sqlc.arg(versions_before)::timestamptz
   ))
 ORDER BY d.id
 LIMIT sqlc.arg(row_limit);
@@ -59,7 +62,9 @@ SELECT d.id FROM documents.documents d
 WHERE d.id = ANY(sqlc.arg(ids)::uuid[]) AND (
     d.created_by = ANY(sqlc.arg(people)::uuid[]) OR d.updated_by = ANY(sqlc.arg(people)::uuid[])
     OR EXISTS (SELECT FROM documents.commits c WHERE c.document_id = d.id AND c.sent_by = ANY(sqlc.arg(people)::uuid[]))
-    OR EXISTS (SELECT FROM documents.versions v WHERE v.document_id = d.id AND v.authors && sqlc.arg(people)::uuid[]))
+    OR EXISTS (SELECT FROM documents.versions v WHERE v.document_id = d.id AND v.authors && sqlc.arg(people)::uuid[])
+    OR EXISTS (SELECT FROM documents.edits e WHERE e.document_id = d.id AND (e.edited_by = ANY(sqlc.arg(people)::uuid[]) OR e.for_person = ANY(sqlc.arg(people)::uuid[])
+        OR e.accepted_by = ANY(sqlc.arg(people)::uuid[]))))
 ORDER BY d.id;
 
 -- name: DocumentsNamingAfter :many
@@ -69,6 +74,9 @@ SELECT n.id::uuid AS id FROM (
     UNION SELECT u.id FROM documents.documents u WHERE u.updated_by = ANY(sqlc.arg(people)::uuid[])
     UNION SELECT c.document_id FROM documents.commits c WHERE c.sent_by = ANY(sqlc.arg(people)::uuid[])
     UNION SELECT v.document_id FROM documents.versions v WHERE v.authors && sqlc.arg(people)::uuid[]
+    UNION SELECT e.document_id FROM documents.edits e WHERE e.edited_by = ANY(sqlc.arg(people)::uuid[])
+    UNION SELECT f.document_id FROM documents.edits f WHERE f.for_person = ANY(sqlc.arg(people)::uuid[])
+    UNION SELECT a.document_id FROM documents.edits a WHERE a.accepted_by = ANY(sqlc.arg(people)::uuid[])
 ) n
 WHERE n.id > sqlc.arg(after)::uuid
 ORDER BY n.id
@@ -81,6 +89,9 @@ SELECT n.person::uuid AS person FROM (
     UNION SELECT u.updated_by FROM documents.documents u
     UNION SELECT c.sent_by FROM documents.commits c
     UNION SELECT unnest(v.authors) FROM documents.versions v
+    UNION SELECT e.edited_by FROM documents.edits e
+    UNION SELECT f.for_person FROM documents.edits f
+    UNION SELECT a.accepted_by FROM documents.edits a
     UNION SELECT p.updated_by FROM documents.policy p
 ) n
 WHERE n.person > sqlc.arg(after)::uuid
@@ -122,5 +133,7 @@ WHERE (sqlc.narg(from_at)::timestamptz IS NULL OR d.updated_at >= sqlc.narg(from
   AND (d.channel_id = ANY(sqlc.arg(channels)::uuid[])
     OR d.created_by = ANY(sqlc.arg(people)::uuid[]) OR d.updated_by = ANY(sqlc.arg(people)::uuid[])
     OR EXISTS (SELECT FROM documents.commits c WHERE c.document_id = d.id AND c.sent_by = ANY(sqlc.arg(people)::uuid[]))
-    OR EXISTS (SELECT FROM documents.versions v WHERE v.document_id = d.id AND v.authors && sqlc.arg(people)::uuid[]))
+    OR EXISTS (SELECT FROM documents.versions v WHERE v.document_id = d.id AND v.authors && sqlc.arg(people)::uuid[])
+    OR EXISTS (SELECT FROM documents.edits e WHERE e.document_id = d.id AND (e.edited_by = ANY(sqlc.arg(people)::uuid[]) OR e.for_person = ANY(sqlc.arg(people)::uuid[])
+        OR e.accepted_by = ANY(sqlc.arg(people)::uuid[]))))
 ORDER BY d.channel_id;

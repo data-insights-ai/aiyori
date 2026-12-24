@@ -14,6 +14,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -21,6 +22,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/postgres"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/tools"
 )
 
 // Name is the module's name: its schema and fragment.
@@ -35,9 +37,10 @@ func Module() module.Module {
 // in-memory one.
 func On(newStore func(module.Core) documents.Store) module.Module {
 	return module.Module{
-		Name:   Name,
-		Schema: &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
-		Limits: []module.Limit{{Name: documents.CommitLimiter, Count: documents.CommitsPerMinute, Window: time.Minute}},
+		Name:     Name,
+		MCPTools: httpapi.MCPTools(),
+		Schema:   &module.Schema{Migrations: postgres.Migrations(), Rights: postgres.Rights()},
+		Limits:   []module.Limit{{Name: documents.CommitLimiter, Count: documents.CommitsPerMinute, Window: time.Minute}},
 		Configure: func(env *module.Env) module.Build {
 			ceilings := ceilingsOf(env)
 			return func(core module.Core) (module.Provides, error) { return build(core, newStore(core), ceilings) }
@@ -81,17 +84,20 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 	if core.Identity != nil && core.Identity.Demo() {
 		opts = append(opts, documents.WithDemo())
 	}
-	service := documents.NewService(store, chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Presence}, core.Accounts(), core.Audit, opts...)
+	service := documents.NewService(store, chats{core.Chat, core.ChatParts.Channels, core.ChatParts.Messages, core.ChatParts.Presence}, core.Accounts(), core.Audit, opts...)
 	core.Background("document-versions", module.Round(core.Logger, "document versions round", documents.SaveEvery, service.SaveVersions))
+	handlers := httpapi.NewHandlers(service)
 	return module.Provides{
-		API:      api.DocumentsPart{DocumentsOperations: httpapi.NewHandlers(service)},
-		Status:   httpapi.Status,
-		Types:    httpapi.Types,
-		Type:     httpapi.Type,
-		Detail:   httpapi.Detail,
-		Personal: httpapi.Personal(service, core.Logger, erasuresOf(core)),
-		Held:     httpapi.NewHeld(service),
-		Ports:    module.Ports{Attached: service},
+		API:            api.DocumentsPart{DocumentsOperations: handlers},
+		Proposals:      handlers.Proposals(),
+		AssistantTools: tools.Source{Service: service, Accounts: core.Accounts()},
+		Status:         httpapi.Status,
+		Types:          httpapi.Types,
+		Type:           httpapi.Type,
+		Detail:         httpapi.Detail,
+		Personal:       httpapi.Personal(service, core.Logger, erasuresOf(core)),
+		Held:           httpapi.NewHeld(service),
+		Ports:          module.Ports{Attached: service},
 		// The workflows module starts the runs of its recordChanged trigger
 		// on a version kept, and reads the document's title for them.
 		Emits:  map[module.CoreEvent]string{documents.DocumentSaved: identity.ServerTopic},
@@ -113,6 +119,7 @@ func erasuresOf(core module.Core) identity.Erasures {
 // documents.Chat port.
 type chats struct {
 	core     *chat.Service
+	channels *channels.Service
 	messages *messages.Service
 	presence *presence.Service
 }
@@ -123,6 +130,14 @@ func (c chats) DocumentsChannel(ctx context.Context, id uuid.UUID) (chat.Channel
 
 func (c chats) DocumentChannel(ctx context.Context, messageID uuid.UUID) (chat.ChannelView, error) {
 	return c.core.DocumentChannel(ctx, messageID)
+}
+
+func (c chats) MyChannels(ctx context.Context, after uuid.UUID, limit int, readableBy *uuid.UUID) (chat.Page[chat.ChannelView], error) {
+	return c.channels.MyChannels(ctx, after, limit, readableBy)
+}
+
+func (c chats) Autonomy(ctx context.Context, channelID uuid.UUID) (identity.Autonomy, error) {
+	return c.core.Autonomy(ctx, channelID)
 }
 
 func (c chats) CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error {

@@ -4,7 +4,6 @@ package documents
 
 import (
 	"context"
-	"encoding/json/jsontext"
 	"fmt"
 	"slices"
 	"strings"
@@ -167,7 +166,7 @@ func (s *Service) Comments(ctx context.Context, id uuid.UUID) (int, []CommentVie
 	if err != nil {
 		return 0, nil, err
 	}
-	all, err = moved(ctx, s.store, d, all)
+	all, err = movedComments(ctx, s.store, d, all)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -182,59 +181,6 @@ func (s *Service) Comments(ctx context.Context, id uuid.UUID) (int, []CommentVie
 		}
 	}
 	return d.Version, out, nil
-}
-
-// moved are comments where they stand at d's version. Every version kept
-// stores them so (save), which leaves the few commits since to each read. A
-// comment whose commits are gone has lost its words.
-func moved(ctx context.Context, store Store, d Document, comments []Comment) ([]Comment, error) {
-	out := slices.Clone(comments)
-	slices.SortStableFunc(out, func(a, b Comment) int { return a.Version - b.Version })
-	for n := 0; n < len(out) && out[0].Version < d.Version; {
-		// Those at the lowest version go on together with all that they reach.
-		at := out[0].Version
-		n = 0
-		for n < len(out) && out[n].Version == at {
-			n++
-		}
-		until := d.Version
-		if n < len(out) {
-			until = min(until, out[n].Version)
-		}
-		commits, err := store.Commits(ctx, d.ID, at, min(until-at, commitPage), commitsBytes)
-		if err != nil {
-			return nil, err
-		}
-		if err := move(out[:n], commits, until); err != nil {
-			return nil, err
-		}
-		n = 0
-	}
-	slices.SortFunc(out, func(a, b Comment) int { return a.MessageID.Compare(b.MessageID) })
-	return out, nil
-}
-
-// move moves comments of one version over commits, or to until without
-// their words when there are none.
-func move(comments []Comment, commits []Commit, until int) error {
-	ranges, steps := make([]Range, len(comments)), make([]jsontext.Value, len(commits))
-	for i, c := range comments {
-		ranges[i] = c.Range
-	}
-	for i, c := range commits {
-		steps[i] = c.Steps
-	}
-	ranges, err := engine.Moved(ranges, steps)
-	if err != nil {
-		return err
-	}
-	for i := range comments {
-		comments[i].Range = ranges[i]
-		if comments[i].Version += len(commits); len(commits) == 0 {
-			comments[i].Version, comments[i].Range = until, Range{}
-		}
-	}
-	return nil
 }
 
 // quote is the start of words, never with half a mention at its end.

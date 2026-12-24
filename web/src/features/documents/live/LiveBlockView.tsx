@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { PartBoundary } from '../../../ui/PartBoundary';
 import { type LiveBlockParams, type LiveBlockPart, slot } from '../../slots';
 import { LiveBlock } from '../schema';
+import { liveBlockAt } from './address';
 import { useLiveBlockKinds } from './queries';
 import { useSeen } from './useSeen';
 import './live.css';
@@ -76,11 +77,7 @@ function LiveBlockView({
           </HeadButton>
         )}
       </header>
-      {part && on ? (
-        <Data part={part} params={params} channelId={channelId} />
-      ) : (
-        <p className="hint">{t(part ? 'documents.live.off' : 'documents.live.unknownBody')}</p>
-      )}
+      <Shown part={part} on={on} params={params} channelId={channelId} />
       {/* Beside the editor, which would take the dialog's keys as its own. */}
       {changing &&
         part &&
@@ -100,6 +97,38 @@ function LiveBlockView({
         )}
     </NodeViewWrapper>
   );
+}
+
+/** The live block at an address of the server's Markdown, to read: as the
+ * document will show it. */
+export function LiveBlockByAddress({ address, channelId }: { address: string; channelId: string }) {
+  const { t } = useTranslation();
+  const { kind, params } = liveBlockAt(address);
+  const { part, on } = useKind(kind, params);
+  const name = part ? t(part.label) : t('documents.live.unknown');
+  return (
+    <section aria-label={name} className="live-block">
+      <header className="live-block-head">
+        <strong>{name}</strong>
+      </header>
+      <Shown part={part} on={on} params={params} channelId={channelId} />
+    </section>
+  );
+}
+
+function Shown({
+  part,
+  on,
+  ...data
+}: {
+  part: LiveBlockPart | undefined;
+  on: boolean;
+  params: LiveBlockParams;
+  channelId: string;
+}) {
+  const { t } = useTranslation();
+  if (part && on) return <Data part={part} {...data} />;
+  return <p className="hint">{t(part ? 'documents.live.off' : 'documents.live.unknownBody')}</p>;
 }
 
 /** The block's data, asked for once it comes into view. */

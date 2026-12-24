@@ -17,7 +17,7 @@ import (
 )
 
 // Held is the documents' part of a legal hold's export (module.Held): each
-// document the hold covers as it is, with every version and commit kept.
+// document the hold covers as it is, with every version, commit and edit of automation kept.
 type Held struct{ service *documents.Service }
 
 // NewHeld builds it on service.
@@ -26,7 +26,8 @@ func NewHeld(service *documents.Service) Held { return Held{service: service} }
 var _ module.Held = Held{}
 
 // HeldLine is one line of a conversation's documents-NNNNN.jsonl; Type says
-// whether it is a document as it is now, a version kept of it or a commit.
+// whether it is a document as it is now, a version kept of it, a commit or an edit
+// of automation (edit).
 type HeldLine struct {
 	Type       string    `json:"type"`
 	DocumentID uuid.UUID `json:"documentId"`
@@ -53,6 +54,22 @@ type HeldLine struct {
 	By    uuid.UUID      `json:"by,omitzero"`
 	Ref   uuid.UUID      `json:"ref,omitzero"`
 	Steps jsontext.Value `json:"steps,omitempty"`
+
+	// Of an edit, with By: whom it was for, who accepted it, whether it still
+	// waits as a suggestion or a person rejected it, and what it changes.
+	EditID     uuid.UUID    `json:"editId,omitzero"`
+	For        uuid.UUID    `json:"for,omitzero"`
+	AcceptedBy uuid.UUID    `json:"acceptedBy,omitzero"`
+	Suggested  bool         `json:"suggested,omitzero"`
+	Rejected   bool         `json:"rejected,omitzero"`
+	Changes    []HeldChange `json:"changes,omitempty"`
+}
+
+// HeldChange is one change of an edit: the blocks it took away and those it
+// put there, or would, as Markdown.
+type HeldChange struct {
+	Before string `json:"before,omitempty"`
+	After  string `json:"after,omitempty"`
 }
 
 // HeldComment is where a comment, a message of the document's thread,
@@ -73,18 +90,21 @@ func (h Held) HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid.UUI
 }
 
 // cursor is a line's place (module.HeldItem): its document, and which
-// version or commit of it the line is.
-const cursor = "%s %d %d"
+// version, commit or edit of it the line is.
+const cursor = "%s %d %d %s"
 
 func parseCursor(s string) (documents.HeldAfter, error) {
 	var out documents.HeldAfter
 	if s == "" {
 		return out, nil
 	}
-	var id string
-	_, err := fmt.Sscanf(s, cursor, &id, &out.Version, &out.Commit)
+	var id, edit string
+	_, err := fmt.Sscanf(s, cursor, &id, &out.Version, &out.Commit, &edit)
 	if err == nil {
 		out.Document, err = uuid.Parse(id)
+	}
+	if err == nil {
+		out.Edit, err = uuid.Parse(edit)
 	}
 	if err != nil {
 		return out, fmt.Errorf("documents: cursor %q: %w", s, err)
@@ -123,17 +143,27 @@ func heldItem(l documents.HeldLine) module.HeldItem {
 		for _, c := range d.Comments {
 			out.Comments = append(out.Comments, HeldComment{MessageID: c.MessageID, Version: c.Version, From: c.Range.From, To: c.Range.To})
 		}
-		return module.HeldItem{Value: out, Cursor: fmt.Sprintf(cursor, d.ID, 0, 0), People: []uuid.UUID{d.CreatedBy, d.UpdatedBy}}
+		return module.HeldItem{Value: out, Cursor: fmt.Sprintf(cursor, d.ID, 0, 0, uuid.UUID{}), People: []uuid.UUID{d.CreatedBy, d.UpdatedBy}}
 	case l.Version != nil:
 		v := l.Version
 		return module.HeldItem{Value: HeldLine{
 			Type: "version", DocumentID: v.DocumentID, Version: v.Version.Version, At: v.At, Authors: v.Authors,
 			Schema: v.Schema, Markdown: v.Markdown, Content: v.Tree,
-		}, Cursor: fmt.Sprintf(cursor, v.DocumentID, v.Version.Version, 0), People: slices.Clone(v.Authors)}
+		}, Cursor: fmt.Sprintf(cursor, v.DocumentID, v.Version.Version, 0, uuid.UUID{}), People: slices.Clone(v.Authors)}
+	case l.Edit != nil:
+		e := l.Edit
+		out := HeldLine{
+			Type: "edit", DocumentID: e.DocumentID, Version: e.Version, At: e.At, By: e.By,
+			EditID: e.ID, For: e.For, AcceptedBy: e.AcceptedBy, Suggested: e.Suggested, Rejected: e.Rejected,
+		}
+		for _, c := range e.Changes {
+			out.Changes = append(out.Changes, HeldChange{Before: c.Before, After: c.After})
+		}
+		return module.HeldItem{Value: out, Cursor: fmt.Sprintf(cursor, e.DocumentID, 0, 0, e.ID), People: []uuid.UUID{e.By, e.For, e.AcceptedBy}}
 	default:
 		c := l.Commit
 		return module.HeldItem{Value: HeldLine{
 			Type: "commit", DocumentID: c.DocumentID, Version: c.Version, At: c.At, By: c.By, Ref: c.Ref, Steps: c.Steps,
-		}, Cursor: fmt.Sprintf(cursor, c.DocumentID, 0, c.Version), People: []uuid.UUID{c.By}}
+		}, Cursor: fmt.Sprintf(cursor, c.DocumentID, 0, c.Version, uuid.UUID{}), People: []uuid.UUID{c.By}}
 	}
 }

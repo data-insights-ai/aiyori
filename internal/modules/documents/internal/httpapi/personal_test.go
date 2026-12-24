@@ -31,7 +31,8 @@ func (nobody) ErasedAfter(context.Context, uuid.UUID, int) ([]uuid.UUID, error) 
 
 func (nobody) AccountsOf(context.Context, []uuid.UUID) ([]identity.User, error) { return nil, nil }
 
-// versioned is a document of ada's, whose text a version is kept of.
+// versioned is a document of ada's, whose text a version is kept of and
+// which an edit for them waits in.
 func versioned(t *testing.T) (h *documentstest.Harness, ada uuid.UUID, d documents.Text) {
 	h = documentstest.NewHarness(t)
 	ctx, ada := h.Member()
@@ -41,6 +42,14 @@ func versioned(t *testing.T) (h *documentstest.Harness, ada uuid.UUID, d documen
 	kept, err := h.Service.SaveVersions(t.Context())
 	if err != nil || kept != 1 {
 		t.Fatalf("kept %d versions: %v", kept, err)
+	}
+	bot, botID := h.Member()
+	h.Agents[botID] = true
+	h.Joined(ctx, d.ChannelID, botID)
+	if _, err := h.Service.Edit(bot, documents.NewEdit{
+		DocumentID: d.ID, Ref: uuid.NewV7(), Run: documents.Run{For: ada, Propose: true}, Edits: []documents.BlockEdit{{Op: documents.OpAppend, Markdown: "hello too"}},
+	}); err != nil {
+		t.Fatal(err)
 	}
 	return h, ada, d
 }
@@ -53,8 +62,9 @@ func TestThePersonalPart(t *testing.T) {
 	log := &bytes.Buffer{}
 	part := httpapi.Personal(h.Service, slog.New(slog.NewTextHandler(log, nil)), nobody{})
 	got := moduletest.Export(t, documents.ModuleName, part, ada)
-	if len(got.Documents) != 1 || len(got.DocumentChanges) != 1 || len(got.DocumentVersions) != 1 || uuid.UUID(got.DocumentVersions[0].DocumentId) != d.ID {
-		t.Errorf("export: %+v %+v %+v", got.Documents, got.DocumentChanges, got.DocumentVersions)
+	if len(got.Documents) != 1 || len(got.DocumentChanges) != 1 || len(got.DocumentVersions) != 1 || uuid.UUID(got.DocumentVersions[0].DocumentId) != d.ID ||
+		len(got.DocumentEdits) != 1 || !got.DocumentEdits[0].Asked || !got.DocumentEdits[0].Suggested {
+		t.Errorf("export: %+v %+v %+v %+v", got.Documents, got.DocumentChanges, got.DocumentVersions, got.DocumentEdits)
 	}
 	h.Holds.Now = chat.Held{{Channels: []uuid.UUID{d.ChannelID}}}
 	if err := part.Erase(t.Context(), module.Erasure{Person: ada}); err != nil || !strings.Contains(log.String(), "documents=1") {
@@ -64,7 +74,7 @@ func TestThePersonalPart(t *testing.T) {
 	if err := part.Erase(t.Context(), module.Erasure{Person: ada}); err != nil {
 		t.Fatal(err)
 	}
-	if got := moduletest.Export(t, documents.ModuleName, part, ada); len(got.Documents)+len(got.DocumentChanges)+len(got.DocumentVersions) != 0 {
+	if got := moduletest.Export(t, documents.ModuleName, part, ada); len(got.Documents)+len(got.DocumentChanges)+len(got.DocumentVersions)+len(got.DocumentEdits) != 0 {
 		t.Errorf("once erased: %+v", got)
 	}
 	h.Now = h.Now.Add(time.Hour)
@@ -96,7 +106,7 @@ func TestTheHoldsExport(t *testing.T) {
 	if err != nil || !slices.Equal(channels, []uuid.UUID{d.ChannelID}) || held.HeldFile() != "documents.jsonl" {
 		t.Errorf("conversations %v %v in %s", channels, err, held.HeldFile())
 	}
-	want := []string{`"type":"document"`, `"type":"version"`, `"type":"commit"`}
+	want := []string{`"type":"document"`, `"type":"version"`, `"type":"commit"`, `"type":"edit"`}
 	// Each is asked for behind the one before, as an export in parts does.
 	for after := ""; len(want) > 0; {
 		next, stop := iter.Pull2(held.HeldItems(t.Context(), hold, d.ChannelID, after))

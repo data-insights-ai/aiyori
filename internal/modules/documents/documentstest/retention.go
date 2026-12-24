@@ -119,13 +119,14 @@ func pruned(d kept, c documents.Cut) kept {
 	d.versions = slices.DeleteFunc(slices.Clone(d.versions), func(v keptVersion) bool {
 		return v.Version.Version < newest && v.At.Before(c.Versions)
 	})
+	d.edits = slices.DeleteFunc(slices.Clone(d.edits), func(e documents.Edit) bool { return e.At.Before(c.Versions) })
 	return d
 }
 
 func (t tx) Prunable(_ context.Context, c documents.Cut, after uuid.UUID, limit int) ([]uuid.UUID, error) {
 	return t.idsAfter(after, limit, func(d kept) bool {
 		p := pruned(d, c)
-		return in(c.Channel, d) && (len(p.commits) < len(d.commits) || len(p.versions) < len(d.versions))
+		return in(c.Channel, d) && (len(p.commits) < len(d.commits) || len(p.versions) < len(d.versions) || len(p.edits) < len(d.edits))
 	}), nil
 }
 
@@ -144,6 +145,9 @@ func (d kept) names() []uuid.UUID {
 	}
 	for _, v := range d.versions {
 		out = append(out, v.Authors...)
+	}
+	for _, e := range d.edits {
+		out = append(out, e.By, e.For, e.AcceptedBy)
 	}
 	return slices.DeleteFunc(out, func(id uuid.UUID) bool { return id == (uuid.UUID{}) })
 }
@@ -182,6 +186,10 @@ func (t tx) ForgetPeople(_ context.Context, id uuid.UUID, people []uuid.UUID) er
 	}
 	for i, v := range d.versions {
 		d.versions[i].Authors = slices.DeleteFunc(slices.Clone(v.Authors), func(a uuid.UUID) bool { return slices.Contains(people, a) })
+	}
+	d.edits = slices.Clone(d.edits)
+	for i := range d.edits {
+		drop(people, &d.edits[i].By, &d.edits[i].For, &d.edits[i].AcceptedBy)
 	}
 	t.s.docs[id] = d
 	return nil
