@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { expect, type Page } from '@playwright/test';
 
-import type { Ids, Screen } from './screen';
+import { channel, feed, feedReady, type Ids, type Screen } from './screen';
 import { german as de, germanPattern } from './texts';
 import { agentScreens } from './agentScreens';
+import { documentScreens } from './documentScreens';
 import { templateScreens } from './templateScreens';
 import { workflowScreens } from './workflowScreens';
 
@@ -11,7 +12,6 @@ export type { Ids, Screen } from './screen';
 
 const nav = (page: Page) => page.getByRole('navigation', { name: de('Workspace') });
 const header = (page: Page) => page.locator('main');
-const feed = (page: Page) => page.getByRole('feed', { name: de('Messages') });
 const message = (page: Page, text: string) =>
   feed(page).getByRole('article').filter({ hasText: text });
 
@@ -62,7 +62,6 @@ const admin = [
   'audit',
 ];
 
-const channel = (ids: Ids) => `/channels/${ids.engineering}`;
 const details = (ids: Ids) => `/channels/${ids.engineering}/details`;
 const detailsTab = (tab: string) => (ids: Ids) => `${details(ids)}/${tab}`;
 const generalRecord = (ids: Ids) => `/channels/${ids.general}/details/record`;
@@ -78,9 +77,6 @@ const directDetails = async (page: Page) => {
     'aria-current',
     'page',
   );
-};
-const feedReady = async (page: Page) => {
-  await expect(feed(page).getByRole('article').first()).toBeVisible();
 };
 /** The composer's notice of the host an outside agent sends to: the
  * workspace lets people ask agents that are no member, and a draft in
@@ -111,45 +107,6 @@ async function newPoll(page: Page) {
   await page.getByRole('button', { name: de('Poll…') }).click();
   await page.getByRole('checkbox', { name: de('Close at a set time') }).check();
   await page.getByRole('button', { name: de('Post poll') }).click();
-}
-
-/** A new document with a heading, a list, a callout and a table. */
-async function emptyDocument(page: Page) {
-  await page.getByRole('button', { name: de('Add'), exact: true }).click();
-  await page.getByRole('button', { name: de('Document…') }).click();
-  await page.getByRole('dialog').getByRole('textbox').fill('Release 0.6');
-  await page.keyboard.press('Enter');
-  await page
-    .getByRole('textbox', { name: de('Text of {{title}}', { title: 'Release 0.6' }) })
-    .click();
-}
-
-async function liveBlocks(page: Page) {
-  await emptyDocument(page);
-  const add = async (kind: string) => {
-    await page.getByRole('button', { name: de('Insert live data') }).click();
-    await page.getByRole('menuitem', { name: de(kind) }).click();
-  };
-  const show = async () => {
-    const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: de('Show'), exact: true }).click();
-    await dialog.waitFor({ state: 'hidden' });
-  };
-  await add('Record entries');
-  await show();
-  await add('Answers from messages');
-  await page.getByRole('dialog').getByRole('textbox').first().fill('migration');
-  await show();
-}
-
-async function newDocument(page: Page) {
-  await emptyDocument(page);
-  await page.keyboard.type('## Agenda\n- Review\nRelease\n\n> Before Friday\n\n');
-  await page.getByRole('button', { name: de('Callout') }).click();
-  await page.keyboard.type('Ask first\n\n');
-  await page.getByRole('button', { name: de('Table') }).click();
-  await page.getByRole('menuitem', { name: de('Insert a table') }).click();
-  await page.keyboard.type('Step');
 }
 
 /** Every route, every tab and every dialog, in German. */
@@ -307,8 +264,7 @@ export const screens: Screen[] = [
       await page.getByRole('menuitem', { name: de('Choose a time…') }).click();
     },
   },
-  { name: 'document', path: channel, ready: feedReady, open: newDocument },
-  { name: 'live-blocks', path: channel, ready: feedReady, open: liveBlocks },
+  ...documentScreens,
   { name: 'polls', path: (ids) => `/channels/${ids.polls}`, ready: feedReady },
   {
     name: 'dialog-poll',
