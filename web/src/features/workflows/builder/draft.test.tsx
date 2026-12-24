@@ -8,7 +8,7 @@ import { useTopic } from '../../../realtime/useTopic';
 import { me } from '../../chat/mocks/chatState';
 import { chatPages, general, renderChat, renderPage } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
-import { WaitingForYou } from '../../notify';
+import { WaitingForYou } from '../../notify/inbox/WaitingForYou';
 import { useStoredWorkflow } from '../editor';
 import { asDraftMock } from '../mocks/drafts';
 import { bumpWorkflowMock, resetWorkflowsMock, state } from '../mocks/workflowState';

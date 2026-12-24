@@ -8,7 +8,7 @@ import { mockAccounts } from '../../identity/mocks/identity';
 import { researchAgent } from '../../invocations/mocks/agents';
 import { addProposal } from '../mocks';
 import { LaterLayout } from '../testing';
-import { WaitingForYou } from '../../notify';
+import { WaitingForYou } from '../../notify/inbox/WaitingForYou';
 import { ProposalNotices } from '.';
 
 // The person's tool: another account the mocks know by name.

@@ -5,7 +5,7 @@ import { api } from '../../../api/client';
 import { useTopic } from '../../../realtime/useTopic';
 import { me } from '../../chat/mocks/chatState';
 import { chatPages, general, renderChat } from '../../chat/testing';
-import { WaitingForYou } from '../../notify';
+import { WaitingForYou } from '../../notify/inbox/WaitingForYou';
 import { seedWorkflows } from '../mocks/seed';
 import { resetWorkflowsMock } from '../mocks/workflowState';
 

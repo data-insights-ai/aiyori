@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { mockRealtime } from '../../mocks/realtime';
 import { mockAccounts, resetIdentityMock } from '../identity/mocks/identity';
 import { channelDetailsPage, general, renderChat, renderPage } from '../chat/testing';
-import { WaitingForYou } from '../notify';
+import { WaitingForYou } from '../notify/inbox/WaitingForYou';
 import { preloadSlots } from '../slots';
 import { mockDataSet, state, type Waiting, write } from './mocks/state';
 import { DataSetPolicy } from './policy/DataSetPolicy';

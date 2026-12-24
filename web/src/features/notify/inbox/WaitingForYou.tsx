@@ -7,8 +7,8 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { PartBoundary } from '../../../ui/PartBoundary';
 import { ConversationTopics } from '../../../realtime/useTopic';
 import { slot } from '../../slots';
-import { useProposals } from './queries';
-import './waiting.css';
+import { useProposals } from '../waiting';
+import './inbox.css';
 
 /**
  * Waiting for you, at the top of Activity: everything an agent or a
