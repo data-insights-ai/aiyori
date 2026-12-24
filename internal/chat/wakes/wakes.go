@@ -74,6 +74,10 @@ type Wake struct {
 	// the personal side of its owner pays, within their own runs of the
 	// hour, and no channel does (BilledChannelID is zero).
 	Personal bool `json:"personal,omitzero"`
+	// WorkflowID and RunDepth are the workflow of a step and how deep its run
+	// is in a chain of runs, which what the answer writes names as its cause.
+	WorkflowID uuid.UUID `json:"workflowId,omitzero"`
+	RunDepth   int       `json:"runDepth,omitzero"`
 	// ConfirmedBy is who set a follow-up's or a task's instruction as
 	// their own, in the API or in a confirmation card; zero when an
 	// assistant set it unconfirmed, so it is not their words.

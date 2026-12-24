@@ -26,7 +26,7 @@ func (w *keyWorld) withDocuments(t *testing.T, ids, bodies map[string]string) {
 	id := uuid.UUID(created.Id).String()
 	ids["{documentId}"] = id
 	maps.Copy(bodies, map[string]string{
-		"CreateDocument": request, "UpdateDocument": request,
+		"CreateDocument": request, "EditDocumentBlocks": `{"edits":[{"op":"append","markdown":"x"}]}`, "UpdateDocument": request,
 		"SetChannelDocument": `{"documentId":"` + id + `"}`,
 		"ShowDocumentCaret":  `{"version":0}`,
 		"CommentOnDocument":  `{"version":0,"markdown":"hi","range":{"from":1,"to":2}}`,

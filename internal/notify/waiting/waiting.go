@@ -30,6 +30,9 @@ const (
 	// KindRecordEntry is a proposed entry of a channel's record (memory
 	// module).
 	KindRecordEntry Kind = "recordEntry"
+	// KindDocumentEdit is an edit automation suggests in a document
+	// (documents module).
+	KindDocumentEdit Kind = "documentEdit"
 	// KindAsk is a workflow's question to named people, answered at its
 	// message (workflows module).
 	KindAsk Kind = "ask"

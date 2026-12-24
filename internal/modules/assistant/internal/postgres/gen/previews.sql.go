@@ -9,6 +9,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"uuid"
 )
 
@@ -113,7 +114,7 @@ func (q *Queries) PutAnswerPreview(ctx context.Context, arg PutAnswerPreviewPara
 const wakeGrant = `-- name: WakeGrant :one
 SELECT t.user_id, t.assistant_id, t.channel_id, t.key_id, t.person_set, t.set_by_run,
     g.requested_by AS grant_requested_by, g.assistant_id AS grant_assistant_id, g.channel_id AS grant_channel_id, g.key_id AS grant_key_id,
-    g.contexts AS grant_contexts
+    g.contexts AS grant_contexts, g.workflow_id AS grant_workflow_id, g.run_depth AS grant_run_depth
 FROM assistant.tasks t LEFT JOIN assistant.run_tool_grants g ON g.run_id = t.set_by_run
 WHERE t.id = $1
 `
@@ -130,6 +131,8 @@ type WakeGrantRow struct {
 	GrantChannelID   *uuid.UUID
 	GrantKeyID       *uuid.UUID
 	GrantContexts    []string
+	GrantWorkflowID  *uuid.UUID
+	GrantRunDepth    pgtype.Int4
 }
 
 // What the api may grant the run a task wakes: the person and assistant
@@ -150,6 +153,8 @@ func (q *Queries) WakeGrant(ctx context.Context, id uuid.UUID) (WakeGrantRow, er
 		&i.GrantChannelID,
 		&i.GrantKeyID,
 		&i.GrantContexts,
+		&i.GrantWorkflowID,
+		&i.GrantRunDepth,
 	)
 	return i, err
 }

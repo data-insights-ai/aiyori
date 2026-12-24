@@ -18,6 +18,7 @@ import {
 } from '../../chat/composer/completion';
 import type { LiveBlockPart } from '../../slots';
 import { safeHref } from '../accepted';
+import { EditsInText } from '../automation';
 import { askComment, CommentDialog, useCommentMarks } from '../comments';
 import { InsertDialog } from '../live';
 import type { DocumentWithText } from '../queries';
@@ -103,6 +104,12 @@ export function DocumentEditor({
       />
       <div className="document-scroll">
         <EditorContent editor={editor} className="document-page" />
+        <EditsInText
+          editor={editor}
+          documentId={document.id}
+          channelId={document.channelId}
+          writes={writes}
+        />
       </div>
       <Leaving leaving={leaving} />
       {list.open && <OptionList list={list} style={atCaret(editor)} />}

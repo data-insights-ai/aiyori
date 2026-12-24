@@ -188,7 +188,7 @@ func (m Material) Foreign(asker uuid.UUID) []string {
 }
 
 // Read is what the run read, as material its entries are checked against
-// for foreign input (memory.ForeignInput): the conversation's messages
+// for foreign input (foreign.Find): the conversation's messages
 // and a task's channel's by id, which the record reads again to see who
 // wrote each, and a workflow step's values, which no person wrote here.
 func (m Material) Read() []memory.Material {

@@ -33,13 +33,22 @@ type (
 	core  = chat.Service
 	posts = messages.Service
 	tells = presence.Service
-	// chats is the core with the parts that post and tell.
+	rooms = channels.Service
+	// chats is the core with the parts that post, tell and list.
 	chats struct {
 		*core
 		*posts
 		*tells
+		*rooms
 	}
 )
+
+// accounts rebuilds a member as the principal of a system run.
+type accounts struct{ chattest.Accounts }
+
+func (accounts) PrincipalOf(_ context.Context, id, _ uuid.UUID) (identity.Principal, error) {
+	return identity.Principal{UserID: id, Role: identity.RoleMember}, nil
+}
 
 // held is a document of ada's on the real stores, with two versions a day
 // apart; ben wrote the first and nothing in its thread.
@@ -72,19 +81,19 @@ func newHeld(t *testing.T) *held {
 	store := testdb.ChatStore(pool)
 	chatCore := chat.NewService(store, h.accounts, membackend.New(), chat.WithAudit(h.audit), chat.WithClock(clock))
 	chatCore.SetHolds(h.holds)
+	made := channels.New(chatCore, store)
 	h.service = documents.NewService(
 		postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), nil)),
-		chats{chatCore, messages.New(chatCore, store), presence.New(chatCore, store)}, h.accounts, h.audit,
+		chats{chatCore, messages.New(chatCore, store), presence.New(chatCore, store), made}, accounts{h.accounts}, h.audit,
 		documents.WithClock(clock), documents.WithRecords(records.New(chatCore, store)),
 	)
 	chatCore.SetAttached(h.service)
 
-	rooms := channels.New(chatCore, store)
-	room, err := rooms.CreateChannel(h.ada, channels.NewChannel{Name: "plans", Kind: chat.KindPrivate})
+	room, err := made.CreateChannel(h.ada, channels.NewChannel{Name: "plans", Kind: chat.KindPrivate})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rooms.AddMember(h.ada, room.ID, benID); err != nil {
+	if _, err := made.AddMember(h.ada, room.ID, benID); err != nil {
 		t.Fatal(err)
 	}
 	if h.d, err = h.service.Create(h.ada, room.ID, "Plan"); err != nil {

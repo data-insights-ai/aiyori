@@ -20,6 +20,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
@@ -161,6 +162,7 @@ func (p Ports) granted(ctx context.Context, at module.AssistantToolContext) (gra
 		at: module.AssistantToolContext{
 			RunID: run.ID, PersonID: g.RequestedBy, AssistantID: g.AssistantID, ChannelID: g.ChannelID, KeyID: g.KeyID,
 			Unattended: g.Woken || g.Place == runs.PlaceCommand,
+			WorkflowID: g.WorkflowID, RunDepth: g.RunDepth,
 		},
 		asker:  asker,
 		shared: shared,
@@ -304,14 +306,14 @@ const (
 
 // reach is whether run may use the tool name, and the tool: one it has,
 // and in a shared run only once the answer is held for the asker, as
-// every module tool reads their own data (Holds).
+// a module's tool reads their own data (Holds), unless it is Inside.
 func (p Ports) reach(ctx context.Context, run grantedRun, name string) (module.AssistantTool, reached) {
 	list := p.tools(ctx, run).Tools
 	i := slices.IndexFunc(list, func(t module.AssistantTool) bool { return t.Name == name })
 	if i < 0 {
 		return module.AssistantTool{}, unknownTool
 	}
-	if run.shared {
+	if run.shared && !list[i].Inside {
 		if err := p.Holds.HoldAnswer(ctx, run.at.RunID, run.at.PersonID); err != nil {
 			p.Log.LogAttrs(ctx, slog.LevelWarn, "hold an answer for its person", slog.Any("error", err))
 			return module.AssistantTool{}, notHeld
@@ -337,6 +339,9 @@ func (p Ports) call(w http.ResponseWriter, r *http.Request, run grantedRun, c ca
 		write(w, callAnswer{Problem: unheld})
 		return
 	case reachable:
+	}
+	if t.Inside {
+		run.at.Material = foreign.Claimed(c.At.Material)
 	}
 	input := c.Input
 	if t.Writes {

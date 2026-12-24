@@ -335,7 +335,7 @@ func (r *looping) refused(c runs.ToolCall, hc runs.HookCall, v runs.Verdict) (co
 		return resultDenied, "denied"
 	case asks && (!r.canAsk || r.asked.Unasked()):
 		return resultNoAnswer, "denied"
-	case hc.Writes && r.asked.Unasked() && v.Trust == nil:
+	case hc.Writes && r.asked.Unasked() && v.Trust == nil && !r.Tools[hc.Tool].ForStep(r.asked):
 		// Nobody waits on the run: a write runs only as a trust rule
 		// marked "also unattended" lifted it, never because no rule asks.
 		return resultNoAnswer, "denied"
@@ -380,7 +380,7 @@ func (r *looping) unrun(name string, t tools.Tool, known bool) (content, how str
 		return resultUnfound, "unknown"
 	case t.OnDemand() && !slices.Contains(r.loaded, name):
 		return resultUnloaded, "unknown"
-	case t.Writes && r.asked.Unasked() && !tools.Unattended(r.Chain, r.asked, name):
+	case t.Writes && r.asked.Unasked() && !t.ForStep(r.asked) && !tools.Unattended(r.Chain, r.asked, name):
 		return resultNoAnswer, "denied"
 	case tools.Loads(name) && r.loaders >= tools.MaxLoaderCalls:
 		return resultLoadersOut, "limited"

@@ -21,7 +21,7 @@ export interface ProposalSource {
    * line in the list (a skill's files), or is decided though it waits no
    * more (a record entry in effect). */
   one?: (id: string) => Proposal | undefined;
-  accept: (p: Proposal, edits: Record<string, unknown> | undefined) => Decided;
+  accept: (p: Proposal, edits: Record<string, unknown> | undefined) => Decided | Promise<Decided>;
   reject: (p: Proposal) => Decided | undefined;
 }
 
@@ -76,7 +76,7 @@ export const proposalHandlers = [
     if (!found) return response('default').json(problem(404), { status: 404 });
     if (!found.p.decidable) return response('default').json(problem(409), { status: 409 });
     const body = (await request.json().catch(() => ({}))) as { edits?: Record<string, unknown> };
-    const d = found.s.accept(found.p, body.edits);
+    const d = await found.s.accept(found.p, body.edits);
     if ('status' in d) return response.untyped(failed(d.status, d.body));
     return response(200).json({ kind: found.p.kind, details: d.details });
   }),

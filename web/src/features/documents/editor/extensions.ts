@@ -6,6 +6,7 @@ import { Plugin } from '@tiptap/pm/state';
 
 import { type CaretText, Completion } from '../../chat/composer/editor';
 import { acceptedSlice, takes } from '../accepted';
+import { editMarks } from '../automation';
 import { commentMarks } from '../comments';
 import { shownLiveBlock } from '../live';
 import { DocumentMention, documentNodes, LiveBlock } from '../schema';
@@ -98,6 +99,7 @@ export function documentExtensions(hooks: EditorHooks): Extensions {
           together({ version, confirmed: this.editor.schema.nodeFromJSON(content) }),
           carets(hooks.nameOf),
           commentMarks(hooks.onComment),
+          editMarks(),
           foundBlock(),
           new Plugin({
             props: { transformPasted: acceptedSlice, handleClick: opensLinks },

@@ -322,9 +322,9 @@ func (q *Queries) OpenEvaluationRuns(ctx context.Context, startedAt time.Time) (
 
 const putToolGrant = `-- name: PutToolGrant :exec
 INSERT INTO assistant.run_tool_grants (run_id, requested_by, assistant_id, channel_id, contexts, draft_contexts, message_id, key_id, woken, woken_from, person_set,
-    created_at, expires_at)
+    workflow_id, run_depth, created_at, expires_at)
 VALUES ($1, $2, $3, $4::uuid, $5, $6, $7::uuid, $8::uuid, $9,
-    $10::uuid, $11, $12, $13)
+    $10::uuid, $11, $12::uuid, $13::integer, $14, $15)
 ON CONFLICT (run_id) DO NOTHING
 `
 
@@ -340,6 +340,8 @@ type PutToolGrantParams struct {
 	Woken         bool
 	WokenFrom     *uuid.UUID
 	PersonSet     bool
+	WorkflowID    *uuid.UUID
+	RunDepth      pgtype.Int4
 	CreatedAt     time.Time
 	ExpiresAt     time.Time
 }
@@ -359,6 +361,8 @@ func (q *Queries) PutToolGrant(ctx context.Context, arg PutToolGrantParams) erro
 		arg.Woken,
 		arg.WokenFrom,
 		arg.PersonSet,
+		arg.WorkflowID,
+		arg.RunDepth,
 		arg.CreatedAt,
 		arg.ExpiresAt,
 	)
@@ -627,7 +631,7 @@ func (q *Queries) StartRun(ctx context.Context, arg StartRunParams) error {
 }
 
 const toolGrant = `-- name: ToolGrant :one
-SELECT run_id, requested_by, assistant_id, channel_id, contexts, draft_contexts, message_id, key_id, woken, woken_from, person_set, expires_at
+SELECT run_id, requested_by, assistant_id, channel_id, contexts, draft_contexts, message_id, key_id, woken, woken_from, person_set, workflow_id, run_depth, expires_at
 FROM assistant.run_tool_grants WHERE run_id = $1
 `
 
@@ -643,6 +647,8 @@ type ToolGrantRow struct {
 	Woken         bool
 	WokenFrom     *uuid.UUID
 	PersonSet     bool
+	WorkflowID    *uuid.UUID
+	RunDepth      pgtype.Int4
 	ExpiresAt     time.Time
 }
 
@@ -661,6 +667,8 @@ func (q *Queries) ToolGrant(ctx context.Context, runID uuid.UUID) (ToolGrantRow,
 		&i.Woken,
 		&i.WokenFrom,
 		&i.PersonSet,
+		&i.WorkflowID,
+		&i.RunDepth,
 		&i.ExpiresAt,
 	)
 	return i, err

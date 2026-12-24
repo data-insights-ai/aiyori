@@ -7,10 +7,11 @@ own, whose thread is where people talk about it.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the workflow runs a version came from (`causes.go`), the comments (`comments.go`), what chat's search finds (`search.go`: `IndexTexts`, `FindTexts`; `index.go`), who is where in a document (`carets.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), the document a channel shows first (`channeldocument.go`), retention, a demo visitor's documents and the names an erasure drops (`retention.go`), what legal holds cover and their export (`held.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`) and `held.go` (`Records`), errors and events |
-| `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them and writes Markdown; knows no person and no store |
+| `*.go` | the root: `Service` (`service.go`) with creating (also with a text), reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore, the mentions a version adds and the workflow runs it came from (`versions.go`), the comments (`comments.go`), the edits by blocks and Markdown (`edits.go`), whether automation's are in effect (`autonomy.go`), its suggestions, marks and undo (`suggestions.go`), where comments, edits and people stand (`places.go`), what chat's search finds (`search.go`: `IndexTexts`, `FindTexts`; `index.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), the document a channel shows first (`channeldocument.go`), retention, a demo visitor's documents and the names an erasure drops (`retention.go`), what legal holds cover and their export (`held.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`) and `held.go` (`Records`), errors (`documents.go`) and events |
+| `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them, writes and reads Markdown and changes named blocks (`blocks.go`); knows no person and no store |
 | `internal/postgres/` | `Store` on the schema `documents`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
-| `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `documentVersions`, `StageData`) and its part of a hold's export (`Held`: `documents-NNNNN.jsonl`) |
+| `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `documentVersions`, `documentEdits`, `StageData`) and its part of a hold's export (`Held`: `documents-NNNNN.jsonl`) |
+| `internal/tools/` | the documents as the assistants' tools (`module.AssistantTool`, `Inside`) and the MCP server's, one spec |
 | `documentstest/` | an in-memory fake of `Store`, the contract every store holds (`StoreContract`) and `Harness`, the service on the real chat service |
 | `wire/` | the module's composition root, with the operator's ceilings (`DOCUMENTS_MAX_*`); `wire/wiretest` builds it on `documentstest` |
 
@@ -46,7 +47,7 @@ own, whose thread is where people talk about it.
 - A version kept is also told to the modules, once, as `document.saved`
   (`module.Provides.Emits`, on the server topic): with the highest depth of
   the workflow runs that wrote in it, and with the workflow when all its
-  commits are one's (`causes.go`). A commit keeps its run as
+  commits are one's (`versions.go`). A commit keeps its run as
   `NewCommit.Cause`, which no client sends.
 - A comment is a reply in the document's thread with a range. Its range is
   stored at the version it was moved to last: each kept version moves all
@@ -62,7 +63,20 @@ own, whose thread is where people talk about it.
   another in its place; retention prunes its history and leaves its text,
   message and thread. `channel_document_until` says when it was replaced:
   from then the period counts.
-- Erasing a person drops their name from documents, commits and versions; the text
+- Automation's edits hold text: retention removes them as it does versions,
+  and a hold's export has them. While a hold covers the document, an edit
+  that is undone, written over or past the limit is only marked `removed`
+  and a rejected suggestion keeps its text; both go with the next sweep
+  after the release (`Service.removeEdits`).
+- An edit by blocks names them by what they read (`Doc.Outline`). A
+  person's is their commit. Automation's is kept in `edits` with the blocks
+  it replaced: in effect it is marked while a block reads as written and
+  can be undone; as a suggestion it waits in `listProposals`, and
+  accepting it names what was shown (`EditView.Digest`). Whoever writes it
+  locks the document first. Its places
+  move as a comment's do. `Service.Edit` and `CreateDocument` take a `Run`
+  that says for whom, from what material and of which workflow run.
+- Erasing a person drops their name from documents, commits, versions and edits; the text
   stays, as a channel's messages do. A held document keeps the name;
   `ForgetErased` drops it once no hold covers it.
 

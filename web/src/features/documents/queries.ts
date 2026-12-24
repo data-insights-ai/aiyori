@@ -29,6 +29,7 @@ export const documentKeys = {
   comments: (channelId: string) => ['documents', 'comments', channelId] as const,
   commentsOn: (d: { id: string; channelId: string }) =>
     ['documents', 'comments', d.channelId, d.id] as const,
+  edits: (documentId: string) => ['documents', 'edits', documentId] as const,
   versions: (documentId: string) => ['documents', 'versions', documentId] as const,
   version: (documentId: string, version: number) =>
     ['documents', 'versions', documentId, version] as const,

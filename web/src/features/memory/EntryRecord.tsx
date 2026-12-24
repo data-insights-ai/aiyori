@@ -9,12 +9,14 @@ import { zoned } from '../../ui/when';
 import { ErrorText } from '../../ui/ErrorText';
 import { useChannel } from '../chat';
 import { voiceIn } from '../chat/channels';
+import { ForeignInput } from '../notify';
 import { useMe } from '../identity';
 import { useTimeZone } from '../people';
 import { useNames } from '../people/directory';
-import { ForeignInput, useBy } from './Automation';
+import { useBy } from './Automation';
 import type { EntryMode } from './EntryDialog';
 import { type ChannelEntry, useDeleteEntry, useSaveEntry } from './queries';
+import './record.css';
 
 /** An entry's facts, to read in a line: what kind, who and when for an
  * action item, whether it is closed, who proposed it (automation by its
@@ -113,7 +115,14 @@ export function EntryRecord({
     >
       <Stack gap={16}>
         <EntryActions entry={e} remove={remove} onEdit={onEdit} onClose={onClose} />
-        {!guest && <ForeignInput entry={e} />}
+        {!guest && (
+          <ForeignInput
+            values={e.foreignInput?.map(({ value, from }) => ({
+              value,
+              from: from.map(({ kind, id }) => ({ kind, messageId: id })),
+            }))}
+          />
+        )}
         {keeps && e.state === 'confirmed' && (
           <RemoveEntry entry={e} remove={remove} onRemoved={onClose} />
         )}

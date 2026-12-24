@@ -6,8 +6,8 @@ package module
 // to an API key (Module.MCPTools): the same name, description and input
 // schema, a task tool that calls one operation of the module's with the
 // key's rights, so a client of the MCP server reads what the person's
-// assistant reads. It reaches the outside service the module connects; it
-// is read-only unless the tool Writes.
+// assistant reads. It reaches the outside service the module connects,
+// unless the tool is Inside; it is read-only unless the tool Writes.
 type MCPTool struct {
 	AssistantTool
 	// Title is the tool's title for a client.

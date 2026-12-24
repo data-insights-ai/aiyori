@@ -100,7 +100,7 @@ func (ts *toolset) toolsOf(
 	if !people.Member(j.AssistantID) {
 		tools.ForVisitor(set, j)
 	}
-	if slices.ContainsFunc(modules.Tools, func(t module.AssistantTool) bool { _, ok := set[t.Name]; return ok }) {
+	if slices.ContainsFunc(modules.Tools, func(t module.AssistantTool) bool { _, ok := set[t.Name]; return ok && !t.Inside }) {
 		call.System += tools.ModuleToolRules
 	}
 	index := tools.Index{Modules: modules.Missing, Groups: modules.Groups, Connectors: conns, ModulesErr: modulesErr}
