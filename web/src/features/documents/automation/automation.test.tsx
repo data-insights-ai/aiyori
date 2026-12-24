@@ -148,6 +148,18 @@ test('a suggested live block shows by its name with its data, never as an addres
     expect(await within(block).findByText('Open in first line: 3')).toBeInTheDocument();
     expect(suggestion).toHaveTextContent('Below:');
     expect(suggestion).not.toHaveTextContent(/aiyori:|listTickets/);
+    cleanup();
+
+    // In code it is code, and a broken address stays a link's text.
+    const code = '```\n[code](<aiyori:live/tickets?limit=5&queue=a>)\n```';
+    const broken = '[broken](<aiyori:live/%>)';
+    const second = await opened(bob(), `${code}\n\n${broken}`, { suggested: true });
+    const other = await within(second.field).findByRole('region', { name: 'Suggestion by Bob' });
+    expect(await within(other).findByText(/^\[code\]\(<aiyori:live/)).toBeInTheDocument();
+    expect(other).toHaveTextContent('broken');
+    expect(within(other).queryByRole('region', { name: 'Live data' })).toBeNull();
+    expect(within(other).queryByRole('region', { name: 'Document' })).toBeNull();
+    expect(within(other).getByRole('button', { name: 'Reject' })).toBeInTheDocument();
   } finally {
     installFeatures(before);
   }
