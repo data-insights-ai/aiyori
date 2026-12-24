@@ -4897,6 +4897,7 @@
       "stepFailed": "A step failed.",
       "ownerLost": "Whom it acts for left or lost access.",
       "placeLost": "Whom it acts for no longer reaches a place it uses.",
+      "formDeleted": "Someone deleted the form it keeps in the channel. Enable it to post the form again.",
       "timedOut": "A step took too long.",
       "stepUnavailable": "A step's kind is not available.",
       "versionGone": "Its version no longer exists.",

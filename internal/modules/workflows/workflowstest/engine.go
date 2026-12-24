@@ -284,6 +284,19 @@ func (p papers) CreateDocument(_ context.Context, in documents.NewDocument) (doc
 	return out, documents.Edited{InEffect: true}, nil
 }
 
+// Deletions implements runs.Chat.
+func (c *Chat) Deletions(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := map[uuid.UUID]bool{}
+	for _, id := range ids {
+		if m, ok := c.messages[id]; ok {
+			out[id] = m.Deleted()
+		}
+	}
+	return out, nil
+}
+
 // noHeld: no legal hold keeps a row.
 type noHeld struct{}
 

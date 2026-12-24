@@ -30,7 +30,7 @@ type formPlace struct{ workflow, channel uuid.UUID }
 
 // keepForms closes the forms nothing answers any more (their workflow
 // changed, paused or went, or its label came off the channel), then posts
-// those that are missing. Two rounds at once post and close the same
+// those that are missing, whose message retention removed among them. Two rounds at once post and close the same
 // message, whose id is stored before it is posted.
 func (s *Service) keepForms(ctx context.Context, now time.Time) error {
 	wanted, err := s.wantedForms(ctx)
@@ -43,14 +43,7 @@ func (s *Service) keepForms(ctx context.Context, now time.Time) error {
 		if err != nil {
 			return errors.Join(append(errs, err)...)
 		}
-		for _, f := range forms {
-			at := formPlace{f.WorkflowID, f.ChannelID}
-			if w, ok := wanted[at]; !ok || w.Version != f.Version {
-				errs = append(errs, s.runs.DropForm(ctx, f))
-			} else if f.PosterID != (uuid.UUID{}) {
-				delete(wanted, at) // it stands
-			}
-		}
+		errs = append(errs, s.checkForms(ctx, forms, wanted, now))
 		if len(forms) < maxPerRound {
 			break
 		}
@@ -62,6 +55,48 @@ func (s *Service) keepForms(ctx context.Context, now time.Time) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// checkForms closes those of forms nothing answers any more and takes off
+// wanted those that stand, asking chat once about their messages.
+func (s *Service) checkForms(ctx context.Context, forms []workflows.Form, wanted map[formPlace]workflows.Workflow, now time.Time) error {
+	var errs []error
+	var posted []workflows.Form
+	var ids []uuid.UUID
+	for _, f := range forms {
+		if w, ok := wanted[formPlace{f.WorkflowID, f.ChannelID}]; !ok || w.Version != f.Version {
+			errs = append(errs, s.runs.DropForm(ctx, f))
+		} else if f.PosterID != (uuid.UUID{}) {
+			posted, ids = append(posted, f), append(ids, f.MessageID)
+		}
+	}
+	if len(posted) == 0 {
+		return errors.Join(errs...)
+	}
+	deletions, err := s.p.Chat.Deletions(ctx, ids)
+	errs = append(errs, err)
+	for _, f := range posted {
+		at := formPlace{f.WorkflowID, f.ChannelID}
+		deleted, stored := deletions[f.MessageID]
+		if err == nil && !stored {
+			errs = append(errs, s.p.Store.DeleteForm(ctx, f.MessageID))
+			continue // retention removed it: it is posted anew
+		}
+		if deleted {
+			errs = append(errs, s.formDeleted(ctx, wanted[at], f, now))
+		}
+		delete(wanted, at)
+	}
+	return errors.Join(errs...)
+}
+
+// formDeleted pauses w, whose form f a person deleted. The form is
+// forgotten only then, or the next round would post it again.
+func (s *Service) formDeleted(ctx context.Context, w workflows.Workflow, f workflows.Form, now time.Time) error {
+	if err := s.p.Definitions.Pause(ctx, w, workflows.ErrorFormDeleted, now); err != nil {
+		return err
+	}
+	return s.p.Store.DeleteForm(ctx, f.MessageID)
 }
 
 // wantedForms are the places every enabled form trigger keeps its form in

@@ -1209,7 +1209,8 @@ components:
             Why the engine paused it, while it stays disabled: failures (its
             runs failed in a row), ownerLost, placeLost, accountLost,
             agentLost, agentLimit or stepNotAllowed, as a run's
-            error names them; sourcePaused for an event rule the upgrade to
+            error names them; formDeleted when someone deleted the form its
+            form trigger keeps in the channel; sourcePaused for an event rule the upgrade to
             0.5.0 copied while it was paused, and review
             for a copied recurring task an agent set without the person's
             yes or a key or channel bounded. Absent while it is enabled or
@@ -2044,7 +2045,7 @@ x-audit-actions:
   workflow.created: a workflow was created (target workflows/<id>; details channelId), or, with details.draft, one was proposed to its actor as a draft (details proposedBy, and run for an assistant's).
   workflow.changed: a workflow got a new version or name (details version); with details.draft a draft.
   workflow.enabled: a workflow was enabled, a draft among them, which makes it a workflow; with details.channelId a workspace workflow resumed in that channel alone.
-  workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row).
+  workflow.paused: a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, formDeleted when someone deleted the form it keeps in a channel, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row).
   workflow.deleted: a workflow was deleted with its versions; with details.draft a draft, by its person or, with reason expired and no actor, because nobody enabled it.
   workflow_run.started: a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time.
   workflow_run.canceled: a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced.

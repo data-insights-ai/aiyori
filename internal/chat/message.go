@@ -107,6 +107,24 @@ type Quote struct {
 // Deleted reports whether the message was deleted; it has no text then.
 func (m Message) Deleted() bool { return m.DeletedAt != nil }
 
+// Deletions tells of each of ids that is still stored whether someone
+// deleted it: one that is missing was removed by retention. It reads no
+// text and checks no caller; a module asks it about what it posted.
+func (s *Service) Deletions(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]bool, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	found, err := s.store.MessagesByID(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uuid.UUID]bool, len(found))
+	for _, m := range found {
+		out[m.ID] = m.Deleted()
+	}
+	return out, nil
+}
+
 // Reply reports whether the message is a reply in a thread.
 func (m Message) Reply() bool { return m.ThreadRootID != (uuid.UUID{}) }
 
