@@ -144,7 +144,8 @@ export abstract class Follower {
     return this.next(async () => {
       const { engine, channelId, documentId } = this.p;
       await engine.forgetDocument(channelId, documentId);
-      if (this.stood) this.#bury(this.stood.held.version);
+      const last = await engine.documentText(channelId, documentId);
+      if (last?.deleted) this.#bury(last.version);
     });
   }
 

@@ -54,9 +54,9 @@ export class DocumentTexts {
   /** Keeps a text unless this device has a later one. line: the hashes of
    * the entries it followed. Where what this device has is not among them,
    * the server showed two of this person's windows different entries: it
-   * answers false and keeps the first. So it does with a
-   * deleted one. Without a line, the person let go of what it had, or
-   * members chose a text. */
+   * answers false and keeps the first. So it does with a deleted one.
+   * Without a line, the person let go of what it had, or members chose a
+   * text. */
   async keep(t: KeptText, line?: readonly string[]): Promise<boolean> {
     const had = line && (await this.text(t.channelId, t.documentId));
     if (had?.deleted) return false;
@@ -76,11 +76,13 @@ export class DocumentTexts {
     }
   }
 
-  /** Whether this device ever had the text of a document with this id, in
+  /** Whether this device ever had anything of a document with this id, in
    * whichever channel. */
   async knows(documentId: string): Promise<boolean> {
-    const keys = await this.store.keys('docText:');
-    return keys.some((key) => key.endsWith(`:${documentId}`));
+    for (const kind of ['docText:', 'docSnapshot:', 'docDraft:'])
+      for (const key of await this.store.keys(kind))
+        if (key.split(':')[2] === documentId) return true;
+    return false;
   }
 
   async keepSnapshot(s: KeptSnapshot) {
@@ -106,11 +108,13 @@ export class DocumentTexts {
     return out;
   }
 
-  /** Takes snapshots from the key backup; one kept already stays. */
+  /** Takes snapshots from the key backup; one kept already stays, and
+   * a deleted document's stay away. */
   async restore(entries: KeptSnapshot[]) {
     for (const s of entries) {
       const key = snapshotKey(s.channelId, s.documentId, s.hash);
-      if (!(await this.store.get(key))) await putJson(this.store, key, s);
+      if (await this.store.get(key)) continue;
+      if (!(await this.text(s.channelId, s.documentId))?.deleted) await putJson(this.store, key, s);
     }
   }
 
@@ -125,15 +129,28 @@ export class DocumentTexts {
     return getJson<string>(this.store, draftKey(channelId, documentId, slot));
   }
 
-  /** Erases what a deleted document said; which version this device had
-   * stays. */
+  /** Erases what a deleted document said; that this device had it stays,
+   * and up to which version, also where only snapshots or edits were left. */
   async forget(channelId: string, documentId: string) {
-    const had = await this.text(channelId, documentId);
+    const drafts = await this.store.keys(draftKey(channelId, documentId));
+    const snapshots = await this.store.keys(snapshotKey(channelId, documentId));
+    let had: Pick<KeptText, 'version' | 'hash'> | undefined = await this.text(
+      channelId,
+      documentId,
+    );
+    if (!had) {
+      for (const key of snapshots) {
+        const s = await getJson<KeptSnapshot>(this.store, key);
+        if (s && s.version > (had?.version ?? -1)) had = s;
+      }
+      if (drafts.length > 0) had ??= { version: 0, hash: '' };
+    }
     if (had) {
-      const erased = { ...had, words: '', state: null, deleted: true };
+      const { version, hash } = had;
+      const said = { messageId: '', words: '', state: null, deleted: true };
+      const erased: KeptText = { channelId, documentId, version, hash, ...said };
       await putJson(this.store, textKey(channelId, documentId), erased);
     }
-    for (const prefix of [snapshotKey(channelId, documentId), draftKey(channelId, documentId)])
-      for (const key of await this.store.keys(prefix)) await this.store.delete(key);
+    for (const key of [...snapshots, ...drafts]) await this.store.delete(key);
   }
 }

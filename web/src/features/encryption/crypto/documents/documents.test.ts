@@ -156,3 +156,35 @@ test('a snapshot larger than a backup entry comes back whole on a restored devic
   expect(await phone.documents.texts.snapshots(channel, documentId, [])).toEqual([]);
   expect(await phone.documents.texts.snapshots(channel, documentId, [kept.version])).toEqual([]);
 });
+
+test('a deleted document is remembered, whatever this device had of it', async () => {
+  const { alice } = await group();
+  const { texts } = alice.device.documents;
+  const sender = { userId: alice.userId, deviceId: 'd', verified: true };
+  const snapshot = (id: string, version: number): KeptSnapshot => ({
+    channelId: channel,
+    documentId: id,
+    version,
+    hash: `h${String(version)}`,
+    sender,
+    plain: 'secret',
+  });
+  const [read, edited, unknown] = [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()];
+  await texts.keepSnapshot(snapshot(read, 4));
+  await texts.keepSnapshot(snapshot(read, 2));
+  await texts.keepDraft(channel, edited, '0', 'secret');
+  expect(await texts.knows(read)).toBe(true);
+  expect(await texts.knows(edited)).toBe(true);
+  for (const id of [read, edited, unknown]) await texts.forget(channel, id);
+  // Told twice, it still knows the version.
+  await texts.forget(channel, read);
+  expect(await texts.text(channel, read)).toMatchObject({ deleted: true, version: 4, hash: 'h4' });
+  expect(await texts.text(channel, edited)).toMatchObject({ deleted: true, version: 0 });
+  expect(await texts.knows(read)).toBe(true);
+  expect(await texts.knows(edited)).toBe(true);
+  expect(await texts.knows(unknown)).toBe(false);
+  expect(await texts.draft(channel, edited, '0')).toBeUndefined();
+  // The key backup does not bring its texts back.
+  await texts.restore([snapshot(read, 4)]);
+  expect(await texts.snapshots(channel, read, [2, 4])).toEqual([]);
+});
