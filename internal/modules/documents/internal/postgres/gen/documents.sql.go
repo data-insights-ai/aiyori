@@ -81,6 +81,36 @@ func (q *Queries) AuthorsBetween(ctx context.Context, arg AuthorsBetweenParams) 
 	return items, nil
 }
 
+const commentsAmong = `-- name: CommentsAmong :many
+SELECT message_id, document_id, version, range_from, range_to FROM documents.comments WHERE message_id = ANY($1::uuid[]) ORDER BY message_id
+`
+
+func (q *Queries) CommentsAmong(ctx context.Context, messageIds []uuid.UUID) ([]DocumentsComment, error) {
+	rows, err := q.db.Query(ctx, commentsAmong, messageIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []DocumentsComment{}
+	for rows.Next() {
+		var i DocumentsComment
+		if err := rows.Scan(
+			&i.MessageID,
+			&i.DocumentID,
+			&i.Version,
+			&i.RangeFrom,
+			&i.RangeTo,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const commentsOf = `-- name: CommentsOf :many
 SELECT message_id, document_id, version, range_from, range_to FROM documents.comments WHERE document_id = $1 ORDER BY message_id
 `

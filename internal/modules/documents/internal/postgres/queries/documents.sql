@@ -148,6 +148,9 @@ LIMIT 1;
 -- name: CommentsOf :many
 SELECT * FROM documents.comments WHERE document_id = sqlc.arg(document_id) ORDER BY message_id;
 
+-- name: CommentsAmong :many
+SELECT * FROM documents.comments WHERE message_id = ANY(sqlc.arg(message_ids)::uuid[]) ORDER BY message_id;
+
 -- name: InsertComment :exec
 INSERT INTO documents.comments (message_id, document_id, version, range_from, range_to)
 VALUES (sqlc.arg(message_id), sqlc.arg(document_id), sqlc.arg(version), sqlc.arg(range_from), sqlc.arg(range_to));

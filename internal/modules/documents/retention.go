@@ -168,8 +168,9 @@ func (s *Service) removeWhole(ctx context.Context, id uuid.UUID, due func(Docume
 // EraseVisitor removes, for a demo visitor's erasure, the documents whose
 // message is among messages, which chat's erasure removes, and those of the
 // channels the visitor created, whoever wrote in them, and the comments of
-// the messages that go. It runs before chat removes them, which leaves a
-// living document's thread alone. It checks no caller; compliance does.
+// the messages that go. A document a hold keeps stays whole. It runs before
+// chat removes the messages but those Among names. It checks no caller;
+// compliance does.
 func (s *Service) EraseVisitor(ctx context.Context, messages, channels []uuid.UUID) error {
 	var errs []error
 	for batch := range slices.Chunk(messages, sweepPage) {
@@ -177,10 +178,29 @@ func (s *Service) EraseVisitor(ctx context.Context, messages, channels []uuid.UU
 		if err != nil {
 			return err
 		}
-		errs = append(errs, s.removeAll(ctx, ds), s.store.DeleteComments(ctx, batch))
+		errs = append(errs, s.removeAll(ctx, ds), s.eraseComments(ctx, batch))
 	}
 	for _, channel := range channels {
 		errs = append(errs, s.eraseChannel(ctx, channel))
+	}
+	return errors.Join(errs...)
+}
+
+// eraseComments drops the comments these messages are on documents no hold
+// keeps.
+func (s *Service) eraseComments(ctx context.Context, messages []uuid.UUID) error {
+	comments, err := s.store.CommentsAmong(ctx, messages)
+	if err != nil {
+		return err
+	}
+	of := map[uuid.UUID][]uuid.UUID{}
+	for _, c := range comments {
+		of[c.DocumentID] = append(of[c.DocumentID], c.MessageID)
+	}
+	var errs []error
+	for id, gone := range of {
+		_, err := swept(s.unlessHeld(ctx, id, func(ctx context.Context, tx Store, _ Document) error { return tx.DeleteComments(ctx, gone) }))
+		errs = append(errs, err)
 	}
 	return errors.Join(errs...)
 }
@@ -208,10 +228,19 @@ func (s *Service) removeAll(ctx context.Context, ds []Document) error {
 }
 
 // Among implements chat.Attached: retention leaves the messages of
-// documents that are there to Expire.
+// documents that are there to Expire, and a visitor's erasure also the
+// comments EraseVisitor left, on documents a hold keeps.
 func (s *Service) Among(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	ds, err := s.store.OfMessages(ctx, ids)
-	return messagesOf(ds), err
+	if err != nil {
+		return nil, err
+	}
+	out := messagesOf(ds)
+	comments, err := s.store.CommentsAmong(ctx, ids)
+	for _, c := range comments {
+		out = append(out, c.MessageID)
+	}
+	return out, err
 }
 
 // WithDemo is demo mode (DEMO_MODE), where identity deletes an erased

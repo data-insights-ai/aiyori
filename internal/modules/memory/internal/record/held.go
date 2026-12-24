@@ -88,8 +88,9 @@ func (h Held) HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid.UUI
 }
 
 // HeldItems implements module.Held: an entry of the conversation with all
-// its states once the hold covers one of them.
-func (h Held) HeldItems(ctx context.Context, hold chat.Hold, channelID uuid.UUID) iter.Seq2[module.HeldItem, error] {
+// its states once the hold covers one of them. They are few, so they have
+// no cursor.
+func (h Held) HeldItems(ctx context.Context, hold chat.Hold, channelID uuid.UUID, _ string) iter.Seq2[module.HeldItem, error] {
 	return func(yield func(module.HeldItem, error) bool) {
 		items, err := h.items(ctx, hold, channelID)
 		if err != nil {

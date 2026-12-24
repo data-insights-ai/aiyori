@@ -144,28 +144,47 @@ func idsOfRoots(roots []ExpiredRoot) []uuid.UUID {
 func (s *Service) RemoveThread(ctx context.Context, root uuid.UUID) (bool, error) {
 	free := false
 	err := chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, _ *chat.Events) error {
-		held, err := s.k.HeldNow(ctx, tx)
-		if err != nil {
+		m, ok, err := s.lockThread(ctx, tx, root)
+		free = ok
+		if err != nil || !ok || m.ID == (uuid.UUID{}) {
 			return err
 		}
-		// Locked, so that no reply joins the thread once the holds are asked.
-		m, err := tx.MessageForUpdate(ctx, root)
-		if errors.Is(err, chat.ErrNotFound) {
-			free = true
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		covered, err := tx.HeldThreads(ctx, []uuid.UUID{root}, held)
-		if err != nil || len(covered) > 0 {
-			return err
-		}
-		free = true
 		_, err = s.deleteThreads(ctx, tx, []ExpiredRoot{{ID: root, ChannelID: m.ChannelID}})
 		return err
 	})
 	return free && err == nil, err
+}
+
+// LockThread keeps replies out of a thread until the caller's transaction
+// ends and reports whether no legal hold covers a message of it: for a
+// module that removes more than the thread and has to know first. It
+// checks no caller.
+func (s *Service) LockThread(ctx context.Context, root uuid.UUID) (bool, error) {
+	free := false
+	err := chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, _ *chat.Events) error {
+		var err error
+		_, free, err = s.lockThread(ctx, tx, root)
+		return err
+	})
+	return free && err == nil, err
+}
+
+// lockThread locks root and then asks the holds, so that a reply under way
+// is seen and none joins later. A message that is gone is free, and zero.
+func (s *Service) lockThread(ctx context.Context, tx Store, root uuid.UUID) (chat.Message, bool, error) {
+	held, err := s.k.HeldNow(ctx, tx)
+	if err != nil {
+		return chat.Message{}, false, err
+	}
+	m, err := tx.MessageForUpdate(ctx, root)
+	if errors.Is(err, chat.ErrNotFound) {
+		return chat.Message{}, true, nil
+	}
+	if err != nil {
+		return chat.Message{}, false, err
+	}
+	covered, err := tx.HeldThreads(ctx, []uuid.UUID{root}, held)
+	return m, err == nil && len(covered) == 0, err
 }
 
 // deleteThreads deletes the threads of roots in tx and tells each channel

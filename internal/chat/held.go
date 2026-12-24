@@ -126,8 +126,9 @@ type Attached interface {
 	// To reports whether something lives by the message, as the
 	// transaction in ctx sees it.
 	To(ctx context.Context, messageID uuid.UUID) (bool, error)
-	// Among lists those of ids something lives by: retention leaves their
-	// threads to the module, which removes them with it.
+	// Among lists those of ids something lives by, or that stay with it:
+	// retention and a visitor's erasure leave them, with their threads, to
+	// the module, which removes them with it.
 	Among(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 

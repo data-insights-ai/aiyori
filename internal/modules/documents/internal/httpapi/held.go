@@ -5,6 +5,7 @@ package httpapi
 import (
 	"context"
 	"encoding/json/jsontext"
+	"fmt"
 	"iter"
 	"slices"
 	"time"
@@ -24,7 +25,7 @@ func NewHeld(service *documents.Service) Held { return Held{service: service} }
 
 var _ module.Held = Held{}
 
-// HeldLine is one line of a conversation's documents.jsonl; Type says
+// HeldLine is one line of a conversation's documents-NNNNN.jsonl; Type says
 // whether it is a document as it is now, a version kept of it or a commit.
 type HeldLine struct {
 	Type       string    `json:"type"`
@@ -71,10 +72,35 @@ func (h Held) HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid.UUI
 	return h.service.HeldConversations(ctx, hold)
 }
 
+// cursor is a line's place (module.HeldItem): its document, and which
+// version or commit of it the line is.
+const cursor = "%s %d %d"
+
+func parseCursor(s string) (documents.HeldAfter, error) {
+	var out documents.HeldAfter
+	if s == "" {
+		return out, nil
+	}
+	var id string
+	_, err := fmt.Sscanf(s, cursor, &id, &out.Version, &out.Commit)
+	if err == nil {
+		out.Document, err = uuid.Parse(id)
+	}
+	if err != nil {
+		return out, fmt.Errorf("documents: cursor %q: %w", s, err)
+	}
+	return out, nil
+}
+
 // HeldItems implements module.Held.
-func (h Held) HeldItems(ctx context.Context, hold chat.Hold, channelID uuid.UUID) iter.Seq2[module.HeldItem, error] {
+func (h Held) HeldItems(ctx context.Context, hold chat.Hold, channelID uuid.UUID, after string) iter.Seq2[module.HeldItem, error] {
 	return func(yield func(module.HeldItem, error) bool) {
-		for line, err := range h.service.HeldLines(ctx, hold, channelID) {
+		from, err := parseCursor(after)
+		if err != nil {
+			yield(module.HeldItem{}, err)
+			return
+		}
+		for line, err := range h.service.HeldLines(ctx, hold, channelID, from) {
 			var item module.HeldItem
 			if err == nil {
 				item = heldItem(line)
@@ -97,17 +123,17 @@ func heldItem(l documents.HeldLine) module.HeldItem {
 		for _, c := range d.Comments {
 			out.Comments = append(out.Comments, HeldComment{MessageID: c.MessageID, Version: c.Version, From: c.Range.From, To: c.Range.To})
 		}
-		return module.HeldItem{Value: out, People: []uuid.UUID{d.CreatedBy, d.UpdatedBy}}
+		return module.HeldItem{Value: out, Cursor: fmt.Sprintf(cursor, d.ID, 0, 0), People: []uuid.UUID{d.CreatedBy, d.UpdatedBy}}
 	case l.Version != nil:
 		v := l.Version
 		return module.HeldItem{Value: HeldLine{
 			Type: "version", DocumentID: v.DocumentID, Version: v.Version.Version, At: v.At, Authors: v.Authors,
 			Schema: v.Schema, Markdown: v.Markdown, Content: v.Tree,
-		}, People: slices.Clone(v.Authors)}
+		}, Cursor: fmt.Sprintf(cursor, v.DocumentID, v.Version.Version, 0), People: slices.Clone(v.Authors)}
 	default:
 		c := l.Commit
 		return module.HeldItem{Value: HeldLine{
 			Type: "commit", DocumentID: c.DocumentID, Version: c.Version, At: c.At, By: c.By, Ref: c.Ref, Steps: c.Steps,
-		}, People: []uuid.UUID{c.By}}
+		}, Cursor: fmt.Sprintf(cursor, c.DocumentID, 0, c.Version), People: []uuid.UUID{c.By}}
 	}
 }

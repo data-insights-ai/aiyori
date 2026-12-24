@@ -18,7 +18,7 @@ import (
 func exported(t *testing.T, h *memorytest.Harness, hold chat.Hold, channelID uuid.UUID) []record.HeldEntry {
 	t.Helper()
 	out := []record.HeldEntry{}
-	for item, err := range record.NewHeld(h.Service, h.Records).HeldItems(t.Context(), hold, channelID) {
+	for item, err := range record.NewHeld(h.Service, h.Records).HeldItems(t.Context(), hold, channelID, "") {
 		if err != nil {
 			t.Fatal(err)
 		}

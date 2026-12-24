@@ -64,7 +64,8 @@ document there again to send them.
 When your changes can no longer be saved, the page says why. After a long
 time away (90 days, or less where your workspace keeps messages for less)
 choose **Save as a new document**: your text becomes a document of its own
-in the same conversation. Otherwise choose **Copy the text** before you
+in the same conversation. The names it mentioned are plain text there and
+notify nobody again; mention someone anew with **@**. Otherwise choose **Copy the text** before you
 load the saved document.
 
 ## Rename or delete a document

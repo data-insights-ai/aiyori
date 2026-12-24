@@ -2,7 +2,7 @@
 import { Fragment, type Node, Slice } from '@tiptap/pm/model';
 import { ReplaceStep } from '@tiptap/pm/transform';
 
-import { emptyDocument } from '../schema';
+import { DocumentMention, emptyDocument } from '../schema';
 import { takeShelf } from './shelf';
 import { type Kept, maxBytes, sizeOf } from './state';
 
@@ -33,14 +33,31 @@ export function asNew(text: Node): Kept {
   return { version: 0, confirmed: emptyDocument, steps };
 }
 
+/** The nodes with each mention as the name it shows: those the text
+ * mentions heard of it from the document it is a copy of. */
+export const asNames = (nodes: Fragment, nameOf: (id: string) => string): Fragment =>
+  Fragment.fromArray(
+    nodes.content.map((node) =>
+      node.type.name === DocumentMention.name
+        ? node.type.schema.text(`@${nameOf(String(node.attrs.id))}`, node.marks)
+        : node.copy(asNames(node.content, nameOf)),
+    ),
+  );
+
 /** Lays a text on this device's shelf of a new document, whose page then
  * sends it as it sends every edit kept here: also after a reload, or once
- * the server can be reached again. False when this device has no room. */
-export async function bringTo(person: string, documentId: string, text: Node): Promise<boolean> {
+ * the server can be reached again. It mentions nobody anew (asNames).
+ * False when this device has no room. */
+export async function bringTo(
+  person: string,
+  documentId: string,
+  text: Node,
+  nameOf: (id: string) => string,
+): Promise<boolean> {
   const open = new AbortController();
   try {
     const shelf = await takeShelf(person, documentId, open.signal);
-    shelf.put(asNew(text));
+    shelf.put(asNew(text.copy(asNames(text.content, nameOf))));
     return shelf.lasting();
   } finally {
     open.abort();

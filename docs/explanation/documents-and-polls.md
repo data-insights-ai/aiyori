@@ -216,7 +216,7 @@ into a document; anonymous sealed polls follow an outside review
 - **Legal holds and eDiscovery** follow [Legal holds and eDiscovery](../explanation/legal-holds.md): a held document is
   kept with every version and commit, each removal takes the holds lock
   shared and asks in its transaction, and `documents` answers the slot
-  `module.Held` with `documents.jsonl`, as `memory` does with
+  `module.Held` with `documents-NNNNN.jsonl`, as `memory` does with
   `record.jsonl`. A hold covers a document by its conversation, by a
   custodian who created it or wrote in it, and by a message of its thread.
   Every removal locks the document before the holds and its messages.
@@ -302,7 +302,9 @@ Aiyori always has.
   90 days, or the conversation's retention period where that is shorter. A
   device that comes back later is told so and offers to save its text as a
   new document of the conversation, or to copy it, before it loads the
-  current one; nothing is thrown away unasked.
+  current one; nothing is thrown away unasked. The new document has each
+  mention as plain text, so nobody the old one mentioned is notified
+  again; like a name someone typed, it stays when the account is erased.
 - **The schema has a number**, which `getDocument` answers and every
   commit names. A node or mark is only ever added, only in a new minor,
   and raises it; that release marks it as a break of the API (ADR 0033),

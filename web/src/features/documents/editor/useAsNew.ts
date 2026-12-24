@@ -17,7 +17,17 @@ const titleLength = 200;
  * (docs/explanation/documents-and-polls.md, "How long a device may be away"). */
 export function useAsNew(
   editor: Editor,
-  { document, title, me }: { document: { channelId: string }; title: string; me: string },
+  {
+    document,
+    title,
+    me,
+    nameOf,
+  }: {
+    document: { channelId: string };
+    title: string;
+    me: string;
+    nameOf: (id: string) => string;
+  },
   /** The text is on its way, so the old document keeps none of it. */
   onSaved: () => void,
 ) {
@@ -32,7 +42,7 @@ export function useAsNew(
     mutationFn: async () => {
       const short = Array.from(title).slice(0, titleLength - named('').length);
       made.current ??= await create.mutateAsync(named(short.join('')));
-      if (!(await bringTo(me, made.current.id, editor.state.doc))) {
+      if (!(await bringTo(me, made.current.id, editor.state.doc, nameOf))) {
         throw new Explained('documents.standing.asNewFull');
       }
       return made.current;

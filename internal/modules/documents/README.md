@@ -10,7 +10,7 @@ own, whose thread is where people talk about it.
 | `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the comments (`comments.go`), who is where in a document (`carets.go`), the policy (`policy.go`), retention, a demo visitor's documents and the names an erasure drops (`retention.go`), what legal holds cover and their export (`held.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`) and `held.go` (`Records`), errors and events |
 | `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them and writes Markdown; knows no person and no store |
 | `internal/postgres/` | `Store` on the schema `documents`; migrations, the api login's rights (`rights.txt`), sqlc queries, generated `gen/` |
-| `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `documentVersions`, `StageData`) and its part of a hold's export (`Held`: `documents.jsonl`) |
+| `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `documentVersions`, `StageData`) and its part of a hold's export (`Held`: `documents-NNNNN.jsonl`) |
 | `documentstest/` | an in-memory fake of `Store`, the contract every store holds (`StoreContract`) and `Harness`, the service on the real chat service |
 | `wire/` | the module's composition root, with the operator's ceilings (`DOCUMENTS_MAX_*`); `wire/wiretest` builds it on `documentstest` |
 
@@ -31,7 +31,9 @@ own, whose thread is where people talk about it.
   do commits `SaveVersions` has not seen.
 - What a legal hold covers (`held`) stays whole, and `Delete` refuses it
   (`ErrKept`). Every removal locks the document (`Store.Lock`), then the
-  holds (`Store.LockHolds`), then its messages, in this order.
+  holds (`Store.LockHolds`), then its messages, in this order. A removal
+  of the thread asks the holds again once its first message is locked
+  (`Records.LockThread`), before anything goes: a reply may be under way.
 - Every change sends `document.changed` with identifiers, the version and
   what changed to the conversation's topic; a client fetches the commits
   after its own. `document.caret` goes the way typing does

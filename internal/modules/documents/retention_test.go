@@ -201,6 +201,73 @@ func TestAVisitorsDocumentsGo(t *testing.T) {
 	}
 }
 
+// A document a hold keeps, here only by who created it, stays whole when a
+// visitor's messages go: with the visitor's comment, in chat as well.
+func TestAVisitorsCommentStaysOnAHeldDocument(t *testing.T) {
+	f := newTeam(t)
+	d, c := f.commented()
+	plain := f.Post(f.ben, f.channel, "a message")
+	f.Holds.Now = chat.Held{{ID: uuid.NewV7(), Custodians: []uuid.UUID{f.adaID}, To: f.Now.Add(-day)}}
+	erase := func() {
+		t.Helper()
+		trace, err := f.Records.VisitorTrace(t.Context(), f.benID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Service.EraseVisitor(t.Context(), trace.Messages, trace.Created); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.Records.EraseVisitor(t.Context(), f.benID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	erase()
+	left, err := f.Store.Comments(t.Context(), d.ID)
+	if doc, messages := f.there(d, c.MessageID); err != nil || !doc || messages != 2 || len(left) != 1 {
+		t.Errorf("held, yet there is the document %v with %d messages and %d comments: %v", doc, messages, len(left), err)
+	}
+	if _, err := f.Stack.Store.MessageByID(t.Context(), plain.ID); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("the visitor's other message stayed: %v", err)
+	}
+	f.Holds.Now = nil
+	erase()
+	left, err = f.Store.Comments(t.Context(), d.ID)
+	if doc, messages := f.there(d, c.MessageID); err != nil || !doc || messages != 1 || len(left) != 0 {
+		t.Errorf("released, yet there is the document %v with %d messages and %d comments: %v", doc, messages, len(left), err)
+	}
+}
+
+// lateReply is chat's answer on holds where one comes to cover the thread
+// just before it is locked, as by a reply that was under way.
+type lateReply struct {
+	*records.Service
+	before func()
+}
+
+func (l lateReply) LockThread(ctx context.Context, root uuid.UUID) (bool, error) {
+	l.before()
+	return l.Service.LockThread(ctx, root)
+}
+
+// A deletion that learns of a hold only once the thread is locked leaves
+// the document and records nothing.
+func TestADeletionAsksTheHoldsWithTheThreadLocked(t *testing.T) {
+	late := &lateReply{}
+	f := newTeam(t, documents.WithRecords(late))
+	d := f.Document(f.ada, f.channel, "Plan")
+	late.Service, late.before = f.Records, func() { f.Holds.Now = chat.Held{{ID: uuid.NewV7(), Channels: []uuid.UUID{f.channel}}} }
+	before := len(f.Audit.Entries())
+	if err := f.Service.Delete(f.ada, d.ID); !errors.Is(err, documents.ErrKept) {
+		t.Errorf("deleted: %v", err)
+	}
+	if doc, left := f.there(d); !doc || left != 1 {
+		t.Errorf("the document is there %v with %d messages", doc, left)
+	}
+	if e := f.Audit.Entries(); len(e) != before {
+		t.Errorf("on record: %+v", e[before:])
+	}
+}
+
 // erased are identity's answers on erased accounts.
 type erased []uuid.UUID
 
@@ -278,7 +345,7 @@ func TestAHoldsExportHasTheDocuments(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			var got []string
-			for l, err := range f.Service.HeldLines(t.Context(), tc.hold, f.channel) {
+			for l, err := range f.Service.HeldLines(t.Context(), tc.hold, f.channel, documents.HeldAfter{}) {
 				if err != nil {
 					t.Fatal(err)
 				}

@@ -91,7 +91,7 @@ The export is a zip file with:
   message it comes from, all its versions while on hold (`versions`,
   oldest first) and who changed (`replaced`) or removed (`removed`) it
   and when; a change from before the hold is not there;
-- for a conversation with documents, `documents.jsonl`: a line for each
+- for a conversation with documents, `documents-00000.jsonl` and on: a line for each
   document the hold covers with its current text (`type` `document`), then
   one for each earlier version kept (`version`) and each change (`commit`),
   with who wrote it and when. `markdown` holds the text to read, `content`

@@ -30,6 +30,9 @@ type Records interface {
 	// ScopeOf and HeldThreadsBy are the same of one hold, for its export.
 	ScopeOf(ctx context.Context, hold chat.Hold) (records.HeldScope, error)
 	HeldThreadsBy(ctx context.Context, hold chat.Hold, roots []uuid.UUID) ([]uuid.UUID, error)
+	// LockThread keeps replies out of a message's thread until the caller's
+	// transaction ends; false when a hold covers a message of it.
+	LockThread(ctx context.Context, root uuid.UUID) (bool, error)
 	// RemoveThread deletes a message with its thread for good; false when a
 	// hold keeps it.
 	RemoveThread(ctx context.Context, root uuid.UUID) (bool, error)
@@ -134,12 +137,23 @@ type HeldText struct {
 	Markdown string
 }
 
+// HeldAfter is a line HeldLines goes on after: a document, or its version
+// or commit when one is set. The zero value is the start.
+type HeldAfter struct {
+	Document        uuid.UUID
+	Version, Commit int
+}
+
 // HeldLines goes through the documents of a conversation hold covers, each
 // with its versions, the newest first, and then the commits still kept, one
 // at a time: together they may be larger than the memory.
-func (s *Service) HeldLines(ctx context.Context, hold chat.Hold, channelID uuid.UUID) iter.Seq2[HeldLine, error] {
+func (s *Service) HeldLines(ctx context.Context, hold chat.Hold, channelID uuid.UUID, after HeldAfter) iter.Seq2[HeldLine, error] {
 	return func(yield func(HeldLine, error) bool) {
-		for before := (uuid.UUID{}); ; {
+		// The rest of a document begun, which hold covered then.
+		if after.Document != (uuid.UUID{}) && !s.historyOf(ctx, after, yield) {
+			return
+		}
+		for before := after.Document; ; {
 			page, err := s.store.Of(ctx, channelID, before, exportPage)
 			if err != nil {
 				yield(HeldLine{}, err)
@@ -208,12 +222,19 @@ func (s *Service) linesOf(ctx context.Context, id uuid.UUID, yield func(HeldLine
 	if !yield(HeldLine{Document: d}, err) || err != nil {
 		return false
 	}
-	for v, err := range s.versionsOf(ctx, id) {
-		if !yield(HeldLine{Version: &v}, err) || err != nil {
-			return false
+	return s.historyOf(ctx, HeldAfter{Document: id}, yield)
+}
+
+// historyOf yields what follows a document's own line, behind after.
+func (s *Service) historyOf(ctx context.Context, after HeldAfter, yield func(HeldLine, error) bool) bool {
+	if after.Commit == 0 {
+		for v, err := range s.versionsOf(ctx, after.Document, after.Version) {
+			if !yield(HeldLine{Version: &v}, err) || err != nil {
+				return false
+			}
 		}
 	}
-	for c, err := range s.commitsOf(ctx, id) {
+	for c, err := range s.commitsOf(ctx, after.Document, after.Commit) {
 		if !yield(HeldLine{Commit: &c}, err) || err != nil {
 			return false
 		}
@@ -239,10 +260,11 @@ func heldText(v Version, state State) HeldText {
 	return out
 }
 
-// versionsOf goes through a document's versions, the newest first.
-func (s *Service) versionsOf(ctx context.Context, id uuid.UUID) iter.Seq2[HeldText, error] {
+// versionsOf goes through a document's versions, the newest first, before
+// one or, for 0, all.
+func (s *Service) versionsOf(ctx context.Context, id uuid.UUID, before int) iter.Seq2[HeldText, error] {
 	return func(yield func(HeldText, error) bool) {
-		for before := 0; ; {
+		for {
 			page, err := s.store.Versions(ctx, id, before, exportPage)
 			if err != nil {
 				yield(HeldText{}, err)
@@ -265,15 +287,19 @@ func (s *Service) versionsOf(ctx context.Context, id uuid.UUID) iter.Seq2[HeldTe
 	}
 }
 
-// commitsOf goes through the commits still kept of a document, in order.
-func (s *Service) commitsOf(ctx context.Context, id uuid.UUID) iter.Seq2[Commit, error] {
+// commitsOf goes through the commits still kept of a document, in order,
+// after one or, for 0, all.
+func (s *Service) commitsOf(ctx context.Context, id uuid.UUID, after int) iter.Seq2[Commit, error] {
 	return func(yield func(Commit, error) bool) {
-		first, err := s.store.FirstCommit(ctx, id)
-		if err != nil {
-			yield(Commit{}, err)
-			return
+		if after == 0 {
+			first, err := s.store.FirstCommit(ctx, id)
+			if err != nil {
+				yield(Commit{}, err)
+				return
+			}
+			after = max(first-1, 0)
 		}
-		for after := first - 1; first > 0; {
+		for {
 			page, err := s.store.Commits(ctx, id, after, exportPage, commitsBytes)
 			if err != nil {
 				yield(Commit{}, err)

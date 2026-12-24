@@ -2,7 +2,7 @@
 import { EditorState } from '@tiptap/pm/state';
 
 import { documentSchema as schema, emptyDocument } from '../schema';
-import { asNew } from './asNew';
+import { asNames, asNew } from './asNew';
 import { Session } from './session';
 import { maxBytes, resume, sizeOf, standingOf, together } from './state';
 import { Server } from './testing';
@@ -61,6 +61,24 @@ test('a long text goes in commits the server takes', async () => {
   );
   expect(sizes.length).toBeGreaterThan(2);
   for (const size of sizes) expect(size).toBeLessThan(maxBytes * 1.05);
+});
+
+test('a copy names those it mentioned and mentions nobody', () => {
+  const mention = schema.node('mention', { id: 'u1' });
+  const quote = schema.node('blockquote', null, [
+    schema.node('paragraph', null, [schema.text('ask '), mention, schema.text(' today')]),
+  ]);
+  const doc = schema.node('doc', null, [quote, paragraph('One')]);
+  const copy = doc.copy(asNames(doc.content, (id) => (id === 'u1' ? 'Ada' : '?')));
+  copy.check();
+  expect(copy.toJSON()).toEqual(
+    schema
+      .node('doc', null, [
+        schema.node('blockquote', null, [paragraph('ask @Ada today')]),
+        paragraph('One'),
+      ])
+      .toJSON(),
+  );
 });
 
 test('one block larger than a commit goes alone', () => {

@@ -62,12 +62,18 @@ func (s source) OpenFile(_ context.Context, a chat.Attachment) (io.ReadCloser, e
 
 func (s source) Kept(context.Context, chat.Hold, uuid.UUID) []export.KeptFile { return s.kept }
 
-// lines are items as a module gives them.
-func lines(items ...module.HeldItem) iter.Seq2[module.HeldItem, error] {
-	return func(yield func(module.HeldItem, error) bool) {
-		for _, item := range items {
-			if !yield(item, nil) {
-				return
+// lines are items as a module gives them, behind the one with a cursor.
+func lines(items ...module.HeldItem) func(after string) iter.Seq2[module.HeldItem, error] {
+	return func(after string) iter.Seq2[module.HeldItem, error] {
+		from := 0
+		if after != "" {
+			from = 1 + slices.IndexFunc(items, func(i module.HeldItem) bool { return i.Cursor == after })
+		}
+		return func(yield func(module.HeldItem, error) bool) {
+			for _, item := range items[from:] {
+				if !yield(item, nil) {
+					return
+				}
 			}
 		}
 	}
@@ -189,7 +195,7 @@ func TestAnExportHoldsWhatTheModulesKeep(t *testing.T) {
 	if len(lines) != 2 || string(lines[0]) != `{"text":"Ship on Friday"}` {
 		t.Errorf("record %s", lines)
 	}
-	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.HasSuffix(f.Name, "documents.jsonl") }) {
+	if slices.ContainsFunc(zr.File, func(f *zip.File) bool { return strings.Contains(f.Name, "documents") }) {
 		t.Error("a file without a line")
 	}
 	if people := readFile(t, zr, "people.jsonl"); !strings.Contains(people, "Carol") {

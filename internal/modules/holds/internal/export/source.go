@@ -76,7 +76,9 @@ func (s Sources) Conversation(ctx context.Context, id uuid.UUID) (chat.Channel, 
 func (s Sources) Kept(ctx context.Context, hold chat.Hold, channelID uuid.UUID) []KeptFile {
 	var out []KeptFile
 	for _, m := range s.modules() {
-		out = append(out, KeptFile{Name: m.HeldFile(), Items: m.HeldItems(ctx, hold, channelID)})
+		out = append(out, KeptFile{Name: m.HeldFile(), Items: func(after string) iter.Seq2[module.HeldItem, error] {
+			return m.HeldItems(ctx, hold, channelID, after)
+		}})
 	}
 	return out
 }

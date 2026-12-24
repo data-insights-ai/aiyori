@@ -78,12 +78,14 @@ type Store interface {
 
 	// Comments are a document's comments, the oldest first. InsertComment and
 	// MoveComments store a new one and where some stand at a later version;
-	// one that is there already stays. Both only inside InTx. DeleteComments drops
-	// those of messages that are gone.
+	// one that is there already stays. DeleteComments drops those of messages
+	// that are gone. All three only inside InTx. CommentsAmong are the
+	// comments these messages are.
 	Comments(ctx context.Context, id uuid.UUID) ([]Comment, error)
 	InsertComment(ctx context.Context, c Comment) error
 	MoveComments(ctx context.Context, version int, comments []Comment) error
 	DeleteComments(ctx context.Context, messageIDs []uuid.UUID) error
+	CommentsAmong(ctx context.Context, messageIDs []uuid.UUID) ([]Comment, error)
 
 	// Policy is the workspace's policy, the default until an admin set one.
 	Policy(ctx context.Context) (Policy, error)

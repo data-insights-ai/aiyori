@@ -244,6 +244,15 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	}
 	// The document's row is locked before its messages, as everywhere.
 	deleted, err := s.unlessHeld(ctx, id, func(ctx context.Context, tx Store, _ Document) error {
+		// A reply under way that a hold covers was not seen yet. Asked before
+		// anything goes: chat audits each message as soon as it removed it.
+		free, err := s.records.LockThread(ctx, d.MessageID)
+		if err != nil {
+			return err
+		}
+		if !free {
+			return ErrKept
+		}
 		if err := tx.Delete(ctx, id); err != nil {
 			return err
 		}

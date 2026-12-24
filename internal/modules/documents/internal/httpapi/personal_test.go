@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
+	"iter"
 	"log/slog"
 	"slices"
 	"strings"
@@ -96,7 +97,14 @@ func TestTheHoldsExport(t *testing.T) {
 		t.Errorf("conversations %v %v in %s", channels, err, held.HeldFile())
 	}
 	want := []string{`"type":"document"`, `"type":"version"`, `"type":"commit"`}
-	for item, err := range held.HeldItems(t.Context(), hold, d.ChannelID) {
+	// Each is asked for behind the one before, as an export in parts does.
+	for after := ""; len(want) > 0; {
+		next, stop := iter.Pull2(held.HeldItems(t.Context(), hold, d.ChannelID, after))
+		item, err, ok := next()
+		stop()
+		if !ok {
+			t.Fatalf("nothing behind %q, want %v", after, want)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -105,9 +113,16 @@ func TestTheHoldsExport(t *testing.T) {
 			!strings.Contains(string(line), d.ID.String()) || !slices.Contains(item.People, ada) {
 			t.Fatalf("line %s of %v, %v; want %v", line, item.People, err, want)
 		}
-		want = want[1:]
+		want, after = want[1:], item.Cursor
+		if len(want) == 0 {
+			for item := range held.HeldItems(t.Context(), hold, d.ChannelID, after) {
+				t.Errorf("after the last: %+v", item)
+			}
+		}
 	}
-	if len(want) != 0 {
-		t.Errorf("missing %v", want)
+	for _, err := range held.HeldItems(t.Context(), hold, d.ChannelID, "nonsense") {
+		if err == nil {
+			t.Error("a cursor of nothing was taken")
+		}
 	}
 }
