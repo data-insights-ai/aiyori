@@ -1,6 +1,6 @@
 ---
 id: WF-20
-title: Agents propose workflows
+title: Agents set up dashboards
 status: open
 depends: [CDOC-6, CDOC-7, WF-18]
 ---
@@ -11,9 +11,6 @@ depends: [CDOC-6, CDOC-7, WF-18]
 
 Done when:
 
-- Hosted agents get the tool `propose_workflow`: it stores a disabled
-  workflow the asker reviews in the builder and enables; nothing it
-  names runs or is called before.
 - Asked for a dashboard, an agent creates the document with its live
   blocks, the data set and the proposed workflow.
 - `make lint test` passes; a reviewer's SHIP.

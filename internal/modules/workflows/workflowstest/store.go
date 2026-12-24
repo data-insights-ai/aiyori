@@ -22,8 +22,9 @@ import (
 // Store keeps workflows and their versions in memory and the events it
 // would have written.
 type Store struct {
-	mu   sync.Mutex
-	asks []askRow
+	mu     sync.Mutex
+	asks   []askRow
+	drafts []workflows.Workflow
 	// copies are the workflows the upgrade copied; tombstones the deleted
 	// ones whose source is not deleted yet.
 	copies, tombstones map[uuid.UUID]bool
@@ -317,7 +318,7 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time,
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	deleted = s.deleteOwn(userID, h)
+	deleted = append(s.deleteOwn(userID, h), s.eraseDrafts(userID)...)
 	s.asks = slices.DeleteFunc(s.asks, func(row askRow) bool { return row.person == userID })
 	s.unconfirm(func(c confirmation) bool { return c.by == userID })
 	s.unnameLimits(userID)

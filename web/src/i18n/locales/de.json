@@ -4750,7 +4750,8 @@
       "off": "Aus",
       "paused": "Pausiert",
       "pausedIn_one": "In {{count}} Kanal pausiert",
-      "pausedIn_other": "In {{count}} Kanälen pausiert"
+      "pausedIn_other": "In {{count}} Kanälen pausiert",
+      "proposed": "Vorgeschlagen"
     },
     "runState": {
       "queued": "Wartet auf Start",
@@ -5400,7 +5401,27 @@
       "toolsHint": "Ein schreibendes fragt im Chat nach der Erlaubnis für den Aufruf, außer die Einstellungen des Workspace zu „Immer erlauben“ lassen Regeln in Workflows gelten."
     },
     "startedBy": "Gestartet von der Ereignisregel „{{name}}“, jetzt ein Workflow",
-    "startedByRemoved": "Gestartet von einer Ereignisregel, die inzwischen entfernt wurde"
+    "startedByRemoved": "Gestartet von einer Ereignisregel, die inzwischen entfernt wurde",
+    "draft": {
+      "title": "Vorgeschlagener Workflow",
+      "by": "Vorgeschlagen von {{name}}, {{at}}.",
+      "byKey": "Mit einem Ihrer API-Schlüssel vorgeschlagen, {{at}}.",
+      "someAgent": "einem Assistenten",
+      "waits": "Nur Sie sehen ihn. Er führt nichts aus und ruft nichts auf, bis Sie ihn aktivieren; sonst wird er gelöscht: {{until}}.",
+      "foreignTitle": "Links und Erwähnungen, die nicht von Ihnen stammen",
+      "foreign": "Prüfen Sie diese, bevor Sie den Workflow aktivieren. Unten sind sie bei dem Schritt markiert, der sie enthält:",
+      "notYours": "Nicht von Ihnen geschrieben",
+      "reach": "Was ihn startet und was jeder Schritt tut und erreicht. Sobald er aktiviert ist, läuft er mit Ihren Rechten:",
+      "trigger": "Start: {{kind}}",
+      "step": "Schritt {{n}}: {{kind}}",
+      "saveFirst": "Speichern Sie zuerst Ihre Änderungen: Aktiviert wird die gespeicherte Version.",
+      "enable": "Workflow aktivieren",
+      "conflict": "Der Workflow wurde geändert, seit Sie ihn geöffnet haben, oder ein anderer hat seinen Namen oder Befehl, oder hier ist kein weiterer Workflow möglich.",
+      "delete": "Vorschlag löschen",
+      "deleteTitle": "Vorgeschlagenen Workflow {{name}} löschen?",
+      "deleteBody": "Er ist nie gelaufen. Sonst wird nichts gelöscht.",
+      "waiting": "Ihnen vorgeschlagen. Er führt nichts aus, bis Sie ihn aktivieren."
+    }
   },
   "agentRules": {
     "above": {

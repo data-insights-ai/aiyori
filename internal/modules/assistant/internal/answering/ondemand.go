@@ -85,7 +85,7 @@ func (r *looping) prepare(ctx context.Context, c *runs.ToolCall, t tools.Tool) (
 	if err == nil && tools.Loads(c.Name) {
 		p.Loaded = tools.Loaded(r.Chain, r.asked, r.Tools, append(slices.Clone(r.Call.Turns), r.inRound))
 	}
-	if err == nil && (c.Name == tools.ProposeTool || t.Inside) {
+	if err == nil && (c.Name == tools.ProposeTool || t.Inside || t.Drafts) {
 		p.Material = slices.Concat(r.Read, tools.ResultsRead(append(slices.Clone(r.Call.Turns), r.inRound)))
 	}
 	return p, err

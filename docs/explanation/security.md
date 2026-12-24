@@ -314,6 +314,12 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
   erasure. Deleting any workflow, and that erasure, keep the runs a legal
   hold covers ([Legal holds and eDiscovery](../explanation/legal-holds.md)): the workflow is gone for every reader, and the
   sweep deletes it with them once no hold covers them.
+- A workflow an assistant writes is a draft for the person who asked,
+  kept apart from the workflows, so nothing it names runs or is called:
+  text an assistant read cannot set up a call by itself. The person sees
+  each URL and mention they did not write marked with where it was read,
+  and enabling it is their own act, under their rights
+  ([Workflows](../explanation/workflows.md#proposed-by-an-assistant)).
 - A skill's script gets a read key for its channel only after the asking
   person says yes, without admin rights, ending with the run.
 - A key approves an assistant's call only with

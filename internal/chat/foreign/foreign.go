@@ -111,7 +111,7 @@ var (
 func Find(text string, owner uuid.UUID, material []Material, trusted func(Material) bool) []Found {
 	values := Values(text)
 	if owner != (uuid.UUID{}) {
-		if m := mentionOf(owner); !slices.Contains(values, m) {
+		if m := MentionOf(owner); !slices.Contains(values, m) {
 			values = append(values, m)
 		}
 	}
@@ -171,7 +171,7 @@ func FindValues(values []string, material []Material, trusted func(Material) boo
 			carried[i][v] = true
 		}
 		if m.Author != (uuid.UUID{}) {
-			carried[i][mentionOf(m.Author)] = true
+			carried[i][MentionOf(m.Author)] = true
 		}
 	}
 	isTrusted := map[int]bool{}
@@ -400,7 +400,7 @@ func mentionsOf(text string) []string {
 	set := mentions.Parse(text)
 	out := make([]string, 0, len(set.People)+len(set.Groups)+1)
 	for _, id := range set.People {
-		out = append(out, mentionOf(id))
+		out = append(out, MentionOf(id))
 	}
 	for _, id := range set.Groups {
 		out = append(out, "<@group:"+id.String()+">")
@@ -411,4 +411,5 @@ func mentionsOf(text string) []string {
 	return out
 }
 
-func mentionOf(id uuid.UUID) string { return "<@" + id.String() + ">" }
+// MentionOf is the token that mentions id, as Values finds it.
+func MentionOf(id uuid.UUID) string { return "<@" + id.String() + ">" }

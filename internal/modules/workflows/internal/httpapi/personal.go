@@ -53,15 +53,16 @@ func exportedVersion(v workflows.WrittenVersion) api.ExportedWorkflowVersion {
 }
 
 // exportedWorkflow is a workflow the person owns; their own (scope person)
-// with its trigger and steps, which are theirs.
+// and a draft proposed to them with its trigger and steps, which are theirs.
 func exportedWorkflow(w workflows.Workflow) (api.ExportedWorkflow, error) {
 	scope := api.WorkflowScope(w.Scope)
 	out := api.ExportedWorkflow{Id: types.UUID(w.ID), ChannelId: optionalID(w.ChannelID), Scope: &scope, Name: w.Name, CreatedAt: w.CreatedAt}
-	if !w.Personal() {
+	if !w.Personal() && w.Proposal == nil {
 		return out, nil
 	}
 	def, err := toDefinition(w.Definition)
 	out.Definition = &def
+	out.Draft = optionalTrue(w.Proposal != nil)
 	return out, err
 }
 

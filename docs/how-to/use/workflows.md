@@ -52,6 +52,33 @@ What a workflow posts comes from its own account, named
 first time the workflow posts there, and leaves when the workflow is
 deleted.
 
+## Let an assistant propose one
+
+Ask an assistant for something that should happen on its own: "every
+Monday at 9, ask #team what is planned". It writes the workflow and
+answers with a link. What it wrote is a proposal that only you see. It
+runs nothing and calls nothing until you enable it.
+
+Open it from the link, from **Waiting for you**, or in the list of
+workflows, where it stands as **Proposed**. The builder shows, above the
+steps:
+
+- who proposed it, and when it is deleted if you do not enable it (after
+  30 days);
+- **Links and mentions you did not write**: addresses and people the
+  assistant took from a web page, a file or somebody else's message, with
+  where it read them. Check each one: whoever wrote that text may want
+  your workflow to send something there;
+- what starts it, and what each step does and reaches.
+
+Change what you like and choose **Save version**. Then choose **Enable
+workflow**: it is now yours and runs with your rights, as if you had
+written it. Or choose **Delete proposal**.
+
+An assistant proposes only what you may create yourself: a workflow of a
+channel you own, or one of your own. Up to 20 proposals wait for you at a
+time.
+
 ## Triggers
 
 | Trigger | In the builder | Starts a run |

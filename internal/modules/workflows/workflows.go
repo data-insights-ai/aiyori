@@ -97,8 +97,11 @@ type Workflow struct {
 	// CopyLimits: the upgrade copied it from an integration, whose limits
 	// it keeps (CopiedLimits) until a version of it is written.
 	CopyLimits bool
-	CreatedAt  time.Time
-	UpdatedAt  time.Time
+	// Proposal makes it a draft (drafts.go), which is no workflow yet; nil for
+	// every workflow.
+	Proposal  *Proposal
+	CreatedAt time.Time
+	UpdatedAt time.Time
 	// Manageable: the caller may change it; set by the service.
 	Manageable bool
 	// PausedChannels is how many channels a workspace workflow paused in

@@ -149,7 +149,7 @@ func (h *Handlers) CreateWorkflow(ctx context.Context, r api.CreateWorkflowReque
 	if err != nil {
 		return nil, err
 	}
-	w, err := h.service.Create(ctx, in)
+	w, err := h.created(ctx, in, deref(r.Body.Draft))
 	if err != nil {
 		return nil, err
 	}
@@ -304,6 +304,7 @@ func toWorkflow(w workflows.Workflow) (api.Workflow, error) {
 		PausedReason: optionalText(w.PausedReason), Autonomy: api.Autonomy(cmp.Or(w.Autonomy, identity.AutonomyAct)), CreatedAt: w.CreatedAt, UpdatedAt: w.UpdatedAt,
 		PausedChannels: optionalCount(w.PausedChannels), CommandTakenIn: optionalCount(w.CommandTakenIn), Pauses: toPauses(w.Pauses),
 		CommandShadowed: optionalTrue(w.CommandShadowed),
+		Proposal:        toProposal(w.Proposal),
 	}, err
 }
 
@@ -320,7 +321,6 @@ func toPauses(in []workflows.ChannelPause) *[]api.WorkflowPause {
 	return &out
 }
 
-// optionalCount is n, absent when zero.
 // optionalTrue is b when it is true, absent otherwise.
 func optionalTrue(b bool) *bool {
 	if !b {
@@ -329,6 +329,7 @@ func optionalTrue(b bool) *bool {
 	return &b
 }
 
+// optionalCount is n, absent when zero.
 func optionalCount(n int) *int {
 	if n == 0 {
 		return nil

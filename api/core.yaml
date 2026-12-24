@@ -5550,9 +5550,9 @@ components:
         question to named people, answered at its message; callConfirm, a
         workflow's version whose calls wait for the person who confirms
         them (WorkflowCallConfirmation), with confirmWorkflow in a browser
-        session; workflowReview, a person's own workflow copied
-        from a recurring task that waits for them to check and enable it
-        (WorkflowReview), decided by enabling or deleting it.
+        session; workflowReview, a workflow that waits for the caller
+        to check and enable it, a draft proposed to them or a copy of their
+        recurring task (WorkflowReview), decided by enabling or deleting it.
     Proposal:
       type: object
       additionalProperties: false

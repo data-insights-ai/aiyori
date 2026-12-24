@@ -98,3 +98,17 @@ func orEmpty(s *string) string {
 func expired(data []byte) bool {
 	return len(data) == 0 || string(data) == "{}"
 }
+
+func nullable(id uuid.UUID) *uuid.UUID {
+	if id == (uuid.UUID{}) {
+		return nil
+	}
+	return &id
+}
+
+func orZero(id *uuid.UUID) uuid.UUID {
+	if id == nil {
+		return uuid.UUID{}
+	}
+	return *id
+}

@@ -86,23 +86,27 @@ for (const [kind, list] of [
   });
 }
 
-// A person's own workflow copied from a recurring task paused for them to
-// check waits for them until they enable or delete it.
+// What waits for a person to check it until they enable or delete it: a
+// workflow proposed to them, and their own copied paused from a recurring
+// task.
 addProposalSource({
   kinds: ['workflowReview'],
   list: () =>
     current()
       .workflows.filter(
         (w) =>
-          w.scope === 'person' && w.ownerId === me() && !w.enabled && w.pausedReason === 'review',
+          w.ownerId === me() &&
+          (w.proposal !== undefined ||
+            (w.scope === 'person' && !w.enabled && w.pausedReason === 'review')),
       )
       .map((w): Proposal => ({
         id: w.id,
         kind: 'workflowReview',
-        proposedBy: me(),
+        proposedBy: w.proposal?.proposedBy ?? me(),
+        ...(w.proposal && w.channelId ? { channelId: w.channelId } : {}),
         createdAt: w.createdAt,
         decidable: false,
-        details: { workflowId: w.id, name: w.name },
+        details: { workflowId: w.id, name: w.name, ...(w.proposal ? { draft: true } : {}) },
       })),
   accept: () => ({ status: 409 }),
   reject: () => ({ status: 409 }),
@@ -110,6 +114,6 @@ addProposalSource({
 
 /** A change of a workflow that waited for its person's review tells
  * their Waiting for you list. */
-export function reviewChangedMock(w: { id: string; pausedReason?: string }) {
-  if (w.pausedReason === 'review') changed(w.id);
+export function reviewChangedMock(w: { id: string; pausedReason?: string; proposal?: object }) {
+  if (w.proposal || w.pausedReason === 'review') changed(w.id);
 }

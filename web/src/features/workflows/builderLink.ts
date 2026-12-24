@@ -41,3 +41,16 @@ export const newWorkflowLink = (channelId: string | undefined, own = false) => (
       ? { from: 'admin' as const }
       : { channel: channelId },
 });
+
+/** The list a channel's or a person's own workflow is on, with its
+ * record open unless `open` says not. */
+export const recordLink = (w: { id: string; channelId?: string | undefined }, open = true) => {
+  const search = open ? { workflow: w.id } : {};
+  return w.channelId === undefined
+    ? { to: '/settings/workflows' as const, search }
+    : {
+        to: '/channels/$channelId/details/$tab' as const,
+        params: { channelId: w.channelId, tab: 'workflows' },
+        search,
+      };
+};

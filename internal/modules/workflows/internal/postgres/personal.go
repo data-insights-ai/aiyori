@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres/gen"
 )
@@ -86,7 +87,7 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time,
 				return err
 			}
 		}
-		if deleted, err = deleteOwn(ctx, q, userID, h); err != nil {
+		if deleted, err = deleteAllOwn(ctx, q, userID, h); err != nil {
 			return err
 		}
 		var evs []workflows.Event
@@ -103,6 +104,16 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time,
 		return s.inTx(ctx, func(*gen.Queries) error { return nil }, evs...)
 	})
 	return paused, deleted, err
+}
+
+// deleteAllOwn deletes the person's own workflows and their drafts.
+func deleteAllOwn(ctx context.Context, q *gen.Queries, userID uuid.UUID, h records.HeldScope) ([]workflows.Workflow, error) {
+	own, err := deleteOwn(ctx, q, userID, h)
+	if err != nil {
+		return nil, err
+	}
+	drafts, err := eraseDrafts(ctx, q, userID)
+	return append(own, drafts...), err
 }
 
 // pauseOwned pauses the channels' workflows the person owned, and

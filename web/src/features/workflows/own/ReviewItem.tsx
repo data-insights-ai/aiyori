@@ -4,28 +4,33 @@ import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import type { Proposal } from '../../notify';
+import { builderLink } from '../builderLink';
 import { WaitingItem } from '../WaitingItem';
 
 /** What a workflowReview proposal holds (WorkflowReview). */
 interface Details {
   workflowId?: string;
   name?: string;
+  /** Proposed by an assistant, not copied. */
+  draft?: boolean;
 }
 
-/** A workflow of the person's own, copied from a recurring task paused,
- * in Waiting for you: it is decided by enabling or deleting it, so the
- * item opens it in Settings → Workflows. */
+/** A workflow that waits for the person to check it, in Waiting for you:
+ * one an assistant proposed, which its builder shows, or their own
+ * recurring task copied paused, in Settings → Workflows. It is decided
+ * there, by enabling or deleting it. */
 export function ReviewItem({ proposal }: { proposal: Proposal }) {
   const { t } = useTranslation();
-  const { workflowId, name } = proposal.details as Details;
+  const { workflowId, name, draft } = proposal.details as Details;
+  const link = draft
+    ? builderLink(workflowId ?? '')
+    : { to: '/settings/workflows' as const, search: { workflow: workflowId ?? '' } };
   const action = workflowId && (
-    <TextLink render={<Link to="/settings/workflows" search={{ workflow: workflowId }} />}>
-      {t('workflows.own.openReview')}
-    </TextLink>
+    <TextLink render={<Link {...link} />}>{t('workflows.own.openReview')}</TextLink>
   );
   return (
     <WaitingItem title={t('workflows.own.review', { name: name ?? '' })} action={action}>
-      {t('workflows.reason.review')}
+      {t(draft ? 'workflows.draft.waiting' : 'workflows.reason.review')}
     </WaitingItem>
   );
 }

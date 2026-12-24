@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { RecordDetail, RecordStatus } from '@data-insights-ai/ui';
+import { useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
 import { Collection, RecordRow } from '../../../ui/lists/collection';
+import { builderLink } from '../builderLink';
 import type { Workflow } from '../queries';
 import {
   WorkflowState,
@@ -52,7 +54,7 @@ export function WorkflowRow({
 }
 
 /** A page's workflows as a collection of rows, each opening its record
- * (`?workflow=`), with that record: a channel's or the caller's own. */
+ * (`?workflow=`), with that record, a proposed one its builder: a channel's or the caller's own. */
 export function WorkflowCollection({
   workflows,
   pending,
@@ -73,6 +75,7 @@ export function WorkflowCollection({
   empty: { title: string; body: string };
 }) {
   const opened = useOpenedWorkflow();
+  const navigate = useNavigate();
   return (
     <>
       <Collection
@@ -89,7 +92,8 @@ export function WorkflowCollection({
             key={w.id}
             workflow={w}
             onOpen={() => {
-              opened.open(w.id);
+              if (w.proposal) void navigate(builderLink(w.id));
+              else opened.open(w.id);
             }}
           />
         ))}

@@ -4750,7 +4750,8 @@
       "off": "Desactivado",
       "paused": "En pausa",
       "pausedIn_one": "En pausa en {{count}} canal",
-      "pausedIn_other": "En pausa en {{count}} canales"
+      "pausedIn_other": "En pausa en {{count}} canales",
+      "proposed": "Propuesto"
     },
     "runState": {
       "queued": "En cola",
@@ -5400,7 +5401,27 @@
       "toolsHint": "Una que escribe pide permiso para la llamada en el chat, salvo que los ajustes de «Permitir siempre» del espacio de trabajo admitan reglas en los flujos de trabajo."
     },
     "startedBy": "Iniciado por la regla de eventos «{{name}}», ahora un flujo de trabajo",
-    "startedByRemoved": "Iniciado por una regla de eventos que se ha eliminado desde entonces"
+    "startedByRemoved": "Iniciado por una regla de eventos que se ha eliminado desde entonces",
+    "draft": {
+      "title": "Flujo de trabajo propuesto",
+      "by": "Propuesto por {{name}}, {{at}}.",
+      "byKey": "Propuesto con una clave de API suya, {{at}}.",
+      "someAgent": "un asistente",
+      "waits": "Solo usted lo ve. No ejecuta ni llama a nada hasta que usted lo active; si no, se elimina: {{until}}.",
+      "foreignTitle": "Enlaces y menciones que usted no escribió",
+      "foreign": "Compruébelos antes de activar el flujo de trabajo. Abajo están marcados en el paso que los contiene:",
+      "notYours": "No escrito por usted",
+      "reach": "Qué lo inicia y qué hace y a qué llega cada paso. Una vez activado, se ejecuta con sus permisos:",
+      "trigger": "Inicio: {{kind}}",
+      "step": "Paso {{n}}: {{kind}}",
+      "saveFirst": "Guarde primero sus cambios: se activa la versión guardada.",
+      "enable": "Activar flujo de trabajo",
+      "conflict": "El flujo de trabajo cambió desde que usted lo abrió, u otro tiene su nombre o su comando, o aquí no cabe ningún flujo de trabajo más.",
+      "delete": "Eliminar propuesta",
+      "deleteTitle": "¿Eliminar el flujo de trabajo propuesto {{name}}?",
+      "deleteBody": "Nunca se ejecutó. No se elimina nada más.",
+      "waiting": "Propuesto a usted. No ejecuta nada hasta que usted lo active."
+    }
   },
   "agentRules": {
     "above": {

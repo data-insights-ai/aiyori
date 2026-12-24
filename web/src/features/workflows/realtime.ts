@@ -26,10 +26,11 @@ export const workflowEventKeys = (event: RealtimeEvent): QueryKey[] | undefined 
     ];
   }
   if (event.type !== 'workflow.changed') return undefined;
-  // A person's own workflow, told on their topic alone, names no channel.
+  // Told on the person's topic alone, without a channel: a workflow of
+  // their own, or one proposed to them, which a channel's list may hold.
   if (!event.channelId)
     return event.workflowId
-      ? [workflowKeys.own, workflowKeys.workflow(event.workflowId)]
+      ? [workflowKeys.own, workflowKeys.channels, workflowKeys.workflow(event.workflowId)]
       : [workflowKeys.all];
   if (!event.workflowId) {
     return [workflowKeys.channel(event.channelId), workflowKeys.limits(event.channelId)];

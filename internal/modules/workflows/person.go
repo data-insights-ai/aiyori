@@ -23,8 +23,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
-// ListOwn returns the caller's own workflows, oldest first: one page, as
-// a person holds at most the policy's workflows. A key limited to
+// ListOwn returns the caller's own workflows, oldest first, then the
+// drafts of one: one page, as a person holds at most the policy's
+// workflows and MaxDrafts. A key limited to
 // channels gets none, as it reaches no workflow without a channel.
 func (s *Service) ListOwn(ctx context.Context) ([]Workflow, error) {
 	p, err := s.person(ctx)
@@ -35,10 +36,14 @@ func (s *Service) ListOwn(ctx context.Context) ([]Workflow, error) {
 		return []Workflow{}, nil
 	}
 	out, err := s.p.Store.PersonWorkflows(ctx, p.UserID)
+	if err != nil {
+		return nil, err
+	}
 	for i := range out {
 		out[i].Manageable = true
 	}
-	return out, err
+	drafts, err := s.drafts(ctx, p, uuid.UUID{})
+	return append(out, drafts...), err
 }
 
 // person is the caller when they are a person and no guest: only a
@@ -121,10 +126,15 @@ func (s *Service) personPolicy(ctx context.Context) (Policy, error) {
 }
 
 // PersonalData is what the module keeps of a person for their export
-// (docs/adr/0016-retention-and-personal-data.md): the workflows they own
-// and the versions they wrote, which erasure unnames.
+// (docs/adr/0016-retention-and-personal-data.md): the workflows they own,
+// the drafts proposed to them, and the versions they wrote, which erasure
+// unnames.
 func (s *Service) PersonalData(ctx context.Context, userID uuid.UUID) (PersonalData, error) {
 	owned, err := s.p.Store.OwnedBy(ctx, userID)
+	if err != nil {
+		return PersonalData{}, err
+	}
+	drafts, err := s.p.Store.DraftsOf(ctx, userID)
 	if err != nil {
 		return PersonalData{}, err
 	}
@@ -132,10 +142,11 @@ func (s *Service) PersonalData(ctx context.Context, userID uuid.UUID) (PersonalD
 	if err != nil {
 		return PersonalData{}, err
 	}
-	return PersonalData{Workflows: owned, Versions: written}, nil
+	return PersonalData{Workflows: append(owned, drafts...), Versions: written}, nil
 }
 
-// ErasePerson deletes the person's own workflows with their runs, which
+// ErasePerson deletes the person's own workflows with their runs and the
+// drafts proposed to them, which
 // go with the account (docs/explanation/workflows.md, "Identity"), pauses the channels'
 // workflows they own, which are their channels' and stay, and takes the
 // person's id off them and off the versions they wrote. A workflow

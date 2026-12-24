@@ -653,8 +653,8 @@ func (q *Queries) InsertVersion(ctx context.Context, arg InsertVersionParams) er
 }
 
 const insertWorkflow = `-- name: InsertWorkflow :exec
-INSERT INTO workflows.workflows (id, scope, channel_id, owner_id, name, enabled, version, created_at, updated_at, label_id, account_id, person_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+INSERT INTO workflows.workflows (id, scope, channel_id, owner_id, name, enabled, version, created_at, updated_at, label_id, account_id, person_id, autonomy)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
 `
 
 type InsertWorkflowParams struct {
@@ -670,6 +670,7 @@ type InsertWorkflowParams struct {
 	LabelID   *uuid.UUID
 	AccountID *uuid.UUID
 	PersonID  *uuid.UUID
+	Autonomy  string
 }
 
 func (q *Queries) InsertWorkflow(ctx context.Context, arg InsertWorkflowParams) error {
@@ -686,6 +687,7 @@ func (q *Queries) InsertWorkflow(ctx context.Context, arg InsertWorkflowParams) 
 		arg.LabelID,
 		arg.AccountID,
 		arg.PersonID,
+		arg.Autonomy,
 	)
 	return err
 }

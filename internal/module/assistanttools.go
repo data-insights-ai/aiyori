@@ -54,7 +54,7 @@ type AssistantToolContext struct {
 	WorkflowID uuid.UUID `json:"workflowId,omitzero"`
 	RunDepth   int       `json:"runDepth,omitzero"`
 	// Material is what the run read and was given, as it says itself, with a
-	// call of a tool Inside: a source trusts only what it reads again.
+	// call of a tool Inside or one that Drafts: a source trusts only what it reads again.
 	Material []foreign.Material `json:"material,omitzero"`
 }
 
@@ -105,6 +105,13 @@ type AssistantTool struct {
 	// in a workflow's step, and its source decides whether a change is in
 	// effect or waits for a person. Rules that deny or ask still hold.
 	Inside bool `json:"inside,omitempty"`
+	// Drafts says it stores a draft only the asking person sees, which runs,
+	// sends and calls nothing until they accept it in the web app
+	// (propose_workflow): that is the yes, so no call asks them, and it reads
+	// nothing of theirs, so the answer is not held. Its source gets the run's
+	// Material, to mark in the draft what came from no person. Rules that
+	// deny or ask still hold.
+	Drafts bool `json:"drafts,omitempty"`
 	// Sends says its input may reach people besides the person (a mail's
 	// recipients, an event's attendees, a file or document others may
 	// share or open): after any tool result in the same answer it asks the
@@ -138,6 +145,11 @@ type AssistantTool struct {
 	// a tool no connector serves.
 	Connector uuid.UUID `json:"connector,omitzero"`
 }
+
+// OwnData says a call reads or changes the asking person's own data: the
+// answer is then held for them in a shared conversation, and a write asks
+// them first.
+func (t AssistantTool) OwnData() bool { return !t.Inside && !t.Drafts }
 
 // ToolResult is a tool's result: the text the model reads, and what the
 // tool read at the outside service (a file, a mail or a calendar with its

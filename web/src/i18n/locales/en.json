@@ -4750,7 +4750,8 @@
       "off": "Off",
       "paused": "Paused",
       "pausedIn_one": "Paused in {{count}} channel",
-      "pausedIn_other": "Paused in {{count}} channels"
+      "pausedIn_other": "Paused in {{count}} channels",
+      "proposed": "Proposed"
     },
     "runState": {
       "queued": "Queued",
@@ -5400,7 +5401,27 @@
       "toolsHint": "One that writes asks for a yes to the call in the chat, unless the workspace's settings for “Always allow” let rules hold in workflows."
     },
     "startedBy": "Started by the event rule “{{name}}”, now a workflow",
-    "startedByRemoved": "Started by an event rule that was removed since"
+    "startedByRemoved": "Started by an event rule that was removed since",
+    "draft": {
+      "title": "Proposed workflow",
+      "by": "Proposed by {{name}}, {{at}}.",
+      "byKey": "Proposed with an API key of yours, {{at}}.",
+      "someAgent": "an assistant",
+      "waits": "Only you see it. It runs nothing and calls nothing until you enable it; otherwise it is deleted: {{until}}.",
+      "foreignTitle": "Links and mentions you did not write",
+      "foreign": "Check these before you enable the workflow. They are marked below where a step holds them:",
+      "notYours": "Not written by you",
+      "reach": "What starts it, and what each step does and reaches. Once enabled, it runs with your rights:",
+      "trigger": "Starts: {{kind}}",
+      "step": "Step {{n}}: {{kind}}",
+      "saveFirst": "Save your changes first: what you enable is the saved version.",
+      "enable": "Enable workflow",
+      "conflict": "The workflow changed since you opened it, or another one has its name or command, or no further workflow fits here.",
+      "delete": "Delete proposal",
+      "deleteTitle": "Delete the proposed workflow {{name}}?",
+      "deleteBody": "It never ran. Nothing else is deleted.",
+      "waiting": "Proposed to you. It runs nothing until you enable it."
+    }
   },
   "agentRules": {
     "above": {

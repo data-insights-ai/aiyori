@@ -28,3 +28,4 @@ export {
   useValidation,
 } from './queries';
 export { Heading, Problems, StepForm, TriggerForm, useKindLabel } from './StepForm';
+export { StepFacts } from './StepFacts';

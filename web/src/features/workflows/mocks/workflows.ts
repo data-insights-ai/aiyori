@@ -5,6 +5,7 @@ import { mockIsGuest } from '../../identity/mocks/identity';
 import { channelHasLabel } from '../../chat/mocks/labels';
 import { http } from '../../../mocks/http';
 import { nameTaken, problem, versionStale } from '../../../mocks/problem';
+import { asDraftMock, changedDraftMock, maxDraftsMock, visibleMock } from './drafts';
 import { mockAllowance, mockPersonPolicy } from './policy';
 import { mockKinds, mockProblems } from './validation';
 import {
@@ -55,7 +56,7 @@ const forbidden = () => problem(403);
 /** The workflow with a change applied, as updateWorkflow stores it. */
 function applied(w: Workflow, change: components['schemas']['WorkflowChange']): Workflow {
   const { pausedReason, ...rest } = w;
-  return {
+  const next = {
     ...rest,
     // A person's choice ends the engine's pause and its reason.
     ...(change.enabled === undefined && pausedReason ? { pausedReason } : {}),
@@ -69,13 +70,15 @@ function applied(w: Workflow, change: components['schemas']['WorkflowChange']): 
       : {}),
     updatedAt: new Date().toISOString(),
   };
+  return w.proposal ? changedDraftMock(w, next) : next;
 }
 
 /** Whether a workflow is the caller's own (scope person). */
 const isOwn = (w: Workflow) => w.scope === 'person' && w.ownerId === ownedByCaller().ownerId;
 
 /** Whether the caller changes a workflow: their own, or as a manager. */
-const mayChange = (w: Workflow) => isOwn(w) || (w.scope !== 'person' && state.manageable);
+const mayChange = (w: Workflow) =>
+  isOwn(w) || (w.proposal ? visibleMock(w) : w.scope !== 'person' && state.manageable);
 
 /** Whether the caller reads a channel, as chat lets them: an admin too
  * only a private channel they are in. */
@@ -131,7 +134,7 @@ function takenIn(w: Workflow): number {
 function page(cursor: string | null, limit: number, scope: string | null) {
   const sorted = current()
     .workflows.filter((w) =>
-      w.scope === 'person'
+      w.scope === 'person' || w.proposal
         ? false
         : w.scope === 'workspace'
           ? scope !== 'channel'
@@ -181,7 +184,7 @@ export const workflowsHandlers = [
     return response(200).json({
       items: [
         ...current()
-          .workflows.filter((w) => w.channelId === channelId)
+          .workflows.filter((w) => w.channelId === channelId && visibleMock(w))
           .map(viewedHere),
         ...brought(channelId),
       ],
@@ -191,6 +194,7 @@ export const workflowsHandlers = [
     const body = await request.json();
     const { workflows } = current();
     const own = body.scope === 'person';
+    const draft = body.draft === true;
     // A guest owns no workflow.
     if (own && mockIsGuest()) return response('default').json(forbidden(), { status: 403 });
     if (!own && !state.manageable) return response('default').json(forbidden(), { status: 403 });
@@ -198,10 +202,23 @@ export const workflowsHandlers = [
       return response('default').json(forbidden(), { status: 403 });
     if (mockProblems(body).length > 0) return response('default').json(invalid(), { status: 422 });
     const same = (w: Workflow) =>
-      own ? isOwn(w) : w.scope === body.scope && w.channelId === body.channelId;
+      !w.proposal && (own ? isOwn(w) : w.scope === body.scope && w.channelId === body.channelId);
+    if (draft) {
+      if (body.scope === 'workspace') return response('default').json(invalid(), { status: 422 });
+      if (workflows.filter((w) => w.proposal && visibleMock(w)).length >= maxDraftsMock)
+        return response('default').json(problem(409), { status: 409 });
+      const proposed = asDraftMock(created(body), me());
+      workflows.push(proposed);
+      changed(proposed);
+      reviewChangedMock(proposed);
+      return response(201).json(proposed);
+    }
     if (workflows.some((w) => same(w) && w.name === body.name))
       return response('default').json(nameTaken(), { status: 409 });
-    if (own && workflows.filter(isOwn).length >= mockPersonPolicy().perPerson)
+    if (
+      own &&
+      workflows.filter((w) => isOwn(w) && !w.proposal).length >= mockPersonPolicy().perPerson
+    )
       return response('default').json(problem(409), { status: 409 });
     const w = created(body);
     workflows.push(w);
@@ -220,14 +237,14 @@ export const workflowsHandlers = [
     });
   }),
   http.get('/workflows/{workflowId}', ({ params, response }) => {
-    const w = current().workflows.find((x) => x.id === params.workflowId);
+    const w = current().workflows.find((x) => x.id === params.workflowId && visibleMock(x));
     return w
       ? response(200).json(viewedHere(w))
       : response('default').json(problem(404), { status: 404 });
   }),
   http.patch('/workflows/{workflowId}', async ({ params, request, response }) => {
     const { workflows } = current();
-    const i = workflows.findIndex((x) => x.id === params.workflowId);
+    const i = workflows.findIndex((x) => x.id === params.workflowId && visibleMock(x));
     const w = workflows[i];
     if (!w) return response('default').json(problem(404), { status: 404 });
     if (!mayChange(w)) return response('default').json(forbidden(), { status: 403 });
@@ -237,11 +254,11 @@ export const workflowsHandlers = [
     if (change.definition && mockProblems({ ...w, definition: change.definition }).length > 0)
       return response('default').json(invalid(), { status: 422 });
     const taken = (o: Workflow) =>
-      o.id !== w.id && o.scope === w.scope && o.channelId === w.channelId;
+      o.id !== w.id && !o.proposal && o.scope === w.scope && o.channelId === w.channelId;
     if (change.name !== undefined && workflows.some((o) => taken(o) && o.name === change.name))
       return response('default').json(nameTaken(), { status: 409 });
     const next = applied(w, change);
-    if (next.version !== w.version) keepVersion(w);
+    if (next.version > w.version && !w.proposal) keepVersion(w);
     workflows[i] = next;
     changed(next);
     reviewChangedMock(w);
@@ -249,7 +266,7 @@ export const workflowsHandlers = [
   }),
   http.delete('/workflows/{workflowId}', ({ params, response }) => {
     const s = current();
-    const w = s.workflows.find((x) => x.id === params.workflowId);
+    const w = s.workflows.find((x) => x.id === params.workflowId && visibleMock(x));
     if (!w) return response('default').json(problem(404), { status: 404 });
     if (!mayChange(w)) return response('default').json(forbidden(), { status: 403 });
     s.workflows = s.workflows.filter((x) => x.id !== w.id);
@@ -259,7 +276,7 @@ export const workflowsHandlers = [
     return response(204).empty();
   }),
   http.post('/workflows/{workflowId}/resume', async ({ params, request, response }) => {
-    const w = current().workflows.find((x) => x.id === params.workflowId);
+    const w = current().workflows.find((x) => x.id === params.workflowId && visibleMock(x));
     if (!w) return response('default').json(problem(404), { status: 404 });
     if (!state.manageable) return response('default').json(forbidden(), { status: 403 });
     if (w.scope !== 'workspace')
@@ -276,7 +293,7 @@ export const workflowsHandlers = [
     return response(200).json(inChannel(w, channelId));
   }),
   http.get('/workflows/{workflowId}/versions', ({ params, query, response }) => {
-    const w = current().workflows.find((x) => x.id === params.workflowId);
+    const w = current().workflows.find((x) => x.id === params.workflowId && visibleMock(x));
     if (!w) return response('default').json(problem(404), { status: 404 });
     const before = Number(query.get('cursor') ?? Infinity);
     const older = versionsOf(w).filter((v) => v.version < before);

@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"time"
@@ -321,14 +322,18 @@ func (s *Service) recordPart(ctx context.Context, p identity.Principal, w Workfl
 	})
 }
 
-// record audits a workflow's change by identifiers only, never its texts.
-func (s *Service) record(ctx context.Context, p identity.Principal, action audit.Action, w Workflow) {
+// record audits a workflow's change by identifiers only, never its texts;
+// more are details of its own.
+func (s *Service) record(ctx context.Context, p identity.Principal, action audit.Action, w Workflow, more ...map[string]string) {
 	details := map[string]string{"channelId": w.ChannelID.String(), "version": strconv.Itoa(w.Version)}
 	if w.Workspace() {
 		details = map[string]string{"labelId": w.LabelID.String(), "version": strconv.Itoa(w.Version)}
 	}
 	if w.Personal() {
 		details = map[string]string{"scope": string(ScopePerson), "version": strconv.Itoa(w.Version)}
+	}
+	for _, m := range more {
+		maps.Copy(details, m)
 	}
 	s.p.Audit.Record(ctx, audit.Entry{
 		Action: action, Target: "workflows/" + w.ID.String(), Actor: p.UserID, KeyID: p.KeyID, Outcome: audit.OutcomeSuccess,

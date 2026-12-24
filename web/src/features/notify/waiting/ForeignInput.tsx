@@ -23,12 +23,21 @@ interface ForeignValue {
  * (a message of the channel, by a link to it; anything else by its kind).
  * The values are shown as text, never as links: no person here wrote them.
  */
-export function ForeignInput({ values }: { values: readonly ForeignValue[] | undefined }) {
+export function ForeignInput({
+  values,
+  title,
+  intro,
+}: {
+  values: readonly ForeignValue[] | undefined;
+  /** What it says of them, where they are no message that waits. */
+  title?: string;
+  intro?: string;
+}) {
   const { t } = useTranslation();
   if (!values?.length) return null;
   return (
-    <Panel title={t('inbox.foreign.title')} heading={3}>
-      <p>{t('inbox.foreign.intro')}</p>
+    <Panel title={title ?? t('inbox.foreign.title')} heading={3}>
+      <p>{intro ?? t('inbox.foreign.intro')}</p>
       <ul>
         {values.map((f) => (
           <li key={f.value}>
