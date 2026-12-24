@@ -6,11 +6,13 @@
 package searching
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/v2"
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 	"uuid"
 
@@ -33,9 +35,9 @@ type Questions interface {
 // task tool of the same name (the mcp module).
 var searchSpec = runs.ToolSpec{
 	Name: tools.SearchTool,
-	Description: "Find the messages that answer a question, by meaning and by words, in the conversations everyone who reads " +
-		"the answer may read; filters as in search_messages (in:#channel, from:@name, after:, before:, on:). Each result has the message's link: " +
-		"cite every message you use with it.",
+	Description: "Find the messages that answer a question, by meaning and by words, and the documents and entries of the record with its words, " +
+		"in the conversations everyone who reads the answer may read; filters as in search_messages (in:#channel, from:@name, after:, before:, on:). " +
+		"Each result has its message's link: cite every one you use with it.",
 	Schema: tools.ObjectSchema(map[string]any{
 		"query": map[string]any{"type": "string", "minLength": 1, "maxLength": 500, "description": "The question, in words, with filters if any"},
 		"limit": map[string]any{"type": "integer", "minimum": 1, "maximum": search.MaxWorkspaceHits, "description": "How many messages; 10 when left out"},
@@ -59,6 +61,9 @@ type Searching struct {
 	As        identity.Principal
 	within    uuid.UUID
 	Bill      embeddings.Question
+	// allows holds the documents and entries to the scopes of the API key
+	// that asked for an answer (search.WorkspaceQuery.Allows).
+	allows func(scope string) bool
 }
 
 // Tool is search_workspace for the run. It reads, so an observer's
@@ -85,11 +90,14 @@ func (s Searching) Tool() tools.Tool {
 	}
 }
 
-// searchHit is one message search_workspace returns.
+// searchHit is one message search_workspace returns, or with a Kind a
+// document or an entry of the record (decision, question, actionItem),
+// which has no author, and no link without a message.
 type searchHit struct {
-	Link    string    `json:"link"`
+	Kind    string    `json:"kind,omitempty"`
+	Link    string    `json:"link,omitempty"`
 	Channel string    `json:"channel"`
-	Author  string    `json:"author"`
+	Author  string    `json:"author,omitempty"`
 	At      time.Time `json:"at"`
 	Text    string    `json:"text"`
 }
@@ -104,7 +112,7 @@ func (s Searching) run(ctx context.Context, p tools.ToolArgs) (tools.ToolOutput,
 	}
 	ctx = identity.WithPrincipal(ctx, s.As)
 	text, _ := search.QuestionText(in.Query)
-	q := search.WorkspaceQuery{Q: in.Query, Within: s.within, Limit: in.Limit}
+	q := search.WorkspaceQuery{Q: in.Query, Within: s.within, Limit: in.Limit, Allows: s.allows}
 	if text != "" && s.Questions != nil {
 		bill := s.Bill
 		bill.Text = text
@@ -137,6 +145,14 @@ func (s Searching) run(ctx context.Context, p tools.ToolArgs) (tools.ToolOutput,
 			Link: "/messages/" + r.ID.String(), Channel: channels[r.ChannelID], Author: names[r.AuthorID], At: r.CreatedAt,
 		}
 		texts[i] = runs.Cut(r.Markdown, maxHitRunes)
+	}
+	for _, x := range page.Texts {
+		h := searchHit{Kind: cmp.Or(x.EntryKind, string(x.Kind)), Channel: channels[x.ChannelID], At: x.At}
+		if x.MessageID != (uuid.UUID{}) {
+			h.Link = "/messages/" + x.MessageID.String()
+		}
+		hits = append(hits, h)
+		texts = append(texts, runs.Cut(strings.TrimSpace(x.Title+"\n"+x.Text), maxHitRunes))
 	}
 	byMeaning := q.Vector != nil
 	return tools.ToolOutput{Texts: texts, Encode: func(texts []string) (string, error) {
@@ -194,11 +210,14 @@ func Cited(ctx context.Context, search runs.Searcher, within uuid.UUID, text str
 // WithSearch offers an answer search_workspace through k's ports, its
 // questions embedded by questions (nil searches by words alone): as the
 // assistant (as, which carries the channels of a limited key that asked,
-// ADR 0009), within the answer's conversation, whose every account but its
+// ADR 0009; allows is what its scopes read), within the answer's conversation, whose every account but its
 // assistants must read a hit, and its question paid as the run is billed.
 // The conversation's kind tells the side under channel_and_user; one the
 // assistant cannot read gets no tool.
-func WithSearch(ctx context.Context, k *tools.Kit, questions Questions, j chat.AnswerJob, run runs.Run, as identity.Principal, set map[string]tools.Tool) {
+func WithSearch(
+	ctx context.Context, k *tools.Kit, questions Questions, j chat.AnswerJob, run runs.Run,
+	as identity.Principal, allows func(string) bool, set map[string]tools.Tool,
+) {
 	if k.Search == nil {
 		return
 	}
@@ -208,7 +227,7 @@ func WithSearch(ctx context.Context, k *tools.Kit, questions Questions, j chat.A
 	}
 	set[tools.SearchTool] = Searching{
 		Search: k.Search, Questions: questions, People: k.People, within: j.ChannelID,
-		As: as,
+		As: as, allows: allows,
 		Bill: embeddings.Question{
 			PersonID: run.RequestedBy, AssistantID: j.AssistantID, ChannelID: j.ChannelID, Direct: view.Kind == chat.KindDirect,
 			Trigger: runs.BilledAs(run),

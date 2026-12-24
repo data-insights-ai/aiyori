@@ -46,6 +46,8 @@ type DocumentsDocument struct {
 	UnsavedBytes         int64
 	ChannelDocument      bool
 	ChannelDocumentUntil *time.Time
+	SearchedAt           *time.Time
+	SearchFailedAt       *time.Time
 }
 
 type DocumentsPolicy struct {
@@ -67,4 +69,13 @@ type DocumentsVersion struct {
 	Tree       string
 	Authors    []uuid.UUID
 	SavedAt    time.Time
+}
+
+type DocumentsWord struct {
+	DocumentID uuid.UUID
+	Version    int32
+	Words      interface{}
+	Places     []int32
+	Texts      []string
+	Folded     []string
 }

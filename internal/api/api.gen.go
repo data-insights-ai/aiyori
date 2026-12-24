@@ -4435,6 +4435,45 @@ func (e ScheduledMessageState) Valid() bool {
 	}
 }
 
+// Defines values for SearchTextEntryKind.
+const (
+	SearchTextEntryKindActionItem SearchTextEntryKind = "actionItem"
+	SearchTextEntryKindDecision   SearchTextEntryKind = "decision"
+	SearchTextEntryKindQuestion   SearchTextEntryKind = "question"
+)
+
+// Valid indicates whether the value is a known member of the SearchTextEntryKind enum.
+func (e SearchTextEntryKind) Valid() bool {
+	switch e {
+	case SearchTextEntryKindActionItem:
+		return true
+	case SearchTextEntryKindDecision:
+		return true
+	case SearchTextEntryKindQuestion:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SearchTextKind.
+const (
+	SearchTextKindDocument SearchTextKind = "document"
+	SearchTextKindEntry    SearchTextKind = "entry"
+)
+
+// Valid indicates whether the value is a known member of the SearchTextKind enum.
+func (e SearchTextKind) Valid() bool {
+	switch e {
+	case SearchTextKindDocument:
+		return true
+	case SearchTextKindEntry:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SendKey.
 const (
 	SendKeyEnter    SendKey = "enter"
@@ -13604,7 +13643,45 @@ type SearchResults struct {
 
 	// NextCursor Leads to the next results; absent after the last.
 	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Texts Documents and entries of the record that match, in the order asked for; on the first page only, absent without any.
+	Texts *[]SearchText `json:"texts,omitempty"`
 }
+
+// SearchText A match outside messages - a document of a conversation or an entry of its record.
+type SearchText struct {
+	// At When it last changed.
+	At time.Time `json:"at"`
+
+	// Block The place, from 0, of the matching block among the document's paragraphs, headings and code blocks in their order; absent when only the title matches.
+	Block     *int               `json:"block,omitempty"`
+	ChannelId openapi_types.UUID `json:"channelId"`
+
+	// EntryKind What an entry is.
+	EntryKind *SearchTextEntryKind `json:"entryKind,omitempty"`
+
+	// Id The document's or the entry's.
+	Id   openapi_types.UUID `json:"id"`
+	Kind SearchTextKind     `json:"kind"`
+
+	// MessageId The document's message, or the one an entry came from; absent when an entry has none.
+	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
+
+	// Rank How well it matches the words, to compare with other texts only.
+	Rank float32 `json:"rank"`
+
+	// Snippet The text around the first match, as SearchResult has it; a document's beginning when only its title matches.
+	Snippet []SnippetPart `json:"snippet"`
+
+	// Title A document's title.
+	Title *string `json:"title,omitempty"`
+}
+
+// SearchTextEntryKind What an entry is.
+type SearchTextEntryKind string
+
+// SearchTextKind defines model for SearchText.Kind.
+type SearchTextKind string
 
 // SendKey What sends a message; modEnter is Ctrl+Enter, or Cmd+Enter on a Mac, and Enter then adds a line.
 type SendKey string
@@ -14994,6 +15071,9 @@ type WorkspaceSearchResults struct {
 
 	// Problem Why the search found by words alone: `off` when no embedding model is set, `rateLimited` past `AI_SEARCHES_PER_PERSON_PER_HOUR`, a billing refusal of the personal side as for an Answer, or `unavailable`, `timedOut` and `failed` when the model did not answer in time.
 	Problem *WorkspaceSearchProblem `json:"problem,omitempty"`
+
+	// Texts Documents and entries of the record that match, best first; absent without any.
+	Texts *[]SearchText `json:"texts,omitempty"`
 }
 
 // WorkspaceSettings defines model for WorkspaceSettings.

@@ -1,0 +1,3 @@
+schema documents: USAGE
+table documents.documents: SELECT
+table documents.words: SELECT

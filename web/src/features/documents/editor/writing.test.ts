@@ -17,7 +17,7 @@ import {
 } from '../together';
 import { gathers, retryAfter } from '../together/session';
 import { Server } from '../together/testing';
-import { depth, maxDepth } from '../accepted';
+import { depth, maxDepth, takes } from '../accepted';
 import { documentExtensions } from './extensions';
 
 // Several real editors on one document: what the trial of the engine
@@ -306,6 +306,27 @@ test('blocks nest no deeper than the server takes', () => {
   const { editor } = new Person(new Server());
   for (let i = 0; i < 40; i++) editor.commands.wrapIn('blockquote');
   expect(depth(editor.state.doc)).toBe(maxDepth);
+});
+
+test('plain text loses the NUL the server refuses, in a code block too', () => {
+  vi.stubGlobal('ClipboardEvent', Event);
+  const a = new Person(new Server());
+  const { editor } = a;
+  editor.view.pasteText('one\u0000two');
+  expect(a.text).toContain('onetwo');
+  editor.commands.setCodeBlock();
+  editor.view.pasteText('\u0000');
+  editor.view.pasteText('three\u0000four');
+  expect(a.text).toContain('onetwothreefour');
+  expect(takes(editor.state.doc)).toBe(true);
+  // An edit that brings one another way is not made.
+  editor.view.dispatch(editor.state.tr.insertText('x\u0000', 1));
+  expect(a.text).toContain('onetwothreefour');
+  expect(takes(editor.state.doc)).toBe(true);
+  const { schema } = editor;
+  expect(
+    takes(schema.node('doc', null, [schema.node('paragraph', null, [schema.text('\u0000')])])),
+  ).toBe(false);
 });
 
 test('pasted content keeps only what the server takes', () => {

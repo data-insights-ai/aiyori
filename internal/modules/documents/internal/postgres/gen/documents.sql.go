@@ -401,7 +401,7 @@ func (q *Queries) Document(ctx context.Context, id uuid.UUID) (DocumentRow, erro
 }
 
 const documentState = `-- name: DocumentState :one
-SELECT id, channel_id, message_id, title, version, tree_schema, tree, created_by, updated_by, created_at, updated_at, saved_version, unsaved_bytes, channel_document, channel_document_until FROM documents.documents WHERE id = $1
+SELECT id, channel_id, message_id, title, version, tree_schema, tree, created_by, updated_by, created_at, updated_at, saved_version, unsaved_bytes, channel_document, channel_document_until, searched_at, search_failed_at FROM documents.documents WHERE id = $1
 `
 
 func (q *Queries) DocumentState(ctx context.Context, id uuid.UUID) (DocumentsDocument, error) {
@@ -423,6 +423,8 @@ func (q *Queries) DocumentState(ctx context.Context, id uuid.UUID) (DocumentsDoc
 		&i.UnsavedBytes,
 		&i.ChannelDocument,
 		&i.ChannelDocumentUntil,
+		&i.SearchedAt,
+		&i.SearchFailedAt,
 	)
 	return i, err
 }

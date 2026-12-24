@@ -10,6 +10,7 @@ import { commentMarks } from '../comments';
 import { shownLiveBlock } from '../live';
 import { DocumentMention, documentNodes, LiveBlock } from '../schema';
 import { carets, fromServer, ownEditsOnly, together } from '../together';
+import { foundBlock } from './found';
 import { DocumentUndo } from './undo';
 
 /** The text the editor starts from: a version and the document there. */
@@ -97,6 +98,7 @@ export function documentExtensions(hooks: EditorHooks): Extensions {
           together({ version, confirmed: this.editor.schema.nodeFromJSON(content) }),
           carets(hooks.nameOf),
           commentMarks(hooks.onComment),
+          foundBlock(),
           new Plugin({
             props: { transformPasted: acceptedSlice, handleClick: opensLinks },
             // The server refuses the edit, and with it all that is

@@ -9,6 +9,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/polls"
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/notify"
@@ -51,6 +52,9 @@ type Store interface {
 	// Remembered lists up to limit of a channel's confirmed entries that
 	// are not closed, newest first.
 	Remembered(ctx context.Context, channelID uuid.UUID, limit int) ([]Entry, error)
+	// FindEntries lists up to q.Limit entries in effect, closed ones too, by
+	// the words of their text, the newest change first.
+	FindEntries(ctx context.Context, q search.TextQuery) ([]Entry, error)
 	// FollowUpsDue lists up to limit of a channel's confirmed, open entries
 	// of kind that name a person (OwnerID), whose time (a question's
 	// confirmation, an action item's due date) is in [from, to), by id

@@ -13,6 +13,7 @@ import (
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/internal/postgres/gen"
@@ -133,6 +134,19 @@ func (s *Store) CountEntries(ctx context.Context, channelID uuid.UUID) (all, pro
 // Remembered implements memory.Store.
 func (s *Store) Remembered(ctx context.Context, channelID uuid.UUID, limit int) ([]memory.Entry, error) {
 	rows, err := s.q(ctx).Remembered(ctx, gen.RememberedParams{ChannelID: channelID, Limit: limit32(limit)})
+	return entriesOf(rows), err
+}
+
+// FindEntries implements memory.Store.
+func (s *Store) FindEntries(ctx context.Context, q search.TextQuery) ([]memory.Entry, error) {
+	each := make([]string, len(q.Words))
+	for i, w := range q.Words {
+		each[i] = search.TSQuery([]string{w}, false)
+	}
+	rows, err := s.q(ctx).FindEntries(ctx, gen.FindEntriesParams{
+		Query: search.TSQuery(q.Words, q.Any), Queries: each, ByRank: q.ByRank,
+		ChannelIds: q.ChannelIDs, Since: timePtr(q.Since), Until: timePtr(q.Until), RowLimit: limit32(q.Limit),
+	})
 	return entriesOf(rows), err
 }
 

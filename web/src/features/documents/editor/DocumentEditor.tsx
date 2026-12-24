@@ -22,6 +22,7 @@ import { askComment, CommentDialog, useCommentMarks } from '../comments';
 import { InsertDialog } from '../live';
 import type { DocumentWithText } from '../queries';
 import { peopleIn, type Shelf } from '../together';
+import { useFoundBlock } from './found';
 import { DocumentToolbar } from './Toolbar';
 import { Ended, Standing } from './Standing';
 import { useDocumentEditor } from './useDocumentEditor';
@@ -40,6 +41,7 @@ export function DocumentEditor({
   editable,
   onStartAgain,
   comment,
+  block,
   onComment,
   head,
 }: {
@@ -52,6 +54,8 @@ export function DocumentEditor({
   onStartAgain: () => void;
   /** The comment the reader looks at, by its message. */
   comment: string | undefined;
+  /** The block a search result leads to, by its place among them. */
+  block: number | undefined;
   /** Opens a comment. */
   onComment: (messageId: string) => void;
   head: (people: ReactNode, standing: ReactNode) => ReactNode;
@@ -105,7 +109,19 @@ export function DocumentEditor({
       <span className="sr-only" role="status">
         {list.open ? list.count : ''}
       </span>
+      <Found editor={editor} block={block} />
     </>
+  );
+}
+
+/** Leads to the block a search result names and says so. */
+function Found({ editor, block }: { editor: Editor; block: number | undefined }) {
+  const { t } = useTranslation();
+  const found = useFoundBlock(editor, block);
+  return (
+    <span className="sr-only" role="status">
+      {found ? t('documents.found') : ''}
+    </span>
   );
 }
 

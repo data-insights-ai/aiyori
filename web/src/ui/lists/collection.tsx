@@ -284,9 +284,10 @@ export function RecordRow({
 }
 
 /** Which record of a collection is open in its dialog, or that the create
- * dialog is: `null` while none is. */
-export function useOpened<T>() {
-  const [opened, setOpened] = useState<T | null>(null);
+ * dialog is: `null` while none is. It starts with the one the address
+ * names, if any. */
+export function useOpened<T>(first?: T) {
+  const [opened, setOpened] = useState<T | null>(first ?? null);
   return {
     opened,
     open: (value: T) => {

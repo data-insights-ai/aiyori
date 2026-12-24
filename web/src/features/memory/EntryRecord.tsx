@@ -9,6 +9,7 @@ import { zoned } from '../../ui/when';
 import { ErrorText } from '../../ui/ErrorText';
 import { useChannel } from '../chat';
 import { voiceIn } from '../chat/channels';
+import { useMe } from '../identity';
 import { useTimeZone } from '../people';
 import { useNames } from '../people/directory';
 import { ForeignInput, useBy } from './Automation';
@@ -102,6 +103,7 @@ export function EntryRecord({
   const detail = useEntryFacts(e).slice(1).join(' · ');
   const remove = useDeleteEntry(e.channelId);
   const keeps = useMayKeep(e.channelId);
+  const guest = useMe().data?.role === 'guest';
   return (
     <SideDialog
       eyebrow={t(`memory.kind.${e.kind}`)}
@@ -111,7 +113,7 @@ export function EntryRecord({
     >
       <Stack gap={16}>
         <EntryActions entry={e} remove={remove} onEdit={onEdit} onClose={onClose} />
-        <ForeignInput entry={e} />
+        {!guest && <ForeignInput entry={e} />}
         {keeps && e.state === 'confirmed' && (
           <RemoveEntry entry={e} remove={remove} onRemoved={onClose} />
         )}
@@ -218,7 +220,9 @@ function KeeperActions({
  * whoever may post there (voiceIn), not in an archived channel. */
 export function useMayKeep(channelId: string): boolean {
   const channel = useChannel(channelId).data;
+  const guest = useMe().data?.role === 'guest';
   return (
+    !guest &&
     channel !== undefined &&
     channel.role !== undefined &&
     !channel.archived &&

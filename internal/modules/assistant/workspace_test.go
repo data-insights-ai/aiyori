@@ -467,3 +467,48 @@ func TestAModelChangedDuringAPassKeepsNoOldVector(t *testing.T) {
 		t.Errorf("the message left the queue: %v", queued)
 	}
 }
+
+// oneDocument is a source of texts that finds one document.
+type oneDocument struct{ hit search.TextHit }
+
+func (oneDocument) Kind() search.TextKind { return search.TextDocument }
+func (oneDocument) Scope() string         { return identity.ScopeChannelDocumentsRead }
+
+func (d oneDocument) FindTexts(context.Context, search.TextQuery) ([]search.TextHit, error) {
+	return []search.TextHit{d.hit}, nil
+}
+
+// An answer finds a document with the link of its message, unless the API
+// key that asked may not read documents.
+func TestAnAnswerFindsDocumentsWithinTheAskingKeysScopes(t *testing.T) {
+	for _, c := range []struct {
+		scopes []string
+		found  bool
+	}{
+		{nil, true},
+		{[]string{identity.ScopeChatRead}, false},
+		{[]string{identity.ScopeChatRead, identity.ScopeChannelDocumentsRead}, true},
+	} {
+		s := newSearchingAnswers(t, runs.DefaultLimits)
+		card := s.post(s.ada, s.general, "Launch plan")
+		s.chats.SetTexts(func() []search.Texts {
+			return []search.Texts{oneDocument{search.TextHit{
+				Kind: search.TextDocument, ID: uuid.NewV7(), ChannelID: s.general, MessageID: card.ID, Title: "Launch plan", Text: "The zeppelin leaves at nine", At: s.now,
+			}}}
+		})
+		j := s.ask(mention(s.helper.ID)+" when does it leave?", uuid.UUID{})
+		if c.scopes != nil {
+			_, j.KeyID = s.storedKey(s.ada, c.scopes...)
+		}
+		s.writer = &assistanttest.Writer{Pieces: []string{"At nine."}, Rounds: []assistanttest.Round{{Calls: []runs.ToolCall{
+			{ID: "c1", Name: "search_workspace", Input: map[string]any{"query": "zeppelin"}},
+		}}}}
+		if err := s.answerer().Answer(t.Context(), j); err != nil {
+			t.Fatal(err)
+		}
+		got := s.writer.Calls()[1].Turns[0].Results[0].Content
+		if found := strings.Contains(got, "leaves at nine") && strings.Contains(got, "/messages/"+card.ID.String()); found != c.found {
+			t.Errorf("a key with %v: found %v, want %v: %s", c.scopes, found, c.found, got)
+		}
+	}
+}

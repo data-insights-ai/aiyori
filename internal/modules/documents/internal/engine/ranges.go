@@ -52,11 +52,5 @@ func (d Doc) Words(r Range) string {
 	if r.From < 0 || r.Gone() || r.To > d.node.Content().Size() {
 		return ""
 	}
-	out := d.node.TextBetween(r.From, r.To, " ", func(n *prosemirror.Node) string {
-		if n.Type().Name() == "mention" {
-			return "<@" + n.AttrString("id") + ">"
-		}
-		return " "
-	})
-	return strings.TrimSpace(out)
+	return strings.TrimSpace(d.node.TextBetween(r.From, r.To, " ", leafText))
 }

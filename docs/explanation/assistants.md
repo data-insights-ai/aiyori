@@ -370,6 +370,10 @@ links in a finished answer are checked again (`chat.Service.Citable`).
 Triggers queue new and edited texts (`chat.embedding_queue`); the work
 role embeds them (`assistant.embed`) into pgvector. The api relays a
 question's embedding through Redis and finds by words alone without it.
+Documents and entries of the record come beside the messages by words
+([Record, documents and polls](../explanation/documents-and-polls.md), "Search"), within the
+scopes of the key that asked; the link of one is its message's, which the
+check at citation covers.
 
 ## Answering about Aiyori
 
