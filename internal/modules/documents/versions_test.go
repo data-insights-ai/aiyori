@@ -119,8 +119,8 @@ func TestAVersionIsRestoredBesideSomeoneWriting(t *testing.T) {
 		t.Fatalf("versions: %+v %v", kept, err)
 	}
 	replaced, err := f.Service.VersionOf(f.ada, d.ID, kept[0].Version)
-	if err != nil || !strings.Contains(replaced.Tree.Markdown(), "really") {
-		t.Errorf("the text the restore replaced is kept as %q, %v", replaced.Tree.Markdown(), err)
+	if err != nil || !strings.Contains(replaced.Tree.Markdown(nil), "really") {
+		t.Errorf("the text the restore replaced is kept as %q, %v", replaced.Tree.Markdown(nil), err)
 	}
 }
 

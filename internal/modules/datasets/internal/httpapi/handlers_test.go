@@ -72,6 +72,10 @@ func TestAFirstWriteIsAProposal(t *testing.T) {
 	if err != nil || len(list) != 1 || list[0].Kind != waiting.KindDataSetWrite || list[0].ProposedBy != adaID || list[0].ID != in.EffectID {
 		t.Fatalf("waiting %+v %v", list, err)
 	}
+	shown, ok := list[0].Details.(api.DataSetWriteProposal)
+	if !ok || shown.RowCount != 1 || len(shown.Rows) != 1 || shown.Rows[0]["open"] != 1.0 {
+		t.Errorf("shows %+v", list[0].Details)
+	}
 	if _, err := p.Accept(ada, list[0], nil); err != nil {
 		t.Fatal(err)
 	}
