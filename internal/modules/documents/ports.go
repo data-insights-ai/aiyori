@@ -18,7 +18,7 @@ import (
 type Store interface {
 	// InTx runs fn with a Store whose writes commit together or not at all.
 	InTx(ctx context.Context, fn func(context.Context, Store) error) error
-	// Emit writes a realtime event; only inside InTx, as its last write.
+	// Emit writes an event; only inside InTx, as its last write.
 	Emit(ctx context.Context, e Event) error
 
 	// Insert stores a new document unless its conversation holds limit
@@ -62,6 +62,9 @@ type Store interface {
 	// InsertVersion keeps the text of a version, with who sent the commits
 	// after the version named after as its authors. Only inside InTx.
 	InsertVersion(ctx context.Context, v Version, state State, after int) error
+	// Causes are the distinct causes of the commits after a version up to
+	// another, the zero Cause among them for those of people.
+	Causes(ctx context.Context, id uuid.UUID, after, upTo int) ([]Cause, error)
 	// Wrote is who sent the first commit after a version whose steps hold
 	// text; the zero id when none does or its sender is erased.
 	Wrote(ctx context.Context, id uuid.UUID, after int, text string) (uuid.UUID, error)
