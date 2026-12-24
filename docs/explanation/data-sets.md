@@ -87,7 +87,10 @@ setting.
 **Who writes**: whoever may post and may read the rows, and the workflow
 its creator chose. The run history of a workflow that fills a `chosen`
 data set shows its steps' results only to those managers of the channel
-who are also chosen; being chosen alone shows the rows, never a run.
+who are also chosen; being chosen alone shows the rows, never a run. A
+workflow that such a run starts gets a text that may hold what the run
+read, so its run keeps the same hidden from the same people, however many
+runs lie between, and from everyone once one of them is gone.
 
 ## Agents build dashboards
 

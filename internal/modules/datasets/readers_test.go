@@ -106,7 +106,7 @@ func TestTakingAWorkflowOverAndWideningShowsNoEarlierRow(t *testing.T) {
 		t.Errorf("ada sees %v", rows)
 	}
 	// Nor in the history of the runs that wrote them.
-	reads, err := f.Service.ReadsRun(f.ada, w, []uuid.UUID{d.ID}, f.Now.Add(-1))
+	reads, err := readsRun(f.ada, f, w, d.ID, f.Now.Add(-1))
 	if err != nil || reads {
 		t.Errorf("ada reads the run: %v %v", reads, err)
 	}
@@ -159,6 +159,13 @@ func TestADetachedWorkflowWritesNothingUntilItsOwnerAgrees(t *testing.T) {
 	}
 }
 
+// readsRun reports whether the caller reads what a run of w that began at
+// began wrote into a data set.
+func readsRun(ctx context.Context, f team, w, id uuid.UUID, began time.Time) (bool, error) {
+	since, reads, err := f.Service.ReadsRuns(ctx, w, []uuid.UUID{id})
+	return reads && !began.Before(since), err
+}
+
 // What a workflow fetches while its owner has not agreed to the readers
 // is shown to none of them, also not once the owner agrees.
 func TestADetachedRunStaysHidden(t *testing.T) {
@@ -167,7 +174,7 @@ func TestADetachedRunStaysHidden(t *testing.T) {
 	w := f.flow(f.ben, f.benID, d.ID)
 	reads := func(name string, began time.Time, want bool) {
 		t.Helper()
-		got, err := f.Service.ReadsRun(f.ada, w, []uuid.UUID{d.ID}, began)
+		got, err := readsRun(f.ada, f, w, d.ID, began)
 		if err != nil || got != want {
 			t.Errorf("%s: %v %v, want %v", name, got, err, want)
 		}
@@ -323,7 +330,7 @@ func TestARunsDataNeedsTheChannel(t *testing.T) {
 		"a key limited to another channel":     {key, everyone, false},
 		"the setting own, which shares no row": {f.ada, own, false},
 	} {
-		got, err := f.Service.ReadsRun(c.as, w, []uuid.UUID{c.id}, f.Now)
+		got, err := readsRun(c.as, f, w, c.id, f.Now)
 		if err != nil || got != c.want {
 			t.Errorf("%s: %v %v, want %v", name, got, err, c.want)
 		}

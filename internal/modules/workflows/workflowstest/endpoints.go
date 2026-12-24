@@ -126,6 +126,19 @@ func (s *Store) EnablerOf(_ context.Context, workflowID uuid.UUID, version int) 
 	return uuid.UUID{}, workflows.ErrNotFound
 }
 
+// RunHeads implements workflows.RunStore.
+func (s *Store) RunHeads(_ context.Context, ids []uuid.UUID) ([]workflows.Run, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []workflows.Run
+	for _, r := range s.runs {
+		if slices.Contains(ids, r.ID) {
+			out = append(out, workflows.Run{ID: r.ID, WorkflowID: r.WorkflowID, Version: r.Version, ChannelID: r.ChannelID, CreatedAt: r.CreatedAt})
+		}
+	}
+	return out, nil
+}
+
 // StepOf implements workflows.RunStore.
 func (s *Store) StepOf(_ context.Context, effectID uuid.UUID) (workflows.PostedStep, error) {
 	s.mu.Lock()
