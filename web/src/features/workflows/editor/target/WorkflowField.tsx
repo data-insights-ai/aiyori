@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useTranslation } from 'react-i18next';
 
-import { type FieldProps, useEditing } from './context';
+import { type FieldProps, useEditing } from '../context';
 import { NamedField } from './NamedField';
-import { useStartable } from './queries';
+import { useStartable } from '../queries';
 
 /** A workflow another one starts, by name: one whose trigger is a
  * command, where this one runs, and never itself. */
