@@ -3,6 +3,7 @@
 package applying_test
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io/fs"
@@ -71,7 +72,7 @@ func newWorldOf(t *testing.T, shipped fs.FS) *world {
 		t.Fatal(err)
 	}
 	w.s = applying.NewService(applying.Ports{
-		Templates: tpl, Assistants: w.assistants, Channels: w.channels, NewChannels: w.channels, Labels: w.labels, Invitations: w.invites,
+		Templates: tpl, Assistants: w.assistants, Chat: w.channels, Channels: w.channels, NewChannels: w.channels, Labels: w.labels, Invitations: w.invites,
 		Workflows: w.flows, DataSets: w.sets, Documents: w.docs, Store: w.store, Audit: w.audit, Logger: slog.New(slog.DiscardHandler),
 		Now: func() time.Time { return time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC) },
 	})
@@ -228,6 +229,8 @@ type chats struct {
 	adds    map[[2]uuid.UUID]chat.Member
 	joins   int64
 	removed []uuid.UUID
+	// called are the channels' names.
+	called map[uuid.UUID]string
 	// people are who may be added, names the channels' names taken, made
 	// the channels created, discarded and archived what became of them.
 	people                    []uuid.UUID
@@ -242,6 +245,18 @@ func (c *chats) role(channel, user uuid.UUID) (chat.Role, bool) {
 	defer c.mu.Unlock()
 	r, ok := c.members[channel][user]
 	return r, ok
+}
+
+// Channel reads a channel as its member, "general" unless called
+// names it otherwise.
+func (c *chats) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
+	role, ok := c.role(id, caller(ctx).UserID)
+	if !ok {
+		return chat.ChannelView{}, chat.ErrNotFound
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return chat.ChannelView{ID: id, Name: cmp.Or(c.called[id], "general"), Role: role}, nil
 }
 
 func (c *chats) MayAddMember(ctx context.Context, channel, user, _ uuid.UUID) (bool, error) {
@@ -293,26 +308,38 @@ func (c *chats) TakeBackAdd(ctx context.Context, channel, user uuid.UUID, joined
 	return nil
 }
 
-// flows answers as workflows: a channel's owner creates one.
+// flows answers as workflows: a channel's owner creates one, and a name
+// is taken once in a channel and once among a person's own.
 type flows struct {
 	mu       sync.Mutex
 	channels *chats
 	created  []workflows.Request
-	deleted  []uuid.UUID
-	fails    error
+	// held are the names by who holds them.
+	held    map[uuid.UUID][]string
+	deleted []uuid.UUID
+	fails   error
 	// afterCreate runs once a workflow is created: a test cancels the
 	// request there.
 	afterCreate func()
 }
 
-func (f *flows) MayCreate(ctx context.Context, r workflows.Request) error {
+func (f *flows) MayCreate(ctx context.Context, r workflows.Request, taken ...string) (string, error) {
+	holder := r.ChannelID
 	if r.Scope == workflows.ScopePerson {
-		return nil
+		holder = caller(ctx).UserID
+	} else if role, _ := f.channels.role(r.ChannelID, caller(ctx).UserID); role != chat.RoleOwner {
+		return "", workflows.ErrForbidden
 	}
-	if role, _ := f.channels.role(r.ChannelID, caller(ctx).UserID); role != chat.RoleOwner {
-		return workflows.ErrForbidden
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	name := r.Name
+	for n := 2; slices.Contains(taken, name) || slices.Contains(f.held[holder], name); n++ {
+		if r.Scope != workflows.ScopePerson {
+			return "", workflows.ErrNameTaken
+		}
+		name = workflows.Numbered(r.Name, n)
 	}
-	return nil
+	return name, nil
 }
 
 func (f *flows) Validate(context.Context, workflows.Request) (workflows.Validation, error) {
@@ -320,8 +347,8 @@ func (f *flows) Validate(context.Context, workflows.Request) (workflows.Validati
 }
 
 func (f *flows) Create(ctx context.Context, r workflows.Request) (workflows.Workflow, error) {
-	if err := f.MayCreate(ctx, r); err != nil {
-		return workflows.Workflow{}, err
+	if name, err := f.MayCreate(ctx, r); err != nil || name != r.Name {
+		return workflows.Workflow{}, cmp.Or(err, workflows.ErrNameTaken)
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -329,6 +356,14 @@ func (f *flows) Create(ctx context.Context, r workflows.Request) (workflows.Work
 		return workflows.Workflow{}, f.fails
 	}
 	f.created = append(f.created, r)
+	holder := r.ChannelID
+	if r.Scope == workflows.ScopePerson {
+		holder = caller(ctx).UserID
+	}
+	if f.held == nil {
+		f.held = map[uuid.UUID][]string{}
+	}
+	f.held[holder] = append(f.held[holder], r.Name)
 	if f.afterCreate != nil {
 		f.afterCreate()
 	}

@@ -42,6 +42,13 @@ type Assistants interface {
 	SkillParts() assistant.SkillParts
 }
 
+// Chat reads the channels a template names, as the caller (getChannel):
+// their names, and whether removing may take a part that is not found for
+// one that is gone.
+type Chat interface {
+	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+}
+
 // Channels are chat's membership operations a membership part runs
 // (addChannelMember) and its undoing: TakeBackAdd removes only the
 // membership this applier's add created, never one that was there
@@ -81,11 +88,12 @@ type Invitations interface {
 
 // Workflows are the workflows module's operations a workflow part runs
 // (validateWorkflow, createWorkflow) and its undoing.
-// ValidateInNewChannel is for one in a channel part's channel.
+// ValidateInNewChannel is for one in a channel part's channel; MayCreate
+// returns the name a workflow gets beside those taken.
 type Workflows interface {
 	ValidateInNewChannel(ctx context.Context, r workflows.Request) (workflows.Validation, error)
 	Validate(ctx context.Context, r workflows.Request) (workflows.Validation, error)
-	MayCreate(ctx context.Context, r workflows.Request) error
+	MayCreate(ctx context.Context, r workflows.Request, taken ...string) (string, error)
 	Create(ctx context.Context, r workflows.Request) (workflows.Workflow, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 }
@@ -123,6 +131,7 @@ type Audit interface {
 type Ports struct {
 	Templates   Templates
 	Assistants  Assistants
+	Chat        Chat
 	Channels    Channels
 	NewChannels NewChannels
 	Labels      Labels
@@ -242,6 +251,8 @@ type AssistantPreview struct {
 
 // WorkflowPreview is a workflow as applying creates it.
 type WorkflowPreview struct {
+	// Name is the one it gets, with a number where the applier has one of
+	// their own by the template's name already.
 	Name  string
 	Scope workflows.Scope
 	// Enabled is false for one that fills a data set: a person enables it
@@ -314,6 +325,10 @@ type AppliedPart struct {
 	// ID is the channel, the assistant, a membership's channel, the data
 	// set, the workflow, the skill or the document.
 	ID uuid.UUID `json:"id"`
+	// ChannelID is the channel the part is in, zero for an assistant, a
+	// skill, a channel and the applier's own workflow, and for a workflow
+	// applied before it was kept.
+	ChannelID uuid.UUID `json:"channelId,omitzero"`
 	// Created is false for an existing assistant, for a membership the
 	// assistant had already and for the channel's own document: removing
 	// the applied template leaves them.

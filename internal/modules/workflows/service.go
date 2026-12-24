@@ -360,16 +360,6 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// MayCreate checks, without storing anything, that the caller may create
-// r as Create would: a channel's owner or an admin where the policy lets
-// them write, an admin for a workspace workflow. The definition is
-// Validate's to check; an assistant template previews and applies its
-// workflow parts with both (docs/explanation/templates.md).
-func (s *Service) MayCreate(ctx context.Context, r Request) error {
-	_, _, err := s.creator(ctx, r)
-	return err
-}
-
 // insert stores w at version 1: a workspace workflow with its own
 // account (Workspaces.Insert).
 func (s *Service) insert(ctx context.Context, w Workflow, limit int) (Workflow, error) {

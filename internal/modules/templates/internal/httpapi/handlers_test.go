@@ -43,7 +43,7 @@ func handlersOf(t *testing.T, shipped fs.FS) *Handlers {
 		t.Fatal(err)
 	}
 	return NewHandlers(s, applying.NewService(applying.Ports{
-		Templates: s, Assistants: assistants{}, Channels: members{}, NewChannels: members{}, Labels: customerLabel{},
+		Templates: s, Assistants: assistants{}, Chat: members{}, Channels: members{}, NewChannels: members{}, Labels: customerLabel{},
 		Invitations: guestList{}, Workflows: flows{}, DataSets: sets{}, Documents: papers{},
 		Store: &templatestest.Store{}, Audit: auditLog{}, Logger: slog.New(slog.DiscardHandler),
 	}), inviteResult, slog.New(slog.DiscardHandler))

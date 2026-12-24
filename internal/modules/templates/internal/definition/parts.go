@@ -40,7 +40,7 @@ var partFields = map[string]struct {
 	KindMembership: {required: []string{"channelId"}, slots: map[string]slot{"channelId": places}},
 	KindWorkflow: {
 		required: []string{"scope", "name", "definition"}, optional: []string{"channelId"},
-		slots: map[string]slot{"channelId": places, "name": textSlot},
+		slots: map[string]slot{"channelId": places, "name": namingSlot},
 	},
 	KindSkill: {required: []string{"files"}},
 	KindDataSet: {

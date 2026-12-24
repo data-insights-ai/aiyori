@@ -15824,7 +15824,7 @@ export interface components {
             de?: components["schemas"]["AgentTemplateTexts"];
             es?: components["schemas"]["AgentTemplateTexts"];
         };
-        /** @description A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run. */
+        /** @description A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone; in a workflow's name and its steps' texts also a channel, as its name); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run. */
         AgentTemplateParameter: {
             name: string;
             /** @enum {string} */
@@ -16026,6 +16026,7 @@ export interface components {
             keyed: boolean;
         };
         AgentTemplatePreviewWorkflow: {
+            /** @description The name it gets. A name the channel has already is this part's refusal; one of the caller's own gets a number after it. */
             name: string;
             /**
              * @description channel, or the caller's own.

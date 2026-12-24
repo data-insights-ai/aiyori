@@ -28,6 +28,9 @@ import (
 
 // A channel part's operations, each succeeding.
 
+func (members) Channel(_ context.Context, id uuid.UUID) (chat.ChannelView, error) {
+	return chat.ChannelView{ID: id, Name: "general"}, nil
+}
 func (members) CheckNewChannel(_ context.Context, r channels.NewChannel) (chat.Channel, error) {
 	return chat.Channel{Name: r.Name, Kind: r.Kind, Topic: r.Topic}, nil
 }

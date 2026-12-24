@@ -11,7 +11,7 @@ applied template, written templates and the policy follow.
 | Path | Holds |
 |---|---|
 | `*.go` | the root: `Service` (`List`, `Get`, `Validate`, `Definition`), its `Ports` (the parts' `Owners` and `Shipped`), the types, the errors (`PartError`) and the event `applied-agent-template.changed` |
-| `internal/definition/` | a definition: its check (`definition.go`, `parameters.go`, `parts.go`), the references and rendering (`references.go`, `render.go`: `Render`, `Examples`, `WithAssistant`), a channel part (`channels.go`), the parts others name with `as` and the parts per channel (`names.go`: `PlaceOf`), a data set and a document part (`documents.go`), the workflow catalog's field types (`catalog.go`) and the owners' checks of the rendered parts (`owners.go`: `CheckParts`, with its ports) |
+| `internal/definition/` | a definition: its check (`definition.go`, `parameters.go`, `parts.go`), the references and rendering (`references.go`, `render.go`: `Render`, `Examples`, `RenderIn` with what applying knows, `WithAssistant`), a channel part (`channels.go`), the parts others name with `as` and the parts per channel (`names.go`: `PlaceOf`), a data set and a document part (`documents.go`), the workflow catalog's field types (`catalog.go`) and the owners' checks of the rendered parts (`owners.go`: `CheckParts`, with its ports) |
 | `internal/applying/` | the preview, applying and removing (`preview.go` with a part's refusal in `refusal.go` and the request's problems in `values.go`, `apply.go`, `remove.go`, the channel part and its guests in `channel.go`, a data set and a document in `content.go`) with their ports to the parts' owners, and the applied templates (`applied.go`) |
 | `internal/shipped/` | reads the shipped definitions from YAML and checks their form, their file name and their texts in every language |
 | `internal/postgres/` | the store of applied templates and its migrations |
@@ -32,7 +32,8 @@ applied template, written templates and the policy follow.
 - The preview runs every part's check without writing
   (`channels.Service.CheckNewChannel` and `CheckNewMembers`,
   `assistant.Service.CheckNew`, `channels.Service.MayAddMember`,
-  `workflows.Service.MayCreate` and `Validate`, or
+  `workflows.Service.MayCreate`, which also says the name a workflow
+  gets, and `Validate`, or
   `ValidateInNewChannel` in a channel applying creates, the skill check of `assistant.SkillParts`,
   `datasets.Service.Check`, `documents.Service.CheckDocument` and
   `CheckSection`);
@@ -67,7 +68,10 @@ applied template, written templates and the policy follow.
   `keepAgent`. A created channel stays unless `archiveChannels`. A
   document goes only as applying wrote it
   (`documents.Service.DeleteUntouched`), a data set only while it is
-  empty and no document of the template stayed. A part deleted by hand is gone; when one fails, the
+  empty (`datasets.Service.DeleteUnused`) and no document of the template
+  stayed. A part deleted by hand is gone; one not found while the caller
+  does not read its channel (`AppliedPart.ChannelID`) stops the removal,
+  as it may still be there. When one fails, the
   ones before it stay removed and so does the applied template, and
   removing again goes on from there.
 
@@ -100,7 +104,9 @@ parts:
   reaches `createWorkflow` as written. In a text field a `text`,
   `choice`, `timeOfDay` or `timeZone` parameter is put in as text; a
   field of a place, a person, a time, weekdays, words or a choice takes a
-  parameter of its type only as its whole value. A value with `{{` is
+  parameter of its type only as its whole value. A workflow's `name` and
+  the text of its steps also take a `channel`, put in as its name
+  (`definition.Known`). A value with `{{` is
   refused. The field types come from `listWorkflowKinds`.
 - A channel part's `members` are a `people` parameter or a list of
   `person` parameters, its `guests` an `addresses` parameter, its

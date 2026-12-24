@@ -279,7 +279,9 @@ data set and a document. Aiyori ships these:
 4. Choose **Apply**.
 
 Applying creates each part with your rights, as if you made it by hand:
-you need to own the channel, or be an admin, for its workflow. A part
+you need to own the channel, or be an admin, for its workflow. A channel
+holds one workflow of a name, so it takes one Daily standup and one
+Dashboard per figure. A part
 you may not create says why in the preview, and **Apply** stays
 unavailable until you change it. If a part fails while applying, the
 parts created before it are undone. The workflow is on once applied,
@@ -291,7 +293,8 @@ Everyone who reads the channel sees what lands in the dashboard's data
 set. The workflow that fills it therefore stays off until you have
 checked it:
 
-1. Open **Workflows** and choose **Dashboard figures**. Check its step
+1. Open **Workflows** and choose **Dashboard:** with the name of your
+   figure. Check its step
    **Update data set**.
 2. Turn the workflow on. Under **Webhook and calls** choose **Create a
    new URL** and copy it

@@ -57,7 +57,7 @@ func TestPartsNameANewChannelAsTheirPlace(t *testing.T) {
 		t.Errorf("channel %+v, %+v", c, parts[3].Fields)
 	}
 	id := uuid.NewV7()
-	parts, problems = definition.RenderIn(d, values, map[string]uuid.UUID{"room": id}, catalog())
+	parts, problems = definition.RenderIn(d, values, definition.Known{Created: map[string]uuid.UUID{"room": id}}, catalog())
 	if len(problems) != 0 || parts[1].Fields["channelId"] != id.String() {
 		t.Errorf("once it exists: %+v %+v", parts, problems)
 	}

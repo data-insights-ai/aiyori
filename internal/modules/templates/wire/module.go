@@ -79,7 +79,7 @@ func build(core module.Core, store applying.Store) (module.Provides, error) {
 		return module.Provides{}, err
 	}
 	apply := applying.NewService(applying.Ports{
-		Templates: s, Assistants: assistants, Channels: core.ChatParts.Channels, NewChannels: core.ChatParts.Channels, Labels: core.ChatParts.Labels,
+		Templates: s, Assistants: assistants, Chat: core.Chat, Channels: core.ChatParts.Channels, NewChannels: core.ChatParts.Channels, Labels: core.ChatParts.Labels,
 		Invitations: core.IdentityParts.Invitations, Workflows: creates, DataSets: sets, Documents: docs, Store: store, Audit: core.Audit, Logger: core.Logger,
 	})
 	return module.Provides{

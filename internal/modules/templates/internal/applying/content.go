@@ -25,8 +25,8 @@ import (
 type DataSets interface {
 	Check(ctx context.Context, channelID uuid.UUID, in datasets.New) error
 	Create(ctx context.Context, channelID uuid.UUID, in datasets.New) (datasets.View, error)
-	Get(ctx context.Context, id uuid.UUID) (datasets.View, error)
 	Delete(ctx context.Context, id uuid.UUID) error
+	DeleteUnused(ctx context.Context, id uuid.UUID) (bool, error)
 }
 
 // Documents are the documents module's operations a document part runs:
@@ -156,13 +156,11 @@ func (s *Service) createDocument(ctx context.Context, st step, part AppliedPart)
 func (s *Service) fillSection(
 	ctx context.Context, in documents.NewDocument, section documents.Section, part AppliedPart,
 ) (AppliedPart, func(context.Context) error, error) {
+	// What it wrote before it failed is taken out too.
 	wrote, err := s.p.Documents.FillSection(ctx, in.ChannelID, section, in.Markdown)
-	if err != nil {
-		return part, nil, err
-	}
 	part.ID = wrote.Document.ID
 	if len(wrote.Blocks) == 0 {
-		return part, nil, nil
+		return part, nil, err
 	}
 	return part, scoped(identity.ScopeDocumentsWrite, func(ctx context.Context) error {
 		out := documents.NewEdit{DocumentID: part.ID, Ref: uuid.NewV7()}
@@ -171,7 +169,7 @@ func (s *Service) fillSection(
 		}
 		_, err := s.p.Documents.Edit(ctx, out)
 		return err
-	}), nil
+	}), err
 }
 
 // removeContent removes a data set or a document applying created unless
@@ -193,15 +191,14 @@ func (s *Service) removeContent(ctx context.Context, part AppliedPart, kept bool
 		}
 		return outcomeOf(deleted, err)
 	}
+	if kept {
+		return Kept, nil
+	}
 	dctx, err := as(ctx, identity.ScopeDatasetsWrite)
 	if err != nil {
 		return "", err
 	}
-	d, err := s.p.DataSets.Get(dctx, part.ID)
-	if err != nil || kept || d.Rows > 0 || len(d.Fillers) > 0 {
-		return outcomeOf(false, err)
-	}
-	return outcomeOf(true, s.p.DataSets.Delete(dctx, part.ID))
+	return outcomeOf(s.p.DataSets.DeleteUnused(dctx, part.ID))
 }
 
 // outcomeOf is what became of a part by whether it was deleted: one not

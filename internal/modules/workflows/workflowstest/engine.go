@@ -17,34 +17,45 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/datasets/datasetstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 )
 
-// Engine is the definitions (Workflows) and the runs on Store, Chat and
-// People, at the time Now, which the test moves (Move).
+// Engine is the definitions (Workflows) and the runs on Store, Chat,
+// People and DataSets, at the time Now, which the test moves (Move).
 type Engine struct {
 	Store     *Store
 	Workflows *workflows.Service
 	Chat      *Chat
 	People    *People
-	runs      *runs.Service
-	mu        sync.Mutex
-	now       time.Time
+	// DataSets are what the dataset steps fill, Integrations what keeps a
+	// webhook's bodies (Webhook).
+	DataSets     *datasets.Service
+	Integrations *Integrations
+	runs         *runs.Service
+	mu           sync.Mutex
+	now          time.Time
 }
 
 // NewEngine is the engine at now.
 func NewEngine(now time.Time) *Engine {
-	e := &Engine{Store: &Store{}, now: now}
+	e := &Engine{Store: &Store{}, Integrations: &Integrations{}, now: now}
 	e.Chat = &Chat{
-		now: e.Now, members: map[uuid.UUID]map[uuid.UUID]chat.Role{},
+		now: e.Now, members: map[uuid.UUID]map[uuid.UUID]chat.Role{}, names: map[uuid.UUID]string{},
 		adds: map[[2]uuid.UUID]chat.Member{}, messages: map[uuid.UUID]chat.MessageView{},
 	}
 	e.People = &People{kinds: map[uuid.UUID]identity.Kind{}, admins: map[uuid.UUID]bool{}}
-	e.Workflows = workflows.NewService(workflows.Ports{Store: e.Store, Chat: e.Chat, Accounts: e.People, Audit: discard{}, Now: e.Now, Held: NoHolds})
+	e.DataSets = datasets.NewService(datasetstest.NewStore(), e.Chat, e.People, discard{}, datasets.WithClock(e.Now), datasets.WithHolds(noHeld{}))
+	e.Workflows = workflows.NewService(workflows.Ports{
+		Store: e.Store, Chat: e.Chat, Accounts: e.People, Audit: discard{}, Now: e.Now, Held: NoHolds, DataSets: e.DataSets, Integrations: e.Integrations,
+	})
 	e.runs = runs.NewService(runs.Ports{
 		Store: e.Store, Definitions: e.Workflows, Chat: e.Chat, Labels: noLabels{}, Accounts: e.People, Audit: discard{}, Now: e.Now,
+		DataSets: e.DataSets, Calls: e.Integrations,
 	})
+	e.DataSets.UseWorkflows(fillers{e})
 	return e
 }
 

@@ -1,7 +1,8 @@
 # The weekly digest (docs/explanation/templates.md, "Shipped templates"): the
 # applier's own workflow, one per chosen channel. Its agent reads the channel
 # as the applier and writes to them in their direct conversation, so it joins
-# no channel.
+# no channel. Its instruction starts with the channel's name, as every digest
+# arrives in that one conversation.
 id: weekly-digest
 version: 1
 texts:
@@ -53,7 +54,7 @@ parts:
   - kind: workflow
     scope: person
     channelId: "{{params.channels}}"
-    name: Weekly digest
+    name: "Weekly digest: {{params.channels}}"
     definition:
       trigger:
         kind: schedule
@@ -69,8 +70,11 @@ parts:
           reads: "{{params.channels}}"
           thread: none
           instruction: >-
-            Sum up the last seven days of the channel you read: first the
-            decisions, then the action items with who has them and until
-            when, then the risks and what is blocked. Leave out a heading
-            with nothing under it; say so in one sentence when the week
-            brought nothing.
+            {{params.channels}}: sum up the last seven days of this channel,
+            whose messages you are given, under a heading with its name:
+            first the decisions, then the action items with who has them and
+            until when, then the risks and what is blocked. Leave out a
+            heading with nothing under it; say so in one sentence when the
+            week brought nothing. When older messages were left out and the
+            oldest you got is younger than seven days, say from when on you
+            read.

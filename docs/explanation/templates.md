@@ -72,7 +72,9 @@ they are resolved at different times:
    `channel` part has in the definition (`as`), written like one. An
    `as` also names a `dataset` part, for a step that writes it and a
    document's live blocks, and on the `agent` part the applier's direct
-   conversation with it, for a step's place in their own workflow.
+   conversation with it, for a step's place in their own workflow. In a
+   workflow's name and in the text of its steps a channel is put in as its
+   name, as the applier reads it then.
 3. A field that holds a place, a person or a time takes a parameter
    only as its whole value, of the matching type (`channel`, `person`,
    `timeOfDay`, `weekdays`, `timeZone`), and receives the typed value.
@@ -158,7 +160,9 @@ asks for.
   `agent` step.
 - A `channel` workflow needs an owner or admin of the channel it
   belongs to, a `person` workflow the workflow policy's permission
-  (ADR 0037).
+  (ADR 0037). A workflow's name is unique in its channel and among a
+  person's own: the preview refuses a part whose name the channel has
+  already, and gives one of the applier's own a number after it.
 - A skill is approved by applying when `approveSkill` would let the
   applier approve it by hand: one with scripts by an admin, any other
   by whoever manages it, with the digest of the files the preview
@@ -238,7 +242,10 @@ says `keepAssistant`. Messages stay. A document the template created
 goes only while it is as applying wrote it: one somebody edited,
 renamed, replied to or made the channel's stays, and so does text put
 into the channel's document. A data set goes while it is empty, nothing
-else fills it and no document of the template stayed. A channel the template created stays too, with its members and
+else fills it and no document of the template stayed. What is not found
+counts as gone only while the caller reads the channel it was in:
+otherwise removing is refused, since the applied template alone still
+knows of it. A channel the template created stays too, with its members and
 guests, since people work in it; it is archived only when the request
 says so (`archiveChannels`), by a caller who may archive it. An
 existing assistant is left as it was. Deleting a template
@@ -306,7 +313,7 @@ companion, which needs the workflow kinds of WF-18, is TPL-12.
 | Support triage | `message` in the channel: `agent` classifies, names who takes it and suggests an answer from the record and the channel's document; optional `record` for an action item | agent, membership |
 | Onboarding buddy | `member`: `agent` welcomes the person with the channel's description, record and document and answers in that thread | agent, membership, `document`: the channel's purpose, when its section is empty |
 | Incident companion | `command` or `message` with the chosen words: `agent` writes the timeline from the thread; `repeat` with a status update until a button ends it; `agent` drafts the postmortem | agent, membership, skill `postmortem` (the outline of `docs/reference/postmortem-template.md`), `document`: the postmortem |
-| Weekly digest | a `person` workflow per chosen channel, `schedule` weekly: `agent` reads the channel as the owner and tells them its decisions, action items and risks in their direct conversation | the person's own agent |
+| Weekly digest | a `person` workflow per chosen channel, `schedule` weekly: `agent` reads the channel as the owner, threads included, and tells them its decisions, action items and risks in their direct conversation | the person's own agent |
 | Dashboard | `webhook`: `dataset` writes the figure another system posts; created disabled | agent, membership, `dataset`: time, value and note, `document`: the latest value, its course and the rows |
 
 ## Consequences

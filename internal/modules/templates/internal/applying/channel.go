@@ -169,7 +169,10 @@ func (s *Service) named(ctx context.Context, pl plan, st step, id uuid.UUID) err
 		}
 		id = direct.ID
 	}
-	pl.created[name] = id
+	pl.known.Created[name] = id
+	if c := st.preview.Channel; c != nil {
+		pl.known.Channels[id] = c.Name
+	}
 	parts, problems := s.render(pl)
 	if len(problems) > 0 { // its id may be longer than the name it stood for
 		return fmt.Errorf("%w: %s", chat.ErrInvalidInput, problems[0].Message)

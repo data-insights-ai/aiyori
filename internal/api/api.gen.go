@@ -6543,7 +6543,7 @@ type AgentTemplateList struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
-// AgentTemplateParameter A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run.
+// AgentTemplateParameter A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone; in a workflow's name and its steps' texts also a channel, as its name); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run.
 type AgentTemplateParameter struct {
 	// Example A value of its type the definition is checked with; where a channel or a person goes, a neutral label (a list of labels for channels and people), never one of a workspace.
 	Example any `json:"example"`
@@ -6722,8 +6722,10 @@ type AgentTemplatePreviewWorkflow struct {
 	Definition WorkflowDefinition `json:"definition"`
 
 	// Enabled False for one that fills a data set, which a person enables once they checked what it writes and who reads that (updateWorkflow).
-	Enabled bool   `json:"enabled"`
-	Name    string `json:"name"`
+	Enabled bool `json:"enabled"`
+
+	// Name The name it gets. A name the channel has already is this part's refusal; one of the caller's own gets a number after it.
+	Name string `json:"name"`
 
 	// Payers Who pays each assistant step, as validateWorkflow says.
 	Payers []WorkflowPayer `json:"payers"`

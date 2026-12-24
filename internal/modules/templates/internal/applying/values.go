@@ -2,12 +2,15 @@
 
 package applying
 
-// What is wrong with a request's values and its assistant before any part
-// is rendered.
+// A request's values and its assistant before any part is rendered: what
+// is wrong with them, and the names of the channels they are.
 
 import (
+	"context"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -40,12 +43,7 @@ func valueProblems(d definition.Definition, values map[string]any) []templates.P
 		default:
 			continue
 		}
-		v := values[p.Name]
-		items, list := v.([]any)
-		if !list {
-			items = []any{v}
-		}
-		for _, item := range items {
+		for _, item := range itemsOf(values[p.Name]) {
 			if _, example := item.(map[string]any); example {
 				out = append(out, workflows.NewProblem("/values/"+p.Name, workflows.CodeExampleValue, workflows.Params{"type": typ}))
 				break
@@ -53,4 +51,45 @@ func valueProblems(d definition.Definition, values map[string]any) []templates.P
 		}
 	}
 	return out
+}
+
+// itemsOf are the items of a list, or a value alone.
+func itemsOf(v any) []any {
+	if items, list := v.([]any); list {
+		return items
+	}
+	return []any{v}
+}
+
+// channelNames are the names of the channels values are, for the texts
+// that name them (definition.Known). One the caller does not read, also
+// with a key that reads no channel, has none: the part that needs it is
+// refused by its own operation.
+func (s *Service) channelNames(ctx context.Context, d definition.Definition, values map[string]any) (map[uuid.UUID]string, error) {
+	out := map[uuid.UUID]string{}
+	cctx, refused := as(ctx, identity.ScopeChatRead)
+	if refused != nil {
+		return out, nil
+	}
+	for _, p := range d.Parameters {
+		if p.Type != definition.TypeChannel && p.Type != definition.TypeChannels {
+			continue
+		}
+		for _, item := range itemsOf(values[p.Name]) {
+			text, _ := item.(string)
+			id, err := uuid.Parse(text)
+			if err != nil {
+				continue // rendering says so
+			}
+			c, err := s.p.Chat.Channel(cctx, id)
+			if chat.Unreadable(err) {
+				continue
+			}
+			if err != nil {
+				return nil, err
+			}
+			out[id] = c.Name
+		}
+	}
+	return out, nil
 }

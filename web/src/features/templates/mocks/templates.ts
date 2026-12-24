@@ -124,7 +124,7 @@ const dashboard: Definition = {
   },
   parameters: [
     { name: 'channel', type: 'channel', example: 'Team channel' },
-    { name: 'figure', type: 'text', maxLength: 80, example: 'Orders per day' },
+    { name: 'figure', type: 'text', maxLength: 64, example: 'Orders per day' },
   ],
   parts: [
     { kind: 'agent', displayName: 'Dashboard', instructions: 'Answer questions on the figures.' },
@@ -143,7 +143,7 @@ const dashboard: Definition = {
       kind: 'workflow',
       scope: 'channel',
       channelId: '{{params.channel}}',
-      name: 'Dashboard figures',
+      name: 'Dashboard: {{params.figure}}',
       definition: {
         trigger: { kind: 'webhook' },
         steps: [

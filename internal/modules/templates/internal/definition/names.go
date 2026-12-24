@@ -125,6 +125,23 @@ func withParts(d Definition, values map[string]any, created map[string]uuid.UUID
 	return out
 }
 
+// textNames are values with a channel's name in the place of its id, and
+// the label in the place of an example.
+func textNames(values map[string]any, channels map[uuid.UUID]string) map[string]any {
+	out := make(map[string]any, len(values))
+	for name, v := range values {
+		if label, example := exampleLabel(v); example {
+			v = label
+		} else if s, text := v.(string); text {
+			if id, err := uuid.Parse(s); err == nil && channels[id] != "" {
+				v = channels[id]
+			}
+		}
+		out[name] = v
+	}
+	return out
+}
+
 // partLabel is name as an example's label, or as where name is none.
 func partLabel(name, as string) string {
 	name = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(name), "#"))

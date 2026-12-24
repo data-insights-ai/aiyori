@@ -9,6 +9,7 @@ package applying
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"uuid"
@@ -92,6 +93,9 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, r Removal) ([]Remove
 	shown := false // a document stays, which may show the data set
 	for i, part := range slices.Backward(a.Parts) {
 		outcome, err := s.removePart(ctx, part, assistantID, r, shown)
+		if outcome == Gone {
+			err = s.stillReads(ctx, a, part)
+		}
 		if err != nil {
 			return nil, &templates.PartError{Index: part.Index, Kind: part.Kind, Removing: true, Err: err}
 		}
@@ -105,8 +109,40 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, r Removal) ([]Remove
 	return out, nil
 }
 
+// stillReads refuses to take a part that was not found for a part that is
+// gone while the caller does not read its channel: there it may well be,
+// and the applied template, which alone knows of it, stays. A workflow
+// applied before its channel was kept is in one its memberships are in.
+func (s *Service) stillReads(ctx context.Context, a Applied, part AppliedPart) error {
+	var in []uuid.UUID
+	switch {
+	case part.ChannelID != (uuid.UUID{}):
+		in = append(in, part.ChannelID)
+	case part.Kind == definition.KindWorkflow:
+		for _, other := range a.Parts {
+			if other.Kind == definition.KindMembership {
+				in = append(in, other.ID)
+			}
+		}
+	}
+	if len(in) == 0 {
+		return nil
+	}
+	cctx, err := as(ctx, identity.ScopeChatRead)
+	if err != nil {
+		return err
+	}
+	for _, id := range in {
+		if _, err := s.p.Chat.Channel(cctx, id); err != nil {
+			return fmt.Errorf("the part's channel: %w", err)
+		}
+	}
+	return nil
+}
+
 // removePart runs the part's removal as the caller with its operation's
-// scope; what is not there any more is gone.
+// scope; what is not found is gone, once the caller reads where it was
+// (stillReads).
 func (s *Service) removePart(ctx context.Context, part AppliedPart, assistantID uuid.UUID, r Removal, shown bool) (Outcome, error) {
 	if !part.Created || r.keeps(part) {
 		return Kept, nil

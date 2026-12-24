@@ -39,7 +39,7 @@ parameters:
     example: Dashboard
   - name: figure
     type: text
-    maxLength: 80
+    maxLength: 64
     example: Orders per day
   - name: about
     type: text
@@ -67,7 +67,7 @@ parts:
   - kind: workflow
     scope: channel
     channelId: "{{params.channel}}"
-    name: Dashboard figures
+    name: "Dashboard: {{params.figure}}"
     definition:
       trigger:
         kind: webhook

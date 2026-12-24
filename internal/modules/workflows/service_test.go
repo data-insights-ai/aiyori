@@ -563,10 +563,10 @@ func TestAKeyLimitedToChannelsSeesOnlyVersionsWithinThem(t *testing.T) {
 // channel, as Create would, and stores nothing.
 func TestMayCreateAnswersAsCreatingWouldWithoutStoring(t *testing.T) {
 	w := newWorld(t)
-	if err := w.s.MayCreate(w.as(w.owner), w.request(w.welcome())); err != nil {
-		t.Errorf("the owner: %v", err)
+	if name, err := w.s.MayCreate(w.as(w.owner), w.request(w.welcome())); err != nil || name != "Welcome" {
+		t.Errorf("the owner: %q %v", name, err)
 	}
-	if err := w.s.MayCreate(w.as(w.member), w.request(w.welcome())); !errors.Is(err, workflows.ErrForbidden) {
+	if _, err := w.s.MayCreate(w.as(w.member), w.request(w.welcome())); !errors.Is(err, workflows.ErrForbidden) {
 		t.Errorf("a member: %v", err)
 	}
 	if list, err := w.s.List(w.as(w.owner), w.channel); err != nil || len(list) != 0 {

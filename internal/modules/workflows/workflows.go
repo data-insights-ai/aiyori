@@ -58,6 +58,19 @@ func CheckName(name string) []Problem {
 	return nil
 }
 
+// Numbered is name, or name with " (n)" after it, within MaxNameLen.
+func Numbered(name string, n int) string {
+	suffix := ""
+	if n > 1 {
+		suffix = fmt.Sprintf(" (%d)", n)
+	}
+	limit := MaxNameLen - utf8.RuneCountInString(suffix)
+	if r := []rune(name); len(r) > limit {
+		name = strings.TrimSpace(string(r[:limit]))
+	}
+	return name + suffix
+}
+
 // Workflow is a workflow at its latest version.
 type Workflow struct {
 	ID    uuid.UUID

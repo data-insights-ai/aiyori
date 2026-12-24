@@ -29,12 +29,12 @@ func (d *dataSets) Create(_ context.Context, channel uuid.UUID, in datasets.New)
 	return v, nil
 }
 
-func (d *dataSets) Get(_ context.Context, id uuid.UUID) (datasets.View, error) {
-	v, ok := d.all[id]
-	if !ok {
-		return v, datasets.ErrNotFound
+func (d *dataSets) DeleteUnused(ctx context.Context, id uuid.UUID) (bool, error) {
+	if v, ok := d.all[id]; ok && (v.Rows > 0 || len(v.Fillers) > 0) {
+		return false, nil
 	}
-	return v, nil
+	err := d.Delete(ctx, id)
+	return err == nil, err
 }
 
 func (d *dataSets) Delete(ctx context.Context, id uuid.UUID) error {
@@ -53,6 +53,8 @@ type papers struct {
 	channel uuid.UUID
 	touched []uuid.UUID
 	fails   error
+	// late fails FillSection once its text is written.
+	late error
 }
 
 var written = time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
@@ -91,7 +93,7 @@ func (p *papers) FillSection(_ context.Context, _ uuid.UUID, _ documents.Section
 	if p.section == "" {
 		p.section, out.Blocks = markdown, []string{"2:abc"}
 	}
-	return out, nil
+	return out, p.late
 }
 
 func (p *papers) Edit(_ context.Context, in documents.NewEdit) (documents.Edited, error) {

@@ -17,9 +17,13 @@ import (
 // whose references differ once the values are in is refused: a value's
 // single braces, beside the text's or another value's, would make a
 // reference to a run's data (docs/explanation/templates.md, "Rendering").
-func (c *checker) put(values map[string]any) visit {
-	texts := textIDs(values)
+func (c *checker) put(values map[string]any, channels map[uuid.UUID]string) visit {
+	withIDs, withNames := textIDs(values), textNames(values, channels)
 	return func(_ string, s slot, v any) any {
+		texts := withIDs
+		if s.names {
+			texts = withNames
+		}
 		str, ok := v.(string)
 		if !ok {
 			return v
@@ -124,14 +128,22 @@ type Part struct {
 // refused, so no value becomes a reference to a run's data. The
 // problems' paths are the values' names (/<name>), or "" for a render
 // past MaxBytes. Where a part names what another creates it holds an
-// example, as that does not exist yet (RenderIn).
+// example, as that does not exist yet, and a channel's name in a text is
+// its id (RenderIn).
 func Render(d Definition, values map[string]any, cat Catalog) ([]Part, []Problem) {
-	return RenderIn(d, values, nil, cat)
+	return RenderIn(d, values, Known{}, cat)
 }
 
-// RenderIn is Render once applying created some parts: created are their
-// ids by the names (`as`) the parts have for them.
-func RenderIn(d Definition, values map[string]any, created map[string]uuid.UUID, cat Catalog) ([]Part, []Problem) {
+// Known is what applying knows of the workspace beyond the values: the
+// ids of the parts it created so far, by the names (`as`) others have for
+// them, and the names of the channels the applier reads.
+type Known struct {
+	Created  map[string]uuid.UUID
+	Channels map[uuid.UUID]string
+}
+
+// RenderIn is Render in a workspace of which known is known.
+func RenderIn(d Definition, values map[string]any, known Known, cat Catalog) ([]Part, []Problem) {
 	c := &checker{cat: cat}
 	for _, p := range d.Parameters {
 		v, ok := values[p.Name]
@@ -149,13 +161,13 @@ func RenderIn(d Definition, values map[string]any, created map[string]uuid.UUID,
 	if len(c.problems) > 0 {
 		return nil, c.problems
 	}
-	values = withParts(d, values, created)
+	values = withParts(d, values, known.Created)
 	c.sizes = valueSizes(values)
 	var parts []Part
 	for i, m := range d.Parts {
 		kind, _ := m["kind"].(string)
 		for _, one := range eachChannel(m, values) {
-			parts = append(parts, Part{Index: i, Kind: kind, Fields: walkPart(itemPath("/parts", i), m, cat, c.put(one))})
+			parts = append(parts, Part{Index: i, Kind: kind, Fields: walkPart(itemPath("/parts", i), m, cat, c.put(one, known.Channels))})
 		}
 	}
 	if len(c.problems) > 0 {

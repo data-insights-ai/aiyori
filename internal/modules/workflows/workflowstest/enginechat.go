@@ -24,6 +24,8 @@ type Chat struct {
 	mu      sync.Mutex
 	now     func() time.Time
 	members map[uuid.UUID]map[uuid.UUID]chat.Role
+	// names are the channels' names (Name).
+	names map[uuid.UUID]string
 	// adds are the memberships AddNewMember created, for TakeBackAdd.
 	adds     map[[2]uuid.UUID]chat.Member
 	messages map[uuid.UUID]chat.MessageView
@@ -39,6 +41,13 @@ func (c *Chat) Join(channelID, userID uuid.UUID, role chat.Role) {
 		c.members[channelID] = map[uuid.UUID]chat.Role{}
 	}
 	c.members[channelID][userID] = role
+}
+
+// Name names a channel.
+func (c *Chat) Name(channelID uuid.UUID, name string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.names[channelID] = name
 }
 
 // Posted is every message, in the order it was posted, with its text.
@@ -88,7 +97,7 @@ func (c *Chat) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, err
 		return chat.ChannelView{}, chat.ErrNotFound
 	}
 	v := chat.ChannelView{Role: role}
-	v.ID, v.Kind = id, chat.KindPrivate
+	v.ID, v.Name, v.Kind = id, c.names[id], chat.KindPrivate
 	return v, nil
 }
 

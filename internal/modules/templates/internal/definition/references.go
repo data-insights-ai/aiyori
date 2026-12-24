@@ -36,13 +36,16 @@ type slot struct {
 	// whole takes only one parameter as its whole value: a part's place,
 	// which no run's value names.
 	whole bool
-	// ids is a text that takes a channel or a data set too, as its id.
-	ids bool
+	// ids is a text that takes a channel or a data set too, as its id;
+	// names one that takes a channel, as its name.
+	ids, names bool
 }
 
 var (
 	none     = slot{}
 	textSlot = slot{text: true}
+	// namingSlot is a workflow's text: its name and what its steps say.
+	namingSlot = slot{text: true, names: true}
 	// textTypes are the parameters put in as text.
 	textTypes = []Type{TypeText, TypeChoice, TypeTimeOfDay, TypeTimeZone}
 	// idTypes are those put in a document's text as their id.
@@ -191,7 +194,7 @@ func walkObjects(path string, v any, text string, f visit) any {
 func slotOf(fd field) slot {
 	switch fd.typ {
 	case "text":
-		return textSlot
+		return namingSlot
 	case "place":
 		return slot{accepts: []Type{TypeChannel, typeDirect}, target: true}
 	case "dataSet":
@@ -273,8 +276,11 @@ func (c *checker) fits(path string, s slot, str string, found []Parameter) {
 	switch {
 	case s.text:
 		types := textTypes
-		if s.ids {
+		switch {
+		case s.ids:
 			types = slices.Concat(textTypes, idTypes)
+		case s.names:
+			types = slices.Concat(textTypes, []Type{TypeChannel})
 		}
 		if slices.ContainsFunc(found, func(p Parameter) bool { return !slices.Contains(types, p.Type) }) {
 			c.add(path, CodeParameterType, workflows.Params{"types": joinTypes(types)})

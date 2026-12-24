@@ -115,7 +115,7 @@ func storedValues(def definition.Definition, values map[string]any) map[string]a
 // nothing (an existing assistant, a membership there already). With an
 // error it takes back what the part created before it failed.
 func (s *Service) create(ctx context.Context, pl plan, st step, assistantID *uuid.UUID) (AppliedPart, func(context.Context) error, error) {
-	part := AppliedPart{Index: st.part.Index, Kind: st.part.Kind, Hash: hashOf(st.part.Fields)}
+	part := AppliedPart{Index: st.part.Index, Kind: st.part.Kind, ChannelID: st.preview.ChannelID, Hash: hashOf(st.part.Fields)}
 	switch st.part.Kind {
 	case definition.KindChannel:
 		return s.createChannel(ctx, pl, st, part)
@@ -207,7 +207,8 @@ func (s *Service) createWorkflow(ctx context.Context, st step, part AppliedPart,
 	if err != nil {
 		return part, nil, err
 	}
-	fields := definition.WithAssistant(st.part, assistantID.String(), s.p.Templates.Catalog())
+	fields := maps.Clone(definition.WithAssistant(st.part, assistantID.String(), s.p.Templates.Catalog()))
+	fields["name"] = st.preview.Workflow.Name // as the preview showed it
 	r, err := workflowRequest(st.preview.ChannelID, fields)
 	if err != nil {
 		return part, nil, err

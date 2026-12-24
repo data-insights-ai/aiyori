@@ -4,14 +4,17 @@ package applying_test
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/definitions"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -98,6 +101,54 @@ func TestRemovingADashboardLeavesWhatPeopleUsed(t *testing.T) {
 	}
 }
 
+// What the caller cannot find while they do not read its channel may be
+// there: removing stops and the applied template stays, until they read
+// the channel again.
+func TestRemovingOutsideTheChannelKeepsTheAppliedTemplate(t *testing.T) {
+	for kind, take := range map[string]func(w *world, id uuid.UUID){
+		"document": func(w *world, id uuid.UUID) { delete(w.docs.all, id) },
+		"dataset":  func(w *world, id uuid.UUID) { delete(w.sets.all, id) },
+		"workflow": func(w *world, id uuid.UUID) { w.flows.deleted = append(w.flows.deleted, id) },
+	} {
+		w := newWorld(t)
+		a := w.apply(w.as(w.owner), w.dashboard())
+		take(w, partOf(a, kind).ID) // out of the caller's sight
+		delete(w.channels.members[w.channel], w.owner)
+		_, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{})
+		part, _ := errors.AsType[*templates.PartError](err)
+		if part == nil || part.Kind != kind || !part.Removing || !errors.Is(err, chat.ErrNotFound) || w.store.Len() != 1 {
+			t.Errorf("%s, outside: %v, %d stored", kind, err, w.store.Len())
+		}
+		w.channels.members[w.channel][w.owner] = chat.RoleOwner
+		parts, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{})
+		if err != nil || outcomes(parts)[kind] != applying.Gone || w.store.Len() != 0 {
+			t.Errorf("%s, back again: %v %v", kind, outcomes(parts), err)
+		}
+	}
+}
+
+// One dashboard per figure: the figure is in the workflow's name, and a
+// second one of a figure is refused before anything is created.
+func TestASecondDashboardOfAFigureIsRefusedInThePreview(t *testing.T) {
+	w := newWorld(t)
+	w.apply(w.as(w.owner), w.dashboard())
+	other := w.dashboard()
+	other.Values["figure"] = "Returns"
+	w.apply(w.as(w.owner), other)
+	if got := []string{w.flows.created[0].Name, w.flows.created[1].Name}; !slices.Equal(got, []string{"Dashboard: Orders", "Dashboard: Returns"}) {
+		t.Errorf("names %q", got)
+	}
+	before := w.assistants.count()
+	p, err := w.s.Preview(w.as(w.owner), w.dashboard())
+	if err != nil || p.Applicable() || p.Parts[3].Refusal == nil || p.Parts[3].Refusal.Code != applying.RefusedConflict {
+		t.Fatalf("preview %+v %v", p, err)
+	}
+	_, err = w.s.Apply(w.as(w.owner), w.dashboard())
+	if !errors.Is(err, workflows.ErrNameTaken) || w.assistants.count() != before || len(w.sets.all) != 2 {
+		t.Errorf("applied: %v, %d assistants, %d data sets", err, w.assistants.count(), len(w.sets.all))
+	}
+}
+
 // A document that cannot be written undoes the data set and the workflow.
 func TestAFailedDocumentUndoesTheDashboard(t *testing.T) {
 	w := newWorld(t)
@@ -155,12 +206,27 @@ func TestASectionIsFilledOnlyWhileItIsEmpty(t *testing.T) {
 	}
 }
 
+// A section written by an applying that fails after it is empty again.
+func TestASectionWrittenBeforeAFailureIsTakenOut(t *testing.T) {
+	w := newWorldOf(t, fstest.MapFS{"welcome.yaml": {Data: []byte(purposeTemplate)}})
+	w.docs.channel, w.docs.late = uuid.NewV7(), errBroken
+	_, err := w.s.Apply(w.as(w.owner), applying.Request{
+		TemplateID: "welcome", Version: 1, Assistant: newAssistant, Values: map[string]any{"channel": w.channel.String()},
+	})
+	if !errors.Is(err, errBroken) || w.docs.section != "" {
+		t.Errorf("%v, section %q", err, w.docs.section)
+	}
+}
+
 // The weekly digest is the applier's own workflow, one per chosen channel:
 // each reads its channel and writes to the applier's direct conversation
-// with the assistant, which joins no channel.
+// with the assistant, which joins no channel. Each has the channel's name,
+// also in its instruction, and a number once the applier has one of it.
 func TestAWeeklyDigestIsAWorkflowOfTheApplierPerChannel(t *testing.T) {
 	w := newWorldOf(t, definitions.FS)
 	second := uuid.NewV7()
+	w.channels.members[second] = map[uuid.UUID]chat.Role{w.member: chat.RoleMember}
+	w.channels.called = map[uuid.UUID]string{second: "plans"}
 	r := applying.Request{TemplateID: "weekly-digest", Version: 1, Assistant: newAssistant, Values: map[string]any{
 		"channels": []any{w.channel.String(), second.String()}, "days": []any{"fri"}, "time": "15:00", "timeZone": "Europe/Vienna",
 	}}
@@ -169,11 +235,20 @@ func TestAWeeklyDigestIsAWorkflowOfTheApplierPerChannel(t *testing.T) {
 		t.Fatalf("preview %+v %v", p, err)
 	}
 	w.apply(w.as(w.member), r)
-	for i, channel := range []uuid.UUID{w.channel, second} {
-		got := w.flows.created[i]
+	again, err := w.s.Preview(w.as(w.member), r)
+	if err != nil || !again.Applicable() || again.Parts[2].Workflow.Name != "Weekly digest: plans (2)" {
+		t.Fatalf("the preview of a second time %+v %v", again, err)
+	}
+	w.apply(w.as(w.member), r)
+	for i, name := range []string{"general", "plans", "general (2)", "plans (2)"} {
+		got, channel, called := w.flows.created[i], w.channel, "general"
+		if i%2 == 1 {
+			channel, called = second, "plans"
+		}
 		def := string(got.Definition)
 		if got.Scope != workflows.ScopePerson || got.ChannelID != (uuid.UUID{}) ||
-			!strings.Contains(def, `"reads":"`+channel.String()) || !strings.Contains(def, `"place":"`+w.channels.direct.String()) {
+			got.Name != "Weekly digest: "+name || !strings.Contains(def, `"instruction":"`+called+`: `) ||
+			!strings.Contains(def, `"reads":"`+channel.String()) || !strings.Contains(def, `"place":"`) {
 			t.Errorf("workflow %d: %+v %s", i, got, def)
 		}
 	}

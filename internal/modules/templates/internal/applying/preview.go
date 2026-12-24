@@ -38,17 +38,24 @@ type plan struct {
 	def    definition.Definition
 	values map[string]any
 	steps  []step
-	// names are the new channels' names, members their members besides
-	// the caller by part, created the ids of what exists by the names
-	// (`as`) the parts have for it.
+	// names are the new channels' names, flows the workflows' by place,
+	// members the channels' members besides the caller by part.
 	names   map[string]bool
+	flows   map[flowPlace][]string
 	members map[int][]uuid.UUID
-	created map[string]uuid.UUID
+	known   definition.Known
 	// assistant is the new assistant's request; zero ID in choice.
 	choice    Choice
 	newOne    assistant.NewAssistant
 	ownerID   uuid.UUID
 	applierID uuid.UUID
+}
+
+// flowPlace is where a workflow's name is taken: its channel, the one the
+// part newIn creates, or for neither among the applier's own.
+type flowPlace struct {
+	channel uuid.UUID
+	newIn   int
 }
 
 // step is one part to create: its preview and its rendered fields.
@@ -78,12 +85,16 @@ func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 	}
 	pl := plan{
 		def: d, values: r.Values, choice: r.Assistant, applierID: p.UserID,
-		names: map[string]bool{}, members: map[int][]uuid.UUID{}, created: map[string]uuid.UUID{},
+		names: map[string]bool{}, members: map[int][]uuid.UUID{}, flows: map[flowPlace][]string{},
+		known: definition.Known{Created: map[string]uuid.UUID{}},
 	}
 	pl.TemplateID, pl.Version = d.ID, d.Version
 	pl.Problems = append(choiceProblems(r.Assistant), valueProblems(d, r.Values)...)
 	if len(pl.Problems) > 0 {
 		return pl, nil
+	}
+	if pl.known.Channels, err = s.channelNames(ctx, d, r.Values); err != nil {
+		return plan{}, err
 	}
 	parts, problems := s.render(pl)
 	for _, problem := range problems {
@@ -107,9 +118,9 @@ func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 }
 
 // render are the parts in the order applying creates them, with what is
-// created so far in those that name it.
+// known so far in those that name it.
 func (s *Service) render(pl plan) ([]definition.Part, []templates.Problem) {
-	parts, problems := definition.RenderIn(pl.def, pl.values, pl.created, s.p.Templates.Catalog())
+	parts, problems := definition.RenderIn(pl.def, pl.values, pl.known, s.p.Templates.Catalog())
 	slices.SortStableFunc(parts, func(a, b definition.Part) int {
 		return cmp.Compare(slices.Index(kindOrder, a.Kind), slices.Index(kindOrder, b.Kind))
 	})
@@ -242,11 +253,11 @@ func (s *Service) checkWorkflow(ctx context.Context, pl *plan, st *step) (error,
 	if refused != nil {
 		return refused, nil
 	}
-	v, refused := s.validate(wctx, r, st.preview.ChannelPart != nil)
+	name, v, refused := s.validate(wctx, pl, st, r)
 	if refused != nil {
 		return refused, nil
 	}
-	st.preview.Workflow.Payers = v.Payers
+	st.preview.Workflow.Name, st.preview.Workflow.Payers = name, v.Payers
 	if len(v.Problems) > 0 {
 		st.preview.Refusal = &Refusal{Code: RefusedInvalid, Err: &workflows.Invalid{Problems: v.Problems}}
 		for _, problem := range v.Problems {
@@ -259,15 +270,28 @@ func (s *Service) checkWorkflow(ctx context.Context, pl *plan, st *step) (error,
 }
 
 // validate checks the workflow and the caller's right to create it, in
-// the channel r names or in one applying creates.
-func (s *Service) validate(ctx context.Context, r workflows.Request, inNew bool) (workflows.Validation, error) {
-	if inNew {
-		return s.p.Workflows.ValidateInNewChannel(ctx, r)
+// the channel r names or in one applying creates, and returns the name it
+// gets there: one that is taken, also by a part before it, is refused in a
+// channel and numbered among the applier's own.
+func (s *Service) validate(ctx context.Context, pl *plan, st *step, r workflows.Request) (string, workflows.Validation, error) {
+	place := flowPlace{channel: r.ChannelID}
+	if at := st.preview.ChannelPart; at != nil {
+		place.newIn = *at + 1
+		r.Name = workflows.Numbered(r.Name, 1)
+		if slices.Contains(pl.flows[place], r.Name) {
+			return "", workflows.Validation{}, workflows.ErrNameTaken
+		}
+		v, err := s.p.Workflows.ValidateInNewChannel(ctx, r)
+		pl.flows[place] = append(pl.flows[place], r.Name)
+		return r.Name, v, err
 	}
-	if err := s.p.Workflows.MayCreate(ctx, r); err != nil {
-		return workflows.Validation{}, err
+	var err error
+	if r.Name, err = s.p.Workflows.MayCreate(ctx, r, pl.flows[place]...); err != nil {
+		return "", workflows.Validation{}, err
 	}
-	return s.p.Workflows.Validate(ctx, r)
+	pl.flows[place] = append(pl.flows[place], r.Name)
+	v, err := s.p.Workflows.Validate(ctx, r)
+	return r.Name, v, err
 }
 
 func (s *Service) checkSkill(ctx context.Context, pl *plan, st *step) (error, error) {
