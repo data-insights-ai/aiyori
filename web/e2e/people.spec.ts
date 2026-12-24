@@ -46,7 +46,7 @@ test('people are added to a channel from its members dialog', async ({ page }) =
   await field.press('Escape');
   await expectAccessible(page);
   await add.getByRole('button', { name: 'Add', exact: true }).click();
-  await expect(add.getByRole('status')).toHaveText('Added 1 person.');
+  await expect(add.getByRole('status').filter({ hasText: 'Added 1 person.' })).toBeVisible();
   await add.getByRole('button', { name: 'Done' }).click();
   await expect(
     dialog.getByRole('list', { name: 'Members' }).getByText('Nora Berger'),

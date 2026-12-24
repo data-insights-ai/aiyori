@@ -7962,6 +7962,11 @@ type ChannelDigest struct {
 	WrittenAt *time.Time `json:"writtenAt,omitempty"`
 }
 
+// ChannelDocument defines model for ChannelDocument.
+type ChannelDocument struct {
+	Document *Document `json:"document,omitempty"`
+}
+
 // ChannelDocumentChoice defines model for ChannelDocumentChoice.
 type ChannelDocumentChoice struct {
 	// DocumentId A document of the channel.
@@ -48164,7 +48169,7 @@ type GetChannelDocumentResponseObject interface {
 	VisitGetChannelDocumentResponse(w http.ResponseWriter) error
 }
 
-type GetChannelDocument200JSONResponse Document
+type GetChannelDocument200JSONResponse ChannelDocument
 
 func (response GetChannelDocument200JSONResponse) VisitGetChannelDocumentResponse(w http.ResponseWriter) error {
 

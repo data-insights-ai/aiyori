@@ -4650,7 +4650,7 @@ export interface paths {
         };
         /**
          * Get the document a channel shows first.
-         * @description 404 until someone opened it for the first time (openChannelDocument). getDocument answers its text.
+         * @description Without `document` until someone opened it for the first time (openChannelDocument). getDocument answers its text.
          */
         get: operations["getChannelDocument"];
         /**
@@ -13334,6 +13334,9 @@ export interface components {
             /** @description Whether it is the one its channel shows first, which is not deleted but replaced (setChannelDocument). */
             channelDocument: boolean;
             sealed?: components["schemas"]["DocumentSealing"];
+        };
+        ChannelDocument: {
+            document?: components["schemas"]["Document"];
         };
         ChannelDocumentChoice: {
             /**
@@ -24837,13 +24840,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The channel document, without its text. */
+            /** @description The channel document, without its text, when there is one. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Document"];
+                    "application/json": components["schemas"]["ChannelDocument"];
                 };
             };
             429: components["responses"]["TooManyRequests"];

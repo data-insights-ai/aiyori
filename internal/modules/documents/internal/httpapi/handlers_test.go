@@ -4,6 +4,7 @@ package httpapi_test
 
 import (
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"net/http"
 	"strings"
@@ -181,5 +182,36 @@ func TestTheCaretOperation(t *testing.T) {
 	sent := h.Live.Sent()
 	if len(sent) != 2 || !strings.Contains(sent[0].Payload, `"head":2`) || strings.Contains(sent[1].Payload, "head") {
 		t.Errorf("sent %+v", sent)
+	}
+}
+
+// Whoever reads a channel is told that it has no document yet; whoever
+// does not is told nothing of the channel.
+func TestAChannelWithoutADocumentSaysSo(t *testing.T) {
+	h := documentstest.NewHarness(t)
+	handlers := httpapi.NewHandlers(h.Service)
+	ada, _ := h.Member()
+	eve, _ := h.Member()
+	channel := types.UUID(h.Channel(ada, "plans", chat.KindPrivate).ID)
+	none, err := handlers.GetChannelDocument(ada, api.GetChannelDocumentRequestObject{ChannelId: channel})
+	apitest.Answer(t, none)
+	if err != nil || none.(api.GetChannelDocument200JSONResponse).Document != nil {
+		t.Errorf("before it is opened: %+v, %v", none, err)
+	}
+	refused, err := handlers.GetChannelDocument(eve, api.GetChannelDocumentRequestObject{ChannelId: channel})
+	apitest.Answer(t, refused)
+	if !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("someone outside the channel: %v", err)
+	}
+	opened, err := handlers.OpenChannelDocument(ada, api.OpenChannelDocumentRequestObject{ChannelId: channel})
+	apitest.Answer(t, opened)
+	if err != nil {
+		t.Fatal(err)
+	}
+	there, err := handlers.GetChannelDocument(ada, api.GetChannelDocumentRequestObject{ChannelId: channel})
+	apitest.Answer(t, there)
+	got := there.(api.GetChannelDocument200JSONResponse).Document
+	if err != nil || got == nil || got.Id != opened.(api.OpenChannelDocument200JSONResponse).Id {
+		t.Errorf("once it is opened: %+v, %v", got, err)
 	}
 }

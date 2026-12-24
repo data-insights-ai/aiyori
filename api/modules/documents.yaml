@@ -74,7 +74,7 @@ paths:
       operationId: getChannelDocument
       summary: Get the document a channel shows first.
       description: >-
-        404 until someone opened it for the first time
+        Without `document` until someone opened it for the first time
         (openChannelDocument). getDocument answers its text.
       tags: [channel-documents]
       x-guests: true
@@ -82,11 +82,11 @@ paths:
       x-channels: true
       responses:
         "200":
-          description: The channel document, without its text.
+          description: The channel document, without its text, when there is one.
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Document"
+                $ref: "#/components/schemas/ChannelDocument"
         default:
           $ref: "#/components/responses/Problem"
     post:
@@ -1197,6 +1197,11 @@ components:
           description: Whether it is the one its channel shows first, which is not deleted but replaced (setChannelDocument).
         sealed:
           $ref: "#/components/schemas/DocumentSealing"
+    ChannelDocument:
+      type: object
+      properties:
+        document:
+          $ref: "#/components/schemas/Document"
     ChannelDocumentChoice:
       type: object
       required: [documentId]
