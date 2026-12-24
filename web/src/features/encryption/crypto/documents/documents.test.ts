@@ -4,10 +4,9 @@
 // one moved to another place, changed or of another kind of thing is none;
 // who joined later cannot open what came before; and what a device keeps of
 // a text, with its snapshots in the key backup.
-import * as account from '../account';
 import type { Client } from '../client';
 import { secretGraceMs } from '../groups';
-import { World, enroll, person, text } from '../testing';
+import { World, person, restored, text } from '../testing';
 import type { EntryHead } from './entry';
 import type { KeptSnapshot } from './texts';
 
@@ -148,13 +147,7 @@ test('a snapshot larger than a backup entry comes back whole on a restored devic
     plain: 'ä'.repeat(120_000),
   };
   await alice.device.documents.texts.keepSnapshot(kept);
-  const opened = await account.recover(alice.server, { code: alice.keys.code });
-  const phone = await enroll(alice.server, {
-    userId: alice.userId,
-    identitySignKey: opened.identity.signKey,
-    backup: opened.backup,
-    name: 'phone',
-  });
+  const { opened, device: phone } = await restored(alice);
   await phone.documents.texts.restore(opened.snapshots);
   expect(await phone.documents.texts.snapshots(channel, documentId, [kept.version])).toEqual([
     kept,

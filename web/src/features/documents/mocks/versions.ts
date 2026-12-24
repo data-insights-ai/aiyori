@@ -3,6 +3,7 @@ import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 import { me } from '../../chat/mocks/chatState';
 import { documentOf, type Kept, mayWrite, schema, stored } from './documents';
+import { snapshotsOf } from './sealed';
 
 /** Keeps the text as it is now, as the server does once edits pause. The
  * mock has no clock for that: whoever asks for the versions finds it. */
@@ -23,6 +24,8 @@ export const versionHandlers = [
   http.get('/channel-documents/{documentId}/versions', ({ params, response }) => {
     const k = documentOf(params.documentId);
     if (!k) return response('default').json(problem(404), { status: 404 });
+    const snapshots = snapshotsOf(k.document.id);
+    if (snapshots) return response(200).json({ items: snapshots.reverse() });
     keep(k);
     const items = k.versions.map(({ version, authors, createdAt }) => ({
       version,

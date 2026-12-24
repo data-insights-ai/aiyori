@@ -8,17 +8,29 @@ import { failedChange } from '../../../ui/ErrorText';
 import { closingItem, useMenuWithDialog } from '../../../ui/page/menus';
 import type { Channel } from '../../chat';
 import { useMe } from '../../identity';
-import { type Document, useDeleteDocument, useRenameDocument } from '../queries';
+import { type OpenDocument, useSealedChange } from '../encrypted';
+import { type Document, isSealed, useDeleteDocument, useRenameDocument } from '../queries';
 import { TitleDialog } from '../TitleDialog';
 
 /** What one does with a document as a whole: rename it, as everyone who
  * writes in the conversation may, and delete it, as its creator, the
  * channel's owners, both in a direct conversation and an admin may; the server decides either way. */
-export function DocumentMenu({ document, channel }: { document: Document; channel: Channel }) {
+export function DocumentMenu({
+  document,
+  channel,
+  open,
+}: {
+  document: Document;
+  channel: Channel;
+  /** A sealed one as this device has it. */
+  open: OpenDocument | undefined;
+}) {
   const { t } = useTranslation();
   const me = useMe().data;
   const menu = useMenuWithDialog<'rename' | 'delete'>();
-  const rename = useRenameDocument(document);
+  const plain = useRenameDocument(document);
+  const sealed = useSealedChange(async (title: string) => open?.text.rename(title));
+  const rename = isSealed(document) ? sealed : plain;
   const item = closingItem(menu.close);
   if (channel.mayPost !== true || channel.archived) return null;
   const mayDelete =
@@ -72,14 +84,25 @@ export function DocumentMenu({ document, channel }: { document: Document; channe
           onClose={menu.done}
         />
       )}
-      {menu.dialog === 'delete' && <DeleteDialog document={document} onClose={menu.done} />}
+      {menu.dialog === 'delete' && (
+        <DeleteDialog document={document} open={open} onClose={menu.done} />
+      )}
     </>
   );
 }
 
-function DeleteDialog({ document, onClose }: { document: Document; onClose: () => void }) {
+function DeleteDialog({
+  document,
+  open,
+  onClose,
+}: {
+  document: Document;
+  open: OpenDocument | undefined;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
-  const remove = useDeleteDocument(document);
+  // Nothing of it stays on this device.
+  const remove = useDeleteDocument(document, () => open?.forget());
   const navigate = useNavigate();
   return (
     <ConfirmDialog

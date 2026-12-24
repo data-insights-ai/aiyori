@@ -1,38 +1,30 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Button } from '@data-insights-ai/ui';
-import { Link } from '@tanstack/react-router';
-import { FileText } from 'lucide-react';
-import { useTranslation } from 'react-i18next';
+import { lazy, Suspense } from 'react';
 
-import type { Message } from '../../chat';
-import { documentLink } from './documentLink';
+import { type Message, useSealing } from '../../chat';
+import { isSealed } from '../queries';
+import { Card } from './Card';
 import { useDocumentOf } from './useDocumentOf';
-import { useEdited } from './useEdited';
-import './documents.css';
+
+// It brings the text's schema along, which a plain conversation's list of
+// messages does not need.
+const SealedCard = lazy(() => import('./sealedShown').then((m) => ({ default: m.SealedCard })));
 
 /** The document a message stands for, under it: its title now and a way to
- * open it. */
+ * open it. In an encrypted conversation what the server calls a plain one
+ * shows as none. */
 export function DocumentCard({ message }: { message: Message }) {
-  const { t } = useTranslation();
-  const edited = useEdited();
-  const own = message.threadRootId === undefined && message.ciphertext === undefined;
-  const document = useDocumentOf(message.channelId, own ? message.id : undefined);
-  if (!document || message.deleted) return null;
+  const first = message.threadRootId === undefined;
+  const document = useDocumentOf(message.channelId, first ? message.id : undefined);
+  const sealing = useSealing(message.channelId);
+  if (!document || message.deleted || sealing === 'unknown') return null;
+  const sealed = message.ciphertext !== undefined && isSealed(document);
+  if (sealing === 'plain')
+    return sealed ? null : <Card document={document} title={document.title} />;
+  if (!sealed) return null;
   return (
-    <div className="document-card">
-      <FileText aria-hidden />
-      <span className="document-card-text">
-        <strong>{document.title}</strong>
-        <span className="hint">{edited(document)}</span>
-      </span>
-      <Button
-        variant="secondary"
-        size="sm"
-        aria-label={t('documents.openNamed', { title: document.title })}
-        render={<Link {...documentLink(document)} />}
-      >
-        {t('documents.open')}
-      </Button>
-    </div>
+    <Suspense fallback={null}>
+      <SealedCard message={message} document={document} />
+    </Suspense>
   );
 }

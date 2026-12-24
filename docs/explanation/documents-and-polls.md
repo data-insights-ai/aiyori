@@ -26,8 +26,9 @@ Four principles hold for the record, documents and polls, for workflows (ADR 003
   nothing stands in for it.
 
 Polls, the record and its autonomy are built, and documents people write
-together; their versions and comments, the channel document, upkeep and
-sealed documents are planned (the tickets CDOC);
+together, sealed in end-to-end encrypted channels, with their versions
+and comments; the channel document and upkeep are planned (the tickets
+CDOC);
 [data sets](../explanation/data-sets.md) bring numbers from outside
 into a document; anonymous sealed polls follow an outside review
 (POLL-9).
@@ -616,9 +617,15 @@ members' devices, with the server storing and bounding ciphertext.
   ends a document. When the epoch changes before that, the devices that
   sealed the snapshot and the objections seal them again in the new epoch;
   a text nobody sealed again can no longer be chosen by who joined since.
+- **Starting anew.** A device away for longer than the entries it needs are
+  kept, or that was listed an older version than it holds, or stopped at a
+  sender it does not trust, has no text of its own to offer the others: it
+  says so and goes on only when the person has it start from the newest
+  snapshot, without comparing.
 - **Comments and versions** are the devices' work: a comment's range is
   sealed with its reply and every device moves it; the versions a person
-  sees are the snapshots they can open. Automation does not
+  sees are the snapshots they can open, and restoring one first seals the
+  text it replaces. Automation does not
   edit there.
 - **Retention** deletes sealed commits and snapshots older than the period
   once a later snapshot without open objections covers them. So that one

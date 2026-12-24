@@ -1,24 +1,20 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Button, Loading } from '@data-insights-ai/ui';
-import { getRouteApi, Link } from '@tanstack/react-router';
-import { ArrowLeft, History, MessageSquare } from 'lucide-react';
-import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
+import { Loading } from '@data-insights-ai/ui';
+import { getRouteApi } from '@tanstack/react-router';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { usePageTitle } from '../../../app/pageTitle';
 import { ErrorText } from '../../../ui/ErrorText';
-import { useUpClick } from '../../../ui/navigation/backStack';
 import { isMissing, MissingPage } from '../../../ui/page/missing';
-import { useThreadOverChannel } from '../../../ui/media';
-import { type Channel, useChannel, useTitle } from '../../chat';
-import { ThreadPanel } from '../../chat/threads';
+import { type Channel, useChannel } from '../../chat';
+import { useEngine } from '../../encryption';
 import { useMe } from '../../identity';
 import { DocumentEditor } from '../editor';
-import { type Document, type DocumentWithText, useDocuments, useDocumentText } from '../queries';
+import { type DocumentWithText, isSealed, useDocuments, useDocumentText } from '../queries';
 import { forgetDocument, type Shelf, takeShelf } from '../together';
-import { VersionsPane } from '../versions';
-import { DocumentMenu } from './DocumentMenu';
-import type { DocumentSearch } from './documentSearch';
+import { EncryptedSheet } from './EncryptedSheet';
+import { Pane } from './Frame';
+import { useSheet } from './useSheet';
 
 const route = getRouteApi('/signed-in/channels/$channelId/documents/$documentId');
 
@@ -34,14 +30,17 @@ function OneDocument({ channelId, documentId }: { channelId: string; documentId:
   const text = useDocumentText(documentId);
   const channel = useChannel(channelId);
   const me = useMe().data?.id;
+  const engine = useEngine();
   const { shelf, startAgain, round } = useShelf(documentId, me);
   const [again, setAgain] = useState(false);
-  usePageTitle(text.data?.title ?? t('documents.kind'));
   const missing = isMissing(text.error) || isMissing(channel.error);
+  const plain = channel.data?.encrypted === false;
   useEffect(() => {
+    if (!missing || me === undefined) return;
     // Nothing of it stays on the device of who may not read it any more.
-    if (missing && me !== undefined) forgetDocument(me, documentId);
-  }, [missing, me, documentId]);
+    forgetDocument(me, documentId);
+    if (!plain) engine?.forgetDocument(channelId, documentId).catch(() => undefined);
+  }, [missing, plain, me, engine, channelId, documentId]);
   if (missing)
     return (
       <MissingPage
@@ -56,6 +55,17 @@ function OneDocument({ channelId, documentId }: { channelId: string; documentId:
         <ErrorText error={text.error ?? channel.error} inset="surface" />
         {!text.error && !channel.error && <Loading label={t('ui.loading')} />}
       </Pane>
+    );
+  if (isSealed(text.data)) return <EncryptedSheet document={text.data} channel={channel.data} />;
+  // What the server could read is none of an encrypted conversation's, and
+  // nothing is written into it.
+  if (!plain)
+    return (
+      <MissingPage
+        kind={t('documents.kind')}
+        title={t('documents.encrypted.refused')}
+        body={t('documents.encrypted.refusedBody')}
+      />
     );
   return (
     <Sheet
@@ -93,92 +103,23 @@ function Sheet({
   // The list hears of a new title; the text is read once.
   const listed = useDocuments(document.channelId).data?.pages.flatMap((p) => p.items);
   const now = listed?.find((d) => d.id === document.id) ?? document;
-  usePageTitle(now.title);
-  const { beside, comment } = route.useSearch();
-  const navigate = route.useNavigate();
-  const show = (search: DocumentSearch) => {
-    void navigate({ search, replace: true });
-  };
-  const close = () => {
-    show({});
-  };
-  const writes = channel.mayPost === true && !channel.archived;
-  const me = useMe().data?.id ?? '';
-  const place = useTitle()(channel, me);
-  return (
-    <Pane
-      label={now.title}
-      beside={
-        beside === 'comments' ? (
-          <ThreadPanel
-            channel={channel}
-            channelTitle={place}
-            backTo={now.title}
-            rootId={document.messageId}
-            me={me}
-            target={comment}
-            onClose={close}
-          />
-        ) : (
-          beside === 'versions' && <VersionsPane document={now} writes={writes} onClose={close} />
-        )
-      }
-    >
-      {shelf ? (
-        <DocumentEditor
-          key={round}
-          document={document}
-          title={now.title}
-          shelf={shelf}
-          editable={writes}
-          onStartAgain={onStartAgain}
-          comment={comment}
-          onComment={(messageId) => {
-            show({ beside: 'comments', comment: messageId });
-          }}
-          head={(people, standing) => (
-            <DocumentHead
-              document={now}
-              channel={channel}
-              place={place}
-              people={people}
-              standing={standing}
-              beside={beside}
-              onBeside={(next) => {
-                show(next === beside ? {} : { beside: next });
-              }}
-            />
-          )}
-        />
-      ) : (
-        <Loading label={t('ui.loading')} />
-      )}
-    </Pane>
-  );
-}
-
-/** Lays the page out as a conversation is: the same frame and head, and
- * what stands beside the text where a thread does. */
-function Pane({
-  label,
-  beside,
-  children,
-}: {
-  label: string;
-  beside?: ReactNode;
-  children: ReactNode;
-}) {
-  const over = useThreadOverChannel();
-  return (
-    <div
-      className={beside ? 'chat has-thread' : 'chat'}
-      style={{ '--thread-width': '26rem' } as CSSProperties}
-    >
-      <section className="chat-pane chat-main" aria-label={label} inert={Boolean(beside) && over}>
-        {children}
-      </section>
-      {beside}
-    </div>
+  const { frame, head, writes, comment, onComment } = useSheet(now, channel);
+  return frame(
+    shelf ? (
+      <DocumentEditor
+        key={round}
+        document={document}
+        title={now.title}
+        shelf={shelf}
+        editable={writes}
+        onStartAgain={onStartAgain}
+        comment={comment}
+        onComment={onComment}
+        head={head}
+      />
+    ) : (
+      <Loading label={t('ui.loading')} />
+    ),
   );
 }
 
@@ -206,80 +147,4 @@ function useShelf(documentId: string, me: string | undefined) {
       setRound((n) => n + 1);
     },
   };
-}
-
-function DocumentHead({
-  document,
-  channel,
-  place,
-  people,
-  standing,
-  beside,
-  onBeside,
-}: {
-  document: Document;
-  channel: Channel;
-  place: string;
-  people: ReactNode;
-  standing: ReactNode;
-  beside: DocumentSearch['beside'];
-  onBeside: (beside: 'comments' | 'versions') => void;
-}) {
-  const { t } = useTranslation();
-  const up = useUpClick();
-  return (
-    <header className="chat-head">
-      <Button
-        variant="ghost"
-        size="sm"
-        iconOnly
-        aria-label={t('documents.back', { name: place })}
-        title={t('documents.back', { name: place })}
-        render={
-          <Link
-            to="/channels/$channelId"
-            params={{ channelId: document.channelId }}
-            replace
-            onClick={up}
-          />
-        }
-      >
-        <ArrowLeft aria-hidden />
-      </Button>
-      <div className="chat-head-text">
-        <h1 className="document-title">{document.title}</h1>
-        {people}
-      </div>
-      <div className="chat-head-actions">
-        {standing}
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label={t('documents.comments.title')}
-          title={t('documents.comments.title')}
-          aria-pressed={beside === 'comments'}
-          onClick={() => {
-            onBeside('comments');
-          }}
-        >
-          <MessageSquare aria-hidden />
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          iconOnly
-          aria-label={t('documents.versions.title')}
-          title={t('documents.versions.title')}
-          aria-pressed={beside === 'versions'}
-          onClick={() => {
-            onBeside('versions');
-          }}
-        >
-          <History aria-hidden />
-        </Button>
-        <DocumentMenu document={document} channel={channel} />
-      </div>
-    </header>
-  );
 }

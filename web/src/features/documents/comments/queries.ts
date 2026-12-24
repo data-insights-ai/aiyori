@@ -4,6 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
+import { explained } from '../../encryption';
+import type { OpenDocument } from '../encrypted';
 import { documentKeys } from '../queries';
 
 export type DocumentCommentList = components['schemas']['DocumentCommentList'];
@@ -33,17 +35,37 @@ export function useDocumentComments(document: Of | undefined) {
   });
 }
 
-export function useComment(document: Of) {
+/** Posts a comment, on a sealed document as a message its members' devices
+ * alone read; it answers the message's id. */
+export function useComment(document: Of, open: OpenDocument | undefined) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (body: NewDocumentComment) => {
+      if (open) return sealComment(open, body);
       const { data, error, response } = await api.POST('/channel-documents/{documentId}/comments', {
         params: { path: { documentId: document.id } },
         body,
       });
       if (error) fail(error, response);
-      return data;
+      return data.messageId;
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: documentKeys.commentsOn(document) }),
+    onSuccess: () =>
+      client.invalidateQueries({
+        queryKey: open
+          ? documentKeys.sealedComments(document.channelId)
+          : documentKeys.commentsOn(document),
+      }),
   });
+}
+
+function sealComment(
+  { engine, of }: OpenDocument,
+  { markdown, version, range }: NewDocumentComment,
+) {
+  const comment = { documentId: of.id, version, range: [range.from, range.to] as [number, number] };
+  return engine
+    .send(of.channelId, { text: markdown, files: [], comment }, { threadRootId: of.messageId })
+    .catch((e: unknown) => {
+      throw explained(of.channelId, e);
+    });
 }

@@ -284,6 +284,7 @@ export class Session {
       return;
     }
     if (error instanceof ProblemError && error.is('document-unsettled')) {
+      clearTimeout(this.#timer);
       this.#set('held');
       return;
     }

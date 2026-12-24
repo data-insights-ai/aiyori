@@ -14,10 +14,16 @@ export function documentEventKeys(event: RealtimeEvent): QueryKey[] | undefined 
     return [documentKeys.list(event.channelId), documentKeys.comments(event.channelId)];
   if (event.type === 'message.deleted' && event.threadRootId !== undefined)
     return [documentKeys.comments(event.channelId)];
+  // The server does not know which sealed replies are comments.
+  if (event.type === 'message.posted' && event.threadRootId !== undefined)
+    return [documentKeys.sealedComments(event.channelId)];
   if (event.type !== 'document.changed') return undefined;
   const id = event.documentId ?? '';
   switch (event.change) {
+    // What a sealed one's open page hears itself.
     case 'text':
+    case 'objections':
+    case 'due':
       return [];
     case 'comments':
       return [documentKeys.commentsOn({ id, channelId: event.channelId })];

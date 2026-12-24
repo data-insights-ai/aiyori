@@ -32,13 +32,17 @@ export function MessageParts({
   place,
   message,
   mine = false,
+  sealed = false,
 }: {
   place: MessagePart['place'];
   message: Message;
   mine?: boolean;
+  /** In an end-to-end encrypted conversation: only the parts made for
+   * one. */
+  sealed?: boolean;
 }) {
   return slot('messageParts')
-    .filter((part) => part.place === place)
+    .filter((part) => part.place === place && (!sealed || part.sealed === true))
     .map(({ Part }, i) => (
       <PartBoundary key={i}>
         <Part message={message} mine={mine} />

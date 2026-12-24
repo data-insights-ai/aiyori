@@ -713,7 +713,8 @@ Annex A 8.1, 8.12.
   Messages and files of unencrypted channels live in the page's memory.
   Signing out or deleting the account clears the cache.
 - IndexedDB `aiyori-e2ee-<person>` holds the device's keys, group states
-  and what it decrypted, sealed under a non-extractable key;
+  and what it decrypted, sealed documents with their unsent edits
+  included, sealed under a non-extractable key;
   `aiyori-sealed-<person>` holds the ids of encrypted channels. Signing
   out keeps both, so the device reads on at the next sign-in. "Sign out
   and forget this device", and every sign-out of a guest, first removes
@@ -728,7 +729,7 @@ Annex A 8.1, 8.12.
   browser unsubscribes. A server that does not answer does not hold up
   the sign-out; the browser unsubscribes all the same.
 - localStorage holds choices, never message content, with one exception:
-  edits of a document that the server has not confirmed, with the text
+  edits of a document outside end-to-end encrypted channels that the server has not confirmed, with the text
   they were made on, by the person's id, so a reload or a lost connection
   loses nothing. They go once the browser knows them confirmed, which
   after a closed tab is when the document is opened next, or when it

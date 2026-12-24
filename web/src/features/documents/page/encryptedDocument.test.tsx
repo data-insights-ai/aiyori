@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// Documents of #general, made end-to-end encrypted, on the mock server:
+// Ada's and Bob's devices write one together that the server cannot read,
+// members choose where their texts differ, and comments stand on their
+// words.
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+
+import { state } from '../../chat/mocks/chatState';
+import { chatPages, general, openAdd, renderChat } from '../../chat/testing';
+import { engineOf } from '../../encryption/engineClient';
+import { ada, bob, bothIn, encrypts } from '../../encryption/testing';
+import { mockSignInAs } from '../../identity/mocks/identity';
+import { preloadSlots } from '../../slots';
+import { openDocumentOf } from '../encrypted/openDocument';
+import { serverOf } from '../encrypted/server';
+import { mockDocument } from '../mocks/documents';
+import { mockSealed } from '../mocks/sealed';
+import { documentSchema } from '../schema';
+import { schemaNumber } from '../schemaNumber';
+import { writeText } from '../sealed';
+import { documentPage } from '../testing';
+
+beforeAll(preloadSlots);
+encrypts(general);
+beforeEach(() => bothIn(general));
+
+const pages = [...chatPages, documentPage];
+
+/** The app at a path on the device of who. */
+function appOn(who: string, path: string) {
+  cleanup();
+  const router = renderChat(path, pages);
+  // After the render, before its first request answers: the page is who's.
+  mockSignInAs(who);
+  return router;
+}
+
+const at = (id: string) => `/channels/${general}/documents/${id}`;
+const textOf = (title: string) => screen.findByRole('textbox', { name: `Text of ${title}` });
+
+/** Creates a document as Ada from the composer; it answers its id. */
+async function created(title: string) {
+  const router = appOn(ada, `/channels/${general}`);
+  await userEvent.click((await openAdd()).getByRole('button', { name: 'Document…' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'New document' }));
+  await userEvent.type(dialog.getByRole('textbox', { name: 'Title' }), title);
+  await userEvent.click(dialog.getByRole('button', { name: 'Create' }));
+  const field = await textOf(title);
+  return { id: router.state.location.pathname.split('/').at(-1) ?? '', field };
+}
+
+async function write(field: HTMLElement, text: string) {
+  await userEvent.click(field);
+  await userEvent.paste(text);
+}
+
+/** Waits until the server keeps so many entries. */
+const stored = (id: string, count: number) =>
+  waitFor(() => {
+    expect(mockSealed(id).entries).toHaveLength(count);
+  });
+
+test('two devices write a document the server cannot read', async () => {
+  const { id, field } = await created('Offsite');
+  await write(field, 'By the lake.');
+  await stored(id, 2);
+  expect(JSON.stringify(mockSealed(id))).not.toMatch(/Offsite|lake/);
+  expect(JSON.stringify(state.messages)).not.toContain('Offsite');
+
+  appOn(bob, at(id));
+  const his = await textOf('Offsite');
+  expect(his).toHaveTextContent('By the lake.');
+  await write(his, 'In May. ');
+  await stored(id, 3);
+
+  // Her message's card names it, and leads to what both wrote.
+  appOn(ada, `/channels/${general}`);
+  await userEvent.click(await screen.findByRole('link', { name: 'Open Offsite' }));
+  await waitFor(async () => {
+    expect(await textOf('Offsite')).toHaveTextContent('In May. By the lake.');
+  });
+});
+
+test('where texts differ nobody writes until a member chose one', async () => {
+  const { id, field } = await created('Offsite');
+  await write(field, 'By the lake.');
+  await stored(id, 2);
+  // Bob's device stores a text nobody else has.
+  mockSignInAs(bob);
+  const of = { id, channelId: general, messageId: state.messages.at(-1)?.id ?? '' };
+  const his = openDocumentOf(engineOf(bob), of);
+  await his.start();
+  const { version, hash: previous } = his.state().shown.stood?.held ?? { version: 0, hash: '' };
+  const paragraph = documentSchema.node('paragraph', null, [documentSchema.text('In the hills.')]);
+  const doc = documentSchema.node('doc', null, [paragraph]);
+  const ref = crypto.randomUUID();
+  const entry = { kind: 'snapshot' as const, version, ref, schema: schemaNumber };
+  const head = { ...entry, documentId: id, previous, others: [] };
+  const plain = writeText({ title: 'Offsite', doc });
+  const { sealed, at: place } = await engineOf(bob).sealEntry(general, head, plain);
+  await serverOf(id).send({ ...entry, sealed, epoch: place.e });
+
+  appOn(ada, at(id));
+  const list = within(await screen.findByRole('list', { name: 'Texts to choose from' }));
+  expect(await textOf('Offsite')).toHaveAttribute('contenteditable', 'false');
+  await userEvent.click(list.getByRole('button', { name: /^Read: Bob’s text/ }));
+  const read = within(await screen.findByRole('dialog', { name: 'Offsite' }));
+  expect(read.getByText('In the hills.')).toBeInTheDocument();
+  await userEvent.click(read.getByRole('button', { name: 'Close' }));
+  await userEvent.click(list.getByRole('button', { name: 'Use this text: Your text' }));
+  await waitFor(async () => {
+    expect(await textOf('Offsite')).toHaveAttribute('contenteditable', 'true');
+  });
+  expect(screen.queryByRole('list', { name: 'Texts to choose from' })).not.toBeInTheDocument();
+  expect(await textOf('Offsite')).toHaveTextContent('By the lake.');
+});
+
+test('a comment is sealed with its words, and its reply leads to them', async () => {
+  const { id, field } = await created('Offsite');
+  await write(field, 'By the lake.');
+  await stored(id, 2);
+  await screen.findByText('Saved');
+  await userEvent.click(screen.getByRole('button', { name: 'Comment on the selection' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Comment on the text' }));
+  await userEvent.type(dialog.getByRole('textbox', { name: 'Comment' }), 'Which one?');
+  await userEvent.click(dialog.getByRole('button', { name: 'Post comment' }));
+  expect(
+    await screen.findByRole('link', { name: 'Show in the document: By the lake.' }),
+  ).toBeInTheDocument();
+  expect(field.querySelector('[data-comment]')).toHaveTextContent('By the lake.');
+  expect(JSON.stringify(state.messages)).not.toMatch(/Which one|lake/);
+});
+
+test('an earlier version is restored, and the text it replaces stays among them', async () => {
+  const { id, field } = await created('Offsite');
+  await write(field, 'By the lake.');
+  await stored(id, 2);
+  await userEvent.click(screen.getByRole('button', { name: 'Versions' }));
+  const pane = within(await screen.findByRole('region', { name: 'Versions' }));
+  await userEvent.click(await pane.findByRole('button', { name: /\d/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Restore this version' }));
+  await waitFor(() => {
+    expect(field).not.toHaveTextContent('lake');
+  });
+  const kinds = mockSealed(id).entries.map((e) => e.kind);
+  expect(kinds).toEqual(['snapshot', 'commit', 'snapshot', 'commit']);
+});
+
+test('a document the server claims to read is not opened in an encrypted conversation', async () => {
+  const plain = mockDocument(general, 'Read by the server');
+  appOn(ada, at(plain.id));
+  expect(await screen.findByText('Document not opened')).toBeInTheDocument();
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  appOn(ada, `/channels/${general}`);
+  await screen.findByRole('feed', { name: 'Messages' });
+  expect(screen.queryByText('Read by the server')).not.toBeInTheDocument();
+});

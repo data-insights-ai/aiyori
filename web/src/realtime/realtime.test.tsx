@@ -70,6 +70,7 @@ test('each event makes exactly its queries stale', () => {
     ['chat', 'message', 'r1'],
     ['chat', 'replies', 'm1', 'newest'],
     ['chat', 'message', 'm1'],
+    ['documents', 'comments', c, 'sealed'],
   ]);
   // An edit changes no unread count, so the costly list stays; it may
   // change a pin, a saved message, a reminder of it or a search's results.

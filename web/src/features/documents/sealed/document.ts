@@ -204,8 +204,13 @@ export class SealedDocument extends Follower {
     return this.#change(() => ({ steps: [], title }));
   }
 
-  /** Makes the text that of an earlier version. */
-  restore(doc: Node): Promise<void> {
+  /** Makes the text that of an earlier version; the one it had stays
+   * among the versions. */
+  async restore(doc: Node): Promise<void> {
+    await this.next(async () => {
+      const { held } = this.#writing();
+      if (held.version > held.snapshot.version) await this.#snapshot();
+    });
     return this.#change((held) => {
       const step = replacing(held.text.doc, doc);
       return step && { steps: [step.toJSON()] };

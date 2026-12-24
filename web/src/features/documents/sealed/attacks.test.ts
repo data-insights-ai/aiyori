@@ -71,29 +71,36 @@ test('after edits whose secret is gone, a snapshot is taken on its sealer’s wo
   expect(b.shown().phase).toBe('following');
 });
 
-describe('two windows of one device shown different entries', () => {
-  /** Bob's first window took Alice's edit; the second is shown another. */
-  async function windows() {
-    const { channel, bob, alice, a, b } = await pair();
-    const forked = channel.listed.fork();
-    const window = channel.on(bob, forked);
-    await window.load();
-    const previous = held(window).hash;
-    const base = await hashOf(said('Plan', 'one'));
-    await type(a, ' two');
-    await b.heard();
-    const other = writeEdit({ base, steps: [], title: 'Other' });
-    const made = await channel.put(alice, 'commit', other, {
-      version: 1,
-      previous,
-      listed: forked,
-    });
-    await window.heard();
-    const kept = async () =>
-      (await bob.device.documents.texts.text(channel.channelId, channel.documentId))?.hash;
-    return { channel, forked, alice, b, window, made, kept, base };
-  }
+/** Bob's document in two windows: the first took Alice's edit, the second
+ * hears from another list, which ends before it. */
+async function twoWindows() {
+  const { channel, bob, alice, a, b } = await pair();
+  const forked = channel.listed.fork();
+  const window = channel.on(bob, forked);
+  await window.load();
+  const start = held(window).hash;
+  await type(a, ' two');
+  await b.heard();
+  return { channel, bob, alice, b, window, forked, start };
+}
 
+/** Bob's first window took Alice's edit; the second is shown another. */
+async function windows() {
+  const { channel, bob, alice, b, window, forked, start } = await twoWindows();
+  const base = await hashOf(said('Plan', 'one'));
+  const other = writeEdit({ base, steps: [], title: 'Other' });
+  const made = await channel.put(alice, 'commit', other, {
+    version: 1,
+    previous: start,
+    listed: forked,
+  });
+  await window.heard();
+  const kept = async () =>
+    (await bob.device.documents.texts.text(channel.channelId, channel.documentId))?.hash;
+  return { channel, forked, bob, alice, b, window, start, made, kept, base };
+}
+
+describe('two windows of one device shown different entries', () => {
   test('the second stops, and stays so whatever else it is shown', async () => {
     const { channel, forked, alice, b, window, made, kept } = await windows();
     const first = held(b).hash;
@@ -135,13 +142,7 @@ describe('two windows of one device shown different entries', () => {
 test('a window goes past what another took only where members chose a text after it', async () => {
   // The first window took Alice's edit. To the second the server lists that
   // edit under another ref, then a snapshot of the text before it.
-  const { channel, bob, alice, a, b } = await pair();
-  const forked = channel.listed.fork();
-  const window = channel.on(bob, forked);
-  await window.load();
-  const start = held(window).hash;
-  await type(a, ' two');
-  await b.heard();
+  const { channel, bob, alice, b, window, forked, start } = await twoWindows();
   const taken = held(b).hash;
   const edit = channel.listed.entries.at(-1);
   if (!edit) throw new Error('no edit');
@@ -176,21 +177,7 @@ test('a window goes past what another took only where members chose a text after
 });
 
 test('a settling nobody signed ends nothing', async () => {
-  const { channel, bob, alice, a, b } = await pair();
-  const forked = channel.listed.fork();
-  const window = channel.on(bob, forked);
-  await window.load();
-  const start = held(window).hash;
-  await type(a, ' two');
-  await b.heard();
-  const base = await hashOf(said('Plan', 'one'));
-  const other = writeEdit({ base, steps: [], title: 'Other' });
-  const made = await channel.put(alice, 'commit', other, {
-    version: 1,
-    previous: start,
-    listed: forked,
-  });
-  await window.heard();
+  const { channel, bob, alice, b, window, forked, start, made } = await windows();
   expect(window.shown().stop?.why).toBe('split');
   // The server's own settling, and a snapshot that fits this window's text.
   forked.entries.splice(2);

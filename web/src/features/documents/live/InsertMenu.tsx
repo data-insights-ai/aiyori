@@ -10,6 +10,7 @@ import { closingItem } from '../../../ui/page/menus';
 import { type LiveBlockParams, type LiveBlockPart, slot } from '../../slots';
 import { LiveBlock } from '../schema';
 import { useLiveBlockKinds } from './queries';
+import { useServes } from './useServes';
 
 /** Inserts a live block of a module that is on, once its dialog says what
  * it shows. */
@@ -18,7 +19,10 @@ export function InsertMenu({ editor, channelId }: { editor: Editor; channelId: s
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState<LiveBlockPart>();
   const kinds = useLiveBlockKinds().data;
-  const offered = slot('liveBlocks').filter((b) => kinds?.some((k) => k.kind === b.kind && k.on));
+  const serves = useServes(channelId);
+  const offered = slot('liveBlocks').filter(
+    (b) => serves(b) && kinds?.some((k) => k.kind === b.kind && k.on),
+  );
   if (offered.length === 0) return null;
   const item = closingItem(() => {
     setOpen(false);

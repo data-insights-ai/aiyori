@@ -4,7 +4,8 @@ A **document** is a text the people of a conversation write together, such
 as an agenda, a plan or notes. A conversation can have many. Whoever reads
 the conversation reads its documents; whoever may write there edits them.
 
-There are none in an end-to-end encrypted conversation.
+In an end-to-end encrypted conversation only the members' devices read
+them ([below](#in-an-encrypted-conversation)).
 
 ## Create a document
 
@@ -72,3 +73,27 @@ Open **…** at the top of the document.
 - **Delete document** is for the person who created it, the channel's
   owners and admins, and for everyone in a direct message. It removes the text and the message for everyone and
   cannot be undone.
+
+## In an encrypted conversation
+
+The title, the text and the comments of a document are encrypted on your
+device; the server stores them and cannot read them. You write as in any
+other document, with these differences:
+
+- Other people's cursors do not show, a mention notifies nobody, and live
+  data that the server would have to read is not available.
+- **Versions** lists the texts that members' devices stored, as far as
+  this device could read them. Someone added later reads the document from
+  when they joined.
+- A document you were just added to opens once a member who can read it
+  has it open.
+
+The devices check each other's changes. When yours finds one that does not
+fit, it stops, says why and keeps the text it has:
+
+- **Members' devices hold different texts**: nobody can write until one is
+  chosen. Choose **Read** to compare them, then **Use this text** for the
+  one everyone goes on with. **Keep this device's text as a new document**
+  loses nothing.
+- **Start from the stored text** lets go of the text on your device and of
+  changes not sent. Compare with another member first if you can.

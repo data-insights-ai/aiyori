@@ -11,41 +11,14 @@ import { state } from '../../chat/mocks/chatState';
 import { sealedPolls } from '../../chat/mocks/sealedPollState';
 import { general, renderChat } from '../../chat/testing';
 import { mockSignInAs } from '../../identity/mocks/identity';
-import { prfOf } from '../crypto/testing';
-import { engineOf, forgetEngines } from '../engineClient';
 import { post } from '../sealing';
+import { ada, bob, bothIn, encrypts } from '../testing';
 
-const ada = '0193a5d0-0000-7000-8000-000000000001';
-const bob = '0193a5d0-0000-7000-8000-000000000002';
-
-const channel = () => {
-  const c = state.channels.find((x) => x.id === general);
-  if (!c) throw new Error('no #general');
-  return c;
-};
-
-let kept: typeof state.messages = [];
-
-beforeEach(() => {
-  kept = state.messages;
-  state.messages = kept.filter((m) => m.channelId !== general);
-  channel().encrypted = true;
-});
-
-afterEach(() => {
-  forgetEngines();
-  state.messages = kept;
-  channel().encrypted = false;
-});
+encrypts(general);
 
 /** Ada and Bob with keys, both in #general's group, and Ada's poll. */
 async function lunchPoll(closesAt?: string) {
-  for (const who of [bob, ada]) {
-    mockSignInAs(who);
-    await engineOf(who).setUp(prfOf(), 'laptop');
-  }
-  await engineOf(ada).send(general, { text: 'hello', files: [] }, {});
-  await engineOf(ada).invite(general, bob);
+  await bothIn(general);
   return post(general, {
     markdown: 'Lunch?',
     poll: { options: ['Pizza', 'Sushi', 'Pasta'], ...(closesAt ? { closesAt } : {}) },

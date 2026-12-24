@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Documents people of a conversation write together: their page, their
 // card under the message each came with, the conversation's list of them,
-// and the workspace's policy. None in an end-to-end encrypted one.
+// and the workspace's policy. Those of an end-to-end encrypted conversation
+// are sealed: its members' devices alone read them (encrypted/).
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
 import { adminRoute, signedInRoute } from '../../app/baseRoutes';
@@ -30,21 +31,24 @@ export const documents = {
     {
       id: 'documents',
       label: 'documents.plural',
-      shown: (channel) => !channel.encrypted,
+      shown: () => true,
       Tab: lazyRouteComponent(() => import('./channel/ChannelDocuments'), 'ChannelDocumentsTab'),
     },
   ],
   messageParts: [
     {
       place: 'extras',
+      sealed: true,
       Part: lazyRouteComponent(() => import('./channel/DocumentCard'), 'DocumentCard'),
     },
     {
       place: 'lead',
+      sealed: true,
       Part: lazyRouteComponent(() => import('./comments/CommentWords'), 'CommentWords'),
     },
   ],
   composerActions: [() => import('./channel/composerAction').then((m) => m.documentAction)],
+  sealedComposerActions: [() => import('./channel/composerAction').then((m) => m.documentAction)],
   realtime: { keys: documentEventKeys },
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
 } satisfies FeatureManifest;

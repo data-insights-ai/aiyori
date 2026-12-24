@@ -1,26 +1,26 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Button, EmptyState, Loading, RecordDetail, Stack } from '@data-insights-ai/ui';
-import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { Button, EmptyState, Loading, Stack } from '@data-insights-ai/ui';
+import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
-import { RecordRow } from '../../../ui/lists/collection';
 import type { Channel } from '../../chat';
-import { documentLink } from './documentLink';
 import { NewDocument } from './NewDocument';
-import { useDocuments } from '../queries';
-import { useEdited } from './useEdited';
+import { isSealed, useDocuments } from '../queries';
+import { DocumentRow } from './DocumentRow';
+
+const SealedRow = lazy(() => import('./sealedShown').then((m) => ({ default: m.SealedRow })));
 
 /** A conversation's documents, the newest first, in its details; whoever
  * writes there adds one. */
 export function ChannelDocumentsTab({ channel }: { channel: Channel }) {
   const { t } = useTranslation();
-  const edited = useEdited();
-  const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const list = useDocuments(channel.id);
-  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  // What the server could read is none of an encrypted conversation's.
+  const items = (list.data?.pages.flatMap((p) => p.items) ?? []).filter(
+    (d) => !channel.encrypted || isSealed(d),
+  );
   return (
     <Stack gap={16}>
       <p>{t('documents.intro')}</p>
@@ -41,17 +41,15 @@ export function ChannelDocumentsTab({ channel }: { channel: Channel }) {
         <EmptyState title={t('documents.none')} body={t('documents.noneBody')} />
       )}
       <div>
-        {items.map((d) => (
-          <RecordRow
-            key={d.id}
-            title={d.title}
-            onOpen={() => {
-              void navigate(documentLink(d));
-            }}
-          >
-            <RecordDetail>{edited(d)}</RecordDetail>
-          </RecordRow>
-        ))}
+        {items.map((d) =>
+          isSealed(d) ? (
+            <Suspense key={d.id} fallback={null}>
+              <SealedRow document={d} />
+            </Suspense>
+          ) : (
+            <DocumentRow key={d.id} document={d} title={d.title} />
+          ),
+        )}
       </div>
       {list.hasNextPage && (
         <Button

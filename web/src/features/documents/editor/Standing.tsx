@@ -7,6 +7,10 @@ import { useTranslation } from 'react-i18next';
 import type { Standing as Kind } from '../together';
 import { unsent } from './useDocumentEditor';
 
+/** Whether what is written is sent, now or once it can be. */
+const goesOn = (standing: Kind) =>
+  standing === 'saved' || standing === 'saving' || standing === 'offline' || standing === 'held';
+
 /** Whether everything is saved, in a word; nothing once the writing ended
  * (Ended says it). */
 export function Standing({ standing }: { standing: Kind }) {
@@ -14,13 +18,12 @@ export function Standing({ standing }: { standing: Kind }) {
   // Told aloud only when saving stops and when it is through again, not
   // after each word.
   const [told, setTold] = useState<Kind>();
-  if (standing === 'offline' && told !== 'offline') setTold('offline');
-  if (standing === 'saved' && told === 'offline') setTold('saved');
+  const waits = standing === 'offline' || standing === 'held';
+  if (waits && told !== standing) setTold(standing);
+  if (standing === 'saved' && told !== undefined && told !== 'saved') setTold('saved');
   return (
     <>
-      {(standing === 'saved' || standing === 'saving' || standing === 'offline') && (
-        <span className="hint">{t(`documents.standing.${standing}`)}</span>
-      )}
+      {goesOn(standing) && <span className="hint">{t(`documents.standing.${standing}`)}</span>}
       <span className="sr-only" role="status">
         {told === undefined ? '' : t(`documents.standing.${told}`)}
       </span>
@@ -40,7 +43,7 @@ export function Ended({
   onStartAgain: () => void;
 }) {
   const { t } = useTranslation();
-  if (standing === 'saved' || standing === 'saving' || standing === 'offline') return null;
+  if (goesOn(standing)) return null;
   const loses = unsent(editor);
   return (
     <Notice variant="line" tone={standing === 'outdated' ? 'neutral' : 'danger'}>

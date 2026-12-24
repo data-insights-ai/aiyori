@@ -39,7 +39,7 @@ export interface SealedText {
 }
 
 interface Props {
-  document: DocumentWithText;
+  document: Pick<DocumentWithText, 'id' | 'channelId' | 'version' | 'content'>;
   sealed?: SealedText | undefined;
   shelf: Shelf;
   me: string;
@@ -89,7 +89,9 @@ export function useDocumentEditor(p: Props) {
   const leaving = useBlocker({
     // What opens beside the text leaves it open.
     shouldBlockFn: ({ current, next }) =>
-      current.pathname !== next.pathname && standing === 'offline' && live.atRisk(),
+      current.pathname !== next.pathname &&
+      (standing === 'offline' || standing === 'held') &&
+      live.atRisk(),
     enableBeforeUnload: () => live.atRisk(),
     withResolver: true,
   });

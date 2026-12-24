@@ -10,6 +10,7 @@ import {
 import { api } from '../../api/client';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
+import { plainOnly } from '../chat';
 import { schemaNumber } from './schemaNumber';
 
 export type Document = components['schemas']['Document'];
@@ -18,6 +19,10 @@ export type DocumentCommit = components['schemas']['DocumentCommit'];
 export type NewDocumentCommit = components['schemas']['NewDocumentCommit'];
 export type DocumentPolicy = components['schemas']['DocumentPolicy'];
 export type DocumentPolicyChange = components['schemas']['DocumentPolicyChange'];
+
+/** Whether the server lists a document as one of an encrypted
+ * conversation, whose title and text it does not know. */
+export const isSealed = (d: Document) => d.sealed !== undefined;
 
 // document.changed on the channel's topic makes these stale (realtime.ts);
 // the open editor hears the event itself and fetches the commits.
@@ -28,6 +33,7 @@ export const documentKeys = {
   comments: (channelId: string) => ['documents', 'comments', channelId] as const,
   commentsOn: (d: { id: string; channelId: string }) =>
     ['documents', 'comments', d.channelId, d.id] as const,
+  sealedComments: (channelId: string) => ['documents', 'comments', channelId, 'sealed'] as const,
   versions: (documentId: string) => ['documents', 'versions', documentId] as const,
   version: (documentId: string, version: number) =>
     ['documents', 'versions', documentId, version] as const,
@@ -63,6 +69,8 @@ export function useCreateDocument(channelId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (title: string) => {
+      // An encrypted conversation's title is not the server's to read.
+      await plainOnly(client, channelId);
       const { data, error, response } = await api.POST('/channels/{channelId}/documents', {
         params: { path: { channelId } },
         body: { title },
@@ -89,7 +97,10 @@ export function useRenameDocument(document: { id: string; channelId: string }) {
   });
 }
 
-export function useDeleteDocument(document: { id: string; channelId: string }) {
+export function useDeleteDocument(
+  document: { id: string; channelId: string },
+  onDeleted?: () => void,
+) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async () => {
@@ -98,7 +109,10 @@ export function useDeleteDocument(document: { id: string; channelId: string }) {
       });
       if (error) fail(error, response);
     },
-    onSuccess: () => refreshed(client, document.channelId),
+    onSuccess: () => {
+      onDeleted?.();
+      return refreshed(client, document.channelId);
+    },
   });
 }
 

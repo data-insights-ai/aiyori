@@ -1,35 +1,34 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Link } from '@tanstack/react-router';
-import { useTranslation } from 'react-i18next';
+import { lazy, Suspense } from 'react';
 
-import type { Message } from '../../chat';
-import { useNamedMentions } from '../../chat/markdown';
+import { type Message, useSealing } from '../../chat';
 import { useDocumentOf } from '../channel';
+import { type Document, isSealed } from '../queries';
 import { useDocumentComments } from './queries';
-import './comments.css';
+import { Words } from './Words';
+
+const SealedCommentWords = lazy(() =>
+  import('./SealedCommentWords').then((m) => ({ default: m.SealedCommentWords })),
+);
 
 /** The words of a document a reply is a comment on, under it, and the way
  * to them; or that they were deleted. */
 export function CommentWords({ message }: { message: Message }) {
-  const { t } = useTranslation();
-  const named = useNamedMentions();
-  const reply = message.threadRootId !== undefined && message.ciphertext === undefined;
-  const document = useDocumentOf(message.channelId, reply ? message.threadRootId : undefined);
-  const comments = useDocumentComments(document).data?.items;
-  const comment = comments?.find((c) => c.messageId === message.id);
-  if (!document || !comment || message.deleted) return null;
-  if (comment.quote === undefined)
-    return <p className="hint">{t('documents.comments.wordsGone')}</p>;
-  const words = named(comment.quote);
+  const document = useDocumentOf(message.channelId, message.threadRootId);
+  const sealing = useSealing(message.channelId);
+  if (!document || message.deleted || sealing === 'unknown') return null;
+  // In an encrypted conversation nothing the server says of its words shows.
+  const sealed = message.ciphertext !== undefined && isSealed(document);
+  if (sealed !== (sealing === 'sealed')) return null;
+  if (!sealed) return <PlainWords message={message} document={document} />;
   return (
-    <Link
-      className="comment-words"
-      to="/channels/$channelId/documents/$documentId"
-      params={{ channelId: document.channelId, documentId: document.id }}
-      search={{ beside: 'comments', comment: message.id }}
-      aria-label={t('documents.comments.show', { words })}
-    >
-      {words}
-    </Link>
+    <Suspense fallback={null}>
+      <SealedCommentWords message={message} document={document} />
+    </Suspense>
   );
+}
+
+function PlainWords({ message, document }: { message: Message; document: Document }) {
+  const comments = useDocumentComments(document).data?.items;
+  return <Words comment={comments?.find((c) => c.messageId === message.id)} document={document} />;
 }

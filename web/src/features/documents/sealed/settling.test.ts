@@ -59,14 +59,20 @@ async function together(words: string, ...devices: SealedDocument[]) {
   for (const d of devices) expect(reads(d)).toEqual(['Plan', `${words} and on`]);
 }
 
+/** Adds a member to the group, whose device can open nothing yet. */
+async function added(channel: Channel, by: Person, who: Person) {
+  await by.device.invite(channel.channelId, who.userId);
+  const d = channel.on(who);
+  await d.load();
+  expect(d.shown().phase).toBe('waiting');
+  return d;
+}
+
 test('a snapshot at each epoch: the first device at the newest version seals it, the others agree', async () => {
   const { channel, alice, dora, a, b, c } = await three(['dora']);
   await type(a, ' two');
   await all(b, c);
-  await alice.device.invite(channel.channelId, dora.userId);
-  const d = channel.on(dora);
-  await d.load();
-  expect(d.shown().phase).toBe('waiting');
+  const d = await added(channel, alice, dora);
   await b.heard(true);
   await c.heard(true);
   await all(a, d);
@@ -178,10 +184,7 @@ test('the epoch changes before anyone chose: the texts are sealed again and one 
   const { channel, alice, dora, a, b, c } = await split(['dora']);
   await all(b, a, c, b);
   expect(b.shown().phase).toBe('contested');
-  await alice.device.invite(channel.channelId, dora.userId);
-  const d = channel.on(dora);
-  await d.load();
-  expect(d.shown().phase).toBe('waiting');
+  const d = await added(channel, alice, dora);
   await a.heard(true);
   await b.heard(true);
   await c.heard(true);

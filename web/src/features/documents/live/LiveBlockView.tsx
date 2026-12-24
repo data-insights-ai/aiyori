@@ -15,6 +15,7 @@ import { PartBoundary } from '../../../ui/PartBoundary';
 import { type LiveBlockParams, slot } from '../../slots';
 import { LiveBlock } from '../schema';
 import { useLiveBlockKinds } from './queries';
+import { useServes } from './useServes';
 import './live.css';
 
 /** The document's live block with its module's data, in a document of the
@@ -41,7 +42,7 @@ function LiveBlockView({
   const writes = useEditorState({ editor, selector: ({ editor: e }) => e.isEditable });
   const params = node.attrs.params as LiveBlockParams;
   const { channelId } = extension.options as { channelId: string };
-  const { part, on } = useKind(String(node.attrs.kind), params);
+  const { part, on, off } = useKind(channelId, String(node.attrs.kind), params);
   const name = part ? t(part.label) : t('documents.live.unknown');
   const close = () => {
     setChanging(false);
@@ -76,7 +77,7 @@ function LiveBlockView({
         )}
       </header>
       {!part && <p className="hint">{t('documents.live.unknownBody')}</p>}
-      {part && !on && <p className="hint">{t('documents.live.off')}</p>}
+      {part && !on && <p className="hint">{t(off)}</p>}
       {part && on && (
         <PartBoundary resetKey={JSON.stringify(params)}>
           <part.Block params={params} channelId={channelId} />
@@ -104,11 +105,15 @@ function LiveBlockView({
 }
 
 /** The part that shows blocks of a kind with these parameters, none when
- * no feature here does, and whether its module is on. */
-function useKind(kind: string, params: LiveBlockParams) {
+ * no feature here does, whether it can show data here, and what it says
+ * while it cannot. */
+function useKind(channelId: string, kind: string, params: LiveBlockParams) {
   const kinds = useLiveBlockKinds().data;
+  const serves = useServes(channelId);
   const part = slot('liveBlocks').find((b) => b.kind === kind && b.accepts(params));
-  return { part, on: kinds?.find((k) => k.kind === kind)?.on !== false };
+  const here = part === undefined || serves(part);
+  const on = here && kinds?.find((k) => k.kind === kind)?.on !== false;
+  return { part, on, off: here ? 'documents.live.off' : 'documents.live.notHere' };
 }
 
 function HeadButton({

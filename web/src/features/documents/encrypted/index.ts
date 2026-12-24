@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+// Documents of end-to-end encrypted conversations in the page: the text as
+// this device opened it, and what it sends sealed.
+export { draftOf, sealedText, takeDraft } from './drafts';
+export type { OpenDocument, OpenState } from './openDocument';
+export { emptyText, useCreateSealed } from './useCreateSealed';
+export { titleOf, useOpenDocument } from './useOpenDocument';
+export { useSealedChange } from './useSealedChange';
