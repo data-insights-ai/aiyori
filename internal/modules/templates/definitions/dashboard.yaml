@@ -1,0 +1,94 @@
+# The dashboard (docs/explanation/templates.md, "Shipped templates"): another
+# system posts a figure to the workflow's URL, the workflow writes it into a
+# data set, and a document shows the latest figure, its course and the rows.
+# The workflow is created disabled: a person checks it and enables it.
+id: dashboard
+version: 1
+texts:
+  en:
+    title: Dashboard
+    summary: Creates a document in a channel that shows a figure over time, as a number, a chart and a table. Another system sends the figures; you check the workflow that receives them and turn it on.
+    parameters:
+      channel: Channel of the dashboard
+      title: Title of the document
+      figure: Name of the figure
+      about: Text above the figures
+  de:
+    title: Dashboard
+    summary: Legt in einem Kanal ein Dokument an, das eine Kennzahl im Zeitverlauf zeigt, als Zahl, Diagramm und Tabelle. Ein anderes System sendet die Werte; Sie prüfen den Workflow, der sie empfängt, und schalten ihn ein.
+    parameters:
+      channel: Kanal des Dashboards
+      title: Titel des Dokuments
+      figure: Name der Kennzahl
+      about: Text über den Werten
+  es:
+    title: Panel
+    summary: Crea en un canal un documento que muestra una cifra a lo largo del tiempo, como número, gráfico y tabla. Otro sistema envía los valores; usted revisa el flujo de trabajo que los recibe y lo activa.
+    parameters:
+      channel: Canal del panel
+      title: Título del documento
+      figure: Nombre de la cifra
+      about: Texto sobre los valores
+parameters:
+  - name: channel
+    type: channel
+    example: Team channel
+  - name: title
+    type: text
+    maxLength: 120
+    example: Dashboard
+  - name: figure
+    type: text
+    maxLength: 80
+    example: Orders per day
+  - name: about
+    type: text
+    maxLength: 2000
+    example: The orders of each day, as the shop reports them.
+parts:
+  - kind: agent
+    displayName: Dashboard
+    instructions: >-
+      You answer questions about the figures of this channel's dashboard.
+      Read the document and the rows of its data set before you answer, name
+      the times your answer is about, and say so when a figure is missing.
+      Never estimate a figure.
+  - kind: membership
+    channelId: "{{params.channel}}"
+  - kind: dataset
+    as: figures
+    channelId: "{{params.channel}}"
+    name: "{{params.figure}}"
+    keyColumn: time
+    columns:
+      - {name: time, type: time}
+      - {name: value, type: number}
+      - {name: note, type: text}
+  - kind: workflow
+    scope: channel
+    channelId: "{{params.channel}}"
+    name: Dashboard figures
+    definition:
+      trigger:
+        kind: webhook
+      steps:
+        - id: figure
+          kind: dataset
+          dataSet: "{{params.figures}}"
+          cells:
+            time: "{{trigger.body.time}}"
+            value: "{{trigger.body.value}}"
+            note: "{{trigger.body.note}}"
+  - kind: document
+    channelId: "{{params.channel}}"
+    title: "{{params.title}}"
+    markdown: |-
+      {{params.about}}
+
+      ## {{params.figure}}
+
+      [listDataSetRows](<aiyori:live/data?as=number&columns=value&dataSetId={{params.figures}}>)
+
+      [listDataSetRows](<aiyori:live/data?as=line&axis=time&columns=value&dataSetId={{params.figures}}>)
+
+      [listDataSetRows](<aiyori:live/data?as=table&dataSetId={{params.figures}}>)

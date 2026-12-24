@@ -1,12 +1,11 @@
 ---
 id: TPL-8
-title: The Support triage template, from the record
+title: The Support triage template, from the record and the channel's document
 status: open
 depends: [TPL-10, WF-4]
 ---
 
-docs/explanation/templates.md, "Shipped templates", in its 0.5.x form: it answers from the
-record only; the channel's document joins in 0.6.0.
+docs/explanation/templates.md, "Shipped templates".
 
 Done when:
 
@@ -16,10 +15,9 @@ Done when:
   (`choice`), with texts in English, German and Spanish.
 - Its workflow: `message` in the channel; `assistant` classifies the
   request, names who takes it and suggests an answer from the channel's
-  record (entries in effect, with their `by`); optional `entry` for an
+  record (entries in effect, with their `by`) and the channel's document,
+  which its instruction tells it to read; optional `entry` for an
   action item, which follows the channel's autonomy (WF-4).
-- The instruction reads no document and the definition has no
-  `document` part.
 - It passes `validateAgentTemplate` in the shipped-definitions test.
 - A module test applies it with example values, and a person's message
   starts a run that posts the assistant's answer and, when chosen, adds
