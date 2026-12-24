@@ -6,8 +6,9 @@ import { problem } from '../../../mocks/problem';
 type Definition = components['schemas']['AgentTemplateDefinition'];
 type Problem = components['schemas']['AgentTemplateProblem'];
 
-// The shipped templates as the server serves them: the daily standup,
-// shortened. The mock checks a definition's top-level fields only; the
+// The templates as the server serves them: the daily standup, shortened,
+// and one with a new channel and guests, which the release ships none of
+// yet. The mock checks a definition's top-level fields only; the
 // server checks its parameters, references and parts.
 
 const standup: Definition = {
@@ -58,7 +59,49 @@ const standup: Definition = {
   ],
 };
 
-export const shipped = [standup];
+const projectLabels = { project: 'Project', team: 'Team', guests: 'Guests' };
+const project: Definition = {
+  id: 'project-channel',
+  version: 1,
+  texts: {
+    en: {
+      title: 'Project channel',
+      summary: 'Opens a private channel for a project with its team and guests.',
+      parameters: projectLabels,
+    },
+    de: {
+      title: 'Projektkanal',
+      summary: 'Eröffnet einen privaten Kanal für ein Projekt mit Team und Gästen.',
+      parameters: { project: 'Projekt', team: 'Team', guests: 'Gäste' },
+    },
+    es: {
+      title: 'Canal de proyecto',
+      summary: 'Abre un canal privado para un proyecto con su equipo y sus invitados.',
+      parameters: { project: 'Proyecto', team: 'Equipo', guests: 'Invitados' },
+    },
+  },
+  parameters: [
+    { name: 'project', type: 'text', maxLength: 60, example: 'acme' },
+    { name: 'team', type: 'people', example: ['Bob'] },
+    { name: 'guests', type: 'addresses', example: ['guest@example.com'] },
+  ],
+  parts: [
+    {
+      kind: 'channel',
+      as: 'room',
+      channelKind: 'private',
+      name: '{{params.project}}',
+      topic: 'The project {{params.project}}',
+      labels: ['customer'],
+      members: '{{params.team}}',
+      guests: '{{params.guests}}',
+    },
+    { kind: 'agent', displayName: 'Project helper', instructions: 'Answer questions.' },
+    { kind: 'membership', channelId: '{{params.room}}' },
+  ],
+};
+
+export const shipped = [standup, project];
 const fields = ['id', 'version', 'texts', 'parameters', 'parts'];
 
 function problems(definition: Record<string, unknown>): Problem[] {

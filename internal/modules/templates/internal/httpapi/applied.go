@@ -49,7 +49,32 @@ func (h *Handlers) ApplyAgentTemplate(
 	if err != nil {
 		return nil, err
 	}
-	return api.ApplyAgentTemplate201JSONResponse(toApplied(a)), nil
+	out := toApplied(a)
+	for i := range out.Parts {
+		if addresses := a.Uninvited[out.Parts[i].Part]; len(addresses) > 0 {
+			out.Parts[i].Uninvited = &addresses
+		}
+	}
+	return api.ApplyAgentTemplate201JSONResponse(out), nil
+}
+
+// InviteAppliedAgentTemplateGuests implements api.TemplatesOperations. As
+// with createInvites, a row that fails for a reason of its own gets a
+// problem and any other failure fails the request.
+func (h *Handlers) InviteAppliedAgentTemplateGuests(
+	ctx context.Context, r api.InviteAppliedAgentTemplateGuestsRequestObject,
+) (api.InviteAppliedAgentTemplateGuestsResponseObject, error) {
+	results, err := h.applying.InviteGuests(ctx, uuid.UUID(r.AppliedId), r.Body.Part, r.Body.Addresses)
+	if err != nil {
+		return nil, err
+	}
+	items := make([]api.InviteResult, len(results))
+	for i, result := range results {
+		if items[i], err = h.invites(ctx, result); err != nil {
+			return nil, err
+		}
+	}
+	return api.InviteAppliedAgentTemplateGuests200JSONResponse{Items: items}, nil
 }
 
 // ListAppliedAgentTemplates implements api.TemplatesOperations.
@@ -89,8 +114,10 @@ func (h *Handlers) GetAppliedAgentTemplate(
 func (h *Handlers) RemoveAppliedAgentTemplate(
 	ctx context.Context, r api.RemoveAppliedAgentTemplateRequestObject,
 ) (api.RemoveAppliedAgentTemplateResponseObject, error) {
-	keep := r.Params.KeepAgent != nil && *r.Params.KeepAgent
-	parts, err := h.applying.Remove(ctx, uuid.UUID(r.AppliedId), keep)
+	parts, err := h.applying.Remove(ctx, uuid.UUID(r.AppliedId), applying.Removal{
+		KeepAssistant:   r.Params.KeepAgent != nil && *r.Params.KeepAgent,
+		ArchiveChannels: r.Params.ArchiveChannels != nil && *r.Params.ArchiveChannels,
+	})
 	if err != nil {
 		return nil, err
 	}
@@ -136,6 +163,12 @@ func request(b api.AgentTemplateApplication) applying.Request {
 
 func toPreviewPart(p applying.PartPreview) (api.AgentTemplatePreviewPart, error) {
 	out := api.AgentTemplatePreviewPart{Part: p.Index, Kind: api.AgentTemplatePartKind(p.Kind)}
+	if c := p.Channel; c != nil {
+		out.Channel = &api.AgentTemplatePreviewChannel{
+			Name: c.Name, Kind: api.AgentTemplatePreviewChannelKind(c.Kind), Topic: c.Topic, Labels: c.Labels,
+			Members: toIDs(c.Members), Guests: c.Guests, Invites: c.Invites,
+		}
+	}
 	if a := p.Assistant; a != nil {
 		out.Agent = &api.AgentTemplatePreviewAgent{
 			AgentId: optionalID(a.ID), DisplayName: a.DisplayName, Instructions: a.Instructions, KeepsInstructions: a.Keeps,
@@ -143,7 +176,7 @@ func toPreviewPart(p applying.PartPreview) (api.AgentTemplatePreviewPart, error)
 		}
 	}
 	if p.Kind == "membership" || p.Kind == "workflow" {
-		out.ChannelId = optionalID(p.ChannelID)
+		out.ChannelId, out.ChannelPart = optionalID(p.ChannelID), p.ChannelPart
 	}
 	if p.Kind == "membership" {
 		out.AlreadyMember = new(p.AlreadyMember)
@@ -197,6 +230,9 @@ func toParts(parts []applying.AppliedPart) []api.AppliedAgentTemplatePart {
 		if p.Kind == "skill" {
 			out[i].Approved = new(p.Approved)
 		}
+		if len(p.Invitations) > 0 {
+			out[i].InvitationIds = new(toIDs(p.Invitations))
+		}
 	}
 	return out
 }
@@ -221,6 +257,14 @@ func toProblems(problems []templates.Problem) ([]api.AgentTemplateProblem, error
 		}
 	}
 	return out, nil
+}
+
+func toIDs(ids []uuid.UUID) []types.UUID {
+	out := make([]types.UUID, len(ids))
+	for i, id := range ids {
+		out[i] = types.UUID(id)
+	}
+	return out
 }
 
 func optionalID(id uuid.UUID) *types.UUID {

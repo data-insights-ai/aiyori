@@ -32,6 +32,7 @@ const (
 	CodeAddress          workflows.Code = "address"
 	CodeRefused          workflows.Code = "refused"
 	CodeJoinedReference  workflows.Code = "joinedReference"
+	CodeUnknownLabel     workflows.Code = "unknownLabel"
 )
 
 // texts are the codes' English texts, with their params between braces.
@@ -39,7 +40,7 @@ var texts = map[workflows.Code]string{
 	CodeTemplateID:       "a lowercase id of letters, digits and single hyphens, starting with a letter, of at most {max} characters",
 	CodeLanguages:        "texts in at least one of {languages}, and in no other language",
 	CodeParameterName:    "a name of letters and digits, starting with a lowercase letter, of at most {max} characters",
-	CodeDuplicateName:    "{name} is the name of another parameter",
+	CodeDuplicateName:    "{name} is the name of another parameter or channel",
 	CodeUnknownParameter: "names {{params.{name}}}, which is no parameter of the template",
 	CodeUnusedParameter:  "is used by no part",
 	CodeParameterType:    "a parameter of type {types}, written {{params.<name>}} as the whole value",
@@ -49,6 +50,7 @@ var texts = map[workflows.Code]string{
 	CodeAddress:          "an email address",
 	CodeRefused:          "refused by {owner}: {error}",
 	CodeJoinedReference:  "with the text around it, makes a {{reference}}; braces go into the template, not into a value",
+	CodeUnknownLabel:     "{name} is no label of the workspace",
 }
 
 // Codes are a template's own codes, sorted: the contract lists the same.

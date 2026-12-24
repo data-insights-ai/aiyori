@@ -4,6 +4,7 @@ package templatestest
 
 import (
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 	"uuid"
@@ -19,7 +20,35 @@ func StoreContract(t *testing.T, open func(t *testing.T) applying.Store) {
 	t.Run("an applied template reads back as stored", func(t *testing.T) { readsBack(t, open(t)) })
 	t.Run("each sees their own, admins the organization's, newest first", func(t *testing.T) { visible(t, open(t)) })
 	t.Run("erasing deletes the owned and forgets the applier", func(t *testing.T) { erased(t, open(t)) })
+	t.Run("the invitations sent afterwards are kept by id", func(t *testing.T) { invited(t, open(t)) })
 	t.Run("a removed applied template is gone", func(t *testing.T) { deleted(t, open(t)) })
+}
+
+func invited(t *testing.T, s applying.Store) {
+	ada := uuid.NewV7()
+	a, other := applied(ada, ada), applied(ada, ada)
+	a.Parts = append(a.Parts, applying.AppliedPart{Index: 3, Kind: "channel", ID: uuid.NewV7(), Created: true})
+	insert(t, s, a, other)
+	ev := templates.AppliedEvent{AppliedID: a.ID, OwnerID: ada}
+	first, second := uuid.NewV7(), uuid.NewV7()
+	for _, id := range []uuid.UUID{first, second} {
+		if err := s.AddInvitations(t.Context(), a.ID, 3, []uuid.UUID{id}, ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.Parts[1].Invitations = []uuid.UUID{first, second}
+	got, err := s.Applied(t.Context(), a.ID)
+	if err != nil || !reflect.DeepEqual(got.Parts, a.Parts) {
+		t.Errorf("read %+v, %v", got.Parts, err)
+	}
+	got, err = s.Applied(t.Context(), other.ID)
+	if err != nil || !reflect.DeepEqual(got.Parts, other.Parts) {
+		t.Errorf("another: %+v, %v", got.Parts, err)
+	}
+	err = s.AddInvitations(t.Context(), uuid.NewV7(), 3, []uuid.UUID{first}, ev)
+	if !errors.Is(err, templates.ErrNotFound) {
+		t.Errorf("one not there: %v", err)
+	}
 }
 
 func deleted(t *testing.T, s applying.Store) {
@@ -73,7 +102,7 @@ func readsBack(t *testing.T, s applying.Store) {
 	insert(t, s, a)
 	got, err := s.Applied(t.Context(), a.ID)
 	if err != nil || got.TemplateID != a.TemplateID || got.Version != 1 || got.AppliedBy != ada || got.OwnerID != ada ||
-		!got.AppliedAt.Equal(at) || got.Values["questions"] != "What blocks you?" || len(got.Parts) != 1 || got.Parts[0] != a.Parts[0] {
+		!got.AppliedAt.Equal(at) || got.Values["questions"] != "What blocks you?" || !reflect.DeepEqual(got.Parts, a.Parts) {
 		t.Errorf("read %+v, %v", got, err)
 	}
 	if _, err := s.Applied(t.Context(), uuid.NewV7()); !errors.Is(err, templates.ErrNotFound) {

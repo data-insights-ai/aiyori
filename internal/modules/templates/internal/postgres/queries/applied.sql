@@ -26,3 +26,9 @@ DELETE FROM templates.applied WHERE owner_id = $1;
 
 -- name: ForgetApplier :exec
 UPDATE templates.applied SET applied_by = NULL WHERE applied_by = $1;
+
+-- name: AppliedPartsForUpdate :one
+SELECT parts FROM templates.applied WHERE id = $1 FOR UPDATE;
+
+-- name: SetAppliedParts :exec
+UPDATE templates.applied SET parts = $2 WHERE id = $1;

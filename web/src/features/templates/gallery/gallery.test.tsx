@@ -106,3 +106,41 @@ test('applying sends an Idempotency-Key, shows what it created and lists the app
   expect(applied.getAllByText('#general')).toHaveLength(2);
   expect(applied.getByText('Yours')).toBeInTheDocument();
 });
+
+test('a template with a new channel shows it with each guest, invites them and gives their links once', async () => {
+  renderPage(TemplatesPage, <MyTopic />);
+  const dialog = await openRecord('Project channel');
+  const preview = dialog.getByRole('complementary', { name: 'What applying creates' });
+  await userEvent.type(
+    dialog.getByRole('textbox', { name: /Guests/ }),
+    'eve@client.example{Enter}',
+  );
+  expect(
+    await within(preview).findByRole('heading', { name: 'Channel #acme' }),
+  ).toBeInTheDocument();
+  expect(await within(preview).findByText('eve@client.example')).toBeInTheDocument();
+  expect(
+    within(preview).getByText('A new private channel, which you will own.'),
+  ).toBeInTheDocument();
+  expect(within(preview).getByText(/Applying invites these guests/)).toBeInTheDocument();
+  // A part in the new channel names it, though it has no id yet.
+  expect(within(preview).getByText('Project helper joins #acme.')).toBeInTheDocument();
+
+  const apply = dialog.getByRole('button', { name: 'Apply' });
+  await waitFor(() => {
+    expect(apply).toBeEnabled();
+  });
+  await userEvent.click(apply);
+  const guests = await dialog.findByRole('region', { name: 'Guests' });
+  expect(await within(guests).findByText('eve@client.example')).toBeInTheDocument();
+  expect(guests).toHaveTextContent(/aiyori\.example\/invite/);
+  await userEvent.click(dialog.getByRole('button', { name: 'Done' }));
+
+  // The applied template says how many were invited, never whom.
+  const applied = await openRecord(
+    'Project channel',
+    screen.getByRole('region', { name: 'Applied templates' }),
+  );
+  expect(await applied.findByText('1 invitation')).toBeInTheDocument();
+  expect(applied.queryByText('eve@client.example')).not.toBeInTheDocument();
+});

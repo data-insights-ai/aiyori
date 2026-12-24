@@ -185,6 +185,9 @@ type Request struct {
 	Name       string
 	Enabled    *bool
 	Definition []byte
+	// newChannel is a channel's workflow whose channel does not exist yet
+	// (ValidateInNewChannel).
+	newChannel bool
 }
 
 // Change changes a workflow that is still at Version; only the fields set

@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
 
@@ -75,6 +76,23 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	return v, nil
 }
 
+// ValidateInNewChannel checks a channel's workflow as MayCreate and
+// Validate do, for a channel that does not exist yet: the caller creates
+// it, and so owns it, with the workflow (a template's channel part,
+// docs/explanation/templates.md). Where r names that channel it holds an
+// example; the payers name no channel.
+func (s *Service) ValidateInNewChannel(ctx context.Context, r Request) (Validation, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return Validation{}, err
+	}
+	if _, err := s.mayWrite(ctx, p, uuid.UUID{}); err != nil {
+		return Validation{}, err
+	}
+	r.Scope, r.ChannelID, r.newChannel = ScopeChannel, uuid.UUID{}, true
+	return s.Validate(ctx, r)
+}
+
 // checkScope checks what the request's scope names: a channel's
 // workflow's channel, or a workspace workflow's label (Workspaces.Check,
 // which also says who pays its agent steps).
@@ -90,6 +108,8 @@ func (s *Service) checkScope(ctx context.Context, r Request, checked definition.
 
 func (s *Service) scopeChecks(ctx context.Context, r Request, checked definition.Checked) ([]Problem, []Payer, error) {
 	switch {
+	case r.Scope == ScopeChannel && r.newChannel:
+		return nil, nil, nil
 	case r.Scope == ScopeChannel:
 		more, err := s.checkChannel(ctx, r)
 		return more, nil, err

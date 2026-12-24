@@ -3,7 +3,7 @@ import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
-import { me } from '../../chat/mocks/chatState';
+import { addChannel, me } from '../../chat/mocks/chatState';
 import { shipped } from './templates';
 
 type Application = components['schemas']['AgentTemplateApplication'];
@@ -13,14 +13,15 @@ type PreviewPart = components['schemas']['AgentTemplatePreviewPart'];
 type Problem = components['schemas']['AgentTemplateProblem'];
 type Outcome = components['schemas']['AppliedAgentTemplateRemovedPart']['outcome'];
 
-// Previewing, applying and removing the shipped templates. The mock puts the values
-// into the parts and creates nothing elsewhere: the assistant and the
-// workflow get ids of their own. The signed-in person may create every
+// Previewing, applying and removing the templates. The mock puts the values
+// into the parts and creates only a channel part's channel: the assistant
+// and the workflow get ids of their own. The signed-in person is an admin
+// in a browser session, who may invite the guests. The signed-in person may create every
 // part but a workflow in a channel whose id ends in "0000ff", which the
 // mock refuses to show a refusal.
 
 const refusedChannel = /0000ff$/;
-const order = ['assistant', 'membership', 'workflow', 'skill'];
+const order = ['channel', 'agent', 'membership', 'workflow', 'skill'];
 
 const state = { applied: [] as Applied[] };
 
@@ -98,8 +99,32 @@ function addWorkflow(out: PreviewPart, p: Part): void {
     };
 }
 
-function previewPart(p: Part, i: number, body: Application): PreviewPart {
+const list = (v: unknown): string[] =>
+  Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+
+function channelPreview(p: Part): NonNullable<PreviewPart['channel']> {
+  return {
+    name: p.name ?? '',
+    kind: p.channelKind === 'public' ? 'public' : 'private',
+    topic: p.topic ?? '',
+    labels: list(p.labels),
+    members: list(p.members),
+    guests: list(p.guests),
+    invites: true,
+  };
+}
+
+/** The index of the channel part a part has as its place, if it is one. */
+function channelPartOf(d: (typeof shipped)[number], i: number): number | undefined {
+  const name = /^\{\{params\.(\w+)\}\}$/.exec(d.parts[i]?.channelId ?? '')?.[1];
+  const at = d.parts.findIndex((p) => p.as !== undefined && p.as === name);
+  return at < 0 ? undefined : at;
+}
+
+function previewPart(p: Part, i: number, body: Application, inPart?: number): PreviewPart {
   const out: PreviewPart = { part: i, kind: p.kind };
+  if (p.kind === 'channel') out.channel = channelPreview(p);
+  if (inPart !== undefined) out.channelPart = inPart;
   if (p.kind === 'agent') out.agent = assistantPreview(p, body);
   if (p.channelId !== undefined) out.channelId = p.channelId;
   if (p.kind === 'membership') out.alreadyMember = false;
@@ -117,7 +142,7 @@ function preview(d: (typeof shipped)[number], body: Application) {
       : d.parts
           .map((part, i) => ({ part: render(part, body.values) as Part, i }))
           .sort((a, b) => order.indexOf(a.part.kind) - order.indexOf(b.part.kind))
-          .map(({ part, i }) => previewPart(part, i, body));
+          .map(({ part, i }) => previewPart(part, i, body, channelPartOf(d, i)));
   return {
     templateId: d.id,
     templateVersion: d.version,
@@ -127,9 +152,42 @@ function preview(d: (typeof shipped)[number], body: Application) {
   };
 }
 
-function appliedPart(p: PreviewPart, body: Application): Applied['parts'][number] {
+/** A guest's invitation as createInvites answers it. */
+function invitation(email: string) {
+  const id = crypto.randomUUID();
+  return {
+    email,
+    invite: {
+      id,
+      email,
+      role: 'guest' as const,
+      expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+      mailed: false,
+      link: `https://aiyori.example/invite#${id}`,
+    },
+  };
+}
+
+function appliedPart(
+  p: PreviewPart,
+  body: Application,
+  created: Map<number, string>,
+): Applied['parts'][number] {
+  if (p.channel) {
+    const { name, kind, topic, members, guests } = p.channel;
+    const c = addChannel(name, me(), [me(), ...members], { kind, topic });
+    created.set(p.part, c.id);
+    return {
+      part: p.part,
+      kind: p.kind,
+      id: c.id,
+      created: true,
+      ...(guests.length > 0 ? { uninvited: guests } : {}),
+    };
+  }
   const existing = p.kind === 'agent' ? body.agent.agentId : undefined;
-  const id = existing ?? (p.kind === 'membership' ? p.channelId : undefined) ?? crypto.randomUUID();
+  const place = p.channelPart === undefined ? p.channelId : created.get(p.channelPart);
+  const id = existing ?? (p.kind === 'membership' ? place : undefined) ?? crypto.randomUUID();
   return {
     part: p.part,
     kind: p.kind,
@@ -140,11 +198,23 @@ function appliedPart(p: PreviewPart, body: Application): Applied['parts'][number
 }
 
 // removed is what removing does to a part: what applying created goes,
-// a created assistant is disabled unless kept, the rest stays.
-function removed(p: Applied['parts'][number], keepAssistant: boolean): Outcome {
+// a created assistant is disabled unless kept, a created channel archived
+// only when asked, the rest stays.
+function removed(p: Applied['parts'][number], query: URLSearchParams): Outcome {
   if (!p.created) return 'kept';
+  if (p.kind === 'channel') return query.get('archiveChannels') === 'true' ? 'archived' : 'kept';
   if (p.kind !== 'agent') return 'removed';
-  return keepAssistant ? 'kept' : 'disabled';
+  return query.get('keepAgent') === 'true' ? 'kept' : 'disabled';
+}
+
+// kept is what the applied template keeps of the answer: no address.
+function kept(a: Applied): Applied {
+  const parts = a.parts.map((p) => {
+    const copy = { ...p };
+    delete copy.uninvited;
+    return copy;
+  });
+  return { ...a, parts };
 }
 
 export const appliedHandlers = [
@@ -163,18 +233,22 @@ export const appliedHandlers = [
     const p = preview(d, body);
     if (p.problems.length > 0) return response('default').json(problem(422), { status: 422 });
     if (!p.applicable) return response('default').json(problem(403), { status: 403 });
+    const created = new Map<number, string>();
+    const addresses = (d.parameters ?? []).filter((x) => x.type === 'addresses').map((x) => x.name);
     const applied: Applied = {
       id: crypto.randomUUID(),
       templateId: d.id,
       source: 'shipped',
       templateVersion: d.version,
-      values: body.values,
+      values: Object.fromEntries(
+        Object.entries(body.values).filter(([name]) => !addresses.includes(name)),
+      ),
       appliedBy: me(),
       ...(body.agent.owner === 'organization' ? {} : { ownerId: me() }),
       appliedAt: new Date().toISOString(),
-      parts: p.parts.map((part) => appliedPart(part, body)),
+      parts: p.parts.map((part) => appliedPart(part, body, created)),
     };
-    state.applied.unshift(applied);
+    state.applied.unshift(kept(applied));
     mockRealtime.emit(`user:${me()}`, {
       type: 'applied-agent-template.changed',
       appliedId: applied.id,
@@ -188,10 +262,22 @@ export const appliedHandlers = [
     const a = state.applied.find((x) => x.id === params.appliedId);
     return a ? response(200).json(a) : response('default').json(problem(404), { status: 404 });
   }),
+  http.post(
+    '/applied-agent-templates/{appliedId}/guest-invitations',
+    async ({ params, request, response }) => {
+      const { part, addresses } = await request.json();
+      const a = state.applied.find((x) => x.id === params.appliedId);
+      const room = a?.parts.find((p) => p.part === part && p.kind === 'channel');
+      if (!room) return response('default').json(problem(404), { status: 404 });
+      const items = addresses.map(invitation);
+      room.invitationIds = [...(room.invitationIds ?? []), ...items.map((i) => i.invite.id)];
+      return response(200).json({ items });
+    },
+  ),
   http.delete('/applied-agent-templates/{appliedId}', ({ params, request, response }) => {
     const a = state.applied.find((x) => x.id === params.appliedId);
     if (!a) return response('default').json(problem(404), { status: 404 });
-    const keep = new URL(request.url).searchParams.get('keepAgent') === 'true';
+    const query = new URL(request.url).searchParams;
     state.applied = state.applied.filter((x) => x !== a);
     mockRealtime.emit(`user:${me()}`, {
       type: 'applied-agent-template.changed',
@@ -203,7 +289,7 @@ export const appliedHandlers = [
         part: p.part,
         kind: p.kind,
         id: p.id,
-        outcome: removed(p, keep),
+        outcome: removed(p, query),
       })),
     });
   }),

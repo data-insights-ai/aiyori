@@ -6,6 +6,8 @@ import (
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"io/fs"
+	"log/slog"
 	"net/http"
 	"testing"
 	"uuid"
@@ -28,15 +30,22 @@ func (skills) CheckSkill(map[string][]byte) error { return nil }
 
 func handlers(t *testing.T) *Handlers {
 	t.Helper()
+	return handlersOf(t, definitions.FS)
+}
+
+// handlersOf answer with shipped's templates.
+func handlersOf(t *testing.T, shipped fs.FS) *Handlers {
+	t.Helper()
 	s, err := templates.NewService(templates.Ports{
-		Workflows: workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), Skills: skills{}, Shipped: definitions.FS,
+		Workflows: workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), Skills: skills{}, Shipped: shipped,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return NewHandlers(s, applying.NewService(applying.Ports{
-		Templates: s, Assistants: assistants{}, Channels: members{}, Workflows: flows{}, Store: &templatestest.Store{}, Audit: auditLog{},
-	}))
+		Templates: s, Assistants: assistants{}, Channels: members{}, NewChannels: members{}, Labels: customerLabel{},
+		Invitations: guestList{}, Workflows: flows{}, Store: &templatestest.Store{}, Audit: auditLog{}, Logger: slog.New(slog.DiscardHandler),
+	}), inviteResult)
 }
 
 // validate checks definition and its answer against the contract.

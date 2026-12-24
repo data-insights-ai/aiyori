@@ -4,7 +4,7 @@
 // (docs/adr/0018-feature-modules.md): it builds the service on the
 // shipped definitions and on what the workflows and assistant modules
 // offer to check the parts, the applying on those modules' operations,
-// chat's membership and the module's store, and returns the module's
+// chat's channels and labels, identity's invitations and the module's store, and returns the module's
 // operations and personal data. Only the module list in internal/app
 // imports it.
 package wire
@@ -66,10 +66,11 @@ func build(core module.Core, store applying.Store) (module.Provides, error) {
 		return module.Provides{}, err
 	}
 	apply := applying.NewService(applying.Ports{
-		Templates: s, Assistants: assistants, Channels: core.ChatParts.Channels, Workflows: creates, Store: store, Audit: core.Audit,
+		Templates: s, Assistants: assistants, Channels: core.ChatParts.Channels, NewChannels: core.ChatParts.Channels, Labels: core.ChatParts.Labels,
+		Invitations: core.IdentityParts.Invitations, Workflows: creates, Store: store, Audit: core.Audit, Logger: core.Logger,
 	})
 	return module.Provides{
-		API:      api.TemplatesPart{TemplatesOperations: httpapi.NewHandlers(s, apply)},
+		API:      api.TemplatesPart{TemplatesOperations: httpapi.NewHandlers(s, apply, core.InviteResult)},
 		Status:   httpapi.Status,
 		Detail:   httpapi.Detail,
 		Personal: httpapi.Personal(apply),

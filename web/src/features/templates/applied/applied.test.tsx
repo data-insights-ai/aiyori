@@ -7,7 +7,9 @@ import { useTopic } from '../../../realtime/useTopic';
 import { openRecord } from '../../../test/dialogs';
 import { me } from '../../chat/mocks/chatState';
 import { general, renderPage } from '../../chat/testing';
+import type { Applied } from '../queries';
 import { TemplatesPage } from '../TemplatesPage';
+import { AppliedGuests } from './AppliedGuests';
 
 // The applied templates on the mocks, signed in as Ada: the standup
 // applied in #general with a new assistant of hers, opened from its row
@@ -70,4 +72,50 @@ test('the assistant the template created can be kept on', async () => {
   await confirmRemoval(record);
   expect(await record.findByText('Kept')).toBeInTheDocument();
   expect(record.queryByText('Turned off')).not.toBeInTheDocument();
+});
+
+async function openAppliedProject() {
+  const { error } = await api.POST('/applied-agent-templates', {
+    body: {
+      templateId: 'project-channel',
+      templateVersion: 1,
+      values: { project: 'acme', team: [], guests: [] },
+      agent: { owner: 'me', provider: 'anthropic', model: 'claude-sonnet-5-5' },
+    },
+  });
+  expect(error).toBeUndefined();
+  renderPage(TemplatesPage, <MyTopic />);
+  const list = await screen.findByRole('region', { name: 'Applied templates' });
+  return openRecord('Project channel', list);
+}
+
+test('the channel the template created stays unless the person archives it', async () => {
+  const record = await openAppliedProject();
+  await confirmRemoval(record);
+  expect(await record.findByText('Kept')).toBeInTheDocument();
+  expect(record.queryByText('Archived')).not.toBeInTheDocument();
+});
+
+test('removing archives the channel the template created when asked', async () => {
+  const record = await openAppliedProject();
+  await userEvent.click(record.getByRole('checkbox', { name: 'Archive the channel it created' }));
+  await confirmRemoval(record);
+  expect(await record.findByText('Archived')).toBeInTheDocument();
+});
+
+test('the addresses nobody was invited at are listed for an admin', async () => {
+  const applied: Applied = {
+    id: 'a',
+    templateId: 'project-channel',
+    source: 'shipped',
+    templateVersion: 1,
+    values: {},
+    appliedAt: '2026-12-18T09:00:00Z',
+    parts: [
+      { part: 0, kind: 'channel', id: 'c', created: true, uninvited: ['eve@client.example'] },
+    ],
+  };
+  renderPage(() => <AppliedGuests applied={applied} />);
+  expect(await screen.findByText(/Give these addresses to an admin/)).toBeInTheDocument();
+  expect(screen.getByText('eve@client.example')).toBeInTheDocument();
 });

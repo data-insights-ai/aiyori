@@ -28,52 +28,15 @@ type NewChannel struct {
 
 // CreateChannel creates a public or private channel; the caller owns it.
 func (s *Service) CreateChannel(ctx context.Context, req NewChannel) (chat.ChannelView, error) {
-	p, err := identity.PrincipalFrom(ctx)
+	p, c, err := s.newChannel(ctx, req)
 	if err != nil {
 		return chat.ChannelView{}, err
-	}
-	if p.Limited() { // the key could not reach the channel it creates
-		return chat.ChannelView{}, chat.ErrForbidden
-	}
-	if req.Kind != chat.KindPublic && req.Kind != chat.KindPrivate {
-		return chat.ChannelView{}, fmt.Errorf("%w: kind: public or private", chat.ErrInvalidInput)
-	}
-	rules, err := s.k.Rules(ctx)
-	if err != nil {
-		return chat.ChannelView{}, err
-	}
-	if !rules.ChannelCreation.Allows(p) {
-		return chat.ChannelView{}, fmt.Errorf("%w: only admins create channels in this workspace", chat.ErrForbidden)
-	}
-	// A person's service account is only in channels its owner is in
-	// (addMember): a channel it created would hold it alone.
-	switch owner, err := s.k.Accounts().ServiceAccountOwner(ctx, p.UserID); {
-	case err != nil:
-		return chat.ChannelView{}, fmt.Errorf("look up the account's owner: %w", err)
-	case owner != (uuid.UUID{}):
-		return chat.ChannelView{}, fmt.Errorf("%w: a person's service account creates no channel; its owner adds it to theirs", chat.ErrForbidden)
-	}
-	name, err := chat.NormalizeChannelName(req.Name)
-	if err != nil {
-		return chat.ChannelView{}, err
-	}
-	topic, err := chat.NormalizeTopic(req.Topic)
-	if err != nil {
-		return chat.ChannelView{}, err
-	}
-	if err := s.mayEncrypt(ctx, req); err != nil {
-		return chat.ChannelView{}, err
-	}
-	now := s.k.Now()
-	c := chat.Channel{
-		ID: uuid.NewV7(), Kind: req.Kind, Name: name, Topic: topic, CreatedBy: p.UserID, CreatedAt: now,
-		AssistantMode: chat.AssistantMention, Encrypted: req.Encrypted, Posting: chat.DefaultPosting(), LinkPreviews: true,
 	}
 	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
 		if err := tx.InsertChannel(ctx, c); err != nil {
 			return err
 		}
-		owner := chat.Member{ChannelID: c.ID, UserID: p.UserID, Role: chat.RoleOwner, JoinedAt: now}
+		owner := chat.Member{ChannelID: c.ID, UserID: p.UserID, Role: chat.RoleOwner, JoinedAt: c.CreatedAt}
 		events.ToMembers([]chat.Member{owner})
 		if c.Kind == chat.KindPublic {
 			events.Add(chat.Event{Type: chat.ChannelsChanged, Topic: chat.PublicChannels, ChannelID: c.ID})

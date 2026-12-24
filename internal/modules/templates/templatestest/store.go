@@ -33,7 +33,21 @@ func (s *Store) Insert(_ context.Context, a applying.Applied, ev templates.Appli
 		s.Fails = nil
 		return err
 	}
+	a.Parts = slices.Clone(a.Parts) // stored is a copy, as in a row
 	s.applied = append(s.applied, a)
+	s.events = append(s.events, ev)
+	return nil
+}
+
+// AddInvitations implements applying.Store.
+func (s *Store) AddInvitations(_ context.Context, id uuid.UUID, part int, ids []uuid.UUID, ev templates.AppliedEvent) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.applied, func(a applying.Applied) bool { return a.ID == id })
+	if i < 0 {
+		return templates.ErrNotFound
+	}
+	s.applied[i].Parts = applying.WithInvitations(slices.Clone(s.applied[i].Parts), part, ids)
 	s.events = append(s.events, ev)
 	return nil
 }

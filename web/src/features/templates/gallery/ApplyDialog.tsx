@@ -19,12 +19,13 @@ import { useSettled } from '../../../ui/settled';
 import { firstModel, useAssistantModels } from '../../assistant';
 import { useMe } from '../../identity';
 import { useTimeZone } from '../../people';
-import { AppliedParts } from '../applied';
+import { AppliedGuests, AppliedParts } from '../applied';
 import {
   type Application,
   type Preview,
   type Template,
   useApply,
+  useInviteGuests,
   usePreview,
   useTemplate,
 } from '../queries';
@@ -72,6 +73,7 @@ function ApplyForm({ template, onClose }: { template: Template; onClose: () => v
   const { values, setValues, assistant, setDraft, body, preview, current } =
     useApplication(template);
   const apply = useApply();
+  const invite = useInviteGuests();
   const problemText = useProblemText();
   const problems = problemsByField(preview.data?.problems ?? [], problemText);
   return (
@@ -84,10 +86,19 @@ function ApplyForm({ template, onClose }: { template: Template; onClose: () => v
       pending={apply.isPending}
       canSubmit={current?.applicable === true}
       onSubmit={() => {
-        if (current) apply.mutate(withPreview(body, current));
+        if (!current) return;
+        const invites = current.parts.some(
+          (p) => p.channel?.invites && p.channel.guests.length > 0,
+        );
+        apply.mutate(withPreview(body, current), {
+          // Last, once every part is there: an invitation gives access.
+          onSuccess: (applied) => {
+            if (invites) invite.mutate(applied);
+          },
+        });
       }}
       onClose={onClose}
-      done={apply.data && <Applied applied={apply.data} />}
+      done={apply.data && <Applied applied={apply.data} invite={invite} />}
     >
       <Split variant="preview">
         <SplitMain>
@@ -95,7 +106,7 @@ function ApplyForm({ template, onClose }: { template: Template; onClose: () => v
             <AssistantChoiceFields
               draft={assistant}
               admin={admin}
-              problem={(problems.get('assistant') ?? []).join(' ')}
+              problem={(problems.get('agent') ?? []).join(' ')}
               onChange={(change) => {
                 setDraft((d) => ({ ...d, ...change }));
               }}
@@ -194,7 +205,13 @@ function PreviewColumn({
   );
 }
 
-function Applied({ applied }: { applied: NonNullable<ReturnType<typeof useApply>['data']> }) {
+function Applied({
+  applied,
+  invite,
+}: {
+  applied: NonNullable<ReturnType<typeof useApply>['data']>;
+  invite: ReturnType<typeof useInviteGuests>;
+}) {
   const { t } = useTranslation();
   return (
     <Stack gap={16}>
@@ -204,6 +221,12 @@ function Applied({ applied }: { applied: NonNullable<ReturnType<typeof useApply>
         </NoticeText>
       </Notice>
       <AppliedParts applied={applied} />
+      <AppliedGuests
+        applied={applied}
+        invites={invite.data}
+        pending={invite.isPending}
+        error={invite.error}
+      />
     </Stack>
   );
 }

@@ -18,6 +18,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
@@ -27,13 +28,22 @@ import (
 
 // kindOrder is the order applying creates the parts in (docs/explanation/templates.md): what
 // a later part names exists before it.
-var kindOrder = []string{definition.KindAgent, definition.KindMembership, definition.KindWorkflow, definition.KindSkill}
+var kindOrder = []string{
+	definition.KindChannel, definition.KindAgent, definition.KindMembership, definition.KindWorkflow, definition.KindSkill,
+}
 
 // plan is a preview with what applying needs of each part.
 type plan struct {
 	Preview
-	def   definition.Definition
-	steps []step
+	def    definition.Definition
+	values map[string]any
+	steps  []step
+	// names are the new channels' names, members their members besides
+	// the caller by part, created their ids by the names (`as`) the parts
+	// have for them.
+	names   map[string]bool
+	members map[int][]uuid.UUID
+	created map[string]uuid.UUID
 	// assistant is the new assistant's request; zero ID in choice.
 	choice    Choice
 	newOne    assistant.NewAssistant
@@ -46,6 +56,9 @@ type step struct {
 	preview *PartPreview
 	part    definition.Part
 	files   map[string][]byte
+	// channel and labels are a channel part's request and its labels' ids.
+	channel channels.NewChannel
+	labels  []uuid.UUID
 }
 
 // Preview shows what applying r would create, writing nothing.
@@ -63,13 +76,16 @@ func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 	if err != nil {
 		return plan{}, err
 	}
-	pl := plan{def: d, choice: r.Assistant, applierID: p.UserID}
+	pl := plan{
+		def: d, values: r.Values, choice: r.Assistant, applierID: p.UserID,
+		names: map[string]bool{}, members: map[int][]uuid.UUID{}, created: map[string]uuid.UUID{},
+	}
 	pl.TemplateID, pl.Version = d.ID, d.Version
 	pl.Problems = append(choiceProblems(r.Assistant), valueProblems(d, r.Values)...)
 	if len(pl.Problems) > 0 {
 		return pl, nil
 	}
-	parts, problems := definition.Render(d, r.Values, s.p.Templates.Catalog())
+	parts, problems := s.render(pl)
 	for _, problem := range problems {
 		problem.Path = "/values" + problem.Path
 		pl.Problems = append(pl.Problems, problem)
@@ -77,9 +93,6 @@ func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 	if len(pl.Problems) > 0 {
 		return pl, nil
 	}
-	slices.SortStableFunc(parts, func(a, b definition.Part) int {
-		return cmp.Compare(slices.Index(kindOrder, a.Kind), slices.Index(kindOrder, b.Kind))
-	})
 	for _, part := range parts {
 		pl.Parts = append(pl.Parts, PartPreview{Index: part.Index, Kind: part.Kind})
 	}
@@ -93,12 +106,24 @@ func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 	return pl, nil
 }
 
+// render are the parts in the order applying creates them, with the
+// channels created so far as the place of those that name them.
+func (s *Service) render(pl plan) ([]definition.Part, []templates.Problem) {
+	parts, problems := definition.RenderIn(pl.def, pl.values, pl.created, s.p.Templates.Catalog())
+	slices.SortStableFunc(parts, func(a, b definition.Part) int {
+		return cmp.Compare(slices.Index(kindOrder, a.Kind), slices.Index(kindOrder, b.Kind))
+	})
+	return parts, problems
+}
+
 // check fills a part's preview and its refusal, if its operation would
 // refuse the caller.
 func (s *Service) check(ctx context.Context, pl *plan, st *step) error {
 	var refusal error
 	var err error
 	switch st.part.Kind {
+	case definition.KindChannel:
+		refusal, err = s.checkChannel(ctx, pl, st)
 	case definition.KindAgent:
 		refusal, err = s.checkAssistant(ctx, pl, st)
 	case definition.KindMembership:
@@ -111,7 +136,7 @@ func (s *Service) check(ctx context.Context, pl *plan, st *step) error {
 	if err != nil || refusal == nil {
 		return err
 	}
-	if st.preview.Refusal != nil { // a workflow's problems
+	if st.preview.Refusal != nil { // with the problems it names
 		return nil
 	}
 	st.preview.Refusal, err = refusalOf(refusal)
@@ -176,6 +201,9 @@ func (s *Service) keyed(ctx context.Context) (map[string]bool, error) {
 }
 
 func (s *Service) checkMembership(ctx context.Context, pl *plan, st *step) (error, error) {
+	if at, ok := definition.PlaceOf(pl.def, st.part.Index); ok {
+		return s.checkNewMembership(ctx, pl, st, at), nil
+	}
 	channel, err := channelOf(st.part)
 	if err != nil {
 		return nil, err
@@ -191,9 +219,15 @@ func (s *Service) checkMembership(ctx context.Context, pl *plan, st *step) (erro
 }
 
 func (s *Service) checkWorkflow(ctx context.Context, pl *plan, st *step) (error, error) {
-	channel, err := channelOf(st.part)
-	if err != nil {
-		return nil, err
+	at, isNew := definition.PlaceOf(pl.def, st.part.Index)
+	var channel uuid.UUID
+	if isNew {
+		st.preview.ChannelPart = &at
+	} else {
+		var err error
+		if channel, err = channelOf(st.part); err != nil {
+			return nil, err
+		}
 	}
 	st.preview.ChannelID = channel
 	fields := st.part.Fields
@@ -209,10 +243,7 @@ func (s *Service) checkWorkflow(ctx context.Context, pl *plan, st *step) (error,
 	if refused != nil {
 		return refused, nil
 	}
-	if refused := s.p.Workflows.MayCreate(wctx, r); refused != nil {
-		return refused, nil
-	}
-	v, refused := s.p.Workflows.Validate(wctx, r)
+	v, refused := s.validate(wctx, r, isNew)
 	if refused != nil {
 		return refused, nil
 	}
@@ -226,6 +257,18 @@ func (s *Service) checkWorkflow(ctx context.Context, pl *plan, st *step) (error,
 		return st.preview.Refusal.Err, nil
 	}
 	return nil, nil
+}
+
+// validate checks the workflow and the caller's right to create it, in
+// the channel r names or in one applying creates.
+func (s *Service) validate(ctx context.Context, r workflows.Request, inNew bool) (workflows.Validation, error) {
+	if inNew {
+		return s.p.Workflows.ValidateInNewChannel(ctx, r)
+	}
+	if err := s.p.Workflows.MayCreate(ctx, r); err != nil {
+		return workflows.Validation{}, err
+	}
+	return s.p.Workflows.Validate(ctx, r)
 }
 
 func (s *Service) checkSkill(ctx context.Context, pl *plan, st *step) (error, error) {

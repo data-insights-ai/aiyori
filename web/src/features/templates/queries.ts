@@ -96,15 +96,44 @@ export function useApply() {
   });
 }
 
+export type InviteResult = components['schemas']['InviteResult'];
+
+/** Invites the guests an applied template lists (`uninvited`), each to
+ * the channel of its part alone: applying's last step, which only an
+ * admin's browser session may do. The answer holds each link once. */
+export function useInviteGuests() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (applied: Applied) => {
+      const results: InviteResult[] = [];
+      for (const { part, uninvited } of applied.parts) {
+        if (!uninvited?.length) continue;
+        const { data, error, response } = await api.POST(
+          '/applied-agent-templates/{appliedId}/guest-invitations',
+          {
+            params: { path: { appliedId: applied.id } },
+            body: { part, addresses: uninvited },
+          },
+        );
+        if (error) fail(error, response);
+        results.push(...data.items);
+      }
+      return results;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: templateKeys.applied }),
+  });
+}
+
 /** Removes an applied template, taking back what it created; with
- * `keepAssistant` an assistant it created stays enabled. The answer says
+ * `keepAgent` an assistant it created stays enabled, with
+ * `archiveChannels` the channels it created are archived. The answer says
  * what became of each part. */
 export function useRemoveApplied(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (keepAssistant: boolean) => {
+    mutationFn: async (query: { keepAgent: boolean; archiveChannels: boolean }) => {
       const { data, error, response } = await api.DELETE('/applied-agent-templates/{appliedId}', {
-        params: { path: { appliedId: id }, query: { keepAgent: keepAssistant } },
+        params: { path: { appliedId: id }, query },
       });
       if (error) fail(error, response);
       return data;
