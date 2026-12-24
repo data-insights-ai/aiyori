@@ -6162,7 +6162,10 @@
       "sourceAction": "Zustimmen und anzeigen",
       "changed": "Das wurde inzwischen geändert. Bitte prüfen Sie es erneut.",
       "detached": "Ein Workflow füllt sie nicht mehr",
+      "detachedNamed": "Der Workflow „{{name}}“ füllt sie nicht mehr",
       "readers": "Dessen Eigentümer muss zustimmen, wer liest, was er schreibt. {{who}}",
+      "readersOf": "{{owner}} muss als dessen Eigentümer zustimmen, wer liest, was er schreibt. {{who}}",
+      "readersYou": "Er wartet, bis Sie zustimmen, wer liest, was er schreibt. {{who}}",
       "readersAction": "Zustimmen",
       "notOwner": "Nur der Eigentümer des Workflows kann zustimmen, wenn er hier schreiben und die Zeilen lesen darf."
     },

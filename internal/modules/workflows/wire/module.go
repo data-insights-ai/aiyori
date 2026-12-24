@@ -147,7 +147,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Invocations: n.calls,
 	})
 	// datasets cannot need this module, which needs it.
-	n.dataSets.UseWorkflows(fillers{store, r})
+	n.dataSets.UseWorkflows(fillers{store, s, r})
 	// A copied incoming webhook's old URL posts through its workflow in the
 	// request, as integrations cannot need this module either.
 	n.calls.UseWorkflowPosts(r)

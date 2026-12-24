@@ -6162,7 +6162,10 @@
       "sourceAction": "Agree and show",
       "changed": "It was changed meanwhile. Check it again.",
       "detached": "A workflow no longer fills it",
+      "detachedNamed": "The workflow “{{name}}” no longer fills it",
       "readers": "Its owner has to agree to who reads what it writes. {{who}}",
+      "readersOf": "Its owner {{owner}} has to agree to who reads what it writes. {{who}}",
+      "readersYou": "It waits until you agree to who reads what it writes. {{who}}",
       "readersAction": "Agree",
       "notOwner": "Only the workflow’s owner can agree, if they may write here and read the rows."
     },

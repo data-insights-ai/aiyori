@@ -204,7 +204,7 @@ test('nothing is called with a reader’s connection before they agreed', async 
   expect(asked).toHaveLength(1);
 });
 
-test('widening warns, and a detached workflow’s owner agrees to the readers', async () => {
+test('widening warns, and says whose workflow stops filling it', async () => {
   const kept = mockDataSet(
     general,
     {
@@ -212,7 +212,9 @@ test('widening warns, and a detached workflow’s owner agrees to the readers', 
       columns: numbers,
       audience: 'chosen',
       readers: { people: [mockAccounts()[0]?.id ?? ''], groups: [] },
-      workflows: [{ workflowId: crypto.randomUUID(), attached: true, ownerId: bob() }],
+      workflows: [
+        { workflowId: crypto.randomUUID(), attached: true, ownerId: bob(), name: 'Every hour' },
+      ],
     },
     [{ open: 1 }],
   );
@@ -226,11 +228,33 @@ test('widening warns, and a detached workflow’s owner agrees to the readers', 
   await userEvent.click(await screen.findByRole('radio', { name: /^Everyone in the channel/ }));
   expect(screen.getByText(/keeps only the rows written with your rights/)).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
-  await userEvent.click(await screen.findByRole('button', { name: 'Agree' }));
+  expect(
+    await screen.findByText('The workflow “Every hour” no longer fills it'),
+  ).toBeInTheDocument();
+  expect(screen.getByText(/^Its owner Bob has to agree/)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Agree' })).not.toBeInTheDocument();
+  expect(kept.rows.map((r) => r.cells)).toEqual([{ open: 1 }]);
+});
+
+test('a detached workflow’s owner agrees to the readers', async () => {
+  const ada = mockAccounts()[0]?.id ?? '';
+  mockDataSet(general, {
+    name: 'Revenue',
+    columns: numbers,
+    workflows: [
+      { workflowId: crypto.randomUUID(), attached: false, ownerId: ada },
+      { workflowId: crypto.randomUUID(), attached: false },
+    ],
+  });
+  renderChat(page, [channelDetailsPage]);
+  await userEvent.click(await screen.findByRole('button', { name: /Revenue/ }));
+  expect(await screen.findByText(/^It waits until you agree/)).toBeInTheDocument();
+  // One whose owner nobody knows waits for no one here.
+  expect(screen.getByText(/^Its owner has to agree/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Agree' }));
   expect(
     await screen.findByText(/^1 workflow fills it with the rights of Ada Admin,/),
   ).toBeInTheDocument();
-  expect(kept.rows.map((r) => r.cells)).toEqual([{ open: 1 }]);
 });
 
 test('a workflow’s first write waits for a person, who sees every row', async () => {

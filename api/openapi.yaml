@@ -21952,7 +21952,10 @@ components:
           type: string
           format: uuid
           description: >-
-            Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; absent while it is not attached.
+            Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; while it is not attached, the one person who may agree to the readers.
+        name:
+          type: string
+          description: Its name while it is not attached, for a caller who may read the workflow.
     DataSet:
       type: object
       required: [id, channelId, state, version, canManage]

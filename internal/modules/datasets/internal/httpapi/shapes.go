@@ -35,7 +35,9 @@ func toDataSet(v datasets.View) api.DataSet {
 	}
 	fillers := make([]api.DataSetFiller, len(v.Fillers))
 	for i, f := range v.Fillers {
-		fillers[i] = api.DataSetFiller{WorkflowId: types.UUID(f.WorkflowID), Attached: f.AgreedBy != uuid.UUID{}, OwnerId: optionalID(f.AgreedBy)}
+		fillers[i] = api.DataSetFiller{
+			WorkflowId: types.UUID(f.WorkflowID), Attached: f.AgreedBy != uuid.UUID{}, OwnerId: optionalID(f.Owner), Name: optionalText(f.Name),
+		}
 	}
 	out.Name, out.Columns, out.KeyColumn, out.RowCount, out.Workflows = &v.Name, &columns, optionalText(v.Key), &v.Rows, &fillers
 	out.WrittenAt, out.CreatedBy, out.CreatedAt, out.UpdatedAt = optionalTime(v.WrittenAt), optionalID(v.CreatedBy), &v.CreatedAt, &v.UpdatedAt

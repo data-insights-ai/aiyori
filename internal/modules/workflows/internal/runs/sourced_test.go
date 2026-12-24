@@ -76,6 +76,8 @@ func (f setFillers) OwnerOf(ctx context.Context, id uuid.UUID) (uuid.UUID, error
 	return wf.OwnerID, err
 }
 
+func (setFillers) NameOf(context.Context, uuid.UUID) (string, error) { return "", nil }
+
 func (setFillers) Waits(context.Context, uuid.UUID) (bool, error) { return false, nil }
 
 func (setFillers) WriteDecided(context.Context, uuid.UUID) error { return nil }

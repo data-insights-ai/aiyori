@@ -138,7 +138,18 @@ type View struct {
 	State   State
 	Manages bool
 	Rows    int
-	Fillers []Filler
+	Fillers []Filling
+}
+
+// Filling is a workflow that fills a data set, as a View shows it.
+type Filling struct {
+	Filler
+	// Owner is the workflow's owner, whose agreement holds or is waited
+	// for; zero for a workflow without one.
+	Owner uuid.UUID
+	// Name is the workflow's name while it is detached, for a caller who
+	// may read the workflow.
+	Name string
 }
 
 func nameOf(raw string) (string, error) {

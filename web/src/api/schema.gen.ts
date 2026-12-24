@@ -12722,9 +12722,11 @@ export interface components {
             attached: boolean;
             /**
              * Format: uuid
-             * @description Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; absent while it is not attached.
+             * @description Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; while it is not attached, the one person who may agree to the readers.
              */
             ownerId?: string;
+            /** @description Its name while it is not attached, for a caller who may read the workflow. */
+            name?: string;
         };
         /** @description A data set as the caller may see it. For the state restricted it has only the required fields, for who manages it with audience and readers. */
         DataSet: {

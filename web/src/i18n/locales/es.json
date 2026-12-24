@@ -6162,7 +6162,10 @@
       "sourceAction": "Aceptar y mostrar",
       "changed": "Se cambió entretanto. Compruébelo de nuevo.",
       "detached": "Un flujo de trabajo ya no lo rellena",
+      "detachedNamed": "El flujo de trabajo «{{name}}» ya no lo rellena",
       "readers": "Su propietario debe aceptar quién lee lo que escribe. {{who}}",
+      "readersOf": "Su propietario, {{owner}}, debe aceptar quién lee lo que escribe. {{who}}",
+      "readersYou": "Espera a que usted acepte quién lee lo que escribe. {{who}}",
       "readersAction": "Aceptar",
       "notOwner": "Solo puede aceptar el propietario del flujo de trabajo, si puede escribir aquí y leer las filas."
     },

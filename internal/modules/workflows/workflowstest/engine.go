@@ -299,6 +299,12 @@ func (f fillers) OwnerOf(ctx context.Context, workflowID uuid.UUID) (uuid.UUID, 
 	return w.OwnerID, err
 }
 
+// NameOf implements datasets.Workflows.
+func (f fillers) NameOf(ctx context.Context, workflowID uuid.UUID) (string, error) {
+	w, err := f.e.Store.Workflow(ctx, workflowID)
+	return w.Name, err
+}
+
 // Waits implements datasets.Workflows.
 func (f fillers) Waits(ctx context.Context, effectID uuid.UUID) (bool, error) {
 	_, err := f.e.Store.RunAtStep(ctx, effectID)
