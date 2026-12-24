@@ -126,13 +126,19 @@ type Attached interface {
 	// To reports whether something lives by the message, as the
 	// transaction in ctx sees it.
 	To(ctx context.Context, messageID uuid.UUID) (bool, error)
+	// Among lists those of ids something lives by, or that stay with it:
+	// retention and a visitor's erasure leave them, with their threads, to
+	// the module, which removes them with it.
+	Among(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
 type noAttached struct{}
 
 func (noAttached) To(context.Context, uuid.UUID) (bool, error) { return false, nil }
 
-// SetAttached makes the service ask a before a person deletes a message.
+func (noAttached) Among(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
+// SetAttached makes the service ask a before a message is deleted.
 // internal/app calls it from its table of core ports, before the role
 // serves.
 func (s *Service) SetAttached(a Attached) { s.attached = a }
@@ -147,4 +153,13 @@ func (k Kernel) CheckAttached(ctx context.Context, messageID uuid.UUID) error {
 		return ErrAttached
 	}
 	return nil
+}
+
+// AttachedAmong lists those of ids something of a module lives by.
+func (k Kernel) AttachedAmong(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	out, err := k.s.attached.Among(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("chat: what lives by the messages: %w", err)
+	}
+	return out, nil
 }

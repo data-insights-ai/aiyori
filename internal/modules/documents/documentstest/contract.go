@@ -54,6 +54,19 @@ func ids(list []documents.Document) []uuid.UUID {
 	return out
 }
 
+// forget makes documents name person no more.
+func forget(ctx context.Context, t *testing.T, s documents.Store, person uuid.UUID, ids ...uuid.UUID) {
+	t.Helper()
+	for _, id := range ids {
+		err := s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+			return tx.ForgetPeople(ctx, id, []uuid.UUID{person})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // StoreContract is what every documents.Store holds: this package's fake
 // in its unit test and the postgres store in its integration test, so the
 // fake cannot drift from the real store. open returns an empty store.
@@ -72,6 +85,8 @@ func StoreContract(t *testing.T, open func(t *testing.T) documents.Store) {
 		"the search's rank and phrases":   holdsRank,
 		"the policy by its version":       holdsPolicy,
 		"a person's data and its erasure": holdsPersonal,
+		"what retention finds and prunes": holdsRetention,
+		"whom the documents name":         holdsNaming,
 	} {
 		t.Run(name, func(t *testing.T) { holds(t, open(t)) })
 	}
@@ -212,7 +227,7 @@ func holdsPolicy(t *testing.T, s documents.Store) {
 	if err != nil || p.Version != 2 || p.Creators != next.Creators || p.Limits != next.Limits || p.UpdatedBy != admin || !p.UpdatedAt.Equal(at) {
 		t.Errorf("after: %+v %v", p, err)
 	}
-	if err := s.ErasePerson(ctx, admin); err != nil {
+	if err := s.ForgetSetters(ctx, []uuid.UUID{admin}); err != nil {
 		t.Fatal(err)
 	}
 	p, err = s.Policy(ctx)
@@ -247,9 +262,7 @@ func holdsPersonal(t *testing.T, s documents.Store) {
 			t.Errorf("sent, page %d: %+v %v", i+2, next, err)
 		}
 	}
-	if err := s.ErasePerson(ctx, ada); err != nil {
-		t.Fatal(err)
-	}
+	forget(ctx, t, s, ada, mine.ID)
 	created, err = s.CreatedBy(ctx, ada)
 	if err != nil || len(created) != 0 {
 		t.Errorf("created once erased: %v %v", ids(created), err)

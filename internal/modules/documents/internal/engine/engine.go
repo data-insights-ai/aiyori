@@ -117,18 +117,9 @@ func (d Doc) Commit(ctx context.Context, since []jsontext.Value, steps jsontext.
 	if len(steps) > cmp.Or(l.Commit, DefaultCommitBytes) {
 		return Doc{}, nil, refuse("the change is too large")
 	}
-	if err := shape(steps); err != nil {
-		return Doc{}, nil, err
-	}
-	if nul(steps) {
-		return Doc{}, nil, refuse("a text holds a character no text may hold")
-	}
-	own, err := schema.ParseSteps(steps)
+	own, err := stepsOf(steps)
 	if err != nil {
-		return Doc{}, nil, refuse("steps the editor does not make")
-	}
-	if len(own) == 0 || len(own) > MaxSteps {
-		return Doc{}, nil, refuse(fmt.Sprintf("a commit has 1 to %d steps", MaxSteps))
+		return Doc{}, nil, err
 	}
 	maps := make([]*prosemirror.StepMap, 0, len(own)+len(since))
 	for _, s := range slices.Backward(own) {
@@ -158,6 +149,24 @@ func (d Doc) Commit(ctx context.Context, since []jsontext.Value, steps jsontext.
 		return Doc{}, nil, fmt.Errorf("documents/engine: write the steps: %w", err)
 	}
 	return Doc{node: next}, out, nil
+}
+
+// stepsOf reads the steps of a commit as someone sent it.
+func stepsOf(raw jsontext.Value) ([]prosemirror.Step, error) {
+	if err := shape(raw); err != nil {
+		return nil, err
+	}
+	if nul(raw) {
+		return nil, refuse("a text holds a character no text may hold")
+	}
+	steps, err := schema.ParseSteps(raw)
+	if err != nil {
+		return nil, refuse("steps the editor does not make")
+	}
+	if len(steps) == 0 || len(steps) > MaxSteps {
+		return nil, refuse(fmt.Sprintf("a commit has 1 to %d steps", MaxSteps))
+	}
+	return steps, nil
 }
 
 // clock stops a commit whose caller is gone or whose time is up. It is asked

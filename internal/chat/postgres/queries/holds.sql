@@ -49,8 +49,9 @@ ON CONFLICT DO NOTHING;
 -- every channel, whose thread no hold covers in any message. It locks the
 -- roots, so no reply joins their threads until the transaction ends
 -- (thread_root_id's key share waits); HeldThreads then checks again.
-SELECT m.id, m.channel_id FROM chat.messages m
+SELECT m.id, m.channel_id, m.created_at FROM chat.messages m
 WHERE m.thread_root_id IS NULL AND m.created_at < sqlc.arg(before)::timestamptz
+    AND (m.created_at, m.id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
     AND (sqlc.arg(channel)::uuid = '00000000-0000-0000-0000-000000000000'::uuid OR m.channel_id = sqlc.arg(channel)::uuid)
     AND NOT EXISTS (
         SELECT FROM chat.messages t
@@ -58,7 +59,7 @@ WHERE m.thread_root_id IS NULL AND m.created_at < sqlc.arg(before)::timestamptz
           AND chat.held(t.channel_id, t.author_id, t.created_at,
               sqlc.arg(kinds)::text[], sqlc.arg(ids)::uuid[], sqlc.arg(froms)::timestamptz[], sqlc.arg(tos)::timestamptz[])
     )
-ORDER BY m.created_at
+ORDER BY m.created_at, m.id
 LIMIT sqlc.arg(row_limit)
 FOR UPDATE OF m;
 

@@ -30,58 +30,109 @@ func (s *Service) Delete(ctx context.Context, messageID uuid.UUID) error {
 	return s.remove(ctx, m, a)
 }
 
-// Remove deletes the message something of a module lived by, which the
-// caller may delete by that module's rule and which is gone in the caller's
-// transaction (chat.Attached).
+// threadPage is how many replies Remove reads at once.
+const threadPage = 200
+
+// Remove deletes the message something of a module lived by with every
+// reply of its thread, which the caller may delete by that module's rule
+// and which is gone in the caller's transaction (chat.Attached).
 func (s *Service) Remove(ctx context.Context, messageID uuid.UUID) error {
 	m, a, err := s.k.Message(ctx, messageID)
 	if err != nil {
 		return err
 	}
-	return s.remove(ctx, m, a)
+	if err := s.k.CheckAttached(ctx, messageID); err != nil {
+		return err
+	}
+	var gone []removed
+	err = s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
+		// The message first: its lock keeps new replies waiting.
+		if err := s.removeEach(ctx, tx, events, a, &gone, m.ID); err != nil {
+			return err
+		}
+		for before := uuid.Max(); ; {
+			page, err := tx.RepliesOf(ctx, messageID, before, threadPage, nil)
+			if err != nil {
+				return err
+			}
+			for _, reply := range page {
+				if err := s.removeEach(ctx, tx, events, a, &gone, reply.ID); err != nil {
+					return err
+				}
+				before = reply.ID
+			}
+			if len(page) < threadPage {
+				return nil
+			}
+		}
+	})
+	if err == nil {
+		s.auditRemoved(ctx, a, gone)
+	}
+	return err
 }
 
 // remove is Delete once the caller may.
 func (s *Service) remove(ctx context.Context, m chat.Message, a chat.Access) error {
-	messageID := m.ID
-	if err := s.k.CheckAttached(ctx, messageID); err != nil {
+	if err := s.k.CheckAttached(ctx, m.ID); err != nil {
 		return err
 	}
-	// The lock waits for an edit in flight, so its version is committed
-	// and deleted too, and no edit starts after the delete.
-	deleted := false
-	var voters []uuid.UUID
+	var gone []removed
 	err := s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
-		locked, err := tx.MessageForUpdate(ctx, messageID)
-		if err != nil || locked.Deleted() {
-			return err
-		}
-		deleted = true
-		events.Add(chat.MessageEvent(chat.MessageDeleted, locked))
-		if voters, err = s.removeContent(ctx, tx, messageID, a.Caller.UserID); err != nil {
-			return err
-		}
-		// A deleted message keeps no pin: it would count toward MaxPins.
-		if unpinned, err := tx.DeletePin(ctx, messageID); err != nil {
-			return err
-		} else if unpinned {
-			events.Add(chat.MessageEvent(chat.MessageUnpinned, locked))
-		}
-		// Its files go with it: unreadable at once, purged soon after.
-		if err := tx.MarkMessageAttachmentsDeleted(ctx, messageID, s.k.Now()); err != nil {
-			return err
-		}
-		// Its notifications lead nowhere now: notify marks them read.
-		if err := tx.Notify(ctx, notify.Gone{MessageID: messageID, ChannelID: locked.ChannelID}); err != nil {
-			return err
-		}
-		return tx.MarkDeleted(ctx, messageID, s.k.Now())
+		return s.removeEach(ctx, tx, events, a, &gone, m.ID)
 	})
-	if err == nil && deleted { // its files with it (A.8.10)
-		s.k.Record(ctx, a.Caller, audit.MessageDeleted, "messages/"+messageID.String(), map[string]string{"channelId": m.ChannelID.String()})
-		polls.Audit(ctx, s.k, m, voters)
+	if err == nil {
+		s.auditRemoved(ctx, a, gone)
 	}
 	return err
+}
+
+// removed is a message a transaction deleted, with the voters of the open
+// anonymous poll it sealed for a hold.
+type removed struct {
+	message chat.Message
+	voters  []uuid.UUID
+}
+
+// auditRemoved records what a committed transaction deleted, each message
+// with its files (A.8.10).
+func (s *Service) auditRemoved(ctx context.Context, a chat.Access, gone []removed) {
+	for _, r := range gone {
+		s.k.Record(ctx, a.Caller, audit.MessageDeleted, "messages/"+r.message.ID.String(), map[string]string{"channelId": r.message.ChannelID.String()})
+		polls.Audit(ctx, s.k, r.message, r.voters)
+	}
+}
+
+// removeEach deletes one message in tx and adds it to gone, unless it is
+// deleted already.
+func (s *Service) removeEach(ctx context.Context, tx chat.Store, events *chat.Events, a chat.Access, gone *[]removed, messageID uuid.UUID) error {
+	// The lock waits for an edit in flight, so its version is committed
+	// and deleted too, and no edit starts after the delete.
+	locked, err := tx.MessageForUpdate(ctx, messageID)
+	if err != nil || locked.Deleted() {
+		return err
+	}
+	events.Add(chat.MessageEvent(chat.MessageDeleted, locked))
+	voters, err := s.removeContent(ctx, tx, messageID, a.Caller.UserID)
+	if err != nil {
+		return err
+	}
+	// A deleted message keeps no pin: it would count toward MaxPins.
+	if unpinned, err := tx.DeletePin(ctx, messageID); err != nil {
+		return err
+	} else if unpinned {
+		events.Add(chat.MessageEvent(chat.MessageUnpinned, locked))
+	}
+	// Its files go with it: unreadable at once, purged soon after.
+	if err := tx.MarkMessageAttachmentsDeleted(ctx, messageID, s.k.Now()); err != nil {
+		return err
+	}
+	// Its notifications lead nowhere now: notify marks them read.
+	if err := tx.Notify(ctx, notify.Gone{MessageID: messageID, ChannelID: locked.ChannelID}); err != nil {
+		return err
+	}
+	*gone = append(*gone, removed{locked, voters})
+	return tx.MarkDeleted(ctx, messageID, s.k.Now())
 }
 
 // mayDelete: nobody deletes a system line; owners and admins moderate at

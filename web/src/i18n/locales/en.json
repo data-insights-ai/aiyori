@@ -5705,7 +5705,8 @@
     "renameSave": "Save",
     "delete": "Delete document",
     "deleteTitle": "Delete “{{title}}”?",
-    "deleteBody": "Its text and its message go for everyone. This cannot be undone.",
+    "deleteBody": "Its text, its message and the message’s thread go for everyone. This cannot be undone.",
+    "deleteKept": "This document has to be kept for now and cannot be deleted.",
     "alsoHere": "Also here: {{names}}",
     "standing": {
       "saved": "Saved",
@@ -5716,6 +5717,10 @@
       "refused": "Your last changes were not accepted and are not saved.",
       "gone": "This document was deleted, or you can no longer read it.",
       "copy": "Copy the text",
+      "asNew": "Save as a new document",
+      "asNewTitle": "{{title}} (my version)",
+      "asNewFull": "This browser has no room for the text. Copy it instead.",
+      "asNewNames": "The names mentioned in the text could not be read. Try again, or copy the text.",
       "startAgain": "Load the saved document"
     },
     "tools": {

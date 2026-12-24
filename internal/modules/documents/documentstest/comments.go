@@ -22,9 +22,24 @@ func (s *Store) InsertComment(context.Context, documents.Comment) error { return
 func (s *Store) MoveComments(context.Context, int, []documents.Comment) error { return errNoTx }
 
 // DeleteComments implements documents.Store.
-func (s *Store) DeleteComments(ctx context.Context, messageIDs []uuid.UUID) error {
-	defer s.lock(ctx)()
-	return tx{s}.DeleteComments(ctx, messageIDs)
+func (s *Store) DeleteComments(context.Context, []uuid.UUID) error { return errNoTx }
+
+// CommentsAmong implements documents.Store.
+func (s *Store) CommentsAmong(ctx context.Context, messageIDs []uuid.UUID) ([]documents.Comment, error) {
+	return locked(ctx, s, func(t tx) ([]documents.Comment, error) { return t.CommentsAmong(ctx, messageIDs) })
+}
+
+func (t tx) CommentsAmong(_ context.Context, messageIDs []uuid.UUID) ([]documents.Comment, error) {
+	var out []documents.Comment
+	for _, d := range t.s.docs {
+		for _, c := range d.comments {
+			if slices.Contains(messageIDs, c.MessageID) {
+				out = append(out, c)
+			}
+		}
+	}
+	slices.SortFunc(out, func(a, b documents.Comment) int { return a.MessageID.Compare(b.MessageID) })
+	return out, nil
 }
 
 func (t tx) Comments(_ context.Context, id uuid.UUID) ([]documents.Comment, error) {

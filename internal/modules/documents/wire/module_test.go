@@ -12,11 +12,11 @@ import (
 )
 
 // The module answers its operations, keeps a document's message for chat
-// and declares its personal data and the limiter it asks for.
+// and for legal holds, and declares its personal data and the limiter it asks for.
 func TestTheModuleProvidesItsParts(t *testing.T) {
 	m := wire.Module()
 	p, err := m.Configure(&module.Env{})(moduletest.Core(t))
-	if err != nil || p.API == nil || p.Ports.Attached == nil || !p.Personal.Keeps() || p.Texts == nil {
+	if err != nil || p.API == nil || p.Ports.Attached == nil || p.Held == nil || p.Personal.Retain == nil || !p.Personal.Keeps() || p.Texts == nil {
 		t.Errorf("provides %+v, %v", p, err)
 	}
 	w, err := m.Work(&module.Env{})(moduletest.Core(t))

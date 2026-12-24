@@ -58,7 +58,6 @@ export function DocumentEditor({
   onComment: (messageId: string) => void;
   head: (people: ReactNode, standing: ReactNode) => ReactNode;
 }) {
-  const { t } = useTranslation();
   const id = useId();
   const nameOf = useNames();
   const mentionName = useMentionNames();
@@ -72,13 +71,13 @@ export function DocumentEditor({
     caret,
     editable: writes,
     leaving,
+    asNew,
   } = useDocumentEditor({
     document,
     shelf,
     me,
     editable,
-    label: t('documents.text', { title }),
-    placeholder: editable ? t('documents.placeholder') : t('documents.empty'),
+    title,
     nameOf: (mentioned) => mentionName(mentioned) ?? nameOf(mentioned),
     onKey: (event) => keys.list?.open === true && keys.list.key(event),
     onLink: link.ask,
@@ -89,14 +88,10 @@ export function DocumentEditor({
   keys.list = list;
   useListAttributes(editor, list);
   useCommentMarks(editor, document, comment);
-  const people = useEditorState({ editor, selector: ({ editor: e }) => peopleIn(e.state).join() });
   return (
     <>
-      {head(
-        <People ids={people === '' ? [] : people.split(',')} nameOf={nameOf} />,
-        <Standing standing={standing} />,
-      )}
-      <Ended standing={standing} editor={editor} onStartAgain={onStartAgain} />
+      {head(<People editor={editor} nameOf={nameOf} />, <Standing standing={standing} />)}
+      <Ended standing={standing} editor={editor} onStartAgain={onStartAgain} asNew={asNew} />
       <Tools
         editor={editor}
         document={document}
@@ -212,8 +207,10 @@ function atCaret(editor: Editor): CSSProperties {
 }
 
 /** Who else is in the document, named; colours tell their cursors apart. */
-function People({ ids, nameOf }: { ids: string[]; nameOf: (id: string) => string }) {
+function People({ editor, nameOf }: { editor: Editor; nameOf: (id: string) => string }) {
   const { t } = useTranslation();
+  const people = useEditorState({ editor, selector: ({ editor: e }) => peopleIn(e.state).join() });
+  const ids = people === '' ? [] : people.split(',');
   const names = ids.map(nameOf).join(', ');
   return (
     <span className="document-people" role="status">

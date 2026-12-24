@@ -2,7 +2,7 @@
 id: CDOC-2
 title: Documents in end-to-end encrypted channels
 status: open
-depends: [CDOC-4, CDOC-5]
+depends: [CDOC-5]
 ---
 
 `docs/explanation/documents-and-polls.md` ("End-to-end encrypted

@@ -2,7 +2,7 @@
 id: CDOC-5
 title: Live blocks and the channel document
 status: open
-depends: [CDOC-4]
+depends: []
 ---
 
 `docs/explanation/documents-and-polls.md` ("Documents": live blocks; "The channel document"). Planned for
