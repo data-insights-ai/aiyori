@@ -60,6 +60,75 @@ paths:
                 $ref: "#/components/schemas/DocumentWithText"
         default:
           $ref: "#/components/responses/Problem"
+  /channels/{channelId}/document:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: getChannelDocument
+      summary: Get the document a channel shows first.
+      description: >-
+        404 until someone opened it for the first time
+        (openChannelDocument). getDocument answers its text.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      responses:
+        "200":
+          description: The channel document, without its text.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: openChannelDocument
+      summary: Open the document a channel shows first, creating it on first use.
+      description: >-
+        Every channel has one. The first call creates it as the caller, as
+        createDocument does and with the same refusals, with a default
+        layout: purpose, decisions, open questions and action items from
+        the channel's record, links and files. Every later call answers
+        it, for whoever reads the channel. 409 in a direct conversation.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      x-idempotent: false
+      responses:
+        "200":
+          description: The channel document, without its text.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setChannelDocument
+      summary: Make another document of a channel its channel document.
+      description: >-
+        For the channel's owners and admins. The one before stays as an
+        ordinary document of the channel.
+      tags: [channel-documents]
+      x-permission: channel owner or admin
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelDocumentChoice"
+      responses:
+        "200":
+          description: The document, now the channel document.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
+        default:
+          $ref: "#/components/responses/Problem"
   /channel-documents/{documentId}:
     parameters:
       - $ref: "#/components/parameters/DocumentId"
@@ -585,7 +654,7 @@ components:
           type: string
     Document:
       type: object
-      required: [id, channelId, messageId, title, version, createdAt, updatedAt]
+      required: [id, channelId, messageId, title, version, createdAt, updatedAt, channelDocument]
       properties:
         id:
           type: string
@@ -616,6 +685,18 @@ components:
         updatedAt:
           type: string
           format: date-time
+        channelDocument:
+          type: boolean
+          description: Whether it is the one its channel shows first, which is not deleted but replaced (setChannelDocument).
+    ChannelDocumentChoice:
+      type: object
+      required: [documentId]
+      additionalProperties: false
+      properties:
+        documentId:
+          type: string
+          format: uuid
+          description: A document of the channel.
     DocumentWithText:
       allOf:
         - $ref: "#/components/schemas/Document"
@@ -804,6 +885,7 @@ components:
 x-audit-actions:
   document.created: a document was created (target the conversation; details hold its id, never its title or text).
   document.deleted: a document was deleted with its message (target the conversation; details hold its id).
+  document.channel_set: a document became the one its channel shows first (target the conversation; details hold its id).
   document_policy.updated: an admin changed the workspace's policy for documents (details hold version, creators and the limits).
 x-personal-data:
   documents:

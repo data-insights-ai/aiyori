@@ -169,7 +169,7 @@ func toMember(m gen.ChatMember) chat.Member {
 	if m.AddedBy != nil {
 		out.AddedBy = *m.AddedBy
 	}
-	out.HiddenAt = m.HiddenAt
+	out.HiddenAt, out.Looked = m.HiddenAt, m.ReadAt != nil
 	return out
 }
 

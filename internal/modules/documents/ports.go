@@ -33,9 +33,16 @@ type Store interface {
 	// Of lists up to limit of a conversation's documents, the newest first,
 	// behind the cursor before (zero for the first page).
 	Of(ctx context.Context, channelID, before uuid.UUID, limit int) ([]Document, error)
+	// ChannelDocument is the one a channel shows first; ErrNotFound for
+	// none.
+	ChannelDocument(ctx context.Context, channelID uuid.UUID) (Document, error)
+	// SetChannelDocument makes a document of the channel its channel
+	// document and notes at on the one before; only inside InTx.
+	SetChannelDocument(ctx context.Context, channelID, id uuid.UUID, at time.Time) (Document, error)
 	// Rename stores the title, by and at.
 	Rename(ctx context.Context, id uuid.UUID, title string, by uuid.UUID, at time.Time) (Document, error)
-	// Delete removes a document with its commits; only inside InTx.
+	// Delete removes a document with its commits, never a channel document;
+	// only inside InTx.
 	Delete(ctx context.Context, id uuid.UUID) error
 
 	// Append stores c with the state it leads to, if the document is still

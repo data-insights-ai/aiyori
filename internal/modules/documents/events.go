@@ -40,6 +40,8 @@ const (
 	Deleted   Change = "deleted"
 	Commented Change = "comments"
 	Saved     Change = "version"
+	// ChannelSet is a document that became its channel's (SetChannelDocument).
+	ChannelSet Change = "channel"
 )
 
 // Topic is the realtime channel the event goes to.

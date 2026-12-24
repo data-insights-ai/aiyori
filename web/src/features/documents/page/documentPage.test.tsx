@@ -116,7 +116,7 @@ test('the tools format the text, and one tab stop leads to them', async () => {
   tools.getByRole('button', { name: 'Undo' }).focus();
   await userEvent.keyboard('{ArrowRight}');
   expect(tools.getByRole('button', { name: 'Redo' })).toHaveFocus();
-  await userEvent.keyboard('{End}{Enter}');
+  await userEvent.keyboard('{End}{ArrowLeft}{Enter}');
   await userEvent.click(await screen.findByRole('menuitem', { name: 'Insert a table' }));
   expect(within(field).getByRole('table')).toBeInTheDocument();
   await waitFor(() => {

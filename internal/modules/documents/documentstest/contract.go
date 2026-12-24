@@ -62,6 +62,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) documents.Store) {
 		"a conversation's documents":      holdsDocuments,
 		"a failed change leaves nothing":  holdsRollback,
 		"commits in order":                holdsCommits,
+		"a channel's one document":        holdsChannelDocument,
 		"versions":                        holdsVersions,
 		"comments":                        holdsComments,
 		"the policy by its version":       holdsPolicy,
@@ -139,6 +140,49 @@ func holdsRollback(t *testing.T, s documents.Store) {
 	}
 	if err := s.Emit(ctx, documents.Event{ChannelID: d.ChannelID, DocumentID: d.ID}); err == nil {
 		t.Error("an event outside a transaction")
+	}
+}
+
+func holdsChannelDocument(t *testing.T, s documents.Store) {
+	ctx, channel := t.Context(), uuid.NewV7()
+	first, second, other := document(channel, uuid.NewV7()), document(channel, uuid.NewV7()), document(uuid.NewV7(), uuid.NewV7())
+	for _, d := range []documents.Document{first, second, other} {
+		if err := insert(ctx, t, s, d, 5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := s.ChannelDocument(ctx, channel)
+	if !errors.Is(err, documents.ErrNotFound) {
+		t.Errorf("before one is set: %v", err)
+	}
+	set := func(id uuid.UUID) error {
+		return s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+			d, err := tx.SetChannelDocument(ctx, channel, id, at)
+			if err == nil && (d.ID != id || !d.ChannelDocument) {
+				t.Errorf("set: %+v", d)
+			}
+			return err
+		})
+	}
+	for _, id := range []uuid.UUID{first.ID, second.ID, second.ID} {
+		if err := set(id); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.ChannelDocument(ctx, channel)
+		if err != nil || got.ID != id || !got.ChannelDocument {
+			t.Errorf("the channel's: %+v %v, want %s", got, err, id)
+		}
+	}
+	before, err := s.Document(ctx, first.ID)
+	if err != nil || before.ChannelDocument {
+		t.Errorf("the one before: %+v %v", before, err)
+	}
+	if err := set(other.ID); !errors.Is(err, documents.ErrNotFound) {
+		t.Errorf("another channel's document: %v", err)
+	}
+	err = s.InTx(ctx, func(ctx context.Context, tx documents.Store) error { return tx.Delete(ctx, second.ID) })
+	if !errors.Is(err, documents.ErrNotFound) {
+		t.Errorf("deleting the channel's document: %v", err)
 	}
 }
 

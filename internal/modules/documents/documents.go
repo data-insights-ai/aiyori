@@ -45,6 +45,8 @@ type Document struct {
 	UpdatedBy uuid.UUID
 	CreatedAt time.Time
 	UpdatedAt time.Time
+	// ChannelDocument says it is the one its channel shows first.
+	ChannelDocument bool
 }
 
 func (d Document) event(c Change) Event {

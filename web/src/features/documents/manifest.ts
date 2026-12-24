@@ -34,6 +34,16 @@ export const documents = {
       Tab: lazyRouteComponent(() => import('./channel/ChannelDocuments'), 'ChannelDocumentsTab'),
     },
   ],
+  channelMenu: [
+    {
+      Part: lazyRouteComponent(
+        () => import('./channel/ChannelDocumentItem'),
+        'ChannelDocumentItem',
+      ),
+    },
+  ],
+  // Shows nothing: it leads a new member to the channel's document.
+  channelNotices: [lazyRouteComponent(() => import('./channel/FirstLook'), 'FirstLook')],
   messageParts: [
     {
       place: 'extras',

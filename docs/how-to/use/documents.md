@@ -15,6 +15,28 @@ It is posted as a message, from which others open it. All documents of a
 conversation are in its details under **Documents**, where you can add
 one too. Your admin may leave creating them to channel owners.
 
+## The channel document
+
+Every channel has one document it shows first: what the channel is for,
+its decisions, open questions and action items, links and files. Choose
+the channel's name, then **Channel document**. The first person to open it
+creates it. New members of the channel see it on their first visit.
+
+Owners of the channel and admins can choose another document for this:
+open it, then **…** and **Make this the channel document**.
+
+## Show live data
+
+**Insert live data** above the text puts something into the document that
+stays up to date by itself:
+
+- **Record entries**: the channel's decisions, questions or action items.
+- **Poll**: a poll by the link to its message. You can vote in the document.
+- **Answers from messages**: what a search of the messages finds.
+
+Everyone sees only what they may read themselves, so the same document can
+show you less than others.
+
 ## Write together
 
 Several people can write at once. You see each other's text as it is
@@ -71,4 +93,5 @@ Open **…** at the top of the document.
 - **Rename** is there for everyone who may write in it.
 - **Delete document** is for the person who created it, the channel's
   owners and admins, and for everyone in a direct message. It removes the text and the message for everyone and
-  cannot be undone.
+  cannot be undone. The channel document cannot be deleted; choose another
+  one first.

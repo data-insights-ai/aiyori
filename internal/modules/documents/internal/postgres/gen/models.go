@@ -28,18 +28,20 @@ type DocumentsCommit struct {
 }
 
 type DocumentsDocument struct {
-	ID           uuid.UUID
-	ChannelID    uuid.UUID
-	MessageID    uuid.UUID
-	Title        string
-	Version      int32
-	TreeSchema   int32
-	Tree         string
-	CreatedBy    *uuid.UUID
-	UpdatedBy    *uuid.UUID
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	SavedVersion int32
+	ID                   uuid.UUID
+	ChannelID            uuid.UUID
+	MessageID            uuid.UUID
+	Title                string
+	Version              int32
+	TreeSchema           int32
+	Tree                 string
+	CreatedBy            *uuid.UUID
+	UpdatedBy            *uuid.UUID
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
+	SavedVersion         int32
+	ChannelDocument      bool
+	ChannelDocumentUntil *time.Time
 }
 
 type DocumentsPolicy struct {

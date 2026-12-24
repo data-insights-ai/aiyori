@@ -257,7 +257,8 @@ func (s *Store) Member(_ context.Context, channelID, userID uuid.UUID) (chat.Mem
 	if !ok {
 		return chat.Member{}, chat.ErrNotFound
 	}
-	m.LastReadID = s.data.reads[[2]uuid.UUID{channelID, userID}]
+	key := [2]uuid.UUID{channelID, userID}
+	m.LastReadID, m.Looked = s.data.reads[key], !s.data.readAt[key].IsZero()
 	return m, nil
 }
 
@@ -326,7 +327,7 @@ func (s *Store) MembersOfChannel(_ context.Context, channelID uuid.UUID) ([]chat
 	var out []chat.Member
 	for key, m := range s.data.members {
 		if key[0] == channelID {
-			m.LastReadID = s.data.reads[key]
+			m.LastReadID, m.Looked = s.data.reads[key], !s.data.readAt[key].IsZero()
 			out = append(out, m)
 		}
 	}

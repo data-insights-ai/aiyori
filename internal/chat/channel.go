@@ -93,6 +93,9 @@ type Member struct {
 	// LastReadID is the newest message the member has read in the
 	// channel; zero when none.
 	LastReadID uuid.UUID
+	// Looked says the member marked something read here since they joined,
+	// where they start with everything before as read.
+	Looked bool
 	// HiddenAt is when the member closed the conversation in their
 	// sidebar (hideConversation); nil when shown.
 	HiddenAt *time.Time
@@ -105,6 +108,9 @@ type ChannelView struct {
 	Role Role
 	// LastReadID is the member's read position; zero when none.
 	LastReadID uuid.UUID
+	// FirstLook says the caller is a member who has marked nothing read
+	// here yet; only of one conversation.
+	FirstLook bool
 	// Head is the conversation's positions and the member's read position
 	// (ADR 0032); only in the member's own list.
 	Head Head
@@ -261,7 +267,7 @@ func (a Access) View() ChannelView {
 	v := ChannelView{Channel: a.Channel}
 	if a.Member != nil {
 		v.Role = a.Member.Role
-		v.LastReadID = a.Member.LastReadID
+		v.LastReadID, v.FirstLook = a.Member.LastReadID, !a.Member.Looked
 	}
 	return v
 }

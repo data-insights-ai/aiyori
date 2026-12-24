@@ -2058,7 +2058,8 @@
       "document": {
         "edited": "Documento, hoja de cálculo o presentación editados",
         "created": "Documento creado",
-        "deleted": "Documento eliminado"
+        "deleted": "Documento eliminado",
+        "channel_set": "Documento del canal elegido"
       },
       "connector_app": {
         "added": "App de Google propia añadida",
@@ -5832,6 +5833,10 @@
       "off": "Esta parte de Aiyori está desactivada. Los datos volverán a mostrarse cuando la administración la active.",
       "unknown": "Datos en vivo",
       "unknownBody": "Esta versión de Aiyori no puede mostrar este bloque. Vuelva a cargar la página para obtener la versión actual."
+    },
+    "channel": {
+      "name": "Documento del canal",
+      "set": "Convertir en documento del canal"
     }
   }
 }

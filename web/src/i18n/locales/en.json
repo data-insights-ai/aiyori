@@ -2058,7 +2058,8 @@
       "document": {
         "edited": "Document, spreadsheet or presentation edited",
         "created": "Document created",
-        "deleted": "Document deleted"
+        "deleted": "Document deleted",
+        "channel_set": "Channel document chosen"
       },
       "connector_app": {
         "added": "Own Google app added",
@@ -5832,6 +5833,10 @@
       "off": "This part of Aiyori is switched off. The data shows again once an admin switches it on.",
       "unknown": "Live data",
       "unknownBody": "This version of Aiyori cannot show this block. Reload the page to get the current version."
+    },
+    "channel": {
+      "name": "Channel document",
+      "set": "Make this the channel document"
     }
   }
 }

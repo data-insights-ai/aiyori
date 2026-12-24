@@ -2058,7 +2058,8 @@
       "document": {
         "edited": "Dokument, Tabelle oder Präsentation bearbeitet",
         "created": "Dokument erstellt",
-        "deleted": "Dokument gelöscht"
+        "deleted": "Dokument gelöscht",
+        "channel_set": "Kanaldokument festgelegt"
       },
       "connector_app": {
         "added": "Eigene Google-App hinzugefügt",
@@ -5832,6 +5833,10 @@
       "off": "Dieser Teil von Aiyori ist abgeschaltet. Die Daten erscheinen wieder, sobald ihn die Administration einschaltet.",
       "unknown": "Live-Daten",
       "unknownBody": "Diese Version von Aiyori kann diesen Block nicht anzeigen. Laden Sie die Seite neu, um die aktuelle Version zu erhalten."
+    },
+    "channel": {
+      "name": "Kanaldokument",
+      "set": "Zum Kanaldokument machen"
     }
   }
 }

@@ -7,7 +7,7 @@ own, whose thread is where people talk about it.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the comments (`comments.go`), who is where in a document (`carets.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
+| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the comments (`comments.go`), who is where in a document (`carets.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), the document a channel shows first (`channeldocument.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
 | `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them and writes Markdown; knows no person and no store |
 | `internal/postgres/` | `Store` on the schema `documents`; migrations, the api login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `StageData`) |
@@ -35,6 +35,9 @@ own, whose thread is where people talk about it.
 - A comment is a reply in the document's thread with a range. Its range is
   stored at the version it was moved to last: each kept version moves all
   of them, a read moves them over the few commits since.
+- A channel has one channel document at most (a unique index). Opening it
+  first creates it with the default layout; it is replaced, never deleted,
+  and `channel_document_until` says when it was replaced.
 - Erasing a person drops their name from documents, commits and versions; the text
   stays, as a channel's messages do.
 

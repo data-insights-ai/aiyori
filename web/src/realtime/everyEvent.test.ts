@@ -135,7 +135,10 @@ const updates: Record<string, QueryKey[]> = {
     ['assistant', 'models'],
   ],
   'channel-entries.changed': [['memory', 'entries', 'c1']],
-  'document.changed': [['documents', 'list', 'c1']],
+  'document.changed': [
+    ['documents', 'list', 'c1'],
+    ['documents', 'ofChannel', 'c1'],
+  ],
   // The list and the inbox follow the positions (positionsKey): one
   // syncChanges, and the entries that moved by id.
   'channel.advanced': [['chat', 'positions']],
@@ -433,6 +436,7 @@ test('a conversation nobody shows any more is stale in every feature that showed
     ['chat', 'message'],
     ['memory', 'entries', 'c1'],
     ['documents', 'list', 'c1'],
+    ['documents', 'ofChannel', 'c1'],
     ['documents', 'comments', 'c1'],
     ['billing', 'keys'],
     ['assistant', 'models'],

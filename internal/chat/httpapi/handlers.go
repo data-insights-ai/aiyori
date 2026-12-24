@@ -175,6 +175,9 @@ func toChannel(c chat.ChannelView) api.Channel {
 	if c.LastReadID != (uuid.UUID{}) {
 		out.LastReadId = new(types.UUID(c.LastReadID))
 	}
+	if c.FirstLook {
+		out.FirstLook = new(true)
+	}
 	if c.Hidden() {
 		out.Hidden = new(true)
 	}

@@ -26,7 +26,7 @@ Four principles hold for the record, documents and polls, for workflows (ADR 003
   nothing stands in for it.
 
 Polls, the record and its autonomy are built, and documents people write
-together; their versions and comments, the channel document, upkeep and
+together, with versions, comments, live blocks and a document for each channel; upkeep and
 sealed documents are planned (the tickets CDOC);
 [data sets](../explanation/data-sets.md) bring numbers from outside
 into a document; anonymous sealed polls follow an outside review
@@ -306,17 +306,20 @@ Aiyori always has.
 
 ## The channel document
 
-- **Every channel has one**, created on first use with a default
+- **Every channel has one** (a direct conversation has none), created on first use with a default
   layout: Purpose (text), Decisions, Open questions and Action items
   (live `entries` blocks), Links and files (text) and Recently (live
   `recent`). Its message is an ordinary card message,
   so people comment in its thread; a system message could not be
   replied to ([System messages](../explanation/system-messages.md)). The message is posted with the document, in
-  the name of the person who first opens it, whose action created it.
+  the name of the person who first opens it, whose action created it: one
+  who may create documents there. The headings are in the workspace's
+  language, and a section whose live block no module brings is left out.
   Owners change the layout like any document and may set another
   document of the channel in its place (`setChannelDocument`).
-- **New members see it first**: a member with no read position in the
-  channel opens it on the document. The server keeps no state for it.
+- **New members see it first**: a member who has marked nothing read in
+  the channel since they joined (`firstLook` of getChannel) opens it on
+  the document, if someone created one.
 - **Does its content expire?** A channel with a retention period of,
   say, 90 days deletes messages older than that. The question is
   whether the channel document's current text is such content. Two

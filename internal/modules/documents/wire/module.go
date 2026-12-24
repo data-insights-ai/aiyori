@@ -61,6 +61,12 @@ func ceilingsOf(env *module.Env) documents.Limits {
 
 func build(core module.Core, store documents.Store, ceilings documents.Limits) (module.Provides, error) {
 	opts := []documents.Option{documents.WithCeilings(ceilings), documents.WithLiveBlocks(documents.NewLiveBlocks(core.LiveBlocks))}
+	if core.Identity != nil {
+		opts = append(opts, documents.WithLanguage(func(ctx context.Context) (string, error) {
+			w, err := core.Identity.Workspace(ctx)
+			return w.DefaultLanguage, err
+		}))
+	}
 	limiter, err := core.LimiterOf(documents.CommitLimiter)
 	if err != nil {
 		return module.Provides{}, err
