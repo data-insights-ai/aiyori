@@ -11,11 +11,10 @@ type Comment = components['schemas']['DocumentComment'];
 
 /** The comment as the server answers it, with its words now. */
 async function shown(k: Kept, c: KeptComment): Promise<Comment> {
-  const { documentSchema } = await import('../schema');
+  const { documentSchema, wordsBetween } = await import('../schema');
   const doc = documentSchema.nodeFromJSON(k.content);
   const { messageId, by, createdAt, from, to } = c;
-  const quote =
-    from < to && to <= doc.content.size ? doc.textBetween(from, to, ' ', ' ').trim() : '';
+  const quote = from < to && to <= doc.content.size ? wordsBetween(doc, from, to) : '';
   return {
     messageId,
     by,

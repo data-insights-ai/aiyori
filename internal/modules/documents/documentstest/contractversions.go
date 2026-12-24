@@ -23,7 +23,12 @@ type versioned struct {
 // due reports whether the store lists the document as unsaved.
 func (v versioned) due(quietSince time.Time, many int) bool {
 	v.t.Helper()
-	got, err := v.s.Unsaved(v.t.Context(), quietSince, many, 5)
+	return v.dueAt(quietSince, many, 1<<20)
+}
+
+func (v versioned) dueAt(quietSince time.Time, many, bytes int) bool {
+	v.t.Helper()
+	got, err := v.s.Unsaved(v.t.Context(), quietSince, many, bytes, 5)
 	if err != nil {
 		v.t.Fatal(err)
 	}
@@ -66,10 +71,16 @@ func holdsVersions(t *testing.T, s documents.Store) {
 	if !v.due(at, 9) || !v.due(at.Add(-time.Second), 2) || v.due(at.Add(-time.Second), 3) {
 		t.Error("due once quiet or once there are many commits, and only then")
 	}
+	if early := at.Add(-time.Second); !v.dueAt(early, 9, 20) || v.dueAt(early, 9, 1000) {
+		t.Error("due once the commits are large, and only then")
+	}
 	if !v.keep(2, 0, "two") || v.keep(2, 0, "again") || v.due(at, 1) {
 		t.Error("a version is kept once, and the document is not due then")
 	}
 	appended(ctx, t, s, d.ID, ada, uuid.NewV7(), 3)
+	if v.dueAt(at.Add(-time.Second), 9, 1000) {
+		t.Error("the commits of a kept version count for the next")
+	}
 	if !v.keep(3, 2, "three") {
 		t.Error("the next version is not kept")
 	}

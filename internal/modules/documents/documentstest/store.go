@@ -105,6 +105,9 @@ func (s *Store) Insert(context.Context, documents.Document, documents.State, int
 	return errNoTx
 }
 
+// Lock implements documents.Store.
+func (s *Store) Lock(context.Context, uuid.UUID) error { return errNoTx }
+
 // Delete implements documents.Store.
 func (s *Store) Delete(context.Context, uuid.UUID) error { return errNoTx }
 
@@ -252,6 +255,11 @@ func (t tx) Rename(_ context.Context, id uuid.UUID, title string, by uuid.UUID, 
 	d.Title, d.UpdatedBy, d.UpdatedAt = title, by, at
 	t.s.docs[id] = d
 	return d.Document, nil
+}
+
+func (t tx) Lock(ctx context.Context, id uuid.UUID) error {
+	_, err := t.Document(ctx, id)
+	return err
 }
 
 func (t tx) Delete(_ context.Context, id uuid.UUID) error {
