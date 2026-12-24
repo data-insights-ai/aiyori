@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
-import { Link } from '@tanstack/react-router';
+import { Link, Outlet } from '@tanstack/react-router';
 
+import { mockRealtime } from '../../../mocks/realtime';
+import { useTopic } from '../../../realtime/useTopic';
+import { me } from '../../chat/mocks/chatState';
 import { chatPages, general, renderChat, renderPage } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { WaitingForYou } from '../../notify';
@@ -246,6 +249,41 @@ test('its person enables it, once their changes are saved', async () => {
     expect(state.workflows[0]).toMatchObject({ enabled: true, version: 1 });
   });
   expect(state.workflows[0]?.proposal).toBeUndefined();
+});
+
+function MyTopic() {
+  useTopic(`user:${me()}`);
+  return null;
+}
+
+test('what others save after it was enabled is shown, not the version enabled', async () => {
+  const w = proposed();
+  const router = renderChat(
+    '/',
+    [
+      { path: '/', component: () => <Stored id={w.id} /> },
+      { path: '/settings/workflows', component: () => null },
+    ],
+    () => (
+      <>
+        <MyTopic />
+        <Outlet />
+      </>
+    ),
+  );
+  await userEvent.click(await screen.findByRole('button', { name: 'Enable workflow' }));
+  // It leads to the workflow's record.
+  await waitFor(() => {
+    expect(router.state.location.pathname).toBe('/settings/workflows');
+  });
+  act(() => {
+    Object.assign(state.workflows[0] ?? {}, { name: 'Ticket hook hourly', version: 2 });
+    mockRealtime.emit(`user:${me()}`, { type: 'workflow.changed', workflowId: w.id });
+  });
+  await act(() => router.navigate({ to: '/' }));
+  await waitFor(() => {
+    expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Ticket hook hourly');
+  });
 });
 
 test('one changed since the page read it is not enabled unseen', async () => {
