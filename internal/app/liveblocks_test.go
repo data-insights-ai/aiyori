@@ -3,16 +3,19 @@
 package app
 
 import (
+	"bytes"
+	"encoding/json/v2"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/santhosh-tekuri/jsonschema/v6"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/app/features/featurestest"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/module/moduletest"
-	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 )
 
 // A document keeps a live block for good, and each reader's client calls
@@ -29,7 +32,11 @@ func TestALiveBlockNamesAnOperationAndWhatItNeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	kinds := liveBlocksOf(built, func(string) bool { return true })
+	compiler := jsonschema.NewCompiler()
 	for _, l := range kinds {
+		if err := compiles(compiler, l); err != nil {
+			t.Errorf("%s: its parameters: %v", l.Kind, err)
+		}
 		params := operationParams(spec, l.Operation)
 		if params == nil {
 			t.Errorf("%s: the contract reads nothing with %q", l.Kind, l.Operation)
@@ -45,15 +52,30 @@ func TestALiveBlockNamesAnOperationAndWhatItNeeds(t *testing.T) {
 			}
 		}
 	}
-	if err := documents.NewLiveBlocks(func() []module.OfferedLiveBlock { return kinds }).Check(); err != nil {
-		t.Error(err)
-	}
 }
 
-// operationParams are the parameters of a GET by its id; nil for none.
+// compiles says what is wrong with the schema of a kind's parameters.
+func compiles(c *jsonschema.Compiler, l module.OfferedLiveBlock) error {
+	raw, err := json.Marshal(l.Params)
+	if err != nil {
+		return err
+	}
+	schema, err := jsonschema.UnmarshalJSON(bytes.NewReader(raw))
+	if err != nil {
+		return err
+	}
+	if err := c.AddResource("urn:"+l.Kind, schema); err != nil {
+		return err
+	}
+	_, err = c.Compile("urn:" + l.Kind)
+	return err
+}
+
+// operationParams are the parameters of a GET by its id, whose first
+// letter the embedded contract writes large; nil for none.
 func operationParams(spec *openapi3.T, id string) openapi3.Parameters {
 	for _, path := range spec.Paths.Map() {
-		if op := path.GetOperation(http.MethodGet); op != nil && op.OperationID == id {
+		if op := path.GetOperation(http.MethodGet); op != nil && strings.EqualFold(op.OperationID, id) {
 			return append(append(openapi3.Parameters{}, path.Parameters...), op.Parameters...)
 		}
 	}
@@ -67,7 +89,8 @@ func TestLiveBlocksOfASwitchedOffModuleAreMarked(t *testing.T) {
 		return module.Built{Module: module.Module{Name: name}, Provides: module.Provides{LiveBlocks: []module.LiveBlock{{Kind: name}}}}
 	}
 	got := liveBlocksOf([]module.Built{kind("memory"), kind("charts")}, func(name string) bool { return name != "charts" })
-	if len(got) != 2 || !got[0].On || got[1].On || got[1].Kind != "charts" {
+	own := got[len(module.CoreLiveBlocks()):]
+	if len(own) != 2 || !own[0].On || own[1].On || own[1].Kind != "charts" {
 		t.Errorf("got %+v", got)
 	}
 }

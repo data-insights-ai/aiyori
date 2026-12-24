@@ -80,7 +80,9 @@ test('a block of a module that is off, or unknown here, says so', async () => {
   expect(await screen.findByText(/This part of Aiyori is switched off/)).toBeInTheDocument();
   expect(screen.getByText(/This version of Aiyori cannot show this block/)).toBeInTheDocument();
   expect(screen.queryByText('Open in sales: 3')).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Insert live data' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Insert live data' }));
+  expect(await screen.findByRole('menuitem', { name: 'Poll' })).toBeInTheDocument();
+  expect(screen.queryByRole('menuitem', { name: 'Document' })).not.toBeInTheDocument();
 });
 
 test('a block someone else adds shows as it comes in', async () => {

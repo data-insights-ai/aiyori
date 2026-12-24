@@ -46,12 +46,6 @@ func NewLiveBlocks(offered func() []module.OfferedLiveBlock) *LiveBlocks {
 	})}
 }
 
-// Check compiles every kind's parameters; an error is a module's mistake.
-func (b *LiveBlocks) Check() error {
-	_, err := b.schemas()
-	return err
-}
-
 // All are the kinds, each with whether its module is on now.
 func (b *LiveBlocks) All() []module.OfferedLiveBlock { return b.offered() }
 

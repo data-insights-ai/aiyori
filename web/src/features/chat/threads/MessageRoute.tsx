@@ -7,8 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { usePageTitle } from '../../../app/pageTitle';
 import { ErrorText } from '../../../ui/ErrorText';
 import { isMissing, MissingPage } from '../../../ui/page/missing';
-import { messageLink } from '..';
-import { useMessage } from './threadQueries';
+import { messageLink, useMessage } from '..';
 
 const route = getRouteApi('/signed-in/messages/$messageId');
 

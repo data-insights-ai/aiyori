@@ -1062,7 +1062,16 @@
       "closeBody": "Danach kann niemand mehr abstimmen oder eine Stimme ändern.",
       "closeRecords": "Die Option mit den meisten Stimmen kommt als Entscheidung ins Protokoll des Kanals.",
       "closeAnonymous": "Alle sehen, wie viele abgestimmt haben, und ab drei Abstimmenden die Ergebnisse.",
-      "closeFailed": "Die Umfrage konnte nicht beendet werden. Bitte versuchen Sie es erneut."
+      "closeFailed": "Die Umfrage konnte nicht beendet werden. Bitte versuchen Sie es erneut.",
+      "live": {
+        "name": "Umfrage",
+        "title": "Umfrage anzeigen",
+        "show": "Anzeigen",
+        "link": "Link zur Umfrage",
+        "hint": "Sie erhalten ihn mit „Link kopieren“ im Menü der Nachricht mit der Umfrage. Nur wer diese Nachricht lesen darf, sieht die Umfrage hier.",
+        "wrong": "Das ist kein Link zur Nachricht einer Umfrage.",
+        "gone": "Sie können diese Umfrage nicht lesen, oder es gibt sie nicht mehr."
+      }
     },
     "pollDialog": {
       "tool": "Umfrage…",
@@ -2193,6 +2202,15 @@
         "syntax": "is:thread",
         "text": "In einem Thread: Antworten und Nachrichten mit Antworten."
       }
+    },
+    "live": {
+      "name": "Antworten aus Nachrichten",
+      "title": "Nachrichten zu einer Frage anzeigen",
+      "show": "Anzeigen",
+      "question": "Frage",
+      "hint": "Alle sehen die Antworten aus den Nachrichten, die sie lesen dürfen. Auch die Filter der Suche gelten, etwa in:#kanal.",
+      "limit": "Anzahl der Nachrichten (1 bis 20)",
+      "again": "Erneut suchen"
     }
   },
   "invocations": {
@@ -3662,6 +3680,23 @@
     },
     "waiting": {
       "in": "Protokoll von {{place}}"
+    },
+    "live": {
+      "name": "Einträge des Protokolls",
+      "title": "Einträge des Protokolls anzeigen",
+      "show": "Anzeigen",
+      "kind": "Art",
+      "all": "Alle Arten",
+      "which": "Welche",
+      "state": {
+        "inEffect": "Gültig",
+        "proposed": "Vorgeschlagen",
+        "confirmed": "Von einer Person bestätigt"
+      },
+      "openOnly": "Beantwortetes und Erledigtes weglassen",
+      "open": "Offen",
+      "empty": "Noch keine Einträge",
+      "unreadable": "Sie können diese Einträge nicht lesen, oder es gibt den Kanal nicht mehr."
     }
   },
   "sections": {

@@ -35,6 +35,7 @@ const history: QueryKey[] = [
   ['chat', 'message'],
   ['notify', 'inbox'],
   ['chat', 'search'],
+  ['search', 'workspace'],
 ];
 const saved: QueryKey[] = [
   ['chat', 'saved'],
@@ -260,6 +261,8 @@ const updates: Record<string, QueryKey[]> = {
     ['chat', 'files', 'c1'],
     ['chat', 'positions'],
     ...changedMessage,
+    ['documents', 'comments', 'c1'],
+    ['search', 'workspace'],
   ],
   'message.edited': [['chat', 'messages', 'c1'], ['chat', 'files', 'c1'], ...changedMessage],
   'message.pinned': [['chat', 'pins', 'c1']],
@@ -430,6 +433,7 @@ test('a conversation nobody shows any more is stale in every feature that showed
     ['chat', 'message'],
     ['memory', 'entries', 'c1'],
     ['documents', 'list', 'c1'],
+    ['documents', 'comments', 'c1'],
     ['billing', 'keys'],
     ['assistant', 'models'],
     ['invocations', 'access', 'c1'],
