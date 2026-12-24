@@ -455,23 +455,13 @@ func TestEditsFollowRetentionAndHolds(t *testing.T) {
 	f.Send(f.ben, f.doc, documentstest.Typing(1, "0 "))
 	expiry := records.Expiry{Before: f.Now.Add(-day)}
 	f.expire(expiry)
-	exported := func() []documents.HeldEdit {
-		var out []documents.HeldEdit
-		lines, _ := f.heldLines(hold)
-		for _, l := range lines {
-			if l.Edit != nil {
-				out = append(out, *l.Edit)
-			}
-		}
-		return out
-	}
-	got := exported()
+	got := f.heldEdits(hold)
 	i := slices.IndexFunc(got, func(e documents.HeldEdit) bool { return e.ID == waits.EditID })
 	if len(got) != 2 || i < 0 || !got[i].Rejected || len(got[i].Changes) != 1 || got[i].Changes[0].Before != "two" || got[i].Changes[0].After != "zwei" {
 		t.Fatalf("exported: %+v", got)
 	}
 	f.Holds.Now = nil
-	if n := f.expire(expiry); n.Pruned != 1 || len(exported()) != 0 {
-		t.Errorf("released: %+v, left %+v", n, exported())
+	if n := f.expire(expiry); n.Pruned == 0 || len(f.heldEdits(hold)) != 0 {
+		t.Errorf("released: %+v, left %+v", n, f.heldEdits(hold))
 	}
 }

@@ -33,7 +33,7 @@ const (
 
 // written is how a tool's Markdown is read.
 const written = "Markdown as in messages: headings, lists, task lists, tables, quotes, code, links, <@id> for a mention; " +
-	"`> [!INFO]` starts a callout. A live block is its link alone in a paragraph, [title](<aiyori:live/kind?parameter=value>), " +
+	"`> [!INFO]` starts a callout. A live block is its link alone in a paragraph, `[title](<aiyori:live/kind?parameter=value>)`, " +
 	"as a document that has one shows it"
 
 func field(kind, description string) map[string]any {

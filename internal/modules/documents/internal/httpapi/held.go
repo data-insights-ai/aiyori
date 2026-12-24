@@ -62,6 +62,7 @@ type HeldLine struct {
 	AcceptedBy uuid.UUID    `json:"acceptedBy,omitzero"`
 	Suggested  bool         `json:"suggested,omitzero"`
 	Rejected   bool         `json:"rejected,omitzero"`
+	Removed    bool         `json:"removed,omitzero"`
 	Changes    []HeldChange `json:"changes,omitempty"`
 }
 
@@ -154,7 +155,7 @@ func heldItem(l documents.HeldLine) module.HeldItem {
 		e := l.Edit
 		out := HeldLine{
 			Type: "edit", DocumentID: e.DocumentID, Version: e.Version, At: e.At, By: e.By,
-			EditID: e.ID, For: e.For, AcceptedBy: e.AcceptedBy, Suggested: e.Suggested, Rejected: e.Rejected,
+			EditID: e.ID, For: e.For, AcceptedBy: e.AcceptedBy, Suggested: e.Suggested, Rejected: e.Rejected, Removed: e.Removed,
 		}
 		for _, c := range e.Changes {
 			out.Changes = append(out.Changes, HeldChange{Before: c.Before, After: c.After})

@@ -55,6 +55,7 @@ type DocumentsEdit struct {
 	DocumentID   uuid.UUID
 	Suggested    bool
 	Rejected     bool
+	Removed      bool
 	Version      int32
 	Changes      string
 	RangeFroms   []int32

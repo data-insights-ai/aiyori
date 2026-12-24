@@ -51,6 +51,29 @@ func (h editsHeld) insert(edits ...documents.Edit) {
 	})
 }
 
+// remove deletes edits, held as while a legal hold covers the document, and
+// answers how many there were.
+func (h editsHeld) remove(held bool, ids ...uuid.UUID) int {
+	h.t.Helper()
+	n := 0
+	h.within(func(ctx context.Context, tx documents.Store) error {
+		var err error
+		n, err = tx.DeleteEdits(ctx, ids, held)
+		return err
+	})
+	return n
+}
+
+// trim removes what the document has too much of.
+func (h editsHeld) trim(keep, bytes int, held bool) {
+	h.t.Helper()
+	over, err := h.s.EditsOver(h.t.Context(), h.d.ID, keep, bytes)
+	if err != nil {
+		h.t.Fatal(err)
+	}
+	h.remove(held, over...)
+}
+
 func (h editsHeld) stored(want ...documents.Edit) {
 	h.t.Helper()
 	got, err := h.s.Edits(h.t.Context(), h.d.ID)
@@ -124,24 +147,14 @@ func letsEditsGo(t *testing.T, s documents.Store) {
 	}
 	first, second, third, waiting := h.edit(false, 0), h.edit(false, time.Second), h.edit(false, 2*time.Second), h.edit(true, 0)
 	h.insert(third, waiting, first, second)
-	h.within(func(ctx context.Context, tx documents.Store) error { return tx.TrimEdits(ctx, h.d.ID, 2, 1<<20) })
+	h.trim(2, 1<<20, false)
 	h.stored(waiting, second, third)
-	h.within(func(ctx context.Context, tx documents.Store) error {
-		return tx.TrimEdits(ctx, h.d.ID, 2, len(third.Text)+1)
-	})
+	h.trim(2, len(third.Text)+1, false)
 	h.stored(waiting, second, third)
-	h.within(func(ctx context.Context, tx documents.Store) error {
-		return tx.TrimEdits(ctx, h.d.ID, 2, len(third.Text))
-	})
+	h.trim(2, len(third.Text), false)
 	h.stored(waiting, third)
 	h.insert(second)
-	var gone int
-	h.within(func(ctx context.Context, tx documents.Store) error {
-		var err error
-		gone, err = tx.DeleteEdits(ctx, []uuid.UUID{third.ID, uuid.NewV7()})
-		return err
-	})
-	if gone != 1 {
+	if gone := h.remove(false, third.ID, uuid.NewV7()); gone != 1 {
 		t.Errorf("%d edits deleted, want 1", gone)
 	}
 	h.stored(waiting, second)
@@ -180,12 +193,8 @@ func keepsRejections(t *testing.T, s documents.Store) {
 	}
 	first.Suggested, first.Rejected, first.Text, first.Places, first.Foreign = false, true, jsontext.Value("[]"), []documents.Range{}, nil
 	h.same(got, first)
-	h.within(func(ctx context.Context, tx documents.Store) error {
-		if err := tx.RejectEdit(ctx, second.ID, false); err != nil {
-			return err
-		}
-		return tx.TrimEdits(ctx, h.d.ID, 1, 1<<20)
-	})
+	h.within(func(ctx context.Context, tx documents.Store) error { return tx.RejectEdit(ctx, second.ID, false) })
+	h.trim(1, 1<<20, false)
 	if _, err := s.Edit(t.Context(), first.ID); !errors.Is(err, documents.ErrNotFound) {
 		t.Errorf("the older rejection: %v", err)
 	}
@@ -204,12 +213,8 @@ func sweepsEdits(t *testing.T, s documents.Store) {
 	waiting, made, rejected := h.edit(true, 0), h.edit(false, time.Hour), h.edit(true, 0)
 	made.AcceptedBy = uuid.NewV7()
 	h.insert(waiting, made, rejected)
-	h.within(func(ctx context.Context, tx documents.Store) error {
-		if err := tx.RejectEdit(ctx, rejected.ID, true); err != nil {
-			return err
-		}
-		return tx.TrimEdits(ctx, h.d.ID, 0, 1<<20)
-	})
+	h.within(func(ctx context.Context, tx documents.Store) error { return tx.RejectEdit(ctx, rejected.ID, true) })
+	h.trim(0, 1<<20, false)
 	rejected.Suggested, rejected.Rejected = false, true
 	h.insert(made)
 	h.listed("of the document", func(after uuid.UUID, limit int) ([]documents.Edit, error) {
@@ -225,6 +230,7 @@ func sweepsEdits(t *testing.T, s documents.Store) {
 	}
 
 	v := versioned{t, s, h.d.ID}
+	v.prune(documents.Cut{}) // the rejected one's text
 	if v.prunable(documents.Cut{Commits: at.Add(24 * time.Hour), Versions: at}) || !v.prunable(documents.Cut{Versions: at.Add(time.Minute)}) {
 		t.Error("prunable is an edit as old as the versions that go")
 	}

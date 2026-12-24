@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 	"time"
 	"uuid"
 
@@ -107,6 +106,8 @@ type Edit struct {
 	// Rejected is a suggestion a person rejected, kept without its text so
 	// that the same edit sent again does not bring it back.
 	Rejected bool
+	// Removed is one that is gone but for the export of a legal hold.
+	Removed bool
 	// By wrote it, For is the person it was for and AcceptedBy who took a
 	// suggestion; zero for none and once the account is erased.
 	By, For, AcceptedBy uuid.UUID
@@ -226,7 +227,7 @@ func (s *Service) attempt(ctx context.Context, w writing) (Edited, error) {
 	var note noting
 	if w.kept {
 		note = func(ctx context.Context, tx Store, c Commit, places []Range, text jsontext.Value) error {
-			return s.keepEdit(ctx, tx, w.edit(d, c.Version, places, text), c.At)
+			return s.keepEdit(ctx, tx, d, w.edit(d, c.Version, places, text), c.At)
 		}
 	}
 	c, err := s.swap(ctx, w.by, d, tree, swaps, NewCommit{Ref: w.in.Ref, Cause: w.in.Run.Cause}, w.limits, note, d.event(EditsMoved))
@@ -256,12 +257,12 @@ func (w writing) edit(d Document, version int, places []Range, text jsontext.Val
 }
 
 // keepEdit stores an edit in effect and lets the oldest go.
-func (s *Service) keepEdit(ctx context.Context, tx Store, e Edit, at time.Time) error {
+func (s *Service) keepEdit(ctx context.Context, tx Store, d Document, e Edit, at time.Time) error {
 	e.At = at
 	if err := tx.InsertEdit(ctx, e); err != nil {
 		return err
 	}
-	return tx.TrimEdits(ctx, e.DocumentID, maxEdits, maxEditBytes)
+	return s.trimEdits(ctx, tx, d)
 }
 
 // suggest keeps w for a person to decide, once it would fit in the
@@ -322,7 +323,10 @@ func (s *Service) known(ctx context.Context, by uuid.UUID, d Document, ref uuid.
 		if e.By != by || e.DocumentID != d.ID {
 			return Edited{}, true, fmt.Errorf("%w: the id is another edit's", ErrConflict)
 		}
-		return Edited{Document: d, EditID: e.ID, InEffect: !e.Suggested && !e.Rejected, Rejected: e.Rejected, Foreign: e.Foreign}, true, nil
+		if e.Rejected { // what is left of it may tell that a hold covers the document
+			return Edited{Document: d, EditID: e.ID, Rejected: true}, true, nil
+		}
+		return Edited{Document: d, EditID: e.ID, InEffect: !e.Suggested, Foreign: e.Foreign}, true, nil
 	}
 	if !errors.Is(err, ErrNotFound) {
 		return Edited{}, false, err
@@ -366,17 +370,6 @@ func (s *Service) written(ctx context.Context, by uuid.UUID, in []BlockEdit, l L
 		return nil, err
 	}
 	return out, refused
-}
-
-// planError is what the engine says of an edit, for the caller.
-func planError(err error) error {
-	if errors.Is(err, engine.ErrRefused) {
-		return commitError(err)
-	}
-	if changed, ok := errors.AsType[*engine.ErrChanged](err); ok {
-		return fmt.Errorf("%w: %s", ErrChanged, strings.Join(changed.Blocks, ", "))
-	}
-	return err
 }
 
 // recordEdit puts an edit of automation on record, never its text.

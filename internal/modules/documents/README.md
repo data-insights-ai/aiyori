@@ -64,8 +64,10 @@ own, whose thread is where people talk about it.
   message and thread. `channel_document_until` says when it was replaced:
   from then the period counts.
 - Automation's edits hold text: retention removes them as it does versions,
-  a hold's export has them, and a suggestion rejected while a hold covers
-  the document keeps its text.
+  and a hold's export has them. While a hold covers the document, an edit
+  that is undone, written over or past the limit is only marked `removed`
+  and a rejected suggestion keeps its text; both go with the next sweep
+  after the release (`Service.removeEdits`).
 - An edit by blocks names them by what they read (`Doc.Outline`). A
   person's is their commit. Automation's is kept in `edits` with the blocks
   it replaced: in effect it is marked while a block reads as written and

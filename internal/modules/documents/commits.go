@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 	"uuid"
 
@@ -230,6 +231,17 @@ func commitError(err error) error {
 		return ErrBehind
 	case errors.Is(err, engine.ErrRefused):
 		return fmt.Errorf("%w: %w", ErrInvalidInput, err)
+	}
+	return err
+}
+
+// planError is what the engine says of an edit, for the caller.
+func planError(err error) error {
+	if errors.Is(err, engine.ErrRefused) {
+		return commitError(err)
+	}
+	if changed, ok := errors.AsType[*engine.ErrChanged](err); ok {
+		return fmt.Errorf("%w: %s", ErrChanged, strings.Join(changed.Blocks, ", "))
 	}
 	return err
 }

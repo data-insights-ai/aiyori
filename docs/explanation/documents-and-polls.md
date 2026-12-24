@@ -236,7 +236,9 @@ into a document; anonymous sealed polls follow an outside review
   shorter: the versions are the history, commits only bring devices up to
   date. The current state, which holds none of the text deleted since,
   stays. A legal hold keeps them all, also the text of a suggestion
-  rejected meanwhile, which only the hold's export shows. The document's
+  rejected meanwhile and an edit that was undone, written over or made way
+  for newer ones, which only the hold's export shows; both go with the next
+  round once no hold covers the document. The document's
   message and its comment thread are kept while the document lives. A
   document whose last change is older than the period goes as a whole,
   with its message and thread. The channel document is the exception
@@ -257,7 +259,7 @@ into a document; anonymous sealed polls follow an outside review
   custodian who created it or wrote in it, and by a message of its thread.
   Every removal locks the document before the holds and its messages.
 - **Personal data.** A person's export lists the documents they
-  created, the commits they sent (`documentChanges`) the kept versions
+  created, the commits they sent (`documentChanges`), the kept versions
   they wrote in (`documentVersions`) and automation's edits they asked for
   or accepted (`documentEdits`, without the text); their comments are among their
   messages. Erasure drops the name and keeps the text, as for messages of
