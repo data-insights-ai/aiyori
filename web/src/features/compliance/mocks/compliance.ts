@@ -91,6 +91,15 @@ function exportedAccount(at: string): Export['account'] {
   };
 }
 
+const exportedMessage = (at: string): Export['messages'][number] => ({
+  id: '0193a5d0-0000-7000-a000-000000000001',
+  channelId: 'c1',
+  createdAt: at,
+  deleted: false,
+  encrypted: false,
+  text: 'Hello',
+});
+
 function exported(): Export {
   const at = new Date().toISOString();
   return {
@@ -114,16 +123,7 @@ function exported(): Export {
     interactionAnswers: [],
     notificationSettings: defaultNotificationSettings,
     channelNotificationSettings: [],
-    messages: [
-      {
-        id: '0193a5d0-0000-7000-a000-000000000001',
-        channelId: 'c1',
-        createdAt: at,
-        deleted: false,
-        encrypted: false,
-        text: 'Hello',
-      },
-    ],
+    messages: [exportedMessage(at)],
     reactions: [],
     notifications: [],
     agentRuns: [ruleRun(at)],
@@ -164,6 +164,7 @@ function exported(): Export {
     workflowVersions: [],
     documents: [],
     documentChanges: [],
+    sealedDocumentEntries: [],
     workflowRuns: [],
     appliedTemplates: [],
     agentNotes: [],

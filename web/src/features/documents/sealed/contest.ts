@@ -3,6 +3,7 @@
 // objections to it, one per member, each with who sealed it. A person
 // chooses one of them, and everyone's device takes that one ("Settling").
 import type { EngineOps, OpenedEntry } from '../../encryption';
+import { schemaNumber } from '../schemaNumber';
 import { type Entry, sealer } from './chain';
 import type { SealedServer, StoredEntry } from './server';
 import { type Text, readText } from './text';
@@ -27,6 +28,8 @@ export interface Contest {
   options: Option[];
 }
 
+type Opened = Extract<OpenedEntry, { state: 'open' }>;
+
 export type Opener = Pick<EngineOps, 'openEntries'>;
 
 /** Opens stored entries, in their order. */
@@ -43,21 +46,36 @@ export async function opened(
   return stored.map((s, i) => ({ ...s, opened: made[i] as OpenedEntry }));
 }
 
-/** A text as listed, held to who sealed it and what for. */
+/** Whether a text is listed by who sealed it, for what and where: the server
+ * may list an older one in its place. An objection names the snapshot by its
+ * hash, as its writer may not hold the version before it. */
+function inPlace(
+  e: Entry,
+  { head, sender }: Opened,
+  documentId: string,
+  snapshot: string | undefined,
+) {
+  const sealed =
+    head.documentId === documentId &&
+    head.kind === e.kind &&
+    head.ref === e.ref &&
+    head.schema <= schemaNumber;
+  const right =
+    snapshot === undefined
+      ? head.kind === 'snapshot' && head.version === e.version - 1
+      : head.kind === 'objection' && head.names === snapshot;
+  const from = sender.verified && (e.by === undefined || e.by === sender.userId);
+  return sealed && right && from;
+}
+
+/** A text as listed; without it where it cannot be read or is not in its
+ * place. */
 function option(e: Entry, documentId: string, snapshot?: string): Option {
   const { opened: o } = e;
   const follows = 'head' in o ? [o.head.previous, ...o.head.others] : [];
   const option: Option = { hash: o.hash, by: e.by ?? sealer(o), at: e.at, follows };
   if (o.state !== 'open') return option;
-  const { head, sender } = o;
-  const right =
-    head.documentId === documentId &&
-    sender.verified &&
-    (e.by === undefined || e.by === sender.userId) &&
-    (snapshot === undefined
-      ? head.kind === 'snapshot'
-      : head.kind === 'objection' && head.names === snapshot);
-  const read = right ? readText(o.plain) : undefined;
+  const read = inPlace(e, o, documentId, snapshot) ? readText(o.plain) : undefined;
   return read ? { ...option, text: { title: read.title, doc: read.doc } } : option;
 }
 

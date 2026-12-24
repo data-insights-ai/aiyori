@@ -61,9 +61,12 @@ test('a device opened again goes on from what it kept, without the server’s ea
 });
 
 test('two halves shown different edits: the first entry that reaches the other half stops it', async () => {
-  const { channel, bob, a, b } = await pair();
+  const { channel, people } = await Channel.with(['alice', 'bob', 'carol']);
+  const [alice, bob, carol] = people as [Person, Person, Person];
+  const a = await standing(channel, alice);
+  const b = await standing(channel, bob);
   const forked = channel.listed.fork();
-  const other = await standing(channel, bob, forked);
+  const other = await standing(channel, carol, forked);
   await type(a, ' for some');
   await type(other, ' for others');
   await type(a, ' more');

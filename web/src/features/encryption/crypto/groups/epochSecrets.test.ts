@@ -35,6 +35,9 @@ test('the secrets of every earlier generation and epoch go a grace window after 
   await sweepSecrets(store, channelId, { g: 1, e: 1 });
   expect(await left()).toEqual(kept);
   vi.setSystemTime(Date.now() + secretGraceMs + 60_000);
+  // Also where no sweep came by: a secret past its window is not used.
+  expect(await left()).toEqual([{ g: 1, e: 1 }]);
+  expect(await store.keys(`ballotKey:${channelId}`)).toHaveLength(1);
   await sweepSecrets(store, channelId, { g: 1, e: 1 });
   expect(await left()).toEqual([{ g: 1, e: 1 }]);
   expect(await store.get(`ballotKey:${other}:0`)).toBeDefined();

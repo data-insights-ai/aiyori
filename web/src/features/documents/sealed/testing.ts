@@ -164,7 +164,7 @@ export const engineOf = ({ documents }: Client): SealedEngine => ({
   sealEntry: (c, head, plain) => documents.seal(c, head, plain),
   groupPlace: (c) => documents.place(c),
   documentText: (c, d) => documents.texts.text(c, d),
-  keepDocument: (t, anew) => documents.texts.keep(t, anew),
+  keepDocument: (t, line) => documents.texts.keep(t, line),
   keepSnapshot: (s) => documents.texts.keepSnapshot(s),
 });
 

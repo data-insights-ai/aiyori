@@ -27,6 +27,9 @@ interface Kept {
   supersededAt?: number;
 }
 
+const expired = ({ supersededAt }: Kept) =>
+  supersededAt !== undefined && Date.now() - supersededAt > secretGraceMs;
+
 /** Where a group's epoch is: its generation and its epoch in it. */
 export interface Place {
   g: number;
@@ -88,7 +91,7 @@ export async function sweepSecrets(store: Store, channelId: string, current: Pla
       if (!kept) continue;
       if (kept.supersededAt === undefined)
         await putJson(store, key, { ...kept, supersededAt: now });
-      else if (now - kept.supersededAt > secretGraceMs) await store.delete(key);
+      else if (expired(kept)) await store.delete(key);
     }
 }
 
@@ -96,19 +99,21 @@ export async function sweepSecrets(store: Store, channelId: string, current: Pla
  * as the engine starts: a channel nobody opens keeps none past it. Marking
  * happens as the device reaches a later epoch. */
 export async function sweepEverySecret(store: Store) {
-  const now = Date.now();
   for (const use of uses)
     for (const key of await store.keys(prefixOf(use))) {
       const kept = await getJson<Kept>(store, key);
-      if (kept?.supersededAt !== undefined && now - kept.supersededAt > secretGraceMs)
-        await store.delete(key);
+      if (kept && expired(kept)) await store.delete(key);
     }
 }
 
-/** The secret of an epoch of the channel's groups, while the device keeps
- * it. */
+/** The secret of an epoch of the channel's groups, while its grace window
+ * lasts: one no sweep came to yet is erased here, not used. */
 export async function secretAt(store: Store, use: mls.SecretUse, channelId: string, at: Place) {
-  return (await getJson<Kept>(store, keyOf(use, channelId, at)))?.secret;
+  const key = keyOf(use, channelId, at);
+  const kept = await getJson<Kept>(store, key);
+  if (!kept || !expired(kept)) return kept?.secret;
+  await store.delete(key);
+  return undefined;
 }
 
 /** What get answers of the server for a channel; refused as no member of

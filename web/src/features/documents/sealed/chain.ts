@@ -98,8 +98,16 @@ export type Chosen = (hash: string) => Promise<Text | undefined>;
 
 export interface Followed {
   held: Held;
+  /** The hashes of the entries it went through, for a text it can no longer
+   * tell from another by its version. */
+  line: string[];
+  /** The snapshots it took. */
+  taken: Entry[];
   changes: Change[];
   stop?: Stop | undefined;
+  /** Where it took a snapshot's text on its sealer's word alone, as it
+   * could no longer open the edits before: the person is told. */
+  trusted?: Stop | undefined;
 }
 
 export const empty: Text = { title: '', doc: documentSchema.nodeFromJSON(emptyDocument) };
@@ -155,6 +163,14 @@ const snapshotOf = (e: Entry, place: Place): SnapshotTaken => ({
   settled: false,
 });
 
+const halted = (held: Held, s: Stop): Followed => ({
+  held,
+  line: [],
+  taken: [],
+  changes: [],
+  stop: s,
+});
+
 /** An entry on its way into the document this device holds. */
 class Taking {
   /** What this device holds once it took the entry, with the same text. */
@@ -169,13 +185,18 @@ class Taking {
   }
 
   stopped(why: Why): Followed {
-    return { held: this.held, changes: [], stop: stop(why, this.e) };
+    return halted(this.held, stop(why, this.e));
   }
 
   #same(over: Partial<Held> = {}, also: Partial<Change> = {}): Followed {
     const { version, ref, kind, at, opened } = this.e;
     const change: Change = { version, ref, kind, at, steps: [], by: sealer(opened) };
-    return { held: { ...this.#after, ...over }, changes: [{ ...change, ...also }] };
+    return {
+      held: { ...this.#after, ...over },
+      line: [opened.hash],
+      taken: [],
+      changes: [{ ...change, ...also }],
+    };
   }
 
   async #replaced(text: Text, snapshot: SnapshotTaken): Promise<Followed> {
@@ -193,9 +214,12 @@ class Taking {
   async snapshot(lost: boolean): Promise<Followed> {
     const { opened } = this.e;
     const text = opened.state === 'open' ? readText(opened.plain) : undefined;
-    if (!text || !(lost || (await hashOf(text)) === this.held.base))
-      return this.stopped('snapshot');
-    return this.#replaced(text, snapshotOf(this.e, this.place));
+    if (!text) return this.stopped('snapshot');
+    const same = (await hashOf(text)) === this.held.base;
+    if (!same && !lost) return this.stopped('snapshot');
+    const followed = await this.#replaced(text, snapshotOf(this.e, this.place));
+    const trusted = same ? undefined : stop('closed', this.e);
+    return { ...followed, taken: [this.e], trusted };
   }
 
   async commit(): Promise<Followed> {
@@ -216,9 +240,9 @@ class Taking {
  * text, which is older. */
 async function take(held: Held, e: Entry, chosen: Chosen, lost = false): Promise<Followed> {
   const { opened } = e;
-  if (opened.state === 'none') return { held, changes: [], stop: stop('forged', e) };
+  if (opened.state === 'none') return halted(held, stop('forged', e));
   const unread = opened.state === 'closed' && e.kind !== 'settling';
-  if (unread || opened.state === 'unknown') return { held, changes: [], stop: stop('closed', e) };
+  if (unread || opened.state === 'unknown') return halted(held, stop('closed', e));
   const taking = new Taking(held, e, opened.at);
   if (e.kind === 'settling') return taking.settling(chosen);
   if (e.kind === 'snapshot') return taking.snapshot(lost);
@@ -227,7 +251,7 @@ async function take(held: Held, e: Entry, chosen: Chosen, lost = false): Promise
 
 /** Takes the next entry, or stops at it. */
 async function next(held: Held, e: Entry, documentId: string, chosen: Chosen): Promise<Followed> {
-  const stopped = (s: Stop): Followed => ({ held, changes: [], stop: s });
+  const stopped = (s: Stop) => halted(held, s);
   if (e.version > held.version + 1) return stopped(stop('gap', e));
   const no = refused(e, documentId);
   if (no) return stopped(no);
@@ -241,8 +265,10 @@ async function next(held: Held, e: Entry, documentId: string, chosen: Chosen): P
  * stopped at: a settling, or a snapshot of this device's own text, that
  * follows what it accepted last. An entry says what it follows under its
  * signature, so the way back through the ones between holds even where
- * this device refused those, or could not open them; past those a snapshot
- * is all it can know of the text.
+ * this device refused those. Where a trusted device sealed one in an epoch
+ * whose secret is gone here, a snapshot after it is all this device can
+ * know of the text. An entry nobody's signature vouches for leads nowhere:
+ * the server could have made it up.
  */
 async function resumed(
   held: Held,
@@ -250,22 +276,32 @@ async function resumed(
   documentId: string,
   chosen: Chosen,
 ): Promise<{ index: number; at: string; followed: Followed } | undefined> {
+  const signed = (e: Entry) => 'sender' in e.opened;
+  /** An edit this device was away for, as far as its signature tells. */
+  const missed = (e: Entry) =>
+    e.opened.state === 'closed' &&
+    e.kind !== 'settling' &&
+    !refused(e, documentId) &&
+    !older(e.opened.at, held.place);
   /** The entries that follow, and whether this device lost the text on
    * the way there. */
   const reached = new Map([[held.hash, false]]);
   let snapshot: SnapshotTaken | undefined;
   for (const [index, e] of entries.entries()) {
     const ways = [...reached].filter(([hash]) => follows(e.opened, hash)).map(([, lost]) => lost);
-    if (ways.length === 0) continue;
+    if (ways.length === 0 || !signed(e)) continue;
     const lost = !ways.includes(false);
-    const closed = e.opened.state === 'closed' || e.opened.state === 'unknown';
-    reached.set(e.opened.hash, lost || (closed && e.kind !== 'settling'));
+    reached.set(e.opened.hash, lost || missed(e));
     if (e.kind === 'commit' || refused(e, documentId)) continue;
     if (!('at' in e.opened) || older(e.opened.at, held.place)) continue;
     if (e.kind === 'snapshot') snapshot = snapshotOf(e, e.opened.at);
     const from = e.kind === 'settling' && snapshot ? { ...held, snapshot } : held;
     const followed = await take(from, e, chosen, lost);
-    if (!followed.stop) return { index, at: e.at, followed };
+    if (followed.stop) continue;
+    // A settling joins the halves it names, whichever another window took.
+    const joined = e.kind === 'settling' ? linksOf(e.opened) : [];
+    const line = [...reached.keys(), ...joined];
+    return { index, at: e.at, followed: { ...followed, line } };
   }
   return undefined;
 }
@@ -279,14 +315,18 @@ export async function follow(
 ): Promise<Followed> {
   let held = start;
   const changes: Change[] = [];
+  const line = [start.hash];
+  const taken: Entry[] = [];
+  let trusted: Stop | undefined;
+  const so = (end?: Stop): Followed => ({ held, changes, line, taken, trusted, stop: end });
   const rest: readonly Entry[] = entries.filter((e) => e.version > start.version);
   for (let i = 0; i < rest.length; i++) {
     const e = rest[i] as Entry;
     let followed = await next(held, e, documentId, chosen);
     if (followed.stop) {
-      if (followed.stop.why === 'outdated') return { held, changes, stop: followed.stop };
+      if (followed.stop.why === 'outdated') return so(followed.stop);
       const later = await resumed(held, rest.slice(i), documentId, chosen);
-      if (!later) return { held, changes, stop: followed.stop };
+      if (!later) return so(followed.stop);
       // What it refused is passed over, one version each as the editor
       // counts them.
       for (let version = held.version + 1; version < later.followed.held.version; version++) {
@@ -306,8 +346,11 @@ export async function follow(
     }
     ({ held } = followed);
     changes.push(...followed.changes);
+    line.push(...followed.line);
+    taken.push(...followed.taken);
+    trusted = followed.trusted ?? trusted;
   }
-  return { held, changes };
+  return so();
 }
 
 /** Starts from a snapshot, as a device does that holds nothing of the

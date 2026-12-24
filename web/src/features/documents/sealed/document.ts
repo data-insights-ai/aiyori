@@ -34,6 +34,9 @@ export class SealedDocument extends Follower {
   readonly #writer: Writer;
   /** The newest entry this device answered with its own text. */
   #asked = '';
+  /** The fork between two windows it answered: once, as its own answer
+   * does not end that. */
+  #told: Stop | undefined;
 
   constructor(p: Parts) {
     super(p);
@@ -60,6 +63,8 @@ export class SealedDocument extends Follower {
     const newest = this.ahead.at(-1);
     const stood = this.stood;
     if (!stood || !newest || !answered.has(stop.why) || this.#asked === newest.opened.hash) return;
+    if (this.forked && this.#told === this.forked) return;
+    this.#told = this.forked;
     this.#asked = newest.opened.hash;
     const { held } = stood;
     const against = openSnapshot(this.ahead);
@@ -219,7 +224,7 @@ export class SealedDocument extends Follower {
     return this.next(async () => {
       if (!this.stood) return;
       this.stood = { ...this.stood, split: undefined };
-      await this.keep([]);
+      await this.keep(this.stood);
       this.tell();
     });
   }
@@ -229,10 +234,8 @@ export class SealedDocument extends Follower {
    * two belong together can no longer be told. */
   startAnew(): Promise<void> {
     return this.next(async () => {
-      this.stood = undefined;
-      this.stopped = undefined;
-      this.history.clear();
-      this.anew = true;
+      this.clear();
+      this.#asked = '';
       await this.sync();
     });
   }
@@ -247,7 +250,7 @@ export class SealedDocument extends Follower {
       if (placed === stood.placed) return;
       this.stood = { ...stood, placed };
       this.history.stand(this.stood);
-      await this.keep([]);
+      await this.keep(this.stood);
       this.tell();
     });
   }

@@ -107,7 +107,6 @@ test('who joined later cannot open what came before, and an old epoch’s closes
   // Reached the later epoch now; then its secret goes.
   expect(await one(bob.device, early.sealed)).toMatchObject({ state: 'open' });
   vi.setSystemTime(Date.now() + secretGraceMs + 60_000);
-  await bob.device.send(channel, text('later'));
   expect(await one(bob.device, early.sealed)).toMatchObject({
     state: 'closed',
     sender: { userId: alice.userId },
@@ -126,10 +125,16 @@ test('a text is kept by its latest version; another entry under the same version
     words: hash,
     state: {},
   });
-  expect(await texts.keep(at(2, 'b'))).toBe(true);
-  expect(await texts.keep(at(1, 'a'))).toBe(true);
-  expect(await texts.keep(at(2, 'fork'))).toBe(false);
+  expect(await texts.keep(at(2, 'b'), [])).toBe(true);
+  expect(await texts.keep(at(1, 'a'), [])).toBe(true);
+  expect(await texts.keep(at(2, 'fork'), ['b', 'fork'])).toBe(false);
   expect((await texts.text(channel, documentId))?.hash).toBe('b');
+  // A later one has to follow what is kept.
+  expect(await texts.keep(at(3, 'c'), ['fork'])).toBe(false);
+  expect((await texts.text(channel, documentId))?.hash).toBe('b');
+  expect(await texts.keep(at(3, 'c'), ['a', 'b'])).toBe(true);
+  expect(await texts.keep(at(1, 'chosen'))).toBe(true);
+  expect((await texts.text(channel, documentId))?.hash).toBe('chosen');
 });
 
 test('a snapshot larger than a backup entry comes back whole on a restored device', async () => {

@@ -48,8 +48,14 @@ export abstract class Follower {
   /** The entries after what this device accepted last, as far as listed. */
   protected ahead: Entry[] = [];
   protected readonly history = new History();
-  /** It starts anew: what it kept before no longer counts. */
-  protected anew = false;
+  /** What this window followed since it opened; none when it starts anew,
+   * and what the device kept before no longer counts. */
+  #line: string[] | undefined = [];
+  /** Another window of this device was shown another entry; version is the
+   * newest listed as this one found out. Only a settling
+   * after the entries listed then ends it, or starting anew: until then
+   * this window takes nothing more in. */
+  protected forked: Stop | undefined;
   #turn: Promise<unknown> = Promise.resolve();
   readonly #listeners = new Set<() => void>();
   #shown: Shown = { phase: 'waiting', dropped: [], editors: new Map() };
@@ -101,6 +107,8 @@ export abstract class Follower {
       const { engine, channelId, documentId } = this.p;
       const kept = at ?? (await engine.documentText(channelId, documentId))?.state;
       this.stood = kept === undefined ? undefined : await read(kept);
+      // What a release this page does not know wrote is no other window's.
+      this.#line = kept !== undefined && !this.stood ? undefined : [];
       if (this.stood) this.history.stand(this.stood);
       await this.sync(true);
     });
@@ -130,12 +138,19 @@ export abstract class Follower {
     const started = entry && (await begin(entry, this.p.documentId));
     this.waiting = !started;
     this.stopped = started && 'stop' in started ? started.stop : undefined;
-    if (!entry || !started || 'stop' in started) return;
+    if (!started || 'stop' in started) return;
     const { held } = started;
     this.ahead = [];
-    this.stood = { held, placed: new Placed(started.ranges) };
+    const stood = { held, placed: new Placed(started.ranges) };
+    // Another window opened the document meanwhile: this one goes on from
+    // there, and finds out like any other whether the two agree.
+    const { engine, channelId, documentId } = this.p;
+    const kept = (await this.keep(stood, [held.hash]))
+      ? undefined
+      : await engine.documentText(channelId, documentId);
+    this.stood = (kept && (await read(kept.state))) ?? stood;
     this.history.stand(this.stood);
-    await this.keep([entry]);
+    if (!kept) await this.#keepSnapshots([entry]);
   }
 
   protected open(stored: readonly StoredEntry[]) {
@@ -161,17 +176,44 @@ export abstract class Follower {
   protected async take(entries: Entry[]) {
     const stood = this.stood;
     if (!stood) return;
-    const { held, changes, stop } = await follow(stood.held, entries, this.p.documentId, (hash) =>
-      this.#named(hash, entries),
+    const { held, changes, stop, line, taken, trusted } = await follow(
+      stood.held,
+      entries,
+      this.p.documentId,
+      (hash) => this.#named(hash, entries),
     );
-    this.stopped = stop;
     let { placed } = stood;
     for (const c of changes) placed = placed.moved(c.version, c.steps);
+    const next = { ...stood, held, placed, split: trusted ?? stood.split };
+    if (
+      changes.length > 0 &&
+      !(await this.#right(next, changes, line, entries.at(-1)?.version ?? 0))
+    ) {
+      this.ahead = entries;
+      this.stopped = this.forked;
+      return;
+    }
+    this.stopped = stop ?? this.forked;
+    this.stood = next;
     this.history.add(changes);
-    this.stood = { ...stood, held, placed };
     this.history.stand(this.stood);
     this.ahead = entries.filter((e) => e.version > held.version);
-    if (changes.length > 0) await this.keep(entries.filter((e) => e.version <= held.version));
+    await this.#keepSnapshots(taken);
+  }
+
+  /** Whether this window may go on to `next`: not past an entry that is not
+   * the one another window of this device took. */
+  async #right(next: Stood, changes: readonly Change[], line: readonly string[], newest: number) {
+    const { forked } = this;
+    if (forked) {
+      const chosen = changes.some((c) => c.kind === 'settling' && c.version > forked.version);
+      if (!chosen) return false;
+      this.forked = undefined;
+      this.#line = undefined;
+    }
+    if (await this.keep(next, line)) return true;
+    this.forked = { why: 'split', version: newest };
+    return false;
   }
 
   /** The text a settling names: among the snapshot before it and that
@@ -185,23 +227,36 @@ export abstract class Follower {
     return contest?.options.find((o) => o.hash === hash)?.text;
   }
 
-  protected async keep(taken: readonly Entry[]) {
+  /** Keeps what this device stands at; false where another window of it was
+   * shown another entry. */
+  protected async keep(stood: Stood, line: readonly string[] = []): Promise<boolean> {
     const { engine, channelId, documentId, messageId } = this.p;
-    if (!this.stood) return;
-    const { held } = this.stood;
-    for (const { kind, version, opened: o } of taken)
-      if (kind === 'snapshot' && o.state === 'open' && o.sender.verified) {
-        const { hash, sender, plain } = o;
-        await engine.keepSnapshot({ channelId, documentId, version, hash, sender, plain });
-      }
-    const words = `${held.text.title}\n${wordsBetween(held.text.doc, 0, held.text.doc.content.size)}`;
-    const { version, hash } = held;
-    const state = write(this.stood);
-    const kept = { channelId, documentId, messageId, version, hash, words, state };
-    // Another window of this device was shown another entry here.
-    const right = await engine.keepDocument(kept, this.anew);
-    this.anew = false;
-    if (!right) this.stopped = { why: 'split', version };
+    const { version, hash, text } = stood.held;
+    const words = `${text.title}\n${wordsBetween(text.doc, 0, text.doc.content.size)}`;
+    const followed = this.#line && [...this.#line, ...line];
+    const kept = { channelId, documentId, messageId, version, hash, words, state: write(stood) };
+    if (!(await engine.keepDocument(kept, followed))) return false;
+    this.#line = followed ?? [hash];
+    return true;
+  }
+
+  /** Keeps snapshots this device took, the versions a person sees. */
+  async #keepSnapshots(taken: readonly Entry[]) {
+    const { engine, channelId, documentId } = this.p;
+    for (const { version, opened: o } of taken) {
+      if (o.state !== 'open') continue;
+      const { hash, sender, plain } = o;
+      await engine.keepSnapshot({ channelId, documentId, version, hash, sender, plain });
+    }
+  }
+
+  /** Lets go of all this device accepted, on the person's word. */
+  protected clear() {
+    this.stood = undefined;
+    this.stopped = undefined;
+    this.forked = undefined;
+    this.#line = undefined;
+    this.history.clear();
   }
 
   /** The document at a version, to keep with edits made on it: load()

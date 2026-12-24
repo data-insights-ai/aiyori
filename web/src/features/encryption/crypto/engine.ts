@@ -322,8 +322,8 @@ export class Engine {
 
   /** Keeps a text; false when this device has another entry under its
    * version. */
-  async keepDocument(text: KeptText, anew?: boolean): Promise<boolean> {
-    return (await this.device()).documents.texts.keep(text, anew);
+  async keepDocument(text: KeptText, line?: readonly string[]): Promise<boolean> {
+    return (await this.device()).documents.texts.keep(text, line);
   }
 
   async keepSnapshot(snapshot: KeptSnapshot) {

@@ -47,12 +47,15 @@ export class DocumentTexts {
     return getJson<KeptText>(this.store, textKey(channelId, documentId));
   }
 
-  /** Keeps a text unless this device has a later one. Another entry under
-   * the same version means the server showed two of this person's windows
-   * different ones: it answers false and keeps the first. anew: the person let go of what it had. */
-  async keep(t: KeptText, anew = false): Promise<boolean> {
-    const had = anew ? undefined : await this.text(t.channelId, t.documentId);
-    if (had?.version === t.version && had.hash !== t.hash) return false;
+  /** Keeps a text unless this device has a later one. line: the hashes of
+   * the entries it followed. Where what this device has is not among them,
+   * the server showed two of this person's windows different entries: it
+   * answers false and keeps the first. Without a line, the person let go of
+   * what it had, or members chose a text. */
+  async keep(t: KeptText, line?: readonly string[]): Promise<boolean> {
+    const had = line && (await this.text(t.channelId, t.documentId));
+    if (had && had.version <= t.version && had.hash !== t.hash)
+      if (had.version === t.version || !line.includes(had.hash)) return false;
     if (!had || had.version <= t.version)
       await putJson(this.store, textKey(t.channelId, t.documentId), t);
     return true;

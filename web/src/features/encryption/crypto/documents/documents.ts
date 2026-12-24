@@ -6,7 +6,16 @@
 // where the text is read (web/src/features/documents/sealed): here only who
 // sealed what.
 import { digestOf, fromBase64 } from '../bytes';
-import { type Membership, type Synced, type Place, placeOf, secretAt, senderAt } from '../groups';
+import {
+  type Membership,
+  type Place,
+  type Synced,
+  isBefore,
+  placeOf,
+  secretAt,
+  senderAt,
+  sweepSecrets,
+} from '../groups';
 import * as mls from '../mls';
 import type { Sender } from '../payload';
 import type { Store } from '../store';
@@ -23,8 +32,9 @@ export interface SealedEntry {
 }
 
 /** What a device makes of a stored entry. none: no entry, or not signed by
- * the leaf it names. unknown: of an epoch this device kept nothing of (it
- * joined later). closed: signed, and this device has no secret of its
+ * the leaf it names. unknown: it claims an epoch this device was not in
+ * (it joined later, or was away from the group), so nobody vouches for
+ * anything it says. closed: signed, and this device has no secret of its
  * epoch any more. broken: signed, and opens to nothing. */
 export type OpenedEntry = { hash: string } & (
   | { state: 'none' }
@@ -85,6 +95,7 @@ export class Documents {
   async open(channelId: string, entries: readonly string[]): Promise<OpenedEntry[]> {
     const synced = await this.p.groups.sync(channelId);
     if (!synced) throw new Error('this device is not in the group');
+    await sweepSecrets(this.p.store, channelId, placeOf(synced.state));
     return Promise.all(entries.map((sealed) => this.one(channelId, synced, sealed)));
   }
 
@@ -96,9 +107,12 @@ export class Documents {
     const { store } = this.p;
     const from = await senderAt(store, channelId, synced, env);
     if (!from) {
-      // An epoch this device was in has its leaves: this one names none.
+      // An epoch this device was in has its leaves, recorded with every
+      // commit of the group it applied: this entry names none of them. And
+      // the group has not reached a later one, so nobody sealed in it.
       const known = await store.get(`leaves:${mls.groupIdOf(channelId, env.g)}:${String(env.e)}`);
-      return known ? { hash, state: 'none' } : { ...about, state: 'unknown' };
+      const ahead = isBefore(placeOf(synced.state), env);
+      return known || ahead ? { hash, state: 'none' } : { ...about, state: 'unknown' };
     }
     const bound = boundTo(channelId, env);
     if (!(await isSealedBy(from.signatureKey, bound, env))) return { hash, state: 'none' };
