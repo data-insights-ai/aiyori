@@ -115,6 +115,7 @@ const (
 	CodePolicyBranches    Code = "policyBranches"
 	CodeStepNotAllowed    Code = "stepNotAllowed"
 	CodePollsNotAllowed   Code = "pollsNotAllowed"
+	CodeDocsNotAllowed    Code = "documentsNotAllowed"
 	CodePlaceUnreadable   Code = "placeUnreadable"
 	CodePlaceEncrypted    Code = "placeEncrypted"
 	CodePerson            Code = "person"
@@ -224,6 +225,7 @@ var texts = map[Code]string{
 	CodePolicyBranches:       "at most {max} branches, as the policy and the channel's limits allow",
 	CodeStepNotAllowed:       "a step kind the workspace's policy allows",
 	CodePollsNotAllowed:      "a poll step only by someone the workspace lets post polls; here only admins do",
+	CodeDocsNotAllowed:       "a step that creates a document only by someone the workspace lets create one; here only the channel's owners and admins do",
 	CodePlaceUnreadable:      "a channel you read",
 	CodePlaceEncrypted:       "a channel that is not end-to-end encrypted",
 	CodePerson:               "a person",

@@ -250,12 +250,19 @@ func (c *Chat) answer(id, userID uuid.UUID) error {
 	if m.Interaction == nil || m.Interaction.Closed() {
 		return chat.ErrConflict
 	}
-	closed := *m.Interaction
-	closed.ClosedAt = new(c.now())
-	m.Interaction = &closed
-	c.messages[id] = m
+	c.closed(id)
 	c.answers[id] = append(c.answers[id], chat.InteractionAnswer{MessageID: id, UserID: userID, Action: "a1", AnsweredAt: c.now()})
 	return nil
+}
+
+// closed closes a message's buttons; the caller holds c.mu.
+func (c *Chat) closed(id uuid.UUID) chat.MessageView {
+	m := c.messages[id]
+	i := *m.Interaction
+	i.ClosedAt = new(c.now())
+	m.Interaction = &i
+	c.messages[id] = m
+	return m
 }
 
 // papers keeps what document steps create (Engine.Written); no step here

@@ -63,6 +63,8 @@ type Checked struct {
 	Examples []Example
 	// DataSets are the data sets the steps fill.
 	DataSets []DataSet
+	// Documents are the steps that create a document.
+	Documents []NewDocument
 	// Everywhere says the command works in every channel, which only a
 	// workspace workflow's may.
 	Everywhere bool

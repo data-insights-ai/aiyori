@@ -5062,6 +5062,7 @@
       "optionComma": "Una opción sin coma: los resultados del paso separan las opciones con comas.",
       "remindBeforeDeadline": "Menos minutos que el plazo de {{deadline}} minutos.",
       "pollsNotAllowed": "En este espacio de trabajo solo los administradores crean encuestas, por lo que solo un administrador añade un paso de encuesta.",
+      "documentsNotAllowed": "En este espacio de trabajo solo los propietarios del canal y los administradores crean documentos, por lo que solo ellos añaden un paso que crea uno en este canal.",
       "intervalAlone": "Un intervalo va solo, sin días de la semana, día del mes ni zona horaria.",
       "limitCeiling": "De {{min}} a {{max}}, el límite superior del operador.",
       "limitFloor": "De {{min}} a {{max}}, el límite inferior del operador.",

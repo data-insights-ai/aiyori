@@ -103,7 +103,7 @@ func (s *Service) documentPlace(a act) (place, target uuid.UUID, failed *outcome
 func (s *Service) documentRun(a act, mark *chat.Automation) (documents.Run, error) {
 	material, err := s.runMaterial(a, "title", "heading", "text")
 	return documents.Run{
-		ID: a.r.ID, For: actorID(a.w), Propose: a.w.Autonomy == identity.AutonomyPropose, Material: material,
+		ID: a.r.ID, For: actorID(a.w), Owner: a.w.OwnerID, OfAdmins: a.w.Workspace(), Propose: a.w.Autonomy == identity.AutonomyPropose, Material: material,
 		Cause: documents.Cause{WorkflowID: a.w.ID, RunDepth: a.r.Depth}, Automation: mark,
 	}, err
 }
@@ -265,7 +265,8 @@ func (s *Service) keptDocument(ctx context.Context, a act, agent uuid.UUID) (uui
 	var d documents.Document
 	if autonomy == identity.AutonomyAct && refused == nil {
 		d, err = s.p.Documents.OpenChannelDocumentIn(ctx, place, documents.Run{
-			ID: a.r.ID, For: actorID(a.w), Cause: documents.Cause{WorkflowID: a.w.ID, RunDepth: a.r.Depth},
+			ID: a.r.ID, For: actorID(a.w), Owner: a.w.OwnerID, OfAdmins: a.w.Workspace(),
+			Cause: documents.Cause{WorkflowID: a.w.ID, RunDepth: a.r.Depth},
 		})
 	} else {
 		d, err = s.p.Documents.ChannelDocument(ctx, place)

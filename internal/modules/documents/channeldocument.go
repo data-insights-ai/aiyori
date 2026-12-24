@@ -45,7 +45,7 @@ func (s *Service) OpenChannelDocumentIn(ctx context.Context, channelID uuid.UUID
 	if err != nil {
 		return Document{}, err
 	}
-	c, pol, err := s.mayCreate(ctx, p, channelID)
+	c, pol, err := s.mayCreate(ctx, p, channelID, run)
 	if err != nil {
 		return Document{}, err
 	}

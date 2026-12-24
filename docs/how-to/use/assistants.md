@@ -295,7 +295,8 @@ unless it fills a data set.
 2. Write what you see and do in the thread of the new message. Every 30
    minutes it asks for the current state.
 3. Once everything works again, press the button under the first
-   message. After 8 hours the questions end by themselves.
+   message. After 8 hours the questions end by themselves and the button
+   closes.
 
 The assistant then writes the timeline in the thread and drafts the
 postmortem from it, which opens as a document in the channel. Check

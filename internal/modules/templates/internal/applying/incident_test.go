@@ -151,6 +151,11 @@ func TestAnIncidentNobodyClosesEndsAfterEightHours(t *testing.T) {
 		t.Errorf("asked %d times, also after eight hours", n)
 	}
 	in.concludes("time")
+	for _, m := range in.engine.Chat.Posted() {
+		if m.ID == in.opened.ID && !m.Interaction.Closed() {
+			t.Error("the first message's button is still open, though nothing waits for it")
+		}
+	}
 }
 
 // The channel is archived during an incident: nobody is asked there again,

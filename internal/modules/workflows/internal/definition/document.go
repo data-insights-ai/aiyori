@@ -2,6 +2,8 @@
 
 package definition
 
+import "uuid"
+
 const (
 	// maxDocumentTitle is the documents module's longest title.
 	maxDocumentTitle = 200
@@ -30,6 +32,15 @@ var documentKind = Kind{Name: "document", Fields: []Field{
 	"document": ValueDocument, "message": ValueMessage, "text": ValueText, "inEffect": ValueYesNo,
 }, check: checkDocument}
 
+// NewDocument is a step that creates a document in the channel its place
+// names, zero for the workflow's own: always, or with Channel the channel's
+// own document, where there is none yet.
+type NewDocument struct {
+	Path    string
+	Place   uuid.UUID
+	Channel bool
+}
+
 // checkDocument allows each way to write only the fields it reads: another one
 // would do nothing, and its writer would think it does. A document lies
 // in its own place, so none is named beside it.
@@ -45,6 +56,7 @@ func checkDocument(n node, c *checker) {
 		}
 	}
 	if _, named := n.fields["document"]; !named {
+		c.newDocument(n, write)
 		return
 	}
 	if _, place := n.fields["place"]; place {
@@ -53,4 +65,19 @@ func checkDocument(n node, c *checker) {
 	if write == "create" {
 		c.add(n.path+"/document", CodeUnknownField, nil)
 	}
+}
+
+// newDocument records the step for the check of who creates documents, not
+// one whose place only its run knows.
+func (c *checker) newDocument(n node, write string) {
+	d := NewDocument{Path: n.path + "/write", Channel: write != "create"}
+	if v, named := n.fields["place"]; named {
+		s, _ := v.(string)
+		id, err := uuid.Parse(s)
+		if err != nil {
+			return
+		}
+		d.Place = id
+	}
+	c.out.Documents = append(c.out.Documents, d)
 }

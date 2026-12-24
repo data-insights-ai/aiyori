@@ -384,6 +384,8 @@ type Ports struct {
 	Connectors Connectors
 	// DataSets are what the dataset steps fill; nil refuses each.
 	DataSets DataSets
+	// Documents says who creates documents; nil checks no step.
+	Documents Documents
 	// Held reads the legal holds for a deletion or an erasure, which keep
 	// what they cover; nil refuses both (ErrNoHolds).
 	Held Holds

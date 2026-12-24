@@ -265,7 +265,10 @@ versions, checks them against the catalog of kinds, and runs them.
   does; the documents decide whether the text counts at once, and judge a
   person's own workflow as automation too. The edit's (or the new
   document's) id is the step's effect id, so a job that runs again writes
-  once.
+  once. A document is its owner's to create, as a poll is: where the
+  documents' policy lets managers alone create them, a writer who is none
+  gets `documentsNotAllowed` from `validateWorkflow`, and the documents
+  check the owner again at the step (`documents.Run.Owner`).
 - `remind` sets a reminder for the person the step names (an id in the
   definition, or one the trigger produced) through the reminders module,
   set by the workflow's account, which the person sees as its setter and

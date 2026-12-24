@@ -133,7 +133,7 @@ answer is text and never chooses a channel, a person or a URL.
 | **If … otherwise** (`condition`) | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
 | **Call an outside system** (`call`) | sends a signed request to the **URL** with a **Body** of **Fields** or the trigger's message or command, and waits until it was delivered (retried as webhooks are) | the answer's status and its JSON fields |
 | **Run branches side by side** (`parallel`) | runs 2 or more **Branches** of steps side by side, up to the policy's branches per parallel step (5 by default; **Add branch**, **Remove branch** in the step's form). **Go on** when all branches ended, when any one did, or when a number of them did (**Branches to wait for**). Then the branches still open are canceled: their buttons and polls close, an agent's answer stops | which branches ended, by number from 1, and how many; each branch's steps give their own values to the steps after the parallel step |
-| **Repeat steps** (`repeat`) | runs the **Steps of a round** again **Every … minutes** until someone presses a button of an earlier message, an entry of the record is done, **For … minutes** are over or **At most … rounds** ran (200 when empty). A new round closes the buttons the last one posted. Each interval is at least the shortest one the channel allows | how many rounds ran, what ended it, who pressed the button |
+| **Repeat steps** (`repeat`) | runs the **Steps of a round** again **Every … minutes** until someone presses a button of an earlier message, an entry of the record is done, **For … minutes** are over or **At most … rounds** ran (200 when empty). A new round closes the buttons the last one posted, and the button it waited for closes when it ends without a press. Each interval is at least the shortest one the channel allows | how many rounds ran, what ended it, who pressed the button |
 | **Start another workflow** (`start`) | starts a **Workflow** that starts with a command, with a **Text** as its input. With **Wait until it ended** it goes on when that run ended, at the latest after **Stop waiting after … minutes** (7 days when empty) | how the other run ended, whether the wait timed out |
 | **Use a connector** (`connector`) | calls a **Tool** of a **Connector** with **Inputs** ([below](#use-a-connector)) | the tool's answer and its JSON fields |
 
@@ -215,8 +215,9 @@ document. Where the workflow or the channel only proposes, or when the
 text holds a link or mention that no person of the channel wrote, it
 waits in the document as a suggestion until someone accepts it.
 
-A channel's workflow writes as its own account. Where only owners may
-create documents, it can change them but not create one.
+A channel's workflow writes as its own account, with its owner's rights.
+Where only channel owners and admins create documents, only they can add
+a step that creates one, also the channel document it would open first.
 
 ## Use a connector
 

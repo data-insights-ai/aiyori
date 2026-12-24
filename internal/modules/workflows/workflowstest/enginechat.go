@@ -247,9 +247,14 @@ func (c *Chat) InteractionAnswers(ctx context.Context, id, _ uuid.UUID, _ int) (
 	return chat.Page[chat.InteractionAnswer]{Items: slices.Clone(c.answers[id])}, nil
 }
 
-// UpdateInteraction implements runs.Chat; no step here changes buttons.
-func (c *Chat) UpdateInteraction(context.Context, uuid.UUID, chat.InteractionChange) (chat.MessageView, error) {
-	return chat.MessageView{}, chat.ErrForbidden
+// UpdateInteraction implements runs.Chat: who posted the message closes it.
+func (c *Chat) UpdateInteraction(ctx context.Context, id uuid.UUID, change chat.InteractionChange) (chat.MessageView, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if m := c.messages[id]; m.Interaction == nil || m.AuthorID != c.caller(ctx) || !change.Close {
+		return chat.MessageView{}, chat.ErrForbidden
+	}
+	return c.closed(id), nil
 }
 
 // Post implements runs.Chat: once per id, by a member.

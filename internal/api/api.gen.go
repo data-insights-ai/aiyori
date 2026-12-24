@@ -5169,6 +5169,7 @@ const (
 	WorkflowProblemCodeDataSetCells         WorkflowProblemCode = "dataSetCells"
 	WorkflowProblemCodeDeadlineWithWait     WorkflowProblemCode = "deadlineWithWait"
 	WorkflowProblemCodeDefinition           WorkflowProblemCode = "definition"
+	WorkflowProblemCodeDocumentsNotAllowed  WorkflowProblemCode = "documentsNotAllowed"
 	WorkflowProblemCodeDuplicateId          WorkflowProblemCode = "duplicateId"
 	WorkflowProblemCodeEventTrigger         WorkflowProblemCode = "eventTrigger"
 	WorkflowProblemCodeEverywhereCommand    WorkflowProblemCode = "everywhereCommand"
@@ -5285,6 +5286,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeDeadlineWithWait:
 		return true
 	case WorkflowProblemCodeDefinition:
+		return true
+	case WorkflowProblemCodeDocumentsNotAllowed:
 		return true
 	case WorkflowProblemCodeDuplicateId:
 		return true

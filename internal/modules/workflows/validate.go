@@ -74,7 +74,7 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	v.Problems = append(v.Problems, under("/definition", checked.Problems)...)
 	for _, check := range []func() ([]Problem, error){
 		func() ([]Problem, error) { return s.otherCommand(ctx, r.Definition) },
-		func() ([]Problem, error) { return s.checkNamed(ctx, checked) },
+		func() ([]Problem, error) { return s.checkNamed(ctx, r, checked) },
 		func() ([]Problem, error) { return s.checkStarted(ctx, r, checked) },
 		func() ([]Problem, error) { return s.checkTools(ctx, r, checked) },
 		func() ([]Problem, error) { return s.checkURLs(ctx, r, checked) },

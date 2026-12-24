@@ -58,6 +58,13 @@ type Run struct {
 	// For is the person it writes for: for nobody, or for one who may not
 	// post in the conversation, it only suggests.
 	For uuid.UUID
+	// Owner is the person whose right to create a document decides where
+	// the policy lets managers alone create them, not the account's that
+	// writes: a workflow's owner. OfAdmins is a workspace workflow, which
+	// has no owner and which admins alone write. An assistant's run has
+	// neither.
+	Owner    uuid.UUID
+	OfAdmins bool
 	// Propose makes it a suggestion in any conversation (a workflow's own
 	// setting).
 	Propose bool

@@ -5062,6 +5062,7 @@
       "optionComma": "Eine Option ohne Komma: Die Ergebnisse des Schritts trennen die Optionen mit Kommas.",
       "remindBeforeDeadline": "Weniger Minuten als die Frist von {{deadline}} Minuten.",
       "pollsNotAllowed": "In diesem Arbeitsbereich erstellen nur Admins Umfragen, daher fügt nur ein Admin einen Umfrage-Schritt hinzu.",
+      "documentsNotAllowed": "In diesem Arbeitsbereich erstellen nur Kanaleigentümer und Admins Dokumente, daher fügen nur sie einen Schritt hinzu, der in diesem Kanal eines erstellt.",
       "intervalAlone": "Ein Intervall steht allein, ohne Wochentage, Tag des Monats oder Zeitzone.",
       "limitCeiling": "{{min}} bis {{max}}, die Obergrenze des Betreibers.",
       "limitFloor": "{{min}} bis {{max}}, die Untergrenze des Betreibers.",

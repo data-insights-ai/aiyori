@@ -101,6 +101,9 @@ func TestADocumentStepCreatesADocument(t *testing.T) {
 	if in.Title != "Notes on Plan 2027" || in.Markdown != "# Agenda" || in.ChannelID != w.channel || f.by[0] != wf.AccountID {
 		t.Errorf("created %+v by %v", in, f.by)
 	}
+	if in.Run.Owner != w.owner || in.Run.OfAdmins {
+		t.Errorf("created with the rights of %v, of admins %t; want its owner's", in.Run.Owner, in.Run.OfAdmins)
+	}
 	if in.Run.For != w.owner || in.Run.ID != r.ID || in.Run.Cause != (documents.Cause{WorkflowID: wf.ID, RunDepth: r.Depth}) || in.Run.Propose {
 		t.Errorf("run %+v", in.Run)
 	}

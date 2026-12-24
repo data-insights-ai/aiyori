@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
@@ -286,6 +287,68 @@ func (adminPolls) MayCreatePolls(ctx context.Context) error {
 		return chat.ErrForbidden
 	}
 	return nil
+}
+
+// managedDocuments are documents only a channel's owners and admins
+// create; the channels of opened have their channel document.
+type managedDocuments struct {
+	chats
+	opened map[uuid.UUID]bool
+}
+
+func (d managedDocuments) MayCreate(ctx context.Context, channelID uuid.UUID) (bool, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return false, err
+	}
+	c, err := d.Channel(ctx, channelID)
+	return c.Role == chat.RoleOwner || p.ActsAsAdmin(), err
+}
+
+func (d managedDocuments) ChannelDocument(_ context.Context, channelID uuid.UUID) (documents.Document, error) {
+	if d.opened[channelID] {
+		return documents.Document{ChannelID: channelID}, nil
+	}
+	return documents.Document{}, documents.ErrNotFound
+}
+
+// Where managers alone create documents, a step that creates one is a
+// manager's of its place to add: also one that would open the channel's
+// document, not one that changes it.
+func TestAStepThatCreatesADocumentIsForWritersWhoMay(t *testing.T) {
+	w := newWorld(t)
+	docs := managedDocuments{w.chat, map[uuid.UUID]bool{}}
+	s := workflows.NewService(workflows.Ports{
+		Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Cursors: cursors(t), Documents: docs,
+	})
+	refused := func(by uuid.UUID, step string) bool {
+		t.Helper()
+		v, err := s.Validate(w.as(by), w.request(`{"trigger":{"kind":"member"},"steps":[{"id":"d","kind":"document","text":"x",`+step+`}]}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(v.Problems) == 0 {
+			return false
+		}
+		if len(v.Problems) != 1 || v.Problems[0].Path != "/definition/steps/0/write" || v.Problems[0].Code != "documentsNotAllowed" {
+			t.Fatalf("problems %+v", v.Problems)
+		}
+		return true
+	}
+	create, there := `"write":"create","title":"Notes"`, `,"place":"`+w.other.String()+`"`
+	if refused(w.owner, create) {
+		t.Error("refused to the channel's owner")
+	}
+	if !refused(w.owner, create+there) || !refused(w.owner, `"write":"append"`+there) {
+		t.Error("allowed in a channel the writer does not manage")
+	}
+	if refused(w.admin, create+there) {
+		t.Error("refused to an admin")
+	}
+	docs.opened[w.other] = true
+	if refused(w.owner, `"write":"append"`+there) {
+		t.Error("refused to change the channel's document")
+	}
 }
 
 // Where only admins create polls, a poll step is its writer's to add as

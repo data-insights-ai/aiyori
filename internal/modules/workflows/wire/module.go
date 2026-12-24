@@ -116,7 +116,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
 		Integrations: copies.Rotating{Integrations: n.calls, Retiring: retiring},
 		Connectors:   n.tools,
-		Held:         held(core), DataSets: n.dataSets,
+		Held:         held(core), DataSets: n.dataSets, Documents: n.documents,
 	})
 	// Each attempt of a call asks whether the workflow may still reach an
 	// internal host; integrations cannot need this module, which needs it.

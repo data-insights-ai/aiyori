@@ -5062,6 +5062,7 @@
       "optionComma": "An option without a comma: the step's results separate the options with commas.",
       "remindBeforeDeadline": "Fewer minutes than the deadline of {{deadline}} minutes.",
       "pollsNotAllowed": "Only admins create polls in this workspace, so only an admin adds a poll step.",
+      "documentsNotAllowed": "Only channel owners and admins create documents in this workspace, so only they add a step that creates one in this channel.",
       "intervalAlone": "An interval stands alone, without weekdays, day of the month or time zone.",
       "limitCeiling": "{{min}} to {{max}}, the operator's ceiling.",
       "limitFloor": "{{min}} to {{max}}, the operator's floor.",
