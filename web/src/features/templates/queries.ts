@@ -96,15 +96,48 @@ export function useApply() {
   });
 }
 
+export type InviteResult = components['schemas']['InviteResult'];
+
+/** The guests of one channel part: its index and their addresses. */
+export type ChannelGuests = components['schemas']['AppliedAgentTemplateGuests']['channels'][number];
+
+/** The guests a preview lists, by their channel part. They come from the
+ * preview, as a retried apply is answered without them. */
+export function guestsOf(preview: Preview): ChannelGuests[] {
+  return preview.parts.flatMap(({ part, channel }) =>
+    channel && channel.guests.length > 0 ? [{ part, addresses: channel.guests }] : [],
+  );
+}
+
+/** Invites the guests of an applied template's channels: applying's last
+ * step, which only an admin's browser session may do. It is one call for
+ * all channels, as a second invitation of an address revokes the first.
+ * The answer holds each link once. */
+export function useInviteGuests() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ id, channels }: { id: string; channels: ChannelGuests[] }) => {
+      const { data, error, response } = await api.POST(
+        '/applied-agent-templates/{appliedId}/guest-invitations',
+        { params: { path: { appliedId: id } }, body: { channels } },
+      );
+      if (error) fail(error, response);
+      return data.items;
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: templateKeys.applied }),
+  });
+}
+
 /** Removes an applied template, taking back what it created; with
- * `keepAssistant` an assistant it created stays enabled. The answer says
+ * `keepAgent` an assistant it created stays enabled, with
+ * `archiveChannels` the channels it created are archived. The answer says
  * what became of each part. */
 export function useRemoveApplied(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (keepAssistant: boolean) => {
+    mutationFn: async (query: { keepAgent: boolean; archiveChannels: boolean }) => {
       const { data, error, response } = await api.DELETE('/applied-agent-templates/{appliedId}', {
-        params: { path: { appliedId: id }, query: { keepAgent: keepAssistant } },
+        params: { path: { appliedId: id }, query },
       });
       if (error) fail(error, response);
       return data;

@@ -8,8 +8,8 @@ depends: [TPL-10]
 docs/explanation/templates.md, "Applied templates". Nothing updates by itself; an update
 runs as the caller with the rights applying needs, and keeps what
 people edited. Removing an applied template is done
-(`removeAppliedAgentTemplate`); `archiveChannels` comes with the
-`channel` part (TPL-2).
+(`removeAppliedAgentTemplate`). The hash of a `channel`
+part leaves out its guests, whose addresses are not kept.
 
 Done when:
 

@@ -15,6 +15,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
@@ -29,10 +30,12 @@ const (
 	Removed Outcome = "removed"
 	// Disabled is the assistant the template created.
 	Disabled Outcome = "disabled"
+	// Archived is a channel the template created, when the caller asked.
+	Archived Outcome = "archived"
 	// Gone is a part removed by hand before.
 	Gone Outcome = "gone"
 	// Kept is a part left as it was: an existing assistant, one kept
-	// (keepAssistant), a membership applying did not create, or one the
+	// (Removal.KeepAssistant), a channel (Removal.ArchiveChannels), a membership applying did not create, or one the
 	// caller did not add or that was added again since.
 	Kept Outcome = "kept"
 )
@@ -43,14 +46,34 @@ type RemovedPart struct {
 	Outcome Outcome
 }
 
+// Removal is what the caller chooses of a removal.
+type Removal struct {
+	// KeepAssistant leaves an assistant the template created enabled.
+	KeepAssistant bool
+	// ArchiveChannels archives the channels the template created: people
+	// may write in them by now, so they stay unless asked.
+	ArchiveChannels bool
+}
+
+// keeps reports whether part stays as it is.
+func (r Removal) keeps(part AppliedPart) bool {
+	switch part.Kind {
+	case definition.KindAgent:
+		return r.KeepAssistant
+	case definition.KindChannel:
+		return !r.ArchiveChannels
+	}
+	return false
+}
+
 // Remove removes the applied template id the caller sees (Get): skills
 // and workflows it created are deleted, the membership it created is
-// taken back where the caller added it, and an assistant it created is
-// disabled unless keepAssistant. When a part's operation fails, the
+// taken back where the caller added it, and an assistant and a channel
+// it created are disabled and archived as r says. When a part's operation fails, the
 // parts removed before it stay removed, the applied template stays, and
 // the answer is a templates.PartError; removing again goes on, finding
 // those parts gone.
-func (s *Service) Remove(ctx context.Context, id uuid.UUID, keepAssistant bool) ([]RemovedPart, error) {
+func (s *Service) Remove(ctx context.Context, id uuid.UUID, r Removal) ([]RemovedPart, error) {
 	a, err := s.Get(ctx, id)
 	if err != nil {
 		return nil, err
@@ -63,7 +86,7 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, keepAssistant bool) 
 	}
 	out := make([]RemovedPart, len(a.Parts))
 	for i, part := range slices.Backward(a.Parts) {
-		outcome, err := s.removePart(ctx, part, assistantID, keepAssistant)
+		outcome, err := s.removePart(ctx, part, assistantID, r)
 		if err != nil {
 			return nil, &templates.PartError{Index: part.Index, Kind: part.Kind, Removing: true, Err: err}
 		}
@@ -78,8 +101,8 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, keepAssistant bool) 
 
 // removePart runs the part's removal as the caller with its operation's
 // scope; what is not there any more is gone.
-func (s *Service) removePart(ctx context.Context, part AppliedPart, assistantID uuid.UUID, keepAssistant bool) (Outcome, error) {
-	if !part.Created || (part.Kind == definition.KindAgent && keepAssistant) {
+func (s *Service) removePart(ctx context.Context, part AppliedPart, assistantID uuid.UUID, r Removal) (Outcome, error) {
+	if !part.Created || r.keeps(part) {
 		return Kept, nil
 	}
 	scope, remove, done := s.remover(part, assistantID)
@@ -98,8 +121,12 @@ func (s *Service) removePart(ctx context.Context, part AppliedPart, assistantID 
 		// Not the caller's add, or added again since: someone's
 		// membership, which removing leaves.
 		return Kept, nil
+	case part.Kind == definition.KindChannel:
+		// Chat deletes no channel: one not found is one the caller does not
+		// reach, which stays.
+		return "", err
 	}
-	if r, _ := refusalOf(err); r != nil && r.Code == RefusedNotFound {
+	if refusal, _ := refusalOf(err); refusal != nil && refusal.Code == RefusedNotFound {
 		return Gone, nil
 	}
 	return "", err
@@ -121,6 +148,12 @@ func (s *Service) remover(part AppliedPart, assistantID uuid.UUID) (string, func
 		return identity.ScopeChatWrite, func(ctx context.Context) error {
 			return s.p.Channels.TakeBackAdd(ctx, part.ID, assistantID, *part.Joined)
 		}, Removed
+	case definition.KindChannel:
+		return identity.ScopeChatWrite, func(ctx context.Context) error {
+			archived := true
+			_, err := s.p.NewChannels.UpdateChannel(ctx, part.ID, channels.ChannelChange{Archived: &archived})
+			return err
+		}, Archived
 	case definition.KindAgent:
 		return identity.ScopeAssistantWrite, func(ctx context.Context) error {
 			_, err := s.p.Assistants.SetDisabled(ctx, part.ID, true)

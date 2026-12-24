@@ -5,9 +5,10 @@ tags:
   - name: template
     description: >-
       Agent templates: a definition that names, for one use, an
-      assistant and the parts around it (its membership in channels, a
-      channel's workflow, a skill). A template owns no engine; what it
-      creates is an ordinary assistant, membership, workflow or skill.
+      assistant and the parts around it (a new channel, its membership in
+      channels, a channel's workflow, a skill). A template owns no engine;
+      what it creates is an ordinary channel, assistant, membership,
+      workflow or skill.
     x-scope-group: integrations
 
 paths:
@@ -89,18 +90,23 @@ paths:
       description: >-
         Takes the same body as applyAgentTemplate and writes nothing.
         Returns the values' problems and each part as applying would create
-        it: the assistant with its rendered name and instructions, its model
-        and whether a key of its provider is in place for the caller; each
+        it: a new channel with its members, its labels and each guest
+        invitation; the assistant with its rendered name and instructions,
+        its model and whether a key of its provider is in place for the caller; each
         membership with whether the assistant is in the channel already;
         each workflow with its rendered definition and who pays each
         assistant step (validateWorkflow); each skill with its files, the
         digest applying names and whether applying approves it. A part the
         caller may not create carries the refusal its own operation gives:
         each part needs the caller's rights and, with an API key, the scope
-        of its operation (createAgent, addChannelMember,
+        of its operation (createChannel, createAgent, addChannelMember,
         createWorkflow, createSkill and approveSkill). templateVersion, if
         given, is ignored: the preview shows the template's current
-        version.
+        version. A guest invitation creates access, so the channel's
+        `invites` is true only for an admin in a browser session, who
+        invites the guests once the template is applied
+        (inviteAppliedAgentTemplateGuests); for anyone else its guests are
+        the addresses to give to an admin.
       tags: [template]
       x-permission: signed-in; each part as its own operation
       x-also-scopes: [assistant:write, chat:write, workflow:write, skill:write]
@@ -149,8 +155,8 @@ paths:
       x-idempotent: get getAppliedAgentTemplate
       summary: Apply a template, creating its parts as the caller.
       description: >-
-        Creates the parts in the order assistant, membership, workflow and
-        skill, each through its own operation as the caller, with the
+        Creates the parts in the order channel, assistant, membership,
+        workflow and skill, each through its own operation as the caller, with the
         caller's rights and, with an API key, that operation's scope. A
         template adds no permission of its own. The request names the
         templateVersion and each skill's digest the preview showed; a
@@ -164,8 +170,15 @@ paths:
         existing assistant keeps its instructions; a new assistant gets
         the template's. A workflow is created enabled. A skill is approved
         where approveSkill would let the caller approve it by hand,
-        otherwise it waits for approval. Send an Idempotency-Key: a retry
-        answers the applied template instead of applying it twice.
+        otherwise it waits for approval. A channel part creates the
+        channel (createChannel), adds its members (addChannelMember) and
+        labels; undoing it archives the channel and frees its name. Its
+        guests are not invited by this operation, as an invitation creates
+        access: `uninvited` lists their addresses, for an admin in a browser
+        session to invite last, once every part succeeded
+        (inviteAppliedAgentTemplateGuests). Send an Idempotency-Key: a retry
+        answers the applied template instead of applying it twice, without
+        `uninvited`, as addresses are not kept.
       tags: [template]
       x-permission: signed-in; each part as its own operation
       x-also-scopes: [assistant:write, chat:write, workflow:write, skill:write]
@@ -210,13 +223,15 @@ paths:
       description: >-
         Runs each part's operation as the caller, with the caller's rights
         and, with an API key, that operation's scope, in the order skill,
-        workflow, membership, assistant. Deletes the skills and workflows
+        workflow, membership, assistant, channel. Deletes the skills and workflows
         the template created that still exist. Takes the assistant out of
         the channel only where applying added it and the caller is who
         added it; a membership the assistant had before, or got again
         since, stays. Disables an assistant the template created unless
-        keepAgent; an existing assistant is left as it was. Messages
-        stay. A part removed by hand since is reported gone. When a part's
+        keepAgent; an existing assistant is left as it was. A channel the
+        template created stays with its members and guests, unless
+        archiveChannels archives it, which the caller must be allowed to
+        (updateChannel). Messages stay. A part removed by hand since is reported gone. When a part's
         operation fails, the parts before it stay removed, the applied
         template stays, and the answer is that operation's error, its
         detail naming the part; removing again goes on from there. 404 for
@@ -232,6 +247,12 @@ paths:
           schema:
             type: boolean
             default: false
+        - name: archiveChannels
+          in: query
+          description: Archive the channels the template created.
+          schema:
+            type: boolean
+            default: false
       responses:
         "200":
           description: What became of each part.
@@ -239,6 +260,43 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AppliedAgentTemplateRemoval"
+        default:
+          $ref: "#/components/responses/Problem"
+
+  /applied-agent-templates/{appliedId}/guest-invitations:
+    parameters:
+      - $ref: "#/components/parameters/AppliedId"
+    post:
+      operationId: inviteAppliedAgentTemplateGuests
+      summary: Invite the guests of the channels an applied template created.
+      description: >-
+        The last step of applying a template with guests: invites each
+        address once, as a guest of the channels it is listed at alone, as
+        createInvites does with its default end of access. Name every
+        channel part in one call: a new invitation revokes the address's
+        older pending ones. Each address gets a one-time link to hand on,
+        or a problem, and one that fails, for whatever reason, leaves the
+        others invited. The applied template keeps the
+        invitations' ids (invitationIds), never the addresses. Only an
+        admin's browser session invites, never an API key. 404 for an
+        applied template the caller does not see (getAppliedAgentTemplate)
+        and for a part that created no channel, with nobody invited.
+      tags: [template]
+      x-permission: admin
+      x-api-key: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppliedAgentTemplateGuests"
+      responses:
+        "200":
+          description: One result per address, in the order first sent.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InviteResults"
         default:
           $ref: "#/components/responses/Problem"
 
@@ -339,7 +397,13 @@ components:
       additionalProperties: false
       required: [kind]
       description: >-
-        One thing the template creates. assistant: displayName and
+        One thing the template creates. channel: a new public or private
+        channel (channelKind) with name, topic, labels (names of the
+        workspace's), members ({{params.<name>}} of a people parameter, or a
+        list of person parameters) and guests ({{params.<name>}} of an
+        addresses parameter); `as` names it, a name no parameter has, and
+        the other parts have the channel as their place with
+        {{params.<as>}}, as if it were a channel parameter. agent: displayName and
         instructions (an existing assistant keeps its own). membership:
         the assistant as a member of channelId. workflow: what
         createWorkflow takes (scope channel, channelId, name, definition),
@@ -347,10 +411,26 @@ components:
         it holds {"example": "<label>"}, which the template's assistant
         fills. skill: an Agent Skills folder bound to the assistant, as
         files. channelId is always {{params.<name>}} of a channel or
-        channels parameter.
+        channels parameter, or of a channel part.
       properties:
         kind:
           $ref: "#/components/schemas/AgentTemplatePartKind"
+        as:
+          type: string
+          pattern: "^[a-z][a-zA-Z0-9]*$"
+          maxLength: 40
+        channelKind:
+          type: string
+          description: public or private, or {{params.<name>}} of a choice parameter of these values.
+        topic:
+          type: string
+        labels:
+          description: A list of texts, or {{params.<name>}} of a words parameter.
+        members:
+          description: A list of {{params.<name>}} of person parameters, or {{params.<name>}} of a people parameter.
+        guests:
+          type: string
+          description: "{{params.<name>}} of an addresses parameter."
         displayName:
           type: string
         instructions:
@@ -591,12 +671,17 @@ components:
           description: The part's index in the definition's parts.
         kind:
           $ref: "#/components/schemas/AgentTemplatePartKind"
+        channel:
+          $ref: "#/components/schemas/AgentTemplatePreviewChannel"
         agent:
           $ref: "#/components/schemas/AgentTemplatePreviewAgent"
         channelId:
           type: string
           format: uuid
-          description: A membership's or a workflow's channel.
+          description: A membership's or a workflow's channel; absent for one applying creates (channelPart).
+        channelPart:
+          type: integer
+          description: The channel part whose new channel a membership or a workflow is in, by its index in the definition's parts.
         alreadyMember:
           type: boolean
           description: A membership whose assistant is in the channel already, which applying leaves as it is.
@@ -608,7 +693,42 @@ components:
           $ref: "#/components/schemas/AgentTemplateRefusal"
     AgentTemplatePartKind:
       type: string
-      enum: [agent, membership, workflow, skill]
+      enum: [channel, agent, membership, workflow, skill]
+    AgentTemplatePreviewChannel:
+      type: object
+      additionalProperties: false
+      required: [name, kind, topic, labels, members, guests, invites]
+      description: The channel applying creates, which the caller will own.
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [public, private]
+        topic:
+          type: string
+        labels:
+          type: array
+          description: The labels' names.
+          items:
+            type: string
+        members:
+          type: array
+          description: The accounts applying adds.
+          items:
+            type: string
+            format: uuid
+        guests:
+          type: array
+          description: The addresses to invite as guests of this channel alone.
+          items:
+            type: string
+        invites:
+          type: boolean
+          description: >-
+            Whether the caller may invite the guests once the template is
+            applied (inviteAppliedAgentTemplateGuests): an admin in a
+            browser session. Otherwise an admin does.
     AgentTemplatePreviewAgent:
       type: object
       additionalProperties: false
@@ -680,7 +800,7 @@ components:
           description: The refusal in English.
         problems:
           type: array
-          description: For invalid, a workflow's problems as validateWorkflow lists them.
+          description: For invalid, a workflow's problems as validateWorkflow lists them; for notFound, a channel's labels the workspace does not have.
           items:
             $ref: "#/components/schemas/AgentTemplateProblem"
     AppliedAgentTemplate:
@@ -700,7 +820,7 @@ components:
         values:
           type: object
           additionalProperties: true
-          description: The parameters' values it was applied with.
+          description: The parameters' values it was applied with; never those of an addresses parameter.
         appliedBy:
           type: string
           format: uuid
@@ -729,13 +849,54 @@ components:
         id:
           type: string
           format: uuid
-          description: The assistant, the channel of a membership, the workflow or the skill.
+          description: The channel, the assistant, the channel of a membership, the workflow or the skill.
         created:
           type: boolean
           description: False for an existing assistant and for a membership the assistant had already.
         approved:
           type: boolean
           description: For a skill, whether applying approved it.
+        invitationIds:
+          type: array
+          description: For a channel, the guest invitations issued with the template.
+          items:
+            type: string
+            format: uuid
+        uninvited:
+          type: array
+          description: >-
+            For a channel, the guests' addresses, for an admin to invite
+            (inviteAppliedAgentTemplateGuests); only in applyAgentTemplate's
+            answer.
+          items:
+            type: string
+    AppliedAgentTemplateGuests:
+      type: object
+      additionalProperties: false
+      required: [channels]
+      properties:
+        channels:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            type: object
+            additionalProperties: false
+            required: [part, addresses]
+            properties:
+              part:
+                type: integer
+                minimum: 0
+                description: The channel part's index in the definition's parts.
+              addresses:
+                type: array
+                minItems: 1
+                maxItems: 10
+                description: The email addresses to invite to its channel.
+                items:
+                  type: string
+                  minLength: 1
+                  maxLength: 254
     AppliedAgentTemplateRemoval:
       type: object
       additionalProperties: false
@@ -764,12 +925,13 @@ components:
           format: uuid
         outcome:
           type: string
-          enum: [removed, disabled, gone, kept]
+          enum: [removed, disabled, archived, gone, kept]
           description: >-
+            archived: a channel the template created, with archiveChannels.
             removed: deleted, or the membership taken back. disabled: the
             assistant the template created. gone: removed by hand before.
             kept: left as it was, an existing assistant, one kept with
-            keepAgent, or a membership the template did not create or
+            keepAgent, a channel without archiveChannels, or a membership the template did not create or
             someone else's add.
     AppliedAgentTemplateList:
       type: object
@@ -823,6 +985,7 @@ components:
         - refused
         - templateAgent
         - templateId
+        - unknownLabel
         - unknownParameter
         - unusedParameter
 x-audit-actions:

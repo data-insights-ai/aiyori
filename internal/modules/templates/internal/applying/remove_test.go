@@ -42,7 +42,7 @@ func TestRemovingTakesBackWhatApplyingCreated(t *testing.T) {
 	w := newWorld(t)
 	a := w.apply(w.as(w.owner), w.standup())
 	bot := a.Parts[0].ID
-	parts, err := w.s.Remove(w.as(w.owner), a.ID, false)
+	parts, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func TestRemovingTakesBackWhatApplyingCreated(t *testing.T) {
 	if w.store.Len() != 0 || len(w.store.Events()) != 2 || !slices.Contains(w.audit.actions(), audit.AssistantTemplateRemoved) {
 		t.Errorf("stored %d, events %v, audit %v", w.store.Len(), w.store.Events(), w.audit.actions())
 	}
-	if _, err := w.s.Remove(w.as(w.owner), a.ID, false); !errors.Is(err, templates.ErrNotFound) {
+	if _, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{}); !errors.Is(err, templates.ErrNotFound) {
 		t.Errorf("removed twice: %v", err)
 	}
 }
@@ -66,7 +66,7 @@ func TestRemovingTakesBackWhatApplyingCreated(t *testing.T) {
 func TestRemovingKeepsTheAssistantWhenAsked(t *testing.T) {
 	w := newWorld(t)
 	a := w.apply(w.as(w.owner), w.standup())
-	parts, err := w.s.Remove(w.as(w.owner), a.ID, true)
+	parts, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{KeepAssistant: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestRemovingFindsPartsDeletedByHandGone(t *testing.T) {
 		t.Fatal(err)
 	}
 	delete(w.channels.members[w.channel], bot)
-	parts, err := w.s.Remove(w.as(w.owner), a.ID, false)
+	parts, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestAnAssistantInTheChannelBeforeStaysAfterRemoving(t *testing.T) {
 	r := w.standup()
 	r.Assistant = applying.Choice{ID: bot.ID}
 	a := w.apply(w.as(w.owner), r)
-	parts, err := w.s.Remove(w.as(w.owner), a.ID, false)
+	parts, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestAMembershipAddedAgainSinceStays(t *testing.T) {
 	if _, _, err := w.channels.AddNewMember(w.as(w.member), w.channel, bot); err != nil {
 		t.Fatal(err)
 	}
-	parts, err := w.s.Remove(w.as(w.owner), a.ID, false)
+	parts, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestRemovingAfterLeavingTheChannelKeepsTheMembership(t *testing.T) {
 	a := w.apply(w.as(w.owner), w.standup())
 	bot := a.Parts[0].ID
 	delete(w.channels.members[w.channel], w.owner)
-	parts, err := w.s.Remove(w.as(w.owner), a.ID, true)
+	parts, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{KeepAssistant: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,10 +159,10 @@ func TestRemovingAfterLeavingTheChannelKeepsTheMembership(t *testing.T) {
 func TestRemovingIsTheCallersOwn(t *testing.T) {
 	w := newWorld(t)
 	a := w.apply(w.as(w.owner), w.standup())
-	if _, err := w.s.Remove(w.as(w.member), a.ID, false); !errors.Is(err, templates.ErrNotFound) {
+	if _, err := w.s.Remove(w.as(w.member), a.ID, applying.Removal{}); !errors.Is(err, templates.ErrNotFound) {
 		t.Errorf("another person: %v", err)
 	}
-	_, err := w.s.Remove(w.withKey(w.owner, identity.ScopeWorkflowWrite), a.ID, false)
+	_, err := w.s.Remove(w.withKey(w.owner, identity.ScopeWorkflowWrite), a.ID, applying.Removal{})
 	var part *templates.PartError
 	if !errors.As(err, &part) || !part.Removing || part.Kind != "membership" || !errors.Is(err, identity.ErrForbidden) {
 		t.Fatalf("a key without chat:write: %v", err)
@@ -170,7 +170,7 @@ func TestRemovingIsTheCallersOwn(t *testing.T) {
 	if w.store.Len() != 1 || len(w.flows.deleted) != 1 {
 		t.Errorf("stored %d, deleted %v", w.store.Len(), w.flows.deleted)
 	}
-	parts, err := w.s.Remove(w.as(w.owner), a.ID, false)
+	parts, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{})
 	if err != nil || outcomes(parts)["workflow"] != applying.Gone {
 		t.Errorf("removing again: %v %v", outcomes(parts), err)
 	}

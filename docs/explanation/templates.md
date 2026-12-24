@@ -67,7 +67,8 @@ they are resolved at different times:
    differ once the values are in from the run's references its text
    has: a value's single brace, beside the text's or another value's,
    cannot become a reference to a run's data. A part's place takes
-   nothing but a `channel` or `channels` parameter.
+   nothing but a `channel` or `channels` parameter, or the name a
+   `channel` part has in the definition (`as`), written like one.
 3. A field that holds a place, a person or a time takes a parameter
    only as its whole value, of the matching type (`channel`, `person`,
    `timeOfDay`, `weekdays`, `timeZone`), and receives the typed value.
@@ -125,15 +126,26 @@ asks for.
 - A `channel` part is created first, and the other parts may name it
   as their place, as they name a `channel` parameter: a channel per
   customer or project with a guest, its assistant and its workflows in
-  one step. The applier needs the right to create a channel of that
-  kind and to add each member. Guests are invited by address through
-  the existing guest invitation, limited to that channel ([Guests](../explanation/guests.md)),
-  only when an admin applies in a browser session, and last, after
-  every other part succeeded, since a sent invitation cannot be taken
-  back. Applied by anyone else or with an API key, the channel is
-  created without them, and the preview and the answer list the
-  addresses for an admin to invite. The preview lists the channel, its
-  members and each invitation.
+  one step. Its labels are the workspace's, by name; a template creates
+  none, as only admins do. The applier needs the right to create a
+  channel of that kind and to add each member. Guests are invited by
+  address through the existing guest invitation, limited to that
+  channel ([Guests](../explanation/guests.md)), only when an admin
+  applies in a browser session, and last, after every other part
+  succeeded, since a sent invitation cannot be taken back. Applied by
+  anyone else or with an API key, the channel is created without them,
+  and the preview and the answer list the addresses for an admin to
+  invite. The preview lists the channel, its
+  members and each invitation. Inviting is an operation of its own,
+  `inviteAppliedAgentTemplateGuests`, which only a browser session
+  reaches and which the web app calls as applying's last step: its
+  answer holds the invitations' links, once, and the answer to applying
+  may hold no secret, as an `Idempotency-Key` replays it
+  ([API compatibility](../explanation/api-compatibility.md)). An address
+  in several channel parts gets one invitation for all their channels,
+  as a second would revoke the first. An address that cannot be invited
+  undoes nothing and leaves the others invited. When a later part fails, the
+  channel is archived and gives its name back, as chat deletes no channel.
 - An admin creates an assistant of the organization; everyone creates
   their own; an existing assistant is used by whoever may add it to the
   place. With an existing assistant the template leaves its
@@ -232,10 +244,11 @@ part needs its own operation's scope as well. `listAgentTemplates`,
 `draftAssistantTemplate`, `createAssistantTemplate`,
 `updateAssistantTemplate`, `deleteAssistantTemplate`,
 `previewAgentTemplate`, `applyAgentTemplate`,
+`inviteAppliedAgentTemplateGuests` (a browser session alone),
 `listAppliedAgentTemplates`, `getAppliedAgentTemplate`,
 `previewAppliedAssistantTemplateUpdate`,
 `updateAppliedAssistantTemplate`, `removeAppliedAgentTemplate` and
-the two policy operations. All work with an API key and through MCP;
+the two policy operations. All others work with an API key and through MCP;
 assistants get no tool for them in this version: an agent drafts a
 template through `draftAssistantTemplate` over MCP.
 
@@ -268,10 +281,10 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 ## Shipped templates
 
 Daily standup is shipped. Support triage and Onboarding buddy (without
-documents), the `channel` part, update and remove, written templates,
-save as template, export and import and the policy are tickets TPL-2 to
-TPL-11; the `document` part and the templates that need documents or
-the workflow kinds of WF-18 are TPL-12.
+documents), updating, written templates, save as template, export and
+import and the policy are tickets TPL-3 to TPL-11; the `document` part
+and the templates that need documents or the workflow kinds of WF-18 are
+TPL-12.
 
 | Template | Workflow | Other parts |
 |---|---|---|

@@ -10,11 +10,15 @@ package applying
 
 import (
 	"context"
+	"log/slog"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/channels"
+	"github.com/data-insights-ai/aiyori/internal/chat/labels"
+	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
@@ -48,9 +52,35 @@ type Channels interface {
 	TakeBackAdd(ctx context.Context, channelID, userID uuid.UUID, joinedAt time.Time) error
 }
 
+// NewChannels are chat's operations a channel part runs (createChannel,
+// addChannelMember), their checks before the channel exists, its undoing
+// (DiscardChannel) and what removing does to it (updateChannel).
+type NewChannels interface {
+	CheckNewChannel(ctx context.Context, req channels.NewChannel) (chat.Channel, error)
+	CheckNewMembers(ctx context.Context, userIDs, in []uuid.UUID) error
+	CreateChannel(ctx context.Context, req channels.NewChannel) (chat.ChannelView, error)
+	AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error)
+	DiscardChannel(ctx context.Context, channelID uuid.UUID) error
+	UpdateChannel(ctx context.Context, id uuid.UUID, change channels.ChannelChange) (chat.ChannelView, error)
+}
+
+// Labels are the workspace's labels, which a channel part puts on its
+// channel by name (listLabels, addChannelLabel).
+type Labels interface {
+	Labels(ctx context.Context) ([]labels.Label, error)
+	Add(ctx context.Context, channelID, labelID uuid.UUID) error
+}
+
+// Invitations invite a channel part's guests (createInvites).
+type Invitations interface {
+	Invites(ctx context.Context, rows []invitations.InviteRequest) ([]invitations.InviteResult, error)
+}
+
 // Workflows are the workflows module's operations a workflow part runs
 // (validateWorkflow, createWorkflow) and its undoing.
+// ValidateInNewChannel is for one in a channel part's channel.
 type Workflows interface {
+	ValidateInNewChannel(ctx context.Context, r workflows.Request) (workflows.Validation, error)
 	Validate(ctx context.Context, r workflows.Request) (workflows.Validation, error)
 	MayCreate(ctx context.Context, r workflows.Request) error
 	Create(ctx context.Context, r workflows.Request) (workflows.Workflow, error)
@@ -62,6 +92,10 @@ type Workflows interface {
 type Store interface {
 	// Insert stores a and writes ev in its transaction.
 	Insert(ctx context.Context, a Applied, ev templates.AppliedEvent) error
+	// AddInvitations keeps the ids of the invitations issued, by the
+	// channel they are for, at the part that created it, beside those it
+	// has (WithInvitations), and writes ev in its transaction; an applied template not there is templates.ErrNotFound.
+	AddInvitations(ctx context.Context, id uuid.UUID, issued map[uuid.UUID][]uuid.UUID, ev templates.AppliedEvent) error
 	// Delete deletes the applied template id and writes ev in its
 	// transaction; one not there is templates.ErrNotFound.
 	Delete(ctx context.Context, id uuid.UUID, ev templates.AppliedEvent) error
@@ -84,13 +118,17 @@ type Audit interface {
 
 // Ports are what applying needs.
 type Ports struct {
-	Templates  Templates
-	Assistants Assistants
-	Channels   Channels
-	Workflows  Workflows
-	Store      Store
-	Audit      Audit
-	Now        func() time.Time
+	Templates   Templates
+	Assistants  Assistants
+	Channels    Channels
+	NewChannels NewChannels
+	Labels      Labels
+	Invitations Invitations
+	Workflows   Workflows
+	Store       Store
+	Audit       Audit
+	Logger      *slog.Logger
+	Now         func() time.Time
 }
 
 // Service previews and applies templates.
@@ -150,16 +188,34 @@ func (p Preview) Applicable() bool {
 type PartPreview struct {
 	Index int
 	Kind  string
+	// Channel is a channel part's.
+	Channel *ChannelPreview
 	// Assistant is an assistant part's.
 	Assistant *AssistantPreview
-	// ChannelID is a membership's or a workflow's channel.
-	ChannelID uuid.UUID
+	// ChannelID is a membership's or a workflow's channel; zero for one
+	// applying creates, the channel part *ChannelPart.
+	ChannelID   uuid.UUID
+	ChannelPart *int
 	// AlreadyMember is a membership the assistant has already.
 	AlreadyMember bool
 	Workflow      *WorkflowPreview
 	Skill         *SkillPreview
 	// Refusal is why the part's operation would refuse the caller.
 	Refusal *Refusal
+}
+
+// ChannelPreview is the channel applying creates, owned by the caller.
+type ChannelPreview struct {
+	Name   string
+	Kind   chat.Kind
+	Topic  string
+	Labels []string
+	// Members are the accounts applying adds.
+	Members []uuid.UUID
+	// Guests are the addresses to invite as guests of this channel once it
+	// exists: with Invites the caller may (InviteGuests), else an admin.
+	Guests  []string
+	Invites bool
 }
 
 // AssistantPreview is the assistant applying creates or uses.
@@ -229,6 +285,9 @@ type Applied struct {
 	OwnerID   uuid.UUID
 	AppliedAt time.Time
 	Parts     []AppliedPart
+	// Uninvited are the guests' addresses by their channel part's index,
+	// for an admin to invite: only in Apply's answer, never stored.
+	Uninvited map[int][]string
 }
 
 // event is a's change for the screens that list it.
@@ -240,7 +299,7 @@ func (a Applied) event() templates.AppliedEvent {
 type AppliedPart struct {
 	Index int    `json:"index"`
 	Kind  string `json:"kind"`
-	// ID is the assistant, a membership's channel, the workflow or the
+	// ID is the channel, the assistant, a membership's channel, the workflow or the
 	// skill.
 	ID uuid.UUID `json:"id"`
 	// Created is false for an existing assistant and for a membership the
@@ -251,6 +310,10 @@ type AppliedPart struct {
 	// Joined is when the membership applying created began: taking it
 	// back names it, so a later membership of the same assistant stays.
 	Joined *time.Time `json:"joined,omitempty"`
-	// Hash is the content as written, for updating (docs/explanation/templates.md).
+	// Invitations are the ids of the guest invitations issued for a channel
+	// part (InviteGuests).
+	Invitations []uuid.UUID `json:"invitations,omitempty"`
+	// Hash is the content as written, for updating (docs/explanation/templates.md);
+	// a channel part's without its guests.
 	Hash string `json:"hash"`
 }
