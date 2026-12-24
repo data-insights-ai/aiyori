@@ -47,7 +47,7 @@ own, whose thread is where people talk about it.
 - A version kept is also told to the modules, once, as `document.saved`
   (`module.Provides.Emits`, on the server topic): with the highest depth of
   the workflow runs that wrote in it, and with the workflow when all its
-  commits are one's (`causes.go`). A commit keeps its run as
+  commits are one's (`versions.go`). A commit keeps its run as
   `NewCommit.Cause`, which no client sends.
 - A comment is a reply in the document's thread with a range. Its range is
   stored at the version it was moved to last: each kept version moves all

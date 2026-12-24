@@ -28,7 +28,8 @@ func (h *Handlers) EditDocumentBlocks(ctx context.Context, r api.EditDocumentBlo
 		return nil, err
 	}
 	return api.EditDocumentBlocks200JSONResponse{
-		InEffect: out.InEffect, Rejected: maybe.Of(out.Rejected), Document: toDocument(out.Document), EditId: optionalID(out.EditID), ForeignInput: toForeign(out.Foreign),
+		InEffect: out.InEffect, Rejected: maybe.Of(out.Rejected), Document: toDocument(out.Document),
+		EditId: optionalID(out.EditID), ForeignInput: toForeign(out.Foreign),
 	}, nil
 }
 

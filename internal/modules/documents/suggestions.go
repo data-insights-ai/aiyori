@@ -120,7 +120,7 @@ func (s *Service) Waiting(ctx context.Context, after deciding.Key, limit int) ([
 			read[e.DocumentID] = of
 		}
 		// One decided by now is left out.
-		if i := slices.IndexFunc(read[e.DocumentID], func(s Suggested) bool { return s.ID == e.ID && s.EditView.Suggested }); i >= 0 {
+		if i := slices.IndexFunc(read[e.DocumentID], func(s Suggested) bool { return s.ID == e.ID && s.Suggested }); i >= 0 {
 			out = append(out, read[e.DocumentID][i])
 		}
 	}

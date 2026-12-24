@@ -111,15 +111,18 @@ func (r *reader) block(n ast.Node) []tree {
 	case *extended.FootnoteList:
 		return r.blocks(n)
 	case *extended.Footnote:
-		out := r.blocks(n)
-		label := plainText("[" + strconv.Itoa(n.Index) + "] ")
-		if len(out) > 0 && out[0]["type"] == "paragraph" {
-			content, _ := out[0]["content"].([]tree)
-			out[0]["content"] = append(label, content...)
-		}
-		return out
+		return r.footnote(n)
 	}
 	return r.blocks(n)
+}
+
+func (r *reader) footnote(n *extended.Footnote) []tree {
+	out := r.blocks(n)
+	if len(out) > 0 && out[0]["type"] == "paragraph" {
+		content, _ := out[0]["content"].([]tree)
+		out[0]["content"] = append(plainText("["+strconv.Itoa(n.Index)+"] "), content...)
+	}
+	return out
 }
 
 func (r *reader) paragraph(content []tree) []tree {

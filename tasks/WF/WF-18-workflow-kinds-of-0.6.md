@@ -2,7 +2,7 @@
 id: WF-18
 title: The workflow kinds of 0.6.0 and the document's upkeep
 status: open
-depends: [CDOC-7]
+depends: []
 ---
 
 `docs/explanation/workflows.md` ("Definition", "Templates and the
