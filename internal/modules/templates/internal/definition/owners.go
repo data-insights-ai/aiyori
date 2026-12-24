@@ -27,9 +27,9 @@ type Skills interface {
 }
 
 // CheckParts checks each rendered part against the module that would
-// create it: an assistant's name and instructions, a workflow's
-// definition and name, a skill's format. A workflow part rendered once
-// per channel is checked once.
+// create it: a channel's name and topic, an assistant's name and
+// instructions, a workflow's definition and name, a skill's format. A
+// workflow part rendered once per channel is checked once.
 func CheckParts(ctx context.Context, parts []Part, w Workflows, s Skills) ([]Problem, error) {
 	var out []Problem
 	checked := map[int]bool{}
@@ -40,6 +40,8 @@ func CheckParts(ctx context.Context, parts []Part, w Workflows, s Skills) ([]Pro
 		checked[p.Index] = true
 		path := itemPath("/parts", p.Index)
 		switch p.Kind {
+		case KindChannel:
+			out = append(out, channelProblems(path, p.Fields)...)
 		case KindAgent:
 			out = append(out, assistantProblems(path, p.Fields)...)
 		case KindWorkflow:

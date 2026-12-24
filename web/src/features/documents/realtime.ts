@@ -2,12 +2,14 @@
 import type { QueryKey } from '@tanstack/react-query';
 
 import type { RealtimeEvent } from '../../realtime/contract';
+import { chatKeys } from '../chat';
 import { documentKeys } from './queries';
 
 /** What a conversation's topic makes stale: the list of documents and which is
- * the channel's, not for an edit of the text, which the open editors fetch; the comments of one,
- * also when a reply is deleted; the versions kept; what automation suggests and
- * wrote. Undefined for other
+ * the channel's, not for an edit of the text, which the open editors fetch;
+ * the comments of one, also when a reply is deleted; the versions kept; what
+ * automation suggests and wrote; a search once a document comes, goes or is
+ * renamed. Undefined for other
  * events. */
 export function documentEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
   if (!event.channelId) return undefined;
@@ -37,6 +39,10 @@ export function documentEventKeys(event: RealtimeEvent): QueryKey[] | undefined 
         documentKeys.commentsOn({ id, channelId: event.channelId }),
       ];
     default:
-      return [documentKeys.list(event.channelId), documentKeys.ofChannel(event.channelId)];
+      return [
+        documentKeys.list(event.channelId),
+        documentKeys.ofChannel(event.channelId),
+        chatKeys.search,
+      ];
   }
 }

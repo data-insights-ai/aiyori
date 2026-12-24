@@ -98,6 +98,17 @@ type Store interface {
 
 	EditStore
 
+	// Unindexed lists up to limit documents, of this schema or an earlier
+	// one, that changed since SetIndex wrote their index, the newest change
+	// first. SetIndex writes that of d, unless it changed again, is gone or
+	// has its index already. IndexFailed puts a document behind the others
+	// until SetIndex writes its index. Find lists up to f.Limit documents by
+	// their index with what matched (Index.Match).
+	Unindexed(ctx context.Context, schema, limit int) ([]uuid.UUID, error)
+	SetIndex(ctx context.Context, d Document, x Index) error
+	IndexFailed(ctx context.Context, id uuid.UUID, at time.Time) error
+	Find(ctx context.Context, f Found) ([]Hit, error)
+
 	// Policy is the workspace's policy, the default until an admin set one.
 	Policy(ctx context.Context) (Policy, error)
 	// SetPolicy stores p while the stored one is at version from, else

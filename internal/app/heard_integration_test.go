@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 
+	"github.com/data-insights-ai/aiyori/internal/app/idempotency"
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
@@ -93,6 +94,31 @@ func TestTheModulesJobsAreDurableUniqueAndApart(t *testing.T) {
 	}
 	if jobs := heardJobs(t, pool); jobs["heard_second"] != "completed" {
 		t.Errorf("the healthy module's job: %v", jobs)
+	}
+}
+
+// The relay's client inserts the modules' jobs with River's own number of
+// tries, though its registry gives its jobs three: a module's outage of a
+// few seconds loses no event.
+func TestTheRelaysJobsOutliveAnOutage(t *testing.T) {
+	pool, _ := testdb.New(t)
+	client, err := jobRegistry().InsertOnly(pool.Pool(), slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	hear := func(context.Context, []byte) error { return nil }
+	heard := &hearings{client: client}
+	heard.listen(listening(hear, hear))
+	if err := heard.hand(t.Context(), disabledEntry(t, uuid.NewV7())); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.InsertMany(t.Context(), []river.InsertManyParams{idempotency.ExpiredJob(uuid.NewV7(), uuid.NewV7())}); err != nil {
+		t.Fatal(err)
+	}
+	var jobs, fewest int
+	err = pool.Pool().QueryRow(t.Context(), `SELECT count(*), min(max_attempts) FROM jobs.river_job`).Scan(&jobs, &fewest)
+	if err != nil || jobs != 3 || fewest != river.MaxAttemptsDefault {
+		t.Errorf("%d jobs of at least %d tries, %v; want 3 of %d", jobs, fewest, err, river.MaxAttemptsDefault)
 	}
 }
 

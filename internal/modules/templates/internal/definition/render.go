@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -41,16 +42,21 @@ func (c *checker) put(values map[string]any) visit {
 		if !c.grow(renderedSize(str, values)) {
 			return v
 		}
-		rendered := paramRef.ReplaceAllStringFunc(str, func(ref string) string {
-			text, _ := values[paramRef.FindStringSubmatch(ref)[1]].(string)
-			return text
-		})
+		rendered := putText(str, values)
 		if !slices.Equal(workflows.References(rendered), runReferences(str)) {
 			c.add("/"+first[1], CodeJoinedReference, nil)
 			return v
 		}
 		return rendered
 	}
+}
+
+// putText is str with its parameters' text values put in.
+func putText(str string, values map[string]any) string {
+	return paramRef.ReplaceAllStringFunc(str, func(ref string) string {
+		text, _ := values[paramRef.FindStringSubmatch(ref)[1]].(string)
+		return text
+	})
 }
 
 // grow adds n bytes to what the render puts out and reports whether it
@@ -117,8 +123,15 @@ type Part struct {
 // part of d, a checked definition. A value with two opening braces is
 // refused, so no value becomes a reference to a run's data. The
 // problems' paths are the values' names (/<name>), or "" for a render
-// past MaxBytes.
+// past MaxBytes. Where a part names a channel part's channel it holds an
+// example, as the channel does not exist yet (RenderIn).
 func Render(d Definition, values map[string]any, cat Catalog) ([]Part, []Problem) {
+	return RenderIn(d, values, nil, cat)
+}
+
+// RenderIn is Render once applying created channels: created are their
+// ids by the names (`as`) the parts have for them.
+func RenderIn(d Definition, values map[string]any, created map[string]uuid.UUID, cat Catalog) ([]Part, []Problem) {
 	c := &checker{cat: cat}
 	for _, p := range d.Parameters {
 		v, ok := values[p.Name]
@@ -136,6 +149,7 @@ func Render(d Definition, values map[string]any, cat Catalog) ([]Part, []Problem
 	if len(c.problems) > 0 {
 		return nil, c.problems
 	}
+	values = withChannels(d, values, created)
 	c.sizes = valueSizes(values)
 	var parts []Part
 	for i, m := range d.Parts {

@@ -85,7 +85,7 @@ func workspaceVectors(ctx context.Context, q *gen.Queries, p search.WorkspacePar
 }
 
 // anyWord joins the words of at least minWorkspaceWord letters with OR,
-// each quoted and as a prefix, as tsquery does with AND; "" when none
+// each quoted and as a prefix, as search.TSQuery does; "" when none
 // is long enough.
 func anyWord(words []string) string {
 	var long []string
@@ -97,7 +97,7 @@ func anyWord(words []string) string {
 	if len(long) == 0 {
 		return ""
 	}
-	return strings.ReplaceAll(tsquery(long), " & ", " | ")
+	return search.TSQuery(long, true)
 }
 
 // vectorText is a vector as pgvector reads it: "[0.1,0.2]".

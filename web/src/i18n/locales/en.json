@@ -2169,14 +2169,15 @@
     }
   },
   "search": {
-    "label": "Search messages",
+    "label": "Search messages and documents",
     "placeholder": "Search",
     "title": "Search",
-    "intro": "Find messages in the channels you can read.",
+    "intro": "Find messages, documents and entries of the record in the channels you can read.",
     "searching": "Searching…",
     "count_one": "{{count}} result",
     "count_other": "{{count}} results",
-    "none": "No messages found",
+    "none": "Nothing found",
+    "texts": "Documents and record",
     "noneHint": "Try fewer or shorter words, or other filters.",
     "inThread": "in a thread",
     "files_one": "{{count}} file",
@@ -3102,7 +3103,7 @@
     "others": "Other channels",
     "people": "People",
     "search": "Search",
-    "searchFor": "Search messages for “{{q}}”",
+    "searchFor": "Search for “{{q}}”",
     "none": "No conversations yet",
     "hintMove": "↑↓ move",
     "hintOpen": "↵ open",
@@ -4649,12 +4650,21 @@
       "agent": "Agent"
     },
     "part": {
+      "channel": "Channel {{name}}",
       "membership": "Membership in {{name}}",
       "workflow": "Workflow {{name}}",
       "skill": "Skill",
       "agent": "Agent {{name}}"
     },
     "preview": {
+      "publicChannel": "A new public channel, which you will own.",
+      "privateChannel": "A new private channel, which you will own.",
+      "topic": "Topic",
+      "labels": "Labels",
+      "members": "Members",
+      "guests": "Guests",
+      "invites": "Applying invites these guests to this channel alone, once everything else is created.",
+      "adminInvites": "Applying does not invite these guests: an admin invites them once the channel exists. You see the addresses again after applying.",
       "title": "What applying creates",
       "updating": "Updating the preview …",
       "incomplete": "Fill in the marked fields to see what applying creates.",
@@ -4687,7 +4697,8 @@
       "invalid": "This part does not hold:"
     },
     "problem": {
-      "address": "An email address, such as name@example.com."
+      "address": "An email address, such as name@example.com.",
+      "unknownLabel": "The workspace has no label {{name}}. An admin creates labels."
     },
     "apply": {
       "submit": "Apply",
@@ -4702,12 +4713,14 @@
       "done": "The template is removed. Here is what became of each part.",
       "parts": "What became of it",
       "outcome": {
+        "archived": "Archived",
         "removed": "Removed",
         "disabled": "Turned off",
         "gone": "Already gone",
         "kept": "Kept"
       },
-      "keepAgent": "Keep the agent it created turned on"
+      "keepAgent": "Keep the agent it created turned on",
+      "archiveChannels": "Archive the channel it created"
     },
     "applied": {
       "title": "Applied templates",
@@ -4727,8 +4740,13 @@
       "noValue": "None",
       "invitations_one": "{{count}} invitation",
       "invitations_other": "{{count}} invitations",
+      "guests": "Guests",
+      "inviting": "Inviting the guests",
+      "guestLinks": "Hand each guest their link: it is shown only now.",
+      "uninvited": "Not invited yet. Give these addresses to an admin, who invites them as guests of the channel:",
       "parts": "What it created",
       "kind": {
+        "channel": "Channel",
         "membership": "Membership",
         "workflow": "Workflow",
         "skill": "Skill",
@@ -5738,6 +5756,7 @@
     "text": "Text of {{title}}",
     "placeholder": "Write, or type @ to mention someone",
     "empty": "This document is empty.",
+    "found": "The search result is marked in the text.",
     "open": "Open",
     "openNamed": "Open {{title}}",
     "edited": "Edited {{date}}",

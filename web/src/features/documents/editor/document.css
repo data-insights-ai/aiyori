@@ -159,6 +159,10 @@
   background: color-mix(in srgb, var(--di-chart-category-3) 36%, transparent);
 }
 
+.document-text .is-found {
+  background: var(--di-bg-selected);
+}
+
 .document-versions {
   display: flex;
   flex: 1 1 auto;

@@ -9,9 +9,11 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
 )
@@ -20,13 +22,19 @@ import (
 type Handlers struct {
 	service  *templates.Service
 	applying *applying.Service
+	invites  Invites
+	logger   *slog.Logger
 }
 
 // NewHandlers answers through service and, for previewing and applying,
-// through applying.
-func NewHandlers(service *templates.Service, applying *applying.Service) *Handlers {
-	return &Handlers{service: service, applying: applying}
+// through applying; invites shows a guest's invitation as createInvites
+// does (module.Core.InviteResult).
+func NewHandlers(service *templates.Service, applying *applying.Service, invites Invites, logger *slog.Logger) *Handlers {
+	return &Handlers{service: service, applying: applying, invites: invites, logger: logger}
 }
+
+// Invites shows an invitation's outcome; its error is no refusal.
+type Invites func(context.Context, invitations.InviteResult) (api.InviteResult, error)
 
 var _ api.TemplatesOperations = (*Handlers)(nil)
 

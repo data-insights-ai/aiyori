@@ -12,6 +12,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
@@ -51,6 +52,28 @@ func TestOnlyTheWorkRoleReachesTheModulesInternalRoutes(t *testing.T) {
 		if w.Code != c.want {
 			t.Errorf("%s %s %s: %d, want %d", c.peer, c.method, c.path, w.Code, c.want)
 		}
+	}
+}
+
+// noTexts is a source of texts that finds none.
+type noTexts struct{}
+
+func (noTexts) Kind() search.TextKind { return search.TextEntry }
+func (noTexts) Scope() string         { return "" }
+
+func (noTexts) FindTexts(context.Context, search.TextQuery) ([]search.TextHit, error) {
+	return nil, nil
+}
+
+// The search asks every module that is on, and none switched off.
+func TestTheSearchLeavesOutASwitchedOffModulesTexts(t *testing.T) {
+	t.Parallel()
+	built := []module.Built{{Name: "a", Texts: noTexts{}}, {Name: "b"}, {Name: "c", Texts: noTexts{}}}
+	if got := textsOf(built, func(string) bool { return true }); len(got) != 2 {
+		t.Errorf("%d sources, want 2", len(got))
+	}
+	if got := textsOf(built, func(name string) bool { return name != "a" }); len(got) != 1 {
+		t.Errorf("%d sources with a off, want 1", len(got))
 	}
 }
 

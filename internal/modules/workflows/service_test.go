@@ -602,3 +602,25 @@ func (c chats) OwnerIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, er
 	}
 	return out, nil
 }
+
+// A workflow is checked for a channel its writer is about to create: as
+// its owner under the workspace's policy, with the channel an example.
+func TestAWorkflowIsCheckedForAChannelThatDoesNotExistYet(t *testing.T) {
+	w := newWorld(t)
+	r := w.request(`{"trigger":{"kind":"member"},"steps":[{"id":"tell","kind":"post","place":{"example":"acme"},"text":"Hello."}]}`)
+	r.ChannelID = uuid.UUID{}
+	v, err := w.s.ValidateInNewChannel(w.as(w.member), r)
+	if err != nil || len(v.Problems) != 0 {
+		t.Errorf("a member: %+v, %v", v.Problems, err)
+	}
+	r.Definition = []byte(`{"trigger":{"kind":"member"},"steps":[]}`)
+	v, err = w.s.ValidateInNewChannel(w.as(w.member), r)
+	if err != nil || len(v.Problems) == 0 {
+		t.Errorf("no steps: %+v, %v", v.Problems, err)
+	}
+	w.setPolicy(t, func(p *workflows.Policy) { p.Creators = workflows.CreatorsAdmins })
+	_, err = w.s.ValidateInNewChannel(w.as(w.member), r)
+	if !errors.Is(err, workflows.ErrForbidden) {
+		t.Errorf("where only admins write workflows: %v", err)
+	}
+}

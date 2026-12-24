@@ -22,12 +22,12 @@ func (a *advancer) Advance(_ context.Context, id uuid.UUID) error {
 	return nil
 }
 
-// A run's job names the run only, waits once per run on the module's
-// queue, may be enqueued again while one runs (the run's next step), is
-// retried, and stays short.
-func TestARunsJobWaitsOncePerRunAndIsRetried(t *testing.T) {
+// A run's job names the run only, waits on the module's queue, may be
+// enqueued again while one runs (the run's next step), is retried, and
+// stays short.
+func TestARunsJobIsRetriedAndStaysShort(t *testing.T) {
 	opts := advanceArgs{}.InsertOpts()
-	if opts.Queue != QueueName || opts.MaxAttempts < 2 || !opts.UniqueOpts.ByArgs || slices.Contains(opts.UniqueOpts.ByState, rivertype.JobStateRunning) {
+	if opts.Queue != QueueName || opts.MaxAttempts < 2 || opts.UniqueOpts.ByArgs {
 		t.Errorf("insert options %+v", opts)
 	}
 	a := &advancer{}
@@ -50,7 +50,7 @@ func TestARunsJobWaitsOncePerRunAndIsRetried(t *testing.T) {
 func TestARetirementWaitsItsDelay(t *testing.T) {
 	now := time.Date(2026, 12, 16, 9, 0, 0, 0, time.UTC)
 	opts := retireOpts(now)
-	if !opts.ScheduledAt.Equal(now.Add(RetireDelay)) || RetireDelay < time.Minute || opts.Queue != QueueName || !opts.UniqueOpts.ByArgs {
+	if !opts.ScheduledAt.Equal(now.Add(RetireDelay)) || RetireDelay < time.Minute || opts.Queue != QueueName || opts.UniqueOpts.ByArgs {
 		t.Errorf("insert options %+v", opts)
 	}
 }

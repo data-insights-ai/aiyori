@@ -72,11 +72,23 @@ func (s *Service) Propose(ctx context.Context, in memory.Proposal) ([]memory.Ent
 // still to be stored (a poll that was not deleted meanwhile).
 type stillCheck func(context.Context) (bool, error)
 
-// insert stores the entries not proposed before, within the channel's
+// insert is insertOnce, tried once more when another proposal of a fixed
+// id overlapped (a poll's two deliveries, two jobs of one workflow run)
+// and committed first: the second transaction finds its entry
+// (proposedBefore). A full record stays full, so it is not tried again.
+func (s *Service) insert(ctx context.Context, actor uuid.UUID, in memory.Proposal, entries []memory.Entry, still stillCheck) ([]int, error) {
+	inserted, err := s.insertOnce(ctx, actor, in, entries, still)
+	if errors.Is(err, memory.ErrConflict) && !errors.Is(err, ErrFull) {
+		return s.insertOnce(ctx, actor, in, entries, still)
+	}
+	return inserted, err
+}
+
+// insertOnce stores the entries not proposed before, within the channel's
 // bounds, and tells the owner of each action item in effect, in one
 // transaction; it returns the indexes it stored. still, when set, is
 // asked in that transaction whether to store anything at all.
-func (s *Service) insert(ctx context.Context, actor uuid.UUID, in memory.Proposal, entries []memory.Entry, still stillCheck) ([]int, error) {
+func (s *Service) insertOnce(ctx context.Context, actor uuid.UUID, in memory.Proposal, entries []memory.Entry, still stillCheck) ([]int, error) {
 	var inserted []int
 	err := s.InTx(ctx, func(ctx context.Context, tx memory.Store, events *memory.Emitter) error {
 		if still != nil {

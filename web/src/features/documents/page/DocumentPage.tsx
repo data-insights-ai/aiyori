@@ -94,7 +94,7 @@ function Sheet({
   const listed = useDocuments(document.channelId).data?.pages.flatMap((p) => p.items);
   const now = listed?.find((d) => d.id === document.id) ?? document;
   usePageTitle(now.title);
-  const { beside, comment } = route.useSearch();
+  const { beside, comment, block } = route.useSearch();
   const navigate = route.useNavigate();
   const show = (search: DocumentSearch) => {
     void navigate({ search, replace: true });
@@ -133,6 +133,7 @@ function Sheet({
           editable={writes}
           onStartAgain={onStartAgain}
           comment={comment}
+          block={block}
           onComment={(messageId) => {
             show({ beside: 'comments', comment: messageId });
           }}

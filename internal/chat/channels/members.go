@@ -156,6 +156,10 @@ func byHand(ctx context.Context, tx Store, events *chat.Events, m chat.Member) e
 	return err
 }
 
+// errOwnerElsewhere refuses a person's service account a channel its
+// owner is not in.
+var errOwnerElsewhere = fmt.Errorf("%w: a person's service account is only in channels its owner is in", chat.ErrForbidden)
+
 // ownerIsMember refuses a person's service account a channel its owner
 // (the zero UUID for any other account) is not a member of.
 func ownerIsMember(ctx context.Context, tx Store, channelID, owner uuid.UUID) error {
@@ -164,7 +168,7 @@ func ownerIsMember(ctx context.Context, tx Store, channelID, owner uuid.UUID) er
 	}
 	switch _, err := tx.Member(ctx, channelID, owner); {
 	case errors.Is(err, chat.ErrNotFound):
-		return fmt.Errorf("%w: a person's service account is only in channels its owner is in", chat.ErrForbidden)
+		return errOwnerElsewhere
 	case err != nil:
 		return err
 	}

@@ -272,3 +272,15 @@ test('the time and the priority chosen outlive the composer, not the account', a
   expect(screen.queryByText(/^Sends /)).toBeNull();
   expect(screen.queryByText('Urgent')).toBeNull();
 });
+
+test('what "+" opened stays open as it is when the phone is turned', async () => {
+  const touch = '(pointer: coarse), (max-width: 720px)';
+  const turn = matchOnly(touch, '(max-width: 720px)');
+  renderChat(`/channels/${general}`);
+  await composer();
+  await openSheet();
+  const sheet = screen.getByRole('dialog', { name: 'Add' });
+  turn(touch);
+  expect(sheet).toBeInTheDocument();
+  expect(within(sheet).getByRole('button', { name: 'Attach files' })).toBeInTheDocument();
+});

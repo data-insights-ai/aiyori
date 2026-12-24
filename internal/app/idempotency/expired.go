@@ -29,11 +29,12 @@ type ExpiredArgs struct {
 func (ExpiredArgs) Kind() string { return "idempotency.expired" }
 
 // ExpiredJob is the check after the event event removed messages of
-// channel; a resent event inserts nothing new.
+// channel; a resent event inserts nothing new. It is tried as often as the
+// api's other jobs, though the relay's client inserts it.
 func ExpiredJob(event, channel uuid.UUID) river.InsertManyParams {
 	return river.InsertManyParams{
 		Args:       ExpiredArgs{EventID: event, Channel: channel},
-		InsertOpts: &river.InsertOpts{Queue: Queue, UniqueOpts: river.UniqueOpts{ByArgs: true}},
+		InsertOpts: &river.InsertOpts{Queue: Queue, MaxAttempts: river.MaxAttemptsDefault, UniqueOpts: river.UniqueOpts{ByArgs: true}},
 	}
 }
 

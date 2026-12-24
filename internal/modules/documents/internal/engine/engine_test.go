@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"os"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -130,6 +131,7 @@ func TestCommitRefusesWhatBreaksARule(t *testing.T) {
 		"script link":          mark(`"href":"javascript:alert(1)"`),
 		"dressed-up link":      mark(`"href":"https://example.org","class":"button"`),
 		"heading of level 9":   insert(0, `{"type":"heading","attrs":{"level":9}}`),
+		"a NUL in a text":      insert(1, `{"type":"text","text":"a\\\u0000"}`),
 		"mention of no id":     insert(1, `{"type":"mention","attrs":{"id":"Ann"}}`),
 		"language with spaces": insert(0, `{"type":"codeBlock","attrs":{"language":"a b"}}`),
 		"unknown callout":      insert(0, `{"type":"callout","attrs":{"kind":"x"},"content":[`+para("x")+`]}`),
@@ -148,6 +150,15 @@ func TestCommitRefusesWhatBreaksARule(t *testing.T) {
 				t.Fatalf("got %v, want refused", err)
 			}
 		})
+	}
+}
+
+// What only looks like a NUL is a text about one.
+func TestCommitTakesATextAboutANUL(t *testing.T) {
+	doc := read(t, `{"type":"doc","content":[{"type":"paragraph"}]}`)
+	next, _, err := doc.Commit(t.Context(), nil, jsontext.Value(`[`+insert(1, `{"type":"text","text":"a\\u0000"}`)+`]`), roomy)
+	if err != nil || !slices.Equal(next.Texts(), []string{`a\u0000`}) {
+		t.Errorf("got %q, %v", next.Texts(), err)
 	}
 }
 
@@ -270,4 +281,14 @@ func FuzzCommit(f *testing.F) {
 			t.Fatalf("the steps as applied make another document: %v", err)
 		}
 	})
+}
+
+// The search counts a document's blocks of text as the web app does: by
+// their place, wherever they stand, empty ones too.
+func TestTheTextsAreTheBlocksInTheirOrder(t *testing.T) {
+	d := read(t, `{"type":"doc","content":[{"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"Goals"}]},{"type":"paragraph"},`+
+		`{"type":"bulletList","content":[{"type":"listItem","content":[`+para("one")+`,`+para("two")+`]}]}]}`)
+	if got, want := d.Texts(), []string{"Goals", "", "one", "two"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("texts %q, want %q", got, want)
+	}
 }

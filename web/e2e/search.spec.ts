@@ -31,6 +31,6 @@ test('the results page is accessible after dark', async ({ page }) => {
   await expect(page.getByText('Integration tests pass on main.')).toBeVisible();
   await expectAccessible(page);
   await searchMessages(page, 'nothingmatchesthis');
-  await expect(page.getByText('No messages found')).toBeVisible();
+  await expect(page.getByText('Nothing found')).toBeVisible();
   await expectAccessible(page);
 });
