@@ -37,6 +37,17 @@ async function opened(...params: object[]) {
   return document;
 }
 
+/** Someone lets Bob alone read a data set the reader has seen. */
+function restrict(kept: ReturnType<typeof mockDataSet>) {
+  kept.dataSet = {
+    ...kept.dataSet,
+    createdBy: bob(),
+    audience: 'chosen',
+    readers: { people: [bob()], groups: [] },
+  };
+  changed(kept.dataSet);
+}
+
 test('a data set goes into a document, which keeps its id and how it shows alone', async () => {
   const { dataSet } = mockDataSet(general, { name: 'Tickets', columns }, [{ open: 7411 }]);
   const document = await opened();
@@ -87,13 +98,7 @@ test('a block is titled after its data set, and after the column where it shows 
   expect(await screen.findByRole('region', { name: 'Tickets: open' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Remove Tickets: open' })).toBeInTheDocument();
   // Once restricted to others, the reader no longer knows the name.
-  kept.dataSet = {
-    ...kept.dataSet,
-    createdBy: bob(),
-    audience: 'chosen',
-    readers: { people: [bob()], groups: [] },
-  };
-  changed(kept.dataSet);
+  restrict(kept);
   await waitFor(() => {
     expect(screen.getAllByRole('region', { name: 'Data set' })).toHaveLength(2);
   });
@@ -110,13 +115,7 @@ test('a suggested block in Waiting for you loses name and rows once they are res
   await screen.findByRole('region', { name: 'Suggested change in “Plan”' });
   scrollToEnds();
   expect(await screen.findByRole('cell', { name: '7,411' })).toBeInTheDocument();
-  kept.dataSet = {
-    ...kept.dataSet,
-    createdBy: bob(),
-    audience: 'chosen',
-    readers: { people: [bob()], groups: [] },
-  };
-  changed(kept.dataSet);
+  restrict(kept);
   expect(await screen.findByText('This data is restricted to others.')).toBeInTheDocument();
   expect(document.body).not.toHaveTextContent(/Salaries|7,?411/);
 });
