@@ -21,6 +21,10 @@ type Store interface {
 	// ChannelIDsByName returns the ids of the channels with these names;
 	// unknown names are left out.
 	ChannelIDsByName(ctx context.Context, names []string) ([]uuid.UUID, error)
+	// AudienceChannels returns the channels the audience reads by the rules
+	// of SearchWorkspace, of among unless that is empty: none that is
+	// end-to-end encrypted.
+	AudienceChannels(ctx context.Context, audience Audience, among []uuid.UUID) ([]uuid.UUID, error)
 	// SearchWorkspace lists the hits of a workspace search, at most
 	// p.Limit each: by any of the words, best first, and by the distance
 	// of the vectors of p.Model and the current texts to p.Vector,

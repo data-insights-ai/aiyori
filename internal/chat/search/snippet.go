@@ -103,28 +103,6 @@ func matches(word string, prefixes []string) bool {
 	return slices.ContainsFunc(prefixes, func(p string) bool { return startsWith(folded, p) })
 }
 
-// MatchCount counts the words of text that start with one of the folded
-// words of the query, as the search's configuration (lower case and
-// unaccent, postgres/migrations/00013_search.sql) does; 0 unless every
-// query word is found. chattest's store searches with it.
-func MatchCount(text string, words []string) int {
-	count := 0
-	toks := tokens(text)
-	for _, p := range prefixes(words) {
-		found := 0
-		for _, t := range toks {
-			if startsWith(fold(text[t.start:t.end]), p) {
-				found++
-			}
-		}
-		if found == 0 {
-			return 0
-		}
-		count += found
-	}
-	return count
-}
-
 // Markdown that a snippet leaves out: a snippet is plain text, so a
 // client shows it as it is and an agent reads words, not syntax.
 var (

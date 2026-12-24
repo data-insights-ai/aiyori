@@ -191,10 +191,30 @@ into a document; anonymous sealed polls follow an outside review
   the automation's `by` and the person who accepted; or rejects it, and
   the request is deleted. A proposal whose blocks are gone is refused on
   accepting and says which.
-- **Search.** Chat's search defines a narrow port for texts a
-  conversation keeps outside messages; `documents` fills it with text
-  blocks and titles, `memory` with entries. The search filters by the
-  audience's conversations before it asks, and a hit links to the block.
+- **Search.** Chat's search has a narrow port for texts a conversation
+  keeps outside messages (`search.Texts`, the slot `Provides.Texts` and
+  `Work.Texts`): `documents` fills it with text blocks and titles,
+  `memory` with the entries in effect. The search reads which
+  conversations its audience reads before it asks a source for those
+  alone, and checks each hit's conversation and message again. An API key
+  needs `channel-documents:read` or `memory:read`, also when it asked an
+  assistant; an agent that is no member finds documents only by a grant
+  that takes them in. The hits are the `texts` of `searchMessages` and
+  `searchWorkspace`, at most ten beside the first page of messages; they
+  are found by words, not by meaning, and not under a filter only a
+  message can pass (`from:`, `has:file`, `is:thread`). A document is one
+  hit: the block with the most of the words, which the link opens. A round
+  writes the words and block texts of changed documents every 15 seconds
+  (`documents.words`), so a search reads the text of no document whose index
+  is current. Of those changed since, it takes the three best by their index
+  and looks at their text as it is now; others wait for the round. One of up
+  to 128 KiB is searched anew. Of a larger one only the block that matched is
+  looked for: it is shown while it still stands there, or its changed text
+  still has as many of the words. So a hit never shows deleted text, but for
+  up to a round a large document may be found by several words of which one,
+  in another block, is gone. A document that cannot be read or indexed is
+  logged and left out alone, and the round takes it after all others. A source
+  that fails or is late (`SEARCH_TIMEOUT`) is left out, never the messages.
 - **Retention.** Versions follow the conversation's period from when each
   was written; the newest stays until the next is kept, since its text is
   the current one. Commits go after 90 days, or after that period where it is

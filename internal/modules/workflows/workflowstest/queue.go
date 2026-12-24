@@ -26,6 +26,11 @@ func (q *Queue) EnqueueTx(_ context.Context, _ pgx.Tx, runID uuid.UUID) error {
 	return nil
 }
 
+// RequeueTx records runID like EnqueueTx.
+func (q *Queue) RequeueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error {
+	return q.EnqueueTx(ctx, tx, runID)
+}
+
 // Enqueued returns the runs enqueued since it was last asked.
 func (q *Queue) Enqueued() []uuid.UUID {
 	q.mu.Lock()

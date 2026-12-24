@@ -31,6 +31,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	chatparts "github.com/data-insights-ai/aiyori/internal/chat/parts"
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
@@ -51,7 +52,8 @@ type Module struct {
 	Configure func(env *Env) Build
 	// Work reads the settings of what the module runs in the work role and
 	// returns how that is built; nil for a module without work there.
-	Work func(env *Env) WorkBuild
+	Work     func(env *Env) WorkBuild
+	JobKinds JobKinds // those of its Provides.Jobs
 	// Commands are the roles of the binary the module adds (aiyori
 	// <Command.Name>), run outside the api and the work role.
 	Commands []Command
@@ -326,6 +328,8 @@ type Provides struct {
 	// Proposals are what the module keeps waiting for a person's yes,
 	// which notify lists and hands the decisions back (listProposals).
 	Proposals waiting.Source
+	// Texts are what chat's search finds outside messages; see Work.Texts.
+	Texts search.Texts
 	// Held is what it keeps of held conversations (memory's record),
 	// which Core.Held hands the holds module.
 	Held Held
@@ -380,8 +384,8 @@ func (b Built) check(known map[CoreEvent]string) error {
 		errs = append(errs, fmt.Errorf("module %s: its endpoint needs a Name and Serve", b.Name))
 	}
 	for _, j := range b.Jobs {
-		if j.Queue == "" || j.MaxWorkers < 1 || j.Register == nil || j.Use == nil {
-			errs = append(errs, fmt.Errorf("module %s: queue %q needs workers, Register and Use", b.Name, j.Queue))
+		if !j.complete() || b.JobKinds == nil {
+			errs = append(errs, fmt.Errorf("module %s: queue %q needs workers, Register, Use and the module's JobKinds", b.Name, j.Queue))
 		}
 	}
 	return errors.Join(errs...)

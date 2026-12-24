@@ -7,9 +7,9 @@ own, whose thread is where people talk about it.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the workflow runs a version came from (`causes.go`), the comments (`comments.go`), who is where in a document (`carets.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), the document a channel shows first (`channeldocument.go`), retention, a demo visitor's documents and the names an erasure drops (`retention.go`), what legal holds cover and their export (`held.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`) and `held.go` (`Records`), errors and events |
+| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the workflow runs a version came from (`causes.go`), the comments (`comments.go`), what chat's search finds (`search.go`: `IndexTexts`, `FindTexts`; `index.go`), who is where in a document (`carets.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), the document a channel shows first (`channeldocument.go`), retention, a demo visitor's documents and the names an erasure drops (`retention.go`), what legal holds cover and their export (`held.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`) and `held.go` (`Records`), errors and events |
 | `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them and writes Markdown; knows no person and no store |
-| `internal/postgres/` | `Store` on the schema `documents`; migrations, the api login's rights (`rights.txt`), sqlc queries, generated `gen/` |
+| `internal/postgres/` | `Store` on the schema `documents`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `documentVersions`, `StageData`) and its part of a hold's export (`Held`: `documents-NNNNN.jsonl`) |
 | `documentstest/` | an in-memory fake of `Store`, the contract every store holds (`StoreContract`) and `Harness`, the service on the real chat service |
 | `wire/` | the module's composition root, with the operator's ceilings (`DOCUMENTS_MAX_*`); `wire/wiretest` builds it on `documentstest` |
@@ -51,6 +51,12 @@ own, whose thread is where people talk about it.
 - A comment is a reply in the document's thread with a range. Its range is
   stored at the version it was moved to last: each kept version moves all
   of them, a read moves them over the few commits since.
+- `IndexTexts`, a round of the module, writes what the search finds a
+  changed document by (`index.go`, `documents.words`): its folded words and
+  the texts of its title and blocks. `FindTexts`, chat's `search.Texts`,
+  ranks by them in the store, in the api and in the work role, and looks
+  at the text of only a few documents that changed since. A document that
+  cannot be indexed waits behind the others (`IndexFailed`). It checks no caller: the search does.
 - A channel has one channel document at most (a unique index). Opening it
   first creates it with the default layout. Nobody deletes it, they put
   another in its place; retention prunes its history and leaves its text,

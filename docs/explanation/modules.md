@@ -72,6 +72,10 @@ needs an unlisted module; a needed module is built first.
   the fragment (`x-personal-data`) and tested against it.
 - **Assistant tools** come through `Provides.AssistantTools` and
   `Module.MCPTools` ([Connectors](../explanation/connectors.md), `docs/explanation/assistants.md`).
+- **Search.** What a module keeps of conversations outside their messages
+  comes through `Provides.Texts` and, as assistants search in the work
+  role, `Work.Texts` ([Record, documents and polls](../explanation/documents-and-polls.md)).
+  Chat's search decides who reads a hit.
 - **Live blocks** come through `Provides.LiveBlocks`: the kinds of block
   that show a module's data in a document, by an operation and its
   parameters ([Record, documents and polls](../explanation/documents-and-polls.md)).

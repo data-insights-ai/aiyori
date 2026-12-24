@@ -11,6 +11,7 @@ import { api } from '../../api/client';
 import { fail } from '../../api/problem';
 import type { components, operations } from '../../api/schema.gen';
 import { plainOnly } from '../chat';
+import { useMe } from '../identity';
 import { acceptProposal, waitingKeys } from '../notify';
 
 export type ChannelEntry = components['schemas']['ChannelEntry'];
@@ -37,6 +38,20 @@ async function entriesPage(channelId: string, query: EntryQuery) {
   });
   if (error) fail(error, response);
   return data;
+}
+
+/** A channel's entries as the reader is shown them: a guest only those in
+ * effect. Ready once both are known. */
+export function useShownEntries(channelId: string) {
+  const { data, error } = useChannelEntries(channelId);
+  const me = useMe().data;
+  const guest = me?.role === 'guest';
+  return {
+    ready: data !== undefined && me !== undefined,
+    items: me ? (data ?? []).filter((e) => e.inEffect || !guest) : [],
+    guest,
+    error,
+  };
 }
 
 /** A channel's entries, proposed and confirmed, every page of them: the

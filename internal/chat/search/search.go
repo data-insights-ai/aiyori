@@ -133,8 +133,10 @@ type SearchResult struct {
 
 // SearchPage is one page of results, in the order asked for, the
 // channels they are in, and the cursor of the next page, "" after the last.
+// Texts are the hits outside messages, on the first page alone.
 type SearchPage struct {
 	Items    []SearchResult
+	Texts    []TextResult
 	Channels []chat.ChannelView
 	Next     string
 }
@@ -143,7 +145,8 @@ type SearchPage struct {
 // in the order asked for, only in channels the caller reads: public ones
 // and those they are a member of. Being admin opens no private channel, and end-to-end
 // encrypted channels have no text to search on the server. The text and
-// snippets come through the body reader. A key limited to channels
+// snippets come through the body reader. The first page also has the texts
+// outside messages the caller reads (Texts). A key limited to channels
 // searches only those.
 func (s *Service) Search(ctx context.Context, q string, order Order, cursor string, limit int) (SearchPage, error) {
 	p, err := identity.PrincipalFrom(ctx)
@@ -183,7 +186,12 @@ func (s *Service) Search(ctx context.Context, q string, order Order, cursor stri
 		hits = hits[:limit]
 		page.Next = cursorAt(ranked, hits[limit-1])
 	}
-	return page, s.results(ctx, &page, hits, query.Words)
+	if err := s.results(ctx, &page, hits, query.Words); err != nil || cursor != "" {
+		return page, err
+	}
+	return s.withTexts(ctx, page, textSearch{
+		params: params, audience: Audience{IDs: []uuid.UUID{p.UserID}, PublicReads: p.ReadsPublic()}, allows: p.Allows, limit: limit,
+	})
 }
 
 // searchParams resolves in: names to channel ids and from: names and

@@ -23,6 +23,12 @@
   min-inline-size: 0;
 }
 
+/* The text around a block takes clicks too, so a line of it to press has no
+ * free space beside it to count as its target (WCAG 2.2, 2.5.8). */
+.live-block button {
+  min-block-size: var(--di-target-min);
+}
+
 /* Not loaded yet: about as high as its data, so few come into view at once. */
 .live-block-ahead {
   min-block-size: 8rem;

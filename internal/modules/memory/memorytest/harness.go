@@ -56,6 +56,7 @@ type Harness struct {
 	Chats *chat.Service
 	// ChatParts is the core with the parts the ports span.
 	ChatParts    chattest.Chats
+	ChatStore    *chattest.Store
 	ChatAccounts chattest.Accounts
 	Accounts     Accounts
 	Reminders    *reminders.Service
@@ -74,7 +75,7 @@ func NewHarness(t *testing.T) *Harness {
 	h.Store, h.ChatAccounts = NewStore(), chattest.Accounts{}
 	chatStore := chattest.NewStore()
 	h.Chats = chat.NewService(chatStore, kinds{h.ChatAccounts, h.Accounts}, membackend.New(), chat.WithClock(clock))
-	h.ChatParts = chattest.WithParts(h.Chats, chatStore)
+	h.ChatParts, h.ChatStore = chattest.WithParts(h.Chats, chatStore), chatStore
 	h.Holds = &chattest.HeldNow{}
 	h.Chats.SetHolds(h.Holds)
 	h.Records = records.New(h.Chats, chatStore)

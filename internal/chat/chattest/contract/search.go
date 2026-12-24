@@ -145,6 +145,19 @@ func searchLookups(t *testing.T, s Store) {
 		if got := must(s.CitableMessages(ctx, c.audience, ids))(t); !sameSet(got, c.want) {
 			t.Errorf("%s cites %v, want %v", c.name, got, c.want)
 		}
+		var channels []uuid.UUID
+		for _, m := range []chat.Message{w.launch, w.secret} {
+			if slices.Contains(c.want, m.ID) {
+				channels = append(channels, m.ChannelID)
+			}
+		}
+		if got := must(s.AudienceChannels(ctx, c.audience, nil))(t); !sameSet(got, channels) {
+			t.Errorf("%s reads %v, want %v", c.name, got, channels)
+		}
+	}
+	ada := search.Audience{IDs: []uuid.UUID{w.ada}, PublicReads: true}
+	if got := must(s.AudienceChannels(ctx, ada, []uuid.UUID{w.private.ID, w.encrypted.ID}))(t); !slices.Equal(got, []uuid.UUID{w.private.ID}) {
+		t.Errorf("ada reads of a private and an encrypted channel %v, want the private one", got)
 	}
 }
 

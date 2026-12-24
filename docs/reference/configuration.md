@@ -71,7 +71,7 @@ holds the value of `NAME`. `secrets.sh` creates what this page marks
 | `UPLOAD_QUOTA_WORKSPACE_GB` | what all files take at most, in GiB; `0` for no limit (default `1024`) |
 | `EMOJI_MAX`, `EMOJI_MAX_PER_PERSON` | most custom emoji of the workspace (default `2000`) and that one person adds (default `200`) |
 | `DOWNLOAD_MIN_RATE` | slowest download in bytes per second (default `65536`) |
-| `SEARCH_TIMEOUT` | longest message search (default `5s`) |
+| `SEARCH_TIMEOUT` | longest message search, and the longest wait for the documents and record entries beside it (default `5s`) |
 | `SEARCH_MAX_CONCURRENT` | message searches at once (default `4`) |
 | `IMPORT_MAX_ARCHIVE_MB` | largest Mattermost export uploaded over HTTP, in MiB (default `2048`, at most `8192`); web reads it too |
 | `IMPORT_MAX_ENTRIES`, `IMPORT_MAX_LINES` | most files in an export (default `100000`) and JSONL lines (default `5000000`) |
