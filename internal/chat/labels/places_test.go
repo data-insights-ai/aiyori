@@ -19,8 +19,8 @@ import (
 // channels.
 type admitting struct{}
 
-func (admitting) Admits(ctx context.Context, _ uuid.UUID, _ int64, then func(context.Context) error) error {
-	return then(ctx)
+func (admitting) Admits(ctx context.Context, _ uuid.UUID, _ int64, then func(context.Context, int32) error) error {
+	return then(ctx, 0)
 }
 
 // The workflows engine finds the channels a label is on, and a channel's

@@ -207,7 +207,7 @@ func TestDevicesJoinByExternalCommitAndLeaveWhenRevoked(t *testing.T) {
 }
 
 // none stores nothing: Admits only answers.
-func none(context.Context) error { return nil }
+func none(context.Context, int32) error { return nil }
 
 // A member cannot post what no browser processes as the next commit of
 // the channel's group, which would stop everyone; a device another member

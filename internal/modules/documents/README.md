@@ -72,12 +72,13 @@ the server orders and bounds what they seal, and reads none of it.
   versions, its objections stand beside a snapshot. `Sealing` is what the
   server knows of it.
 - `SendSealed` takes an entry on the newest version alone and in the
-  group's current epoch (`chat.Seal`), and no commit while members hold
+  group's current epoch (`chat.Seal`), whose envelope says in clear what
+  the request does (`sealedenvelope.go`), and no commit while members hold
   different texts (`document-unsettled`). The other write operations refuse
   a sealed document, and agents seal nothing.
 - Its versions are the snapshots. `MarkDue` asks the devices for another
-  half a retention period after the last; `Store.PruneSealed` deletes what
-  a later snapshot covers.
+  half a retention period after the last; `Store.Prune` deletes what a
+  later snapshot covers.
 - The web app's side is `web/src/features/documents/sealed/` (a device's
   checks) and `web/src/features/documents/encrypted/` (what the page has
   open).

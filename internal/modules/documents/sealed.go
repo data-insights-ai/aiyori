@@ -167,7 +167,10 @@ func (s *Service) SendSealed(ctx context.Context, id uuid.UUID, in NewEntry) (En
 	out := in.entry(id, p.UserID, s.now())
 	// The group before the document, as when one is created: its epoch
 	// cannot end between the check and the entry.
-	err = s.chat.Seal(ctx, d.ChannelID, in.Epoch, func(ctx context.Context) error {
+	err = s.chat.Seal(ctx, d.ChannelID, in.Epoch, func(ctx context.Context, generation int32) error {
+		if err := in.belongs(id, generation); err != nil {
+			return err
+		}
 		return s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
 			var err error
 			out, err = s.place(ctx, tx, out, in)

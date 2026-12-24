@@ -133,7 +133,7 @@ func (c chats) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage
 	return c.messages.Post(ctx, channelID, in)
 }
 
-func (c chats) Seal(ctx context.Context, channelID uuid.UUID, epoch int64, store func(context.Context) error) error {
+func (c chats) Seal(ctx context.Context, channelID uuid.UUID, epoch int64, store func(ctx context.Context, generation int32) error) error {
 	return c.messages.Seal(ctx, channelID, epoch, store)
 }
 

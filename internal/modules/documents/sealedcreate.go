@@ -98,20 +98,27 @@ func (s *Service) insertSealed(ctx context.Context, by, channelID uuid.UUID, in 
 	}
 	now := s.now()
 	d := Document{ID: in.DocumentID, ChannelID: channelID, Title: sealedTitle, CreatedBy: by, UpdatedBy: by, CreatedAt: now, UpdatedAt: now}
-	return d, s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		m, err := s.chat.Post(ctx, channelID, chat.NewMessage{ID: in.MessageID, Sealed: &chat.Sealed{Ciphertext: in.Ciphertext, Epoch: in.Epoch}})
-		if err != nil {
+	// The group before the document, as with every entry after.
+	err = s.chat.Seal(ctx, channelID, in.Epoch, func(ctx context.Context, generation int32) error {
+		if err := in.first().belongs(d.ID, generation); err != nil {
 			return err
 		}
-		d.MessageID = m.ID
-		if err := tx.Insert(ctx, d, State{Schema: SchemaVersion, Tree: tree}, pol.Limits.PerConversation); err != nil {
-			return err
-		}
-		first := in.first().entry(d.ID, by, now)
-		if err := tx.InsertSealed(ctx, first, in.Epoch); err != nil {
-			return err
-		}
-		d.Version = first.Version
-		return tx.Emit(ctx, d.event(Created))
+		return s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+			m, err := s.chat.Post(ctx, channelID, chat.NewMessage{ID: in.MessageID, Sealed: &chat.Sealed{Ciphertext: in.Ciphertext, Epoch: in.Epoch}})
+			if err != nil {
+				return err
+			}
+			d.MessageID = m.ID
+			if err := tx.Insert(ctx, d, State{Schema: SchemaVersion, Tree: tree}, pol.Limits.PerConversation); err != nil {
+				return err
+			}
+			first := in.first().entry(d.ID, by, now)
+			if err := tx.InsertSealed(ctx, first, in.Epoch); err != nil {
+				return err
+			}
+			d.Version = first.Version
+			return tx.Emit(ctx, d.event(Created))
+		})
 	})
+	return d, err
 }

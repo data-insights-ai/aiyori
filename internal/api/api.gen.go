@@ -12173,7 +12173,7 @@ type NewSealedDocument struct {
 	// Schema The number of the schema the snapshot is written in.
 	Schema int `json:"schema"`
 
-	// Snapshot What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server stores it as it is.
+	// Snapshot What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server checks that the clear part names what the request does and stores all of it as it is.
 	Snapshot SealedEntryText `json:"snapshot"`
 }
 
@@ -12191,7 +12191,7 @@ type NewSealedDocumentEntry struct {
 	// Schema The number of the schema it is written in.
 	Schema int `json:"schema"`
 
-	// Sealed What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server stores it as it is.
+	// Sealed What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server checks that the clear part names what the request does and stores all of it as it is.
 	Sealed SealedEntryText `json:"sealed"`
 
 	// Version The version it is made on; an objection's, the snapshot's.
@@ -13659,7 +13659,7 @@ type SealedDocumentAuthorship struct {
 	Kind SealedEntryKind    `json:"kind"`
 	Ref  openapi_types.UUID `json:"ref"`
 
-	// Sealed What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server stores it as it is.
+	// Sealed What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server checks that the clear part names what the request does and stores all of it as it is.
 	Sealed SealedEntryText `json:"sealed"`
 
 	// Version The version the document has with it; an objection's, the snapshot's it is against.
@@ -13676,7 +13676,7 @@ type SealedDocumentEntry struct {
 	Kind SealedEntryKind    `json:"kind"`
 	Ref  openapi_types.UUID `json:"ref"`
 
-	// Sealed What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server stores it as it is.
+	// Sealed What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server checks that the clear part names what the request does and stores all of it as it is.
 	Sealed SealedEntryText `json:"sealed"`
 
 	// Version The version the document has with it; an objection's, the snapshot's it is against.
@@ -13694,7 +13694,7 @@ type SealedDocumentEntryList struct {
 // SealedEntryKind commit, changes to the text; snapshot, the whole text, for who joined since and for the history; objection, a member's text that is not the snapshot's; settling, the choice of one of these texts.
 type SealedEntryKind string
 
-// SealedEntryText What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server stores it as it is.
+// SealedEntryText What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server checks that the clear part names what the request does and stores all of it as it is.
 type SealedEntryText = string
 
 // SealedPoll What the server knows of a sealed poll; the question, options and results are on the members' devices.

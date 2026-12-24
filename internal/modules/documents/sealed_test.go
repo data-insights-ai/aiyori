@@ -42,7 +42,7 @@ func newVault(t *testing.T) vault {
 
 // send sends an entry made on version as ada or ben.
 func (f vault) send(kind documents.EntryKind, version int) (documents.Entry, error) {
-	return f.Service.SendSealed(f.ben, f.id, documentstest.Sealed(kind, version, f.epochs.Current))
+	return f.Service.SendSealed(f.ben, f.id, documentstest.Sealed(f.id, kind, version, f.epochs.Current))
 }
 
 func (f vault) sent(kind documents.EntryKind, version int) documents.Entry {
@@ -90,6 +90,14 @@ func TestASealedDocumentIsCreatedWithItsMessage(t *testing.T) {
 	if _, err := f.Service.CreateSealed(f.ben, f.channel, taken); !errors.Is(err, documents.ErrConflict) {
 		t.Errorf("under another's id: %v", err)
 	}
+	bound := f.NewSealed(1)
+	bound.Snapshot = in.Snapshot
+	if _, err := f.Service.CreateSealed(f.ada, f.channel, bound); !errors.Is(err, documents.ErrInvalidInput) {
+		t.Errorf("with another document's snapshot: %v", err)
+	}
+	if _, err := f.Stack.Service.Message(f.ada, bound.MessageID); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("the message of a document refused: %v", err)
+	}
 	plain := f.Channel(f.ada, "open", chat.KindPrivate).ID
 	if _, err := f.Service.CreateSealed(f.ada, plain, f.NewSealed(1)); !errors.Is(err, documents.ErrConflict) {
 		t.Errorf("in a conversation the server reads: %v", err)
@@ -100,7 +108,7 @@ func TestASealedDocumentIsCreatedWithItsMessage(t *testing.T) {
 // version alone, in the group's epoch, and once.
 func TestTheServerOrdersSealedEntries(t *testing.T) {
 	f := newVault(t)
-	in := documentstest.Sealed(documents.EntryCommit, 1, 1)
+	in := documentstest.Sealed(f.id, documents.EntryCommit, 1, 1)
 	for range 2 {
 		e, err := f.Service.SendSealed(f.ben, f.id, in)
 		if err != nil || e.Version != 2 || e.By != f.benID || e.Sealed != in.Sealed {
@@ -117,10 +125,15 @@ func TestTheServerOrdersSealedEntries(t *testing.T) {
 		t.Errorf("on a version that is not there yet: %v", err)
 	}
 	f.epochs.Current = 2
-	if _, err := f.Service.SendSealed(f.ben, f.id, documentstest.Sealed(documents.EntryCommit, 2, 1)); !errors.Is(err, documents.ErrStaleEpoch) {
+	if _, err := f.Service.SendSealed(f.ben, f.id, documentstest.Sealed(f.id, documents.EntryCommit, 2, 1)); !errors.Is(err, documents.ErrStaleEpoch) {
 		t.Errorf("in an epoch the group left: %v", err)
 	}
 	f.sent(documents.EntrySnapshot, 2)
+	f.epochs.Generation = 1
+	reset := documentstest.Sealed(f.id, documents.EntryCommit, 3, 2)
+	if _, err := f.Service.SendSealed(f.ben, f.id, reset); !errors.Is(err, documents.ErrInvalidInput) {
+		t.Errorf("of the group before a reset: %v", err)
+	}
 	if got := f.sealing(); got != (documents.Sealing{Snapshot: 3, Epoch: 2}) {
 		t.Errorf("after a snapshot of the new epoch: %+v", got)
 	}
@@ -161,7 +174,7 @@ func TestAContestedDocumentWaitsForASettling(t *testing.T) {
 	f.sent(documents.EntrySnapshot, 2)
 	f.sent(documents.EntryObjection, 3)
 	f.sent(documents.EntrySettling, 3)
-	if _, err := f.Service.SendSealed(f.ada, f.id, documentstest.Sealed(documents.EntryObjection, 3, 2)); !errors.Is(err, documents.ErrBehind) {
+	if _, err := f.Service.SendSealed(f.ada, f.id, documentstest.Sealed(f.id, documents.EntryObjection, 3, 2)); !errors.Is(err, documents.ErrBehind) {
 		t.Errorf("an objection once settled: %v", err)
 	}
 	f.sent(documents.EntryCommit, 4)
@@ -184,7 +197,7 @@ func TestAContestedDocumentWaitsForASettling(t *testing.T) {
 func TestWhatASealedEntryIsRefusedFor(t *testing.T) {
 	f := newVault(t)
 	entry := func(change func(*documents.NewEntry)) documents.NewEntry {
-		in := documentstest.Sealed(documents.EntryCommit, 1, 1)
+		in := documentstest.Sealed(f.id, documents.EntryCommit, 1, 1)
 		change(&in)
 		return in
 	}
@@ -197,6 +210,7 @@ func TestWhatASealedEntryIsRefusedFor(t *testing.T) {
 		"nothing":       {entry(func(e *documents.NewEntry) { e.Sealed = "" }), documents.ErrInvalidInput},
 		"no ASCII":      {entry(func(e *documents.NewEntry) { e.Sealed = "ä\x00" }), documents.ErrInvalidInput},
 		"too much":      {entry(func(e *documents.NewEntry) { e.Sealed = strings.Repeat("s", 384<<10+1) }), documents.ErrInvalidInput},
+		"no envelope":   {entry(func(e *documents.NewEntry) { e.Sealed = "AAAA" }), documents.ErrInvalidInput},
 		"an old schema": {entry(func(e *documents.NewEntry) { e.Schema-- }), documents.ErrOutdated},
 		"a new schema":  {entry(func(e *documents.NewEntry) { e.Schema++ }), documents.ErrNewer},
 	} {
@@ -204,7 +218,28 @@ func TestWhatASealedEntryIsRefusedFor(t *testing.T) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
 	}
-	good := documentstest.Sealed(documents.EntryCommit, 1, 1)
+	for name, claims := range map[string]func(e *documents.NewEntry, id *uuid.UUID, generation *int32){
+		"kind":       func(e *documents.NewEntry, _ *uuid.UUID, _ *int32) { e.Kind = documents.EntrySnapshot },
+		"version":    func(e *documents.NewEntry, _ *uuid.UUID, _ *int32) { e.Version++ },
+		"ref":        func(e *documents.NewEntry, _ *uuid.UUID, _ *int32) { e.Ref = uuid.NewV7() },
+		"schema":     func(e *documents.NewEntry, _ *uuid.UUID, _ *int32) { e.Schema++ },
+		"epoch":      func(e *documents.NewEntry, _ *uuid.UUID, _ *int32) { e.Epoch = 5000 },
+		"document":   func(_ *documents.NewEntry, id *uuid.UUID, _ *int32) { *id = uuid.NewV7() },
+		"generation": func(_ *documents.NewEntry, _ *uuid.UUID, generation *int32) { *generation = 1 },
+	} {
+		in := entry(func(*documents.NewEntry) {})
+		other, id, generation := in, f.id, int32(0)
+		claims(&other, &id, &generation)
+		in.Sealed = documentstest.Enveloped(id, other, generation).Sealed
+		if _, err := f.Service.SendSealed(f.ben, f.id, in); !errors.Is(err, documents.ErrInvalidInput) {
+			t.Errorf("an envelope of another %s: %v", name, err)
+		}
+	}
+	twice := entry(func(e *documents.NewEntry) { e.Sealed = strings.Replace(e.Sealed, "{", `{"m":99,`, 1) })
+	if _, err := f.Service.SendSealed(f.ben, f.id, twice); !errors.Is(err, documents.ErrInvalidInput) {
+		t.Errorf("an envelope with two schemas: %v", err)
+	}
+	good := documentstest.Sealed(f.id, documents.EntryCommit, 1, 1)
 	if _, err := f.Service.SendSealed(f.eve, f.id, good); !errors.Is(err, documents.ErrNotFound) {
 		t.Errorf("someone outside: %v", err)
 	}
@@ -214,7 +249,7 @@ func TestWhatASealedEntryIsRefusedFor(t *testing.T) {
 	}
 	f.Agents[f.benID] = false
 	f.Limiter.Left = 3
-	good.Sealed = strings.Repeat("s", 3*16<<10)
+	good.Sealed += strings.Repeat(" ", 3*16<<10)
 	if _, err := f.Service.SendSealed(f.ben, f.id, good); !errors.Is(err, documents.ErrTooMany) {
 		t.Errorf("more than the minute's rate: %v", err)
 	}

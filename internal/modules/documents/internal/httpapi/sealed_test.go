@@ -38,7 +38,7 @@ func TestTheSealedDocumentOperations(t *testing.T) {
 	id := types.UUID(in.DocumentID)
 	send := func(kind api.SealedEntryKind) api.SealedDocumentEntry {
 		t.Helper()
-		e := documentstest.Sealed("", 1, 1)
+		e := documentstest.Sealed(in.DocumentID, documents.EntryKind(kind), 1, 1)
 		sent, err := handlers.SendSealedDocumentEntry(ada, api.SendSealedDocumentEntryRequestObject{DocumentId: id, Body: &api.NewSealedDocumentEntry{
 			Kind: kind, Version: e.Version, Ref: types.UUID(e.Ref), Schema: e.Schema, Epoch: e.Epoch, Sealed: e.Sealed,
 		}})
@@ -93,7 +93,7 @@ func TestTheHoldsExportOfASealedDocument(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, kind := range []documents.EntryKind{documents.EntryCommit, documents.EntryObjection} {
-		if _, err := h.Service.SendSealed(ada, in.DocumentID, documentstest.Sealed(kind, 1, 1)); err != nil {
+		if _, err := h.Service.SendSealed(ada, in.DocumentID, documentstest.Sealed(in.DocumentID, kind, 1, 1)); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -68,6 +68,19 @@ const entryOf = ({ kind, version, ref, sealed: text }: NewEntry): Entry => ({
   createdAt: new Date().toISOString(),
 });
 
+/** Whether what an entry says in clear is what it is sent as; an objection
+ * says which version its writer held. */
+function belongs(e: NewEntry, documentId: string, channelId: string): boolean {
+  try {
+    const { k, d, b, r, m, e: epoch, g } = JSON.parse(e.sealed) as Record<string, unknown>;
+    const version = e.kind === 'objection' || b === e.version;
+    const what = k === e.kind && d === documentId && r === e.ref && m === e.schema;
+    return what && version && epoch === e.epoch && g === groups.groups.get(channelId)?.generation;
+  } catch {
+    return false;
+  }
+}
+
 /** Why the server refuses an entry where the document stands, if it
  * does. */
 function refused(k: Kept, s: SealedKept, e: NewEntry): string | undefined {
@@ -107,13 +120,14 @@ export const sealedHandlers = [
     const { messageId: id, ciphertext, documentId, ref, snapshot, epoch } = body;
     const known = documentOf(documentId);
     if (known) return response(201).json({ ...known.document, schema });
+    const entry = { kind: 'snapshot' as const, version: 0, ref, sealed: snapshot, schema, epoch };
+    if (!belongs(entry, documentId, c.id))
+      return response('default').json(problem(422), { status: 422 });
     const m = addMessage(c.id, me(), '', { id, ciphertext });
     const k = addDocument(m, 'encrypted', { id: documentId });
     const first: SealedKept = { entries: [], objections: [], epoch };
     sealed.set(documentId, first);
-    first.entries.push(
-      entryOf({ kind: 'snapshot', version: 0, ref, sealed: snapshot, schema, epoch }),
-    );
+    first.entries.push(entryOf(entry));
     stand(k, first);
     emitPosted(m);
     changed(k.document, 'created');
@@ -138,6 +152,8 @@ export const sealedHandlers = [
       if (known) return response(200).json(known);
       const why = refused(k, s, body);
       if (why) return response('default').json(conflict(why), { status: 409 });
+      if (!belongs(body, params.documentId, k.document.channelId))
+        return response('default').json(problem(422), { status: 422 });
       return response(200).json(store(k, s, body));
     },
   ),

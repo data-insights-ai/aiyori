@@ -237,7 +237,7 @@ func strays(seats []Seat, members []uuid.UUID) []uuid.UUID {
 // is in the group. then stores it under a share lock on the group, so a
 // commit waits until the message is in. It checks no caller; chat checked
 // the author.
-func (s *Service) Admits(ctx context.Context, channelID uuid.UUID, epoch int64, then func(context.Context) error) error {
+func (s *Service) Admits(ctx context.Context, channelID uuid.UUID, epoch int64, then func(ctx context.Context, generation int32) error) error {
 	members, err := s.chats.MemberIDs(ctx, channelID)
 	if err != nil {
 		return err
@@ -257,7 +257,7 @@ func (s *Service) Admits(ctx context.Context, channelID uuid.UUID, epoch int64, 
 		if len(strays(seats, members)) > 0 {
 			return stale(nil)
 		}
-		return then(ctx)
+		return then(ctx, g.Generation)
 	})
 }
 

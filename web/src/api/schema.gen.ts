@@ -4596,7 +4596,7 @@ export interface paths {
         put?: never;
         /**
          * Add a sealed entry to an encrypted conversation's document.
-         * @description The server orders entries it cannot read: it takes one only in the group's current epoch (409 stale-epoch), only on the document's newest version (409 document-behind: fetch the entries since, move your own steps and seal them again) and only of its own schema number (409 document-outdated or document-newer). The same `ref` sent again answers the entry stored first. An objection names the newest snapshot as its version, makes no version and is one per member and snapshot. While that snapshot has objections, commits are 409 of type document-unsettled until a settling chose a text; a further snapshot then waits for the next epoch. Only a person sends one. A commit is at most 384 KiB, the others 3 MiB. 429 past 600 commits a minute, where every 16 KiB counts as another.
+         * @description The server orders entries it cannot read: it takes one only in the group's current epoch (409 stale-epoch), only on the document's newest version (409 document-behind: fetch the entries since, move your own steps and seal them again) and only of its own schema number (409 document-outdated or document-newer). What the entry says in clear must be what the request says, or it is a 422: every device would stop at it. The same `ref` sent again answers the entry stored first. An objection names the newest snapshot as its version, makes no version and is one per member and snapshot. While that snapshot has objections, commits are 409 of type document-unsettled until a settling chose a text; a further snapshot then waits for the next epoch. Only a person sends one. A commit is at most 384 KiB, the others 3 MiB. 429 past 600 commits a minute, where every 16 KiB counts as another.
          */
         post: operations["sendSealedDocumentEntry"];
         delete?: never;
@@ -12685,7 +12685,7 @@ export interface components {
             /** @description Half the conversation's retention period passed since that snapshot and the text changed; the next member's device seals another. */
             due: boolean;
         };
-        /** @description What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server stores it as it is. */
+        /** @description What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server checks that the clear part names what the request does and stores all of it as it is. */
         SealedEntryText: string;
         /**
          * @description commit, changes to the text; snapshot, the whole text, for who joined since and for the history; objection, a member's text that is not the snapshot's; settling, the choice of one of these texts.

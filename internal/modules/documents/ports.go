@@ -203,8 +203,9 @@ type Chat interface {
 	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
 	// Seal runs store for what the caller's device sealed in epoch for an
 	// end-to-end encrypted conversation, while its group stays in that
-	// epoch, once they may post there; else chat.ErrStaleEpoch.
-	Seal(ctx context.Context, channelID uuid.UUID, epoch int64, store func(context.Context) error) error
+	// epoch, once they may post there; else chat.ErrStaleEpoch. store learns
+	// the generation the group is in.
+	Seal(ctx context.Context, channelID uuid.UUID, epoch int64, store func(ctx context.Context, generation int32) error) error
 	// MessagesByID are the messages of ids the caller reads, and the ids of
 	// the others, at most chat.MaxMessagesByID.
 	MessagesByID(ctx context.Context, ids []uuid.UUID) (views []chat.MessageView, unavailable []uuid.UUID, err error)
