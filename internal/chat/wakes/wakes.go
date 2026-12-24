@@ -59,8 +59,8 @@ type Wake struct {
 	// Material is what a workflow's step hands its assistant besides the
 	// instruction: the values its instruction names ({{trigger.x}}) that the
 	// run holds, as data, never as instructions. Messages are the references
-	// that name a message's text, by the message: the job carries no text,
-	// and the run reads it as the workflow's owner when it starts.
+	// that name a message's text, by the message: the job carries no message's
+	// text, and the run reads it as the workflow's owner when it starts.
 	Material map[string]string    `json:"material,omitzero"`
 	Messages map[string]uuid.UUID `json:"messages,omitzero"`
 	// BilledChannelID is the channel whose side pays a workflow's step and
