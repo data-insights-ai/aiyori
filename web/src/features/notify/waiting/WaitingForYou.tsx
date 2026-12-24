@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
 import { PartBoundary } from '../../../ui/PartBoundary';
+import { ConversationTopics } from '../../../realtime/useTopic';
 import { slot } from '../../slots';
 import { useProposals } from './queries';
 import './waiting.css';
@@ -41,6 +42,8 @@ export function WaitingForYou() {
           );
         })}
       </Stack>
+      {/* One decided by someone else goes, in a large conversation too. */}
+      <ConversationTopics ids={items.flatMap((p) => p.channelId ?? [])} />
     </section>
   );
 }

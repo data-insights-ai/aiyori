@@ -34,7 +34,8 @@ and with how many, everything an agent or a workflow left for your yes:
   check it** leads to it, where you
   [enable or delete it](workflows.md#let-an-assistant-propose-one).
 
-The list follows changes live. The places these come from (the
+The list follows changes live. Only what comes up in a conversation of
+100 people or more appears once you open Activity again. The places these come from (the
 conversation, the record, **Settings → AI → Skills**) say how many wait
 and lead here. Through the API they are one collection, `/proposals`.
 

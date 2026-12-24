@@ -4369,8 +4369,10 @@ paths:
         lists every kind; one with a module's read scope instead (such
         as assistant:read for toolCall) lists that module's kinds. A client ignores
         a kind it does not know. Each change is proposals.changed, on the
-        caller's user:<id> or, for an entry of a channel's record and an edit of a document, on
-        channel:<id>.
+        caller's user:<id>. What whoever may post decides (recordEntry,
+        documentEdit, dataSetWrite) is told on channel:<id>, and on
+        user:<id> of each member of a conversation of fewer than 100;
+        a larger one is told on channel:<id> alone.
       tags: [proposals]
       x-guests: true
       x-permission: signed-in

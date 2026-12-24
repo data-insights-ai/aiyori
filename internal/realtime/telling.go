@@ -16,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/changes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 )
 
 // What a connection that comes back is told without a query (ADR 0032):
@@ -75,7 +76,8 @@ func (n KitNode) PublishMany(ctx context.Context, channels []string, data []byte
 // is never silent. The open connections of a member added to a large
 // conversation are subscribed to its head by the replicas that hold
 // them (Server.FollowHead). The followers of a thread hear that it
-// got news (thread.advanced), each on their own, whatever the size.
+// got news (thread.advanced), each on their own, whatever the size. What
+// waits there for whoever posts is tellWaiting's.
 //
 // The change's outbox headers say which (changes.Headers). Members and
 // followers are read now, so a person removed before this hears nothing.
@@ -89,7 +91,13 @@ func (p Publisher) tell(ctx context.Context, e outbox.Entry) error {
 	// the headers of anything else are not read.
 	rest, ok := strings.CutPrefix(e.RoutingKey, "channel:")
 	channelID, err := uuid.Parse(rest)
-	if !ok || err != nil || len(e.Headers) == 0 {
+	if !ok || err != nil {
+		return nil
+	}
+	if e.MessageType == waiting.EventChanged {
+		return p.tellWaiting(ctx, e, channelID)
+	}
+	if len(e.Headers) == 0 {
 		return nil
 	}
 	headers, err := e.HeadersMap()
@@ -124,6 +132,21 @@ func (p Publisher) tellAdmins(ctx context.Context, e outbox.Entry) error {
 	ids, err := p.Admins(ctx)
 	if err != nil {
 		return fmt.Errorf("realtime: who to tell of the statistics: %w", err)
+	}
+	return p.publishTo(ctx, ids, e.Payload)
+}
+
+// tellWaiting tells the members of a small conversation, each on their own
+// topic, that a proposal whoever posts there decides came or went (a
+// suggested edit, a workflow's first write, an entry of the record):
+// "Waiting for you" shows it on another page.
+func (p Publisher) tellWaiting(ctx context.Context, e outbox.Entry, channelID uuid.UUID) error {
+	if p.MembersIfSmall == nil {
+		return nil
+	}
+	ids, err := p.MembersIfSmall(ctx, channelID)
+	if err != nil {
+		return fmt.Errorf("realtime: who to tell what waits: %w", err)
 	}
 	return p.publishTo(ctx, ids, e.Payload)
 }

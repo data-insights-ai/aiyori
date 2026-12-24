@@ -18,6 +18,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/changes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
 )
 
@@ -503,5 +504,41 @@ func TestTheAdminsAreToldWhatIsForThem(t *testing.T) {
 	p.Admins = func(context.Context) ([]uuid.UUID, error) { return nil, errors.New("identity down") }
 	if err := p.Publish(t.Context(), entryOf(t, hint, chat.Advance{})); err == nil {
 		t.Error("the admins were not listed and the entry counts as sent")
+	}
+}
+
+// What everyone who posts in a conversation decides (a suggested edit, a
+// workflow's first write) reaches the members of a small one on their own
+// topics, as "Waiting for you" shows it on another page.
+func TestMembersAreToldOfAProposalInTheirConversation(t *testing.T) {
+	t.Parallel()
+	node := &recordingNode{}
+	channel, ada, bob := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	p := Publisher{Node: node, MembersIfSmall: func(_ context.Context, id uuid.UUID) ([]uuid.UUID, error) {
+		if id != channel {
+			t.Errorf("asked for the members of %s", id)
+		}
+		return []uuid.UUID{ada, bob}, nil
+	}}
+	payload := `{"channelId":"` + channel.String() + `","type":"proposals.changed"}`
+	entry := rhooutbox.Entry{
+		Topic: outbox.Realtime, RoutingKey: chat.ChannelTopic(channel), MessageType: waiting.EventChanged, Payload: []byte(payload),
+	}
+	if err := p.Publish(t.Context(), entry); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{chat.ChannelTopic(channel) + " " + payload, chat.UserTopic(ada) + " " + payload, chat.UserTopic(bob) + " " + payload}
+	if !slices.Equal(node.published, want) {
+		t.Errorf("published %v, want %v", node.published, want)
+	}
+
+	// One person's proposal is on their topic already.
+	node.published = nil
+	entry.RoutingKey = chat.UserTopic(ada)
+	if err := p.Publish(t.Context(), entry); err != nil {
+		t.Fatal(err)
+	}
+	if len(node.published) != 1 {
+		t.Errorf("published %v, want it on ada's topic alone", node.published)
 	}
 }

@@ -138,3 +138,25 @@ func TestTheHeadersSayWhetherTheConversationIsLarge(t *testing.T) {
 		t.Errorf("the payload %s says the size", payload)
 	}
 }
+
+// Whom a proposal is told in person: a small conversation's members,
+// nobody of a large one, whose every open browser would refetch at once.
+func TestOnlyASmallConversationsMembersAreToldInPerson(t *testing.T) {
+	h := chattest.NewStack(t)
+	ada, adaID := h.Member()
+	c := h.Channel(ada, "general", chat.KindPublic)
+	members, err := h.Changes.MembersIfSmall(ada, c.ID)
+	if err != nil || !slices.Equal(members, []uuid.UUID{adaID}) {
+		t.Fatalf("members %v, %v, want ada", members, err)
+	}
+	for range chat.LargeFrom {
+		eve, _ := h.Member()
+		if _, err := h.Channels.Join(eve, c.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	members, err = h.Changes.MembersIfSmall(ada, c.ID)
+	if err != nil || len(members) != 0 {
+		t.Errorf("%d members of a large conversation, %v, want none", len(members), err)
+	}
+}

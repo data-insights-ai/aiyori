@@ -23,6 +23,9 @@ export function useProposals(kind?: ProposalKind, enabled = true) {
   return useQuery({
     queryKey: waitingKeys.list(kind),
     enabled,
+    // No event tells the members of a large conversation what waits there
+    // for whoever posts, so each screen that shows it asks anew.
+    staleTime: 0,
     queryFn: async () => {
       const all: Proposal[] = [];
       let cursor: string | undefined;
