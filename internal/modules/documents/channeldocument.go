@@ -159,7 +159,14 @@ type Filled struct {
 // reports whether it would write: the section is there and empty, or the
 // channel has no document yet.
 func (s *Service) CheckSection(ctx context.Context, channelID uuid.UUID, section Section, markdown string) (bool, error) {
-	d, err := s.ChannelDocument(ctx, channelID)
+	c, err := s.chat.DocumentsChannel(ctx, channelID)
+	if err != nil {
+		return false, err
+	}
+	if err := hasOne(c); err != nil {
+		return false, err
+	}
+	d, err := s.store.ChannelDocument(ctx, channelID)
 	if errors.Is(err, ErrNotFound) {
 		return true, s.CheckDocument(ctx, NewDocument{ChannelID: channelID, Title: string(section), Markdown: markdown})
 	}
@@ -172,20 +179,21 @@ func (s *Service) CheckSection(ctx context.Context, channelID uuid.UUID, section
 	if err := s.CheckDocument(ctx, NewDocument{Title: string(section), Markdown: markdown}); err != nil {
 		return false, err
 	}
-	at, _, _, err := s.section(ctx, d.ID, section)
+	at, err := s.section(ctx, d.ID, section)
 	return at.Op != "", err
 }
 
 // FillSection writes markdown under a heading of the channel's document
 // that has no text yet, as the caller, and opens that document if the
 // channel has none (OpenChannelDocument). A section with text, or one
-// nobody kept, stays as it is.
+// nobody kept, stays as it is. What it wrote comes with an error too, for
+// the caller to take back.
 func (s *Service) FillSection(ctx context.Context, channelID uuid.UUID, section Section, markdown string) (Filled, error) {
 	d, err := s.OpenChannelDocument(ctx, channelID)
 	if err != nil {
 		return Filled{}, err
 	}
-	at, _, _, err := s.section(ctx, d.ID, section)
+	at, err := s.section(ctx, d.ID, section)
 	if err != nil || at.Op == "" {
 		return Filled{Document: d}, err
 	}
@@ -193,24 +201,18 @@ func (s *Service) FillSection(ctx context.Context, channelID uuid.UUID, section 
 	// The block it goes into is named by its text: someone who writes there
 	// meanwhile makes this ErrChanged.
 	wrote, err := s.Edit(ctx, NewEdit{DocumentID: d.ID, Ref: uuid.NewV7(), Edits: []BlockEdit{at}})
-	if err != nil || !wrote.InEffect {
-		return Filled{Document: d}, err
+	if wrote.InEffect {
+		d = wrote.Document
 	}
-	_, under, d, err := s.section(ctx, d.ID, section)
-	out := Filled{Document: d}
-	for _, b := range under {
-		out.Blocks = append(out.Blocks, b.Name)
-	}
-	return out, err
+	return Filled{Document: d, Blocks: wrote.Blocks}, err
 }
 
 // section finds a section of a document by its heading in any language of
-// the layout: where text goes while it is empty (no Op otherwise), and the
-// blocks under it.
-func (s *Service) section(ctx context.Context, id uuid.UUID, section Section) (BlockEdit, []Block, Document, error) {
-	d, tree, err := s.read(ctx, id)
+// the layout: where text goes while it is empty, no Op otherwise.
+func (s *Service) section(ctx context.Context, id uuid.UUID, section Section) (BlockEdit, error) {
+	_, tree, err := s.read(ctx, id)
 	if err != nil {
-		return BlockEdit{}, nil, Document{}, err
+		return BlockEdit{}, err
 	}
 	blocks := s.Outline(tree)
 	at := slices.IndexFunc(blocks, func(b Block) bool {
@@ -222,7 +224,7 @@ func (s *Service) section(ctx context.Context, id uuid.UUID, section Section) (B
 		return false
 	})
 	if at < 0 {
-		return BlockEdit{}, nil, d, nil
+		return BlockEdit{}, nil
 	}
 	under := blocks[at+1:]
 	if end := slices.IndexFunc(under, func(b Block) bool { return level(b) > 0 && level(b) <= level(blocks[at]) }); end >= 0 {
@@ -231,11 +233,11 @@ func (s *Service) section(ctx context.Context, id uuid.UUID, section Section) (B
 	empty := func(b Block) bool { return b.Type == "paragraph" && strings.TrimSpace(b.Markdown) == "" }
 	switch {
 	case len(under) == 0:
-		return BlockEdit{Op: OpInsertAfter, Block: blocks[at].Name}, nil, d, nil
+		return BlockEdit{Op: OpInsertAfter, Block: blocks[at].Name}, nil
 	case !slices.ContainsFunc(under, func(b Block) bool { return !empty(b) }):
-		return BlockEdit{Op: OpReplace, Block: under[0].Name}, under, d, nil
+		return BlockEdit{Op: OpReplace, Block: under[0].Name}, nil
 	}
-	return BlockEdit{}, under, d, nil
+	return BlockEdit{}, nil
 }
 
 // level is a heading's level, 0 for any other block.

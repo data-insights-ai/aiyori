@@ -92,6 +92,9 @@ type Edited struct {
 	// nothing waits any more.
 	Rejected bool
 	Foreign  []foreign.Found
+	// Blocks are the names of the blocks an edit in effect wrote, as the
+	// document read with it. They come with an error that followed it too.
+	Blocks []string
 }
 
 // Edit is a change by automation as stored: a suggestion that waits, or
@@ -230,12 +233,19 @@ func (s *Service) attempt(ctx context.Context, w writing) (Edited, error) {
 	if err != nil {
 		return Edited{}, err
 	}
-	out := Edited{InEffect: true}
-	if w.kept && c.Version > 0 {
-		out.EditID = w.in.Ref
+	out := Edited{Document: d, InEffect: true}
+	if c.Version > 0 {
+		out.Blocks = tree.Wrote(swaps)
+		if w.kept {
+			out.EditID = w.in.Ref
+		}
 	}
-	out.Document, err = s.store.Document(ctx, d.ID)
-	return out, err
+	now, err := s.store.Document(ctx, d.ID)
+	if err != nil {
+		return out, err
+	}
+	out.Document = now
+	return out, nil
 }
 
 func (w writing) edit(d Document, version int, places []Range, text jsontext.Value) Edit {

@@ -149,6 +149,30 @@ func (d Doc) Swapped(swaps []Swap) (jsontext.Value, []Swap, error) {
 	return raw, out, nil
 }
 
+// Wrote names the blocks swaps, in the order Plan has them, put into d, as
+// it reads with them.
+func (d Doc) Wrote(swaps []Swap) []string {
+	nodes := d.children()
+	starts := startsOf(nodes)
+	var next []*node
+	var fresh []int
+	kept := 0
+	for _, s := range swaps {
+		from, to, _ := within(starts, s.At)
+		next = append(next, nodes[kept:from]...)
+		for _, n := range s.New.children() {
+			fresh, next = append(fresh, len(next)), append(next, n)
+		}
+		kept = to
+	}
+	names := namesOf(append(next, nodes[kept:]...))
+	out := make([]string, len(fresh))
+	for i, at := range fresh {
+		out[i] = names[at]
+	}
+	return out
+}
+
 // Undo are the swaps that take made ones back.
 func Undo(made []Swap) []Swap {
 	out := make([]Swap, len(made))

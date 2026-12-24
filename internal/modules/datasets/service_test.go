@@ -154,6 +154,43 @@ func TestWhoManagesADataSet(t *testing.T) {
 	}
 }
 
+// Only a data set without rows that no workflow fills goes with
+// DeleteUnused, also when its first row or its workflow comes while it is
+// asked.
+func TestOnlyAnUnusedDataSetIsDeletedAsUnused(t *testing.T) {
+	for name, c := range map[string]struct {
+		use func(f team, id uuid.UUID)
+		// meanwhile says it is used between the look and the lock.
+		meanwhile, gone bool
+	}{
+		"unused":              {func(team, uuid.UUID) {}, false, true},
+		"a row":               {func(f team, id uuid.UUID) { f.Write(f.ben, id, map[string]any{"open": 1.0}) }, false, false},
+		"a first row at once": {func(f team, id uuid.UUID) { f.Write(f.ben, id, map[string]any{"open": 1.0}) }, true, false},
+		"a workflow at once":  {func(f team, id uuid.UUID) { f.flow(f.ben, f.benID, id) }, true, false},
+	} {
+		f := newTeam(t)
+		d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{}))
+		if c.meanwhile {
+			f.Store.BeforeTx = func() { c.use(f, d.ID) }
+		} else {
+			c.use(f, d.ID)
+		}
+		deleted, err := f.Service.DeleteUnused(f.ada, d.ID)
+		if err != nil || deleted != c.gone {
+			t.Errorf("%s: deleted %v %v, want %v", name, deleted, err, c.gone)
+		}
+		_, err = f.Service.Get(f.ada, d.ID)
+		if errors.Is(err, datasets.ErrNotFound) != c.gone {
+			t.Errorf("%s: then %v", name, err)
+		}
+	}
+	f := newTeam(t)
+	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{}))
+	if _, err := f.Service.DeleteUnused(f.eve, d.ID); !errors.Is(err, datasets.ErrForbidden) {
+		t.Errorf("a member: %v", err)
+	}
+}
+
 // The policy bounds the data sets of a channel, their rows and the writes
 // a minute, never above the operator's ceilings.
 func TestLimits(t *testing.T) {

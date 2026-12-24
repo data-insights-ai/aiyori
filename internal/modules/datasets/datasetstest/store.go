@@ -45,6 +45,9 @@ func (s state) clone() state {
 type Store struct {
 	mu sync.Mutex
 	state
+	// BeforeTx, when set, runs once before the next transaction begins:
+	// what someone else does meanwhile.
+	BeforeTx func()
 }
 
 // NewStore returns an empty store.
@@ -80,6 +83,10 @@ func (s *Store) lock(ctx context.Context) func() {
 
 // InTx implements datasets.Store: a failed fn leaves nothing behind.
 func (s *Store) InTx(ctx context.Context, fn func(context.Context, datasets.Store) error) error {
+	if meanwhile := s.BeforeTx; meanwhile != nil {
+		s.BeforeTx = nil
+		meanwhile()
+	}
 	defer s.lock(ctx)()
 	before := s.clone()
 	if err := fn(context.WithValue(ctx, txKey{}, s), s); err != nil {

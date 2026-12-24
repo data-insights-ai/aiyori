@@ -5,6 +5,7 @@ package documents_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -87,6 +88,10 @@ func TestWhoOpensAndSetsAChannelsDocument(t *testing.T) {
 		_, err := f.Service.OpenChannelDocument(c.ctx, c.channel)
 		if !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
+		}
+		_, err = f.Service.CheckSection(c.ctx, c.channel, documents.SectionPurpose, "Plans.")
+		if !errors.Is(err, c.want) {
+			t.Errorf("%s: checked %v, want %v", name, err, c.want)
 		}
 	}
 	first, err := f.Service.OpenChannelDocument(f.ada, f.channel)
@@ -184,6 +189,57 @@ func TestASectionOfTheChannelsDocumentIsFilledOnce(t *testing.T) {
 	again, err := f.Service.FillSection(f.ada, f.channel, documents.SectionPurpose, "Other.")
 	if err != nil || len(again.Blocks) != 0 || read() != filled {
 		t.Errorf("filled again: %+v %v\n%s", again, err, read())
+	}
+}
+
+// What FillSection wrote is named by the edit itself: not a paragraph
+// someone adds there right after it, and also when the read after it
+// fails. Taking those blocks out leaves the rest.
+func TestWhatWasFilledIsNamedByItsOwnEdit(t *testing.T) {
+	broken := errors.New("the store broke")
+	for name, fails := range map[string]error{"read": nil, "a failed read": broken} {
+		f := newTeam(t, entriesOnly())
+		d, err := f.Service.OpenChannelDocument(f.ada, f.channel)
+		if err != nil {
+			t.Fatal(err)
+		}
+		before := len(f.Store.Events())
+		f.Store.BeforeDocument = func() error {
+			if len(f.Store.Events()) == before {
+				return nil
+			}
+			f.Store.BeforeDocument = nil // the text is stored
+			text, err := f.Service.Get(f.ben, d.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			blocks := f.Service.Outline(text.Tree)
+			at := slices.IndexFunc(blocks, func(b documents.Block) bool { return b.Markdown == "Plans." })
+			_, err = f.Service.Edit(f.ben, documents.NewEdit{DocumentID: d.ID, Ref: uuid.NewV7(), Edits: []documents.BlockEdit{
+				{Op: documents.OpInsertAfter, Block: blocks[at].Name, Markdown: "Ben's."},
+			}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			return fails
+		}
+		got, err := f.Service.FillSection(f.ada, f.channel, documents.SectionPurpose, "Plans.")
+		if !errors.Is(err, fails) || len(got.Blocks) != 1 || got.Document.ID != d.ID {
+			t.Fatalf("%s: filled %+v %v", name, got, err)
+		}
+		_, err = f.Service.Edit(f.ada, documents.NewEdit{DocumentID: d.ID, Ref: uuid.NewV7(), Edits: []documents.BlockEdit{
+			{Op: documents.OpReplace, Block: got.Blocks[0]},
+		}})
+		if err != nil {
+			t.Fatalf("%s: taken back: %v", name, err)
+		}
+		text, err := f.Service.Get(f.ada, d.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if md := f.Service.Markdown(text.Tree); !strings.Contains(md, "## Purpose\n\nBen's.\n\n## Decisions") {
+			t.Errorf("%s: left\n%s", name, md)
+		}
 	}
 }
 
