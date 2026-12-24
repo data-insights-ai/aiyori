@@ -2,6 +2,8 @@
 import { useRouterState } from '@tanstack/react-router';
 import { createContext, type ReactNode, useContext, useState } from 'react';
 
+import { PartBoundary } from '../PartBoundary';
+
 /** Renders a dialog, given what closes it. */
 type Render = (close: () => void) => ReactNode;
 
@@ -22,9 +24,14 @@ export function HeldDialogs({ children }: { children: ReactNode }) {
       }}
     >
       {children}
-      {held?.render(() => {
-        setHeld(null);
-      })}
+      {/* A dialog that fails goes alone, not with the frame around it. */}
+      {held && (
+        <PartBoundary quiet>
+          {held.render(() => {
+            setHeld(null);
+          })}
+        </PartBoundary>
+      )}
     </Hold>
   );
 }
