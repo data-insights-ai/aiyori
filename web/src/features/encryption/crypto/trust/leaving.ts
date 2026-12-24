@@ -39,6 +39,9 @@ export function endTrust(
       s.through = Math.min(left ? epoch : epoch - 1, reached);
       s.until = left ? epoch : undefined;
     }
+    // A server may once claim an epoch the group never had: every later
+    // claim bounds it, so the lie gives no more than hiding the leave would.
+    if (s.until !== undefined) s.until = Math.min(s.until, epoch);
     // Revoked, or under a changed key, after its owner left: when that was
     // the server does not say, so it loses the epoch the leave gave it.
     if (!sound && s.until !== undefined) {

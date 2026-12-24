@@ -36,7 +36,12 @@ browser's code is in
   through the epoch the group was in then, for as long as its leaf sat in
   the group (`trust/leaving.ts`): until a member's next commit takes it
   out, what the person wrote last cannot be told from what they seal after
-  they left. Revoked or under a changed key later, it loses that epoch. The cost: a dishonest server can still list something the
+  they left. That holds after the channel started its next group too, for
+  the epochs of the old one this browser recorded. Revoked or under a
+  changed key later, it loses that epoch, and all of an old group's; the
+  server tells a channel only its members' revocations, so one made after the
+  person left is heard where they share another channel or come back. An
+  epoch the server claims counts only until it claims a lower one. The cost: a dishonest server can still list something the
   person sealed in that epoch, a message or a document's change, as theirs;
   an honest one takes nothing of who is no member. A ballot of theirs counts
   no more either way, as its device must be trusted now.

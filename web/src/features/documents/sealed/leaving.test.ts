@@ -117,3 +117,11 @@ test('what another wrote on top of it stays with it', async () => {
   ]);
   await kept('one first his hers', a, b);
 });
+
+test('it stays also where the channel starts its next group before anyone read it', async () => {
+  const { channel, alice, a, b } = await left();
+  const at = (epochOf(channel) ?? 0) - 1;
+  await alice.server.skipCommit(channel.channelId, at, alice.device.device.deviceId);
+  await alice.device.restart(channel.channelId);
+  await kept('one hers', a, b);
+});

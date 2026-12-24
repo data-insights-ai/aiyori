@@ -33,6 +33,9 @@ export interface ChannelTrust {
   now: MlsContext;
   /** What a leaf of the group is in an epoch, or now when none is given. */
   leaf: (l: LeafKey, epoch?: number) => Standing;
+  /** The same for an epoch of another generation of the channel's group:
+   * who only left since counts as that group's own record has them. */
+  earlier: (group: string, l: LeafKey, epoch: number) => Promise<Standing>;
   /** Devices whose owner left, to follow on (GroupStates.stayed). */
   leaving: Leaving[];
 }
@@ -237,7 +240,7 @@ export class Trust {
     channelId: string,
     seen: Record<string, Seen>,
     current: Known,
-    settled: Settled,
+    settled: Settled & { intact: (s: Seen) => boolean },
   ): Promise<ChannelTrust> {
     const save = () => putJson(this.store, `seen:${channelId}`, seen);
     await save();
@@ -246,6 +249,12 @@ export class Trust {
       current,
       now: await contextOf(knownAuthentication(current)),
       leaf: (l, epoch) => standing(seen, settled, l, epoch),
+      earlier: async (group, l, epoch) => {
+        const now = standing(seen, settled, l);
+        const was = now === 'untrusted' ? await this.seen(group) : {};
+        const device = Object.hasOwn(was, l.deviceId) ? was[l.deviceId] : undefined;
+        return device && settled.intact(device) ? standing(was, settled, l, epoch) : now;
+      },
     };
   }
 
@@ -257,7 +266,7 @@ export class Trust {
       channelId,
       { [deviceId]: { ...d, current: true, through: 0, pin } },
       new Map([[deviceId, d]]),
-      { people: new Set(), revoked: new Set() },
+      { people: new Set(), revoked: new Set(), intact: () => false },
     );
   }
 
@@ -331,6 +340,7 @@ export class Trust {
     const stays = (d: Certified) => members.has(d.userId) && sound(d);
     const seen = await this.seen(channelId);
     const underPin = (s: Seen) => s.pin !== undefined && s.pin === pins.get(s.userId);
+    const intact = (s: Seen) => sound(s) && underPin(s);
     const current: Known = new Map(
       Object.entries(seen)
         .filter(([, s]) => s.current && underPin(s) && stays(s))
@@ -344,7 +354,7 @@ export class Trust {
     endTrust(seen, current, {
       epoch: roster.epoch,
       reached,
-      intact: (s) => sound(s) && underPin(s),
+      intact,
       member: (userId) => members.has(userId),
     });
     for (const [id, d] of current) {
@@ -359,7 +369,7 @@ export class Trust {
       };
     }
     const people = new Set([...members].filter((u) => pins.has(u) && !doubted.has(u)));
-    return this.channel(channelId, seen, current, { people, revoked: gone });
+    return this.channel(channelId, seen, current, { people, revoked: gone, intact });
   }
 }
 
