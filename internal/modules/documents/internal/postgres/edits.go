@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+package postgres
+
+import (
+	"context"
+	"encoding/json/jsontext"
+	"encoding/json/v2"
+	"errors"
+	"fmt"
+	"time"
+	"uuid"
+
+	"github.com/bds421/rho-kit/core/v2/safecast"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/postgres/gen"
+)
+
+// Edits implements documents.EditStore.
+func (s *Store) Edits(ctx context.Context, documentID uuid.UUID) ([]documents.Edit, error) {
+	rows, err := s.q(ctx).EditsOf(ctx, documentID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]documents.Edit, len(rows))
+	for i, r := range rows {
+		if out[i], err = editOf(r.DocumentsEdit, r.ChannelID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// Edit implements documents.EditStore.
+func (s *Store) Edit(ctx context.Context, id uuid.UUID) (documents.Edit, error) {
+	r, err := s.q(ctx).EditByID(ctx, id)
+	if err != nil {
+		return documents.Edit{}, mapErr(err)
+	}
+	return editOf(r.DocumentsEdit, r.ChannelID)
+}
+
+// Suggestions implements documents.EditStore.
+func (s *Store) Suggestions(ctx context.Context, channelIDs []uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]documents.Edit, error) {
+	rows, err := s.q(ctx).SuggestionsIn(ctx, gen.SuggestionsInParams{
+		ChannelIds: channelIDs, AfterAt: afterAt, AfterID: afterID, RowLimit: safecast.IntToInt32(limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]documents.Edit, len(rows))
+	for i, r := range rows {
+		if out[i], err = editOf(r.DocumentsEdit, r.ChannelID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
+// InsertEdit implements documents.EditStore.
+func (s *Store) InsertEdit(ctx context.Context, e documents.Edit) error {
+	q, err := s.tx(ctx, "InsertEdit")
+	if err != nil {
+		return err
+	}
+	found, err := foundJSON(e.Foreign)
+	if err != nil {
+		return err
+	}
+	froms, tos := placesOf(e)
+	return q.InsertEdit(ctx, gen.InsertEditParams{
+		ID: e.ID, DocumentID: e.DocumentID, Suggested: e.Suggested, Version: safecast.IntToInt32(e.Version), Changes: string(e.Text),
+		RangeFroms: froms, RangeTos: tos, EditedBy: idPtr(e.By), ForPerson: idPtr(e.For), AcceptedBy: idPtr(e.AcceptedBy),
+		RunID: idPtr(e.RunID), WorkflowID: idPtr(e.Cause.WorkflowID),
+		RunDepth:     pgtype.Int4{Int32: safecast.IntToInt32(e.Cause.RunDepth), Valid: e.Cause.WorkflowID != uuid.UUID{}},
+		ForeignInput: found, CreatedAt: e.At,
+	})
+}
+
+// AcceptEdit implements documents.EditStore.
+func (s *Store) AcceptEdit(ctx context.Context, e documents.Edit) error {
+	q, err := s.tx(ctx, "AcceptEdit")
+	if err != nil {
+		return err
+	}
+	froms, tos := placesOf(e)
+	n, err := q.AcceptEdit(ctx, gen.AcceptEditParams{
+		ID: e.ID, AcceptedBy: idPtr(e.AcceptedBy), Version: safecast.IntToInt32(e.Version), Changes: string(e.Text), RangeFroms: froms, RangeTos: tos,
+	})
+	if err == nil && n == 0 {
+		return documents.ErrNotFound
+	}
+	return err
+}
+
+// MoveEdits implements documents.EditStore.
+func (s *Store) MoveEdits(ctx context.Context, version int, edits []documents.Edit) error {
+	q, err := s.tx(ctx, "MoveEdits")
+	if err != nil {
+		return err
+	}
+	for _, e := range edits {
+		froms, tos := placesOf(e)
+		if err := q.MoveEdit(ctx, gen.MoveEditParams{ID: e.ID, Version: safecast.IntToInt32(version), RangeFroms: froms, RangeTos: tos}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// DeleteEdits implements documents.EditStore.
+func (s *Store) DeleteEdits(ctx context.Context, ids []uuid.UUID) (int, error) {
+	q, err := s.tx(ctx, "DeleteEdits")
+	if err != nil || len(ids) == 0 {
+		return 0, err
+	}
+	n, err := q.DeleteEdits(ctx, ids)
+	return int(n), err
+}
+
+// TrimEdits implements documents.EditStore.
+func (s *Store) TrimEdits(ctx context.Context, documentID uuid.UUID, keep int) error {
+	q, err := s.tx(ctx, "TrimEdits")
+	if err != nil {
+		return err
+	}
+	return q.TrimEdits(ctx, gen.TrimEditsParams{DocumentID: documentID, Keep: safecast.IntToInt32(keep)})
+}
+
+func placesOf(e documents.Edit) (froms, tos []int32) {
+	froms, tos = make([]int32, len(e.Places)), make([]int32, len(e.Places))
+	for i, r := range e.Places {
+		froms[i], tos[i] = safecast.IntToInt32(r.From), safecast.IntToInt32(r.To)
+	}
+	return froms, tos
+}
+
+func editOf(r gen.DocumentsEdit, channelID uuid.UUID) (documents.Edit, error) {
+	e := documents.Edit{
+		ID: r.ID, DocumentID: r.DocumentID, ChannelID: channelID, Suggested: r.Suggested, By: idOf(r.EditedBy), For: idOf(r.ForPerson),
+		AcceptedBy: idOf(r.AcceptedBy), RunID: idOf(r.RunID), Cause: causeOf(r.WorkflowID, r.RunDepth), At: r.CreatedAt,
+		Version: int(r.Version), Text: jsontext.Value(r.Changes), Places: make([]documents.Range, len(r.RangeFroms)),
+	}
+	if len(r.RangeTos) != len(r.RangeFroms) {
+		return documents.Edit{}, errors.New("documents/postgres: an edit's places have no pairs")
+	}
+	for i := range r.RangeFroms {
+		e.Places[i] = documents.Range{From: int(r.RangeFroms[i]), To: int(r.RangeTos[i])}
+	}
+	if r.ForeignInput == nil {
+		return e, nil
+	}
+	if err := json.Unmarshal([]byte(*r.ForeignInput), &e.Foreign); err != nil {
+		return documents.Edit{}, fmt.Errorf("documents/postgres: read an edit's foreign input: %w", err)
+	}
+	return e, nil
+}
+
+// foundJSON is foreign input as the column keeps it, nil for none.
+func foundJSON(found []foreign.Found) (*string, error) {
+	if len(found) == 0 {
+		return nil, nil
+	}
+	raw, err := json.Marshal(found)
+	if err != nil {
+		return nil, fmt.Errorf("documents/postgres: write an edit's foreign input: %w", err)
+	}
+	return new(string(raw)), nil
+}

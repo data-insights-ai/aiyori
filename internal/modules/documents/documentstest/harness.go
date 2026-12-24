@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
@@ -37,11 +38,13 @@ type (
 	core  = chat.Service
 	posts = messages.Service
 	tells = presence.Service
+	rooms = channels.Service
 	// chats is the core with the parts that post and tell.
 	chats struct {
 		*core
 		*posts
 		*tells
+		*rooms
 	}
 )
 
@@ -70,6 +73,11 @@ func (h *Harness) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]ident
 	return out, nil
 }
 
+// PrincipalOf implements documents.Accounts.
+func (h *Harness) PrincipalOf(_ context.Context, userID, _ uuid.UUID) (identity.Principal, error) {
+	return identity.Principal{UserID: userID, Role: identity.RoleMember}, nil
+}
+
 // NewHarness builds the harness with opts after its own.
 func NewHarness(t *testing.T, opts ...documents.Option) *Harness {
 	h := &Harness{Stack: chattest.NewStack(t), Store: NewStore(), Agents: map[uuid.UUID]bool{}, Limiter: &Limiter{Left: -1}}
@@ -81,7 +89,7 @@ func NewHarness(t *testing.T, opts ...documents.Option) *Harness {
 		return h.Now
 	}
 	live := presence.New(h.Stack.Service, h.Stack.Store, presence.WithLive(h.Presence, h.Live))
-	h.Service = documents.NewService(h.Store, chats{h.Stack.Service, h.Messages, live}, h, h.Audit,
+	h.Service = documents.NewService(h.Store, chats{h.Stack.Service, h.Messages, live, h.Channels}, h, h.Audit,
 		append([]documents.Option{documents.WithClock(clock), documents.WithLimiter(h.Limiter)}, opts...)...)
 	h.Stack.Service.SetAttached(h.Service)
 	return h

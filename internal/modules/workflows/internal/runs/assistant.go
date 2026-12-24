@@ -143,6 +143,7 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 		Wake: wakes.Wake{
 			Kind: wakes.WakeWorkflow, ItemID: a.r.ID, Instruction: instruction, Material: material, Messages: messages,
 			BilledChannelID: a.r.ChannelID,
+			WorkflowID:      a.w.ID, RunDepth: a.r.Depth,
 		},
 	}
 	if a.w.Personal() {

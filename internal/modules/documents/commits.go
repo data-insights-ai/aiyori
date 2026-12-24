@@ -50,6 +50,9 @@ func (s *Service) Send(ctx context.Context, id uuid.UUID, in NewCommit) (Commit,
 	if _, err := s.editable(ctx, id); err != nil {
 		return Commit{}, err
 	}
+	if err := s.byHand(ctx, p.UserID); err != nil {
+		return Commit{}, err
+	}
 	if err := checkSchema(in.Schema); err != nil {
 		return Commit{}, err
 	}
@@ -145,18 +148,13 @@ func emit(ctx context.Context, tx Store, events []Event) error {
 func (s *Service) apply(
 	ctx context.Context, start time.Time, by uuid.UUID, d Document, tree engine.Doc, since []jsontext.Value, in NewCommit, l Limits,
 ) (Commit, State, error) {
-	next, steps, err := tree.Commit(ctx, since, in.Steps, engine.Limits{Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes, LiveBlock: s.live.check})
+	next, steps, err := tree.Commit(ctx, since, in.Steps, s.engineLimits(l))
 	// The next commit is the one refused: this one is worked out already.
 	if limited := s.count(ctx, by, costOf(time.Since(start), len(in.Steps))); limited != nil && !errors.Is(limited, ErrTooMany) {
 		return Commit{}, State{}, limited
 	}
-	switch {
-	case errors.Is(err, engine.ErrBehind):
-		return Commit{}, State{}, ErrBehind
-	case errors.Is(err, engine.ErrRefused):
-		return Commit{}, State{}, fmt.Errorf("%w: %w", ErrInvalidInput, err)
-	case err != nil:
-		return Commit{}, State{}, err
+	if err != nil {
+		return Commit{}, State{}, commitError(err)
 	}
 	raw, err := next.JSON()
 	if err != nil {
@@ -164,6 +162,21 @@ func (s *Service) apply(
 	}
 	c := Commit{DocumentID: d.ID, Version: d.Version + 1, Ref: in.Ref, Steps: steps, By: by, At: s.now(), Cause: in.Cause}
 	return c, State{Schema: SchemaVersion, Tree: raw}, nil
+}
+
+// commitError is what the engine says of a commit, for its sender.
+func commitError(err error) error {
+	switch {
+	case errors.Is(err, engine.ErrBehind):
+		return ErrBehind
+	case errors.Is(err, engine.ErrRefused):
+		return fmt.Errorf("%w: %w", ErrInvalidInput, err)
+	}
+	return err
+}
+
+func (s *Service) engineLimits(l Limits) engine.Limits {
+	return engine.Limits{Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes, LiveBlock: s.live.check}
 }
 
 // costOf is how many commits more one counts as that took this long and

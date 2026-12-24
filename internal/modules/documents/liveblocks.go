@@ -7,6 +7,7 @@ import (
 	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"sync"
@@ -125,3 +126,50 @@ func (s *Service) LiveBlocks() []module.OfferedLiveBlock { return s.live.All() }
 // Markdown is a document's text as Markdown, its live blocks as links named
 // after the operations that answer them.
 func (s *Service) Markdown(tree engine.Doc) string { return tree.Markdown(s.live.Operation) }
+
+// params are the parameters of a live block's link as its kind takes them
+// (engine.Parameters): a query holds text alone, the schema says what each
+// is. What it does not name stays text, which check then refuses.
+func (b *LiveBlocks) params(kind string, query url.Values) map[string]any {
+	all := b.offered()
+	i := slices.IndexFunc(all, func(l module.OfferedLiveBlock) bool { return l.Kind == kind })
+	if i < 0 {
+		return textParams(query)
+	}
+	properties, _ := all[i].Params["properties"].(map[string]any)
+	out := map[string]any{}
+	for name, values := range query {
+		schema, _ := properties[name].(map[string]any)
+		if schema["type"] != "array" {
+			out[name] = typed(schema, values[0])
+			continue
+		}
+		items, _ := schema["items"].(map[string]any)
+		list := make([]any, len(values))
+		for i, v := range values {
+			list[i] = typed(items, v)
+		}
+		out[name] = list
+	}
+	return out
+}
+
+func textParams(query url.Values) map[string]any {
+	out := map[string]any{}
+	for name := range query {
+		out[name] = query.Get(name)
+	}
+	return out
+}
+
+// typed is a value of a query as schema has it, text where it is none.
+func typed(schema map[string]any, v string) any {
+	switch schema["type"] {
+	case "integer", "number", "boolean", "object":
+		var out any
+		if json.Unmarshal([]byte(v), &out) == nil {
+			return out
+		}
+	}
+	return v
+}

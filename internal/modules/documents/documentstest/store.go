@@ -26,6 +26,7 @@ type kept struct {
 	saved    int
 	versions []keptVersion
 	comments []documents.Comment
+	edits    []documents.Edit
 }
 
 // Store is a documents.Store in memory.
@@ -350,6 +351,12 @@ func (t tx) ErasePerson(_ context.Context, person uuid.UUID) error {
 		d.versions = slices.Clone(d.versions)
 		for i, v := range d.versions {
 			d.versions[i].Authors = slices.DeleteFunc(slices.Clone(v.Authors), func(a uuid.UUID) bool { return a == person })
+		}
+		d.edits = slices.Clone(d.edits)
+		for i := range d.edits {
+			forget(&d.edits[i].By)
+			forget(&d.edits[i].For)
+			forget(&d.edits[i].AcceptedBy)
 		}
 		t.s.docs[id] = d
 	}

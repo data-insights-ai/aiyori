@@ -8,6 +8,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 )
 
 const (
@@ -35,6 +36,9 @@ type Event struct {
 	Change     Change
 	// Causes makes it DocumentSaved.
 	Causes *Causes
+	// Decide makes it waiting.EventChanged: a suggestion waits for whoever
+	// posts in the conversation, or no longer.
+	Decide bool
 }
 
 // Change is what happened to a document, so a screen that lists documents
@@ -49,10 +53,16 @@ const (
 	Deleted   Change = "deleted"
 	Commented Change = "comments"
 	Saved     Change = "version"
+	// EditsMoved: automation wrote or suggested something, or a person
+	// decided about it or undid it.
+	EditsMoved Change = "edits"
 )
 
 // Type is the event's name.
 func (e Event) Type() string {
+	if e.Decide {
+		return waiting.EventChanged
+	}
 	if e.Causes != nil {
 		return DocumentSaved
 	}
@@ -71,6 +81,9 @@ func (e Event) Topic() string {
 // Payload is the event as its hearers receive it; a DocumentSaved names
 // runDepth and workflowId only when they are set.
 func (e Event) Payload() ([]byte, error) {
+	if e.Decide {
+		return json.Marshal(map[string]string{"type": e.Type(), "channelId": e.ChannelID.String()}, json.Deterministic(true))
+	}
 	out := map[string]any{"type": e.Type(), "channelId": e.ChannelID.String(), "documentId": e.DocumentID.String(), "version": e.Version}
 	if e.Causes == nil {
 		out["change"] = string(e.Change)
@@ -83,4 +96,9 @@ func (e Event) Payload() ([]byte, error) {
 		out["workflowId"] = e.Causes.WorkflowID.String()
 	}
 	return json.Marshal(out, json.Deterministic(true))
+}
+
+// decisionEvents tell that a suggestion in d waits now, or no longer.
+func decisionEvents(d Document) []Event {
+	return []Event{d.event(EditsMoved), {ChannelID: d.ChannelID, Decide: true}}
 }

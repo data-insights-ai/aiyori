@@ -24,6 +24,9 @@ type Operations func(kind string) string
 // for whoever reads it and leave the block's quote or list with it.
 // A live block is a link named after its operation (operations).
 func (d Doc) Markdown(operations Operations) string {
+	if d.None() {
+		return ""
+	}
 	out := markdown.Render(d.node, operations)
 	return strings.TrimRight(strings.ReplaceAll(out, "\r", " "), "\n")
 }

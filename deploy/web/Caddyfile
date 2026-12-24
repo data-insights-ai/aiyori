@@ -261,6 +261,13 @@
 		request_body @sendDocumentCommit {
 			max_size 1114112
 		}
+		@editDocumentBlocks {
+			path /api/v1/channel-documents/*/edits
+			method POST
+		}
+		request_body @editDocumentBlocks {
+			max_size 1114112
+		}
 		@saveDraft {
 			path /api/v1/drafts
 			method PUT
@@ -492,6 +499,10 @@
 			}
 			not {
 				path /api/v1/channel-documents/*/commits
+				method POST
+			}
+			not {
+				path /api/v1/channel-documents/*/edits
 				method POST
 			}
 			not {

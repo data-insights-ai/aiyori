@@ -7,10 +7,11 @@ own, whose thread is where people talk about it.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`) with creating, reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the workflow runs a version came from (`causes.go`), the comments (`comments.go`), who is where in a document (`carets.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
-| `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them and writes Markdown; knows no person and no store |
+| `*.go` | the root: `Service` (`service.go`) with reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore and the mentions a version adds (`versions.go`), the workflow runs a version came from (`causes.go`), the comments (`comments.go`), creating (`creating.go`), the edits by blocks and Markdown (`edits.go`), whether automation's are in effect (`autonomy.go`), its suggestions, marks and undo (`suggestions.go`), where comments and edits stand (`places.go`), who is where in a document (`carets.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`), errors and events |
+| `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them, writes and reads Markdown and changes named blocks (`blocks.go`); knows no person and no store |
 | `internal/postgres/` | `Store` on the schema `documents`; migrations, the api login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `StageData`) |
+| `internal/tools/` | the documents as the assistants' tools (`module.AssistantTool`, `Inside`) and the MCP server's, one spec |
 | `documentstest/` | an in-memory fake of `Store`, the contract every store holds (`StoreContract`) and `Harness`, the service on the real chat service |
 | `wire/` | the module's composition root, with the operator's ceilings (`DOCUMENTS_MAX_*`); `wire/wiretest` builds it on `documentstest` |
 
@@ -41,6 +42,12 @@ own, whose thread is where people talk about it.
 - A comment is a reply in the document's thread with a range. Its range is
   stored at the version it was moved to last: each kept version moves all
   of them, a read moves them over the few commits since.
+- An edit by blocks names them by what they read (`Doc.Outline`). A
+  person's is their commit. Automation's is kept in `edits` with the blocks
+  it replaced: in effect it is marked while a block reads as written and
+  can be undone; as a suggestion it waits in `listProposals`. Its places
+  move as a comment's do. `Service.Edit` and `CreateDocument` take a `Run`
+  that says for whom, from what material and of which workflow run.
 - Erasing a person drops their name from documents, commits and versions; the text
   stays, as a channel's messages do.
 
@@ -60,7 +67,7 @@ without a change here.
   holds ids and choices, never data. A commit that adds a block of another
   kind or with other parameters is refused (`liveblocks.go`); one a
   document has already stays.
-- **Web**: a `LiveBlockPart` in the feature's manifest (`liveBlocks`):
+- **Web**: a part in the feature's manifest (`liveBlocks`):
   `kind`, `label` (the i18n key of its name), `accepts(params)`, `Block`
   with the data and `Settings`, the dialog that asks for the parameters.
   `Block` reads the data by the feature's own queries, so with the

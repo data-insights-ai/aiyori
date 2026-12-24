@@ -32,6 +32,10 @@ Read `docs/explanation/assistants.md` first.
      connected offers it; the answer names every source it read
      (`ToolResult.Read`), and in a shared conversation each call waits
      for the asker's yes, which the api records and checks.
+   - `Inside`, for a tool of what the conversation itself holds (its
+     documents): it runs as the assistant and `at.ChannelID` alone, asks
+     nobody and holds no answer, so its module decides by the channel's
+     autonomy and `at.Material` whether a write is in effect.
    - `Writes`: it changes something in the person's account; a call asks
      them first unless an organization rule trusts it (docs/explanation/trust-rules.md).
    - `Sends`, with `Destinations`: its input may reach other people (a

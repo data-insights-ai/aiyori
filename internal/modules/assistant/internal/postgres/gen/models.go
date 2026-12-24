@@ -277,6 +277,8 @@ type AssistantRunToolGrant struct {
 	DraftContexts []string
 	WokenFrom     *uuid.UUID
 	PersonSet     bool
+	WorkflowID    *uuid.UUID
+	RunDepth      pgtype.Int4
 }
 
 type AssistantSandboxRun struct {
