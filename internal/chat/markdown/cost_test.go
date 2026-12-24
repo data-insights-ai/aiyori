@@ -16,7 +16,7 @@ import (
 // words, or refused by who asks.
 func TestACostlyTextIsNotParsed(t *testing.T) {
 	const size = 250_000
-	for _, piece := range []string{">", "> ", "- ", "[a](", "![](", "[a][", "[", "![", "*a_ ", "[*a](b)", "[a](<", "[a]: b\n", "1. "} {
+	for _, piece := range []string{">", "> ", "+ ", "[^1]: ", "[a](", "![](", "[a][", "[", "![", "*a_ ", "[*a](b)", "[a](<", "[a]: b\n", "1. "} {
 		text := []byte(strings.Repeat(piece, size/len(piece)))
 		if _, err := markdown.Read(text); !errors.Is(err, markdown.ErrCostly) {
 			t.Errorf("%q was read: %v", piece, err)
@@ -46,4 +46,43 @@ func TestALongTextIsRead(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+}
+
+// openers is what opens a block or a mark, or ends a line in a way of its
+// own: repeated, they are what the parser is slowest with.
+var openers = []string{
+	">", "> ", "- ", "+ ", "1. ", "[^1]: ", "[^1]", "[a]: b", "[a]", "# ", "=", "```", "<div>", "<!--", "<a ", "<", "&amp;", "[", "![", "](", ")", "(",
+	"*", "_", "~~", "`", "\\", "|", "|-", "www.a.b", "http://", "a@b.c", "[ ] ", "a", " ", "\t", "\n", "\n\n", "\u00a0\n", "\u0085\n", "\u3000\n",
+}
+
+// The net under the bound: whatever is repeated, the text is read or
+// refused. One the bound misses hangs here for minutes.
+func TestNothingRepeatedHangsTheParser(t *testing.T) {
+	const size = 128 << 10
+	for _, a := range openers {
+		for _, b := range []string{"", "\n"} {
+			text := []byte(strings.Repeat(a+b, size/len(a+b)))
+			if _, err := markdown.Read(text); err != nil && !errors.Is(err, markdown.ErrCostly) {
+				t.Errorf("%q: %v", a+b, err)
+			}
+		}
+	}
+}
+
+// Repeated up to the size of a document's edit, a text is read or refused;
+// one that takes too long the fuzzer reports as hanging.
+func FuzzRead(f *testing.F) {
+	f.Add("[^1]: a\n\n", "[^1]\n")
+	f.Add("- a\n\n  ", "> [a](<b>) *c*\n")
+	f.Add("| a |\n|-|\n", "| `b` ")
+	f.Fuzz(func(t *testing.T, head, piece string) {
+		if piece == "" {
+			return
+		}
+		text := head + strings.Repeat(piece, max(1, (512<<10)/len(piece)))
+		doc, err := markdown.Read([]byte(text))
+		if (doc == nil) != errors.Is(err, markdown.ErrCostly) {
+			t.Fatalf("read as %v, %v", doc, err)
+		}
+	})
 }

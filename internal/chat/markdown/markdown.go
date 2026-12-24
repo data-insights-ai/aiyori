@@ -14,22 +14,15 @@ package markdown
 import (
 	"errors"
 
-	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/extension"
-	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
-	"github.com/yuin/goldmark/util"
 )
 
 // ErrCostly is a text whose markup nests or repeats beyond what anyone
 // writes, which would take the parser seconds.
 var ErrCostly = errors.New("markdown: too much markup in one place")
 
-var reader = goldmark.New(
-	goldmark.WithExtensions(extension.GFM, extension.Footnote),
-	goldmark.WithParserOptions(parser.WithInlineParsers(util.Prioritized(meter{}, 0))),
-)
+var reader = newParser()
 
 // Parse returns the document source holds. A costly text (Read) is one
 // paragraph of words: each mention in it counts, no link does.
@@ -47,11 +40,7 @@ func Parse(source []byte) ast.Node {
 
 // Read is Parse for a caller who refuses a costly text (ErrCostly).
 func Read(source []byte) (doc ast.Node, err error) {
-	if !shallow(source) {
-		return nil, ErrCostly
-	}
 	defer func() {
-		// The parser has no other way to end early.
 		if r := recover(); r != nil {
 			if r != any(ErrCostly) {
 				panic(r)
@@ -59,5 +48,5 @@ func Read(source []byte) (doc ast.Node, err error) {
 			doc, err = nil, ErrCostly
 		}
 	}()
-	return reader.Parser().Parse(text.NewReader(source)), nil
+	return reader.Parse(text.NewReader(source)), nil
 }
