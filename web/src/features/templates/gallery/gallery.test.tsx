@@ -173,6 +173,9 @@ test('a digest of two channels shows a workflow for each, which the person pays'
 test('an incident companion shows the steps a step repeats, and a value of the run by its step', async () => {
   renderPage(TemplatesPage);
   const dialog = await openRecord('Incident companion');
+  const field = dialog.getByRole('combobox', { name: /Channel for incidents/ });
+  await userEvent.type(field, '#general');
+  await userEvent.click(await screen.findByRole('option', { name: '#general' }));
   const preview = within(dialog.getByRole('complementary', { name: 'What applying creates' }));
   expect(
     await preview.findByRole('heading', { name: 'Step 3: Post a message' }),

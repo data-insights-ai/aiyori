@@ -258,7 +258,6 @@ function NodeView({
   );
 }
 
-
 function SkillPart({ skill }: { skill: NonNullable<PreviewPart['skill']> }) {
   const { t } = useTranslation();
   return (

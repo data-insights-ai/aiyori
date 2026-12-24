@@ -47,13 +47,17 @@ export function useNodeText(steps: readonly Node[], names: Names) {
     return i18n.exists(key) ? t(key) : name;
   };
   const referenced = (text: string) =>
-    text.replace(/\{\{\s*(trigger|steps)\.([^{}]+?)\s*\}\}/g, (whole, from: string, path: string) => {
-      if (from === 'trigger') return `[${t('workflows.editor.fromTrigger', { value: valueName(path) })}]`;
-      const [id, ...rest] = path.split('.');
-      const step = steps.findIndex((s) => s.id === id) + 1;
-      if (step === 0) return whole;
-      return `[${t('workflows.editor.fromStep', { step, value: valueName(rest.join('.')) })}]`;
-    });
+    text.replace(
+      /\{\{\s*(trigger|steps)\.([^{}]+?)\s*\}\}/g,
+      (whole, from: string, path: string) => {
+        if (from === 'trigger')
+          return `[${t('workflows.editor.fromTrigger', { value: valueName(path) })}]`;
+        const [id, ...rest] = path.split('.');
+        const step = steps.findIndex((s) => s.id === id) + 1;
+        if (step === 0) return whole;
+        return `[${t('workflows.editor.fromStep', { step, value: valueName(rest.join('.')) })}]`;
+      },
+    );
   const words = (name: string, text: string) => {
     const key = `workflows.choice.${name}.${text}`;
     return /^\w+$/.test(text) && i18n.exists(key) ? t(key) : referenced(text);

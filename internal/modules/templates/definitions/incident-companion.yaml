@@ -123,10 +123,10 @@ parts:
           instruction: >-
             Write the timeline of the incident in this thread: one line per
             event with its time, from the first sign to the all-clear, then
-            one sentence on what is still open. How the questions for the
-            state ended: {{steps.updates.endedBy}}. If that is not pressed,
-            nobody marked the incident as resolved in time: say so first,
-            and that no more questions follow.
+            one sentence on what is still open. If
+            {{steps.updates.endedBy}} is not pressed, nobody marked the
+            incident as resolved in time: say so first, and that no more
+            questions follow.
         - id: draft
           kind: agent
           agentId:

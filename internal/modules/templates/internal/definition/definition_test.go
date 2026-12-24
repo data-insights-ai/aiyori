@@ -109,9 +109,10 @@ func TestTheCheckReadsNestedSteps(t *testing.T) {
 		from, to, path string
 		code           workflows.Code
 	}{
-		"a parameter in a branch": {`"text": "{{params.questions}}", "buttons"`, `"text": "{{params.mood}}", "buttons"`, steps + "2/branches/1/steps/0/text", definition.CodeUnknownParameter},
-		"a message by its id":     {`"rounds": 2`, `"untilPressed": "0190a1b2-0000-7000-8000-000000000000"`, steps + "3/untilPressed", workflows.CodeReference},
-		"a parameter as message":  {`"rounds": 2`, `"untilPressed": "{{params.zone}}"`, steps + "3/untilPressed", definition.CodeNoParameter},
+		"a parameter in a branch": {`"text": "{{params.questions}}", "buttons"`, `"text": "{{params.mood}}", "buttons"`,
+			steps + "2/branches/1/steps/0/text", definition.CodeUnknownParameter},
+		"a message by its id":    {`"rounds": 2`, `"untilPressed": "0190a1b2-0000-7000-8000-000000000000"`, steps + "3/untilPressed", workflows.CodeReference},
+		"a parameter as message": {`"rounds": 2`, `"untilPressed": "{{params.zone}}"`, steps + "3/untilPressed", definition.CodeNoParameter},
 	} {
 		_, problems := check(t, strings.Replace(nested, c.from, c.to, 1))
 		if !slices.ContainsFunc(problems, func(p definition.Problem) bool { return p.Path == c.path && p.Code == c.code }) {

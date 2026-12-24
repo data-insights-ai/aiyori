@@ -266,7 +266,7 @@ func (c *Chat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage
 	m := chat.MessageView{ID: in.ID, ChannelID: channelID, AuthorID: author, ThreadRootID: in.ThreadRootID, AuthorKind: identity.KindService}
 	m.Markdown = in.Markdown
 	if in.Interaction != nil {
-		m.Interaction = &chat.InteractionView{Interaction: chat.Interaction{MessageID: in.ID, UI: in.Interaction.UI}}
+		m.Interaction = &chat.InteractionView{MessageID: in.ID, UI: in.Interaction.UI}
 	}
 	c.messages[in.ID] = m
 	c.order = append(c.order, in.ID)

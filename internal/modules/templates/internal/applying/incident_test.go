@@ -9,6 +9,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/wakes"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -78,18 +79,18 @@ func (in *incident) run() workflows.Run {
 }
 
 // answer answers the agent's n-th request, which must stand in the
-// incident's thread, and returns what it was told.
-func (in *incident) answer(n int, text string) string {
+// incident's thread, and returns what it was asked with.
+func (in *incident) answer(n int, text string) wakes.Wake {
 	in.t.Helper()
-	wakes := in.engine.Chat.Wakes()
-	if len(wakes) != n || wakes[n-1].AssistantID != in.bot || wakes[n-1].ThreadRootID != in.opened.ID {
-		in.t.Fatalf("asked the agent %+v; want %d times, in the thread", wakes, n)
+	all := in.engine.Chat.Wakes()
+	if len(all) != n || all[n-1].AssistantID != in.bot || all[n-1].ThreadRootID != in.opened.ID {
+		in.t.Fatalf("asked the agent %+v; want %d times, in the thread", all, n)
 	}
-	in.engine.Chat.CloseAnswer(wakes[n-1].ReplyID, text)
-	if err := in.engine.AnswerChanged(in.t.Context(), wakes[n-1].ReplyID); err != nil {
+	in.engine.Chat.CloseAnswer(all[n-1].ReplyID, text)
+	if err := in.engine.AnswerChanged(in.t.Context(), all[n-1].ReplyID); err != nil {
 		in.t.Fatal(err)
 	}
-	return wakes[n-1].Wake.Instruction
+	return all[n-1].Wake
 }
 
 // concludes answers the timeline and the draft: the draft becomes the
@@ -97,11 +98,11 @@ func (in *incident) answer(n int, text string) string {
 // ended.
 func (in *incident) concludes(endedBy string) {
 	in.t.Helper()
-	if told := in.answer(1, "08:00 The shop is down."); !strings.Contains(told, "ended: "+endedBy+".") {
-		in.t.Errorf("the timeline is told %q; want that it ended by %s", told, endedBy)
+	if told := in.answer(1, "08:00 The shop is down."); told.Material["steps.updates.endedBy"] != endedBy {
+		in.t.Errorf("the timeline is told %+v; want that it ended by %s", told, endedBy)
 	}
-	if told := in.answer(2, "## Summary\n\nThe shop was down."); !strings.Contains(told, "postmortem") {
-		in.t.Errorf("the draft is told %q", told)
+	if told := in.answer(2, "## Summary\n\nThe shop was down."); !strings.Contains(told.Instruction, "postmortem") {
+		in.t.Errorf("the draft is told %+v", told)
 	}
 	wrote := in.engine.Written
 	if len(wrote) != 1 || wrote[0].ChannelID != in.channel || wrote[0].Title != "Postmortem: The shop is down" ||

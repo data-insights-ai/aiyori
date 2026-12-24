@@ -39,40 +39,18 @@ func (a act) messageID() uuid.UUID { return cmp.Or(a.question, a.claim.EffectID)
 // act does a step. A step the owner may not do is an outcome that failed;
 // an error is what may pass, which River retries.
 func (s *Service) act(ctx context.Context, a act) (outcome, error) {
-	switch a.step.Kind {
-	case "wait":
-		return s.wait(a), nil
-	case "condition":
-		return s.condition(a)
-	case "parallel":
-		return s.parallel(ctx, a)
-	case "repeat":
-		return s.repeat(ctx, a)
-	case "start":
-		return s.startOther(ctx, a)
-	case "post":
-		return s.post(ctx, a)
-	case "ask":
-		return s.ask(ctx, a)
-	case "poll":
-		return s.poll(ctx, a)
-	case "record":
-		return s.entry(ctx, a)
-	case "document":
-		return s.document(ctx, a)
-	case "remind":
-		return s.remind(ctx, a)
-	case "agent":
-		return s.assistant(ctx, a)
-	case "call":
-		return s.call(ctx, a)
-	case "dataset":
-		return s.dataSet(ctx, a)
-	case "connector":
-		return s.connector(ctx, a)
+	do, known := map[string]func(context.Context, act) (outcome, error){
+		"parallel": s.parallel, "repeat": s.repeat, "start": s.startOther, "post": s.post, "ask": s.ask, "poll": s.poll,
+		"record": s.entry, "document": s.document, "remind": s.remind, "agent": s.assistant, "call": s.call, "dataset": s.dataSet,
+		"connector": s.connector,
+		"wait":      func(_ context.Context, a act) (outcome, error) { return s.wait(a), nil },
+		"condition": func(_ context.Context, a act) (outcome, error) { return s.condition(a) },
+	}[a.step.Kind]
+	if !known {
+		// A kind of a newer version, whose definition a rollback kept.
+		return outcome{failed: workflows.ErrorUnavailable}, nil
 	}
-	// The other kinds of the catalog run in a later part of this release.
-	return outcome{failed: workflows.ErrorUnavailable}, nil
+	return do(ctx, a)
 }
 
 // wait ends at its time, counted from when the step started, so a run
