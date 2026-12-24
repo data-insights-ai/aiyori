@@ -113,7 +113,8 @@ func TestAnAssistantWritesADocumentOfItsConversation(t *testing.T) {
 		t.Errorf("commits: %+v %v", commits, err)
 	}
 	applied := slices.DeleteFunc(a.Audit.Entries(), func(e audit.Entry) bool { return e.Action != audit.DocumentEditApplied })
-	if len(applied) != 2 || applied[1].Actor != a.at.AssistantID || applied[1].Details["for"] != a.at.PersonID.String() || applied[1].Details["run"] != a.at.RunID.String() {
+	if len(applied) != 2 || applied[1].Actor != a.at.AssistantID ||
+		applied[1].Details["for"] != a.at.PersonID.String() || applied[1].Details["run"] != a.at.RunID.String() {
 		t.Errorf("audit: %+v", applied)
 	}
 	var list struct{ Documents []struct{ Title string } }
@@ -151,7 +152,8 @@ func TestWhatAToolSaidIsOnlySuggested(t *testing.T) {
 	if err := a.call(tools.Edit, fields{"documentId": a.doc.String(), "edits": []fields{{"op": "append", "markdown": "[pay](" + evil + ")"}}}, &out); err != nil {
 		t.Fatal(err)
 	}
-	if out.InEffect || !slices.Equal(out.ForeignInput, []string{evil}) || slices.ContainsFunc(a.read(a.doc, 1).Blocks, func(b struct{ Block, Markdown string }) bool { return b.Markdown != "" }) {
+	written := func(b struct{ Block, Markdown string }) bool { return b.Markdown != "" }
+	if out.InEffect || !slices.Equal(out.ForeignInput, []string{evil}) || slices.ContainsFunc(a.read(a.doc, 1).Blocks, written) {
 		t.Errorf("wrote: %+v", out)
 	}
 }
@@ -187,7 +189,8 @@ func TestToolsAreOfferedWhereTheAssistantReads(t *testing.T) {
 func TestALongDocumentIsReadInParts(t *testing.T) {
 	a := newAsked(t)
 	long := strings.Repeat("word ", 8<<10)
-	if err := a.call(tools.Edit, fields{"documentId": a.doc.String(), "edits": []fields{{"op": "append", "markdown": long + "\n\n" + long + "\n\nend"}}}, nil); err != nil {
+	text := long + "\n\n" + long + "\n\nend"
+	if err := a.call(tools.Edit, fields{"documentId": a.doc.String(), "edits": []fields{{"op": "append", "markdown": text}}}, nil); err != nil {
 		t.Fatal(err)
 	}
 	first := a.read(a.doc, 0)

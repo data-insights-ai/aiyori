@@ -7,7 +7,7 @@ import { ListStates } from '../../../ui/lists/listStates';
 import { isMissing } from '../../../ui/page/missing';
 import type { LiveBlockParams } from '../../slots';
 import { EntryRows } from '../ChannelRecord';
-import { useChannelEntries } from '../queries';
+import { useShownEntries } from '../queries';
 import { isEntriesParams, type EntriesParams, shows } from './entriesParams';
 
 /** Entries of a channel's record in a document, each to open as in the
@@ -37,9 +37,8 @@ function Entries({ params, documentIn }: { params: EntriesParams; documentIn: st
     false,
   );
   // The whole record, which the blocks of one channel and its tab share.
-  const entries = useChannelEntries(params.channelId);
-  if (isMissing(entries.error)) return <p>{t('memory.live.unreadable')}</p>;
-  const all = entries.data ?? [];
+  const { ready, items: all, error } = useShownEntries(params.channelId);
+  if (isMissing(error)) return <p>{t('memory.live.unreadable')}</p>;
   const items = all.filter((e) => shows(params, e));
   return (
     <>
@@ -50,8 +49,8 @@ function Entries({ params, documentIn }: { params: EntriesParams; documentIn: st
           ...(params.open ? [t('memory.live.open')] : []),
         ].join(' · ')}
       </p>
-      <ListStates pending={entries.isPending} error={<ErrorText error={entries.error} />} />
-      {entries.isSuccess && items.length === 0 && <p>{t('memory.live.empty')}</p>}
+      <ListStates pending={!ready && !error} error={<ErrorText error={error} />} />
+      {ready && items.length === 0 && <p>{t('memory.live.empty')}</p>}
       <EntryRows items={items} all={all} />
     </>
   );

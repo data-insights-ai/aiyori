@@ -43,23 +43,8 @@ const (
 // worked out before the transaction, which only stores it if no other came
 // first, so nobody waits for a slow one.
 func (s *Service) Send(ctx context.Context, id uuid.UUID, in NewCommit) (Commit, error) {
-	p, err := identity.PrincipalFrom(ctx)
+	p, err := s.maySend(ctx, id, in)
 	if err != nil {
-		return Commit{}, err
-	}
-	if _, err := s.editable(ctx, id); err != nil {
-		return Commit{}, err
-	}
-	if err := s.byHand(ctx, p.UserID); err != nil {
-		return Commit{}, err
-	}
-	if err := checkSchema(in.Schema); err != nil {
-		return Commit{}, err
-	}
-	if in.Ref == (uuid.UUID{}) || in.Version < 0 {
-		return Commit{}, fmt.Errorf("%w: a commit names its version and an id of its own", ErrInvalidInput)
-	}
-	if err := s.count(ctx, p.UserID, 1); err != nil {
 		return Commit{}, err
 	}
 	pol, err := s.effective(ctx)
@@ -82,6 +67,27 @@ func (s *Service) Send(ctx context.Context, id uuid.UUID, in NewCommit) (Commit,
 		return known, nil
 	}
 	return Commit{}, ErrBehind
+}
+
+// maySend is the caller, once they may send the commit now.
+func (s *Service) maySend(ctx context.Context, id uuid.UUID, in NewCommit) (identity.Principal, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return p, err
+	}
+	if _, err := s.editable(ctx, id); err != nil {
+		return p, err
+	}
+	if err := s.byHand(ctx, p.UserID); err != nil {
+		return p, err
+	}
+	if err := checkSchema(in.Schema); err != nil {
+		return p, err
+	}
+	if in.Ref == (uuid.UUID{}) || in.Version < 0 {
+		return p, fmt.Errorf("%w: a commit names its version and an id of its own", ErrInvalidInput)
+	}
+	return p, s.count(ctx, p.UserID, 1)
 }
 
 // try is one attempt of Send; errMoved when another commit came first.

@@ -27,10 +27,10 @@ import (
 //go:embed migrations/*.sql
 var migrationFiles embed.FS
 
-//go:embed rights.txt
+//go:embed rights.txt rights-work.txt
 var rightsFiles embed.FS
 
-// Rights holds what the api's login may do in the schema
+// Rights holds what the api's and the work role's logins may do in the schema
 // (module.Schema.Rights).
 func Rights() fs.FS { return rightsFiles }
 

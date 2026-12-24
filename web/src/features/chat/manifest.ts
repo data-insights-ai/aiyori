@@ -4,6 +4,7 @@ import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
 import { adminRoute, signedInRoute } from '../../app/baseRoutes';
 import type { FeatureManifest } from '../slots';
+import { detailsSearch } from './channels/details/detailsSearch';
 import { channelSearch } from './conversation';
 import { isPollParams } from './polls/pollParams';
 import { chatEventKeys } from './realtime';
@@ -45,6 +46,7 @@ const channelDetailsIndexRoute = createRoute({
 const channelDetailsTabRoute = createRoute({
   getParentRoute: () => channelDetailsRoute,
   path: '$tab',
+  validateSearch: detailsSearch,
   component: lazyRouteComponent(
     () => import('./channels/details/ChannelDetailsRoute'),
     'ChannelDetailsTab',

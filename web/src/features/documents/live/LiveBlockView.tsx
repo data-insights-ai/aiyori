@@ -14,7 +14,6 @@ import { useTranslation } from 'react-i18next';
 import { PartBoundary } from '../../../ui/PartBoundary';
 import { type LiveBlockParams, type LiveBlockPart, slot } from '../../slots';
 import { LiveBlock } from '../schema';
-import { liveBlockAt } from './address';
 import { useLiveBlockKinds } from './queries';
 import { useSeen } from './useSeen';
 import './live.css';
@@ -99,11 +98,17 @@ function LiveBlockView({
   );
 }
 
-/** The live block at an address of the server's Markdown, to read: as the
- * document will show it. */
-export function LiveBlockByAddress({ address, channelId }: { address: string; channelId: string }) {
+/** A live block to read, outside an editor. */
+export function LiveBlockToRead({
+  kind,
+  params,
+  channelId,
+}: {
+  kind: string;
+  params: LiveBlockParams;
+  channelId: string;
+}) {
   const { t } = useTranslation();
-  const { kind, params } = liveBlockAt(address);
   const { part, on } = useKind(kind, params);
   const name = part ? t(part.label) : t('documents.live.unknown');
   return (

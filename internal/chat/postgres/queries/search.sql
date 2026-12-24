@@ -58,6 +58,19 @@ LIMIT sqlc.arg(max_hits)::integer;
 -- name: ChannelIDsByName :many
 SELECT id FROM chat.channels WHERE name = ANY(sqlc.arg(names)::text[]);
 
+-- name: AudienceChannels :many
+-- The channels an audience reads, by the rules of the workspace search
+-- (embeddings.sql), of channel_ids unless that is empty.
+SELECT c.id
+FROM chat.channels c
+WHERE NOT c.encrypted
+  AND cardinality(sqlc.arg(audience)::uuid[]) > 0
+  AND (c.kind = 'public' OR NOT sqlc.arg(public_only)::boolean)
+  AND ((c.kind = 'public' AND sqlc.arg(public_reads)::boolean) OR NOT EXISTS (
+       SELECT 1 FROM unnest(sqlc.arg(audience)::uuid[]) a(id)
+       WHERE NOT EXISTS (SELECT 1 FROM chat.members mb WHERE mb.channel_id = c.id AND mb.user_id = a.id)))
+  AND (cardinality(sqlc.arg(channel_ids)::uuid[]) = 0 OR c.id = ANY(sqlc.arg(channel_ids)::uuid[]));
+
 -- name: SetSearchTimeout :exec
 -- For the rest of the transaction: a search that runs longer is cancelled.
 SELECT set_config('statement_timeout', sqlc.arg(timeout)::text, true);

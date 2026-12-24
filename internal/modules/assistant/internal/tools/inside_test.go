@@ -3,6 +3,7 @@
 package tools
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"uuid"
@@ -23,7 +24,7 @@ func TestACallCarriesItsRunsMaterialWithinBounds(t *testing.T) {
 	first, last := message(), message()
 	got := carried([]foreign.Material{first, result("too much by now"), last, result(large), result("n")})
 	first.Text, last.Text = "", ""
-	if want := []foreign.Material{result("n"), result(large), last, first}; len(got) != len(want) || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] || got[3] != want[3] {
+	if want := []foreign.Material{result("n"), result(large), last, first}; !slices.Equal(got, want) {
 		t.Errorf("carried %d texts", len(got))
 	}
 }

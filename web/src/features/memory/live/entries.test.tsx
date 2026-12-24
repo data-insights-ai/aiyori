@@ -6,7 +6,7 @@ import { mockRealtime } from '../../../mocks/realtime';
 import { engineering, general, renderChat } from '../../chat/testing';
 import { mockDocument } from '../../documents/mocks/documents';
 import { documentPage, seenBlock } from '../../documents/testing';
-import { mockAccounts } from '../../identity/mocks/identity';
+import { mockAccounts, mockMeAs } from '../../identity/mocks/identity';
 import { state } from '../mocks/memory';
 import { isEntriesParams } from './entriesParams';
 
@@ -15,12 +15,13 @@ import { isEntriesParams } from './entriesParams';
 const decision = 'v0.4 is on staging.';
 const question = 'Are the v0.4 release notes final?';
 
-async function openDocument(params: object) {
+async function openDocument(params: object, role: 'admin' | 'guest' = 'admin') {
   const document = mockDocument(general, 'Plan', mockAccounts()[1]?.id ?? '', {
     type: 'doc',
     content: [{ type: 'liveBlock', attrs: { kind: 'entries', params } }, { type: 'paragraph' }],
   });
   renderChat(`/channels/${general}/documents/${document.id}`, [documentPage]);
+  mockMeAs(role);
   return seenBlock('Record entries');
 }
 
@@ -50,6 +51,12 @@ test('a block of proposed entries shows what waits, an entry opens beside the te
     await block.findByRole('button', { name: new RegExp(`^${question.replace('?', '\\?')}`) }),
   );
   expect(await screen.findByRole('dialog', { name: question })).toBeInTheDocument();
+});
+
+test('a guest sees nothing that waits in a block either', async () => {
+  const block = await openDocument({ channelId: engineering, state: 'proposed' }, 'guest');
+  expect(await block.findByText(decision)).toBeInTheDocument();
+  expect(block.queryByText(question)).not.toBeInTheDocument();
 });
 
 test('a reader who may not read the channel sees only that', async () => {

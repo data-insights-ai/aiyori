@@ -35,6 +35,9 @@ type WorkspaceQuery struct {
 	Model  string
 	Within uuid.UUID
 	Limit  int
+	// Allows holds the texts outside messages to the scopes of the API key
+	// that asked for an assistant's run; nil without one.
+	Allows func(scope string) bool
 }
 
 // Audience is who reads what a workspace search finds: IDs, every one
@@ -78,7 +81,8 @@ func QuestionText(q string) (string, error) {
 // with Within every account of that conversation but its assistants, which the caller must
 // read. Public channels count for everyone; being admin opens nothing;
 // end-to-end encrypted channels have no text or vector on the server.
-// The text comes through the body reader. A key limited to channels
+// The text comes through the body reader. Texts outside messages (Texts)
+// are found by any of the words, for the same audience. A key limited to channels
 // searches only those.
 func (s *Service) SearchWorkspace(ctx context.Context, q WorkspaceQuery) (SearchPage, error) {
 	p, err := identity.PrincipalFrom(ctx)
@@ -116,9 +120,17 @@ func (s *Service) SearchWorkspace(ctx context.Context, q WorkspaceQuery) (Search
 	hits := fused(limit, readHits(within, byWords), readHits(within, byMeaning))
 	page := empty
 	if q.Within == (uuid.UUID{}) {
-		return page, s.results(ctx, &page, hits, query.Words)
+		err = s.results(ctx, &page, hits, query.Words)
+	} else {
+		err = s.audienceResults(ctx, &page, hits, query.Words)
 	}
-	return page, s.audienceResults(ctx, &page, hits, query.Words)
+	if err != nil {
+		return page, err
+	}
+	params.ByRank = true
+	return s.withTexts(ctx, page, textSearch{
+		params: params, audience: audience, within: within, allows: allowed(p, q.Allows), anyWord: true, limit: limit,
+	})
 }
 
 // fused ranks the hits of both lists by reciprocal rank fusion, best

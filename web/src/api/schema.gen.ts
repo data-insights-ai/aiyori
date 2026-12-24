@@ -2429,7 +2429,7 @@ export interface paths {
         };
         /**
          * Search messages by their words and filters, newest first or best match first.
-         * @description Searches only channels the caller reads, never end-to-end encrypted ones; being admin opens no private channel. The syntax is in the q parameter.
+         * @description Searches only channels the caller reads, never end-to-end encrypted ones; being admin opens no private channel. The syntax is in the q parameter. The first page also has texts: the documents and entries of the record with every word, unless a filter only a message can pass is set (`from:`, `has:file`, `is:thread`). An API key gets documents with channel-documents:read and entries with memory:read.
          */
         get: operations["searchMessages"];
         put?: never;
@@ -2449,7 +2449,7 @@ export interface paths {
         };
         /**
          * Find the messages that answer a question, by meaning and by words.
-         * @description Searches what the caller reads, never end-to-end encrypted channels, with the filters of searchMessages. Ranks by words of three letters or more and by meaning (the model of getAiSearch), fused by rank. The question is embedded as the caller's own use (the personal side pays, AI_SEARCHES_PER_PERSON_PER_HOUR applies). Without a vector it finds by words alone, and problem says why: off (no model), rateLimited, a billing refusal, or unavailable (no vector within AI_SEARCH_WAIT).
+         * @description Searches what the caller reads, never end-to-end encrypted channels, with the filters of searchMessages. Ranks by words of three letters or more and by meaning (the model of getAiSearch), fused by rank. The question is embedded as the caller's own use (the personal side pays, AI_SEARCHES_PER_PERSON_PER_HOUR applies). Without a vector it finds by words alone, and problem says why: off (no model), rateLimited, a billing refusal, or unavailable (no vector within AI_SEARCH_WAIT). texts are documents and entries of the record with any of the words, as searchMessages has them, never found by meaning.
          */
         get: operations["searchWorkspace"];
         put?: never;
@@ -9907,6 +9907,8 @@ export interface components {
         SearchResults: {
             /** @description The results, in the order asked for. */
             items: components["schemas"]["SearchResult"][];
+            /** @description Documents and entries of the record that match, in the order asked for; on the first page only, absent without any. */
+            texts?: components["schemas"]["SearchText"][];
             /** @description The channels of this page's results, as the caller sees them. */
             channels: components["schemas"]["Channel"][];
             /** @description Leads to the next results; absent after the last. */
@@ -9915,6 +9917,8 @@ export interface components {
         WorkspaceSearchResults: {
             /** @description The results, best first; `rank` is the fused score. */
             items: components["schemas"]["SearchResult"][];
+            /** @description Documents and entries of the record that match, best first; absent without any. */
+            texts?: components["schemas"]["SearchText"][];
             /** @description Absent after the last page. */
             nextCursor?: string;
             /** @description The channels of the results, as the caller sees them. */
@@ -9936,6 +9940,44 @@ export interface components {
              */
             rank: number;
             /** @description The text around the first match on one line, in parts; the matching words are parts with match true. Empty for a message of files only. */
+            snippet: components["schemas"]["SnippetPart"][];
+        };
+        /** @description A match outside messages - a document of a conversation or an entry of its record. */
+        SearchText: {
+            /** @enum {string} */
+            kind: "document" | "entry";
+            /**
+             * Format: uuid
+             * @description The document's or the entry's.
+             */
+            id: string;
+            /** Format: uuid */
+            channelId: string;
+            /**
+             * Format: uuid
+             * @description The document's message, or the one an entry came from; absent when an entry has none.
+             */
+            messageId?: string;
+            /** @description A document's title. */
+            title?: string;
+            /**
+             * @description What an entry is.
+             * @enum {string}
+             */
+            entryKind?: "decision" | "question" | "actionItem";
+            /** @description The place, from 0, of the matching block among the document's paragraphs, headings and code blocks in their order; absent when only the title matches. */
+            block?: number;
+            /**
+             * Format: date-time
+             * @description When it last changed.
+             */
+            at: string;
+            /**
+             * Format: float
+             * @description How well it matches the words, to compare with other texts only.
+             */
+            rank: number;
+            /** @description The text around the first match, as SearchResult has it; a document's beginning when only its title matches. */
             snippet: components["schemas"]["SnippetPart"][];
         };
         SnippetPart: {
@@ -30435,6 +30477,8 @@ export const sidebarSectionKindValues: ReadonlyArray<FlattenedDeepRequired<compo
 export const sidebarSectionSortValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SidebarSection"]["sort"]> = ["recent", "alphabetical", "unread"];
 export const presenceStateValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PresenceState"]> = ["online", "away", "offline"];
 export const workspaceSearchProblemValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["WorkspaceSearchProblem"]> = ["off", "rateLimited", "noOrganizationKey", "noPersonalKey", "wrongProvider", "organizationLimit", "personalLimit", "personLimit", "unpriced", "keyRejected", "unavailable", "timedOut", "failed"];
+export const searchTextKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SearchText"]["kind"]> = ["document", "entry"];
+export const searchTextEntryKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SearchText"]["entryKind"]> = ["decision", "question", "actionItem"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["admin", "member", "guest", "compliance"];
 export const apiKeyScopeLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiKeyScope"]["level"]> = ["read", "write"];
 export const apiKeyScopeGroupValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApiKeyScope"]["group"]> = ["conversations", "integrations", "administration"];

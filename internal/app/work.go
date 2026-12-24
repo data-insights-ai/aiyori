@@ -31,12 +31,14 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/auditing"
 	"github.com/data-insights-ai/aiyori/internal/app/cores"
 	"github.com/data-insights-ai/aiyori/internal/app/features"
+	"github.com/data-insights-ai/aiyori/internal/app/idempotency"
 	"github.com/data-insights-ai/aiyori/internal/app/limits"
 	"github.com/data-insights-ai/aiyori/internal/app/migrations"
 	"github.com/data-insights-ai/aiyori/internal/app/settings"
 	"github.com/data-insights-ai/aiyori/internal/app/switches"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	chatpostgres "github.com/data-insights-ai/aiyori/internal/chat/postgres"
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	identitypostgres "github.com/data-insights-ai/aiyori/internal/identity/postgres"
@@ -257,8 +259,10 @@ func startWork(core module.Core, chatStore *chatpostgres.Store) (func(context.Co
 				return nil, err
 			}
 		}
-		ported[i] = module.Built{Name: w.Name, Ports: w.Ports}
+		ported[i] = module.Built{Name: w.Name, Ports: w.Ports, Texts: w.Texts}
 	}
+	core.ChatParts.Search.SetTexts(func() []search.Texts { return textsOf(ported, core.On) })
+	apiJobKinds(registry, features.List())
 	// No link previews here: an assistant's answer gets none, so chat keeps
 	// that no-op; the store opens an observer's answer on the module's queue,
 	// and chat checks the custom emoji assistants react with.
@@ -278,6 +282,19 @@ func startWork(core module.Core, chatStore *chatpostgres.Store) (func(context.Co
 		core.Background("switches-queues", switches.Queues(client, set, switches.QueuePauses(core.Pool), owned, core.Logger))
 	}
 	return periodic.Run(client, periodic.WithSoftStop(jobsSoftStop, jobsHardStop)), nil
+}
+
+// apiJobKinds makes the kinds of the jobs only the api works known to the
+// leading client's registry (module.JobKinds): the modules', the events
+// they hear and the kept answers' checks.
+func apiJobKinds(registry *periodic.Registry, modules []module.Module) {
+	for _, m := range modules {
+		if m.JobKinds != nil {
+			m.JobKinds(registry)
+		}
+	}
+	periodic.AddWorker(registry, &heardWorker{})
+	periodic.AddWorker(registry, &idempotency.ExpiredWorker{})
 }
 
 // jobRegistry is the job queue's registry, in its schema; every job is

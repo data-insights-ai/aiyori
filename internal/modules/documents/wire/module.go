@@ -3,7 +3,8 @@
 // Package wire is the documents module's composition root
 // (docs/adr/0018-feature-modules.md): it builds the service on its store,
 // chat, identity and the audit log, and returns its operations, its
-// personal data and the port by which chat keeps a document's message.
+// personal data, the port by which chat keeps a document's message and what
+// the search finds of them, in the api and in the work role.
 // Only the module list in internal/app imports it.
 package wire
 
@@ -45,6 +46,12 @@ func On(newStore func(module.Core) documents.Store) module.Module {
 			ceilings := ceilingsOf(env)
 			return func(core module.Core) (module.Provides, error) { return build(core, newStore(core), ceilings) }
 		},
+		// Assistants' runs in the work role search the documents.
+		Work: func(*module.Env) module.WorkBuild {
+			return func(core module.Core) (module.Work, error) {
+				return module.Work{Texts: documents.NewService(newStore(core), chatsOf(core), core.Accounts(), core.Audit, documents.WithLogger(core.Logger))}, nil
+			}
+		},
 	}
 }
 
@@ -64,7 +71,9 @@ func ceilingsOf(env *module.Env) documents.Limits {
 }
 
 func build(core module.Core, store documents.Store, ceilings documents.Limits) (module.Provides, error) {
-	opts := []documents.Option{documents.WithCeilings(ceilings), documents.WithLiveBlocks(documents.NewLiveBlocks(core.LiveBlocks))}
+	opts := []documents.Option{
+		documents.WithCeilings(ceilings), documents.WithLogger(core.Logger), documents.WithLiveBlocks(documents.NewLiveBlocks(core.LiveBlocks)),
+	}
 	if core.Identity != nil {
 		opts = append(opts, documents.WithLanguage(func(ctx context.Context) (string, error) {
 			w, err := core.Identity.Workspace(ctx)
@@ -84,8 +93,9 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 	if core.Identity != nil && core.Identity.Demo() {
 		opts = append(opts, documents.WithDemo())
 	}
-	service := documents.NewService(store, chats{core.Chat, core.ChatParts.Channels, core.ChatParts.Messages, core.ChatParts.Presence}, core.Accounts(), core.Audit, opts...)
+	service := documents.NewService(store, chatsOf(core), core.Accounts(), core.Audit, opts...)
 	core.Background("document-versions", module.Round(core.Logger, "document versions round", documents.SaveEvery, service.SaveVersions))
+	core.Background("document-words", module.Round(core.Logger, "document words round", documents.IndexEvery, service.IndexTexts))
 	handlers := httpapi.NewHandlers(service)
 	return module.Provides{
 		API:            api.DocumentsPart{DocumentsOperations: handlers},
@@ -98,6 +108,7 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 		Personal:       httpapi.Personal(service, core.Logger, erasuresOf(core)),
 		Held:           httpapi.NewHeld(service),
 		Ports:          module.Ports{Attached: service},
+		Texts:          service,
 		// The workflows module starts the runs of its recordChanged trigger
 		// on a version kept, and reads the document's title for them.
 		Emits:  map[module.CoreEvent]string{documents.DocumentSaved: identity.ServerTopic},
@@ -122,6 +133,10 @@ type chats struct {
 	channels *channels.Service
 	messages *messages.Service
 	presence *presence.Service
+}
+
+func chatsOf(core module.Core) chats {
+	return chats{core.Chat, core.ChatParts.Channels, core.ChatParts.Messages, core.ChatParts.Presence}
 }
 
 func (c chats) DocumentsChannel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {

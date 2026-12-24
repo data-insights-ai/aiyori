@@ -70,6 +70,8 @@ export function MessageActions({
   useMessageShortcuts(bar, commands);
   const above = (
     <Above
+      // Its open dialog stays when the window changes the buttons beside it.
+      key="above"
       message={message}
       commands={commands}
       dialog={dialog}

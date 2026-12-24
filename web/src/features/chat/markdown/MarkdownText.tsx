@@ -8,6 +8,7 @@ import remarkGfm from 'remark-gfm';
 import { EmojiToken, emojiAttribute, remarkEmoji } from './emojiMarkdown';
 import { remarkHtmlText } from './htmlText';
 import { remarkLineBreaks, withEmptyLines } from './lines';
+import { LinkBlock, type LinkBlocks, remarkLinkBlocks, ShownLinkBlocks } from './linkBlocks';
 import {
   MentionChip,
   mentionAttribute,
@@ -131,6 +132,7 @@ const components: Components = {
       );
     return <Link href={href}>{alt || src}</Link>;
   },
+  div: (props) => <LinkBlock {...withoutNode(props)} />,
   h1: heading,
   h2: heading,
   h3: heading,
@@ -169,23 +171,33 @@ const remarkPlugins = [remarkGfm, remarkMentions, remarkEmoji, remarkHtmlText, r
  * footnotes. Footnote ids carry the message's `id` and this rendering's own
  * one, so they stay unique on a page of many messages, and when one message
  * shows twice (a thread's first message, a reply also in the channel). */
-export function MarkdownText({ id, text }: { id: string; text: string }) {
+export function MarkdownText({
+  id,
+  text,
+  linkBlocks,
+}: {
+  id: string;
+  text: string;
+  linkBlocks?: LinkBlocks | undefined;
+}) {
   const { t } = useTranslation();
   const prefix = `m-${id}-${useId().replace(/[^A-Za-z0-9_-]/g, '')}-`;
   return (
     <div className="md">
-      <ReactMarkdown
-        remarkPlugins={remarkPlugins}
-        rehypePlugins={[prefixFootnoteLabel(prefix)]}
-        remarkRehypeOptions={{
-          clobberPrefix: prefix,
-          footnoteLabel: t('chat.message.footnotes'),
-          footnoteBackLabel: (index) => t('chat.message.footnoteBack', { number: index + 1 }),
-        }}
-        components={components}
-      >
-        {withEmptyLines(text)}
-      </ReactMarkdown>
+      <ShownLinkBlocks value={linkBlocks}>
+        <ReactMarkdown
+          remarkPlugins={[...remarkPlugins, remarkLinkBlocks(linkBlocks)]}
+          rehypePlugins={[prefixFootnoteLabel(prefix)]}
+          remarkRehypeOptions={{
+            clobberPrefix: prefix,
+            footnoteLabel: t('chat.message.footnotes'),
+            footnoteBackLabel: (index) => t('chat.message.footnoteBack', { number: index + 1 }),
+          }}
+          components={components}
+        >
+          {withEmptyLines(text)}
+        </ReactMarkdown>
+      </ShownLinkBlocks>
     </div>
   );
 }
@@ -256,15 +268,23 @@ function onlyTargets(label: string, captionId: string) {
 }
 
 /** Where a message's Markdown leads and whom it reaches, as a plain list
- * under the visible caption `label`: each link's real address, whatever
- * its text says, and each person or group it mentions. Nothing when it
+ * under the visible caption `label`: each link's real address but those of
+ * `linkBlocks`, whatever its text says, and each person or group it mentions. Nothing when it
  * has neither. */
-export function MarkdownTargets({ text, label }: { text: string; label: string }) {
+export function MarkdownTargets({
+  text,
+  label,
+  linkBlocks,
+}: {
+  text: string;
+  label: string;
+  linkBlocks?: LinkBlocks | undefined;
+}) {
   // Not clobbered by the renderer: the list names itself by it.
   const captionId = `targets-${useId().replace(/[^A-Za-z0-9_-]/g, '')}`;
   return (
     <ReactMarkdown
-      remarkPlugins={remarkPlugins}
+      remarkPlugins={[...remarkPlugins, remarkLinkBlocks(linkBlocks)]}
       rehypePlugins={[onlyTargets(label, captionId)]}
       components={components}
     >

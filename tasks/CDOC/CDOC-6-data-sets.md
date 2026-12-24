@@ -2,7 +2,7 @@
 id: CDOC-6
 title: Data sets from connectors
 status: open
-depends: [CDOC-4]
+depends: []
 ---
 
 `docs/explanation/data-sets.md`. Planned for 0.6.0.

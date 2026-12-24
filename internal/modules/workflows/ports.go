@@ -232,8 +232,8 @@ type RunStore interface {
 	// at now, in any state.
 	OverdueRuns(ctx context.Context, now time.Time, limit int) ([]Run, error)
 	// RequeueIdle enqueues the job of up to limit running runs that
-	// nothing moved since before, and returns how many; a job still
-	// waiting for its run makes the enqueue add nothing.
+	// nothing moved since before, and returns how many; one whose job an
+	// earlier call enqueued still waits or is at work gets no second.
 	RequeueIdle(ctx context.Context, before time.Time, limit int) (int, error)
 	// ExpireRunData empties the data of up to limit runs that ended
 	// before e.Before in e.Channel (every channel when zero), oldest first,
