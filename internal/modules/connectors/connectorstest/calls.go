@@ -98,7 +98,7 @@ func (s *Connectors) emptyCalls(userID uuid.UUID) {
 		if c.PersonID != userID && !slices.Contains(c.People, userID) {
 			continue
 		}
-		c.Input, c.Answer = map[string]string{}, ""
+		c.Input, c.Answer, c.Recipients = map[string]string{}, "", nil
 		c.People = slices.DeleteFunc(slices.Clone(c.People), func(p uuid.UUID) bool { return p == userID })
 		if c.PersonID == userID {
 			c.PersonID = uuid.UUID{}

@@ -111,6 +111,31 @@ func TestAWritingCallAsksFirst(t *testing.T) {
 	}
 }
 
+// A remote server does not say which input is a destination: a tool that
+// writes, or does not say that it only reads, is guarded once data fills
+// one of its inputs, a reading one never.
+func TestARemoteWriteWithFilledInputIsGuarded(t *testing.T) {
+	w := callable(t)
+	call := func(tool string, filled ...string) uuid.UUID {
+		t.Helper()
+		in := connectors.NewCall{
+			ID: uuid.NewV7(), ServerID: w.server.ID, Tool: tool, Input: map[string]string{"to": "bob@example.com"}, Filled: filled, ChannelID: w.channel,
+		}
+		if err := w.service.StartCall(t.Context(), in); err != nil {
+			t.Fatal(err)
+		}
+		w.workCalls()
+		return in.ID
+	}
+	if c := w.wantCall(call("send"), connectors.CallAsks, ""); c.Guarded {
+		t.Errorf("a written input: %+v", c)
+	}
+	if c := w.wantCall(call("send", "to"), connectors.CallAsks, ""); !c.Guarded || len(w.remote.Called()) != 0 {
+		t.Errorf("a filled input: %+v, called %v", c, w.remote.Called())
+	}
+	w.wantCall(call("search", "to"), connectors.CallSucceeded, "one\ntwo")
+}
+
 // The yes for a write is none for a guarded action: a tool that turned
 // destructive meanwhile asks again.
 func TestAToolThatTurnsGuardedAsksAgain(t *testing.T) {

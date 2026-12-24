@@ -52,7 +52,11 @@ func (r *Runtime) RunCall(ctx context.Context, id uuid.UUID) error {
 	}
 	t := offer.Tools[i]
 	input := typedInput(t.Schema, c.Input)
-	q, err := c.asking(CallQuestion{Group: GroupConnectors, Guarded: t.Destructive}, input)
+	// A server does not say which input tells where a call goes, so one
+	// that writes with data in any of them may go where data chose. A tool
+	// without the read-only hint writes (Tool.Writes).
+	guarded := t.Destructive || t.Writes && len(c.Filled) > 0
+	q, err := c.asking(CallQuestion{Group: GroupConnectors, Guarded: guarded}, input)
 	if err != nil {
 		return err
 	}
@@ -64,7 +68,8 @@ func (r *Runtime) RunCall(ctx context.Context, id uuid.UUID) error {
 		return err
 	}
 	res, err := r.Call(ctx, run, t, input, false)
-	state := CallSucceeded
+	// What it asked goes with its input, once it is answered.
+	state, out := CallSucceeded, CallOutcome{}
 	if err != nil || res.IsError || res.Task != nil {
 		state = CallFailed
 	} else {
@@ -148,8 +153,7 @@ func (s *Service) callBuiltin(ctx context.Context, srv Server, c Call) (CallStat
 		s.logCall(ctx, c, err)
 		return CallFailed, out, nil
 	}
-	out.Answer = boundedAnswer([]string{res.Text})
-	return CallSucceeded, out, nil
+	return CallSucceeded, CallOutcome{Answer: boundedAnswer([]string{res.Text})}, nil
 }
 
 // builtinQuestion is what the call of t with input would do, judged as an
