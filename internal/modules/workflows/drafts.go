@@ -23,6 +23,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/marks"
 )
 
 const (
@@ -149,16 +150,16 @@ func (s *Service) checkedDraft(ctx context.Context, r Request) (Policy, error) {
 	return pol, nil
 }
 
-// foreignIn are the URLs and mentions of d that p did not write. An
+// foreignIn are the targets of d (marks.Of) that p did not write. An
 // assistant's draft trusts what p wrote in the messages its run read,
-// read again as p. With an API key nobody vouches for any of them; in a
-// browser session p wrote them all.
+// read again as p. With an API key nobody vouches for any of them, as it
+// posts under p's account too; in a browser session p wrote them all.
 func (s *Service) foreignIn(ctx context.Context, p identity.Principal, d Workflow, by Proposed) ([]ForeignInput, error) {
 	if by.By == (uuid.UUID{}) && !p.ViaKey() {
 		return nil, nil
 	}
-	values := valuesOf(d)
-	if len(values) == 0 {
+	held := marks.Of(d.Name, d.Definition, by.ChannelID, by.By)
+	if len(held) == 0 {
 		return nil, nil
 	}
 	var material []foreign.Material
@@ -168,10 +169,10 @@ func (s *Service) foreignIn(ctx context.Context, p identity.Principal, d Workflo
 			return nil, err
 		}
 	}
-	found := foreign.FindValues(values, material, func(m foreign.Material) bool { return m.Author == p.UserID })
-	// FindValues stops at MaxFound; what it left out would stand unmarked.
-	if len(found) == foreign.MaxFound {
-		return nil, errForeign
+	found := held.Foreign(material, func(m foreign.Material) bool { return !p.ViaKey() && m.Author == p.UserID })
+	// It stops at MaxFound; what it left out would stand unmarked.
+	if len(found) >= foreign.MaxFound {
+		return nil, ErrForeign
 	}
 	out := make([]ForeignInput, len(found))
 	for i, f := range found {
@@ -180,36 +181,10 @@ func (s *Service) foreignIn(ctx context.Context, p identity.Principal, d Workflo
 	return out, nil
 }
 
-var errForeign = fmt.Errorf("%w: definition: fewer than %d URLs and mentions the person did not write", ErrInvalidInput, foreign.MaxFound)
-
-// text is a string of a draft and the field that holds it.
-type text struct{ path, text string }
-
-// textsOf are d's name, the strings of its definition, and the people it
-// names as their mentions.
-func textsOf(d Workflow) []text {
-	out := []text{{"/name", d.Name}}
-	for _, t := range definition.TextsOf(d.Definition) {
-		out = append(out, text{"/definition" + t.Path, t.Text})
-	}
-	for _, p := range definition.Check(d.Definition).People {
-		out = append(out, text{"/definition" + p.Path, foreign.MentionOf(p.ID)})
-	}
-	return out
-}
-
-// valuesOf are the distinct URLs and mentions of d.
-func valuesOf(d Workflow) []string {
-	var out []string
-	for _, t := range textsOf(d) {
-		for _, v := range foreign.Values(t.text) {
-			if !slices.Contains(out, v) {
-				out = append(out, v)
-			}
-		}
-	}
-	return out
-}
+// ErrForeign refuses a draft with too many targets its person did not
+// write, to be marked each: a fact of its text and what the run read.
+var ErrForeign = fmt.Errorf("%w: definition: fewer than %d links, mentions, targets and connector inputs the person did not write",
+	ErrInvalidInput, foreign.MaxFound)
 
 // shownDraft is d as its person reads it: each foreign value with the
 // fields that hold it now, without those a change took out.
@@ -218,12 +193,7 @@ func shownDraft(d Workflow) Workflow {
 	if d.Proposal == nil || len(d.Proposal.Foreign) == 0 {
 		return d
 	}
-	at := map[string][]string{}
-	for _, t := range textsOf(d) {
-		for _, v := range foreign.Values(t.text) {
-			at[v] = append(at[v], t.path)
-		}
-	}
+	at := marks.Of(d.Name, d.Definition).Paths()
 	p := *d.Proposal
 	p.Foreign = nil
 	for _, f := range d.Proposal.Foreign {
@@ -321,14 +291,14 @@ func (s *Service) changeDraft(ctx context.Context, p identity.Principal, d Workf
 	}
 	next.Proposal = new(*d.Proposal)
 	next.Proposal.Foreign = slices.Clone(d.Proposal.Foreign)
-	had := valuesOf(d)
+	had := marks.Of(d.Name, d.Definition).Values()
 	for _, f := range added {
 		if !slices.Contains(had, f.Value) {
 			next.Proposal.Foreign = append(next.Proposal.Foreign, f)
 		}
 	}
 	if next = shownDraft(next); len(next.Proposal.Foreign) >= foreign.MaxFound {
-		return Workflow{}, errForeign
+		return Workflow{}, ErrForeign
 	}
 	if err := s.p.Store.UpdateDraft(ctx, next, d.Version); err != nil {
 		return Workflow{}, err

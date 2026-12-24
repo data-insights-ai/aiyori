@@ -5480,7 +5480,7 @@
       "byKey": "Propuesto con una clave de API suya, {{at}}.",
       "someAgent": "un asistente",
       "waits": "Solo usted lo ve. No ejecuta ni llama a nada hasta que usted lo active; si no, se elimina: {{until}}.",
-      "foreignTitle": "Enlaces y menciones que usted no escribió",
+      "foreignTitle": "Enlaces, menciones y destinos que usted no escribió",
       "foreign": "Compruébelos antes de activar el flujo de trabajo. Abajo están marcados en el paso que los contiene:",
       "notYours": "No escrito por usted",
       "reach": "Qué lo inicia y qué hace y a qué llega cada paso. Una vez activado, se ejecuta con sus permisos:",
@@ -5492,7 +5492,10 @@
       "delete": "Eliminar propuesta",
       "deleteTitle": "¿Eliminar el flujo de trabajo propuesto {{name}}?",
       "deleteBody": "Nunca se ejecutó. No se elimina nada más.",
-      "waiting": "Propuesto a usted. No ejecuta nada hasta que usted lo active."
+      "waiting": "Propuesto a usted. No ejecuta nada hasta que usted lo active.",
+      "ownChannel": "el canal propio del flujo de trabajo",
+      "dataSet": "{{name}}. {{sees}}",
+      "confirmsCalls": "Al activarlo también confirma las llamadas a otros sistemas que hacen sus pasos."
     }
   },
   "agentRules": {

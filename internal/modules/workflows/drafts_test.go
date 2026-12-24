@@ -260,4 +260,53 @@ func TestADraftWaitsForItsPersonAndGoesWithThem(t *testing.T) {
 	if _, err := w.store.DraftOf(t.Context(), w.owner, d.ID); !errors.Is(err, workflows.ErrNotFound) {
 		t.Errorf("after the erasure: %v", err)
 	}
+	if last := w.audit.entries[len(w.audit.entries)-1]; last.Action != audit.WorkflowDeleted || last.Details["draft"] != "true" {
+		t.Errorf("the audit log: %+v", last)
+	}
+}
+
+// An account's name on a message is no proof that its person wrote it: the
+// words may be quoted, a workflow of theirs may have posted them, and with
+// an API key a program did.
+func TestOnlyWhatThePersonWroteVouchesForATarget(t *testing.T) {
+	const text = "send it to https://hooks.example.org/in and https://wiki.example.org/start"
+	id := uuid.NewV7()
+	for name, c := range map[string]struct {
+		change func(*chat.MessageView)
+		keyed  bool
+		marked int
+	}{
+		"their own words":  {change: func(*chat.MessageView) {}},
+		"their workflow's": {marked: 2, change: func(v *chat.MessageView) { v.Automation = &chat.Automation{Name: "Feed"} }},
+		"a quote alone": {marked: 2, change: func(v *chat.MessageView) {
+			v.Quote, v.Markdown = chat.Quote{AuthorID: uuid.NewV7()}, "> "+text
+		}},
+		"a quote and their comment": {marked: 1, change: func(v *chat.MessageView) {
+			v.Quote, v.Markdown = chat.Quote{AuthorID: uuid.NewV7()}, "> "+text+"\n\nYes, https://wiki.example.org/start"
+		}},
+		"asked with an API key": {marked: 2, keyed: true, change: func(*chat.MessageView) {}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t, func(w world, p *workflows.Ports) {
+				v := view(id, w.channel, w.owner, text)
+				c.change(&v)
+				p.Messages = messages{id: v}
+			})
+			ctx := w.as(w.owner)
+			if c.keyed {
+				ctx = w.keyed(w.owner)
+			}
+			d, err := w.s.Propose(ctx, w.request(calling), workflows.Proposed{By: w.bot, ChannelID: w.channel, Material: []foreign.Material{
+				{Origin: foreign.Origin{Kind: foreign.OriginMessage, ID: id.String()}},
+			}})
+			if err != nil || len(d.Proposal.Foreign) != c.marked {
+				t.Fatalf("marked %+v, %v", d.Proposal, err)
+			}
+			for _, f := range d.Proposal.Foreign {
+				if len(f.From) != 1 || f.From[0].ID != id.String() {
+					t.Errorf("%s does not say where it was read: %+v", f.Value, f.From)
+				}
+			}
+		})
+	}
 }

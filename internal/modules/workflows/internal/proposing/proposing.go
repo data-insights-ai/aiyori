@@ -126,6 +126,9 @@ func (s Source) propose(ctx context.Context, at module.AssistantToolContext, raw
 		}
 		r.ChannelID = id
 	}
+	if err := misplaced(r); err != nil {
+		return module.ToolResult{}, &module.ToolProblem{Err: err}
+	}
 	d, err := s.Workflows.Propose(ctx, r, workflows.Proposed{
 		By: at.AssistantID, RunID: at.RunID, ChannelID: at.ChannelID, Material: at.Material,
 	})
@@ -152,6 +155,17 @@ func (s Source) propose(ctx context.Context, at module.AssistantToolContext, raw
 	return module.ToolResult{Text: text}, nil
 }
 
+// misplaced says what is wrong with where r belongs, whoever asks.
+func misplaced(r workflows.Request) error {
+	switch {
+	case r.Scope != workflows.ScopeChannel && r.Scope != workflows.ScopePerson:
+		return errors.New("scope: channel or person")
+	case r.Scope == workflows.ScopeChannel && r.ChannelID == (uuid.UUID{}):
+		return errors.New("channel: with the scope channel, the id of its channel")
+	}
+	return nil
+}
+
 // notHere is what a refusal says where others read the answer, of
 // everything that depends on what the person has, reads or may do: which
 // of it, and of which id, is theirs alone to hear.
@@ -167,6 +181,9 @@ func sharedRefusal(err error, r workflows.Request) error {
 	invalid, ok := errors.AsType[*workflows.Invalid](err)
 	if !ok && !refused(err) {
 		return err
+	}
+	if errors.Is(err, workflows.ErrForeign) {
+		return &module.ToolProblem{Err: err}
 	}
 	own := workflows.TextProblems(r)
 	lines := problemLines(own)

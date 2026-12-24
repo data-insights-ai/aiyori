@@ -97,6 +97,25 @@ func FindValues(values []string, material []Material, trusted func(Material) boo
 			carried[i][MentionOf(m.Author)] = true
 		}
 	}
+	return find(values, material, carried, trusted)
+}
+
+// FindCarried is FindValues for values that are no URL and no mention:
+// carries says whether a text holds one.
+func FindCarried(values []string, material []Material, trusted func(Material) bool, carries func(text, value string) bool) []Found {
+	carried := make([]map[string]bool, len(material))
+	for i, m := range material {
+		carried[i] = map[string]bool{}
+		for _, v := range values {
+			carried[i][v] = carries(m.Text, v)
+		}
+	}
+	return find(values, material, carried, trusted)
+}
+
+// find is each of values no text trusted carries; carried are the values
+// of each text of material.
+func find(values []string, material []Material, carried []map[string]bool, trusted func(Material) bool) []Found {
 	isTrusted := map[int]bool{}
 	trustedAt := func(i int) bool {
 		t, asked := isTrusted[i]

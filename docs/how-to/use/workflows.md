@@ -65,15 +65,16 @@ steps:
 
 - who proposed it, and when it is deleted if you do not enable it (after
   30 days);
-- **Links and mentions you did not write**: addresses and people the
-  assistant took from a web page, a file or somebody else's message, with
-  where it read them. Check each one: whoever wrote that text may want
-  your workflow to send something there;
+- **Links, mentions and targets you did not write**: addresses, people,
+  channels, connectors and what a connector is told, which the assistant
+  took from a web page, a file or somebody else's message or chose
+  itself, with where it read them. Check each one: whoever wrote that
+  text may want your workflow to send something there;
 - what starts it, and what each step does and reaches.
 
 Change what you like and choose **Save version**. Then choose **Enable
 workflow**: it is now yours and runs with your rights, as if you had
-written it. Or choose **Delete proposal**.
+written it. This also confirms the calls its steps make to other systems. Or choose **Delete proposal**.
 
 An assistant proposes only what you may create yourself: a workflow of a
 channel you own, or one of your own. Up to 20 proposals wait for you at a

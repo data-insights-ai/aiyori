@@ -5480,7 +5480,7 @@
       "byKey": "Proposed with an API key of yours, {{at}}.",
       "someAgent": "an assistant",
       "waits": "Only you see it. It runs nothing and calls nothing until you enable it; otherwise it is deleted: {{until}}.",
-      "foreignTitle": "Links and mentions you did not write",
+      "foreignTitle": "Links, mentions and targets you did not write",
       "foreign": "Check these before you enable the workflow. They are marked below where a step holds them:",
       "notYours": "Not written by you",
       "reach": "What starts it, and what each step does and reaches. Once enabled, it runs with your rights:",
@@ -5492,7 +5492,10 @@
       "delete": "Delete proposal",
       "deleteTitle": "Delete the proposed workflow {{name}}?",
       "deleteBody": "It never ran. Nothing else is deleted.",
-      "waiting": "Proposed to you. It runs nothing until you enable it."
+      "waiting": "Proposed to you. It runs nothing until you enable it.",
+      "ownChannel": "the workflow's own channel",
+      "dataSet": "{{name}}. {{sees}}",
+      "confirmsCalls": "Enabling it also confirms the calls its steps make to other systems."
     }
   },
   "agentRules": {

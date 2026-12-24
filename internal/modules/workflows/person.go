@@ -178,7 +178,11 @@ func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) error {
 		s.record(ctx, identity.Principal{}, audit.WorkflowPaused, w)
 	}
 	for _, w := range deleted {
-		s.record(ctx, identity.Principal{}, audit.WorkflowDeleted, w)
+		var details map[string]string
+		if w.Proposal != nil {
+			details = map[string]string{"draft": "true"}
+		}
+		s.record(ctx, identity.Principal{}, audit.WorkflowDeleted, w, details)
 	}
 	return nil
 }

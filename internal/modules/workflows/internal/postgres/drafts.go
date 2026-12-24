@@ -179,10 +179,12 @@ func (s *Store) ExpireDrafts(ctx context.Context, before time.Time, limit int) (
 	return gone, err
 }
 
-// goneDraft is a deleted draft by its ids alone.
+// goneDraft is a deleted draft by its ids alone; its empty Proposal says
+// that it was one.
 func goneDraft(r gen.ExpireDraftsRow) workflows.Workflow {
 	return workflows.Workflow{
 		ID: r.ID, Scope: draftScope(r.ChannelID), ChannelID: orZero(r.ChannelID), OwnerID: r.PersonID, Version: int(r.Version),
+		Proposal: &workflows.Proposal{},
 	}
 }
 

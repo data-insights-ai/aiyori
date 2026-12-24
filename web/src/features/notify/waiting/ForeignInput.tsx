@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Panel } from '@data-insights-ai/ui';
 import { Link } from '@tanstack/react-router';
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import './waiting.css';
@@ -27,11 +27,14 @@ export function ForeignInput({
   values,
   title,
   intro,
+  show,
 }: {
   values: readonly ForeignValue[] | undefined;
   /** What it says of them, where they are no message that waits. */
   title?: string;
   intro?: string;
+  /** Shows a value by its name; as it is written without it. */
+  show?: (value: string) => ReactNode;
 }) {
   const { t } = useTranslation();
   if (!values?.length) return null;
@@ -41,7 +44,7 @@ export function ForeignInput({
       <ul>
         {values.map((f) => (
           <li key={f.value}>
-            <code className="foreign-value">{f.value}</code> <Origins from={f.from} />
+            <code className="foreign-value">{show ? show(f.value) : f.value}</code> <Origins from={f.from} />
           </li>
         ))}
       </ul>

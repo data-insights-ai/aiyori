@@ -15335,7 +15335,7 @@ type WorkflowForeignInput struct {
 	// Paths The fields that hold it, as JSON pointers into the workflow, such as /definition/steps/0/url.
 	Paths []string `json:"paths"`
 
-	// Value The URL, or the mention's token.
+	// Value The URL, the mention's token, <#id> for a place, workflow:id, dataSet:id, connector:id/tool, or a connector's input as written.
 	Value string `json:"value"`
 }
 
@@ -15517,7 +15517,7 @@ type WorkflowProposal struct {
 	// ExpiresAt When the draft is deleted unless it was enabled.
 	ExpiresAt time.Time `json:"expiresAt"`
 
-	// ForeignInput The URLs and mentions of the draft that the caller did not write, with where the assistant read them; with an API key, every one.
+	// ForeignInput What the draft names that the caller did not write, with where the assistant read it: its URLs and mentions, the places, agents, workflows, connectors and data sets, and what it tells a connector's tool. With an API key, every one.
 	ForeignInput []WorkflowForeignInput `json:"foreignInput"`
 	ProposedAt   time.Time              `json:"proposedAt"`
 

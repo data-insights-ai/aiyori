@@ -47,14 +47,62 @@ function proposed(): Workflow {
   return draft;
 }
 
+/** A draft that starts a workflow of the channel, fills a data set, names a
+ * person in its text and acts where no place says so. */
+function reaching(): { draft: Workflow; started: Workflow } {
+  const [ada, other] = mockAccounts();
+  const base = {
+    scope: 'channel' as const,
+    channelId: general,
+    ...(ada ? { ownerId: ada.id } : {}),
+    enabled: false,
+    version: 1,
+    autonomy: 'act' as const,
+    manageable: true,
+    createdAt: '2026-12-14T09:00:00Z',
+    updatedAt: '2026-12-14T09:00:00Z',
+  };
+  const started: Workflow = {
+    ...base,
+    id: crypto.randomUUID(),
+    name: 'Escalate',
+    definition: {
+      trigger: { kind: 'command', command: 'escalate' },
+      steps: [{ id: 'say', kind: 'post', text: 'Escalated.' }],
+    },
+  };
+  const mention = `<@${other?.id ?? ''}>`;
+  const draft = asDraftMock(
+    {
+      ...base,
+      id: crypto.randomUUID(),
+      name: 'Nightly',
+      definition: {
+        trigger: { kind: 'schedule', everyMinutes: 60 },
+        steps: [
+          { id: 'start', kind: 'start', workflowId: started.id },
+          { id: 'say', kind: 'post', text: `Look here, ${mention}` },
+        ],
+      },
+    },
+    other?.id ?? '',
+    [
+      { value: `workflow:${started.id}`, paths: ['/definition/steps/0/workflowId'], from: [] },
+      { value: mention, paths: ['/definition/steps/1/text'], from: [{ kind: 'file' }] },
+    ],
+  );
+  resetWorkflowsMock([draft, started]);
+  return { draft, started };
+}
+
 /** The builder of the workflow as it is stored, as its page shows it. */
 function Stored({ id }: { id: string }) {
   const w = useStoredWorkflow(id, true).data;
   if (!w) return null;
   return (
     <Builder
-      channelId={undefined}
-      personal
+      channelId={w.channelId}
+      personal={w.scope === 'person'}
       workflow={w}
       back={<Link to="/" />}
       backLabel="Workflows"
@@ -73,7 +121,7 @@ test('a proposed workflow shows who proposed it, what each step reaches and what
   const name = mockAccounts()[1]?.displayName ?? '';
   expect(await within(panel).findByText(new RegExp(`Proposed by ${name}`))).toBeInTheDocument();
   const foreign = within(panel).getByRole('region', {
-    name: 'Links and mentions you did not write',
+    name: 'Links, mentions and targets you did not write',
   });
   expect(within(foreign).getByText(hook)).toBeInTheDocument();
   const call = within(panel).getByRole('region', { name: /^Step 1:/ });
@@ -84,6 +132,31 @@ test('a proposed workflow shows who proposed it, what each step reaches and what
   expect(within(post).queryByText('Not written by you')).not.toBeInTheDocument();
   // An address nobody here wrote is text, never a link to follow.
   expect(within(panel).queryByRole('link', { name: hook })).not.toBeInTheDocument();
+});
+
+test('what a step reaches stands there by name', async () => {
+  const { draft, started } = reaching();
+  const name = mockAccounts()[1]?.displayName ?? '';
+  const panel = await open(draft);
+  const start = within(panel).getByRole('region', { name: /^Step 1:/ });
+  expect(await within(start).findByText(started.name)).toBeInTheDocument();
+  const post = within(panel).getByRole('region', { name: /^Step 2:/ });
+  expect(await within(post).findByText(`@${name}`)).toBeInTheDocument();
+  expect(await within(post).findByText(/general.*the workflow's own channel/)).toBeInTheDocument();
+  const foreign = within(panel).getByRole('region', {
+    name: 'Links, mentions and targets you did not write',
+  });
+  expect(await within(foreign).findByText(started.name)).toBeInTheDocument();
+  expect(within(foreign).getByText(`@${name}`)).toBeInTheDocument();
+  expect(within(panel).queryByText(/also confirms the calls/)).not.toBeInTheDocument();
+});
+
+test('enabling says it confirms the calls, and no mark stands on a step moved since', async () => {
+  const panel = await open(proposed());
+  expect(within(panel).getByText(/also confirms the calls/)).toBeInTheDocument();
+  expect(within(panel).getByText('Not written by you')).toBeInTheDocument();
+  await userEvent.type(screen.getByRole('textbox', { name: 'Name' }), ' daily');
+  expect(within(panel).queryByText('Not written by you')).not.toBeInTheDocument();
 });
 
 test('its person enables it, once their changes are saved', async () => {

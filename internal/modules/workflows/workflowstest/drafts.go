@@ -133,9 +133,10 @@ func (s *Store) ExpireDrafts(_ context.Context, before time.Time, limit int) ([]
 	return gone, nil
 }
 
-// goneDraft is a deleted draft as the store returns it, by its ids.
+// goneDraft is a deleted draft as the store returns it, by its ids, with
+// an empty Proposal, which says that it was one.
 func goneDraft(d workflows.Workflow) workflows.Workflow {
-	return workflows.Workflow{ID: d.ID, Scope: d.Scope, ChannelID: d.ChannelID, OwnerID: d.OwnerID, Version: d.Version}
+	return workflows.Workflow{ID: d.ID, Scope: d.Scope, ChannelID: d.ChannelID, OwnerID: d.OwnerID, Version: d.Version, Proposal: &workflows.Proposal{}}
 }
 
 // eraseDrafts deletes the drafts of person and takes them off those they
@@ -336,7 +337,7 @@ func draftGone(t *testing.T, s workflows.Store, newWorkflow maker) {
 		t.Errorf("expired: %+v, %v", gone, err)
 	}
 	_, deleted, err := s.ErasePerson(t.Context(), person, proposedAt, NoHolds)
-	if err != nil || len(deleted) != 1 || deleted[0].ID != young.ID {
+	if err != nil || len(deleted) != 1 || deleted[0].ID != young.ID || deleted[0].Proposal == nil {
 		t.Errorf("erased with the person: %+v, %v", deleted, err)
 	}
 	if left, err := s.DraftsOf(t.Context(), person); err != nil || len(left) != 0 {

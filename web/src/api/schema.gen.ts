@@ -16261,11 +16261,11 @@ export interface components {
              * @description When the draft is deleted unless it was enabled.
              */
             expiresAt: string;
-            /** @description The URLs and mentions of the draft that the caller did not write, with where the assistant read them; with an API key, every one. */
+            /** @description What the draft names that the caller did not write, with where the assistant read it: its URLs and mentions, the places, agents, workflows, connectors and data sets, and what it tells a connector's tool. With an API key, every one. */
             foreignInput: components["schemas"]["WorkflowForeignInput"][];
         };
         WorkflowForeignInput: {
-            /** @description The URL, or the mention's token. */
+            /** @description The URL, the mention's token, <#id> for a place, workflow:id, dataSet:id, connector:id/tool, or a connector's input as written. */
             value: string;
             /** @description The fields that hold it, as JSON pointers into the workflow, such as /definition/steps/0/url. */
             paths: string[];

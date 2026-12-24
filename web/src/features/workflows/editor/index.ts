@@ -17,6 +17,7 @@ export {
   removeStep,
   samePath,
   stepListsOf,
+  stepsOf,
   targetsOf,
 } from './draft';
 export {
@@ -28,4 +29,5 @@ export {
   useValidation,
 } from './queries';
 export { Heading, Problems, StepForm, TriggerForm, useKindLabel } from './StepForm';
+export { MarkedValue } from './Named';
 export { StepFacts } from './StepFacts';

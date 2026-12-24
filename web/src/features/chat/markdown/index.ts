@@ -11,6 +11,7 @@ export {
   nameMatches,
 } from './mentionText';
 export { useExcerpt, useNamedMentions } from './excerpt';
+export { NamedPerson } from './mentionMarkdown';
 export { EmojiToken } from './emojiMarkdown';
 export { messageLines, withEmptyLines } from './lines';
 export { escapeText } from './escape';

@@ -2,14 +2,18 @@
 import { Badge, Fact, FactList, Section, Stack } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
-import { useAssistants } from '../../assistant';
-import { useChannel, useTitle } from '../../chat';
-import { useConnectorServers } from '../../connectors';
-import { useMe } from '../../identity';
-import { usePersonLookup } from '../../people/directory';
 import { type Field, fieldsOf, holdsSteps, kindOf } from './catalog';
 import { useEditing } from './context';
-import { type Path, type WorkflowNode, at, pointer, stepLists } from './draft';
+import { type Path, type WorkflowNode, at, pointer, stepsOf } from './draft';
+import {
+  Agent,
+  Connector,
+  FilledDataSet,
+  NamingText,
+  People,
+  Place,
+  StartedWorkflow,
+} from './Named';
 import { useKindLabel } from './StepForm';
 
 /**
@@ -23,9 +27,7 @@ export function StepFacts({ foreign }: { foreign: readonly string[] }) {
   const { t } = useTranslation();
   const label = useKindLabel();
   const { definition, kinds } = useEditing();
-  const steps = stepLists(definition, kinds).flatMap(({ list }) =>
-    ((at(definition, list) as WorkflowNode[] | undefined) ?? []).map((_, i): Path => [...list, i]),
-  );
+  const steps = stepsOf(definition, kinds);
   // Read from the top: a step before those it holds, which follow it.
   steps.sort(inOrder);
   return (
@@ -77,7 +79,7 @@ function NodeFacts({
   foreign: readonly string[];
 }) {
   const { t } = useTranslation();
-  const { definition, kinds } = useEditing();
+  const { definition, kinds, home } = useEditing();
   const node = at(definition, path) as WorkflowNode;
   const kind = kindOf(kinds, node.kind, role);
   const fields = kind ? fieldsOf(kind) : [];
@@ -92,10 +94,18 @@ function NodeFacts({
     const here = pointer([...path, name]);
     return foreign.some((p) => p === here || p.startsWith(`${here}/`));
   };
+  // Without a place it acts or listens in the workflow's own channel.
+  const own =
+    node.place === undefined && fields.some((f) => f.name === 'place') ? home.channelId : undefined;
   return (
     <Section title={title} heading={3}>
-      {set.length > 0 && (
+      {(set.length > 0 || own) && (
         <FactList>
+          {own && (
+            <Fact label={t('workflows.field.place')} wide>
+              <Place id={own} /> ({t('workflows.draft.ownChannel')})
+            </Fact>
+          )}
           {set.map((f) => (
             <Fact key={f.name} label={t(`workflows.field.${f.name}`)} wide>
               <Value field={f} value={node[f.name]} />{' '}
@@ -116,10 +126,14 @@ function Value({ field, value }: { field: Field; value: unknown }) {
   if (id !== undefined && field.control === 'agent') return <Agent id={id} />;
   if (id !== undefined && field.control === 'connector') return <Connector id={id} />;
   if (id !== undefined && field.control === 'person') return <People ids={[id]} />;
+  if (id !== undefined && field.control === 'workflow') return <StartedWorkflow id={id} />;
+  if (id !== undefined && field.control === 'dataSet') return <FilledDataSet id={id} />;
   if (field.control === 'people' && Array.isArray(value)) return <People ids={value.map(String)} />;
   if (field.control === 'choice' && typeof value === 'string')
     return <>{t(`workflows.choice.${field.name}.${value}`, { defaultValue: value })}</>;
-  return <span className="workflow-fact-text">{written(value)}</span>;
+  return <span className="workflow-fact-text">
+      <NamingText text={written(value)} />
+    </span>;
 }
 
 /** A value as text: a list by its items, an object by its members. */
@@ -130,26 +144,4 @@ function written(value: unknown): string {
       .map(([name, v]) => `${name}: ${written(v)}`)
       .join('\n');
   return String(value);
-}
-
-function Place({ id }: { id: string }) {
-  const channel = useChannel(id).data;
-  const title = useTitle();
-  const me = useMe().data?.id ?? '';
-  return <>{channel ? title(channel, me) : id}</>;
-}
-
-function Agent({ id }: { id: string }) {
-  const agents = useAssistants();
-  return <>{agents.data?.find((a) => a.id === id)?.displayName ?? id}</>;
-}
-
-function Connector({ id }: { id: string }) {
-  const servers = useConnectorServers();
-  return <>{servers.data?.find((s) => s.id === id)?.title ?? id}</>;
-}
-
-function People({ ids }: { ids: readonly string[] }) {
-  const lookup = usePersonLookup();
-  return <>{ids.map((id) => lookup(id)?.displayName ?? id).join(', ')}</>;
 }

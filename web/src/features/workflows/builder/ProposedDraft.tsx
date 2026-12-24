@@ -11,7 +11,15 @@ import { ForeignInput } from '../../notify';
 import { usePersonLookup } from '../../people/directory';
 import { useListTime } from '../../people/preferences';
 import { recordLink } from '../builderLink';
-import { StepFacts, useStoredWorkflow } from '../editor';
+import {
+  MarkedValue,
+  StepFacts,
+  type WorkflowNode,
+  at,
+  stepsOf,
+  useEditing,
+  useStoredWorkflow,
+} from '../editor';
 import type { Workflow } from '../queries';
 import { useDeleteWorkflow, useSetEnabled } from '../record';
 import type { Draft } from './draftState';
@@ -37,14 +45,28 @@ export function ProposedDraft({ draft }: { draft: Draft }) {
           values={foreign}
           title={t('workflows.draft.foreignTitle')}
           intro={t('workflows.draft.foreign')}
+          show={(value) => <MarkedValue value={value} />}
         />
         <p>{t('workflows.draft.reach')}</p>
-        <StepFacts foreign={foreign.flatMap((f) => f.paths)} />
+        {/* The marks are the saved version's; a step moved since would carry another's. */}
+        <StepFacts foreign={changed ? [] : foreign.flatMap((f) => f.paths)} />
         {changed && <p>{t('workflows.draft.saveFirst')}</p>}
+        <Confirming />
         <Enable workflow={base} changed={changed} restart={draft.restart} />
       </Stack>
     </Panel>
   );
+}
+
+/** Says that "Enable" is also the yes to the calls the steps make. */
+function Confirming() {
+  const { t } = useTranslation();
+  const { definition, kinds } = useEditing();
+  const calls = stepsOf(definition, kinds).some((path) => {
+    const { kind } = at(definition, path) as WorkflowNode;
+    return kind === 'call' || kind === 'connector';
+  });
+  return calls && <p>{t('workflows.draft.confirmsCalls')}</p>;
 }
 
 /** Who proposed it, when, and that it runs nothing yet. */

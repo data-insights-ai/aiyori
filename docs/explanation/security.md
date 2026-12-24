@@ -317,7 +317,8 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
 - A workflow an assistant writes is a draft for the person who asked,
   kept apart from the workflows, so nothing it names runs or is called:
   text an assistant read cannot set up a call by itself. The person sees
-  each URL and mention they did not write marked with where it was read,
+  each link, mention, target and connector input they did not write marked
+  with where it was read,
   and enabling it is their own act, under their rights
   ([Workflows](../explanation/workflows.md#proposed-by-an-assistant)).
 - A skill's script gets a read key for its channel only after the asking

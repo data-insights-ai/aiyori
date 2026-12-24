@@ -174,7 +174,8 @@ later change of the engine reads.
 - **What may be proposed.** A `channel` or `person` workflow the person
   may create at that moment, checked in full as `createWorkflow` does;
   the assistant gets every problem with its path and corrects it. Where
-  others read the answer it gets only what the text itself has wrong;
+  others read the answer it gets only what the text itself has wrong, or
+  that it holds too much the person did not write;
   that a place, workflow, connector, right or limit of the person's
   stood against it is one sentence that names none. No
   workspace workflow: that is an admin's decision for every channel.
@@ -183,13 +184,20 @@ later change of the engine reads.
   run: there nobody asked for it. The call asks no yes and holds no
   answer, since the draft itself is what the person decides.
 - **What the person sees.** The builder shows who proposed it, every
-  step with what it does and whom and what it reaches by name, and which
-  URLs and mentions the person did not write, each at its field and with
-  where the assistant read it: only messages the person wrote themselves,
-  read again, vouch for a value. An address nobody here wrote is text,
-  never a link. With an API key every value counts as not written by the
-  person. A draft with 50 such values or more is refused, as the rest
-  would stand unmarked.
+  step with what it does and whom and what it reaches by name, and what
+  the person did not write, each at its field and with where the
+  assistant read it: URLs and mentions, the places, agents, workflows,
+  connectors and data sets a step names, and what it tells a connector's
+  tool, whose recipient may look like nothing (a channel id of a chat
+  system, a phone number, a host alone). This conversation and the
+  proposing agent need no mark.
+- **What vouches for a value.** Only a message the person wrote
+  themselves, read again, that holds it: not the words they quoted, not
+  what a workflow posted as them, and with an API key nothing, since a
+  program may have posted under their name. A URL a step calls is
+  compared whole. An address nobody here wrote is text, never a link. A
+  draft with 50 such values or more is refused, as the rest would stand
+  unmarked.
 - **Enabling** is `updateWorkflow` with `enabled: true` and the version
   the person saw. It checks the draft and the person's rights as they are
   then, takes the draft and stores the workflow at version 1 in one
