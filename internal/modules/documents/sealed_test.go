@@ -269,8 +269,10 @@ func TestTheServerWritesInNoSealedDocument(t *testing.T) {
 	_, wrote := f.Service.Edit(f.ada, edited)
 	_, undone := f.Service.Undo(f.ada, f.id, uuid.NewV7())
 	_, _, created := f.Service.CreateDocument(f.ada, documents.NewDocument{ChannelID: f.channel, Title: "Plan", Markdown: "x"})
+	_, opened := f.Service.OpenChannelDocumentIn(f.ada, f.channel, documents.Run{})
 	for name, err := range map[string]error{
-		"a commit": sent, "a title": renamed, "a restore": restored, "an edit by blocks": wrote, "an undo": undone, "a document with a text": created,
+		"a channel document": opened, "a commit": sent, "a title": renamed,
+		"a restore": restored, "an edit by blocks": wrote, "an undo": undone, "a document with a text": created,
 	} {
 		if !errors.Is(err, documents.ErrConflict) {
 			t.Errorf("%s: %v", name, err)

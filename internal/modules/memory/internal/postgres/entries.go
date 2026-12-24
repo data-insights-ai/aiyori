@@ -75,7 +75,7 @@ func (s *Store) UpdateEntry(ctx context.Context, e memory.Entry) error {
 	return one(s.q(ctx).UpdateEntry(ctx, gen.UpdateEntryParams{
 		ID: e.ID, State: string(e.State), Text: e.Text, OwnerID: idPtr(e.OwnerID), DueAt: timePtr(e.DueAt),
 		ReminderID: idPtr(e.ReminderID), ConfirmedBy: idPtr(e.ConfirmedBy), ConfirmedAt: timePtr(e.ConfirmedAt),
-		ClosedAt: timePtr(e.ClosedAt), UpdatedAt: e.UpdatedAt,
+		ClosedAt: timePtr(e.ClosedAt), UpdatedAt: e.UpdatedAt, ClosedBy: idPtr(e.ClosedBy),
 	}))
 }
 
@@ -162,7 +162,8 @@ func entryOf(r gen.MemoryEntry) memory.Entry {
 		MessageID: maybe.Value(r.MessageID), MessageAt: r.MessageAt,
 		OwnerID: maybe.Value(r.OwnerID), DueAt: maybe.Value(r.DueAt), ReminderID: maybe.Value(r.ReminderID),
 		ProposedBy: maybe.Value(r.ProposedBy), RequestedBy: maybe.Value(r.RequestedBy), ConfirmedBy: maybe.Value(r.ConfirmedBy),
-		ConfirmedAt: maybe.Value(r.ConfirmedAt), ClosedAt: maybe.Value(r.ClosedAt), CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		ConfirmedAt: maybe.Value(r.ConfirmedAt), ClosedAt: maybe.Value(r.ClosedAt), ClosedBy: maybe.Value(r.ClosedBy),
+		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 		By: memory.By{Kind: memory.ByKind(maybe.Value(r.ByKind)), RunID: maybe.Value(r.ByRun)}, Acting: r.Acting, Foreign: foreignOf(r.ForeignInput),
 	}
 }

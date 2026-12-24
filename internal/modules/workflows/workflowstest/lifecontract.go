@@ -18,6 +18,21 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
+// withData is data with more.
+func withData(data, more map[string]string) map[string]string {
+	maps.Copy(data, more)
+	return data
+}
+
+// wantData checks what is left in a run's data.
+func wantData(t *testing.T, s workflows.Store, id uuid.UUID, left map[string]string) {
+	t.Helper()
+	got, err := s.Run(t.Context(), id)
+	if err != nil || !maps.Equal(got.Data, left) {
+		t.Errorf("a run they are in: %+v %v, want %v", got.Data, err, left)
+	}
+}
+
 func people(t *testing.T, s workflows.Store) {
 	w := enabledWorkflow(t, s, memberDef)
 	person, other := uuid.NewV7(), uuid.NewV7()
@@ -34,23 +49,42 @@ func people(t *testing.T, s workflows.Store) {
 	asked := add("command:1", person, map[string]string{"trigger.person": person.String(), "trigger.text": "hi", "trigger.place": "c"})
 	wrote := add("message:1", uuid.UUID{}, map[string]string{"trigger.author": person.String(), "trigger.message": "m"})
 	joined := add("member:1", uuid.UUID{}, map[string]string{"trigger.member": person.String()})
+	owned := add("entry:1", uuid.UUID{}, map[string]string{"trigger.owner": person.String()})
+	answered := map[string]string{"trigger.person": other.String(), "trigger.text": "theirs", "steps.ask.answeredBy": person.String()}
+	workflows.Names(answered, person.String())
+	poll := map[string]string{
+		"trigger.author": person.String(), "trigger.options": "Ann, Bob", "trigger.counts": "Ann 2, Bob 1", "trigger.winner": "Ann", "trigger.voters": "3",
+	}
+	polled := add("poll:1", uuid.UUID{}, poll)
+	form := add("form:1", uuid.UUID{}, map[string]string{"trigger.person": person.String(), "trigger.values.why": "ill", "trigger.action": "Send"})
+	fromPoll := add("start:2", uuid.UUID{}, withData(polled.HandOn("Ann won", true), map[string]string{"trigger.text": "Ann won"}))
+	involved := add("command:2", uuid.UUID{}, answered)
+	handed := add("start:1", uuid.UUID{}, withData(asked.HandOn("hi", true), map[string]string{"trigger.person": other.String(), "trigger.text": "hi"}))
 	add("member:2", uuid.UUID{}, map[string]string{"trigger.member": other.String()})
 	named, err := s.RunsOf(t.Context(), person)
-	if err != nil || !slices.Equal(ids(named), []uuid.UUID{asked.ID, wrote.ID, joined.ID}) {
+	if err != nil || !slices.Equal(ids(named), []uuid.UUID{asked.ID, wrote.ID, joined.ID, owned.ID, polled.ID, form.ID, fromPoll.ID, involved.ID, handed.ID}) {
 		t.Fatalf("the runs naming the person: %v %v", ids(named), err)
 	}
 	if _, _, err := s.ErasePerson(t.Context(), person, runAt.Add(time.Minute), NoHolds); err != nil {
 		t.Fatal(err)
 	}
-	if named, err := s.RunsOf(t.Context(), person); err != nil || len(named) != 0 {
-		t.Errorf("after the erasure: %v %v", ids(named), err)
-	}
 	got, err := s.Run(t.Context(), asked.ID)
 	if err != nil || got.StartedBy != (uuid.UUID{}) || !maps.Equal(got.Data, map[string]string{"trigger.place": "c"}) {
 		t.Errorf("the run the person started: %+v %v", got, err)
 	}
-	if others, err := s.RunsOf(t.Context(), other); err != nil || len(others) != 1 {
-		t.Errorf("another person's run: %v %v", ids(others), err)
+	for id, left := range map[uuid.UUID]map[string]string{
+		// Nor does anything a poll's author or who answered a form wrote.
+		polled.ID: {"trigger.voters": "3"}, form.ID: {"trigger.action": "Send"}, fromPoll.ID: {},
+		// What another person wrote stays, and who is not the erased one.
+		involved.ID: {"trigger.person": other.String(), "trigger.text": "theirs"},
+		handed.ID:   {"trigger.person": other.String()},
+	} {
+		wantData(t, s, id, left)
+	}
+	for of, want := range map[uuid.UUID]int{person: 0, other: 3} {
+		if left, err := s.RunsOf(t.Context(), of); err != nil || len(left) != want {
+			t.Errorf("after the erasure: %v %v; want %d", ids(left), err, want)
+		}
 	}
 	// A job that read the run before the erasure writes nothing back.
 	next := asked
@@ -210,28 +244,6 @@ func retrying(t *testing.T, s workflows.Store) {
 	if _, err := s.RetryRun(t.Context(), again, failed3, workflows.RunLimits{PerHour: 10, AtOnce: 10}); !errors.Is(err, workflows.ErrConflict) {
 		t.Errorf("a retry of a version that is no longer the workflow's: %v", err)
 	}
-}
-
-func storedAccounts(t *testing.T, s workflows.Store) {
-	w := enabledWorkflow(t, s, memberDef)
-	account := uuid.NewV7()
-	if _, err := s.SetAccount(t.Context(), w.ID, account); err != nil {
-		t.Fatal(err)
-	}
-	has := func(workflowID, accountID uuid.UUID, want bool, what string) {
-		t.Helper()
-		got, err := s.HasAccount(t.Context(), workflowID, accountID)
-		if err != nil || got != want {
-			t.Errorf("%s: %v %v; want %v", what, got, err, want)
-		}
-	}
-	has(w.ID, account, true, "the workflow's account")
-	has(w.ID, uuid.NewV7(), false, "another account")
-	has(uuid.NewV7(), account, false, "another workflow")
-	if err := s.Delete(t.Context(), w.ID, NoHolds, workflows.Event{ChannelID: w.ChannelID, WorkflowID: w.ID}); err != nil {
-		t.Fatal(err)
-	}
-	has(w.ID, account, false, "a deleted workflow")
 }
 
 func openRuns(t *testing.T, s workflows.Store) {

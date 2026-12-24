@@ -3,6 +3,7 @@
 package workflowstest
 
 import (
+	"cmp"
 	"context"
 	"slices"
 	"time"
@@ -37,8 +38,24 @@ func (s *Store) SetAsked(_ context.Context, a workflows.Asked, people []uuid.UUI
 		kept = append(kept, askRow{Asked: a, person: person})
 		s.Told = append(s.Told, person)
 	}
+	s.asksMu.Lock()
+	defer s.asksMu.Unlock()
 	s.asks = kept
 	return nil
+}
+
+// Questions implements workflows.AskStore; it takes only its own lock,
+// since a step is closed under the store's (SettleAbandoned).
+func (s *Store) Questions(_ context.Context, runID, effectID uuid.UUID) ([]uuid.UUID, error) {
+	s.asksMu.Lock()
+	defer s.asksMu.Unlock()
+	var out []uuid.UUID
+	for _, row := range s.asks {
+		if row.RunID == runID && row.EffectID == effectID && !slices.Contains(out, row.MessageID) {
+			out = append(out, row.MessageID)
+		}
+	}
+	return out, nil
 }
 
 // AskedOf implements workflows.AskStore.
@@ -79,7 +96,7 @@ func (s *Store) AskedOne(_ context.Context, person, messageID uuid.UUID) (workfl
 func (s *Store) waits(a workflows.Asked) bool {
 	for _, r := range s.runs {
 		if r.ID == a.RunID {
-			return r.EndedAt.IsZero() && s.current(r, a.MessageID)
+			return r.EndedAt.IsZero() && s.current(r, cmp.Or(a.EffectID, a.MessageID))
 		}
 	}
 	return false

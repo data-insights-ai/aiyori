@@ -1,6 +1,8 @@
+columns connectors.calls: UPDATE (account, answer, changed_at, digest, guarded, input, recipients, state, tool_group)
 columns connectors.connections: UPDATE (expires_at, refreshed_at, tokens, version)
 columns connectors.connectors: UPDATE (import_count, import_problem, import_state, imported_at)
 schema connectors: USAGE
+table connectors.calls: SELECT
 table connectors.connections: SELECT
 table connectors.connectors: SELECT
 table connectors.servers: SELECT

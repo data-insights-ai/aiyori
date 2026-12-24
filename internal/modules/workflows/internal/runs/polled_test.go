@@ -18,12 +18,12 @@ func TestAPollStepNamesNoWinnerOfASecretBallotOfFewVoters(t *testing.T) {
 		Voters:  2,
 	}
 	values := map[string]string{}
-	polled(values, "p.", v)
+	Polled(values, "p.", v)
 	if values["p.winner"] != "" || values["p.tie"] != "false" {
 		t.Errorf("values %v, want no winner and no tie", values)
 	}
 	v.Ballot, values = chat.BallotOpen, map[string]string{}
-	polled(values, "p.", v)
+	Polled(values, "p.", v)
 	if values["p.winner"] != "Pizza" {
 		t.Errorf("an open ballot: %v, want Pizza", values)
 	}

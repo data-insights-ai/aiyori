@@ -13,6 +13,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/polls"
+	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -74,7 +75,7 @@ func (s *Service) takePoll(ctx context.Context, a act) (outcome, error) {
 	}
 	m, err := s.p.Chat.Message(p.as, p.m.ID)
 	switch {
-	case refused(err):
+	case Refused(err):
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	case err != nil:
 		return outcome{}, err
@@ -86,26 +87,26 @@ func (s *Service) takePoll(ctx context.Context, a act) (outcome, error) {
 		p.values[key+"deleted"] = "true"
 		return outcome{values: p.values, acted: acted(a, p.place, map[string]string{"messageId": p.m.ID.String(), "deleted": "true"})}, nil
 	}
-	v := pollOf(m)
+	v := PollOf(m)
 	if v != nil && v.ClosedAt == nil {
 		if a.now.Before(deadline) {
 			return outcome{waitUntil: deadline, values: p.values}, nil
 		}
 		m, err = s.p.Chat.UpdateInteraction(p.as, p.m.ID, chat.InteractionChange{Close: true})
 		switch {
-		case refused(err):
+		case Refused(err):
 			return outcome{failed: workflows.ErrorStepFailed}, nil
 		case err != nil:
 			return outcome{}, err
 		}
-		v = pollOf(m)
+		v = PollOf(m)
 	}
 	if v == nil {
 		// The message is no poll (its poll gone): nothing to read.
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	}
 	p.values[key+"deleted"] = "false"
-	polled(p.values, key, *v)
+	Polled(p.values, key, *v)
 	return outcome{values: p.values, acted: acted(a, p.place, map[string]string{
 		"messageId": p.m.ID.String(), "voters": strconv.Itoa(v.Voters),
 	})}, nil
@@ -135,20 +136,20 @@ func newPoll(a act, deadline time.Time) *chat.NewPoll {
 	return in
 }
 
-// pollOf is the poll of a message as its reader sees it, nil for a
+// PollOf is the poll of a message as its reader sees it, nil for a
 // message that is none.
-func pollOf(m chat.MessageView) *chat.PollView {
+func PollOf(m chat.MessageView) *chat.PollView {
 	if m.Interaction == nil {
 		return nil
 	}
 	return m.Interaction.Poll
 }
 
-// polled puts a closed poll's outcome into the step's results: its
+// Polled puts a closed poll's outcome into the step's results: its
 // options and their counts as text, who voted, and the option with the
 // most votes or a tie, by chat's one rule (polls.Decide): with no vote,
 // or a secret ballot of too few voters, there is neither.
-func polled(values map[string]string, key string, v chat.PollView) {
+func Polled(values map[string]string, key string, v chat.PollView) {
 	labels := make([]string, len(v.Options))
 	counts := make([]string, len(v.Options))
 	for i, o := range v.Options {
@@ -163,4 +164,29 @@ func polled(values map[string]string, key string, v chat.PollView) {
 	if r.Won {
 		values[key+"winner"] = r.Winner.Label
 	}
+}
+
+// postOnce posts msg as the workflow's account (as). A poll is posted
+// once, for the owner: chat checks a poll's rules before it looks for the
+// message's id, so a step woken, or a job run again, first reads the
+// message it posted, and a rule changed since does not fail it. A new poll
+// is the owner's to create (docs/explanation/workflows.md, "Identity"): the workspace's rule
+// on who creates polls is checked for the owner (chat.PollsFor), whose
+// rights the step acts with; posting there stays the account's.
+func (s *Service) postOnce(as context.Context, a act, place uuid.UUID, msg chat.NewMessage) (chat.MessageView, error) {
+	if msg.Poll == nil {
+		return s.p.Chat.Post(as, place, msg)
+	}
+	m, err := s.p.Chat.Message(as, msg.ID)
+	if err == nil {
+		return m, nil
+	}
+	if !errors.Is(err, chat.ErrNotFound) {
+		return chat.MessageView{}, err
+	}
+	owner, err := identity.PrincipalFrom(a.owner)
+	if err != nil {
+		return chat.MessageView{}, err
+	}
+	return s.p.Chat.Post(chat.PollsFor(as, owner), place, msg)
 }

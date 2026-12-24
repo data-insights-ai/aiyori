@@ -76,6 +76,7 @@ func buildWork(core module.Core, s settings) (module.Work, error) {
 	cmds := newCommandWorker(core.Pool, core.Redis, core.Events, s.ai, chatsOf(core), core.Accounts(), bills, core.Audit, conns,
 		laterPorts{memories: o.memories, workspace: workspace, handbook: guide, modules: modules}, core.Logger)
 	evaluator := newEvaluator(core.Pool, core.Events, s.ai, core.Accounts(), bills, core.Logger)
+	keeper := newKeeper(core, s.ai, bills, o.memories, modules)
 	core.Background("fallback-announce", announceFallback(core.Redis, s.ai, core.Logger))
 	return module.Work{
 		Register: func(r *periodic.Registry) {
@@ -84,6 +85,7 @@ func buildWork(core module.Core, s settings) (module.Work, error) {
 				commandWorkspaces(files), s.workspace.bounds.MaxBytes)
 			addEvaluations(r, evaluator)
 			addWorkspace(r, workspace)
+			addUpkeep(r, keeper)
 		},
 		// The sweep also deletes the decided confirmations at their time.
 		Cleanups: []string{answerjobs.SweepName},

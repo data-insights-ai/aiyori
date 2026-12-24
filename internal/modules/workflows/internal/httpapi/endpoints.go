@@ -6,6 +6,8 @@ import (
 	"context"
 	"uuid"
 
+	"github.com/oapi-codegen/runtime/types"
+
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -68,6 +70,10 @@ func (h *Handlers) ConfirmWorkflow(ctx context.Context, r api.ConfirmWorkflowReq
 
 func toEndpoints(e workflows.Endpoints) api.WorkflowEndpoints {
 	out := api.WorkflowEndpoints{Version: e.Version, Calls: make([]api.WorkflowCallUrl, len(e.Calls)), CallsConfirmed: e.Confirmed}
+	out.Tools = make([]api.WorkflowConnectorTool, len(e.Tools))
+	for i, t := range e.Tools {
+		out.Tools[i] = api.WorkflowConnectorTool{ConnectorId: types.UUID(t.ConnectorID), Tool: t.Name}
+	}
 	for i, c := range e.Calls {
 		out.Calls[i] = api.WorkflowCallUrl{Url: c.URL, BearerTokenSet: c.BearerSet}
 	}

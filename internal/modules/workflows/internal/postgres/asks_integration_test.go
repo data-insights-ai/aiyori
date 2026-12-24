@@ -97,3 +97,45 @@ func TestAnAskInAParallelBranchWaitsForItsPeople(t *testing.T) {
 		t.Errorf("the ask in the branch: %+v, %v", one, err)
 	}
 }
+
+// A call's question is no effect of its own: it waits while its step runs,
+// its answer wakes that step's run, and the step finds its questions.
+func TestACallsQuestionStandsForItsStep(t *testing.T) {
+	pool, _ := testdb.New(t)
+	store := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), &workflowstest.Queue{}, &audittest.Recorder{})
+	w := storedWorkflow(t, store, definition)
+	r, _, err := store.InsertRun(t.Context(), runOf(w, "member:1"), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	effect, message, ada := uuid.NewV7(), uuid.NewV7(), uuid.NewV7()
+	if _, err := store.ClaimStep(t.Context(), r.ID, workflows.StepRun{
+		Path: "/steps/0", StepID: "a", Kind: "connector", State: workflows.StepRunning, EffectID: effect, StartedAt: runsAt,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	asked := workflows.Asked{
+		MessageID: message, EffectID: effect, RunID: r.ID, ChannelID: w.ChannelID, AccountID: uuid.NewV7(), CreatedAt: runsAt, ExpiresAt: runsAt.Add(time.Hour),
+	}
+	if err := store.SetAsked(t.Context(), asked, []uuid.UUID{ada}); err != nil {
+		t.Fatal(err)
+	}
+	if one, err := store.AskedOne(t.Context(), ada, message); err != nil || one.MessageID != message {
+		t.Errorf("what waits for Ada: %+v, %v", one, err)
+	}
+	if got, err := store.Questions(t.Context(), r.ID, effect); err != nil || len(got) != 1 || got[0] != message {
+		t.Errorf("the step's questions: %v, %v", got, err)
+	}
+	if woke, err := store.WakeStep(t.Context(), message, runsAt); err != nil || !woke {
+		t.Errorf("the answer woke %v, %v", woke, err)
+	}
+	if woke, err := store.WakeStep(t.Context(), effect, runsAt); err != nil || !woke {
+		t.Errorf("the call's end woke %v, %v", woke, err)
+	}
+	if err := store.SetAsked(t.Context(), asked, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := store.Questions(t.Context(), r.ID, effect); err != nil || len(got) != 0 {
+		t.Errorf("after it: %v, %v", got, err)
+	}
+}

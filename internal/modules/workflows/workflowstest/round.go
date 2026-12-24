@@ -36,6 +36,12 @@ func (s *Store) WakeRuns(_ context.Context, now time.Time, limit int) (int, erro
 func (s *Store) WakeStep(_ context.Context, effectID uuid.UUID, now time.Time) (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	for _, row := range s.asks {
+		if row.MessageID == effectID {
+			effectID = cmp.Or(row.EffectID, effectID)
+			break
+		}
+	}
 	for i, r := range s.runs {
 		open := r.State == workflows.RunWaiting || r.State == workflows.RunRunning
 		if !open || !r.Deadline.After(now) || !s.current(r, effectID) {

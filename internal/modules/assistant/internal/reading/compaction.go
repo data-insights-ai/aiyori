@@ -181,33 +181,6 @@ func (m *Material) cover(s summaries.Summary, folded []runs.Line) {
 	})
 }
 
-// stale is the messages of chunk gone, deleted or changed since they
-// were read, by id; a failed check counts all of them.
-func (rd *Reader) stale(ctx context.Context, chunk []runs.Line) map[string]bool {
-	texts := make(map[string]string, len(chunk))
-	ids := make([]uuid.UUID, len(chunk))
-	for i, t := range chunk {
-		texts[t.ID], ids[i] = t.Original, idOf(t)
-	}
-	gone := map[string]bool{}
-	for batch := range slices.Chunk(ids, chat.MaxMessagesByID) {
-		views, _, err := rd.Chat.MessagesByID(ctx, batch)
-		if err != nil {
-			views = nil
-		}
-		kept := map[string]bool{}
-		for _, v := range views {
-			kept[v.ID.String()] = !v.Deleted() && v.Markdown == texts[v.ID.String()]
-		}
-		for _, id := range batch {
-			if !kept[id.String()] {
-				gone[id.String()] = true
-			}
-		}
-	}
-	return gone
-}
-
 // fold has the model write the summary of m extended by folded.
 func (rd *Reader) fold(ctx context.Context, call runs.Call, m Material, folded []runs.Line, budget int) (string, runs.Usage, error) {
 	limit := summaryTokens(budget)
@@ -266,10 +239,10 @@ func idOf(t runs.Line) uuid.UUID {
 	return id
 }
 
-// checked is stale for a stored summary; one not stored is not checked.
+// checked is Stale for a stored summary; one not stored is not checked.
 func (rd *Reader) checked(ctx context.Context, chunk []runs.Line, stored bool) map[string]bool {
 	if !stored {
 		return nil
 	}
-	return rd.stale(ctx, chunk)
+	return Stale(ctx, rd.Chat, chunk)
 }

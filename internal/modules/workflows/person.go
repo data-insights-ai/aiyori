@@ -12,6 +12,10 @@ package workflows
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -163,4 +167,188 @@ func (s *Service) ErasePerson(ctx context.Context, userID uuid.UUID) error {
 		s.record(ctx, identity.Principal{}, audit.WorkflowDeleted, w)
 	}
 	return nil
+}
+
+// A run's data names people: its trigger who asked, wrote, joined or owns
+// the entry, a step's result who answered. An erasure takes them out, an
+// export and a legal hold find the runs by them, so each is under a name
+// the database finds (runs_people): the trigger's own (personIDKeys), and
+// one per person for the others, whose value is the person.
+const (
+	// namesPrefix starts the names of the people a step's result named.
+	namesPrefix = "run.names."
+	// handedPrefix starts the names of the people whose data the run that
+	// started this one may have handed on in its text.
+	handedPrefix = "run.handed."
+	// typistKey names who alone wrote the text a started run was handed.
+	typistKey  = "run.typist"
+	textKey    = "trigger.text"
+	optionsKey = "trigger.options"
+	// ValuesPrefix starts the names of what a person typed into a form
+	// that started a run.
+	ValuesPrefix = "trigger.values."
+)
+
+// WordKeys are the trigger's values that hold what the person it names
+// wrote, beside a form's answers (ValuesPrefix): a command's text or the
+// one a start step handed on, and a poll's options, which its counts and
+// its winner repeat. Every store takes them out with the person; a trigger
+// that keeps more of a person's words names them here.
+var WordKeys = []string{textKey, optionsKey, "trigger.counts", "trigger.winner"}
+
+// HoldsWords reports whether the value key is what a person wrote that
+// started a run.
+func HoldsWords(key string) bool {
+	return slices.Contains(WordKeys, key) || strings.HasPrefix(key, ValuesPrefix)
+}
+
+// personIDKeys are the trigger's values that are a person: who asked,
+// wrote, joined, or whose entry of the record it is.
+var personIDKeys = []string{"trigger.person", "trigger.author", "trigger.member", "trigger.owner"}
+
+// Names adds to a run's values the people a step's result named.
+func Names(values map[string]string, people ...string) {
+	for _, id := range people {
+		values[namesPrefix+id] = id
+	}
+}
+
+// Involves reports whether r names the person, but for its trigger: a
+// step's result did, or the run that started it handed on their data.
+func (r Run) Involves(person uuid.UUID) bool {
+	id := person.String()
+	return r.Data[namesPrefix+id] == id || r.Data[handedPrefix+id] == id
+}
+
+// NamesPerson reports whether r names the person: they started it, its
+// trigger names them, or it involves them. RunsOf finds the same runs.
+func (r Run) NamesPerson(person uuid.UUID) bool {
+	return r.StartedBy == person || r.Involves(person) || slices.ContainsFunc(personIDKeys, func(k string) bool { return r.Data[k] == person.String() })
+}
+
+// Unnamed is r's data without the person: every value that is them, and,
+// when the trigger named them or they were handed on, what a person wrote
+// that started the run (HoldsWords).
+func (r Run) Unnamed(person uuid.UUID) map[string]string {
+	id := person.String()
+	wrote := r.StartedBy == person || r.Data[handedPrefix+id] == id ||
+		slices.ContainsFunc(personIDKeys, func(k string) bool { return r.Data[k] == id })
+	out := maps.Clone(r.Data)
+	maps.DeleteFunc(out, func(k, v string) bool {
+		return v == id || wrote && HoldsWords(k)
+	})
+	return out
+}
+
+// HandOn is what a run that r starts with text keeps of the people r
+// names, so that text is found by each of them: all of them, since text
+// may quote any, and those r was handed itself. onlyTyped says text is
+// made of what started r alone, so who typed that typed text too. authors
+// wrote what text quotes from outside r's data.
+func (r Run) HandOn(text string, onlyTyped bool, authors ...uuid.UUID) map[string]string {
+	out := map[string]string{}
+	if text == "" {
+		return out
+	}
+	hand := func(id string) {
+		if id != "" {
+			out[handedPrefix+id] = id
+		}
+	}
+	for _, id := range authors {
+		hand(id.String())
+	}
+	for k, v := range r.Data {
+		if strings.HasPrefix(k, namesPrefix) || strings.HasPrefix(k, handedPrefix) {
+			hand(v)
+		}
+	}
+	// A started run's trigger names who acts for the workflow that started
+	// it, who is not in the text.
+	if !r.StartedByRun() {
+		for _, k := range personIDKeys {
+			hand(r.Data[k])
+		}
+		if r.StartedBy != (uuid.UUID{}) {
+			hand(r.StartedBy.String())
+		}
+	}
+	if typist := r.typist(); onlyTyped && typist != "" {
+		out[typistKey] = typist
+	}
+	return out
+}
+
+// ShownData is r's data as a manager reads it, without the names kept
+// only to find whose data it is: the run that started r may have been in
+// a place they do not read.
+func (r Run) ShownData() map[string]string {
+	out := maps.Clone(r.Data)
+	maps.DeleteFunc(out, func(k, _ string) bool {
+		return k == typistKey || strings.HasPrefix(k, namesPrefix) || strings.HasPrefix(k, handedPrefix)
+	})
+	return out
+}
+
+// typist is who typed what started r, "" when nobody did or nobody knows.
+func (r Run) typist() string {
+	switch {
+	case r.StartedByRun():
+		return r.Data[typistKey]
+	case r.Trigger == "command" && r.StartedBy != (uuid.UUID{}):
+		return r.StartedBy.String()
+	case r.Trigger == "command", r.Trigger == "form":
+		return r.Data["trigger.person"]
+	case r.Trigger == "message", r.Trigger == "poll":
+		return r.Data["trigger.author"]
+	}
+	return ""
+}
+
+// Words are what a person typed that started a run: a command's text or
+// the one another run handed on, a poll's options, and a form's answers by
+// question.
+type Words struct {
+	Text, Options string
+	Answers       map[string]string
+}
+
+// Typed is what the person typed that started r, or that the run before
+// it handed on; nothing of what anyone else wrote.
+func (r Run) Typed(person uuid.UUID) Words {
+	if r.typist() != person.String() {
+		return Words{}
+	}
+	out := Words{Text: r.Data[textKey], Options: r.Data[optionsKey]}
+	for k, v := range r.Data {
+		if name, ok := strings.CutPrefix(k, ValuesPrefix); ok {
+			if out.Answers == nil {
+				out.Answers = map[string]string{}
+			}
+			out.Answers[name] = v
+		}
+	}
+	return out
+}
+
+// StartedPrefix starts the trigger key of a run another workflow's start
+// step started, before the step's effect id.
+const StartedPrefix = "start:"
+
+// StartedByRun reports whether another run started r.
+func (r Run) StartedByRun() bool { return strings.HasPrefix(r.TriggerKey, StartedPrefix) }
+
+// PersonalData is what the module keeps of one person: the workflows they
+// own and the versions they wrote, also of others' workflows.
+type PersonalData struct {
+	Workflows []Workflow
+	Versions  []WrittenVersion
+}
+
+// WrittenVersion is a version a person wrote, without its definition,
+// which is the channel's.
+type WrittenVersion struct {
+	WorkflowID uuid.UUID
+	Number     int
+	CreatedAt  time.Time
 }

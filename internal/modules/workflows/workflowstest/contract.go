@@ -28,6 +28,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) workflows.Store) {
 		}
 	}
 	t.Run("a name once per channel, and a limit per channel", func(t *testing.T) { namesAndLimit(t, open(t), newWorkflow) })
+	t.Run("a built-in workflow takes no place of the channel's", func(t *testing.T) { builtIn(t, open(t), newWorkflow) })
 	t.Run("a new version only from the version read, newest first", func(t *testing.T) { versions(t, open(t), newWorkflow, at) })
 	t.Run("erasing the owner pauses and unnames, deleting removes", func(t *testing.T) { erasing(t, open(t), newWorkflow) })
 	t.Run("a change from a state replaced meanwhile is refused", func(t *testing.T) { staleState(t, open(t), newWorkflow) })
@@ -308,5 +309,41 @@ func commanded(t *testing.T, s workflows.Store, newWorkflow maker) {
 	names, err := s.WorkspaceCommandNames(t.Context())
 	if err != nil || !slices.Equal(names, []string{name}) {
 		t.Errorf("workspace commands: %v %v", names, err)
+	}
+}
+
+// builtIn keeps what is built in, once per channel whatever its name, in
+// no place of those the channel holds.
+func builtIn(t *testing.T, s workflows.Store, newWorkflow maker) {
+	channel, owner := uuid.NewV7(), uuid.NewV7()
+	standup, upkeep := newWorkflow(channel, owner, "Standup"), newWorkflow(channel, owner, "Channel upkeep")
+	upkeep.BuiltIn = workflows.BuiltInUpkeep
+	for _, w := range []workflows.Workflow{standup, upkeep} {
+		if err := s.Insert(t.Context(), w, 1, workflows.Event{}); err != nil {
+			t.Fatalf("%s: %v", w.Name, err)
+		}
+	}
+	err := s.Insert(t.Context(), newWorkflow(channel, owner, "Triage"), 1, workflows.Event{})
+	if !errors.Is(err, workflows.ErrConflict) {
+		t.Errorf("past the limit: %v", err)
+	}
+	second := newWorkflow(channel, owner, "Channel upkeep (2)")
+	second.BuiltIn = workflows.BuiltInUpkeep
+	err = s.Insert(t.Context(), second, 1, workflows.Event{})
+	if !errors.Is(err, workflows.ErrBuiltInTaken) {
+		t.Errorf("a second one under another name: %v", err)
+	}
+	next := upkeep
+	next.Version, next.Enabled = 2, false
+	if err := s.Update(t.Context(), next, upkeep, true, owner, workflows.Event{}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Workflow(t.Context(), upkeep.ID)
+	if err != nil || got.BuiltIn != workflows.BuiltInUpkeep || got.Version != 2 {
+		t.Errorf("stored: %+v %v", got, err)
+	}
+	list, err := s.Workflows(t.Context(), channel)
+	if err != nil || len(list) != 2 || list[0].BuiltIn != "" || list[1].BuiltIn != workflows.BuiltInUpkeep {
+		t.Errorf("the channel's: %+v %v", list, err)
 	}
 }

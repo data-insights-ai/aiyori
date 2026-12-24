@@ -25,6 +25,14 @@ func (s *Service) change(ctx context.Context, id uuid.UUID, mutate func(identity
 	if err != nil {
 		return memory.Entry{}, err
 	}
+	return s.changeAs(ctx, p, id, mutate)
+}
+
+// changeAs is change by p, a person or an assistant that closes an entry
+// (Close).
+func (s *Service) changeAs(
+	ctx context.Context, p identity.Principal, id uuid.UUID, mutate func(identity.Principal, memory.Entry) (memory.Entry, error),
+) (memory.Entry, error) {
 	read, err := s.keeper(ctx, id)
 	if err != nil {
 		return memory.Entry{}, err

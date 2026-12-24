@@ -25,6 +25,7 @@ type WorkflowsAsk struct {
 	AccountID    uuid.UUID
 	CreatedAt    time.Time
 	ExpiresAt    time.Time
+	EffectID     *uuid.UUID
 }
 
 type WorkflowsChannelLimit struct {
@@ -76,6 +77,15 @@ type WorkflowsEnabler struct {
 	EnabledAt  time.Time
 }
 
+type WorkflowsForm struct {
+	WorkflowID uuid.UUID
+	ChannelID  uuid.UUID
+	Version    int32
+	MessageID  uuid.UUID
+	PosterID   *uuid.UUID
+	CreatedAt  time.Time
+}
+
 type WorkflowsPolicy struct {
 	ID                  bool
 	Version             int32
@@ -95,6 +105,20 @@ type WorkflowsPolicy struct {
 	DataPerRun          int32
 	PersonWorkflows     bool
 	WorkflowsPerPerson  int32
+}
+
+type WorkflowsQuiet struct {
+	WorkflowID     uuid.UUID
+	ChannelID      uuid.UUID
+	Version        int32
+	MessageIds     []uuid.UUID
+	FirstAt        time.Time
+	LastID         uuid.UUID
+	LastAt         time.Time
+	Fired          *uuid.UUID
+	QuietMinutes   int32
+	MinMessages    int32
+	MaxWaitMinutes int32
 }
 
 type WorkflowsRun struct {
@@ -173,4 +197,5 @@ type WorkflowsWorkflow struct {
 	DeletedAt    *time.Time
 	CopyLimits   bool
 	Copied       bool
+	Builtin      string
 }

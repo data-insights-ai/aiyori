@@ -49,6 +49,9 @@ type AssistantToolContext struct {
 	// Unattended is a run nobody waits on (a wake, a command), which a
 	// tool that sets up what acts later is not offered.
 	Unattended bool `json:"unattended,omitzero"`
+	// NoAnswer is a run that answers in no conversation (a channel's
+	// upkeep): RunID names no message.
+	NoAnswer bool `json:"noAnswer,omitzero"`
 	// WorkflowID and RunDepth are the workflow's run the assistant answers a
 	// step of, zero for none: what a tool changes says it came from there.
 	WorkflowID uuid.UUID `json:"workflowId,omitzero"`

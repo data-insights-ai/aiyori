@@ -138,6 +138,7 @@ type Store interface {
 // the runs at once stay within their limit; a running or waiting run
 // that ends starts the oldest queued one.
 type RunStore interface {
+	ActivityStore
 	// VersionOf returns the definition of one version of a workflow.
 	VersionOf(ctx context.Context, workflowID uuid.UUID, version int) ([]byte, error)
 	// Triggered returns the enabled workflows with an owner whose current
@@ -205,9 +206,9 @@ type RunStore interface {
 	// EnablerOf is who last wrote or enabled a version (Insert, and Update
 	// with Event.Enables), ErrNotFound when nobody did or they were erased.
 	EnablerOf(ctx context.Context, workflowID uuid.UUID, version int) (uuid.UUID, error)
-	// PostOf is the post step whose message is messageID, ErrNotFound for
-	// any other message.
-	PostOf(ctx context.Context, messageID uuid.UUID) (PostedStep, error)
+	// StepOf is the step of any run whose effect, a message it posted, is
+	// effectID, also after the run went on; ErrNotFound for any other.
+	StepOf(ctx context.Context, effectID uuid.UUID) (PostedStep, error)
 	// RunAtStep returns the open run whose current step, still running,
 	// has effectID; ErrNotFound when there is none.
 	RunAtStep(ctx context.Context, effectID uuid.UUID) (Run, error)
@@ -375,6 +376,8 @@ type Ports struct {
 	// Integrations keeps the webhook tokens, signing secrets and bearer
 	// tokens of the workflows' webhook triggers and calls.
 	Integrations Integrations
+	// Connectors checks the connector steps; nil refuses each.
+	Connectors Connectors
 	// Held reads the legal holds for a deletion or an erasure, which keep
 	// what they cover; nil refuses both (ErrNoHolds).
 	Held Holds

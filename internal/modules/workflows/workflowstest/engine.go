@@ -9,16 +9,20 @@ package workflowstest
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"time"
 	"uuid"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/triggers"
 )
 
 // Engine is the definitions (Workflows) and the runs on Store, Chat and
@@ -29,6 +33,7 @@ type Engine struct {
 	Chat      *Chat
 	People    *People
 	runs      *runs.Service
+	triggers  *triggers.Service
 	mu        sync.Mutex
 	now       time.Time
 }
@@ -45,6 +50,7 @@ func NewEngine(now time.Time) *Engine {
 	e.runs = runs.NewService(runs.Ports{
 		Store: e.Store, Definitions: e.Workflows, Chat: e.Chat, Labels: noLabels{}, Accounts: e.People, Audit: discard{}, Now: e.Now,
 	})
+	e.triggers = triggers.New(e.runs)
 	return e
 }
 
@@ -55,13 +61,13 @@ func (e *Engine) Now() time.Time {
 	return e.now
 }
 
-// Move sets the clock to at, runs the round (waits that ended, schedules
-// due) and then the jobs it enqueued.
+// Move sets the clock to at, runs the rounds (schedules due, waits that
+// ended) and then the jobs they enqueued.
 func (e *Engine) Move(ctx context.Context, at time.Time) error {
 	e.mu.Lock()
 	e.now = at
 	e.mu.Unlock()
-	if err := e.runs.Round(ctx); err != nil {
+	if err := errors.Join(e.triggers.Round(ctx), e.runs.Round(ctx)); err != nil {
 		return err
 	}
 	return e.Work(ctx)
@@ -166,6 +172,12 @@ func (a *People) DisableIntegrationAccount(_ context.Context, id uuid.UUID) erro
 	return nil
 }
 
+// Guests implements runs.Accounts: nobody is one.
+func (*People) Guests(context.Context, []uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
+
+// LanguageOf implements runs.Accounts.
+func (*People) LanguageOf(context.Context, uuid.UUID) (string, error) { return "en", nil }
+
 type noLabels struct{}
 
 func (noLabels) PlaceLabels(context.Context, uuid.UUID) ([]uuid.UUID, error) { return nil, nil }
@@ -183,4 +195,67 @@ func (*People) AccountsOf(_ context.Context, ids []uuid.UUID) ([]identity.User, 
 		out[i] = identity.User{ID: id, Kind: identity.KindPerson, Email: "someone@example.org"}
 	}
 	return out, nil
+}
+
+// Queue records the jobs a postgres store enqueues, runs' and retired
+// accounts', for the store's integration tests.
+type Queue struct {
+	mu      sync.Mutex
+	ids     []uuid.UUID
+	retired []Retirement
+}
+
+// EnqueueTx records runID.
+func (q *Queue) EnqueueTx(_ context.Context, _ pgx.Tx, runID uuid.UUID) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.ids = append(q.ids, runID)
+	return nil
+}
+
+// Enqueued returns the runs enqueued since it was last asked.
+func (q *Queue) Enqueued() []uuid.UUID {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	out := q.ids
+	q.ids = nil
+	return out
+}
+
+// RetireTx records the retirement.
+func (q *Queue) RetireTx(_ context.Context, _ pgx.Tx, accountID, workflowID uuid.UUID) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.retired = append(q.retired, Retirement{AccountID: accountID, WorkflowID: workflowID})
+	return nil
+}
+
+// Retired returns the accounts whose retirement was enqueued since it
+// was last asked.
+func (q *Queue) Retired() []Retirement {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	out := q.retired
+	q.retired = nil
+	return out
+}
+
+// Retirement is an enqueued retirement: the account, and the workflow
+// that keeps it when it has it.
+type Retirement struct {
+	AccountID, WorkflowID uuid.UUID
+}
+
+// Accounts are the accounts of rs.
+func Accounts(rs []Retirement) []uuid.UUID {
+	out := make([]uuid.UUID, len(rs))
+	for i, r := range rs {
+		out[i] = r.AccountID
+	}
+	return out
+}
+
+// RequeueTx implements postgres.Queue.
+func (q *Queue) RequeueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error {
+	return q.EnqueueTx(ctx, tx, runID)
 }

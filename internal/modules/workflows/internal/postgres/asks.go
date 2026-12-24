@@ -47,7 +47,7 @@ func (s *Store) SetAsked(ctx context.Context, a workflows.Asked, people []uuid.U
 			}
 			err := q.InsertAsked(ctx, gen.InsertAskedParams{
 				MessageID: a.MessageID, PersonID: person, RunID: a.RunID, ChannelID: a.ChannelID, ThreadRootID: nullable(a.ThreadRootID),
-				AccountID: a.AccountID, CreatedAt: a.CreatedAt, ExpiresAt: a.ExpiresAt,
+				AccountID: a.AccountID, CreatedAt: a.CreatedAt, ExpiresAt: a.ExpiresAt, EffectID: nullable(a.EffectID),
 			})
 			if err != nil {
 				return err
@@ -72,6 +72,11 @@ func (s *Store) tellChanged(ctx context.Context, messageID uuid.UUID, people []u
 		}
 	}
 	return nil
+}
+
+// Questions implements workflows.AskStore.
+func (s *Store) Questions(ctx context.Context, runID, effectID uuid.UUID) ([]uuid.UUID, error) {
+	return s.q(ctx).QuestionsOf(ctx, gen.QuestionsOfParams{RunID: runID, EffectID: effectID})
 }
 
 // AskedOf implements workflows.AskStore.

@@ -27,8 +27,8 @@ Four principles hold for the record, documents and polls, for workflows (ADR 003
 
 Polls, the record and its autonomy are built, and documents people and
 automation write together, sealed in end-to-end encrypted channels, with
-versions, comments, live blocks and a document for each channel; upkeep is
-planned (the tickets CDOC);
+versions, comments, live blocks and a document for each channel, which a
+channel's upkeep keeps up to date;
 [data sets](../explanation/data-sets.md) bring numbers from outside
 into a document; anonymous sealed polls follow an outside review
 (POLL-9).
@@ -394,23 +394,34 @@ Aiyori always has.
 ## Upkeep
 
 - **A built-in workflow** (ADR 0037): the trigger `quiet` and one
-  `agent` step of the run kind `upkeep`. `documents` and `memory`
-  build no scheduler.
-- **The run** reads the messages since its last run, the channel
-  document and the record, as material. It adds and closes entries
-  (`propose_entries`), edits the document's text blocks
-  (`edit_document`) and writes the digest the `recent` block shows. It
-  posts, reacts and asks nobody. By the channel's autonomy its changes
-  are in effect or proposals; the digest is never a proposal: it is
+  `agent` step of the run kind `upkeep`. The engine runs it through
+  the assistant module (`module.Upkeep`) under the step's id;
+  `documents` and `memory` build no scheduler.
+- **The run** reads the messages since the workflow's last run that
+  succeeded (at most the last 7 days), the channel document and the
+  record, as material. It adds entries (`propose_entries`), closes open
+  questions and action items that are done (`close_entries`), edits the
+  document's text blocks (`edit_document`) and writes the digest the
+  `recent` block shows. It has no other tool: it posts, reacts and asks
+  nobody. A channel without a document gets one, whose message says so,
+  once the run may start (its payer and its rights were checked); where
+  automation only proposes, or the workflow's owner may not post, the
+  run does without. By the channel's autonomy its changes are in effect or
+  proposals; a closing has no proposal, so where the channel lets
+  automation only propose, the run closes nothing. A closed entry names
+  the assistant, and a person reopens it. The digest is never a proposal: it is
   marked as written by the assistant, replaced by each run and read by
-  no assistant as fact.
+  no assistant as fact. It is kept among the assistant's summaries, so
+  it goes when a message it was written from is changed, deleted or
+  expires; one a legal hold keeps after that is shown to nobody. An API
+  key reads it with `workflow:read` and `chat:read`.
 - **Debounced with a guaranteed latest start.** The `quiet` trigger
   fires once the channel was quiet after new messages of people, and at
   the latest a set time after the first of them, however busy the
   channel is (ADR 0037).
 - **Its switch and thresholds are the workflow's.** The channel's
   owners switch upkeep on, choose the assistant that keeps the document
-  and set `quietMinutes`, `minMessages` and `maxWaitMinutes` on the
+  (a member of the channel) and set `quietMinutes`, `minMessages` and `maxWaitMinutes` on the
   built-in workflow in the channel's list of workflows, where its run
   history and cost are shown too (ADR 0037). `documents` and `memory`
   have no setting or operation for it, and its runs count against the
@@ -727,7 +738,9 @@ members' devices, with the server storing and bounding ciphertext.
   the conversation. `entries`, `query`,
   `recent` and `data` need the server's reading and show that they are not
   available here.
-- An assistant in an encrypted channel, and so upkeep there, is not
+- No automation: an encrypted channel is no place of a workflow, so
+  upkeep is not switched on there, and a run whose place is one fails at
+  its step, which pauses the workflow. An assistant there is not
   decided here; that comes after the outside review and rewrites ADR
   0006 then.
 

@@ -197,3 +197,64 @@ FROM connectors.unbound_seals ORDER BY connection_id;
 
 -- name: DeleteUnboundSeal :exec
 DELETE FROM connectors.unbound_seals WHERE connection_id = $1;
+
+-- name: InsertCall :exec
+INSERT INTO connectors.calls (id, workflow_id, server_id, tool, input, channel_id, person_id, guests, depth, people, filled, state, created_at, changed_at)
+VALUES ($1, sqlc.arg(workflow_id), $2, $3, $4, sqlc.narg(channel_id), sqlc.narg(person_id), $5, $6, $7, $8, $9, $10, $11)
+ON CONFLICT (id) DO NOTHING;
+
+-- name: Call :one
+SELECT * FROM connectors.calls WHERE id = $1;
+
+-- name: AllowCall :execrows
+-- Only what was asked: a yes to a question since replaced allows nothing.
+UPDATE connectors.calls SET state = 'queued', allowed = true, guests = $2, changed_at = $3
+WHERE id = $1 AND state = 'asks' AND digest = $4;
+
+-- name: BeginCall :execrows
+UPDATE connectors.calls SET state = 'running', changed_at = $2 WHERE id = $1 AND state = 'queued';
+
+-- name: SettleCall :execrows
+-- Only a call that asks keeps its input, which goes out once allowed. One
+-- that ended while it was out keeps no word.
+UPDATE connectors.calls
+SET state = sqlc.arg(state)::text,
+    guarded = sqlc.arg(guarded), tool_group = sqlc.arg(tool_group), digest = sqlc.arg(digest), changed_at = sqlc.arg(changed_at),
+    answer = CASE WHEN ended THEN '' ELSE sqlc.arg(answer)::text END,
+    account = CASE WHEN ended THEN '' ELSE sqlc.arg(account)::text END,
+    recipients = CASE WHEN ended THEN '{}' ELSE sqlc.arg(recipients)::text[] END,
+    input = CASE WHEN sqlc.arg(state)::text = 'asks' THEN input ELSE '{}'::jsonb END
+WHERE id = $1 AND state = sqlc.arg(from_state)::text;
+
+-- name: EndCall :exec
+UPDATE connectors.calls
+SET ended = true, state = CASE WHEN state IN ('queued', 'asks') THEN 'failed' ELSE state END,
+    input = '{}'::jsonb, answer = '', account = '', recipients = '{}', people = '{}', changed_at = $2
+WHERE id = $1 AND NOT ended;
+
+-- name: EndCalls :exec
+UPDATE connectors.calls
+SET ended = true, state = CASE WHEN state IN ('queued', 'asks') THEN 'failed' ELSE state END,
+    input = '{}'::jsonb, answer = '', account = '', recipients = '{}', people = '{}', changed_at = $2
+WHERE workflow_id = $1 AND NOT ended;
+
+-- name: PurgeCalls :exec
+DELETE FROM connectors.calls WHERE created_at < $1;
+
+-- name: EmptyAnsweredCalls :exec
+UPDATE connectors.calls
+SET ended = true, input = '{}'::jsonb, answer = '', account = '', recipients = '{}', people = '{}'
+WHERE state IN ('succeeded', 'failed') AND changed_at < $1 AND NOT ended;
+
+-- name: OpenCallsOfPerson :many
+-- The calls an erasure of a person gives up, in the order of their ids.
+SELECT id FROM connectors.calls
+WHERE state NOT IN ('succeeded', 'failed') AND (person_id = sqlc.arg(user_id)::uuid OR sqlc.arg(user_id)::uuid = ANY(people))
+ORDER BY id FOR UPDATE;
+
+-- name: EmptyCallsOfPerson :exec
+UPDATE connectors.calls
+SET input = '{}'::jsonb, answer = '', account = '', recipients = '{}', people = array_remove(people, sqlc.arg(user_id)::uuid),
+    person_id = nullif(person_id, sqlc.arg(user_id)::uuid),
+    state = CASE WHEN state = 'succeeded' THEN state ELSE 'failed' END
+WHERE person_id = sqlc.arg(user_id)::uuid OR sqlc.arg(user_id)::uuid = ANY(people);

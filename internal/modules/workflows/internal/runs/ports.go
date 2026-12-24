@@ -11,6 +11,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -54,6 +55,8 @@ type Definitions interface {
 // chat's service and its messages and channels parts answer it.
 type Chat interface {
 	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+	// Autonomy is what the channel lets automation do.
+	Autonomy(ctx context.Context, channelID uuid.UUID) (identity.Autonomy, error)
 	// Message gives a message's metadata; its text comes from Bodies.
 	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
 	Bodies(ctx context.Context, channelID uuid.UUID, messageIDs []uuid.UUID) (map[uuid.UUID]string, error)
@@ -67,6 +70,8 @@ type Chat interface {
 	// Readable is nil when the person may read the channel, checking no
 	// caller.
 	Readable(ctx context.Context, userID, channelID uuid.UUID) error
+	// MemberIDs are a channel's members, checking no caller.
+	MemberIDs(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
 	// InteractionAnswers lists the answers to the caller's own message's
 	// buttons; UpdateInteraction closes them.
 	InteractionAnswers(ctx context.Context, messageID, after uuid.UUID, limit int) (chat.Page[chat.InteractionAnswer], error)
@@ -111,13 +116,10 @@ type Accounts interface {
 	// key, by the caller, which only the module acts as.
 	CreateWorkflowAccount(ctx context.Context, displayName string) (identity.User, error)
 	DisableIntegrationAccount(ctx context.Context, accountID uuid.UUID) error
-}
-
-// Costs tells what the agent steps of workflow runs cost, each run's
-// summed, in US dollars; the assistant module answers it, which keeps
-// its runs' usage.
-type Costs interface {
-	WorkflowRunCosts(ctx context.Context, runIDs []uuid.UUID) (map[uuid.UUID]float64, error)
+	// Guests are those of ids that are guests, LanguageOf the language of
+	// what an account is told.
+	Guests(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error)
+	LanguageOf(ctx context.Context, userID uuid.UUID) (string, error)
 }
 
 // Audit records what runs did; the audit service is one.
@@ -157,10 +159,32 @@ type Entries interface {
 	FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind memory.Kind, from, to time.Time, after uuid.UUID, limit int) ([]memory.Entry, error)
 }
 
-// Documents is what the trigger reads of a channel's documents; the
-// documents module's service answers it.
+// Documents are a channel's documents as the trigger reads them and the
+// document step writes them, each for the caller; the documents module's
+// service answers it.
 type Documents interface {
 	// Document reads one without its text for a caller who reads its
 	// channel; documents.ErrNotFound for anyone else.
 	Document(ctx context.Context, id uuid.UUID) (documents.Document, error)
+	// ChannelDocument is the document a channel shows first,
+	// documents.ErrNotFound without one; OpenChannelDocumentIn creates it
+	// then.
+	ChannelDocument(ctx context.Context, channelID uuid.UUID) (documents.Document, error)
+	OpenChannelDocumentIn(ctx context.Context, channelID uuid.UUID, run documents.Run) (documents.Document, error)
+	// Blocks are a document's, by whose names Edit changes it.
+	Blocks(ctx context.Context, id uuid.UUID) ([]documents.Block, error)
+	// CreateDocument and Edit write once for the id they are given.
+	CreateDocument(ctx context.Context, in documents.NewDocument) (documents.Text, documents.Edited, error)
+	Edit(ctx context.Context, in documents.NewEdit) (documents.Edited, error)
+}
+
+// Connectors makes a step's call of a connector's tool; the connectors
+// module answers it, which holds the connections and says what a call
+// needs a yes for.
+type Connectors interface {
+	StartCall(ctx context.Context, in connectors.NewCall) error
+	CallOf(ctx context.Context, id uuid.UUID) (connectors.Call, error)
+	AllowCall(ctx context.Context, id uuid.UUID, digest string, guests bool) error
+	EndCall(ctx context.Context, id uuid.UUID) error
+	TitleOf(ctx context.Context, serverID uuid.UUID) (string, error)
 }

@@ -12,7 +12,7 @@ Done when:
 - The module `datasets` with its operations, limits, the three settings
   of who sees it, retention, holds, export and erasure.
 - The workflow step `dataset` in the catalog and the builder, filled by
-  `call` or a webhook; by `connector` once WF-18 has that step.
+  `call`, a webhook or `connector`.
 - The live block `data`: number with trend, table, line and bar chart;
   age and last failure; live by event. The dialog that connects a source
   says who will see the result.

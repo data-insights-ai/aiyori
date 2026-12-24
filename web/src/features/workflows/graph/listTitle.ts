@@ -6,7 +6,7 @@ import { type WorkflowNode, listsOf } from '../editor';
 
 /** The title of a step's list: a parallel step's "Branch 1 of 3", a
  * condition's "Branch 1 of 2: If it holds", or the field's name of the
- * steps that recover. The builder's list, a run's and the graph name it
+ * steps that recover and of a repeat step's round. The builder's list, a run's and the graph name it
  * alike. */
 export function useListTitle(kinds: readonly WorkflowKind[]) {
   const { t } = useTranslation();
@@ -20,7 +20,7 @@ export function useListTitle(kinds: readonly WorkflowKind[]) {
     );
     const index = branches.findIndex((f) => f.name === field);
     const name = t(`workflows.field.${field}`);
-    if (index < 0) return name;
+    if (index < 0 || branches.length === 1) return name;
     return t('workflows.editor.branch', { n: index + 1, count: branches.length, name });
   };
 }
