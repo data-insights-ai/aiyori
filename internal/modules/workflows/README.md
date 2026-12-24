@@ -13,10 +13,11 @@ versions, checks them against the catalog of kinds, and runs them.
 | `internal/workspace/` | `Part`, the root's port `Workspaces` on chat's labels: the workspace workflows a channel's labels bring, what one may name and who pays, storing it with its own account, and its event to every labeled channel |
 | `internal/upkeep/` | a channel's upkeep as its built-in workflow (`BuiltInUpkeep`, `named.go`): `Service.Set` creates it or writes its next version, `Digest` reads what its last run wrote, `LiveBlocks` the block `recent`; its step is `keepUp` (`internal/runs/assistant.go`) on `module.Upkeep`, which the assistant module provides |
 | `internal/callquestion/` | What the message shows that asks a person for their yes to a connector's call |
+| `internal/filling/` | the rows a `dataset` step writes, from its cells and the run's values |
 | `internal/history/` | `Service`: the runs as they are read (`List`/`ListIn`, `Get`) and kept (`Retain`); `internal/runs` embeds it |
-| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`), first the workspace workflows whose command works everywhere, not paused where it is typed, which run in the request until their `answer` post (`answerCommand`) answers, each an invocation of their account (port `Invocations`); `workspace.go`: who acts for a workflow, a workspace workflow's account in each labeled channel, and `PlaceChanged`), what wakes them (`round.go`: `Round` for waits, deadlines and lost jobs; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`; `webhook.go`: the webhook message's post and `PostCopied`, a copied incoming webhook's leading post in the request, on a held run), the job's steps (`advance.go`: `Advance`; `job.go`: a move of the run at each position) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `document.go`, `nested.go`: `parallel` and `repeat`, `start.go`, `connector.go`, `dataset.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record`, `Entries`, `Documents` |
+| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`), first the workspace workflows whose command works everywhere, not paused where it is typed, which run in the request until their `answer` post (`answerCommand`) answers, each an invocation of their account (port `Invocations`); `workspace.go`: who acts for a workflow, a workspace workflow's account in each labeled channel, and `PlaceChanged`), what wakes them (`round.go`: `Round` for waits, deadlines and lost jobs; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`; `webhook.go`: the webhook message's post and `PostCopied`, a copied incoming webhook's leading post in the request, on a held run), the job's steps (`advance.go`: `Advance`; `job.go`: a move of the run at each position) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `writes.go`: `document` and `dataset`, `nested.go`: `parallel` and `repeat`, `start.go`, `connector.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record`, `Entries`, `Documents` |
 | `internal/triggers/` | `Service` on `internal/runs`, which it starts the runs with (`Begin`): `MessagePosted` (also counted for `quiet`), `MemberAdded` (`triggers.go`), the standing form `form` posts and `FormAnswered` (`form.go`), `PollEnded` (`poll.go`), `WebhookReceived` (`webhook.go`), `EntryChanged` on memory's `channel-entries.changed` (`recordchanged.go`) and `Round` for schedules, overdue entries, quiet places (`quiet.go`) and forms to post or close (`schedule.go`). What it does to runs is tested with them (`internal/runs/`) |
-| `internal/marks/` | what a draft reaches or tells a connector's tool, each with its field, and which of it no text of the person's carries |
+| `internal/marks/` | what a draft reaches or tells a connector's tool or a workflow it starts, each with its field, and which of it no text of the person's carries |
 | `internal/proposing/` | the assistants' tools `propose_workflow` and `workflow_kinds` (`module.AssistantTools`, `Drafts`) on the root's `Propose`, and `ForClient`, the same tool for an MCP client |
 | `internal/orphans/` | `Service`: pauses the workflows whose owner may no longer act for them, on the owner's events and in a round (`PauseOrphaned`); it asks `internal/runs` who acts for a workflow. What it does to runs is tested with them (`internal/runs/orphans_test.go`) |
 | `internal/jobs/` | the River queue `workflows` in the api, its jobs `workflows.advance` and `workflows.retire_account` |
@@ -44,7 +45,7 @@ versions, checks them against the catalog of kinds, and runs them.
   release does not know (a newer version's) fails its run as
   `stepUnavailable`.
 - A step `dataset` writes rows into a data set of the datasets module
-  (`named.go`, `internal/runs/dataset.go`): one from its `cells`, or
+  (`named.go`, `internal/runs/writes.go`): one from its `cells`, or
   one per object of the JSON list `rows` names, whose fields the cells
   read as `row.<field>`. Its writer must be allowed to fill it (problems
   `dataSet`, `dataSetCells`); a workspace workflow has no owner whose
@@ -265,7 +266,7 @@ versions, checks them against the catalog of kinds, and runs them.
   admin enables the account again: no new account gets around that. A
   person in a text becomes a mention; a text value has its mentions
   escaped.
-- `document` creates a document or writes in one (`document.go`,
+- `document` creates a document or writes in one (`writes.go`,
   the documents module) as the workflow's account, where whom it acts for
   may post: in the one the trigger or an earlier step gave, else the
   place's channel document. `section` finds a heading by its words and

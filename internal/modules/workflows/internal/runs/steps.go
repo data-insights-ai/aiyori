@@ -44,35 +44,16 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 		return s.wait(a), nil
 	case "condition":
 		return s.condition(a)
-	case "parallel":
-		return s.parallel(ctx, a)
-	case "repeat":
-		return s.repeat(ctx, a)
-	case "start":
-		return s.startOther(ctx, a)
-	case "post":
-		return s.post(ctx, a)
-	case "ask":
-		return s.ask(ctx, a)
-	case "poll":
-		return s.poll(ctx, a)
-	case "record":
-		return s.entry(ctx, a)
-	case "document":
-		return s.document(ctx, a)
-	case "remind":
-		return s.remind(ctx, a)
-	case "agent":
-		return s.assistant(ctx, a)
-	case "call":
-		return s.call(ctx, a)
-	case "connector":
-		return s.connector(ctx, a)
-	case "dataset":
-		return s.dataSet(ctx, a)
 	}
-	// The other kinds of the catalog run in a later part of this release.
-	return outcome{failed: workflows.ErrorUnavailable}, nil
+	do, known := map[string]func(context.Context, act) (outcome, error){
+		"parallel": s.parallel, "repeat": s.repeat, "start": s.startOther,
+		"post": s.post, "ask": s.ask, "poll": s.poll, "record": s.entry, "document": s.document, "dataset": s.dataSet,
+		"remind": s.remind, "agent": s.assistant, "call": s.call, "connector": s.connector,
+	}[a.step.Kind]
+	if !known {
+		return outcome{failed: workflows.ErrorUnavailable}, nil // a newer version's
+	}
+	return do(ctx, a)
 }
 
 // wait ends at its time, counted from when the step started, so a run
