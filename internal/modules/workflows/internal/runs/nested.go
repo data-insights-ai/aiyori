@@ -207,10 +207,18 @@ func (s *Service) repeat(ctx context.Context, a act) (outcome, error) {
 // step may still wait for it: one that names it too, or a round to come of
 // one around this one.
 func (s *Service) closeAwaited(ctx context.Context, a act) error {
-	awaited, _ := a.step.Fields["untilPressed"].(string)
 	message, err := targetOf(a, "untilPressed")
-	if err != nil || a.prog.Naming("untilPressed", awaited) > 1 || strings.Contains(a.step.Path, "/do/") {
+	if err != nil {
 		return nil //nolint:nilerr // the step waits for no button, or its message was never posted
+	}
+	field, _ := a.step.Fields["untilPressed"].(string)
+	awaited, _ := definition.WholeReference(field)
+	waiting := a.prog.Count("untilPressed", func(text string) bool {
+		ref, whole := definition.WholeReference(text)
+		return whole && ref == awaited
+	})
+	if waiting > 1 || strings.Contains(a.step.Path, "/do/") {
+		return nil
 	}
 	return s.closeMessages(ctx, a.w, message)
 }

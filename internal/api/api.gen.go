@@ -9046,8 +9046,11 @@ type DataSetFailureReason string
 // DataSetFiller defines model for DataSetFiller.
 type DataSetFiller struct {
 	// Attached False while its writes are refused until its owner agrees to the readers (agreeToDataSetReaders).
-	Attached   bool               `json:"attached"`
-	WorkflowId openapi_types.UUID `json:"workflowId"`
+	Attached bool `json:"attached"`
+
+	// OwnerId Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; absent while it is not attached.
+	OwnerId    *openapi_types.UUID `json:"ownerId,omitempty"`
+	WorkflowId openapi_types.UUID  `json:"workflowId"`
 }
 
 // DataSetLimits defines model for DataSetLimits.

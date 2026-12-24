@@ -327,7 +327,8 @@ versions, checks them against the catalog of kinds, and runs them.
   writer who is no admin gets `pollsNotAllowed` on the step from
   `validateWorkflow`, and chat checks that rule for the owner when the
   account posts (`chat.PollsFor`, which moves only that rule to the
-  owner); an owner who lost the right fails the step.
+  owner); an owner who lost the right fails the step. A workspace
+  workflow, which only admins write, may post one.
 - `agent` runs its assistant in its place through chat's wake
   (`WakeAssistant`, asked as `workflow`), once the owner may post there
   (`ownerPosts`, as every step that acts in a place) and the assistant

@@ -12792,6 +12792,11 @@ export interface components {
             workflowId: string;
             /** @description False while its writes are refused until its owner agrees to the readers (agreeToDataSetReaders). */
             attached: boolean;
+            /**
+             * Format: uuid
+             * @description Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; absent while it is not attached.
+             */
+            ownerId?: string;
         };
         /** @description A data set as the caller may see it. For the state restricted it has only the required fields, for who manages it with audience and readers. */
         DataSet: {

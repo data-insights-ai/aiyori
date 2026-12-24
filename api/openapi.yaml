@@ -22078,6 +22078,11 @@ components:
         attached:
           type: boolean
           description: False while its writes are refused until its owner agrees to the readers (agreeToDataSetReaders).
+        ownerId:
+          type: string
+          format: uuid
+          description: >-
+            Its owner, with whose rights it writes the rows and with whose connections their own workflow reads them; absent while it is not attached.
     DataSet:
       type: object
       required: [id, channelId, state, version, canManage]

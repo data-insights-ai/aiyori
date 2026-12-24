@@ -139,8 +139,9 @@ func reasonOf(err error) Reason {
 		return ReasonLimit
 	case errors.Is(err, ErrRejected):
 		return ReasonRejected
-	case errors.Is(err, ErrForbidden), errors.Is(err, ErrConflict), errors.Is(err, chat.ErrForbidden), errors.Is(err, chat.ErrNotFound),
-		errors.Is(err, chat.ErrArchived):
+	// ErrNotFound: the owner no longer reads the data set's channel.
+	case errors.Is(err, ErrNotFound), errors.Is(err, ErrForbidden), errors.Is(err, ErrConflict), errors.Is(err, chat.ErrForbidden),
+		errors.Is(err, chat.ErrNotFound), errors.Is(err, chat.ErrArchived):
 		return ReasonNotAllowed
 	}
 	return ""

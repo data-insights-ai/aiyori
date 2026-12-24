@@ -37,7 +37,8 @@ and a document that shows it in one step
   API key of the scope `datasets:write`.
 
 What a workflow writes was read with one person's or the admins'
-connection. The step says who will see it: check that before you save.
+connection. The step says who will see it: check that before you save. The
+data set names the people with whose rights workflows fill it.
 
 A workflow that proposes instead of acting waits with its first write
 until someone accepts it under **Waiting for you**, where **Show all**
