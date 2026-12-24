@@ -2,7 +2,7 @@
 // How long a device counts whose trust ends. One its owner's key revoked, or
 // whose owner's key changed, ends with the epoch before. One whose owner only
 // left the channel sealed honestly for as long as it sat in the group: it
-// counts until a member's commit takes it out.
+// counts until a member's commit takes it out, or its owner's key revokes it.
 import type { Known } from './identity';
 import type { Seen } from './leaf';
 
@@ -39,7 +39,12 @@ export function endTrust(
       s.through = Math.min(left ? epoch : epoch - 1, reached);
       s.until = left ? epoch : undefined;
     }
-    if (!sound) s.until = undefined;
+    // Revoked, or under a changed key, after its owner left: when that was
+    // the server does not say, so it loses the epoch the leave gave it.
+    if (!sound && s.until !== undefined) {
+      s.through = Math.min(s.through, s.until - 1);
+      s.until = undefined;
+    }
     s.current = false;
   }
 }

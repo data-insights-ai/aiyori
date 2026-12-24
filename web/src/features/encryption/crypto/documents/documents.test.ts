@@ -27,10 +27,13 @@ const head = (over: Partial<EntryHead> = {}): EntryHead => ({
 /** Alice and Bob in the channel's group; Carol a member not added yet. */
 async function group() {
   const w = new World();
-  const alice = await person(w, 'alice');
-  const bob = await person(w, 'bob');
-  const carol = await person(w, 'carol');
-  w.members.set(channel, new Set([alice, bob, carol].map((p) => p.userId)));
+  const people = [
+    await person(w, 'alice'),
+    await person(w, 'bob'),
+    await person(w, 'carol'),
+  ] as const;
+  const [alice, bob, carol] = people;
+  w.members.set(channel, new Set(people.map((p) => p.userId)));
   await alice.device.send(channel, text('hello'));
   await alice.device.invite(channel, bob.userId);
   return { w, alice, bob, carol };

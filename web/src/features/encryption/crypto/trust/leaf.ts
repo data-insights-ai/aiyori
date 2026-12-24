@@ -14,8 +14,8 @@ export interface Seen {
   current: boolean;
   /** The last epoch it was trusted in. */
   through: number;
-  /** Its owner only left: the epoch the group was in then, up to which it
-   * stays trusted in the epochs this device still has to follow. */
+  /** Its owner only left: the epoch the group was in then, through which it
+   * is trusted, as far as this device followed. */
   until?: number | undefined;
   /** Its owner's pinned identity key it was trusted under: once another
    * device of the reader replaces that pin (an accepted key change, from

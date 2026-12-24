@@ -118,11 +118,17 @@ test('a person who leaves the channel takes their devices out of its trust', asy
   expect(gone.current.has(id)).toBe(false);
 });
 
-test('a device revoked or under a changed key ends an epoch earlier, also when its owner left', async () => {
-  const { sig, identity, device, roster, leaf } = await setting();
-  const revocation = await revoke(identity.signKey, userId, device.publicKey);
+/** A device trusted at epoch 4, and its revocation, not served yet. */
+async function toRevoke() {
+  const s = await setting();
   const revokes = new Trust(new MemoryStore());
-  await revokes.of(channel, roster(4));
+  await revokes.of(channel, s.roster(4));
+  const revocation = await revoke(s.identity.signKey, userId, s.device.publicKey);
+  return { ...s, revokes, revocation };
+}
+
+test('a device revoked or under a changed key ends an epoch earlier, also when its owner left', async () => {
+  const { sig, roster, leaf, revokes, revocation } = await toRevoke();
   const revoked = await revokes.of(channel, roster(4, { member: false, revocation }));
   expect(revoked.leaf(leaf, 4)).toBe('untrusted');
   const changes = new Trust(new MemoryStore());
@@ -131,6 +137,30 @@ test('a device revoked or under a changed key ends an epoch earlier, also when i
   const changed = await changes.of(channel, roster(4, { member: false }));
   expect(changed.leaf(leaf, 4)).toBe('untrusted');
 });
+
+test.each([4, 6])(
+  'a device revoked or under a changed key at epoch %i, after its owner left at 4, loses that epoch too',
+  async (later) => {
+    const { sig, roster, leaf, revokes, revocation } = await toRevoke();
+    const left = await revokes.of(channel, roster(4, { member: false }));
+    expect(left.leaf(leaf, 4)).toBe('trusted');
+    const revoked = await revokes.of(channel, roster(later, { member: false, revocation }));
+    expect(revoked.leaf(leaf, 3)).toBe('trusted');
+    expect(revoked.leaf(leaf, 4)).toBe('untrusted');
+    // The person's other device accepted their new key.
+    const { entries, laptop, phone } = twoDevices();
+    const identityKey = (await sig.keygen()).publicKey;
+    await laptop.of(channel, roster(4));
+    await phone.of(channel, roster(4));
+    await phone.of(channel, roster(4, { member: false }));
+    await laptop.of(channel, roster(4, { identityKey }));
+    await laptop.accept(userId, await fingerprint(identityKey));
+    await phone.restore(entries);
+    const changed = await phone.of(channel, roster(later, { member: false }));
+    expect(changed.leaf(leaf, 3)).toBe('trusted');
+    expect(changed.leaf(leaf, 4)).toBe('untrusted');
+  },
+);
 
 test('a device that has yet to follow the group trusts who left no further than it was followed', async () => {
   const { identity, device, id, roster, leaf } = await setting();
