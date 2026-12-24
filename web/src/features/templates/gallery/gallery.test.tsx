@@ -154,6 +154,22 @@ async function applyProject() {
   return within(await dialog.findByRole('region', { name: 'Guests' }));
 }
 
+test('a digest of two channels shows a workflow for each, which the person pays', async () => {
+  renderPage(TemplatesPage);
+  const dialog = await openRecord('Weekly digest');
+  const field = dialog.getByRole('combobox', { name: /Channels to read/ });
+  for (const name of ['general', 'engineering']) {
+    await userEvent.type(field, name);
+    await userEvent.click(await screen.findByRole('option', { name: new RegExp(`#${name}`) }));
+  }
+  for (const name of ['general', 'engineering'])
+    expect(
+      await dialog.findByRole('heading', { name: `Workflow Weekly digest: ${name}` }),
+    ).toBeInTheDocument();
+  expect(dialog.getAllByText('Your key or your budget pays for this step.')).toHaveLength(2);
+  expect(dialog.getAllByText('Your direct conversation with Weekly digest')).toHaveLength(2);
+});
+
 test('a retried apply, whose answer has no addresses, still invites the guests', async () => {
   server.use(
     http.post('/applied-agent-templates', async ({ request, response }) => {

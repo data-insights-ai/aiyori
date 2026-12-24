@@ -4702,6 +4702,7 @@
       "pays": "Wer bezahlt",
       "channelPays": "{{channel}} bezahlt diesen Schritt.",
       "runChannelPays": "Der Kanal jedes Laufs bezahlt diesen Schritt.",
+      "youPay": "Ihr Schlüssel oder Ihr Budget bezahlt diesen Schritt.",
       "approves": "Durch das Anwenden freigegeben",
       "waits": "Wartet auf Freigabe",
       "agentIs": "Agent"

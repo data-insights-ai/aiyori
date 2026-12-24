@@ -3,7 +3,7 @@ import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
-import { addChannel, me } from '../../chat/mocks/chatState';
+import { addChannel, me, state as chat } from '../../chat/mocks/chatState';
 import { shipped } from './templates';
 
 type Application = components['schemas']['AgentTemplateApplication'];
@@ -81,7 +81,7 @@ function assistantPreview(p: Part, body: Application): NonNullable<PreviewPart['
 
 function addWorkflow(out: PreviewPart, p: Part): void {
   if (!p.definition) return;
-  const channel = p.channelId;
+  const channel = p.scope === 'person' ? undefined : p.channelId;
   out.workflow = {
     name: p.name ?? '',
     scope: p.scope ?? 'channel',
@@ -91,7 +91,7 @@ function addWorkflow(out: PreviewPart, p: Part): void {
       .filter((s) => s.kind === 'agent')
       .map((s) => ({
         stepId: String(s.id),
-        side: 'channel',
+        side: p.scope === 'person' ? ('personal' as const) : ('channel' as const),
         ...(channel ? { channelId: channel } : {}),
       })),
   };
@@ -117,13 +117,13 @@ function channelPreview(p: Part): NonNullable<PreviewPart['channel']> {
   };
 }
 
-/** The values with the names of the data sets applying creates, which a
- * document's text shows as the zero id. */
-function withDataSets(d: (typeof shipped)[number], body: Application, p: Part) {
-  const sets = d.parts.filter((x) => x.kind === 'dataset' && x.as !== undefined);
-  const names = sets.map((x) => [
+/** The values with the names of the data sets and the direct conversation
+ * applying creates, which a document's text shows as the zero id. */
+function withCreated(d: (typeof shipped)[number], body: Application, p: Part) {
+  const made = d.parts.filter((x) => x.kind !== 'channel' && x.as !== undefined);
+  const names = made.map((x) => [
     x.as ?? '',
-    p.kind === 'document' ? zero : { example: render(x.name, body.values) },
+    p.kind === 'document' ? zero : { example: render(x.name ?? x.displayName, body.values) },
   ]);
   return { ...body.values, ...(Object.fromEntries(names) as Record<string, unknown>) };
 }
@@ -149,9 +149,26 @@ function contentPreview(p: Part): Partial<PreviewPart> {
   };
 }
 
+/** The parameter a place is. */
+const named = (place = '') => /^\{\{params\.(\w+)\}\}$/.exec(place)?.[1] ?? '';
+
+/** A part once per channel of its `channels` parameter, which is that
+ * channel in it: by its id as a place, by its name in a text. */
+function perChannel(d: (typeof shipped)[number], part: Part, values: Record<string, unknown>) {
+  const name = named(part.channelId);
+  if (d.parameters?.find((p) => p.name === name)?.type !== 'channels')
+    return [render(part, values) as Part];
+  return list(values[name]).map((id) => {
+    const channel = chat.channels.find((c) => c.id === id)?.name ?? id;
+    const text = JSON.stringify(part).replaceAll(`{{params.${name}}}:`, `${channel}:`);
+    const out = render(JSON.parse(text), { ...values, [name]: id }) as Part;
+    return { ...out, name: (part.name ?? '').replace(`{{params.${name}}}`, channel) };
+  });
+}
+
 /** The index of the channel part a part has as its place, if it is one. */
 function channelPartOf(d: (typeof shipped)[number], i: number): number | undefined {
-  const name = /^\{\{params\.(\w+)\}\}$/.exec(d.parts[i]?.channelId ?? '')?.[1];
+  const name = named(d.parts[i]?.channelId);
   const at = d.parts.findIndex((p) => p.as !== undefined && p.as === name);
   return at < 0 ? undefined : at;
 }
@@ -161,7 +178,7 @@ function previewPart(p: Part, i: number, body: Application, inPart?: number): Pr
   if (p.kind === 'channel') out.channel = channelPreview(p);
   if (inPart !== undefined) out.channelPart = inPart;
   if (p.kind === 'agent') out.agent = assistantPreview(p, body);
-  if (p.channelId !== undefined) out.channelId = p.channelId;
+  if (p.channelId !== undefined && p.scope !== 'person') out.channelId = p.channelId;
   if (p.kind === 'membership') out.alreadyMember = false;
   if (p.kind === 'workflow') addWorkflow(out, p);
   if (p.kind === 'skill')
@@ -175,7 +192,7 @@ function preview(d: (typeof shipped)[number], body: Application) {
     found.length > 0
       ? []
       : d.parts
-          .map((part, i) => ({ part: render(part, withDataSets(d, body, part)) as Part, i }))
+          .flatMap((p, i) => perChannel(d, p, withCreated(d, body, p)).map((part) => ({ part, i })))
           .sort((a, b) => order.indexOf(a.part.kind) - order.indexOf(b.part.kind))
           .map(({ part, i }) => previewPart(part, i, body, channelPartOf(d, i)));
   return {

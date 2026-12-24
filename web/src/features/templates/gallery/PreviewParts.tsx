@@ -244,8 +244,14 @@ function NodeView({
    * payer could name. */
   newChannel?: string;
 }) {
-  const paying = (p: Payer) => (p.channelId ? names.channel(p.channelId) : newChannel);
   const { t, i18n } = useTranslation();
+  const paying = (p: Payer) => {
+    if (p.side === 'personal') return t('templates.preview.youPay');
+    const channel = p.channelId ? names.channel(p.channelId) : newChannel;
+    return channel
+      ? t('templates.preview.channelPays', { channel })
+      : t('templates.preview.runChannelPays');
+  };
   const direct = t('templates.preview.directWith', { agent: names.assistant });
   const fields = Object.entries(node).filter(([name]) => name !== 'kind' && name !== 'id');
   const label = (name: string) =>
@@ -264,9 +270,7 @@ function NodeView({
         })}
         {payers.map((p) => (
           <Fact key={`payer-${p.stepId}`} label={t('templates.preview.pays')}>
-            {paying(p)
-              ? t('templates.preview.channelPays', { channel: paying(p) })
-              : t('templates.preview.runChannelPays')}
+            {paying(p)}
           </Fact>
         ))}
       </FactList>

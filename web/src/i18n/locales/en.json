@@ -4702,6 +4702,7 @@
       "pays": "Who pays",
       "channelPays": "{{channel}} pays for this step.",
       "runChannelPays": "The channel of each run pays for this step.",
+      "youPay": "Your key or your budget pays for this step.",
       "approves": "Approved by applying",
       "waits": "Waits for approval",
       "agentIs": "Agent"

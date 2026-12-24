@@ -61,7 +61,20 @@ async function openDashboard(page: Page) {
   ).toBeVisible();
 }
 
+/** Opens the template with a workflow for each of two channels. */
+async function openDigest(page: Page) {
+  await page.getByRole('button', { name: 'Wochenübersicht' }).click();
+  const dialog = page.getByRole('dialog');
+  const channels = dialog.getByRole('combobox', { name: /Kanäle, die gelesen werden/ });
+  for (const name of ['general', 'engineering']) {
+    await channels.fill(name);
+    await page.getByRole('option', { name: `#${name}` }).click();
+  }
+  await expect(dialog.getByRole('heading', { name: /Weekly digest: / })).toHaveCount(2);
+}
+
 export const templateScreens: Screen[] = [
+  { name: 'dialog-template-digest', path, open: openDigest },
   { name: 'dialog-template-dashboard', path, open: openDashboard },
   { name: 'dialog-template', path, open: openStandup },
   { name: 'dialog-template-applied', path, open: openApplied },

@@ -6,10 +6,11 @@ import { problem } from '../../../mocks/problem';
 type Definition = components['schemas']['AgentTemplateDefinition'];
 type Problem = components['schemas']['AgentTemplateProblem'];
 
-// The templates as the server serves them: the daily standup, shortened,
-// and one with a new channel and guests, which the release ships none of
-// yet, and the dashboard with a data set and a document. The mock checks a definition's top-level fields only; the
-// server checks its parameters, references and parts.
+// The templates as the server serves them, shortened: the daily standup,
+// one with a new channel and guests, which the release ships none of yet,
+// the dashboard with a data set and a document, and the weekly digest with
+// a workflow per channel. The mock checks a definition's top-level fields
+// only; the server checks its parameters, references and parts.
 
 const standup: Definition = {
   id: 'daily-standup',
@@ -165,7 +166,75 @@ const dashboard: Definition = {
   ],
 };
 
-export const shipped = [standup, project, dashboard];
+const digest: Definition = {
+  id: 'weekly-digest',
+  version: 1,
+  texts: {
+    en: {
+      title: 'Weekly digest',
+      summary:
+        'Once a week your agent reads the channels you choose and sums them up for you alone.',
+      parameters: { channels: 'Channels to read', days: 'Day of the digest', time: 'Time' },
+    },
+    de: {
+      title: 'Wochenübersicht',
+      summary:
+        'Einmal pro Woche liest Ihr Agent die gewählten Kanäle und fasst sie nur für Sie zusammen.',
+      parameters: {
+        channels: 'Kanäle, die gelesen werden',
+        days: 'Tag der Übersicht',
+        time: 'Uhrzeit der Übersicht',
+      },
+    },
+    es: {
+      title: 'Resumen semanal',
+      summary:
+        'Una vez por semana su agente lee los canales que usted elija y los resume solo para usted.',
+      parameters: { channels: 'Canales que se leen', days: 'Día del resumen', time: 'Hora' },
+    },
+  },
+  parameters: [
+    { name: 'channels', type: 'channels', example: ['Team channel'] },
+    { name: 'days', type: 'weekdays', example: ['fri'] },
+    { name: 'time', type: 'timeOfDay', example: '15:00' },
+  ],
+  parts: [
+    {
+      kind: 'agent',
+      as: 'direct',
+      displayName: 'Weekly digest',
+      instructions: 'You sum up a channel for one person.',
+    },
+    {
+      kind: 'workflow',
+      scope: 'person',
+      channelId: '{{params.channels}}',
+      name: 'Weekly digest: {{params.channels}}',
+      definition: {
+        trigger: {
+          kind: 'schedule',
+          times: ['{{params.time}}'],
+          weekdays: '{{params.days}}',
+          timeZone: 'Europe/Vienna',
+        },
+        steps: [
+          {
+            id: 'digest',
+            kind: 'agent',
+            agentId: { example: 'Weekly digest' },
+            place: '{{params.direct}}',
+            reads: '{{params.channels}}',
+            thread: 'none',
+            instruction:
+              '{{params.channels}}: sum up the last seven days of this channel, whose messages you are given: first the decisions, then the action items, then the risks.',
+          },
+        ],
+      },
+    },
+  ],
+};
+
+export const shipped = [standup, project, dashboard, digest];
 const fields = ['id', 'version', 'texts', 'parameters', 'parts'];
 
 function problems(definition: Record<string, unknown>): Problem[] {

@@ -4702,6 +4702,7 @@
       "pays": "Quién paga",
       "channelPays": "{{channel}} paga este paso.",
       "runChannelPays": "El canal de cada ejecución paga este paso.",
+      "youPay": "Su clave o su presupuesto paga este paso.",
       "approves": "Aprobada al aplicarla",
       "waits": "Espera aprobación",
       "agentIs": "Agente"
