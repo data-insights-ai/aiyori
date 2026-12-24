@@ -3,6 +3,7 @@
 package documents
 
 import (
+	"cmp"
 	"context"
 	"encoding/json/jsontext"
 	"errors"
@@ -153,57 +154,41 @@ func (s *Service) HeldLines(ctx context.Context, hold chat.Hold, channelID uuid.
 		if after.Document != (uuid.UUID{}) && !s.historyOf(ctx, after, yield) {
 			return
 		}
-		for before := after.Document; ; {
-			page, err := s.store.Of(ctx, channelID, before, exportPage)
+		documents := pages(func(last Document) ([]Document, error) {
+			return s.store.Of(ctx, channelID, cmp.Or(last.ID, after.Document), exportPage)
+		})
+		for d, err := range documents {
+			covers := false
+			if err == nil {
+				covers, err = s.covers(ctx, hold, d)
+			}
 			if err != nil {
 				yield(HeldLine{}, err)
 				return
 			}
-			ids, err := s.coveredBy(ctx, hold, page)
-			if err != nil {
-				yield(HeldLine{}, err)
+			if covers && !s.linesOf(ctx, d.ID, yield) {
 				return
 			}
-			for _, id := range ids {
-				if !s.linesOf(ctx, id, yield) {
-					return
-				}
-			}
-			if len(page) < exportPage {
-				return
-			}
-			before = page[len(page)-1].ID
 		}
 	}
 }
 
-// coveredBy are the ids of those of ds one hold covers, in their order. By
-// its conversation or people a hold covers a document that lived in its
-// time; by a message of the thread always.
-func (s *Service) coveredBy(ctx context.Context, hold chat.Hold, ds []Document) ([]uuid.UUID, error) {
+// covers reports whether one hold covers d: by a message of its thread
+// always, by its conversation or people when it lived in the hold's time.
+func (s *Service) covers(ctx context.Context, hold chat.Hold, d Document) (bool, error) {
 	if s.records == nil {
-		return nil, errNoRecords
+		return false, errNoRecords
+	}
+	threads, err := s.records.HeldThreadsBy(ctx, hold, []uuid.UUID{d.MessageID})
+	if err != nil || len(threads) > 0 || !overlaps(d, hold.From, hold.To) {
+		return len(threads) > 0, err
 	}
 	scope, err := s.records.ScopeOf(ctx, hold)
 	if err != nil {
-		return nil, err
+		return false, err
 	}
-	threads, err := s.records.HeldThreadsBy(ctx, hold, messagesOf(ds))
-	if err != nil {
-		return nil, err
-	}
-	in := slices.DeleteFunc(slices.Clone(ds), func(d Document) bool { return !overlaps(d, hold.From, hold.To) })
-	ids, err := covered(ctx, s.store, in, scope, nil)
-	if err != nil {
-		return nil, err
-	}
-	var out []uuid.UUID
-	for _, d := range ds {
-		if slices.Contains(ids, d.ID) || slices.Contains(threads, d.MessageID) {
-			out = append(out, d.ID)
-		}
-	}
-	return out, nil
+	ids, err := covered(ctx, s.store, []Document{d}, scope, nil)
+	return len(ids) > 0, err
 }
 
 // overlaps reports whether d was created before to and changed since from;

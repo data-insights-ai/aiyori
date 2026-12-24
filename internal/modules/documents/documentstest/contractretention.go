@@ -50,45 +50,51 @@ func holdsRetention(t *testing.T, s documents.Store) {
 	prunes(t, s, d, ada)
 }
 
+// prunable reports whether a cut removes something of the document.
+func (v versioned) prunable(c documents.Cut) bool {
+	v.t.Helper()
+	got, err := v.s.Prunable(v.t.Context(), c, uuid.UUID{}, 5)
+	if err != nil {
+		v.t.Fatal(err)
+	}
+	return slices.Contains(got, v.id)
+}
+
+// prune cuts the document and answers what is left: the first commit and
+// the versions.
+func (v versioned) prune(c documents.Cut) (first int, versions []int) {
+	v.t.Helper()
+	ctx := v.t.Context()
+	err := v.s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+		if err := tx.Lock(ctx, v.id); err != nil {
+			return err
+		}
+		if err := tx.LockHolds(ctx); err != nil {
+			return err
+		}
+		return tx.Prune(ctx, v.id, c)
+	})
+	if err != nil {
+		v.t.Fatal(err)
+	}
+	if first, err = v.s.FirstCommit(ctx, v.id); err != nil {
+		v.t.Fatal(err)
+	}
+	left, err := v.s.Versions(ctx, v.id, 0, 5)
+	if err != nil {
+		v.t.Fatal(err)
+	}
+	for _, one := range left {
+		versions = append(versions, one.Version)
+	}
+	return first, versions
+}
+
 // prunes writes three commits with versions 1 and 2 and cuts them.
 func prunes(t *testing.T, s documents.Store, d documents.Document, by uuid.UUID) {
 	ctx, v, later := t.Context(), versioned{t, s, d.ID}, at.Add(time.Minute)
-	prunable := func(c documents.Cut) bool {
-		t.Helper()
-		got, err := s.Prunable(ctx, c, uuid.UUID{}, 5)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return slices.Contains(got, d.ID)
-	}
-	prune := func(c documents.Cut) (first int, versions []int) {
-		t.Helper()
-		err := s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
-			if err := tx.Lock(ctx, d.ID); err != nil {
-				return err
-			}
-			if err := tx.LockHolds(ctx); err != nil {
-				return err
-			}
-			return tx.Prune(ctx, d.ID, c)
-		})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if first, err = s.FirstCommit(ctx, d.ID); err != nil {
-			t.Fatal(err)
-		}
-		left, err := s.Versions(ctx, d.ID, 0, 5)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, one := range left {
-			versions = append(versions, one.Version)
-		}
-		return first, versions
-	}
 	appended(ctx, t, s, d.ID, by, uuid.NewV7(), 1)
-	if first, err := s.FirstCommit(ctx, d.ID); err != nil || first != 1 || prunable(documents.Cut{Commits: later}) {
+	if first, err := s.FirstCommit(ctx, d.ID); err != nil || first != 1 || v.prunable(documents.Cut{Commits: later}) {
 		t.Errorf("a commit no version was looked at for is prunable, or not the first: %d %v", first, err)
 	}
 	v.keep(1, 0, "one")
@@ -96,16 +102,16 @@ func prunes(t *testing.T, s documents.Store, d documents.Document, by uuid.UUID)
 	v.keep(2, 1, "two")
 	appended(ctx, t, s, d.ID, by, uuid.NewV7(), 3)
 	all := documents.Cut{Commits: later, Versions: later}
-	if prunable(documents.Cut{Commits: at, Versions: at}) || prunable(documents.Cut{Channel: uuid.NewV7(), Commits: later}) || !prunable(all) {
+	if v.prunable(documents.Cut{Commits: at, Versions: at}) || v.prunable(documents.Cut{Channel: uuid.NewV7(), Commits: later}) || !v.prunable(all) {
 		t.Error("prunable is what is older, in the conversation named")
 	}
-	if first, versions := prune(documents.Cut{Channel: d.ChannelID, Versions: later}); first != 1 || !slices.Equal(versions, []int{2}) {
+	if first, versions := v.prune(documents.Cut{Channel: d.ChannelID, Versions: later}); first != 1 || !slices.Equal(versions, []int{2}) {
 		t.Errorf("the versions alone, but the newest: commits from %d, versions %v", first, versions)
 	}
-	if first, versions := prune(all); first != 3 || !slices.Equal(versions, []int{2}) {
+	if first, versions := v.prune(all); first != 3 || !slices.Equal(versions, []int{2}) {
 		t.Errorf("both: commits from %d, versions %v", first, versions)
 	}
-	if got, err := s.Commits(ctx, d.ID, 0, 5, 1<<20); err != nil || len(got) != 0 || prunable(all) {
+	if got, err := s.Commits(ctx, d.ID, 0, 5, 1<<20); err != nil || len(got) != 0 || v.prunable(all) {
 		t.Errorf("commits after a gap: %+v %v", got, err)
 	}
 }

@@ -115,8 +115,8 @@ func TestTheHoldsExport(t *testing.T) {
 		}
 		want, after = want[1:], item.Cursor
 		if len(want) == 0 {
-			for item := range held.HeldItems(t.Context(), hold, d.ChannelID, after) {
-				t.Errorf("after the last: %+v", item)
+			for item, err := range held.HeldItems(t.Context(), hold, d.ChannelID, after) {
+				t.Errorf("after the last: %+v %v", item, err)
 			}
 		}
 	}

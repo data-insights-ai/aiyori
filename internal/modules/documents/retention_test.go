@@ -325,6 +325,25 @@ func TestNothingGoesWithoutAnAnswerOnHolds(t *testing.T) {
 	}
 }
 
+// heldLines are the lines of hold's export of the channel, and what each is.
+func (f team) heldLines(hold chat.Hold) (lines []documents.HeldLine, kinds []string) {
+	f.T.Helper()
+	for l, err := range f.Service.HeldLines(f.T.Context(), hold, f.channel, documents.HeldAfter{}) {
+		if err != nil {
+			f.T.Fatal(err)
+		}
+		kind := "commit"
+		switch {
+		case l.Document != nil:
+			kind = "document"
+		case l.Version != nil:
+			kind = "version"
+		}
+		lines, kinds = append(lines, l), append(kinds, kind)
+	}
+	return lines, kinds
+}
+
 // A hold's export has a document it covers with every version and commit.
 func TestAHoldsExportHasTheDocuments(t *testing.T) {
 	f := newTeam(t)
@@ -344,27 +363,14 @@ func TestAHoldsExportHasTheDocuments(t *testing.T) {
 		"someone else's":         {chat.Hold{Custodians: []uuid.UUID{f.eveID}}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
-			var got []string
-			for l, err := range f.Service.HeldLines(t.Context(), tc.hold, f.channel, documents.HeldAfter{}) {
-				if err != nil {
-					t.Fatal(err)
-				}
-				switch {
-				case l.Document != nil:
-					got = append(got, "document")
-					if l.Document.ID == d.ID && (len(l.Document.Comments) != 1 || l.Document.Comments[0].MessageID != c.MessageID || l.Document.Markdown == "") {
-						t.Errorf("the document: %+v", l.Document)
-					}
-				case l.Version != nil:
-					got = append(got, "version")
-				default:
-					got = append(got, "commit")
-				}
-			}
-			if !slices.Equal(got, tc.want) {
+			if _, got := f.heldLines(tc.hold); !slices.Equal(got, tc.want) {
 				t.Errorf("lines %v, want %v", got, tc.want)
 			}
 		})
+	}
+	lines, _ := f.heldLines(chat.Hold{Custodians: []uuid.UUID{f.benID}})
+	if got := lines[0].Document; got.ID != d.ID || len(got.Comments) != 1 || got.Comments[0].MessageID != c.MessageID || got.Markdown == "" {
+		t.Errorf("the document: %+v", got)
 	}
 	channels, err := f.Service.HeldConversations(t.Context(), chat.Hold{Custodians: []uuid.UUID{f.adaID}})
 	if err != nil || !slices.Equal(channels, []uuid.UUID{f.channel}) {
