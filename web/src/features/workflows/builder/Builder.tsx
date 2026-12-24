@@ -63,64 +63,57 @@ export function Builder({
   // Who reads a workflow but may not manage it (the record hides Edit,
   // the address does not) sees it as it is and saves nothing.
   const readOnly = workflow !== undefined && !workflow.manageable;
-  const head = (
-    <BuilderHead
-      title={workflow?.name ?? t('workflows.editor.newTitle')}
-      back={back}
-      backLabel={backLabel}
-      action={
-        <Button
-          loading={save.isPending}
-          disabled={
-            readOnly || !draft.changed || draft.request === undefined || draft.name.trim() === ''
-          }
-          onClick={submit}
-        >
-          {t('workflows.builder.saveVersion')}
-        </Button>
-      }
-    />
-  );
-  if (!draft.editing) {
-    return (
-      <Stack gap={24}>
-        {head}
-        {draft.kinds.error ? (
-          <ErrorText error={draft.kinds.error} />
-        ) : (
-          <Loading label={t('ui.loading')} />
-        )}
-      </Stack>
-    );
-  }
+  // The head stays the same element while the kinds load, so its title
+  // and the focus on its link outlast the loading.
   return (
-    <EditingContext value={draft.editing}>
-      <Stack gap={24}>
-        {head}
-        {readOnly && <p>{t('workflows.builder.readOnly')}</p>}
-        <ProposedDraft draft={draft} />
-        <NameFields
-          draft={draft}
-          nameTaken={nameTaken}
-          onName={() => {
-            if (nameTaken) save.reset();
-          }}
-        />
-        <SaveError
-          base={draft.base}
-          error={nameTaken ? null : save.error}
-          restart={(w) => {
-            draft.restart(w);
-            save.reset();
-          }}
-        />
-        <Layout />
-        {draft.base?.proposal && <DiscardDraft workflow={draft.base} />}
-        <p role="status" className="visually-hidden">
-          {[draft.said, saved].filter(Boolean).join(' ')}
-        </p>
-      </Stack>
-    </EditingContext>
+    <Stack gap={24}>
+      <BuilderHead
+        title={workflow?.name ?? t('workflows.editor.newTitle')}
+        back={back}
+        backLabel={backLabel}
+        action={
+          <Button
+            loading={save.isPending}
+            disabled={
+              readOnly || !draft.changed || draft.request === undefined || draft.name.trim() === ''
+            }
+            onClick={submit}
+          >
+            {t('workflows.builder.saveVersion')}
+          </Button>
+        }
+      />
+      {draft.editing ? (
+        <EditingContext value={draft.editing}>
+          {readOnly && <p>{t('workflows.builder.readOnly')}</p>}
+          <ProposedDraft draft={draft} />
+          <NameFields
+            draft={draft}
+            nameTaken={nameTaken}
+            onName={() => {
+              if (nameTaken) save.reset();
+            }}
+          />
+          <SaveError
+            base={draft.base}
+            error={nameTaken ? null : save.error}
+            restart={(w) => {
+              draft.restart(w);
+              save.reset();
+            }}
+          />
+          <Layout />
+          {draft.base?.proposal && <DiscardDraft workflow={draft.base} />}
+          <p role="status" className="visually-hidden">
+            {[draft.said, saved].filter(Boolean).join(' ')}
+          </p>
+        </EditingContext>
+      ) : draft.kinds.error ? (
+        <ErrorText error={draft.kinds.error} />
+      ) : (
+        <Loading label={t('ui.loading')} />
+      )}
+    </Stack>
   );
 }
 
