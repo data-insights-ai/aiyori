@@ -264,39 +264,40 @@ func (q *Queries) EmptyTwin(ctx context.Context, arg EmptyTwinParams) (DatasetsD
 }
 
 const forgetAgreements = `-- name: ForgetAgreements :exec
-DELETE FROM datasets.agreements WHERE person = $1::uuid
+DELETE FROM datasets.agreements WHERE person = ANY($1::uuid[])
 `
 
-func (q *Queries) ForgetAgreements(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetAgreements, person)
+func (q *Queries) ForgetAgreements(ctx context.Context, gone []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetAgreements, gone)
 	return err
 }
 
 const forgetCreator = `-- name: ForgetCreator :exec
-UPDATE datasets.data_sets SET created_by = NULL WHERE created_by = $1::uuid
+UPDATE datasets.data_sets SET created_by = NULL WHERE created_by = ANY($1::uuid[])
 `
 
-func (q *Queries) ForgetCreator(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetCreator, person)
+func (q *Queries) ForgetCreator(ctx context.Context, gone []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetCreator, gone)
 	return err
 }
 
 const forgetPolicySetter = `-- name: ForgetPolicySetter :exec
-UPDATE datasets.policy SET updated_by = NULL WHERE updated_by = $1::uuid
+UPDATE datasets.policy SET updated_by = NULL WHERE updated_by = ANY($1::uuid[])
 `
 
-func (q *Queries) ForgetPolicySetter(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetPolicySetter, person)
+func (q *Queries) ForgetPolicySetter(ctx context.Context, gone []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetPolicySetter, gone)
 	return err
 }
 
 const forgetReader = `-- name: ForgetReader :exec
-UPDATE datasets.data_sets SET people = array_remove(people, $1::uuid) WHERE $1::uuid = ANY(people)
+UPDATE datasets.data_sets SET people = ARRAY(SELECT p FROM unnest(people) WITH ORDINALITY AS u (p, n) WHERE NOT p = ANY($1::uuid[]) ORDER BY n)
+WHERE people && $1::uuid[]
 `
 
-// An erased person is no reader any more; the setting stays.
-func (q *Queries) ForgetReader(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetReader, person)
+// Erased people are no readers any more; the setting stays.
+func (q *Queries) ForgetReader(ctx context.Context, gone []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetReader, gone)
 	return err
 }
 

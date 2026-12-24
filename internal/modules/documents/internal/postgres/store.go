@@ -167,6 +167,16 @@ func (s *Store) SetChannelDocument(ctx context.Context, channelID, id uuid.UUID,
 	return documentOf(gen.DocumentRow(row)), mapErr(err)
 }
 
+// SetMessage implements documents.Store.
+func (s *Store) SetMessage(ctx context.Context, id, messageID uuid.UUID) (documents.Document, error) {
+	q, err := s.tx(ctx, "SetMessage")
+	if err != nil {
+		return documents.Document{}, err
+	}
+	row, err := q.SetMessage(ctx, gen.SetMessageParams{ID: id, MessageID: messageID})
+	return documentOf(gen.DocumentRow(row)), mapErr(err)
+}
+
 // Rename implements documents.Store.
 func (s *Store) Rename(ctx context.Context, id uuid.UUID, title string, by uuid.UUID, at time.Time) (documents.Document, error) {
 	row, err := s.q(ctx).RenameDocument(ctx, gen.RenameDocumentParams{ID: id, Title: title, UpdatedBy: idPtr(by), UpdatedAt: at})

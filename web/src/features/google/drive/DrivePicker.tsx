@@ -2,7 +2,6 @@
 import { Dialog, TextField } from '@data-insights-ai/ui';
 import { FileText } from 'lucide-react';
 import { useId, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { useSettled } from '../../../ui/settled';
@@ -13,8 +12,7 @@ import './drive.css';
 
 /** Finds a file in the person's Google Drive and gives it to `onPick`:
  * the most recently changed first, then those whose name or text holds
- * the words typed. In a portal: the composer is a form, and a form inside
- * a form submits the outer one. */
+ * the words typed. */
 export function DrivePicker({
   onClose,
   onPick,
@@ -28,7 +26,7 @@ export function DrivePicker({
   const settled = useSettled(q.trim());
   const search = useDriveSearch(settled, true);
   const files = search.data ?? [];
-  return createPortal(
+  return (
     <Dialog
       open
       onClose={onClose}
@@ -38,7 +36,6 @@ export function DrivePicker({
       closeLabel={t('google.drive.cancel')}
       onSubmit={(event) => {
         event.preventDefault();
-        event.stopPropagation();
       }}
     >
       <TextField
@@ -67,7 +64,6 @@ export function DrivePicker({
         onPick={onPick}
         onClose={onClose}
       />
-    </Dialog>,
-    document.body,
+    </Dialog>
   );
 }

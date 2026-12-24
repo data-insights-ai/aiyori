@@ -49,6 +49,10 @@ UPDATE documents.documents SET channel_document = true, channel_document_until =
 WHERE id = sqlc.arg(id) AND channel_id = sqlc.arg(channel_id)
 RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document;
 
+-- name: SetMessage :one
+UPDATE documents.documents SET message_id = sqlc.arg(message_id) WHERE id = sqlc.arg(id)
+RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document;
+
 -- name: LockDocument :one
 SELECT id FROM documents.documents WHERE id = sqlc.arg(id) FOR NO KEY UPDATE;
 

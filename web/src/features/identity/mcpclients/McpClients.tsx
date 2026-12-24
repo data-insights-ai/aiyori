@@ -142,6 +142,7 @@ function RegisterDialog({ onClose }: { onClose: () => void }) {
                 value={created.clientSecret}
                 copyLabel={t('identity.copy')}
                 copiedLabel={t('identity.copied')}
+                failedLabel={t('ui.copyFailed')}
               />
             )}
           </Stack>

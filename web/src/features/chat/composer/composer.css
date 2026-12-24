@@ -105,7 +105,7 @@
 .composer-pill > :is(.di-btn, .di-menu-anchor, .di-flyout-anchor) {
   display: flex;
   flex: none;
-  margin-block-end: calc((var(--composer-height) - 2px - var(--composer-button)) / 2);
+  margin-block-end: calc((var(--composer-height) - var(--di-space-2) - var(--composer-button)) / 2);
 }
 
 /* Round in the round pill. */

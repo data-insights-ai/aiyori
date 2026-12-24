@@ -588,6 +588,14 @@ runs, which after a failed release are that release's. A failed
 deploy/compose/deploy.sh rollback "$BACKUP_DIR"
 ```
 
+A release before 0.6 knows no documents, so where a retention period is
+set its hourly sweep removes the message of a document created longer
+ago than the period, with its thread, as any other message, however new
+the text is. The text stays, but the document opens for nobody. So stay
+on 0.5.x no longer than you have to: after the next upgrade a channel's
+document comes back, under a new message, once someone who may post
+there opens it; any other stays closed until retention removes it.
+
 Back on 0.5.0 or older, whose `deploy.sh` takes only one backup of a
 release a day, the rollback adds the time to the name of the backup it
 used and prints it, so the release can be tried again the same day.

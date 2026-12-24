@@ -2,7 +2,6 @@
 import type { Editor } from '@tiptap/core';
 import { Button, Dialog, Flyout, FlyoutTrigger } from '@data-insights-ai/ui';
 import { type ReactNode, type RefObject, createContext, useContext, useId } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { usePhoneLayoutOnOpen } from '../../../ui/media';
@@ -80,23 +79,19 @@ export function ComposerPanel({
   return (
     <>
       {button}
-      {open &&
-        // In a portal: the composer is a form, and a dialog's own form
-        // inside it would submit the composer.
-        createPortal(
-          <Dialog
-            open
-            placement="bottom"
-            title={label}
-            closeLabel={t('chat.thread.close')}
-            onClose={() => {
-              onOpenChange(false);
-            }}
-          >
-            {children}
-          </Dialog>,
-          document.body,
-        )}
+      {open && (
+        <Dialog
+          open
+          placement="bottom"
+          title={label}
+          closeLabel={t('chat.thread.close')}
+          onClose={() => {
+            onOpenChange(false);
+          }}
+        >
+          {children}
+        </Dialog>
+      )}
     </>
   );
 }

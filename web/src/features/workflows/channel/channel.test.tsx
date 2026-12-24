@@ -37,7 +37,7 @@ test('a channel lists its workflows with their state and whom they act for', asy
   const tab = await openTab();
   // The row: its name's heading, the detail line beside it and the state.
   const row = async (name: RegExp) =>
-    (await within(tab).findByRole('heading', { name })).parentElement?.parentElement;
+    (await within(tab).findByRole('heading', { name })).closest('.di-record');
   expect(await row(/Daily standup/)).toHaveTextContent(/On a scheduleacts for Ada Admin.*On$/);
   expect(await row(/Welcome new members/)).toHaveTextContent(/Paused$/);
 });
@@ -220,8 +220,9 @@ test('a channel lists the workspace workflows its labels bring, each with its la
   });
   state.runs.push(run(general, 'command'), run(crypto.randomUUID(), 'schedule'));
   const tab = await openTab();
-  const row = (await within(tab).findByRole('heading', { name: /Weekly report/ })).parentElement
-    ?.parentElement;
+  const row = (await within(tab).findByRole('heading', { name: /Weekly report/ })).closest(
+    '.di-record',
+  );
   await waitFor(() => {
     expect(row).toHaveTextContent(/via label customer.*acts for its own account/);
   });
@@ -271,8 +272,9 @@ test('a workflow whose command an integration took since says so to its owners',
     visibility: 'public',
   });
   const tab = await openTab();
-  const row = (await within(tab).findByRole('heading', { name: /Ask for help/ })).parentElement
-    ?.parentElement;
+  const row = (await within(tab).findByRole('heading', { name: /Ask for help/ })).closest(
+    '.di-record',
+  );
   await waitFor(() => {
     expect(row).toHaveTextContent(
       "/help is now another command, such as an integration's; this workflow no longer starts from it",

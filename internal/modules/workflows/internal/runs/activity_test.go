@@ -151,6 +151,59 @@ func TestAStandingFormStartsARunPerAnswer(t *testing.T) {
 	}
 }
 
+// A form whose message retention removed is posted anew in the same round,
+// and a round asks chat once about all that stand.
+func TestAFormRetentionRemovedIsPostedAnew(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(request)
+	w.create(request)
+	w.later(time.Minute)
+	w.chat.deletions = 0
+	w.later(time.Minute)
+	posts := w.chat.posted()
+	if len(posts) != 2 || w.chat.deletions != 1 {
+		t.Fatalf("%d forms, asked chat %d times", len(posts), w.chat.deletions)
+	}
+	w.chat.remove(posts[0].id, false)
+	w.later(time.Minute)
+	w.later(time.Minute)
+	posts = w.chat.posted()
+	if len(posts) != 3 {
+		t.Fatalf("posted %v", w.texts())
+	}
+	got, err := w.defs.Get(w.as(w.owner), wf.ID)
+	if err != nil || !got.Enabled {
+		t.Errorf("the workflow: enabled %v, %v", got.Enabled, err)
+	}
+	w.press(posts[2].id, w.member, map[string]rich.FieldValue{"when": {Text: "Friday"}, "why": {Text: "Trip"}})
+	if all := w.texts(); len(all) != 4 {
+		t.Errorf("an answer to the new form: posted %v", all)
+	}
+}
+
+// A form a person deleted is not posted again behind their back: its
+// workflow pauses and says why, until someone enables it again.
+func TestAFormAPersonDeletedPausesItsWorkflow(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(request)
+	w.later(time.Minute)
+	w.chat.remove(w.chat.posted()[0].id, true)
+	w.later(time.Minute)
+	w.later(time.Minute)
+	got, err := w.defs.Get(w.as(w.owner), wf.ID)
+	if err != nil || got.Enabled || got.PausedReason != workflows.ErrorFormDeleted || len(w.chat.posted()) != 1 {
+		t.Fatalf("enabled %v, paused for %q (%v), posted %v", got.Enabled, got.PausedReason, err, w.texts())
+	}
+	on := true
+	if _, err := w.defs.Update(w.as(w.owner), wf.ID, workflows.Change{Version: got.Version, Enabled: &on}); err != nil {
+		t.Fatal(err)
+	}
+	w.later(time.Minute)
+	if len(w.chat.posted()) != 2 {
+		t.Errorf("once enabled again: posted %v", w.texts())
+	}
+}
+
 // A new version, a pause and a deletion close the form that stood.
 func TestAFormClosesWithItsVersionAndWorkflow(t *testing.T) {
 	w := newWorld(t)

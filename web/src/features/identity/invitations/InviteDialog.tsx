@@ -121,6 +121,7 @@ export function Results({ results }: { results: InviteResult[] }) {
               value={row.invite.link}
               copyLabel={t('identity.copy')}
               copiedLabel={t('identity.copied')}
+              failedLabel={t('ui.copyFailed')}
               mono
             />
           ) : row.invite ? (

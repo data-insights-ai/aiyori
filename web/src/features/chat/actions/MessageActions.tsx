@@ -2,7 +2,6 @@
 import { Button } from '@data-insights-ai/ui';
 import { MessageSquareText, Ellipsis } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { AddReaction, QuickReactions } from '../reactions';
@@ -101,10 +100,7 @@ export function MessageActions({
   );
 }
 
-/** The dialog an action opened and the action sheet, at the end of the
- * page, not inside the bar: on a phone the bar is hidden (display: none)
- * once the focus leaves it, and a modal dialog in it would make the page
- * inert without being shown. */
+/** The dialog an action opened and the action sheet. */
 function Above({
   message,
   commands,
@@ -118,7 +114,7 @@ function Above({
   setDialog: (node: ReactNode) => void;
   sheet: { open: boolean; set: (open: boolean) => void };
 }) {
-  return createPortal(
+  return (
     <>
       {dialog}
       {sheet.open && (
@@ -131,8 +127,7 @@ function Above({
           }}
         />
       )}
-    </>,
-    document.body,
+    </>
   );
 }
 

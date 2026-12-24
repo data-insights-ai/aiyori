@@ -44,7 +44,7 @@ export function RunView({
     <SideDialog size="lg" eyebrow={t('workflows.run.eyebrow')} title={name} onClose={onClose}>
       <Stack gap={16}>
         <div>
-          <Button variant="secondary" size="sm" onClick={onBack}>
+          <Button variant="secondary" size="sm" wrap onClick={onBack}>
             <ArrowLeft aria-hidden />
             {t('workflows.run.back', { name })}
           </Button>

@@ -183,6 +183,7 @@ function Actions({
         {set && (
           <Button
             variant="secondary"
+            wrap
             onClick={() => {
               setAsking('rotate');
             }}
@@ -192,6 +193,7 @@ function Actions({
         )}
         <Button
           variant="danger"
+          wrap
           onClick={() => {
             setAsking('delete');
           }}

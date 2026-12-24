@@ -124,6 +124,7 @@ function UserAgentDetails({ id, userAgent }: { id: string; userAgent: string }) 
         toggleLabel={t('identity.devices.details')}
         copyLabel={(label) => t('identity.devices.copyValue', { label })}
         copiedLabel={t('identity.copied')}
+        failedLabel={t('ui.copyFailed')}
         values={[{ key: 'userAgent', label: t('identity.devices.userAgent'), value: userAgent }]}
       />
     </RecordBody>

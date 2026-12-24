@@ -29,7 +29,7 @@ func TestEveryPauseReasonStartsAtZero(t *testing.T) {
 		}
 	}
 	for _, want := range []string{
-		workflows.PauseFailures, workflows.ErrorOwnerLost, workflows.ErrorPlaceLost, workflows.ErrorAccountLost,
+		workflows.PauseFailures, workflows.ErrorOwnerLost, workflows.ErrorPlaceLost, workflows.ErrorFormDeleted, workflows.ErrorAccountLost,
 		workflows.ErrorAgentLost, workflows.ErrorAgentLimit, workflows.ErrorNotAllowed,
 	} {
 		if !slices.Contains(reasons, want) {

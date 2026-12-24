@@ -21,7 +21,7 @@ async function openRun(runState: string, workflow = 'Daily standup', channel = g
   await userEvent.click(await within(tab).findByRole('button', { name: new RegExp(workflow) }));
   const runs = await screen.findByRole('region', { name: 'Latest runs' });
   const rows = await within(runs).findAllByRole('heading', { level: 3 });
-  const row = rows.find((h) => h.parentElement?.parentElement?.textContent.includes(runState));
+  const row = rows.find((h) => h.closest('.di-record')?.textContent.includes(runState));
   if (!row) throw new Error(`no ${runState} run`);
   await userEvent.click(within(row).getByRole('button'));
   return screen.findByRole('dialog', { name: new RegExp(workflow) });

@@ -229,11 +229,11 @@ func (q *Queries) FillersOf(ctx context.Context, ids []uuid.UUID) ([]FillersOfRo
 }
 
 const forgetAgreed = `-- name: ForgetAgreed :exec
-UPDATE datasets.fillers SET agreed_by = NULL, attached_at = NULL WHERE agreed_by = $1::uuid
+UPDATE datasets.fillers SET agreed_by = NULL, attached_at = NULL WHERE agreed_by = ANY($1::uuid[])
 `
 
-func (q *Queries) ForgetAgreed(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetAgreed, person)
+func (q *Queries) ForgetAgreed(ctx context.Context, gone []uuid.UUID) error {
+	_, err := q.db.Exec(ctx, forgetAgreed, gone)
 	return err
 }
 

@@ -163,6 +163,11 @@ func (s *Store) SetChannelDocument(context.Context, uuid.UUID, uuid.UUID, time.T
 	return documents.Document{}, errNoTx
 }
 
+// SetMessage implements documents.Store.
+func (s *Store) SetMessage(context.Context, uuid.UUID, uuid.UUID) (documents.Document, error) {
+	return documents.Document{}, errNoTx
+}
+
 // CommitByRef implements documents.Store.
 func (s *Store) CommitByRef(ctx context.Context, id, ref uuid.UUID) (documents.Commit, error) {
 	return locked(ctx, s, func(t tx) (documents.Commit, error) { return t.CommitByRef(ctx, id, ref) })
@@ -291,6 +296,16 @@ func (t tx) SetChannelDocument(ctx context.Context, channelID, id uuid.UUID, at 
 		t.s.docs[before.ID] = old
 	}
 	d.ChannelDocument, d.until = true, time.Time{}
+	t.s.docs[id] = d
+	return d.Document, nil
+}
+
+func (t tx) SetMessage(_ context.Context, id, messageID uuid.UUID) (documents.Document, error) {
+	d, ok := t.s.docs[id]
+	if !ok {
+		return documents.Document{}, documents.ErrNotFound
+	}
+	d.MessageID = messageID
 	t.s.docs[id] = d
 	return d.Document, nil
 }

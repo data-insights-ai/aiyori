@@ -69,7 +69,7 @@ func (s *Service) Pause(ctx context.Context, w Workflow, reason string, at time.
 
 // pausesInChannel reports whether reason pauses a workspace workflow in
 // the run's channel alone: what is that channel's (its billing, limits,
-// runs failing there, the place lost) and not the workflow's own (its
+// runs failing there, the place lost, its form deleted) and not the workflow's own (its
 // account disabled, a step kind the policy no longer allows).
 func pausesInChannel(w Workflow, reason string) bool {
 	return w.Workspace() && w.ChannelID != (uuid.UUID{}) && reason != ErrorAccountLost && reason != ErrorNotAllowed
@@ -149,7 +149,7 @@ const (
 	SubjectWorkflow = "workflow"
 	// PauseFailures is why a workflow paused after the policy's failed
 	// runs in a row; the others are the error codes ownerLost, placeLost,
-	// accountLost, agentLost, agentLimit and stepNotAllowed.
+	// formDeleted, accountLost, agentLost, agentLimit and stepNotAllowed.
 	PauseFailures = "failures"
 )
 
@@ -166,6 +166,9 @@ var pausedLines = map[string]notify.Line{
 	ErrorPlaceLost: {"en": "A workflow paused in {place}: its owner no longer reaches a place it posts to",
 		"de": "Ein Workflow wurde in {place} pausiert: Die Person, der er gehört, erreicht einen Ort nicht mehr, an den er schreibt",
 		"es": "Un flujo de trabajo se pausó en {place}: su propietario ya no llega a un lugar donde publica"},
+	ErrorFormDeleted: {"en": "A workflow paused in {place}: someone deleted the form it keeps there",
+		"de": "Ein Workflow wurde in {place} pausiert: Jemand hat das Formular gelöscht, das er dort bereithält",
+		"es": "Un flujo de trabajo se pausó en {place}: alguien eliminó el formulario que mantiene allí"},
 	ErrorAccountLost: {"en": "A workflow paused in {place}: an admin disabled its account",
 		"de": "Ein Workflow wurde in {place} pausiert: Ein Admin hat sein Konto deaktiviert",
 		"es": "Un flujo de trabajo se pausó en {place}: un administrador desactivó su cuenta"},

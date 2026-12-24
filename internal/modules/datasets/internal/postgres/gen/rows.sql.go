@@ -339,7 +339,11 @@ const namedPeople = `-- name: NamedPeople :many
 SELECT person FROM (
     SELECT created_by AS person FROM datasets.data_sets WHERE created_by > $1::uuid
     UNION SELECT written_by FROM datasets.rows WHERE written_by > $1::uuid
+    UNION SELECT p FROM datasets.data_sets, unnest(people) AS p WHERE p > $1::uuid
+    UNION SELECT a.person FROM datasets.agreements a WHERE a.person > $1::uuid
+    UNION SELECT agreed_by FROM datasets.fillers WHERE agreed_by > $1::uuid
     UNION SELECT pending_by FROM datasets.fillers WHERE pending_by > $1::uuid
+    UNION SELECT updated_by FROM datasets.policy WHERE updated_by > $1::uuid
 ) p ORDER BY person LIMIT $2
 `
 
@@ -348,7 +352,8 @@ type NamedPeopleParams struct {
 	RowLimit int32
 }
 
-// The accounts the module's rows name, by id after the cursor.
+// The accounts the module's tables name, but for the copies a hold keeps,
+// by id after the cursor.
 func (q *Queries) NamedPeople(ctx context.Context, arg NamedPeopleParams) ([]*uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, namedPeople, arg.After, arg.RowLimit)
 	if err != nil {
