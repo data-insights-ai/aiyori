@@ -237,13 +237,7 @@ func hears(s *workflows.Service, r *runs.Service, started *triggers.Service, los
 		module.CoreEvent(integrations.CallSettled): onPayload(func(ctx context.Context, e integrationIDs) error {
 			return r.Delivered(ctx, e.DeliveryID)
 		}),
-		connectors.CallSettled: func(ctx context.Context, payload []byte) error {
-			id, err := connectors.SettledCall(payload)
-			if err != nil {
-				return fmt.Errorf("%s: %w", connectors.CallSettled, err)
-			}
-			return r.Delivered(ctx, id)
-		},
+		connectors.CallSettled: callSettled(r),
 		// An entry of a channel's record written, changed, confirmed or
 		// done starts the runs of the recordChanged triggers there.
 		module.CoreEvent(memory.EntriesChanged): func(ctx context.Context, payload []byte) error {

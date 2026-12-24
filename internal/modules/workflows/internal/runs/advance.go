@@ -310,6 +310,7 @@ func (s *Service) move(ctx context.Context, next, from workflows.Run, steps []wo
 			continue
 		}
 		s.m.Steps.WithLabelValues(st.Kind, string(st.State)).Inc()
+		s.endCall(ctx, next, st)
 		if !st.StartedAt.IsZero() && !st.EndedAt.IsZero() {
 			s.m.StepSeconds.WithLabelValues(st.Kind).Observe(st.EndedAt.Sub(st.StartedAt).Seconds())
 		}

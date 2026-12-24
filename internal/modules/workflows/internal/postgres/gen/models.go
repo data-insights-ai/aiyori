@@ -25,6 +25,7 @@ type WorkflowsAsk struct {
 	AccountID    uuid.UUID
 	CreatedAt    time.Time
 	ExpiresAt    time.Time
+	EffectID     *uuid.UUID
 }
 
 type WorkflowsChannelLimit struct {

@@ -33,22 +33,28 @@ func (s *Store) HeardQuiet(_ context.Context, q workflows.Quiet, since time.Time
 		return nil
 	}
 	if had.Version == q.Version && !had.FirstAt.Before(since) && len(had.MessageIDs) > 0 {
-		q.MessageIDs = slices.Clone(had.MessageIDs)
-		if len(had.MessageIDs) < had.MinMessages {
-			q.MessageIDs = append(q.MessageIDs, q.LastID)
-		}
-		if had.FirstAt.Before(q.FirstAt) {
-			q.FirstAt = had.FirstAt
-		}
-		if had.LastAt.After(q.LastAt) {
-			q.LastAt = had.LastAt
-		}
-		if had.LastID.Compare(q.LastID) > 0 {
-			q.LastID = had.LastID
-		}
+		q = counted(had, q)
 	}
 	s.quiets[i] = quiet{Quiet: q, fired: had.fired}
 	return nil
+}
+
+// counted is had with the message of q counted too.
+func counted(had quiet, q workflows.Quiet) workflows.Quiet {
+	q.MessageIDs = slices.Clone(had.MessageIDs)
+	if len(had.MessageIDs) < had.MinMessages {
+		q.MessageIDs = append(q.MessageIDs, q.LastID)
+	}
+	if had.FirstAt.Before(q.FirstAt) {
+		q.FirstAt = had.FirstAt
+	}
+	if had.LastAt.After(q.LastAt) {
+		q.LastAt = had.LastAt
+	}
+	if had.LastID.Compare(q.LastID) > 0 {
+		q.LastID = had.LastID
+	}
+	return q
 }
 
 // DueQuiet implements workflows.ActivityStore. Like DueSchedule it lets

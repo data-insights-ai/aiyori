@@ -212,6 +212,12 @@ func (s *Service) depthOf(ctx, as context.Context, e memory.Entry, change string
 	default:
 		return 0, nil
 	}
+	return s.below(ctx, runID)
+}
+
+// below is the depth of a run that what runID's run did starts: one
+// deeper; one that is gone counts as the first.
+func (s *Service) below(ctx context.Context, runID uuid.UUID) (int, error) {
 	r, err := s.p.Store.Run(ctx, runID)
 	switch {
 	case errors.Is(err, workflows.ErrNotFound):

@@ -96,7 +96,10 @@ func (s *Store) ErasePerson(ctx context.Context, userID uuid.UUID, at time.Time,
 		if err := unname(ctx, q, userID); err != nil {
 			return err
 		}
-		erased := gen.EraseRunsOfParams{UserID: userID, At: at, HeldChannels: h.Channels, Custodians: h.Custodians, WordKeys: workflows.WordKeys, ValuesPrefix: workflows.ValuesPrefix}
+		erased := gen.EraseRunsOfParams{
+			UserID: userID, At: at, HeldChannels: h.Channels, Custodians: h.Custodians,
+			WordKeys: workflows.WordKeys, ValuesPrefix: workflows.ValuesPrefix,
+		}
 		if err := q.EraseRunsOf(ctx, erased); err != nil {
 			return err
 		}

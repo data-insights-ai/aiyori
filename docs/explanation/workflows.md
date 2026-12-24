@@ -100,7 +100,7 @@ read the same catalog.
 | `wait` | for a duration or until a time | |
 | `condition` | if / otherwise over typed comparisons (equals, contains, greater, empty; and, or) | |
 | `parallel` | runs up to 5 branches of steps side by side and joins them: when `all` ended, when `any` did, or when `n` of them did. The join cancels the branches still open and closes their forms | each branch's results; which branches ended |
-| `repeat` | repeats its steps every N minutes until a button of the run is pressed, an entry of the run is done or a time, at most 200 rounds; a button counts for the `post` step's message it names | how many rounds, what ended it, who pressed |
+| `repeat` | repeats its steps every N minutes until a button of the run is pressed, an entry of the run is done or a time, at most 200 rounds; a button counts for the `post` step's message it names, and a new round closes those the last one posted | how many rounds, what ended it, who pressed |
 | `start` | starts another workflow whose trigger is a command, as the workflow's owner may start it, with a text, and may wait for its end. It runs one level deeper, so workflows that start each other end at the policy's depth; a save refuses one that would start itself again | how it ended, or that the wait timed out |
 
 Steps run in order. `condition`, `parallel` and `repeat` hold steps,
@@ -267,10 +267,14 @@ undoes them, from the item itself.
   deletion, sharing to the public or outside the organization,
   credentials) in a `connector` step run only after a yes to that very
   call: the step posts a message in its place that shows the tool, the
-  input as it goes out and the mail addresses it reaches, and waits (7
+  input as it goes out, hidden characters by their code point, the account
+  it uses and the mail addresses it reaches, and waits (7
   days unless it says otherwise). Only the yes of the person whose rights
-  act counts: the workflow's owner, for a workspace workflow the admin who
-  enabled the version; nobody else can press. The yes is bound to what the
+  act now counts: the workflow's owner, for a workspace workflow the admin
+  who enabled the version and still is one; nobody else can press, and a
+  new owner is asked with a message of their own. An input no message can
+  show fails the step. A run that ends or drops the step's branch withdraws
+  a call that has not gone out. The yes is bound to what the
   message showed (the call's digest): a call whose recipients or guard
   changed since does not go out, and the step fails, as it does on a no or
   no answer. Guarded, too, is a call whose destination a value of the run
@@ -371,7 +375,8 @@ causes it, locks the run and executes the next step.
 - **Retention.** Run data (form values, webhook bodies, tool and call
   results) follows the retention of the channel the run belongs to (a
   labelled workspace workflow's run belongs to its channel); a run of a
-  person's workflow follows the workspace's default;
+  person's workflow follows the workspace's default; a connector call
+  keeps its input and answer only until its step has the answer;
   an admin sets another period for workflows, a channel's owners one
   within it, and the shorter period empties the data. States, times and costs stay as an assistant run's do. Form values and a person's own
   workflows are personal data (export, erasure, ADR 0016); a held
@@ -641,7 +646,7 @@ proposal in the builder.
 - There is no loop over a list: "for each open action item" is a
   `recordChanged` trigger per item or an outside system.
 - Answers to a workflow's form are read by its managers; the form says
-  so.
+  so under its text, in the language of whom the workflow acts for.
 
 ## Alternatives weighed
 

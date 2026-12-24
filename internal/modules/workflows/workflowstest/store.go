@@ -24,6 +24,8 @@ import (
 type Store struct {
 	mu   sync.Mutex
 	asks []askRow
+	// asksMu is held beside mu to change asks (Questions).
+	asksMu sync.Mutex
 	// copies are the workflows the upgrade copied; tombstones the deleted
 	// ones whose source is not deleted yet.
 	copies, tombstones map[uuid.UUID]bool

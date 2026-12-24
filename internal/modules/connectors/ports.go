@@ -270,9 +270,9 @@ type Queue interface {
 	// EnqueueRevoke has the work role, which alone opens a remote
 	// server's tokens, revoke those of c, already deleted.
 	EnqueueRevoke(ctx context.Context, c Connection) error
-	// EnqueueCall has the work role make the call (Runtime.RunCall); a call
-	// that waits or runs already is not enqueued again.
-	EnqueueCall(ctx context.Context, callID uuid.UUID) error
+	// EnqueueCall has the work role make the call (Runtime.RunCall); once
+	// for each yes, the digest it has its yes for, "" while it has none.
+	EnqueueCall(ctx context.Context, callID uuid.UUID, yes string) error
 }
 
 // Late are the assistant module's skills as the core hands them on

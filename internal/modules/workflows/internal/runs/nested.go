@@ -190,6 +190,11 @@ func (s *Service) repeat(ctx context.Context, a act) (outcome, error) {
 		}
 		return outcome{waitUntil: next}, nil
 	}
+	if at.n > 0 {
+		if err := s.closeRound(ctx, a); err != nil {
+			return outcome{}, err
+		}
+	}
 	at.n, at.last = at.n+1, a.now
 	return outcome{
 		into: a.prog.Into(a.step.Path, "do"), round: true, dropped: valuesOf(a.r.Data, a.prog.Within(a.step.Path)),
@@ -197,12 +202,32 @@ func (s *Service) repeat(ctx context.Context, a act) (outcome, error) {
 	}, nil
 }
 
+// closeRound closes the buttons the step's last round posted: the next
+// round's take their place, and a press of theirs would find no step.
+func (s *Service) closeRound(ctx context.Context, a act) error {
+	steps, err := s.p.Store.RunSteps(ctx, a.r.ID)
+	if err != nil {
+		return err
+	}
+	inside := a.prog.Within(a.step.Path)
+	var posted []uuid.UUID
+	for _, st := range steps {
+		if st.Kind != "post" || !slices.Contains(inside, st.StepID) || st.MessageID() == (uuid.UUID{}) {
+			continue
+		}
+		if step, err := a.prog.Step(st.Path); err == nil && step.Fields["buttons"] != nil {
+			posted = append(posted, st.MessageID())
+		}
+	}
+	return s.closeMessages(ctx, a.w, posted...)
+}
+
 // valuesOf are the names of the run's data that hold what the steps of
 // ids gave or keep: a round's steps start without the last one's.
 func valuesOf(data map[string]string, ids []string) []string {
 	var out []string
 	for key := range data {
-		for _, prefix := range []string{"steps.", "run.reminded.", "run.rounds.", "run.started."} {
+		for _, prefix := range []string{"steps.", "run.reminded.", "run.rounds.", "run.started.", askedKey("")} {
 			rest, ok := strings.CutPrefix(key, prefix)
 			id, _, _ := strings.Cut(rest, ".")
 			if ok && slices.Contains(ids, id) {

@@ -125,10 +125,12 @@ func payers(channelID uuid.UUID, c definition.Checked) []Payer {
 	return out
 }
 
-// Connectors says whether a step may call a connector's tool; the
-// connectors module answers it, checking no caller.
+// Connectors says whether a step may call a connector's tool, and ends
+// the calls of a workflow that is deleted; the connectors module answers
+// it, checking no caller.
 type Connectors interface {
 	CheckCall(ctx context.Context, r connectors.Run, serverID uuid.UUID, tool string) (connectors.CallProblem, error)
+	EndCalls(ctx context.Context, workflowID uuid.UUID) error
 }
 
 // checkTools checks each connector step's connector and tool where the

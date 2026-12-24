@@ -102,17 +102,25 @@ func (s *Service) settleAsk(ctx context.Context, a act, p posted, able []uuid.UU
 		waiting = nil
 	}
 	// Whom it waits for find it among what waits for them (listProposals).
-	asked := workflows.Asked{
-		MessageID: p.m.ID, RunID: a.r.ID, ChannelID: p.place, ThreadRootID: p.m.ThreadRootID, AccountID: PosterID(a.w),
-		CreatedAt: a.claim.StartedAt, ExpiresAt: deadline,
-	}
-	if err := s.p.Store.SetAsked(ctx, asked, waiting); err != nil {
+	if err := s.p.Store.SetAsked(ctx, askedFor(a, p), waiting); err != nil {
 		return outcome{}, err
 	}
 	if waiting == nil {
 		return s.asked(ctx, a, p, answers, !done)
 	}
 	return s.waitForAnswers(a, p, waiting, deadline)
+}
+
+// askedFor is the question a posted as p, as it waits for people.
+func askedFor(a act, p posted) workflows.Asked {
+	out := workflows.Asked{
+		MessageID: p.m.ID, RunID: a.r.ID, ChannelID: p.place, ThreadRootID: p.m.ThreadRootID, AccountID: PosterID(a.w),
+		CreatedAt: a.claim.StartedAt, ExpiresAt: deadlineOf(a),
+	}
+	if a.question != (uuid.UUID{}) {
+		out.EffectID = a.claim.EffectID
+	}
+	return out
 }
 
 // yetToAnswer are those of people who gave no answer yet; nil for none.
@@ -156,7 +164,7 @@ func (s *Service) askable(ctx context.Context, a act) (people, able []uuid.UUID,
 	if len(able) == len(people) {
 		return people, able, nil, nil
 	}
-	_, err = s.p.Chat.Message(a.owner, a.claim.EffectID)
+	_, err = s.p.Chat.Message(a.owner, a.messageID())
 	if Refused(err) {
 		return nil, nil, failed, nil // not asked yet
 	}

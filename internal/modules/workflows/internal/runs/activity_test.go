@@ -4,10 +4,12 @@ package runs_test
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -127,7 +129,7 @@ func TestAStandingFormStartsARunPerAnswer(t *testing.T) {
 	w.later(time.Minute)
 	w.later(time.Minute)
 	posts := w.chat.posted()
-	if len(posts) != 1 || posts[0].text != "Ask for a day off" {
+	if len(posts) != 1 || !strings.HasPrefix(posts[0].text, "Ask for a day off\n") || !strings.Contains(posts[0].text, "verwaltet") {
 		t.Fatalf("the form: %+v", posts)
 	}
 	form := posts[0].id
@@ -175,6 +177,44 @@ func TestAFormClosesWithItsVersionAndWorkflow(t *testing.T) {
 	w.later(time.Minute)
 	if len(w.chat.posted()) != 2 {
 		t.Errorf("posted %v", w.texts())
+	}
+}
+
+// A workspace workflow's quiet trigger fires only where its label still is.
+func TestAQuietPlaceWithoutTheLabelStartsNothing(t *testing.T) {
+	for _, off := range []bool{false, true} {
+		w := newWorld(t)
+		w.workspace(quietly)
+		for range 3 {
+			w.say(w.member, identity.KindPerson)
+		}
+		if off {
+			w.labels.takeOff(w.channel, w.customer)
+		}
+		w.later(time.Hour)
+		if want := map[bool]int{false: 1, true: 0}[off]; len(w.texts()) != want {
+			t.Errorf("label off %v: posted %v; want %d", off, w.texts(), want)
+		}
+	}
+}
+
+// A poll an assistant made answering a workflow's run starts a run below
+// it, so two that answer each other end at the depth limit.
+func TestAnAssistantsPollOfARunStartsOneBelowIt(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(`{"trigger":{"kind":"poll"},"steps":[{"id":"p","kind":"post","text":"closed"}]}`)
+	asked := w.startAs(w.create(pollThen))
+	poll := w.chat.posted()[0].id
+	made := uuid.NewV7()
+	w.chat.mu.Lock()
+	m := w.chat.messages[poll]
+	m.ID, m.Answer = made, chat.Answer{WorkflowRun: asked}
+	w.chat.messages[made], w.chat.polls[made] = m, w.chat.polls[poll]
+	w.chat.mu.Unlock()
+	w.chat.closedByPerson(made)
+	w.pollClosed(made)
+	if started := w.runsOf(wf); len(started) != 1 || started[0].Depth != 1 {
+		t.Errorf("started %+v; want one at depth 1", started)
 	}
 }
 

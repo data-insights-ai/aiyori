@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	"uuid"
 
@@ -70,12 +71,12 @@ func (s *Service) fireQuiet(ctx context.Context, now time.Time) error {
 }
 
 // quietStarts is the run of w that q starts in its place, none while w is
-// paused there or nobody can act for it (its first step would find that
+// paused there, its label came off the channel, or nobody can act for it (its first step would find that
 // out too, and pause it).
 func (s *Service) quietStarts(ctx context.Context, w workflows.Workflow, q workflows.Quiet) ([]workflows.Start, error) {
 	in := w.InChannel(q.ChannelID)
 	if w.Workspace() {
-		if paused, err := s.p.Store.PausedIn(ctx, w.ID, q.ChannelID); err != nil || paused {
+		if runs, err := s.runsIn(ctx, w, q.ChannelID); err != nil || !runs {
 			return nil, err
 		}
 	} else if _, err := s.runs.Owner(ctx, w); err != nil {
@@ -92,6 +93,17 @@ func (s *Service) quietStarts(ctx context.Context, w workflows.Workflow, q workf
 		"trigger.message": q.LastID.String(), "trigger.first": q.MessageIDs[0].String(), "trigger.place": q.ChannelID.String(),
 	}}
 	return []workflows.Start{{Run: s.runs.NewRun(in, st), Limits: pol.Limits.Runs()}}, nil
+}
+
+// runsIn reports whether the workspace workflow w runs in the channel now:
+// its label is still on it, and it is not paused there.
+func (s *Service) runsIn(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (bool, error) {
+	on, err := s.p.Labels.PlaceLabels(ctx, channelID)
+	if err != nil || !slices.Contains(on, w.LabelID) {
+		return false, err
+	}
+	paused, err := s.p.Store.PausedIn(ctx, w.ID, channelID)
+	return !paused, err
 }
 
 // quietTrigger is w's trigger when it is of kind quiet.

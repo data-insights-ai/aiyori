@@ -440,8 +440,13 @@ versions, checks them against the catalog of kinds, and runs them.
   gets the version's confirmation as its yes where the
   trust policy lets a standing one count (`module.Trust`) and the call is
   not guarded, else the answer of the version's confirmer to a message that
-  shows the call; the digest it showed is kept as `run.asked.<id>`, and only
-  a call that still asks with it goes out. A save checks the connector and a
+  shows the call. Each confirmer has a message of their own, whose id
+  derives from the effect id and theirs and which `asks.effect_id` ties to
+  the step (`Questions`, `WakeStep`); the message and the digest it showed
+  are kept as `run.asked.<id>` until the step ends, and only
+  a call that still asks with it goes out. Whoever ends or drops the step
+  ends the call (`EndCall`, `closeForm`), which empties it, and so does the
+  workflow's deletion (`EndCalls`). A save checks the connector and a
   built-in one's tool (`checkTools`).
 - A `message` trigger reads the message as the owner and fires only on
   an active person's message, a `member` trigger only for an active

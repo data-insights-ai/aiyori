@@ -43,8 +43,9 @@ once. It owns the schema `connectors`.
   destination data filled or nobody knows, any filled input of a writing
   remote tool). `AllowCall` takes that question's digest, and the call asks
   again when, right before it goes out, it would ask anything else. Its
-  input and answer go with their person's erasure, else 7 days after the
-  answer; the log names a failed call by id, tool and kind of failure.
+  input and answer go once the workflow has the answer or waits for it no
+  more (`EndCall`, `EndCalls`), with their person's erasure, and else a day
+  after the answer; the row stays 40 days, so no run makes the call again; the log names a failed call by id, tool and kind of failure.
 - A run gets only the tools of servers bound to its scopes that its side
   is connected to; an assistant whose owner limited it gets no other
   server's.

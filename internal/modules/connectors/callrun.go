@@ -50,7 +50,11 @@ func (r *Runtime) RunCall(ctx context.Context, id uuid.UUID) error {
 	if i < 0 {
 		return r.noTool(ctx, c, offer)
 	}
-	t := offer.Tools[i]
+	return r.callRemote(ctx, run, c, offer.Tools[i])
+}
+
+// callRemote calls t for c, or settles that c asks first.
+func (r *Runtime) callRemote(ctx context.Context, run Run, c Call, t Tool) error {
 	input := typedInput(t.Schema, c.Input)
 	// A server does not say which input tells where a call goes, so one
 	// that writes with data in any of them may go where data chose. A tool
@@ -60,11 +64,10 @@ func (r *Runtime) RunCall(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	out := CallOutcome{CallQuestion: q}
 	if c.asksFirst(t.Writes, q) {
-		return r.store.SettleCall(ctx, id, CallAsks, out, r.now())
+		return r.store.SettleCall(ctx, c.ID, CallAsks, CallOutcome{CallQuestion: q}, r.now())
 	}
-	if ok, err := r.store.BeginCall(ctx, id, r.now()); err != nil || !ok {
+	if ok, err := r.store.BeginCall(ctx, c.ID, r.now()); err != nil || !ok {
 		return err
 	}
 	res, err := r.Call(ctx, run, t, input, false)
@@ -76,7 +79,7 @@ func (r *Runtime) RunCall(ctx context.Context, id uuid.UUID) error {
 		out.Answer = boundedAnswer(res.Texts)
 	}
 	// Settled also when the job's time is up: the call went out.
-	if settled := r.store.SettleCall(context.WithoutCancel(ctx), id, state, out, r.now()); settled != nil {
+	if settled := r.store.SettleCall(context.WithoutCancel(ctx), c.ID, state, out, r.now()); settled != nil {
 		return settled
 	}
 	return nil
@@ -183,6 +186,7 @@ func (s *Service) builtinQuestion(
 		}
 	}
 	slices.Sort(q.Recipients)
+	q.Account, _ = input[BuiltinAccountInput].(string)
 	return c.asking(q, input)
 }
 

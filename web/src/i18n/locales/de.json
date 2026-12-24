@@ -4800,6 +4800,7 @@
       "accountLost": "Sein Konto gibt es nicht mehr.",
       "stepNotAllowed": "Der Arbeitsbereich erlaubt die Art eines Schritts nicht mehr.",
       "dataLimit": "Ein Lauf enthielt mehr Daten als erlaubt.",
+      "inputTooLong": "Was ein Konnektor-Schritt sendet, ist zu lang, um zur Freigabe angezeigt zu werden.",
       "agentLost": "Seinen Agenten gibt es nicht mehr.",
       "agentLimit": "Sein Agent hat eine Grenze erreicht.",
       "sourcePaused": "Er wurde aus einer pausierten Ereignisregel übernommen. Aktivieren Sie ihn, damit er läuft.",

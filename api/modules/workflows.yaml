@@ -1708,7 +1708,9 @@ components:
             longer allows), dataLimit (its data would pass the policy's data
             per run; the step whose results would pass it fails with the
             same code), runDepth (a start step past
-            the policy's depth of what runs cause), perHour (past the
+            the policy's depth of what runs cause), inputTooLong (a
+            connector step whose call asks for a yes with an input longer
+            than a message may be), perHour (past the
             policy's runs per hour).
         waitUntil:
           type: string

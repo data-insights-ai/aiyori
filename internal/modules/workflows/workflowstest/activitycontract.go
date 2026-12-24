@@ -14,6 +14,18 @@ import (
 
 const quietDef = `{"trigger":{"kind":"quiet"},"steps":[{"id":"a","kind":"wait","minutes":1}]}`
 
+// heard counts message id of at for w's quiet trigger.
+func heard(t *testing.T, s workflows.Store, w workflows.Workflow, id uuid.UUID, at, since time.Time) {
+	t.Helper()
+	err := s.HeardQuiet(t.Context(), workflows.Quiet{
+		WorkflowID: w.ID, ChannelID: w.ChannelID, Version: w.Version, LastID: id, LastAt: at,
+		Quiet: 10 * time.Minute, MinMessages: 2, MaxWait: time.Hour,
+	}, since)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
 // quietPlaces: a quiet trigger counts each message once, fires once its
 // place was quiet, and starts anew after it fired, for a new version and
 // after since.
@@ -22,13 +34,7 @@ func quietPlaces(t *testing.T, s workflows.Store) {
 	var ids []uuid.UUID
 	hear := func(id uuid.UUID, at, since time.Time) {
 		t.Helper()
-		err := s.HeardQuiet(t.Context(), workflows.Quiet{
-			WorkflowID: w.ID, ChannelID: w.ChannelID, Version: w.Version, LastID: id, LastAt: at,
-			Quiet: 10 * time.Minute, MinMessages: 2, MaxWait: time.Hour,
-		}, since)
-		if err != nil {
-			t.Fatal(err)
-		}
+		heard(t, s, w, id, at, since)
 	}
 	for i := range 3 {
 		ids = append(ids, uuid.NewV7())

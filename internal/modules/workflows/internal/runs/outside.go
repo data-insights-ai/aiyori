@@ -277,16 +277,9 @@ func (s *Service) AnsweredAction(ctx context.Context, messageID, userID uuid.UUI
 	if err != nil || url == "" {
 		return err
 	}
-	privileged := w.Workspace()
-	if !privileged {
-		owner, err := s.p.Accounts.PrincipalOf(ctx, w.OwnerID, uuid.UUID{})
-		if Refused(err) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		privileged = workflows.Privileged(w, owner)
+	privileged, ok, err := s.privileged(ctx, w)
+	if err != nil || !ok {
+		return err
 	}
 	// Read as who posted the message: the account, or a person's own.
 	as, failed, err := s.principal(ctx, PosterID(w))
@@ -304,6 +297,22 @@ func (s *Service) AnsweredAction(ctx context.Context, messageID, userID uuid.UUI
 		return nil // an answer the workflow may no longer send, as a call step that fails
 	}
 	return err
+}
+
+// privileged reports whether w may call a host admins listed as internal;
+// not ok when its owner may no longer act.
+func (s *Service) privileged(ctx context.Context, w workflows.Workflow) (privileged, ok bool, err error) {
+	if w.Workspace() {
+		return true, true, nil
+	}
+	owner, err := s.p.Accounts.PrincipalOf(ctx, w.OwnerID, uuid.UUID{})
+	if Refused(err) {
+		return false, false, nil
+	}
+	if err != nil {
+		return false, false, err
+	}
+	return workflows.Privileged(w, owner), true, nil
 }
 
 // actionOf is the workflow of a post step and the step's action URL, ""

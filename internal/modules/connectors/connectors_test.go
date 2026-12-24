@@ -143,7 +143,7 @@ type imports struct {
 	calls   []uuid.UUID
 }
 
-func (q *imports) EnqueueCall(_ context.Context, id uuid.UUID) error {
+func (q *imports) EnqueueCall(_ context.Context, id uuid.UUID, _ string) error {
 	q.calls = append(q.calls, id)
 	return nil
 }

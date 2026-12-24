@@ -4,8 +4,10 @@ package wire
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/data-insights-ai/aiyori/internal/module"
+	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 )
@@ -56,4 +58,15 @@ func loadCeilings(env *module.Env) workflows.Limits {
 		env.Fail(err)
 	}
 	return c
+}
+
+// callSettled wakes the step whose connector's call ended or asks.
+func callSettled(r *runs.Service) module.Hear {
+	return func(ctx context.Context, payload []byte) error {
+		id, err := connectors.SettledCall(payload)
+		if err != nil {
+			return fmt.Errorf("%s: %w", connectors.CallSettled, err)
+		}
+		return r.Delivered(ctx, id)
+	}
 }
