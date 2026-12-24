@@ -24,12 +24,8 @@ async function openStandup() {
   return openRecord('Daily standup');
 }
 
-async function chooseChannel(
-  dialog: { getByRole: typeof screen.getByRole },
-  name: string,
-  label = /Channel of the standup/,
-) {
-  const field = dialog.getByRole('combobox', { name: label });
+async function chooseChannel(dialog: { getByRole: typeof screen.getByRole }, name: string) {
+  const field = dialog.getByRole('combobox', { name: /Channel of the standup/ });
   await userEvent.type(field, `#${name}`);
   await userEvent.click(await screen.findByRole('option', { name: `#${name}` }));
 }
@@ -122,11 +118,19 @@ test('applying sends an Idempotency-Key, shows what it created and lists the app
   expect(applied.getByText('Yours')).toBeInTheDocument();
 });
 
-test('a dashboard shows who reads its data set, that its workflow waits, and its document', async () => {
+/** Opens a template and chooses #general as its channel. */
+async function openFor(template: string, channel: RegExp) {
   renderPage(TemplatesPage);
-  const dialog = await openRecord('Dashboard');
-  await chooseChannel(dialog, 'general', /Channel of the dashboard/);
+  const dialog = await openRecord(template);
+  const field = dialog.getByRole('combobox', { name: channel });
+  await userEvent.type(field, '#general');
+  await userEvent.click(await screen.findByRole('option', { name: '#general' }));
   const preview = within(dialog.getByRole('complementary', { name: 'What applying creates' }));
+  return { dialog, preview };
+}
+
+test('a dashboard shows who reads its data set, that its workflow waits, and its document', async () => {
+  const { dialog, preview } = await openFor('Dashboard', /Channel of the dashboard/);
   expect(
     await preview.findByRole('heading', { name: 'Data set Orders per day' }),
   ).toBeInTheDocument();
@@ -182,10 +186,7 @@ test('a digest of two channels shows a workflow for each, which the person pays'
 });
 
 test('an incident companion shows the steps a step repeats, and a value of the run by its step', async () => {
-  renderPage(TemplatesPage);
-  const dialog = await openRecord('Incident companion');
-  await chooseChannel(dialog, 'general', /Channel for incidents/);
-  const preview = within(dialog.getByRole('complementary', { name: 'What applying creates' }));
+  const { preview } = await openFor('Incident companion', /Channel for incidents/);
   expect(
     await preview.findByRole('heading', { name: 'Step 3: Post a message' }),
   ).toBeInTheDocument();
