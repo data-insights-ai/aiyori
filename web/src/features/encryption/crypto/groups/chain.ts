@@ -17,7 +17,7 @@ import type { ClientState } from 'ts-mls';
 
 import type { Changes } from './changes';
 import { Stuck } from './groupErrors';
-import { type Known, memberAuthentication } from '../trust';
+import { type ChannelTrust, memberAuthentication } from '../trust';
 import * as mls from '../mls';
 import { Conflict, Refused, type Roster, type Server, type ServerCommit } from '../server';
 
@@ -51,13 +51,18 @@ export class Chain {
 
   /** Applies the commits from the state's epoch up to `to`, skipping the
    * first that does not apply. */
-  async catchUp(channelId: string, from: ClientState, to: number, trusted: Known): Promise<Caught> {
+  async catchUp(
+    channelId: string,
+    from: ClientState,
+    to: number,
+    trust: ChannelTrust,
+  ): Promise<Caught> {
     let state = from;
     while (Number(mls.epoch(state)) < to) {
       const at = Number(mls.epoch(state));
       const next = (await this.server.commits(channelId, at)).find((c) => c.epoch === at);
       if (!next) throw new Stuck(channelId, at);
-      const applied = await this.apply(channelId, state, next, trusted);
+      const applied = await this.apply(channelId, state, next, trust);
       if (!applied)
         return (await this.report(channelId, at)) ? { skipped: true } : { unapplied: true };
       if (mls.removed(applied)) {
@@ -77,13 +82,13 @@ export class Chain {
     channelId: string,
     state: ClientState,
     c: ServerCommit,
-    trusted: Known,
+    trust: ChannelTrust,
   ): Promise<ClientState | undefined> {
     if (mls.commitEpoch(c.commit) !== mls.epoch(state)) return undefined;
     try {
       return await this.changes.process(channelId, {
         ctx: await this.ctx,
-        trusted,
+        trust,
         state,
         commit: c.commit,
         stated: c.groupInfo,

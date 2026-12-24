@@ -15,6 +15,8 @@ import * as mls from './mls/mls';
 import { MemoryStore } from './store';
 import { IdentityMoved, Trust, fingerprint } from './trust/trust';
 import { World, enroll, listed, person, text } from './testing';
+import { newDevice } from './testing/devices';
+import { slip } from './testing/impostor';
 
 const a = crypto.randomUUID();
 const b = crypto.randomUUID();
@@ -36,33 +38,6 @@ async function ghost(w: World, channelId: string, userId: string, identitySignKe
   return { id, state: made.state, keys: { userId, deviceId: id, ...pair } };
 }
 
-/** The server lists bytes as the group's next commit, with a GroupInfo
- * (the group's as it was, when none is given). */
-function slip(
-  w: World,
-  channelId: string,
-  commit: Uint8Array,
-  by: { deviceId?: string; groupInfo?: Uint8Array } = {},
-) {
-  const g = w.groups.get(channelId);
-  if (!g) throw new Error('no group');
-  const deviceId = by.deviceId ?? crypto.randomUUID();
-  const userId = w.devices.get(deviceId)?.userId ?? crypto.randomUUID();
-  const groupInfo = by.groupInfo ?? g.groupInfo;
-  g.commits.push({
-    epoch: g.epoch,
-    deviceId,
-    userId,
-    commit,
-    groupInfo,
-    added: [],
-    removed: [],
-    welcomes: [],
-  });
-  g.epoch += 1;
-  g.groupInfo = groupInfo;
-}
-
 /** Alice and Bob in the channels' groups, which Alice made. */
 async function two(...channels: string[]) {
   const w = new World();
@@ -82,23 +57,6 @@ function reversedBackup(w: World, p: Awaited<ReturnType<typeof person>>) {
   const entries = w.entries.get(p.userId) ?? [];
   w.entries.set(p.userId, [...entries].reverse());
   return account.recover(p.server, { prf: p.prf });
-}
-
-/** A further device of the person, from the backup they opened, as the
- * engine enrolls it. */
-async function newDevice(
-  p: Awaited<ReturnType<typeof person>>,
-  opened: Awaited<ReturnType<typeof account.recover>>,
-) {
-  const device = await enroll(p.server, {
-    userId: p.userId,
-    identitySignKey: opened.identity.signKey,
-    backup: opened.backup,
-    name: 'phone',
-  });
-  await device.trust.pinSelf(p.userId, opened.identity.publicKey);
-  await device.trust.restore(opened.pins);
-  return device;
 }
 
 const last = (w: World, channelId: string) => listed(w, channelId).at(-1)?.id ?? '';
@@ -504,9 +462,10 @@ test('a device without the group’s state counts a revocation from the epoch it
   const roster = await claimed(a);
   if (!roster) throw new Error('no group');
   const trust = await alice.device.trust.of(a, roster, 0);
-  expect(trust.validAt(old.deviceId, bob.userId, reached)).toBe(true);
-  expect(trust.validAt(old.deviceId, bob.userId, reached + 1)).toBe(false);
-  expect(trust.validAt(old.deviceId, bob.userId, 999_999)).toBe(false);
+  const leaf = { ...old, signatureKey: old.publicKey };
+  expect(trust.leaf(leaf, reached)).toBe('trusted');
+  expect(trust.leaf(leaf, reached + 1)).toBe('untrusted');
+  expect(trust.leaf(leaf, 999_999)).toBe('untrusted');
 });
 
 test.each([
