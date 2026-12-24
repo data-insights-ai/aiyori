@@ -3,7 +3,9 @@
 package runs_test
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -67,9 +69,6 @@ func TestEachRoundAndEachRetryAsksForItsCall(t *testing.T) {
 	refused, flow, first := callAsks(t)
 	refused.answers(first, refused.owner, "a2")
 	failed := refused.onlyRun(flow)
-	if len(failed.Data["run.asked.c"]) != 0 {
-		t.Errorf("a failed step keeps its question: %v", failed.Data)
-	}
 	if _, err := refused.runs.Retry(refused.as(refused.owner), failed.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -202,5 +201,40 @@ func TestADeletedWorkflowsCallsEnd(t *testing.T) {
 	}
 	if !w.tools.ended[w.call().ID] {
 		t.Error("the call goes on")
+	}
+}
+
+// A question whose job was lost before the run kept a word of it holds for
+// what it showed: once the call asks something else, its yes lets nothing
+// out, and the owner is asked anew.
+func TestAYesToALostJobsQuestionIsNoYesToAnother(t *testing.T) {
+	w := newWorld(t)
+	w.tools.next = []connectors.CallQuestion{{Group: "mail", Guarded: true, Digest: "one"}}
+	wf := w.create(toolFlow)
+	started, err := w.runs.Start(w.as(w.member), wf.ID, "Printer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.store.FailMove = errors.New("the move is lost")
+	if err := w.runs.Advance(t.Context(), started.ID); err == nil {
+		t.Fatal("the move was not lost")
+	}
+	w.store.FailMove = nil
+	first := w.chat.posted()[0].id
+	if !w.chat.answer(first, w.owner, "a1", w.now) {
+		t.Fatal("the owner could not answer")
+	}
+	w.tools.calls[w.tools.order[0]].Digest = "two"
+	if err := w.runs.Advance(t.Context(), started.ID); err != nil {
+		t.Fatal(err)
+	}
+	posts := w.chat.posted()
+	if len(posts) != 2 || len(w.tools.allowed) != 0 || !w.chat.askOf(first).closed {
+		t.Fatalf("posts %+v, allowed %v", posts, w.tools.allowed)
+	}
+	w.answers(posts[1].id, w.owner, "a1")
+	w.wantRun(wf, workflows.RunSucceeded)
+	if !slices.Equal(w.tools.allowed, []string{"two"}) {
+		t.Errorf("allowed %v", w.tools.allowed)
 	}
 }

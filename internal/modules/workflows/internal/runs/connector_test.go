@@ -241,7 +241,7 @@ func TestARefusedCallFailsTheStep(t *testing.T) {
 }
 
 // The yes holds for what the message showed: a call that asks something
-// else once allowed does not go out.
+// else once allowed does not go out, and asks anew.
 func TestAYesDoesNotCarryOverToAnotherQuestion(t *testing.T) {
 	w, wf, message := callAsks(t, connectors.CallQuestion{Group: "mail", Guarded: true, Recipients: []string{"mallory@elsewhere.example"}, Digest: "two"})
 	w.answers(message, w.owner, "a1")
@@ -250,10 +250,13 @@ func TestAYesDoesNotCarryOverToAnotherQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.work()
-	w.wantRun(wf, workflows.RunFailed)
-	if !slices.Equal(w.tools.allowed, []string{"one"}) || w.call().State != connectors.CallAsks {
-		t.Errorf("allowed %v, the call %+v", w.tools.allowed, w.call())
+	w.wantRun(wf, workflows.RunWaiting)
+	posts := w.chat.posted()
+	if !slices.Equal(w.tools.allowed, []string{"one"}) || w.call().State != connectors.CallAsks || len(posts) != 2 {
+		t.Fatalf("allowed %v, the call %+v, posts %+v", w.tools.allowed, w.call(), posts)
 	}
+	w.answers(posts[1].id, w.owner, "a1")
+	w.wantRun(wf, workflows.RunSucceeded)
 }
 
 // Canceling the run closes the question.

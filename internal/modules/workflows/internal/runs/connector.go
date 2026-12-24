@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -40,12 +41,6 @@ type Trust interface {
 	StandingYes(ctx context.Context, group string, recipients []string) (bool, error)
 }
 
-// askedKey is the name under which a run keeps which message of a
-// connector step shows which question (askedValue), until the step ends.
-func askedKey(stepID string) string { return "run.asked." + stepID }
-
-func askedValue(message uuid.UUID, digest string) string { return message.String() + " " + digest }
-
 // connector calls the tool the step names and waits without a process:
 // connectors' connector_call.settled wakes it. The call's id is the step's
 // effect id, so a job that runs twice calls once. A tool that writes needs
@@ -64,7 +59,6 @@ func (s *Service) connector(ctx context.Context, a act) (outcome, error) {
 	if err := s.unask(ctx, a, uuid.UUID{}); err != nil {
 		return outcome{}, err
 	}
-	out.dropped = []string{askedKey(a.step.ID)}
 	return out, nil
 }
 
@@ -129,8 +123,8 @@ func (s *Service) callTool(ctx context.Context, a act) (outcome, error) {
 			return outcome{failed: workflows.ErrorStepFailed}, nil // its answer is gone
 		}
 		return outcome{
-			values:  definition.OpenValues("steps."+a.step.ID+".answer", []byte(c.Answer)),
-			dropped: []string{askedKey(a.step.ID)}, acted: acted(a, a.r.ChannelID, map[string]string{"callId": c.ID.String()}),
+			values: definition.OpenValues("steps."+a.step.ID+".answer", []byte(c.Answer)),
+			acted:  acted(a, a.r.ChannelID, map[string]string{"callId": c.ID.String()}),
 		}, nil
 	case connectors.CallFailed:
 		return outcome{failed: workflows.ErrorStepFailed}, nil
@@ -244,20 +238,13 @@ func (s *Service) approved(ctx context.Context, a act, c connectors.Call) (bool,
 	return s.askForCall(ctx, a, c)
 }
 
-// asksNow reports whether the run knows that a.question asks; one of an
-// earlier attempt or round of the step does not count.
-func asksNow(a act) bool {
-	message, _, _ := strings.Cut(a.r.Data[askedKey(a.step.ID)], " ")
-	return message != "" && message == a.question.String()
-}
-
 // askForCall asks whose yes counts (Definitions.Confirmer, who may still
 // confirm, before the question as when its answer counts) for this call,
 // in the step's place, with its tool, its input as it goes out and whom it
-// reaches. The yes holds for what the message showed: a call that asks
-// something else by then fails the step, as a no and no answer do. Each
-// person has a message of their own, so once another's yes counts (they
-// enabled the version since) the last one's closes and they are asked.
+// reaches; a no and no answer fail the step. The message is of this
+// question to this person (questionID): once the call asks something else,
+// or another's yes counts (they enabled the version since), its buttons
+// close, no answer to it counts, and a new one asks.
 func (s *Service) askForCall(ctx context.Context, a act, c connectors.Call) (bool, outcome, error) {
 	failed := outcome{failed: workflows.ErrorStepFailed}
 	who, err := s.p.Definitions.Confirmer(ctx, a.w, a.r.Version)
@@ -267,11 +254,7 @@ func (s *Service) askForCall(ctx context.Context, a act, c connectors.Call) (boo
 	if who == (uuid.UUID{}) {
 		return false, failed, nil
 	}
-	a.question = questionID(a, who)
-	asked := askedValue(a.question, c.Digest)
-	if asksNow(a) && a.r.Data[askedKey(a.step.ID)] != asked {
-		return false, failed, nil
-	}
+	a.question = questionID(a, c.Digest, who)
 	p, able, lost, err := s.postQuestion(ctx, a, c, who)
 	if err != nil || lost != nil {
 		return false, deref(lost), err
@@ -288,7 +271,6 @@ func (s *Service) askForCall(ctx context.Context, a act, c connectors.Call) (boo
 		return false, out, err
 	}
 	if !out.waitUntil.IsZero() {
-		out.values[askedKey(a.step.ID)] = asked
 		// Whose yes counts may change without an event that wakes the run.
 		if soon := a.now.Add(callRecheck); soon.Before(out.waitUntil) {
 			out.waitUntil = soon
@@ -299,13 +281,14 @@ func (s *Service) askForCall(ctx context.Context, a act, c connectors.Call) (boo
 	return yes, failed, nil
 }
 
-// questionID is the message that asks who for the step's call.
-func questionID(a act, who uuid.UUID) uuid.UUID {
-	return notify.DerivedID(a.claim.EffectID, "workflows.callQuestion", who)
+// questionID is the message that asks who for the step's call as digest
+// says it. An answer thus counts for what its message showed, whatever a
+// job kept or lost: only the same question has the same id.
+func questionID(a act, digest string, who uuid.UUID) uuid.UUID {
+	return notify.DerivedID(a.claim.EffectID, "workflows.callQuestion:"+digest, who)
 }
 
-// postQuestion posts a.question for who, closing the one another person was
-// asked with. It waits for who before its answers are read, so one given
+// postQuestion posts a.question for who, closing the ones asked before it. It waits for who before its answers are read, so one given
 // meanwhile wakes the run (Answered finds the step by whom it waits for).
 func (s *Service) postQuestion(ctx context.Context, a act, c connectors.Call, who uuid.UUID) (posted, []uuid.UUID, *outcome, error) {
 	language, err := s.p.Accounts.LanguageOf(ctx, who)
@@ -332,9 +315,6 @@ func (s *Service) postQuestion(ctx context.Context, a act, c connectors.Call, wh
 	if err != nil || lost != nil {
 		return posted{}, nil, lost, err
 	}
-	if asksNow(a) {
-		return p, able, nil, nil
-	}
 	before, err := s.p.Store.Questions(ctx, a.r.ID, a.claim.EffectID)
 	if err != nil {
 		return posted{}, nil, nil, err
@@ -346,6 +326,9 @@ func (s *Service) postQuestion(ctx context.Context, a act, c connectors.Call, wh
 		if _, err := s.p.Chat.UpdateInteraction(p.as, id, chat.InteractionChange{Close: true}); err != nil && !Refused(err) {
 			return posted{}, nil, nil, err
 		}
+	}
+	if slices.Contains(before, p.m.ID) && len(before) == 1 {
+		return p, able, nil, nil
 	}
 	if err := s.unask(ctx, a, p.m.ID); err != nil {
 		return posted{}, nil, nil, err

@@ -219,6 +219,9 @@ func (s *Store) ClaimStep(_ context.Context, runID uuid.UUID, step workflows.Ste
 func (s *Store) MoveRun(_ context.Context, next, from workflows.Run, steps []workflows.StepRun, ev workflows.RunEvent) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.FailMove != nil {
+		return s.FailMove
+	}
 	i, err := s.unmoved(from)
 	if err != nil {
 		return err

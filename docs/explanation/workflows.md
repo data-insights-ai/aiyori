@@ -276,7 +276,7 @@ undoes them, from the item itself.
   show fails the step. A run that ends or drops the step's branch withdraws
   a call that has not gone out. The yes is bound to what the
   message showed (the call's digest): a call whose recipients or guard
-  changed since does not go out, and the step fails, as it does on a no or
+  changed since does not go out and asks anew. The step fails on a no or
   no answer. Guarded, too, is a call whose destination a value of the run
   filled or whose recipients nobody knows (a reply's thread the provider
   could not name), and any writing call of a remote connector with a filled

@@ -22,12 +22,12 @@ import (
 // Store keeps workflows and their versions in memory and the events it
 // would have written.
 type Store struct {
-	mu   sync.Mutex
-	asks []askRow
-	// asksMu is held beside mu to change asks (Questions).
-	asksMu sync.Mutex
-	// copies are the workflows the upgrade copied; tombstones the deleted
-	// ones whose source is not deleted yet.
+	mu     sync.Mutex
+	asks   []askRow
+	asksMu sync.Mutex // held beside mu to change asks (Questions)
+	// FailMove is what MoveRun answers, nil for its work.
+	FailMove error
+	// copies the upgrade made; tombstones: deleted, their source not yet.
 	copies, tombstones map[uuid.UUID]bool
 	// unconfirmed are the versions whose calls wait for a person.
 	unconfirmed []workflows.Unconfirmed

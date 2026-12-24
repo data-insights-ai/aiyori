@@ -227,7 +227,7 @@ func (s *Service) closeRound(ctx context.Context, a act) error {
 func valuesOf(data map[string]string, ids []string) []string {
 	var out []string
 	for key := range data {
-		for _, prefix := range []string{"steps.", "run.reminded.", "run.rounds.", "run.started.", askedKey("")} {
+		for _, prefix := range []string{"steps.", "run.reminded.", "run.rounds.", "run.started."} {
 			rest, ok := strings.CutPrefix(key, prefix)
 			id, _, _ := strings.Cut(rest, ".")
 			if ok && slices.Contains(ids, id) {

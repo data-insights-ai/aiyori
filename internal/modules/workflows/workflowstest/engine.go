@@ -254,3 +254,8 @@ func Accounts(rs []Retirement) []uuid.UUID {
 	}
 	return out
 }
+
+// RequeueTx implements postgres.Queue.
+func (q *Queue) RequeueTx(ctx context.Context, tx pgx.Tx, runID uuid.UUID) error {
+	return q.EnqueueTx(ctx, tx, runID)
+}
