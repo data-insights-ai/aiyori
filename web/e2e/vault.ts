@@ -37,23 +37,29 @@ interface Mocks {
   };
 }
 
+/** The app's own modules, as the page runs them. */
+const modulesOf = (page: Page) =>
+  page.evaluateHandle(async (): Promise<Mocks> => {
+    const load = async <T>(path: string) => (await import(/* @vite-ignore */ path)) as T;
+    return {
+      engines: await load('/src/features/encryption/engineClient.ts'),
+      keys: await load('/src/features/encryption/crypto/testing/index.ts'),
+      identity: await load('/src/features/identity/mocks/identity.ts'),
+      chat: await load('/src/features/chat/mocks/chatState.ts'),
+      open: await load('/src/features/documents/encrypted/openDocument.ts'),
+    };
+  });
+
 /** Gives Ada, who is signed in, and Bob keys and creates the encrypted
  * channel name with both in it; it answers its id. */
-export function vaultOfTwo(page: Page, name: string): Promise<string> {
-  return page.evaluate(
-    async (given) => {
-      const load = async <T>(path: string) => (await import(/* @vite-ignore */ path)) as T;
-      const { engineOf } = await load<Mocks['engines']>('/src/features/encryption/engineClient.ts');
-      const { prfOf } = await load<Mocks['keys']>(
-        '/src/features/encryption/crypto/testing/index.ts',
-      );
-      const { mockSignInAs } = await load<Mocks['identity']>(
-        '/src/features/identity/mocks/identity.ts',
-      );
-      const { state } = await load<Mocks['chat']>('/src/features/chat/mocks/chatState.ts');
+export async function vaultOfTwo(page: Page, name: string): Promise<string> {
+  const modules = await modulesOf(page);
+  return modules.evaluate(
+    async ({ engines, keys, identity, chat }, given) => {
+      const { engineOf } = engines;
       for (const who of [given.bob, given.ada]) {
-        mockSignInAs(who);
-        await engineOf(who).setUp(prfOf(), 'laptop');
+        identity.mockSignInAs(who);
+        await engineOf(who).setUp(keys.prfOf(), 'laptop');
       }
       const created = await fetch('/api/v1/channels', {
         method: 'POST',
@@ -61,7 +67,7 @@ export function vaultOfTwo(page: Page, name: string): Promise<string> {
         body: JSON.stringify({ name: given.name, kind: 'private', encrypted: true }),
       });
       const { id } = (await created.json()) as { id: string };
-      state.members.get(id)?.add(given.bob);
+      chat.state.members.get(id)?.add(given.bob);
       await engineOf(given.ada).send(id, { text: 'Hello', files: [] }, {});
       await engineOf(given.ada).invite(id, given.bob);
       return id;
@@ -72,23 +78,16 @@ export function vaultOfTwo(page: Page, name: string): Promise<string> {
 
 /** Bob's device writes text at the start of the newest document of a
  * channel, sealed. */
-export function bobWritesSealed(page: Page, channelId: string, text: string): Promise<void> {
-  return page.evaluate(
-    async (given) => {
-      const load = async <T>(path: string) => (await import(/* @vite-ignore */ path)) as T;
-      const { engineOf } = await load<Mocks['engines']>('/src/features/encryption/engineClient.ts');
-      const { mockSignInAs } = await load<Mocks['identity']>(
-        '/src/features/identity/mocks/identity.ts',
-      );
-      const { openDocumentOf } = await load<Mocks['open']>(
-        '/src/features/documents/encrypted/openDocument.ts',
-      );
+export async function bobWritesSealed(page: Page, channelId: string, text: string): Promise<void> {
+  const modules = await modulesOf(page);
+  await modules.evaluate(
+    async ({ engines, identity, open }, given) => {
       const listed = await fetch(`/api/v1/channels/${given.channelId}/documents`);
       const of = ((await listed.json()) as { items: Of[] }).items[0];
       if (!of) throw new Error('no document there');
-      mockSignInAs(given.bob);
+      identity.mockSignInAs(given.bob);
       try {
-        const his = openDocumentOf(engineOf(given.bob), of);
+        const his = open.openDocumentOf(engines.engineOf(given.bob), of);
         await his.start();
         // His page would hear of what she wrote by an event.
         await his.text.heard(false);
@@ -99,7 +98,7 @@ export function bobWritesSealed(page: Page, channelId: string, text: string): Pr
           steps: [{ stepType: 'replace', from: 1, to: 1, slice }],
         });
       } finally {
-        mockSignInAs(given.ada);
+        identity.mockSignInAs(given.ada);
       }
     },
     { ada, bob, channelId, text },
