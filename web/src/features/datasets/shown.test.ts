@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { DataSetColumn, DataSetRow } from './queries';
 import { heights } from './view/shapes';
-import { axisKey, columnsShown, pointsOf } from './shown';
+import { axisKey, axisShown, columnsShown, pointsOf } from './shown';
 
 const columns: DataSetColumn[] = [
   { name: 'day', type: 'time' },
@@ -21,6 +21,17 @@ test('a shape shows the columns it can draw, and those named that are still ther
   expect(names(columns, { as: 'line' })).toEqual(['open', 'closed']);
   expect(names(columns, { as: 'bar', columns: ['closed', 'gone'] })).toEqual(['closed']);
   expect(names(columns, { as: 'number', columns: ['gone'] })).toEqual(['open']);
+});
+
+test('a chart runs along the column it names, else the first time column', () => {
+  const note: DataSetColumn = { name: 'note', type: 'text' };
+  const along = (axis?: string, all = [note, ...columns]) =>
+    axisShown(all, { as: 'line', ...(axis && { axis }) })?.name;
+  expect(along('note')).toBe('note');
+  expect(along()).toBe('day');
+  expect(along('gone')).toBe('day');
+  expect(along('open')).toBe('day');
+  expect(along(undefined, [note])).toBeUndefined();
 });
 
 test('points run by the time of the axis, and a value that is missing is a gap', () => {

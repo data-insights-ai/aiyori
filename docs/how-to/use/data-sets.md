@@ -46,7 +46,10 @@ last written, and when and why an update failed since.
 
 In a document, choose **Insert live data**, then **Data set**: it stands
 there as a table, a number with its trend, a line or a bar chart, and
-follows every update. Each reader sees what the data set lets them see.
+follows every update. It is titled with the data set's name, and with the
+column where it shows only one. A chart runs along the first time column
+unless you choose another column; without a time column it runs along when
+the rows were written. Each reader sees what the data set lets them see.
 
 **Agree and show** asks before anything is called with your own
 connection. It names the tool and what it is asked; if either changes,

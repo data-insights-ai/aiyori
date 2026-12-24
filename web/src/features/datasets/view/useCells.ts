@@ -2,6 +2,8 @@
 import { useTranslation } from 'react-i18next';
 
 import { regional } from '../../../i18n/regional';
+import { zoned } from '../../../ui/when';
+import { useTimeZone } from '../../people';
 import { useDateTime } from '../../people/preferences';
 import type { DataSetColumn } from '../queries';
 import { textOf } from '../shown';
@@ -15,11 +17,15 @@ export function useCells() {
   // A date alone names a day, the same one in every time zone.
   const day = new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' });
   const dateTime = useDateTime();
+  const dateHere = new Intl.DateTimeFormat(locale, { dateStyle: 'short', ...zoned(useTimeZone()) });
   const time = (v: string) => {
     if (Number.isNaN(Date.parse(v))) return v;
     return v.includes('T') ? dateTime(v) : day.format(new Date(v));
   };
+  /** The day of a time, for where its hour says nothing more. */
+  const date = (v: string) => (v.includes('T') ? dateHere.format(new Date(v)) : time(v));
   return {
+    date,
     number: (n: number) => number.format(n),
     time,
     cell: (column: DataSetColumn, v: unknown) => {

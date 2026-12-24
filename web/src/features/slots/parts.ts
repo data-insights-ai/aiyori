@@ -298,7 +298,8 @@ export type LiveBlockParams = Record<string, unknown>;
 /** A kind of live block in documents, by the feature of the module that
  * brings it (module.LiveBlock in internal/module): a document holds the
  * kind and the parameters, and the block reads its data itself, with the
- * reader's rights. The document names the block, says when its module is
+ * reader's rights. The document names the block by its kind unless the block
+ * gives a title of its own (`onTitle`), says when its module is
  * switched off and holds the buttons that change and remove it. */
 export interface LiveBlockPart {
   /** The kind, as the server's side names it. */
@@ -314,10 +315,19 @@ export interface LiveBlockPart {
   /** The data. `channelId` is the document's conversation, whose topic the
    * page follows; a block of another one follows that itself (useTopic),
    * and its feature's realtime keys make its queries stale. */
-  Block: Part<{ params: LiveBlockParams; channelId: string }>;
+  Block: Part<LiveBlockData>;
   /** A dialog that asks for the parameters of a new block, or changes
    * those of one; onDone with what the document stores, then it closes. */
   Settings: Part<LiveBlockSettings>;
+}
+
+/** What a live block's data gets. */
+export interface LiveBlockData {
+  params: LiveBlockParams;
+  channelId: string;
+  /** Names the block after what it shows, for as long as the reader may
+   * know that name; undefined goes back to the kind's. */
+  onTitle: (title: string | undefined) => void;
 }
 
 /** What the dialog of a live block's parameters gets: those it has now,
