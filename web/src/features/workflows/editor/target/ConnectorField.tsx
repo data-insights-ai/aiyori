@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useTranslation } from 'react-i18next';
 
-import { useConnectorServers } from '../../connectors';
-import { type FieldProps, useEditing } from './context';
+import { useConnectorServers } from '../../../connectors';
+import { type FieldProps, useEditing } from '../context';
 import { NamedField } from './NamedField';
 
 /** A connector of the catalog whose tool a step calls. A built-in one
