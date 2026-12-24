@@ -20,45 +20,38 @@ func (s *Service) CreatedBy(ctx context.Context, person uuid.UUID) ([]Document, 
 // CommitsBy goes through the commits a person sent that are still kept, a
 // few at a time: together they may be larger than the memory.
 func (s *Service) CommitsBy(ctx context.Context, person uuid.UUID) iter.Seq2[Commit, error] {
-	return func(yield func(Commit, error) bool) {
-		var after Commit
-		for {
-			page, err := s.store.CommitsBy(ctx, person, after, exportPage)
-			if err != nil {
-				yield(Commit{}, err)
-				return
-			}
-			for _, c := range page {
-				if !yield(c, nil) {
-					return
-				}
-				after = c
-			}
-			if len(page) < exportPage {
-				return
-			}
-		}
-	}
+	return paged(exportPage, func(after Commit) ([]Commit, error) {
+		return s.store.CommitsBy(ctx, person, after, exportPage)
+	})
 }
 
 // SealedBy goes through what a person's devices sealed for documents of
 // end-to-end encrypted conversations, still kept, as ciphertext.
 func (s *Service) SealedBy(ctx context.Context, person uuid.UUID) iter.Seq2[Entry, error] {
-	return func(yield func(Entry, error) bool) {
-		var after Entry
+	return paged(personalPage, func(after Entry) ([]Entry, error) {
+		return s.store.SealedBy(ctx, person, after, personalPage)
+	})
+}
+
+// paged goes through what read answers page by page, each behind the last
+// item of the one before, until one is not full.
+func paged[T any](full int, read func(after T) ([]T, error)) iter.Seq2[T, error] {
+	return func(yield func(T, error) bool) {
+		var after T
 		for {
-			page, err := s.store.SealedBy(ctx, person, after, personalPage)
+			page, err := read(after)
 			if err != nil {
-				yield(Entry{}, err)
+				var none T
+				yield(none, err)
 				return
 			}
-			for _, e := range page {
-				if !yield(e, nil) {
+			for _, item := range page {
+				if !yield(item, nil) {
 					return
 				}
-				after = e
+				after = item
 			}
-			if len(page) < personalPage {
+			if len(page) < full {
 				return
 			}
 		}

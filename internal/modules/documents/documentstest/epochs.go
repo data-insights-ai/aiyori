@@ -36,7 +36,7 @@ func (h *Harness) Encrypted(channelID uuid.UUID) *Epochs {
 func (h *Harness) NewSealed(epoch int64) documents.NewSealed {
 	message := uuid.NewV7()
 	var ms [8]byte
-	binary.BigEndian.PutUint64(ms[:], uint64(h.Now.UnixMilli())) //nolint:gosec // a time after 1970
+	binary.BigEndian.PutUint64(ms[:], uint64(h.Now.UnixMilli()))
 	copy(message[:6], ms[2:])
 	return documents.NewSealed{
 		DocumentID: uuid.NewV7(), MessageID: message, Ciphertext: base64.StdEncoding.EncodeToString([]byte("a message")), Epoch: epoch,

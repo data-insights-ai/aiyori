@@ -21,11 +21,12 @@ import (
 // server puts them in one order and bounds them, and reads none.
 
 const (
-	// maxSealedCommit and MaxSealed bound an entry's characters: a commit's
-	// 256 KiB of steps and a text's 2 MiB, which the devices hold to, take
-	// a third more as base64, and a text its comments' ranges.
+	// maxSealedCommit bounds a commit's characters: the 256 KiB of steps
+	// the devices hold to take a third more as base64.
 	maxSealedCommit = 384 << 10
-	MaxSealed       = 3 << 20
+	// MaxSealed bounds any other entry's: a text's 2 MiB as base64, with
+	// its comments' ranges.
+	MaxSealed = 3 << 20
 	// personalPage is how many sealed entries a person's export reads at
 	// once: each may be a whole text.
 	personalPage = 2
