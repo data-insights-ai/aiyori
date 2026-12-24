@@ -959,6 +959,47 @@ func (q *Queries) SetChannelDocument(ctx context.Context, arg SetChannelDocument
 	return i, err
 }
 
+const setMessage = `-- name: SetMessage :one
+UPDATE documents.documents SET message_id = $1 WHERE id = $2
+RETURNING id, channel_id, message_id, title, version, created_by, updated_by, created_at, updated_at, channel_document
+`
+
+type SetMessageParams struct {
+	MessageID uuid.UUID
+	ID        uuid.UUID
+}
+
+type SetMessageRow struct {
+	ID              uuid.UUID
+	ChannelID       uuid.UUID
+	MessageID       uuid.UUID
+	Title           string
+	Version         int32
+	CreatedBy       *uuid.UUID
+	UpdatedBy       *uuid.UUID
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	ChannelDocument bool
+}
+
+func (q *Queries) SetMessage(ctx context.Context, arg SetMessageParams) (SetMessageRow, error) {
+	row := q.db.QueryRow(ctx, setMessage, arg.MessageID, arg.ID)
+	var i SetMessageRow
+	err := row.Scan(
+		&i.ID,
+		&i.ChannelID,
+		&i.MessageID,
+		&i.Title,
+		&i.Version,
+		&i.CreatedBy,
+		&i.UpdatedBy,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+		&i.ChannelDocument,
+	)
+	return i, err
+}
+
 const unsavedDocuments = `-- name: UnsavedDocuments :many
 SELECT id FROM documents.documents
 WHERE version > saved_version

@@ -203,6 +203,17 @@ func holdsChannelDocument(t *testing.T, s documents.Store) {
 			t.Errorf("the channel's: %+v %v, want %s", got, err, id)
 		}
 	}
+	message := uuid.NewV7()
+	err = s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+		d, err := tx.SetMessage(ctx, second.ID, message)
+		if err == nil && d.MessageID != message {
+			t.Errorf("another message: %+v", d)
+		}
+		return err
+	})
+	if found, there := s.ByMessage(ctx, message); err != nil || there != nil || !found {
+		t.Errorf("by its new message: %v %v %v", found, there, err)
+	}
 	before, err := s.Document(ctx, first.ID)
 	if err != nil || before.ChannelDocument {
 		t.Errorf("the one before: %+v %v", before, err)
