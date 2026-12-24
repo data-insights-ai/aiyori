@@ -50,6 +50,18 @@ func (s *Store) InsertVersion(ctx context.Context, v documents.Version, state do
 	})
 }
 
+// Causes implements documents.Store.
+func (s *Store) Causes(ctx context.Context, id uuid.UUID, after, upTo int) ([]documents.Cause, error) {
+	rows, err := s.q(ctx).CausesBetween(ctx, gen.CausesBetweenParams{
+		DocumentID: id, After: safecast.IntToInt32(after), UpTo: safecast.IntToInt32(upTo),
+	})
+	out := make([]documents.Cause, len(rows))
+	for i, r := range rows {
+		out[i] = causeOf(r.WorkflowID, r.RunDepth)
+	}
+	return out, err
+}
+
 // Versions implements documents.Store.
 func (s *Store) Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]documents.Version, error) {
 	rows, err := s.q(ctx).VersionsBefore(ctx, gen.VersionsBeforeParams{

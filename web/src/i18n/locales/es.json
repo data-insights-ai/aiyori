@@ -4757,14 +4757,14 @@
       "message": "Con un mensaje",
       "member": "Cuando alguien se une",
       "command": "Con /{{command}}",
-      "recordChanged": "Cuando cambia el registro"
+      "recordChanged": "Cuando cambia el registro o un documento"
     },
     "runTrigger": {
       "schedule": "Horario",
       "message": "Mensaje",
       "member": "Miembro nuevo",
       "command": "Comando",
-      "recordChanged": "Registro"
+      "recordChanged": "Registro o documento"
     },
     "kind": {
       "post": "Publicar un mensaje",
@@ -5060,7 +5060,7 @@
       "personId": "Persona",
       "inMinutes": "En … minutos",
       "agentId": "Agente",
-      "change": "Cuando una entrada",
+      "change": "Cuando",
       "overdueMinutes": "Vencida tras … minutos",
       "branches": "Ramas",
       "join": "Continuar",
@@ -5155,11 +5155,12 @@
         "sun": "Domingo"
       },
       "change": {
-        "written": "se escribe",
-        "changed": "se modifica",
-        "confirmed": "se confirma",
-        "done": "se completa o se responde",
-        "overdue": "está vencida"
+        "written": "se escribe una entrada",
+        "changed": "se modifica una entrada",
+        "confirmed": "se confirma una entrada",
+        "done": "se completa o se responde una entrada",
+        "overdue": "vence una entrada",
+        "documentUpdated": "se modifica un documento"
       },
       "join": {
         "all": "Cuando terminen todas las ramas",
@@ -5198,6 +5199,7 @@
       "owner": "de quién es la entrada",
       "entryKind": "tipo de entrada",
       "due": "fecha límite",
+      "document": "documento",
       "ended": "ramas que terminaron",
       "endedCount": "número de ramas que terminaron",
       "body": "contenido",
@@ -5263,7 +5265,7 @@
       "message": "Cuando se publica un mensaje",
       "member": "Cuando alguien se une",
       "command": "Cuando se inicia con un comando",
-      "recordChanged": "Cuando cambia el registro",
+      "recordChanged": "Cuando cambia el registro o un documento",
       "webhook": "Cuando un sistema externo lo llama"
     },
     "triggerLine": {
@@ -5271,7 +5273,7 @@
       "message": "El mensaje de una persona en un canal, con palabras, un patrón, un remitente o un archivo.",
       "member": "Una persona se une a un canal, una vez por persona.",
       "command": "Un comando de barra, el botón «Iniciar» o la API, en este canal.",
-      "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora."
+      "recordChanged": "Una entrada del registro de un canal se escribe, se modifica, se confirma o se completa, o sigue abierta unos minutos después de su hora; o se modifica un documento del canal."
     },
     "own": {
       "title": "Flujos de trabajo",
