@@ -1,0 +1,18 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.comment-words {
+  display: block;
+  max-inline-size: 60ch;
+  margin: var(--di-space-4) 0 0;
+  padding: var(--di-space-4) var(--di-space-12);
+  overflow: hidden;
+  color: var(--di-text-muted);
+  font-size: var(--di-font-size-300);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-inline-start: 3px solid var(--di-border-strong);
+}
+
+a.comment-words:hover {
+  color: var(--di-text);
+}

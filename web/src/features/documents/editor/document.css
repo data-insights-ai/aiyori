@@ -148,3 +148,33 @@
 .document-title {
   overflow-wrap: anywhere;
 }
+
+.document-text .commented {
+  background: color-mix(in srgb, var(--di-chart-category-3) 18%, transparent);
+  border-block-end: 2px solid var(--di-chart-category-3);
+  cursor: pointer;
+}
+
+.document-text .commented.is-current {
+  background: color-mix(in srgb, var(--di-chart-category-3) 36%, transparent);
+}
+
+.document-versions {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--di-gap-12);
+  min-block-size: 0;
+  padding: var(--di-space-12) var(--di-space-16);
+  overflow-y: auto;
+}
+
+.document-version-action {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  align-items: center;
+  padding: var(--di-space-8) var(--di-space-16);
+  border-block: 1px solid var(--di-rule);
+}

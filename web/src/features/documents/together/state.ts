@@ -82,17 +82,17 @@ export function ownEditsOnly(plugin: Plugin): Plugin {
 
 /** Where a position of the screen is in the confirmed document, and back:
  * what a caret of this browser and of others is told in. */
-export function toConfirmed(state: EditorState, pos: number): number {
+export function toConfirmed(state: EditorState, pos: number, side = -1): number {
   const undone = new Mapping(
     [...standingOf(state).unconfirmed].reverse().map((u) => u.step.getMap().invert()),
   );
-  return undone.map(pos, -1);
+  return undone.map(pos, side);
 }
 
-export function toScreen(state: EditorState, pos: number): number {
+export function toScreen(state: EditorState, pos: number, side = -1): number {
   const { unconfirmed, confirmed } = standingOf(state);
   const own = new Mapping(unconfirmed.map((u) => u.step.getMap()));
-  return own.map(Math.min(pos, confirmed.content.size), -1);
+  return own.map(Math.min(pos, confirmed.content.size), side);
 }
 
 /** Sets the standing without changing the document. */

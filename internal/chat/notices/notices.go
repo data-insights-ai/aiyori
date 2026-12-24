@@ -8,6 +8,7 @@ package notices
 import (
 	"context"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -72,6 +73,21 @@ func Mentioned(ctx context.Context, tx chat.Store, m chat.Message, added []uuid.
 	for _, id := range added {
 		r := about(m, "mention", id)
 		r.Priority = notify.Priority(m.Priority.Level)
+		r.Recipients = recipients([]uuid.UUID{id}, notify.SourceMention)
+		if err := tx.Notify(ctx, r); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// MentionedWithin is Mentioned for people whom by mentioned at a later time
+// in what a module keeps by the message, a document: it is news from then,
+// for those who read the message long ago, too.
+func MentionedWithin(ctx context.Context, tx chat.Store, m chat.Message, by uuid.UUID, at time.Time, added []uuid.UUID) error {
+	for _, id := range added {
+		r := about(m, "mention", id)
+		r.ActorID, r.NewsAt = by, at
 		r.Recipients = recipients([]uuid.UUID{id}, notify.SourceMention)
 		if err := tx.Notify(ctx, r); err != nil {
 			return err

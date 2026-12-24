@@ -5756,7 +5756,8 @@
       "addColumn": "Spalte danach einfügen",
       "deleteRow": "Zeile löschen",
       "deleteColumn": "Spalte löschen",
-      "deleteTable": "Tabelle löschen"
+      "deleteTable": "Tabelle löschen",
+      "comment": "Auswahl kommentieren"
     },
     "policy": {
       "title": "Dokument-Richtlinie",
@@ -5784,6 +5785,27 @@
       "title": "Ohne Speichern verlassen?",
       "body": "Ihre letzten Änderungen sind nicht gespeichert, und dieses Gerät kann sie nicht behalten. Wenn Sie jetzt gehen, sind sie verloren.",
       "leave": "Verlassen"
+    },
+    "comments": {
+      "title": "Kommentare",
+      "new": "Text kommentieren",
+      "text": "Kommentar",
+      "post": "Kommentar senden",
+      "nothing": "Hier steht kein Text. Wählen Sie aus, worum es in Ihrem Kommentar geht.",
+      "unsaved": "Dieser Text ist noch nicht gespeichert. Versuchen Sie es gleich noch einmal.",
+      "wordsGone": "Der Text, um den es ging, wurde gelöscht.",
+      "show": "Im Dokument zeigen: {{words}}"
+    },
+    "versions": {
+      "title": "Versionen",
+      "all": "Alle Versionen",
+      "none": "Noch keine Versionen",
+      "noneBody": "Eine Version wird behalten, sobald zwei Minuten lang niemand geschrieben hat.",
+      "by": "Geändert von {{names}}",
+      "byNobody": "Geändert von einem gelöschten Konto",
+      "text": "Text vom {{date}}",
+      "restore": "Diese Version wiederherstellen",
+      "restoreHint": "Der jetzige Text bleibt als Version erhalten."
     }
   }
 }

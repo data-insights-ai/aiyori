@@ -3,7 +3,7 @@ import { ConfirmDialog } from '@data-insights-ai/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Editor } from '@tiptap/core';
 import { EditorContent, useEditorState } from '@tiptap/react';
-import { type CSSProperties, type ReactNode, useId } from 'react';
+import { type CSSProperties, type ReactNode, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useNames } from '../../people/directory';
@@ -17,6 +17,7 @@ import {
   useMentionNames,
 } from '../../chat/composer/completion';
 import { safeHref } from '../accepted';
+import { askComment, CommentDialog, useCommentMarks } from '../comments';
 import type { DocumentWithText } from '../queries';
 import { peopleIn, type Shelf } from '../together';
 import { DocumentToolbar } from './Toolbar';
@@ -36,6 +37,8 @@ export function DocumentEditor({
   shelf,
   editable,
   onStartAgain,
+  comment,
+  onComment,
   head,
 }: {
   document: DocumentWithText;
@@ -45,6 +48,10 @@ export function DocumentEditor({
   editable: boolean;
   /** Drops what is unsent and reads the stored text. */
   onStartAgain: () => void;
+  /** The comment the reader looks at, by its message. */
+  comment: string | undefined;
+  /** Opens a comment. */
+  onComment: (messageId: string) => void;
   head: (people: ReactNode, standing: ReactNode) => ReactNode;
 }) {
   const { t } = useTranslation();
@@ -71,11 +78,13 @@ export function DocumentEditor({
     nameOf: (mentioned) => mentionName(mentioned) ?? nameOf(mentioned),
     onKey: (event) => keys.list?.open === true && keys.list.key(event),
     onLink: link.ask,
+    onComment,
     signedIn: () => client.getQueryData(meQuery.queryKey)?.id,
   });
   const list = useMentionList({ id, channelId: document.channelId, caret });
   keys.list = list;
   useListAttributes(editor, list);
+  useCommentMarks(editor, document, comment);
   const people = useEditorState({ editor, selector: ({ editor: e }) => peopleIn(e.state).join() });
   return (
     <>
@@ -84,32 +93,92 @@ export function DocumentEditor({
         <Standing standing={standing} />,
       )}
       <Ended standing={standing} editor={editor} onStartAgain={onStartAgain} />
-      {writes && <DocumentToolbar editor={editor} onLink={link.ask} />}
-      {writes && link.address !== undefined && (
-        <div className="document-link">
-          <AskedLink editor={editor} link={link} allowed={safeHref} />
-        </div>
-      )}
+      <Tools
+        editor={editor}
+        document={document}
+        writes={writes}
+        link={link}
+        onComment={onComment}
+      />
       <div className="document-scroll">
         <EditorContent editor={editor} className="document-page" />
       </div>
-      {leaving.status === 'blocked' && (
-        <ConfirmDialog
-          open
-          tone="danger"
-          cancelLabel={t('ui.cancel')}
-          title={t('documents.leaving.title')}
-          body={t('documents.leaving.body')}
-          confirmLabel={t('documents.leaving.leave')}
-          onConfirm={leaving.proceed}
-          onClose={leaving.reset}
-        />
-      )}
+      <Leaving leaving={leaving} />
       {list.open && <OptionList list={list} style={atCaret(editor)} />}
       <span className="sr-only" role="status">
         {list.open ? list.count : ''}
       </span>
     </>
+  );
+}
+
+/** The tools above the text, and what they ask for: a link's address, a
+ * comment's text. */
+function Tools({
+  editor,
+  document,
+  writes,
+  link,
+  onComment,
+}: {
+  editor: Editor;
+  document: DocumentWithText;
+  writes: boolean;
+  link: ReturnType<typeof useLinkForm>;
+  onComment: (messageId: string) => void;
+}) {
+  const [commenting, setCommenting] = useState(false);
+  const ask = (on: boolean) => {
+    editor.view.dispatch(askComment(editor.state, on));
+    setCommenting(on);
+  };
+  if (!writes) return null;
+  return (
+    <>
+      <DocumentToolbar
+        editor={editor}
+        onLink={link.ask}
+        onComment={() => {
+          ask(true);
+        }}
+      />
+      {link.address !== undefined && (
+        <div className="document-link">
+          <AskedLink editor={editor} link={link} allowed={safeHref} />
+        </div>
+      )}
+      {commenting && (
+        <CommentDialog
+          editor={editor}
+          document={document}
+          onDone={(messageId) => {
+            ask(false);
+            onComment(messageId);
+          }}
+          onClose={() => {
+            ask(false);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/** Asks before edits are lost that are neither sent nor kept here. */
+function Leaving({ leaving }: { leaving: ReturnType<typeof useDocumentEditor>['leaving'] }) {
+  const { t } = useTranslation();
+  if (leaving.status !== 'blocked') return null;
+  return (
+    <ConfirmDialog
+      open
+      tone="danger"
+      cancelLabel={t('ui.cancel')}
+      title={t('documents.leaving.title')}
+      body={t('documents.leaving.body')}
+      confirmLabel={t('documents.leaving.leave')}
+      onConfirm={leaving.proceed}
+      onClose={leaving.reset}
+    />
   );
 }
 

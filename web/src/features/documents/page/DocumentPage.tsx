@@ -1,20 +1,24 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, Loading } from '@data-insights-ai/ui';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { ArrowLeft } from 'lucide-react';
-import { type ReactNode, useEffect, useState } from 'react';
+import { ArrowLeft, History, MessageSquare } from 'lucide-react';
+import { type CSSProperties, type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { usePageTitle } from '../../../app/pageTitle';
 import { ErrorText } from '../../../ui/ErrorText';
 import { useUpClick } from '../../../ui/navigation/backStack';
 import { isMissing, MissingPage } from '../../../ui/page/missing';
+import { useThreadOverChannel } from '../../../ui/media';
 import { type Channel, useChannel, useTitle } from '../../chat';
+import { ThreadPanel } from '../../chat/threads';
 import { useMe } from '../../identity';
 import { DocumentEditor } from '../editor';
 import { type Document, type DocumentWithText, useDocuments, useDocumentText } from '../queries';
 import { forgetDocument, type Shelf, takeShelf } from '../together';
+import { VersionsPane } from '../versions';
 import { DocumentMenu } from './DocumentMenu';
+import type { DocumentSearch } from './documentSearch';
 
 const route = getRouteApi('/signed-in/channels/$channelId/documents/$documentId');
 
@@ -90,18 +94,60 @@ function Sheet({
   const listed = useDocuments(document.channelId).data?.pages.flatMap((p) => p.items);
   const now = listed?.find((d) => d.id === document.id) ?? document;
   usePageTitle(now.title);
+  const { beside, comment } = route.useSearch();
+  const navigate = route.useNavigate();
+  const show = (search: DocumentSearch) => {
+    void navigate({ search, replace: true });
+  };
+  const close = () => {
+    show({});
+  };
+  const writes = channel.mayPost === true && !channel.archived;
+  const me = useMe().data?.id ?? '';
+  const place = useTitle()(channel, me);
   return (
-    <Pane label={now.title}>
+    <Pane
+      label={now.title}
+      beside={
+        beside === 'comments' ? (
+          <ThreadPanel
+            channel={channel}
+            channelTitle={place}
+            backTo={now.title}
+            rootId={document.messageId}
+            me={me}
+            target={comment}
+            onClose={close}
+          />
+        ) : (
+          beside === 'versions' && <VersionsPane document={now} writes={writes} onClose={close} />
+        )
+      }
+    >
       {shelf ? (
         <DocumentEditor
           key={round}
           document={document}
           title={now.title}
           shelf={shelf}
-          editable={channel.mayPost === true && !channel.archived}
+          editable={writes}
           onStartAgain={onStartAgain}
+          comment={comment}
+          onComment={(messageId) => {
+            show({ beside: 'comments', comment: messageId });
+          }}
           head={(people, standing) => (
-            <DocumentHead document={now} channel={channel} people={people} standing={standing} />
+            <DocumentHead
+              document={now}
+              channel={channel}
+              place={place}
+              people={people}
+              standing={standing}
+              beside={beside}
+              onBeside={(next) => {
+                show(next === beside ? {} : { beside: next });
+              }}
+            />
           )}
         />
       ) : (
@@ -111,13 +157,27 @@ function Sheet({
   );
 }
 
-/** Lays the page out as a conversation is: the same frame and head. */
-function Pane({ label, children }: { label: string; children: ReactNode }) {
+/** Lays the page out as a conversation is: the same frame and head, and
+ * what stands beside the text where a thread does. */
+function Pane({
+  label,
+  beside,
+  children,
+}: {
+  label: string;
+  beside?: ReactNode;
+  children: ReactNode;
+}) {
+  const over = useThreadOverChannel();
   return (
-    <div className="chat">
-      <section className="chat-pane" aria-label={label}>
+    <div
+      className={beside ? 'chat has-thread' : 'chat'}
+      style={{ '--thread-width': '26rem' } as CSSProperties}
+    >
+      <section className="chat-pane chat-main" aria-label={label} inert={Boolean(beside) && over}>
         {children}
       </section>
+      {beside}
     </div>
   );
 }
@@ -151,18 +211,22 @@ function useShelf(documentId: string, me: string | undefined) {
 function DocumentHead({
   document,
   channel,
+  place,
   people,
   standing,
+  beside,
+  onBeside,
 }: {
   document: Document;
   channel: Channel;
+  place: string;
   people: ReactNode;
   standing: ReactNode;
+  beside: DocumentSearch['beside'];
+  onBeside: (beside: 'comments' | 'versions') => void;
 }) {
   const { t } = useTranslation();
   const up = useUpClick();
-  const me = useMe().data?.id ?? '';
-  const place = useTitle()(channel, me);
   return (
     <header className="chat-head">
       <Button
@@ -188,6 +252,32 @@ function DocumentHead({
       </div>
       <div className="chat-head-actions">
         {standing}
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          aria-label={t('documents.comments.title')}
+          title={t('documents.comments.title')}
+          aria-pressed={beside === 'comments'}
+          onClick={() => {
+            onBeside('comments');
+          }}
+        >
+          <MessageSquare aria-hidden />
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          aria-label={t('documents.versions.title')}
+          title={t('documents.versions.title')}
+          aria-pressed={beside === 'versions'}
+          onClick={() => {
+            onBeside('versions');
+          }}
+        >
+          <History aria-hidden />
+        </Button>
         <DocumentMenu document={document} channel={channel} />
       </div>
     </header>

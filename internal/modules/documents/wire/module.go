@@ -69,6 +69,7 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 		opts = append(opts, documents.WithLimiter(limiter))
 	}
 	service := documents.NewService(store, chats{core.Chat, core.ChatParts.Messages, core.ChatParts.Presence}, core.Accounts(), core.Audit, opts...)
+	core.Background("document-versions", module.Round(core.Logger, "document versions round", documents.SaveEvery, service.SaveVersions))
 	return module.Provides{
 		API:      api.DocumentsPart{DocumentsOperations: httpapi.NewHandlers(service)},
 		Status:   httpapi.Status,
@@ -102,6 +103,14 @@ func (c chats) CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 
 func (c chats) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error) {
 	return c.messages.Post(ctx, channelID, in)
+}
+
+func (c chats) MessagesByID(ctx context.Context, ids []uuid.UUID) ([]chat.MessageView, []uuid.UUID, error) {
+	return c.core.MessagesByID(ctx, ids)
+}
+
+func (c chats) MentionWithin(ctx context.Context, messageID, by uuid.UUID, tokens string) error {
+	return c.messages.MentionWithin(ctx, messageID, by, tokens)
 }
 
 func (c chats) Remove(ctx context.Context, messageID uuid.UUID) error {

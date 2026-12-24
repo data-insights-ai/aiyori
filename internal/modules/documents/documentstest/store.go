@@ -22,6 +22,10 @@ type kept struct {
 	documents.Document
 	state   documents.State
 	commits []documents.Commit
+	// saved is the version MarkSaved noted last.
+	saved    int
+	versions []keptVersion
+	comments []documents.Comment
 }
 
 // Store is a documents.Store in memory.
@@ -99,6 +103,9 @@ func (s *Store) Emit(context.Context, documents.Event) error { return errNoTx }
 func (s *Store) Insert(context.Context, documents.Document, documents.State, int) error {
 	return errNoTx
 }
+
+// Lock implements documents.Store.
+func (s *Store) Lock(context.Context, uuid.UUID) error { return errNoTx }
 
 // Delete implements documents.Store.
 func (s *Store) Delete(context.Context, uuid.UUID) error { return errNoTx }
@@ -249,6 +256,11 @@ func (t tx) Rename(_ context.Context, id uuid.UUID, title string, by uuid.UUID, 
 	return d.Document, nil
 }
 
+func (t tx) Lock(ctx context.Context, id uuid.UUID) error {
+	_, err := t.Document(ctx, id)
+	return err
+}
+
 func (t tx) Delete(_ context.Context, id uuid.UUID) error {
 	if _, ok := t.s.docs[id]; !ok {
 		return documents.ErrNotFound
@@ -334,6 +346,10 @@ func (t tx) ErasePerson(_ context.Context, person uuid.UUID) error {
 		d.commits = slices.Clone(d.commits)
 		for i := range d.commits {
 			forget(&d.commits[i].By)
+		}
+		d.versions = slices.Clone(d.versions)
+		for i, v := range d.versions {
+			d.versions[i].Authors = slices.DeleteFunc(slices.Clone(v.Authors), func(a uuid.UUID) bool { return a == person })
 		}
 		t.s.docs[id] = d
 	}

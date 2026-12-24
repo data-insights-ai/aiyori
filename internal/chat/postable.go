@@ -226,6 +226,11 @@ func (s *Service) poster(ctx context.Context, channelID uuid.UUID, p identity.Pr
 // message and an edit check it alone.
 func (k Kernel) MayAct(ctx context.Context, a Access, act Act) error { return k.s.mayAct(ctx, a, act) }
 
+// Acting is ctx with the account as its caller (Service.Acting).
+func (k Kernel) Acting(ctx context.Context, userID uuid.UUID) (context.Context, error) {
+	return k.s.Acting(ctx, userID)
+}
+
 // AssistantPosts is nil when the assistant may write its answers in c:
 // any channel but an announcement one, where only as a named poster
 // (ErrNotPoster). It checks no caller: a wake and an asked assistant's

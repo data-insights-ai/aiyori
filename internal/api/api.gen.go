@@ -5401,6 +5401,24 @@ func (e GetDocumentParamsFormat) Valid() bool {
 	}
 }
 
+// Defines values for GetDocumentVersionParamsFormat.
+const (
+	GetDocumentVersionParamsFormatJson     GetDocumentVersionParamsFormat = "json"
+	GetDocumentVersionParamsFormatMarkdown GetDocumentVersionParamsFormat = "markdown"
+)
+
+// Valid indicates whether the value is a known member of the GetDocumentVersionParamsFormat enum.
+func (e GetDocumentVersionParamsFormat) Valid() bool {
+	switch e {
+	case GetDocumentVersionParamsFormatJson:
+		return true
+	case GetDocumentVersionParamsFormatMarkdown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListChannelEntriesParamsBy.
 const (
 	ListChannelEntriesParamsByAutomation ListChannelEntriesParamsBy = "automation"
@@ -8687,6 +8705,36 @@ type DocumentChange struct {
 	Title DocumentTitle `json:"title"`
 }
 
+// DocumentComment defines model for DocumentComment.
+type DocumentComment struct {
+	// By Who wrote it.
+	By        *openapi_types.UUID `json:"by,omitempty"`
+	CreatedAt time.Time           `json:"createdAt"`
+
+	// MessageId The reply that holds the comment's text.
+	MessageId openapi_types.UUID `json:"messageId"`
+
+	// Quote The words the comment is about as they read now, up to 200 characters. Without range and quote they were deleted.
+	Quote *string `json:"quote,omitempty"`
+
+	// Range A part of the document by the editor's positions.
+	Range *DocumentRange `json:"range,omitempty"`
+
+	// Version The version of the document the range is in.
+	Version int `json:"version"`
+}
+
+// DocumentCommentList defines model for DocumentCommentList.
+type DocumentCommentList struct {
+	Items []DocumentComment `json:"items"`
+
+	// NextCursor Not set while all comments fit one page, as they do now.
+	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Version The version of the document every range is in.
+	Version int `json:"version"`
+}
+
 // DocumentCommit defines model for DocumentCommit.
 type DocumentCommit struct {
 	// By Who sent it; absent once the account is erased.
@@ -8802,6 +8850,12 @@ type DocumentPolicyChange struct {
 	Version int `json:"version"`
 }
 
+// DocumentRange A part of the document by the editor's positions.
+type DocumentRange struct {
+	From int `json:"from"`
+	To   int `json:"to"`
+}
+
 // DocumentStep One step as ProseMirror writes it (stepType and its fields).
 type DocumentStep map[string]any
 
@@ -8850,6 +8904,45 @@ type DocumentStructure struct {
 
 // DocumentTitle defines model for DocumentTitle.
 type DocumentTitle = string
+
+// DocumentVersion defines model for DocumentVersion.
+type DocumentVersion struct {
+	// Authors Who changed the text since the version kept before; without erased accounts.
+	Authors []openapi_types.UUID `json:"authors"`
+
+	// CreatedAt When the last of these changes was made.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Version The version the document had.
+	Version int `json:"version"`
+}
+
+// DocumentVersionList defines model for DocumentVersionList.
+type DocumentVersionList struct {
+	Items      []DocumentVersion `json:"items"`
+	NextCursor *string           `json:"nextCursor,omitempty"`
+}
+
+// DocumentVersionWithText defines model for DocumentVersionWithText.
+type DocumentVersionWithText struct {
+	// Authors Who changed the text since the version kept before; without erased accounts.
+	Authors []openapi_types.UUID `json:"authors"`
+
+	// Content The editor's tree (ProseMirror's JSON); with format json.
+	Content *map[string]any `json:"content,omitempty"`
+
+	// CreatedAt When the last of these changes was made.
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Markdown The text as Markdown; with format markdown.
+	Markdown *string `json:"markdown,omitempty"`
+
+	// Schema The number of the schema the server reads and writes.
+	Schema int `json:"schema"`
+
+	// Version The version the document had.
+	Version int `json:"version"`
+}
 
 // DocumentWithText defines model for DocumentWithText.
 type DocumentWithText struct {
@@ -11835,6 +11928,18 @@ type NewCommit struct {
 // NewDocument defines model for NewDocument.
 type NewDocument struct {
 	Title DocumentTitle `json:"title"`
+}
+
+// NewDocumentComment defines model for NewDocumentComment.
+type NewDocumentComment struct {
+	// Markdown The comment, as a message's text.
+	Markdown string `json:"markdown"`
+
+	// Range A part of the document by the editor's positions.
+	Range DocumentRange `json:"range"`
+
+	// Version The version of the document the range is in.
+	Version int `json:"version"`
 }
 
 // NewDocumentCommit defines model for NewDocumentCommit.
@@ -15046,6 +15151,9 @@ type DeviceId = openapi_types.UUID
 // DocumentId defines model for DocumentId.
 type DocumentId = openapi_types.UUID
 
+// DocumentVersionNumber defines model for DocumentVersionNumber.
+type DocumentVersionNumber = int
+
 // DraftId defines model for DraftId.
 type DraftId = openapi_types.UUID
 
@@ -15471,6 +15579,22 @@ type ListDocumentCommitsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListDocumentVersionsParams defines parameters for ListDocumentVersions.
+type ListDocumentVersionsParams struct {
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// GetDocumentVersionParams defines parameters for GetDocumentVersion.
+type GetDocumentVersionParams struct {
+	// Format json (the default) answers content, markdown answers markdown.
+	Format *GetDocumentVersionParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+}
+
+// GetDocumentVersionParamsFormat defines parameters for GetDocumentVersion.
+type GetDocumentVersionParamsFormat string
 
 // ListMyChannelsParams defines parameters for ListMyChannels.
 type ListMyChannelsParams struct {
@@ -16432,6 +16556,9 @@ type UpdateDocumentJSONRequestBody = DocumentChange
 
 // ShowDocumentCaretJSONRequestBody defines body for ShowDocumentCaret for application/json ContentType.
 type ShowDocumentCaretJSONRequestBody = DocumentCaret
+
+// CommentOnDocumentJSONRequestBody defines body for CommentOnDocument for application/json ContentType.
+type CommentOnDocumentJSONRequestBody = NewDocumentComment
 
 // SendDocumentCommitJSONRequestBody defines body for SendDocumentCommit for application/json ContentType.
 type SendDocumentCommitJSONRequestBody = NewDocumentCommit
@@ -17529,12 +17656,27 @@ type ServerInterface interface {
 	// ShowDocumentCaret Show the others in a document where the caller is.
 	// (POST /channel-documents/{documentId}/caret)
 	ShowDocumentCaret(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ShowDocumentCaretParams)
+	// ListDocumentComments List the comments on a document, the oldest first.
+	// (GET /channel-documents/{documentId}/comments)
+	ListDocumentComments(w http.ResponseWriter, r *http.Request, documentId DocumentId)
+	// CommentOnDocument Comment on a range of a document's text.
+	// (POST /channel-documents/{documentId}/comments)
+	CommentOnDocument(w http.ResponseWriter, r *http.Request, documentId DocumentId)
 	// ListDocumentCommits List the commits of a document after a version, in order.
 	// (GET /channel-documents/{documentId}/commits)
 	ListDocumentCommits(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ListDocumentCommitsParams)
 	// SendDocumentCommit Change a document's text by the editor's steps.
 	// (POST /channel-documents/{documentId}/commits)
 	SendDocumentCommit(w http.ResponseWriter, r *http.Request, documentId DocumentId)
+	// ListDocumentVersions List the versions kept of a document, the newest first.
+	// (GET /channel-documents/{documentId}/versions)
+	ListDocumentVersions(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ListDocumentVersionsParams)
+	// GetDocumentVersion Get a kept version of a document with its text.
+	// (GET /channel-documents/{documentId}/versions/{version})
+	GetDocumentVersion(w http.ResponseWriter, r *http.Request, documentId DocumentId, version DocumentVersionNumber, params GetDocumentVersionParams)
+	// RestoreDocumentVersion Make a kept version the document's text again.
+	// (POST /channel-documents/{documentId}/versions/{version}/restore)
+	RestoreDocumentVersion(w http.ResponseWriter, r *http.Request, documentId DocumentId, version DocumentVersionNumber)
 	// DeleteChannelEntry Remove an entry, or reject a proposal as rejectProposal does.
 	// (DELETE /channel-entries/{entryId})
 	DeleteChannelEntry(w http.ResponseWriter, r *http.Request, entryId EntryId)
@@ -21870,6 +22012,58 @@ func (siw *ServerInterfaceWrapper) ShowDocumentCaret(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListDocumentComments operation middleware
+func (siw *ServerInterfaceWrapper) ListDocumentComments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", r.PathValue("documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDocumentComments(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommentOnDocument operation middleware
+func (siw *ServerInterfaceWrapper) CommentOnDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", r.PathValue("documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommentOnDocument(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListDocumentCommits operation middleware
 func (siw *ServerInterfaceWrapper) ListDocumentCommits(w http.ResponseWriter, r *http.Request) {
 
@@ -21955,6 +22149,147 @@ func (siw *ServerInterfaceWrapper) SendDocumentCommit(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SendDocumentCommit(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDocumentVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListDocumentVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", r.PathValue("documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDocumentVersionsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDocumentVersions(w, r, documentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDocumentVersion operation middleware
+func (siw *ServerInterfaceWrapper) GetDocumentVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", r.PathValue("documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version DocumentVersionNumber
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDocumentVersionParams
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDocumentVersion(w, r, documentId, version, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreDocumentVersion operation middleware
+func (siw *ServerInterfaceWrapper) RestoreDocumentVersion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", r.PathValue("documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version DocumentVersionNumber
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreDocumentVersion(w, r, documentId, version)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -33692,6 +34027,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/channel-documents/{documentId}", wrapper.UpdateDocument)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/commits", wrapper.ListDocumentCommits)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/commits", wrapper.SendDocumentCommit)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/versions", wrapper.ListDocumentVersions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/versions/{version}", wrapper.GetDocumentVersion)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/versions/{version}/restore", wrapper.RestoreDocumentVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/comments", wrapper.ListDocumentComments)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/comments", wrapper.CommentOnDocument)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/caret", wrapper.ShowDocumentCaret)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/document-policy", wrapper.GetDocumentPolicy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/document-policy", wrapper.SetDocumentPolicy)
@@ -42736,6 +43076,171 @@ func (response ShowDocumentCaretdefaultApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ListDocumentCommentsRequestObject struct {
+	DocumentId DocumentId `json:"documentId"`
+}
+
+type ListDocumentCommentsResponseObject interface {
+	VisitListDocumentCommentsResponse(w http.ResponseWriter) error
+}
+
+type ListDocumentComments200JSONResponse DocumentCommentList
+
+func (response ListDocumentComments200JSONResponse) VisitListDocumentCommentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDocumentComments429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListDocumentComments429ApplicationProblemPlusJSONResponse) VisitListDocumentCommentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDocumentCommentsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListDocumentCommentsdefaultApplicationProblemPlusJSONResponse) VisitListDocumentCommentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommentOnDocumentRequestObject struct {
+	DocumentId DocumentId `json:"documentId"`
+	Body       *CommentOnDocumentJSONRequestBody
+}
+
+type CommentOnDocumentResponseObject interface {
+	VisitCommentOnDocumentResponse(w http.ResponseWriter) error
+}
+
+type CommentOnDocument201JSONResponse DocumentComment
+
+func (response CommentOnDocument201JSONResponse) VisitCommentOnDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommentOnDocument429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CommentOnDocument429ApplicationProblemPlusJSONResponse) VisitCommentOnDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CommentOnDocumentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CommentOnDocumentdefaultApplicationProblemPlusJSONResponse) VisitCommentOnDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListDocumentCommitsRequestObject struct {
 	DocumentId DocumentId `json:"documentId"`
 	Params     ListDocumentCommitsParams
@@ -42891,6 +43396,256 @@ type SendDocumentCommitdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SendDocumentCommitdefaultApplicationProblemPlusJSONResponse) VisitSendDocumentCommitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDocumentVersionsRequestObject struct {
+	DocumentId DocumentId `json:"documentId"`
+	Params     ListDocumentVersionsParams
+}
+
+type ListDocumentVersionsResponseObject interface {
+	VisitListDocumentVersionsResponse(w http.ResponseWriter) error
+}
+
+type ListDocumentVersions200JSONResponse DocumentVersionList
+
+func (response ListDocumentVersions200JSONResponse) VisitListDocumentVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDocumentVersions429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListDocumentVersions429ApplicationProblemPlusJSONResponse) VisitListDocumentVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListDocumentVersionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListDocumentVersionsdefaultApplicationProblemPlusJSONResponse) VisitListDocumentVersionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDocumentVersionRequestObject struct {
+	DocumentId DocumentId            `json:"documentId"`
+	Version    DocumentVersionNumber `json:"version"`
+	Params     GetDocumentVersionParams
+}
+
+type GetDocumentVersionResponseObject interface {
+	VisitGetDocumentVersionResponse(w http.ResponseWriter) error
+}
+
+type GetDocumentVersion200JSONResponse DocumentVersionWithText
+
+func (response GetDocumentVersion200JSONResponse) VisitGetDocumentVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDocumentVersion429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetDocumentVersion429ApplicationProblemPlusJSONResponse) VisitGetDocumentVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDocumentVersiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetDocumentVersiondefaultApplicationProblemPlusJSONResponse) VisitGetDocumentVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreDocumentVersionRequestObject struct {
+	DocumentId DocumentId            `json:"documentId"`
+	Version    DocumentVersionNumber `json:"version"`
+}
+
+type RestoreDocumentVersionResponseObject interface {
+	VisitRestoreDocumentVersionResponse(w http.ResponseWriter) error
+}
+
+type RestoreDocumentVersion200JSONResponse Document
+
+func (response RestoreDocumentVersion200JSONResponse) VisitRestoreDocumentVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreDocumentVersion429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response RestoreDocumentVersion429ApplicationProblemPlusJSONResponse) VisitRestoreDocumentVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreDocumentVersiondefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response RestoreDocumentVersiondefaultApplicationProblemPlusJSONResponse) VisitRestoreDocumentVersionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -77087,12 +77842,27 @@ type StrictServerInterface interface {
 	// ShowDocumentCaret Show the others in a document where the caller is.
 	// (POST /channel-documents/{documentId}/caret)
 	ShowDocumentCaret(ctx context.Context, request ShowDocumentCaretRequestObject) (ShowDocumentCaretResponseObject, error)
+	// ListDocumentComments List the comments on a document, the oldest first.
+	// (GET /channel-documents/{documentId}/comments)
+	ListDocumentComments(ctx context.Context, request ListDocumentCommentsRequestObject) (ListDocumentCommentsResponseObject, error)
+	// CommentOnDocument Comment on a range of a document's text.
+	// (POST /channel-documents/{documentId}/comments)
+	CommentOnDocument(ctx context.Context, request CommentOnDocumentRequestObject) (CommentOnDocumentResponseObject, error)
 	// ListDocumentCommits List the commits of a document after a version, in order.
 	// (GET /channel-documents/{documentId}/commits)
 	ListDocumentCommits(ctx context.Context, request ListDocumentCommitsRequestObject) (ListDocumentCommitsResponseObject, error)
 	// SendDocumentCommit Change a document's text by the editor's steps.
 	// (POST /channel-documents/{documentId}/commits)
 	SendDocumentCommit(ctx context.Context, request SendDocumentCommitRequestObject) (SendDocumentCommitResponseObject, error)
+	// ListDocumentVersions List the versions kept of a document, the newest first.
+	// (GET /channel-documents/{documentId}/versions)
+	ListDocumentVersions(ctx context.Context, request ListDocumentVersionsRequestObject) (ListDocumentVersionsResponseObject, error)
+	// GetDocumentVersion Get a kept version of a document with its text.
+	// (GET /channel-documents/{documentId}/versions/{version})
+	GetDocumentVersion(ctx context.Context, request GetDocumentVersionRequestObject) (GetDocumentVersionResponseObject, error)
+	// RestoreDocumentVersion Make a kept version the document's text again.
+	// (POST /channel-documents/{documentId}/versions/{version}/restore)
+	RestoreDocumentVersion(ctx context.Context, request RestoreDocumentVersionRequestObject) (RestoreDocumentVersionResponseObject, error)
 	// DeleteChannelEntry Remove an entry, or reject a proposal as rejectProposal does.
 	// (DELETE /channel-entries/{entryId})
 	DeleteChannelEntry(ctx context.Context, request DeleteChannelEntryRequestObject) (DeleteChannelEntryResponseObject, error)
@@ -81054,6 +81824,65 @@ func (sh *strictHandler) ShowDocumentCaret(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// ListDocumentComments operation middleware
+func (sh *strictHandler) ListDocumentComments(w http.ResponseWriter, r *http.Request, documentId DocumentId) {
+	var request ListDocumentCommentsRequestObject
+
+	request.DocumentId = documentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDocumentComments(ctx, request.(ListDocumentCommentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDocumentComments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDocumentCommentsResponseObject); ok {
+		if err := validResponse.VisitListDocumentCommentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CommentOnDocument operation middleware
+func (sh *strictHandler) CommentOnDocument(w http.ResponseWriter, r *http.Request, documentId DocumentId) {
+	var request CommentOnDocumentRequestObject
+
+	request.DocumentId = documentId
+
+	var body CommentOnDocumentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CommentOnDocument(ctx, request.(CommentOnDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CommentOnDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CommentOnDocumentResponseObject); ok {
+		if err := validResponse.VisitCommentOnDocumentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListDocumentCommits operation middleware
 func (sh *strictHandler) ListDocumentCommits(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ListDocumentCommitsParams) {
 	var request ListDocumentCommitsRequestObject
@@ -81107,6 +81936,88 @@ func (sh *strictHandler) SendDocumentCommit(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SendDocumentCommitResponseObject); ok {
 		if err := validResponse.VisitSendDocumentCommitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListDocumentVersions operation middleware
+func (sh *strictHandler) ListDocumentVersions(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ListDocumentVersionsParams) {
+	var request ListDocumentVersionsRequestObject
+
+	request.DocumentId = documentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListDocumentVersions(ctx, request.(ListDocumentVersionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListDocumentVersions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListDocumentVersionsResponseObject); ok {
+		if err := validResponse.VisitListDocumentVersionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetDocumentVersion operation middleware
+func (sh *strictHandler) GetDocumentVersion(w http.ResponseWriter, r *http.Request, documentId DocumentId, version DocumentVersionNumber, params GetDocumentVersionParams) {
+	var request GetDocumentVersionRequestObject
+
+	request.DocumentId = documentId
+	request.Version = version
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDocumentVersion(ctx, request.(GetDocumentVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDocumentVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDocumentVersionResponseObject); ok {
+		if err := validResponse.VisitGetDocumentVersionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreDocumentVersion operation middleware
+func (sh *strictHandler) RestoreDocumentVersion(w http.ResponseWriter, r *http.Request, documentId DocumentId, version DocumentVersionNumber) {
+	var request RestoreDocumentVersionRequestObject
+
+	request.DocumentId = documentId
+	request.Version = version
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RestoreDocumentVersion(ctx, request.(RestoreDocumentVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreDocumentVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreDocumentVersionResponseObject); ok {
+		if err := validResponse.VisitRestoreDocumentVersionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
