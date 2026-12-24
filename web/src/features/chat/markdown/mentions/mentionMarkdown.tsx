@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useMe } from '../../identity';
+import { useMe } from '../../../identity';
 import {
   groupToken,
   isBroadcast,
@@ -8,11 +8,11 @@ import {
   maxParsedGroups,
   mentionToken,
 } from './mentionText';
-import { useKnownGroups } from '../parts';
+import { useKnownGroups } from '../..';
 
-import { type MdNode, splitText } from './textTokens';
-import { useNames, usePersonLookup } from '../../people/directory';
-import { ProfileCard } from '../../people/profile';
+import { type MdNode, splitText } from '../textTokens';
+import { useNames, usePersonLookup } from '../../../people/directory';
+import { ProfileCard } from '../../../people/profile';
 
 /** The element a mention token becomes, for Markdown's `span` override. */
 export const mentionAttribute = 'data-mention';
