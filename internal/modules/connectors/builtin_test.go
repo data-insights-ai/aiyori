@@ -32,6 +32,8 @@ type google struct {
 	calls    []string
 	// entry is its catalog entry; title and accesses change with a release.
 	entry connectors.BuiltinEntry
+	// writes are the tools that write, beside those that read.
+	writes []connectors.BuiltinTool
 }
 
 func newGoogle() *google {
@@ -72,10 +74,10 @@ func (g *google) Account(t *xoauth2.Token, clientID string) (connectors.BuiltinA
 
 func (g *google) Tools() []connectors.BuiltinTool {
 	schema := map[string]any{"type": "object", "properties": map[string]any{"account": map[string]any{"type": "string"}}}
-	return []connectors.BuiltinTool{
+	return append([]connectors.BuiltinTool{
 		{Name: "calendar_free_busy", Group: module.ToolGroupCalendar, Schema: schema, Access: "calendar"},
 		{Name: "drive_search", Group: module.ToolGroupDrive, Schema: schema, Access: "drive"},
-	}
+	}, g.writes...)
 }
 
 func (g *google) Groups() []module.ToolGroup {

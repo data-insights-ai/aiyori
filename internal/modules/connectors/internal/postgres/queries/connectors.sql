@@ -197,3 +197,42 @@ FROM connectors.unbound_seals ORDER BY connection_id;
 
 -- name: DeleteUnboundSeal :exec
 DELETE FROM connectors.unbound_seals WHERE connection_id = $1;
+
+-- name: InsertCall :exec
+INSERT INTO connectors.calls (id, server_id, tool, input, channel_id, person_id, guests, depth, people, state, created_at, changed_at)
+VALUES ($1, $2, $3, $4, sqlc.narg(channel_id), sqlc.narg(person_id), $5, $6, $7, $8, $9, $10)
+ON CONFLICT (id) DO NOTHING;
+
+-- name: Call :one
+SELECT * FROM connectors.calls WHERE id = $1;
+
+-- name: AllowCall :execrows
+UPDATE connectors.calls SET state = 'queued', allowed = true, guests = $2, changed_at = $3
+WHERE id = $1 AND state = 'asks';
+
+-- name: BeginCall :execrows
+UPDATE connectors.calls SET state = 'running', changed_at = $2 WHERE id = $1 AND state = 'queued';
+
+-- name: SettleCall :execrows
+-- Only a call that asks keeps its input, which goes out once allowed.
+UPDATE connectors.calls
+SET state = $2, guarded = $3, tool_group = $4, answer = $5, changed_at = $6,
+    input = CASE WHEN $2 = 'asks' THEN input ELSE '{}'::jsonb END
+WHERE id = $1 AND state IN ('queued', 'running');
+
+-- name: PurgeCalls :exec
+DELETE FROM connectors.calls
+WHERE created_at < sqlc.arg(made) OR state IN ('succeeded', 'failed') AND changed_at < sqlc.arg(settled);
+
+-- name: OpenCallsOfPerson :many
+-- The calls an erasure of a person gives up, in the order of their ids.
+SELECT id FROM connectors.calls
+WHERE state NOT IN ('succeeded', 'failed') AND (person_id = sqlc.arg(user_id)::uuid OR sqlc.arg(user_id)::uuid = ANY(people))
+ORDER BY id FOR UPDATE;
+
+-- name: EmptyCallsOfPerson :exec
+UPDATE connectors.calls
+SET input = '{}'::jsonb, answer = '', people = array_remove(people, sqlc.arg(user_id)::uuid),
+    person_id = nullif(person_id, sqlc.arg(user_id)::uuid),
+    state = CASE WHEN state = 'succeeded' THEN state ELSE 'failed' END
+WHERE person_id = sqlc.arg(user_id)::uuid OR sqlc.arg(user_id)::uuid = ANY(people);

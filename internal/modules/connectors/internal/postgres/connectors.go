@@ -169,7 +169,10 @@ func (s *Connectors) ErasePerson(ctx context.Context, userID uuid.UUID) error {
 		if err := q.DeletePersonConnections(ctx, &userID); err != nil {
 			return nil, fmt.Errorf("delete the person's connections: %w", err)
 		}
-		return removed, q.DeletePersonApps(ctx, userID)
+		if err := q.DeletePersonApps(ctx, userID); err != nil {
+			return nil, fmt.Errorf("delete the person's apps: %w", err)
+		}
+		return removed, s.changes.emptyCalls(ctx, q, userID)
 	})
 }
 

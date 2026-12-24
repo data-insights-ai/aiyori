@@ -30,6 +30,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) (connectors.Store, Writ
 	t.Run("own apps: one per owner, server and client, kept while in use", func(t *testing.T) { s, w := open(t); apps(t, s, w) })
 	t.Run("installation apps: one per server, gone with their connections", func(t *testing.T) { s, w := open(t); installationApps(t, s, w) })
 	t.Run("built-in entries: as their module says, an admin's settings kept", func(t *testing.T) { s, _ := open(t); builtinEntries(t, s) })
+	t.Run("a workflow's calls: made once, allowed, emptied and purged", func(t *testing.T) { s, _ := open(t); calls(t, s) })
 	t.Run("a server goes with all of its own, a person with their own", func(t *testing.T) { s, w := open(t); cascades(t, s, w) })
 }
 

@@ -31,6 +31,8 @@ type Connectors struct {
 	installed   map[uuid.UUID]connectors.InstallationApp
 	events      []connectors.Event
 	removed     []uuid.UUID
+	calls       map[uuid.UUID]connectors.Call
+	settled     []uuid.UUID
 	// Unbound are the connections a migration listed in unbound_seals.
 	Unbound map[uuid.UUID]connectors.Connection
 }
@@ -40,7 +42,7 @@ func NewConnectors() *Connectors {
 	return &Connectors{
 		servers: map[uuid.UUID]connectors.Server{}, connectors: map[uuid.UUID]connectors.Connector{},
 		connections: map[uuid.UUID]connectors.Connection{}, apps: map[uuid.UUID]connectors.OwnApp{},
-		installed: map[uuid.UUID]connectors.InstallationApp{},
+		installed: map[uuid.UUID]connectors.InstallationApp{}, calls: map[uuid.UUID]connectors.Call{},
 	}
 }
 
@@ -283,6 +285,7 @@ func (s *Connectors) ErasePerson(_ context.Context, userID uuid.UUID) error {
 	s.removed = append(s.removed, personal...)
 	dropWhere(s.connections, func(c connectors.Connection) bool { return c.Side == connectors.SidePerson && c.OwnerID == userID })
 	dropWhere(s.apps, func(a connectors.OwnApp) bool { return a.OwnerID == userID })
+	s.emptyCalls(userID)
 	return nil
 }
 

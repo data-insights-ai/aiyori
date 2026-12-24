@@ -12,6 +12,25 @@ import (
 	"uuid"
 )
 
+const allowCall = `-- name: AllowCall :execrows
+UPDATE connectors.calls SET state = 'queued', allowed = true, guests = $2, changed_at = $3
+WHERE id = $1 AND state = 'asks'
+`
+
+type AllowCallParams struct {
+	ID        uuid.UUID
+	Guests    bool
+	ChangedAt time.Time
+}
+
+func (q *Queries) AllowCall(ctx context.Context, arg AllowCallParams) (int64, error) {
+	result, err := q.db.Exec(ctx, allowCall, arg.ID, arg.Guests, arg.ChangedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const app = `-- name: App :one
 SELECT id, server_id, owner_id, client_id, secret, created_at, updated_at FROM connectors.apps WHERE id = $1
 `
@@ -87,6 +106,51 @@ func (q *Queries) AppsOfOwner(ctx context.Context, ownerID uuid.UUID) ([]Connect
 		return nil, err
 	}
 	return items, nil
+}
+
+const beginCall = `-- name: BeginCall :execrows
+UPDATE connectors.calls SET state = 'running', changed_at = $2 WHERE id = $1 AND state = 'queued'
+`
+
+type BeginCallParams struct {
+	ID        uuid.UUID
+	ChangedAt time.Time
+}
+
+func (q *Queries) BeginCall(ctx context.Context, arg BeginCallParams) (int64, error) {
+	result, err := q.db.Exec(ctx, beginCall, arg.ID, arg.ChangedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const call = `-- name: Call :one
+SELECT id, server_id, tool, input, channel_id, person_id, guests, depth, people, state, allowed, guarded, tool_group, answer, created_at, changed_at FROM connectors.calls WHERE id = $1
+`
+
+func (q *Queries) Call(ctx context.Context, id uuid.UUID) (ConnectorsCall, error) {
+	row := q.db.QueryRow(ctx, call, id)
+	var i ConnectorsCall
+	err := row.Scan(
+		&i.ID,
+		&i.ServerID,
+		&i.Tool,
+		&i.Input,
+		&i.ChannelID,
+		&i.PersonID,
+		&i.Guests,
+		&i.Depth,
+		&i.People,
+		&i.State,
+		&i.Allowed,
+		&i.Guarded,
+		&i.ToolGroup,
+		&i.Answer,
+		&i.CreatedAt,
+		&i.ChangedAt,
+	)
+	return i, err
 }
 
 const connection = `-- name: Connection :one
@@ -663,6 +727,19 @@ func (q *Queries) DeleteUnusedApp(ctx context.Context, id uuid.UUID) (int64, err
 	return result.RowsAffected(), nil
 }
 
+const emptyCallsOfPerson = `-- name: EmptyCallsOfPerson :exec
+UPDATE connectors.calls
+SET input = '{}'::jsonb, answer = '', people = array_remove(people, $1::uuid),
+    person_id = nullif(person_id, $1::uuid),
+    state = CASE WHEN state = 'succeeded' THEN state ELSE 'failed' END
+WHERE person_id = $1::uuid OR $1::uuid = ANY(people)
+`
+
+func (q *Queries) EmptyCallsOfPerson(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, emptyCallsOfPerson, userID)
+	return err
+}
+
 const grantHeld = `-- name: GrantHeld :one
 SELECT EXISTS (SELECT 1 FROM connectors.connections
     WHERE subject = $1 AND issuer = $2 AND client_id = $3 AND id <> $4 AND subject <> '')
@@ -708,6 +785,45 @@ func (q *Queries) InsertApp(ctx context.Context, arg InsertAppParams) error {
 		arg.ClientID,
 		arg.Secret,
 		arg.CreatedAt,
+	)
+	return err
+}
+
+const insertCall = `-- name: InsertCall :exec
+INSERT INTO connectors.calls (id, server_id, tool, input, channel_id, person_id, guests, depth, people, state, created_at, changed_at)
+VALUES ($1, $2, $3, $4, $11, $12, $5, $6, $7, $8, $9, $10)
+ON CONFLICT (id) DO NOTHING
+`
+
+type InsertCallParams struct {
+	ID        uuid.UUID
+	ServerID  uuid.UUID
+	Tool      string
+	Input     []byte
+	Guests    bool
+	Depth     int32
+	People    []uuid.UUID
+	State     string
+	CreatedAt time.Time
+	ChangedAt time.Time
+	ChannelID *uuid.UUID
+	PersonID  *uuid.UUID
+}
+
+func (q *Queries) InsertCall(ctx context.Context, arg InsertCallParams) error {
+	_, err := q.db.Exec(ctx, insertCall,
+		arg.ID,
+		arg.ServerID,
+		arg.Tool,
+		arg.Input,
+		arg.Guests,
+		arg.Depth,
+		arg.People,
+		arg.State,
+		arg.CreatedAt,
+		arg.ChangedAt,
+		arg.ChannelID,
+		arg.PersonID,
 	)
 	return err
 }
@@ -879,6 +995,33 @@ func (q *Queries) LockInstallationAppOf(ctx context.Context, arg LockInstallatio
 	return server_id, err
 }
 
+const openCallsOfPerson = `-- name: OpenCallsOfPerson :many
+SELECT id FROM connectors.calls
+WHERE state NOT IN ('succeeded', 'failed') AND (person_id = $1::uuid OR $1::uuid = ANY(people))
+ORDER BY id FOR UPDATE
+`
+
+// The calls an erasure of a person gives up, in the order of their ids.
+func (q *Queries) OpenCallsOfPerson(ctx context.Context, userID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, openCallsOfPerson, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const personConnectorIDs = `-- name: PersonConnectorIDs :many
 SELECT id FROM connectors.connectors WHERE scope = 'person' AND owner_id = $1
 `
@@ -901,6 +1044,21 @@ func (q *Queries) PersonConnectorIDs(ctx context.Context, ownerID *uuid.UUID) ([
 		return nil, err
 	}
 	return items, nil
+}
+
+const purgeCalls = `-- name: PurgeCalls :exec
+DELETE FROM connectors.calls
+WHERE created_at < $1 OR state IN ('succeeded', 'failed') AND changed_at < $2
+`
+
+type PurgeCallsParams struct {
+	Made    time.Time
+	Settled time.Time
+}
+
+func (q *Queries) PurgeCalls(ctx context.Context, arg PurgeCallsParams) error {
+	_, err := q.db.Exec(ctx, purgeCalls, arg.Made, arg.Settled)
+	return err
 }
 
 const putBuiltinServer = `-- name: PutBuiltinServer :exec
@@ -1146,6 +1304,38 @@ type SetServerOwnAppsParams struct {
 
 func (q *Queries) SetServerOwnApps(ctx context.Context, arg SetServerOwnAppsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, setServerOwnApps, arg.ID, arg.OwnApps)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const settleCall = `-- name: SettleCall :execrows
+UPDATE connectors.calls
+SET state = $2, guarded = $3, tool_group = $4, answer = $5, changed_at = $6,
+    input = CASE WHEN $2 = 'asks' THEN input ELSE '{}'::jsonb END
+WHERE id = $1 AND state IN ('queued', 'running')
+`
+
+type SettleCallParams struct {
+	ID        uuid.UUID
+	State     string
+	Guarded   bool
+	ToolGroup string
+	Answer    string
+	ChangedAt time.Time
+}
+
+// Only a call that asks keeps its input, which goes out once allowed.
+func (q *Queries) SettleCall(ctx context.Context, arg SettleCallParams) (int64, error) {
+	result, err := q.db.Exec(ctx, settleCall,
+		arg.ID,
+		arg.State,
+		arg.Guarded,
+		arg.ToolGroup,
+		arg.Answer,
+		arg.ChangedAt,
+	)
 	if err != nil {
 		return 0, err
 	}
