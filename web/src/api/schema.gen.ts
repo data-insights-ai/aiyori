@@ -7997,7 +7997,7 @@ export interface components {
             nextCursor?: string;
         };
         ProposalAcceptance: {
-            /** @description The kind's edits, checked as its module's schema: message a MessageProposalSend (`markdown`), skill a SkillProposalAcceptance (`skillDigest`, `files`), toolCall an AgentConfirmationAcceptance (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`, `ownerId`, `dueAt`); a documentEdit takes none. Absent, it is accepted as proposed; a tool call needs its `callHash`. */
+            /** @description The kind's edits, checked as its module's schema: message a MessageProposalSend (`markdown`), skill a SkillProposalAcceptance (`skillDigest`, `files`), toolCall an AgentConfirmationAcceptance (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`, `ownerId`, `dueAt`), documentEdit a DocumentEditAcceptance (`digest` required). Absent, it is accepted as proposed; a tool call needs its `callHash`, a documentEdit its `digest`. */
             edits?: {
                 [key: string]: unknown;
             };
@@ -12514,6 +12514,8 @@ export interface components {
         DocumentBlocksEdited: {
             /** @description Whether the document reads so now; false for a suggestion that waits for a person. */
             inEffect: boolean;
+            /** @description True for an edit sent again whose suggestion a person rejected, which nothing brings back. */
+            rejected?: boolean;
             document: components["schemas"]["Document"];
             /**
              * Format: uuid
@@ -12558,6 +12560,8 @@ export interface components {
             id: string;
             /** @description Whether it waits for a person; otherwise it is in effect. */
             suggested: boolean;
+            /** @description Says what a suggestion's changes show, which who accepts it sends back; absent when a block of it is gone. */
+            digest?: string;
             /**
              * Format: uuid
              * @description The account that wrote it, an assistant's, a workflow's or another service account's.
@@ -12588,8 +12592,11 @@ export interface components {
             /** @description Not set while all edits fit one page, as they do now. */
             nextCursor?: string;
         };
-        /** @description What acceptProposal takes as the edits of kind documentEdit; nothing. */
-        DocumentEditAcceptance: Record<string, never>;
+        /** @description What acceptProposal takes as the edits of kind documentEdit. */
+        DocumentEditAcceptance: {
+            /** @description The `digest` of the DocumentEdit that was shown to who accepts it. 409 of type document-blocks-changed when the blocks read otherwise by now: show it again. */
+            digest: string;
+        };
         /** @description An edit suggested in a document, as listProposals describes it (kind documentEdit). */
         DocumentEditProposal: {
             /** Format: uuid */
@@ -23564,10 +23571,7 @@ export interface operations {
     createDocument: {
         parameters: {
             query?: never;
-            header?: {
-                /** @description A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Should the server be lost before it kept the answer, the key is free again after 2 minutes: a retry of a post (postMessage, quoteMessage, an incoming webhook) then gets the message the first request posted and never posts another, and any other operation runs again. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033). */
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
+            header?: never;
             path: {
                 channelId: components["parameters"]["ChannelId"];
             };
@@ -23588,10 +23592,6 @@ export interface operations {
                     "application/json": components["schemas"]["DocumentWithText"];
                 };
             };
-            403: components["responses"]["CreatedUnreadable"];
-            409: components["responses"]["IdempotencyKeyInFlight"];
-            410: components["responses"]["CreatedGone"];
-            422: components["responses"]["IdempotencyKeyReused"];
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };

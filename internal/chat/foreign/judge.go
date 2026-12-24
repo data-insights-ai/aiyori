@@ -32,6 +32,21 @@ type Judge struct {
 	Accounts Accounts
 }
 
+// Claimed is material another process says a run read, of which this one
+// believes no author and no kind it does not know: what vouches for a value
+// Resolved reads again.
+func Claimed(material []Material) []Material {
+	out := make([]Material, 0, len(material))
+	for _, m := range material {
+		switch m.Origin.Kind {
+		case OriginMessage, OriginTrigger, OriginToolResult, OriginFile, OriginInstruction:
+			m.Author = uuid.UUID{}
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
 // Resolved is material with each message read again as the caller: its
 // current text, and its author only when a person wrote it here, never a
 // relayed copy, an integration's persona, an assistant or a service

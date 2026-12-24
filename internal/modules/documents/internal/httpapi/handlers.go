@@ -108,7 +108,7 @@ func (h *Handlers) CreateDocument(ctx context.Context, r api.CreateDocumentReque
 		return nil, err
 	}
 	out, err := h.toText(t, api.GetDocumentParamsFormatJson)
-	if !wrote.InEffect {
+	if !wrote.InEffect && !wrote.Rejected {
 		out.SuggestionId = optionalID(wrote.EditID)
 	}
 	return api.CreateDocument201JSONResponse(out), err

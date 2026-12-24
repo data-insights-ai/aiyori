@@ -95,7 +95,8 @@ into a document; anonymous sealed polls follow an outside review
   trailing slash. An action item's owner that automation chose counts
   as a mention. This holds for entries from 0.5.0 (a `record` step,
   `propose_entries`) and for documents from 0.6.0. What a document
-  shows already is not foreign to it, a run that works for nobody who may
+  shows already is not foreign to it, a link in it counts as its whole
+  address, a run that works for nobody who may
   post suggests, and a run whose answer is held for the asker writes
   nothing others read. The proposal names
   where the URL or mention came from only as far as every reader of the
@@ -179,7 +180,7 @@ into a document; anonymous sealed polls follow an outside review
   restore is itself in the history. Undoing one change of an assistant
   or a workflow (`undoDocumentEdit`) puts the blocks it touched back as they
   were: the server keeps them with the edit, for a document's newest 100
-  edits, until nothing of what one wrote is left. When someone else changed
+  edits and 2 MiB of them, until nothing of what one wrote is left. When someone else changed
   one of those blocks since, the undo is refused and names the blocks; the
   person then restores a version or edits by hand.
 - **Comments** are replies in the thread of the document's message,
@@ -196,9 +197,13 @@ into a document; anonymous sealed polls follow an outside review
   the proposal as a suggestion, and it waits in `listProposals` (kind
   `documentEdit`). A person who may post accepts it, and
   only then the server writes the commit against the current state, with
-  the automation's `by` and the person who accepted; or rejects it, and
-  it is deleted. A proposal whose blocks are gone is refused on
-  accepting and says which. A document holds 20 at most.
+  the automation's `by` and the person who accepted. What is accepted is
+  what was shown: the acceptance names the `digest` of the text the
+  proposal takes away and puts there, and when someone changed that text
+  since, or deleted it, it is refused, says which blocks, and the person
+  looks at it again. Text beside it may change. A rejected proposal keeps
+  its id alone, so that a run that sends it again does not bring it back.
+  A document holds 20 at most, and takes none once those have 2 MiB.
 - **Search.** Chat's search defines a narrow port for texts a
   conversation keeps outside messages; `documents` fills it with text
   blocks and titles, `memory` with entries. The search filters by the
@@ -743,7 +748,9 @@ with `setDocumentPolicy`.
 | time to apply one commit, versions and steps it may be behind | 1 s, 1,000, 2 MiB | fixed |
 | size of one commit | 256 KiB | `DOCUMENTS_MAX_COMMIT_BYTES` |
 | blocks one edit changes, suggestions that wait in a document, edits it keeps for undo | 50, 20, 100 | fixed |
-| commits per person and minute | 600, one more for every 16 KiB and 50 ms of one | fixed |
+| text of the suggestions, and of the edits kept, past which none is added or the oldest go | 2 MiB each | fixed |
+| markup of a Markdown text: one that would take the parser more than a fraction of a second is refused | | fixed |
+| commits per person and minute | 600, one more for every 16 KiB and 50 ms of one, the reading of its Markdown included | fixed |
 
 `setDocumentPolicy` also narrows who creates documents (default:
 whoever may post). Who creates polls (the same default) and the

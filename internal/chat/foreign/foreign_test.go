@@ -226,3 +226,47 @@ func TestURLsAreComparedNormalised(t *testing.T) {
 		}
 	}
 }
+
+func TestWhatADocumentShowsCountsWhole(t *testing.T) {
+	link := "https://good.example/</../evil?a=1"
+	got := foreign.ValuesShown("read https://a.example/b, `www.c.example`", []string{link, link}, []string{"<@here>"})
+	want := []string{foreign.NormalURL(link), "https://a.example/b", "http://www.c.example", "<@here>"}
+	if !slices.Equal(got, want) {
+		t.Errorf("%q, want %q", got, want)
+	}
+	good := []foreign.Material{{Text: "https://good.example/"}}
+	if found := foreign.FindValues(got[:1], good, func(foreign.Material) bool { return true }); len(found) != 1 {
+		t.Error("a link counts as the address it starts with")
+	}
+}
+
+// A text too costly to read is foreign itself, unless a trusted one says
+// the same.
+func TestACostlyTextIsForeign(t *testing.T) {
+	text := strings.Repeat("[a](", 20<<10)
+	for want, material := range map[int][]foreign.Material{1: nil, 0: {{Text: text}}} {
+		if found := foreign.Find(text, uuid.UUID{}, material, func(foreign.Material) bool { return true }); len(found) != want {
+			t.Errorf("%d found, want %d", len(found), want)
+		}
+	}
+}
+
+func TestClaimedMaterialNamesNoAuthor(t *testing.T) {
+	got := foreign.Claimed([]foreign.Material{
+		{Origin: foreign.Origin{Kind: foreign.OriginInstruction}, Text: "a", Author: uuid.NewV7()},
+		{Origin: foreign.Origin{Kind: "document"}, Text: "b"},
+	})
+	if want := []foreign.Material{{Origin: foreign.Origin{Kind: foreign.OriginInstruction}, Text: "a"}}; !slices.Equal(got, want) {
+		t.Errorf("%+v, want %+v", got, want)
+	}
+}
+
+// A text only the web app's reading of blank lines makes costly counts
+// too: there an HTML block hides from goldmark what renders.
+func TestATextCostlyAsTheWebReadsItIsForeign(t *testing.T) {
+	text := "<div>\n\u3000\n" + strings.Repeat("[a](", 20<<10)
+	found := foreign.Find(text, uuid.UUID{}, nil, func(foreign.Material) bool { return true })
+	if len(found) != 1 || !strings.HasPrefix(found[0].Value, "markup:") {
+		t.Errorf("found %q", values(found))
+	}
+}

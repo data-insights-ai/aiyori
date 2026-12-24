@@ -5,6 +5,7 @@ package documents
 import (
 	"context"
 	"fmt"
+	"slices"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -12,10 +13,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/engine"
 )
-
-// originDocument is the document's own text among a run's material: what it
-// shows already an edit does not bring in.
-const originDocument foreign.OriginKind = "document"
 
 // automation reports whether an account is no person: an assistant, a
 // workflow or another service account.
@@ -48,7 +45,7 @@ func (s *Service) judged(ctx context.Context, d Document, w *writing) error {
 	if err != nil {
 		return err
 	}
-	w.foreign, err = s.foreignIn(ctx, d.ChannelID, added(w.edits), engine.Says(tree), run.Material)
+	w.foreign, err = s.foreignIn(ctx, d.ChannelID, added(w.edits), shown(tree), run.Material)
 	if err != nil {
 		return err
 	}
@@ -58,33 +55,38 @@ func (s *Service) judged(ctx context.Context, d Document, w *writing) error {
 
 func (s *Service) judge() foreign.Judge { return foreign.Judge{Chat: s.chat, Accounts: s.accounts} }
 
-// added is what an edit writes, as the document will hold it.
-func added(edits []engine.Edit) string {
+// shown are the URLs and mentions documents show their readers.
+func shown(docs ...engine.Doc) []string {
+	said := engine.Says(docs...)
+	return foreign.ValuesShown(said.Words, said.Links, said.Mentions)
+}
+
+// added are those an edit writes.
+func added(edits []engine.Edit) []string {
 	docs := make([]engine.Doc, len(edits))
 	for i, e := range edits {
 		docs[i] = e.New
 	}
-	return engine.Says(docs...)
+	return shown(docs...)
 }
 
-// foreignIn are the URLs and mentions of text that neither the document
+// foreignIn are the values, URLs and mentions, that neither the document
 // has already nor a person who may post in the conversation wrote.
-func (s *Service) foreignIn(ctx context.Context, channelID uuid.UUID, text, has string, material []foreign.Material) ([]foreign.Found, error) {
-	known := foreign.Material{Origin: foreign.Origin{Kind: originDocument}, Text: has}
-	posters := s.judge().Posters(ctx, channelID)
-	trusted := func(m foreign.Material) bool { return m.Origin.Kind == originDocument || posters(m) }
-	find := func(material []foreign.Material) []foreign.Found {
-		return foreign.Find(text, uuid.UUID{}, append(material, known), trusted)
+func (s *Service) foreignIn(ctx context.Context, channelID uuid.UUID, values, has []string, material []foreign.Material) ([]foreign.Found, error) {
+	had := make(map[string]bool, len(has))
+	for _, v := range has {
+		had[v] = true
 	}
+	values = slices.DeleteFunc(values, func(v string) bool { return had[v] })
 	// The material is read only for an edit that has something to compare.
-	if len(find(nil)) == 0 {
+	if len(values) == 0 {
 		return nil, nil
 	}
 	resolved, err := s.judge().Resolved(ctx, channelID, material)
 	if err != nil {
 		return nil, err
 	}
-	return find(resolved), nil
+	return foreign.FindValues(values, resolved, s.judge().Posters(ctx, channelID)), nil
 }
 
 // notHeld refuses an edit of an assistant's run whose answer is held for
@@ -112,7 +114,7 @@ func (s *Service) titled(ctx context.Context, account, channelID uuid.UUID, titl
 	if err != nil || !automation {
 		return err
 	}
-	found, err := s.foreignIn(ctx, channelID, title, "", material)
+	found, err := s.foreignIn(ctx, channelID, foreign.Values(title), nil, material)
 	if err == nil && len(found) > 0 {
 		return fmt.Errorf("%w: title: no URL or mention that no person of the conversation wrote", ErrInvalidInput)
 	}

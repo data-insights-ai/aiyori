@@ -4,7 +4,6 @@ package engine
 
 import (
 	"encoding/json/v2"
-	"fmt"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -26,14 +25,18 @@ type Parameters func(kind string, query url.Values) map[string]any
 // Doc for a text of nothing.
 func Written(text string, parameters Parameters) (Doc, error) {
 	src := []byte(strings.ReplaceAll(strings.ToValidUTF8(text, "\uFFFD"), "\r", ""))
-	r := &reader{src: src, parameters: parameters}
-	blocks := r.blocks(gfm.Parse(src))
+	doc, err := gfm.Read(src)
+	if err != nil {
+		return Doc{}, refuse("Markdown with too much markup in one place")
+	}
+	r := &reader{src: src, parameters: parameters, tasks: map[*ast.List]bool{}}
+	blocks := r.blocks(doc)
 	if len(blocks) == 0 {
 		return Doc{}, nil
 	}
 	raw, err := json.Marshal(tree{"type": "doc", "content": blocks})
 	if err != nil {
-		return Doc{}, fmt.Errorf("documents/engine: write what the Markdown says: %w", err)
+		return Doc{}, refuse("Markdown nested too deep") // all else in it can be written
 	}
 	if err := shape(raw); err != nil {
 		return Doc{}, err
@@ -62,6 +65,8 @@ func block(kind string, attributes tree, content []tree) tree {
 type reader struct {
 	src        []byte
 	parameters Parameters
+	// tasks are the lists asked for so far (ofTasks).
+	tasks map[*ast.List]bool
 }
 
 func (r *reader) blocks(parent ast.Node) []tree {
@@ -189,7 +194,7 @@ func (r *reader) list(n *ast.List) tree {
 	switch {
 	case n.IsOrdered():
 		kind, attributes = "orderedList", tree{"start": n.Start}
-	case tasks(n):
+	case r.ofTasks(n):
 		kind, itemKind = "taskList", "taskItem"
 	}
 	var items []tree
@@ -207,14 +212,19 @@ func (r *reader) list(n *ast.List) tree {
 	return block(kind, attributes, items)
 }
 
-// tasks reports whether every item of a list has a box to tick.
-func tasks(n *ast.List) bool {
-	for item := n.FirstChild(); item != nil; item = item.NextSibling() {
-		if boxOf(item) == nil {
-			return false
-		}
+// ofTasks reports whether every item of a list has a box to tick; each box
+// asks for its list.
+func (r *reader) ofTasks(n *ast.List) bool {
+	all, known := r.tasks[n]
+	if known {
+		return all
 	}
-	return true
+	all = true
+	for item := n.FirstChild(); item != nil && all; item = item.NextSibling() {
+		all = boxOf(item) != nil
+	}
+	r.tasks[n] = all
+	return all
 }
 
 func boxOf(item ast.Node) *extended.TaskCheckBox {

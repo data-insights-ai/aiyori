@@ -20,6 +20,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
@@ -340,7 +341,7 @@ func (p Ports) call(w http.ResponseWriter, r *http.Request, run grantedRun, c ca
 	case reachable:
 	}
 	if t.Inside {
-		run.at.Material = c.At.Material
+		run.at.Material = foreign.Claimed(c.At.Material)
 	}
 	input := c.Input
 	if t.Writes {

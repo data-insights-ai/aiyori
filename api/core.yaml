@@ -5636,8 +5636,9 @@ components:
             MessageProposalSend (`markdown`), skill a SkillProposalAcceptance
             (`skillDigest`, `files`), toolCall an AgentConfirmationAcceptance
             (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`,
-            `ownerId`, `dueAt`); a documentEdit takes none. Absent, it is accepted as proposed; a tool
-            call needs its `callHash`.
+            `ownerId`, `dueAt`), documentEdit a DocumentEditAcceptance (`digest`
+            required). Absent, it is accepted as proposed; a tool call needs
+            its `callHash`, a documentEdit its `digest`.
     ProposalOutcome:
       type: object
       additionalProperties: false

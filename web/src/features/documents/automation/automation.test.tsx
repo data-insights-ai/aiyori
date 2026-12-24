@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { mockAccounts } from '../../identity/mocks/identity';
-import { general, renderChat } from '../../chat/testing';
+import { chatPages, general, renderChat } from '../../chat/testing';
 import { state as chat } from '../../chat/mocks/chatState';
+import { WaitingForYou } from '../../notify';
 import { mockCommitFrom, mockDocument, mockTextOf } from '../mocks/documents';
 import { mockEdit } from '../mocks/edits';
 import { documentPage, typed } from '../testing';
@@ -81,6 +82,45 @@ test('a block someone writes in loses its mark, one beside it keeps it', async (
   expect(screen.queryByRole('button', { name: /^Undo the change/ })).toBeNull();
 });
 
+test('text someone typed after the suggestion was shown is not overwritten', async () => {
+  const { document, field } = await opened(bob(), 'Better', { block: 1, suggested: true });
+  await within(field).findByRole('region', { name: 'Suggestion by Bob' });
+  await act(() => mockCommitFrom(bob(), document.id, [typed(1, 'My ')]));
+  await waitFor(() => {
+    expect(field).toHaveTextContent('My First');
+  });
+  const accept = () => within(field).getByRole('button', { name: 'Accept' });
+  await userEvent.click(accept());
+  expect(await within(field).findByText(/changed since this was shown/)).toBeInTheDocument();
+  expect(mockTextOf(document.id)).toBe('My FirstSecond');
+  await userEvent.click(accept());
+  await waitFor(() => {
+    expect(mockTextOf(document.id)).toBe('BetterSecond');
+  });
+});
+
+test('who decides sees where the links of a suggestion lead, in the text and in Waiting for you', async () => {
+  const link = '[our plan](https://elsewhere.example/pay)';
+  const { document, field } = await opened(bob(), link, { block: 1, suggested: true });
+  const suggestion = await within(field).findByRole('region', { name: 'Suggestion by Bob' });
+  const targets = { name: 'Links and mentions in this suggestion' };
+  expect(within(suggestion).getByRole('list', targets)).toHaveTextContent(
+    'https://elsewhere.example/pay',
+  );
+  cleanup();
+
+  renderChat(`/channels/${general}`, chatPages, () => <WaitingForYou />);
+  const item = await screen.findByRole('region', { name: 'Suggested change in “Plan”' });
+  expect(within(item).getByRole('list', targets)).toHaveTextContent(
+    'https://elsewhere.example/pay',
+  );
+  expect(item).toHaveTextContent('First');
+  await userEvent.click(within(item).getByRole('button', { name: 'Accept' }));
+  await waitFor(() => {
+    expect(mockTextOf(document.id)).toBe(`${link}Second`);
+  });
+});
+
 test('a suggestion whose text is gone can only be rejected', async () => {
   const { document, field } = await opened(bob(), 'Better', { block: 1, suggested: true });
   await within(field).findByRole('region', { name: 'Suggestion by Bob' });
@@ -89,7 +129,7 @@ test('a suggestion whose text is gone can only be rejected', async () => {
     expect(field).not.toHaveTextContent('First');
   });
   await userEvent.click(within(field).getByRole('button', { name: 'Accept' }));
-  expect(await within(field).findByText(/no longer fits/)).toBeInTheDocument();
+  expect(await within(field).findByText(/changed since this was shown/)).toBeInTheDocument();
   expect(await within(field).findByText(/can only be rejected/)).toBeInTheDocument();
   expect(within(field).queryByRole('button', { name: 'Accept' })).toBeNull();
 });

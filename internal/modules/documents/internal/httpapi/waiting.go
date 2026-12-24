@@ -70,13 +70,17 @@ func editWaiting(e documents.EditView, d documents.Document) waiting.Proposal {
 	}
 }
 
-// Accept implements waiting.Source: the edit is in effect. It takes no
-// changes of the caller's, who edits the document itself.
+// Accept implements waiting.Source: the edit is in effect. It takes what
+// the caller saw and no changes of theirs, who edits the document itself.
 func (s Proposals) Accept(ctx context.Context, p waiting.Proposal, edits []byte) (any, error) {
-	if _, err := api.DecodeAs[api.DocumentEditAcceptance]("DocumentEditAcceptance", edits, documents.ErrInvalidInput); err != nil {
+	if edits == nil {
+		edits = []byte("{}") // refused for the digest it lacks
+	}
+	seen, err := api.DecodeAs[api.DocumentEditAcceptance]("DocumentEditAcceptance", edits, documents.ErrInvalidInput)
+	if err != nil {
 		return nil, err
 	}
-	d, err := s.h.service.Accept(ctx, p.ID)
+	d, err := s.h.service.Accept(ctx, p.ID, seen.Digest)
 	if err != nil {
 		return nil, err
 	}

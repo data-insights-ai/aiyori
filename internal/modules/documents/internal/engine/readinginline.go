@@ -70,7 +70,7 @@ func (r *reader) words(w *words, parent ast.Node, marks []tree) {
 // box writes a task's box where the list is none of tasks.
 func (r *reader) box(w *words, n *extended.TaskCheckBox, marks []tree) {
 	list, ok := n.Parent().Parent().Parent().(*ast.List)
-	if ok && !list.IsOrdered() && tasks(list) {
+	if ok && !list.IsOrdered() && r.ofTasks(list) {
 		return
 	}
 	box := "[ ] "

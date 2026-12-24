@@ -7195,6 +7195,7 @@ paths:
       x-permission: channel member
       x-channels: true
       x-idempotent: get getDocument
+      x-body-limit: 1114112
       requestBody:
         required: true
         content:
@@ -7210,18 +7211,8 @@ paths:
                 $ref: "#/components/schemas/DocumentWithText"
         "429":
           $ref: "#/components/responses/TooManyRequests"
-        "403":
-          $ref: "#/components/responses/CreatedUnreadable"
-        "409":
-          $ref: "#/components/responses/IdempotencyKeyInFlight"
-        "410":
-          $ref: "#/components/responses/CreatedGone"
-        "422":
-          $ref: "#/components/responses/IdempotencyKeyReused"
         default:
           $ref: "#/components/responses/Problem"
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
   /channel-documents/{documentId}:
     parameters:
       - $ref: "#/components/parameters/DocumentId"
@@ -13328,7 +13319,7 @@ components:
           type: object
           additionalProperties: true
           description: >-
-            The kind's edits, checked as its module's schema: message a MessageProposalSend (`markdown`), skill a SkillProposalAcceptance (`skillDigest`, `files`), toolCall an AgentConfirmationAcceptance (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`, `ownerId`, `dueAt`); a documentEdit takes none. Absent, it is accepted as proposed; a tool call needs its `callHash`.
+            The kind's edits, checked as its module's schema: message a MessageProposalSend (`markdown`), skill a SkillProposalAcceptance (`skillDigest`, `files`), toolCall an AgentConfirmationAcceptance (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`, `ownerId`, `dueAt`), documentEdit a DocumentEditAcceptance (`digest` required). Absent, it is accepted as proposed; a tool call needs its `callHash`, a documentEdit its `digest`.
     ProposalOutcome:
       type: object
       additionalProperties: false
@@ -21608,6 +21599,9 @@ components:
         inEffect:
           type: boolean
           description: Whether the document reads so now; false for a suggestion that waits for a person.
+        rejected:
+          type: boolean
+          description: True for an edit sent again whose suggestion a person rejected, which nothing brings back.
         document:
           $ref: "#/components/schemas/Document"
         editId:
@@ -21680,6 +21674,9 @@ components:
         suggested:
           type: boolean
           description: Whether it waits for a person; otherwise it is in effect.
+        digest:
+          type: string
+          description: Says what a suggestion's changes show, which who accepts it sends back; absent when a block of it is gone.
         by:
           type: string
           format: uuid
@@ -21723,8 +21720,16 @@ components:
           description: Not set while all edits fit one page, as they do now.
     DocumentEditAcceptance:
       type: object
+      required: [digest]
       additionalProperties: false
-      description: What acceptProposal takes as the edits of kind documentEdit; nothing.
+      description: What acceptProposal takes as the edits of kind documentEdit.
+      properties:
+        digest:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            The `digest` of the DocumentEdit that was shown to who accepts it. 409 of type document-blocks-changed when the blocks read otherwise by now: show it again.
     DocumentEditProposal:
       type: object
       required: [documentId, title, edit]

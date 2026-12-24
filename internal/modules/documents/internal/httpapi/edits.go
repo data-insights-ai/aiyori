@@ -28,7 +28,7 @@ func (h *Handlers) EditDocumentBlocks(ctx context.Context, r api.EditDocumentBlo
 		return nil, err
 	}
 	return api.EditDocumentBlocks200JSONResponse{
-		InEffect: out.InEffect, Document: toDocument(out.Document), EditId: optionalID(out.EditID), ForeignInput: toForeign(out.Foreign),
+		InEffect: out.InEffect, Rejected: maybe.Of(out.Rejected), Document: toDocument(out.Document), EditId: optionalID(out.EditID), ForeignInput: toForeign(out.Foreign),
 	}, nil
 }
 
@@ -66,6 +66,7 @@ func toEdit(e documents.EditView) api.DocumentEdit {
 	out := api.DocumentEdit{
 		Id: types.UUID(e.ID), Suggested: e.Suggested, By: optionalID(e.By), For: optionalID(e.For), AcceptedBy: optionalID(e.AcceptedBy),
 		CreatedAt: e.At, ForeignInput: toForeign(e.Foreign),
+		Digest:  optionalText(e.Digest),
 		Changes: make([]api.DocumentEditChange, len(e.Changes)), Written: make([]api.DocumentEditRange, len(e.Written)),
 	}
 	for i, c := range e.Changes {

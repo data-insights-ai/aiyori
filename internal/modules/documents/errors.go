@@ -22,6 +22,8 @@ var (
 	// ErrChanged: an edit of blocks that read otherwise by now, which its
 	// text names.
 	ErrChanged = errors.New("documents: these blocks changed since")
+	// ErrKept: the store has an edit of this id already.
+	ErrKept = errors.New("documents: an edit of this id is kept already")
 	// ErrBehind: the commit was made too far back to move, or the commits
 	// asked for are gone; the client catches up itself.
 	ErrBehind = errors.New("documents: too far behind")

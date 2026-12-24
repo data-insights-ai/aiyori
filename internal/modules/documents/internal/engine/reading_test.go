@@ -3,7 +3,9 @@
 package engine
 
 import (
+	"errors"
 	"net/url"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -88,6 +90,35 @@ func TestMarkdownOfOthersBecomesWhatADocumentHolds(t *testing.T) {
 func TestMarkdownTooDeepIsRefused(t *testing.T) {
 	if _, err := Written(strings.Repeat("> ", 200)+"x", nil); err == nil {
 		t.Error("200 quotes in each other were read")
+	}
+}
+
+// Markup that would take the parser minutes is refused, and a long list of
+// tasks is read once.
+func TestCostlyMarkdownIsRefused(t *testing.T) {
+	for _, piece := range []string{">", "[", "[a](", "![]("} {
+		if _, err := Written(strings.Repeat(piece, 250<<10/len(piece)), nil); !errors.Is(err, ErrRefused) {
+			t.Errorf("%q: %v", piece, err)
+		}
+	}
+	got := fromText(t, strings.Repeat("- [ ] a\n", 5000))
+	if items := got.node.Child(0); items.Type().Name() != "taskList" || items.ChildCount() != 5000 {
+		t.Errorf("read as a %s of %d", items.Type().Name(), items.ChildCount())
+	}
+}
+
+// A document says its links whole, and the texts of live blocks'
+// parameters.
+func TestWhatADocumentSays(t *testing.T) {
+	d := fromText(t, "see [plan](https://good.example/</../evil) <@here>")
+	live, err := Read([]byte(`{"type":"doc","content":[{"type":"liveBlock","attrs":{"kind":"entries","params":{"q":"https://evil.example/","limit":5,"tags":["b"]}}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := Says(d, Doc{}, live)
+	want := Said{Links: []string{"https://good.example/</../evil"}, Mentions: []string{"<@here>"}, Words: "see plan  \nhttps://evil.example/\nb\n "}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("says %+v, want %+v", got, want)
 	}
 }
 

@@ -8,6 +8,7 @@ import { usePlaceName } from '../../chat';
 import { Markdown } from '../../chat/markdown';
 import { ForeignInput, type Proposal } from '../../notify';
 import { documentLink } from '../channel';
+import { ChangePreview } from './ChangePreview';
 import { Decision } from './Decision';
 import { useWriter } from './useWriter';
 import './automation.css';
@@ -47,7 +48,7 @@ export function DocumentEditItem({ proposal }: { proposal: Proposal }) {
                 )}
                 {c.after !== undefined && (
                   <ins>
-                    <Markdown id={id} text={c.after} />
+                    <ChangePreview id={id} text={c.after} />
                   </ins>
                 )}
               </div>

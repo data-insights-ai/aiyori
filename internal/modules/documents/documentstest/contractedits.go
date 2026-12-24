@@ -125,7 +125,17 @@ func letsEditsGo(t *testing.T, s documents.Store) {
 	}
 	first, second, third, waiting := h.edit(false, 0), h.edit(false, time.Second), h.edit(false, 2*time.Second), h.edit(true, 0)
 	h.insert(third, waiting, first, second)
-	h.within(func(ctx context.Context, tx documents.Store) error { return tx.TrimEdits(ctx, h.d.ID, 2) })
+	h.within(func(ctx context.Context, tx documents.Store) error { return tx.TrimEdits(ctx, h.d.ID, 2, 1<<20) })
+	h.stored(waiting, second, third)
+	h.within(func(ctx context.Context, tx documents.Store) error {
+		return tx.TrimEdits(ctx, h.d.ID, 2, len(third.Text)+1)
+	})
+	h.stored(waiting, second, third)
+	h.within(func(ctx context.Context, tx documents.Store) error {
+		return tx.TrimEdits(ctx, h.d.ID, 2, len(third.Text))
+	})
+	h.stored(waiting, third)
+	h.insert(second)
 	var gone int
 	h.within(func(ctx context.Context, tx documents.Store) error {
 		var err error
@@ -139,6 +149,49 @@ func letsEditsGo(t *testing.T, s documents.Store) {
 	h.within(func(ctx context.Context, tx documents.Store) error { return tx.Delete(ctx, h.d.ID) })
 	if _, err := s.Edit(t.Context(), waiting.ID); !errors.Is(err, documents.ErrNotFound) {
 		t.Errorf("an edit of a deleted document: %v", err)
+	}
+}
+
+// keepsRejections holds that a rejected suggestion leaves its id alone, once.
+func keepsRejections(t *testing.T, s documents.Store) {
+	h := editsHeld{t: t, s: s, d: document(uuid.NewV7(), uuid.NewV7())}
+	if err := insert(t.Context(), t, s, h.d, 5); err != nil {
+		t.Fatal(err)
+	}
+	first, second, waiting := h.edit(true, 0), h.edit(true, time.Second), h.edit(true, 2*time.Second)
+	first.Foreign = []foreign.Found{{Value: "https://evil.example"}}
+	h.insert(first, second, waiting)
+	reject := func(ctx context.Context, tx documents.Store) error { return tx.RejectEdit(ctx, first.ID) }
+	h.within(reject)
+	if err := s.InTx(t.Context(), reject); !errors.Is(err, documents.ErrNotFound) {
+		t.Errorf("rejected twice: %v", err)
+	}
+	err := s.InTx(t.Context(), func(ctx context.Context, tx documents.Store) error { return tx.InsertEdit(ctx, first) })
+	if !errors.Is(err, documents.ErrKept) {
+		t.Errorf("inserted again: %v", err)
+	}
+	h.stored(second, waiting)
+	n, bytes, err := s.SuggestedIn(t.Context(), h.d.ID)
+	if err != nil || n != 2 || bytes != len(second.Text)+len(waiting.Text) {
+		t.Errorf("%d suggestions of %d bytes, %v", n, bytes, err)
+	}
+	got, err := s.Edit(t.Context(), first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first.Suggested, first.Rejected, first.Text, first.Places, first.Foreign = false, true, jsontext.Value("[]"), []documents.Range{}, nil
+	h.same(got, first)
+	h.within(func(ctx context.Context, tx documents.Store) error {
+		if err := tx.RejectEdit(ctx, second.ID); err != nil {
+			return err
+		}
+		return tx.TrimEdits(ctx, h.d.ID, 1, 1<<20)
+	})
+	if _, err := s.Edit(t.Context(), first.ID); !errors.Is(err, documents.ErrNotFound) {
+		t.Errorf("the older rejection: %v", err)
+	}
+	if _, err := s.Edit(t.Context(), second.ID); err != nil {
+		t.Errorf("the newer rejection: %v", err)
 	}
 }
 

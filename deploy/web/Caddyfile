@@ -254,6 +254,13 @@
 		request_body @transcribeAudio {
 			max_size 4194304
 		}
+		@createDocument {
+			path /api/v1/channels/*/documents
+			method POST
+		}
+		request_body @createDocument {
+			max_size 1114112
+		}
 		@sendDocumentCommit {
 			path /api/v1/channel-documents/*/commits
 			method POST
@@ -495,6 +502,10 @@
 			}
 			not {
 				path /api/v1/transcriptions
+				method POST
+			}
+			not {
+				path /api/v1/channels/*/documents
 				method POST
 			}
 			not {

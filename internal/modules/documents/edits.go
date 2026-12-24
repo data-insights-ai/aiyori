@@ -25,6 +25,10 @@ const (
 	// maxEdits is how many edits of automation a document keeps, for their
 	// mark and their undo; the oldest go first.
 	maxEdits = 100
+	// maxEditBytes is how much text the suggestions of a document have
+	// before no other is taken, and its edits in effect before older ones
+	// go: whoever reads the document reads them all.
+	maxEditBytes = 2 << 20
 )
 
 // Block is a block that lies in no other, by whose name an edit changes it.
@@ -84,6 +88,9 @@ type Edited struct {
 	// person's, whose commit is their own.
 	EditID   uuid.UUID
 	InEffect bool
+	// Rejected is an edit sent again whose suggestion a person rejected:
+	// nothing waits any more.
+	Rejected bool
 	Foreign  []foreign.Found
 }
 
@@ -94,6 +101,9 @@ type Edit struct {
 	DocumentID uuid.UUID
 	ChannelID  uuid.UUID
 	Suggested  bool
+	// Rejected is a suggestion a person rejected, kept without its text so
+	// that the same edit sent again does not bring it back.
+	Rejected bool
 	// By wrote it, For is the person it was for and AcceptedBy who took a
 	// suggestion; zero for none and once the account is erased.
 	By, For, AcceptedBy uuid.UUID
@@ -116,7 +126,11 @@ func (s *Service) Outline(tree engine.Doc) []Block { return tree.Outline(s.live.
 // it carries foreign input, which makes it a suggestion everywhere
 // (docs/explanation/documents-and-polls.md, "Autonomy"). ErrChanged names
 // blocks that read otherwise by now.
-func (s *Service) Edit(ctx context.Context, in NewEdit) (Edited, error) {
+func (s *Service) Edit(ctx context.Context, in NewEdit) (Edited, error) { return s.edit(ctx, in, nil) }
+
+// edit is Edit for a caller who read the Markdown of in already, as read
+// has it, nil for none.
+func (s *Service) edit(ctx context.Context, in NewEdit, read []engine.Edit) (Edited, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
 		return Edited{}, err
@@ -131,22 +145,20 @@ func (s *Service) Edit(ctx context.Context, in NewEdit) (Edited, error) {
 	if done, known, err := s.known(ctx, p.UserID, d, in.Ref); known || err != nil {
 		return done, err
 	}
-	if err := s.count(ctx, p.UserID, 1); err != nil {
-		return Edited{}, err
-	}
 	pol, err := s.effective(ctx)
 	if err != nil {
 		return Edited{}, err
 	}
-	edits, err := s.written(in.Edits, pol.Limits)
-	if err != nil {
-		return Edited{}, err
+	if read == nil {
+		if read, err = s.written(ctx, p.UserID, in.Edits, pol.Limits); err != nil {
+			return Edited{}, err
+		}
 	}
 	automation, err := s.automation(ctx, p.UserID)
 	if err != nil {
 		return Edited{}, err
 	}
-	w := writing{by: p.UserID, in: in, edits: edits, limits: pol.Limits, inEffect: true}
+	w := writing{by: p.UserID, in: in, edits: read, limits: pol.Limits, inEffect: true}
 	if automation {
 		if err := s.judged(ctx, d, &w); err != nil {
 			return Edited{}, err
@@ -175,38 +187,55 @@ type writing struct {
 // write makes w or keeps it as a suggestion, also while others write.
 func (s *Service) write(ctx context.Context, w writing) (Edited, error) {
 	for range maxTries {
-		d, tree, err := s.read(ctx, w.in.DocumentID)
-		if err != nil {
+		out, err := s.attempt(ctx, w)
+		again := errors.Is(err, errMoved) || errors.Is(err, ErrKept)
+		if !again && !errors.Is(err, ErrChanged) {
+			return out, err
+		}
+		// The same edit sent twice at once: the other one got in.
+		d, e := s.store.Document(ctx, w.in.DocumentID)
+		if e != nil {
+			return Edited{}, e
+		}
+		if done, known, e := s.known(ctx, w.by, d, w.in.Ref); known || e != nil {
+			return done, e
+		}
+		if !again {
 			return Edited{}, err
 		}
-		swaps, err := tree.Plan(w.edits)
-		if err != nil {
-			return Edited{}, planError(err)
-		}
-		if !w.inEffect {
-			return s.suggest(ctx, w, d, tree, swaps)
-		}
-		var note noting
-		if w.kept {
-			note = func(ctx context.Context, tx Store, c Commit, places []Range, text jsontext.Value) error {
-				return s.keepEdit(ctx, tx, w.edit(d, c.Version, places, text), c.At)
-			}
-		}
-		c, err := s.swap(ctx, w.by, d, tree, swaps, NewCommit{Ref: w.in.Ref, Cause: w.in.Run.Cause}, w.limits, note, d.event(EditsMoved))
-		if errors.Is(err, errMoved) {
-			continue
-		}
-		if err != nil {
-			return Edited{}, err
-		}
-		out := Edited{InEffect: true}
-		if w.kept && c.Version > 0 {
-			out.EditID = w.in.Ref
-		}
-		out.Document, err = s.store.Document(ctx, d.ID)
-		return out, err
 	}
 	return Edited{}, fmt.Errorf("%w: others keep changing the document", ErrConflict)
+}
+
+// attempt is write on the document as it is now.
+func (s *Service) attempt(ctx context.Context, w writing) (Edited, error) {
+	d, tree, err := s.read(ctx, w.in.DocumentID)
+	if err != nil {
+		return Edited{}, err
+	}
+	swaps, err := tree.Plan(w.edits)
+	if err != nil {
+		return Edited{}, planError(err)
+	}
+	if !w.inEffect {
+		return s.suggest(ctx, w, d, tree, swaps)
+	}
+	var note noting
+	if w.kept {
+		note = func(ctx context.Context, tx Store, c Commit, places []Range, text jsontext.Value) error {
+			return s.keepEdit(ctx, tx, w.edit(d, c.Version, places, text), c.At)
+		}
+	}
+	c, err := s.swap(ctx, w.by, d, tree, swaps, NewCommit{Ref: w.in.Ref, Cause: w.in.Run.Cause}, w.limits, note, d.event(EditsMoved))
+	if err != nil {
+		return Edited{}, err
+	}
+	out := Edited{InEffect: true}
+	if w.kept && c.Version > 0 {
+		out.EditID = w.in.Ref
+	}
+	out.Document, err = s.store.Document(ctx, d.ID)
+	return out, err
 }
 
 func (w writing) edit(d Document, version int, places []Range, text jsontext.Value) Edit {
@@ -222,63 +251,20 @@ func (s *Service) keepEdit(ctx context.Context, tx Store, e Edit, at time.Time) 
 	if err := tx.InsertEdit(ctx, e); err != nil {
 		return err
 	}
-	return tx.TrimEdits(ctx, e.DocumentID, maxEdits)
-}
-
-// noting stores what a commit changed beside it, in its transaction.
-type noting func(ctx context.Context, tx Store, c Commit, places []Range, text jsontext.Value) error
-
-// swap makes swaps on d, whose text is tree, as a commit of by that tells
-// of events too; errMoved when another came first. A change that changes nothing is no commit.
-func (s *Service) swap(
-	ctx context.Context, by uuid.UUID, d Document, tree engine.Doc, swaps []engine.Swap, as NewCommit, l Limits, note noting, events ...Event,
-) (Commit, error) {
-	steps, made, err := tree.Swapped(swaps)
-	if err != nil {
-		return Commit{}, planError(err)
-	}
-	if steps == nil {
-		return Commit{}, nil
-	}
-	as.Version, as.Schema, as.Steps = d.Version, SchemaVersion, steps
-	return s.try(ctx, by, d.ID, as, l, func(ctx context.Context, tx Store, c Commit) ([]Event, error) {
-		if c.Version != d.Version+1 {
-			return nil, errMoved // the swaps were worked out on an older text
-		}
-		if note == nil {
-			return events, nil
-		}
-		places, text, err := stored(made)
-		if err != nil {
-			return nil, err
-		}
-		return events, note(ctx, tx, c, places, text)
-	})
-}
-
-func stored(swaps []engine.Swap) ([]Range, jsontext.Value, error) {
-	places := make([]Range, len(swaps))
-	for i, s := range swaps {
-		places[i] = s.At
-	}
-	text, err := engine.WriteSwaps(swaps)
-	return places, text, err
+	return tx.TrimEdits(ctx, e.DocumentID, maxEdits, maxEditBytes)
 }
 
 // suggest keeps w for a person to decide, once it would fit in the
 // document as it is.
 func (s *Service) suggest(ctx context.Context, w writing, d Document, tree engine.Doc, swaps []engine.Swap) (Edited, error) {
-	steps, _, err := tree.Swapped(swaps)
+	fits, err := s.fits(ctx, w.by, tree, swaps, w.limits)
 	if err != nil {
-		return Edited{}, planError(err)
+		return Edited{}, err
 	}
-	out := Edited{Document: d, EditID: w.in.Ref, Foreign: w.foreign}
-	if steps == nil {
+	if !fits {
 		return Edited{Document: d, InEffect: true}, nil
 	}
-	if _, _, err := tree.Commit(ctx, nil, steps, s.engineLimits(w.limits)); err != nil {
-		return Edited{}, commitError(err)
-	}
+	out := Edited{Document: d, EditID: w.in.Ref, Foreign: w.foreign}
 	places, text, err := stored(swaps)
 	if err != nil {
 		return Edited{}, err
@@ -290,18 +276,33 @@ func (s *Service) suggest(ctx context.Context, w writing, d Document, tree engin
 		if err := tx.Lock(ctx, d.ID); err != nil {
 			return err
 		}
-		all, err := tx.Edits(ctx, d.ID)
+		n, bytes, err := tx.SuggestedIn(ctx, d.ID)
 		if err != nil {
 			return err
 		}
-		if len(waitingOf(all)) >= MaxSuggestions {
-			return fmt.Errorf("%w: %d suggestions wait in the document, the most it may have; a person decides them first", ErrConflict, MaxSuggestions)
+		if n >= MaxSuggestions || bytes >= maxEditBytes {
+			return fmt.Errorf("%w: %d suggestions wait in the document, the most it takes; a person decides them first", ErrConflict, n)
 		}
 		if err := tx.InsertEdit(ctx, e); err != nil {
 			return err
 		}
 		return emit(ctx, tx, decisionEvents(d))
 	})
+}
+
+// fits refuses swaps the document could not hold, and says whether they
+// change it at all.
+func (s *Service) fits(ctx context.Context, by uuid.UUID, tree engine.Doc, swaps []engine.Swap, l Limits) (bool, error) {
+	start := time.Now()
+	steps, _, err := tree.Swapped(swaps)
+	if err != nil || steps == nil {
+		return false, planError(err)
+	}
+	_, _, err = tree.Commit(ctx, nil, steps, s.engineLimits(l))
+	if limited := s.charge(ctx, by, start, len(steps)); limited != nil {
+		return false, limited
+	}
+	return err == nil, commitError(err)
 }
 
 // known answers an edit sent before.
@@ -311,7 +312,7 @@ func (s *Service) known(ctx context.Context, by uuid.UUID, d Document, ref uuid.
 		if e.By != by || e.DocumentID != d.ID {
 			return Edited{}, true, fmt.Errorf("%w: the id is another edit's", ErrConflict)
 		}
-		return Edited{Document: d, EditID: e.ID, InEffect: !e.Suggested, Foreign: e.Foreign}, true, nil
+		return Edited{Document: d, EditID: e.ID, InEffect: !e.Suggested && !e.Rejected, Rejected: e.Rejected, Foreign: e.Foreign}, true, nil
 	}
 	if !errors.Is(err, ErrNotFound) {
 		return Edited{}, false, err
@@ -328,8 +329,12 @@ func (s *Service) known(ctx context.Context, by uuid.UUID, d Document, ref uuid.
 	return Edited{Document: d, InEffect: true}, true, nil
 }
 
-// written reads the Markdown of edits, held to the size of a commit.
-func (s *Service) written(in []BlockEdit, l Limits) ([]engine.Edit, error) {
+// written reads the Markdown of edits, held to the size of a commit. It
+// takes a commit of the sender's minute, and others for its time.
+func (s *Service) written(ctx context.Context, by uuid.UUID, in []BlockEdit, l Limits) ([]engine.Edit, error) {
+	if err := s.count(ctx, by, 1); err != nil {
+		return nil, err
+	}
 	size := 0
 	for _, e := range in {
 		size += len(e.Markdown)
@@ -337,15 +342,20 @@ func (s *Service) written(in []BlockEdit, l Limits) ([]engine.Edit, error) {
 	if size > l.CommitBytes {
 		return nil, fmt.Errorf("%w: markdown: %d bytes at most in one edit", ErrInvalidInput, l.CommitBytes)
 	}
-	out := make([]engine.Edit, len(in))
+	start, out := time.Now(), make([]engine.Edit, len(in))
+	var refused error
 	for i, e := range in {
 		doc, err := engine.Written(e.Markdown, s.live.params)
 		if err != nil {
-			return nil, commitError(err)
+			refused = commitError(err)
+			break
 		}
 		out[i] = engine.Edit{Op: e.Op, Block: e.Block, New: doc}
 	}
-	return out, nil
+	if err := s.charge(ctx, by, start, 0); err != nil {
+		return nil, err
+	}
+	return out, refused
 }
 
 // planError is what the engine says of an edit, for the caller.

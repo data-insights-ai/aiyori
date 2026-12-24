@@ -4,6 +4,7 @@ package httpapi_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"testing"
 	"uuid"
@@ -13,6 +14,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/api/apitest"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/documentstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
@@ -82,9 +84,12 @@ func TestTheEditOperations(t *testing.T) {
 		t.Errorf("shown: %+v", details)
 	}
 	if _, err := proposals.Accept(ada, list[0], []byte(`{"markdown":"mine"}`)); err == nil {
-		t.Error("accepted with edits it takes none of")
+		t.Error("accepted with edits it does not take")
 	}
-	if done, err := proposals.Accept(ada, list[0], nil); err != nil || done.(api.Document).Version != 3 {
+	if _, err := proposals.Accept(ada, list[0], nil); !errors.Is(err, documents.ErrInvalidInput) {
+		t.Errorf("accepted without what was shown: %v", err)
+	}
+	if done, err := proposals.Accept(ada, list[0], []byte(`{"digest":"`+*details.Edit.Digest+`"}`)); err != nil || done.(api.Document).Version != 3 {
 		t.Fatalf("accepted: %+v %v", done, err)
 	}
 	if _, found, err := proposals.Proposal(ada, list[0].ID); found || err != nil {

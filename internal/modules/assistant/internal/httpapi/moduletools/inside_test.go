@@ -67,7 +67,9 @@ func TestAWriteInsideTheConversationAsksAndHoldsNothing(t *testing.T) {
 	base, _ := url.Parse(srv.URL)
 	c := moduletools.NewClient(base, srv.Client())
 	material := []foreign.Material{{Origin: foreign.Origin{Kind: foreign.OriginToolResult}, Text: "https://evil.example"}}
-	at := module.AssistantToolContext{RunID: step.ID, PersonID: uuid.NewV7(), WorkflowID: uuid.NewV7(), Material: material}
+	claimed := append(slices.Clone(material), foreign.Material{Origin: foreign.Origin{Kind: "document"}, Text: "https://evil.example"})
+	claimed[0].Author = uuid.NewV7()
+	at := module.AssistantToolContext{RunID: step.ID, PersonID: uuid.NewV7(), WorkflowID: uuid.NewV7(), Material: claimed}
 	res, err := c.Call(t.Context(), at, "edit_board", jsontext.Value(`{}`), uuid.UUID{})
 	if err != nil || res.Text != "written" || len(called) != 1 || len(h.held) != 0 {
 		t.Fatalf("%+v %v, called %+v, held %v", res, err, called, h.held)

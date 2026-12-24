@@ -23,7 +23,7 @@ export function Decision({
     disabled: decide.isPending,
     loading: decide.isPending && decide.variables.accept === accept,
     onClick: () => {
-      decide.mutate({ id: edit.id, accept }, { onSuccess: () => onDone?.() });
+      decide.mutate({ edit, accept }, { onSuccess: () => onDone?.() });
     },
   });
   return (

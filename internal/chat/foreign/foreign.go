@@ -7,6 +7,8 @@
 package foreign
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"html"
 	"net/url"
 	"regexp"
@@ -107,21 +109,69 @@ var (
 // of the entry's values. An owner counts as named where a trusted text
 // mentions them or they wrote it.
 func Find(text string, owner uuid.UUID, material []Material, trusted func(Material) bool) []Found {
-	values := urlsOf(text)
-	values = append(values, mentionsOf(text)...)
+	values := Values(text)
 	if owner != (uuid.UUID{}) {
 		if m := mentionOf(owner); !slices.Contains(values, m) {
 			values = append(values, m)
 		}
 	}
+	return FindValues(values, material, trusted)
+}
+
+// Values are the distinct URLs, normalised (NormalURL), and mentions of a
+// Markdown text. A text too costly to read (markdown.ErrCostly) has one
+// more, itself, which only the same text carries.
+func Values(text string) []string {
+	return append(urlsOf(text), mentionsOf(text)...)
+}
+
+// ValuesShown are the values of a text that is no Markdown: its links as
+// they open, its mentions' tokens, and the URLs a reader may copy from its
+// words. A link counts whole, whatever would end it in Markdown.
+func ValuesShown(words string, links, mentions []string) []string {
+	var out distinct
+	for _, l := range links {
+		out.addURL(l)
+	}
+	scan(words, out.addURL)
+	for _, m := range mentions {
+		out.add(m)
+	}
+	return out.values
+}
+
+// distinct are values in the order they came, each once.
+type distinct struct {
+	values []string
+	has    map[string]bool
+}
+
+func (d *distinct) add(v string) {
+	if v == "" || d.has[v] {
+		return
+	}
+	if d.has == nil {
+		d.has = map[string]bool{}
+	}
+	d.has[v] = true
+	d.values = append(d.values, v)
+}
+
+func (d *distinct) addURL(raw string) { d.add(NormalURL(raw)) }
+
+// FindValues is Find for values its caller read (Values).
+func FindValues(values []string, material []Material, trusted func(Material) bool) []Found {
 	if len(values) == 0 {
 		return nil
 	}
-	carried := make([][]string, len(material))
+	carried := make([]map[string]bool, len(material))
 	for i, m := range material {
-		carried[i] = append(urlsOf(m.Text), mentionsOf(m.Text)...)
+		carried[i] = map[string]bool{}
+		for _, v := range Values(m.Text) {
+			carried[i][v] = true
+		}
 		if m.Author != (uuid.UUID{}) {
-			carried[i] = append(carried[i], mentionOf(m.Author))
+			carried[i][mentionOf(m.Author)] = true
 		}
 	}
 	isTrusted := map[int]bool{}
@@ -147,10 +197,10 @@ func Find(text string, owner uuid.UUID, material []Material, trusted func(Materi
 
 // carriedBy is v with the texts of material that carry it, and whether
 // it is foreign: no trusted text carries it.
-func carriedBy(v string, material []Material, carried [][]string, trusted func(int) bool) (Found, bool) {
+func carriedBy(v string, material []Material, carried []map[string]bool, trusted func(int) bool) (Found, bool) {
 	f := Found{Value: v}
 	for i, m := range material {
-		if !slices.Contains(carried[i], v) {
+		if !carried[i][v] {
 			continue
 		}
 		if trusted(i) {
@@ -173,32 +223,37 @@ func carriedBy(v string, material []Material, carried [][]string, trusted func(i
 // as far as the renderer does, so user information that hides its host
 // (https://good.example'@evil.example) stays part of it.
 func urlsOf(text string) []string {
-	var out []string
-	add := func(raw string) {
-		if u := NormalURL(raw); u != "" && !slices.Contains(out, u) {
-			out = append(out, u)
-		}
-	}
+	var out distinct
+	add := out.addURL
 	// Where goldmark's reading and the web app's may differ (lines of only
 	// Unicode whitespace, which lines.ts blanks outside fences only), both
 	// readings count: a disagreement can only add links.
-	linksOf(text, add)
+	read := linksOf(text, add)
 	if blanked := blankLines(text); blanked != text {
-		linksOf(blanked, add)
+		read = linksOf(blanked, add) && read
+	}
+	if !read {
+		// Its links are unknown, not none.
+		sum := sha256.Sum256([]byte(text))
+		out.add("markup:" + hex.EncodeToString(sum[:8]))
 	}
 	scan(text, add)
 	if plain := decoded(text); plain != text {
 		scan(plain, add)
 	}
-	return out
+	return out.values
 }
 
 // linksOf calls add with every link destination of text as goldmark
-// parses it: autolinks, links and images.
-func linksOf(text string, add func(string)) {
+// parses it: autolinks, links and images; false for a text it does not
+// parse (markdown.ErrCostly).
+func linksOf(text string, add func(string)) bool {
 	src := []byte(text)
 	// Read as the web app renders it, as chat reads it for mentions.
-	doc := markdown.Parse(src)
+	doc, err := markdown.Read(src)
+	if err != nil {
+		return false
+	}
 	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
 		if !entering {
 			return ast.WalkContinue, nil
@@ -217,6 +272,7 @@ func linksOf(text string, add func(string)) {
 		}
 		return ast.WalkContinue, nil
 	})
+	return true
 }
 
 // addDestination adds a link's destination as the browser opens it, and,
@@ -302,12 +358,16 @@ const asciiPunctuation = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~"
 // trimURL drops what ends a sentence or a Markdown link after a URL: a
 // trailing punctuation mark, and a closing bracket the URL does not open.
 func trimURL(raw string) string {
+	opens := func(open, shut string) int { return strings.Count(raw, open) - strings.Count(raw, shut) }
+	round, square := opens("(", ")"), opens("[", "]")
 	for raw != "" {
 		last := raw[len(raw)-1]
 		switch {
 		case strings.IndexByte(".,;:!?*_~\"'`>", last) >= 0:
-		case last == ')' && strings.Count(raw, "(") < strings.Count(raw, ")"):
-		case last == ']' && strings.Count(raw, "[") < strings.Count(raw, "]"):
+		case last == ')' && round < 0:
+			round++
+		case last == ']' && square < 0:
+			square++
 		default:
 			return raw
 		}

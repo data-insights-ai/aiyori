@@ -102,10 +102,11 @@ type Store interface {
 // EditStore keeps automation's edits (Edit). What writes works only inside
 // InTx.
 type EditStore interface {
-	// Edits are a document's, the oldest first; Edit is one, ErrNotFound for
-	// none.
+	// Edits are a document's, the oldest first, without rejected ones; Edit
+	// is one, ErrNotFound for none.
 	Edits(ctx context.Context, documentID uuid.UUID) ([]Edit, error)
 	Edit(ctx context.Context, id uuid.UUID) (Edit, error)
+	// InsertEdit answers ErrKept for an id there is one of.
 	InsertEdit(ctx context.Context, e Edit) error
 	// AcceptEdit stores a suggestion as e, in effect; ErrNotFound when it
 	// was decided already.
@@ -115,8 +116,16 @@ type EditStore interface {
 	MoveEdits(ctx context.Context, version int, edits []Edit) error
 	// DeleteEdits removes edits and answers how many there were.
 	DeleteEdits(ctx context.Context, ids []uuid.UUID) (int, error)
-	// TrimEdits removes a document's oldest edits in effect past keep.
-	TrimEdits(ctx context.Context, documentID uuid.UUID, keep int) error
+	// RejectEdit keeps of a suggestion that a person rejected it and nothing
+	// of its text; ErrNotFound when it was decided already.
+	RejectEdit(ctx context.Context, id uuid.UUID) error
+	// SuggestedIn is how many suggestions wait in a document, and how many
+	// bytes of text they have.
+	SuggestedIn(ctx context.Context, documentID uuid.UUID) (n, bytes int, err error)
+	// TrimEdits removes a document's oldest edits in effect past keep, and
+	// those behind bytes of newer ones, and its oldest rejected ones past
+	// keep.
+	TrimEdits(ctx context.Context, documentID uuid.UUID, keep, bytes int) error
 	// Suggestions lists up to limit that wait in conversations, the oldest
 	// first behind the one made at afterAt with afterID.
 	Suggestions(ctx context.Context, channelIDs []uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]Edit, error)

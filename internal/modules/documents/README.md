@@ -45,7 +45,9 @@ own, whose thread is where people talk about it.
 - An edit by blocks names them by what they read (`Doc.Outline`). A
   person's is their commit. Automation's is kept in `edits` with the blocks
   it replaced: in effect it is marked while a block reads as written and
-  can be undone; as a suggestion it waits in `listProposals`. Its places
+  can be undone; as a suggestion it waits in `listProposals`, and
+  accepting it names what was shown (`EditView.Digest`). Whoever writes it
+  locks the document first. Its places
   move as a comment's do. `Service.Edit` and `CreateDocument` take a `Run`
   that says for whom, from what material and of which workflow run.
 - Erasing a person drops their name from documents, commits and versions; the text

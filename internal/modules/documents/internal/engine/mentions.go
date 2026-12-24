@@ -3,6 +3,7 @@
 package engine
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -29,33 +30,56 @@ func (d Doc) Mentions() []string {
 // JSON, where text cannot hold this.
 func WrittenAs(id string) string { return `"attrs":{"id":"` + id + `"` }
 
-// Says is what documents say to who reads them, for the foreign-input
-// rule (internal/chat/foreign): their mentions and the addresses of
-// their links, each on a line of its own before all words, where nothing written
-// in the words makes them read as code.
-func Says(docs ...Doc) string {
-	var lines, words []string
-	add := func(s string) {
-		if !slices.Contains(lines, s) {
-			lines = append(lines, s)
-		}
-	}
+// Said is what documents say to who reads them, for the foreign-input rule
+// (internal/chat/foreign): Links are the addresses links open, each whole,
+// Mentions the tokens of who is mentioned, Words the text beside, with that
+// of live blocks' parameters.
+type Said struct {
+	Links, Mentions []string
+	Words           string
+}
+
+// Says is what docs say.
+func Says(docs ...Doc) Said {
+	var out Said
+	var words []string
 	for _, d := range docs {
 		if d.None() {
 			continue
 		}
 		d.node.Descendants(func(n *prosemirror.Node, _ int, _ *prosemirror.Node, _ int) bool {
-			if n.Type().Name() == "mention" {
-				add("<@" + n.AttrString("id") + ">")
+			switch n.Type().Name() {
+			case "mention":
+				out.Mentions = append(out.Mentions, "<@"+n.AttrString("id")+">")
+			case liveBlock:
+				words = textsOf(words, paramsOf(n))
 			}
 			for _, m := range n.Marks() {
 				if m.Type().Name() == "link" {
-					add(m.AttrString("href"))
+					out.Links = append(out.Links, m.AttrString("href"))
 				}
 			}
 			return true
 		})
 		words = append(words, d.node.TextBetween(0, d.node.Content().Size(), "\n", func(*prosemirror.Node) string { return " " }))
 	}
-	return strings.Join(append(lines, words...), "\n\n")
+	out.Words = strings.Join(words, "\n")
+	return out
+}
+
+// textsOf adds every text within a parameter's value to words.
+func textsOf(words []string, v any) []string {
+	switch v := v.(type) {
+	case string:
+		return append(words, v)
+	case []any:
+		for _, one := range v {
+			words = textsOf(words, one)
+		}
+	case map[string]any:
+		for _, name := range slices.Sorted(maps.Keys(v)) {
+			words = textsOf(words, v[name])
+		}
+	}
+	return words
 }

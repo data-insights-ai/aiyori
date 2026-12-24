@@ -26,6 +26,9 @@ type NewDocument struct {
 	Run       Run
 }
 
+// text is the edit that writes in's Markdown.
+func (in NewDocument) text() []BlockEdit { return []BlockEdit{{Op: OpAppend, Markdown: in.Markdown}} }
+
 // Create creates an empty document (CreateDocument).
 func (s *Service) Create(ctx context.Context, channelID uuid.UUID, title string) (Text, error) {
 	t, _, err := s.CreateDocument(ctx, NewDocument{ChannelID: channelID, Title: title})
@@ -49,15 +52,16 @@ func (s *Service) CreateDocument(ctx context.Context, in NewDocument) (Text, Edi
 	if err != nil {
 		return Text{}, Edited{}, err
 	}
+	var read []engine.Edit
 	if !there {
-		if d, err = s.newDocument(ctx, p, in, pol.Limits); err != nil {
+		if d, read, err = s.newDocument(ctx, p, in, pol.Limits); err != nil {
 			return Text{}, Edited{}, err
 		}
 	}
 	wrote := Edited{Document: d, InEffect: true}
 	if in.Markdown != "" {
 		// Its id is the document's: one of each is enough to know it again.
-		if wrote, err = s.Edit(ctx, NewEdit{DocumentID: d.ID, Ref: d.ID, Run: in.Run, Edits: []BlockEdit{{Op: OpAppend, Markdown: in.Markdown}}}); err != nil {
+		if wrote, err = s.edit(ctx, NewEdit{DocumentID: d.ID, Ref: d.ID, Run: in.Run, Edits: in.text()}, read); err != nil {
 			return Text{}, Edited{}, err
 		}
 	}
@@ -82,21 +86,23 @@ func (s *Service) created(ctx context.Context, p identity.Principal, in NewDocum
 	return d, true, nil
 }
 
-// newDocument creates in, empty, once its text would fit.
-func (s *Service) newDocument(ctx context.Context, p identity.Principal, in NewDocument, l Limits) (Document, error) {
+// newDocument creates in, empty, once its text would fit, and answers that
+// text as read, nil for none.
+func (s *Service) newDocument(ctx context.Context, p identity.Principal, in NewDocument, l Limits) (Document, []engine.Edit, error) {
 	name, err := title(in.Title)
 	if err != nil {
-		return Document{}, err
+		return Document{}, nil, err
 	}
 	if err := s.titled(ctx, p.UserID, in.ChannelID, name, in.Run.Material); err != nil {
-		return Document{}, err
+		return Document{}, nil, err
 	}
-	if err := s.starting(ctx, p, in, l); err != nil {
-		return Document{}, err
+	read, err := s.starting(ctx, p, in, l)
+	if err != nil {
+		return Document{}, nil, err
 	}
 	tree, err := engine.Empty().JSON()
 	if err != nil {
-		return Document{}, fmt.Errorf("documents: write the empty document: %w", err)
+		return Document{}, nil, fmt.Errorf("documents: write the empty document: %w", err)
 	}
 	now := s.now()
 	d := Document{
@@ -118,35 +124,29 @@ func (s *Service) newDocument(ctx context.Context, p identity.Principal, in NewD
 		return tx.Emit(ctx, d.event(Created))
 	})
 	if err != nil {
-		return Document{}, err
+		return Document{}, nil, err
 	}
 	s.record(ctx, p, audit.DocumentCreated, chat.ChannelTarget(in.ChannelID), map[string]string{"documentId": d.ID.String()})
-	return d, nil
+	return d, read, nil
 }
 
-// starting refuses a text a new document could not hold, before there is an
-// empty one of it.
-func (s *Service) starting(ctx context.Context, p identity.Principal, in NewDocument, l Limits) error {
-	if in.Markdown == "" {
-		return nil
+// starting reads the text of a new document and refuses one it could not
+// hold, before there is an empty one of it. A held answer publishes no
+// title either.
+func (s *Service) starting(ctx context.Context, p identity.Principal, in NewDocument, l Limits) ([]engine.Edit, error) {
+	if err := s.notHeld(ctx, p.UserID, in.Run.ID); err != nil || in.Markdown == "" {
+		return nil, err
 	}
-	if err := s.notHeld(ctx, p.UserID, in.Run.ID); err != nil {
-		return err
-	}
-	edits, err := s.written([]BlockEdit{{Op: OpAppend, Markdown: in.Markdown}}, l)
+	edits, err := s.written(ctx, p.UserID, in.text(), l)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	swaps, err := engine.Empty().Plan(edits)
 	if err != nil {
-		return planError(err)
+		return nil, planError(err)
 	}
-	steps, _, err := engine.Empty().Swapped(swaps)
-	if err != nil || steps == nil {
-		return planError(err)
-	}
-	_, _, err = engine.Empty().Commit(ctx, nil, steps, s.engineLimits(l))
-	return commitError(err)
+	_, err = s.fits(ctx, p.UserID, engine.Empty(), swaps, l)
+	return edits, err
 }
 
 // mayCreate is the policy as it applies, once it lets p create a document

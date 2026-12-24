@@ -2060,6 +2060,9 @@
         },
         "inEffect": {
           "type": "boolean"
+        },
+        "rejected": {
+          "type": "boolean"
         }
       },
       "type": "object"

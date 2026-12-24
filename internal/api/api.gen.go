@@ -8712,6 +8712,9 @@ type DocumentBlocksEdited struct {
 
 	// InEffect Whether the document reads so now; false for a suggestion that waits for a person.
 	InEffect bool `json:"inEffect"`
+
+	// Rejected True for an edit sent again whose suggestion a person rejected, which nothing brings back.
+	Rejected *bool `json:"rejected,omitempty"`
 }
 
 // DocumentCaret defines model for DocumentCaret.
@@ -8801,6 +8804,9 @@ type DocumentEdit struct {
 	Changes   []DocumentEditChange `json:"changes"`
 	CreatedAt time.Time            `json:"createdAt"`
 
+	// Digest Says what a suggestion's changes show, which who accepts it sends back; absent when a block of it is gone.
+	Digest *string `json:"digest,omitempty"`
+
 	// For The person it wrote for.
 	For *openapi_types.UUID `json:"for,omitempty"`
 
@@ -8815,8 +8821,11 @@ type DocumentEdit struct {
 	Written []DocumentEditRange `json:"written"`
 }
 
-// DocumentEditAcceptance What acceptProposal takes as the edits of kind documentEdit; nothing.
-type DocumentEditAcceptance = map[string]any
+// DocumentEditAcceptance What acceptProposal takes as the edits of kind documentEdit.
+type DocumentEditAcceptance struct {
+	// Digest The `digest` of the DocumentEdit that was shown to who accepts it. 409 of type document-blocks-changed when the blocks read otherwise by now: show it again.
+	Digest string `json:"digest"`
+}
 
 // DocumentEditChange defines model for DocumentEditChange.
 type DocumentEditChange struct {
@@ -13097,7 +13106,7 @@ type Proposal struct {
 
 // ProposalAcceptance defines model for ProposalAcceptance.
 type ProposalAcceptance struct {
-	// Edits The kind's edits, checked as its module's schema: message a MessageProposalSend (`markdown`), skill a SkillProposalAcceptance (`skillDigest`, `files`), toolCall an AgentConfirmationAcceptance (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`, `ownerId`, `dueAt`); a documentEdit takes none. Absent, it is accepted as proposed; a tool call needs its `callHash`.
+	// Edits The kind's edits, checked as its module's schema: message a MessageProposalSend (`markdown`), skill a SkillProposalAcceptance (`skillDigest`, `files`), toolCall an AgentConfirmationAcceptance (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`, `ownerId`, `dueAt`), documentEdit a DocumentEditAcceptance (`digest` required). Absent, it is accepted as proposed; a tool call needs its `callHash`, a documentEdit its `digest`.
 	Edits *map[string]any `json:"edits,omitempty"`
 }
 
@@ -15800,12 +15809,6 @@ type ListDocumentsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// CreateDocumentParams defines parameters for CreateDocument.
-type CreateDocumentParams struct {
-	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Should the server be lost before it kept the answer, the key is free again after 2 minutes: a retry of a post (postMessage, quoteMessage, an incoming webhook) then gets the message the first request posted and never posts another, and any other operation runs again. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
-	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
-}
-
 // ReviseDraftParams defines parameters for ReviseDraft.
 type ReviseDraftParams struct {
 	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Should the server be lost before it kept the answer, the key is free again after 2 minutes: a retry of a post (postMessage, quoteMessage, an incoming webhook) then gets the message the first request posted and never posts another, and any other operation runs again. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
@@ -17901,7 +17904,7 @@ type ServerInterface interface {
 	ListDocuments(w http.ResponseWriter, r *http.Request, channelId ChannelId, params ListDocumentsParams)
 	// CreateDocument Create a document in a conversation, empty or with a text.
 	// (POST /channels/{channelId}/documents)
-	CreateDocument(w http.ResponseWriter, r *http.Request, channelId ChannelId, params CreateDocumentParams)
+	CreateDocument(w http.ResponseWriter, r *http.Request, channelId ChannelId)
 	// ReviseDraft Have the caller's assistant revise a draft for them alone.
 	// (POST /channels/{channelId}/draft-revisions)
 	ReviseDraft(w http.ResponseWriter, r *http.Request, channelId ChannelId, params ReviseDraftParams)
@@ -23190,32 +23193,8 @@ func (siw *ServerInterfaceWrapper) CreateDocument(w http.ResponseWriter, r *http
 		return
 	}
 
-	// Parameter object where we will unmarshal all parameters from the context
-	var params CreateDocumentParams
-
-	headers := r.Header
-
-	// ------------- Optional header parameter "Idempotency-Key" -------------
-	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
-		var IdempotencyKey IdempotencyKey
-		n := len(valueList)
-		if n != 1 {
-			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
-			return
-		}
-
-		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
-		if err != nil {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
-			return
-		}
-
-		params.IdempotencyKey = &IdempotencyKey
-
-	}
-
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateDocument(w, r, channelId, params)
+		siw.Handler.CreateDocument(w, r, channelId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -45688,7 +45667,6 @@ func (response ListDocumentsdefaultApplicationProblemPlusJSONResponse) VisitList
 
 type CreateDocumentRequestObject struct {
 	ChannelId ChannelId `json:"channelId"`
-	Params    CreateDocumentParams
 	Body      *CreateDocumentJSONRequestBody
 }
 
@@ -45706,70 +45684,6 @@ func (response CreateDocument201JSONResponse) VisitCreateDocumentResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(201)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateDocument403ApplicationProblemPlusJSONResponse struct {
-	CreatedUnreadableApplicationProblemPlusJSONResponse
-}
-
-func (response CreateDocument403ApplicationProblemPlusJSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.CreatedUnreadableApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateDocument409ApplicationProblemPlusJSONResponse struct {
-	IdempotencyKeyInFlightApplicationProblemPlusJSONResponse
-}
-
-func (response CreateDocument409ApplicationProblemPlusJSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.IdempotencyKeyInFlightApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateDocument410ApplicationProblemPlusJSONResponse struct {
-	CreatedGoneApplicationProblemPlusJSONResponse
-}
-
-func (response CreateDocument410ApplicationProblemPlusJSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.CreatedGoneApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(410)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type CreateDocument422ApplicationProblemPlusJSONResponse struct {
-	IdempotencyKeyReusedApplicationProblemPlusJSONResponse
-}
-
-func (response CreateDocument422ApplicationProblemPlusJSONResponse) VisitCreateDocumentResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.IdempotencyKeyReusedApplicationProblemPlusJSONResponse); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/problem+json")
-	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -83110,11 +83024,10 @@ func (sh *strictHandler) ListDocuments(w http.ResponseWriter, r *http.Request, c
 }
 
 // CreateDocument operation middleware
-func (sh *strictHandler) CreateDocument(w http.ResponseWriter, r *http.Request, channelId ChannelId, params CreateDocumentParams) {
+func (sh *strictHandler) CreateDocument(w http.ResponseWriter, r *http.Request, channelId ChannelId) {
 	var request CreateDocumentRequestObject
 
 	request.ChannelId = channelId
-	request.Params = params
 
 	var body CreateDocumentJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {

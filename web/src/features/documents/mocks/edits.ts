@@ -23,10 +23,15 @@ const words = (doc: Node, from: number, to: number) => doc.textBetween(from, to,
 /** Whether the range still holds what the edit wrote. */
 const asWritten = (doc: Node, e: KeptEdit) => e.from < e.to && words(doc, e.from, e.to) === e.after;
 
+/** Says what a suggestion shows (DocumentEdit.digest). */
+const digest = (before: string | undefined, after: string) =>
+  JSON.stringify([before ?? null, after]);
+
 /** The edit as the server answers it. */
 function shown(doc: Node, e: KeptEdit): Edit {
   const { from, to, after } = e;
   const gone = e.before !== undefined && from >= to;
+  const before = from < to ? words(doc, from, to) : undefined;
   return {
     id: e.id,
     suggested: e.suggested,
@@ -35,8 +40,9 @@ function shown(doc: Node, e: KeptEdit): Edit {
     createdAt: e.createdAt,
     ...(e.acceptedBy && { acceptedBy: e.acceptedBy }),
     ...(e.foreignInput && { foreignInput: e.foreignInput }),
+    ...(e.suggested && !gone && { digest: digest(before, after) }),
     changes: e.suggested
-      ? [{ range: { from, to }, gone, after, ...(from < to && { before: words(doc, from, to) }) }]
+      ? [{ range: { from, to }, gone, after, ...(before !== undefined && { before }) }]
       : [],
     written: !e.suggested && asWritten(doc, e) ? [{ from, to }] : [],
   };
@@ -128,6 +134,7 @@ const asProposal = ({ k, e }: { k: Kept; e: KeptEdit }) => ({
       for: e.for,
       createdAt: e.createdAt,
       ...(e.foreignInput && { foreignInput: e.foreignInput }),
+      digest: digest(e.before, e.after),
       changes: [
         {
           range: { from: e.from, to: e.to },
@@ -144,16 +151,20 @@ const asProposal = ({ k, e }: { k: Kept; e: KeptEdit }) => ({
 addProposalSource({
   kinds: ['documentEdit'],
   list: () => waiting().map(asProposal),
-  accept: (p) => {
+  accept: async (p, edits) => {
     const found = waiting().find((w) => w.e.id === p.id);
     if (!found) return { status: 404 };
     const { k, e } = found;
     if (e.before !== undefined && e.from >= e.to) return { status: 409, body: blocksChanged() };
+    const now = e.from < e.to ? words((await read(k)).doc, e.from, e.to) : undefined;
+    if (edits?.digest !== digest(now, e.after)) {
+      if (now !== undefined) e.before = now;
+      return { status: 409, body: blocksChanged() };
+    }
     e.suggested = false;
     e.acceptedBy = me();
-    void write(k, e, e.after, e.by).then(() => {
-      changed(k.document, 'edits');
-    });
+    await write(k, e, e.after, e.by);
+    changed(k.document, 'edits');
     return { details: { ...k.document } };
   },
   reject: (p) => {

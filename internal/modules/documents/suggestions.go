@@ -26,6 +26,9 @@ type EditView struct {
 	// Written are the blocks of an edit in effect that still read as it
 	// wrote them: they carry its mark.
 	Written []Range
+	// Digest says what Changes show: Accept takes it back, so that nobody
+	// accepts what they did not see. "" when a block of it is gone.
+	Digest string
 }
 
 // Suggested is a suggestion that waits, with the document it is of.
@@ -41,10 +44,6 @@ type ChangeView struct {
 	Range         Range
 	Before, After string
 	Gone          bool
-}
-
-func waitingOf(all []Edit) []Edit {
-	return slices.DeleteFunc(slices.Clone(all), func(e Edit) bool { return !e.Suggested })
 }
 
 // Edits are the suggestions that wait in a document and automation's edits
@@ -97,15 +96,19 @@ func (s *Service) viewed(tree engine.Doc, e Edit) (EditView, bool, error) {
 		v.Written = tree.Kept(swaps)
 		return v, len(v.Written) > 0 || !wrote(swaps), nil
 	}
-	for _, w := range swaps {
+	for i, w := range swaps {
 		c := ChangeView{Range: w.At, After: s.Markdown(w.New)}
 		now, err := tree.Standing([]engine.Swap{w})
 		if c.Gone = err != nil; !c.Gone {
+			swaps[i] = now[0]
 			c.Before = s.Markdown(now[0].Old)
 		}
 		v.Changes = append(v.Changes, c)
 	}
-	return v, true, nil
+	if !slices.ContainsFunc(v.Changes, func(c ChangeView) bool { return c.Gone }) {
+		v.Digest, err = engine.Digest(swaps)
+	}
+	return v, true, err
 }
 
 // wrote reports whether swaps wrote a block, not only deleted some.
@@ -229,9 +232,13 @@ func (s *Service) deciding(ctx context.Context, id uuid.UUID) (identity.Principa
 }
 
 // Accept puts a suggestion in effect as it stands now: a commit of who
-// suggested it, which names the caller as who accepted it. ErrChanged names
-// the blocks that are gone.
-func (s *Service) Accept(ctx context.Context, id uuid.UUID) (Document, error) {
+// suggested it, which names the caller as who accepted it. digest is what
+// they saw (EditView.Digest). ErrChanged names the blocks that read
+// otherwise by now or are gone.
+func (s *Service) Accept(ctx context.Context, id uuid.UUID, digest string) (Document, error) {
+	if digest == "" {
+		return Document{}, fmt.Errorf("%w: digest: what the suggestion showed when it was accepted", ErrInvalidInput)
+	}
 	p, e, err := s.deciding(ctx, id)
 	if err != nil {
 		return Document{}, err
@@ -241,7 +248,7 @@ func (s *Service) Accept(ctx context.Context, id uuid.UUID) (Document, error) {
 		if err != nil {
 			return err
 		}
-		if swaps, err = tree.Standing(swaps); err != nil {
+		if swaps, err = tree.Shown(swaps, digest); err != nil {
 			return planError(err)
 		}
 		c, err := s.swap(ctx, e.By, d, tree, swaps, NewCommit{Ref: e.ID, Cause: e.Cause}, l,
@@ -250,7 +257,7 @@ func (s *Service) Accept(ctx context.Context, id uuid.UUID) (Document, error) {
 				if err := tx.AcceptEdit(ctx, e); err != nil {
 					return err
 				}
-				return tx.TrimEdits(ctx, e.DocumentID, maxEdits)
+				return tx.TrimEdits(ctx, e.DocumentID, maxEdits, maxEditBytes)
 			}, decisionEvents(d)...)
 		if err == nil && c.Version == 0 { // it reads so already
 			return s.drop(ctx, d, e.ID)
@@ -263,7 +270,7 @@ func (s *Service) Accept(ctx context.Context, id uuid.UUID) (Document, error) {
 	return d, err
 }
 
-// Reject removes a suggestion.
+// Reject removes a suggestion; the same edit sent again stays rejected.
 func (s *Service) Reject(ctx context.Context, id uuid.UUID) error {
 	p, e, err := s.deciding(ctx, id)
 	if err != nil {
@@ -273,16 +280,31 @@ func (s *Service) Reject(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	if err := s.drop(ctx, d, id); err != nil {
+	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		if err := tx.Lock(ctx, d.ID); err != nil {
+			return err
+		}
+		if err := tx.RejectEdit(ctx, id); err != nil {
+			return err
+		}
+		if err := tx.TrimEdits(ctx, d.ID, maxEdits, maxEditBytes); err != nil {
+			return err
+		}
+		return emit(ctx, tx, decisionEvents(d))
+	})
+	if err != nil {
 		return err
 	}
 	s.recordDecision(ctx, p, audit.DocumentEditRejected, e.Edit)
 	return nil
 }
 
-// drop removes a suggestion that is decided.
+// drop removes an edit that nothing is left of.
 func (s *Service) drop(ctx context.Context, d Document, id uuid.UUID) error {
 	return s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		if err := tx.Lock(ctx, d.ID); err != nil {
+			return err
+		}
 		if err := deleted(ctx, tx, id); err != nil {
 			return err
 		}
@@ -317,7 +339,7 @@ func (s *Service) Undo(ctx context.Context, documentID, id uuid.UUID) (Document,
 	if err != nil {
 		return Document{}, err
 	}
-	if e.DocumentID != documentID || e.Suggested {
+	if e.DocumentID != documentID || e.Suggested || e.Rejected {
 		return Document{}, ErrNotFound
 	}
 	d, err := s.again(ctx, e, func(ctx context.Context, e Edit, d Document, tree engine.Doc, l Limits) error {

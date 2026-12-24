@@ -26,12 +26,12 @@ export function useDocumentEdits(documentId: string) {
   });
 }
 
-/** Accepts or rejects a suggestion. */
+/** Accepts a suggestion as `edit` shows it, or rejects it. */
 export function useDecideEdit(documentId: string) {
   const client = useQueryClient();
-  return useDecision(async ({ id, accept }: { id: string; accept: boolean }) => {
+  return useDecision(async ({ edit, accept }: { edit: DocumentEdit; accept: boolean }) => {
     try {
-      await (accept ? acceptProposal(id) : rejectProposal(id));
+      await (accept ? acceptProposal(edit.id, { digest: edit.digest }) : rejectProposal(edit.id));
     } finally {
       // Also after a refusal: it stands otherwise than shown.
       void client.invalidateQueries({ queryKey: documentKeys.edits(documentId) });

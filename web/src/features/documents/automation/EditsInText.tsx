@@ -4,9 +4,9 @@ import { useEditorState } from '@tiptap/react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
-import { Markdown } from '../../chat/markdown';
 import { ForeignInput } from '../../notify';
 import { usePlaced } from '../together';
+import { ChangePreview } from './ChangePreview';
 import { Decision } from './Decision';
 import { showEdits, type Spot, spotsOf } from './marks';
 import { type DocumentEdit, type DocumentEditChange, useDocumentEdits } from './queries';
@@ -81,7 +81,7 @@ function Suggestion({
       </p>
       {change.gone && <p>{t('documents.edits.gone')}</p>}
       {change.before !== undefined && <p className="hint">{t(takes)}</p>}
-      {change.after !== undefined && <Markdown id={key} text={change.after} />}
+      {change.after !== undefined && <ChangePreview id={key} text={change.after} />}
       {first && <ForeignInput values={edit.foreignInput} />}
       {first && writes && <Decision edit={edit} documentId={documentId} onDone={onDone} />}
     </section>
