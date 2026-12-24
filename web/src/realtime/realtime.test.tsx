@@ -73,18 +73,22 @@ test('each event makes exactly its queries stale', () => {
   ]);
   // An edit changes no unread count, so the costly list stays; it may
   // change a pin, a saved message, a reminder of it or a search's results.
-  expect(keysFor({ type: 'message.edited', channelId: c })).toEqual([
+  const editedMessage = [
     ['chat', 'messages', c],
     ['chat', 'files', c],
     ['chat', 'pins', c],
     ['chat', 'saved'],
     ['chat', 'messages-by-id'],
     ['chat', 'search'],
+  ];
+  // The digest written from the message goes with the edit.
+  expect(keysFor({ type: 'message.edited', channelId: c })).toEqual([
+    ...editedMessage,
+    ['workflows', 'digest', c],
   ]);
-  // A link preview that came or went refetches the message as an edit does.
-  expect(keysFor({ type: 'message.previewed', channelId: c })).toEqual(
-    keysFor({ type: 'message.edited', channelId: c }),
-  );
+  // A link preview that came or went refetches the message as an edit
+  // does; its text, and so the digest, stays.
+  expect(keysFor({ type: 'message.previewed', channelId: c })).toEqual(editedMessage);
   expect(keysFor({ type: 'message.deleted', channelId: c })).toEqual([
     ['chat', 'messages', c],
     ['chat', 'files', c],
@@ -93,6 +97,7 @@ test('each event makes exactly its queries stale', () => {
     ['chat', 'saved'],
     ['chat', 'messages-by-id'],
     ['chat', 'search'],
+    ['workflows', 'digest', c],
     ['search', 'workspace'],
   ]);
   // A change of a channel or its members leaves a system message.
@@ -209,6 +214,7 @@ test('each event makes exactly its queries stale', () => {
   expect(keysFor({ type: 'workflow.changed', channelId: c, workflowId: 'wf1' })).toEqual([
     ['workflows', 'channel', c],
     ['workflows', 'workflow', 'wf1'],
+    ['workflows', 'digest', c],
   ]);
   expect(keysFor({ type: 'delivery.updated', channelId: c, webhookId: 'w1' })).toEqual([
     ['integrations', 'deliveries', 'w1'],
