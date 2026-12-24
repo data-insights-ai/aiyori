@@ -5887,7 +5887,7 @@
       "differ": "Die Geräte der Mitglieder haben verschiedene Texte dieses Dokuments",
       "choose": "Vergleichen Sie die Texte und wählen Sie den, mit dem alle weiterarbeiten. Bis dahin kann niemand schreiben.",
       "chooseOthers": "Niemand kann schreiben, bis jemand mit Schreibrecht den Text gewählt hat, mit dem alle weiterarbeiten.",
-      "since": "Seitdem in der Fassung dieses Geräts bearbeitet: {{edits}}.",
+      "since": "Seitdem geändert: {{edits}}. Keiner dieser Texte enthält diese Änderungen.",
       "texts": "Texte zur Auswahl",
       "read": "Lesen",
       "readNamed": "Lesen: {{text}}",
@@ -5920,6 +5920,7 @@
       "dropped_one": "Eine Änderung von {{names}} hat eine Regel des Dokuments verletzt und wurde von allen Geräten ausgelassen.",
       "dropped_other": "{{count}} Änderungen von {{names}} haben eine Regel des Dokuments verletzt und wurden von allen Geräten ausgelassen.",
       "changed": "Das Dokument wurde inzwischen geändert. Bitte versuchen Sie es erneut.",
+      "notTaken": "Die Änderung verstößt gegen eine Regel des Dokuments, etwa seine Höchstgröße, und wurde nicht übernommen.",
       "noVersions": "Versionen werden behalten, während Mitglieder schreiben. Dieses Gerät führt die auf, die es lesen konnte.",
       "keptBy": "Gespeichert von {{name}}"
     }

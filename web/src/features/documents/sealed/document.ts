@@ -8,12 +8,12 @@ import type { Node } from '@tiptap/pm/model';
 
 import { ProblemError } from '../../../api/problem';
 import { documentSchema } from '../schema';
-import { type CommitJson, replacing } from '../steps';
+import { type CommitJson, towards } from '../steps';
 import { type Held, type Stop, type Why } from './chain';
-import { openSnapshot } from './contest';
+import { ends, openSnapshot } from './contest';
 import { Follower, type Parts } from './follower';
 import type { Stood } from './kept';
-import { applied } from './rules';
+import { applied, limits } from './rules';
 import type { Written } from './ranges';
 import type { About } from './server';
 import { writeEdit, writeText } from './text';
@@ -31,6 +31,9 @@ const answered: ReadonlySet<Why> = new Set([
 ]);
 
 const attempts = 4;
+/** The most edits an earlier version is restored in: a text is no larger
+ * than a few of them. */
+const pieces = 64;
 
 export class SealedDocument extends Follower {
   readonly #writer: Writer;
@@ -70,7 +73,7 @@ export class SealedDocument extends Follower {
     this.#asked = newest.opened.hash;
     const { held } = stood;
     const others = await this.#ends();
-    const against = openSnapshot(this.ahead, this.p.documentId);
+    const against = openSnapshot(this.ahead);
     if (!against) {
       this.stood = { ...stood, split: stop };
       await this.#writer.write('snapshot', writeText(held.text, stood.placed.ranges), {
@@ -126,8 +129,8 @@ export class SealedDocument extends Follower {
   #onTop(): Position {
     if (!this.stood) throw new Error('no text');
     const { version, hash } = this.stood.held;
-    const others = (this.contest?.options ?? []).flatMap((o) => o.follows);
-    return { version, previous: hash, others: apart(others, hash) };
+    const others = this.contest ? apart(ends(this.contest), hash) : [];
+    return { version, previous: hash, others };
   }
 
   /** Whether edits can go: throws the problem the editor waits on. */
@@ -140,6 +143,9 @@ export class SealedDocument extends Follower {
   /** Seals and sends an edit made on the newest version. */
   async #edit(ref: string, edit: { steps: unknown[]; title?: string }) {
     const { held } = this.#writing();
+    // Every device would leave it out.
+    if (!applied(documentSchema, held.text.doc, edit.steps))
+      throw new ProblemError(422, 'the edit breaks a rule');
     const plain = writeEdit({ base: held.base, ...edit });
     try {
       const stored = await this.#writer.write('commit', plain, this.#onTop(), {
@@ -167,9 +173,6 @@ export class SealedDocument extends Follower {
       this.next(async () => {
         const { held } = this.#writing();
         if (c.version !== held.version) throw problem('document-behind');
-        // Every device would leave it out.
-        if (!applied(documentSchema, held.text.doc, c.steps))
-          throw new ProblemError(422, 'the edit breaks a rule');
         await this.#edit(c.ref, { steps: c.steps });
         const made = this.history.made(c.ref);
         if (!made) throw problem('document-behind');
@@ -184,15 +187,18 @@ export class SealedDocument extends Follower {
     },
   };
 
-  /** Edits the text as it is now, trying again where others were first. */
-  #change(edit: (held: Held) => { steps: unknown[]; title?: string } | undefined): Promise<void> {
+  /** Edits the text as it is now, trying again where others were first; false
+   * where there was nothing to change. */
+  #change(
+    edit: (held: Held) => { steps: unknown[]; title?: string } | undefined,
+  ): Promise<boolean> {
     return this.next(async () => {
       for (let i = 1; ; i++) {
         const made = edit(this.#writing().held);
-        if (!made) return;
+        if (!made) return false;
         try {
           await this.#edit(crypto.randomUUID(), made);
-          return;
+          return true;
         } catch (e) {
           if (!isProblem(e, 'document-behind') || i === attempts) throw e;
           await this.catchUp();
@@ -201,21 +207,26 @@ export class SealedDocument extends Follower {
     });
   }
 
-  rename(title: string): Promise<void> {
-    return this.#change(() => ({ steps: [], title }));
+  async rename(title: string): Promise<void> {
+    await this.#change(() => ({ steps: [], title }));
   }
 
-  /** Makes the text that of an earlier version; the one it had stays
-   * among the versions. */
+  /** Makes the text that of an earlier version, in as many edits as its size
+   * takes; the one it had stays among the versions. */
   async restore(doc: Node): Promise<void> {
     await this.next(async () => {
       const { held } = this.#writing();
       if (held.version > held.snapshot.version) await this.#snapshot();
     });
-    return this.#change((held) => {
-      const step = replacing(held.text.doc, doc);
-      return step && { steps: [step.toJSON()] };
-    });
+    for (let i = 0; i < pieces; i++) {
+      const changed = await this.#change(({ text }) => {
+        const fits = (steps: unknown[]) => applied(documentSchema, text.doc, steps) !== undefined;
+        const step = towards(text.doc, doc, limits.commit, fits);
+        return step && { steps: [step.toJSON()] };
+      });
+      if (!changed) return;
+    }
+    throw problem('document-behind');
   }
 
   /** Chooses one of the contested texts for everyone. */
@@ -229,10 +240,7 @@ export class SealedDocument extends Follower {
       await this.#writer.write('settling', JSON.stringify({ v: 1 }), {
         version: newest?.version ?? held.version,
         previous,
-        others: apart(
-          contest.options.flatMap((o) => o.follows),
-          previous,
-        ),
+        others: apart(ends(contest), previous),
         names: hash,
       });
       await this.sync();

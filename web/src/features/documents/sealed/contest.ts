@@ -6,7 +6,7 @@ import type { EngineOps, OpenedEntry } from '../../encryption';
 import { schemaNumber } from '../schemaNumber';
 import { type Entry, sealer, unvouched } from './chain';
 import type { SealedServer, StoredEntry } from './server';
-import { type Text, readText } from './text';
+import { type Text, readEdit, readText } from './text';
 
 /** A text to choose. */
 export interface Option {
@@ -17,7 +17,8 @@ export interface Option {
   /** None where it is no text, or its sealer is not trusted: it is shown,
    * and cannot be chosen. */
   text?: Text | undefined;
-  /** The ends of the halves it stands for. */
+  /** The ends of the halves it stands for, the one its writer held first;
+   * none where there is no text to choose. */
   follows: string[];
 }
 
@@ -72,12 +73,21 @@ function inPlace(
  * place. */
 function option(e: Entry, documentId: string, snapshot?: string): Option {
   const { opened: o } = e;
-  const follows = 'head' in o ? [o.head.previous, ...o.head.others] : [];
-  const option: Option = { hash: o.hash, by: e.by ?? sealer(o), at: e.at, follows };
+  const option: Option = { hash: o.hash, by: e.by ?? sealer(o), at: e.at, follows: [] };
   if (o.state !== 'open') return option;
   const read = inPlace(e, o, documentId, snapshot) ? readText(o.plain) : undefined;
-  return read ? { ...option, text: { title: read.title, doc: read.doc } } : option;
+  if (!read) return option;
+  const follows = [o.head.previous, ...o.head.others];
+  return { ...option, text: { title: read.title, doc: read.doc }, follows };
 }
+
+/** The ends of all halves whose texts are to choose. An entry names only so
+ * many: what each writer held comes before what they say of others, or one
+ * who names many that are none would push a half out. */
+export const ends = ({ options }: Contest): string[] => [
+  ...options.flatMap((o) => o.follows.slice(0, 1)),
+  ...options.flatMap((o) => o.follows.slice(1)),
+];
 
 /** A snapshot with the objections the server lists to it. */
 export async function contestOf(
@@ -99,11 +109,23 @@ export async function contestOf(
   };
 }
 
+/** Who changed the document in these entries, and how often. */
+export function editorsOf(entries: readonly Entry[], documentId: string) {
+  const out = new Map<string | undefined, number>();
+  for (const e of entries) {
+    if (e.kind !== 'commit' || unvouched(e, documentId)) continue;
+    const edit = e.opened.state === 'open' ? readEdit(e.opened.plain) : undefined;
+    // One this device cannot open may have changed something.
+    if (e.opened.state !== 'closed' && !edit?.steps.length && !edit?.title) continue;
+    out.set(e.by, (out.get(e.by) ?? 0) + 1);
+  }
+  return out;
+}
+
 /** The newest snapshot among entries, unless a settling came after it: its
- * objections stand open, or may still come. */
-export function openSnapshot(entries: readonly Entry[], documentId: string): Entry | undefined {
-  const last = entries.findLast(
-    (e) => e.kind === 'snapshot' || (e.kind === 'settling' && !unvouched(e, documentId)),
-  );
+ * objections stand open, or may still come. One nobody vouches for ends
+ * that too, as the server takes no more objections; it changes no text. */
+export function openSnapshot(entries: readonly Entry[]): Entry | undefined {
+  const last = entries.findLast((e) => e.kind === 'snapshot' || e.kind === 'settling');
   return last?.kind === 'snapshot' ? last : undefined;
 }

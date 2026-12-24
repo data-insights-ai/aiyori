@@ -4,7 +4,7 @@
 // late, a split, and the group's epoch changing before anyone chose.
 import type { Shown } from './follower';
 import type { SealedDocument } from './document';
-import { writeText } from './text';
+import { writeEdit, writeText } from './text';
 import { Channel, type Listed, type Person, reads, said, type } from './testing';
 
 const optionSaying = (shown: Shown, words: string) => {
@@ -123,14 +123,20 @@ test('the snapshot itself may be chosen', async () => {
   await together('better', a, b, c);
 });
 
-test('a late objection: edits made since are not in the text chosen', async () => {
+/** Alice's device starts from a wrong snapshot and writes on it, before
+ * anyone compared. */
+async function editedSince() {
   const { channel, alice, carol, a, b } = await three();
   await wrongSnapshot(channel, carol, a, 'lost');
-  // Who opens the document now starts from the snapshot and writes on it.
   await channel.loses(alice);
   const fresh = channel.on(alice);
   await fresh.load();
   await type(fresh, ' but edited');
+  return { channel, alice, fresh, b };
+}
+
+test('a late objection: edits made since are not in the text chosen', async () => {
+  const { alice, fresh, b } = await editedSince();
   expect(reads(fresh)).toEqual(['Plan', 'lost but edited']);
   // Bob's device comes back and compares.
   await b.heard();
@@ -235,4 +241,98 @@ test('two members find the same split at once', async () => {
   await all(a, b, c);
   await a.settle(optionSaying(a.shown(), 'one there twice'));
   await together('one there twice', a, b, c);
+});
+
+/** The server lists an entry nobody signed as Carol's. */
+function unsigned(channel: Channel, by: Person, kind: 'commit' | 'settling', epoch: number) {
+  const ref = crypto.randomUUID();
+  const version = channel.listed.entries.length;
+  const where = { v: 1, k: kind, g: 0, e: epoch, l: 0, d: channel.documentId, b: version, r: ref };
+  const sealed = JSON.stringify({ ...where, m: 2, p: '', o: [], n: 'AAAA', c: 'AAAA', s: 'AAAA' });
+  channel.listed.entries.push({ version: version + 1, kind, ref, by: by.userId, at: '', sealed });
+}
+
+describe('one entry no device takes ends nothing', () => {
+  test.each([
+    [
+      'signed by Alice and sent by Bob',
+      async ({ channel, alice, bob, a }: Awaited<ReturnType<typeof three>>) => {
+        const held = a.shown().stood?.held;
+        const edit = writeEdit({ base: held?.base ?? '', steps: [], title: 'Other' });
+        await channel.put(alice, 'commit', edit, { version: 1, previous: held?.hash ?? '' });
+        const [first, sent] = channel.listed.entries;
+        if (!first || !sent) throw new Error('no entry');
+        channel.listed.entries = [first, { ...sent, by: bob.userId }];
+      },
+    ],
+    [
+      'of an epoch that never was',
+      ({ channel, carol }: Awaited<ReturnType<typeof three>>) => {
+        unsigned(channel, carol, 'commit', 5000);
+        return Promise.resolve();
+      },
+    ],
+  ])('%s', async (_, sends) => {
+    const all3 = await three();
+    const { a, b, c } = all3;
+    await sends(all3);
+    await a.heard();
+    expect(a.shown().stood?.split?.why).toBe('forged');
+    await together('one', a, b, c);
+  });
+
+  test.each([['before', false], ['after']])(
+    'a false snapshot with a settling nobody signed, %s the others objected',
+    async (_, objected = true) => {
+      const { channel, carol, a, b, c } = await three();
+      await wrongSnapshot(channel, carol, a, 'lost');
+      if (objected) await all(a, b);
+      unsigned(channel, carol, 'settling', 1);
+      await together('one', a, b, c);
+    },
+  );
+});
+
+test('who opens the page again still sees which edits no text to choose has', async () => {
+  const { channel, alice, b } = await editedSince();
+  await b.heard();
+  const again = channel.on(alice);
+  await again.load();
+  for (const d of [b, again]) {
+    expect(d.shown().phase).toBe('contested');
+    expect([...d.shown().editors.entries()]).toEqual([[alice.userId, 1]]);
+  }
+  await again.settle(optionSaying(again.shown(), 'one'));
+  await together('one', again, b);
+});
+
+test('an objection that names many entries that are none pushes no half out of a settling', async () => {
+  // Three lines: Alice's is named by her objection alone.
+  const { channel, alice, carol, b, c } = await split();
+  const forked = channel.listed.fork();
+  forked.entries.splice(1);
+  await channel.loses(alice);
+  const a = channel.on(alice, forked);
+  await a.load();
+  await type(a, ' for Alice');
+  forked.entries = channel.listed.entries;
+  forked.objections = channel.listed.objections;
+  await b.heard();
+  const snapshot = channel.listed.entries.at(-1);
+  const [read] = await carol.device.documents.open(channel.channelId, [snapshot?.sealed ?? '']);
+  const place = {
+    version: 1,
+    previous: 'none',
+    others: Array.from({ length: 64 }, (_, i) => `none ${String(i)}`),
+    names: read?.hash ?? '',
+  };
+  for (const plain of [writeText(said('Plan', 'junk')), 'junk']) {
+    const { entries } = channel.listed;
+    const junk = await channel.put(carol, 'objection', plain, place);
+    channel.listed.objections.push({ ...junk, version: snapshot?.version ?? 0 });
+    channel.listed.entries.splice(entries.length - 1);
+  }
+  await all(a, b);
+  await b.settle(optionSaying(b.shown(), 'one for Bob'));
+  await together('one for Bob', a, b, c);
 });

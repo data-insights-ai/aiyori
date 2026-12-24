@@ -56,15 +56,6 @@ export class History {
     const change = this.#changes.find((c) => c.ref === ref);
     return change && committed(change);
   }
-
-  /** Who edited since a version, and how often. */
-  editors(version: number): Map<string | undefined, number> {
-    const out = new Map<string | undefined, number>();
-    for (const c of this.#changes)
-      if (c.version > version && c.kind === 'commit' && c.steps.length > 0)
-        out.set(c.by, (out.get(c.by) ?? 0) + 1);
-    return out;
-  }
 }
 
 const committed = (c: Change): DocumentCommit => ({

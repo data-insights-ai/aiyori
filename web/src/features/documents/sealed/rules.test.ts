@@ -4,7 +4,7 @@
 // bounds that shrinks, live blocks of whatever kind, and the same random
 // edits the server's rules take for a plain document.
 import { documentSchema as schema, emptyDocument } from '../schema';
-import { replacing } from '../steps';
+import { replacing, towards } from '../steps';
 import { randomEdit, seeded } from '../together/edits.testutil';
 import { applied, isTitle, limits, shallow, sound } from './rules';
 import { said } from './testing';
@@ -49,4 +49,27 @@ test('what people do to a document is taken', () => {
     expect(made, JSON.stringify(steps)).toBeDefined();
     if (made) ({ doc } = made);
   }
+});
+
+test('a large table comes in steps that each leave whole rows, and what follows it stays', () => {
+  const cell = (n: number) => ({
+    type: 'tableCell',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: `${String(n)} `.repeat(50) }] }],
+  });
+  const row = (_: unknown, n: number) => ({ type: 'tableRow', content: [cell(n), cell(n)] });
+  const tail = { type: 'paragraph', content: [{ type: 'text', text: 'after' }] };
+  const table = { type: 'table', content: Array.from({ length: 40 }, row) };
+  const to = schema.nodeFromJSON({ type: 'doc', content: [table, tail] });
+  let doc = schema.nodeFromJSON({ type: 'doc', content: [tail] });
+  let steps = 0;
+  for (; steps < 50; steps++) {
+    const from = doc;
+    const step = towards(from, to, 4000, (s) => applied(schema, from, s) !== undefined);
+    if (!step) break;
+    expect(JSON.stringify([step.toJSON()]).length).toBeLessThanOrEqual(4000);
+    doc = step.apply(from).doc ?? from;
+    expect(doc.lastChild?.textContent).toBe('after');
+  }
+  expect(doc.eq(to)).toBe(true);
+  expect(steps).toBeGreaterThan(3);
 });

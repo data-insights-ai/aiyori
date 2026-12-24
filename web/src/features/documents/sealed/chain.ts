@@ -120,7 +120,7 @@ export const sealer = (o: OpenedEntry) => ('sender' in o ? o.sender.userId : und
 const stop = (why: Why, e: Entry): Stop => ({ why, version: e.version, by: sealer(e.opened) });
 
 /** Why nobody's word stands behind an entry; undefined for one that a
- * device trusted then signed for this very place. Only such an entry changes
+ * device trusted then signed for this very place, and its person sent. Only such an entry changes
  * what this device holds, how it goes on, or whom it asks for a text: any
  * other stops it and does nothing else. */
 export function unvouched(e: Entry, documentId: string): Stop | undefined {
@@ -135,7 +135,9 @@ export function unvouched(e: Entry, documentId: string): Stop | undefined {
   if (!here) return stop('forged', e);
   if (opened.state === 'unknown') return stop('closed', e);
   const { sender } = opened;
-  if (!sender.verified || (e.by !== undefined && e.by !== sender.userId)) return stop('sender', e);
+  // Another member sent it: that says nothing of the device that signed it.
+  if (e.by !== undefined && e.by !== sender.userId) return stop('forged', e);
+  if (!sender.verified) return stop('sender', e);
   return head.schema > schemaNumber ? stop('outdated', e) : undefined;
 }
 
@@ -247,10 +249,12 @@ async function take(held: Held, e: Entry, chosen: Chosen, lost = false): Promise
 async function next(held: Held, e: Entry, documentId: string, chosen: Chosen): Promise<Followed> {
   const stopped = (s: Stop) => halted(held, s);
   if (e.version > held.version + 1) return stopped(stop('gap', e));
+  const early = 'at' in e.opened && older(e.opened.at, held.place);
   const no = unvouched(e, documentId);
-  if (no) return stopped(no);
+  // Of an epoch this device was past already it needs no secret to refuse it.
+  if (no) return stopped(early && no.why === 'closed' ? stop('order', e) : no);
   if (!follows(e.opened, held.hash)) return stopped(stop('split', e));
-  if ('at' in e.opened && older(e.opened.at, held.place)) return stopped(stop('order', e));
+  if (early) return stopped(stop('order', e));
   return take(held, e, chosen);
 }
 

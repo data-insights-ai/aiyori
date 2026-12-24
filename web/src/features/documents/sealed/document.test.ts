@@ -18,6 +18,9 @@ const standing = async (channel: Channel, p: Person, listed?: Listed) => {
   return d;
 };
 
+const standsAlike = (a: SealedDocument, b: SealedDocument) =>
+  a.shown().stood?.held.hash === b.shown().stood?.held.hash;
+
 /** Alice and Bob with the document open; its first snapshot says "one". */
 async function pair() {
   const { channel, people } = await Channel.with(['alice', 'bob']);
@@ -130,7 +133,7 @@ describe('a server that changes what it lists', () => {
     const b = await after((l) => {
       l.entries = l.entries.map((e) => (e.version === 3 ? { ...e, by: crypto.randomUUID() } : e));
     });
-    expect(stop(b)).toBe('sender');
+    expect(stop(b)).toBe('forged');
     expect(reads(b)).toEqual(['Plan', 'one two']);
   });
 
@@ -299,4 +302,35 @@ test('a snapshot’s writer cannot set a comment outside the text', async () => 
   await channel.put(alice, 'snapshot', plain, { version: 0, previous: '' });
   const a = await standing(channel, alice);
   expect(a.shown().stood?.placed.ranges).toEqual({ good: [1, 2] });
+});
+
+describe('an earlier version larger than one edit may be', () => {
+  const many = (n: number, words: string) =>
+    said('Plan', ...Array.from({ length: n }, () => words));
+
+  test('is restored in several, and every device has it', async () => {
+    const { channel, a, b } = await pair();
+    // Emoji, so an edit may end within a character; then one paragraph.
+    for (const { doc } of [many(600, '👩‍👧 '.repeat(100)), many(1, 'word '.repeat(120_000))]) {
+      await a.restore(doc);
+      await b.heard();
+      for (const d of [a, b]) {
+        expect(d.shown().phase).toBe('following');
+        expect(d.shown().stood?.held.text.doc.eq(doc)).toBe(true);
+      }
+    }
+    const commits = channel.listed.entries.filter((e) => e.kind === 'commit');
+    expect(commits.length).toBeGreaterThan(4);
+    await type(a, ' and on');
+    await b.heard();
+    expect(standsAlike(a, b)).toBe(true);
+  });
+
+  test('is refused where it breaks a rule, and nothing changes', async () => {
+    const { channel, a, b } = await pair();
+    await expect(a.restore(many(2001, 'x').doc)).rejects.toThrow('breaks a rule');
+    await b.heard();
+    for (const d of [a, b]) expect(reads(d)).toEqual(['Plan', 'one']);
+    expect(channel.listed.entries).toHaveLength(1);
+  });
 });

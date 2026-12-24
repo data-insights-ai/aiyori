@@ -559,14 +559,17 @@ members' devices, with the server storing and bounding ciphertext.
   that the document has split and asks for a new snapshot ("Settling").
 - **Which entry may change what.** An entry is *vouched for* when a device
   trusted in its epoch signed it for this document, version, ref and kind,
-  and it names the account the server lists. All a device does follows
+  and that device's person is the one the server lists as its sender. All a device does follows
   from this table; what it says of a stop is worked out anew from what it
   holds and what is listed, so nothing the server withdraws leaves a
   trace.
 
   | Entry | The text held | Where the device goes on | What it keeps |
   |---|---|---|---|
-  | not vouched for | stays; the device stops | leads nowhere: what follows it alone is not followed | nothing |
+  | not vouched for: no signature that fits, another account than the signer's, another place, or an epoch earlier than the entry held | stays; the device stops, and answers with its own text | leads nowhere: what follows it alone is not followed | nothing |
+  | of a later epoch this device was not in, so it cannot tell who signed it | stays; it stops and waits for a snapshot it can check | leads nowhere | nothing |
+  | signed, by a device not trusted | stays; it stops, until the person trusts it or starts anew | leads nowhere | nothing |
+  | signed, in a newer schema | stays; it stops and asks to reload | leads nowhere | nothing |
   | vouched, does not follow the entry held (after a split), or is of an earlier epoch | stays; it stops | leads nowhere | nothing |
   | commit on this device's text | its steps, or none where it breaks a rule | from there | the text |
   | commit on another text | stays; it stops | leads on, but a later snapshot must equal the text held | nothing |
@@ -576,7 +579,8 @@ members' devices, with the server storing and bounding ciphertext.
   | snapshot taken without comparing | the snapshot's, and the person is told whose word it rests on | from there | the text, and a version |
   | settling whose text is found | the text it names | from there; every split it comes after ends | the text |
   | settling whose text is not found | stays; it stops | leads on, as a commit on another text | nothing |
-  | objection | stays | makes no version; a text to choose | nothing |
+  | settling not vouched for | stays; it stops | leads nowhere, and the snapshot before it takes no more objections: the device answers with a snapshot of its own | nothing |
+  | objection | stays | makes no version; a text to choose where it is vouched for and holds one, else only shown | nothing |
 
   Two windows of one device share the text it keeps. A window replaces it
   only where it took the entry that text is of, or a settling that comes
@@ -586,7 +590,10 @@ members' devices, with the server storing and bounding ciphertext.
   comes after both: it was compared with this window's text alone.
 - **The server orders.** It stores ciphertext with the document's id and
   version in clear, only in the current epoch, and bounds its size and
-  rate; it applies nothing. It cannot move steps it cannot read, so it
+  rate; it applies nothing. It refuses an entry whose clear part names
+  another kind, document, version, ref, schema, epoch or generation of the
+  group than the request: the devices would all stop at it, so one member
+  could end the document for everyone. It cannot move steps it cannot read, so it
   takes a commit only on the newest version and refuses another (409); the
   device then moves its steps itself, seals them anew and sends again. The
   trial ran this way too: typing, undo and offline work passed.
@@ -623,11 +630,14 @@ members' devices, with the server storing and bounding ciphertext.
   commit a device takes although its own state differs: it checks the
   sender as always, takes the named text and goes on from there. After a
   split the hash of the entry before differs too, so a settling, and the
-  snapshot asked for before it, names the last entry of each half. A device
+  snapshot asked for before it, names the last entry of each half: at most
+  64, of the texts that can be chosen alone, and what each writer held
+  before what they name beside it. A device
   that cannot find the named text among the snapshot and its objections
   stops and does not guess. Before
-  choosing, the person sees which edits made since are not in that text,
-  and may keep them as a new document. A split ends the same way: the
+  choosing, the person sees who changed the document since the snapshot,
+  as the server lists it and so also after a reload: none of the texts has
+  those edits. They may keep their own text as a new document. A split ends the same way: the
   device that finds one asks for a snapshot at the newest version, others
   object, someone settles; a device that stopped does not hold the newest
   version, and objects with the last text it accepted, or its half's text
@@ -642,12 +652,16 @@ members' devices, with the server storing and bounding ciphertext.
   says so and goes on only when the person has it start from the newest
   snapshot, without comparing. Of a deleted document a device erases the
   text, the snapshots and the unsent edits, and keeps its id with the last
-  version it had. An id it had as a sealed document is never opened as one
+  version it had. It asks which are gone as the page starts, after its key
+  backup was restored, as the conversation is opened and when it hears of a
+  deletion: for each it keeps that the conversation's list does not have,
+  and only a 404 erases it. An id it had as a sealed document is never opened as one
   the server can read.
 - **Comments and versions** are the devices' work: a comment's range is
   sealed with its reply and every device moves it; the versions a person
   sees are the snapshots they can open, and restoring one first seals the
-  text it replaces. Automation does not
+  text it replaces. One larger than a commit may be is restored in several;
+  one the rules do not allow is refused with an error. Automation does not
   edit there.
 - **Retention** deletes sealed commits and snapshots older than the period
   once a later snapshot without open objections covers them. So that one

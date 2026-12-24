@@ -5887,7 +5887,7 @@
       "differ": "Members’ devices hold different texts of this document",
       "choose": "Compare them and choose the one everyone goes on with. Nobody can write until then.",
       "chooseOthers": "Nobody can write until someone who writes here has chosen the one everyone goes on with.",
-      "since": "Edited since on this device’s copy: {{edits}}.",
+      "since": "Changed since: {{edits}}. None of these texts has those changes.",
       "texts": "Texts to choose from",
       "read": "Read",
       "readNamed": "Read: {{text}}",
@@ -5920,6 +5920,7 @@
       "dropped_one": "One change by {{names}} broke a rule of the document and was left out by every device.",
       "dropped_other": "{{count}} changes by {{names}} broke a rule of the document and were left out by every device.",
       "changed": "The document changed meanwhile. Please try again.",
+      "notTaken": "The change breaks a rule of the document, such as its largest size, and was not made.",
       "noVersions": "One is kept as members write. This device lists those it could read.",
       "keptBy": "Stored by {{name}}"
     }

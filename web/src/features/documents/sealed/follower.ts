@@ -5,7 +5,7 @@
 import type { EngineOps } from '../../encryption';
 import { wordsBetween } from '../schema';
 import { type Change, type Entry, type Followed, type Stop, begin, follow } from './chain';
-import { type Contest, contestOf, opened, openSnapshot } from './contest';
+import { type Contest, contestOf, editorsOf, opened, openSnapshot } from './contest';
 import { History } from './history';
 import { type Stood, read, write } from './kept';
 import { Placed } from './ranges';
@@ -34,7 +34,8 @@ export interface Shown {
   contest?: Contest | undefined;
   /** The entries left out since the page opened, for breaking a rule. */
   dropped: readonly Change[];
-  /** Who edited since the contested snapshot, and how often. */
+  /** Who edited since the contested snapshot, and how often: none of the
+   * texts to choose has that. */
   editors: ReadonlyMap<string | undefined, number>;
 }
 
@@ -50,6 +51,7 @@ export abstract class Follower {
   protected stood: Stood | undefined;
   protected stopped: Stop | undefined;
   protected contest: Contest | undefined;
+  #editors: Shown['editors'] = new Map();
   protected waiting = false;
   /** The entries after what this device accepted last, as far as listed. */
   protected ahead: Entry[] = [];
@@ -96,7 +98,7 @@ export abstract class Follower {
       stop: this.stopped,
       contest: this.contest,
       dropped: this.history.dropped(),
-      editors: this.history.editors(this.contest?.version ?? Number.POSITIVE_INFINITY),
+      editors: this.#editors,
     };
     for (const l of this.#listeners) l();
   }
@@ -200,17 +202,20 @@ export abstract class Follower {
 
   /** Reads all the server lists after what this device accepted. */
   protected async catchUp() {
-    if (!this.stood) return;
+    if (this.stood) await this.take(await this.#after(this.stood.held.version));
+  }
+
+  /** All the server lists after a version. */
+  async #after(version: number): Promise<Entry[]> {
     const all: Entry[] = [];
-    let after = this.stood.held.version;
+    let after = version;
     for (;;) {
       const page = await this.p.server.entries(after);
       const last = page.at(-1);
-      if (!last || last.version <= after) break;
+      if (!last || last.version <= after) return all;
       all.push(...(await this.open(page)));
       after = last.version;
     }
-    await this.take(all);
   }
 
   /** Follows entries, which start right after what was accepted. */
@@ -308,7 +313,7 @@ export abstract class Follower {
 
   /** The snapshot whose objections matter to this device now. */
   #disputed(): number | undefined {
-    if (this.stopped) return openSnapshot(this.ahead, this.p.documentId)?.version;
+    if (this.stopped) return openSnapshot(this.ahead)?.version;
     const taken = this.stood?.held.snapshot;
     return taken && !taken.settled ? taken.version : undefined;
   }
@@ -317,5 +322,9 @@ export abstract class Follower {
     const version = contested ? this.#disputed() : undefined;
     const contest = version === undefined ? undefined : await contestOf(this.p, version);
     this.contest = contest && contest.options.length > 1 ? contest : undefined;
+    // From the server: what this page followed says nothing of before it
+    // was opened.
+    const since = this.contest ? await this.#after(this.contest.version) : [];
+    this.#editors = editorsOf(since, this.p.documentId);
   }
 }

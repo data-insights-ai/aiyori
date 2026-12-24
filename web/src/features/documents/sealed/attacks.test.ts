@@ -41,7 +41,7 @@ async function madeUp(channel: Channel, alice: Person, epoch: number, previous: 
 }
 
 test.each([
-  ['before this device joined', 0, 'closed'],
+  ['before this device joined', 0, 'order'],
   ['the group has not reached', 99, 'forged'],
 ])('an entry the server made up, of an epoch %s, lets no text in', async (_, epoch, why) => {
   const { channel, alice, bob, b } = await pair();

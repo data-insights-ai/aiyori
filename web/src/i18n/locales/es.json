@@ -5887,7 +5887,7 @@
       "differ": "Los dispositivos de los miembros tienen textos distintos de este documento",
       "choose": "Compárelos y elija el texto con el que seguirán todos. Hasta entonces nadie puede escribir.",
       "chooseOthers": "Nadie puede escribir hasta que alguien con permiso de escritura elija el texto con el que seguirán todos.",
-      "since": "Editado desde entonces en la copia de este dispositivo: {{edits}}.",
+      "since": "Cambios posteriores: {{edits}}. Ninguno de estos textos los contiene.",
       "texts": "Textos para elegir",
       "read": "Leer",
       "readNamed": "Leer: {{text}}",
@@ -5920,6 +5920,7 @@
       "dropped_one": "Un cambio de {{names}} infringió una regla del documento y todos los dispositivos lo omitieron.",
       "dropped_other": "{{count}} cambios de {{names}} infringieron una regla del documento y todos los dispositivos los omitieron.",
       "changed": "El documento ha cambiado entretanto. Inténtelo de nuevo.",
+      "notTaken": "El cambio infringe una regla del documento, como su tamaño máximo, y no se ha aplicado.",
       "noVersions": "Se conservan versiones mientras los miembros escriben. Este dispositivo muestra las que ha podido leer.",
       "keptBy": "Guardado por {{name}}"
     }

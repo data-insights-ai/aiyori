@@ -3,11 +3,12 @@ import { useMutation } from '@tanstack/react-query';
 
 import { Explained, ProblemError } from '../../../api/problem';
 
-/** A refused change in words: members have to choose a text first, or
- * others were quicker. */
+/** A refused change in words: members have to choose a text first, others
+ * were quicker, or it breaks a rule every device holds it to. */
 function inWords(e: unknown) {
   if (!(e instanceof ProblemError)) return e;
   if (e.is('document-unsettled')) return new Explained('documents.standing.held');
+  if (e.status === 422) return new Explained('documents.encrypted.notTaken');
   return e.status === 409 ? new Explained('documents.encrypted.changed') : e;
 }
 
