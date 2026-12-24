@@ -88,6 +88,8 @@ tags:
   - name: channel-documents
     description: The documents of a conversation, which several people write at once; a person's own Google files are the tag documents.
     x-scope-group: conversations
+    # Admins also read who set the policy and when.
+    x-admin-rights: [read]
   - name: encryption
     description: >-
       End-to-end encrypted channels (MLS, RFC 9420): a person's identity key and key backup, their devices and KeyPackages, and each encrypted channel's group, commits and welcomes. The server orders and keeps; it never sees a private key or a message's text.
@@ -4258,7 +4260,7 @@ paths:
       operationId: listProposals
       summary: List what waits for the caller's decision, oldest first.
       description: >-
-        Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), an edit automation suggests in a document there (documentEdit), a workflow's question to the caller (ask), which is answered at its message, not here, and a workflow's version whose calls wait for the caller's confirmation (callConfirm), which is confirmed with confirmWorkflow in a browser session, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id>. What whoever may post decides (recordEntry, documentEdit, dataSetWrite) is told on channel:<id>, and on user:<id> of each member of a conversation of fewer than 100; a larger one is told on channel:<id> alone.
+        Every proposal the caller may decide, wherever an agent or a workflow left it: a message one of the caller's agents proposes (kind message), a skill an assistant proposes in a scope the caller may write (skill), a tool call of an assistant the caller asked that waits for their yes, or its question (toolCall), an entry of the record of a channel the caller may post in (recordEntry), an edit automation suggests in a document there (documentEdit), a workflow's question to the caller (ask), which is answered at its message, not here, and a workflow's version whose calls wait for the caller's confirmation (callConfirm), which is confirmed with confirmWorkflow in a browser session, not here. Each module keeps its proposals and its rules; a module that is switched off lists none. A key limited to channels lists only the proposals there. A key with proposals:read lists every kind; one with a module's read scope instead (such as assistant:read for toolCall) lists that module's kinds. A client ignores a kind it does not know. Each change is proposals.changed, on the caller's user:<id>. What whoever may post decides (recordEntry, documentEdit, dataSetWrite) is told on channel:<id>, and on user:<id> of each member; a large conversation (from 100 members) is told on channel:<id> alone.
       tags: [proposals]
       x-guests: true
       x-permission: signed-in

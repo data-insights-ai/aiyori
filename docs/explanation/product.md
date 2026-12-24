@@ -69,9 +69,9 @@ is in the [changelog](../reference/changelog.md).
 ## Workflows
 
 - A channel's workflows, and a person's own, start on a schedule, a
-  message, a new member, a command, a webhook, a form's answer, a closed
-  poll, a change of the record or of a document, or when the channel
-  gets quiet ([Workflows](../how-to/use/workflows.md)).
+  message, a new member, a webhook, a form's answer, a closed poll, a
+  change of the record or of a document, when the channel gets quiet, or,
+  in a channel, a command ([Workflows](../how-to/use/workflows.md)).
 - Their steps post, ask named people, run a poll or an assistant, write
   to the channel's record, a document or a data set, set reminders, call
   outside systems and connectors, wait, branch, run side by side, repeat

@@ -5,6 +5,8 @@ tags:
   - name: channel-documents
     description: The documents of a conversation, which several people write at once; a person's own Google files are the tag documents.
     x-scope-group: conversations
+    # Admins also read who set the policy and when.
+    x-admin-rights: [read]
 paths:
   /channels/{channelId}/documents:
     parameters:

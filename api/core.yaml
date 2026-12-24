@@ -4371,8 +4371,8 @@ paths:
         a kind it does not know. Each change is proposals.changed, on the
         caller's user:<id>. What whoever may post decides (recordEntry,
         documentEdit, dataSetWrite) is told on channel:<id>, and on
-        user:<id> of each member of a conversation of fewer than 100;
-        a larger one is told on channel:<id> alone.
+        user:<id> of each member; a large conversation (from 100
+        members) is told on channel:<id> alone.
       tags: [proposals]
       x-guests: true
       x-permission: signed-in
