@@ -76,6 +76,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) documents.Store) {
 		"a failed change leaves nothing":  holdsRollback,
 		"commits in order":                holdsCommits,
 		"a channel's one document":        holdsChannelDocument,
+		"a document's other message":      holdsAnotherMessage,
 		"a replaced channel document":     holdsReplacedRetention,
 		"versions":                        holdsVersions,
 		"where commits came from":         holdsCauses,
@@ -203,23 +204,36 @@ func holdsChannelDocument(t *testing.T, s documents.Store) {
 			t.Errorf("the channel's: %+v %v, want %s", got, err, id)
 		}
 	}
-	message := uuid.NewV7()
-	err = s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
-		d, err := tx.SetMessage(ctx, second.ID, message)
-		if err == nil && d.MessageID != message {
-			t.Errorf("another message: %+v", d)
-		}
-		return err
-	})
-	if found, there := s.ByMessage(ctx, message); err != nil || there != nil || !found {
-		t.Errorf("by its new message: %v %v %v", found, there, err)
-	}
 	before, err := s.Document(ctx, first.ID)
 	if err != nil || before.ChannelDocument {
 		t.Errorf("the one before: %+v %v", before, err)
 	}
 	if err := set(other.ID); !errors.Is(err, documents.ErrNotFound) {
 		t.Errorf("another channel's document: %v", err)
+	}
+}
+
+// A document found by its message is found by the new one alone.
+func holdsAnotherMessage(t *testing.T, s documents.Store) {
+	ctx, message, d := t.Context(), uuid.NewV7(), document(uuid.NewV7(), uuid.NewV7())
+	if err := insert(ctx, t, s, d, 5); err != nil {
+		t.Fatal(err)
+	}
+	err := s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+		got, err := tx.SetMessage(ctx, d.ID, message)
+		if err == nil && (got.ID != d.ID || got.MessageID != message) {
+			t.Errorf("set: %+v", got)
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[uuid.UUID]bool{message: true, d.MessageID: false} {
+		found, err := s.ByMessage(ctx, id)
+		if err != nil || found != want {
+			t.Errorf("by message %s: %v %v, want %v", id, found, err, want)
+		}
 	}
 }
 
