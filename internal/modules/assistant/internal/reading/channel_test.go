@@ -15,16 +15,17 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
-// said is a channel's messages, listed as chat lists them.
+// said is a channel's messages, listed as chat lists them: a reply also
+// sent to the channel there and in its thread.
 type said struct {
 	Conversations
 	all []chat.MessageView
 }
 
-func (s *said) list(root, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error) {
+func (s *said) list(before uuid.UUID, limit int, in func(chat.MessageView) bool) (chat.Page[chat.MessageView], error) {
 	var page chat.Page[chat.MessageView]
 	for _, m := range slices.Backward(s.all) {
-		if m.ThreadRootID != root || m.ID.Compare(before) >= 0 {
+		if !in(m) || m.ID.Compare(before) >= 0 {
 			continue
 		}
 		if len(page.Items) == limit {
@@ -37,11 +38,11 @@ func (s *said) list(root, before uuid.UUID, limit int) (chat.Page[chat.MessageVi
 }
 
 func (s *said) Messages(_ context.Context, _, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error) {
-	return s.list(uuid.UUID{}, before, limit)
+	return s.list(before, limit, func(m chat.MessageView) bool { return !m.Reply() || m.AlsoInChannel })
 }
 
 func (s *said) Replies(_ context.Context, root, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error) {
-	return s.list(root, before, limit)
+	return s.list(before, limit, func(m chat.MessageView) bool { return m.ThreadRootID == root })
 }
 
 // post adds a message, a reply in the thread of root unless that is zero.
@@ -58,7 +59,7 @@ func (s *said) post(text string, root uuid.UUID) uuid.UUID {
 
 func (s *said) read(t *testing.T, limit int) ([]runs.Line, bool) {
 	t.Helper()
-	r := channelRead{chat: s, limit: limit}
+	r := channelRead{chat: s, limit: limit, taken: map[uuid.UUID]bool{}}
 	if err := r.back(t.Context(), uuid.UUID{}); err != nil {
 		t.Fatal(err)
 	}
@@ -86,6 +87,26 @@ func TestAChannelIsReadWithItsThreadsOverSeveralPages(t *testing.T) {
 	last := lines[len(lines)-1]
 	if lines[0].Text != "first" || lines[0].Thread != "" || last.Text != fmt.Sprintf("reply %d", pageSize+4) || last.Thread != first.String() {
 		t.Errorf("from %+v to %+v", lines[0], last)
+	}
+}
+
+// A reply also sent to the channel is listed twice and read once, in its
+// thread: it costs once too.
+func TestAReplyAlsoSentToTheChannelIsReadOnce(t *testing.T) {
+	var s said
+	root := s.post("root", uuid.UUID{})
+	s.post("both", root)
+	s.all[1].AlsoInChannel = true
+	r := channelRead{chat: &s, limit: 1000, taken: map[uuid.UUID]bool{}}
+	if err := r.back(t.Context(), uuid.UUID{}); err != nil {
+		t.Fatal(err)
+	}
+	lines, cut := r.newest()
+	if len(lines) != 2 || cut || lines[1].Text != "both" || lines[1].Thread != root.String() {
+		t.Fatalf("read %+v, cut %v", lines, cut)
+	}
+	if want := runs.Tokens(lines[0]) + runs.Tokens(lines[1]); r.used != want || r.read != 2 {
+		t.Errorf("counted %d tokens of %d messages, want %d of 2", r.used, r.read, want)
 	}
 }
 

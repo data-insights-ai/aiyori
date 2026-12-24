@@ -313,7 +313,7 @@ companion, which needs the workflow kinds of WF-18, is TPL-12.
 | Support triage | `message` in the channel: `agent` classifies, names who takes it and suggests an answer from the record and the channel's document; optional `record` for an action item | agent, membership |
 | Onboarding buddy | `member`: `agent` welcomes the person with the channel's description, record and document and answers in that thread | agent, membership, `document`: the channel's purpose, when its section is empty |
 | Incident companion | `command` or `message` with the chosen words: `agent` writes the timeline from the thread; `repeat` with a status update until a button ends it; `agent` drafts the postmortem | agent, membership, skill `postmortem` (the outline of `docs/reference/postmortem-template.md`), `document`: the postmortem |
-| Weekly digest | a `person` workflow per chosen channel, `schedule` weekly: `agent` reads the channel as the owner, threads included, and tells them its decisions, action items and risks in their direct conversation | the person's own agent |
+| Weekly digest | a `person` workflow per chosen channel, `schedule` weekly: `agent` reads the channel as the owner, threads included (not new replies to a thread older than what was read), and tells them its decisions, action items and risks in their direct conversation | the person's own agent |
 | Dashboard | `webhook`: `dataset` writes the figure another system posts; created disabled | agent, membership, `dataset`: time, value and note, `document`: the latest value, its course and the rows |
 
 ## Consequences

@@ -54,7 +54,7 @@ func (rd *Reader) readChannel(ctx context.Context, j chat.AnswerJob, f *frame, l
 	if err != nil {
 		return err
 	}
-	r := channelRead{chat: rd.Chat, people: people, limit: limit}
+	r := channelRead{chat: rd.Chat, people: people, limit: limit, taken: map[uuid.UUID]bool{}}
 	if err := r.back(asOwner, c.ID); err != nil {
 		return err
 	}
@@ -72,6 +72,9 @@ type channelRead struct {
 	people runs.Roster
 	limit  int
 	lines  []runs.Line
+	// taken are the messages read: a reply also sent to the channel is
+	// listed there and in its thread.
+	taken map[uuid.UUID]bool
 	// used is what lines cost, read how many messages were listed, more
 	// that some are left.
 	used, read int
@@ -124,13 +127,17 @@ func (r *channelRead) replies(ctx context.Context, rootID uuid.UUID) error {
 	}
 }
 
-// take adds m unless the budget is used up.
+// take adds m once, unless the budget is used up.
 func (r *channelRead) take(m chat.MessageView) bool {
+	if r.taken[m.ID] {
+		return true
+	}
 	if r.used > r.limit || r.read >= maxChannelMessages {
 		r.more = true
 		return false
 	}
 	r.read++
+	r.taken[m.ID] = true
 	for _, l := range runs.Transcript(runs.WithoutAnswers([]chat.MessageView{m}), r.people, uuid.UUID{}) {
 		if m.Reply() {
 			l.Thread = m.ThreadRootID.String()
