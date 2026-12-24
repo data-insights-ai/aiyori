@@ -49,6 +49,11 @@ type AssistantToolContext struct {
 	// Unattended is a run nobody waits on (a wake, a command), which a
 	// tool that sets up what acts later is not offered.
 	Unattended bool `json:"unattended,omitzero"`
+	// Private says the person alone reads the answer (their direct
+	// conversation with the assistant, a draft for them). Without it others
+	// may: a tool whose answer is not held says nothing there of what the
+	// person has or may reach.
+	Private bool `json:"private,omitzero"`
 	// WorkflowID and RunDepth are the workflow's run the assistant answers a
 	// step of, zero for none: what a tool changes says it came from there.
 	WorkflowID uuid.UUID `json:"workflowId,omitzero"`
@@ -107,8 +112,8 @@ type AssistantTool struct {
 	Inside bool `json:"inside,omitempty"`
 	// Drafts says it stores a draft only the asking person sees, which runs,
 	// sends and calls nothing until they accept it in the web app
-	// (propose_workflow): that is the yes, so no call asks them, and it reads
-	// nothing of theirs, so the answer is not held. Its source gets the run's
+	// (propose_workflow): that is the yes, so no call asks them. The answer
+	// is not held, so it says nothing of theirs unless the run is Private. Its source gets the run's
 	// Material, to mark in the draft what came from no person. Rules that
 	// deny or ask still hold.
 	Drafts bool `json:"drafts,omitempty"`

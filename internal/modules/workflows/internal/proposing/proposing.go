@@ -130,6 +130,9 @@ func (s Source) propose(ctx context.Context, at module.AssistantToolContext, raw
 		By: at.AssistantID, RunID: at.RunID, ChannelID: at.ChannelID, Material: at.Material,
 	})
 	if err != nil {
+		if !at.Private {
+			return module.ToolResult{}, sharedRefusal(err, r)
+		}
 		return module.ToolResult{}, refusal(err)
 	}
 	link := "/workflows/" + d.ID.String()
@@ -149,24 +152,58 @@ func (s Source) propose(ctx context.Context, at module.AssistantToolContext, raw
 	return module.ToolResult{Text: text}, nil
 }
 
+// notHere is what a refusal says where others read the answer, of
+// everything that depends on what the person has, reads or may do: which
+// of it, and of which id, is theirs alone to hear.
+const notHere = "it names something the person cannot use in a workflow, or goes beyond what they may set up or a limit. " +
+	"Which it is cannot be said where others read along. Check that every id is one the person gave you or " + KindsTool +
+	" names, that addresses start with https:// and that the command is not a common one; " +
+	"otherwise suggest that they ask you in your direct conversation, where you are told"
+
+// sharedRefusal is refusal where others read the answer: only what the
+// request's text shows to be wrong in itself is said, so that a check of
+// the person's rights, also one added later, stays unsaid.
+func sharedRefusal(err error, r workflows.Request) error {
+	invalid, ok := errors.AsType[*workflows.Invalid](err)
+	if !ok && !refused(err) {
+		return err
+	}
+	own := workflows.TextProblems(r)
+	lines := problemLines(own)
+	if !ok || len(own) < len(invalid.Problems) {
+		lines = append(lines, notHere)
+	}
+	return &module.ToolProblem{Err: errors.New(strings.Join(lines, "\n"))}
+}
+
+// refused is a right, a bound or a place of the person's that stood
+// against the draft.
+func refused(err error) bool {
+	return errors.Is(err, workflows.ErrNotFound) || errors.Is(err, workflows.ErrForbidden) ||
+		errors.Is(err, workflows.ErrConflict) || errors.Is(err, workflows.ErrInvalidInput)
+}
+
+func problemLines(problems []workflows.Problem) []string {
+	lines := []string{"nothing was stored; correct each of these and propose it again:"}
+	for i, p := range problems {
+		if i == maxProblems {
+			return append(lines, fmt.Sprintf("and %d more", len(problems)-i))
+		}
+		lines = append(lines, p.Path+": "+p.Message)
+	}
+	return lines
+}
+
 // refusal is what the model reads of a refused draft: every problem of its
 // definition, or the module's own words for a right or a bound.
 func refusal(err error) error {
 	if invalid, ok := errors.AsType[*workflows.Invalid](err); ok {
-		lines := []string{"nothing was stored; correct each of these and propose it again:"}
-		for i, p := range invalid.Problems {
-			if i == maxProblems {
-				lines = append(lines, fmt.Sprintf("and %d more", len(invalid.Problems)-i))
-				break
-			}
-			lines = append(lines, p.Path+": "+p.Message)
-		}
-		return &module.ToolProblem{Err: errors.New(strings.Join(lines, "\n"))}
+		return &module.ToolProblem{Err: errors.New(strings.Join(problemLines(invalid.Problems), "\n"))}
 	}
 	if errors.Is(err, workflows.ErrNotFound) {
 		return &module.ToolProblem{Err: errors.New("channel: no channel the person reads")}
 	}
-	if errors.Is(err, workflows.ErrForbidden) || errors.Is(err, workflows.ErrConflict) || errors.Is(err, workflows.ErrInvalidInput) {
+	if refused(err) {
 		return &module.ToolProblem{Err: err}
 	}
 	return err
@@ -233,7 +270,8 @@ func (s Source) describe(ctx context.Context, at module.AssistantToolContext, ra
 }
 
 // usable are the connectors a workflow of the conversation's channel or of
-// the person's own may name.
+// the person's own may name; the person's own only where they alone read
+// the answer, as the list follows what they connected.
 func (s Source) usable(ctx context.Context, at module.AssistantToolContext) ([]connector, error) {
 	if s.Connectors == nil {
 		return nil, nil
@@ -246,7 +284,7 @@ func (s Source) usable(ctx context.Context, at module.AssistantToolContext) ([]c
 		{workflows.ScopeChannel, connectors.Run{ChannelID: at.ChannelID}},
 		{workflows.ScopePerson, connectors.Run{PersonID: at.PersonID}},
 	} {
-		if in.scope == workflows.ScopeChannel && at.ChannelID == (uuid.UUID{}) {
+		if in.scope == workflows.ScopeChannel && at.ChannelID == (uuid.UUID{}) || in.scope == workflows.ScopePerson && !at.Private {
 			continue
 		}
 		list, err := s.Connectors.Available(ctx, in.run, at.PersonID)
@@ -254,9 +292,9 @@ func (s Source) usable(ctx context.Context, at module.AssistantToolContext) ([]c
 			return nil, err
 		}
 		for _, a := range list {
-			// One not connected is named too: whether the person connected it is
-			// theirs to know, in an answer others may read. A built-in connector
-			// works with a person's account alone (connectors.CheckCall).
+			// One not connected is named too, with no word of it: whether the
+			// person connected it is theirs to know. A built-in connector works
+			// with a person's account alone (connectors.CheckCall).
 			if a.Availability != connectors.AvailableActive && a.Availability != connectors.AvailableNotConnected ||
 				a.Server.Kind == connectors.KindBuiltin && in.scope != workflows.ScopePerson {
 				continue

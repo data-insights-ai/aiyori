@@ -111,14 +111,12 @@ type Ports struct {
 }
 
 // grantedRun is a run as the api granted it: the context its tools act
-// in, what the asker may use, and whether others read the answer.
+// in, and what the asker may use. In a run that is not Private, a
+// mention's, others read the answer, and the run read their messages.
 type grantedRun struct {
 	at module.AssistantToolContext
 	// asker is the person as they asked.
 	asker identity.Principal
-	// shared is a mention's run: its answer goes where others read it,
-	// and the run read their messages.
-	shared bool
 	// limit is which connectors the run's assistant may use.
 	limit assistant.ConnectorLimit
 	// scope is whose rules the run passes, as the work role binds them
@@ -144,8 +142,8 @@ func (p Ports) granted(ctx context.Context, at module.AssistantToolContext) (gra
 	}
 	g, err := p.Grants.ToolGrant(ctx, run.ID)
 	// Only a place known to be private skips the hold: any other is shared.
-	shared := g.Place != runs.PlaceAnswers && g.Place != runs.PlaceCommand
-	if err != nil || !p.now().Before(g.ExpiresAt) || shared && g.MessageID == (uuid.UUID{}) && !g.Woken {
+	private := g.Place == runs.PlaceAnswers || g.Place == runs.PlaceCommand
+	if err != nil || !p.now().Before(g.ExpiresAt) || !private && g.MessageID == (uuid.UUID{}) && !g.Woken {
 		return grantedRun{}, false
 	}
 	asker, err := p.Callers.PrincipalOf(ctx, g.RequestedBy, g.KeyID)
@@ -161,13 +159,12 @@ func (p Ports) granted(ctx context.Context, at module.AssistantToolContext) (gra
 	return grantedRun{
 		at: module.AssistantToolContext{
 			RunID: run.ID, PersonID: g.RequestedBy, AssistantID: g.AssistantID, ChannelID: g.ChannelID, KeyID: g.KeyID,
-			Unattended: g.Woken || g.Place == runs.PlaceCommand,
+			Unattended: g.Woken || g.Place == runs.PlaceCommand, Private: private,
 			WorkflowID: g.WorkflowID, RunDepth: g.RunDepth,
 		},
-		asker:  asker,
-		shared: shared,
-		limit:  settings.Connectors,
-		scope:  scopeOf(g),
+		asker: asker,
+		limit: settings.Connectors,
+		scope: scopeOf(g),
 		// A woken run and a command wait for nobody (answering.looping.canAsk).
 		unattended: g.Woken || g.Place == runs.PlaceCommand,
 	}, true
@@ -313,7 +310,7 @@ func (p Ports) reach(ctx context.Context, run grantedRun, name string) (module.A
 	if i < 0 {
 		return module.AssistantTool{}, unknownTool
 	}
-	if run.shared && list[i].OwnData() {
+	if !run.at.Private && list[i].OwnData() {
 		if err := p.Holds.HoldAnswer(ctx, run.at.RunID, run.at.PersonID); err != nil {
 			p.Log.LogAttrs(ctx, slog.LevelWarn, "hold an answer for its person", slog.Any("error", err))
 			return module.AssistantTool{}, notHeld

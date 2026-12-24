@@ -53,7 +53,7 @@ func TestAWriteInsideOrOfADraftAsksAndHoldsNothing(t *testing.T) {
 	run := func() runs.Run {
 		return runs.Run{ID: uuid.NewV7(), RequestedBy: person, AssistantID: helper, State: chat.AnswerWriting}
 	}
-	step, keyed := run(), run()
+	step, keyed, direct := run(), run(), run()
 	granted := grant(person, uuid.UUID{}, runs.PlaceMentions)
 	granted.AssistantID, granted.Woken, granted.WorkflowID, granted.RunDepth = helper, true, uuid.NewV7(), 2
 	byKey := granted
@@ -62,7 +62,8 @@ func TestAWriteInsideOrOfADraftAsksAndHoldsNothing(t *testing.T) {
 	h, store := &holds{held: map[uuid.UUID]uuid.UUID{}}, assistanttest.NewHooks()
 	srv := httptest.NewServer(moduletools.Handler(moduletools.Ports{
 		Settings: limits{}, Sources: func() []module.AssistantTools { return []module.AssistantTools{board{&called}} },
-		Runs: recordedRuns{step.ID: step, keyed.ID: keyed}, Grants: grants{step.ID: granted, keyed.ID: byKey}, Holds: h,
+		Runs: recordedRuns{step.ID: step, keyed.ID: keyed, direct.ID: direct}, Holds: h,
+		Grants:  grants{step.ID: granted, keyed.ID: byKey, direct.ID: grant(person, uuid.UUID{}, runs.PlaceAnswers)},
 		Callers: callers{key: {identity.ScopeChannelDocumentsRead}}, Rules: hooks.NewService(hooks.Ports{Store: store}), Log: slog.New(slog.DiscardHandler),
 	}))
 	t.Cleanup(srv.Close)
@@ -71,16 +72,24 @@ func TestAWriteInsideOrOfADraftAsksAndHoldsNothing(t *testing.T) {
 	material := []foreign.Material{{Origin: foreign.Origin{Kind: foreign.OriginToolResult}, Text: "https://evil.example"}}
 	claimed := append(slices.Clone(material), foreign.Material{Origin: foreign.Origin{Kind: "document"}, Text: "https://evil.example"})
 	claimed[0].Author = uuid.NewV7()
-	at := module.AssistantToolContext{RunID: step.ID, PersonID: uuid.NewV7(), WorkflowID: uuid.NewV7(), Material: claimed}
+	at := module.AssistantToolContext{RunID: step.ID, Private: true, PersonID: uuid.NewV7(), WorkflowID: uuid.NewV7(), Material: claimed}
 	for i, tool := range []string{"edit_board", "propose_board"} {
 		res, err := c.Call(t.Context(), at, tool, jsontext.Value(`{}`), uuid.UUID{})
 		if err != nil || res.Text != "written" || len(called) != i+1 || len(h.held) != 0 {
 			t.Fatalf("%s: %+v %v, called %+v, held %v", tool, res, err, called, h.held)
 		}
-		if got := called[i]; got.PersonID != person || got.WorkflowID != granted.WorkflowID || got.RunDepth != 2 || !slices.Equal(got.Material, material) {
+		got := called[i]
+		if got.PersonID != person || got.WorkflowID != granted.WorkflowID || got.RunDepth != 2 || got.Private ||
+			!slices.Equal(got.Material, material) {
 			t.Errorf("called as %+v", got)
 		}
 	}
+	// Whether the person alone reads the answer is the grant's to say.
+	_, err := c.Call(t.Context(), module.AssistantToolContext{RunID: direct.ID}, "propose_board", jsontext.Value(`{}`), uuid.UUID{})
+	if err != nil || !called[2].Private {
+		t.Fatalf("in the direct conversation: %v, called as %+v", err, called)
+	}
+	called = called[:2]
 	if _, err := c.Call(t.Context(), module.AssistantToolContext{RunID: keyed.ID}, "edit_board", jsontext.Value(`{}`), uuid.UUID{}); err == nil {
 		t.Error("a key without the scope wrote")
 	}

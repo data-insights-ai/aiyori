@@ -77,14 +77,11 @@ func readOwn(p identity.Principal, w Workflow) (Workflow, error) {
 	return w, nil
 }
 
-// checkPerson checks what a person's workflow names: no channel and no
+// personProblems is what a person's workflow names wrongly: no channel and no
 // label, a place on every trigger and step that acts in one, since it
 // has no channel to stand in for an empty one, and no slash command,
-// which is a channel's. The caller must be a person.
-func (s *Service) checkPerson(ctx context.Context, r Request, checked definition.Checked) ([]Problem, error) {
-	if _, err := s.person(ctx); err != nil {
-		return nil, err
-	}
+// which is a channel's.
+func personProblems(r Request, checked definition.Checked) []Problem {
 	var out []Problem
 	if r.ChannelID != (uuid.UUID{}) {
 		out = append(out, problem("/channelId", definition.CodeScopeField, definition.Params{"scope": ScopeChannel}))
@@ -98,7 +95,7 @@ func (s *Service) checkPerson(ctx context.Context, r Request, checked definition
 	if definition.CommandOf(r.Definition) != "" {
 		out = append(out, problem(commandPath, definition.CodePersonCommand, nil))
 	}
-	return out, nil
+	return out
 }
 
 // personalPayers are a person's workflow's agent steps, each paid by

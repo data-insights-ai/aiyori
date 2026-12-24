@@ -240,7 +240,10 @@ change is in effect or a suggestion is the module's to say ([Record, documents a
 A tool that only stores a draft the asker decides about
 (`module.AssistantTool.Drafts`: `propose_workflow`, with
 `workflow_kinds`) asks nothing and holds no answer: accepting the draft
-is the yes. It acts as the asker, within the scopes of the key they asked
+is the yes. As the answer is not held, such a tool says nothing of the
+asker where others read it (`AssistantToolContext.Private`, from the
+run's grant): neither which connectors are theirs nor which check of
+their rights refused a draft. It acts as the asker, within the scopes of the key they asked
 with, is loaded on demand and gets the run's material, so its module
 marks in the draft what came from no text of the asker. Unattended runs,
 workflow steps, visitors and guests have none

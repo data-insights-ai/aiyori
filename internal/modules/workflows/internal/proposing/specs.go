@@ -86,7 +86,7 @@ var kinds = module.AssistantTool{
 	Name: KindsTool,
 	Description: "The kinds of trigger and step a workflow is made of, for " + ProposeTool + ": without kinds the name of each, " +
 		"with them their fields and results as JSON Schema. Also the ids a definition may need: this conversation's, yours, the person's, " +
-		"and the connectors a workflow of theirs may use.",
+		"and the connectors this channel's workflows may use, in your direct conversation with the person also those of their own.",
 	Schema: map[string]any{
 		"type": "object",
 		"properties": map[string]any{

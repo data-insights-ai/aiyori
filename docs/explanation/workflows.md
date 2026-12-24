@@ -173,7 +173,10 @@ later change of the engine reads.
   channel's workflows or of their own, and in **Waiting for you**.
 - **What may be proposed.** A `channel` or `person` workflow the person
   may create at that moment, checked in full as `createWorkflow` does;
-  the assistant gets every problem with its path and corrects it. No
+  the assistant gets every problem with its path and corrects it. Where
+  others read the answer it gets only what the text itself has wrong;
+  that a place, workflow, connector, right or limit of the person's
+  stood against it is one sentence that names none. No
   workspace workflow: that is an admin's decision for every channel.
 - **Who may propose.** An assistant answering a person who waits. Not a
   workflow's step, an event rule, a follow-up, a visitor or a guest's

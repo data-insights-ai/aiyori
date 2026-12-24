@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
 	"net/url"
 	"slices"
 	"strings"
@@ -62,7 +63,15 @@ func (c catalog) Available(_ context.Context, r connectors.Run, _ uuid.UUID) ([]
 	return c.channel, nil
 }
 
+// run is one in the person's direct conversation with the assistant;
+// shared is one whose answer others read.
 func run(person uuid.UUID) module.AssistantToolContext {
+	at := shared(person)
+	at.Private = true
+	return at
+}
+
+func shared(person uuid.UUID) module.AssistantToolContext {
 	return module.AssistantToolContext{AssistantID: uuid.NewV7(), PersonID: person, ChannelID: uuid.NewV7(), RunID: uuid.NewV7(), KeyID: uuid.NewV7()}
 }
 
@@ -151,6 +160,54 @@ func TestARefusalNamesEverythingToCorrect(t *testing.T) {
 	}
 }
 
+// Where others read the answer, a refusal says what the text itself has
+// wrong and nothing that follows from what the person may reach.
+func TestASharedRefusalSaysNothingOfThePerson(t *testing.T) {
+	person, secret := uuid.NewV7(), uuid.NewV7().String()
+	wf := &service{}
+	s := proposing.Source{Workflows: wf, Accounts: people{person: {Role: identity.RoleMember}}}
+	call := func(at module.AssistantToolContext, definition string) string {
+		t.Helper()
+		_, err := s.Call(t.Context(), at, proposing.ProposeTool,
+			jsontext.Value(`{"name":"Hook","scope":"channel","channel":"`+secret+`","definition":`+definition+`}`))
+		problem, ok := errors.AsType[*module.ToolProblem](err)
+		if !ok {
+			t.Fatalf("no problem for the model: %v", err)
+		}
+		return problem.Error()
+	}
+	const (
+		fits   = `{"trigger":{"kind":"member"},"steps":[{"id":"a","kind":"post","text":"Hello"}]}`
+		misfit = `{"trigger":{"kind":"rain"},"steps":[{"id":"a","kind":"post","text":"Hello"}]}`
+		direct = "in your direct conversation"
+	)
+	unreadable := workflows.NewProblem("/definition/steps/0/channel", "placeUnreadable", nil)
+	for name, err := range map[string]error{
+		"a place": &workflows.Invalid{Problems: []workflows.Problem{unreadable}}, "the channel": workflows.ErrNotFound,
+		"a right": fmt.Errorf("%w: only the owners of the channel", workflows.ErrForbidden), "a limit": fmt.Errorf("%w: 20 drafts", workflows.ErrConflict),
+	} {
+		wf.err = err
+		got := call(shared(person), fits)
+		if !strings.Contains(got, direct) || strings.Contains(got, "/definition") || strings.Contains(got, "owners") ||
+			strings.Contains(got, "20") || strings.Contains(got, "channel the person reads") || strings.Contains(got, secret) {
+			t.Errorf("%s, shared: %q", name, got)
+		}
+		if got := call(run(person), fits); strings.Contains(got, direct) {
+			t.Errorf("%s, private: %q", name, got)
+		}
+	}
+	wf.err = &workflows.Invalid{Problems: append(workflows.TextProblems(workflows.Request{
+		Scope: workflows.ScopeChannel, Name: "Hook", Definition: []byte(misfit),
+	}), unreadable)}
+	got := call(shared(person), misfit)
+	if !strings.Contains(got, "/definition/trigger") || !strings.Contains(got, direct) || strings.Contains(got, unreadable.Path) {
+		t.Errorf("a wrong kind and a place, shared: %q", got)
+	}
+	if got := call(run(person), misfit); !strings.Contains(got, unreadable.Path+": "+unreadable.Message) {
+		t.Errorf("a wrong kind and a place, private: %q", got)
+	}
+}
+
 func available(name string, kind connectors.Kind, a connectors.Availability) connectors.Available {
 	return connectors.Available{Server: connectors.Server{ID: uuid.NewV7(), Title: name, Kind: kind}, Availability: a}
 }
@@ -192,6 +249,12 @@ func TestTheKindsAndIdsADefinitionNames(t *testing.T) {
 	// A built-in connector works with a person's own account alone.
 	if scopes["Tickets"] != 2 || scopes["Mail"] != 1 {
 		t.Errorf("connectors by scope: %v", scopes)
+	}
+	at.Private = false
+	ids = describe(`{}`)["ids"].(map[string]any)
+	if list := ids["connectors"].([]any); len(list) != 1 || list[0].(map[string]any)["title"] != "Tickets" ||
+		len(list[0].(map[string]any)["scopes"].([]any)) != 1 {
+		t.Errorf("where others read: %v", list)
 	}
 	one := describe(`{"kinds":["schedule"]}`)
 	if kinds := one["kinds"].([]any); len(kinds) != 1 || kinds[0].(map[string]any)["role"] != "trigger" || one["steps"] != nil {
