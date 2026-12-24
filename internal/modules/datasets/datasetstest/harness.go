@@ -40,6 +40,8 @@ type Harness struct {
 	Unlocked []uuid.UUID
 	// Ended are the steps, by effect id, whose runs ended.
 	Ended map[uuid.UUID]bool
+	// ChannelReads counts the channels the service read for a caller.
+	ChannelReads int
 }
 
 type (
@@ -49,8 +51,15 @@ type (
 	chats struct {
 		*core
 		*posts
+		h *Harness
 	}
 )
+
+// DocumentsChannel implements datasets.Chat.
+func (c chats) DocumentsChannel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
+	c.h.ChannelReads++
+	return c.core.DocumentsChannel(ctx, id)
+}
 
 // Kinds implements datasets.Accounts.
 func (h *Harness) Kinds(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Kind, error) {
@@ -94,7 +103,7 @@ func NewHarness(t *testing.T, opts ...datasets.Option) *Harness {
 		Connections: &Connections{Connected: map[uuid.UUID]bool{}, Answer: map[uuid.UUID]string{}},
 	}
 	h.Stack.Service.SetGroups(h.Groups)
-	h.Service = datasets.NewService(h.Store, chats{h.Stack.Service, h.Messages}, h, h.Audit, append([]datasets.Option{
+	h.Service = datasets.NewService(h.Store, chats{h.Stack.Service, h.Messages, h}, h, h.Audit, append([]datasets.Option{
 		datasets.WithClock(func() time.Time { return h.Now }), datasets.WithHolds(h), datasets.WithSources(h.Connections, nil),
 	}, opts...)...)
 	h.Service.UseWorkflows(h)
