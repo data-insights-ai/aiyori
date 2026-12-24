@@ -215,6 +215,8 @@ test('it stands in the lists as proposed and waits for its person', async () => 
   const item = await screen.findByRole('region', {
     name: 'Ticket hook waits for you to check it',
   });
+  const by = mockAccounts()[1]?.displayName ?? '';
+  expect(await within(item).findByText(new RegExp(`^Proposed by ${by}`))).toBeInTheDocument();
   expect(within(item).getByRole('link', { name: 'Open the workflow to check it' })).toHaveAttribute(
     'href',
     `/workflows/${draft.id}`,

@@ -3,7 +3,9 @@ import { TextLink } from '@data-insights-ai/ui';
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 
+import { useMe } from '../../identity';
 import type { Proposal } from '../../notify';
+import { usePersonLookup } from '../../people/directory';
 import { builderLink } from '../builderLink';
 import { WaitingItem } from '../WaitingItem';
 
@@ -21,6 +23,8 @@ interface Details {
  * there, by enabling or deleting it. */
 export function ReviewItem({ proposal }: { proposal: Proposal }) {
   const { t } = useTranslation();
+  const lookup = usePersonLookup();
+  const me = useMe().data?.id;
   const { workflowId, name, draft } = proposal.details as Details;
   const link = draft
     ? builderLink(workflowId ?? '')
@@ -28,9 +32,17 @@ export function ReviewItem({ proposal }: { proposal: Proposal }) {
   const action = workflowId && (
     <TextLink render={<Link {...link} />}>{t('workflows.own.openReview')}</TextLink>
   );
+  // One proposed with a key of the person's own names nobody else.
+  const by = proposal.proposedBy;
+  const proposed =
+    by === me
+      ? t('workflows.draft.waiting')
+      : t('workflows.draft.waitingBy', {
+          name: lookup(by)?.displayName ?? t('workflows.draft.someAgent'),
+        });
   return (
     <WaitingItem title={t('workflows.own.review', { name: name ?? '' })} action={action}>
-      {t(draft ? 'workflows.draft.waiting' : 'workflows.reason.review')}
+      {draft ? proposed : t('workflows.reason.review')}
     </WaitingItem>
   );
 }

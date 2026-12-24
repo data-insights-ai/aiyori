@@ -5494,6 +5494,7 @@
       "deleteTitle": "Delete the proposed workflow {{name}}?",
       "deleteBody": "It never ran. Nothing else is deleted.",
       "waiting": "Proposed to you. It runs nothing until you enable it.",
+      "waitingBy": "Proposed by {{name}}. It runs nothing until you enable it.",
       "ownChannel": "the workflow's own channel",
       "dataSet": "{{name}}. {{sees}}",
       "confirmsCalls": "Enabling it also confirms the calls its steps make to other systems."
