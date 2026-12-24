@@ -34,7 +34,7 @@ func TestTheSweepEmptiesTheDataOfEndedRuns(t *testing.T) {
 	if len(w.run(started.ID).Data) == 0 {
 		t.Fatal("the data went without the holds")
 	}
-	w.runs = runs.NewService(runs.Ports{
+	w.runs = engineOn(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
 		Now:  func() time.Time { return w.now },
 		Held: func(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil },
@@ -52,7 +52,7 @@ func TestTheSweepEmptiesTheDataOfEndedRuns(t *testing.T) {
 func TestTheSweepStopsWhenTheHoldsCannotBeRead(t *testing.T) {
 	w := newWorld(t)
 	down := errors.New("holds are down")
-	w.runs = runs.NewService(runs.Ports{
+	w.runs = engineOn(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
 		Now: func() time.Time { return w.now }, Held: func(context.Context) (records.HeldScope, error) { return records.HeldScope{}, down },
 	})
@@ -66,7 +66,7 @@ func TestTheSweepStopsWhenTheHoldsCannotBeRead(t *testing.T) {
 // would read nothing. The problem says to start a new run.
 func TestAFailedRunWhoseDataExpiredIsNotRetried(t *testing.T) {
 	w := newWorld(t)
-	w.runs = runs.NewService(runs.Ports{
+	w.runs = engineOn(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
 		Now:  func() time.Time { return w.now },
 		Held: func(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil },

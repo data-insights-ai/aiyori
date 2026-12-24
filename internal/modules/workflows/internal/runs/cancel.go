@@ -26,7 +26,7 @@ func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID u
 		return nil
 	}
 	m, err := s.p.Chat.CancelAnswer(ctx, step.EffectID, runID, actorID(w))
-	if errors.Is(err, chat.ErrAnswerClosed) || refused(err) {
+	if errors.Is(err, chat.ErrAnswerClosed) || Refused(err) {
 		return nil
 	}
 	if err != nil {
@@ -124,7 +124,7 @@ func (s *Service) closeForm(ctx context.Context, w workflows.Workflow, runID uui
 			return err
 		}
 		_, err = s.p.Chat.UpdateInteraction(identity.WithPrincipal(ctx, p), st.EffectID, chat.InteractionChange{Close: true})
-		if err != nil && !refused(err) {
+		if err != nil && !Refused(err) {
 			return err
 		}
 	}

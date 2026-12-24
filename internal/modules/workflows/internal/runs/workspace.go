@@ -21,7 +21,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
-	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 )
 
 // workflowOf is the workflow of r as it runs in r's channel.
@@ -64,7 +63,7 @@ func (s *Service) reads(ctx context.Context, seen map[uuid.UUID]bool, channelID 
 		return ok, nil
 	}
 	_, err := s.p.Chat.Channel(ctx, channelID)
-	if err != nil && !refused(err) {
+	if err != nil && !Refused(err) {
 		return false, err
 	}
 	seen[channelID] = err == nil
@@ -91,8 +90,8 @@ func (s *Service) Actor(ctx context.Context, w workflows.Workflow, channelID uui
 	if w.Workspace() {
 		return s.workspaceActor(ctx, w, channelID)
 	}
-	owner, err := s.owner(ctx, w)
-	if refused(err) {
+	owner, err := s.Owner(ctx, w)
+	if Refused(err) {
 		return nil, workflows.ErrorOwnerLost, nil // starts nothing; a step pauses the workflow
 	}
 	if err != nil {
@@ -102,7 +101,7 @@ func (s *Service) Actor(ctx context.Context, w workflows.Workflow, channelID uui
 		return s.personActor(owner, channelID)
 	}
 	c, err := s.p.Chat.Channel(owner, channelID)
-	if refused(err) || err == nil && (c.Kind == chat.KindDirect || c.Encrypted) {
+	if Refused(err) || err == nil && (c.Kind == chat.KindDirect || c.Encrypted) {
 		return nil, workflows.ErrorOwnerLost, nil
 	}
 	if err != nil {
@@ -116,7 +115,7 @@ func (s *Service) workspaceActor(ctx context.Context, w workflows.Workflow, chan
 		return nil, workflows.ErrorAccountLost, nil
 	}
 	p, err := s.p.Accounts.PrincipalOf(ctx, w.AccountID, uuid.UUID{})
-	if refused(err) {
+	if Refused(err) {
 		return nil, workflows.ErrorAccountLost, nil
 	}
 	if err != nil {
@@ -154,7 +153,7 @@ func (s *Service) workspaceActor(ctx context.Context, w workflows.Workflow, chan
 func (s *Service) settled(ctx, as context.Context, w workflows.Workflow, channelID uuid.UUID) (bool, string, error) {
 	c, err := s.p.Chat.Channel(as, channelID)
 	switch {
-	case err != nil && !refused(err):
+	case err != nil && !Refused(err):
 		return false, "", err
 	case err != nil || c.Role == "":
 		return false, "", nil
@@ -186,7 +185,7 @@ func (s *Service) enter(ctx, as context.Context, w workflows.Workflow, channelID
 			return workflows.ErrorPlaceLost, nil
 		}
 		return s.recordPlace(ctx, w, channelID)
-	case err != nil && !refused(err):
+	case err != nil && !Refused(err):
 		return "", err
 	}
 	if s.p.Labels == nil {
@@ -200,7 +199,7 @@ func (s *Service) enter(ctx, as context.Context, w workflows.Workflow, channelID
 		return workflows.ErrorPlaceLost, nil
 	}
 	err = s.p.Chat.AdmitMember(as, channelID, w.AccountID)
-	if refused(err) {
+	if Refused(err) {
 		return workflows.ErrorPlaceLost, nil
 	}
 	if err != nil {
@@ -284,56 +283,24 @@ func (s *Service) leaveUnlabeled(ctx context.Context, w workflows.Workflow, chan
 	})
 }
 
-// labeled are the workspace workflows whose trigger is of kind and
-// whose label is on channelID, as they run there; none while they are
-// disabled or paused there, and none in a channel that is no place.
-func (s *Service) labeled(ctx context.Context, kind string, channelID uuid.UUID) ([]workflows.Workflow, error) {
-	if s.p.Labels == nil {
-		return nil, nil
-	}
-	on, err := s.p.Labels.PlaceLabels(ctx, channelID)
-	if err != nil || len(on) == 0 {
-		return nil, err
-	}
-	ws, err := s.p.Store.Labeled(ctx, on, channelID)
-	if err != nil {
-		return nil, err
-	}
-	out := ws[:0]
-	for _, w := range ws {
-		prog, err := engine.Parse(w.Definition)
-		if err == nil && w.Acts() && prog.TriggerKind() == kind {
-			out = append(out, w.InChannel(channelID))
-		}
-	}
-	return out, nil
+// ActsIn is what acts for w in the channel now (Actor), if anything
+// may: the owner who reads it, or a workspace workflow's account in it.
+// No direct or end-to-end encrypted conversation is a place.
+func (s *Service) ActsIn(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (context.Context, bool, error) {
+	as, lost, err := s.Actor(ctx, w, channelID)
+	return as, lost == "" && err == nil, err
 }
 
-// fireWorkspace is the run a workspace workflow's schedule starts in each
-// channel its label is on and where it did not pause, each within that
-// channel's limits: one run per channel, each its own job on the queue.
-func (s *Service) fireWorkspace(ctx context.Context, w workflows.Workflow, st workflows.Started) ([]workflows.Start, error) {
-	if s.p.Labels == nil {
-		return nil, nil
+// Owner is a context that acts as w's owner as they authenticate now,
+// without any key: a workflow is its owner's, not the key's that enabled
+// it (docs/explanation/workflows.md, "Identity").
+func (s *Service) Owner(ctx context.Context, w workflows.Workflow) (context.Context, error) {
+	if w.OwnerID == (uuid.UUID{}) {
+		return nil, identity.ErrNotFound
 	}
-	places, err := s.p.Labels.Places(ctx, w.LabelID)
+	p, err := s.p.Accounts.PrincipalOf(ctx, w.OwnerID, uuid.UUID{})
 	if err != nil {
 		return nil, err
 	}
-	var out []workflows.Start
-	for _, channelID := range places {
-		in := w.InChannel(channelID)
-		if paused, err := s.p.Store.PausedIn(ctx, w.ID, channelID); err != nil || paused {
-			if err != nil {
-				return nil, err
-			}
-			continue
-		}
-		pol, err := s.policyIn(ctx, in, channelID)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, workflows.Start{Run: s.newRun(in, st), Limits: pol.Limits.Runs()})
-	}
-	return out, nil
+	return identity.WithPrincipal(ctx, p), nil
 }

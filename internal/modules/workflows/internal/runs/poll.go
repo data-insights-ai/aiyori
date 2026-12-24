@@ -74,7 +74,7 @@ func (s *Service) takePoll(ctx context.Context, a act) (outcome, error) {
 	}
 	m, err := s.p.Chat.Message(p.as, p.m.ID)
 	switch {
-	case refused(err):
+	case Refused(err):
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	case err != nil:
 		return outcome{}, err
@@ -93,7 +93,7 @@ func (s *Service) takePoll(ctx context.Context, a act) (outcome, error) {
 		}
 		m, err = s.p.Chat.UpdateInteraction(p.as, p.m.ID, chat.InteractionChange{Close: true})
 		switch {
-		case refused(err):
+		case Refused(err):
 			return outcome{failed: workflows.ErrorStepFailed}, nil
 		case err != nil:
 			return outcome{}, err

@@ -214,7 +214,7 @@ func TestAnAccountWhoseStoringFailedIsRetiredOnlyWhenNotStored(t *testing.T) {
 func (w *world) stepLosingTheAnswer(c lostAnswer) error {
 	w.t.Helper()
 	c.Store, c.err, c.set = w.store, errors.New("connection lost"), new(false)
-	w.runs = runs.NewService(runs.Ports{
+	w.runs = engineOn(runs.Ports{
 		Store: c, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit,
 		Now: func() time.Time { return w.now },
 	})

@@ -68,7 +68,7 @@ func (f *fakeReminders) all() []reminders.Reminder {
 
 // onStore runs the world's workflows on store from now on.
 func (w *world) onStore(store workflows.Store) {
-	w.runs = runs.NewService(runs.Ports{
+	w.runs = engineOn(runs.Ports{
 		Store: store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Reminders: w.reminders, Record: w.record,
 		Now: func() time.Time { return w.now },
 	})

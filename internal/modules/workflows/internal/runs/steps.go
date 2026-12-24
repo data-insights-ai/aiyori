@@ -146,7 +146,7 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 		with(&msg)
 	}
 	m, err := s.postOnce(as, a, place, msg)
-	if refused(err) {
+	if Refused(err) {
 		return posted{}, &outcome{failed: workflows.ErrorStepFailed}, nil
 	}
 	if err != nil {
@@ -199,7 +199,7 @@ func (s *Service) ownerPosts(a act, text func() (string, error)) (uuid.UUID, cha
 	// A person's own workflow posts in their direct conversations too, as
 	// they may (ADR 0037: an encrypted one alone is never a place).
 	direct := err == nil && c.Kind == chat.KindDirect && !a.w.Personal()
-	if refused(err) || err == nil && (c.Encrypted || direct) {
+	if Refused(err) || err == nil && (c.Encrypted || direct) {
 		return place, chat.NewMessage{}, lost, nil
 	}
 	if err != nil {
@@ -215,7 +215,7 @@ func (s *Service) ownerPosts(a act, text func() (string, error)) (uuid.UUID, cha
 	}
 	msg := chat.NewMessage{Markdown: markdown, ThreadRootID: root}
 	if err := s.p.Chat.CanPost(a.owner, place, msg); err != nil {
-		if refused(err) {
+		if Refused(err) {
 			return place, msg, lost, nil
 		}
 		return place, msg, nil, err
@@ -285,7 +285,7 @@ func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
 			return uuid.UUID{}, nil //nolint:nilerr // a run without a trigger's message there posts in the place
 		}
 		m, err := s.p.Chat.Message(a.owner, id)
-		if refused(err) || err == nil && m.Deleted() {
+		if Refused(err) || err == nil && m.Deleted() {
 			return uuid.UUID{}, nil
 		}
 		if err != nil {
@@ -363,14 +363,14 @@ func (s *Service) resolver(a act) engine.Resolve {
 			return "", false, nil //nolint:nilerr // no message, no text
 		}
 		m, err := s.p.Chat.Message(a.owner, id)
-		if refused(err) || err == nil && m.Deleted() {
+		if Refused(err) || err == nil && m.Deleted() {
 			return "", false, nil
 		}
 		if err != nil {
 			return "", false, err
 		}
 		bodies, err := s.p.Chat.Bodies(a.owner, m.ChannelID, []uuid.UUID{id})
-		if refused(err) {
+		if Refused(err) {
 			return "", false, nil
 		}
 		if err != nil {

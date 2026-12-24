@@ -78,7 +78,7 @@ func (s *Service) askPeople(ctx context.Context, a act) (outcome, error) {
 		return deref(failed), err
 	}
 	page, err := s.p.Chat.InteractionAnswers(p.as, p.m.ID, uuid.UUID{}, maxAnswers)
-	if refused(err) {
+	if Refused(err) {
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	}
 	if err != nil {
@@ -146,7 +146,7 @@ func (s *Service) askable(ctx context.Context, a act) (people, able []uuid.UUID,
 	}
 	for _, id := range people {
 		err := s.p.Chat.Readable(ctx, id, place)
-		if err != nil && !refused(err) {
+		if err != nil && !Refused(err) {
 			return nil, nil, nil, err
 		}
 		if err == nil {
@@ -157,7 +157,7 @@ func (s *Service) askable(ctx context.Context, a act) (people, able []uuid.UUID,
 		return people, able, nil, nil
 	}
 	_, err = s.p.Chat.Message(a.owner, a.claim.EffectID)
-	if refused(err) {
+	if Refused(err) {
 		return nil, nil, failed, nil // not asked yet
 	}
 	return people, able, nil, err
@@ -198,7 +198,7 @@ func buttons(a act) rich.UI {
 // asked ends the ask: its buttons close, and it gives who answered first
 // and the label of their action, or none, and whether it timed out.
 func (s *Service) asked(ctx context.Context, a act, p posted, answers []chat.InteractionAnswer, timedOut bool) (outcome, error) {
-	if _, err := s.p.Chat.UpdateInteraction(p.as, p.m.ID, chat.InteractionChange{Close: true}); err != nil && !refused(err) {
+	if _, err := s.p.Chat.UpdateInteraction(p.as, p.m.ID, chat.InteractionChange{Close: true}); err != nil && !Refused(err) {
 		return outcome{}, err
 	}
 	key := "steps." + a.step.ID + "."
@@ -258,7 +258,7 @@ func (s *Service) remindToAnswer(a act, p posted, waiting []uuid.UUID) error {
 			ID: notify.DerivedID(a.claim.EffectID, "workflows.ask.remind", person), MessageID: p.m.ID, RemindAt: a.now.Add(time.Minute),
 		}
 		_, err := s.p.Reminders.RemindFromWorkflow(p.as, person, in)
-		if err != nil && !errors.Is(err, reminders.ErrConflict) && !errors.Is(err, reminders.ErrForbidden) && !refused(err) {
+		if err != nil && !errors.Is(err, reminders.ErrConflict) && !errors.Is(err, reminders.ErrForbidden) && !Refused(err) {
 			return err
 		}
 	}

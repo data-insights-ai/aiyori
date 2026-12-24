@@ -238,7 +238,7 @@ func (s *Service) endAt(ctx context.Context, w workflows.Workflow, from, at work
 	if err := s.fail(ctx, w, from, at, records, code, acted...); err != nil {
 		return err
 	}
-	pol, err := s.policyIn(ctx, w, w.ChannelID)
+	pol, err := s.PolicyIn(ctx, w, w.ChannelID)
 	if err != nil {
 		return err
 	}
@@ -320,7 +320,7 @@ func (s *Service) move(ctx context.Context, next, from workflows.Run, steps []wo
 // lowered it) fails the run, so no step acts on more than it allows.
 // stop says Advance ends, with err.
 func (s *Service) beyondPolicy(ctx context.Context, w workflows.Workflow, r workflows.Run, kind string) (workflows.Policy, bool, error) {
-	pol, err := s.policyIn(ctx, w, w.ChannelID)
+	pol, err := s.PolicyIn(ctx, w, w.ChannelID)
 	switch {
 	case err != nil:
 		return pol, true, err

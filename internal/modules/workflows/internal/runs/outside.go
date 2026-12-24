@@ -195,7 +195,7 @@ func (s *Service) event(a act, endpointID uuid.UUID) ([]byte, error) {
 		return s.everywhereEvent(a, place, name)
 	}
 	c, err := s.p.Chat.Channel(a.owner, place)
-	if refused(err) {
+	if Refused(err) {
 		return nil, errNoEvent
 	}
 	if err != nil {
@@ -213,14 +213,14 @@ func (s *Service) event(a act, endpointID uuid.UUID) ([]byte, error) {
 		return nil, errNoEvent
 	}
 	m, err := s.p.Chat.Message(a.owner, id)
-	if refused(err) || err == nil && m.Deleted() {
+	if Refused(err) || err == nil && m.Deleted() {
 		return nil, errNoEvent
 	}
 	if err != nil {
 		return nil, err
 	}
 	bodies, err := s.p.Chat.Bodies(a.owner, place, []uuid.UUID{id})
-	if refused(err) {
+	if Refused(err) {
 		return nil, errNoEvent
 	}
 	if err != nil {
@@ -273,7 +273,7 @@ func (s *Service) AnsweredAction(ctx context.Context, messageID, userID uuid.UUI
 	privileged := w.Workspace()
 	if !privileged {
 		owner, err := s.p.Accounts.PrincipalOf(ctx, w.OwnerID, uuid.UUID{})
-		if refused(err) {
+		if Refused(err) {
 			return nil
 		}
 		if err != nil {
@@ -342,14 +342,14 @@ func (s *Service) actionOf(ctx context.Context, ps workflows.PostedStep) (workfl
 // (in ctx): the workflow's account, or a person's own workflow's person; nil when the answer is gone.
 func (s *Service) answerBody(ctx context.Context, ps workflows.PostedStep, messageID, userID uuid.UUID) (func(uuid.UUID) ([]byte, error), error) {
 	m, err := s.p.Chat.Message(ctx, messageID)
-	if refused(err) {
+	if Refused(err) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
 	page, err := s.p.Chat.InteractionAnswers(ctx, messageID, uuid.UUID{}, maxAnswers)
-	if refused(err) {
+	if Refused(err) {
 		return nil, nil
 	}
 	if err != nil {

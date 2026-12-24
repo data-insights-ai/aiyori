@@ -41,13 +41,13 @@ func (s *Service) AnswerChanged(ctx context.Context, messageID uuid.UUID) error 
 	if err != nil {
 		return err
 	}
-	owner, ok, err := s.placeOfOwner(ctx, w, r.ChannelID)
+	owner, ok, err := s.ActsIn(ctx, w, r.ChannelID)
 	if err != nil {
 		return err
 	}
 	if ok {
 		m, err := s.p.Chat.Message(owner, messageID)
-		if err != nil && !refused(err) {
+		if err != nil && !Refused(err) {
 			return err
 		}
 		if err == nil && m.Answer.Open() && !m.Deleted() {
@@ -99,7 +99,7 @@ func (s *Service) askAgent(ctx context.Context, a act) (outcome, error) {
 	// Woken, the step finds its answer: a closed one says how the step
 	// ended, whatever the assistant may do now.
 	m, err := s.p.Chat.Message(a.owner, a.claim.EffectID)
-	if err != nil && !refused(err) {
+	if err != nil && !Refused(err) {
 		return outcome{}, err
 	}
 	asked := err == nil
@@ -167,7 +167,7 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 		}
 	}
 	err = s.p.Chat.WakeAssistant(ctx, req)
-	if refused(err) || errors.Is(err, chat.ErrIDTaken) {
+	if Refused(err) || errors.Is(err, chat.ErrIDTaken) {
 		return &outcome{failed: workflows.ErrorStepFailed}, nil
 	}
 	return nil, err
@@ -181,14 +181,14 @@ func (s *Service) wakeAssistant(ctx context.Context, a act, assistantID, place, 
 func (s *Service) answersThere(ctx context.Context, assistantID, place uuid.UUID) (*outcome, error) {
 	lost := &outcome{failed: workflows.ErrorAgentLost, lost: true}
 	p, err := s.p.Accounts.PrincipalOf(ctx, assistantID, uuid.UUID{})
-	if refused(err) {
+	if Refused(err) {
 		return lost, nil
 	}
 	if err != nil {
 		return nil, err
 	}
 	c, err := s.p.Chat.Channel(identity.WithPrincipal(ctx, p), place)
-	if err != nil && !refused(err) {
+	if err != nil && !Refused(err) {
 		return nil, err
 	}
 	if err != nil || c.Role == "" || c.Archived() || c.AssistantMode == chat.AssistantOff {
@@ -208,7 +208,7 @@ func (s *Service) answersThere(ctx context.Context, assistantID, place uuid.UUID
 func (s *Service) answered(ctx context.Context, a act, place, root, assistantID uuid.UUID) (outcome, error) {
 	reply := a.claim.EffectID
 	m, err := s.p.Chat.Message(a.owner, reply)
-	if refused(err) {
+	if Refused(err) {
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	}
 	if err != nil {

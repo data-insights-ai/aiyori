@@ -318,7 +318,7 @@ func (s *Service) answerCommand(ctx context.Context, a act) (outcome, error) {
 		return deref(failed), err
 	}
 	m, err := s.p.Chat.Post(a.owner, place, chat.NewMessage{ID: a.claim.EffectID, Markdown: text, ThreadRootID: cmd.run.ThreadRootID})
-	if refused(err) {
+	if Refused(err) {
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	}
 	if err != nil {
@@ -336,12 +336,12 @@ func (s *Service) answerCommand(ctx context.Context, a act) (outcome, error) {
 // with the workflow.
 func (s *Service) joinAsCaller(ctx context.Context, cmd *commanded, a act, place uuid.UUID) (*outcome, error) {
 	joined, err := s.p.Chat.Channel(a.owner, place)
-	if err != nil && !refused(err) {
+	if err != nil && !Refused(err) {
 		return nil, err
 	}
 	if err != nil || joined.Role == "" {
 		if _, err := s.p.Chat.AddMember(cmd.caller, place, a.w.AccountID); err != nil {
-			if refused(err) {
+			if Refused(err) {
 				return &outcome{failed: workflows.ErrorStepFailed}, nil
 			}
 			return nil, err

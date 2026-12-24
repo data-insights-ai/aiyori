@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/orphans"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/triggers"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
 )
@@ -31,7 +32,7 @@ type world struct {
 	t                         *testing.T
 	store                     *workflowstest.Store
 	defs                      *workflows.Service
-	runs                      *runs.Service
+	runs                      engine
 	orphans                   *orphans.Service
 	chat                      *fakeChat
 	reminders                 *fakeReminders
@@ -49,6 +50,24 @@ type world struct {
 	admin, customer uuid.UUID
 	// held are the legal holds in force, which a test sets.
 	held records.HeldScope
+}
+
+// engine is the runs with what starts them, as the wire joins them.
+type engine struct {
+	*runs.Service
+	*started
+}
+
+type started = triggers.Service
+
+func engineOn(p runs.Ports) engine {
+	r := runs.NewService(p)
+	return engine{r, triggers.New(r)}
+}
+
+// Round is one round of an api replica.
+func (e engine) Round(ctx context.Context) error {
+	return errors.Join(e.started.Round(ctx), e.Service.Round(ctx))
 }
 
 func newWorld(t *testing.T) *world {
@@ -76,11 +95,11 @@ func newWorld(t *testing.T) *world {
 		Held:         func(context.Context) (records.HeldScope, error) { return w.held, nil },
 		Workspaces:   workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
 	})
-	w.runs = runs.NewService(runs.Ports{
+	w.runs = engineOn(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
 		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Invocations: w.invocations,
 	})
-	w.orphans = &orphans.Service{Store: w.store, Definitions: w.defs, Runs: w.runs, Chat: w.chat, Now: now}
+	w.orphans = &orphans.Service{Store: w.store, Definitions: w.defs, Runs: w.runs.Service, Chat: w.chat, Now: now}
 	return w
 }
 

@@ -44,12 +44,12 @@ func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.
 	}
 	as := identity.WithPrincipal(ctx, p)
 	joined, err := s.p.Chat.Channel(as, place)
-	if err != nil && !refused(err) {
+	if err != nil && !Refused(err) {
 		return nil, nil, err
 	}
 	if err != nil || joined.Role == "" {
 		if _, err := s.p.Chat.AddMember(a.owner, place, id); err != nil {
-			if refused(err) {
+			if Refused(err) {
 				return nil, &outcome{failed: workflows.ErrorPlaceLost, lost: true}, nil
 			}
 			return nil, nil, fmt.Errorf("add the workflow's account to %s: %w", place, err)
@@ -73,7 +73,7 @@ func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.
 // workflow until an admin enables the account again.
 func (s *Service) principal(ctx context.Context, accountID uuid.UUID) (identity.Principal, *outcome, error) {
 	p, err := s.p.Accounts.PrincipalOf(ctx, accountID, uuid.UUID{})
-	if !refused(err) {
+	if !Refused(err) {
 		return p, nil, err
 	}
 	return identity.Principal{}, &outcome{failed: workflows.ErrorAccountLost, lost: true}, nil
@@ -155,7 +155,7 @@ func (s *Service) retire(ctx context.Context, accountID uuid.UUID, places []uuid
 	}
 	p, err := s.p.Accounts.PrincipalOf(ctx, accountID, uuid.UUID{})
 	switch {
-	case refused(err):
+	case Refused(err):
 	case err != nil:
 		errs = append(errs, err)
 	default:
@@ -211,7 +211,7 @@ func (s *Service) personActor(owner context.Context, channelID uuid.UUID) (conte
 		return owner, "", nil
 	}
 	c, err := s.p.Chat.Channel(owner, channelID)
-	if refused(err) || err == nil && c.Encrypted {
+	if Refused(err) || err == nil && c.Encrypted {
 		return nil, workflows.ErrorPlaceLost, nil
 	}
 	if err != nil {

@@ -40,6 +40,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/owntask"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/triggers"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/workspace"
 )
 
@@ -139,8 +140,9 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	// A copied incoming webhook's old URL posts through its workflow in the
 	// request, as integrations cannot need this module either.
 	calls.UseWorkflowPosts(r)
+	started := triggers.New(r)
 	lost := &orphans.Service{Store: store, Definitions: s, Runs: r, Chat: core.Chat}
-	rounds(core, r, lost, copier)
+	rounds(core, r, started, lost, copier)
 	handlers := httpapi.NewHandlers(s, r)
 	return module.Provides{
 		API:       api.WorkflowsPart{WorkflowsOperations: handlers},
@@ -158,7 +160,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 			Queue: jobs.QueueName, MaxWorkers: 4, Use: queue.Use,
 			Register: func(reg *periodic.Registry) { jobs.AddWorker(reg, r) },
 		}},
-		Hears: hears(s, r, lost),
+		Hears: hears(s, r, started, lost),
 		// A workflow whose trigger is a command is the channel's slash
 		// command; the integrations module lists and runs it.
 		SlashCommands: r.Commands(),
@@ -166,12 +168,12 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 }
 
 // rounds are what each api replica looks after without an event.
-func rounds(core module.Core, r *runs.Service, lost *orphans.Service, copier *copies.Service) {
+func rounds(core module.Core, r *runs.Service, started *triggers.Service, lost *orphans.Service, copier *copies.Service) {
 	if core.Background == nil {
 		return
 	}
 	core.Background("workflows", module.Round(core.Logger, "workflows round", roundEvery, func(ctx context.Context) (int, error) {
-		return 0, r.Round(ctx)
+		return 0, errors.Join(started.Round(ctx), r.Round(ctx))
 	}))
 	core.Background("workflows-orphans", module.Round(core.Logger, "workflows orphans round", orphansEvery, lost.PauseOrphaned))
 	// The upgrade's copy of integrations, event rules and recurring
@@ -180,10 +182,10 @@ func rounds(core module.Core, r *runs.Service, lost *orphans.Service, copier *co
 }
 
 // hears are the events that start runs and wake the steps that wait.
-func hears(s *workflows.Service, r *runs.Service, lost *orphans.Service) map[module.CoreEvent]module.Hear {
+func hears(s *workflows.Service, r *runs.Service, started *triggers.Service, lost *orphans.Service) map[module.CoreEvent]module.Hear {
 	return map[module.CoreEvent]module.Hear{
 		module.CoreEvent(chat.MessagePosted): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return r.MessagePosted(ctx, e.ChannelID, e.MessageID)
+			return started.MessagePosted(ctx, e.ChannelID, e.MessageID)
 		}),
 		// An answer to an ask's buttons wakes the run that waits for it; one
 		// to a webhook message's goes to its post step's action URL.
@@ -210,7 +212,7 @@ func hears(s *workflows.Service, r *runs.Service, lost *orphans.Service) map[mod
 		// A webhook trigger's body starts runs; a call that ended wakes its
 		// step.
 		module.CoreEvent(integrations.WebhookReceived): onIntegrations(func(ctx context.Context, e integrationIDs) error {
-			return r.WebhookReceived(ctx, e.WorkflowID, e.ReceivedID)
+			return started.WebhookReceived(ctx, e.WorkflowID, e.ReceivedID)
 		}),
 		module.CoreEvent(integrations.CallSettled): onIntegrations(func(ctx context.Context, e integrationIDs) error {
 			return r.Delivered(ctx, e.DeliveryID)
@@ -226,7 +228,7 @@ func hears(s *workflows.Service, r *runs.Service, lost *orphans.Service) map[mod
 			if err := json.Unmarshal(payload, &e); err != nil {
 				return fmt.Errorf("%s: %w", memory.EntriesChanged, err)
 			}
-			return r.EntryChanged(ctx, e.ChannelID, e.EntryID, e.Change)
+			return started.EntryChanged(ctx, e.ChannelID, e.EntryID, e.Change)
 		},
 		// An owner disabled, or gone from the channel, pauses their
 		// workflows there.
@@ -237,7 +239,7 @@ func hears(s *workflows.Service, r *runs.Service, lost *orphans.Service) map[mod
 			return lost.OwnerLeft(ctx, e.ChannelID, e.UserID)
 		}),
 		module.CoreEvent(chat.MemberAdded): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return r.MemberAdded(ctx, e.ChannelID, e.UserID)
+			return started.MemberAdded(ctx, e.ChannelID, e.UserID)
 		}),
 		// A label that came off a channel, or the channel archived, takes
 		// a workspace workflow's account out of it once its runs there

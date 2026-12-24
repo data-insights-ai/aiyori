@@ -116,7 +116,7 @@ func proposed(a act, p posted, e memory.Entry) outcome {
 // recordRefused reports whether the record refused a proposal, which
 // fails the step; any other error may pass, and River retries.
 func recordRefused(err error) bool {
-	return refused(err) || errors.Is(err, chat.ErrEncrypted) || errors.Is(err, memory.ErrInvalidInput) ||
+	return Refused(err) || errors.Is(err, chat.ErrEncrypted) || errors.Is(err, memory.ErrInvalidInput) ||
 		errors.Is(err, memory.ErrForbidden) || errors.Is(err, memory.ErrConflict) || errors.Is(err, memory.ErrNotFound)
 }
 
@@ -221,7 +221,7 @@ func (s *Service) runMaterial(a act) ([]memory.Material, error) {
 // nothing.
 func (s *Service) readBefore(a act, id uuid.UUID) ([]memory.Material, error) {
 	m, err := s.p.Chat.Message(a.owner, id)
-	if refused(err) || err == nil && m.Answer.State == "" {
+	if Refused(err) || err == nil && m.Answer.State == "" {
 		return nil, nil
 	}
 	if err != nil {
@@ -234,7 +234,7 @@ func (s *Service) readBefore(a act, id uuid.UUID) ([]memory.Material, error) {
 	} else {
 		page, err = s.p.Chat.Messages(a.owner, m.ChannelID, id, readBefore)
 	}
-	if refused(err) {
+	if Refused(err) {
 		return nil, nil
 	}
 	out := make([]memory.Material, len(page.Items))
@@ -263,4 +263,23 @@ func (s *Service) written(a act, field string) (string, error) {
 // effect id, which is its message's.
 func entryID(effect uuid.UUID) uuid.UUID {
 	return notify.DerivedID(effect, "workflows.entry", uuid.UUID{})
+}
+
+// entryText is the text of the entry a run's value names (prefix.entry),
+// read now as what acts for the run: an edited entry is the new text, a
+// removed one, or one in a place the actor no longer reads, has none.
+// ok is false when the run names no entry there.
+func (s *Service) entryText(a act, prefix string) (text string, ok bool, err error) {
+	id, perr := uuid.Parse(a.r.Data[prefix+".entry"])
+	if perr != nil || s.p.Entries == nil {
+		return "", false, nil
+	}
+	e, err := s.p.Entries.Entry(a.owner, id)
+	switch {
+	case errors.Is(err, memory.ErrNotFound), Refused(err):
+		return "", true, nil
+	case err != nil:
+		return "", true, err
+	}
+	return e.Text, true, nil
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package runs
+package triggers
 
 import (
 	"context"
@@ -12,19 +12,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
 )
-
-// Entries is what the recordChanged trigger reads of a channel's record;
-// the memory module's facade answers it.
-type Entries interface {
-	// Entry reads one entry for a caller who reads its channel;
-	// memory.ErrNotFound for anyone else.
-	Entry(ctx context.Context, id uuid.UUID) (memory.Entry, error)
-	// FollowUpsDue lists a channel's open entries in effect of kind that
-	// name a person, whose time (a question's taking effect, an action
-	// item's due date) is in [from, to), checking no caller.
-	FollowUpsDue(ctx context.Context, channelID uuid.UUID, kind memory.Kind, from, to time.Time, after uuid.UUID, limit int) ([]memory.Entry, error)
-}
 
 const (
 	// changeOverdue is the recordChanged change the round fires; the
@@ -97,13 +86,13 @@ func (s *Service) heardEntry(ctx context.Context, w workflows.Workflow, channelI
 	if !ok || t.change != change {
 		return nil
 	}
-	as, ok, err := s.placeOfOwner(ctx, w, channelID)
+	as, ok, err := s.runs.ActsIn(ctx, w, channelID)
 	if err != nil || !ok {
 		return err
 	}
 	e, err := s.p.Entries.Entry(as, entryID)
 	switch {
-	case errors.Is(err, memory.ErrNotFound), refused(err):
+	case errors.Is(err, memory.ErrNotFound), runs.Refused(err):
 		return nil
 	case err != nil:
 		return err
@@ -117,7 +106,7 @@ func (s *Service) heardEntry(ctx context.Context, w workflows.Workflow, channelI
 	if err != nil {
 		return err
 	}
-	_, err = s.start(ctx, w, workflows.Started{Trigger: "recordChanged", TriggerKey: entryKey(e, change, time.Time{}), Depth: depth, Data: entryData(e)})
+	_, err = s.runs.Begin(ctx, w, workflows.Started{Trigger: "recordChanged", TriggerKey: entryKey(e, change, time.Time{}), Depth: depth, Data: entryData(e)})
 	return err
 }
 
@@ -147,7 +136,7 @@ func (s *Service) depthOf(ctx, as context.Context, e memory.Entry, change string
 	case memory.ByAssistant:
 		m, err := s.p.Chat.Message(as, e.By.RunID)
 		switch {
-		case refused(err):
+		case runs.Refused(err):
 			return 1, nil // an answer gone: deeper, to be safe
 		case err != nil:
 			return 0, err
@@ -269,7 +258,7 @@ func (s *Service) overdueIn(ctx context.Context, w workflows.Workflow, t entryTr
 			since = resumed
 		}
 	}
-	if _, ok, err := s.placeOfOwner(ctx, w, channelID); err != nil || !ok {
+	if _, ok, err := s.runs.ActsIn(ctx, w, channelID); err != nil || !ok {
 		return err
 	}
 	kinds := []memory.Kind{memory.KindQuestion, memory.KindActionItem}
@@ -306,7 +295,7 @@ func (s *Service) overdueOfKind(ctx context.Context, w workflows.Workflow, chann
 		}
 		for _, e := range due {
 			st := workflows.Started{Trigger: "recordChanged", TriggerKey: entryKey(e, changeOverdue, timeOf(e)), Data: entryData(e)}
-			_, err := s.start(ctx, w, st)
+			_, err := s.runs.Begin(ctx, w, st)
 			errs = append(errs, err)
 		}
 		if len(due) < overduePerPage {
@@ -328,23 +317,4 @@ func timeOf(e memory.Entry) time.Time {
 		return e.ConfirmedAt
 	}
 	return e.CreatedAt
-}
-
-// entryText is the text of the entry a run's value names (prefix.entry),
-// read now as what acts for the run: an edited entry is the new text, a
-// removed one, or one in a place the actor no longer reads, has none.
-// ok is false when the run names no entry there.
-func (s *Service) entryText(a act, prefix string) (text string, ok bool, err error) {
-	id, perr := uuid.Parse(a.r.Data[prefix+".entry"])
-	if perr != nil || s.p.Entries == nil {
-		return "", false, nil
-	}
-	e, err := s.p.Entries.Entry(a.owner, id)
-	switch {
-	case errors.Is(err, memory.ErrNotFound), refused(err):
-		return "", true, nil
-	case err != nil:
-		return "", true, err
-	}
-	return e.Text, true, nil
 }

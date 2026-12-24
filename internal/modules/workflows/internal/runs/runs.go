@@ -79,6 +79,9 @@ func NewService(p Ports) *Service {
 	return &Service{p: p, m: workflows.Measures()}
 }
 
+// Ports are the ports s runs on, with their defaults, for internal/triggers.
+func (s *Service) Ports() Ports { return s.p }
+
 // Detail is a run with its steps, as the caller may see it.
 type Detail struct {
 	workflows.Run
@@ -130,7 +133,7 @@ func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, 
 	if text != "" {
 		data["trigger.text"] = text
 	}
-	r, err := s.start(ctx, w, workflows.Started{Trigger: "command", TriggerKey: "command:" + uuid.NewV7().String(), StartedBy: p.UserID, Data: data})
+	r, err := s.Begin(ctx, w, workflows.Started{Trigger: "command", TriggerKey: "command:" + uuid.NewV7().String(), StartedBy: p.UserID, Data: data})
 	if err != nil {
 		return Detail{}, err
 	}
@@ -138,24 +141,24 @@ func (s *Service) StartIn(ctx context.Context, workflowID, channelID uuid.UUID, 
 	return s.detail(ctx, r, manages)
 }
 
-// start inserts a new run of w's current version and audits it.
-func (s *Service) start(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
-	pol, err := s.policyIn(ctx, w, w.ChannelID)
+// Begin inserts a new run of w's current version and audits it.
+func (s *Service) Begin(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
+	pol, err := s.PolicyIn(ctx, w, w.ChannelID)
 	if err != nil || st.Depth > pol.Limits.RunDepth || w.Personal() && !pol.PersonWorkflows {
 		return workflows.Run{}, err
 	}
-	r, added, err := s.p.Store.InsertRun(ctx, s.newRun(w, st), pol.Limits.Runs())
+	r, added, err := s.p.Store.InsertRun(ctx, s.NewRun(w, st), pol.Limits.Runs())
 	if err != nil || !added {
 		return r, err
 	}
-	s.recordStart(ctx, r)
+	s.RecordStart(ctx, r)
 	return r, nil
 }
 
-// recordStart audits and counts a run that started: by the person who
+// RecordStart audits and counts a run that started: by the person who
 // started a command, by nobody for an event or a time. One past the runs
 // per hour is counted as ended skipped.
-func (s *Service) recordStart(ctx context.Context, r workflows.Run) {
+func (s *Service) RecordStart(ctx context.Context, r workflows.Run) {
 	if r.State == workflows.RunSkipped {
 		s.m.Ended.WithLabelValues(string(r.State)).Inc()
 	} else {
@@ -170,11 +173,11 @@ func (s *Service) recordStart(ctx context.Context, r workflows.Run) {
 	})
 }
 
-// newRun is a new run of w's current version in w's channel: for a
+// NewRun is a new run of w's current version in w's channel: for a
 // workspace workflow the labeled channel it runs in (InChannel), whose
 // id its trigger key holds, since one event or time starts a run in each
 // channel. A person's own workflow's run belongs to its person.
-func (s *Service) newRun(w workflows.Workflow, st workflows.Started) workflows.Run {
+func (s *Service) NewRun(w workflows.Workflow, st workflows.Started) workflows.Run {
 	now := s.p.Now()
 	key := st.TriggerKey
 	if w.Workspace() {
@@ -242,7 +245,7 @@ func (s *Service) Retry(ctx context.Context, runID uuid.UUID) (Detail, error) {
 	}
 	next := r
 	next.Error, next.UpdatedAt, next.EndedAt = "", s.p.Now(), time.Time{}
-	pol, err := s.policyIn(ctx, w, w.ChannelID)
+	pol, err := s.PolicyIn(ctx, w, w.ChannelID)
 	if err != nil {
 		return Detail{}, err
 	}
@@ -293,15 +296,15 @@ func forbidden(err error) error {
 	switch {
 	case errors.Is(err, chat.ErrNotFound):
 		return workflows.ErrNotFound
-	case refused(err):
+	case Refused(err):
 		return fmt.Errorf("%w: %w", workflows.ErrForbidden, err)
 	}
 	return err
 }
 
-// refused reports whether chat refused an act, rather than failed: what
+// Refused reports whether chat refused an act, rather than failed: what
 // a step's owner may not do there.
-func refused(err error) bool {
+func Refused(err error) bool {
 	for _, e := range refusals {
 		if errors.Is(err, e) {
 			return true
@@ -315,9 +318,9 @@ var refusals = []error{
 	chat.ErrNotFound, chat.ErrForbidden, chat.ErrArchived, chat.ErrNotPoster, chat.ErrEncrypted, chat.ErrInvalidInput, chat.ErrConflict,
 }
 
-// policyIn is the policy as it applies to w's runs in channelID: a copy
+// PolicyIn is the policy as it applies to w's runs in channelID: a copy
 // keeps its source's limits until a version of it is written.
-func (s *Service) policyIn(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (workflows.Policy, error) {
+func (s *Service) PolicyIn(ctx context.Context, w workflows.Workflow, channelID uuid.UUID) (workflows.Policy, error) {
 	pol, err := s.p.Definitions.ForChannel(ctx, channelID)
 	if err == nil && w.CopyLimits {
 		pol.Limits = workflows.CopiedLimits(pol.Limits)
@@ -328,18 +331,18 @@ func (s *Service) policyIn(ctx context.Context, w workflows.Workflow, channelID 
 // startHeld inserts a held run of w that never waits in the queue: the
 // request moves it at once, and the runs per hour bound it as any.
 func (s *Service) startHeld(ctx context.Context, w workflows.Workflow, st workflows.Started) (workflows.Run, error) {
-	pol, err := s.policyIn(ctx, w, w.ChannelID)
+	pol, err := s.PolicyIn(ctx, w, w.ChannelID)
 	if err != nil {
 		return workflows.Run{}, err
 	}
 	l := pol.Limits.Runs()
 	l.AtOnce = math.MaxInt
-	run := s.newRun(w, st)
+	run := s.NewRun(w, st)
 	run.Held = true
 	r, added, err := s.p.Store.InsertRun(ctx, run, l)
 	if err != nil || !added {
 		return r, err
 	}
-	s.recordStart(ctx, r)
+	s.RecordStart(ctx, r)
 	return r, nil
 }

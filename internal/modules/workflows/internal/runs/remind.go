@@ -34,7 +34,7 @@ func (s *Service) remind(ctx context.Context, a act) (outcome, error) {
 		return outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // a person the run does not hold fails the step
 	}
 	switch err := s.reminds(ctx, a, person); {
-	case refused(err):
+	case Refused(err):
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	case err != nil:
 		return outcome{}, err
