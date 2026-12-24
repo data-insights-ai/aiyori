@@ -156,8 +156,10 @@ test('a snapshot larger than a backup entry comes back whole on a restored devic
     name: 'phone',
   });
   await phone.documents.texts.restore(opened.snapshots);
-  expect(await phone.documents.texts.snapshots(channel, documentId, ['h'])).toEqual([kept]);
+  expect(await phone.documents.texts.snapshots(channel, documentId, [kept.version])).toEqual([
+    kept,
+  ]);
   // No longer listed by the server: its period is over.
   expect(await phone.documents.texts.snapshots(channel, documentId, [])).toEqual([]);
-  expect(await phone.documents.texts.snapshots(channel, documentId, ['h'])).toEqual([]);
+  expect(await phone.documents.texts.snapshots(channel, documentId, [kept.version])).toEqual([]);
 });

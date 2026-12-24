@@ -4,9 +4,9 @@
 // is lost the message may be posted all the same: listed, it shows from
 // here, and sent again, it goes under the id it had, under which the
 // server takes a message once.
-import type { Payload } from './payload';
-import { ClockOff, Refused } from './server';
-import { type Store, getJson, putJson } from './store';
+import type { Payload } from '../payload';
+import { ClockOff, Refused } from '../server';
+import { type Store, getJson, putJson } from '../store';
 
 interface Unsent<Extra> {
   payload: Payload;

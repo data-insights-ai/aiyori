@@ -3,7 +3,8 @@ import { ProblemError, Unreachable } from '../../../api/problem';
 import { emptyDocument } from '../schema';
 import { Server } from './testing';
 import { sendLeft } from './left';
-import { forgetDocument, takeShelf } from './shelf';
+import type { Wire } from './session';
+import { forgetDocument, takeLeft, takeShelf } from './shelf';
 import type { Kept } from './state';
 
 /** The browser's locks by their rule: one holder of a name, freed a
@@ -26,6 +27,14 @@ function fakeLocks() {
 
 const kept = (version: number): Kept => ({ version, confirmed: emptyDocument, steps: [] });
 const page = () => new AbortController();
+
+/** Sends what closed tabs left of Ada's edits of d3. */
+const left = (wire: Wire) =>
+  sendLeft({
+    take: (until) => takeLeft('ada', 'd3', until),
+    wireOf: () => wire,
+    guarded: (shelf) => shelf,
+  });
 
 test('a page gone before it had its shelf leaves it to the next one', async () => {
   vi.stubGlobal('navigator', { locks: fakeLocks() });
@@ -81,7 +90,7 @@ test('what further closed tabs left is sent too, not what an open one keeps', as
     localStorage.setItem(entry(i), JSON.stringify(wrote(text)));
   await takeShelf('ada', 'd3', page().signal);
   const server = new Server();
-  await sendLeft('ada', 'd3', server.wire, (shelf) => shelf);
+  await left(server.wire);
   expect(server.commits).toHaveLength(2);
   expect(server.doc.textContent).toContain('two ');
   expect(server.doc.textContent).toContain('three ');
@@ -97,13 +106,13 @@ test('what the server refuses stays and is said, so it is not sent at every paus
   await takeShelf('ada', 'd3', page().signal);
   const server = new Server();
   server.failing = new ProblemError(422, 'Unprocessable');
-  expect(await sendLeft('ada', 'd3', server.wire, (shelf) => shelf)).toBe(true);
+  expect(await left(server.wire)).toBe(true);
   expect(localStorage.getItem(entry(1))).not.toBeNull();
   // A server that does not answer may take it later.
   server.failing = new Unreachable(new Error('offline'));
-  expect(await sendLeft('ada', 'd3', server.wire, (shelf) => shelf)).toBe(false);
+  expect(await left(server.wire)).toBe(false);
   server.failing = undefined;
-  expect(await sendLeft('ada', 'd3', server.wire, (shelf) => shelf)).toBe(false);
+  expect(await left(server.wire)).toBe(false);
   expect(localStorage.getItem(entry(1))).toBeNull();
 });
 

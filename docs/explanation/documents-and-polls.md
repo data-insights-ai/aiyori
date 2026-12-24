@@ -538,6 +538,33 @@ members' devices, with the server storing and bounding ciphertext.
   same version is found out at the next commit that reaches the other
   half: the hashes differ, the device applies nothing, stops sending, says
   that the document has split and asks for a new snapshot ("Settling").
+- **Which entry may change what.** An entry is *vouched for* when a device
+  trusted in its epoch signed it for this document, version, ref and kind,
+  and it names the account the server lists. All a device does follows
+  from this table; what it says of a stop is worked out anew from what it
+  holds and what is listed, so nothing the server withdraws leaves a
+  trace.
+
+  | Entry | The text held | Where the device goes on | What it keeps |
+  |---|---|---|---|
+  | not vouched for | stays; the device stops | leads nowhere: what follows it alone is not followed | nothing |
+  | vouched, does not follow the entry held (after a split), or is of an earlier epoch | stays; it stops | leads nowhere | nothing |
+  | commit on this device's text | its steps, or none where it breaks a rule | from there | the text |
+  | commit on another text | stays; it stops | leads on, but a later snapshot must equal the text held | nothing |
+  | entry the device has no secret for any more | stays; it stops | leads on; where all from the entry held on are such, the next snapshot is taken without comparing | nothing |
+  | snapshot of an equal text | stays | from there; a split seen from here ends | the text, and a version |
+  | snapshot of another text | stays; it stops and objects | leads on, as a commit on another text | nothing |
+  | snapshot taken without comparing | the snapshot's, and the person is told whose word it rests on | from there | the text, and a version |
+  | settling whose text is found | the text it names | from there; every split it comes after ends | the text |
+  | settling whose text is not found | stays; it stops | leads on, as a commit on another text | nothing |
+  | objection | stays | makes no version; a text to choose | nothing |
+
+  Two windows of one device share the text it keeps. A window replaces it
+  only where it took the entry that text is of, or a settling that comes
+  after that entry, by the links of entries that are vouched for. Otherwise
+  it was shown another line: it takes nothing in until members choose a
+  text or the person starts anew. A snapshot does not do, even one that
+  comes after both: it was compared with this window's text alone.
 - **The server orders.** It stores ciphertext with the document's id and
   version in clear, only in the current epoch, and bounds its size and
   rate; it applies nothing. It cannot move steps it cannot read, so it
@@ -575,11 +602,17 @@ members' devices, with the server storing and bounding ciphertext.
   sends a settling commit on the newest version, which names the chosen
   snapshot or objection by its hash and carries no text. It is the one
   commit a device takes although its own state differs: it checks the
-  sender as always, takes the named text and goes on from there. Before
+  sender as always, takes the named text and goes on from there. After a
+  split the hash of the entry before differs too, so a settling, and the
+  snapshot asked for before it, names the last entry of each half. A device
+  that cannot find the named text among the snapshot and its objections
+  stops and does not guess. Before
   choosing, the person sees which edits made since are not in that text,
   and may keep them as a new document. A split ends the same way: the
   device that finds one asks for a snapshot at the newest version, others
-  object, someone settles; so neither a faulty browser nor one wrong commit
+  object, someone settles; a device that stopped does not hold the newest
+  version, and objects with the last text it accepted, or its half's text
+  could not be chosen. So neither a faulty browser nor one wrong commit
   ends a document. When the epoch changes before that, the devices that
   sealed the snapshot and the objections seal them again in the new epoch;
   a text nobody sealed again can no longer be chosen by who joined since.

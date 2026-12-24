@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // The search over what this device opened: the server cannot read it.
-import type { DocumentTexts } from './documents';
-import { type Store, getJson } from './store';
+import type { DocumentTexts } from '../documents';
+import { type Store, getJson } from '../store';
 
 /** A hit of the local search. */
 export interface Hit {

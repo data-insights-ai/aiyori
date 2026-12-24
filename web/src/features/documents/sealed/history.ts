@@ -12,9 +12,12 @@ const remembered = 100;
 export class History {
   #changes: Change[] = [];
   readonly #at = new Map<number, Stood>();
+  /** The version it starts at. */
+  #from: number | undefined;
 
   stand(stood: Stood) {
     const { version } = stood.held;
+    this.#from ??= version;
     this.#at.set(version, stood);
     for (const v of this.#at.keys()) if (v <= version - remembered) this.#at.delete(v);
   }
@@ -26,6 +29,7 @@ export class History {
   clear() {
     this.#changes = [];
     this.#at.clear();
+    this.#from = undefined;
   }
 
   /** The document at a version, as it is kept. */
@@ -37,6 +41,11 @@ export class History {
   /** The entries left out for breaking a rule. */
   dropped(): Change[] {
     return this.#changes.filter((c) => c.dropped);
+  }
+
+  /** Whether it knows all that came after a version. */
+  reaches(version: number): boolean {
+    return this.#from !== undefined && version >= this.#from;
   }
 
   since(version: number): DocumentCommit[] {

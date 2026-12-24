@@ -3,7 +3,7 @@
 // in the crypto worker, what it needs of the server, and the file sealing
 // the page does itself.
 export { newPrfSalt } from './backup';
-export { digestOf, fromBase64, toBase64 } from './bytes';
+export { digestOf, fromBase64, toBase64, uuidV7 } from './bytes';
 export type { Admitted, Ballot, ListedBallot, ListedPoll } from './ballots';
 export type { ChannelState, Opened } from './client';
 export type { Change, Place } from './groups';
@@ -12,6 +12,7 @@ export type {
   EntryKind,
   KeptSnapshot,
   KeptText,
+  NewDocument,
   OpenedEntry,
   SealedEntry,
 } from './documents';
@@ -25,7 +26,7 @@ export {
   serialized,
   toWire,
 } from './rpc';
-export type { Hit } from './search';
-export { BackupFull, ClockOff, Conflict, Refused, type Server } from './server';
+export type { Hit } from './messages';
+export { BackupFull, ClockOff, Conflict, type FirstSnapshot, Refused, type Server } from './server';
 export { MemoryStore, type Store, deleteIndexedDbStores, indexedDbStore } from './store';
 export type { Person } from './trust';

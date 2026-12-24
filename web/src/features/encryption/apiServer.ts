@@ -9,6 +9,7 @@ import {
   BackupFull,
   ClockOff,
   Conflict,
+  type FirstSnapshot,
   Refused,
   type Server,
   fromBase64 as un,
@@ -66,6 +67,28 @@ const unDevice = (d: {
   inGroup: d.inGroup === true,
 });
 const channel = (channelId: string) => ({ path: { channelId } });
+
+/** Posts a message with the document it brings along: the server stores
+ * both or neither. */
+async function postDocument(
+  channelId: string,
+  m: { id: string; ciphertext: Uint8Array; epoch: number },
+  first: FirstSnapshot,
+) {
+  const answer = await api.POST('/channels/{channelId}/sealed-documents', {
+    params: channel(channelId),
+    body: { messageId: m.id, ciphertext: b64(m.ciphertext), epoch: m.epoch, ...first },
+  });
+  refuseClock(answer);
+  return { id: ok(answer).messageId };
+}
+
+/** The message's id carries this device's time, which the server takes
+ * within 5 minutes of its own: a refusal then is the clock's. */
+function refuseClock(answer: Answer<unknown>) {
+  if (answer.error && answer.response.status === 400 && clockOff(answer.response))
+    throw new ClockOff();
+}
 
 export const apiServer: Server = {
   async keys() {
@@ -286,6 +309,7 @@ export const apiServer: Server = {
     );
   },
   async postSealed(channelId, m) {
+    if (m.document) return postDocument(channelId, m, m.document);
     const answer = await api.POST('/channels/{channelId}/messages', {
       params: channel(channelId),
       body: {
@@ -298,10 +322,7 @@ export const apiServer: Server = {
         ...(m.sealedPoll ? { sealedPoll: m.sealedPoll } : {}),
       },
     });
-    // The message's id carries this device's time, which the server takes
-    // within 5 minutes of its own: a refusal then is the clock's.
-    if (answer.error && answer.response.status === 400 && clockOff(answer.response))
-      throw new ClockOff();
+    refuseClock(answer);
     return { id: ok(answer).id };
   },
 

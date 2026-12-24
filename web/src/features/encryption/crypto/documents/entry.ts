@@ -6,7 +6,7 @@
 // cannot show an entry in another place, and the hash of the whole is what
 // the next entry names.
 import type { Place } from '../groups';
-import type { Seal } from '../underSecret';
+import type { Seal } from '../mls';
 
 /** What an entry is: edits, the whole text, another member's text against
  * a snapshot, or the choice between those. */

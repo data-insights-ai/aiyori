@@ -4,7 +4,7 @@
 export { caretLeft, caretNews, carets, peopleIn } from './carets';
 export { Session, type Standing, type Wire } from './session';
 export { sendLeft } from './left';
-export { forgetDocument, type Shelf, takeShelf } from './shelf';
+export { forgetDocument, type Shelf, type Slots, takeLeft, takeShelf } from './shelf';
 export {
   fromServer,
   type Kept,

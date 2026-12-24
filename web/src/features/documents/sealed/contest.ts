@@ -4,7 +4,7 @@
 // chooses one of them, and everyone's device takes that one ("Settling").
 import type { EngineOps, OpenedEntry } from '../../encryption';
 import { schemaNumber } from '../schemaNumber';
-import { type Entry, sealer } from './chain';
+import { type Entry, sealer, unvouched } from './chain';
 import type { SealedServer, StoredEntry } from './server';
 import { type Text, readText } from './text';
 
@@ -97,4 +97,13 @@ export async function contestOf(
       ...objections.map((o) => option(o, p.documentId, hash)),
     ],
   };
+}
+
+/** The newest snapshot among entries, unless a settling came after it: its
+ * objections stand open, or may still come. */
+export function openSnapshot(entries: readonly Entry[], documentId: string): Entry | undefined {
+  const last = entries.findLast(
+    (e) => e.kind === 'snapshot' || (e.kind === 'settling' && !unvouched(e, documentId)),
+  );
+  return last?.kind === 'snapshot' ? last : undefined;
 }

@@ -19,7 +19,7 @@ import {
 import type { EntryHead, KeptSnapshot, KeptText, OpenedEntry, SealedEntry } from './documents';
 import { type Place, sweepEverySecret } from './groups';
 import type { Content } from './payload';
-import { type Hit, search } from './search';
+import { type Hit, search } from './messages';
 import { BackupFull, Conflict, type Server } from './server';
 import { type Store, getJson, putJson } from './store';
 import { type Person, revoke } from './trust';
@@ -331,7 +331,7 @@ export class Engine {
   }
 
   /** The snapshots this device opened, of those the server still lists. */
-  async snapshots(channelId: string, documentId: string, listed: readonly string[]) {
+  async snapshots(channelId: string, documentId: string, listed: readonly number[]) {
     return (await this.device()).documents.texts.snapshots(channelId, documentId, listed);
   }
 

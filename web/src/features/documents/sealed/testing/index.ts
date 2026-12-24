@@ -2,14 +2,14 @@
 // Members' devices with the real encryption, and a server in memory that
 // orders a sealed document's entries by the server's rules
 // (internal/modules/documents/sealed.go), or lies about them.
-import type { Client } from '../../encryption/crypto/client';
-import { World, person, text } from '../../encryption/crypto/testing';
-import { documentSchema as schema } from '../schema';
-import { SealedDocument } from './document';
-import type { SealedEngine } from './follower';
-import type { About, NewEntry, SealedServer, StoredEntry } from './server';
-import { type Text, writeText } from './text';
-import { problem } from './writer';
+import type { Client } from '../../../encryption/crypto/client';
+import { World, person, text } from '../../../encryption/crypto/testing';
+import { documentSchema as schema } from '../../schema';
+import { SealedDocument } from '../document';
+import type { SealedEngine } from '../follower';
+import type { About, NewEntry, SealedServer, StoredEntry } from '../server';
+import { type Text, writeText } from '../text';
+import { problem } from '../writer';
 
 const paragraph = (words: string) =>
   schema.node('paragraph', null, words === '' ? [] : [schema.text(words)]);

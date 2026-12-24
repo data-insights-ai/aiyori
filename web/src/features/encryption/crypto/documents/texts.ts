@@ -77,17 +77,17 @@ export class DocumentTexts {
     await this.backup(s);
   }
 
-  /** The snapshots kept of a document; those not `listed` by the server
-   * any more, whose period is over, are let go. */
+  /** The snapshots kept of a document; those of versions the
+   * server does not list any more, whose period is over, are let go. */
   async snapshots(
     channelId: string,
     documentId: string,
-    listed: readonly string[],
+    listed: readonly number[],
   ): Promise<KeptSnapshot[]> {
     const out: KeptSnapshot[] = [];
     for (const key of await this.store.keys(snapshotKey(channelId, documentId))) {
       const s = await getJson<KeptSnapshot>(this.store, key);
-      if (s && listed.includes(s.hash)) out.push(s);
+      if (s && listed.includes(s.version)) out.push(s);
       else await this.store.delete(key);
     }
     return out;

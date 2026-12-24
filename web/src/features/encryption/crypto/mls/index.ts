@@ -6,3 +6,4 @@ export * from './mls';
 export { epochSecret, signWith, signedBy } from './exporter';
 export { Packages } from './packages';
 export type { SecretUse } from './exporter';
+export { type Seal, isSealedBy, openUnder, sealUnder } from './underSecret';

@@ -9,7 +9,8 @@ import type { Node } from '@tiptap/pm/model';
 import { ProblemError } from '../../../api/problem';
 import { documentSchema } from '../schema';
 import { type CommitJson, replacing } from '../steps';
-import { type Held, type Stop, type Why, openSnapshot } from './chain';
+import { type Held, type Stop, type Why } from './chain';
+import { openSnapshot } from './contest';
 import { Follower, type Parts } from './follower';
 import type { Stood } from './kept';
 import { applied } from './rules';
@@ -67,13 +68,14 @@ export class SealedDocument extends Follower {
     this.#told = this.forked;
     this.#asked = newest.opened.hash;
     const { held } = stood;
-    const against = openSnapshot(this.ahead);
+    const others = await this.#ends();
+    const against = openSnapshot(this.ahead, this.p.documentId);
     if (!against) {
       this.stood = { ...stood, split: stop };
       await this.#writer.write('snapshot', writeText(held.text, stood.placed.ranges), {
         version: newest.version,
         previous: newest.opened.hash,
-        others: [held.hash],
+        others: [held.hash, ...others],
       });
       await this.catchUp();
       return;
@@ -81,11 +83,20 @@ export class SealedDocument extends Follower {
     await this.#writer.write('objection', writeText(held.text, stood.placed.ranges), {
       version: held.version,
       previous: held.hash,
-      others: [],
+      others,
       names: against.opened.hash,
       against: against.version,
     });
     await this.compare(true);
+  }
+
+  /** Where another window of this device was shown another entry: that one
+   * too, so the settling comes after both. */
+  async #ends(): Promise<string[]> {
+    if (!this.forked) return [];
+    const { engine, channelId, documentId } = this.p;
+    const kept = await engine.documentText(channelId, documentId);
+    return kept ? [kept.hash] : [];
   }
 
   /** Seals the text again once the group is in a later epoch than the last
@@ -163,7 +174,10 @@ export class SealedDocument extends Follower {
         if (!made) throw problem('document-behind');
         return made;
       }),
+    ordersOnly: true,
     after: async (version: number) => {
+      // Edits older than what this page went through cannot be moved here.
+      if (!this.history.reaches(version)) throw problem('document-behind');
       if (this.history.since(version).length === 0) await this.heard();
       return this.history.since(version);
     },

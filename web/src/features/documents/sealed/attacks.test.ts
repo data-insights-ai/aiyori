@@ -41,7 +41,7 @@ async function madeUp(channel: Channel, alice: Person, epoch: number, previous: 
 }
 
 test.each([
-  ['before this device joined', 0, 'order'],
+  ['before this device joined', 0, 'closed'],
   ['the group has not reached', 99, 'forged'],
 ])('an entry the server made up, of an epoch %s, lets no text in', async (_, epoch, why) => {
   const { channel, alice, bob, b } = await pair();
@@ -132,6 +132,103 @@ describe('two windows of one device shown different entries', () => {
   });
 });
 
+test('a window goes past what another took only where members chose a text after it', async () => {
+  // The first window took Alice's edit. To the second the server lists that
+  // edit under another ref, then a snapshot of the text before it.
+  const { channel, bob, alice, a, b } = await pair();
+  const forked = channel.listed.fork();
+  const window = channel.on(bob, forked);
+  await window.load();
+  const start = held(window).hash;
+  await type(a, ' two');
+  await b.heard();
+  const taken = held(b).hash;
+  const edit = channel.listed.entries.at(-1);
+  if (!edit) throw new Error('no edit');
+  forked.entries.push({ ...edit, ref: crypto.randomUUID() });
+  const old = writeText(said('Plan', 'one'));
+  const snapshot = { version: 2, previous: start, listed: forked };
+  await channel.put(alice, 'snapshot', old, snapshot);
+  const kept = async () =>
+    (await bob.device.documents.texts.text(channel.channelId, channel.documentId))?.hash;
+  await window.heard();
+  expect(window.shown().stop?.why).toBe('split');
+  expect(await kept()).toBe(taken);
+
+  // Nor where the snapshot does follow the edit this window passed over.
+  forked.entries.splice(2);
+  const after = { version: 2, previous: taken, others: [start], listed: forked };
+  const chosen = await channel.put(alice, 'snapshot', old, after);
+  await window.heard();
+  expect(window.shown().stop?.why).toBe('split');
+  expect(await kept()).toBe(taken);
+
+  // A settling after both is everyone's.
+  const settling = { version: 3, previous: chosen.hash, names: chosen.hash, listed: forked };
+  forked.entries.splice(3);
+  const settled = await channel.put(alice, 'settling', JSON.stringify({ v: 1 }), {
+    ...settling,
+    others: [taken],
+  });
+  await window.heard();
+  expect(window.shown().phase).toBe('following');
+  expect(await kept()).toBe(settled.hash);
+});
+
+test('a settling nobody signed ends nothing', async () => {
+  const { channel, bob, alice, a, b } = await pair();
+  const forked = channel.listed.fork();
+  const window = channel.on(bob, forked);
+  await window.load();
+  const start = held(window).hash;
+  await type(a, ' two');
+  await b.heard();
+  const base = await hashOf(said('Plan', 'one'));
+  const other = writeEdit({ base, steps: [], title: 'Other' });
+  const made = await channel.put(alice, 'commit', other, {
+    version: 1,
+    previous: start,
+    listed: forked,
+  });
+  await window.heard();
+  expect(window.shown().stop?.why).toBe('split');
+  // The server's own settling, and a snapshot that fits this window's text.
+  forked.entries.splice(2);
+  const ref = crypto.randomUUID();
+  const signed = JSON.parse(made.sealed) as object;
+  const sealed = JSON.stringify({ ...signed, k: 'settling', b: 2, r: ref, p: made.hash });
+  forked.entries.push({ version: 3, kind: 'settling', ref, by: alice.userId, at: '', sealed });
+  await channel.put(alice, 'snapshot', writeText(said('Plan', 'one')), {
+    version: 3,
+    previous: made.hash,
+    others: [start],
+    listed: forked,
+  });
+  await window.heard();
+  expect(window.shown().stop?.why).toBe('split');
+  expect(reads(window)).toEqual(['Plan', 'one']);
+  expect(held(b).hash).toBe(
+    (await bob.device.documents.texts.text(channel.channelId, channel.documentId))?.hash,
+  );
+});
+
+test('what this device could read and did not take is not forgotten over an edit it cannot open', async () => {
+  const { channel, alice, bob, carol, b } = await pair(['carol']);
+  // A choice of a text nobody lists, then an edit whose secret will be gone.
+  const nowhere = { version: 1, previous: held(b).hash, names: 'nowhere' };
+  const choice = await channel.put(alice, 'settling', JSON.stringify({ v: 1 }), nowhere);
+  const edit = writeEdit({ base: 'other', steps: [], title: 'x' });
+  const made = await channel.put(alice, 'commit', edit, { version: 2, previous: choice.hash });
+  await alice.device.invite(channel.channelId, carol.userId);
+  await bob.device.documents.place(channel.channelId);
+  vi.setSystemTime(Date.now() + secretGraceMs + 60_000);
+  const lost = writeText(said('Plan', 'lost'));
+  await channel.put(alice, 'snapshot', lost, { version: 3, previous: made.hash });
+  await b.heard();
+  expect(reads(b)).toEqual(['Plan', 'one']);
+  expect(b.shown().phase).not.toBe('following');
+});
+
 test('a snapshot this device refused is none of the versions it keeps', async () => {
   const { channel, alice, bob, b } = await pair();
   const place = { version: 1, previous: held(b).hash };
@@ -142,7 +239,7 @@ test('a snapshot this device refused is none of the versions it keeps', async ()
   await b.settle(mine?.hash ?? '');
   expect(b.shown().phase).toBe('following');
   const { texts } = bob.device.documents;
-  const kept = await texts.snapshots(channel.channelId, channel.documentId, [wrong.hash]);
+  const kept = await texts.snapshots(channel.channelId, channel.documentId, [wrong.version]);
   expect(kept).toEqual([]);
 });
 

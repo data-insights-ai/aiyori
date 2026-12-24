@@ -18,8 +18,9 @@ import {
 } from '../groups';
 import * as mls from '../mls';
 import type { Sender } from '../payload';
+import type { FirstSnapshot } from '../server';
 import type { Store } from '../store';
-import { isSealedBy, openUnder, sealUnder } from '../underSecret';
+import { isSealedBy, openUnder, sealUnder } from '../mls';
 import { type EntryHead, boundTo, entryOf, headOf, placed } from './entry';
 import { DocumentTexts, type KeptSnapshot } from './texts';
 
@@ -42,6 +43,14 @@ export type OpenedEntry = { hash: string } & (
   | { state: 'closed' | 'broken'; head: EntryHead; at: Place; sender: Sender }
   | { state: 'open'; head: EntryHead; at: Place; sender: Sender; plain: string }
 );
+
+/** A document a message brings along, with its first snapshot's text. */
+export interface NewDocument {
+  documentId: string;
+  ref: string;
+  schema: number;
+  plain: string;
+}
 
 const encoder = new TextEncoder();
 
@@ -87,6 +96,14 @@ export class Documents {
     const seal = await sealUnder(secret, signKey, boundTo(channelId, place), encoder.encode(plain));
     const sealed = JSON.stringify({ ...place, ...seal });
     return { sealed, hash: await digestOf(encoder.encode(sealed)), at };
+  }
+
+  /** Seals a new document's text in the epoch its message is sealed in. */
+  async first(channelId: string, state: Synced['state'], d: NewDocument): Promise<FirstSnapshot> {
+    const { documentId, ref, schema, plain } = d;
+    const place = { documentId, ref, schema, version: 0, previous: '', others: [] };
+    const { sealed } = await this.sealIn(channelId, state, { kind: 'snapshot', ...place }, plain);
+    return { documentId, ref, schema, snapshot: sealed };
   }
 
   /** What this device makes of stored entries, in their order. It throws

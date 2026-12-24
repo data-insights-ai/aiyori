@@ -11,11 +11,11 @@ import type { ClientState } from 'ts-mls';
 
 import { Ballots, type KeptBallot } from './ballots';
 import { fromBase64, toBase64, uuidV7 } from './bytes';
-import { Documents, type KeptSnapshot } from './documents';
+import { Documents, type KeptSnapshot, type NewDocument } from './documents';
 import { Stuck, Membership, type Synced } from './groups';
 import { certify, holdsStrangers } from './trust';
 import * as mls from './mls';
-import { Opening, type Stored, inOrder, unopened } from './opening';
+import { Opening, type Stored, UnsentMessages, inOrder, unopened } from './messages';
 import {
   type Content,
   type Kept,
@@ -28,7 +28,6 @@ import {
 } from './payload';
 import { Conflict, type SealedPollModes, type Server, type Skipped } from './server';
 import { type Store, getJson, putJson } from './store';
-import { UnsentMessages } from './unsent';
 import type { Change, PeopleBackup } from './groups';
 import type { PinBackup, ChannelTrust } from './trust';
 
@@ -73,11 +72,13 @@ interface Saved {
 }
 
 /** What a sent message names in clear beside its ciphertext: its thread,
- * its files and, for a poll, the poll's modes. */
+ * its files, a poll's modes and a document's first snapshot, sealed as it is
+ * posted. */
 export interface Extra {
   threadRootId?: string;
   attachmentIds?: string[];
   sealedPoll?: SealedPollModes;
+  document?: NewDocument;
 }
 
 /** The device could not join a channel's group (not added yet, no group). */
@@ -262,6 +263,7 @@ export class Client {
 
   private async post(payload: Payload, extra: Extra) {
     const { id, channelId } = payload;
+    const { document, ...clear } = extra;
     await this.unsent.keep(payload, extra);
     for (let attempt = 0; attempt < 4; attempt++) {
       const synced = await this.synced(channelId);
@@ -269,12 +271,14 @@ export class Client {
       // The ratchet moved on whether or not the server takes the message:
       // a key is never used twice.
       await this.groups.states.save(channelId, sealed.state);
+      const first = document && (await this.documents.first(channelId, synced.state, document));
       try {
         const posted = await this.server.postSealed(channelId, {
           id,
           ciphertext: sealed.ciphertext,
           epoch: Number(mls.epoch(synced.state)),
-          ...extra,
+          ...clear,
+          ...(first ? { document: first } : {}),
         });
         if (posted.id !== id) throw new Error('the server posted the message under another id');
         await this.sent(payload);

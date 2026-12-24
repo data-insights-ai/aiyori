@@ -4,11 +4,11 @@
 // that encrypted it in its epoch, never whom the server names.
 import type { ClientState } from 'ts-mls';
 
-import type { Membership } from './groups';
-import * as mls from './mls';
-import type { Listed, Opened, Payload, Sender } from './payload';
-import { type Store, getJson } from './store';
-import type { ChannelTrust } from './trust';
+import type { Membership } from '../groups';
+import * as mls from '../mls';
+import type { Listed, Opened, Payload, Sender } from '../payload';
+import { type Store, getJson } from '../store';
+import type { ChannelTrust } from '../trust';
 
 /** What a decoder made of the opened bytes, with its sender; state is
  * the group's state after it when the message was of the current

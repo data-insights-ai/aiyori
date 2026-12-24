@@ -5,7 +5,7 @@
 // opens as neither and spends no key.
 import { type Place, placeOf } from '../groups';
 import * as mls from '../mls';
-import { type Seal, isSealedBy, openUnder, sealUnder } from '../underSecret';
+import { type Seal, isSealedBy, openUnder, sealUnder } from '../mls';
 
 /** The ballot as the server stores it: where it was sealed (the group's
  * generation and epoch, the voter's leaf) and its seal over all of it. */

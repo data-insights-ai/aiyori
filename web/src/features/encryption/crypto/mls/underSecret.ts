@@ -5,8 +5,8 @@
 // signature over that, the nonce and the ciphertext. It uses no sender's
 // message ratchet, so a device opens it whenever it lists it, however many
 // messages its sender wrote since.
-import { fromBase64, toBase64 } from './bytes';
-import * as mls from './mls';
+import { fromBase64, toBase64 } from '../bytes';
+import { signedBy, signWith } from './exporter';
 
 /** What is sealed: the nonce, the ciphertext and the leaf's signature,
  * each in base64. */
@@ -39,13 +39,13 @@ export async function sealUnder(
     new Uint8Array(plain),
   );
   const body = { n: toBase64(iv), c: toBase64(new Uint8Array(ct)) };
-  return { ...body, s: toBase64(await mls.signWith(signKey, signed(place, body))) };
+  return { ...body, s: toBase64(await signWith(signKey, signed(place, body))) };
 }
 
 /** Whether the leaf with this signature key sealed it for this place. */
 export async function isSealedBy(signatureKey: Uint8Array, place: string, seal: Seal) {
   try {
-    return await mls.signedBy(signatureKey, signed(place, seal), fromBase64(seal.s));
+    return await signedBy(signatureKey, signed(place, seal), fromBase64(seal.s));
   } catch {
     return false; // no base64
   }
