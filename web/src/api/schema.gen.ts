@@ -16660,7 +16660,7 @@ export interface components {
          * @enum {string}
          */
         WorkflowRunState: "queued" | "running" | "waiting" | "succeeded" | "failed" | "canceled" | "skipped";
-        /** @description The call of a connector step that waits for a yes, as it goes out; only in getWorkflowRun, cancelWorkflowRun and retryWorkflowRun, and only for who gets the run's data. The message that asks leaves the values out where not everyone may read them. */
+        /** @description The call of a connector step that waits for a yes, as it goes out; only in getWorkflowRun, cancelWorkflowRun and retryWorkflowRun, and only for who gets the run's data and reads the message that asks, in its place. The message that asks leaves the values out where not everyone may read them. */
         WorkflowRunCall: {
             tool: string;
             /** @description What it sends, as JSON; hidden characters show by their code point. */
@@ -16671,7 +16671,7 @@ export interface components {
              * Format: uuid
              * @description The message that asks, whose buttons allow or refuse the call.
              */
-            messageId?: string;
+            messageId: string;
         };
         WorkflowRunStep: {
             /** @description The step's place in the definition, as a JSON pointer (/steps/1/then/0). */

@@ -17,13 +17,11 @@ export function RunCall({ call }: { call: NonNullable<ReachedStep['call']> }) {
       {call.recipients.length > 0 && (
         <p>{t('workflows.runCall.reaches', { recipients: call.recipients.join(', ') })}</p>
       )}
-      {call.messageId && (
-        <p>
-          <Link to="/messages/$messageId" params={{ messageId: call.messageId }}>
-            {t('workflows.runCall.decide')}
-          </Link>
-        </p>
-      )}
+      <p>
+        <Link to="/messages/$messageId" params={{ messageId: call.messageId }}>
+          {t('workflows.runCall.decide')}
+        </Link>
+      </p>
     </Stack>
   );
 }

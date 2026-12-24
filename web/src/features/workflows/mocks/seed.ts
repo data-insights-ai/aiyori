@@ -155,7 +155,7 @@ function orderRun(w: Workflow, message: string): WorkflowRun {
           tool: 'create_order',
           input: JSON.stringify({ item: 'Laptop', amount: '12', limit: '48000 EUR' }, null, 2),
           recipients: ['orders@supplier.example'],
-          ...(message ? { messageId: message } : {}),
+          messageId: message,
         },
         startedAt: at(95),
       },

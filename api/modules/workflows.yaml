@@ -1841,11 +1841,12 @@ components:
     WorkflowRunCall:
       type: object
       additionalProperties: false
-      required: [tool, input, recipients]
+      required: [tool, input, recipients, messageId]
       description: >-
         The call of a connector step that waits for a yes, as it goes out;
         only in getWorkflowRun, cancelWorkflowRun and retryWorkflowRun, and
-        only for who gets the run's data. The message that asks leaves the
+        only for who gets the run's data and reads the message that asks,
+        in its place. The message that asks leaves the
         values out where not everyone may read them.
       properties:
         tool:

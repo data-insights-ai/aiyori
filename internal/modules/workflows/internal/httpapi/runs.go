@@ -101,7 +101,7 @@ func toRun(d runs.Detail) api.WorkflowRun {
 		}
 		if c, asks := d.Asked[st.Path]; asks {
 			out.Steps[i].Call = &api.WorkflowRunCall{
-				Tool: c.Tool, Input: c.Input, Recipients: append([]string{}, c.Recipients...), MessageId: optionalID(c.MessageID),
+				Tool: c.Tool, Input: c.Input, Recipients: append([]string{}, c.Recipients...), MessageId: types.UUID(c.MessageID),
 			}
 		}
 	}

@@ -31,9 +31,11 @@ type Definitions interface {
 	Effective(ctx context.Context) (workflows.Policy, error)
 }
 
-// Chat reads a channel for the caller; chat's service is one.
+// Chat reads channels and messages for the caller; chat's service is one.
 type Chat interface {
 	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+	// Message is one the caller reads.
+	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
 }
 
 // Costs tells what the agent steps of workflow runs cost, each run's

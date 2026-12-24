@@ -164,3 +164,22 @@ func TestAQuestionShowsWhatEveryoneReads(t *testing.T) {
 		t.Errorf("posts %+v", posts)
 	}
 }
+
+// The call may quote what stands where it is asked, so the run shows it
+// only to who reads its question there.
+func TestARunShowsACallOnlyToWhoReadsItsQuestion(t *testing.T) {
+	w := restricted(t)
+	w.sets.restricted = false
+	w.chat.members[w.channel][w.other] = chat.RoleOwner
+	wf := w.create(strings.Replace(ordering, `"tool":"order"`, `"tool":"order","place":"`+w.second.String()+`"`, 1))
+	w.typed(wf, "48000")
+	w.wantRun(wf, workflows.RunWaiting)
+	id := w.onlyRun(wf).ID
+	if d := w.run(id); len(d.Asked) != 1 {
+		t.Errorf("who decides sees %+v", d.Asked)
+	}
+	d, err := w.runs.Get(w.as(w.other), id)
+	if err != nil || d.Data == nil || len(d.Asked) != 0 {
+		t.Errorf("an owner outside the place sees %+v of %+v, %v", d.Asked, d.Data, err)
+	}
+}

@@ -15832,13 +15832,13 @@ type WorkflowRun struct {
 	WorkflowId openapi_types.UUID `json:"workflowId"`
 }
 
-// WorkflowRunCall The call of a connector step that waits for a yes, as it goes out; only in getWorkflowRun, cancelWorkflowRun and retryWorkflowRun, and only for who gets the run's data. The message that asks leaves the values out where not everyone may read them.
+// WorkflowRunCall The call of a connector step that waits for a yes, as it goes out; only in getWorkflowRun, cancelWorkflowRun and retryWorkflowRun, and only for who gets the run's data and reads the message that asks, in its place. The message that asks leaves the values out where not everyone may read them.
 type WorkflowRunCall struct {
 	// Input What it sends, as JSON; hidden characters show by their code point.
 	Input string `json:"input"`
 
 	// MessageId The message that asks, whose buttons allow or refuse the call.
-	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
+	MessageId openapi_types.UUID `json:"messageId"`
 
 	// Recipients The mail addresses it reaches.
 	Recipients []string `json:"recipients"`
@@ -15867,7 +15867,7 @@ type WorkflowRunState string
 
 // WorkflowRunStep defines model for WorkflowRunStep.
 type WorkflowRunStep struct {
-	// Call The call of a connector step that waits for a yes, as it goes out; only in getWorkflowRun, cancelWorkflowRun and retryWorkflowRun, and only for who gets the run's data. The message that asks leaves the values out where not everyone may read them.
+	// Call The call of a connector step that waits for a yes, as it goes out; only in getWorkflowRun, cancelWorkflowRun and retryWorkflowRun, and only for who gets the run's data and reads the message that asks, in its place. The message that asks leaves the values out where not everyone may read them.
 	Call    *WorkflowRunCall `json:"call,omitempty"`
 	EndedAt *time.Time       `json:"endedAt,omitempty"`
 

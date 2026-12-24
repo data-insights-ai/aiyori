@@ -7,6 +7,7 @@ import (
 	"errors"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -27,12 +28,13 @@ type AskedCall struct {
 	// Input and Recipients are as the message shows them.
 	Input      string
 	Recipients []string
-	// MessageID is the message that asks; zero until it is posted.
+	// MessageID is the message that asks.
 	MessageID uuid.UUID
 }
 
 // askedCalls are the calls of d that wait for a yes, for who sees its
-// data. Read from the call itself, they go with it once the step ended or
+// data and reads the message that asks: the input may quote messages of
+// that place, which the run's data never holds. Read from the call itself, they go with it once the step ended or
 // a person in them is erased.
 func (s *Service) askedCalls(ctx context.Context, d Detail) (map[string]AskedCall, error) {
 	if d.Data == nil || d.State.Ended() || s.Calls == nil {
@@ -50,28 +52,47 @@ func (s *Service) askedCalls(ctx context.Context, d Detail) (map[string]AskedCal
 		if err != nil {
 			return nil, err
 		}
-		if out[st.Path], err = s.askedCall(ctx, d.ID, c); err != nil {
+		question, err := s.question(ctx, d.ID, st.EffectID)
+		if err != nil {
+			return nil, err
+		}
+		if question == (uuid.UUID{}) {
+			continue
+		}
+		if out[st.Path], err = askedCall(c, question); err != nil {
 			return nil, err
 		}
 	}
 	return out, nil
 }
 
-func (s *Service) askedCall(ctx context.Context, runID uuid.UUID, c connectors.Call) (AskedCall, error) {
+// question is the message that asks for a step's call; zero while there is
+// none the caller reads.
+func (s *Service) question(ctx context.Context, runID, effectID uuid.UUID) (uuid.UUID, error) {
+	questions, err := s.Store.Questions(ctx, runID, effectID)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	for _, id := range questions {
+		_, err := s.Chat.Message(ctx, id)
+		if err == nil {
+			return id, nil
+		}
+		if !chat.Unreadable(err) {
+			return uuid.UUID{}, err
+		}
+	}
+	return uuid.UUID{}, nil
+}
+
+func askedCall(c connectors.Call, question uuid.UUID) (AskedCall, error) {
 	input, err := callquestion.Input(c)
 	if err != nil {
 		return AskedCall{}, err
 	}
-	questions, err := s.Store.Questions(ctx, runID, c.ID)
-	if err != nil {
-		return AskedCall{}, err
-	}
-	out := AskedCall{Tool: module.Revealed(c.Tool), Input: input}
+	out := AskedCall{Tool: module.Revealed(c.Tool), Input: input, MessageID: question}
 	for _, r := range c.Recipients {
 		out.Recipients = append(out.Recipients, module.Revealed(r))
-	}
-	if len(questions) > 0 {
-		out.MessageID = questions[0]
 	}
 	return out, nil
 }
