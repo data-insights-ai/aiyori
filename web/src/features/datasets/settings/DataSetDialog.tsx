@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Notice, NoticeTitle, Select, TextField } from '@data-insights-ai/ui';
 import { useId, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
@@ -64,8 +63,7 @@ export function EditDataSetDialog({ dataSet, onClose }: { dataSet: DataSet; onCl
   );
 }
 
-/** The form of both, in a portal: a document's editor and the composer
- * may open it, and forms do not nest. */
+/** The form of both. */
 function DataSetForm({
   title,
   submitLabel,
@@ -90,7 +88,7 @@ function DataSetForm({
   };
   const hidden = stored?.state === 'restricted';
   const effect = stored && effectOn(draft, stored);
-  return createPortal(
+  return (
     <FormDialog
       title={title}
       submitLabel={submitLabel}
@@ -118,8 +116,7 @@ function DataSetForm({
         </Notice>
       )}
       <ErrorText error={save.error} conflict={conflict} invalid={t('dataSets.invalid')} />
-    </FormDialog>,
-    document.body,
+    </FormDialog>
   );
 }
 

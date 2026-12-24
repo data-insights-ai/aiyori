@@ -55,6 +55,7 @@ export function NewKeyDialog({ create, role, owner, initialScopes = [], onClose 
             value={issued.token}
             copyLabel={t('identity.copy')}
             copiedLabel={t('identity.copied')}
+            failedLabel={t('ui.copyFailed')}
           />
         )
       }

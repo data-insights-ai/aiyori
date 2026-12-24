@@ -260,6 +260,7 @@ function RegisterURLs({ provider }: { provider: SignOnProvider }) {
       value={value}
       copyLabel={t('identity.copy')}
       copiedLabel={t('identity.copied')}
+      failedLabel={t('ui.copyFailed')}
       mono
     />
   );

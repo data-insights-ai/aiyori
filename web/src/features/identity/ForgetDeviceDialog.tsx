@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Button, Dialog, DialogFooter } from '@data-insights-ai/ui';
+import { Button, ConfirmConsequences, Dialog, DialogFooter } from '@data-insights-ai/ui';
 import { useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-
-import './forgetDevice.css';
 
 /** The person's answer to losing what only this device holds: forget it
  * anyway, only sign out and keep it, or neither (cancel). */
@@ -44,8 +42,8 @@ export function confirmForgetLoss(): Promise<LossAnswer> {
 
 /** "Forget this device anyway?" while confirmForgetLoss waits. Escape,
  * the close button and Cancel leave the person signed in; only signing
- * out is a choice of its own. The design system's ConfirmDialog has two
- * answers, this question three (data-insights-ai/storybook#3). */
+ * out is a choice of its own. A ConfirmDialog has two answers, this
+ * question three. */
 export function ForgetDeviceDialog() {
   const { t } = useTranslation();
   const open = useSyncExternalStore(asking.subscribe, asking.get);
@@ -60,10 +58,9 @@ export function ForgetDeviceDialog() {
       onClose={() => answer?.('cancel')}
     >
       <p>{t('identity.forgetDevice.body')}</p>
-      <ul className="forget-device-consequences">
-        <li>{t('identity.forgetDevice.messages')}</li>
-        <li>{t('identity.forgetDevice.listed')}</li>
-      </ul>
+      <ConfirmConsequences
+        items={[t('identity.forgetDevice.messages'), t('identity.forgetDevice.listed')]}
+      />
       <DialogFooter>
         <Button variant="secondary" data-autofocus onClick={() => answer?.('cancel')}>
           {t('ui.cancel')}

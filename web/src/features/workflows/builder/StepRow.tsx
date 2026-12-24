@@ -59,6 +59,7 @@ export function StepRow({
         <Heading level={4 + depth * 2} id={headingId}>
           <Button
             variant="ghost"
+            wrap
             className="workflow-builder-select"
             aria-current={current ? 'step' : undefined}
             onClick={() => {

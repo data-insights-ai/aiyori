@@ -62,6 +62,7 @@ function AccountDialog({ account, onClose }: { account: User; onClose: () => voi
           <Toolbar align="end">
             <Button
               variant={account.disabled ? 'secondary' : 'danger'}
+              wrap
               loading={access.isPending}
               onClick={() => {
                 access.mutate({ agentId: account.id, disabled: !account.disabled });

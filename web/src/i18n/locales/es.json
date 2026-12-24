@@ -3769,6 +3769,7 @@
   },
   "ui": {
     "cancel": "Cancelar",
+    "copyFailed": "No se pudo copiar. El texto está seleccionado para que pueda copiarlo usted.",
     "close": "Cerrar",
     "done": "Listo",
     "loading": "Cargando",
@@ -5964,6 +5965,8 @@
       "refused": "Sus últimos cambios no se aceptaron y no están guardados.",
       "gone": "Este documento se eliminó, o usted ya no puede leerlo.",
       "copy": "Copiar el texto",
+      "copied": "Texto copiado.",
+      "notCopied": "No se pudo copiar al portapapeles.",
       "asNew": "Guardar como documento nuevo",
       "asNewTitle": "{{title}} (mi versión)",
       "asNewFull": "Este navegador no tiene espacio para el texto. Cópielo en su lugar.",
