@@ -7,6 +7,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -149,5 +150,77 @@ func TestThePolicyHoldsForAChannelsDocument(t *testing.T) {
 	}
 	if _, err := f.Service.OpenChannelDocument(f.ben, f.channel); err != nil {
 		t.Errorf("a member once it is there: %v", err)
+	}
+}
+
+// Text goes under a heading of the layout only while nothing stands there,
+// whatever language the heading is in.
+func TestASectionOfTheChannelsDocumentIsFilledOnce(t *testing.T) {
+	german := documents.WithLanguage(func(context.Context) (string, error) { return "de", nil })
+	f := newTeam(t, entriesOnly(), german)
+	writes, err := f.Service.CheckSection(f.ada, f.channel, documents.SectionPurpose, "Plans.")
+	if err != nil || !writes {
+		t.Fatalf("before the document exists: %v %v", writes, err)
+	}
+	got, err := f.Service.FillSection(f.ada, f.channel, documents.SectionPurpose, "Plans.\n\nAnd dates.")
+	if err != nil || len(got.Blocks) != 2 || !got.Document.ChannelDocument {
+		t.Fatalf("filled %+v %v", got, err)
+	}
+	read := func() string {
+		text, err := f.Service.Get(f.ada, got.Document.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f.Service.Markdown(text.Tree)
+	}
+	filled := read()
+	if !strings.Contains(filled, "## Zweck\n\nPlans.\n\nAnd dates.\n\n## Entscheidungen") {
+		t.Errorf("reads\n%s", filled)
+	}
+	writes, err = f.Service.CheckSection(f.ada, f.channel, documents.SectionPurpose, "Other.")
+	if err != nil || writes {
+		t.Errorf("with text: %v %v", writes, err)
+	}
+	again, err := f.Service.FillSection(f.ada, f.channel, documents.SectionPurpose, "Other.")
+	if err != nil || len(again.Blocks) != 0 || read() != filled {
+		t.Errorf("filled again: %+v %v\n%s", again, err, read())
+	}
+}
+
+// Only a document that is as its creator left it goes with DeleteUntouched.
+func TestADocumentSomeoneTouchedIsNotDeletedWithIt(t *testing.T) {
+	for name, c := range map[string]struct {
+		touch func(f team, d documents.Text)
+		gone  bool
+	}{
+		"untouched": {func(team, documents.Text) {}, true},
+		"renamed": {func(f team, d documents.Text) {
+			f.Now = f.Now.Add(time.Minute)
+			if _, err := f.Service.Rename(f.ben, d.ID, "Other"); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		"replied to": {func(f team, d documents.Text) {
+			if _, err := f.Messages.Post(f.ben, f.channel, chat.NewMessage{Markdown: "Why?", ThreadRootID: d.MessageID}); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+		"the channel's": {func(f team, d documents.Text) {
+			if _, err := f.Service.SetChannelDocument(f.ada, f.channel, d.ID); err != nil {
+				t.Fatal(err)
+			}
+		}, false},
+	} {
+		f := newTeam(t)
+		d := f.Document(f.ada, f.channel, "Plan")
+		c.touch(f, d)
+		gone, err := f.Service.DeleteUntouched(f.ada, d.ID, d.UpdatedAt)
+		if err != nil || gone != c.gone {
+			t.Errorf("%s: %v %v", name, gone, err)
+		}
+		_, err = f.Service.Document(f.ada, d.ID)
+		if errors.Is(err, documents.ErrNotFound) != c.gone {
+			t.Errorf("%s: afterwards %v", name, err)
+		}
 	}
 }

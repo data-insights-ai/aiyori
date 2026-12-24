@@ -190,28 +190,47 @@ func (s *Service) Rename(ctx context.Context, id uuid.UUID, raw string) (Documen
 // message and the message's thread; for whoever created it and who manages
 // the conversation, never an agent. ErrKept while a legal hold covers it.
 func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
+	_, err := s.delete(ctx, id, time.Time{})
+	return err
+}
+
+// DeleteUntouched is Delete for a document that is as its creator left it
+// at written, its UpdatedAt then. One someone changed or renamed since,
+// replied to or made the channel's stays: false.
+func (s *Service) DeleteUntouched(ctx context.Context, id uuid.UUID, written time.Time) (bool, error) {
+	return s.delete(ctx, id, written)
+}
+
+// delete is Delete, for a document untouched since written alone unless
+// that is zero; false for one that stays.
+func (s *Service) delete(ctx context.Context, id uuid.UUID, written time.Time) (bool, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	d, c, err := s.readable(ctx, id)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if d.CreatedBy != p.UserID && !manages(p, c) {
-		return ErrForbidden
+		return false, ErrForbidden
 	}
 	kinds, err := s.accounts.Kinds(ctx, []uuid.UUID{p.UserID})
 	if err != nil {
-		return err
+		return false, err
 	}
 	if kinds[p.UserID] != identity.KindPerson {
-		return fmt.Errorf("%w: a person deletes a document", ErrForbidden)
+		return false, fmt.Errorf("%w: a person deletes a document", ErrForbidden)
 	}
 	// Read anew under its lock: it may have become the channel's since. The
 	// document's row is locked before its messages, as
 	// everywhere.
+	touched := false
 	deleted, err := s.unlessHeld(ctx, id, func(ctx context.Context, tx Store, now Document) error {
+		if now.ChannelDocument && !written.IsZero() {
+			touched = true
+			return errSkip
+		}
 		if now.ChannelDocument {
 			return fmt.Errorf("%w: this is the channel's document; make another one that first", ErrConflict)
 		}
@@ -224,6 +243,14 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		if !free {
 			return ErrKept
 		}
+		if !written.IsZero() {
+			if touched, err = s.touched(ctx, now, written); err != nil {
+				return err
+			}
+			if touched {
+				return errSkip
+			}
+		}
 		if err := tx.Delete(ctx, id); err != nil {
 			return err
 		}
@@ -233,13 +260,26 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 		return tx.Emit(ctx, d.event(Deleted))
 	})
 	if err != nil {
-		return err
+		return false, err
+	}
+	if touched {
+		return false, nil
 	}
 	if !deleted { // another delete came first
-		return ErrNotFound
+		return false, ErrNotFound
 	}
 	s.record(ctx, p, audit.DocumentDeleted, chat.ChannelTarget(d.ChannelID), map[string]string{"documentId": id.String()})
-	return nil
+	return true, nil
+}
+
+// touched reports whether someone changed d since written or replied to
+// it, asked while both are locked.
+func (s *Service) touched(ctx context.Context, d Document, written time.Time) (bool, error) {
+	if !d.UpdatedAt.Equal(written) {
+		return true, nil
+	}
+	views, _, err := s.chat.MessagesByID(ctx, []uuid.UUID{d.MessageID})
+	return len(views) == 1 && views[0].Thread.Replies > 0, err
 }
 
 // To implements chat.Attached: a document lives by its message.

@@ -76,25 +76,12 @@ type New struct {
 
 // Create keeps an empty data set in a channel, for whoever may post there.
 func (s *Service) Create(ctx context.Context, channelID uuid.UUID, in New) (View, error) {
-	p, err := identity.PrincipalFrom(ctx)
+	p, d, c, err := s.checked(ctx, channelID, in)
 	if err != nil {
 		return View{}, err
 	}
 	now := s.now()
-	d := DataSet{
-		ID: uuid.NewV7(), ChannelID: channelID, Name: in.Name, Columns: in.Columns, Key: in.Key, Settings: in.Settings, Version: 1,
-		CreatedBy: p.UserID, CreatedAt: now, UpdatedAt: now,
-	}
-	if err := d.normalize(); err != nil {
-		return View{}, err
-	}
-	c, err := s.writable(ctx, channelID)
-	if err != nil {
-		return View{}, err
-	}
-	if err := s.checkSource(ctx, p, &d, nil); err != nil {
-		return View{}, err
-	}
+	d.ID, d.Version, d.CreatedBy, d.CreatedAt, d.UpdatedAt = uuid.NewV7(), 1, p.UserID, now, now
 	pol, err := s.effective(ctx)
 	if err != nil {
 		return View{}, err
@@ -110,6 +97,32 @@ func (s *Service) Create(ctx context.Context, channelID uuid.UUID, in New) (View
 	}
 	s.record(ctx, p, audit.DataSetCreated, chat.ChannelTarget(channelID), map[string]string{"dataSetId": d.ID.String(), "audience": string(d.Audience)})
 	return s.view(ctx, p, c, d)
+}
+
+// Check refuses what Create would, writing nothing. For a channel that is
+// not there yet (the zero id) it checks what holds in any: the name, the
+// columns and the settings.
+func (s *Service) Check(ctx context.Context, channelID uuid.UUID, in New) error {
+	_, _, _, err := s.checked(ctx, channelID, in)
+	return err
+}
+
+// checked is in as the data set the caller may create, without its id.
+func (s *Service) checked(ctx context.Context, channelID uuid.UUID, in New) (identity.Principal, DataSet, chat.ChannelView, error) {
+	d := DataSet{ChannelID: channelID, Name: in.Name, Columns: in.Columns, Key: in.Key, Settings: in.Settings}
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return p, d, chat.ChannelView{}, err
+	}
+	err = d.normalize()
+	if err != nil || channelID == (uuid.UUID{}) {
+		return p, d, chat.ChannelView{}, err
+	}
+	c, err := s.writable(ctx, channelID)
+	if err != nil {
+		return p, d, c, err
+	}
+	return p, d, c, s.checkSource(ctx, p, &d, nil)
 }
 
 // normalize checks a data set's name, columns and settings.

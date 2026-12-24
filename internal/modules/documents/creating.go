@@ -69,6 +69,30 @@ func (s *Service) CreateDocument(ctx context.Context, in NewDocument) (Text, Edi
 	return t, wrote, err
 }
 
+// CheckDocument refuses what CreateDocument would, writing nothing. For a
+// conversation that is not there yet (no ChannelID) it checks what holds
+// in any: the title and the text.
+func (s *Service) CheckDocument(ctx context.Context, in NewDocument) error {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return err
+	}
+	if _, err := title(in.Title); err != nil {
+		return err
+	}
+	pol, err := s.effective(ctx)
+	if err != nil {
+		return err
+	}
+	if in.ChannelID != (uuid.UUID{}) {
+		if _, _, err := s.mayCreate(ctx, p, in.ChannelID); err != nil {
+			return err
+		}
+	}
+	_, err = s.starting(ctx, p, in, pol.Limits)
+	return err
+}
+
 // created is the document of in's id, if p created it before.
 func (s *Service) created(ctx context.Context, p identity.Principal, in NewDocument) (Document, bool, error) {
 	if in.ID == (uuid.UUID{}) {
