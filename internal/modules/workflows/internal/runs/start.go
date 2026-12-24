@@ -88,7 +88,7 @@ func (s *Service) child(ctx context.Context, a act) (workflows.Run, string, erro
 	}
 	data := commandData(w, actorID(a.w), text)
 	maps.Copy(data, a.r.HandOn(text, onlyTyped(refs), authors...))
-	a.r.Lead(data)
+	a.r.Lead(data, slices.Contains(slices.Collect(maps.Values(a.prog.StepKinds())), "dataset"))
 	// A job that runs twice finds the run by the step's effect id.
 	r, err := s.Begin(ctx, w, workflows.Started{
 		Trigger: "command", TriggerKey: workflows.StartedPrefix + a.claim.EffectID.String(), Depth: a.r.Depth + 1,

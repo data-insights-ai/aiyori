@@ -183,3 +183,34 @@ func TestARunShowsACallOnlyToWhoReadsItsQuestion(t *testing.T) {
 		t.Errorf("an owner outside the place sees %+v of %+v, %v", d.Asked, d.Data, err)
 	}
 }
+
+// A run that filled nothing hides nothing from the ones it started, gone
+// or not: the call it led to goes out, and their history stays.
+func TestAStarterWithoutDataSetsHidesNothingOnceDeleted(t *testing.T) {
+	w := restricted(t)
+	asks := w.create(ordering)
+	first := w.create(passing("first", asks.ID, "{{trigger.text}}"))
+	w.typed(first, "48000")
+	w.wantRun(asks, workflows.RunWaiting)
+	if err := w.defs.Delete(w.as(w.owner), first.ID); err != nil {
+		t.Fatal(err)
+	}
+	w.answers(w.chat.posted()[0].id, w.owner, "a1")
+	w.wantRun(asks, workflows.RunSucceeded)
+	w.wantData(w.as(w.owner), asks, 1, true)
+}
+
+// Nor does a deleted run between take away what the first one hides.
+func TestARestrictedStarterStillHidesPastADeletedOne(t *testing.T) {
+	w := newWorld(t)
+	w.sets.answer = datasets.Filled{Rows: 1}
+	last := w.create(child)
+	middle := w.create(passing("middle", last.ID, "{{trigger.text}}"))
+	w.received(w.create(revenue(middle.ID)), `{"total":"48000"}`)
+	if err := w.defs.Delete(w.as(w.owner), middle.ID); err != nil {
+		t.Fatal(err)
+	}
+	w.wantData(w.as(w.owner), last, 1, true)
+	w.sets.unread = []uuid.UUID{w.owner}
+	w.wantData(w.as(w.owner), last, 1, false)
+}

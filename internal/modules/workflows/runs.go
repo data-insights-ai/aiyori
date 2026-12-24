@@ -135,6 +135,44 @@ type Started struct {
 	Data       map[string]string
 }
 
+// StartedPrefix starts the trigger key of a run another workflow's start
+// step started, before the step's effect id.
+const StartedPrefix = "start:"
+
+// Lead keeps in the data of a run that r starts which of the runs that led
+// to it fill a data set, r itself when it fills one: its text may hold what
+// any of them read, so who may not read that there does not read it here
+// (docs/explanation/data-sets.md, "Who writes").
+func (r Run) Lead(data map[string]string, fills bool) {
+	starters := r.Data[startersKey]
+	if fills {
+		starters = strings.TrimSpace(r.ID.String() + " " + starters)
+	}
+	if starters != "" {
+		data[startersKey] = starters
+	}
+}
+
+// Starters are the runs filling a data set that led to r, the last first; the policy's run
+// depth bounds them. One that cannot be read is the zero id, which no run
+// has.
+func (r Run) Starters() []uuid.UUID {
+	names := strings.Fields(r.Data[startersKey])
+	out := make([]uuid.UUID, len(names))
+	for i, name := range names {
+		if id, err := uuid.Parse(name); err == nil {
+			out[i] = id
+		}
+	}
+	return out
+}
+
+// StartedByRun reports whether another run started r.
+func (r Run) StartedByRun() bool { return strings.HasPrefix(r.TriggerKey, StartedPrefix) }
+
+// startersKey names the runs filling a data set that led to a run.
+const startersKey = "run.starters"
+
 // Limited is a new run r as the workflow's limits leave it, with lastHour
 // runs started in the hour before it and open ones running or waiting:
 // skipped past the runs per hour (shown, never started), queued past the

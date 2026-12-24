@@ -199,11 +199,9 @@ const (
 	// started this one may have handed on in its text.
 	handedPrefix = "run.handed."
 	// typistKey names who alone wrote the text a started run was handed.
-	typistKey = "run.typist"
-	// startersKey names the runs that led to this one, the last first.
-	startersKey = "run.starters"
-	textKey     = "trigger.text"
-	optionsKey  = "trigger.options"
+	typistKey  = "run.typist"
+	textKey    = "trigger.text"
+	optionsKey = "trigger.options"
 	// ValuesPrefix starts the names of what a person typed into a form
 	// that started a run.
 	ValuesPrefix = "trigger.values."
@@ -350,34 +348,6 @@ func (r Run) Typed(person uuid.UUID) Words {
 	}
 	return out
 }
-
-// StartedPrefix starts the trigger key of a run another workflow's start
-// step started, before the step's effect id.
-const StartedPrefix = "start:"
-
-// Lead keeps in the data of a run that r starts which runs led to it: its
-// text may hold what any of them read, so who may not read that there does
-// not read it here (docs/explanation/data-sets.md, "Who sees it").
-func (r Run) Lead(data map[string]string) {
-	data[startersKey] = strings.TrimSpace(r.ID.String() + " " + r.Data[startersKey])
-}
-
-// Starters are the runs that led to r, the last first; the policy's run
-// depth bounds them. One that cannot be read is the zero id, which no run
-// has.
-func (r Run) Starters() []uuid.UUID {
-	names := strings.Fields(r.Data[startersKey])
-	out := make([]uuid.UUID, len(names))
-	for i, name := range names {
-		if id, err := uuid.Parse(name); err == nil {
-			out[i] = id
-		}
-	}
-	return out
-}
-
-// StartedByRun reports whether another run started r.
-func (r Run) StartedByRun() bool { return strings.HasPrefix(r.TriggerKey, StartedPrefix) }
 
 // PersonalData is what the module keeps of one person: the workflows they
 // own and the versions they wrote, also of others' workflows.

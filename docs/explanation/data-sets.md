@@ -90,7 +90,8 @@ data set shows its steps' results only to those managers of the channel
 who are also chosen; being chosen alone shows the rows, never a run. A
 workflow that such a run starts gets a text that may hold what the run
 read, so its run keeps the same hidden from the same people, however many
-runs lie between, and from everyone once one of them is gone.
+runs lie between, and from everyone once the run that filled the data set
+is gone.
 
 A message the engine writes by itself follows the same rule: the question
 before a connector step's call leaves out what the call sends and whom it
