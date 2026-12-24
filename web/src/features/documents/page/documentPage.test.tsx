@@ -5,6 +5,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 
+import { api } from '../../../api/client';
 import { problemType } from '../../../api/problem';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
@@ -45,6 +46,29 @@ async function write(field: HTMLElement, text: string) {
   await userEvent.paste(text);
 }
 
+/** Has this device keep words written at the start of a document, unsent;
+ * answers where. */
+function keeps(id: string, words: string, confirmed: unknown = paragraph('First words')) {
+  const key = `aiyori.document.${me()}.${id}`;
+  const steps = [{ step: insert(1, words) }];
+  localStorage.setItem(key, JSON.stringify({ version: 0, confirmed, steps }));
+  return key;
+}
+
+/** Has the server no longer hold the commits a device needs to go on. */
+function tooOld(id: string) {
+  const behind = { type: problemType('document-behind'), title: 'Behind', status: 409 };
+  const path = '/channel-documents/{documentId}/commits';
+  server.use(
+    http.get(path, ({ params, response }) =>
+      params.documentId === id ? response('default').json(behind, { status: 409 }) : undefined,
+    ),
+    http.post(path, ({ params, response }) =>
+      params.documentId === id ? response('default').json(behind, { status: 409 }) : undefined,
+    ),
+  );
+}
+
 test('what one writes is saved, and what others write shows where it belongs', async () => {
   const { document, field } = await opened();
   expect(field).toHaveTextContent('First words');
@@ -71,14 +95,7 @@ test('what came after the text was read, and what this device kept, shows at onc
       response.untyped(HttpResponse.json(early)),
     ),
   );
-  localStorage.setItem(
-    `aiyori.document.${me()}.${document.id}`,
-    JSON.stringify({
-      version: 0,
-      confirmed: early.content,
-      steps: [{ step: insert(1, 'Kept. ') }],
-    }),
-  );
+  keeps(document.id, 'Kept. ', early.content);
   renderChat(at(document.id), [documentPage]);
   const field = await screen.findByRole('textbox', { name: 'Text of Plan' });
   await waitFor(() => {
@@ -222,21 +239,6 @@ test('what one person wrote is neither sent nor kept once the next one is signed
   expect(Object.keys(localStorage).filter((k) => k.startsWith('aiyori.document.'))).toEqual([]);
 });
 
-/** Keeps an edit of a document that was not sent on the device, under the
- * key it returns. */
-function keptOnDevice(documentId: string, typed: string) {
-  const key = `aiyori.document.${me()}.${documentId}`;
-  localStorage.setItem(
-    key,
-    JSON.stringify({
-      version: 0,
-      confirmed: paragraph('First words'),
-      steps: [{ step: insert(1, typed) }],
-    }),
-  );
-  return key;
-}
-
 test('a group is mentioned by its handle', async () => {
   const text = paragraph('');
   Object.assign(text.content[0] ?? {}, {
@@ -251,7 +253,7 @@ test('edits kept on the device stay there while their writer may only read, and 
   const channel = chat.channels.find((c) => c.id === general);
   if (channel) channel.archived = true;
   const document = mockDocument(general, 'Plan', bob(), paragraph('First words'));
-  const key = keptOnDevice(document.id, 'Kept. ');
+  const key = keeps(document.id, 'Kept. ');
   renderChat(at(document.id), [documentPage]);
   expect(await screen.findByRole('alert')).toHaveTextContent('were not accepted');
   expect(screen.getByRole('textbox', { name: 'Text of Plan' })).toHaveTextContent('Kept. First');
@@ -321,21 +323,9 @@ test('an edit the server refuses is said, with a way back to the saved text', as
 
 test('a device away longer than commits are kept brings its text as a new document', async () => {
   const document = mockDocument(general, 'Plan', bob(), paragraph('First words'));
-  const key = keptOnDevice(document.id, 'Mine. ');
+  const key = keeps(document.id, 'Mine. ');
   await mockCommitFrom(bob(), document.id, [insert(1, 'Later. ')]);
-  const behind = () => ({ type: problemType('document-behind'), title: 'Behind', status: 409 });
-  server.use(
-    http.get('/channel-documents/{documentId}/commits', ({ params, response }) =>
-      params.documentId === document.id
-        ? response('default').json(behind(), { status: 409 })
-        : undefined,
-    ),
-    http.post('/channel-documents/{documentId}/commits', ({ params, response }) =>
-      params.documentId === document.id
-        ? response('default').json(behind(), { status: 409 })
-        : undefined,
-    ),
-  );
+  tooOld(document.id);
   const router = renderChat(at(document.id), [documentPage]);
   // The first try finds no room, and the second makes no second document.
   const full = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
@@ -365,6 +355,48 @@ test('a device away longer than commits are kept brings its text as a new docume
   });
   expect(mockTextOf(document.id)).toBe('Later. First words');
   expect(localStorage.getItem(key)).toBeNull();
+});
+
+test('a new document names whom the text mentions, never before the names are read', async () => {
+  const mention = (id: string) => ({ type: 'mention', attrs: { id } });
+  const away = {
+    id: mockAccounts()[2]?.id ?? '',
+    displayName: mockAccounts()[2]?.displayName ?? '',
+  };
+  await api.POST('/users/{userId}/disable', { params: { path: { userId: away.id } } });
+  const nobody = '0193a5d0-0000-7000-8000-ffffffffffff';
+  const text = {
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [mention(bob()), mention(away.id), mention(nobody)] }],
+  };
+  const document = mockDocument(general, 'Plan', bob(), text);
+  keeps(document.id, 'Ask ', text);
+  tooOld(document.id);
+  const create = vi.fn();
+  let down = true;
+  server.use(
+    http.get('/directory/entries', ({ response }) =>
+      down ? response('default').json(problem(500), { status: 500 }) : undefined,
+    ),
+    http.post('/channels/{channelId}/documents', () => {
+      create();
+      return undefined;
+    }),
+  );
+  const router = renderChat(at(document.id), [documentPage]);
+  const save = await screen.findByRole('button', { name: 'Save as a new document' });
+  await userEvent.click(save);
+  expect(await screen.findByText(/names mentioned in the text could not be read/)).toBeVisible();
+  expect(create).not.toHaveBeenCalled();
+  down = false;
+  await userEvent.click(save);
+  await screen.findByRole('textbox', { name: 'Text of Plan (my version)' });
+  const id = router.state.location.pathname.split('/').at(-1) ?? '';
+  const bobs = mockAccounts()[1]?.displayName ?? '';
+  await waitFor(() => {
+    expect(mockTextOf(id)).toContain(`Ask @${bobs}@${away.displayName}`);
+  });
+  expect(mockTextOf(id)).not.toContain('Someone');
 });
 
 test('a document the workspace has to keep is not deleted, and says why', async () => {

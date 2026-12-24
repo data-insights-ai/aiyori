@@ -17,23 +17,24 @@ func (s *Service) CreatedBy(ctx context.Context, person uuid.UUID) ([]Document, 
 // CommitsBy goes through the commits a person sent that are still kept, a
 // few at a time: together they may be larger than the memory.
 func (s *Service) CommitsBy(ctx context.Context, person uuid.UUID) iter.Seq2[Commit, error] {
-	return inPages(func(after Commit) ([]Commit, error) { return s.store.CommitsBy(ctx, person, after, exportPage) })
+	return pages(func(after Commit) ([]Commit, error) { return s.store.CommitsBy(ctx, person, after, exportPage) })
 }
 
 // VersionsBy goes through the versions kept that a person is an author of,
 // without their text, a few at a time.
 func (s *Service) VersionsBy(ctx context.Context, person uuid.UUID) iter.Seq2[Version, error] {
-	return inPages(func(after Version) ([]Version, error) { return s.store.VersionsBy(ctx, person, after, exportPage) })
+	return pages(func(after Version) ([]Version, error) { return s.store.VersionsBy(ctx, person, after, exportPage) })
 }
 
-// inPages goes through what read answers, exportPage at a time, each page
-// behind the last of the one before.
-func inPages[T any](read func(after T) ([]T, error)) iter.Seq2[T, error] {
+// pages goes through what load reads behind the last one, up to exportPage
+// at a time.
+func pages[T any](load func(after T) ([]T, error)) iter.Seq2[T, error] {
 	return func(yield func(T, error) bool) {
-		var after, none T
+		var after T
 		for {
-			page, err := read(after)
+			page, err := load(after)
 			if err != nil {
+				var none T
 				yield(none, err)
 				return
 			}

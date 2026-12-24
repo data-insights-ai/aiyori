@@ -63,18 +63,21 @@ test('a long text goes in commits the server takes', async () => {
   for (const size of sizes) expect(size).toBeLessThan(maxBytes * 1.05);
 });
 
-test('a copy names those it mentioned and mentions nobody', () => {
+test('a copy names those it mentioned and mentions only who is gone', () => {
   const mention = schema.node('mention', { id: 'u1' });
+  const gone = schema.node('mention', { id: 'u2' });
   const quote = schema.node('blockquote', null, [
-    schema.node('paragraph', null, [schema.text('ask '), mention, schema.text(' today')]),
+    schema.node('paragraph', null, [schema.text('ask '), mention, schema.text(' today'), gone]),
   ]);
   const doc = schema.node('doc', null, [quote, paragraph('One')]);
-  const copy = doc.copy(asNames(doc.content, (id) => (id === 'u1' ? 'Ada' : '?')));
+  const copy = doc.copy(asNames(doc.content, (id) => (id === 'u1' ? 'Ada' : undefined)));
   copy.check();
   expect(copy.toJSON()).toEqual(
     schema
       .node('doc', null, [
-        schema.node('blockquote', null, [paragraph('ask @Ada today')]),
+        schema.node('blockquote', null, [
+          schema.node('paragraph', null, [schema.text('ask @Ada today'), gone]),
+        ]),
         paragraph('One'),
       ])
       .toJSON(),
