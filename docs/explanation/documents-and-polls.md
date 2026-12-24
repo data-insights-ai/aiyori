@@ -586,7 +586,9 @@ members' devices, with the server storing and bounding ciphertext.
   device counts"): the signature is that of the leaf it names in that
   epoch, the leaf's credential names the sender the server lists, that
   device was trusted then, and the epoch is not older than that of the
-  version before.
+  version before. What someone sealed before they left the channel stays,
+  also where a device reads it later; the cost is said in
+  [End-to-end encryption](encryption.md), "Trust".
 - **Everyone has the same document, or sees that they do not.** Each
   commit also authenticates the hash of what came right before it (the
   ciphertext of a commit or a snapshot), and holds, inside its ciphertext,

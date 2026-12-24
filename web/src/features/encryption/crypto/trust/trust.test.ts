@@ -112,8 +112,39 @@ test('a person who leaves the channel takes their devices out of its trust', asy
   const trust = new Trust(new MemoryStore());
   await trust.of(channel, roster(4));
   const gone = await trust.of(channel, roster(4, { member: false }));
+  // What it sealed before the group moved on stays theirs.
+  expect(gone.validAt(id, userId, 4)).toBe(true);
+  expect(gone.validAt(id, userId, 5)).toBe(false);
+  expect(gone.current.has(id)).toBe(false);
+});
+
+test('a device revoked or under a changed key ends an epoch earlier, also when its owner left', async () => {
+  const { sig, identity, device, id, roster } = await setting();
+  const revocation = await revoke(identity.signKey, userId, device.publicKey);
+  const revokes = new Trust(new MemoryStore());
+  await revokes.of(channel, roster(4));
+  const revoked = await revokes.of(channel, roster(4, { member: false, revocation }));
+  expect(revoked.validAt(id, userId, 4)).toBe(false);
+  const changes = new Trust(new MemoryStore());
+  await changes.of(channel, roster(4));
+  await changes.of(channel, roster(4, { identityKey: (await sig.keygen()).publicKey }));
+  const changed = await changes.of(channel, roster(4, { member: false }));
+  expect(changed.validAt(id, userId, 4)).toBe(false);
+});
+
+test('a device that has yet to follow the group trusts who left no further than it was followed', async () => {
+  const { identity, device, id, roster } = await setting();
+  const trust = new Trust(new MemoryStore());
+  await trust.of(channel, roster(2));
+  const gone = await trust.of(channel, roster(4, { member: false }), 2);
+  expect(gone.validAt(id, userId, 3)).toBe(false);
+  expect(gone.leaving).toMatchObject([{ deviceId: id, through: 2, until: 4 }]);
+  await gone.leaving[0]?.stayed(3);
   expect(gone.validAt(id, userId, 3)).toBe(true);
   expect(gone.validAt(id, userId, 4)).toBe(false);
+  const revocation = await revoke(identity.signKey, userId, device.publicKey);
+  const revoked = await trust.of(channel, roster(4, { member: false, revocation }), 3);
+  expect(revoked.leaving).toEqual([]);
 });
 
 test('a changed identity key ends the trust in every device of the person', async () => {

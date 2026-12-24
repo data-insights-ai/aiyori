@@ -19,23 +19,10 @@ import {
   trustedDevices,
 } from './identity';
 import { contextOf } from '../mls';
+import { type Leaving, type Seen, endTrust, leavingOf } from './leaving';
 import { type PinBackup, type PinRecord, type PinRecords, mergePins, noPinBackup } from './pins';
 import type { Roster } from '../server';
 import { type Store, getJson, putJson } from '../store';
-
-/** A device of a channel's group as this client verified it. */
-interface Seen {
-  userId: string;
-  signatureKey: string;
-  /** Trusted now. */
-  current: boolean;
-  /** The last epoch it was trusted in. */
-  through: number;
-  /** Its owner's pinned identity key it was trusted under: once another
-   * device of the reader replaces that pin (an accepted key change, from
-   * the key backup), the device's trust ends as on a revocation. */
-  pin: string | undefined;
-}
 
 /** What a client trusts in one channel's group. */
 export interface ChannelTrust {
@@ -47,6 +34,8 @@ export interface ChannelTrust {
   at: (epoch: number) => Promise<MlsContext>;
   /** Whether a device was trusted in an epoch. */
   validAt: (deviceId: string, userId: string, epoch: number) => boolean;
+  /** Devices whose owner left, to follow on (GroupStates.stayed). */
+  leaving: Leaving[];
 }
 
 /** A person this device knows the identity key of. */
@@ -257,8 +246,10 @@ export class Trust {
     seen: Record<string, Seen>,
     current: Known,
   ): Promise<ChannelTrust> {
-    await putJson(this.store, `seen:${channelId}`, seen);
+    const save = () => putJson(this.store, `seen:${channelId}`, seen);
+    await save();
     return {
+      leaving: leavingOf(seen, save),
       current,
       now: await contextOf(knownAuthentication(current)),
       at: (epoch) => contextOf(knownAuthentication(byEpoch(seen, epoch))),
@@ -336,14 +327,15 @@ export class Trust {
   /** Checks a channel's roster: pins identity keys seen the first time,
    * verifies the devices against the pins, and ends the trust in a device
    * only when its owner's key revoked it, its owner left or their key
-   * changed. A device the roster merely leaves out stays trusted. */
+   * changed (leaving.ts). A device the roster merely leaves out stays trusted. */
   async of(channelId: string, roster: Roster, reached = roster.epoch): Promise<ChannelTrust> {
     const upTo = Math.min(roster.epoch, reached);
     const { pins, doubted } = await this.pinRoster(roster);
     const members = new Set(roster.members.map((m) => m.userId));
     const gone = await this.revocations(roster, pins);
-    const stays = (d: Certified) =>
-      members.has(d.userId) && !doubted.has(d.userId) && !gone.has(`${d.userId}:${d.signatureKey}`);
+    const sound = (d: Certified) =>
+      !doubted.has(d.userId) && !gone.has(`${d.userId}:${d.signatureKey}`);
+    const stays = (d: Certified) => members.has(d.userId) && sound(d);
     const seen = await this.seen(channelId);
     const underPin = (s: Seen) => s.pin !== undefined && s.pin === pins.get(s.userId);
     const current: Known = new Map(
@@ -356,13 +348,12 @@ export class Trust {
       // device: what was trusted of the old one ends.
       if (stays(d)) current.set(id, d);
     }
-    for (const [id, s] of Object.entries(seen)) {
-      const now = current.get(id);
-      const same = now?.userId === s.userId && now.signatureKey === s.signatureKey && underPin(s);
-      // Trusted until now, seen or not: through the epoch before this one.
-      if (s.current && !same) s.through = Math.min(roster.epoch - 1, reached);
-      s.current = false;
-    }
+    endTrust(seen, current, {
+      epoch: roster.epoch,
+      reached,
+      intact: (s) => sound(s) && underPin(s),
+      member: (userId) => members.has(userId),
+    });
     for (const [id, d] of current) {
       const before = seen[id];
       const same =

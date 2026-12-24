@@ -10,6 +10,7 @@ import {
 } from '@data-insights-ai/ui';
 import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import type { TFunction } from 'i18next';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -80,12 +81,22 @@ function useWhy() {
     });
 }
 
+function stoppedBody(t: TFunction, why: Stop['why'], name: string | undefined) {
+  if (name !== undefined) return t('documents.encrypted.senderBody', { name });
+  return t(
+    why === 'deleted' ? 'documents.encrypted.deletedBody' : 'documents.encrypted.stoppedBody',
+  );
+}
+
 function Stopped({ stop, onStartAnew }: Parts & { stop: Stop }) {
   const { t } = useTranslation();
   const why = useWhy();
+  const nameOf = useNames();
   const [asking, setAsking] = useState(false);
   const anew = useMutation({ mutationFn: onStartAnew });
   const reload = stop.why === 'outdated';
+  // Of another's key: their changes can be kept, by trusting it.
+  const whose = stop.why === 'sender' && stop.by !== undefined ? nameOf(stop.by) : undefined;
   return (
     <Line
       title={why(stop)}
@@ -102,16 +113,19 @@ function Stopped({ stop, onStartAnew }: Parts & { stop: Stop }) {
         </Button>
       }
     >
-      {!reload &&
-        t(
-          stop.why === 'deleted'
-            ? 'documents.encrypted.deletedBody'
-            : 'documents.encrypted.stoppedBody',
-        )}
+      {!reload && stoppedBody(t, stop.why, whose)}
       <ConfirmDialog
         open={asking}
-        title={t('documents.encrypted.startAnewTitle')}
-        body={t('documents.encrypted.startAnewBody')}
+        title={
+          whose === undefined
+            ? t('documents.encrypted.startAnewTitle')
+            : t('documents.encrypted.senderAnewTitle', { name: whose })
+        }
+        body={
+          whose === undefined
+            ? t('documents.encrypted.startAnewBody')
+            : t('documents.encrypted.senderAnewBody', { name: whose })
+        }
         confirmLabel={t('documents.encrypted.startAnew')}
         cancelLabel={t('ui.cancel')}
         busy={anew.isPending}

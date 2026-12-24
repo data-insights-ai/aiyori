@@ -32,7 +32,14 @@ browser's code is in
   server that serves the device again gets it trusted nowhere, until the
   reader accepts a new identity key of the person. A revoked device
   still counts for the epochs before its revocation, never for adding a
-  device or joining now.
+  device or joining now. One whose owner only left the channel counts
+  through the epoch the group was in then, for as long as its leaf sat in
+  the group (`trust/leaving.ts`): until a member's next commit takes it
+  out, what the person wrote last cannot be told from what they seal after
+  they left. The cost: a dishonest server can still list something the
+  person sealed in that epoch, a message or a document's change, as theirs;
+  an honest one takes nothing of who is no member. A ballot of theirs counts
+  no more either way, as its device must be trusted now.
 - **Commits and trust are separate.** Whether a commit counts, every
   member decides alike: the authentication service needs a leaf to name
   a device and nothing else. Whom it trusts, each browser decides: before

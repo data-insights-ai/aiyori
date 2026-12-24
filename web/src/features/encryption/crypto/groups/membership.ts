@@ -142,6 +142,7 @@ export class Membership {
       const caught = kept
         ? await this.chain.catchUp(channelId, kept, roster.epoch, trust.current)
         : { state: await this.joinByWelcome(trust, channelId, roster) };
+      await this.states.stayed(group, trust.leaving);
       // A skipped commit sets the server's group back: read it again. One
       // this device cannot apply and the server holds: join again.
       if ('skipped' in caught) continue;
