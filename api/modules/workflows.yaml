@@ -1838,6 +1838,32 @@ components:
       description: >-
         queued waits behind the workflow's runs at once; waiting waits for
         a time; skipped was past the runs per hour and never started.
+    WorkflowRunCall:
+      type: object
+      additionalProperties: false
+      required: [tool, input, recipients]
+      description: >-
+        The call of a connector step that waits for a yes, as it goes out;
+        only in getWorkflowRun, cancelWorkflowRun and retryWorkflowRun, and
+        only for who gets the run's data. The message that asks leaves the
+        values out where not everyone may read them.
+      properties:
+        tool:
+          type: string
+        input:
+          type: string
+          description: >-
+            What it sends, as JSON; hidden characters show by their code
+            point.
+        recipients:
+          type: array
+          items:
+            type: string
+          description: The mail addresses it reaches.
+        messageId:
+          type: string
+          format: uuid
+          description: The message that asks, whose buttons allow or refuse the call.
     WorkflowRunStep:
       type: object
       additionalProperties: false
@@ -1856,6 +1882,8 @@ components:
         error:
           type: string
           description: Why the step failed, as a code.
+        call:
+          $ref: "#/components/schemas/WorkflowRunCall"
         messageId:
           type: string
           format: uuid
@@ -1919,7 +1947,9 @@ components:
             same code), runDepth (a start step past
             the policy's depth of what runs cause), inputTooLong (a
             connector step whose call asks for a yes with an input longer
-            than a message may be), perHour (past the
+            than a message may be), inputRestricted (whoever would allow a
+            connector step's call may not read the restricted data it
+            sends), perHour (past the
             policy's runs per hour).
         waitUntil:
           type: string

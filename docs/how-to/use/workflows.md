@@ -274,6 +274,11 @@ that it only reads, needs a yes:
   takes the workflow over, the message closes and they are asked. On
   **Refuse**, and when nobody answers in time (7 days when empty), the step
   fails. So does one whose inputs are too long for a message.
+
+  When the run fills a data set that not everyone in the channel sees, the
+  message leaves out the inputs and whom they reach. Choose **open the run** in
+  it to read them, then **Open the question to allow or refuse it**. If the
+  person asked may not see the data either, the step fails.
 - **Once for the workflow**, where the workspace's settings
   for [**Always allow**](../../explanation/trust-rules.md) have **Rules for
   recipients hold in scheduled tasks and workflows** on: then saving it in the browser, or **Confirm calls** for a version an
@@ -420,6 +425,7 @@ example:
 | **The workspace no longer allows a step's kind.** | an admin removed a kind of step from the policy |
 | **A run held more data than allowed.** | a run passed the data limit |
 | **What a connector step sends is too long to be shown for a yes.** | the call's inputs are longer than a message may be (40,000 characters) |
+| **Whoever allows a connector step's call may not read the restricted data it sends.** | the run fills a data set that the workflow's owner does not see, or another run with such data started it |
 
 The person it acts for is notified when it pauses and when a run fails,
 once per cause and day. When that person left the workspace or the

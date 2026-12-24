@@ -199,6 +199,9 @@ const (
 	// would be longer than a message may be, so nobody could see what they
 	// say yes to.
 	ErrorInputTooLong = "inputTooLong"
+	// ErrorInputRestricted: whoever would allow a connector step's call may
+	// not read what it sends, which holds restricted data.
+	ErrorInputRestricted = "inputRestricted"
 )
 
 // Abandoned is a step still running in a run that ended.

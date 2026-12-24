@@ -134,6 +134,77 @@ function welcomeRun(w: Workflow): WorkflowRun {
   };
 }
 
+/** An order that waits for its owner's yes, whose question names no value:
+ * its data set is not for everyone in the channel. */
+function orderRun(w: Workflow, message: string): WorkflowRun {
+  return {
+    id: crypto.randomUUID(),
+    workflowId: w.id,
+    version: 1,
+    ...(w.channelId ? { channelId: w.channelId } : {}),
+    trigger: 'webhook',
+    state: 'waiting',
+    waitUntil: at(7 * 24 * 60),
+    steps: [
+      {
+        path: '/steps/0',
+        stepId: 'order',
+        kind: 'connector',
+        state: 'running',
+        call: {
+          tool: 'create_order',
+          input: JSON.stringify({ item: 'Laptop', amount: '12', limit: '48000 EUR' }, null, 2),
+          recipients: ['orders@supplier.example'],
+          ...(message ? { messageId: message } : {}),
+        },
+        startedAt: at(95),
+      },
+    ],
+    data: { 'trigger.body.limit': '48000 EUR' },
+    costUsd: 0,
+    createdAt: at(95),
+    updatedAt: at(95),
+  };
+}
+
+/** #engineering's: its webhooks, which the upgrade copied (the incoming
+ * "Deploy bot", whose messages may name themselves, and the outgoing "CI"),
+ * and an order whose call waits for a yes. */
+function engineeringWorkflows(place: Partial<Workflow>): {
+  workflows: Workflow[];
+  runs: WorkflowRun[];
+} {
+  const engineering = chat.channels.find((c) => c.name === 'engineering');
+  if (!engineering) return { workflows: [], runs: [] };
+  const here = { ...place, channelId: engineering.id };
+  const order = workflow(here, 'Order hardware', {
+    trigger: { kind: 'webhook' },
+    steps: [
+      {
+        id: 'order',
+        kind: 'connector',
+        connectorId: crypto.randomUUID(),
+        tool: 'create_order',
+        input: { item: 'Laptop', amount: '12', limit: '{{trigger.body.limit}}' },
+      },
+    ],
+  });
+  return {
+    workflows: [
+      workflow(here, 'Deploy bot', {
+        trigger: { kind: 'webhook', overrides: true },
+        steps: [{ id: 'post', kind: 'post', message: 'webhook', thread: 'none' }],
+      }),
+      workflow(here, 'CI', {
+        trigger: { kind: 'message', words: ['deploy'] },
+        steps: [{ id: 'call', kind: 'call', url: 'https://ci.example.org/hook', body: 'event' }],
+      }),
+      order,
+    ],
+    runs: [orderRun(order, newestIn(engineering.id))],
+  };
+}
+
 /** The seed, in #general when chat's mock has it. */
 export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } {
   const general = chat.channels.find((c) => c.name === 'general');
@@ -196,23 +267,9 @@ export function seedWorkflows(): { workflows: Workflow[]; runs: WorkflowRun[] } 
     enabled: false,
     pausedReason: 'review',
   };
-  // #engineering's webhooks, which the upgrade copied: the incoming "Deploy
-  // bot", whose messages may name themselves, and the outgoing "CI".
-  const engineering = chat.channels.find((c) => c.name === 'engineering');
-  const copies = engineering
-    ? [
-        workflow({ ...place, channelId: engineering.id }, 'Deploy bot', {
-          trigger: { kind: 'webhook', overrides: true },
-          steps: [{ id: 'post', kind: 'post', message: 'webhook', thread: 'none' }],
-        }),
-        workflow({ ...place, channelId: engineering.id }, 'CI', {
-          trigger: { kind: 'message', words: ['deploy'] },
-          steps: [{ id: 'call', kind: 'call', url: 'https://ci.example.org/hook', body: 'event' }],
-        }),
-      ]
-    : [];
+  const there = engineeringWorkflows(place);
   return {
-    workflows: [standup, welcome, help, checkIn, digest, theirs, report, ...copies],
-    runs: [...standupRuns(standup, newestIn(general.id)), welcomeRun(welcome)],
+    workflows: [standup, welcome, help, checkIn, digest, theirs, report, ...there.workflows],
+    runs: [...standupRuns(standup, newestIn(general.id)), welcomeRun(welcome), ...there.runs],
   };
 }

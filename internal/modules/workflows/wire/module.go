@@ -132,7 +132,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	copier.UsePrivileges(s)
 	r := runs.NewService(runs.Ports{
 		Store: store, Definitions: s, Labels: places,
-		Calls: n.calls, Connectors: n.tools, Trust: core.Trust,
+		Calls: n.calls, Connectors: n.tools, Trust: core.Trust, Public: core.PublicURL,
 		Chat: chats{
 			core.Chat, core.ChatParts.Messages, core.ChatParts.Channels, core.ChatParts.Forms, core.ChatParts.Wake, core.ChatParts.Answers,
 			core.ChatParts.History,

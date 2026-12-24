@@ -99,6 +99,11 @@ func toRun(d runs.Detail) api.WorkflowRun {
 			Path: st.Path, StepId: st.StepID, Kind: st.Kind, State: api.WorkflowRunStepState(st.State), Error: optionalText(st.Error),
 			MessageId: optionalID(st.MessageID()), StartedAt: st.StartedAt, EndedAt: optionalTime(st.EndedAt),
 		}
+		if c, asks := d.Asked[st.Path]; asks {
+			out.Steps[i].Call = &api.WorkflowRunCall{
+				Tool: c.Tool, Input: c.Input, Recipients: append([]string{}, c.Recipients...), MessageId: optionalID(c.MessageID),
+			}
+		}
 	}
 	return out
 }

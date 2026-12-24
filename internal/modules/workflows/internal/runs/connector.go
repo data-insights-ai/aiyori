@@ -189,20 +189,6 @@ func (s *Service) startCall(ctx context.Context, a act) error {
 	return s.p.Connectors.StartCall(ctx, in)
 }
 
-// guestsIn reports whether a guest is in the channel, where only the
-// channel's own connections work.
-func (s *Service) guestsIn(ctx context.Context, channelID uuid.UUID) (bool, error) {
-	if channelID == (uuid.UUID{}) {
-		return false, nil
-	}
-	members, err := s.p.Chat.MemberIDs(ctx, channelID)
-	if err != nil {
-		return false, err
-	}
-	guests, err := s.p.Accounts.Guests(ctx, members)
-	return len(guests) > 0, err
-}
-
 // approved reports whether the call that asks has its yes; without one
 // the outcome says how the step goes on. The standing yes is the
 // version's confirmation, which a guarded call never has, nor one a
@@ -313,9 +299,9 @@ func (s *Service) openQuestion(a act, digest string, who uuid.UUID) (uuid.UUID, 
 // cancel does not find, and an answer given at once wakes it (Answered
 // finds the step by whom it waits for).
 func (s *Service) postQuestion(ctx context.Context, a act, c connectors.Call, who uuid.UUID) (posted, []uuid.UUID, *outcome, error) {
-	question, language, err := s.questionText(ctx, c, who)
-	if err != nil {
-		return posted{}, nil, nil, err
+	question, language, lost, err := s.questionText(ctx, a, c, who)
+	if err != nil || lost != nil {
+		return posted{}, nil, lost, err
 	}
 	if utf8.RuneCountInString(question) > chat.MaxMarkdown {
 		return posted{}, nil, &outcome{failed: workflows.ErrorInputTooLong}, nil
@@ -346,17 +332,33 @@ func (s *Service) postQuestion(ctx context.Context, a act, c connectors.Call, wh
 }
 
 // questionText asks who for the call c, in their language, which it
-// returns too.
-func (s *Service) questionText(ctx context.Context, c connectors.Call, who uuid.UUID) (question, language string, err error) {
+// returns too. Where not everyone in the step's place may read what the
+// run holds it names no value: who reads them in the run, and the step
+// fails for one who may not, rather than ask for a blind yes.
+func (s *Service) questionText(ctx context.Context, a act, c connectors.Call, who uuid.UUID) (question, language string, lost *outcome, err error) {
+	place, err := s.place(a)
+	if err != nil {
+		return "", "", &outcome{failed: workflows.ErrorStepFailed}, nil //nolint:nilerr // a place the engine cannot read fails the step
+	}
 	if language, err = s.p.Accounts.LanguageOf(ctx, who); err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
 	title, err := s.p.Connectors.TitleOf(ctx, c.ServerID)
 	if err != nil {
-		return "", "", err
+		return "", "", nil, err
 	}
-	question, err = callquestion.Text(language, title, c)
-	return question, language, err
+	shown, err := s.ShownIn(ctx, a.r, place)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if shown {
+		question, err = callquestion.Text(language, title, c)
+		return question, language, nil, err
+	}
+	if sees, err := s.seesRun(ctx, who, a.r.ID); err != nil || !sees {
+		return "", "", &outcome{failed: workflows.ErrorInputRestricted}, err
+	}
+	return callquestion.Restricted(language, title, c, callquestion.RunLink(s.p.Public, a.r)), language, nil, nil
 }
 
 // closeOthers closes the questions asked before p, the step's open one.

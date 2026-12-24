@@ -15807,7 +15807,7 @@ type WorkflowRun struct {
 	Data    *map[string]string `json:"data,omitempty"`
 	EndedAt *time.Time         `json:"endedAt,omitempty"`
 
-	// Error Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), runDepth (a start step past the policy's depth of what runs cause), inputTooLong (a connector step whose call asks for a yes with an input longer than a message may be), perHour (past the policy's runs per hour).
+	// Error Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), runDepth (a start step past the policy's depth of what runs cause), inputTooLong (a connector step whose call asks for a yes with an input longer than a message may be), inputRestricted (whoever would allow a connector step's call may not read the restricted data it sends), perHour (past the policy's runs per hour).
 	Error *string            `json:"error,omitempty"`
 	Id    openapi_types.UUID `json:"id"`
 
@@ -15832,6 +15832,19 @@ type WorkflowRun struct {
 	WorkflowId openapi_types.UUID `json:"workflowId"`
 }
 
+// WorkflowRunCall The call of a connector step that waits for a yes, as it goes out; only in getWorkflowRun, cancelWorkflowRun and retryWorkflowRun, and only for who gets the run's data. The message that asks leaves the values out where not everyone may read them.
+type WorkflowRunCall struct {
+	// Input What it sends, as JSON; hidden characters show by their code point.
+	Input string `json:"input"`
+
+	// MessageId The message that asks, whose buttons allow or refuse the call.
+	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
+
+	// Recipients The mail addresses it reaches.
+	Recipients []string `json:"recipients"`
+	Tool       string   `json:"tool"`
+}
+
 // WorkflowRunList defines model for WorkflowRunList.
 type WorkflowRunList struct {
 	Items []WorkflowRun `json:"items"`
@@ -15854,7 +15867,9 @@ type WorkflowRunState string
 
 // WorkflowRunStep defines model for WorkflowRunStep.
 type WorkflowRunStep struct {
-	EndedAt *time.Time `json:"endedAt,omitempty"`
+	// Call The call of a connector step that waits for a yes, as it goes out; only in getWorkflowRun, cancelWorkflowRun and retryWorkflowRun, and only for who gets the run's data. The message that asks leaves the values out where not everyone may read them.
+	Call    *WorkflowRunCall `json:"call,omitempty"`
+	EndedAt *time.Time       `json:"endedAt,omitempty"`
 
 	// Error Why the step failed, as a code.
 	Error *string `json:"error,omitempty"`

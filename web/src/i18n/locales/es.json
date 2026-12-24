@@ -4865,6 +4865,7 @@
       "poll": "Cuando se cierra una encuesta"
     },
     "runTrigger": {
+      "webhook": "Webhook",
       "schedule": "Horario",
       "message": "Mensaje",
       "member": "Miembro nuevo",
@@ -4905,6 +4906,7 @@
       "stepNotAllowed": "El espacio de trabajo ya no permite el tipo de un paso.",
       "dataLimit": "Una ejecución contenía más datos de los permitidos.",
       "inputTooLong": "Lo que envía un paso de conector es demasiado largo para mostrarlo y autorizarlo.",
+      "inputRestricted": "Quien autoriza la llamada de un paso de conector no puede leer los datos restringidos que envía.",
       "agentLost": "Su agente ya no existe.",
       "agentLimit": "Su agente ha alcanzado un límite.",
       "sourcePaused": "Se copió de una regla de eventos que estaba en pausa. Actívelo para que se ejecute.",
@@ -4972,6 +4974,12 @@
       "branchNotTaken": "{{branch}} (no tomada)",
       "notRun": "No ejecutado",
       "notYetRun": "Aún no ejecutado"
+    },
+    "runCall": {
+      "asks": "La llamada a la herramienta {{tool}} espera una autorización.",
+      "input": "Lo que envía",
+      "reaches": "Llega a: {{recipients}}",
+      "decide": "Abrir la pregunta para permitirla o rechazarla"
     },
     "start": {
       "title": "Iniciar {{name}}",

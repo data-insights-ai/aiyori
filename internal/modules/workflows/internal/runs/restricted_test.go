@@ -4,11 +4,16 @@ package runs_test
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/history"
 )
 
 // revenue fills a data set with what came in and starts another workflow
@@ -69,5 +74,93 @@ func (w *world) wantData(ctx context.Context, wf workflows.Workflow, n int, want
 		if (r.Data != nil) != want || (got.Data != nil) != want {
 			w.t.Errorf("%s: listed with %v, alone with %v; want data: %v", wf.Name, r.Data, got.Data, want)
 		}
+	}
+}
+
+// orders fills a data set with what came in and has a tool order it.
+var orders = `{"trigger":{"kind":"webhook"},"steps":[
+  {"id":"fill","kind":"dataset","dataSet":"` + dataSetID + `","cells":{"open":"{{trigger.body.total}}"}},
+  {"id":"c","kind":"connector","connectorId":"` + ticketTool.String() + `","tool":"order","input":{"amount":"{{trigger.body.total}}"}}]}`
+
+var ordering = fmt.Sprintf(`{"trigger":{"kind":"command","command":"order"},"steps":[
+  {"id":"c","kind":"connector","connectorId":%q,"tool":"order","input":{"amount":"{{trigger.text}}"}}]}`, ticketTool)
+
+// restricted is a world whose data set not everyone in the channel reads
+// and whose tools ask for each call.
+func restricted(t *testing.T) *world {
+	t.Helper()
+	w := newWorld(t)
+	w.sets.answer, w.sets.restricted = datasets.Filled{Rows: 1}, true
+	w.tools.next = []connectors.CallQuestion{{Group: "mail", Guarded: true, Digest: "one", Recipients: []string{"48000@example.com"}}}
+	return w
+}
+
+// The question before a call leaves out what a run holds that not everyone
+// in the channel may read, and leads to the run, which shows whoever
+// decides what goes out; not another owner outside the readers.
+func TestAQuestionShowsNoRestrictedValue(t *testing.T) {
+	for name, flow := range map[string]func(w *world) (first, asks workflows.Workflow){
+		"of its own run": func(w *world) (first, asks workflows.Workflow) {
+			wf := w.create(orders)
+			return wf, wf
+		},
+		"of the run that started it": func(w *world) (first, asks workflows.Workflow) {
+			asks = w.create(ordering)
+			return w.create(revenue(asks.ID)), asks
+		},
+	} {
+		w := restricted(t)
+		first, asks := flow(w)
+		w.received(first, `{"total":"48000"}`)
+		w.wantRun(asks, workflows.RunWaiting)
+		posts := w.chat.posted()
+		if len(posts) != 1 || strings.Contains(posts[0].text, "48000") || !strings.Contains(posts[0].text, "`order`") {
+			t.Fatalf("%s: posts %+v", name, posts)
+		}
+		run := w.onlyRun(asks).ID
+		if link := "/channels/" + w.channel.String() + "/details/workflows?run=" + run.String(); !strings.Contains(posts[0].text, link) {
+			t.Errorf("%s: %s; want the link %s", name, posts[0].text, link)
+		}
+		var calls []history.AskedCall
+		for _, c := range w.run(run).Asked {
+			calls = append(calls, c)
+		}
+		if len(calls) != 1 || !strings.Contains(calls[0].Input, "48000") || len(calls[0].Recipients) != 1 || calls[0].MessageID != posts[0].id {
+			t.Errorf("%s: the owner sees %+v in the run", name, calls)
+		}
+		w.chat.members[w.channel][w.other], w.sets.unread = chat.RoleOwner, []uuid.UUID{w.other}
+		if d, err := w.runs.Get(w.as(w.other), run); err != nil || d.Asked != nil || d.Data != nil {
+			t.Errorf("%s: another owner sees %+v, %v", name, d, err)
+		}
+		w.answers(posts[0].id, w.owner, "a1")
+		w.wantRun(asks, workflows.RunSucceeded)
+		if d := w.run(run); len(d.Asked) != 0 {
+			t.Errorf("%s: after the yes the run still shows %+v", name, d.Asked)
+		}
+	}
+}
+
+// Nobody is asked for a yes to values they may not read.
+func TestNobodyAllowsACallBlind(t *testing.T) {
+	w := restricted(t)
+	w.sets.unread = []uuid.UUID{w.owner}
+	wf := w.create(orders)
+	w.received(wf, `{"total":"48000"}`)
+	r := w.onlyRun(wf)
+	if asked := r.Steps[len(r.Steps)-1]; r.State != workflows.RunFailed || asked.Error != workflows.ErrorInputRestricted {
+		t.Errorf("run %s, its step %+v", r.State, asked)
+	}
+	if len(w.chat.posted()) != 0 || len(w.tools.allowed) != 0 {
+		t.Errorf("posts %+v, allowed %v", w.chat.posted(), w.tools.allowed)
+	}
+}
+
+// Where everyone may read what the run filled, the question shows it.
+func TestAQuestionShowsWhatEveryoneReads(t *testing.T) {
+	w := restricted(t)
+	w.sets.restricted = false
+	w.received(w.create(orders), `{"total":"48000"}`)
+	if posts := w.chat.posted(); len(posts) != 1 || !strings.Contains(posts[0].text, `"amount": "48000"`) {
+		t.Errorf("posts %+v", posts)
 	}
 }

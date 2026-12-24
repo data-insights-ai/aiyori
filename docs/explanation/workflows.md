@@ -336,8 +336,10 @@ undoes them, from the item itself.
   days unless it says otherwise). Only the yes of the person whose rights
   act now counts: the workflow's owner, for a workspace workflow the admin
   who enabled the version and still is one; nobody else can press, and a
-  new owner is asked with a message of their own. An input no message can
-  show fails the step. A run that ends or drops the step's branch withdraws
+  new owner is asked with a message of their own. Where not everyone in the place may read what the run
+  holds, the message names no value and leads to the run
+  ([Data sets](../explanation/data-sets.md), "Who sees it"). An input no
+  message can show fails the step. A run that ends or drops the step's branch withdraws
   a call that has not gone out. The yes is bound to what the
   message showed (the call's digest): a call whose recipients or guard
   changed since does not go out and asks anew. The step fails on a no or

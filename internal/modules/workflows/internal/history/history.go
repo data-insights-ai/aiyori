@@ -57,6 +57,8 @@ type Service struct {
 	// Costs tells what agent steps cost; without it (no assistant module)
 	// a run costs nothing.
 	Costs Costs
+	// Calls are the calls of connector steps; without them no step makes any.
+	Calls Calls
 }
 
 // Detail is a run with its steps, as the caller may see it.
@@ -66,6 +68,9 @@ type Detail struct {
 	// CostUSD is what its agent steps cost, for the workflow's
 	// managers as its data; nil for anyone else.
 	CostUSD *float64
+	// Asked are the calls that wait for a yes, by their step's path, for
+	// whoever sees the data; List leaves them out.
+	Asked map[string]AskedCall
 }
 
 // List returns up to limit runs of a workflow the caller reads, below
@@ -177,7 +182,8 @@ func (s *Service) Shown(ctx context.Context, r workflows.Run, manages bool) (Det
 	if err != nil {
 		return Detail{}, err
 	}
-	return ds[0], nil
+	ds[0].Asked, err = s.askedCalls(ctx, ds[0])
+	return ds[0], err
 }
 
 // detailsOf are runs with their steps; their data and what their assistant

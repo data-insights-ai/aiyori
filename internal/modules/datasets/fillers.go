@@ -248,6 +248,27 @@ func (s *Service) ReadsRuns(ctx context.Context, workflowID uuid.UUID, ids []uui
 	return since, true, nil
 }
 
+// PlaceReadsRuns is ReadsRuns for everyone who reads a channel, whoever
+// joins it later and guests included: only its own data sets that everyone
+// there reads. It checks no caller.
+func (s *Service) PlaceReadsRuns(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID, channelID uuid.UUID) (time.Time, bool, error) {
+	since, agreed, err := s.agreedSince(ctx, workflowID, ids)
+	if err != nil || !agreed {
+		return time.Time{}, false, err
+	}
+	for _, id := range ids {
+		d, err := s.store.DataSet(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			return time.Time{}, false, nil
+		}
+		if err != nil || d.Audience != AudienceChannel || d.ChannelID != channelID {
+			return time.Time{}, false, err
+		}
+		since = later(since, d.WidenedAt)
+	}
+	return since, true, nil
+}
+
 // agreedSince is since when the workflow's owner agreed to the readers of
 // each of the data sets ids without a break; false while they have not.
 func (s *Service) agreedSince(ctx context.Context, workflowID uuid.UUID, ids []uuid.UUID) (time.Time, bool, error) {

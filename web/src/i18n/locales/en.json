@@ -4865,6 +4865,7 @@
       "poll": "When a poll closes"
     },
     "runTrigger": {
+      "webhook": "Webhook",
       "schedule": "Schedule",
       "message": "Message",
       "member": "New member",
@@ -4905,6 +4906,7 @@
       "stepNotAllowed": "The workspace no longer allows a step's kind.",
       "dataLimit": "A run held more data than allowed.",
       "inputTooLong": "What a connector step sends is too long to be shown for a yes.",
+      "inputRestricted": "Whoever allows a connector step's call may not read the restricted data it sends.",
       "agentLost": "Its agent is gone.",
       "agentLimit": "Its agent reached a limit.",
       "sourcePaused": "It was copied from an event rule that was paused. Enable it to run it.",
@@ -4972,6 +4974,12 @@
       "branchNotTaken": "{{branch}} (not taken)",
       "notRun": "Not run",
       "notYetRun": "Not run yet"
+    },
+    "runCall": {
+      "asks": "The call of the tool {{tool}} waits for a yes.",
+      "input": "What it sends",
+      "reaches": "It reaches: {{recipients}}",
+      "decide": "Open the question to allow or refuse it"
     },
     "start": {
       "title": "Start {{name}}",

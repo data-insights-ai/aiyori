@@ -166,6 +166,34 @@ func readsRun(ctx context.Context, f team, w, id uuid.UUID, began time.Time) (bo
 	return reads && !began.Before(since), err
 }
 
+// A channel reads a run as a whole only when everyone there reads what it
+// filled: not a set some are chosen for, nor another channel's.
+func TestAChannelReadsWhatEveryoneThereReads(t *testing.T) {
+	f := newTeam(t)
+	open := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{})).ID
+	named := f.DataSet(f.ada, f.channel, datasetstest.Tickets(chosen(f.adaID, f.benID))).ID
+	w := f.flow(f.ada, f.adaID, open)
+	if err := f.Service.Connect(f.ada, w, []uuid.UUID{open, named}); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		ids   []uuid.UUID
+		place uuid.UUID
+		want  bool
+	}{
+		"everyone's": {[]uuid.UUID{open}, f.channel, true},
+		"none":       {nil, f.channel, true},
+		"elsewhere":  {[]uuid.UUID{open}, uuid.NewV7(), false},
+		"some's":     {[]uuid.UUID{open, named}, f.channel, false},
+		"gone":       {[]uuid.UUID{uuid.NewV7()}, f.channel, false},
+	} {
+		_, got, err := f.Service.PlaceReadsRuns(t.Context(), w, c.ids, c.place)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %v %v, want %v", name, got, err, c.want)
+		}
+	}
+}
+
 // What a workflow fetches while its owner has not agreed to the readers
 // is shown to none of them, also not once the owner agrees.
 func TestADetachedRunStaysHidden(t *testing.T) {

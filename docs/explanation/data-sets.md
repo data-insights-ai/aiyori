@@ -92,6 +92,14 @@ workflow that such a run starts gets a text that may hold what the run
 read, so its run keeps the same hidden from the same people, however many
 runs lie between, and from everyone once one of them is gone.
 
+A message the engine writes by itself follows the same rule: the question
+before a connector step's call leaves out what the call sends and whom it
+reaches unless everyone in the channel may read all data sets the run and
+the runs before it fill, and leads to the run, where whoever decides
+reads it. Who may not read it there is not asked: the step fails. The text of
+a step (a post, a question, a reminder, a request) is its author's choice
+and goes out as written, restricted values included.
+
 ## Agents build dashboards
 
 Asked for a dashboard, an agent creates the data set

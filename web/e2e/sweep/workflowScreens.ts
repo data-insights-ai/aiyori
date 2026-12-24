@@ -160,6 +160,15 @@ export const workflowScreens: Screen[] = [
     open: (page) => openLatestRun(page, 'Welcome new members'),
   },
   {
+    // A run whose call waits for a yes: what it sends, and the question.
+    name: 'dialog-workflow-run-call',
+    path: engineeringWorkflows,
+    open: async (page) => {
+      await openLatestRun(page, 'Order hardware');
+      await expect(page.getByText(/48000 EUR/)).toBeVisible();
+    },
+  },
+  {
     // The standup's builder: its list, the trigger's form beside it.
     name: 'workflow-builder',
     path: generalWorkflows,
