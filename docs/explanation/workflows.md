@@ -21,9 +21,8 @@ workflows; the triggers `schedule`, `message`, `member`, `command`,
 `record`, `remind`, `call`, `connector` and `dataset`; the builder; workflows
 an assistant proposes; and integrations, event rules and recurring tasks
 as workflows, copied by the upgrade. Open: a post for the person who
-started the run alone (WF-13), the step `document` and the upkeep WF-18,
-dashboards an assistant sets up (WF-20) and asking an agent that runs
-outside WF-19.
+started the run alone (WF-13), the step `document` and the upkeep WF-18, and
+asking an agent that runs outside WF-19.
 
 ## Words
 

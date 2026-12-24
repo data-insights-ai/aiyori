@@ -112,6 +112,13 @@ func (s *Service) Create(ctx context.Context, channelID uuid.UUID, in New) (View
 	return s.view(ctx, p, c, d)
 }
 
+// MayCreate checks, without storing anything, that the caller may create a
+// data set in a channel.
+func (s *Service) MayCreate(ctx context.Context, channelID uuid.UUID) error {
+	_, err := s.writable(ctx, channelID)
+	return err
+}
+
 // normalize checks a data set's name, columns and settings.
 func (d *DataSet) normalize() error {
 	var err error

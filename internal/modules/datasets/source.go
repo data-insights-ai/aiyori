@@ -52,7 +52,7 @@ const (
 var toolName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,128}$`)
 
 func (src *Source) normalize() error {
-	if !toolName.MatchString(src.Tool) || utf8.RuneCountInString(src.Rows) > maxName {
+	if !toolName.MatchString(src.Tool) || utf8.RuneCountInString(src.Rows) > MaxName {
 		return fmt.Errorf("%w: source: a tool and the field of its rows", ErrInvalidInput)
 	}
 	if src.Arguments == nil {

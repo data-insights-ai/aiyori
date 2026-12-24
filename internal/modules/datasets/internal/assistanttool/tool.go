@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package assistanttool is the assistants' read_data_set
-// (module.AssistantTools): what a data set holds, for the person who
+// Package assistanttool is the assistants' create_data_set (create.go) and
+// read_data_set (module.AssistantTools): what a data set holds, for the person who
 // asked, and where others read the answer only what all of them may read
 // (docs/explanation/data-sets.md, "Who sees it").
 package assistanttool
@@ -30,12 +30,14 @@ const (
 	defaultRows = 30
 )
 
-// DataSets reads data sets as the person in ctx; *datasets.Service is one.
+// DataSets reads and creates data sets as the account in ctx; *datasets.Service is one.
 type DataSets interface {
 	Get(ctx context.Context, id uuid.UUID) (datasets.View, error)
 	List(ctx context.Context, channelID, before uuid.UUID, limit int) (chat.Page[datasets.View], error)
 	Rows(ctx context.Context, id, before uuid.UUID, limit int) (chat.Page[datasets.Row], error)
 	AllRead(ctx context.Context, d datasets.DataSet, people []uuid.UUID) (bool, error)
+	MayCreate(ctx context.Context, channelID uuid.UUID) error
+	Create(ctx context.Context, channelID uuid.UUID, in datasets.New) (datasets.View, error)
 }
 
 // Accounts rebuilds a person as they asked.
@@ -47,9 +49,10 @@ type Accounts interface {
 type Chat interface {
 	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
 	MemberIDs(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error)
+	MessagesByID(ctx context.Context, ids []uuid.UUID) (views []chat.MessageView, unavailable []uuid.UUID, err error)
 }
 
-// Source is the tool's source.
+// Source is the tools' source.
 type Source struct {
 	DataSets DataSets
 	Accounts Accounts
@@ -74,14 +77,23 @@ var tool = module.AssistantTool{
 }
 
 // Tools implements module.AssistantTools.
-func (s Source) Tools(_ context.Context, at module.AssistantToolContext) (module.ToolOffer, error) {
+func (s Source) Tools(ctx context.Context, at module.AssistantToolContext) (module.ToolOffer, error) {
 	if at.PersonID == (uuid.UUID{}) {
 		return module.ToolOffer{}, nil
 	}
-	return module.ToolOffer{
+	offer := module.ToolOffer{
 		Tools:  []module.AssistantTool{tool},
 		Groups: []module.ToolGroup{{Name: group, Does: "Reading a channel's data sets (" + Name + ")"}},
-	}, nil
+	}
+	if _, err := s.mayCreate(ctx, at); err != nil {
+		if refused(err) {
+			err = nil
+		}
+		return offer, err
+	}
+	offer.Tools = append(offer.Tools, createTool)
+	offer.Groups = append(offer.Groups, module.ToolGroup{Name: createGroup, Does: "Creating a data set in the conversation's channel (" + CreateName + ")"})
+	return offer, nil
 }
 
 // restricted is what the model reads of a data set not everyone here may
@@ -91,6 +103,9 @@ var restricted = &module.ToolProblem{Err: errors.New("not everyone who reads thi
 
 // Call implements module.AssistantTools.
 func (s Source) Call(ctx context.Context, at module.AssistantToolContext, name string, input jsontext.Value) (module.ToolResult, error) {
+	if name == CreateName {
+		return s.create(ctx, at, input)
+	}
 	if name != Name {
 		return module.ToolResult{}, module.ErrUnknownTool
 	}

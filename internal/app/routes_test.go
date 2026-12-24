@@ -104,6 +104,14 @@ func newTestApp(t *testing.T, accounts *identitytest.Store, version string, opts
 	return newTestAppWith(t, accounts, version, nil, opts...)
 }
 
+// builtInMemory builds the modules of the test list, which hear of each
+// other's live blocks as in serve.
+func builtInMemory(core module.Core) (built []module.Built, err error) {
+	core.LiveBlocks = func() []module.OfferedLiveBlock { return liveBlocksOf(built, func(string) bool { return true }) }
+	built, err = module.BuildAll(featurestest.List(), &module.Env{}, core)
+	return built, err
+}
+
 // newTestAppWith is newTestApp with identity built with identityOpts too.
 func newTestAppWith(t *testing.T, accounts *identitytest.Store, version string, identityOpts []identity.Option, opts ...files.Option) testApp {
 	t.Helper()
@@ -133,7 +141,7 @@ func newTestAppWith(t *testing.T, accounts *identitytest.Store, version string, 
 	core := testCore(t, service, parts, chats, chatParts, audits)
 	core.EraseVisitor = func(ctx context.Context, id uuid.UUID) error { return policies.EraseVisitor(ctx, id) }
 	core.Notify, core.NotifyParts, core.NotificationSettings = notifications, notifyParts, notifyhttp.Settings(notifyParts.Preferences)
-	built, err := module.BuildAll(featurestest.List(), &module.Env{}, core)
+	built, err := builtInMemory(core)
 	policies = compliance.NewService(compliance.Deps{Store: compliancetest.NewStore(), Accounts: module.NewAccounts(service, parts),
 		Chats: cores.ChatRecords(chats, chatParts), Audit: audits, Notifications: module.NewNotifications(notifications, notifyParts), Parts: personalParts(built),
 	}, compliance.Fixed{AuditRetention: audit.DefaultRetention})

@@ -85,12 +85,21 @@ who are also chosen; being chosen alone shows the rows, never a run.
 
 ## Agents build dashboards
 
-Asked for a dashboard, an agent writes the document with its live blocks
-and proposes the workflow that fills the data set (`propose_workflow`). A
-proposed workflow is disabled: a person checks in the builder what it
-calls and whom it shows the result, and enables it. Until then the block
-says that it has no data yet. A dashboard is a document, not a second
-kind of page.
+Asked for a dashboard, an agent creates the data set
+(`create_data_set`), writes the document with its live blocks
+(`create_document`) and proposes the workflow that fills the data set
+(`propose_workflow`). A proposed workflow is disabled: a person checks in
+the builder what it calls and whom it shows the result, and enables it.
+Until then nothing fills the data set, and the block says that it has no
+data yet. A dashboard is a document, not a second kind of page.
+
+`create_data_set` creates an empty data set in the conversation that
+asked, as the assistant, so the channel's owners manage it, and only
+where the person who asked may create one too. Everyone in the channel
+sees its rows: whom else it could show them to is a person's choice. A
+run whose answer is held for the person who asked creates none, since the
+channel would read of their own data in its name and columns. A
+workflow's step has no such tool, as it would create one at every run.
 
 ## Limits
 
