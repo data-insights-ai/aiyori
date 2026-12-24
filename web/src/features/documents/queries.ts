@@ -104,11 +104,12 @@ export function useDeleteDocument(document: { id: string; channelId: string }) {
   });
 }
 
-/** The workspace's policy for documents with the operator's ceilings;
- * admins alone read it. */
+/** The workspace's policy for documents with the operator's ceilings. */
 export function useDocumentPolicy() {
   return useQuery({
     queryKey: documentKeys.policy,
+    // No event tells of a change; what the policy refuses, the server does.
+    staleTime: 60_000,
     queryFn: async () => {
       const { data, error, response } = await api.GET('/document-policy');
       if (error) fail(error, response);

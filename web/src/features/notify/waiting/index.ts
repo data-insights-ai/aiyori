@@ -2,7 +2,6 @@
 // Waiting for you: what an agent or a workflow left for the person's yes
 // (listProposals), each kind shown and decided by its feature's part.
 export { ForeignInput } from './ForeignInput';
-export { WaitingForYou } from './WaitingForYou';
 export {
   acceptProposal,
   ProposalRefused,

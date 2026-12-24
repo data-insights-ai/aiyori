@@ -14,6 +14,7 @@ import { SearchX } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import { usePageTitle } from '../../app/pageTitle';
+import { ConversationTopics } from '../../realtime/useTopic';
 import { type Channel, useTitle } from '../chat';
 import { useMe } from '../identity';
 import { ErrorText } from '../../ui/ErrorText';
@@ -70,6 +71,7 @@ function SearchPage({ q, sort }: { q: string; sort: SearchSort }) {
   const found = results.length + texts.length;
   const channels = new Map(pages.flatMap((p) => p.channels).map((c) => [c.id, c]));
   const groups = groupsOf(results, channels);
+  const shownIn = [...texts, ...results.map((r) => r.message)].map((x) => x.channelId);
   // A phone has no app bar: the field is on this page, which its start
   // screen's Search opens.
   const phone = usePhoneLayout();
@@ -116,6 +118,7 @@ function SearchPage({ q, sort }: { q: string; sort: SearchSort }) {
           )}
         </Panel>
       )}
+      <ConversationTopics ids={shownIn} />
       <TextHits texts={texts} channels={channels} me={me} />
       {groups.map((g) => (
         <HitGroup key={g.channel.id} title={title(g.channel, me)} results={g.results} />

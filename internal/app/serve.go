@@ -248,7 +248,8 @@ func publisher(rt *realtime.Server, identityParts module.IdentityParts, chatPart
 		Joined: chatParts.Channels.JoinDefaults, Disabled: cores.Disabled(chatParts.Observing, chatParts.Channels),
 		Enabled:  chatParts.Channels.TellDirectPartners,
 		Admitted: cores.AdmitGuest(identityParts.Guests, chatParts.Channels), Reconnect: rt.Reconnect, Guests: rt.Identities.Guests, Hand: heard.hand,
-		Members: chatParts.Changes.Members, Followers: chatParts.Changes.Followers, Admins: rt.Identities.AdminIDs,
+		Members: chatParts.Changes.Members, Followers: chatParts.Changes.Followers,
+		MembersIfSmall: chatParts.Changes.MembersIfSmall, Admins: rt.Identities.AdminIDs,
 		Coalesced: rt.PublishHead, Lifetime: rt.Tokens.Lifetime(),
 		FollowHead: rt.FollowHead, PrivateHead: rt.PrivateHead, PresenceChanged: chatParts.Presence.Changed,
 	}

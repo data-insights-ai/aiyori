@@ -20,6 +20,8 @@ const searchKey = (q: string, sort: SearchSort) => [...chatKeys.search, q, sort]
 export function useSearchMessages(q: string, sort: SearchSort) {
   return useInfiniteQuery({
     queryKey: searchKey(q, sort),
+    // No event says that a new message matches: a search opened again asks.
+    staleTime: 0,
     enabled: q.trim() !== '',
     initialPageParam: undefined as string | undefined,
     queryFn: async ({ pageParam }) => {

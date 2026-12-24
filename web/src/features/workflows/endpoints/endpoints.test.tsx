@@ -4,7 +4,7 @@ import { userEvent } from '@testing-library/user-event';
 import { Outlet } from '@tanstack/react-router';
 
 import { channelDetailsPage, chatPages, general, renderChat } from '../../chat/testing';
-import { WaitingForYou } from '../../notify';
+import { WaitingForYou } from '../../notify/inbox/WaitingForYou';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { addCallConfirm } from '../mocks';
 import { unconfirmWorkflowMock } from '../mocks/endpoints';

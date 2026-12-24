@@ -248,8 +248,15 @@ func (s *Service) views(ctx context.Context, p identity.Principal, c chat.Channe
 	}
 	out := make([]View, len(ds))
 	for i, d := range ds {
-		out[i] = View{DataSet: d, Manages: manages(p, c, d), Rows: counts[d.ID], Fillers: fillers[d.ID]}
+		out[i] = View{DataSet: d, Manages: manages(p, c, d), Rows: counts[d.ID]}
 		if out[i].State, err = s.stateOf(ctx, p, d); err != nil {
+			return nil, err
+		}
+		// Who does not read the data set is told of no workflow (toDataSet).
+		if out[i].State == StateRestricted {
+			continue
+		}
+		if out[i].Fillers, err = s.fillings(ctx, fillers[d.ID]); err != nil {
 			return nil, err
 		}
 	}

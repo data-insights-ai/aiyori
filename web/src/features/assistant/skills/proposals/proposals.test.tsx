@@ -10,7 +10,7 @@ import { useTopic } from '../../../../realtime/useTopic';
 import { resetSkillMock, skillMock } from '../../mocks/skills';
 import { proposeSkillElsewhere, resetSkillProposalMock } from '../../mocks/skillProposals';
 import { FileChange } from './FileChange';
-import { WaitingForYou } from '../../../notify';
+import { WaitingForYou } from '../../../notify/inbox/WaitingForYou';
 
 /** The caller's own topic, which the shell follows. */
 function MyTopic() {

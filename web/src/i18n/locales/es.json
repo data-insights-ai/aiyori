@@ -4665,7 +4665,7 @@
       "links": "Enlaces y archivos"
     },
     "part": {
-      "dataset": "Tabla de datos {{name}}",
+      "dataset": "Conjunto de datos {{name}}",
       "document": "Documento {{name}}",
       "channel": "Canal {{name}}",
       "membership": "Membresía en {{name}}",
@@ -4678,7 +4678,7 @@
       "turnedOn": "Queda activado al aplicarla.",
       "turnedOff": "Queda desactivado hasta que usted lo revise y lo active",
       "directWith": "Su conversación directa con {{agent}}",
-      "dataSetIn": "Una tabla de datos nueva y vacía de {{channel}}. Después de aplicarla puede cambiar quién la ve.",
+      "dataSetIn": "Un conjunto de datos nuevo y vacío de {{channel}}. Después de aplicarla puede cambiar quién lo ve.",
       "documentIn": "Un documento nuevo en {{channel}}.",
       "fillsSection": "La sección está vacía: este texto se añade al documento de {{channel}}.",
       "keepsSection": "El documento de {{channel}} ya tiene texto ahí, o ya no tiene esta sección.",
@@ -4725,7 +4725,7 @@
       "invalid": "Esta parte no es válida:"
     },
     "problem": {
-      "unknownColumn": "La tabla de datos no tiene la columna {{name}}.",
+      "unknownColumn": "El conjunto de datos no tiene la columna {{name}}.",
       "titleOrSection": "Un documento necesita un título o una sección, no ambos.",
       "address": "Una dirección de correo, como nombre@example.com.",
       "unknownLabel": "El espacio de trabajo no tiene la etiqueta {{name}}. Un administrador crea las etiquetas."
@@ -4736,8 +4736,8 @@
     },
     "removal": {
       "title": "Quitar la plantilla aplicada",
-      "body": "Elimina los flujos de trabajo y las habilidades que creó, así como sus documentos y tablas de datos que nadie ha usado todavía, y saca al agente de los canales donde lo añadió al aplicarla. Los mensajes y todo lo que alguien haya cambiado se conservan.",
-      "bodyDisables": "Elimina los flujos de trabajo y las habilidades que creó, así como sus documentos y tablas de datos que nadie ha usado todavía, saca al agente de los canales donde lo añadió al aplicarla y desactiva el agente que creó. Los mensajes y todo lo que alguien haya cambiado se conservan.",
+      "body": "Elimina los flujos de trabajo y las habilidades que creó, así como sus documentos y conjuntos de datos que nadie ha usado todavía, y saca al agente de los canales donde lo añadió al aplicarla. Los mensajes y todo lo que alguien haya cambiado se conservan.",
+      "bodyDisables": "Elimina los flujos de trabajo y las habilidades que creó, así como sus documentos y conjuntos de datos que nadie ha usado todavía, saca al agente de los canales donde lo añadió al aplicarla y desactiva el agente que creó. Los mensajes y todo lo que alguien haya cambiado se conservan.",
       "action": "Quitar",
       "confirm": "Quitar",
       "done": "La plantilla está quitada. Esto es lo que pasó con cada parte.",
@@ -4776,7 +4776,7 @@
       "uninvited": "Aún sin invitar. Entregue estas direcciones a un administrador, que las invita al canal:",
       "parts": "Lo que creó",
       "kind": {
-        "dataset": "Tabla de datos",
+        "dataset": "Conjunto de datos",
         "document": "Documento",
         "channel": "Canal",
         "membership": "Membresía",
@@ -4866,6 +4866,7 @@
       "poll": "Cuando se cierra una encuesta"
     },
     "runTrigger": {
+      "webhook": "Webhook",
       "schedule": "Horario",
       "message": "Mensaje",
       "member": "Miembro nuevo",
@@ -4907,6 +4908,7 @@
       "stepNotAllowed": "El espacio de trabajo ya no permite el tipo de un paso.",
       "dataLimit": "Una ejecución contenía más datos de los permitidos.",
       "inputTooLong": "Lo que envía un paso de conector es demasiado largo para mostrarlo y autorizarlo.",
+      "inputRestricted": "Quien autoriza la llamada de un paso de conector no puede leer los datos restringidos que envía.",
       "agentLost": "Su agente ya no existe.",
       "agentLimit": "Su agente ha alcanzado un límite.",
       "sourcePaused": "Se copió de una regla de eventos que estaba en pausa. Actívelo para que se ejecute.",
@@ -4974,6 +4976,12 @@
       "branchNotTaken": "{{branch}} (no tomada)",
       "notRun": "No ejecutado",
       "notYetRun": "Aún no ejecutado"
+    },
+    "runCall": {
+      "asks": "La llamada a la herramienta {{tool}} espera una autorización.",
+      "input": "Lo que envía",
+      "reaches": "Llega a: {{recipients}}",
+      "decide": "Abrir la pregunta para permitirla o rechazarla"
     },
     "start": {
       "title": "Iniciar {{name}}",
@@ -6166,7 +6174,10 @@
       "sourceAction": "Aceptar y mostrar",
       "changed": "Se cambió entretanto. Compruébelo de nuevo.",
       "detached": "Un flujo de trabajo ya no lo rellena",
+      "detachedNamed": "El flujo de trabajo «{{name}}» ya no lo rellena",
       "readers": "Su propietario debe aceptar quién lee lo que escribe. {{who}}",
+      "readersOf": "Su propietario, {{owner}}, debe aceptar quién lee lo que escribe. {{who}}",
+      "readersYou": "Espera a que usted acepte quién lee lo que escribe. {{who}}",
       "readersAction": "Aceptar",
       "notOwner": "Solo puede aceptar el propietario del flujo de trabajo, si puede escribir aquí y leer las filas."
     },

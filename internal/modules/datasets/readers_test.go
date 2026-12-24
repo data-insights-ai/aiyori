@@ -106,7 +106,7 @@ func TestTakingAWorkflowOverAndWideningShowsNoEarlierRow(t *testing.T) {
 		t.Errorf("ada sees %v", rows)
 	}
 	// Nor in the history of the runs that wrote them.
-	reads, err := f.Service.ReadsRun(f.ada, w, []uuid.UUID{d.ID}, f.Now.Add(-1))
+	reads, err := readsRun(f.ada, f, w, d.ID, f.Now.Add(-1))
 	if err != nil || reads {
 		t.Errorf("ada reads the run: %v %v", reads, err)
 	}
@@ -159,6 +159,41 @@ func TestADetachedWorkflowWritesNothingUntilItsOwnerAgrees(t *testing.T) {
 	}
 }
 
+// readsRun reports whether the caller reads what a run of w that began at
+// began wrote into a data set.
+func readsRun(ctx context.Context, f team, w, id uuid.UUID, began time.Time) (bool, error) {
+	since, reads, err := f.Service.ReadsRuns(ctx, w, []uuid.UUID{id})
+	return reads && !began.Before(since), err
+}
+
+// A channel reads a run as a whole only when everyone there reads what it
+// filled: not a set some are chosen for, nor another channel's.
+func TestAChannelReadsWhatEveryoneThereReads(t *testing.T) {
+	f := newTeam(t)
+	open := f.DataSet(f.ada, f.channel, datasetstest.Tickets(datasets.Settings{})).ID
+	named := f.DataSet(f.ada, f.channel, datasetstest.Tickets(chosen(f.adaID, f.benID))).ID
+	w := f.flow(f.ada, f.adaID, open)
+	if err := f.Service.Connect(f.ada, w, []uuid.UUID{open, named}); err != nil {
+		t.Fatal(err)
+	}
+	for name, c := range map[string]struct {
+		ids   []uuid.UUID
+		place uuid.UUID
+		want  bool
+	}{
+		"everyone's": {[]uuid.UUID{open}, f.channel, true},
+		"none":       {nil, f.channel, true},
+		"elsewhere":  {[]uuid.UUID{open}, uuid.NewV7(), false},
+		"some's":     {[]uuid.UUID{open, named}, f.channel, false},
+		"gone":       {[]uuid.UUID{uuid.NewV7()}, f.channel, false},
+	} {
+		_, got, err := f.Service.PlaceReadsRuns(t.Context(), w, c.ids, c.place)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %v %v, want %v", name, got, err, c.want)
+		}
+	}
+}
+
 // What a workflow fetches while its owner has not agreed to the readers
 // is shown to none of them, also not once the owner agrees.
 func TestADetachedRunStaysHidden(t *testing.T) {
@@ -167,7 +202,7 @@ func TestADetachedRunStaysHidden(t *testing.T) {
 	w := f.flow(f.ben, f.benID, d.ID)
 	reads := func(name string, began time.Time, want bool) {
 		t.Helper()
-		got, err := f.Service.ReadsRun(f.ada, w, []uuid.UUID{d.ID}, began)
+		got, err := readsRun(f.ada, f, w, d.ID, began)
 		if err != nil || got != want {
 			t.Errorf("%s: %v %v, want %v", name, got, err, want)
 		}
@@ -211,8 +246,15 @@ func TestANewOwnerIsAskedToAgree(t *testing.T) {
 	if err := f.Service.Connect(f.ada, w, []uuid.UUID{d.ID}); err != nil {
 		t.Fatal(err)
 	}
-	if v := f.get(f.ada, d.ID); len(v.Fillers) != 1 || v.Fillers[0].AgreedBy != (uuid.UUID{}) {
-		t.Errorf("fillers %+v", v.Fillers)
+	// Ada, whom it waits for, reads the workflow; ben does not any more.
+	f.Names = map[[2]uuid.UUID]string{{f.adaID, w}: "Tickets every hour"}
+	for person, want := range map[context.Context]datasets.Filling{
+		f.ada: {Filler: datasets.Filler{WorkflowID: w}, Owner: f.adaID, Name: "Tickets every hour"},
+		f.ben: {Filler: datasets.Filler{WorkflowID: w}, Owner: f.adaID},
+	} {
+		if v := f.get(person, d.ID); !slices.Equal(v.Fillers, []datasets.Filling{want}) {
+			t.Errorf("fillers %+v, want %+v", v.Fillers, want)
+		}
 	}
 	if _, err := f.Service.Fill(f.ada, fill(d.ID, w, 1.0)); !errors.Is(err, datasets.ErrDetached) {
 		t.Errorf("before ada agrees: %v", err)
@@ -323,7 +365,7 @@ func TestARunsDataNeedsTheChannel(t *testing.T) {
 		"a key limited to another channel":     {key, everyone, false},
 		"the setting own, which shares no row": {f.ada, own, false},
 	} {
-		got, err := f.Service.ReadsRun(c.as, w, []uuid.UUID{c.id}, f.Now)
+		got, err := readsRun(c.as, f, w, c.id, f.Now)
 		if err != nil || got != c.want {
 			t.Errorf("%s: %v %v, want %v", name, got, err, c.want)
 		}

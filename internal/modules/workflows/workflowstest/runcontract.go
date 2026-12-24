@@ -370,6 +370,11 @@ func once(t *testing.T, s workflows.Store, w workflows.Workflow, first workflows
 	if got, err := s.RunByTrigger(t.Context(), w.ID, first.TriggerKey); err != nil || got.ID != first.ID {
 		t.Errorf("the run of the trigger: %+v %v", got, err)
 	}
+	heads, err := s.RunHeads(t.Context(), []uuid.UUID{first.ID, uuid.NewV7()})
+	if err != nil || len(heads) != 1 || heads[0].ID != first.ID || heads[0].WorkflowID != w.ID || heads[0].Version != first.Version ||
+		!heads[0].CreatedAt.Equal(first.CreatedAt) || len(heads[0].Data) != 0 {
+		t.Errorf("the runs that are left: %+v %v", heads, err)
+	}
 	if _, err := s.RunByTrigger(t.Context(), w.ID, first.TriggerKey+"x"); !errors.Is(err, workflows.ErrNotFound) {
 		t.Errorf("another trigger: %v, want ErrNotFound", err)
 	}

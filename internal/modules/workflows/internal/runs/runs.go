@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"net/url"
 	"time"
 	"uuid"
 
@@ -41,9 +42,11 @@ type Ports struct {
 	// standing yes lets one write.
 	Connectors Connectors
 	Trust      Trust
-	Accounts   Accounts
-	Reminders  Reminders
-	Record     Record
+	// Public is the workspace's address, for links to a run.
+	Public    *url.URL
+	Accounts  Accounts
+	Reminders Reminders
+	Record    Record
 	// Entries are the record the recordChanged trigger reads; without
 	// them it starts nothing.
 	Entries Entries
@@ -92,7 +95,9 @@ func NewService(p Ports) *Service {
 	if p.Invocations == nil {
 		p.Invocations = noInvocations{}
 	}
-	read := &history.Service{Store: p.Store, Definitions: p.Definitions, Chat: p.Chat, Held: p.Held, DataSets: p.DataSets, Costs: p.Costs}
+	read := &history.Service{
+		Store: p.Store, Definitions: p.Definitions, Chat: p.Chat, Held: p.Held, DataSets: p.DataSets, Costs: p.Costs, Calls: p.Connectors,
+	}
 	return &Service{Service: read, p: p, m: workflows.Measures()}
 }
 

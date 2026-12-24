@@ -53,7 +53,7 @@ function change(k: Kept, body: Change) {
     rowCount: k.rows.length,
     updatedAt: new Date().toISOString(),
     workflows: (kept.workflows ?? []).map((w) =>
-      own || (more && w.ownerId !== me()) ? { workflowId: w.workflowId, attached: false } : w,
+      own || (more && w.ownerId !== me()) ? { ...w, attached: false } : w,
     ),
   };
   changed(k.dataSet);
@@ -160,14 +160,15 @@ export const dataSetHandlers = [
     async ({ params, request, response }) => {
       const k = keptOf(params.dataSetId);
       if (!k) return response('default').json(problem(404), { status: 404 });
-      if (!writes(k)) return response('default').json(problem(403), { status: 403 });
+      const w = k.dataSet.workflows?.find((x) => x.workflowId === params.workflowId);
+      if (!w) return response('default').json(problem(404), { status: 404 });
+      if (!writes(k) || w.ownerId !== me())
+        return response('default').json(problem(403), { status: 403 });
       if ((await request.json()).version !== k.dataSet.version)
         return response('default').json(versionStale(), { status: 409 });
       k.dataSet = {
         ...k.dataSet,
-        workflows: (k.dataSet.workflows ?? []).map((w) =>
-          w.workflowId === params.workflowId ? { ...w, attached: true, ownerId: me() } : w,
-        ),
+        workflows: (k.dataSet.workflows ?? []).map((x) => (x === w ? { ...x, attached: true } : x)),
       };
       changed(k.dataSet);
       return response(200).json(view(k));

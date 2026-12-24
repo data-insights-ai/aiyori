@@ -24,6 +24,11 @@ and with how many, everything an agent or a workflow left for your yes:
   you: confirm or refuse it, or answer it, as under the answer;
 - an **entry** an assistant proposes for a conversation's record:
   **Accept** or **Reject** it;
+- a **change to a document** that automation suggests in a conversation
+  you post in: **Accept** or **Reject** it, as in
+  [the document](documents.md#let-an-assistant-write);
+- the **first write of a workflow** into a data set you may write to:
+  **Show all rows** lists what it writes; **Accept** or **Reject** it;
 - a **question of a workflow** that asks you: **Answer on the message**
   leads to its message, where its buttons answer it;
 - a **workflow whose calls wait** for you to confirm them (a version
@@ -34,9 +39,10 @@ and with how many, everything an agent or a workflow left for your yes:
   check it** leads to it, where you
   [enable or delete it](workflows.md#let-an-assistant-propose-one).
 
-The list follows changes live. The places these come from (the
-conversation, the record, **Settings → AI → Skills**) say how many wait
-and lead here. Through the API they are one collection, `/proposals`.
+The list follows changes live. Only what comes up in a large
+conversation (from 100 people) appears once you open Activity again. The
+places these come from (the conversation, the record, **Settings → AI →
+Skills**) say how many wait and lead here. Through the API they are one collection, `/proposals`.
 
 ## Get push notifications
 

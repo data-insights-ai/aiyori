@@ -64,6 +64,9 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $
 -- name: Run :one
 SELECT * FROM workflows.runs WHERE id = $1;
 
+-- name: RunHeads :many
+SELECT id, workflow_id, version, channel_id, created_at FROM workflows.runs WHERE id = ANY(sqlc.arg(ids)::uuid[]);
+
 -- name: RunForUpdate :one
 SELECT * FROM workflows.runs WHERE id = $1 FOR UPDATE;
 

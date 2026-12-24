@@ -87,7 +87,23 @@ setting.
 **Who writes**: whoever may post and may read the rows, and the workflow
 its creator chose. The run history of a workflow that fills a `chosen`
 data set shows its steps' results only to those managers of the channel
-who are also chosen; being chosen alone shows the rows, never a run.
+who are also chosen; being chosen alone shows the rows, never a run. A
+workflow that such a run starts gets a text that may hold what the run
+read, so its run keeps the same hidden from the same people, however many
+runs lie between, and from everyone once the run that filled the data set
+is gone. The other way round nothing is hidden: a run that fills nothing
+itself and starts the one that does shows its own data to all managers.
+
+A message the engine writes by itself follows the same rule: the question
+before a connector step's call leaves out what the call sends and whom it
+reaches unless everyone in the channel may read all data sets the run and
+the runs before it fill, and leads to the run, where whoever decides
+reads it. Who may not read it there is not asked: the step fails. Whatever
+a step itself writes, sends or gives an agent is its author's choice and goes
+out as written, restricted values included: a post, a question, a poll, a
+reminder, an entry of the record, a document's text, the body of a `call`
+(also to another workflow's webhook), a connector's input, and an agent's
+instruction, so its answer too.
 
 ## Agents build dashboards
 

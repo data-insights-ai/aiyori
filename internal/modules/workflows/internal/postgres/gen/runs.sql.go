@@ -1105,6 +1105,44 @@ func (q *Queries) RunForUpdate(ctx context.Context, id uuid.UUID) (WorkflowsRun,
 	return i, err
 }
 
+const runHeads = `-- name: RunHeads :many
+SELECT id, workflow_id, version, channel_id, created_at FROM workflows.runs WHERE id = ANY($1::uuid[])
+`
+
+type RunHeadsRow struct {
+	ID         uuid.UUID
+	WorkflowID uuid.UUID
+	Version    int32
+	ChannelID  uuid.UUID
+	CreatedAt  time.Time
+}
+
+func (q *Queries) RunHeads(ctx context.Context, ids []uuid.UUID) ([]RunHeadsRow, error) {
+	rows, err := q.db.Query(ctx, runHeads, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []RunHeadsRow{}
+	for rows.Next() {
+		var i RunHeadsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.WorkflowID,
+			&i.Version,
+			&i.ChannelID,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const runStep = `-- name: RunStep :one
 SELECT run_id, path, step_id, kind, state, effect_id, error, started_at, ended_at FROM workflows.run_steps WHERE run_id = $1 AND path = $2
 `

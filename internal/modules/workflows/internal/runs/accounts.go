@@ -79,6 +79,29 @@ func (s *Service) principal(ctx context.Context, accountID uuid.UUID) (identity.
 	return identity.Principal{}, &outcome{failed: workflows.ErrorAccountLost, lost: true}, nil
 }
 
+// seesRun reports whether a person gets a run's data as they are now.
+func (s *Service) seesRun(ctx context.Context, person, runID uuid.UUID) (bool, error) {
+	p, failed, err := s.principal(ctx, person)
+	if err != nil || failed != nil {
+		return false, err
+	}
+	return s.Shows(identity.WithPrincipal(ctx, p), runID)
+}
+
+// guestsIn reports whether a guest is in the channel, where only the
+// channel's own connections work.
+func (s *Service) guestsIn(ctx context.Context, channelID uuid.UUID) (bool, error) {
+	if channelID == (uuid.UUID{}) {
+		return false, nil
+	}
+	members, err := s.p.Chat.MemberIDs(ctx, channelID)
+	if err != nil {
+		return false, err
+	}
+	guests, err := s.p.Accounts.Guests(ctx, members)
+	return len(guests) > 0, err
+}
+
 // makeAccount makes the workflow's service account, by its owner, and
 // keeps the first a workflow got when two jobs made one at once. An
 // account made for a workflow deleted meanwhile goes to retirement:

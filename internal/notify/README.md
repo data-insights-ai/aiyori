@@ -90,5 +90,7 @@ there). A kind is open: a client ignores one it does not know, so a new
 module adds one (a `workflow` later) without a break. A workflow's `ask`
 is listed but not decided here (409): its message's buttons answer it.
 Every source writes `proposals.changed` (`waiting.EventChanged`) with
-the change; it owns no table, so a module switched off simply lists
-nothing.
+the change: to the person who decides, or to the conversation where
+everyone who posts does; the relay tells a small conversation's members
+in person too (`realtime.Publisher`). `waiting` owns no table, so a
+module switched off simply lists nothing.

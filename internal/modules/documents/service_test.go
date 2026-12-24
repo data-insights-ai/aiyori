@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -166,9 +167,6 @@ func TestThePolicyBoundsDocuments(t *testing.T) {
 	ceilings.PerConversation = 2
 	f := newTeam(t, documents.WithCeilings(ceilings))
 	admin, _ := f.Person(identity.RoleAdmin)
-	if _, err := f.Service.Policy(f.ada); !errors.Is(err, documents.ErrForbidden) {
-		t.Errorf("read by a member: %v", err)
-	}
 	p, err := f.Service.Policy(admin)
 	if err != nil || p != documents.DefaultPolicy() {
 		t.Fatalf("the default: %+v %v", p, err)
@@ -184,6 +182,13 @@ func TestThePolicyBoundsDocuments(t *testing.T) {
 	set, err := f.Service.SetPolicy(admin, p)
 	if err != nil || set.Version != 1 {
 		t.Fatalf("set: %+v %v", set, err)
+	}
+	// A member reads what holds, not who set it.
+	want := set
+	want.UpdatedBy, want.UpdatedAt = uuid.UUID{}, time.Time{}
+	read, err := f.Service.Policy(f.ben)
+	if err != nil || read != want || set.UpdatedBy == (uuid.UUID{}) {
+		t.Errorf("read by a member: %+v %v, want %+v", read, err, want)
 	}
 	if _, err := f.Service.SetPolicy(admin, p); !errors.Is(err, documents.ErrStale) {
 		t.Errorf("set from the old version: %v", err)

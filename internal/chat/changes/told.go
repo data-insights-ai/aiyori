@@ -119,6 +119,19 @@ func (s *Service) Members(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID
 	return s.store.MemberIDsOfChannel(ctx, channelID)
 }
 
+// MembersIfSmall lists who is told in person that a proposal in a
+// conversation came or went (waiting.EventChanged): its members now, and
+// nobody of a large one (chat.LargeFrom), where each would refetch at
+// once; they read the list anew when they open it. It checks no caller;
+// the relay asks it.
+func (s *Service) MembersIfSmall(ctx context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
+	large, err := s.store.Large(ctx, channelID)
+	if err != nil || large {
+		return nil, err
+	}
+	return s.store.MemberIDsOfChannel(ctx, channelID)
+}
+
 // Followers lists who is told that a thread of a conversation got news
 // (ThreadAdvanced): those who follow it and are members of the
 // conversation now; nobody when the thread is not one of that

@@ -95,7 +95,7 @@ function Enable({
 }: {
   workflow: Workflow;
   changed: boolean;
-  restart: (w: Workflow) => void;
+  restart: () => void;
 }) {
   const { t } = useTranslation();
   const enable = useSetEnabled(workflow);
@@ -108,12 +108,14 @@ function Enable({
           loading={enable.isPending}
           disabled={changed}
           onClick={() => {
-            enable.mutate(true, {
-              onSuccess: (enabled) => {
-                restart(enabled);
+            // Its refetch takes this panel away, and with it what mutate would call.
+            enable.mutateAsync(true).then(
+              (enabled) => {
+                restart();
                 void navigate(recordLink(enabled));
               },
-            });
+              () => undefined,
+            );
           }}
         >
           {t('workflows.draft.enable')}
@@ -124,8 +126,8 @@ function Enable({
         conflict={t('workflows.draft.conflict')}
         invalid={t('workflows.editor.invalid')}
         reload={stored.refetch}
-        restart={(w: Workflow) => {
-          restart(w);
+        restart={() => {
+          restart();
           enable.reset();
         }}
       />

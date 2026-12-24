@@ -25,8 +25,9 @@ is in the [changelog](../reference/changelog.md).
 - Messages with buttons and forms from webhooks, assistants and
   connectors, built from design-system components only.
 - Changes appear live on open screens, the administration and settings
-  pages included; search results and the audit log refresh when searched
-  or opened again. The browser never polls.
+  pages included. Search results follow changes of what they show; new
+  matches and the audit log appear when searched or opened again. The
+  browser never polls.
 - A phone layout with a conversation list, full-screen conversations and a tab bar.
 
 ## Time
@@ -53,12 +54,29 @@ is in the [changelog](../reference/changelog.md).
   acknowledgement withdrawn, or a thread unfollowed here since.
 - Outside calls go to public https addresses, and to internal hosts an admin allows.
 
+## Documents and data sets
+
+- A channel's documents, which several people write at once, with
+  comments and versions; a channel can show one first to who joins
+  ([Documents](../how-to/use/documents.md)).
+- Live data in a document: entries of the record, polls, answers from
+  messages, data sets and a digest of the channel, each reader seeing
+  only what they may read.
+- Data sets, small tables of a channel that workflows and programs fill,
+  shown as tables, numbers and charts. Each says who sees its rows
+  ([Data sets](../how-to/use/data-sets.md)).
+
 ## Workflows
 
-- A channel's workflows start on a schedule, a message, a new member or
-  a command, and post, ask named people, run a poll, run an assistant,
-  write to the channel's record, set reminders, wait and branch
-  ([Workflows](../how-to/use/workflows.md)).
+- A channel's workflows, and a person's own, start on a schedule, a
+  message, a new member, a webhook, a form's answer, a closed poll, a
+  change of the record or of a document, when the channel gets quiet, or,
+  in a channel, a command ([Workflows](../how-to/use/workflows.md)).
+- Their steps post, ask named people, run a poll or an assistant, write
+  to the channel's record, a document or a data set, set reminders, call
+  outside systems and connectors, wait, branch, run side by side, repeat
+  and start another workflow.
+- An assistant may propose a workflow; its person checks and enables it.
 - A workflow acts as its own account, within the rights of the person it
   acts for, and keeps a history of its runs.
 - Admins set a policy with limits, and write workspace workflows that
@@ -86,6 +104,9 @@ or mention no member wrote, it waits until a person confirms it.
 - Questions to the whole workspace, answered only from what every reader
   of the answer may read, with links to the sources.
 - Long work shown step by step in its thread, which a person can cancel or take over.
+- Templates that set up an assistant with its channels, workflows,
+  documents and data sets in one step
+  ([Set up an assistant from a template](../how-to/use/assistants.md#set-up-an-assistant-from-a-template)).
 - Rules per channel that start an assistant on a message, a file or a new member.
 - Translation of a message or thread for one reader, marked as machine translated.
 - A comparison of two versions of an assistant on saved questions.
