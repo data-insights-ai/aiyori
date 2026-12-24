@@ -5,6 +5,7 @@ import { userEvent } from '@testing-library/user-event';
 import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 import { server } from '../../../mocks/server';
+import { recordGets } from '../../../test/requests';
 import { state } from '../../chat/mocks/chatState';
 import {
   channelDetailsPage,
@@ -45,6 +46,15 @@ test('the channel menu opens the channel’s document, created with its sections
   ]);
   const id = router.state.location.pathname.split('/').at(-1) ?? '';
   expect(JSON.stringify(mockContentOf(id))).toContain('"kind":"entries"');
+});
+
+test('the menu of whoever may write shows the document without asking for one that is not there', async () => {
+  const { asked, stop } = recordGets();
+  renderChat(`/channels/${general}`, pages);
+  await userEvent.click(await screen.findByRole('button', { name: /general/ }));
+  expect(await screen.findByRole('menuitem', { name: 'Channel document' })).toBeVisible();
+  stop();
+  expect(asked).not.toContain(`/channels/${general}/document`);
 });
 
 test('a new member’s first look at a channel is its document, the next one its messages', async () => {

@@ -59,8 +59,13 @@
 }
 
 .workflow-builder-select {
+  justify-content: flex-start;
   text-align: start;
-  white-space: normal;
+}
+
+/* Below a title that wraps, the mark starts where the button's text does. */
+.workflow-builder-step > .workflow-editor-card-head > .di-badge {
+  margin-inline-start: var(--di-gap-12);
 }
 
 .workflow-builder-step[data-selected] > .workflow-editor-card-head .workflow-builder-select,

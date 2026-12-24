@@ -13,9 +13,10 @@ export function ChannelDocumentItem({ channel, close }: { channel: Channel; clos
   const { t } = useTranslation();
   const navigate = useNavigate();
   const applies = hasChannelDocument(channel);
-  const { data } = useChannelDocument(channel.id, applies);
-  const { mutateAsync } = useOpenChannelDocument(channel.id);
   const writes = channel.mayPost === true && !channel.archived;
+  // Only a reader waits for the answer; for a channel without one it is a 404.
+  const { data } = useChannelDocument(channel.id, applies && !writes);
+  const { mutateAsync } = useOpenChannelDocument(channel.id);
   if (!applies || (!data && !writes)) return null;
   return (
     <MenuItem

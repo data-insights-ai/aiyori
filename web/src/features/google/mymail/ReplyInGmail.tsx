@@ -10,7 +10,6 @@ import {
 } from '@data-insights-ai/ui';
 import { Reply } from 'lucide-react';
 import { useId, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { type Message, useChannel } from '../../chat';
@@ -77,7 +76,7 @@ export function ReplyInGmail({ message }: { message: Message }) {
 }
 
 /** Choosing the mail, checking its recipients and the text, then the
- * draft's link. In a portal, outside the message's own elements. */
+ * draft's link. */
 function ReplyDialog({
   mails,
   text,
@@ -90,7 +89,7 @@ function ReplyDialog({
   const { t } = useTranslation();
   const [mailId, setMailId] = useState(mails[0] ?? '');
   const [kept, setKept] = useState<ReplyDraft>();
-  return createPortal(
+  return (
     <Dialog
       open
       onClose={onClose}
@@ -110,8 +109,7 @@ function ReplyDialog({
           <ReplyForm key={mailId} mailId={mailId} text={text} onKept={setKept} onClose={onClose} />
         </>
       )}
-    </Dialog>,
-    document.body,
+    </Dialog>
   );
 }
 

@@ -2,7 +2,6 @@
 import { Button, Dialog, DialogFooter, TextArea, TextField } from '@data-insights-ai/ui';
 import { Mail } from 'lucide-react';
 import { useId, useState } from 'react';
-import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { regional } from '../../../i18n/regional';
@@ -18,8 +17,7 @@ import '../drive/drive.css';
 
 /** Finds a mail in the person's own Gmail (Gmail's search words), then
  * lets them choose the part to quote, and gives `onPick` the message text
- * that shares it. In a portal: the composer is a form, and a form inside
- * a form submits the outer one. */
+ * that shares it. */
 export function MailPicker({
   onClose,
   onPick,
@@ -29,7 +27,7 @@ export function MailPicker({
 }) {
   const { t } = useTranslation();
   const [chosen, setChosen] = useState<MyMail>();
-  return createPortal(
+  return (
     <Dialog
       open
       onClose={onClose}
@@ -39,7 +37,6 @@ export function MailPicker({
       closeLabel={t('google.drive.cancel')}
       onSubmit={(event) => {
         event.preventDefault();
-        event.stopPropagation();
       }}
     >
       {chosen ? (
@@ -53,8 +50,7 @@ export function MailPicker({
       ) : (
         <Search onChoose={setChosen} onClose={onClose} />
       )}
-    </Dialog>,
-    document.body,
+    </Dialog>
   );
 }
 

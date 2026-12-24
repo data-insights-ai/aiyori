@@ -45,6 +45,8 @@ test.beforeEach(async ({ page }) => {
     Object.assign(window, {
       asHomeScreenApp: () => {
         homeScreen = true;
+        // How iOS tells the page that it runs as one.
+        Object.defineProperty(navigator, 'standalone', { value: true });
       },
       typeOn: (height: number) => {
         keyboard = height;

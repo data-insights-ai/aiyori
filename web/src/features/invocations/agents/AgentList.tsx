@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import {
+  MetaLine,
+  MetaLineItem,
   RecordDetail,
   RecordMark,
   RecordStatus,
@@ -192,12 +194,16 @@ function AgentRow({
         <Avatar name={a.displayName} initials={a.initials} />
       </RecordMark>
       <RecordDetail>
-        {facts.filter(Boolean).join(' · ')}
-        {Detail && (
-          <PartBoundary>
-            <Detail agentId={a.id} />
-          </PartBoundary>
-        )}
+        <MetaLine>
+          {facts.filter(Boolean).map((fact) => (
+            <MetaLineItem key={fact}>{fact}</MetaLineItem>
+          ))}
+          {Detail && (
+            <PartBoundary>
+              <Detail agentId={a.id} />
+            </PartBoundary>
+          )}
+        </MetaLine>
       </RecordDetail>
       {a.disabled && (
         <RecordStatus>
