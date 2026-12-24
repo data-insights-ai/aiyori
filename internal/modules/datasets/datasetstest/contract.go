@@ -38,6 +38,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) datasets.Store) {
 		"a person's writes that wait":    holdsPersonalWaiting,
 		"rows past the retention":        holdsExpiring,
 		"what holds keep":                holdsHeld,
+		"a hold on what waits":           holdsHeldWaiting,
 	} {
 		t.Run(name, func(t *testing.T) { holds(t, open(t)) })
 	}

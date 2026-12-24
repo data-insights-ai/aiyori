@@ -76,6 +76,51 @@ func TestAHoldsExportHasTheRowsWhateverTheSetting(t *testing.T) {
 	}
 }
 
+// A write that waits is one line with all its rows; one whose wait ends
+// while the export is on it is there as the copy the hold kept.
+func TestAHoldsExportHasTheWritesThatWait(t *testing.T) {
+	h := datasetstest.NewHarness(t)
+	ada, adaID := h.Member()
+	channel := h.Channel(ada, "figures", chat.KindPrivate).ID
+	h.Scope = records.HeldScope{Channels: []uuid.UUID{channel}}
+	d := h.DataSet(ada, channel, datasetstest.Tickets(datasets.Settings{}))
+	wait := func(open float64) uuid.UUID {
+		flow := uuid.NewV7()
+		h.Owners[flow] = adaID
+		if err := h.Service.Connect(ada, flow, []uuid.UUID{d.ID}); err != nil {
+			t.Fatal(err)
+		}
+		in := datasets.Fill{
+			DataSetID: d.ID, WorkflowID: flow, EffectID: uuid.NewV7(), Propose: true, Rows: []map[string]any{{"open": open}, {"open": open}},
+		}
+		if out, err := h.Service.Fill(ada, in); err != nil || !out.Waits {
+			t.Fatalf("filled %+v %v", out, err)
+		}
+		return in.EffectID
+	}
+	first, second := wait(1), wait(2)
+	var got []httpapi.HeldRow
+	for item, err := range httpapi.NewHeld(h.Service, covering(h.Scope)).HeldItems(t.Context(), chat.Hold{}, channel, "") {
+		r, ok := item.Value.(httpapi.HeldRow)
+		if err != nil || !ok {
+			t.Fatalf("item %+v %v", item, err)
+		}
+		if got = append(got, r); len(got) == 1 {
+			if err := h.Service.Withdraw(t.Context(), second); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if len(got) != 3 || got[0].ID != first || len(got[0].Waiting) != 2 || got[0].Cells != nil || got[0].WrittenBy != adaID {
+		t.Fatalf("exported %+v", got)
+	}
+	for _, r := range got[1:] {
+		if r.Cells["open"] != 2.0 || r.RemovedAt.IsZero() || r.Waiting != nil {
+			t.Errorf("the copy %+v", r)
+		}
+	}
+}
+
 // export are the lists of a person's export by name.
 type export map[string][]any
 

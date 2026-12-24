@@ -4,6 +4,7 @@ package datasets_test
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -120,6 +121,9 @@ func TestAHoldKeepsWhatWaits(t *testing.T) {
 		},
 		"the workflow is gone": func(f team, _ datasets.View, w, _ uuid.UUID) error { return f.Service.Disconnect(t.Context(), w) },
 		"rejected":             func(f team, _ datasets.View, _, id uuid.UUID) error { return f.Service.Decide(f.ada, id, false) },
+		"accepted, then deleted": func(f team, d datasets.View, _, id uuid.UUID) error {
+			return errors.Join(f.Service.Decide(f.ada, id, true), f.Service.Delete(f.ada, d.ID))
+		},
 		"other readers": func(f team, d datasets.View, _, _ uuid.UUID) error {
 			f.widen(f.ada, d.ID)
 			return nil
@@ -145,7 +149,7 @@ func TestAHoldKeepsWhatWaits(t *testing.T) {
 }
 
 // endHeld has a write of ben's workflow wait and end under scope: what the
-// holds then keep of ben's.
+// holds then keep of it.
 func (f team) endHeld(scope records.HeldScope, end func(f team, d datasets.View, w, id uuid.UUID) error) []datasets.KeptRow {
 	f.T.Helper()
 	d := f.DataSet(f.ada, f.channel, datasetstest.Tickets(chosen(f.adaID, f.benID)))
@@ -159,7 +163,8 @@ func (f team) endHeld(scope records.HeldScope, end func(f team, d datasets.View,
 	if err := end(f, d, w, in.EffectID); err != nil {
 		f.T.Fatal(err)
 	}
-	return f.held(records.HeldScope{Custodians: []uuid.UUID{f.benID}}, chat.Hold{})
+	rows := f.held(records.HeldScope{Custodians: []uuid.UUID{f.benID}}, chat.Hold{})
+	return slices.DeleteFunc(rows, func(r datasets.KeptRow) bool { return r.Waits })
 }
 
 // erased is one account identity erased.

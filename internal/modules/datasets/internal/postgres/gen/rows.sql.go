@@ -157,6 +157,9 @@ WHERE d.channel_id = ANY($1::uuid[]) OR r.written_by = ANY($2::uuid[])
 UNION
 SELECT k.channel_id FROM datasets.kept_rows k
 WHERE k.channel_id = ANY($1::uuid[]) OR k.written_by = ANY($2::uuid[])
+UNION
+SELECT p.channel_id FROM datasets.fillers f JOIN datasets.data_sets p ON p.id = f.data_set_id
+WHERE f.pending_id IS NOT NULL AND (p.channel_id = ANY($1::uuid[]) OR f.pending_by = ANY($2::uuid[]))
 ORDER BY channel_id
 `
 
@@ -165,7 +168,7 @@ type HeldChannelsParams struct {
 	People   []uuid.UUID
 }
 
-// The channels with a row a hold may cover.
+// The channels with a row, or a write that waits, a hold may cover.
 func (q *Queries) HeldChannels(ctx context.Context, arg HeldChannelsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, heldChannels, arg.Channels, arg.People)
 	if err != nil {
@@ -187,13 +190,17 @@ func (q *Queries) HeldChannels(ctx context.Context, arg HeldChannelsParams) ([]u
 }
 
 const heldRows = `-- name: HeldRows :many
-SELECT id, data_set_id, channel_id, name, cells, written_by, workflow_id, written_at, removed_at FROM (
-    SELECT r.id, r.data_set_id, d.channel_id, d.name, r.cells, r.written_by, r.workflow_id, r.written_at, NULL::timestamptz AS removed_at
+SELECT id, data_set_id, channel_id, name, cells, written_by, workflow_id, written_at, removed_at, waits FROM (
+    SELECT r.id, r.data_set_id, d.channel_id, d.name, r.cells, r.written_by, r.workflow_id, r.written_at, NULL::timestamptz AS removed_at, false AS waits
     FROM datasets.rows r JOIN datasets.data_sets d ON d.id = r.data_set_id
     WHERE d.channel_id = $1
     UNION ALL
-    SELECT k.id, k.data_set_id, k.channel_id, k.name, k.cells, k.written_by, k.workflow_id, k.written_at, k.removed_at
+    SELECT k.id, k.data_set_id, k.channel_id, k.name, k.cells, k.written_by, k.workflow_id, k.written_at, k.removed_at, false
     FROM datasets.kept_rows k WHERE k.channel_id = $1
+    UNION ALL
+    SELECT f.pending_id, f.data_set_id, p.channel_id, p.name, '{}'::jsonb, f.pending_by, f.workflow_id, f.pending_at, NULL::timestamptz, true
+    FROM datasets.fillers f JOIN datasets.data_sets p ON p.id = f.data_set_id
+    WHERE f.pending_id IS NOT NULL AND p.channel_id = $1
 ) h
 WHERE h.id > $2::uuid
   AND ($3::boolean OR h.written_by = ANY($4::uuid[]))
@@ -222,10 +229,11 @@ type HeldRowsRow struct {
 	WorkflowID *uuid.UUID
 	WrittenAt  time.Time
 	RemovedAt  *time.Time
+	Waits      bool
 }
 
 // The rows a hold covers in a channel, as they are and as they were kept,
-// behind the cursor after.
+// and the writes that wait, without their rows, behind the cursor after.
 func (q *Queries) HeldRows(ctx context.Context, arg HeldRowsParams) ([]HeldRowsRow, error) {
 	rows, err := q.db.Query(ctx, heldRows,
 		arg.ChannelID,
@@ -253,6 +261,7 @@ func (q *Queries) HeldRows(ctx context.Context, arg HeldRowsParams) ([]HeldRowsR
 			&i.WorkflowID,
 			&i.WrittenAt,
 			&i.RemovedAt,
+			&i.Waits,
 		); err != nil {
 			return nil, err
 		}

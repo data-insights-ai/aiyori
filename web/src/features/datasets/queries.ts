@@ -27,6 +27,7 @@ export type DataSetPolicyChange = components['schemas']['DataSetPolicyChange'];
 export const dataSetKeys = {
   all: ['datasets'] as const,
   list: (channelId: string) => ['datasets', 'list', channelId] as const,
+  each: ['datasets', 'one'] as const,
   one: (dataSetId: string) => ['datasets', 'one', dataSetId] as const,
   rows: (dataSetId: string) => ['datasets', 'one', dataSetId, 'rows'] as const,
   tools: ['datasets', 'tools'] as const,

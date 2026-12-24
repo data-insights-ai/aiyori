@@ -20,6 +20,9 @@ type KeptRow struct {
 	Name      string
 	// RemovedAt is when it was replaced or removed; zero while it is there.
 	RemovedAt time.Time
+	// Waits says it is no row yet but a write that waits for a person, ID
+	// its effect id: HeldWaiting has its rows, up to 2 MB of each.
+	Waits bool
 }
 
 // HeldQuery is what a hold covers of a channel: the whole of it, or the
@@ -77,12 +80,19 @@ type ScopeOf interface {
 const HeldPage = 500
 
 // HeldRows lists the rows hold covers of a channel, whoever may read the
-// data sets, as they are and as they were, behind the cursor after. It
-// checks no caller; the hold's export does.
+// data sets, as they are and as they were, and the writes that wait, behind
+// the cursor after. It checks no caller; the hold's export does.
 func (s *Service) HeldRows(ctx context.Context, hold chat.Hold, scope records.HeldScope, channelID, after uuid.UUID) ([]KeptRow, error) {
 	return s.store.HeldRows(ctx, HeldQuery{
 		ChannelID: channelID, WholeChannel: slices.Contains(scope.Channels, channelID), People: scope.Custodians, From: hold.From, To: hold.To,
 	}, after, HeldPage)
+}
+
+// HeldWaiting are the rows of a write HeldRows listed; ErrNotFound when it
+// waits no more, and what a hold covers of it is among the later rows.
+func (s *Service) HeldWaiting(ctx context.Context, id uuid.UUID) ([]Cells, error) {
+	w, err := s.store.PendingByID(ctx, id)
+	return w.Rows, err
 }
 
 // HeldChannels lists the channels with rows scope may cover. It checks no

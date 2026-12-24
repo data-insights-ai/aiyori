@@ -109,6 +109,11 @@ waits for a person goes by the same period, and its run fails. A data set
 with a key holds the present and has no trend. A row a legal hold covers is
 copied for the hold in the transaction that replaces or removes it, one
 that waited for a person too, as the record's entries are ([Legal holds and eDiscovery](../explanation/legal-holds.md)).
+What waited is copied when a person decides, whatever they decide, since
+the step may still not write it; once the step writes, the hold's export
+has those rows twice, the copy with `removedAt`, the time of the
+decision. A write that still waits is one line of the export with all its
+rows (`waiting`).
 A person's export lists the rows they wrote and the data sets they created,
 one they may no longer read without its name and settings;
 erasure drops the name.

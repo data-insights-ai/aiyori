@@ -182,7 +182,10 @@ func (s *Store) HeldRows(ctx context.Context, in datasets.HeldQuery, after uuid.
 		row, err := rowOf(gen.DatasetsRow{
 			ID: r.ID, DataSetID: r.DataSetID, Cells: r.Cells, WrittenBy: r.WrittenBy, WorkflowID: r.WorkflowID, WrittenAt: r.WrittenAt,
 		})
-		return datasets.KeptRow{Row: row, ChannelID: r.ChannelID, Name: r.Name, RemovedAt: timeOf(r.RemovedAt)}, err
+		if r.Waits {
+			row.Cells = nil
+		}
+		return datasets.KeptRow{Row: row, ChannelID: r.ChannelID, Name: r.Name, RemovedAt: timeOf(r.RemovedAt), Waits: r.Waits}, err
 	})
 }
 
