@@ -4,9 +4,11 @@
 // as the server must not read it either; and the hash two devices compare
 // their texts by.
 import type { Node } from '@tiptap/pm/model';
+import type { Step } from '@tiptap/pm/transform';
 
 import { digestOf } from '../../encryption';
 import { documentSchema } from '../schema';
+import { replacing } from '../steps';
 import { isTitle, shallow, sound } from './rules';
 
 /** A document's text: its title and its tree. */
@@ -23,6 +25,12 @@ const written = ({ title, doc }: Text) => ({ title, doc: doc.toJSON() as unknown
 /** The hash of a text: every device writes the same tree the same way. */
 export const hashOf = (text: Text): Promise<string> =>
   digestOf(new TextEncoder().encode(JSON.stringify(written(text))));
+
+/** The step from one text to another, as a commit's. */
+export function between(from: Text, to: Text): Step[] {
+  const step = replacing(from.doc, to.doc);
+  return step ? [step] : [];
+}
 
 /** A commit's plaintext: the hash of the text it was made on, its steps,
  * and the new title when it renames. */
@@ -71,13 +79,20 @@ export function readText(plain: string): (Text & { ranges: Ranges }) | undefined
   }
 }
 
-function readRanges(given: unknown, size: number): Ranges {
+/** Whether a range is one of a text of this size. A member's device says
+ * where a comment stands, and the editor throws at a place that is not
+ * there. */
+export const within = (r: unknown, size: number): r is Ranges[string] => {
+  if (!Array.isArray(r) || !r.every(Number.isInteger)) return false;
+  const [from, to] = r as number[];
+  return from !== undefined && to !== undefined && from >= 0 && from <= to && to <= size;
+};
+
+/** The ranges among what was given that a text of this size has. */
+export function readRanges(given: unknown, size: number): Ranges {
   const out: Ranges = {};
   for (const [id, r] of Object.entries((given ?? {}) as Record<string, unknown>)) {
-    const [from, to] = Array.isArray(r) ? (r as unknown[]) : [];
-    if (!Number.isInteger(from) || !Number.isInteger(to)) continue;
-    const [a, b] = [from as number, to as number];
-    if (a >= 0 && a <= b && b <= size) out[id] = [a, b];
+    if (within(r, size)) out[id] = [r[0], r[1]];
   }
   return out;
 }

@@ -94,10 +94,9 @@ export class OpenDocument {
     });
   }
 
-  /** Nothing of a deleted document stays on this device. */
+  /** Nothing a deleted document said stays on this device. */
   forget() {
-    const { channelId, id } = this.of;
-    void this.engine.forgetDocument(channelId, id).catch(() => undefined);
+    void this.#try(() => this.text.forget());
   }
 
   #version = () => this.#state.shown.stood?.held.version ?? 0;
@@ -118,15 +117,25 @@ export class OpenDocument {
   }
 }
 
+const keyOf = (of: Pick<Of, 'id' | 'channelId'>) => `${of.channelId}:${of.id}`;
+
 const open = new WeakMap<EngineOps, Map<string, OpenDocument>>();
 
 /** The page's one of a document, for as long as its engine runs. */
 export function openDocumentOf(engine: EngineOps, of: Of): OpenDocument {
   const all = open.get(engine) ?? new Map<string, OpenDocument>();
   open.set(engine, all);
-  const known = all.get(of.id) ?? new OpenDocument(engine, of);
-  all.set(of.id, known);
+  const known = all.get(keyOf(of)) ?? new OpenDocument(engine, of);
+  all.set(keyOf(of), known);
   return known;
+}
+
+/** Erases a document the server no longer has for this person, also where
+ * the page has it open. */
+export function forgetSealed(engine: EngineOps, of: Pick<Of, 'id' | 'channelId'>) {
+  const known = open.get(engine)?.get(keyOf(of));
+  if (known) known.forget();
+  else void engine.forgetDocument(of.channelId, of.id).catch(() => undefined);
 }
 
 let turn: Promise<unknown> = Promise.resolve();

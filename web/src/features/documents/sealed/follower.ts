@@ -14,7 +14,13 @@ import type { Text } from './text';
 
 export type SealedEngine = Pick<
   EngineOps,
-  'openEntries' | 'sealEntry' | 'groupPlace' | 'documentText' | 'keepDocument' | 'keepSnapshot'
+  | 'openEntries'
+  | 'sealEntry'
+  | 'groupPlace'
+  | 'documentText'
+  | 'keepDocument'
+  | 'keepSnapshot'
+  | 'forgetDocument'
 >;
 
 /** Where a sealed document stands on this device. waiting: it cannot open
@@ -55,6 +61,9 @@ export abstract class Follower {
    * newest listed as this one found out. Only a settling this window takes
    * ends it, or starting anew: until then it takes nothing more in. */
   protected forked: Stop | undefined;
+  /** The server said the document is gone: only the person lets this
+   * device take another text under its id. */
+  #deleted: Stop | undefined;
   #turn: Promise<unknown> = Promise.resolve();
   readonly #listeners = new Set<() => void>();
   #shown: Shown = { phase: 'waiting', dropped: [], editors: new Map() };
@@ -104,7 +113,12 @@ export abstract class Follower {
   load(at?: unknown): Promise<void> {
     return this.next(async () => {
       const { engine, channelId, documentId } = this.p;
-      const kept = at ?? (await engine.documentText(channelId, documentId))?.state;
+      const last = await engine.documentText(channelId, documentId);
+      if (last?.deleted) {
+        this.#bury(last.version);
+        return;
+      }
+      const kept = at ?? last?.state;
       this.stood = kept === undefined ? undefined : await read(kept);
       // What a release this page does not know wrote is no other window's.
       this.#line = kept !== undefined && !this.stood ? undefined : [];
@@ -124,7 +138,25 @@ export abstract class Follower {
     return this.next(() => this.sync(moved));
   }
 
+  /** Erases the text on this device, as the server says the document is
+   * gone; which version it had stays, for the case that it comes back. */
+  forget(): Promise<void> {
+    return this.next(async () => {
+      const { engine, channelId, documentId } = this.p;
+      await engine.forgetDocument(channelId, documentId);
+      if (this.stood) this.#bury(this.stood.held.version);
+    });
+  }
+
+  #bury(version: number) {
+    this.clear();
+    this.#deleted = { why: 'deleted', version };
+    this.stopped = this.#deleted;
+    this.tell();
+  }
+
   protected async sync(moved = false) {
+    if (this.#deleted) return;
     const about = await this.p.server.about();
     if (!this.stood) await this.#begin(about.snapshot);
     await this.catchUp();
@@ -152,6 +184,10 @@ export abstract class Follower {
     const kept = (await this.keep(stood, [held.hash]))
       ? undefined
       : await engine.documentText(channelId, documentId);
+    if (kept?.deleted) {
+      this.#bury(kept.version);
+      return;
+    }
     this.stood = (kept && (await read(kept.state))) ?? stood;
     this.history.stand(this.stood);
     if (!kept) await this.#keepSnapshots([entry]);
@@ -255,6 +291,10 @@ export abstract class Follower {
     this.stood = undefined;
     this.stopped = undefined;
     this.forked = undefined;
+    this.#deleted = undefined;
+    this.contest = undefined;
+    this.waiting = false;
+    this.ahead = [];
     this.#line = undefined;
     this.history.clear();
   }

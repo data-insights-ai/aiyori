@@ -619,9 +619,13 @@ members' devices, with the server storing and bounding ciphertext.
   a text nobody sealed again can no longer be chosen by who joined since.
 - **Starting anew.** A device away for longer than the entries it needs are
   kept, or that was listed an older version than it holds, or stopped at a
-  sender it does not trust, has no text of its own to offer the others: it
+  sender it does not trust, or that is listed a document again which the
+  server had said was deleted, has no text of its own to offer the others: it
   says so and goes on only when the person has it start from the newest
-  snapshot, without comparing.
+  snapshot, without comparing. Of a deleted document a device erases the
+  text, the snapshots and the unsent edits, and keeps its id with the last
+  version it had. An id it had as a sealed document is never opened as one
+  the server can read.
 - **Comments and versions** are the devices' work: a comment's range is
   sealed with its reply and every device moves it; the versions a person
   sees are the snapshots they can open, and restoring one first seals the

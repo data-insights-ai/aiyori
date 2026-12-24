@@ -12,6 +12,7 @@ import { useMe } from '../../identity';
 import { DocumentEditor } from '../editor';
 import { type DocumentWithText, isSealed, useDocuments, useDocumentText } from '../queries';
 import { forgetDocument, type Shelf, takeShelf } from '../together';
+import { forgetSealed, useKnownSealed } from '../encrypted';
 import { EncryptedSheet } from './EncryptedSheet';
 import { Pane } from './Frame';
 import { useSheet } from './useSheet';
@@ -27,21 +28,11 @@ export function DocumentPage() {
 
 function OneDocument({ channelId, documentId }: { channelId: string; documentId: string }) {
   const { t } = useTranslation();
-  const text = useDocumentText(documentId);
-  const channel = useChannel(channelId);
   const me = useMe().data?.id;
-  const engine = useEngine();
+  const { text, channel, error, as } = useOpening(channelId, documentId, me);
   const { shelf, startAgain, round } = useShelf(documentId, me);
   const [again, setAgain] = useState(false);
-  const missing = isMissing(text.error) || isMissing(channel.error);
-  const plain = channel.data?.encrypted === false;
-  useEffect(() => {
-    if (!missing || me === undefined) return;
-    // Nothing of it stays on the device of who may not read it any more.
-    forgetDocument(me, documentId);
-    if (!plain) engine?.forgetDocument(channelId, documentId).catch(() => undefined);
-  }, [missing, plain, me, engine, channelId, documentId]);
-  if (missing)
+  if (as === 'missing')
     return (
       <MissingPage
         kind={t('documents.kind')}
@@ -49,17 +40,7 @@ function OneDocument({ channelId, documentId }: { channelId: string; documentId:
         body={t('documents.missingBody')}
       />
     );
-  if (!text.data || !channel.data)
-    return (
-      <Pane label={t('documents.kind')}>
-        <ErrorText error={text.error ?? channel.error} inset="surface" />
-        {!text.error && !channel.error && <Loading label={t('ui.loading')} />}
-      </Pane>
-    );
-  if (isSealed(text.data)) return <EncryptedSheet document={text.data} channel={channel.data} />;
-  // What the server could read is none of an encrypted conversation's, and
-  // nothing is written into it.
-  if (!plain)
+  if (as === 'refused')
     return (
       <MissingPage
         kind={t('documents.kind')}
@@ -67,10 +48,18 @@ function OneDocument({ channelId, documentId }: { channelId: string; documentId:
         body={t('documents.encrypted.refusedBody')}
       />
     );
+  if (!as || !text.data || !channel)
+    return (
+      <Pane label={t('documents.kind')}>
+        <ErrorText error={error} inset="surface" />
+        {!error && <Loading label={t('ui.loading')} />}
+      </Pane>
+    );
+  if (as === 'sealed') return <EncryptedSheet document={text.data} channel={channel} />;
   return (
     <Sheet
       document={text.data}
-      channel={channel.data}
+      channel={channel}
       shelf={again ? undefined : shelf}
       round={round}
       onStartAgain={() => {
@@ -82,6 +71,37 @@ function OneDocument({ channelId, documentId }: { channelId: string; documentId:
       }}
     />
   );
+}
+
+/** The document the address names, and as what it opens; undefined until
+ * that is known. */
+function useOpening(channelId: string, documentId: string, me: string | undefined) {
+  const text = useDocumentText(documentId);
+  const channel = useChannel(channelId);
+  const engine = useEngine();
+  const missing = isMissing(text.error) || isMissing(channel.error);
+  const plain = channel.data?.encrypted === false;
+  const known = useKnownSealed(documentId, plain);
+  useEffect(() => {
+    if (!missing || me === undefined) return;
+    // Nothing of it stays on the device of who may not read it any more.
+    forgetDocument(me, documentId);
+    if (!plain && engine) forgetSealed(engine, { channelId, id: documentId });
+  }, [missing, plain, me, engine, channelId, documentId]);
+  const as = () => {
+    if (missing) return 'missing';
+    if (!text.data || !channel.data) return undefined;
+    // The address names the conversation, the server only the document: one
+    // of another conversation is not opened by this one's rules.
+    if (text.data.channelId !== channelId) return 'missing';
+    if (isSealed(text.data)) return 'sealed';
+    // What the server could read is none of an encrypted conversation's, nor
+    // one this device had sealed, and nothing is written into it.
+    if (!plain || known.data === true) return 'refused';
+    return known.data === false ? 'plain' : undefined;
+  };
+  const error = text.error ?? channel.error ?? known.error;
+  return { text, channel: channel.data, error, as: as() };
 }
 
 /** The document's head and text, once this device's shelf is known. */

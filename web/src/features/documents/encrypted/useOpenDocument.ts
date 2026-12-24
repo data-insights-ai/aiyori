@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 
 import type { RealtimeEvent } from '../../../realtime/contract';
 import { useTopic } from '../../../realtime/useTopic';
 import { useEngine } from '../../encryption';
-import { type Document, isSealed } from '../queries';
+import { type Document, documentKeys, isSealed } from '../queries';
 import { type OpenDocument, openDocumentOf, type OpenState, startInTurn } from './openDocument';
 
 const never = () => () => undefined;
@@ -33,3 +34,17 @@ export function useOpenDocument(
 
 /** The title of a sealed document as this device reads it. */
 export const titleOf = (state: OpenState | undefined) => state?.shown.stood?.held.text.title;
+
+/** Whether this device ever had a document as a sealed one: whatever the
+ * server says of it now, it is not opened as one it can read. */
+export function useKnownSealed(documentId: string, asks: boolean) {
+  const engine = useEngine();
+  return useQuery({
+    queryKey: [...documentKeys.text(documentId), 'sealed'],
+    enabled: asks && engine !== undefined,
+    staleTime: 0,
+    gcTime: 0,
+    networkMode: 'always',
+    queryFn: () => engine?.knowsDocument(documentId) ?? false,
+  });
+}

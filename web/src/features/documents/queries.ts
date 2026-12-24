@@ -56,7 +56,8 @@ export function useDocuments(channelId: string, enabled = true) {
         },
       });
       if (error) fail(error, response);
-      return data;
+      // One of another conversation is not shown by this one's rules.
+      return { ...data, items: data.items.filter((d) => d.channelId === channelId) };
     },
     getNextPageParam: (page) => page.nextCursor,
   });

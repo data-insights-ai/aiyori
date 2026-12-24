@@ -6,9 +6,16 @@
 // starts from it.
 import { type Step, StepMap } from '@tiptap/pm/transform';
 
-import type { Ranges } from './text';
+import { type Ranges, within } from './text';
 
 type Range = Ranges[string];
+
+/** A comment as its reply says: the words it is on, and at which version. */
+export interface Written {
+  id: string;
+  version: number;
+  range: Range;
+}
 
 /** How one version moved positions, as it is kept: the numbers of its
  * steps' maps. */
@@ -46,13 +53,16 @@ export class Placed {
     return new Placed(ranges, moves);
   }
 
-  /** Takes in a comment written on a version; one it knows stays. It is
-   * left without words where the versions since are no longer known. */
-  add(id: string, version: number, range: Range, now: number): Placed {
+  /** Takes in a comment; one it knows stays. It is left without words
+   * where the versions since are no longer known, or where its writer names
+   * none of the text's. */
+  add({ id, version, range }: Written, now: { version: number; size: number }): Placed {
     if (id in this.ranges) return this;
     const since = this.moves.filter((m) => m.version > version);
-    if (version > now || since.length !== now - version) return this;
+    if (version > now.version || since.length !== now.version - version) return this;
     const maps = since.flatMap((m) => m.maps.map((n) => new StepMap(n)));
-    return new Placed({ ...this.ranges, [id]: maps.reduce(over, range) }, this.moves);
+    const moved = maps.reduce(over, range);
+    if (!within(range, Number.MAX_SAFE_INTEGER) || !within(moved, now.size)) return this;
+    return new Placed({ ...this.ranges, [id]: moved }, this.moves);
   }
 }

@@ -6,4 +6,4 @@ export type { Change, Stop } from './chain';
 export type { Contest, Option } from './contest';
 export type { SealedEngine, Shown } from './follower';
 export type { NewEntry, SealedServer, StoredEntry } from './server';
-export { readText, type Text, writeText } from './text';
+export { readText, type Text, within, writeText } from './text';

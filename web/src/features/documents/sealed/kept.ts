@@ -4,7 +4,7 @@
 import { documentSchema } from '../schema';
 import type { Held, SnapshotTaken, Stop } from './chain';
 import { Placed } from './ranges';
-import { hashOf } from './text';
+import { hashOf, readRanges } from './text';
 
 /** A document as this device stands with it. */
 export interface Stood {
@@ -49,7 +49,7 @@ export async function read(state: unknown): Promise<Stood | undefined> {
     const { version, hash, place, snapshot } = w;
     return {
       held: { version, hash, place, text, base: await hashOf(text), snapshot },
-      placed: new Placed(w.ranges, w.moves),
+      placed: new Placed(readRanges(w.ranges, doc.content.size), w.moves),
       split: w.split,
     };
   } catch {

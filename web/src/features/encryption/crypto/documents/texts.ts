@@ -19,6 +19,10 @@ export interface KeptText {
   /** The text without its form, for the search on this device. */
   words: string;
   state: unknown;
+  /** The server said the document is gone: the text is erased, and this
+   * remembers that there was one, so another under its id is not taken for
+   * the first. */
+  deleted?: boolean;
 }
 
 /** A snapshot this device opened. */
@@ -50,10 +54,12 @@ export class DocumentTexts {
   /** Keeps a text unless this device has a later one. line: the hashes of
    * the entries it followed. Where what this device has is not among them,
    * the server showed two of this person's windows different entries: it
-   * answers false and keeps the first. Without a line, the person let go of
-   * what it had, or members chose a text. */
+   * answers false and keeps the first. So it does with a
+   * deleted one. Without a line, the person let go of what it had, or
+   * members chose a text. */
   async keep(t: KeptText, line?: readonly string[]): Promise<boolean> {
     const had = line && (await this.text(t.channelId, t.documentId));
+    if (had?.deleted) return false;
     if (had && had.version <= t.version && had.hash !== t.hash)
       if (had.version === t.version || !line.includes(had.hash)) return false;
     if (!had || had.version <= t.version)
@@ -66,8 +72,15 @@ export class DocumentTexts {
     const prefix = channelId ? textKey(channelId) : 'docText:';
     for (const key of await this.store.keys(prefix)) {
       const t = await getJson<KeptText>(this.store, key);
-      if (t) yield t;
+      if (t && !t.deleted) yield t;
     }
+  }
+
+  /** Whether this device ever had the text of a document with this id, in
+   * whichever channel. */
+  async knows(documentId: string): Promise<boolean> {
+    const keys = await this.store.keys('docText:');
+    return keys.some((key) => key.endsWith(`:${documentId}`));
   }
 
   async keepSnapshot(s: KeptSnapshot) {
@@ -112,9 +125,14 @@ export class DocumentTexts {
     return getJson<string>(this.store, draftKey(channelId, documentId, slot));
   }
 
-  /** Lets go of a document that was deleted. */
+  /** Erases what a deleted document said; which version this device had
+   * stays. */
   async forget(channelId: string, documentId: string) {
-    await this.store.delete(textKey(channelId, documentId));
+    const had = await this.text(channelId, documentId);
+    if (had) {
+      const erased = { ...had, words: '', state: null, deleted: true };
+      await putJson(this.store, textKey(channelId, documentId), erased);
+    }
     for (const prefix of [snapshotKey(channelId, documentId), draftKey(channelId, documentId)])
       for (const key of await this.store.keys(prefix)) await this.store.delete(key);
   }

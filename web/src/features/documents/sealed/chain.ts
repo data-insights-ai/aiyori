@@ -11,9 +11,8 @@ import type { Step } from '@tiptap/pm/transform';
 import type { EntryHead, OpenedEntry, Place } from '../../encryption';
 import { documentSchema } from '../schema';
 import { schemaNumber } from '../schemaNumber';
-import { replacing } from '../steps';
 import { applied } from './rules';
-import { type Ranges, type Text, hashOf, readEdit, readText } from './text';
+import { type Ranges, type Text, between, hashOf, readEdit, readText } from './text';
 import { older } from './writer';
 
 /** An entry as the server lists it. `by` is none once its account is
@@ -58,6 +57,7 @@ export interface Held {
  * list. closed: this device was away longer than an epoch's secret stays,
  * and waits for a snapshot it can open. gap: entries since are deleted.
  * back: the server's list ends before what this device accepted.
+ * deleted: the server had said the document is gone, and lists it again.
  * outdated: this page is older than the entry. */
 export type Why =
   | 'forged'
@@ -70,6 +70,7 @@ export type Why =
   | 'closed'
   | 'gap'
   | 'back'
+  | 'deleted'
   | 'outdated';
 
 export interface Stop {
@@ -147,12 +148,6 @@ function follows(o: OpenedEntry, hash: string): boolean {
   if (!('head' in o)) return false;
   const joins = o.head.kind === 'snapshot' || o.head.kind === 'settling';
   return o.head.previous === hash || (joins && o.head.others.includes(hash));
-}
-
-/** The step from one text to another, as a commit's. */
-export function between(from: Text, to: Text): Step[] {
-  const step = replacing(from.doc, to.doc);
-  return step ? [step] : [];
 }
 
 const snapshotOf = (e: Entry, place: Place): SnapshotTaken => ({

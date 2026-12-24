@@ -81,6 +81,11 @@ export class Channel {
     });
   }
 
+  /** Makes a person's device one that never had the document. */
+  async loses(p: Person) {
+    await p.store.delete(`docText:${this.channelId}:${this.documentId}`);
+  }
+
   /** Seals an entry as a device that keeps to no rule does. */
   async put(
     p: Person,
@@ -166,6 +171,7 @@ export const engineOf = ({ documents }: Client): SealedEngine => ({
   documentText: (c, d) => documents.texts.text(c, d),
   keepDocument: (t, line) => documents.texts.keep(t, line),
   keepSnapshot: (s) => documents.texts.keepSnapshot(s),
+  forgetDocument: (c, d) => documents.texts.forget(c, d),
 });
 
 /** Types words at the end of the first paragraph. */

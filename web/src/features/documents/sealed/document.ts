@@ -14,6 +14,7 @@ import { openSnapshot } from './contest';
 import { Follower, type Parts } from './follower';
 import type { Stood } from './kept';
 import { applied } from './rules';
+import type { Written } from './ranges';
 import type { About } from './server';
 import { writeEdit, writeText } from './text';
 import { type Position, Writer, apart, isProblem, older, problem } from './writer';
@@ -260,12 +261,14 @@ export class SealedDocument extends Follower {
   }
 
   /** Where a comment's words are now, from where it was written. */
-  place(comments: readonly { id: string; version: number; range: [number, number] }[]) {
+  place(comments: readonly Written[]) {
     return this.next(async () => {
       const stood = this.stood;
       if (!stood) return;
       let { placed } = stood;
-      for (const c of comments) placed = placed.add(c.id, c.version, c.range, stood.held.version);
+      const { version, text } = stood.held;
+      const now = { version, size: text.doc.content.size };
+      for (const c of comments) placed = placed.add(c, now);
       if (placed === stood.placed) return;
       this.stood = { ...stood, placed };
       this.history.stand(this.stood);

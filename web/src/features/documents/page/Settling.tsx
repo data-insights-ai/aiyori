@@ -102,7 +102,12 @@ function Stopped({ stop, onStartAnew }: Parts & { stop: Stop }) {
         </Button>
       }
     >
-      {!reload && t('documents.encrypted.stoppedBody')}
+      {!reload &&
+        t(
+          stop.why === 'deleted'
+            ? 'documents.encrypted.deletedBody'
+            : 'documents.encrypted.stoppedBody',
+        )}
       <ConfirmDialog
         open={asking}
         title={t('documents.encrypted.startAnewTitle')}

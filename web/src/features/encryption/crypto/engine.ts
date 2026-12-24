@@ -343,7 +343,13 @@ export class Engine {
     await (await this.device()).documents.texts.keepDraft(channelId, documentId, slot, draft);
   }
 
-  /** Lets go of all this device keeps of a deleted document. */
+  /** Whether this device ever had a sealed document with this id. */
+  async knowsDocument(documentId: string): Promise<boolean> {
+    await this.ready;
+    return (await this.client?.documents.texts.knows(documentId)) ?? false;
+  }
+
+  /** Erases a deleted document's text and edits on this device. */
   async forgetDocument(channelId: string, documentId: string) {
     await this.ready;
     await this.client?.documents.texts.forget(channelId, documentId);

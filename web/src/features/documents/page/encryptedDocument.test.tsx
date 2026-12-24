@@ -14,7 +14,7 @@ import { mockSignInAs } from '../../identity/mocks/identity';
 import { preloadSlots } from '../../slots';
 import { openDocumentOf } from '../encrypted/openDocument';
 import { serverOf } from '../encrypted/server';
-import { mockDocument } from '../mocks/documents';
+import { documentOf, mockDocument } from '../mocks/documents';
 import { mockSealed } from '../mocks/sealed';
 import { documentSchema } from '../schema';
 import { schemaNumber } from '../schemaNumber';
@@ -155,4 +155,34 @@ test('a document the server claims to read is not opened in an encrypted convers
   appOn(ada, `/channels/${general}`);
   await screen.findByRole('feed', { name: 'Messages' });
   expect(screen.queryByText('Read by the server')).not.toBeInTheDocument();
+});
+
+test('a document that comes back after it was deleted opens only on the person’s word', async () => {
+  const { id, field } = await created('Offsite');
+  await write(field, 'By the lake.');
+  await stored(id, 2);
+  const of = { id, channelId: general, messageId: state.messages.at(-1)?.id ?? '' };
+  openDocumentOf(engineOf(ada), of).forget();
+  appOn(ada, at(id));
+  expect(await screen.findByText(/lists it again/)).toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: /^Text of/ })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Start from the stored text' }));
+  const asked = within(await screen.findByRole('dialog', { name: 'Start from the stored text?' }));
+  await userEvent.click(asked.getByRole('button', { name: 'Start from the stored text' }));
+  expect(await textOf('Offsite')).toHaveTextContent('By the lake.');
+});
+
+test('a document opens only in its own conversation, and never in clear once it was sealed', async () => {
+  const { id } = await created('Offsite');
+  const other = state.channels.find((c) => !c.encrypted && c.id !== general)?.id ?? '';
+  appOn(ada, `/channels/${other}/documents/${id}`);
+  expect(await screen.findByText('Document not found')).toBeInTheDocument();
+  // The server moves it to a conversation it can read.
+  const kept = documentOf(id);
+  if (!kept) throw new Error('no document');
+  kept.document = { ...kept.document, channelId: other, title: 'Offsite' };
+  delete kept.document.sealed;
+  appOn(ada, `/channels/${other}/documents/${id}`);
+  expect(await screen.findByText('Document not opened')).toBeInTheDocument();
+  expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });

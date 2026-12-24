@@ -95,5 +95,7 @@ fit, it stops, says why and keeps the text it has:
   chosen. Choose **Read** to compare them, then **Use this text** for the
   one everyone goes on with. **Keep this device's text as a new document**
   loses nothing.
+- **The document was deleted and is listed again**: your device erased its
+  text and opens the stored one only when you choose to.
 - **Start from the stored text** lets go of the text on your device and of
   changes not sent. Compare with another member first if you can.

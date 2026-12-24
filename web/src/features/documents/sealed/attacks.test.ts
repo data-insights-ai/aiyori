@@ -255,3 +255,73 @@ test('a text shown again in another place cannot be chosen', async () => {
   listed.entries = [first, { ...second, ref: crypto.randomUUID() }];
   expect((await texts(2))?.[0]).toBeUndefined();
 });
+
+describe('a document the server said was deleted and lists again', () => {
+  async function deleted() {
+    const all = await pair();
+    await type(all.a, ' two');
+    await all.b.heard();
+    await all.b.forget();
+    return all;
+  }
+
+  test('neither an older list nor the same one is taken, also when opened anew', async () => {
+    const { channel, bob, b } = await deleted();
+    const { texts } = bob.device.documents;
+    const kept = await texts.text(channel.channelId, channel.documentId);
+    expect(kept).toMatchObject({ deleted: true, version: 2, words: '', state: null });
+    const older = channel.listed.fork();
+    older.entries.splice(1);
+    await b.heard();
+    for (const d of [b, channel.on(bob), channel.on(bob, older)]) {
+      if (d !== b) await d.load();
+      expect(d.shown().stop).toEqual({ why: 'deleted', version: 2 });
+      expect(reads(d)).toBeUndefined();
+    }
+  });
+
+  test('the person starts from what is stored now', async () => {
+    const { channel, bob, b } = await deleted();
+    await b.startAnew();
+    expect(reads(b)).toEqual(['Plan', 'one two']);
+    const again = channel.on(bob);
+    await again.load();
+    expect(reads(again)).toEqual(['Plan', 'one two']);
+  });
+
+  test('a window that did not hear of it keeps nothing', async () => {
+    const { channel, bob, a, b } = await pair();
+    const window = channel.on(bob);
+    await window.load();
+    await b.forget();
+    await type(a, ' two');
+    await window.heard();
+    expect(window.shown().stop?.why).toBe('split');
+    const { texts } = bob.device.documents;
+    expect((await texts.text(channel.channelId, channel.documentId))?.deleted).toBe(true);
+  });
+});
+
+test('a comment on words the text does not have is left without any, also one kept before', async () => {
+  const { channel, bob, a, b } = await pair();
+  const far: [string, [number, number]][] = [
+    ['far', [1, 4000]],
+    ['before', [-3, 2]],
+    ['turned', [3, 1]],
+    ['between', [1.5, 2]],
+  ];
+  await b.place(far.map(([id, range]) => ({ id, version: 1, range })));
+  await b.place([{ id: 'good', version: 1, range: [1, 3] }]);
+  expect(b.shown().stood?.placed.ranges).toEqual({ good: [1, 3] });
+  await type(a, ' two');
+  await b.heard();
+  const { texts } = bob.device.documents;
+  const kept = await texts.text(channel.channelId, channel.documentId);
+  if (!kept) throw new Error('no text');
+  const state = { ...(kept.state as object), ranges: Object.fromEntries(far) };
+  await texts.keep({ ...kept, state });
+  const again = channel.on(bob);
+  await again.load();
+  expect(again.shown().phase).toBe('following');
+  expect(again.shown().stood?.placed.ranges).toEqual({});
+});

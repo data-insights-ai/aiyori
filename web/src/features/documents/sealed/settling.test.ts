@@ -127,7 +127,7 @@ test('a late objection: edits made since are not in the text chosen', async () =
   const { channel, alice, carol, a, b } = await three();
   await wrongSnapshot(channel, carol, a, 'lost');
   // Who opens the document now starts from the snapshot and writes on it.
-  await alice.device.documents.texts.forget(channel.channelId, channel.documentId);
+  await channel.loses(alice);
   const fresh = channel.on(alice);
   await fresh.load();
   await type(fresh, ' but edited');
@@ -148,7 +148,7 @@ async function split(later: string[] = []) {
   const all3 = await three(later);
   const { channel, bob, a, c } = all3;
   const forked = channel.listed.fork();
-  await bob.device.documents.texts.forget(channel.channelId, channel.documentId);
+  await channel.loses(bob);
   const b = channel.on(bob, forked);
   await b.load();
   await type(b, ' for Bob');
@@ -222,7 +222,7 @@ test('a device that was away while a text was chosen takes the one chosen', asyn
 test('two members find the same split at once', async () => {
   const { channel, carol, a, b } = await three();
   const forked = channel.listed.fork();
-  await carol.device.documents.texts.forget(channel.channelId, channel.documentId);
+  await channel.loses(carol);
   const c = channel.on(carol, forked);
   await c.load();
   await type(c, ' here');

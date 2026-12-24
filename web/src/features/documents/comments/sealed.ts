@@ -9,6 +9,7 @@ import { type Message, replyPage } from '../../chat';
 import type { OpenDocument, OpenState } from '../encrypted';
 import { documentKeys } from '../queries';
 import { wordsBetween } from '../schema';
+import { within } from '../sealed';
 import type { DocumentCommentList } from './queries';
 
 /** The most words shown of a comment's place, as the server's for a plain
@@ -69,9 +70,10 @@ export function useSealedComments(
     if (!data || !stood) return undefined;
     const { doc } = stood.held.text;
     const items = data.map(({ id, by, createdAt }) => {
-      const [from, to] = stood.placed.ranges[id] ?? [0, 0];
+      const range = stood.placed.ranges[id];
       const now = { messageId: id, version: stood.held.version, by, createdAt };
-      if (from >= to) return now;
+      if (!within(range, doc.content.size) || range[0] === range[1]) return now;
+      const [from, to] = range;
       const quote = wordsBetween(doc, from, to).slice(0, quoted);
       return { ...now, range: { from, to }, quote };
     });

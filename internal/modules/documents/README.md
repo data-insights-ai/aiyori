@@ -58,7 +58,8 @@ the server orders and bounds what they seal, and reads none of it.
   half a retention period after the last; `Store.PruneSealed` deletes what
   a later snapshot covers.
 - The web app's side is `web/src/features/documents/sealed/` (a device's
-  checks) and `encrypted/` (what the page has open).
+  checks) and `web/src/features/documents/encrypted/` (what the page has
+  open).
 
 ## Live blocks
 
