@@ -5964,6 +5964,8 @@
       "refused": "Your last changes were not accepted and are not saved.",
       "gone": "This document was deleted, or you can no longer read it.",
       "copy": "Copy the text",
+      "copied": "Text copied.",
+      "notCopied": "Could not copy to the clipboard.",
       "asNew": "Save as a new document",
       "asNewTitle": "{{title}} (my version)",
       "asNewFull": "This browser has no room for the text. Copy it instead.",
