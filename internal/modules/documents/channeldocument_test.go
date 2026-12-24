@@ -89,10 +89,6 @@ func TestWhoOpensAndSetsAChannelsDocument(t *testing.T) {
 		if !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
-		_, err = f.Service.CheckSection(c.ctx, c.channel, documents.SectionPurpose, "Plans.")
-		if !errors.Is(err, c.want) {
-			t.Errorf("%s: checked %v, want %v", name, err, c.want)
-		}
 	}
 	first, err := f.Service.OpenChannelDocument(f.ada, f.channel)
 	if err != nil {
@@ -158,6 +154,24 @@ func TestThePolicyHoldsForAChannelsDocument(t *testing.T) {
 	}
 }
 
+// Where the channel has no document of its own to write into, the check
+// of a section says so as writing does.
+func TestASectionIsCheckedWhereItCouldBeWritten(t *testing.T) {
+	f := newTeam(t)
+	dm, err := f.Channels.OpenDirect(f.ada, []uuid.UUID{f.benID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.Service.CheckSection(f.ada, dm.ID, documents.SectionPurpose, "Plans.")
+	if !errors.Is(err, documents.ErrConflict) {
+		t.Errorf("a direct conversation: %v", err)
+	}
+	_, err = f.Service.CheckSection(f.eve, f.channel, documents.SectionPurpose, "Plans.")
+	if !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("someone outside: %v", err)
+	}
+}
+
 // Text goes under a heading of the layout only while nothing stands there,
 // whatever language the heading is in.
 func TestASectionOfTheChannelsDocumentIsFilledOnce(t *testing.T) {
@@ -192,6 +206,24 @@ func TestASectionOfTheChannelsDocumentIsFilledOnce(t *testing.T) {
 	}
 }
 
+// addAfter writes text as ctx right after the document's block that reads
+// after.
+func (f team) addAfter(ctx context.Context, id uuid.UUID, after, text string) {
+	f.T.Helper()
+	d, err := f.Service.Get(ctx, id)
+	if err != nil {
+		f.T.Fatal(err)
+	}
+	blocks := f.Service.Outline(d.Tree)
+	at := slices.IndexFunc(blocks, func(b documents.Block) bool { return b.Markdown == after })
+	_, err = f.Service.Edit(ctx, documents.NewEdit{DocumentID: id, Ref: uuid.NewV7(), Edits: []documents.BlockEdit{
+		{Op: documents.OpInsertAfter, Block: blocks[at].Name, Markdown: text},
+	}})
+	if err != nil {
+		f.T.Fatal(err)
+	}
+}
+
 // What FillSection wrote is named by the edit itself: not a paragraph
 // someone adds there right after it, and also when the read after it
 // fails. Taking those blocks out leaves the rest.
@@ -209,18 +241,7 @@ func TestWhatWasFilledIsNamedByItsOwnEdit(t *testing.T) {
 				return nil
 			}
 			f.Store.BeforeDocument = nil // the text is stored
-			text, err := f.Service.Get(f.ben, d.ID)
-			if err != nil {
-				t.Fatal(err)
-			}
-			blocks := f.Service.Outline(text.Tree)
-			at := slices.IndexFunc(blocks, func(b documents.Block) bool { return b.Markdown == "Plans." })
-			_, err = f.Service.Edit(f.ben, documents.NewEdit{DocumentID: d.ID, Ref: uuid.NewV7(), Edits: []documents.BlockEdit{
-				{Op: documents.OpInsertAfter, Block: blocks[at].Name, Markdown: "Ben's."},
-			}})
-			if err != nil {
-				t.Fatal(err)
-			}
+			f.addAfter(f.ben, d.ID, "Plans.", "Ben's.")
 			return fails
 		}
 		got, err := f.Service.FillSection(f.ada, f.channel, documents.SectionPurpose, "Plans.")

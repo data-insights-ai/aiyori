@@ -16,6 +16,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets/datasetstest"
@@ -194,4 +195,39 @@ func (*People) AccountsOf(_ context.Context, ids []uuid.UUID) ([]identity.User, 
 		out[i] = identity.User{ID: id, Kind: identity.KindPerson, Email: "someone@example.org"}
 	}
 	return out, nil
+}
+
+// Webhook posts body to the workflow's URL, as another system does, and
+// runs the jobs it enqueued.
+func (e *Engine) Webhook(ctx context.Context, workflowID uuid.UUID, body string) error {
+	if err := e.runs.WebhookReceived(ctx, workflowID, e.Integrations.Receive(workflowID, body)); err != nil {
+		return err
+	}
+	return e.Work(ctx)
+}
+
+// noHeld: no legal hold keeps a row.
+type noHeld struct{}
+
+// HeldScope implements datasets.Holds.
+func (noHeld) HeldScope(context.Context) (records.HeldScope, error) { return records.HeldScope{}, nil }
+
+// fillers are the workflows as the data sets they fill ask for them.
+type fillers struct{ e *Engine }
+
+// OwnerOf implements datasets.Workflows.
+func (f fillers) OwnerOf(ctx context.Context, workflowID uuid.UUID) (uuid.UUID, error) {
+	w, err := f.e.Store.Workflow(ctx, workflowID)
+	return w.OwnerID, err
+}
+
+// Waits implements datasets.Workflows.
+func (f fillers) Waits(ctx context.Context, effectID uuid.UUID) (bool, error) {
+	_, err := f.e.Store.RunAtStep(ctx, effectID)
+	return err == nil, nil
+}
+
+// WriteDecided implements datasets.Workflows.
+func (f fillers) WriteDecided(ctx context.Context, effectID uuid.UUID) error {
+	return f.e.runs.Decided(ctx, effectID)
 }

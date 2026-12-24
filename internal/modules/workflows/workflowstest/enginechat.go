@@ -7,6 +7,7 @@ package workflowstest
 
 import (
 	"context"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -334,4 +335,24 @@ func (c *Chat) CancelAnswer(_ context.Context, replyID, _, _ uuid.UUID) (chat.Me
 	m.Answer.State, m.Answer.Problem = chat.AnswerFailed, chat.ProblemCanceled
 	c.messages[replyID] = m
 	return m.Message, nil
+}
+
+// DocumentsChannel implements datasets.Chat.
+func (c *Chat) DocumentsChannel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error) {
+	return c.Channel(ctx, id)
+}
+
+// Autonomy implements datasets.Chat: automation acts everywhere.
+func (*Chat) Autonomy(context.Context, uuid.UUID) (identity.Autonomy, error) {
+	return identity.AutonomyAct, nil
+}
+
+// InGroups implements datasets.Chat; there are no groups.
+func (*Chat) InGroups(context.Context, uuid.UUID, []uuid.UUID) (bool, error) { return false, nil }
+
+// MemberIDs implements datasets.Chat.
+func (c *Chat) MemberIDs(_ context.Context, channelID uuid.UUID) ([]uuid.UUID, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Collect(maps.Keys(c.members[channelID])), nil
 }
