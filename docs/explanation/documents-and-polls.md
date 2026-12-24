@@ -26,8 +26,9 @@ Four principles hold for the record, documents and polls, for workflows (ADR 003
   nothing stands in for it.
 
 Polls, the record and its autonomy are built, and documents people and
-automation write together, with versions and comments; the channel
-document, upkeep and sealed documents are planned (the tickets CDOC);
+automation write together, with versions, comments, live blocks and a
+document for each channel; upkeep and sealed documents are planned (the
+tickets CDOC);
 [data sets](../explanation/data-sets.md) bring numbers from outside
 into a document; anonymous sealed polls follow an outside review
 (POLL-9).
@@ -209,28 +210,39 @@ into a document; anonymous sealed polls follow an outside review
   blocks and titles, `memory` with entries. The search filters by the
   audience's conversations before it asks, and a hit links to the block.
 - **Retention.** Versions follow the conversation's period from when each
-  was written. Commits go after 90 days, or after that period where it is
+  was written; the newest stays until the next is kept, since its text is
+  the current one. Automation's edits, with the text they replaced, and the
+  suggestions that wait go by when they were made. Commits go after 90 days, or after that period where it is
   shorter: the versions are the history, commits only bring devices up to
   date. The current state, which holds none of the text deleted since,
-  stays. A legal hold keeps both. The document's
+  stays. A legal hold keeps them all, also the text of a suggestion
+  rejected meanwhile, which only the hold's export shows. The document's
   message and its comment thread are kept while the document lives. A
   document whose last change is older than the period goes as a whole,
   with its message and thread. The channel document is the exception
   below (ADR 0016).
 - **Deleting.** While a document lives, deleting its message is
   refused (409). `deleteDocument` removes the document with its message
-  and thread, under the holds lock ([Legal holds and eDiscovery](../explanation/legal-holds.md)). The channel document
+  and thread, under the holds lock ([Legal holds and eDiscovery](../explanation/legal-holds.md)),
+  and is refused (409) while a hold covers the document; the answer says
+  that it has to be kept, not why. The channel document
   cannot be deleted, only replaced with `setChannelDocument`. Only the
   document's creator, the channel's owners and admins delete one; no
   assistant tool or workflow step deletes a document.
 - **Legal holds and eDiscovery** follow [Legal holds and eDiscovery](../explanation/legal-holds.md): a held document is
   kept with every version and commit, each removal takes the holds lock
   shared and asks in its transaction, and `documents` answers the slot
-  `module.Held` with what it keeps of a held conversation, as `memory`
-  does for the record (`record.jsonl`), so the export holds it too.
+  `module.Held` with `documents-NNNNN.jsonl`, as `memory` does with
+  `record.jsonl`. A hold covers a document by its conversation, by a
+  custodian who created it or wrote in it, and by a message of its thread.
+  Every removal locks the document before the holds and its messages.
 - **Personal data.** A person's export lists the documents they
-  created and the commits they sent (`documentChanges`); erasure drops
-  the name and keeps the text, as for messages of a channel.
+  created, the commits they sent (`documentChanges`) the kept versions
+  they wrote in (`documentVersions`) and automation's edits they asked for
+  or accepted (`documentEdits`, without the text); their comments are among their
+  messages. Erasure drops the name and keeps the text, as for messages of
+  a channel; a held document keeps the name until the hold is released. A
+  demo visitor's documents go with their messages and channels.
 - **What automation wrote** keeps its visible mark as ranges the server
   stores beside the text and moves like a comment's. It sets them when an
   assistant or a workflow writes (`listDocumentEdits`); a block a person
@@ -306,8 +318,13 @@ Aiyori always has.
   commit it receives, and sends again.
 - **How long a device may be away**: as long as the server keeps commits,
   90 days, or the conversation's retention period where that is shorter. A
-  device that comes back later is told so and offers its text to be copied
-  before it loads the current one; nothing is thrown away unasked.
+  device that comes back later is told so and offers to save its text as a
+  new document of the conversation, or to copy it, before it loads the
+  current one; nothing is thrown away unasked. The new document has each
+  mention as plain text, so nobody the old one mentioned is notified
+  again; like a name someone typed, it stays when the account is erased.
+  The mention of an account or group that is gone stays a mention. While
+  the names cannot be read, nothing is saved and the page says so.
 - **The schema has a number**, which `getDocument` answers and every
   commit names. A node or mark is only ever added, only in a new minor,
   and raises it; that release marks it as a break of the API (ADR 0033),
@@ -320,17 +337,21 @@ Aiyori always has.
 
 ## The channel document
 
-- **Every channel has one**, created on first use with a default
+- **Every channel has one** (a direct conversation has none), created on first use with a default
   layout: Purpose (text), Decisions, Open questions and Action items
   (live `entries` blocks), Links and files (text) and Recently (live
   `recent`). Its message is an ordinary card message,
   so people comment in its thread; a system message could not be
   replied to ([System messages](../explanation/system-messages.md)). The message is posted with the document, in
-  the name of the person who first opens it, whose action created it.
+  the name of the person who first opens it, whose action created it: one
+  who may create documents there. The headings are in the workspace's
+  language, and a section whose live block no module brings is left out.
   Owners change the layout like any document and may set another
   document of the channel in its place (`setChannelDocument`).
-- **New members see it first**: a member with no read position in the
-  channel opens it on the document. The server keeps no state for it.
+- **New members see it first**: a member who has marked nothing read in
+  the channel since they joined (`firstLook` of getChannel) opens it on
+  the document, if someone created one by then. Members from before
+  channels had one stay where they are.
 - **Does its content expire?** A channel with a retention period of,
   say, 90 days deletes messages older than that. The question is
   whether the channel document's current text is such content. Two
@@ -744,6 +765,7 @@ with `setDocumentPolicy`.
 | options of a poll | 20 | 20 (the form's catalog) |
 | documents per conversation | 200 | `DOCUMENTS_MAX_PER_CONVERSATION` |
 | blocks per document, size of a document's state | 2,000, 2 MiB | `DOCUMENTS_MAX_BLOCKS`, `DOCUMENTS_MAX_STATE_BYTES` |
+| live blocks per document, of them `query` | 40, 10 | fixed |
 | steps of one commit, depth of blocks in each other | 200, 32 | fixed |
 | time to apply one commit, versions and steps it may be behind | 1 s, 1,000, 2 MiB | fixed |
 | size of one commit | 256 KiB | `DOCUMENTS_MAX_COMMIT_BYTES` |

@@ -195,6 +195,10 @@ const (
 	// ErrorRunDepth: a start step past the policy's depth of what runs
 	// cause, as a loop between workflows meets.
 	ErrorRunDepth = "runDepth"
+	// ErrorInputTooLong: the message that asks for a connector step's call
+	// would be longer than a message may be, so nobody could see what they
+	// say yes to.
+	ErrorInputTooLong = "inputTooLong"
 )
 
 // Abandoned is a step still running in a run that ended.

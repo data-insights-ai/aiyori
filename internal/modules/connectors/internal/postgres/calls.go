@@ -23,8 +23,9 @@ func (s *Connectors) InsertCall(ctx context.Context, c connectors.Call) error {
 		return fmt.Errorf("encode the call's input: %w", err)
 	}
 	return s.changes.q(ctx).InsertCall(ctx, gen.InsertCallParams{
-		ID: c.ID, ServerID: c.ServerID, Tool: c.Tool, Input: input, ChannelID: nullable(c.ChannelID), PersonID: nullable(c.PersonID),
-		Guests: c.Guests, Depth: int32(c.Depth), People: listed(c.People), Filled: listed(c.Filled), State: string(c.State), CreatedAt: c.CreatedAt, ChangedAt: c.ChangedAt, //nolint:gosec // bounded by the runs' depth
+		ID: c.ID, WorkflowID: c.WorkflowID, ServerID: c.ServerID, Tool: c.Tool, Input: input, ChannelID: nullable(c.ChannelID), PersonID: nullable(c.PersonID),
+		Guests: c.Guests, Depth: int32(c.Depth), //nolint:gosec // bounded by the runs' depth
+		People: listed(c.People), Filled: listed(c.Filled), State: string(c.State), CreatedAt: c.CreatedAt, ChangedAt: c.ChangedAt,
 	})
 }
 
@@ -38,14 +39,12 @@ func (s *Connectors) Call(ctx context.Context, id uuid.UUID) (connectors.Call, e
 		return connectors.Call{}, err
 	}
 	out := connectors.Call{
-		NewCall: connectors.NewCall{
-			ID: r.ID, ServerID: r.ServerID, Tool: r.Tool, ChannelID: valueOf(r.ChannelID), PersonID: valueOf(r.PersonID),
-			Guests: r.Guests, Depth: int(r.Depth), People: r.People, Filled: r.Filled,
+		ID: r.ID, WorkflowID: r.WorkflowID, ServerID: r.ServerID, Tool: r.Tool, ChannelID: valueOf(r.ChannelID), PersonID: valueOf(r.PersonID),
+		Guests: r.Guests, Depth: int(r.Depth), People: r.People, Filled: r.Filled,
+		State: connectors.CallState(r.State), Allowed: r.Allowed, Ended: r.Ended,
+		CallOutcome: connectors.CallOutcome{
+			Answer: r.Answer, Group: r.ToolGroup, Guarded: r.Guarded, Recipients: r.Recipients, Digest: r.Digest, Account: r.Account,
 		},
-		State: connectors.CallState(r.State), Allowed: r.Allowed,
-		CallOutcome: connectors.CallOutcome{Answer: r.Answer, CallQuestion: connectors.CallQuestion{
-			Group: r.ToolGroup, Guarded: r.Guarded, Recipients: r.Recipients, Digest: r.Digest,
-		}},
 		CreatedAt: r.CreatedAt, ChangedAt: r.ChangedAt,
 	}
 	if err := json.Unmarshal(r.Input, &out.Input); err != nil {
@@ -67,11 +66,13 @@ func (s *Connectors) BeginCall(ctx context.Context, id uuid.UUID, at time.Time) 
 }
 
 // SettleCall implements connectors.CallStore.
-func (s *Connectors) SettleCall(ctx context.Context, id uuid.UUID, state connectors.CallState, out connectors.CallOutcome, at time.Time) error {
+func (s *Connectors) SettleCall(
+	ctx context.Context, id uuid.UUID, from, state connectors.CallState, out connectors.CallOutcome, at time.Time,
+) error {
 	return s.changes.db.InTx(ctx, func(ctx context.Context) error {
 		n, err := s.changes.q(ctx).SettleCall(ctx, gen.SettleCallParams{
-			ID: id, State: string(state), Guarded: out.Guarded, ToolGroup: out.Group, Answer: out.Answer, ChangedAt: at,
-			Recipients: listed(out.Recipients), Digest: out.Digest,
+			ID: id, FromState: string(from), State: string(state), Guarded: out.Guarded, ToolGroup: out.Group, Answer: out.Answer, ChangedAt: at,
+			Recipients: listed(out.Recipients), Digest: out.Digest, Account: out.Account,
 		})
 		if err != nil || n == 0 {
 			return err
@@ -82,12 +83,26 @@ func (s *Connectors) SettleCall(ctx context.Context, id uuid.UUID, state connect
 
 // PurgeCalls implements connectors.CallStore.
 func (s *Connectors) PurgeCalls(ctx context.Context, settled, made time.Time) error {
-	return s.changes.q(ctx).PurgeCalls(ctx, gen.PurgeCallsParams{Settled: settled, Made: made})
+	if err := s.changes.q(ctx).EmptyAnsweredCalls(ctx, settled); err != nil {
+		return fmt.Errorf("empty the answered calls: %w", err)
+	}
+	return s.changes.q(ctx).PurgeCalls(ctx, made)
+}
+
+// EndCall implements connectors.CallStore.
+func (s *Connectors) EndCall(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return s.changes.q(ctx).EndCall(ctx, gen.EndCallParams{ID: id, ChangedAt: at})
+}
+
+// EndCalls implements connectors.CallStore.
+func (s *Connectors) EndCalls(ctx context.Context, workflowID uuid.UUID, at time.Time) error {
+	return s.changes.q(ctx).EndCalls(ctx, gen.EndCallsParams{WorkflowID: workflowID, ChangedAt: at})
 }
 
 // emptyCalls takes a person's words out of the calls, giving up those
-// still open, whose workflows hear it.
-func (c changes) emptyCalls(ctx context.Context, q *gen.Queries, userID uuid.UUID) error {
+// still open, whose workflows hear it, in ctx's transaction.
+func (c changes) emptyCalls(ctx context.Context, userID uuid.UUID) error {
+	q := c.q(ctx)
 	open, err := q.OpenCallsOfPerson(ctx, userID)
 	if err != nil {
 		return fmt.Errorf("list the person's calls: %w", err)

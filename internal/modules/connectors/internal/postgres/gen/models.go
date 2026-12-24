@@ -23,6 +23,7 @@ type ConnectorsApp struct {
 type ConnectorsCall struct {
 	ID         uuid.UUID
 	ServerID   uuid.UUID
+	WorkflowID uuid.UUID
 	Tool       string
 	Input      []byte
 	ChannelID  *uuid.UUID
@@ -37,6 +38,8 @@ type ConnectorsCall struct {
 	ToolGroup  string
 	Recipients []string
 	Digest     string
+	Account    string
+	Ended      bool
 	Answer     string
 	CreatedAt  time.Time
 	ChangedAt  time.Time

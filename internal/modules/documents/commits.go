@@ -229,7 +229,10 @@ func commitError(err error) error {
 }
 
 func (s *Service) engineLimits(l Limits) engine.Limits {
-	return engine.Limits{Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes, LiveBlock: s.live.check}
+	return engine.Limits{
+		Bytes: l.StateBytes, Blocks: l.Blocks, Commit: l.CommitBytes,
+		LiveBlock: s.live.check, LiveBlocks: MaxLiveBlocks, MostLive: s.live.most,
+	}
 }
 
 // costOf is how many commits more one counts as that took this long and

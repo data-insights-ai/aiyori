@@ -29,23 +29,26 @@ const CallKind = "connectors.call"
 // callArgs names the call; its input stays in the store.
 type callArgs struct {
 	CallID uuid.UUID `json:"callId" river:"unique"`
+	// Yes is the digest of the question the call has its yes for, "" while
+	// it has none: a yes may come before the job that asked ended.
+	Yes string `json:"yes,omitzero" river:"unique"`
 }
 
 // Kind implements river.JobArgs.
 func (callArgs) Kind() string { return CallKind }
 
 // InsertOpts implements river.JobArgsWithInsertOpts: a call waits or runs
-// once; one allowed after it asked is enqueued again.
+// once per yes.
 func (callArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: CallQueueName, MaxAttempts: MaxAttempts, UniqueOpts: river.UniqueOpts{ByArgs: true, ByState: open}}
 }
 
 // EnqueueCall implements connectors.Queue.
-func (q *Queue) EnqueueCall(ctx context.Context, callID uuid.UUID) error {
+func (q *Queue) EnqueueCall(ctx context.Context, callID uuid.UUID, yes string) error {
 	if q.client == nil {
 		return errors.New("connectors/jobs: the queue has no client yet")
 	}
-	if _, err := q.client.Insert(ctx, callArgs{CallID: callID}, nil); err != nil {
+	if _, err := q.client.Insert(ctx, callArgs{CallID: callID, Yes: yes}, nil); err != nil {
 		return fmt.Errorf("insert call job: %w", err)
 	}
 	return nil

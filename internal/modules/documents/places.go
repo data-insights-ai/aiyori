@@ -151,3 +151,8 @@ func standingEdits(ctx context.Context, store Store, d Document, state State) ([
 	}
 	return all, gone, nil
 }
+
+// wrote reports whether swaps wrote a block, not only deleted some.
+func wrote(swaps []engine.Swap) bool {
+	return slices.ContainsFunc(swaps, func(w engine.Swap) bool { return !w.New.None() })
+}

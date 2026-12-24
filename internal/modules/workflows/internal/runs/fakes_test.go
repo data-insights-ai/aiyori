@@ -280,6 +280,15 @@ type fakeAsk struct {
 	closed  bool
 }
 
+// view is the buttons as a reader sees them.
+func (a *fakeAsk) view() *chat.InteractionView {
+	v := &chat.InteractionView{Answers: chat.AnswerSummary{Count: len(a.answers)}}
+	if a.closed {
+		v.ClosedAt = new(time.Time{})
+	}
+	return v
+}
+
 // ask keeps a posted message's buttons; the caller holds c.mu.
 func (c *fakeChat) ask(id, sender uuid.UUID, ui chat.NewInteraction) {
 	if c.asks == nil {

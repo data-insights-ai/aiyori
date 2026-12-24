@@ -119,13 +119,6 @@ type Accounts interface {
 	LanguageOf(ctx context.Context, userID uuid.UUID) (string, error)
 }
 
-// Costs tells what the agent steps of workflow runs cost, each run's
-// summed, in US dollars; the assistant module answers it, which keeps
-// its runs' usage.
-type Costs interface {
-	WorkflowRunCosts(ctx context.Context, runIDs []uuid.UUID) (map[uuid.UUID]float64, error)
-}
-
 // Audit records what runs did; the audit service is one.
 type Audit interface {
 	Record(ctx context.Context, e audit.Entry)

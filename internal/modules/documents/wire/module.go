@@ -65,12 +65,24 @@ func ceilingsOf(env *module.Env) documents.Limits {
 
 func build(core module.Core, store documents.Store, ceilings documents.Limits) (module.Provides, error) {
 	opts := []documents.Option{documents.WithCeilings(ceilings), documents.WithLiveBlocks(documents.NewLiveBlocks(core.LiveBlocks))}
+	if core.Identity != nil {
+		opts = append(opts, documents.WithLanguage(func(ctx context.Context) (string, error) {
+			w, err := core.Identity.Workspace(ctx)
+			return w.DefaultLanguage, err
+		}))
+	}
 	limiter, err := core.LimiterOf(documents.CommitLimiter)
 	if err != nil {
 		return module.Provides{}, err
 	}
 	if limiter != nil { // a nil module.Limiter would be a limiter that is set
 		opts = append(opts, documents.WithLimiter(limiter))
+	}
+	if core.ChatParts.Records != nil {
+		opts = append(opts, documents.WithRecords(core.ChatParts.Records))
+	}
+	if core.Identity != nil && core.Identity.Demo() {
+		opts = append(opts, documents.WithDemo())
 	}
 	service := documents.NewService(store, chats{core.Chat, core.ChatParts.Channels, core.ChatParts.Messages, core.ChatParts.Presence}, core.Accounts(), core.Audit, opts...)
 	core.Background("document-versions", module.Round(core.Logger, "document versions round", documents.SaveEvery, service.SaveVersions))
@@ -83,13 +95,24 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 		Types:          httpapi.Types,
 		Type:           httpapi.Type,
 		Detail:         httpapi.Detail,
-		Personal:       httpapi.Personal(service),
+		Personal:       httpapi.Personal(service, core.Logger, erasuresOf(core)),
+		Held:           httpapi.NewHeld(service),
 		Ports:          module.Ports{Attached: service},
 		// The workflows module starts the runs of its recordChanged trigger
 		// on a version kept, and reads the document's title for them.
 		Emits:  map[module.CoreEvent]string{documents.DocumentSaved: identity.ServerTopic},
 		Offers: service,
 	}, nil
+}
+
+// erasuresOf is identity's records service, which tells the retention sweep
+// which accounts are erased; nil without it, and the sweep then fails
+// rather than keep the names of erased accounts unnoticed.
+func erasuresOf(core module.Core) identity.Erasures {
+	if core.IdentityParts.Records == nil {
+		return nil
+	}
+	return core.IdentityParts.Records
 }
 
 // chats is chat's core with the parts that post and tell: the module's

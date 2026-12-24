@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-package runs
-
-// The run history: who reads a workflow's runs, and what of them.
+// Package history is a workflow's runs as they are read and kept: who
+// reads which of them and what of each, and how long their data stays.
+package history
 
 import (
 	"context"
@@ -11,11 +11,59 @@ import (
 	"slices"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
+
+// Definitions are the workflows the runs belong to, as the caller reads
+// them; the module's workflows.Service answers it.
+type Definitions interface {
+	// Access returns a workflow the caller reads and whether they manage it.
+	Access(ctx context.Context, id uuid.UUID) (workflows.Workflow, identity.Principal, bool, error)
+	// AccessRuns is Access for the runs a workflow has in a channel, for
+	// whoever reads that channel, whether or not the workflow's label is
+	// still on it.
+	AccessRuns(ctx context.Context, id, channelID uuid.UUID) (workflows.Workflow, identity.Principal, bool, error)
+	// Effective is the workspace's policy as it applies, checking no caller.
+	Effective(ctx context.Context) (workflows.Policy, error)
+}
+
+// Chat reads a channel for the caller; chat's service is one.
+type Chat interface {
+	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+}
+
+// Costs tells what the agent steps of workflow runs cost, each run's
+// summed, in US dollars; the assistant module answers it, which keeps
+// its runs' usage.
+type Costs interface {
+	WorkflowRunCosts(ctx context.Context, runIDs []uuid.UUID) (map[uuid.UUID]float64, error)
+}
+
+// Service reads runs.
+type Service struct {
+	Store       workflows.Store
+	Definitions Definitions
+	Chat        Chat
+	// Held reads the legal holds, which keep run data past its retention;
+	// without it no data expires.
+	Held workflows.Holds
+	// Costs tells what agent steps cost; without it (no assistant module)
+	// a run costs nothing.
+	Costs Costs
+}
+
+// Detail is a run with its steps, as the caller may see it.
+type Detail struct {
+	workflows.Run
+	Steps []workflows.StepRun
+	// CostUSD is what its agent steps cost, for the workflow's
+	// managers as its data; nil for anyone else.
+	CostUSD *float64
+}
 
 // List returns up to limit runs of a workflow the caller reads, below
 // before, the newest first; their data only to its managers. A key
@@ -32,10 +80,10 @@ func (s *Service) List(ctx context.Context, workflowID, before uuid.UUID, limit 
 // still on it, for whoever reads that channel, with their data for the
 // admins. Its runs in every channel are the admins'.
 func (s *Service) ListIn(ctx context.Context, workflowID, channelID, before uuid.UUID, limit int) (out []Detail, next uuid.UUID, err error) {
-	access := s.p.Definitions.Access
+	access := s.Definitions.Access
 	if channelID != (uuid.UUID{}) {
 		access = func(ctx context.Context, id uuid.UUID) (workflows.Workflow, identity.Principal, bool, error) {
-			return s.p.Definitions.AccessRuns(ctx, id, channelID)
+			return s.Definitions.AccessRuns(ctx, id, channelID)
 		}
 	}
 	w, p, manages, err := access(ctx, workflowID)
@@ -45,7 +93,7 @@ func (s *Service) ListIn(ctx context.Context, workflowID, channelID, before uuid
 	if !w.Workspace() {
 		channelID = uuid.UUID{} // a channel's workflow runs in its own
 	}
-	rs, err := s.p.Store.Runs(ctx, workflowID, channelID, before, limit)
+	rs, err := s.Store.Runs(ctx, workflowID, channelID, before, limit)
 	if err != nil {
 		return nil, uuid.UUID{}, err
 	}
@@ -58,7 +106,7 @@ func (s *Service) ListIn(ctx context.Context, workflowID, channelID, before uuid
 	if err != nil {
 		return nil, uuid.UUID{}, err
 	}
-	out, err = s.details(ctx, kept, manages)
+	out, err = s.detailsOf(ctx, kept, manages)
 	return out, next, err
 }
 
@@ -96,31 +144,46 @@ func (s *Service) shownRuns(
 	return kept, nil
 }
 
+// reads reports whether the caller reads a channel, each channel asked
+// once.
+func (s *Service) reads(ctx context.Context, seen map[uuid.UUID]bool, channelID uuid.UUID) (bool, error) {
+	if ok, known := seen[channelID]; known {
+		return ok, nil
+	}
+	_, err := s.Chat.Channel(ctx, channelID)
+	if err != nil && !chat.Unreadable(err) {
+		return false, err
+	}
+	seen[channelID] = err == nil
+	return err == nil, nil
+}
+
 // Get returns a run of a workflow the caller reads; its data only to the
 // workflow's managers.
 func (s *Service) Get(ctx context.Context, runID uuid.UUID) (Detail, error) {
-	r, manages, err := s.access(ctx, runID)
+	r, manages, err := s.Readable(ctx, runID)
 	if err != nil {
 		return Detail{}, err
 	}
-	return s.detail(ctx, r, manages)
+	return s.Shown(ctx, r, manages)
 }
 
-func (s *Service) detail(ctx context.Context, r workflows.Run, manages bool) (Detail, error) {
-	ds, err := s.details(ctx, []workflows.Run{r}, manages)
+// Shown is a run as its reader sees it, with its data only for a manager.
+func (s *Service) Shown(ctx context.Context, r workflows.Run, manages bool) (Detail, error) {
+	ds, err := s.detailsOf(ctx, []workflows.Run{r}, manages)
 	if err != nil {
 		return Detail{}, err
 	}
 	return ds[0], nil
 }
 
-// details are runs with their steps; their data and what their assistant
+// detailsOf are runs with their steps; their data and what their assistant
 // steps cost, asked once for all of them, only for a manager.
-func (s *Service) details(ctx context.Context, rs []workflows.Run, manages bool) ([]Detail, error) {
+func (s *Service) detailsOf(ctx context.Context, rs []workflows.Run, manages bool) ([]Detail, error) {
 	out := make([]Detail, len(rs))
 	ids := make([]uuid.UUID, len(rs))
 	for i, r := range rs {
-		steps, err := s.p.Store.RunSteps(ctx, r.ID)
+		steps, err := s.Store.RunSteps(ctx, r.ID)
 		if err != nil {
 			return nil, err
 		}
@@ -135,9 +198,9 @@ func (s *Service) details(ctx context.Context, rs []workflows.Run, manages bool)
 		return out, nil
 	}
 	costs := map[uuid.UUID]float64{}
-	if s.p.Costs != nil {
+	if s.Costs != nil {
 		var err error
-		if costs, err = s.p.Costs.WorkflowRunCosts(ctx, ids); err != nil {
+		if costs, err = s.Costs.WorkflowRunCosts(ctx, ids); err != nil {
 			return nil, err
 		}
 	}
@@ -147,18 +210,18 @@ func (s *Service) details(ctx context.Context, rs []workflows.Run, manages bool)
 	return out, nil
 }
 
-// access is a run of a workflow the caller reads. A key limited to
-// channels must reach every place of the version the run started with,
-// not only of the workflow's current one: an older version may have
-// named a place outside its channels.
-func (s *Service) access(ctx context.Context, runID uuid.UUID) (workflows.Run, bool, error) {
-	r, err := s.p.Store.Run(ctx, runID)
+// Readable is a run of a workflow the caller reads, and whether they
+// manage it. A key limited to channels must reach every place of the
+// version the run started with, not only of the workflow's current one:
+// an older version may have named a place outside its channels.
+func (s *Service) Readable(ctx context.Context, runID uuid.UUID) (workflows.Run, bool, error) {
+	r, err := s.Store.Run(ctx, runID)
 	if err != nil {
 		return workflows.Run{}, false, err
 	}
 	// By the run's own channel: a run whose channel lost the label
 	// finishes, and its people and the admins still reach it.
-	w, p, manages, err := s.p.Definitions.AccessRuns(ctx, r.WorkflowID, r.ChannelID)
+	w, p, manages, err := s.Definitions.AccessRuns(ctx, r.WorkflowID, r.ChannelID)
 	if err != nil || r.Version == w.Version {
 		return r, manages, err
 	}
@@ -178,7 +241,7 @@ func (s *Service) reachesVersion(ctx context.Context, p identity.Principal, w wo
 	if !p.Limited() {
 		return true, nil
 	}
-	def, err := s.p.Store.VersionOf(ctx, w.ID, version)
+	def, err := s.Store.VersionOf(ctx, w.ID, version)
 	if err != nil && !errors.Is(err, workflows.ErrNotFound) {
 		return false, err
 	}
@@ -198,11 +261,11 @@ const expireBatch = 500
 // data. Each expiry is worked a batch at a time until none is left.
 func (s *Service) Retain(ctx context.Context, r module.Retention) (module.Removed, error) {
 	out := module.Removed{}
-	pol, err := s.p.Definitions.Effective(ctx)
+	pol, err := s.Definitions.Effective(ctx)
 	if err != nil {
 		return out, err
 	}
-	own, err := s.p.Store.ChannelRetentions(ctx)
+	own, err := s.Store.ChannelRetentions(ctx)
 	if err != nil {
 		return out, err
 	}
@@ -215,13 +278,13 @@ func (s *Service) Retain(ctx context.Context, r module.Retention) (module.Remove
 	for _, channelID := range slices.SortedFunc(maps.Keys(own), func(a, b uuid.UUID) int { return a.Compare(b) }) {
 		expiries = append(expiries, records.Expiry{Channel: channelID, Before: r.Now.AddDate(0, 0, -own[channelID])})
 	}
-	if s.p.Held == nil {
+	if s.Held == nil {
 		return out, workflows.ErrNoHolds
 	}
 	// The workflows deleted while a hold kept some of their runs go once
 	// no hold keeps any (docs/explanation/legal-holds.md).
 	for after := (uuid.UUID{}); ; {
-		n, next, err := s.p.Store.PurgeDeleted(ctx, s.p.Held, after, expireBatch)
+		n, next, err := s.Store.PurgeDeleted(ctx, s.Held, after, expireBatch)
 		out["deletedWorkflows"] += n
 		if err != nil {
 			return out, err
@@ -233,7 +296,7 @@ func (s *Service) Retain(ctx context.Context, r module.Retention) (module.Remove
 	}
 	for _, e := range expiries {
 		for {
-			n, err := s.p.Store.ExpireRunData(ctx, e, s.p.Held, expireBatch)
+			n, err := s.Store.ExpireRunData(ctx, e, s.Held, expireBatch)
 			out["workflowRunData"] += n
 			if err != nil {
 				return out, err

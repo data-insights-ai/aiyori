@@ -54,6 +54,19 @@ func ids(list []documents.Document) []uuid.UUID {
 	return out
 }
 
+// forget makes documents name person no more.
+func forget(ctx context.Context, t *testing.T, s documents.Store, person uuid.UUID, ids ...uuid.UUID) {
+	t.Helper()
+	for _, id := range ids {
+		err := s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+			return tx.ForgetPeople(ctx, id, []uuid.UUID{person})
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 // StoreContract is what every documents.Store holds: this package's fake
 // in its unit test and the postgres store in its integration test, so the
 // fake cannot drift from the real store. open returns an empty store.
@@ -62,15 +75,20 @@ func StoreContract(t *testing.T, open func(t *testing.T) documents.Store) {
 		"a conversation's documents":      holdsDocuments,
 		"a failed change leaves nothing":  holdsRollback,
 		"commits in order":                holdsCommits,
+		"a channel's one document":        holdsChannelDocument,
+		"a replaced channel document":     holdsReplacedRetention,
 		"versions":                        holdsVersions,
 		"where commits came from":         holdsCauses,
 		"comments":                        holdsComments,
 		"edits":                           holdsEdits,
 		"edits that go":                   letsEditsGo,
 		"rejected suggestions":            keepsRejections,
+		"edits that are swept":            sweepsEdits,
 		"suggestions that wait":           listsSuggestions,
 		"the policy by its version":       holdsPolicy,
 		"a person's data and its erasure": holdsPersonal,
+		"what retention finds and prunes": holdsRetention,
+		"whom the documents name":         holdsNaming,
 	} {
 		t.Run(name, func(t *testing.T) { holds(t, open(t)) })
 	}
@@ -147,6 +165,45 @@ func holdsRollback(t *testing.T, s documents.Store) {
 	}
 }
 
+func holdsChannelDocument(t *testing.T, s documents.Store) {
+	ctx, channel := t.Context(), uuid.NewV7()
+	first, second, other := document(channel, uuid.NewV7()), document(channel, uuid.NewV7()), document(uuid.NewV7(), uuid.NewV7())
+	for _, d := range []documents.Document{first, second, other} {
+		if err := insert(ctx, t, s, d, 5); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, err := s.ChannelDocument(ctx, channel)
+	if !errors.Is(err, documents.ErrNotFound) {
+		t.Errorf("before one is set: %v", err)
+	}
+	set := func(id uuid.UUID) error {
+		return s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+			d, err := tx.SetChannelDocument(ctx, channel, id, at)
+			if err == nil && (d.ID != id || !d.ChannelDocument) {
+				t.Errorf("set: %+v", d)
+			}
+			return err
+		})
+	}
+	for _, id := range []uuid.UUID{first.ID, second.ID, second.ID} {
+		if err := set(id); err != nil {
+			t.Fatal(err)
+		}
+		got, err := s.ChannelDocument(ctx, channel)
+		if err != nil || got.ID != id || !got.ChannelDocument {
+			t.Errorf("the channel's: %+v %v, want %s", got, err, id)
+		}
+	}
+	before, err := s.Document(ctx, first.ID)
+	if err != nil || before.ChannelDocument {
+		t.Errorf("the one before: %+v %v", before, err)
+	}
+	if err := set(other.ID); !errors.Is(err, documents.ErrNotFound) {
+		t.Errorf("another channel's document: %v", err)
+	}
+}
+
 func holdsCommits(t *testing.T, s documents.Store) {
 	ctx, by, d := t.Context(), uuid.NewV7(), document(uuid.NewV7(), uuid.NewV7())
 	if err := insert(ctx, t, s, d, 5); err != nil {
@@ -211,7 +268,7 @@ func holdsPolicy(t *testing.T, s documents.Store) {
 	if err != nil || p.Version != 2 || p.Creators != next.Creators || p.Limits != next.Limits || p.UpdatedBy != admin || !p.UpdatedAt.Equal(at) {
 		t.Errorf("after: %+v %v", p, err)
 	}
-	if err := s.ErasePerson(ctx, admin); err != nil {
+	if err := s.ForgetSetters(ctx, []uuid.UUID{admin}); err != nil {
 		t.Fatal(err)
 	}
 	p, err = s.Policy(ctx)
@@ -246,9 +303,7 @@ func holdsPersonal(t *testing.T, s documents.Store) {
 			t.Errorf("sent, page %d: %+v %v", i+2, next, err)
 		}
 	}
-	if err := s.ErasePerson(ctx, ada); err != nil {
-		t.Fatal(err)
-	}
+	forget(ctx, t, s, ada, mine.ID)
 	created, err = s.CreatedBy(ctx, ada)
 	if err != nil || len(created) != 0 {
 		t.Errorf("created once erased: %v %v", ids(created), err)

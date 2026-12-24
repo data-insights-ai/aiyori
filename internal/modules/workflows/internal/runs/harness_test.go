@@ -17,7 +17,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/chat/wake"
 	"github.com/data-insights-ai/aiyori/internal/identity"
-	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/orphans"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
@@ -64,7 +63,7 @@ type started = triggers.Service
 
 // PollClosed is chat's poll.closed, as the wire hears it.
 func (e engine) PollClosed(ctx context.Context, channelID, messageID uuid.UUID) error {
-	return errors.Join(e.Service.PollClosed(ctx, messageID), e.started.PollEnded(ctx, channelID, messageID))
+	return errors.Join(e.Service.PollClosed(ctx, messageID), e.PollEnded(ctx, channelID, messageID))
 }
 
 func engineOn(p runs.Ports) engine {
@@ -88,7 +87,7 @@ func newWorld(t *testing.T) *world {
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
 		w.second:  {w.owner: chat.RoleMember},
 	}, encrypted: map[uuid.UUID]bool{}, archived: map[uuid.UUID]bool{}, bodies: map[uuid.UUID]string{}, messages: map[uuid.UUID]chat.MessageView{}}
-	w.store.Audit, w.tools = w.audit, &fakeTools{asks: map[uuid.UUID][]connectors.CallQuestion{}, calls: map[uuid.UUID]*connectors.Call{}}
+	w.store.Audit, w.tools = w.audit, newTools()
 	w.chat.now = func() time.Time { return w.now }
 	w.record = &fakeRecord{chat: w.chat}
 	w.accounts = &fakeAccounts{kinds: map[uuid.UUID]identity.Kind{
@@ -265,6 +264,8 @@ func (c *fakeChat) Message(ctx context.Context, id uuid.UUID) (chat.MessageView,
 	c.reading = nil
 	if p, ok := c.polls[id]; ok {
 		m.Interaction = p.view(id)
+	} else if a, ok := c.asks[id]; ok {
+		m.Interaction = a.view()
 	}
 	c.mu.Unlock()
 	if hook != nil {

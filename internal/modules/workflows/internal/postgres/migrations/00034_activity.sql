@@ -11,6 +11,10 @@
 -- forms: the standing form a form trigger keeps in a place. It names its
 -- workflow without a foreign key: a form whose workflow is gone is still
 -- to be closed in the chat, by poster_id.
+--
+-- asks.effect_id: the effect of the step that asks, where a connector
+-- call's question, one message per person asked, is not the effect itself;
+-- NULL, as the release before leaves it, says the message is.
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
@@ -43,3 +47,5 @@ CREATE TABLE workflows.forms (
     PRIMARY KEY (workflow_id, channel_id)
 );
 GRANT SELECT, INSERT, DELETE, UPDATE (poster_id) ON workflows.forms TO aiyori_app;
+
+ALTER TABLE workflows.asks ADD COLUMN effect_id uuid;

@@ -183,10 +183,12 @@ const (
 	// records its entry beside it (docs/explanation/templates.md).
 	AssistantTemplateApplied Action = "assistant_template.applied"
 	AssistantTemplateRemoved Action = "assistant_template.removed"
-	// A document was created or deleted (docs/adr/0038-documents.md), and an
-	// admin changed the workspace's policy for them.
-	DocumentCreated Action = "document.created"
-	DocumentDeleted Action = "document.deleted"
+	// A document was created, deleted or made its channel's first one
+	// (docs/adr/0038-documents.md), and an admin changed the workspace's
+	// policy for them.
+	DocumentCreated       Action = "document.created"
+	DocumentDeleted       Action = "document.deleted"
+	DocumentChannelSet    Action = "document.channel_set"
 	// Automation edited a document, in effect or as a suggestion, a person
 	// decided about a suggestion or undid an edit.
 	DocumentEditApplied   Action = "document_edit.applied"

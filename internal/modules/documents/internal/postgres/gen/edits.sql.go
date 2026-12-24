@@ -92,6 +92,120 @@ func (q *Queries) EditByID(ctx context.Context, id uuid.UUID) (EditByIDRow, erro
 	return i, err
 }
 
+const editsAfter = `-- name: EditsAfter :many
+SELECT e.id, e.document_id, e.suggested, e.rejected, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
+JOIN documents.documents d ON d.id = e.document_id
+WHERE e.document_id = $1 AND e.id > $2
+ORDER BY e.id LIMIT $3
+`
+
+type EditsAfterParams struct {
+	DocumentID uuid.UUID
+	After      uuid.UUID
+	RowLimit   int32
+}
+
+type EditsAfterRow struct {
+	DocumentsEdit DocumentsEdit
+	ChannelID     uuid.UUID
+}
+
+// All of a document, rejected ones too, by id.
+func (q *Queries) EditsAfter(ctx context.Context, arg EditsAfterParams) ([]EditsAfterRow, error) {
+	rows, err := q.db.Query(ctx, editsAfter, arg.DocumentID, arg.After, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EditsAfterRow{}
+	for rows.Next() {
+		var i EditsAfterRow
+		if err := rows.Scan(
+			&i.DocumentsEdit.ID,
+			&i.DocumentsEdit.DocumentID,
+			&i.DocumentsEdit.Suggested,
+			&i.DocumentsEdit.Rejected,
+			&i.DocumentsEdit.Version,
+			&i.DocumentsEdit.Changes,
+			&i.DocumentsEdit.RangeFroms,
+			&i.DocumentsEdit.RangeTos,
+			&i.DocumentsEdit.EditedBy,
+			&i.DocumentsEdit.ForPerson,
+			&i.DocumentsEdit.AcceptedBy,
+			&i.DocumentsEdit.RunID,
+			&i.DocumentsEdit.WorkflowID,
+			&i.DocumentsEdit.RunDepth,
+			&i.DocumentsEdit.ForeignInput,
+			&i.DocumentsEdit.CreatedAt,
+			&i.ChannelID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const editsBy = `-- name: EditsBy :many
+SELECT e.id, e.document_id, e.suggested, e.rejected, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
+JOIN documents.documents d ON d.id = e.document_id
+WHERE (e.for_person = $1::uuid OR e.accepted_by = $1::uuid) AND e.id > $2
+ORDER BY e.id LIMIT $3
+`
+
+type EditsByParams struct {
+	Person   uuid.UUID
+	After    uuid.UUID
+	RowLimit int32
+}
+
+type EditsByRow struct {
+	DocumentsEdit DocumentsEdit
+	ChannelID     uuid.UUID
+}
+
+// Those for a person or accepted by them, by id.
+func (q *Queries) EditsBy(ctx context.Context, arg EditsByParams) ([]EditsByRow, error) {
+	rows, err := q.db.Query(ctx, editsBy, arg.Person, arg.After, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []EditsByRow{}
+	for rows.Next() {
+		var i EditsByRow
+		if err := rows.Scan(
+			&i.DocumentsEdit.ID,
+			&i.DocumentsEdit.DocumentID,
+			&i.DocumentsEdit.Suggested,
+			&i.DocumentsEdit.Rejected,
+			&i.DocumentsEdit.Version,
+			&i.DocumentsEdit.Changes,
+			&i.DocumentsEdit.RangeFroms,
+			&i.DocumentsEdit.RangeTos,
+			&i.DocumentsEdit.EditedBy,
+			&i.DocumentsEdit.ForPerson,
+			&i.DocumentsEdit.AcceptedBy,
+			&i.DocumentsEdit.RunID,
+			&i.DocumentsEdit.WorkflowID,
+			&i.DocumentsEdit.RunDepth,
+			&i.DocumentsEdit.ForeignInput,
+			&i.DocumentsEdit.CreatedAt,
+			&i.ChannelID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const editsOf = `-- name: EditsOf :many
 SELECT e.id, e.document_id, e.suggested, e.rejected, e.version, e.changes, e.range_froms, e.range_tos, e.edited_by, e.for_person, e.accepted_by, e.run_id, e.workflow_id, e.run_depth, e.foreign_input, e.created_at, d.channel_id FROM documents.edits e
 JOIN documents.documents d ON d.id = e.document_id
@@ -142,13 +256,21 @@ func (q *Queries) EditsOf(ctx context.Context, documentID uuid.UUID) ([]EditsOfR
 }
 
 const forgetInEdits = `-- name: ForgetInEdits :exec
-UPDATE documents.edits SET edited_by = nullif(edited_by, $1::uuid), for_person = nullif(for_person, $1::uuid),
-    accepted_by = nullif(accepted_by, $1::uuid)
-WHERE edited_by = $1::uuid OR for_person = $1::uuid OR accepted_by = $1::uuid
+UPDATE documents.edits SET
+    edited_by = CASE WHEN edited_by = ANY($1::uuid[]) THEN NULL ELSE edited_by END,
+    for_person = CASE WHEN for_person = ANY($1::uuid[]) THEN NULL ELSE for_person END,
+    accepted_by = CASE WHEN accepted_by = ANY($1::uuid[]) THEN NULL ELSE accepted_by END
+WHERE document_id = $2 AND (edited_by = ANY($1::uuid[])
+    OR for_person = ANY($1::uuid[]) OR accepted_by = ANY($1::uuid[]))
 `
 
-func (q *Queries) ForgetInEdits(ctx context.Context, person uuid.UUID) error {
-	_, err := q.db.Exec(ctx, forgetInEdits, person)
+type ForgetInEditsParams struct {
+	People     []uuid.UUID
+	DocumentID uuid.UUID
+}
+
+func (q *Queries) ForgetInEdits(ctx context.Context, arg ForgetInEditsParams) error {
+	_, err := q.db.Exec(ctx, forgetInEdits, arg.People, arg.DocumentID)
 	return err
 }
 
@@ -227,14 +349,38 @@ func (q *Queries) MoveEdit(ctx context.Context, arg MoveEditParams) error {
 	return err
 }
 
-const rejectEdit = `-- name: RejectEdit :execrows
-UPDATE documents.edits SET suggested = false, rejected = true, changes = '[]', range_froms = '{}', range_tos = '{}', foreign_input = NULL
-WHERE id = $1 AND suggested
+const pruneEdits = `-- name: PruneEdits :exec
+DELETE FROM documents.edits WHERE document_id = $1 AND created_at < $2
 `
 
+type PruneEditsParams struct {
+	DocumentID uuid.UUID
+	Before     time.Time
+}
+
+// Those made before a time, with the text they replaced or suggest.
+func (q *Queries) PruneEdits(ctx context.Context, arg PruneEditsParams) error {
+	_, err := q.db.Exec(ctx, pruneEdits, arg.DocumentID, arg.Before)
+	return err
+}
+
+const rejectEdit = `-- name: RejectEdit :execrows
+UPDATE documents.edits SET suggested = false, rejected = true,
+    changes = CASE WHEN $1::boolean THEN changes ELSE '[]' END,
+    range_froms = CASE WHEN $1::boolean THEN range_froms ELSE '{}' END,
+    range_tos = CASE WHEN $1::boolean THEN range_tos ELSE '{}' END,
+    foreign_input = CASE WHEN $1::boolean THEN foreign_input END
+WHERE id = $2 AND suggested
+`
+
+type RejectEditParams struct {
+	KeepText bool
+	ID       uuid.UUID
+}
+
 // None when it was decided already.
-func (q *Queries) RejectEdit(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, rejectEdit, id)
+func (q *Queries) RejectEdit(ctx context.Context, arg RejectEditParams) (int64, error) {
+	result, err := q.db.Exec(ctx, rejectEdit, arg.KeepText, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -329,6 +475,7 @@ DELETE FROM documents.edits WHERE id IN (
         SELECT e.id, row_number() OVER newest AS place,
             sum(octet_length(e.changes)) OVER (newest ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS newer_bytes
         FROM documents.edits e WHERE e.document_id = $1 AND NOT e.suggested
+          AND NOT (e.rejected AND e.changes <> '[]')
         WINDOW newest AS (PARTITION BY e.rejected ORDER BY e.created_at DESC, e.id DESC)
     ) o WHERE o.place > $2::integer OR o.newer_bytes >= $3::bigint
 )
@@ -341,8 +488,8 @@ type TrimEditsParams struct {
 }
 
 // The newest edits in effect of a document stay, up to keep and as long as
-// the ones newer than each have less than most_bytes; of the rejected ones,
-// which have no text, the newest up to keep.
+// the ones newer than each have less than most_bytes; of the rejected ones
+// the newest up to keep, and each a legal hold kept the text of.
 func (q *Queries) TrimEdits(ctx context.Context, arg TrimEditsParams) error {
 	_, err := q.db.Exec(ctx, trimEdits, arg.DocumentID, arg.Keep, arg.MostBytes)
 	return err

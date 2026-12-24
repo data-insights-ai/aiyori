@@ -16,7 +16,7 @@ const askedOf = `-- name: AskedOf :many
 SELECT a.message_id, a.run_id, a.channel_id, a.thread_root_id, a.account_id, a.created_at, a.expires_at
 FROM workflows.asks a
 JOIN workflows.runs r ON r.id = a.run_id AND r.ended_at IS NULL
-JOIN workflows.run_steps s ON s.run_id = r.id AND s.effect_id = a.message_id AND s.state = 'running'
+JOIN workflows.run_steps s ON s.run_id = r.id AND s.effect_id = coalesce(a.effect_id, a.message_id) AND s.state = 'running'
     AND (s.path = r.position OR EXISTS (
         SELECT 1 FROM jsonb_each_text(r.data) d WHERE d.key LIKE 'run.branch.%' AND d.value = s.path))
 WHERE a.person_id = $1
@@ -84,7 +84,7 @@ const askedOne = `-- name: AskedOne :one
 SELECT a.message_id, a.run_id, a.channel_id, a.thread_root_id, a.account_id, a.created_at, a.expires_at
 FROM workflows.asks a
 JOIN workflows.runs r ON r.id = a.run_id AND r.ended_at IS NULL
-JOIN workflows.run_steps s ON s.run_id = r.id AND s.effect_id = a.message_id AND s.state = 'running'
+JOIN workflows.run_steps s ON s.run_id = r.id AND s.effect_id = coalesce(a.effect_id, a.message_id) AND s.state = 'running'
     AND (s.path = r.position OR EXISTS (
         SELECT 1 FROM jsonb_each_text(r.data) d WHERE d.key LIKE 'run.branch.%' AND d.value = s.path))
 WHERE a.person_id = $1 AND a.message_id = $2
@@ -170,8 +170,8 @@ func (q *Queries) EraseAsked(ctx context.Context, personID uuid.UUID) error {
 }
 
 const insertAsked = `-- name: InsertAsked :exec
-INSERT INTO workflows.asks (message_id, person_id, run_id, channel_id, thread_root_id, account_id, created_at, expires_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO workflows.asks (message_id, person_id, run_id, channel_id, thread_root_id, account_id, created_at, expires_at, effect_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 ON CONFLICT (message_id, person_id) DO NOTHING
 `
 
@@ -184,6 +184,7 @@ type InsertAskedParams struct {
 	AccountID    uuid.UUID
 	CreatedAt    time.Time
 	ExpiresAt    time.Time
+	EffectID     *uuid.UUID
 }
 
 func (q *Queries) InsertAsked(ctx context.Context, arg InsertAskedParams) error {
@@ -196,8 +197,38 @@ func (q *Queries) InsertAsked(ctx context.Context, arg InsertAskedParams) error 
 		arg.AccountID,
 		arg.CreatedAt,
 		arg.ExpiresAt,
+		arg.EffectID,
 	)
 	return err
+}
+
+const questionsOf = `-- name: QuestionsOf :many
+SELECT DISTINCT message_id FROM workflows.asks WHERE run_id = $1 AND effect_id = $2::uuid ORDER BY message_id
+`
+
+type QuestionsOfParams struct {
+	RunID    uuid.UUID
+	EffectID uuid.UUID
+}
+
+func (q *Queries) QuestionsOf(ctx context.Context, arg QuestionsOfParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, questionsOf, arg.RunID, arg.EffectID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []uuid.UUID{}
+	for rows.Next() {
+		var message_id uuid.UUID
+		if err := rows.Scan(&message_id); err != nil {
+			return nil, err
+		}
+		items = append(items, message_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const reviewing = `-- name: Reviewing :many

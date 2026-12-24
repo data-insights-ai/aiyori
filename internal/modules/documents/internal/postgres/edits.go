@@ -22,12 +22,29 @@ import (
 // Edits implements documents.EditStore.
 func (s *Store) Edits(ctx context.Context, documentID uuid.UUID) ([]documents.Edit, error) {
 	rows, err := s.q(ctx).EditsOf(ctx, documentID)
+	return editsOf(rows, err, func(r gen.EditsOfRow) (gen.DocumentsEdit, uuid.UUID) { return r.DocumentsEdit, r.ChannelID })
+}
+
+// EditsAfter implements documents.EditStore.
+func (s *Store) EditsAfter(ctx context.Context, documentID, after uuid.UUID, limit int) ([]documents.Edit, error) {
+	rows, err := s.q(ctx).EditsAfter(ctx, gen.EditsAfterParams{DocumentID: documentID, After: after, RowLimit: safecast.IntToInt32(limit)})
+	return editsOf(rows, err, func(r gen.EditsAfterRow) (gen.DocumentsEdit, uuid.UUID) { return r.DocumentsEdit, r.ChannelID })
+}
+
+// EditsBy implements documents.EditStore.
+func (s *Store) EditsBy(ctx context.Context, person, after uuid.UUID, limit int) ([]documents.Edit, error) {
+	rows, err := s.q(ctx).EditsBy(ctx, gen.EditsByParams{Person: person, After: after, RowLimit: safecast.IntToInt32(limit)})
+	return editsOf(rows, err, func(r gen.EditsByRow) (gen.DocumentsEdit, uuid.UUID) { return r.DocumentsEdit, r.ChannelID })
+}
+
+// editsOf are a query's rows as edits, each with its document's channel.
+func editsOf[R any](rows []R, err error, parts func(R) (gen.DocumentsEdit, uuid.UUID)) ([]documents.Edit, error) {
 	if err != nil {
 		return nil, err
 	}
 	out := make([]documents.Edit, len(rows))
 	for i, r := range rows {
-		if out[i], err = editOf(r.DocumentsEdit, r.ChannelID); err != nil {
+		if out[i], err = editOf(parts(r)); err != nil {
 			return nil, err
 		}
 	}
@@ -48,16 +65,7 @@ func (s *Store) Suggestions(ctx context.Context, channelIDs []uuid.UUID, afterAt
 	rows, err := s.q(ctx).SuggestionsIn(ctx, gen.SuggestionsInParams{
 		ChannelIds: channelIDs, AfterAt: afterAt, AfterID: afterID, RowLimit: safecast.IntToInt32(limit),
 	})
-	if err != nil {
-		return nil, err
-	}
-	out := make([]documents.Edit, len(rows))
-	for i, r := range rows {
-		if out[i], err = editOf(r.DocumentsEdit, r.ChannelID); err != nil {
-			return nil, err
-		}
-	}
-	return out, nil
+	return editsOf(rows, err, func(r gen.SuggestionsInRow) (gen.DocumentsEdit, uuid.UUID) { return r.DocumentsEdit, r.ChannelID })
 }
 
 // InsertEdit implements documents.EditStore.
@@ -79,18 +87,18 @@ func (s *Store) InsertEdit(ctx context.Context, e documents.Edit) error {
 		ForeignInput: found, CreatedAt: e.At,
 	})
 	if err == nil && n == 0 {
-		return documents.ErrKept
+		return documents.ErrTaken
 	}
 	return err
 }
 
 // RejectEdit implements documents.EditStore.
-func (s *Store) RejectEdit(ctx context.Context, id uuid.UUID) error {
+func (s *Store) RejectEdit(ctx context.Context, id uuid.UUID, keepText bool) error {
 	q, err := s.tx(ctx, "RejectEdit")
 	if err != nil {
 		return err
 	}
-	n, err := q.RejectEdit(ctx, id)
+	n, err := q.RejectEdit(ctx, gen.RejectEditParams{ID: id, KeepText: keepText})
 	if err == nil && n == 0 {
 		return documents.ErrNotFound
 	}

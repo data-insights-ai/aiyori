@@ -342,11 +342,16 @@ func (s *Service) Delete(ctx context.Context, id uuid.UUID) error {
 	if err != nil {
 		return err
 	}
-	// First its token stops taking posts and its queued calls go, so a
+	// First its token stops taking posts and its calls end, so a
 	// delete that fails after leaves a workflow whose delete is retried,
 	// never rows of a workflow that is gone.
 	if err := s.p.Integrations.RemoveWorkflow(ctx, id); err != nil {
 		return err
+	}
+	if s.p.Connectors != nil {
+		if err := s.p.Connectors.EndCalls(ctx, id); err != nil {
+			return err
+		}
 	}
 	// The store retires the workflow's account in a job enqueued with the
 	// delete: it leaves its places and is disabled, retried until done.

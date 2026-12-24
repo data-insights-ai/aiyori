@@ -24,26 +24,27 @@ import (
 type Store struct {
 	mu     sync.Mutex
 	asks   []askRow
-	drafts []workflows.Workflow
-	// copies are the workflows the upgrade copied; tombstones the deleted
-	// ones whose source is not deleted yet.
+	asksMu sync.Mutex // held beside mu to change asks (Questions)
+	// FailMove is what MoveRun answers, nil for its work.
+	FailMove error
+	// copies the upgrade made; tombstones: deleted, their source not yet.
 	copies, tombstones map[uuid.UUID]bool
 	// unconfirmed are the versions whose calls wait for a person.
 	unconfirmed []workflows.Unconfirmed
 	// Told are the people told what waits for them changed (SetAsked,
 	// MoveRun's Unconfirmed, Confirm).
-	Told      []uuid.UUID
-	workflows []workflows.Workflow
-	versions  map[uuid.UUID][]workflows.Version
-	events    []workflows.Event
-	runs      []workflows.Run
-	steps     map[uuid.UUID][]workflows.StepRun
-	schedules map[uuid.UUID]schedule
-	quiets    []quiet
-	forms     []workflows.Form
-	enqueued  []uuid.UUID
-	runEvents []workflows.RunEvent
-	retired   []Retirement
+	Told              []uuid.UUID
+	workflows, drafts []workflows.Workflow
+	versions          map[uuid.UUID][]workflows.Version
+	events            []workflows.Event
+	runs              []workflows.Run
+	steps             map[uuid.UUID][]workflows.StepRun
+	schedules         map[uuid.UUID]schedule
+	quiets            []quiet
+	forms             []workflows.Form
+	enqueued          []uuid.UUID
+	runEvents         []workflows.RunEvent
+	retired           []Retirement
 	// enabledAt is when a workflow was last enabled again.
 	enabledAt map[uuid.UUID]time.Time
 	places    map[uuid.UUID][]uuid.UUID

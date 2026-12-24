@@ -4,6 +4,7 @@ package documents
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -19,6 +20,11 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/engine"
 )
+
+// MaxLiveBlocks is how many live blocks a document holds at most: each is
+// a read, and mostly a subscription, of everyone who opens it
+// (web/src/features/documents/accepted.ts holds the editor to it).
+const MaxLiveBlocks = 40
 
 // LiveBlocks are the kinds of live block documents hold: what the core and
 // each module bring (module.Core.LiveBlocks). The module knows no more of
@@ -47,23 +53,32 @@ func NewLiveBlocks(offered func() []module.OfferedLiveBlock) *LiveBlocks {
 	})}
 }
 
-// Check compiles every kind's parameters; an error is a module's mistake.
-func (b *LiveBlocks) Check() error {
-	_, err := b.schemas()
-	return err
+// All are the kinds, each with whether its module is on now and how many a
+// document holds at most.
+func (b *LiveBlocks) All() []module.OfferedLiveBlock {
+	all := slices.Clone(b.offered())
+	for i := range all {
+		all[i].Most = mostOf(all[i])
+	}
+	return all
 }
 
-// All are the kinds, each with whether its module is on now.
-func (b *LiveBlocks) All() []module.OfferedLiveBlock { return b.offered() }
-
 // Operation is the operation that answers a kind; "" for an unknown one.
-func (b *LiveBlocks) Operation(kind string) string {
+func (b *LiveBlocks) Operation(kind string) string { return b.of(kind).Operation }
+
+// most is how many blocks of a kind a document holds at most.
+func (b *LiveBlocks) most(kind string) int { return mostOf(b.of(kind)) }
+
+func mostOf(l module.OfferedLiveBlock) int { return min(cmp.Or(l.Most, MaxLiveBlocks), MaxLiveBlocks) }
+
+// of is the kind as offered, the zero one for an unknown kind.
+func (b *LiveBlocks) of(kind string) module.OfferedLiveBlock {
 	all := b.offered()
 	i := slices.IndexFunc(all, func(l module.OfferedLiveBlock) bool { return l.Kind == kind })
 	if i < 0 {
-		return ""
+		return module.OfferedLiveBlock{}
 	}
-	return all[i].Operation
+	return all[i]
 }
 
 // check says why a document may not hold a block of kind with params, in

@@ -3,20 +3,21 @@
 package runs
 
 import (
-	"cmp"
 	"context"
-	"encoding/json/jsontext"
-	"encoding/json/v2"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
+	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/callquestion"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 	"github.com/data-insights-ai/aiyori/internal/notify"
@@ -29,6 +30,7 @@ type Connectors interface {
 	StartCall(ctx context.Context, in connectors.NewCall) error
 	CallOf(ctx context.Context, id uuid.UUID) (connectors.Call, error)
 	AllowCall(ctx context.Context, id uuid.UUID, digest string, guests bool) error
+	EndCall(ctx context.Context, id uuid.UUID) error
 	TitleOf(ctx context.Context, serverID uuid.UUID) (string, error)
 }
 
@@ -36,10 +38,6 @@ type Connectors interface {
 type Trust interface {
 	StandingYes(ctx context.Context, group string, recipients []string) (bool, error)
 }
-
-// askedKey is the name under which a run keeps the question (its digest)
-// that a connector step's message shows.
-func askedKey(stepID string) string { return "run.asked." + stepID }
 
 // connector calls the tool the step names and waits without a process:
 // connectors' connector_call.settled wakes it. The call's id is the step's
@@ -49,19 +47,49 @@ func askedKey(stepID string) string { return "run.asked." + stepID }
 // policy allows it, else their answer to a message that shows the call.
 func (s *Service) connector(ctx context.Context, a act) (outcome, error) {
 	out, err := s.callTool(ctx, a)
-	if err != nil || out.failed == "" {
+	if err != nil || out.failed == "" && !out.superseded {
 		return out, err
 	}
-	if a.r.Data[askedKey(a.step.ID)] != "" {
-		// Nothing waits for the answer to its question any more.
-		if err := s.closeForm(ctx, a.w, a.r.ID, a.claim); err != nil {
-			return outcome{}, err
-		}
-		if err := s.p.Store.SetAsked(ctx, workflows.Asked{MessageID: a.claim.EffectID, RunID: a.r.ID}, nil); err != nil {
-			return outcome{}, err
-		}
+	// Nothing waits for the call or the answer to its question any more.
+	if err := s.closeForm(ctx, a.w, a.r.ID, a.claim); err != nil {
+		return outcome{}, err
+	}
+	if err := s.unask(ctx, a, uuid.UUID{}); err != nil {
+		return outcome{}, err
 	}
 	return out, nil
+}
+
+// unask has nobody wait for the questions of the step's call any more, but
+// for the message keep.
+func (s *Service) unask(ctx context.Context, a act, keep uuid.UUID) error {
+	questions, err := s.p.Store.Questions(ctx, a.r.ID, a.claim.EffectID)
+	if err != nil {
+		return err
+	}
+	for _, id := range questions {
+		if id == keep {
+			continue
+		}
+		if err := s.p.Store.SetAsked(ctx, workflows.Asked{MessageID: id, RunID: a.r.ID, EffectID: a.claim.EffectID}, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// endCall empties the call of a connector step that ended with a move of
+// its run, which holds its answer now. One whose results the run could not
+// hold (Acted) keeps them for a retry. What fails here connectors' purge
+// makes good.
+func (s *Service) endCall(ctx context.Context, r workflows.Run, st workflows.StepRun) {
+	if st.Kind != "connector" || st.Acted() || s.p.Connectors == nil {
+		return
+	}
+	if err := s.p.Connectors.EndCall(ctx, st.EffectID); err != nil {
+		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: a connector call could not be emptied",
+			slog.String("run", r.ID.String()), slog.Any("error", err))
+	}
 }
 
 func (s *Service) callTool(ctx context.Context, a act) (outcome, error) {
@@ -83,22 +111,18 @@ func (s *Service) callTool(ctx context.Context, a act) (outcome, error) {
 		if err != nil || !yes {
 			return out, err
 		}
-		guests, err := s.guestsIn(ctx, a.r.ChannelID)
-		if err != nil {
-			return outcome{}, err
-		}
-		if err := s.p.Connectors.AllowCall(ctx, c.ID, c.Digest, guests); err != nil {
-			return outcome{}, err
-		}
-		if c, err = s.p.Connectors.CallOf(ctx, c.ID); err != nil {
+		if c, err = s.allow(ctx, a, c); err != nil {
 			return outcome{}, err
 		}
 	}
 	switch c.State {
 	case connectors.CallSucceeded:
+		if c.Ended {
+			return outcome{failed: workflows.ErrorStepFailed}, nil // its answer is gone
+		}
 		return outcome{
-			values:  definition.OpenValues("steps."+a.step.ID+".answer", []byte(c.Answer)),
-			dropped: []string{askedKey(a.step.ID)}, acted: acted(a, a.r.ChannelID, map[string]string{"callId": c.ID.String()}),
+			values: definition.OpenValues("steps."+a.step.ID+".answer", []byte(c.Answer)),
+			acted:  acted(a, a.r.ChannelID, map[string]string{"callId": c.ID.String()}),
 		}, nil
 	case connectors.CallFailed:
 		return outcome{failed: workflows.ErrorStepFailed}, nil
@@ -108,6 +132,18 @@ func (s *Service) callTool(ctx context.Context, a act) (outcome, error) {
 		return outcome{waitUntil: a.now.Add(time.Minute)}, nil
 	}
 	return outcome{waitUntil: a.now.Add(callRecheck)}, nil
+}
+
+// allow gives c the yes to what it asked and is c as it then stands.
+func (s *Service) allow(ctx context.Context, a act, c connectors.Call) (connectors.Call, error) {
+	guests, err := s.guestsIn(ctx, a.r.ChannelID)
+	if err != nil {
+		return connectors.Call{}, err
+	}
+	if err := s.p.Connectors.AllowCall(ctx, c.ID, c.Digest, guests); err != nil {
+		return connectors.Call{}, err
+	}
+	return s.p.Connectors.CallOf(ctx, c.ID)
 }
 
 // connectorRefused fails the step for a call it may not make (a connector
@@ -127,7 +163,9 @@ func (s *Service) startCall(ctx context.Context, a act) error {
 	if err != nil {
 		return connectors.ErrNotFound
 	}
-	in := connectors.NewCall{ID: a.claim.EffectID, ServerID: server, Input: map[string]string{}, ChannelID: a.r.ChannelID, Depth: a.r.Depth}
+	in := connectors.NewCall{
+		ID: a.claim.EffectID, WorkflowID: a.w.ID, ServerID: server, Input: map[string]string{}, ChannelID: a.r.ChannelID, Depth: a.r.Depth,
+	}
 	in.Tool, _ = a.step.Fields["tool"].(string)
 	if a.w.Personal() {
 		in.ChannelID, in.PersonID = uuid.UUID{}, a.w.OwnerID
@@ -178,9 +216,14 @@ func (s *Service) guestsIn(ctx context.Context, channelID uuid.UUID) (bool, erro
 
 // approved reports whether the call that asks has its yes; without one
 // the outcome says how the step goes on. The standing yes is the
-// version's confirmation, which a guarded call never has.
+// version's confirmation, which a guarded call never has, nor one a
+// message asks for already.
 func (s *Service) approved(ctx context.Context, a act, c connectors.Call) (bool, outcome, error) {
-	if !c.Guarded && a.r.Data[askedKey(a.step.ID)] == "" {
+	asked, err := s.p.Store.Questions(ctx, a.r.ID, a.claim.EffectID)
+	if err != nil {
+		return false, outcome{}, err
+	}
+	if !c.Guarded && len(asked) == 0 {
 		standing, err := s.p.Trust.StandingYes(ctx, c.Group, c.Recipients)
 		if err != nil {
 			return false, outcome{}, err
@@ -193,16 +236,15 @@ func (s *Service) approved(ctx context.Context, a act, c connectors.Call) (bool,
 	return s.askForCall(ctx, a, c)
 }
 
-// askForCall asks whose yes counts (Definitions.Confirmer) for this call,
+// askForCall asks whose yes counts (Definitions.Confirmer, who may still
+// confirm, before the question as when its answer counts) for this call,
 // in the step's place, with its tool, its input as it goes out and whom it
-// reaches. The yes holds for what the message showed: a call that asks
-// something else by then fails the step, as a no and no answer do.
+// reaches; a no and no answer fail the step. The message is of this
+// question to this person (questionID): once the call asks something else,
+// or another's yes counts (they enabled the version since), its buttons
+// close, no answer to it counts, and a new one asks.
 func (s *Service) askForCall(ctx context.Context, a act, c connectors.Call) (bool, outcome, error) {
 	failed := outcome{failed: workflows.ErrorStepFailed}
-	key := askedKey(a.step.ID)
-	if shown := cmp.Or(a.r.Data[key], c.Digest); shown != c.Digest {
-		return false, failed, nil
-	}
 	who, err := s.p.Definitions.Confirmer(ctx, a.w, a.r.Version)
 	if err != nil {
 		return false, outcome{}, err
@@ -210,21 +252,10 @@ func (s *Service) askForCall(ctx context.Context, a act, c connectors.Call) (boo
 	if who == (uuid.UUID{}) {
 		return false, failed, nil
 	}
-	language, err := s.p.Accounts.LanguageOf(ctx, who)
-	if err != nil {
+	if a.question, err = s.openQuestion(a, c.Digest, who); err != nil {
 		return false, outcome{}, err
 	}
-	text := func() (string, error) { return s.callQuestion(ctx, language, c) }
-	a.step.Fields = maps.Clone(a.step.Fields)
-	a.step.Fields["people"] = []any{who.String()}
-	a.step.Fields["actions"] = []any{allowLine.Say(language, ""), refuseLine.Say(language, "")}
-	_, able, lost, err := s.askable(ctx, a)
-	if err != nil || lost != nil {
-		return false, deref(lost), err
-	}
-	p, lost, err := s.postText(ctx, a, text, func(m *chat.NewMessage) {
-		m.Interaction = &chat.NewInteraction{UI: ButtonRow(actionsOf(a)), People: []uuid.UUID{who}}
-	})
+	p, able, lost, err := s.postQuestion(ctx, a, c, who)
 	if err != nil || lost != nil {
 		return false, deref(lost), err
 	}
@@ -240,45 +271,121 @@ func (s *Service) askForCall(ctx context.Context, a act, c connectors.Call) (boo
 		return false, out, err
 	}
 	if !out.waitUntil.IsZero() {
-		out.values[key] = c.Digest
-		return false, out, nil
+		out.waitUntil, err = s.lookAgain(ctx, a, c, out.waitUntil)
+		return false, out, err
 	}
-	return len(page.Items) > 0 && page.Items[0].Action == "a1", failed, nil
+	yes := len(page.Items) > 0 && page.Items[0].UserID == who && page.Items[0].Action == "a1"
+	return yes, failed, nil
 }
 
-// What the message that asks for a call says, in the language of whoever
-// is asked.
-var (
-	callLine = notify.Line{
-		"en": "May this workflow call the tool %s of %s?",
-		"de": "Darf dieser Workflow das Werkzeug %s von %s aufrufen?",
-		"es": "¿Puede este flujo de trabajo llamar a la herramienta %s de %s?",
+// lookAgain is when a step that waits for a yes to c looks again: whose
+// yes counts may change without an event that wakes the run, and a call
+// that asks something else by now, told to another job, closed that
+// question here.
+func (s *Service) lookAgain(ctx context.Context, a act, c connectors.Call, until time.Time) (time.Time, error) {
+	now, err := s.p.Connectors.CallOf(ctx, c.ID)
+	if err != nil {
+		return time.Time{}, err
 	}
-	reachesLine = notify.Line{"en": "It reaches: %s", "de": "Es erreicht: %s", "es": "Llega a: %s"}
-	allowLine   = notify.Line{"en": "Allow", "de": "Erlauben", "es": "Permitir"}
-	refuseLine  = notify.Line{"en": "Refuse", "de": "Ablehnen", "es": "Rechazar"}
-)
+	soon := a.now.Add(callRecheck)
+	if now.Digest != c.Digest {
+		soon = a.now.Add(time.Minute)
+	}
+	if soon.Before(until) {
+		return soon, nil
+	}
+	return until, nil
+}
 
-// callQuestion is the message that asks for c. Its values are JSON in a
-// code block with every < and > escaped, so none ends the block, mentions
-// anyone or looks like a part of the question.
-func (s *Service) callQuestion(ctx context.Context, language string, c connectors.Call) (string, error) {
+// openQuestion is the message that asks who for the step's call as digest
+// says it: the first of its ids whose message is not closed without an
+// answer, as one is that another question, or another owner's, replaced
+// and that is asked again. An answer thus counts for what its message
+// showed, whatever a job kept or lost: only the same question has the
+// same ids.
+func (s *Service) openQuestion(a act, digest string, who uuid.UUID) (uuid.UUID, error) {
+	for n := 0; ; n++ {
+		id := notify.DerivedID(a.claim.EffectID, fmt.Sprintf("workflows.callQuestion:%s:%d", digest, n), who)
+		m, err := s.p.Chat.Message(a.owner, id)
+		if Refused(err) {
+			return id, nil // not asked yet
+		}
+		if err != nil {
+			return uuid.UUID{}, err
+		}
+		if m.Interaction == nil || !m.Interaction.Closed() || m.Interaction.Answers.Count > 0 {
+			return id, nil
+		}
+	}
+}
+
+// postQuestion posts a.question for who, closing the ones asked before it.
+// The run knows of it first, so a job lost right after leaves no buttons a
+// cancel does not find, and an answer given at once wakes it (Answered
+// finds the step by whom it waits for).
+func (s *Service) postQuestion(ctx context.Context, a act, c connectors.Call, who uuid.UUID) (posted, []uuid.UUID, *outcome, error) {
+	language, err := s.p.Accounts.LanguageOf(ctx, who)
+	if err != nil {
+		return posted{}, nil, nil, err
+	}
 	title, err := s.p.Connectors.TitleOf(ctx, c.ServerID)
 	if err != nil {
-		return "", err
+		return posted{}, nil, nil, err
 	}
-	input, err := json.Marshal(c.Input, json.Deterministic(true), jsontext.WithIndent("  "), jsontext.EscapeForHTML(true))
+	question, err := callquestion.Text(language, title, c)
 	if err != nil {
-		return "", err
+		return posted{}, nil, nil, err
 	}
-	text := fmt.Sprintf(callLine.Say(language, ""), codeSpan(c.Tool), codeSpan(title)) + "\n\n```json\n" + string(input) + "\n```"
-	if len(c.Recipients) > 0 {
-		text += "\n\n" + fmt.Sprintf(reachesLine.Say(language, ""), codeSpan(strings.Join(c.Recipients, ", ")))
+	if utf8.RuneCountInString(question) > chat.MaxMarkdown {
+		return posted{}, nil, &outcome{failed: workflows.ErrorInputTooLong}, nil
 	}
-	return text, nil
+	a.step.Fields = maps.Clone(a.step.Fields)
+	a.step.Fields["people"] = []any{who.String()}
+	a.step.Fields["actions"] = callquestion.Actions(language)
+	_, able, lost, err := s.askable(ctx, a)
+	if err != nil || lost != nil {
+		return posted{}, nil, lost, err
+	}
+	before, err := s.p.Store.Questions(ctx, a.r.ID, a.claim.EffectID)
+	if err != nil {
+		return posted{}, nil, nil, err
+	}
+	if !slices.Contains(before, a.question) {
+		if err := s.noteQuestion(ctx, a, able); err != nil {
+			return posted{}, nil, nil, err
+		}
+	}
+	p, lost, err := s.postText(ctx, a, func() (string, error) { return question, nil }, func(m *chat.NewMessage) {
+		m.Interaction = &chat.NewInteraction{UI: ButtonRow(actionsOf(a)), People: []uuid.UUID{who}}
+	})
+	if err != nil || lost != nil {
+		return posted{}, nil, lost, err
+	}
+	for _, id := range before {
+		if id == p.m.ID {
+			continue
+		}
+		if _, err := s.p.Chat.UpdateInteraction(p.as, id, chat.InteractionChange{Close: true}); err != nil && !Refused(err) {
+			return posted{}, nil, nil, err
+		}
+	}
+	if slices.Contains(before, p.m.ID) && len(before) == 1 {
+		return p, able, nil, nil
+	}
+	return p, able, nil, s.unask(ctx, a, p.m.ID)
 }
 
-// codeSpan is s as Markdown code of one line, whatever it holds.
-func codeSpan(s string) string {
-	return "`" + strings.NewReplacer("`", "'", "\n", " ", "\r", " ", "<", "‹", ">", "›").Replace(s) + "`"
+// noteQuestion keeps that a.question, which is about to be posted, waits
+// for people.
+func (s *Service) noteQuestion(ctx context.Context, a act, people []uuid.UUID) error {
+	place, err := s.place(a)
+	if err != nil {
+		return err
+	}
+	root, err := s.thread(a, place)
+	if err != nil {
+		return err
+	}
+	m := chat.MessageView{ID: a.question, ThreadRootID: root}
+	return s.p.Store.SetAsked(ctx, askedFor(a, posted{place: place, m: m}), people)
 }

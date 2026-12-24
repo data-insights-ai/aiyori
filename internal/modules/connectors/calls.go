@@ -23,6 +23,8 @@ type Call struct {
 	// asked with; for any other it asks again.
 	Allowed bool
 	CallOutcome
+	// Ended says its step waits for it no more: its words are gone (EndCall).
+	Ended     bool
 	CreatedAt time.Time
 	// ChangedAt is when it came to its state.
 	ChangedAt time.Time
@@ -33,6 +35,8 @@ type Call struct {
 type NewCall struct {
 	ID       uuid.UUID
 	ServerID uuid.UUID
+	// WorkflowID is the workflow whose step calls (EndCalls).
+	WorkflowID uuid.UUID
 	// Tool is the tool's name at its server.
 	Tool string
 	// Input are the tool's inputs as texts, converted to the types its
@@ -68,6 +72,8 @@ type CallQuestion struct {
 	// call: a guarded action (docs/explanation/trust-rules.md), a tool that
 	// always asks, or a call whose destination is data or unknown.
 	Guarded bool
+	// Account is the person's account at a built-in connector the call uses.
+	Account string
 	// Recipients are the mail addresses the call reaches, those a reply's
 	// thread or an event stands for included.
 	Recipients []string
@@ -117,30 +123,40 @@ type CallStore interface {
 	// BeginCall moves a queued call to running; false for any other, so a
 	// call goes out once.
 	BeginCall(ctx context.Context, id uuid.UUID, at time.Time) (bool, error)
-	// SettleCall ends a queued or running call as state (asks, succeeded
-	// or failed) and tells CallSettled; a call that settled stays. Only one
-	// that asks keeps its input.
-	SettleCall(ctx context.Context, id uuid.UUID, state CallState, out CallOutcome, at time.Time) error
-	// PurgeCalls deletes the calls answered before settled and every one
-	// made before made.
+	// SettleCall moves a call from its state from to state (asks, succeeded
+	// or failed) and tells CallSettled; one in any other state stays, so a
+	// job that only judged a queued call (from CallQueued) changes nothing
+	// of one another job has out (CallRunning). Only one that asks keeps
+	// its input.
+	SettleCall(ctx context.Context, id uuid.UUID, from, state CallState, out CallOutcome, at time.Time) error
+	// EndCall ends a call nothing waits for any more: one that has not
+	// gone out never does, and neither it nor an answer that comes later
+	// keeps a word. EndCalls ends a workflow's.
+	EndCall(ctx context.Context, id uuid.UUID, at time.Time) error
+	EndCalls(ctx context.Context, workflowID uuid.UUID, at time.Time) error
+	// PurgeCalls empties the calls answered before settled and deletes
+	// every one made before made.
 	PurgeCalls(ctx context.Context, settled, made time.Time) error
 }
 
 const (
 	// maxCallBytes bounds a call's input and the answer it keeps.
 	maxCallBytes = 64 << 10
-	// callAnswerKept is how long an answer stays for who asked, callKept
-	// how long any call does, past the longest run of a workflow.
-	callAnswerKept = 7 * 24 * time.Hour
+	// callAnswerKept is how long an answer whose step never took it stays
+	// (EndCall empties the others at once), callKept how long the row of
+	// any call does, past the longest run of a workflow: a call that is
+	// gone would be made again.
+	callAnswerKept = 24 * time.Hour
 	callKept       = 40 * 24 * time.Hour
-	// builtinCallTimeout bounds a built-in connector's call, CallTimeout a
-	// remote server's. One that runs longer than callLost was interrupted
-	// (its replica went): it failed, and is not made again, since it may
-	// have acted.
+	// builtinCallTimeout bounds a built-in connector's call. One that runs
+	// longer than callLost was interrupted (its replica went): it failed,
+	// and is not made again, since it may have acted.
 	builtinCallTimeout = time.Minute
-	CallTimeout        = 5 * time.Minute
 	callLost           = 30 * time.Minute
 )
+
+// CallTimeout bounds a remote server's call.
+const CallTimeout = 5 * time.Minute
 
 // GroupConnectors is a remote server's tools' group in the trust policy.
 const GroupConnectors = "connectors"
@@ -183,7 +199,7 @@ func (s *Service) CallOf(ctx context.Context, id uuid.UUID) (Call, error) {
 			return Call{}, err
 		}
 	case c.State == CallRunning && s.now().Sub(c.ChangedAt) > callLost:
-		if err := s.store.SettleCall(ctx, id, CallFailed, CallOutcome{}, s.now()); err != nil {
+		if err := s.store.SettleCall(ctx, id, CallRunning, CallFailed, CallOutcome{}, s.now()); err != nil {
 			return Call{}, err
 		}
 	default:
@@ -193,8 +209,8 @@ func (s *Service) CallOf(ctx context.Context, id uuid.UUID) (Call, error) {
 }
 
 // AllowCall makes a call that asks go on, with the yes for the question of
-// digest (CallQuestion): one that asks something else by now stays as it
-// is. guests says whether a guest is in its channel now.
+// digest (CallQuestion): one that asks something else by now, or that
+// ended, stays as it is. guests says whether a guest is in its channel now.
 func (s *Service) AllowCall(ctx context.Context, id uuid.UUID, digest string, guests bool) error {
 	ok, err := s.store.AllowCall(ctx, id, digest, guests, s.now())
 	if err != nil || !ok {
@@ -203,7 +219,17 @@ func (s *Service) AllowCall(ctx context.Context, id uuid.UUID, digest string, gu
 	return s.advanceCall(ctx, id)
 }
 
-// PurgeCalls deletes the calls nobody reads any more.
+// EndCall ends a call its step took the answer of, or waits for no more.
+func (s *Service) EndCall(ctx context.Context, id uuid.UUID) error {
+	return s.store.EndCall(ctx, id, s.now())
+}
+
+// EndCalls ends the calls of a workflow that is deleted.
+func (s *Service) EndCalls(ctx context.Context, workflowID uuid.UUID) error {
+	return s.store.EndCalls(ctx, workflowID, s.now())
+}
+
+// PurgeCalls empties and deletes the calls nobody reads any more.
 func (s *Service) PurgeCalls(ctx context.Context) error {
 	now := s.now()
 	return s.store.PurgeCalls(ctx, now.Add(-callAnswerKept), now.Add(-callKept))
@@ -218,19 +244,20 @@ func (s *Service) advanceCall(ctx context.Context, id uuid.UUID) error {
 	}
 	srv, err := s.store.Server(ctx, c.ServerID)
 	if errors.Is(err, ErrNotFound) {
-		return s.store.SettleCall(ctx, id, CallFailed, CallOutcome{}, s.now())
+		return s.store.SettleCall(ctx, id, CallQueued, CallFailed, CallOutcome{}, s.now())
 	}
 	if err != nil {
 		return err
 	}
 	if srv.Kind != KindBuiltin {
-		return s.queue.EnqueueCall(ctx, id)
+		// A yes has a job of its own: the one that asked may still run.
+		yes := ""
+		if c.Allowed {
+			yes = c.Digest
+		}
+		return s.queue.EnqueueCall(ctx, id, yes)
 	}
-	state, out, err := s.callBuiltin(ctx, srv, c)
-	if err != nil || state == "" {
-		return err
-	}
-	return s.store.SettleCall(ctx, id, state, out, s.now())
+	return s.callBuiltin(ctx, srv, c)
 }
 
 // CallProblem is why a workflow's step may not call a tool.

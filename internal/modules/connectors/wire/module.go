@@ -116,7 +116,9 @@ func (s stores) buildAPI(core module.Core) (module.Provides, error) {
 		// hears it (connectors.Removed). The meetings module hears whether
 		// Google has its installation's app (connectors.InstallationAppChanged).
 		// The workflows module hears that a step's call settled (connectors.CallSettled).
-		Emits: map[module.CoreEvent]string{connectors.Removed: identity.ServerTopic, connectors.InstallationAppChanged: identity.ServerTopic, connectors.CallSettled: identity.ServerTopic},
+		Emits: map[module.CoreEvent]string{
+			connectors.Removed: identity.ServerTopic, connectors.InstallationAppChanged: identity.ServerTopic, connectors.CallSettled: identity.ServerTopic,
+		},
 		// A disabled person's connections go at once, revoked.
 		Hears: map[module.CoreEvent]module.Hear{module.CoreEvent(identity.AccountDisabled): service.AccountDisabled},
 		// The built-in connectors' tools, which the modules that provide

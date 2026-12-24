@@ -133,7 +133,7 @@ func (q *Queries) BeginCall(ctx context.Context, arg BeginCallParams) (int64, er
 }
 
 const call = `-- name: Call :one
-SELECT id, server_id, tool, input, channel_id, person_id, guests, depth, people, filled, state, allowed, guarded, tool_group, recipients, digest, answer, created_at, changed_at FROM connectors.calls WHERE id = $1
+SELECT id, server_id, workflow_id, tool, input, channel_id, person_id, guests, depth, people, filled, state, allowed, guarded, tool_group, recipients, digest, account, ended, answer, created_at, changed_at FROM connectors.calls WHERE id = $1
 `
 
 func (q *Queries) Call(ctx context.Context, id uuid.UUID) (ConnectorsCall, error) {
@@ -142,6 +142,7 @@ func (q *Queries) Call(ctx context.Context, id uuid.UUID) (ConnectorsCall, error
 	err := row.Scan(
 		&i.ID,
 		&i.ServerID,
+		&i.WorkflowID,
 		&i.Tool,
 		&i.Input,
 		&i.ChannelID,
@@ -156,6 +157,8 @@ func (q *Queries) Call(ctx context.Context, id uuid.UUID) (ConnectorsCall, error
 		&i.ToolGroup,
 		&i.Recipients,
 		&i.Digest,
+		&i.Account,
+		&i.Ended,
 		&i.Answer,
 		&i.CreatedAt,
 		&i.ChangedAt,
@@ -737,9 +740,20 @@ func (q *Queries) DeleteUnusedApp(ctx context.Context, id uuid.UUID) (int64, err
 	return result.RowsAffected(), nil
 }
 
+const emptyAnsweredCalls = `-- name: EmptyAnsweredCalls :exec
+UPDATE connectors.calls
+SET ended = true, input = '{}'::jsonb, answer = '', account = '', recipients = '{}', people = '{}'
+WHERE state IN ('succeeded', 'failed') AND changed_at < $1 AND NOT ended
+`
+
+func (q *Queries) EmptyAnsweredCalls(ctx context.Context, changedAt time.Time) error {
+	_, err := q.db.Exec(ctx, emptyAnsweredCalls, changedAt)
+	return err
+}
+
 const emptyCallsOfPerson = `-- name: EmptyCallsOfPerson :exec
 UPDATE connectors.calls
-SET input = '{}'::jsonb, answer = '', recipients = '{}', people = array_remove(people, $1::uuid),
+SET input = '{}'::jsonb, answer = '', account = '', recipients = '{}', people = array_remove(people, $1::uuid),
     person_id = nullif(person_id, $1::uuid),
     state = CASE WHEN state = 'succeeded' THEN state ELSE 'failed' END
 WHERE person_id = $1::uuid OR $1::uuid = ANY(people)
@@ -747,6 +761,40 @@ WHERE person_id = $1::uuid OR $1::uuid = ANY(people)
 
 func (q *Queries) EmptyCallsOfPerson(ctx context.Context, userID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, emptyCallsOfPerson, userID)
+	return err
+}
+
+const endCall = `-- name: EndCall :exec
+UPDATE connectors.calls
+SET ended = true, state = CASE WHEN state IN ('queued', 'asks') THEN 'failed' ELSE state END,
+    input = '{}'::jsonb, answer = '', account = '', recipients = '{}', people = '{}', changed_at = $2
+WHERE id = $1 AND NOT ended
+`
+
+type EndCallParams struct {
+	ID        uuid.UUID
+	ChangedAt time.Time
+}
+
+func (q *Queries) EndCall(ctx context.Context, arg EndCallParams) error {
+	_, err := q.db.Exec(ctx, endCall, arg.ID, arg.ChangedAt)
+	return err
+}
+
+const endCalls = `-- name: EndCalls :exec
+UPDATE connectors.calls
+SET ended = true, state = CASE WHEN state IN ('queued', 'asks') THEN 'failed' ELSE state END,
+    input = '{}'::jsonb, answer = '', account = '', recipients = '{}', people = '{}', changed_at = $2
+WHERE workflow_id = $1 AND NOT ended
+`
+
+type EndCallsParams struct {
+	WorkflowID uuid.UUID
+	ChangedAt  time.Time
+}
+
+func (q *Queries) EndCalls(ctx context.Context, arg EndCallsParams) error {
+	_, err := q.db.Exec(ctx, endCalls, arg.WorkflowID, arg.ChangedAt)
 	return err
 }
 
@@ -800,25 +848,26 @@ func (q *Queries) InsertApp(ctx context.Context, arg InsertAppParams) error {
 }
 
 const insertCall = `-- name: InsertCall :exec
-INSERT INTO connectors.calls (id, server_id, tool, input, channel_id, person_id, guests, depth, people, filled, state, created_at, changed_at)
-VALUES ($1, $2, $3, $4, $12, $13, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO connectors.calls (id, workflow_id, server_id, tool, input, channel_id, person_id, guests, depth, people, filled, state, created_at, changed_at)
+VALUES ($1, $12, $2, $3, $4, $13, $14, $5, $6, $7, $8, $9, $10, $11)
 ON CONFLICT (id) DO NOTHING
 `
 
 type InsertCallParams struct {
-	ID        uuid.UUID
-	ServerID  uuid.UUID
-	Tool      string
-	Input     []byte
-	Guests    bool
-	Depth     int32
-	People    []uuid.UUID
-	Filled    []string
-	State     string
-	CreatedAt time.Time
-	ChangedAt time.Time
-	ChannelID *uuid.UUID
-	PersonID  *uuid.UUID
+	ID         uuid.UUID
+	ServerID   uuid.UUID
+	Tool       string
+	Input      []byte
+	Guests     bool
+	Depth      int32
+	People     []uuid.UUID
+	Filled     []string
+	State      string
+	CreatedAt  time.Time
+	ChangedAt  time.Time
+	WorkflowID uuid.UUID
+	ChannelID  *uuid.UUID
+	PersonID   *uuid.UUID
 }
 
 func (q *Queries) InsertCall(ctx context.Context, arg InsertCallParams) error {
@@ -834,6 +883,7 @@ func (q *Queries) InsertCall(ctx context.Context, arg InsertCallParams) error {
 		arg.State,
 		arg.CreatedAt,
 		arg.ChangedAt,
+		arg.WorkflowID,
 		arg.ChannelID,
 		arg.PersonID,
 	)
@@ -1059,17 +1109,11 @@ func (q *Queries) PersonConnectorIDs(ctx context.Context, ownerID *uuid.UUID) ([
 }
 
 const purgeCalls = `-- name: PurgeCalls :exec
-DELETE FROM connectors.calls
-WHERE created_at < $1 OR state IN ('succeeded', 'failed') AND changed_at < $2
+DELETE FROM connectors.calls WHERE created_at < $1
 `
 
-type PurgeCallsParams struct {
-	Made    time.Time
-	Settled time.Time
-}
-
-func (q *Queries) PurgeCalls(ctx context.Context, arg PurgeCallsParams) error {
-	_, err := q.db.Exec(ctx, purgeCalls, arg.Made, arg.Settled)
+func (q *Queries) PurgeCalls(ctx context.Context, createdAt time.Time) error {
+	_, err := q.db.Exec(ctx, purgeCalls, createdAt)
 	return err
 }
 
@@ -1324,9 +1368,13 @@ func (q *Queries) SetServerOwnApps(ctx context.Context, arg SetServerOwnAppsPara
 
 const settleCall = `-- name: SettleCall :execrows
 UPDATE connectors.calls
-SET state = $2, guarded = $3, tool_group = $4, answer = $5, changed_at = $6, recipients = $7, digest = $8,
-    input = CASE WHEN $2 = 'asks' THEN input ELSE '{}'::jsonb END
-WHERE id = $1 AND state IN ('queued', 'running')
+SET state = $2::text,
+    guarded = $3, tool_group = $4, digest = $5, changed_at = $6,
+    answer = CASE WHEN ended THEN '' ELSE $7::text END,
+    account = CASE WHEN ended THEN '' ELSE $8::text END,
+    recipients = CASE WHEN ended THEN '{}' ELSE $9::text[] END,
+    input = CASE WHEN $2::text = 'asks' THEN input ELSE '{}'::jsonb END
+WHERE id = $1 AND state = $10::text
 `
 
 type SettleCallParams struct {
@@ -1334,23 +1382,28 @@ type SettleCallParams struct {
 	State      string
 	Guarded    bool
 	ToolGroup  string
-	Answer     string
-	ChangedAt  time.Time
-	Recipients []string
 	Digest     string
+	ChangedAt  time.Time
+	Answer     string
+	Account    string
+	Recipients []string
+	FromState  string
 }
 
-// Only a call that asks keeps its input, which goes out once allowed.
+// Only a call that asks keeps its input, which goes out once allowed. One
+// that ended while it was out keeps no word.
 func (q *Queries) SettleCall(ctx context.Context, arg SettleCallParams) (int64, error) {
 	result, err := q.db.Exec(ctx, settleCall,
 		arg.ID,
 		arg.State,
 		arg.Guarded,
 		arg.ToolGroup,
-		arg.Answer,
-		arg.ChangedAt,
-		arg.Recipients,
 		arg.Digest,
+		arg.ChangedAt,
+		arg.Answer,
+		arg.Account,
+		arg.Recipients,
+		arg.FromState,
 	)
 	if err != nil {
 		return 0, err

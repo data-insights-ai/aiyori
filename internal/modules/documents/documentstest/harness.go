@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/chat/messages"
 	"github.com/data-insights-ai/aiyori/internal/chat/presence"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 )
@@ -25,6 +26,9 @@ type Harness struct {
 	*chattest.Stack
 	Store   *Store
 	Service *documents.Service
+	// Records is chat's part that answers for the legal holds (Stack.Holds)
+	// and removes threads.
+	Records *records.Service
 	// Agents are the accounts that are no people.
 	Agents map[uuid.UUID]bool
 	// Limiter counts the commits; it lets every one pass until Left is 0.
@@ -89,8 +93,9 @@ func NewHarness(t *testing.T, opts ...documents.Option) *Harness {
 		return h.Now
 	}
 	live := presence.New(h.Stack.Service, h.Stack.Store, presence.WithLive(h.Presence, h.Live))
+	h.Records = records.New(h.Stack.Service, h.Stack.Store)
 	h.Service = documents.NewService(h.Store, chats{h.Stack.Service, h.Messages, live, h.Channels}, h, h.Audit,
-		append([]documents.Option{documents.WithClock(clock), documents.WithLimiter(h.Limiter)}, opts...)...)
+		append([]documents.Option{documents.WithClock(clock), documents.WithLimiter(h.Limiter), documents.WithRecords(h.Records)}, opts...)...)
 	h.Stack.Service.SetAttached(h.Service)
 	return h
 }

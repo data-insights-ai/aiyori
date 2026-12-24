@@ -100,6 +100,27 @@ test('a page follows no more conversations than a connection may subscribe to', 
   expect(mockRealtime.topics()).not.toContain(`channel:row${String(maxShownConversations)}`);
 });
 
+test('all lists and blocks of a page share the places a connection has', async () => {
+  const { wrapper, stale } = setup();
+  const ids = Array.from({ length: maxShownConversations }, (_, i) => `row${String(i)}`);
+  const list = render(<ConversationTopics ids={ids} />, { wrapper });
+  const block = render(<ConversationTopics ids={['row0', 'c1']} />, { wrapper });
+  await waitFor(() => {
+    expect(mockRealtime.topics()).toHaveLength(maxShownConversations);
+  });
+  expect(mockRealtime.topics()).not.toContain('channel:c1');
+  // Not heard, so what it showed is stale once it is gone.
+  block.unmount();
+  await waitFor(() => {
+    expect(stale('c1')).toBe(true);
+  });
+  list.unmount();
+  render(<ConversationTopics ids={['c1']} />, { wrapper });
+  await waitFor(() => {
+    expect(mockRealtime.topics()).toEqual(['channel:c1']);
+  });
+});
+
 test('only the conversation on screen is read again when its subscription stands', async () => {
   const client = new QueryClient();
   for (const id of ['c1', 'c2']) client.setQueryData(chatKeys.channel(id), { id });

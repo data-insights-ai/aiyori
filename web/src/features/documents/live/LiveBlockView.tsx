@@ -12,9 +12,10 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 
 import { PartBoundary } from '../../../ui/PartBoundary';
-import { type LiveBlockParams, slot } from '../../slots';
+import { type LiveBlockParams, type LiveBlockPart, slot } from '../../slots';
 import { LiveBlock } from '../schema';
 import { useLiveBlockKinds } from './queries';
+import { useSeen } from './useSeen';
 import './live.css';
 
 /** The document's live block with its module's data, in a document of the
@@ -75,12 +76,10 @@ function LiveBlockView({
           </HeadButton>
         )}
       </header>
-      {!part && <p className="hint">{t('documents.live.unknownBody')}</p>}
-      {part && !on && <p className="hint">{t('documents.live.off')}</p>}
-      {part && on && (
-        <PartBoundary resetKey={JSON.stringify(params)}>
-          <part.Block params={params} channelId={channelId} />
-        </PartBoundary>
+      {part && on ? (
+        <Data part={part} params={params} channelId={channelId} />
+      ) : (
+        <p className="hint">{t(part ? 'documents.live.off' : 'documents.live.unknownBody')}</p>
       )}
       {/* Beside the editor, which would take the dialog's keys as its own. */}
       {changing &&
@@ -100,6 +99,28 @@ function LiveBlockView({
           document.body,
         )}
     </NodeViewWrapper>
+  );
+}
+
+/** The block's data, asked for once it comes into view. */
+function Data({
+  part,
+  params,
+  channelId,
+}: {
+  part: LiveBlockPart;
+  params: LiveBlockParams;
+  channelId: string;
+}) {
+  const [ref, seen] = useSeen<HTMLDivElement>();
+  return (
+    <div ref={ref} className={seen ? undefined : 'live-block-ahead'}>
+      {seen && (
+        <PartBoundary resetKey={JSON.stringify(params)}>
+          <part.Block params={params} channelId={channelId} />
+        </PartBoundary>
+      )}
+    </div>
   );
 }
 

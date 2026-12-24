@@ -181,10 +181,12 @@ func (s *Service) StandingYes(ctx context.Context, group string, recipients []st
 	if err != nil {
 		return false, err
 	}
-	outside := slices.ContainsFunc(recipients, func(address string) bool {
+	if p.InternalMailOnly && slices.ContainsFunc(recipients, func(address string) bool {
 		return !p.Internal(address[strings.LastIndex(address, "@")+1:])
-	})
-	return p.Unattended && p.Cap(group).Rank() >= runs.LevelTarget.Rank() && !(p.InternalMailOnly && outside), nil
+	}) {
+		return false, nil
+	}
+	return p.Unattended && p.Cap(group).Rank() >= runs.LevelTarget.Rank(), nil
 }
 
 // SetPolicy stores the organization's trust policy; admins alone. A

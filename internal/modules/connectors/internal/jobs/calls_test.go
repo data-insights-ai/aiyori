@@ -50,7 +50,7 @@ func TestACallsJobGivesItUpAfterTheLastAttempt(t *testing.T) {
 	if w.Timeout(at(1)) != connectors.CallTimeout {
 		t.Error("timeout")
 	}
-	if err := (&Queue{}).EnqueueCall(t.Context(), id); err == nil {
+	if err := (&Queue{}).EnqueueCall(t.Context(), id, ""); err == nil {
 		t.Error("a queue without client enqueued")
 	}
 }

@@ -136,7 +136,8 @@ With **On a form's answer**, the workflow posts a form in the channel
 once it is on: its **Text**, up to ten **Questions** (each a name and the
 label people see) and one to five **Buttons** that send it. Each person
 answers once, and each answer starts a run. Saving a changed form posts a
-new one and closes the old; turning the workflow off closes it.
+new one and closes the old; turning the workflow off closes it. Under its
+text the form says that whoever manages the workflow can read the answers.
 
 ::: v-pre
 The steps read `{{trigger.person}}`, the label of the pressed button as
@@ -158,7 +159,7 @@ answer is text and never chooses a channel, a person or a URL.
 | **If … otherwise** (`condition`) | compares values (**equals**, **contains**, **is greater than**, **is empty**) and runs the steps under **If it holds** or under **Otherwise**. **Holds when** all comparisons or any of them hold | |
 | **Call an outside system** (`call`) | sends a signed request to the **URL** with a **Body** of **Fields** or the trigger's message or command, and waits until it was delivered (retried as webhooks are) | the answer's status and its JSON fields |
 | **Run branches side by side** (`parallel`) | runs 2 or more **Branches** of steps side by side, up to the policy's branches per parallel step (5 by default; **Add branch**, **Remove branch** in the step's form). **Go on** when all branches ended, when any one did, or when a number of them did (**Branches to wait for**). Then the branches still open are canceled: their buttons and polls close, an agent's answer stops | which branches ended, by number from 1, and how many; each branch's steps give their own values to the steps after the parallel step |
-| **Repeat steps** (`repeat`) | runs the **Steps of a round** again **Every … minutes** until someone presses a button of an earlier message, an entry of the record is done, **For … minutes** are over or **At most … rounds** ran (200 when empty). Each interval is at least the shortest one the channel allows | how many rounds ran, what ended it, who pressed the button |
+| **Repeat steps** (`repeat`) | runs the **Steps of a round** again **Every … minutes** until someone presses a button of an earlier message, an entry of the record is done, **For … minutes** are over or **At most … rounds** ran (200 when empty). A new round closes the buttons the last one posted. Each interval is at least the shortest one the channel allows | how many rounds ran, what ended it, who pressed the button |
 | **Start another workflow** (`start`) | starts a **Workflow** that starts with a command, with a **Text** as its input. With **Wait until it ended** it goes on when that run ended, at the latest after **Stop waiting after … minutes** (7 days when empty) | how the other run ended, whether the wait timed out |
 | **Use a connector** (`connector`) | calls a **Tool** of a **Connector** with **Inputs** ([below](#use-a-connector)) | the tool's answer and its JSON fields |
 
@@ -244,10 +245,13 @@ A tool that only reads runs at once. A tool that writes, or does not say
 that it only reads, needs a yes:
 
 - **For each call**, the step posts a message in its channel that shows the
-  tool, the inputs and whom a mail reaches. Only the workflow's owner, for
-  a workspace workflow the admin who last saved or turned it on, can choose
-  **Allow** or **Refuse**. On **Refuse**, and when nobody answers in time (7
-  days when empty), the step fails.
+  tool, the inputs, the account it uses and whom a mail reaches; a hidden
+  character shows as its code, such as `⟨U+202E⟩`. Only the workflow's
+  owner, for a workspace workflow the admin who last saved or turned it on
+  and still is one, can choose **Allow** or **Refuse**. When someone else
+  takes the workflow over, the message closes and they are asked. On
+  **Refuse**, and when nobody answers in time (7 days when empty), the step
+  fails. So does one whose inputs are too long for a message.
 - **Once for the workflow**, where the workspace's settings
   for [**Always allow**](../../explanation/trust-rules.md) have **Rules for
   recipients hold in scheduled tasks and workflows** on: then saving it in the browser, or **Confirm calls** for a version an
@@ -357,6 +361,7 @@ example:
 | **Its agent reached a limit.** | a spending limit or billing refused the answer. An agent at its runs per hour only fails the run; the workflow stays on |
 | **The workspace no longer allows a step's kind.** | an admin removed a kind of step from the policy |
 | **A run held more data than allowed.** | a run passed the data limit |
+| **What a connector step sends is too long to be shown for a yes.** | the call's inputs are longer than a message may be (40,000 characters) |
 
 The person it acts for is notified when it pauses and when a run fails,
 once per cause and day. When that person left the workspace or the

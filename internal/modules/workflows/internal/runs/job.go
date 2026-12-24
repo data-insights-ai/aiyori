@@ -74,9 +74,7 @@ func (j *job) apply(step engine.Step, claim workflows.StepRun, out outcome, now 
 		// A step that waits may keep what it did so far (an ask's reminder).
 		maps.Copy(j.next.Data, out.values)
 		j.moved = j.moved || out.spawned
-		if !out.waitUntil.IsZero() && (j.waitUntil.IsZero() || out.waitUntil.Before(j.waitUntil)) {
-			j.waitUntil = out.waitUntil
-		}
+		j.waitFor(out.waitUntil)
 	case out.round:
 		maps.Copy(j.next.Data, out.values)
 		j.goTo(step.Path, out.into)
@@ -91,6 +89,13 @@ func (j *job) apply(step engine.Step, claim workflows.StepRun, out outcome, now 
 		j.goTo(step.Path, to)
 	}
 	return nil
+}
+
+// waitFor has the run wait until at the latest; zero names no time.
+func (j *job) waitFor(at time.Time) {
+	if !at.IsZero() && (j.waitUntil.IsZero() || at.Before(j.waitUntil)) {
+		j.waitUntil = at
+	}
 }
 
 // nameThose adds the people among a step's results to them, by a name an

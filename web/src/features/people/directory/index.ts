@@ -8,4 +8,5 @@ export {
   usePeople,
   usePersonLookup,
 } from './directory';
+export { useEntriesRead } from './entries';
 export type { Person } from './directory';

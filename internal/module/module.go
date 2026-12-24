@@ -383,25 +383,3 @@ func (b Built) check(known map[CoreEvent]string) error {
 	}
 	return errors.Join(errs...)
 }
-
-// BuildAll configures and builds the modules in their order; a setting,
-// a build or a check that fails fails the whole, with every error.
-func BuildAll(modules []Module, env *Env, core Core) ([]Built, error) {
-	builds := make([]Build, len(modules))
-	for i, m := range modules {
-		builds[i] = m.Configure(env)
-	}
-	if err := env.Err(); err != nil {
-		return nil, err
-	}
-	out, errs := inOrder(modules, core, func(int) bool { return false }, func(i int, c Core) (Built, any, error) {
-		p, err := builds[i](c)
-		return Built{Module: modules[i], Provides: p}, p.Offers, err
-	})
-	known := Heard(out)
-	for _, b := range out {
-		errs = append(errs, b.check(known))
-	}
-	errs = append(errs, checkLiveBlocks(out))
-	return out, errors.Join(errs...)
-}

@@ -56,6 +56,8 @@ const (
 	// EditsMoved: automation wrote or suggested something, or a person
 	// decided about it or undid it.
 	EditsMoved Change = "edits"
+	// ChannelSet is a document that became its channel's (SetChannelDocument).
+	ChannelSet Change = "channel"
 )
 
 // Type is the event's name.

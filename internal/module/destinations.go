@@ -6,6 +6,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/v2"
+	"fmt"
 	"net/mail"
 	"net/url"
 	"regexp"
@@ -129,6 +130,21 @@ func compiled(pattern string) (*regexp.Regexp, error) {
 // point (CallInput).
 func Disguised(s string) bool {
 	return strings.Contains(s, "=?") || strings.ContainsFunc(s, hidden)
+}
+
+// Revealed is s with each character that shows as nothing or turns text
+// around by its code point (⟨U+202E⟩), as the web app's confirmation shows
+// what a person says yes to (web/src/features/assistant/visible.ts).
+func Revealed(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if hidden(r) {
+			fmt.Fprintf(&b, "⟨U+%04X⟩", r)
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }
 
 func hidden(r rune) bool {

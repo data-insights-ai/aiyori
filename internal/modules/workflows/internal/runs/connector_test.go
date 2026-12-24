@@ -11,6 +11,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/connectors"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -26,6 +27,11 @@ type fakeTools struct {
 	calls    map[uuid.UUID]*connectors.Call
 	order    []uuid.UUID
 	allowed  []string
+	ended    map[uuid.UUID]bool
+}
+
+func newTools() *fakeTools {
+	return &fakeTools{asks: map[uuid.UUID][]connectors.CallQuestion{}, calls: map[uuid.UUID]*connectors.Call{}, ended: map[uuid.UUID]bool{}}
 }
 
 func (f *fakeTools) step(c *connectors.Call) {
@@ -55,6 +61,20 @@ func (f *fakeTools) AllowCall(_ context.Context, id uuid.UUID, digest string, _ 
 	if c := f.calls[id]; c.State == connectors.CallAsks && c.Digest == digest {
 		f.allowed = append(f.allowed, digest)
 		f.step(c)
+	}
+	return nil
+}
+
+func (f *fakeTools) EndCall(_ context.Context, id uuid.UUID) error {
+	f.ended[id] = true
+	return nil
+}
+
+func (f *fakeTools) EndCalls(_ context.Context, workflowID uuid.UUID) error {
+	for id, c := range f.calls {
+		if c.WorkflowID == workflowID {
+			f.ended[id] = true
+		}
 	}
 	return nil
 }
@@ -221,7 +241,7 @@ func TestARefusedCallFailsTheStep(t *testing.T) {
 }
 
 // The yes holds for what the message showed: a call that asks something
-// else once allowed does not go out.
+// else once allowed does not go out, and asks anew.
 func TestAYesDoesNotCarryOverToAnotherQuestion(t *testing.T) {
 	w, wf, message := callAsks(t, connectors.CallQuestion{Group: "mail", Guarded: true, Recipients: []string{"mallory@elsewhere.example"}, Digest: "two"})
 	w.answers(message, w.owner, "a1")
@@ -230,10 +250,13 @@ func TestAYesDoesNotCarryOverToAnotherQuestion(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.work()
-	w.wantRun(wf, workflows.RunFailed)
-	if !slices.Equal(w.tools.allowed, []string{"one"}) || w.call().State != connectors.CallAsks {
-		t.Errorf("allowed %v, the call %+v", w.tools.allowed, w.call())
+	w.wantRun(wf, workflows.RunWaiting)
+	posts := w.chat.posted()
+	if !slices.Equal(w.tools.allowed, []string{"one"}) || w.call().State != connectors.CallAsks || len(posts) != 2 {
+		t.Fatalf("allowed %v, the call %+v, posts %+v", w.tools.allowed, w.call(), posts)
 	}
+	w.answers(posts[1].id, w.owner, "a1")
+	w.wantRun(wf, workflows.RunSucceeded)
 }
 
 // Canceling the run closes the question.
@@ -282,4 +305,37 @@ func TestAnEntrysAuthorIsHandedOnWithItsText(t *testing.T) {
 		t.Fatalf("the started run: %+v", started)
 	}
 	w.erasedOf(w.other, "secret", last)
+}
+
+// The yes to a workspace workflow's guarded call is an admin's: who
+// enabled the version is asked, and answers, only while they are one.
+func TestOnlyACurrentAdminAllowsAWorkspaceWorkflowsCall(t *testing.T) {
+	for name, c := range map[string]struct {
+		demotedBefore, demotedAfter bool
+		asked, allowed              int
+		state                       workflows.RunState
+	}{
+		"an admin":                    {asked: 1, allowed: 1, state: workflows.RunSucceeded},
+		"demoted before the question": {demotedBefore: true, state: workflows.RunFailed},
+		"demoted before their answer": {demotedAfter: true, asked: 1, state: workflows.RunFailed},
+	} {
+		w := newWorld(t)
+		w.tools.next = []connectors.CallQuestion{{Group: "mail", Guarded: true, Digest: "one"}}
+		w.accounts.admins = map[uuid.UUID]bool{w.admin: !c.demotedBefore}
+		w.chat.members[w.channel][w.admin] = chat.RoleMember
+		wf := w.workspace(toolFlow)
+		if _, err := w.runs.StartIn(w.as(w.member), wf.ID, w.channel, "Printer"); err != nil {
+			t.Fatal(err)
+		}
+		w.work()
+		posts := w.chat.posted()
+		if c.asked == 1 && len(posts) == 1 {
+			w.accounts.admins[w.admin] = !c.demotedAfter
+			w.answers(posts[0].id, w.admin, "a1")
+		}
+		list := w.inChannel(wf, w.channel)
+		if c.asked == 0 && len(posts) != 0 || len(list) != 1 || list[0].State != c.state || len(w.tools.allowed) != c.allowed {
+			t.Errorf("%s: posts %+v, runs %+v, allowed %v", name, posts, list, w.tools.allowed)
+		}
+	}
 }

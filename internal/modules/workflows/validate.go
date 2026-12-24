@@ -29,31 +29,19 @@ func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	v.Problems = append(v.Problems, more...)
 	v.Problems = append(v.Problems, scopedElsewhere(r.Scope, checked)...)
 	v.Problems = append(v.Problems, under("/definition", checked.Problems)...)
-	more, err = s.otherCommand(ctx, r.Definition)
-	if err != nil {
-		return Validation{}, err
+	for _, check := range []func() ([]Problem, error){
+		func() ([]Problem, error) { return s.otherCommand(ctx, r.Definition) },
+		func() ([]Problem, error) { return s.checkNamed(ctx, checked) },
+		func() ([]Problem, error) { return s.checkStarted(ctx, r, checked) },
+		func() ([]Problem, error) { return s.checkTools(ctx, r, checked) },
+		func() ([]Problem, error) { return s.checkURLs(ctx, r, checked) },
+	} {
+		more, err := check()
+		if err != nil {
+			return Validation{}, err
+		}
+		v.Problems = append(v.Problems, more...)
 	}
-	v.Problems = append(v.Problems, more...)
-	more, err = s.checkNamed(ctx, checked)
-	if err != nil {
-		return Validation{}, err
-	}
-	v.Problems = append(v.Problems, more...)
-	more, err = s.checkStarted(ctx, r, checked)
-	if err != nil {
-		return Validation{}, err
-	}
-	v.Problems = append(v.Problems, more...)
-	more, err = s.checkTools(ctx, r, checked)
-	if err != nil {
-		return Validation{}, err
-	}
-	v.Problems = append(v.Problems, more...)
-	more, err = s.checkURLs(ctx, r, checked)
-	if err != nil {
-		return Validation{}, err
-	}
-	v.Problems = append(v.Problems, more...)
 	// A channel's workflow under its channel's limits, which checkScope
 	// confirmed the caller reads; a workspace or a person's workflow under
 	// the workspace's, whatever channel the request names.

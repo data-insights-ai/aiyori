@@ -11,7 +11,27 @@ const language = /^[A-Za-z0-9+#._-]{1,40}$/;
 const callouts = ['info', 'success', 'warning', 'danger'];
 /** Whether a module brings the live block, and takes its parameters. */
 const live = ({ kind, params }: Node['attrs']) =>
+  typeof params === 'object' &&
+  params !== null &&
+  !Array.isArray(params) &&
   slot('liveBlocks').some((b) => b.kind === kind && b.accepts(params as Record<string, unknown>));
+
+/** How many live blocks a document holds at most (liveblocks.go,
+ * MaxLiveBlocks); a kind may set fewer. */
+export const maxLiveBlocks = 40;
+
+/** How many more live blocks of a kind the document takes. */
+export function roomFor(doc: Node, kind: string): number {
+  let all = 0;
+  let same = 0;
+  doc.descendants((n) => {
+    if (n.type.name !== 'liveBlock') return;
+    all += 1;
+    if (n.attrs.kind === kind) same += 1;
+  });
+  const most = slot('liveBlocks').find((b) => b.kind === kind)?.most ?? maxLiveBlocks;
+  return Math.min(maxLiveBlocks - all, most - same);
+}
 const listTypes = ['1', 'a', 'A', 'i', 'I'];
 const aligns = ['left', 'center', 'right'];
 
@@ -44,15 +64,21 @@ export function safeHref(href: string): boolean {
   return /^[\w.~!$&'()*+,;=:%-]*$/.test(parts[1] ?? '') && URL.canParse(href);
 }
 
-/** Whether the server takes the text as it is: how deep it nests, and
- * where its links lead. */
+/** Whether the server takes the text as it is: how deep it nests, where
+ * its links lead, and how many live blocks it holds. */
 export function takes(doc: Node): boolean {
   const strange: Node[] = [];
+  const kinds = new Set<string>();
   doc.descendants((n) => {
     if (n.marks.some((m) => m.type.name === 'link' && !safeHref(String(m.attrs.href))))
       strange.push(n);
+    if (n.type.name === 'liveBlock') kinds.add(String(n.attrs.kind));
   });
-  return strange.length === 0 && depth(doc) <= maxDepth;
+  return (
+    strange.length === 0 &&
+    depth(doc) <= maxDepth &&
+    [...kinds].every((kind) => roomFor(doc, kind) >= 0)
+  );
 }
 
 const whole = (v: unknown, from: number, to: number, otherwise: number) =>

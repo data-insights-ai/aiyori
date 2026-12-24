@@ -29,7 +29,14 @@ type act struct {
 	step  engine.Step
 	claim workflows.StepRun
 	now   time.Time
+	// question is the message that asks for the step's effect, where it is
+	// not the effect itself (messageID).
+	question uuid.UUID
 }
+
+// messageID is the id of the message the step posts: its effect id, so a
+// job that runs twice posts once.
+func (a act) messageID() uuid.UUID { return cmp.Or(a.question, a.claim.EffectID) }
 
 // act does a step. A step the owner may not do is an outcome that failed;
 // an error is what may pass, which River retries.
@@ -147,7 +154,7 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 	if err != nil || failed != nil {
 		return posted{}, failed, err
 	}
-	msg.ID, msg.Once = a.claim.EffectID, onceOf(ctx, a.step.Path)
+	msg.ID, msg.Once = a.messageID(), onceOf(ctx, a.step.Path)
 	if with != nil {
 		with(&msg)
 	}

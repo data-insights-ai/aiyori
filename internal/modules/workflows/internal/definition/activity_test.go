@@ -3,7 +3,9 @@
 package definition_test
 
 import (
+	"slices"
 	"testing"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 )
@@ -29,7 +31,8 @@ func TestAConnectorStepNamesItsTool(t *testing.T) {
 		return `{"id":"c","kind":"connector","connectorId":"` + connector + `","tool":"` + tool + `","input":{"q":"{{trigger.member}}"}}`
 	}
 	got := definition.Check([]byte(def(member, step(place, "search"), `{"id":"p","kind":"post","text":"{{steps.c.answer.total}}"}`)))
-	if len(got.Problems) != 0 || len(got.Tools) != 1 || got.Tools[0].Path != "/steps/0" || got.Tools[0].Name != "search" || got.Tools[0].ConnectorID.String() != place {
+	want := definition.Tool{Path: "/steps/0", ConnectorID: uuid.MustParse(place), Name: "search"}
+	if len(got.Problems) != 0 || !slices.Equal(got.Tools, []definition.Tool{want}) {
 		t.Errorf("problems %+v, tools %+v", got.Problems, got.Tools)
 	}
 	code, path := first(def(member, step(place, "{{trigger.member}}")))
@@ -47,11 +50,14 @@ func TestTheKindsOfActivityHold(t *testing.T) {
 		"quiet by its defaults": def(`{"kind":"quiet"}`, `{"id":"p","kind":"post","text":"from {{trigger.first}}"}`),
 		"a form with questions": def(`{"kind":"form","text":"Ask","buttons":["Send"],"questions":{"when":"When?"}}`,
 			`{"id":"p","kind":"post","text":"{{trigger.values.when}} {{trigger.action}}"}`),
-		"a poll of any place":       def(`{"kind":"poll"}`, `{"id":"p","kind":"post","text":"{{trigger.winner}}"}`),
-		"a repeat until a press":    def(member, asks, again, `{"id":"s","kind":"post","text":"{{steps.r.endedBy}}"}`),
-		"a start with its result":   def(member, `{"id":"s","kind":"start","workflowId":"`+place+`","waitForEnd":true}`, `{"id":"p","kind":"post","text":"{{steps.s.outcome}}"}`),
-		"a repeat within a repeat":  def(member, `{"id":"o","kind":"repeat","everyMinutes":60,"do":[{"id":"i","kind":"repeat","everyMinutes":5,"rounds":2,"do":[`+wait+`]}]}`),
-		"a repeat until an entry's": def(`{"kind":"recordChanged","change":"overdue","overdueMinutes":60}`, `{"id":"r","kind":"repeat","everyMinutes":60,"untilDone":"{{trigger.entry}}","do":[`+wait+`]}`),
+		"a poll of any place":    def(`{"kind":"poll"}`, `{"id":"p","kind":"post","text":"{{trigger.winner}}"}`),
+		"a repeat until a press": def(member, asks, again, `{"id":"s","kind":"post","text":"{{steps.r.endedBy}}"}`),
+		"a start with its result": def(member, `{"id":"s","kind":"start","workflowId":"`+place+`","waitForEnd":true}`,
+			`{"id":"p","kind":"post","text":"{{steps.s.outcome}}"}`),
+		"a repeat within a repeat": def(member, `{"id":"o","kind":"repeat","everyMinutes":60,"do":[`+
+			`{"id":"i","kind":"repeat","everyMinutes":5,"rounds":2,"do":[`+wait+`]}]}`),
+		"a repeat until an entry's": def(`{"kind":"recordChanged","change":"overdue","overdueMinutes":60}`,
+			`{"id":"r","kind":"repeat","everyMinutes":60,"untilDone":"{{trigger.entry}}","do":[`+wait+`]}`),
 	} {
 		if code, path := first(raw); code != "" {
 			t.Errorf("%s: %s at %s", name, code, path)

@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 	"time"
 	"uuid"
 
@@ -21,6 +22,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
+	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // formPlace is one place a form trigger listens in.
@@ -141,7 +143,10 @@ func (s *Service) postForm(ctx context.Context, w workflows.Workflow, channelID 
 	if err != nil {
 		return nil //nolint:nilerr // as placesOf
 	}
-	text, _ := prog.Trigger()["text"].(string)
+	text, err := s.formText(ctx, w, prog.Trigger())
+	if err != nil {
+		return err
+	}
 	msg := chat.NewMessage{Markdown: text, Interaction: &chat.NewInteraction{UI: formUI(prog.Trigger()), PerPerson: true}}
 	if err := s.p.Chat.CanPost(owner, channelID, chat.NewMessage{Markdown: text}); err != nil {
 		if runs.Refused(err) {
@@ -176,6 +181,30 @@ func (s *Service) postForm(ctx context.Context, w workflows.Workflow, channelID 
 		return err
 	}
 	return s.p.Store.FormPosted(ctx, f.MessageID, p.UserID)
+}
+
+// readersLine says under a form who reads its answers.
+var readersLine = notify.Line{
+	"en": "Whoever manages this workflow can read your answer, and its steps may pass it on.",
+	"de": "Wer diesen Workflow verwaltet, kann Ihre Antwort lesen, und seine Schritte können sie weitergeben.",
+	"es": "Quien gestiona este flujo de trabajo puede leer su respuesta, y sus pasos pueden transmitirla.",
+}
+
+// formText is the form's text and who reads the answers, in the language
+// of whom the workflow acts for.
+func (s *Service) formText(ctx context.Context, w workflows.Workflow, trigger map[string]any) (string, error) {
+	text, _ := trigger["text"].(string)
+	who, err := s.p.Definitions.Confirmer(ctx, w, w.Version)
+	if err != nil {
+		return "", err
+	}
+	language := ""
+	if who != (uuid.UUID{}) {
+		if language, err = s.p.Accounts.LanguageOf(ctx, who); err != nil {
+			return "", err
+		}
+	}
+	return strings.TrimSpace(text + "\n\n_" + readersLine.Say(language, "") + "_"), nil
 }
 
 // formUI is the trigger's form: a text field per question, in the order
@@ -221,11 +250,7 @@ func (s *Service) FormAnswered(ctx context.Context, messageID, userID uuid.UUID)
 	if err != nil || !ok {
 		return err
 	}
-	kinds, err := s.p.Accounts.Kinds(ctx, []uuid.UUID{userID})
-	if err != nil || kinds[userID] != identity.KindPerson {
-		return err
-	}
-	if active, err := s.active(ctx, userID); err != nil || !active {
+	if ok, err := s.activePerson(ctx, userID); err != nil || !ok {
 		return err
 	}
 	as, ok, err := s.runs.Reading(ctx, at.poster)
@@ -242,21 +267,36 @@ func (s *Service) FormAnswered(ctx context.Context, messageID, userID uuid.UUID)
 	if _, ok, err := s.runs.ActsIn(ctx, at.w, m.ChannelID); err != nil || !ok {
 		return err
 	}
-	answer, ok, err := s.answerOf(as, messageID, userID)
+	return s.startAnswered(ctx, as, at, m, userID)
+}
+
+// startAnswered starts the run at names for userID's answer to m, read
+// with as.
+func (s *Service) startAnswered(ctx, as context.Context, at pressed, m chat.MessageView, userID uuid.UUID) error {
+	answer, ok, err := s.answerOf(as, m.ID, userID)
 	if err != nil || !ok {
 		return err
 	}
 	data := map[string]string{
-		"trigger.person": userID.String(), "trigger.place": m.ChannelID.String(), "trigger.message": messageID.String(),
+		"trigger.person": userID.String(), "trigger.place": m.ChannelID.String(), "trigger.message": m.ID.String(),
 		"trigger.action": runs.LabelOf(at.labels, answer.Action),
 	}
 	for name, v := range answer.Values {
 		data["trigger.values."+name] = v.Text
 	}
 	_, err = s.runs.Begin(ctx, at.w, workflows.Started{
-		Trigger: "form", TriggerKey: "form:" + messageID.String() + ":" + userID.String(), Depth: at.depth, Data: data,
+		Trigger: "form", TriggerKey: "form:" + m.ID.String() + ":" + userID.String(), Depth: at.depth, Data: data,
 	})
 	return err
+}
+
+// activePerson reports whether id is a person whose account is active.
+func (s *Service) activePerson(ctx context.Context, id uuid.UUID) (bool, error) {
+	kinds, err := s.p.Accounts.Kinds(ctx, []uuid.UUID{id})
+	if err != nil || kinds[id] != identity.KindPerson {
+		return false, err
+	}
+	return s.active(ctx, id)
 }
 
 // pressedAt is the workflow with a form trigger that messageID belongs

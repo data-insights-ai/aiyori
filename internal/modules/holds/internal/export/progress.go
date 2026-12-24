@@ -42,12 +42,18 @@ type head struct {
 }
 
 // position is what an export writes next: part Part of conversation
-// Conversation, with the messages after After.
+// Conversation, with the messages after After. Before the first come its
+// channel.json (Opened) and what the modules keep of it: part KeptPart of
+// module Kept's file, with the items after KeptAfter.
 type position struct {
 	Listed       bool      `json:"listed"`
 	Conversation int       `json:"conversation"`
 	Part         int       `json:"part"`
 	After        uuid.UUID `json:"after"`
+	Opened       bool      `json:"opened"`
+	Kept         int       `json:"kept"`
+	KeptPart     int       `json:"keptPart"`
+	KeptAfter    string    `json:"keptAfter"`
 }
 
 // stepLog is what one step added: files to the manifest, records to the

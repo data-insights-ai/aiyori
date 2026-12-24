@@ -151,3 +151,17 @@ func TestACanceledRepeatStops(t *testing.T) {
 		}
 	}
 }
+
+// The buttons a round posted close when the next begins, whose own take
+// their place; the last round's stay.
+func TestOnlyTheLastRoundsButtonsStayOpen(t *testing.T) {
+	w := newWorld(t)
+	w.startAs(w.create(`{"trigger":{"kind":"command","command":"nag"},"steps":[
+	  {"id":"again","kind":"repeat","everyMinutes":30,"rounds":2,"do":[{"id":"nag","kind":"post","text":"Still open","buttons":["Done"]}]}]}`))
+	w.later(30 * time.Minute)
+	w.later(30 * time.Minute)
+	posts := w.chat.posted()
+	if len(posts) != 2 || !w.chat.askOf(posts[0].id).closed || w.chat.askOf(posts[1].id).closed {
+		t.Errorf("posts %+v", posts)
+	}
+}

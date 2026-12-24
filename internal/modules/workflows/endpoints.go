@@ -249,23 +249,30 @@ func (s *Service) confirmIn(ctx context.Context, p identity.Principal, w Workflo
 	return err
 }
 
-// Confirmer is who confirms version's calls: a channel workflow's
-// owner, a workspace workflow's admin who last wrote or enabled the
-// version; zero when nobody may (an owner or admin erased).
+// Confirmer is who may confirm version's calls now: a channel workflow's
+// owner, whose rights each run checks anew, a workspace workflow's admin
+// who last wrote or enabled the version, while they are an admin; zero
+// when nobody may.
 func (s *Service) Confirmer(ctx context.Context, w Workflow, version int) (uuid.UUID, error) {
 	if !w.Workspace() {
 		return w.OwnerID, nil
 	}
 	by, err := s.p.Store.EnablerOf(ctx, w.ID, version)
-	if errors.Is(err, ErrNotFound) {
+	if errors.Is(err, ErrNotFound) || err == nil && by == (uuid.UUID{}) {
 		return uuid.UUID{}, nil
 	}
-	return by, err
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	if still, err := s.actsAsAdmin(ctx, by); err != nil || !still {
+		return uuid.UUID{}, err
+	}
+	return by, nil
 }
 
 // Confirmed reports whether version's calls send without asking: the
 // upgrade confirmed a copied command's (ByUpgrade), else its confirmer
-// did, and a workspace workflow's is still an admin.
+// did, who still may.
 func (s *Service) Confirmed(ctx context.Context, w Workflow, version int) (bool, error) {
 	if w.Workspace() {
 		by, err := s.p.Store.ConfirmedBy(ctx, w.ID, version)
@@ -278,10 +285,7 @@ func (s *Service) Confirmed(ctx context.Context, w Workflow, version int) (bool,
 		return false, err
 	}
 	by, err := s.p.Store.ConfirmedBy(ctx, w.ID, version)
-	if err != nil || !slices.Contains(by, confirmer) || !w.Workspace() {
-		return err == nil && slices.Contains(by, confirmer), err
-	}
-	return s.actsAsAdmin(ctx, confirmer)
+	return err == nil && slices.Contains(by, confirmer), err
 }
 
 // PrivilegedNow reports whether the workflow id may reach a host admins

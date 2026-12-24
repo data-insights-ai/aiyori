@@ -22,8 +22,11 @@ import (
 // Asked is an ask step's question as it waits for one person to answer
 // at its message (notify's listProposals, kind ask).
 type Asked struct {
-	// MessageID is the question, which is the step's effect.
+	// MessageID is the question, which is the step's effect but where
+	// EffectID names another: a connector call's question, one message per
+	// person asked.
 	MessageID    uuid.UUID
+	EffectID     uuid.UUID
 	RunID        uuid.UUID
 	ChannelID    uuid.UUID
 	ThreadRootID uuid.UUID
@@ -75,6 +78,9 @@ type AskStore interface {
 	// people (none once it ended), and tells each whose list changed
 	// (waiting.EventChanged on their user:<id>) in its transaction.
 	SetAsked(ctx context.Context, a Asked, people []uuid.UUID) error
+	// Questions are the messages that asked for the effect of a run's step
+	// (Asked.EffectID) and still wait for someone.
+	Questions(ctx context.Context, runID, effectID uuid.UUID) ([]uuid.UUID, error)
 	// AskedOf lists up to limit asks that wait for person, whose step
 	// still runs in an open run, by creation then message, behind the one
 	// created at afterAt with afterID, in channelID when it is not zero.
@@ -195,8 +201,7 @@ func (s *Service) UnconfirmedOne(ctx context.Context, id uuid.UUID) (Unconfirmed
 }
 
 // stillConfirms reports whether p confirms u's version now, as Confirm
-// lets them: it is the workflow's current one, p its confirmer, and for a
-// workspace workflow still an admin. It names u after its workflow.
+// lets them: it is the workflow's current one and p its confirmer. It names u after its workflow.
 func (s *Service) stillConfirms(ctx context.Context, p identity.Principal, u *Unconfirmed) (bool, error) {
 	if !p.Reaches(u.ChannelID) {
 		return false, nil
@@ -213,10 +218,7 @@ func (s *Service) stillConfirms(ctx context.Context, p identity.Principal, u *Un
 		return false, err
 	}
 	u.Name, u.Scope = w.Name, w.Scope
-	if !w.Workspace() {
-		return true, nil
-	}
-	return s.actsAsAdmin(ctx, p.UserID)
+	return true, nil
 }
 
 // filtered pages through fetch behind (afterAt, afterID) until limit

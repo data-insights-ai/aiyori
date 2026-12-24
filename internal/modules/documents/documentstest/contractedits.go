@@ -7,6 +7,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -111,9 +112,7 @@ func holdsEdits(t *testing.T, s documents.Store) {
 	if !errors.Is(err, documents.ErrNotFound) {
 		t.Errorf("accepted twice: %v", err)
 	}
-	if err := s.ErasePerson(t.Context(), waiting.AcceptedBy); err != nil {
-		t.Fatal(err)
-	}
+	forget(t.Context(), t, s, waiting.AcceptedBy, h.d.ID)
 	waiting.AcceptedBy = uuid.UUID{}
 	h.stored(made, waiting)
 }
@@ -161,13 +160,13 @@ func keepsRejections(t *testing.T, s documents.Store) {
 	first, second, waiting := h.edit(true, 0), h.edit(true, time.Second), h.edit(true, 2*time.Second)
 	first.Foreign = []foreign.Found{{Value: "https://evil.example"}}
 	h.insert(first, second, waiting)
-	reject := func(ctx context.Context, tx documents.Store) error { return tx.RejectEdit(ctx, first.ID) }
+	reject := func(ctx context.Context, tx documents.Store) error { return tx.RejectEdit(ctx, first.ID, false) }
 	h.within(reject)
 	if err := s.InTx(t.Context(), reject); !errors.Is(err, documents.ErrNotFound) {
 		t.Errorf("rejected twice: %v", err)
 	}
 	err := s.InTx(t.Context(), func(ctx context.Context, tx documents.Store) error { return tx.InsertEdit(ctx, first) })
-	if !errors.Is(err, documents.ErrKept) {
+	if !errors.Is(err, documents.ErrTaken) {
 		t.Errorf("inserted again: %v", err)
 	}
 	h.stored(second, waiting)
@@ -182,7 +181,7 @@ func keepsRejections(t *testing.T, s documents.Store) {
 	first.Suggested, first.Rejected, first.Text, first.Places, first.Foreign = false, true, jsontext.Value("[]"), []documents.Range{}, nil
 	h.same(got, first)
 	h.within(func(ctx context.Context, tx documents.Store) error {
-		if err := tx.RejectEdit(ctx, second.ID); err != nil {
+		if err := tx.RejectEdit(ctx, second.ID, false); err != nil {
 			return err
 		}
 		return tx.TrimEdits(ctx, h.d.ID, 1, 1<<20)
@@ -192,6 +191,82 @@ func keepsRejections(t *testing.T, s documents.Store) {
 	}
 	if _, err := s.Edit(t.Context(), second.ID); err != nil {
 		t.Errorf("the newer rejection: %v", err)
+	}
+}
+
+// sweepsEdits holds edits to retention, legal holds and what names people.
+func sweepsEdits(t *testing.T, s documents.Store) {
+	ctx := t.Context()
+	h := editsHeld{t: t, s: s, d: document(uuid.NewV7(), uuid.NewV7())}
+	if err := insert(ctx, t, s, h.d, 5); err != nil {
+		t.Fatal(err)
+	}
+	waiting, made, rejected := h.edit(true, 0), h.edit(false, time.Hour), h.edit(true, 0)
+	made.AcceptedBy = uuid.NewV7()
+	h.insert(waiting, made, rejected)
+	h.within(func(ctx context.Context, tx documents.Store) error {
+		if err := tx.RejectEdit(ctx, rejected.ID, true); err != nil {
+			return err
+		}
+		return tx.TrimEdits(ctx, h.d.ID, 0, 1<<20)
+	})
+	rejected.Suggested, rejected.Rejected = false, true
+	h.insert(made)
+	h.listed("of the document", func(after uuid.UUID, limit int) ([]documents.Edit, error) {
+		return s.EditsAfter(ctx, h.d.ID, after, limit)
+	}, waiting, made, rejected)
+	for name, c := range map[string]struct {
+		person uuid.UUID
+		want   documents.Edit
+	}{"who asked": {waiting.For, waiting}, "who accepted": {made.AcceptedBy, made}} {
+		h.listed(name, func(after uuid.UUID, limit int) ([]documents.Edit, error) {
+			return s.EditsBy(ctx, c.person, after, limit)
+		}, c.want)
+	}
+
+	v := versioned{t, s, h.d.ID}
+	if v.prunable(documents.Cut{Commits: at.Add(24 * time.Hour), Versions: at}) || !v.prunable(documents.Cut{Versions: at.Add(time.Minute)}) {
+		t.Error("prunable is an edit as old as the versions that go")
+	}
+	v.prune(documents.Cut{Versions: at.Add(time.Minute)})
+	h.listed("left", func(after uuid.UUID, limit int) ([]documents.Edit, error) {
+		return s.EditsAfter(ctx, h.d.ID, after, limit)
+	}, made)
+
+	for _, person := range []uuid.UUID{made.By, made.For, made.AcceptedBy} {
+		people := []uuid.UUID{person}
+		among, err := s.Naming(ctx, people, []uuid.UUID{h.d.ID})
+		after, afterErr := s.NamingAfter(ctx, people, uuid.UUID{}, 5)
+		held, heldErr := s.HeldChannels(ctx, nil, people, time.Time{}, time.Time{})
+		named, namedErr := s.NamedPeople(ctx, uuid.UUID{}, 5)
+		if err := errors.Join(err, afterErr, heldErr, namedErr); err != nil {
+			t.Fatal(err)
+		}
+		if len(among) != 1 || len(after) != 1 || len(held) != 1 || !slices.Contains(named, person) {
+			t.Errorf("an edit names %s: %v %v %v %v", person, among, after, held, named)
+		}
+		forget(ctx, t, s, person, h.d.ID)
+		if among, err = s.Naming(ctx, people, []uuid.UUID{h.d.ID}); err != nil || len(among) != 0 {
+			t.Errorf("forgotten, yet named: %v %v", among, err)
+		}
+	}
+}
+
+// listed holds what list answers, a page of one at a time, by id.
+func (h editsHeld) listed(name string, list func(after uuid.UUID, limit int) ([]documents.Edit, error), want ...documents.Edit) {
+	h.t.Helper()
+	slices.SortFunc(want, func(a, b documents.Edit) int { return a.ID.Compare(b.ID) })
+	var after uuid.UUID
+	for _, w := range want {
+		got, err := list(after, 1)
+		if err != nil || len(got) != 1 {
+			h.t.Fatalf("%s: %+v %v, want %+v", name, got, err, w)
+		}
+		h.same(got[0], w)
+		after = w.ID
+	}
+	if got, err := list(after, 1); err != nil || len(got) != 0 {
+		h.t.Errorf("%s, behind the last: %+v %v", name, got, err)
 	}
 }
 
