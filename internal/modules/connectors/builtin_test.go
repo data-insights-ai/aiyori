@@ -32,6 +32,15 @@ type google struct {
 	calls    []string
 	// entry is its catalog entry; title and accesses change with a release.
 	entry connectors.BuiltinEntry
+	// writes are the tools that write, beside those that read.
+	writes []connectors.BuiltinTool
+	// thread is whom a reply reaches (Recipients), unknown when nil; err
+	// fails every call.
+	thread []string
+	err    error
+	// lookingUp and calling, when set, run in the next lookup of the
+	// recipients and the next call.
+	lookingUp, calling func()
 }
 
 func newGoogle() *google {
@@ -72,10 +81,10 @@ func (g *google) Account(t *xoauth2.Token, clientID string) (connectors.BuiltinA
 
 func (g *google) Tools() []connectors.BuiltinTool {
 	schema := map[string]any{"type": "object", "properties": map[string]any{"account": map[string]any{"type": "string"}}}
-	return []connectors.BuiltinTool{
+	return append([]connectors.BuiltinTool{
 		{Name: "calendar_free_busy", Group: module.ToolGroupCalendar, Schema: schema, Access: "calendar"},
 		{Name: "drive_search", Group: module.ToolGroupDrive, Schema: schema, Access: "drive"},
-	}
+	}, g.writes...)
 }
 
 func (g *google) Groups() []module.ToolGroup {
@@ -83,8 +92,25 @@ func (g *google) Groups() []module.ToolGroup {
 }
 
 func (g *google) Call(_ context.Context, at module.AssistantToolContext, name string, input jsontext.Value) (module.ToolResult, error) {
+	once(&g.calling)
 	g.calls = append(g.calls, at.PersonID.String()+" "+name+" "+string(input))
-	return module.ToolResult{Text: string(input)}, nil
+	return module.ToolResult{Text: string(input)}, g.err
+}
+
+// once runs a hook that is set, and only once.
+func once(hook *func()) {
+	if fn := *hook; fn != nil {
+		*hook = nil
+		fn()
+	}
+}
+
+func (g *google) Recipients(context.Context, module.AssistantToolContext, string, jsontext.Value) ([]string, error) {
+	once(&g.lookingUp)
+	if g.thread == nil {
+		return nil, errors.New("no such thread")
+	}
+	return g.thread, nil
 }
 
 // withGoogle is the world with the built-in connector google, its

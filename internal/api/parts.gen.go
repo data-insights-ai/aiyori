@@ -748,6 +748,8 @@ type WorkflowsOperations interface {
 	GetWorkflowRunUse(ctx context.Context, request GetWorkflowRunUseRequestObject) (GetWorkflowRunUseResponseObject, error)
 	GetChannelWorkflowLimits(ctx context.Context, request GetChannelWorkflowLimitsRequestObject) (GetChannelWorkflowLimitsResponseObject, error)
 	SetChannelWorkflowLimits(ctx context.Context, request SetChannelWorkflowLimitsRequestObject) (SetChannelWorkflowLimitsResponseObject, error)
+	SetChannelUpkeep(ctx context.Context, request SetChannelUpkeepRequestObject) (SetChannelUpkeepResponseObject, error)
+	GetChannelDigest(ctx context.Context, request GetChannelDigestRequestObject) (GetChannelDigestResponseObject, error)
 }
 
 // WorkflowsPart answers the operations of api/modules/workflows.yaml.

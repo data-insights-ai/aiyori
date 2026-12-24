@@ -90,6 +90,7 @@ function apply(e: Entry, change: Change): Entry | undefined {
   if (change.closed !== undefined) {
     if (!e.inEffect || e.kind === 'decision') return undefined;
     delete next.closedAt;
+    delete next.closedBy;
     if (change.closed) next.closedAt = new Date().toISOString();
     if (!change.closed && e.kind === 'actionItem' && !future(next.dueAt ?? '')) return undefined;
   }

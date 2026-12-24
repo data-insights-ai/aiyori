@@ -79,7 +79,21 @@ const (
 	CodeZoneWithUntil        Code = "zoneWithUntil"
 	// CodeOverdueMinutes: overdueMinutes of a recordChanged trigger that
 	// does not fire on overdue entries.
-	CodeOverdueMinutes    Code = "overdueMinutes"
+	CodeOverdueMinutes Code = "overdueMinutes"
+	// CodeMaxWait: a quiet trigger's latest start before its quiet one.
+	CodeMaxWait Code = "maxWait"
+	// CodePressable: untilPressed names a message without buttons.
+	CodePressable       Code = "pressable"
+	CodeButtonsWithText Code = "buttonsWithText"
+	// CodeWorkflow: a workflow to start that the writer may not start, or
+	// whose trigger is no command.
+	CodeWorkflow Code = "workflow"
+	// CodeConnector: a connector the workflow may not use where it runs;
+	// CodeTool: a tool the connector does not have.
+	CodeConnector Code = "connector"
+	CodeTool      Code = "tool"
+	// CodeStartsItself: a workflow that starts itself, directly or around.
+	CodeStartsItself      Code = "startsItself"
 	CodeScope             Code = "scope"
 	CodeName              Code = "name"
 	CodeChannel           Code = "channel"
@@ -176,6 +190,13 @@ var texts = map[Code]string{
 	CodeMinutesOrUntil:       "either minutes or until",
 	CodeZoneWithUntil:        "goes with until, and only with it",
 	CodeOverdueMinutes:       "goes with change overdue, and only with it",
+	CodeMaxWait:              "at least the {quiet} minutes of quietMinutes",
+	CodePressable:            "the {{reference}} to the message of an earlier post step with buttons",
+	CodeButtonsWithText:      "goes with the step's text, not a webhook's message or a command's answer",
+	CodeWorkflow:             "a workflow you may start here, whose trigger is a command",
+	CodeConnector:            "a connector this workflow may use here",
+	CodeTool:                 "a tool the connector has",
+	CodeStartsItself:         "a workflow that does not start this one again, directly or around",
 	CodeScope:                "channel, workspace or person",
 	CodeName:                 "a name of 1 to {max} characters",
 	CodeChannel:              "a channel that is not direct or end-to-end encrypted",

@@ -135,6 +135,11 @@ export function useDraft(
       announce: setSaid,
       workspace,
       personal,
+      home: {
+        scope: whose.scope,
+        ...(whose.scope === 'channel' ? { channelId: whose.channelId } : {}),
+        ...(base ? { workflowId: base.id } : {}),
+      },
     };
   return {
     kinds,

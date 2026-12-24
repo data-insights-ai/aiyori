@@ -42,7 +42,7 @@ func limitsChange(channel types.UUID, version int, values api.WorkflowChannelLim
 // above the workspace's is 422 naming its field.
 func TestAChannelsLimitsAnswerAsTheContractSays(t *testing.T) {
 	s := workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}, Chat: ownedChannel{}, Audit: &audittest.Recorder{}})
-	h := NewHandlers(s, nil)
+	h := NewHandlers(s, nil, nil)
 	owner := identity.WithPrincipal(context.Background(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleMember})
 	channel := types.UUID(uuid.NewV7())
 	read, err := h.GetChannelWorkflowLimits(owner, api.GetChannelWorkflowLimitsRequestObject{ChannelId: channel})

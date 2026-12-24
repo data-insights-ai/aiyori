@@ -175,7 +175,7 @@ func TestAJoinCancelsAnAnswerAndClosesAPoll(t *testing.T) {
 	}
 	closed := 0
 	for _, p := range w.chat.posted() {
-		if w.chat.pollOf(p.id).closed != nil {
+		if w.chat.PollOf(p.id).closed != nil {
 			closed++
 		}
 	}
@@ -220,7 +220,7 @@ func TestACanceledRunClosesItsAskAndPoll(t *testing.T) {
 		}
 		closed := w.chat.askOf(msg).closed
 		if kind == "poll" {
-			closed = w.chat.pollOf(msg).closed != nil
+			closed = w.chat.PollOf(msg).closed != nil
 		}
 		if !closed {
 			t.Errorf("%s: still open after the cancel", kind)
@@ -256,7 +256,7 @@ func TestTheRoundClosesTheAskAndPollOfAnEndedRun(t *testing.T) {
 		w.round()
 		closed := w.chat.askOf(msg).closed
 		if kind == "poll" {
-			closed = w.chat.pollOf(msg).closed != nil
+			closed = w.chat.PollOf(msg).closed != nil
 		}
 		d := w.run(started.ID)
 		if d.State != workflows.RunFailed || d.Error != workflows.ErrorOwnerChanged || !closed {
@@ -280,7 +280,7 @@ func TestACancelBeforeThePostClosesWhatTheJobPosted(t *testing.T) {
 	}{
 		"ask": {func(w *world) string { return askThen(quoted(w.member), "") }, askClosed},
 		"poll": {func(*world) string { return pollThen }, func(w *world, msg uuid.UUID) bool {
-			return w.chat.pollOf(msg).closed != nil
+			return w.chat.PollOf(msg).closed != nil
 		}},
 		"an ask in a branch, before the other branch's claim": {func(*world) string {
 			return forkOf(``, asking("a"), asking("b"))

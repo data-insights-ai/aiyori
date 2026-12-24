@@ -20,7 +20,7 @@ import (
 func policyHandlers() (*Handlers, context.Context) {
 	s := workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}, Audit: &audittest.Recorder{}})
 	admin := identity.WithPrincipal(context.Background(), identity.Principal{UserID: uuid.NewV7(), Role: identity.RoleAdmin})
-	return NewHandlers(s, nil), admin
+	return NewHandlers(s, nil, nil), admin
 }
 
 var defaultLimits = api.WorkflowLimits{

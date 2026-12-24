@@ -26,8 +26,15 @@ func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID u
 		return nil
 	}
 	m, err := s.p.Chat.CancelAnswer(ctx, step.EffectID, runID, actorID(w))
-	if errors.Is(err, chat.ErrAnswerClosed) || refused(err) {
+	if errors.Is(err, chat.ErrAnswerClosed) {
 		return nil
+	}
+	if Refused(err) {
+		// An upkeep's step opened a run and no answer.
+		if s.p.Upkeep == nil {
+			return nil
+		}
+		return s.p.Upkeep.EndUpkeep(ctx, step.EffectID)
 	}
 	if err != nil {
 		return err
@@ -62,9 +69,10 @@ func (s *Service) cancelAbandoned(ctx context.Context, workflowID uuid.UUID, now
 }
 
 // closeLeft closes what a run that just ended other than by its steps (a
-// person canceled it, its owner is lost) left open at once, as a join does (closeForm): an agent's answer does not run on until the
-// next round, and an ask's buttons and a poll close. The round is the
-// backstop when this fails.
+// person canceled it, its owner is lost) left open at once, as a join does
+// (closeForm): an agent's answer does not run on until the next round, and
+// an ask's buttons and a poll close. The round is the backstop when this
+// fails.
 func (s *Service) closeLeft(ctx context.Context, r workflows.Run) {
 	steps, err := s.p.Store.RunSteps(ctx, r.ID)
 	for _, st := range steps {
@@ -107,28 +115,60 @@ func (s *Service) abandon(ctx context.Context, ab workflows.Abandoned, now time.
 }
 
 // formKinds are the step kinds that leave something open while they
-// wait: an agent's answer, an ask's buttons, a poll.
-var formKinds = []string{"agent", "ask", "poll"}
+// wait: an agent's answer, an ask's buttons, a poll, a connector's call
+// and its question. A repeat step in a round leaves its record, which ends
+// with the run.
+var formKinds = []string{"agent", "ask", "poll", "repeat", "connector"}
 
 // closeForm closes what a step that nothing waits for any more left
-// open, as who posted it (posterID): an agent's answer is canceled, an
+// open, as who posted it (PosterID): an agent's answer is canceled, an
 // ask's buttons and a poll close. One the account may no
 // longer close is left.
 func (s *Service) closeForm(ctx context.Context, w workflows.Workflow, runID uuid.UUID, st workflows.StepRun) error {
 	switch st.Kind {
 	case "agent":
 		return s.cancelAsked(ctx, w, runID, st)
+	case "connector":
+		return s.closeCall(ctx, w, runID, st)
 	case "ask", "poll":
-		p, failed, err := s.principal(ctx, posterID(w))
-		if err != nil || failed != nil {
-			return err
-		}
-		_, err = s.p.Chat.UpdateInteraction(identity.WithPrincipal(ctx, p), st.EffectID, chat.InteractionChange{Close: true})
-		if err != nil && !refused(err) {
+		return s.closeMessages(ctx, w, st.EffectID)
+	}
+	return nil
+}
+
+// closeMessages closes the buttons, the form or the poll of messages the
+// workflow posted, as who posted them.
+func (s *Service) closeMessages(ctx context.Context, w workflows.Workflow, ids ...uuid.UUID) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	p, failed, err := s.principal(ctx, PosterID(w))
+	if err != nil || failed != nil {
+		return err
+	}
+	for _, id := range ids {
+		_, err := s.p.Chat.UpdateInteraction(identity.WithPrincipal(ctx, p), id, chat.InteractionChange{Close: true})
+		if err != nil && !Refused(err) {
 			return err
 		}
 	}
 	return nil
+}
+
+// closeCall withdraws the call of a connector step nothing waits for any
+// more, so one that has not gone out never does, and closes the messages
+// that ask for it.
+func (s *Service) closeCall(ctx context.Context, w workflows.Workflow, runID uuid.UUID, st workflows.StepRun) error {
+	if s.p.Connectors != nil {
+		if err := s.p.Connectors.EndCall(ctx, st.EffectID); err != nil {
+			return err
+		}
+	}
+	questions, err := s.p.Store.Questions(ctx, runID, st.EffectID)
+	if err != nil {
+		return err
+	}
+	return s.closeMessages(ctx, w, questions...)
 }
 
 // closeOrphans closes what the job's steps opened and still wait on
@@ -165,4 +205,49 @@ func running(steps []workflows.StepRun, path string) bool {
 	return slices.ContainsFunc(steps, func(st workflows.StepRun) bool {
 		return st.Path == path && st.State == workflows.StepRunning
 	})
+}
+
+// DropForm closes a form in the chat, as who posted it, and forgets it.
+// One its poster may no longer close is only forgotten.
+func (s *Service) DropForm(ctx context.Context, f workflows.Form) error {
+	if err := s.closeStanding(ctx, f); err != nil {
+		return err
+	}
+	return s.p.Store.DeleteForm(ctx, f.MessageID)
+}
+
+func (s *Service) closeStanding(ctx context.Context, f workflows.Form) error {
+	if f.PosterID == (uuid.UUID{}) {
+		return nil
+	}
+	p, failed, err := s.principal(ctx, f.PosterID)
+	if err != nil || failed != nil {
+		return err
+	}
+	_, err = s.p.Chat.UpdateInteraction(identity.WithPrincipal(ctx, p), f.MessageID, chat.InteractionChange{Close: true})
+	if Refused(err) {
+		return nil
+	}
+	return err
+}
+
+// dropFormsIn closes the forms an account posted in a place before it
+// leaves, as only a member may.
+func (s *Service) dropFormsIn(ctx context.Context, accountID, place uuid.UUID) error {
+	var errs []error
+	for after := (uuid.UUID{}); ; {
+		forms, err := s.p.Store.Forms(ctx, after, maxPerRound)
+		if err != nil {
+			return errors.Join(append(errs, err)...)
+		}
+		for _, f := range forms {
+			if f.PosterID == accountID && f.ChannelID == place {
+				errs = append(errs, s.DropForm(ctx, f))
+			}
+		}
+		if len(forms) < maxPerRound {
+			return errors.Join(errs...)
+		}
+		after = forms[len(forms)-1].MessageID
+	}
 }

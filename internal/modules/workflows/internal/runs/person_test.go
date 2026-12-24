@@ -177,7 +177,7 @@ func TestAPersonsAskAndPollCloseOnCancel(t *testing.T) {
 	if _, err := w.runs.Cancel(w.as(w.owner), run.ID); err != nil {
 		t.Fatal(err)
 	}
-	if w.chat.pollOf(poll).closed == nil {
+	if w.chat.PollOf(poll).closed == nil {
 		t.Error("the poll stays open")
 	}
 }

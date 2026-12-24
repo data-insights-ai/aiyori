@@ -65,20 +65,17 @@ func exportedWorkflow(w workflows.Workflow) (api.ExportedWorkflow, error) {
 	return out, err
 }
 
-// exportedRun is a run as it names me: how, and what I wrote with a
-// command I started; a run of my own workflow as its owner.
+// exportedRun is a run as it names me: how, and what I typed that
+// started it, never what anyone else wrote; a run of my own workflow as
+// its owner.
 func exportedRun(r workflows.Run, me uuid.UUID) api.ExportedWorkflowRun {
 	out := api.ExportedWorkflowRun{
 		Id: types.UUID(r.ID), WorkflowId: types.UUID(r.WorkflowID), Trigger: api.ExportedWorkflowRunTrigger(r.Trigger),
 		As: []api.ExportedWorkflowRunAs{}, CreatedAt: r.CreatedAt,
 	}
 	id := me.String()
-	starter := r.StartedBy == me || r.Data["trigger.person"] == id
-	if starter {
+	if r.StartedBy == me || r.Data["trigger.person"] == id {
 		out.As = append(out.As, "starter")
-		if text, ok := r.Data["trigger.text"]; ok {
-			out.Text = &text
-		}
 	}
 	if r.Data["trigger.author"] == id {
 		out.As = append(out.As, "author")
@@ -88,6 +85,19 @@ func exportedRun(r workflows.Run, me uuid.UUID) api.ExportedWorkflowRun {
 	}
 	if r.PersonID == me || r.Data["trigger.owner"] == id {
 		out.As = append(out.As, "owner")
+	}
+	if r.Involves(me) {
+		out.As = append(out.As, "involved")
+	}
+	words := r.Typed(me)
+	if words.Text != "" {
+		out.Text = &words.Text
+	}
+	if words.Options != "" {
+		out.Options = &words.Options
+	}
+	if words.Answers != nil {
+		out.Answers = &words.Answers
 	}
 	return out
 }

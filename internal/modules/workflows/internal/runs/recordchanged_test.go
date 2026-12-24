@@ -57,7 +57,7 @@ func (f *fakeEntries) FollowUpsDue(
 // withEntries gives the world's runs a record with the entries.
 func (w *world) withEntries(entries ...memory.Entry) *fakeEntries {
 	f := &fakeEntries{chat: w.chat, entries: entries}
-	w.runs = runs.NewService(runs.Ports{
+	w.runs = engineOn(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
 		Reminders: w.reminders, Record: w.record, Entries: f, Now: func() time.Time { return w.now },
 	})

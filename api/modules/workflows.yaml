@@ -706,6 +706,71 @@ paths:
                 $ref: "#/components/schemas/ChannelWorkflowLimits"
         default:
           $ref: "#/components/responses/Problem"
+  /channels/{channelId}/upkeep:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    put:
+      operationId: setChannelUpkeep
+      summary: Switch a channel's upkeep on, with the assistant that keeps it and when.
+      description: >-
+        Upkeep is a built-in workflow (Workflow.builtIn upkeep): once the
+        channel was quiet, its assistant reads the new messages, adds and
+        closes entries of the channel's record, edits the channel document
+        and writes the digest of getChannelDigest; it posts no message.
+        The first run creates the channel document if the channel has none
+        (openChannelDocument); where automation only proposes, it does
+        without one. This
+        creates the workflow, or writes its next version and enables it;
+        the caller becomes its owner. updateWorkflow switches it off and
+        on, deleteWorkflow removes it, and its runs are any workflow's. It
+        does not count toward the workflows a channel holds. The assistant
+        must be a member of the channel to work. 422 names the field that
+        is wrong, 403 is for a caller who may not write the channel's
+        workflows.
+      tags: [workflow]
+      x-permission: an owner of the channel, or an admin
+      x-channels: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChannelUpkeep"
+      responses:
+        "200":
+          description: The built-in workflow, enabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workflow"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channels/{channelId}/digest:
+    parameters:
+      - $ref: "#/components/parameters/ChannelId"
+    get:
+      operationId: getChannelDigest
+      summary: Get what happened in a channel in the last days, as its upkeep's assistant wrote it.
+      description: >-
+        The digest of the last upkeep run (setChannelUpkeep). An assistant
+        wrote it and no person checked it. `text` is absent while there is
+        none: without an upkeep, before its first run, or since a message
+        it was written from was changed, deleted or expired. A key needs
+        chat:read too, as the digest tells what messages said.
+        workflow_run.changed tells of a new one.
+      tags: [workflow]
+      x-permission: whoever reads the channel
+      x-also-scopes: [chat:read]
+      x-channels: true
+      responses:
+        "200":
+          description: The digest, if there is one.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChannelDigest"
+        default:
+          $ref: "#/components/responses/Problem"
 components:
   parameters:
     WorkflowId:
@@ -723,6 +788,56 @@ components:
         type: string
         format: uuid
   schemas:
+    ChannelUpkeep:
+      type: object
+      additionalProperties: false
+      required: [agentId]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+          description: The assistant that keeps the record and the document, one that runs in Aiyori.
+        quietMinutes:
+          type: integer
+          minimum: 1
+          maximum: 1440
+          description: Run once nobody wrote for this long; 10 when absent.
+        minMessages:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: After at least this many new messages of people; 5 when absent.
+        maxWaitMinutes:
+          type: integer
+          minimum: 1
+          maximum: 10080
+          description: >-
+            Run at the latest this long after the first of them, also while
+            people go on writing; 120 when absent, at least quietMinutes.
+    ChannelDigest:
+      type: object
+      additionalProperties: false
+      required: [channelId]
+      properties:
+        channelId:
+          type: string
+          format: uuid
+        agentId:
+          type: string
+          format: uuid
+          description: The assistant that keeps the channel; absent without an upkeep.
+        text:
+          type: string
+          description: The digest in Markdown, as in messages.
+        writtenAt:
+          type: string
+          format: date-time
+    WorkflowBuiltIn:
+      type: string
+      enum: [upkeep]
+      description: >-
+        A workflow that ships with Aiyori: its definition, name and
+        autonomy are not changed by updateWorkflow. upkeep: setChannelUpkeep.
     WorkflowCreators:
       type: string
       enum: [managers, admins]
@@ -1079,6 +1194,8 @@ components:
           type: string
           format: uuid
           description: The person it acts for; absent once they were deleted, which pauses it until someone resumes it.
+        builtIn:
+          $ref: "#/components/schemas/WorkflowBuiltIn"
         pausedReason:
           type: string
           description: >-
@@ -1260,7 +1377,7 @@ components:
     WorkflowEndpoints:
       type: object
       additionalProperties: false
-      required: [calls, callsConfirmed, version]
+      required: [calls, tools, callsConfirmed, version]
       properties:
         version:
           type: integer
@@ -1274,9 +1391,16 @@ components:
           description: The URLs its steps send to, as its current version names them.
           items:
             $ref: "#/components/schemas/WorkflowCallUrl"
+        tools:
+          type: array
+          description: The connectors' tools its steps call, as its current version names them.
+          items:
+            $ref: "#/components/schemas/WorkflowConnectorTool"
         callsConfirmed:
           type: boolean
-          description: Its current version's calls send without asking (confirmWorkflow).
+          description: >-
+            Its current version's calls send without asking (confirmWorkflow); a connector's tool that writes only where the
+            workspace's trust policy allows it.
     WorkflowCallUrl:
       type: object
       additionalProperties: false
@@ -1286,6 +1410,17 @@ components:
           type: string
         bearerTokenSet:
           type: boolean
+    WorkflowConnectorTool:
+      type: object
+      additionalProperties: false
+      required: [connectorId, tool]
+      properties:
+        connectorId:
+          type: string
+          format: uuid
+        tool:
+          type: string
+          description: The tool's name at the connector.
     WorkflowWebhookToken:
       type: object
       additionalProperties: false
@@ -1330,11 +1465,13 @@ components:
         - autonomy
         - boolean
         - branch
+        - buttonsWithText
         - channel
         - command
         - commandBuiltin
         - commandTaken
         - comparison
+        - connector
         - creators
         - deadlineWithWait
         - definition
@@ -1355,6 +1492,7 @@ components:
         - limitFloor
         - limitWorkspace
         - list
+        - maxWait
         - minutesOrUntil
         - name
         - needed
@@ -1376,6 +1514,7 @@ components:
         - policyInterval
         - policySteps
         - pollsNotAllowed
+        - pressable
         - recover
         - reference
         - remindBeforeDeadline
@@ -1385,6 +1524,7 @@ components:
         - sameTime
         - scope
         - scopeField
+        - startsItself
         - stepId
         - stepKind
         - stepNotAllowed
@@ -1399,6 +1539,7 @@ components:
         - timeZone
         - tooDeep
         - tooLarge
+        - tool
         - tooManySteps
         - triggerKind
         - unknownField
@@ -1406,6 +1547,7 @@ components:
         - url
         - webhookTrigger
         - weekdaysOrDay
+        - workflow
         - workspacePlace
         - zoneWithTimes
         - zoneWithUntil
@@ -1682,7 +1824,11 @@ components:
             not run yet), stepNotAllowed (a kind the workspace's policy no
             longer allows), dataLimit (its data would pass the policy's data
             per run; the step whose results would pass it fails with the
-            same code), perHour (past the policy's runs per hour).
+            same code), runDepth (a start step past
+            the policy's depth of what runs cause), inputTooLong (a
+            connector step whose call asks for a yes with an input longer
+            than a message may be), perHour (past the
+            policy's runs per hour).
         waitUntil:
           type: string
           format: date-time
@@ -1742,16 +1888,24 @@ components:
           format: uuid
         trigger:
           type: string
-          enum: [schedule, message, member, command, recordChanged]
+          enum: [schedule, message, member, command, recordChanged, quiet, form, poll]
         as:
           type: array
-          description: How the run names the person; starter is who started a command, author who wrote the message that started it, member who joined, owner a run of their own workflow or one their entry of the record started.
+          description: How the run names the person; starter is who started a command or answered a form, author who wrote the message or posted the poll that started it, member who joined, owner a run of their own workflow or one their entry of the record started, involved one whose step names them (who answered a question or pressed a button) or that another run started with what they wrote.
           items:
             type: string
-            enum: [starter, author, member, owner]
+            enum: [starter, author, member, owner, involved]
         text:
           type: string
-          description: What the person wrote with the command, when they started it.
+          description: What the person wrote that started the run, with a command they typed or handed on by the run that did; left out when anyone else wrote any of it.
+        options:
+          type: string
+          description: The options of the poll the person posted that started the run, separated by commas.
+        answers:
+          type: object
+          description: What the person answered to the questions of the form that started the run, by question.
+          additionalProperties:
+            type: string
         createdAt:
           type: string
           format: date-time

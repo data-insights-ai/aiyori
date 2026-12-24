@@ -12,6 +12,7 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
@@ -195,6 +196,31 @@ func TestWebhooksComeFromTheModuleThatProvidesThem(t *testing.T) {
 	}
 }
 
+type standing bool
+
+func (s standing) StandingYes(context.Context, string, []string) (bool, error) { return bool(s), nil }
+
+// A standing yes counts only while the module that keeps the trust policy
+// is on and says so.
+func TestAStandingYesNeedsTheTrustPolicy(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		built []module.Built
+		on    bool
+		want  bool
+	}{
+		"allowed":   {[]module.Built{{Name: "workflows"}, {Name: "assistant", Trust: standing(true)}}, true, true},
+		"refused":   {[]module.Built{{Name: "assistant", Trust: standing(false)}}, true, false},
+		"off":       {[]module.Built{{Name: "assistant", Trust: standing(true)}}, false, false},
+		"no module": {[]module.Built{{Name: "workflows"}}, true, false},
+	} {
+		got, err := trustPolicy{&c.built, func(string) bool { return c.on }}.StandingYes(t.Context(), "mail", nil)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %v %v", name, got, err)
+		}
+	}
+}
+
 // The workflows' run history reads what assistant steps cost from the
 // module that provides it while that module is on; without it a run cost
 // nothing.
@@ -213,5 +239,39 @@ func TestRunCostsComeFromTheModuleThatIsOn(t *testing.T) {
 	got, err = off.WorkflowRunCosts(t.Context(), []uuid.UUID{run})
 	if err != nil || len(got) != 0 {
 		t.Errorf("with it switched off: %v %v", got, err)
+	}
+}
+
+// keeping answers every upkeep run as done.
+type keeping struct{ module.Upkeep }
+
+func (keeping) KeepUp(context.Context, module.UpkeepRun) (chat.Answer, error) {
+	return chat.Answer{State: chat.AnswerDone}, nil
+}
+
+func (keeping) ChannelDigest(context.Context, uuid.UUID, uuid.UUID) (module.ChannelDigest, bool, error) {
+	return module.ChannelDigest{Text: "We ship on Friday."}, true, nil
+}
+
+// An upkeep runs by the module that is on; without one its run fails and
+// no channel has a digest.
+func TestAnUpkeepRunsByTheModuleThatIsOn(t *testing.T) {
+	t.Parallel()
+	built := []module.Built{{Name: "workflows"}, {Name: "assistant", Upkeep: keeping{}}}
+	on := upkeep{&built, func(string) bool { return true }}
+	state, err := on.KeepUp(t.Context(), module.UpkeepRun{})
+	if err != nil || state.State != chat.AnswerDone {
+		t.Errorf("with the assistant module on: %+v %v", state, err)
+	}
+	off := upkeep{&built, func(name string) bool { return name != "assistant" }}
+	state, err = off.KeepUp(t.Context(), module.UpkeepRun{})
+	if err != nil || state.State != chat.AnswerFailed {
+		t.Errorf("with it switched off: %+v %v", state, err)
+	}
+	if _, found, err := off.ChannelDigest(t.Context(), uuid.NewV7(), uuid.NewV7()); err != nil || found {
+		t.Errorf("a digest with it switched off: %v %v", found, err)
+	}
+	if err := off.EndUpkeep(t.Context(), uuid.NewV7()); err != nil {
+		t.Errorf("ending with it switched off: %v", err)
 	}
 }

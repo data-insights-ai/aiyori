@@ -44,6 +44,7 @@ export function useEntryFacts(e: ChannelEntry): string[] {
     );
   if (e.closed)
     parts.push(t(e.kind === 'question' ? 'memory.record.answered' : 'memory.record.done'));
+  if (e.closedBy) parts.push(t('memory.record.closedBy', { name: name(e.closedBy) }));
   if (by) parts.push(by);
   else if (e.state === 'proposed' && e.proposedBy)
     parts.push(t('memory.record.proposedBy', { name: name(e.proposedBy) }));

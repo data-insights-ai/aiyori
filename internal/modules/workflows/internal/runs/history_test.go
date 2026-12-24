@@ -31,7 +31,7 @@ func (c costs) WorkflowRunCosts(_ context.Context, ids []uuid.UUID) (map[uuid.UU
 func TestARunsHistoryLinksItsMessagesAndTellsManagersItsCost(t *testing.T) {
 	w := newWorld(t)
 	spent := costs{}
-	w.runs = runs.NewService(runs.Ports{
+	w.runs = engineOn(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Reminders: w.reminders,
 		Record: w.record, Now: func() time.Time { return w.now }, Costs: spent,
 	})

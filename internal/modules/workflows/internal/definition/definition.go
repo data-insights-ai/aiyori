@@ -36,6 +36,10 @@ type Checked struct {
 	Places     []Named
 	People     []Named
 	Assistants []Named
+	// Workflows are the workflows the start steps start.
+	Workflows []Named
+	// Tools are the connectors' tools the connector steps call.
+	Tools []Tool
 	// Unplaced are the place fields left empty, by path: the workflow's own
 	// channel there, which a person's workflow does not have.
 	Unplaced []string
@@ -46,10 +50,10 @@ type Checked struct {
 	AgentSteps []string
 	// StepKinds are the steps' kinds with their fields, for the policy.
 	StepKinds []StepKind
-	// Steps counts the steps, nested ones included, and Interval is the
-	// schedule's shortest (zero without one): the policy bounds both.
-	Steps    int
-	Interval Interval
+	// Steps counts the steps, nested ones included, and Intervals are the
+	// schedule's shortest and each repeat step's: the policy bounds both.
+	Steps     int
+	Intervals []Interval
 	// URLs are the URLs the steps call and send answers to, for the
 	// check of their hosts.
 	URLs []URL
@@ -99,13 +103,15 @@ func (c *Checked) named(t FieldType, id uuid.UUID, path string) {
 		c.People = append(c.People, n)
 	case FieldAgent:
 		c.Assistants = append(c.Assistants, n)
+	case FieldWorkflow:
+		c.Workflows = append(c.Workflows, n)
 	}
 }
 
 // Check parses raw and checks it against the catalog. Every problem is
 // reported, not only the first.
 func Check(raw []byte) Checked {
-	c := &checker{}
+	c := &checker{pressable: map[string]bool{}}
 	if len(raw) > MaxBytes {
 		c.add("", CodeTooLarge, Params{"max": MaxBytes})
 		return c.out
@@ -144,6 +150,10 @@ type checker struct {
 	// joined are the values each parallel step's branches give, by
 	// the path of its branches.
 	joined map[string]map[string]ValueType
+	// pressable are the ids of the post steps with buttons.
+	pressable map[string]bool
+	// stepAt is the id of the step being checked, "" for none.
+	stepAt string
 }
 
 func (c *checker) add(path string, code Code, params Params) {
@@ -227,6 +237,7 @@ func (c *checker) step(path string, v any, sc scope) map[string]ValueType {
 	delete(n.fields, "id")
 	c.fields(n, append(slices.Clone(k.Fields), failureFields...), sc)
 	c.failure(n)
+	c.stepAt = id
 	if k.check != nil {
 		k.check(n, c)
 	}

@@ -201,3 +201,35 @@ func TestAnAPIKeyWidensNothing(t *testing.T) {
 		t.Errorf("a key allowed rules for every tool again: %v", err)
 	}
 }
+
+// A standing yes lets a tool write in a run nobody waits on only where
+// the policy lets a rule for targets do so, and reaches outside mail only
+// where the policy does not keep mail inside.
+func TestAStandingYesHoldsWithinThePolicy(t *testing.T) {
+	allowing := hooks.DefaultPolicy()
+	allowing.Unattended = true
+	capped := allowing
+	capped.MaxLevels = map[string]runs.Level{"mail": runs.LevelConversation}
+	inside := allowing
+	inside.InternalMailOnly, inside.InternalDomains = true, []string{"example.com"}
+	for name, c := range map[string]struct {
+		policy     hooks.Policy
+		recipients []string
+		want       bool
+	}{
+		"by default none":     {hooks.DefaultPolicy(), nil, false},
+		"unattended":          {allowing, []string{"eve@elsewhere.example"}, true},
+		"a lower cap":         {capped, nil, false},
+		"a colleague":         {inside, []string{"Ann@Example.com"}, true},
+		"one of them outside": {inside, []string{"ann@example.com", "eve@elsewhere.example"}, false},
+	} {
+		w := newWorld()
+		if _, err := w.service.SetPolicy(as(uuid.NewV7(), identity.RoleAdmin), c.policy); err != nil {
+			t.Fatal(err)
+		}
+		got, err := w.service.StandingYes(t.Context(), "mail", c.recipients)
+		if err != nil || got != c.want {
+			t.Errorf("%s: %v, %v", name, got, err)
+		}
+	}
+}

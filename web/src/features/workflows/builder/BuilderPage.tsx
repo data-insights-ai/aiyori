@@ -23,7 +23,8 @@ function backLink(channelId: string | undefined, admin: boolean, own = false) {
   return <Link to="/channels/$channelId/details/$tab" params={{ channelId, tab: 'workflows' }} />;
 }
 
-/** /workflows/$workflowId: the builder of one workflow. */
+/** /workflows/$workflowId: the builder of one workflow; a built-in one
+ * has none. */
 export function WorkflowBuilderPage() {
   const { t } = useTranslation();
   const { workflowId } = existing.useParams();
@@ -31,7 +32,7 @@ export function WorkflowBuilderPage() {
   const workflow = useStoredWorkflow(workflowId, true);
   usePageTitle(workflow.data?.name ?? t('workflows.builder.title'));
   const w = workflow.data;
-  if (!w && isMissing(workflow.error))
+  if (w?.builtIn || (!w && isMissing(workflow.error)))
     return (
       <MissingPage
         kind={t('workflows.builder.title')}

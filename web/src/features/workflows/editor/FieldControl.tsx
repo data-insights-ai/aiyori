@@ -18,7 +18,14 @@ import { type FieldProps, useEditing } from './context';
 import { type Path, type Reference, at, pointer, setAt } from './draft';
 import { BranchesField, ComparisonsField, LabelsField, ListField } from './ListFields';
 import { PairsField } from './PairsField';
-import { AgentField, PeopleField, PlaceField } from './TargetField';
+import {
+  AgentField,
+  ConnectorField,
+  GivenField,
+  PeopleField,
+  PlaceField,
+  WorkflowField,
+} from './target';
 import { ReferenceText } from './TextValue';
 
 /** What a field shows: its label, its hint and what validateWorkflow
@@ -245,5 +252,10 @@ const controls: Record<Field['control'], (p: FieldProps) => React.JSX.Element | 
   // A step's lists are the builder's list, not its form.
   steps: () => null,
   branches: BranchesField,
+  message: GivenField,
+  entry: GivenField,
+  document: GivenField,
+  workflow: WorkflowField,
+  connector: ConnectorField,
   unknown: UnknownControl,
 };

@@ -34,6 +34,7 @@ func (w *keyWorld) withWorkflows(t *testing.T, ids, bodies map[string]string) {
 	ids["{workflowId}"] = uuid.UUID(created.Id).String()
 	maps.Copy(bodies, map[string]string{
 		"CreateWorkflow": request, "ValidateWorkflow": request, "UpdateWorkflow": `{"version":1,"enabled":false}`,
+		"SetChannelUpkeep":         `{"agentId":"` + uuid.NewV7().String() + `"}`,
 		"SetChannelWorkflowLimits": `{"version":0,"limits":{"runsPerHour":1}}`,
 	})
 }
