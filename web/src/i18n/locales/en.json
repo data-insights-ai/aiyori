@@ -5812,8 +5812,9 @@
     }
   },
   "dataSets": {
-    "kind": "Data set",
     "plural": "Data sets",
+    "one": "Data set",
+    "kind": "Data set",
     "new": "New data set",
     "create": "Create",
     "edit": "Edit data set",
@@ -5952,7 +5953,9 @@
       "axis": "Along the axis",
       "axisWritten": "When the row was written",
       "choose": "Choose a data set",
-      "insert": "Insert"
+      "insert": "Insert",
+      "column": "Column",
+      "more": "Show more data sets"
     }
   }
 }

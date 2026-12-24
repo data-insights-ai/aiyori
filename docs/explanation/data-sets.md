@@ -28,7 +28,8 @@ for tools of connected MCP servers, and rows from the step `connector`
   whoever may write it ("Who sees it"). The data set keeps the last failure
   of the workflow that fills it. A step whose workflow or channel is set to
   `propose` waits, for its first write alone, until a person who may post
-  and may read the rows accepts what it writes and where; a step with
+  and may read the rows accepts what it writes and where: they see every
+  row, and that write goes through with no others. A step with
   another data set or other columns asks again.
 - **Its cells are foreign text.** They are shown as plain text, never as
   a link, a mention or formatting, and an assistant reads them as foreign

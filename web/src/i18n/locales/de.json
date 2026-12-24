@@ -5812,8 +5812,9 @@
     }
   },
   "dataSets": {
-    "kind": "Datentabelle",
     "plural": "Datentabellen",
+    "one": "Datentabelle",
+    "kind": "Datentabelle",
     "new": "Neue Datentabelle",
     "create": "Anlegen",
     "edit": "Datentabelle bearbeiten",
@@ -5952,7 +5953,9 @@
       "axis": "Entlang der Achse",
       "axisWritten": "Wann die Zeile geschrieben wurde",
       "choose": "Datentabelle wählen",
-      "insert": "Einfügen"
+      "insert": "Einfügen",
+      "column": "Spalte",
+      "more": "Weitere Datentabellen anzeigen"
     }
   }
 }

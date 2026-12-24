@@ -36,13 +36,17 @@ What a workflow writes was read with one person's or the admins'
 connection. The step says who will see it: check that before you save.
 
 A workflow that proposes instead of acting waits with its first write
-until someone accepts it under **Waiting for you**.
+until someone accepts it under **Waiting for you**, where **Show all**
+lists every row. Later writes of the same columns go through unasked.
 
 ## Read it
 
 Open it under **Data sets** in the channel's details. It says when it was
-last written, and when and why an update failed since. In a document it
-can stand as a table, a number with its trend, a line or a bar chart.
+last written, and when and why an update failed since.
+
+In a document, choose **Insert live data**, then **Data set**: it stands
+there as a table, a number with its trend, a line or a bar chart, and
+follows every update. Each reader sees what the data set lets them see.
 
 **Agree and show** asks before anything is called with your own
 connection. It names the tool and what it is asked; if either changes,

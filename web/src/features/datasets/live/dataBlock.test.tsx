@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+
+import { mockContentOf, mockDocument } from '../../documents/mocks/documents';
+import { documentPage } from '../../documents/testing';
+import { mockAccounts } from '../../identity/mocks/identity';
+import { general, renderChat } from '../../chat/testing';
+import { preloadSlots } from '../../slots';
+import { mockDataSet } from '../mocks/state';
+import { isDataParams } from './params';
+
+beforeAll(preloadSlots);
+
+const bob = () => mockAccounts()[1]?.id ?? '';
+const columns = [
+  { name: 'day', type: 'time' as const },
+  { name: 'open', type: 'number' as const },
+];
+
+async function opened(...params: object[]) {
+  const document = mockDocument(general, 'Plan', bob(), {
+    type: 'doc',
+    content: [
+      { type: 'paragraph' },
+      ...params.map((p) => ({ type: 'liveBlock', attrs: { kind: 'data', params: p } })),
+    ],
+  });
+  renderChat(`/channels/${general}/documents/${document.id}`, [documentPage]);
+  await screen.findByRole('textbox', { name: 'Text of Plan' });
+  return document;
+}
+
+test('a data set goes into a document, which keeps its id and how it shows alone', async () => {
+  const { dataSet } = mockDataSet(general, { name: 'Tickets', columns }, [{ open: 7411 }]);
+  const document = await opened();
+  await userEvent.click(await screen.findByRole('button', { name: 'Insert live data' }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: 'Data set' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Data set' }));
+  await dialog.findByRole('option', { name: 'Tickets' });
+  await userEvent.selectOptions(dialog.getByRole('combobox', { name: /^Data set/ }), 'Tickets');
+  await userEvent.click(await dialog.findByRole('checkbox', { name: 'open' }));
+  await userEvent.click(dialog.getByRole('button', { name: 'Insert' }));
+  expect(await screen.findByRole('cell', { name: '7,411' })).toBeInTheDocument();
+  const params = { dataSetId: dataSet.id, as: 'table', columns: ['open'] };
+  await waitFor(() => {
+    expect(JSON.stringify(mockContentOf(document.id))).toContain(JSON.stringify(params));
+  });
+  expect(JSON.stringify(mockContentOf(document.id))).not.toMatch(/7411|Tickets/);
+});
+
+test('a block shows who is not among the chosen readers neither name nor row', async () => {
+  const { dataSet } = mockDataSet(
+    general,
+    {
+      name: 'Salaries',
+      columns,
+      createdBy: bob(),
+      audience: 'chosen',
+      readers: { people: [bob()], groups: [] },
+    },
+    [{ open: 7411 }],
+  );
+  await opened({ dataSetId: dataSet.id, as: 'number' });
+  expect(await screen.findByText('This data is restricted to others.')).toBeInTheDocument();
+  expect(document.body).not.toHaveTextContent(/Salaries|7,?411/);
+});
+
+test('a block takes only what the server takes', () => {
+  const dataSetId = '01890000-0000-7000-8000-000000000001';
+  expect(isDataParams({ dataSetId, as: 'line', columns: ['open'], axis: 'day' })).toBe(true);
+  for (const bad of [
+    { as: 'table' },
+    { dataSetId: 'x', as: 'table' },
+    { dataSetId, as: 'pie' },
+    { dataSetId, as: 'table', columns: 'open' },
+    { dataSetId, as: 'table', columns: ['a b'] },
+    { dataSetId, as: 'table', rows: [] },
+  ])
+    expect(isDataParams(bad)).toBe(false);
+});

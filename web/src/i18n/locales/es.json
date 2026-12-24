@@ -5812,8 +5812,9 @@
     }
   },
   "dataSets": {
-    "kind": "Conjunto de datos",
     "plural": "Conjuntos de datos",
+    "one": "Conjunto de datos",
+    "kind": "Conjunto de datos",
     "new": "Nuevo conjunto de datos",
     "create": "Crear",
     "edit": "Editar conjunto de datos",
@@ -5952,7 +5953,9 @@
       "axis": "A lo largo del eje",
       "axisWritten": "Cuándo se escribió la fila",
       "choose": "Elija un conjunto de datos",
-      "insert": "Insertar"
+      "insert": "Insertar",
+      "column": "Columna",
+      "more": "Mostrar más"
     }
   }
 }

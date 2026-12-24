@@ -4,7 +4,7 @@
 // (docs/adr/0018-feature-modules.md): it builds the service on its store,
 // chat, the legal holds, the connectors' tools and the audit log, and
 // returns its operations, proposals, personal data, its part of a hold's
-// export and the assistants' tool. Only the module list in internal/app
+// export, the live block `data` and the assistants' tool. Only the module list in internal/app
 // imports it.
 package wire
 
@@ -85,6 +85,7 @@ func build(core module.Core, store datasets.Store, ceilings datasets.Limits) (mo
 		Personal:  httpapi.Personal(service, erasures(core)),
 		// The workflows module's dataset step fills them.
 		Offers:         service,
+		LiveBlocks:     []module.LiveBlock{datasets.LiveBlock()},
 		AssistantTools: assistanttool.Source{DataSets: service, Accounts: core.Accounts(), Chat: core.Chat},
 	}
 	if core.ChatParts.Records != nil {

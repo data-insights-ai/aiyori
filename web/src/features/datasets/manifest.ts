@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Data sets in the app: a conversation's list of them in its details, the
-// workspace's policy, and a workflow's first write in Waiting for you.
+// workspace's policy, a workflow's first write in Waiting for you, and the
+// live block `data` of documents.
 // None in an end-to-end encrypted conversation.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
 import { adminRoute } from '../../app/baseRoutes';
 import type { FeatureManifest } from '../slots';
+import { isDataParams } from './live/params';
 import { dataSetEventKeys } from './realtime';
 
 const policyRoute = createRoute({
@@ -28,6 +30,15 @@ export const datasets = {
     {
       kind: 'dataSetWrite',
       Part: lazyRouteComponent(() => import('./proposals/WriteItem'), 'WriteItem'),
+    },
+  ],
+  liveBlocks: [
+    {
+      kind: 'data',
+      label: 'dataSets.one',
+      accepts: isDataParams,
+      Block: lazyRouteComponent(() => import('./live/DataBlock'), 'DataBlock'),
+      Settings: lazyRouteComponent(() => import('./live/DataBlockSettings'), 'DataBlockSettings'),
     },
   ],
   realtime: { keys: dataSetEventKeys },
