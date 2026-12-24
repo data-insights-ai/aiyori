@@ -264,3 +264,20 @@ test('a turned phone keeps the dialog with a new key, and the focus finds its wa
   await expect(page.getByRole('main')).toHaveCount(1);
   await expectAccessible(page);
 });
+
+test('a new section begun in the drawer of a lying phone stays when it is turned upright', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await join(page, 'Ada');
+  await page.getByRole('button', { name: 'Show or hide the navigation' }).click();
+  await page.getByRole('button', { name: 'New section' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New section' });
+  await dialog.getByLabel('Name').fill('Clients');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.phone-tabs')).toHaveCount(1);
+  await expect(dialog.getByLabel('Name')).toHaveValue('Clients');
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole('group', { name: 'Clients' })).toBeVisible();
+});

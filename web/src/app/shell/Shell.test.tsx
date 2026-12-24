@@ -7,7 +7,7 @@ import {
   createRouter,
 } from '@tanstack/react-router';
 import { useState } from 'react';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { matchOnly } from '../../test/media';
 
@@ -364,6 +364,21 @@ test.each([
 });
 
 test('a turned phone stays where the page was scrolled to, and the skip link leads to the page', async () => {
+  let resized: () => void = () => undefined;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      private readonly callback: () => void;
+      constructor(callback: () => void) {
+        this.callback = callback;
+      }
+      observe(part: Element) {
+        if (part.id === 'di-content') resized = this.callback;
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   const turn = matchOnly(phoneWidth);
   renderShell('/settings');
   const main = await screen.findByRole('main');
@@ -381,8 +396,55 @@ test('a turned phone stays where the page was scrolled to, and the skip link lea
   expect(document.documentElement.scrollTop).toBe(250);
   document.documentElement.scrollTop = 100;
   window.dispatchEvent(new Event('scroll'));
+  // The page grew without a scroll: the place is another share of it.
+  sizes(document.documentElement, 2000);
+  act(resized);
   turn(phoneWidth);
-  expect(main.scrollTop).toBe(200);
+  expect(main.scrollTop).toBe(100);
   await userEvent.click(screen.getByRole('link', { name: 'Skip to the page' }));
   expect(main).toHaveFocus();
+});
+
+test.each(['/channels/c1', '/channels/c1/details/about', '/direct/u1', '/messages/m1'])(
+  'on a phone %s fills the screen without the tab bar, opened there or at a desk',
+  async (path) => {
+    const tabs = () => screen.queryByRole('navigation', { name: 'Sections of the app' });
+    const turn = matchOnly(phoneWidth);
+    renderShell(path);
+    await screen.findByRole('heading', { name: 'Page' });
+    expect(tabs()).not.toBeInTheDocument();
+    cleanup();
+    turn();
+    renderShell(path);
+    await screen.findByRole('heading', { name: 'Page' });
+    turn(phoneWidth);
+    expect(screen.queryByRole('button', { name: /navigation/i })).not.toBeInTheDocument();
+    expect(tabs()).not.toBeInTheDocument();
+  },
+);
+
+test("what is typed in a dialog of the phone's conversation list stays when it is turned", async () => {
+  const turn = matchOnly(phoneWidth);
+  renderShell('/');
+  const home = await screen.findByRole('region', { name: 'Aiyori' });
+  await userEvent.click(await within(home).findByRole('button', { name: 'New section' }));
+  const dialog = await screen.findByRole('dialog', { name: 'New section' });
+  await userEvent.type(within(dialog).getByRole('textbox'), 'Clients');
+  turn();
+  expect(home).not.toBeInTheDocument();
+  expect(within(dialog).getByRole('textbox')).toHaveValue('Clients');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+  expect(await screen.findByRole('group', { name: 'Clients' })).toBeInTheDocument();
+});
+
+test('a drawer left open by turning the phone upright is closed when it is turned back', async () => {
+  const narrow = '(max-width: 900px)';
+  const turn = matchOnly(narrow);
+  renderShell('/settings');
+  const toggle = () => screen.findByRole('button', { name: 'Show or hide the navigation' });
+  await userEvent.click(await toggle());
+  await screen.findByRole('link', { name: 'Help' });
+  turn(narrow, phoneWidth);
+  turn(narrow);
+  expect(await toggle()).toHaveAttribute('aria-expanded', 'false');
 });

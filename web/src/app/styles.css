@@ -82,7 +82,7 @@
 
 /* On a phone the chat is the page: no card, no margins around it. */
 @media (max-width: 720px) {
-  /* The whole of the screen's main (.phone-main): the screen (.phone-app)
+  /* The whole of the screen's main (AppShellContent): the screen (.phone-app)
    * less the status bar above it, where the app starts. The room left for
    * the home indicator is the pane's own, in its colour, under the
    * composer. */
@@ -928,6 +928,11 @@ body {
   overscroll-behavior-y: none;
 }
 
+/* At a desk the bar and the page stand in the design system's column. */
+.desk-app {
+  display: contents;
+}
+
 /* The phone's app (Shell): the screen, then on a tab screen the tab
  * bar, which never covers what is above it. A conversation is the whole
  * height and has no tab bar. With the keyboard in, iOS moves the visual
@@ -956,7 +961,7 @@ body {
 /* Nothing on the phone moves sideways: what is wider than its column
  * wraps or scrolls inside itself (a code block), and iOS has nothing to
  * pan and spring back. */
-.phone-main,
+.phone-app > .di-content,
 .phone-app .msg-frame {
   overflow-x: hidden;
   overscroll-behavior-x: none;
@@ -970,16 +975,21 @@ body {
   --aiyori-screen: var(--di-visible-height, 100dvh);
 }
 
-.phone-main {
+/* The screen's main is the design system's AppShellContent without its
+ * gutters: a conversation takes the whole of it, a tab screen has its own. */
+.phone-app > .di-content {
+  display: block;
+  padding: 0;
   overflow-y: auto;
   overscroll-behavior-y: contain;
 }
 
-.phone-main:focus {
-  outline: none;
+/* A page stands in from the screen's edge itself. */
+.phone-app .di-page {
+  padding: var(--di-space-24) var(--di-space-16) var(--di-space-32);
 }
 
-.phone-app[data-screen='tab'] .phone-main {
+.phone-app[data-screen='tab'] > .di-content {
   display: flex;
   flex-direction: column;
   gap: var(--di-space-8);

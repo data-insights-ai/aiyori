@@ -55,7 +55,7 @@
 }
 
 /* On a phone the field sits on the results page, full width. */
-.phone-main .app-search {
+.phone-app .app-search {
   flex: none;
   margin-inline-start: 0;
 }

@@ -74,10 +74,13 @@ function useFocusOnScreen() {
 
 /** The tab bar: the conversations, Activity with the count of what it
  * lists, and the person's own page. The count reads the inbox, a feature of
- * its own: it stands in quiet boundaries, so the tabs outlive it. */
+ * its own: it stands in quiet boundaries, so the tabs outlive it. A
+ * conversation has the whole screen, without it. */
 export function PhoneTabs({ me }: { me: string }) {
   const { t } = useTranslation();
   const path = useRouterState({ select: (s) => s.location.pathname });
+  const screen = usePhoneScreen();
+  if (screen === 'conversation') return null;
   const tab = (
     to: '/' | '/activity' | '/you',
     label: string,

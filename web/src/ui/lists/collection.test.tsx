@@ -74,6 +74,7 @@ function Creates() {
     <main>
       <TopBarSlot>
         <TopBar title="Things" back={<a href="/" />} backLabel="Back" />
+        <Collection title="Others" newLabel="New other" onNew={() => undefined} />
         <SectionName value="Things">
           <Collection title="Things" newLabel="New thing" onNew={creating.start} />
         </SectionName>

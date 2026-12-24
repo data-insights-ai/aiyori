@@ -2,20 +2,23 @@
 import {
   AppShellBar,
   AppShellBarEnd,
+  AppShellContent,
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
+  SidebarInset,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
   useKeyboardInset,
+  useSidebar,
 } from '@data-insights-ai/ui';
 import { Link, useMatches, useRouterState } from '@tanstack/react-router';
 import { CircleQuestionMark, MessagesSquare, Settings2, ShieldCheck } from 'lucide-react';
-import { type ReactNode, useId } from 'react';
+import { Fragment, type ReactNode, useEffect, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../api/schema.gen';
@@ -34,9 +37,10 @@ import { AppVersion, UpdateRailItem } from '../release/AppVersion';
 import { ServerRelease } from '../release/ServerRelease';
 import { usePhoneLayout } from '../../ui/media';
 import { PartBoundary } from '../../ui/PartBoundary';
+import { HeldDialogs } from '../../ui/page/heldDialog';
 import { BackgroundParts, Notices } from './slotParts';
 import { useKeptScroll } from './keptScroll';
-import { pageId, useFocusOnPage } from './pageFocus';
+import { useFocusOnPage } from './pageFocus';
 import { docsStart } from '../help';
 import { PhoneScreens, PhoneTabs, usePhoneScreen } from '../phone/PhoneFrame';
 import { PhoneHome } from '../phone/PhoneHome';
@@ -52,7 +56,9 @@ type User = components['schemas']['User'];
  *
  * Both are one tree in which the page has one place, so turning a phone
  * changes only what stands around it: the page keeps its dialogs, its
- * fields and the focus.
+ * fields and the focus. The address "/" alone is another page on each: the
+ * conversation list on a phone, the inbox at a desk; what is typed in the
+ * list's dialogs stays (HeldDialogs).
  */
 export function Shell({ me, children }: { me: User; children: ReactNode }) {
   const phone = usePhoneLayout();
@@ -65,7 +71,7 @@ export function Shell({ me, children }: { me: User; children: ReactNode }) {
     </>
   );
   return (
-    <>
+    <HeldDialogs>
       <Frame
         phone={phone}
         sidebar={<DeskSidebar me={me} />}
@@ -97,7 +103,7 @@ export function Shell({ me, children }: { me: User; children: ReactNode }) {
       <PartBoundary quiet>
         <ServerRelease />
       </PartBoundary>
-    </>
+    </HeldDialogs>
   );
 }
 
@@ -181,11 +187,9 @@ export function OfflineShell() {
   );
 }
 
-/** The frame's elements, the same at a desk and on a phone but for their
- * classes: another element or component around the page would mount it
- * anew. They are the design system's SidebarInset and AppShellContent,
- * written out because those take no class: on a phone their padding and
- * their fixed toolbars would stand over the tab bar. */
+/** The design system's frame, the same elements at a desk and on a phone:
+ * another one around the page would mount it anew. What does not fit a
+ * phone the app's styles undo (styles.css, .phone-app). */
 function Frame({
   phone = false,
   sidebar,
@@ -205,22 +209,24 @@ function Frame({
   const screen = usePhoneScreen();
   useKeyboardInset();
   useKeptScroll(phone);
-  const desk = fills ? 'di-content is-fill' : 'di-content';
   return (
     <SidebarProvider skipLabel={t('navigation.skip')}>
       {!phone && sidebar}
-      <div className={phone ? 'phone-app' : 'di-sb-inset'} data-screen={phone ? screen : undefined}>
-        {!phone && (
-          <AppShellBar>
-            <SidebarTrigger label={t('navigation.toggle')} />
-            {bar}
-          </AppShellBar>
-        )}
-        <main id={pageId} tabIndex={-1} className={phone ? 'phone-main' : desk}>
-          {children}
-        </main>
-        {after}
-      </div>
+      <SidebarInset>
+        <div className={phone ? 'phone-app' : 'desk-app'} data-screen={phone ? screen : undefined}>
+          {!phone && (
+            <AppShellBar>
+              <SidebarTrigger label={t('navigation.toggle')} />
+              {bar}
+            </AppShellBar>
+          )}
+          <AppShellContent height={fills && !phone ? 'fill' : 'auto'}>
+            {/* One child: AppShellContent looks through its children. */}
+            <Fragment>{children}</Fragment>
+          </AppShellContent>
+          {after}
+        </div>
+      </SidebarInset>
     </SidebarProvider>
   );
 }
@@ -237,6 +243,15 @@ function FrameSidebar({
   footer: ReactNode;
 }) {
   const { t } = useTranslation();
+  const { setMobileOpen } = useSidebar();
+  // An open drawer goes with the sidebar when a phone is turned upright, and
+  // is not open again when it is turned back.
+  useEffect(
+    () => () => {
+      setMobileOpen(false);
+    },
+    [setMobileOpen],
+  );
   return (
     <Sidebar label={t('navigation.label')} closeLabel={t('navigation.close')}>
       <SidebarHeader>

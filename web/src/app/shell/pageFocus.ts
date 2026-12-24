@@ -2,8 +2,7 @@
 import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 
-/** The id of the frame's <main>, which the design system's skip link leads
- * to. */
+/** The id of the frame's <main>, the design system's AppShellContent. */
 export const pageId = 'di-content';
 
 /** Where the focus stays when the page changes: in the page itself (a

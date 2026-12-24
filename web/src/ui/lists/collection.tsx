@@ -11,7 +11,9 @@ import { Plus } from 'lucide-react';
 import {
   createContext,
   type ReactNode,
+  type RefObject,
   useContext,
+  useEffect,
   useLayoutEffect,
   useRef,
   useState,
@@ -108,18 +110,73 @@ function useHeadAction(
 ) {
   const bar = useTopBarSlot();
   const into = usePhoneLayout() && part && !lede ? bar : null;
+  const { button, opens } = useFocusOnMovedAction(into);
   if (label === undefined || !onNew) return null;
-  const action = <NewAction label={label} onNew={onNew} named={!part || !lede} />;
+  const action = (
+    <NewAction
+      ref={button}
+      label={label}
+      onNew={() => {
+        opens();
+        onNew();
+      }}
+      named={!part || !lede}
+    />
+  );
   return into ? createPortal(action, into) : <PanelActions>{action}</PanelActions>;
+}
+
+const openDialog = () => document.querySelector('dialog[open]');
+
+/** A phone turned while the create dialog is open moves the action that
+ * opened it between the card and the top bar, as another button: closed,
+ * the dialog finds the old one gone, and the new one takes the focus. */
+function useFocusOnMovedAction(into: HTMLElement | null) {
+  const button = useRef<HTMLButtonElement>(null);
+  const opened = useRef(false);
+  const place = useRef(into);
+  useEffect(() => {
+    if (place.current === into) return;
+    place.current = into;
+    if (!opened.current || !openDialog()) return;
+    const observer = new MutationObserver(() => {
+      if (openDialog()) return;
+      observer.disconnect();
+      opened.current = false;
+      // After the dialog gave the focus back to what opened it, if it could.
+      setTimeout(() => {
+        if (focusLost()) button.current?.focus({ preventScroll: true });
+      });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+    };
+  }, [into]);
+  const opens = () => {
+    opened.current = true;
+  };
+  return { button, opens };
 }
 
 /** The card's one create action. On a phone its icon alone where it
  * stands beside a page's lede that says what it adds; `named`, on a card
  * among others or with nothing beside it, its label shows. */
-function NewAction({ label, onNew, named }: { label: string; onNew: () => void; named: boolean }) {
+function NewAction({
+  ref,
+  label,
+  onNew,
+  named,
+}: {
+  ref: RefObject<HTMLButtonElement | null>;
+  label: string;
+  onNew: () => void;
+  named: boolean;
+}) {
   const phone = usePhoneLayout() && !named;
   return (
     <Button
+      ref={ref}
       variant="primary"
       size="sm"
       iconOnly={phone}
@@ -241,10 +298,7 @@ export function useOpened<T>() {
   };
 }
 
-/** Whether a collection's create dialog is open. Closed, it gives the focus
- * back to the "New …" that opened it; a phone turned meanwhile moved that
- * action between the top bar and the card (`useHeadAction`), as another
- * button, which then takes the focus. */
+/** Whether a collection's create dialog is open. */
 export function useCreating() {
   const [opened, setOpened] = useState(false);
   return {
@@ -254,9 +308,6 @@ export function useCreating() {
     },
     close: () => {
       setOpened(false);
-      setTimeout(() => {
-        if (focusLost()) document.querySelector<HTMLElement>('main [data-collection-new]')?.focus();
-      });
     },
   };
 }
