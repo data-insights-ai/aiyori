@@ -279,6 +279,11 @@ func (s *Store) SetReadPosition(ctx context.Context, channelID, userID, messageI
 	return s.q(ctx).SetReadPosition(ctx, gen.SetReadPositionParams{ChannelID: channelID, UserID: userID, MessageID: nullable(messageID)})
 }
 
+// ChannelNameTaken implements channels.Store.
+func (s *Store) ChannelNameTaken(ctx context.Context, name string) (bool, error) {
+	return s.q(ctx).ChannelNameTaken(ctx, name)
+}
+
 // DefaultChannels implements chat.Store.
 func (s *Store) DefaultChannels(ctx context.Context) ([]chat.Channel, error) {
 	return schema.Channels(s.q(ctx).DefaultChannels(ctx))

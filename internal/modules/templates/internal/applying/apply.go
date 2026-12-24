@@ -61,27 +61,45 @@ func (s *Service) Apply(ctx context.Context, r Request) (Applied, error) {
 		AppliedBy: pl.applierID, OwnerID: pl.ownerID, AppliedAt: s.p.Now(),
 	}
 	var undos []undo
-	assistantID := pl.choice.ID
-	for _, st := range pl.steps {
-		part, back, err := s.create(ctx, pl, st, &assistantID)
-		if err != nil {
-			return Applied{}, s.undone(ctx, undos, &templates.PartError{Index: st.part.Index, Kind: st.part.Kind, Created: len(undos) > 0, Err: err})
-		}
-		a.Parts = append(a.Parts, part)
-		if back != nil {
-			undos = append(undos, undo{index: st.part.Index, run: back})
-		}
+	a.Parts, undos, err = s.createAll(ctx, pl)
+	if err != nil {
+		return Applied{}, err
 	}
 	if err := s.p.Store.Insert(ctx, a, a.event()); err != nil {
 		return Applied{}, errors.Join(err, s.undone(ctx, undos, nil))
 	}
 	s.record(ctx, a)
+	a.Uninvited = pl.guests()
 	return a, nil
 }
 
+// createAll creates pl's parts in order and returns them with how to
+// take them back; when one fails, those before it, and what of it was
+// created, are undone.
+func (s *Service) createAll(ctx context.Context, pl plan) ([]AppliedPart, []undo, error) {
+	var parts []AppliedPart
+	var undos []undo
+	assistantID := pl.choice.ID
+	for i := range pl.steps {
+		st := pl.steps[i] // read again each time: a new channel fills the steps after it (named)
+		part, back, err := s.create(ctx, pl, st, &assistantID)
+		if back != nil {
+			undos = append(undos, undo{index: st.part.Index, run: back})
+		}
+		if err == nil && st.part.Kind == definition.KindChannel {
+			err = s.named(pl, st, part.ID)
+		}
+		if err != nil {
+			return nil, nil, s.undone(ctx, undos, &templates.PartError{Index: st.part.Index, Kind: st.part.Kind, Created: len(undos) > 0, Err: err})
+		}
+		parts = append(parts, part)
+	}
+	return parts, undos, nil
+}
+
 // storedValues are the values the applied row keeps: never an addresses
-// parameter's addresses (docs/explanation/templates.md, "Applied templates"), of which it
-// keeps the invitations' ids once the channel part sends them.
+// parameter's addresses (docs/explanation/templates.md, "Applied templates"), of which the
+// channel part keeps the invitations' ids.
 func storedValues(def definition.Definition, values map[string]any) map[string]any {
 	out := maps.Clone(values)
 	for _, p := range def.Parameters {
@@ -94,10 +112,13 @@ func storedValues(def definition.Definition, values map[string]any) map[string]a
 
 // create runs one part's operation as the caller, with its scope, and
 // returns what it created and how to take it back; nil when it created
-// nothing (an existing assistant, a membership there already).
+// nothing (an existing assistant, a membership there already). With an
+// error it takes back what the part created before it failed.
 func (s *Service) create(ctx context.Context, pl plan, st step, assistantID *uuid.UUID) (AppliedPart, func(context.Context) error, error) {
 	part := AppliedPart{Index: st.part.Index, Kind: st.part.Kind, Hash: hashOf(st.part.Fields)}
 	switch st.part.Kind {
+	case definition.KindChannel:
+		return s.createChannel(ctx, pl, st, part)
 	case definition.KindAgent:
 		return s.createAssistant(ctx, pl, part, assistantID)
 	case definition.KindMembership:

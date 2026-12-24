@@ -156,7 +156,7 @@ func TestAMemberTakesBackTheirOwnAddOfTheAssistant(t *testing.T) {
 	w := newWorld(t)
 	w.flows.fails = errBroken
 	w.channels.members[w.channel][w.member] = chat.RoleMember
-	w.flows.channels = &channels{members: map[uuid.UUID]map[uuid.UUID]chat.Role{w.channel: {w.member: chat.RoleOwner}}}
+	w.flows.channels = &chats{members: map[uuid.UUID]map[uuid.UUID]chat.Role{w.channel: {w.member: chat.RoleOwner}}}
 	_, err := w.s.Apply(w.as(w.member), w.standup())
 	var part *templates.PartError
 	if !errors.As(err, &part) || len(part.UndoFailed) != 0 || len(w.channels.removed) != 1 {

@@ -34,6 +34,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/notify"
 	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 	"github.com/data-insights-ai/aiyori/internal/outbox"
@@ -191,6 +192,10 @@ type Core struct {
 	// a module's operation that answers with one it posted; chat's adapter
 	// implements it.
 	Message func(context.Context, chat.MessageView) api.Message
+	// InviteResult shows an invitation's outcome as identity's own handlers
+	// do (createInvites), for a module's operation that invites guests;
+	// identity's adapter implements it.
+	InviteResult func(context.Context, invitations.InviteResult) (api.InviteResult, error)
 	// SlashCommands are the other modules' slash command sources
 	// (Provides.SlashCommands), for the integrations module's menu; bound
 	// late like EraseVisitor, as every module is built by then.

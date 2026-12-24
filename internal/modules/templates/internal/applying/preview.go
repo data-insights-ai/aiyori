@@ -17,7 +17,7 @@ import (
 	"slices"
 	"uuid"
 
-	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
@@ -27,13 +27,22 @@ import (
 
 // kindOrder is the order applying creates the parts in (docs/explanation/templates.md): what
 // a later part names exists before it.
-var kindOrder = []string{definition.KindAgent, definition.KindMembership, definition.KindWorkflow, definition.KindSkill}
+var kindOrder = []string{
+	definition.KindChannel, definition.KindAgent, definition.KindMembership, definition.KindWorkflow, definition.KindSkill,
+}
 
 // plan is a preview with what applying needs of each part.
 type plan struct {
 	Preview
-	def   definition.Definition
-	steps []step
+	def    definition.Definition
+	values map[string]any
+	steps  []step
+	// names are the new channels' names, members their members besides
+	// the caller by part, created their ids by the names (`as`) the parts
+	// have for them.
+	names   map[string]bool
+	members map[int][]uuid.UUID
+	created map[string]uuid.UUID
 	// assistant is the new assistant's request; zero ID in choice.
 	choice    Choice
 	newOne    assistant.NewAssistant
@@ -46,6 +55,9 @@ type step struct {
 	preview *PartPreview
 	part    definition.Part
 	files   map[string][]byte
+	// channel and labels are a channel part's request and its labels' ids.
+	channel channels.NewChannel
+	labels  []uuid.UUID
 }
 
 // Preview shows what applying r would create, writing nothing.
@@ -63,13 +75,16 @@ func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 	if err != nil {
 		return plan{}, err
 	}
-	pl := plan{def: d, choice: r.Assistant, applierID: p.UserID}
+	pl := plan{
+		def: d, values: r.Values, choice: r.Assistant, applierID: p.UserID,
+		names: map[string]bool{}, members: map[int][]uuid.UUID{}, created: map[string]uuid.UUID{},
+	}
 	pl.TemplateID, pl.Version = d.ID, d.Version
 	pl.Problems = append(choiceProblems(r.Assistant), valueProblems(d, r.Values)...)
 	if len(pl.Problems) > 0 {
 		return pl, nil
 	}
-	parts, problems := definition.Render(d, r.Values, s.p.Templates.Catalog())
+	parts, problems := s.render(pl)
 	for _, problem := range problems {
 		problem.Path = "/values" + problem.Path
 		pl.Problems = append(pl.Problems, problem)
@@ -77,9 +92,6 @@ func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 	if len(pl.Problems) > 0 {
 		return pl, nil
 	}
-	slices.SortStableFunc(parts, func(a, b definition.Part) int {
-		return cmp.Compare(slices.Index(kindOrder, a.Kind), slices.Index(kindOrder, b.Kind))
-	})
 	for _, part := range parts {
 		pl.Parts = append(pl.Parts, PartPreview{Index: part.Index, Kind: part.Kind})
 	}
@@ -93,12 +105,24 @@ func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 	return pl, nil
 }
 
+// render are the parts in the order applying creates them, with the
+// channels created so far as the place of those that name them.
+func (s *Service) render(pl plan) ([]definition.Part, []templates.Problem) {
+	parts, problems := definition.RenderIn(pl.def, pl.values, pl.created, s.p.Templates.Catalog())
+	slices.SortStableFunc(parts, func(a, b definition.Part) int {
+		return cmp.Compare(slices.Index(kindOrder, a.Kind), slices.Index(kindOrder, b.Kind))
+	})
+	return parts, problems
+}
+
 // check fills a part's preview and its refusal, if its operation would
 // refuse the caller.
 func (s *Service) check(ctx context.Context, pl *plan, st *step) error {
 	var refusal error
 	var err error
 	switch st.part.Kind {
+	case definition.KindChannel:
+		refusal, err = s.checkChannel(ctx, pl, st)
 	case definition.KindAgent:
 		refusal, err = s.checkAssistant(ctx, pl, st)
 	case definition.KindMembership:
@@ -111,7 +135,7 @@ func (s *Service) check(ctx context.Context, pl *plan, st *step) error {
 	if err != nil || refusal == nil {
 		return err
 	}
-	if st.preview.Refusal != nil { // a workflow's problems
+	if st.preview.Refusal != nil { // with the problems it names
 		return nil
 	}
 	st.preview.Refusal, err = refusalOf(refusal)
@@ -176,6 +200,9 @@ func (s *Service) keyed(ctx context.Context) (map[string]bool, error) {
 }
 
 func (s *Service) checkMembership(ctx context.Context, pl *plan, st *step) (error, error) {
+	if at, ok := definition.PlaceOf(pl.def, st.part.Index); ok {
+		return s.checkNewMembership(ctx, pl, st, at), nil
+	}
 	channel, err := channelOf(st.part)
 	if err != nil {
 		return nil, err
@@ -191,9 +218,15 @@ func (s *Service) checkMembership(ctx context.Context, pl *plan, st *step) (erro
 }
 
 func (s *Service) checkWorkflow(ctx context.Context, pl *plan, st *step) (error, error) {
-	channel, err := channelOf(st.part)
-	if err != nil {
-		return nil, err
+	at, isNew := definition.PlaceOf(pl.def, st.part.Index)
+	var channel uuid.UUID
+	if isNew {
+		st.preview.ChannelPart = &at
+	} else {
+		var err error
+		if channel, err = channelOf(st.part); err != nil {
+			return nil, err
+		}
 	}
 	st.preview.ChannelID = channel
 	fields := st.part.Fields
@@ -209,10 +242,7 @@ func (s *Service) checkWorkflow(ctx context.Context, pl *plan, st *step) (error,
 	if refused != nil {
 		return refused, nil
 	}
-	if refused := s.p.Workflows.MayCreate(wctx, r); refused != nil {
-		return refused, nil
-	}
-	v, refused := s.p.Workflows.Validate(wctx, r)
+	v, refused := s.validate(wctx, r, isNew)
 	if refused != nil {
 		return refused, nil
 	}
@@ -226,6 +256,18 @@ func (s *Service) checkWorkflow(ctx context.Context, pl *plan, st *step) (error,
 		return st.preview.Refusal.Err, nil
 	}
 	return nil, nil
+}
+
+// validate checks the workflow and the caller's right to create it, in
+// the channel r names or in one applying creates.
+func (s *Service) validate(ctx context.Context, r workflows.Request, inNew bool) (workflows.Validation, error) {
+	if inNew {
+		return s.p.Workflows.ValidateInNewChannel(ctx, r)
+	}
+	if err := s.p.Workflows.MayCreate(ctx, r); err != nil {
+		return workflows.Validation{}, err
+	}
+	return s.p.Workflows.Validate(ctx, r)
 }
 
 func (s *Service) checkSkill(ctx context.Context, pl *plan, st *step) (error, error) {
@@ -257,95 +299,6 @@ func (s *Service) checkSkill(ctx context.Context, pl *plan, st *step) (error, er
 		return skills.MayCreate(sctx, pl.choice.ID), nil
 	}
 	return nil, nil
-}
-
-// as is ctx with the caller doing what scope allows: an API key without
-// it is refused, as the scope's own operation would refuse it.
-func as(ctx context.Context, scope string) (context.Context, error) {
-	p, err := identity.PrincipalFrom(ctx)
-	if err != nil {
-		return nil, err
-	}
-	q, err := p.Doing(scope)
-	if err != nil {
-		return nil, err
-	}
-	return identity.WithPrincipal(ctx, q), nil
-}
-
-// refusalOf is the refusal of an operation's error; an error that is no
-// refusal (a store that failed) is returned as it is.
-func refusalOf(err error) (*Refusal, error) {
-	is := func(targets ...error) bool {
-		return slices.ContainsFunc(targets, func(t error) bool { return errors.Is(err, t) })
-	}
-	switch {
-	case is(identity.ErrForbidden, chat.ErrForbidden, workflows.ErrForbidden, assistant.ErrForbidden):
-		return &Refusal{Code: RefusedForbidden, Err: err}, nil
-	case is(identity.ErrNotFound, chat.ErrNotFound, workflows.ErrNotFound, assistant.ErrNotFound):
-		return &Refusal{Code: RefusedNotFound, Err: err}, nil
-	case is(identity.ErrConflict, chat.ErrConflict, workflows.ErrConflict, assistant.ErrConflict):
-		return &Refusal{Code: RefusedConflict, Err: err}, nil
-	case is(identity.ErrInvalidInput, chat.ErrInvalidInput, workflows.ErrInvalidInput, assistant.ErrInvalidInput):
-		return &Refusal{Code: RefusedInvalid, Err: err}, nil
-	}
-	return nil, err
-}
-
-// Message is a refusal in English, by its code: the operation's own text
-// may hold values, so it is not shown.
-func (r Refusal) Message() string {
-	switch r.Code {
-	case RefusedForbidden:
-		return "you may not create this part, or the API key lacks the scope of its operation"
-	case RefusedNotFound:
-		return "you do not reach what this part names"
-	case RefusedConflict:
-		return "this part is taken or at a limit"
-	}
-	return "this part does not hold"
-}
-
-// choiceProblems are what is wrong with the assistant's choice: an
-// existing one, or owner, provider and model of a new one.
-func choiceProblems(c Choice) []templates.Problem {
-	existing := c.ID != (uuid.UUID{})
-	described := c.Owner != "" || c.Provider != "" || c.Model != ""
-	complete := c.Owner != "" && c.Provider != "" && c.Model != ""
-	if existing && !described || !existing && complete {
-		return nil
-	}
-	return []templates.Problem{workflows.NewProblem("/agent", workflows.CodeOneOf,
-		workflows.Params{"values": "agentId, or owner, provider and model"})}
-}
-
-// valueProblems refuse an example where a channel or a person goes: a
-// template is applied to ids of the workspace.
-func valueProblems(d definition.Definition, values map[string]any) []templates.Problem {
-	var out []templates.Problem
-	for _, p := range d.Parameters {
-		var typ string
-		switch p.Type {
-		case definition.TypeChannel, definition.TypeChannels:
-			typ = "place"
-		case definition.TypePerson, definition.TypePeople:
-			typ = "person"
-		default:
-			continue
-		}
-		v := values[p.Name]
-		items, list := v.([]any)
-		if !list {
-			items = []any{v}
-		}
-		for _, item := range items {
-			if _, example := item.(map[string]any); example {
-				out = append(out, workflows.NewProblem("/values/"+p.Name, workflows.CodeExampleValue, workflows.Params{"type": typ}))
-				break
-			}
-		}
-	}
-	return out
 }
 
 // channelOf is a rendered part's channel, which Render checked is an id.

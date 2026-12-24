@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Button, Menu, toast } from '@data-insights-ai/ui';
 import type { Editor } from '@tiptap/core';
+import { NodeSelection, Selection } from '@tiptap/pm/state';
 import { SquarePlus } from 'lucide-react';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -89,18 +90,25 @@ export function InsertDialog({
   );
 }
 
-/** Puts the block where the caret is, with a line to write on after it
- * where it would end the document. */
+/** Puts the block where the caret is, after a selected one, and the caret
+ * on the line after it: a block that stayed selected would give way to
+ * whatever comes next. */
 function insert(editor: Editor, kind: string, params: LiveBlockParams) {
   if (!editor.isEditable) return;
+  const { selection } = editor.state;
+  const at = selection instanceof NodeSelection ? selection.to : selection;
   editor
     .chain()
     .focus()
-    .insertContent({ type: LiveBlock.name, attrs: { kind, params } })
+    .insertContentAt(at, { type: LiveBlock.name, attrs: { kind, params } })
     .command(({ tr }) => {
+      const end = tr.selection.to;
+      const { nodeAfter, parent } = tr.doc.resolve(end);
       const line = editor.schema.nodes.paragraph;
-      if (line && tr.doc.lastChild?.type.name === LiveBlock.name)
-        tr.insert(tr.doc.content.size, line.create());
+      // In a text, the rest of it after the block is the line.
+      if (line && !parent.isTextblock && (!nodeAfter || nodeAfter.isAtom))
+        tr.insert(end, line.create());
+      tr.setSelection(Selection.near(tr.doc.resolve(end)));
       return true;
     })
     .run();
