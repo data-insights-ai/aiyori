@@ -11,6 +11,41 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-24
+
+A hotfix of 0.5.1: workflows run again. Nothing else changes.
+
+### Upgrade
+
+- **From v0.5.0 and v0.5.1 the api keeps running.** There is no migration
+  and no new setting. A host on v0.4.9 may deploy v0.5.2 directly; it then
+  upgrades as the notes of 0.5.0 say.
+- **Some of what was missed happens right after the upgrade:**
+  - Each enabled schedule that came due since the upgrade to 0.5.0 or
+    0.5.1 runs once, not once per missed time.
+  - Workflows that remind of overdue questions and action items send the
+    reminders of the last seven days together.
+  - A run of a workflow taken over from an incoming webhook, with steps
+    added after its message, goes on with those steps.
+
+  To prevent one of these, disable the workflow before the upgrade and
+  enable it afterwards.
+- **What messages, new members, changed entries and calls of webhooks
+  would have started under 0.5.0 and 0.5.1 is not made up for.**
+
+### Fixed
+
+- **A workflow's runs start again.** In 0.5.0 and 0.5.1 every start of a
+  run failed, by a schedule, an event or a person; only workflows taken
+  over from incoming webhooks still posted their message (#152).
+- **A run no longer fails when two of its jobs meet** at a step that asks
+  an agent or writes into the channel's record.
+- **Events survive a short outage.** What starts workflows is tried for
+  days instead of some seconds, and the work of an api that was killed is
+  taken up again.
+- **The account of a deleted workflow is disabled** also when it had
+  already been retired within the same day.
+
 ## [0.5.1] - 2026-12-23
 
 The fixes from a full, independent review of 0.5.0: about 120 findings,
