@@ -15,7 +15,8 @@ import (
 const advanceSealed = `-- name: AdvanceSealed :execrows
 UPDATE documents.documents SET version = $1, saved_version = $1,
     updated_by = CASE WHEN $2::boolean THEN $3::uuid ELSE updated_by END,
-    updated_at = CASE WHEN $2::boolean THEN $4::timestamptz ELSE updated_at END
+    updated_at = CASE WHEN $2::boolean THEN $4::timestamptz ELSE updated_at END,
+    searched_at = CASE WHEN $2::boolean THEN $4::timestamptz ELSE updated_at END
 WHERE id = $5 AND version = $1::integer - 1
 `
 
@@ -29,6 +30,8 @@ type AdvanceSealedParams struct {
 
 // None when the document is not at the version before any more. A snapshot
 // is no change of the text: it keeps updated_at, which retention goes by.
+// searched_at goes along, as there is nothing for the search to read: so
+// the index of the documents that wait for it stays small.
 func (q *Queries) AdvanceSealed(ctx context.Context, arg AdvanceSealedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, advanceSealed,
 		arg.Version,

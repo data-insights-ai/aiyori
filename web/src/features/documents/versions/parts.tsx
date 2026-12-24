@@ -64,6 +64,7 @@ export function PaneHead({
 
 /** The versions, once read, newest first. */
 export function VersionRows<V extends Version>({
+  above,
   items,
   error,
   noneBody,
@@ -71,6 +72,7 @@ export function VersionRows<V extends Version>({
   onChoose,
   children,
 }: {
+  above?: ReactNode;
   items: V[] | undefined;
   error: Error | null;
   noneBody: string;
@@ -82,6 +84,7 @@ export function VersionRows<V extends Version>({
   const at = useDateTime();
   return (
     <div className="document-versions">
+      {above}
       <ErrorText error={error} />
       {!items && !error && <Loading label={t('ui.loading')} />}
       {items?.length === 0 && <EmptyState title={t('documents.versions.none')} body={noneBody} />}

@@ -7,7 +7,6 @@
 package audit
 
 import (
-	"context"
 	"time"
 	"uuid"
 )
@@ -187,9 +186,16 @@ const (
 	// A document was created, deleted or made its channel's first one
 	// (docs/adr/0038-documents.md), and an admin changed the workspace's
 	// policy for them.
-	DocumentCreated       Action = "document.created"
-	DocumentDeleted       Action = "document.deleted"
-	DocumentChannelSet    Action = "document.channel_set"
+	DocumentCreated    Action = "document.created"
+	DocumentDeleted    Action = "document.deleted"
+	DocumentChannelSet Action = "document.channel_set"
+	// Automation edited a document, in effect or as a suggestion, a person
+	// decided about a suggestion or undid an edit.
+	DocumentEditApplied   Action = "document_edit.applied"
+	DocumentEditSuggested Action = "document_edit.suggested"
+	DocumentEditAccepted  Action = "document_edit.accepted"
+	DocumentEditRejected  Action = "document_edit.rejected"
+	DocumentEditUndone    Action = "document_edit.undone"
 	DocumentPolicyUpdated Action = "document_policy.updated"
 	// An admin changed the workspace's policy for workflows.
 	WorkflowPolicyUpdated Action = "workflow_policy.updated"
@@ -358,26 +364,6 @@ type Event struct {
 	IP        string
 	RequestID string
 	Details   map[string]string
-}
-
-// Request is where an action came from: the request id and the client's
-// address. The api puts it into every request's context (WithRequest).
-type Request struct {
-	ID string
-	IP string
-}
-
-type requestKey struct{}
-
-// WithRequest returns ctx carrying r for the entries recorded in it.
-func WithRequest(ctx context.Context, r Request) context.Context {
-	return context.WithValue(ctx, requestKey{}, r)
-}
-
-// RequestFrom is where the action of ctx came from; zero outside a request.
-func RequestFrom(ctx context.Context) Request {
-	r, _ := ctx.Value(requestKey{}).(Request)
-	return r
 }
 
 // Filter narrows a listing; zero fields match everything. Since and

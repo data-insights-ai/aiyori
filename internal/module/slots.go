@@ -13,6 +13,8 @@ import (
 	kitmcp "github.com/bds421/rho-kit/httpx/v2/mcp"
 	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
+
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 )
 
 // WorkBuild builds what a module runs in the work role, on that role's
@@ -37,6 +39,9 @@ type Work struct {
 	// Core.Skills hands the connectors module's importer, as
 	// Provides.Skills in the api.
 	Skills Skills
+	// Texts are what it lets chat's search find in the work role, where
+	// assistants search, as Provides.Texts in the api.
+	Texts search.Texts
 	// Offers is the service the work of the modules that need this one
 	// calls in the work role (Module.Needs, Core.Needed), as Provides.Offers
 	// in the api.
@@ -70,8 +75,8 @@ func BuildWork(modules []Module, env *Env, core Core) ([]BuiltWork, error) {
 			return BuiltWork{}, nil, err
 		case (w.Register == nil) != (w.Use == nil):
 			return BuiltWork{}, nil, errors.New("its work needs Register and Use together")
-		case w.Register == nil && w.Ports == (Ports{}) && w.Offers == nil:
-			return BuiltWork{}, nil, errors.New("its work has no jobs, no ports and no offer")
+		case w.Register == nil && w.Ports == (Ports{}) && w.Offers == nil && w.Texts == nil:
+			return BuiltWork{}, nil, errors.New("its work has no jobs, no ports, no offer and no texts")
 		}
 		return BuiltWork{Name: modules[i].Name, Work: w}, w.Offers, nil
 	})

@@ -2062,6 +2062,13 @@
         "deleted": "Documento eliminado",
         "channel_set": "Documento del canal elegido"
       },
+      "document_edit": {
+        "applied": "Documento editado por la automatización",
+        "suggested": "Cambio de documento sugerido por la automatización",
+        "accepted": "Cambio de documento sugerido aceptado",
+        "rejected": "Cambio de documento sugerido rechazado",
+        "undone": "Cambio de documento de la automatización deshecho"
+      },
       "connector_app": {
         "added": "App de Google propia añadida",
         "secret_replaced": "Secreto de una app de Google propia reemplazado",
@@ -2163,14 +2170,15 @@
     }
   },
   "search": {
-    "label": "Buscar mensajes",
+    "label": "Buscar mensajes y documentos",
     "placeholder": "Buscar",
     "title": "Búsqueda",
-    "intro": "Encuentre mensajes en los canales que puede leer.",
+    "intro": "Encuentre mensajes, documentos y entradas del registro en los canales que puede leer.",
     "searching": "Buscando…",
     "count_one": "{{count}} resultado",
     "count_other": "{{count}} resultados",
-    "none": "No se encontraron mensajes",
+    "none": "No se encontró nada",
+    "texts": "Documentos y registro",
     "noneHint": "Pruebe con menos palabras, palabras más cortas u otros filtros.",
     "inThread": "en un hilo",
     "files_one": "{{count}} archivo",
@@ -2745,6 +2753,18 @@
       "title": "Esperándole",
       "count_one": "{{count}} elemento",
       "count_other": "{{count}} elementos"
+    },
+    "foreign": {
+      "title": "Por qué espera",
+      "intro": "Contiene enlaces o menciones que solo aparecían en texto que no escribió nadie que pueda publicar aquí:",
+      "from": "de",
+      "message": "un mensaje de este canal",
+      "messageElsewhere": "un mensaje de otro lugar",
+      "trigger": "lo que inició el flujo de trabajo",
+      "toolResult": "un resultado de una herramienta",
+      "file": "un archivo",
+      "instruction": "una instrucción",
+      "self": "escrito por la propia automatización"
     }
   },
   "billing": {
@@ -3084,7 +3104,7 @@
     "others": "Otros canales",
     "people": "Personas",
     "search": "Búsqueda",
-    "searchFor": "Buscar mensajes con «{{q}}»",
+    "searchFor": "Buscar «{{q}}»",
     "none": "Aún no hay conversaciones",
     "hintMove": "↑↓ mover",
     "hintOpen": "↵ abrir",
@@ -3639,17 +3659,7 @@
       "agentGone": "por un agente"
     },
     "foreign": {
-      "title": "Por qué espera",
-      "intro": "Contiene enlaces o menciones que solo aparecían en texto que no escribió nadie que pueda publicar aquí:",
-      "short": "Contiene texto que nadie de aquí escribió",
-      "from": "de",
-      "message": "un mensaje de este canal",
-      "messageElsewhere": "un mensaje de otro lugar",
-      "trigger": "lo que inició el flujo de trabajo",
-      "toolResult": "un resultado de una herramienta",
-      "file": "un archivo",
-      "instruction": "una instrucción",
-      "self": "escrito por la propia automatización"
+      "short": "Contiene texto que nadie de aquí escribió"
     },
     "message": {
       "label": "Entradas del registro de este mensaje"
@@ -5747,6 +5757,7 @@
     "text": "Texto de {{title}}",
     "placeholder": "Escriba, o mencione a alguien con @",
     "empty": "Este documento está vacío.",
+    "found": "El resultado de la búsqueda está marcado en el texto.",
     "open": "Abrir",
     "openNamed": "Abrir {{title}}",
     "edited": "Editado el {{date}}",
@@ -5874,7 +5885,7 @@
     },
     "encrypted": {
       "untitled": "Documento cifrado",
-      "newLede": "Todas las personas que escriben en esta conversación pueden editarlo. El título y el texto están cifrados; el servidor no puede leerlos.",
+      "newLede": "Todas las personas que escriben en esta conversación pueden editarlo. El título y el texto están cifrados: el servidor no puede leerlos, los asistentes y los flujos de trabajo no pueden modificarlos y solo los encuentra la búsqueda en los dispositivos de los miembros.",
       "refused": "Documento no abierto",
       "refusedBody": "El documento pertenece a una conversación cifrada de extremo a extremo, pero el servidor indica que puede leerlo. No se abre.",
       "waiting": "Este dispositivo aún no puede abrir el documento",
@@ -5923,6 +5934,34 @@
       "notTaken": "El cambio infringe una regla del documento, como su tamaño máximo, y no se ha aplicado.",
       "noVersions": "Se conservan versiones mientras los miembros escriben. Este dispositivo muestra las que ha podido leer.",
       "keptBy": "Guardado por {{name}}"
+    },
+    "edits": {
+      "title": "Cambios de la automatización",
+      "someone": "Una cuenta eliminada",
+      "suggestion": "Sugerencia de {{name}}",
+      "suggests": "Sugerido por {{by}}",
+      "alsoPart": "Parte de la misma sugerencia",
+      "for": "para {{name}}",
+      "acceptedBy": "aceptado por {{name}}",
+      "written": "Escrito por {{by}}",
+      "replaces": "Sustituye el texto tachado de arriba:",
+      "removes": "Elimina el texto tachado de arriba.",
+      "goes": "Elimina:",
+      "old": "Ahora:",
+      "new": "Después:",
+      "comes": "Añade:",
+      "comesFirst": "Añade al principio del documento:",
+      "comesBelow": "Añade debajo de «{{text}}»:",
+      "gone": "El texto que esto cambiaría ya no está. Solo puede rechazar la sugerencia.",
+      "accept": "Aceptar",
+      "reject": "Rechazar",
+      "conflict": "El texto ha cambiado desde que se mostró. Revise de nuevo la sugerencia y decida.",
+      "targets": "Enlaces y menciones de esta sugerencia",
+      "undo": "Deshacer",
+      "undoNamed": "Deshacer el cambio de {{name}}",
+      "undoConflict": "Alguien ha cambiado este texto desde entonces. Vuelva a una versión anterior o edítelo a mano.",
+      "inDocument": "Cambio sugerido en «{{title}}»",
+      "show": "Abrir el documento en {{place}}"
     }
   }
 }

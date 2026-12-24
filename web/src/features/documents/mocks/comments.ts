@@ -5,7 +5,7 @@ import { problem } from '../../../mocks/problem';
 import { addMessage, me, state as chat } from '../../chat/mocks/chatState';
 import { emitPosted } from '../../chat/mocks/fromBob';
 import { changed, documentOf, type Kept, mayWrite } from './documents';
-import { type KeptComment, moveComments } from './kept';
+import { type KeptComment, movePlaces } from './kept';
 
 type Comment = components['schemas']['DocumentComment'];
 
@@ -45,7 +45,7 @@ export const commentHandlers = [
     ]);
     const c: KeptComment = { messageId: '', by: me(), createdAt: '', ...range };
     const since = k.commits.filter((x) => x.version > version);
-    moveComments(
+    movePlaces(
       { comments: [c] },
       since.flatMap((x) => readCommit(documentSchema, x).steps.map((step) => ({ step }))),
     );

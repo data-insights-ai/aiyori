@@ -6,12 +6,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
-	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/internal/engine"
 	"github.com/data-insights-ai/aiyori/internal/paging"
@@ -32,6 +32,7 @@ type Service struct {
 	demo     bool
 	ceilings Limits
 	now      func() time.Time
+	logger   *slog.Logger
 }
 
 // Option changes how a Service is built.
@@ -45,6 +46,9 @@ func WithCeilings(l Limits) Option { return func(s *Service) { s.ceilings = l } 
 
 // WithLimiter bounds each person's commits; without it nothing does.
 func WithLimiter(l Limiter) Option { return func(s *Service) { s.commits = l } }
+
+// WithLogger makes the service log to logger what it passes over.
+func WithLogger(logger *slog.Logger) Option { return func(s *Service) { s.logger = logger } }
 
 // WithLiveBlocks sets the kinds of live block documents hold; without it
 // they hold none.
@@ -60,94 +64,13 @@ func WithLanguage(of func(context.Context) (string, error)) Option {
 // audit log.
 func NewService(store Store, chats Chat, accounts Accounts, log Audit, opts ...Option) *Service {
 	s := &Service{
-		store: store, chat: chats, accounts: accounts, audit: log, ceilings: DefaultCeilings, live: NewLiveBlocks(nil), now: time.Now,
+		store: store, chat: chats, accounts: accounts, audit: log, ceilings: DefaultCeilings, live: NewLiveBlocks(nil), now: time.Now, logger: slog.Default(),
 		language: func(context.Context) (string, error) { return "", nil },
 	}
 	for _, opt := range opts {
 		opt(s)
 	}
 	return s
-}
-
-// Create posts a new document's message as the caller and keeps the empty
-// document with it, both or neither.
-func (s *Service) Create(ctx context.Context, channelID uuid.UUID, raw string) (Text, error) {
-	p, err := identity.PrincipalFrom(ctx)
-	if err != nil {
-		return Text{}, err
-	}
-	name, err := title(raw)
-	if err != nil {
-		return Text{}, err
-	}
-	_, pol, err := s.mayCreate(ctx, p, channelID)
-	if err != nil {
-		return Text{}, err
-	}
-	d, err := s.create(ctx, p, channelID, name, engine.Empty(), pol, nil)
-	return Text{Document: d, Tree: engine.Empty()}, err
-}
-
-// create posts the message of a new document and keeps it with the text;
-// then, if any, changes it in the same transaction.
-func (s *Service) create(
-	ctx context.Context, p identity.Principal, channelID uuid.UUID, name string, text engine.Doc, pol Policy,
-	then func(context.Context, Store, Document) (Document, error),
-) (Document, error) {
-	tree, err := text.JSON()
-	if err != nil {
-		return Document{}, fmt.Errorf("documents: write a new document: %w", err)
-	}
-	now := s.now()
-	d := Document{
-		ID: uuid.NewV7(), ChannelID: channelID, Title: name, CreatedBy: p.UserID, UpdatedBy: p.UserID, CreatedAt: now, UpdatedAt: now,
-	}
-	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		// A title is no message of its own: it mentions nobody.
-		m, err := s.chat.Post(ctx, channelID, chat.NewMessage{Markdown: mentions.Escape(name)})
-		if err != nil {
-			return err
-		}
-		d.MessageID = m.ID
-		if err := tx.Insert(ctx, d, State{Schema: SchemaVersion, Tree: tree}, pol.Limits.PerConversation); err != nil {
-			return err
-		}
-		if then != nil {
-			if d, err = then(ctx, tx, d); err != nil {
-				return err
-			}
-		}
-		return tx.Emit(ctx, d.event(Created))
-	})
-	if err != nil {
-		return Document{}, err
-	}
-	s.record(ctx, p, audit.DocumentCreated, chat.ChannelTarget(channelID), map[string]string{"documentId": d.ID.String()})
-	return d, nil
-}
-
-// mayCreate is the conversation and the policy as it applies, once it lets p create a document
-// in the conversation.
-func (s *Service) mayCreate(ctx context.Context, p identity.Principal, channelID uuid.UUID) (chat.ChannelView, Policy, error) {
-	c, err := s.writable(ctx, channelID)
-	if err != nil {
-		return chat.ChannelView{}, Policy{}, err
-	}
-	pol, err := s.creating(ctx, p, c)
-	return c, pol, err
-}
-
-// creating is the policy as it applies, once it lets p create a document in
-// c.
-func (s *Service) creating(ctx context.Context, p identity.Principal, c chat.ChannelView) (Policy, error) {
-	pol, err := s.effective(ctx)
-	if err != nil {
-		return Policy{}, err
-	}
-	if pol.Creators == CreatorsManagers && !manages(p, c) {
-		return Policy{}, fmt.Errorf("%w: the workspace's policy lets the conversation's owners and admins alone create documents", ErrForbidden)
-	}
-	return pol, nil
 }
 
 // manages reports whether p owns the conversation or acts as admin there. A
@@ -164,7 +87,7 @@ func (s *Service) writable(ctx context.Context, channelID uuid.UUID) (chat.Chann
 		return chat.ChannelView{}, err
 	}
 	if c.Encrypted {
-		return chat.ChannelView{}, fmt.Errorf("%w: only the members' devices write in an end-to-end encrypted conversation's documents", ErrConflict)
+		return chat.ChannelView{}, errSealed
 	}
 	return c, s.chat.CanPost(ctx, channelID, chat.NewMessage{})
 }
@@ -259,10 +182,13 @@ func (s *Service) Rename(ctx context.Context, id uuid.UUID, raw string) (Documen
 	if err != nil {
 		return Document{}, err
 	}
-	if _, err := s.editable(ctx, id); err != nil {
+	d, err := s.editable(ctx, id)
+	if err != nil {
 		return Document{}, err
 	}
-	var d Document
+	if err := s.renames(ctx, p.UserID, d.ChannelID, name); err != nil {
+		return Document{}, err
+	}
 	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
 		var err error
 		if d, err = tx.Rename(ctx, id, name, p.UserID, s.now()); err != nil {

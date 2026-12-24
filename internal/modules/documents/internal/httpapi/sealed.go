@@ -27,7 +27,7 @@ func (h *Handlers) CreateSealedDocument(
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.toText(documents.Text{Document: d}, false)
+	out, err := h.toText(documents.Text{Document: d}, api.GetDocumentParamsFormatJson)
 	return api.CreateSealedDocument201JSONResponse(out), err
 }
 

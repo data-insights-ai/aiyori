@@ -28,6 +28,8 @@ type kept struct {
 	until    time.Time
 	versions []keptVersion
 	comments []documents.Comment
+	edits    []documents.Edit
+	index    indexed
 	// sealed is nil for one the server reads.
 	sealed *sealed
 }

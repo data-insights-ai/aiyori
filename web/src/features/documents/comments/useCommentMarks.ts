@@ -2,7 +2,7 @@
 import type { Editor } from '@tiptap/core';
 import { useEffect } from 'react';
 
-import { standingOf } from '../together';
+import { usePlaced } from '../together';
 import { pointOut, showComments } from './marks';
 import type { OpenDocument, OpenState } from '../encrypted';
 import { useDocumentComments } from './queries';
@@ -24,16 +24,9 @@ export function useCommentMarks(
 ) {
   const plain = useDocumentComments(opened ? undefined : document);
   const sealed = useSealedComments(opened);
-  const { refetch } = plain;
-  const data = opened ? sealed : plain.data;
+  const { data } = opened ? { data: sealed } : plain;
+  usePlaced(editor, opened ? { data } : plain, showComments);
   const there = data?.items.some((c) => c.messageId === current && c.range !== undefined);
-  useEffect(() => {
-    if (!data || editor.isDestroyed) return;
-    // Read before the last edits came in here: once more, they are fewer
-    // than one answer apart.
-    if (!opened && data.version < standingOf(editor.state).version) void refetch();
-    else editor.view.dispatch(showComments(editor.state, data));
-  }, [editor, data, refetch, opened]);
   useEffect(() => {
     if (editor.isDestroyed) return;
     editor.view.dispatch(pointOut(editor.state, current));

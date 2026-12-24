@@ -52,6 +52,8 @@ type all struct {
 type others struct{ api.StrictServerInterface }
 
 type client struct {
+	// texts are what the search finds outside messages.
+	texts   []search.Texts
 	t       *testing.T
 	handler http.Handler
 	as      uuid.UUID
@@ -90,6 +92,7 @@ func newClient(t *testing.T, accounts interface {
 		api.StrictHTTPServerOptions{ResponseErrorHandlerFunc: problem, RequestErrorHandlerFunc: problem})
 	routes := apitest.Routes(t, strict)
 	c := &client{t: t}
+	searches.SetTexts(func() []search.Texts { return c.texts })
 	c.handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := identity.WithPrincipal(r.Context(), identity.Principal{UserID: c.as, Role: cmp.Or(c.role, identity.RoleMember)})
 		routes.ServeHTTP(w, r.WithContext(ctx))

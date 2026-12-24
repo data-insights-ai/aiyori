@@ -28,6 +28,7 @@ func (w *keyWorld) withDocuments(t *testing.T, ids, bodies map[string]string) {
 	sealed := `"ref":"` + uuid.NewV7().String() + `","schema":2,"epoch":1}`
 	maps.Copy(bodies, map[string]string{
 		"CreateDocument": request, "UpdateDocument": request,
+		"EditDocumentBlocks":      `{"edits":[{"op":"append","markdown":"x"}]}`,
 		"SetChannelDocument":      `{"documentId":"` + id + `"}`,
 		"ShowDocumentCaret":       `{"version":0}`,
 		"CommentOnDocument":       `{"version":0,"markdown":"hi","range":{"from":1,"to":2}}`,

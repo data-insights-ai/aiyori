@@ -31,6 +31,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	chatparts "github.com/data-insights-ai/aiyori/internal/chat/parts"
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
@@ -327,6 +328,8 @@ type Provides struct {
 	// Proposals are what the module keeps waiting for a person's yes,
 	// which notify lists and hands the decisions back (listProposals).
 	Proposals waiting.Source
+	// Texts are what chat's search finds outside messages; see Work.Texts.
+	Texts search.Texts
 	// Held is what it keeps of held conversations (memory's record),
 	// which Core.Held hands the holds module.
 	Held Held

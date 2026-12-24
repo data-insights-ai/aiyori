@@ -115,13 +115,23 @@ func (s *Service) HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid
 }
 
 // HeldLine is one line of a conversation's documents in a hold's export:
-// a document as it is, a version kept of it or a commit, or what a device
-// sealed for one of an end-to-end encrypted conversation.
+// a document as it is, a version kept of it, a commit or an edit of
+// automation, or what a device sealed for one of an end-to-end encrypted
+// conversation.
 type HeldLine struct {
 	Document *HeldDocument
 	Version  *HeldText
 	Commit   *Commit
 	Sealed   *Entry
+	Edit     *HeldEdit
+}
+
+// HeldEdit is an edit of automation with what it took away and put there,
+// or would, as Markdown, also one rejected or removed while a hold covered
+// it.
+type HeldEdit struct {
+	Edit
+	Changes []ChangeView
 }
 
 // HeldDocument is a document as it is with the comments on its words; a
@@ -142,19 +152,20 @@ type HeldText struct {
 }
 
 // HeldAfter is a line HeldLines goes on after: a document, or its version,
-// commit or, by Version and Sealed, sealed entry when one is set. The zero
-// value is the start.
+// commit or edit, or, by Version and Sealed, sealed entry when one is set.
+// The zero value is the start.
 type HeldAfter struct {
 	Document        uuid.UUID
 	Version, Commit int
 	// Sealed is the entry's ref.
 	Sealed uuid.UUID
+	Edit   uuid.UUID
 }
 
 // HeldLines goes through the documents of a conversation hold covers, each
-// with its versions, the newest first, and then the commits still kept, or
-// with what was sealed for it, in the server's order, one at a time:
-// together they may be larger than the memory.
+// with its versions, the newest first, then the commits still kept and
+// automation's edits, or with what was sealed for it, in the server's order,
+// one at a time: together they may be larger than the memory.
 func (s *Service) HeldLines(ctx context.Context, hold chat.Hold, channelID uuid.UUID, after HeldAfter) iter.Seq2[HeldLine, error] {
 	return func(yield func(HeldLine, error) bool) {
 		// The rest of a document begun, which hold covered then.
@@ -187,8 +198,12 @@ func (s *Service) covers(ctx context.Context, hold chat.Hold, d Document) (bool,
 		return false, errNoRecords
 	}
 	threads, err := s.records.HeldThreadsBy(ctx, hold, []uuid.UUID{d.MessageID})
-	if err != nil || len(threads) > 0 || !overlaps(d, hold.From, hold.To) {
+	if err != nil || len(threads) > 0 {
 		return len(threads) > 0, err
+	}
+	edited, err := s.store.LastEdit(ctx, d.ID)
+	if err != nil || !overlaps(d, edited, hold.From, hold.To) {
+		return false, err
 	}
 	scope, err := s.records.ScopeOf(ctx, hold)
 	if err != nil {
@@ -198,10 +213,11 @@ func (s *Service) covers(ctx context.Context, hold chat.Hold, d Document) (bool,
 	return len(ids) > 0, err
 }
 
-// overlaps reports whether d was created before to and changed since from;
-// zero for no bound.
-func overlaps(d Document, from, to time.Time) bool {
-	return (from.IsZero() || !d.UpdatedAt.Before(from)) && (to.IsZero() || d.CreatedAt.Before(to))
+// overlaps reports whether d was created before to and changed since from,
+// or automation last edited it since, also by a suggestion, which changes no
+// text; zero for no bound.
+func overlaps(d Document, edited, from, to time.Time) bool {
+	return (from.IsZero() || !d.UpdatedAt.Before(from) || !edited.Before(from)) && (to.IsZero() || d.CreatedAt.Before(to))
 }
 
 // linesOf yields one document's lines; false once yield is done or failed.
@@ -219,6 +235,9 @@ func (s *Service) linesOf(ctx context.Context, id uuid.UUID, yield func(HeldLine
 
 // historyOf yields what follows a document's own line, behind after.
 func (s *Service) historyOf(ctx context.Context, after HeldAfter, yield func(HeldLine, error) bool) bool {
+	if after.Edit != (uuid.UUID{}) {
+		return s.editsOf(ctx, after, yield)
+	}
 	if after.Commit == 0 {
 		for v, err := range s.versionsOf(ctx, after.Document, after.Version) {
 			if !yield(HeldLine{Version: &v}, err) || err != nil {
@@ -242,7 +261,38 @@ func (s *Service) historyOf(ctx context.Context, after HeldAfter, yield func(Hel
 			return false
 		}
 	}
+	return s.editsOf(ctx, after, yield)
+}
+
+// editsOf yields a document's edits of automation, behind after.
+func (s *Service) editsOf(ctx context.Context, after HeldAfter, yield func(HeldLine, error) bool) bool {
+	edits := pages(exportPage, func(last Edit) ([]Edit, error) {
+		return s.store.EditsAfter(ctx, after.Document, cmp.Or(last.ID, after.Edit), exportPage)
+	})
+	for e, err := range edits {
+		held := HeldEdit{Edit: e}
+		if err == nil {
+			held.Changes, err = s.changesOf(e)
+		}
+		if !yield(HeldLine{Edit: &held}, err) || err != nil {
+			return false
+		}
+	}
 	return true
+}
+
+// changesOf is what an edit changes as it is stored, which for one that
+// waits is the text it was made on.
+func (s *Service) changesOf(e Edit) ([]ChangeView, error) {
+	swaps, err := engine.ReadSwaps(e.Text, e.Places)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ChangeView, len(swaps))
+	for i, w := range swaps {
+		out[i] = ChangeView{Range: w.At, Before: s.Markdown(w.Old), After: s.Markdown(w.New)}
+	}
+	return out, nil
 }
 
 func (s *Service) heldDocument(ctx context.Context, id uuid.UUID) (*HeldDocument, error) {

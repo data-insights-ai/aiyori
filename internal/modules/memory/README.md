@@ -10,7 +10,7 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
 | Path | Holds |
 |---|---|
 | `*.go` | the root: `Service` (`memory.go`), the facade the assistant and workflows modules call (`facade.go`: `Propose` and `Remembered`, which the record answers through the port `Record`, `Decided`, `Entry`, `FollowUpsDue`, `NotesFor`), the entries' and notes' types (`entry.go`, `note.go`), ports in `ports.go` (`Store`, `Chat`, `Accounts`, `Reminders`), errors, events, compliance in `personal.go`, `visitor.go` and `held.go` (legal holds) |
-| `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), whether automation's entries are in effect (`autonomy.go`), a closed poll's decision (`polls.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`), what a run reads (`remembered.go`), the live block `entries` it brings to documents (`liveblocks.go`) and what a legal hold's export has of it (`held.go`) |
+| `internal/record/` | the channels' record on the root: proposing and listing (`entries.go`), whether automation's entries are in effect (`autonomy.go`), a closed poll's decision (`polls.go`), confirming, editing and removing (`changes.go`), an action item's owner (`actionitems.go`), what a run reads (`remembered.go`), what chat's search finds (`texts.go`: the entries in effect), the live block `entries` it brings to documents (`liveblocks.go`) and what a legal hold's export has of it (`held.go`) |
 | `internal/notes/` | a person's notes for their own assistants on the root (`notes.go`) |
 | `internal/postgres/` | `Store` on the schema `memory`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/memory.yaml` (tag `memory`) and the module's personal data (`Personal`: `assistantNotes`, `channelEntries`, `StageData`) |
@@ -32,7 +32,7 @@ run, as data (`docs/explanation/assistants.md`, "Record and notes").
   and in every channel when it carries foreign input: a URL or mention,
   or an action item's owner automation chose, that the run's material
   (`Proposal.Material`) carries only in text no person who may post
-  there wrote (`ForeignInput`, `record/autonomy.go`; docs/explanation/documents-and-polls.md). The
+  there wrote (`internal/chat/foreign`, `record/autonomy.go`; docs/explanation/documents-and-polls.md). The
   entry names where those came from (`Entry.Foreign`), as far as the
   channel's readers may see it: a message of the channel by its id,
   every other text by its kind alone. An entry in

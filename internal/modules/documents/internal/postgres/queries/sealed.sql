@@ -15,9 +15,12 @@ WHERE s.document_id = ANY(sqlc.arg(ids)::uuid[]);
 -- name: AdvanceSealed :execrows
 -- None when the document is not at the version before any more. A snapshot
 -- is no change of the text: it keeps updated_at, which retention goes by.
+-- searched_at goes along, as there is nothing for the search to read: so
+-- the index of the documents that wait for it stays small.
 UPDATE documents.documents SET version = sqlc.arg(version), saved_version = sqlc.arg(version),
     updated_by = CASE WHEN sqlc.arg(changes)::boolean THEN sqlc.narg(sent_by)::uuid ELSE updated_by END,
-    updated_at = CASE WHEN sqlc.arg(changes)::boolean THEN sqlc.arg(sent_at)::timestamptz ELSE updated_at END
+    updated_at = CASE WHEN sqlc.arg(changes)::boolean THEN sqlc.arg(sent_at)::timestamptz ELSE updated_at END,
+    searched_at = CASE WHEN sqlc.arg(changes)::boolean THEN sqlc.arg(sent_at)::timestamptz ELSE updated_at END
 WHERE id = sqlc.arg(id) AND version = sqlc.arg(version)::integer - 1;
 
 -- name: InsertSealedEntry :exec

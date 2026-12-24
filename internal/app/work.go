@@ -38,6 +38,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/switches"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	chatpostgres "github.com/data-insights-ai/aiyori/internal/chat/postgres"
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	identitypostgres "github.com/data-insights-ai/aiyori/internal/identity/postgres"
@@ -258,8 +259,9 @@ func startWork(core module.Core, chatStore *chatpostgres.Store) (func(context.Co
 				return nil, err
 			}
 		}
-		ported[i] = module.Built{Name: w.Name, Ports: w.Ports}
+		ported[i] = module.Built{Name: w.Name, Ports: w.Ports, Texts: w.Texts}
 	}
+	core.ChatParts.Search.SetTexts(func() []search.Texts { return textsOf(ported, core.On) })
 	apiJobKinds(registry, features.List())
 	// No link previews here: an assistant's answer gets none, so chat keeps
 	// that no-op; the store opens an observer's answer on the module's queue,

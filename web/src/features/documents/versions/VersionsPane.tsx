@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AutoLoad } from '../../../ui/lists/LoadMore';
 import { useNames } from '../../people/directory';
 import { useDateTime } from '../../people/preferences';
+import { EditList } from '../automation';
 import type { OpenDocument } from '../encrypted';
 import type { Document } from '../queries';
 import { PaneHead, type Version, VersionRows, VersionShown } from './parts';
@@ -36,7 +37,7 @@ export function VersionsPane({
   const list = open ? (
     <SealedList open={open} by={by} onChoose={setChosen} />
   ) : (
-    <VersionList documentId={document.id} by={by} onChoose={setChosen} />
+    <VersionList documentId={document.id} writes={writes} by={by} onChoose={setChosen} />
   );
   return (
     <section className="chat-pane chat-thread" aria-labelledby="versions-title">
@@ -57,10 +58,12 @@ export function VersionsPane({
 
 function VersionList({
   documentId,
+  writes,
   by,
   onChoose,
 }: {
   documentId: string;
+  writes: boolean;
   by: (version: Version) => string;
   onChoose: (version: Version) => void;
 }) {
@@ -68,6 +71,7 @@ function VersionList({
   const list = useVersions(documentId);
   return (
     <VersionRows
+      above={<EditList documentId={documentId} writes={writes} />}
       items={list.data?.pages.flatMap((p) => p.items)}
       error={list.error}
       noneBody={t('documents.versions.noneBody')}

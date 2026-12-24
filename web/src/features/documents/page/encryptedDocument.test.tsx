@@ -7,6 +7,7 @@ import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { api } from '../../../api/client';
+import { server } from '../../../mocks/server';
 import { state } from '../../chat/mocks/chatState';
 import {
   chatPages,
@@ -155,6 +156,24 @@ test('an earlier version is restored, and the text it replaces stays among them'
   });
   const kinds = mockSealed(id).entries.map((e) => e.kind);
   expect(kinds).toEqual(['snapshot', 'commit', 'snapshot', 'commit']);
+});
+
+test('it asks for no edits of automation, neither in the text nor beside the versions', async () => {
+  const asked: string[] = [];
+  const hear = ({ request }: { request: Request }) => {
+    asked.push(new URL(request.url).pathname);
+  };
+  server.events.on('request:start', hear);
+  try {
+    const { id } = await created('Offsite');
+    await userEvent.click(screen.getByRole('button', { name: 'Versions' }));
+    const pane = within(await screen.findByRole('region', { name: 'Versions' }));
+    await pane.findByRole('button', { name: /\d/ });
+    expect(asked.some((path) => path.includes(id))).toBe(true);
+    expect(asked.filter((path) => path.endsWith('/edits'))).toEqual([]);
+  } finally {
+    server.events.removeListener('request:start', hear);
+  }
 });
 
 test('a document the server claims to read is not opened in an encrypted conversation', async () => {

@@ -95,6 +95,7 @@ const noDocuments = {
   documents: [],
   documentChanges: [],
   documentVersions: [],
+  documentEdits: [],
   sealedDocumentEntries: [],
 };
 const exportedMessage = (at: string): Export['messages'][number] => ({

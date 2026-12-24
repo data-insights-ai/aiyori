@@ -210,7 +210,8 @@ class Live {
           'aria-label': this.props.label,
           'aria-autocomplete': 'list',
           spellcheck: 'true',
-          ...(this.editable ? {} : { 'aria-readonly': 'true' }),
+          // Who only reads reaches the text with the keyboard too.
+          ...(this.editable ? {} : { 'aria-readonly': 'true', tabindex: '0' }),
         }),
         handleDOMEvents: {
           compositionend: () => {

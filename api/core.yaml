@@ -4077,7 +4077,10 @@ paths:
       description: >-
         Searches only channels the caller reads, never end-to-end encrypted
         ones; being admin opens no private channel. The syntax is in the q
-        parameter.
+        parameter. The first page also has texts: the documents and entries
+        of the record with every word, unless a filter only a message can
+        pass is set (`from:`, `has:file`, `is:thread`). An API key gets
+        documents with channel-documents:read and entries with memory:read.
       tags: [chat]
       x-guests: true
       x-permission: signed-in
@@ -4134,7 +4137,8 @@ paths:
         pays, AI_SEARCHES_PER_PERSON_PER_HOUR applies). Without a vector it
         finds by words alone, and problem says why: off (no model),
         rateLimited, a billing refusal, or unavailable (no vector within
-        AI_SEARCH_WAIT).
+        AI_SEARCH_WAIT). texts are documents and entries of the record with
+        any of the words, as searchMessages has them, never found by meaning.
       tags: [assistant]
       x-guests: true
       x-permission: signed-in
@@ -4199,9 +4203,10 @@ paths:
         limits changed: getChannelWorkflowLimits), workflow_run.changed
         (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed
         (documentId, version, change: created, renamed, text, comments,
-        version, objections, due or deleted: listDocuments, getDocument,
+        version, edits, objections, due or deleted: listDocuments, getDocument,
         listDocumentCommits, listDocumentComments, listDocumentVersions,
-        listSealedDocumentEntries, listSealedDocumentObjections), and
+        listDocumentEdits, listSealedDocumentEntries,
+        listSealedDocumentObjections), and
         typing.started (channelId, userId, threadRootId) and
         document.caret (documentId, userId, version, anchor, head), which
         are not stored, are the whole news (sendTyping, showDocumentCaret)
@@ -4354,7 +4359,8 @@ paths:
         (kind message), a skill an assistant proposes in a scope the caller
         may write (skill), a tool call of an assistant the caller asked
         that waits for their yes, or its question (toolCall), an entry of
-        the record of a channel the caller may post in (recordEntry), a
+        the record of a channel the caller may post in (recordEntry), an
+        edit automation suggests in a document there (documentEdit), a
         workflow's question to the caller (ask), which is answered at its
         message, not here, and a workflow's version whose calls wait for
         the caller's confirmation (callConfirm), which is confirmed with
@@ -4364,13 +4370,13 @@ paths:
         lists every kind; one with a module's read scope instead (such
         as assistant:read for toolCall) lists that module's kinds. A client ignores
         a kind it does not know. Each change is proposals.changed, on the
-        caller's user:<id> or, for an entry of a channel's record, on
+        caller's user:<id> or, for an entry of a channel's record and an edit of a document, on
         channel:<id>.
       tags: [proposals]
       x-guests: true
       x-permission: signed-in
       x-channels: true
-      x-any-scopes: [schedule:read, skill:read, assistant:read, memory:read, workflow:read]
+      x-any-scopes: [schedule:read, skill:read, assistant:read, memory:read, channel-documents:read, workflow:read]
       parameters:
         - name: kind
           in: query
@@ -4409,7 +4415,7 @@ paths:
       x-guests: true
       x-permission: the person who decides it
       x-channels: true
-      x-any-scopes: [schedule:read, skill:read, assistant:read, memory:read, workflow:read]
+      x-any-scopes: [schedule:read, skill:read, assistant:read, memory:read, channel-documents:read, workflow:read]
       responses:
         "200":
           description: The proposal.
@@ -4444,12 +4450,15 @@ paths:
         (`callHash`); `always` needs a browser session. An entry of a
         channel's record counts, with the caller's edits; an action item
         needs an owner who reads the channel and a due date within a year.
+        An edit of a document is written where its blocks stand now, by who
+        suggested it; 409 of type document-blocks-changed names the ones
+        that are gone.
         A workflow's question (ask) is 409: it is answered at its message;
         so are a workflow's calls (callConfirm): they are confirmed with
         confirmWorkflow in a browser session.
         A key with proposals:write decides every kind as proposed; one
         with a module's write scope instead (schedule:write,
-        skill:write, assistant:write, memory:write) decides that
+        skill:write, assistant:write, memory:write, channel-documents:write) decides that
         module's kinds. Edits are the caller's own content: they need
         the module's write scope (chat:write and schedule:write for a
         message, skill:write, assistant:write, memory:write), and so does
@@ -4459,7 +4468,7 @@ paths:
       x-guests: true
       x-permission: the person who decides it
       x-channels: true
-      x-any-scopes: [schedule:write, skill:write, assistant:write, memory:write]
+      x-any-scopes: [schedule:write, skill:write, assistant:write, memory:write, channel-documents:write]
       x-also-scopes: [assistant-confirmation:write]
       requestBody:
         content:
@@ -4486,7 +4495,7 @@ paths:
       description: >-
         A message is discarded, a skill's proposal deleted with its files,
         a tool call refused or a question declined (the answer goes on
-        without it), an entry of a channel's record removed. A workflow
+        without it), an entry of a channel's record or an edit suggested in a document removed. A workflow
         that waits on the entry goes on with the rejection. A workflow's
         question (ask) is 409: it is answered at its message; so are a
         workflow's calls (callConfirm), confirmed with confirmWorkflow in a
@@ -4496,7 +4505,7 @@ paths:
       x-guests: true
       x-permission: the person who decides it
       x-channels: true
-      x-any-scopes: [schedule:write, skill:write, assistant:write, memory:write]
+      x-any-scopes: [schedule:write, skill:write, assistant:write, memory:write, channel-documents:write]
       responses:
         "204":
           description: Rejected.
@@ -5536,13 +5545,14 @@ components:
             $ref: "#/components/schemas/Notification"
     ProposalKind:
       type: string
-      enum: [message, skill, toolCall, recordEntry, ask, callConfirm, workflowReview]
+      enum: [message, skill, toolCall, recordEntry, documentEdit, ask, callConfirm, workflowReview]
       description: >-
         message, a message an agent proposes to post (MessageProposal);
         skill, a new skill or a change of one (SkillProposal); toolCall, an
         assistant's tool call, or its question (tool ask_person), that waits
         for the person who asked (AgentConfirmation); recordEntry, an
-        entry of a channel's record (ChannelEntry); ask, a workflow's
+        entry of a channel's record (ChannelEntry); documentEdit, an edit of
+        a document (DocumentEditProposal); ask, a workflow's
         question to named people, answered at its message; callConfirm, a
         workflow's version whose calls wait for the person who confirms
         them (WorkflowCallConfirmation), with confirmWorkflow in a browser
@@ -5604,7 +5614,8 @@ components:
             The kind's own description, as its module's operations have it:
             message a MessageProposal, skill a SkillProposal (getProposal: a
             SkillProposalDetails, with the files to compare), toolCall an
-            AgentConfirmation, recordEntry a ChannelEntry, callConfirm a
+            AgentConfirmation, recordEntry a ChannelEntry, documentEdit a
+            DocumentEditProposal, callConfirm a
             WorkflowCallConfirmation, workflowReview a WorkflowReview; ask
             holds none.
     ProposalList:
@@ -5631,8 +5642,9 @@ components:
             MessageProposalSend (`markdown`), skill a SkillProposalAcceptance
             (`skillDigest`, `files`), toolCall an AgentConfirmationAcceptance
             (`callHash` required, `readChannel`, `answer`, `always`), recordEntry a ChannelEntryConfirmation (`text`,
-            `ownerId`, `dueAt`). Absent, it is accepted as proposed; a tool
-            call needs its `callHash`.
+            `ownerId`, `dueAt`), documentEdit a DocumentEditAcceptance (`digest`
+            required). Absent, it is accepted as proposed; a tool call needs
+            its `callHash`, a documentEdit its `digest`.
     ProposalOutcome:
       type: object
       additionalProperties: false
@@ -5648,7 +5660,7 @@ components:
             What it made, as its module's operations have it: message the
             Message posted, skill the SkillDetails written, toolCall the
             decided AgentConfirmation, recordEntry the ChannelEntry now
-            in effect.
+            in effect, documentEdit the Document.
     ProposalRefusedProblem:
       description: The kind's module refused the edits; `reason` and `where` say why and where (for a skill, as SkillProblem).
       allOf:
@@ -8783,6 +8795,12 @@ components:
           description: The results, in the order asked for.
           items:
             $ref: "#/components/schemas/SearchResult"
+        texts:
+          type: array
+          maxItems: 10
+          description: Documents and entries of the record that match, in the order asked for; on the first page only, absent without any.
+          items:
+            $ref: "#/components/schemas/SearchText"
         channels:
           type: array
           description: The channels of this page's results, as the caller sees them.
@@ -8801,6 +8819,12 @@ components:
           description: The results, best first; `rank` is the fused score.
           items:
             $ref: "#/components/schemas/SearchResult"
+        texts:
+          type: array
+          maxItems: 10
+          description: Documents and entries of the record that match, best first; absent without any.
+          items:
+            $ref: "#/components/schemas/SearchText"
         nextCursor:
           type: string
           description: Absent after the last page.
@@ -8838,6 +8862,51 @@ components:
         snippet:
           type: array
           description: The text around the first match on one line, in parts; the matching words are parts with match true. Empty for a message of files only.
+          items:
+            $ref: "#/components/schemas/SnippetPart"
+    SearchText:
+      type: object
+      additionalProperties: false
+      description: A match outside messages - a document of a conversation or an entry of its record.
+      required: [kind, id, channelId, at, rank, snippet]
+      properties:
+        kind:
+          type: string
+          enum: [document, entry]
+        id:
+          type: string
+          format: uuid
+          description: The document's or the entry's.
+        channelId:
+          type: string
+          format: uuid
+        messageId:
+          type: string
+          format: uuid
+          description: The document's message, or the one an entry came from; absent when an entry has none.
+        title:
+          type: string
+          description: A document's title.
+        entryKind:
+          type: string
+          enum: [decision, question, actionItem]
+          description: What an entry is.
+        block:
+          type: integer
+          minimum: 0
+          description: The place, from 0, of the matching block among the document's paragraphs, headings and code blocks in their order; absent when only the title matches.
+        at:
+          type: string
+          format: date-time
+          description: When it last changed.
+        rank:
+          type: number
+          format: float
+          minimum: 0
+          description: How well it matches the words, to compare with other texts only.
+        snippet:
+          type: array
+          description: The text around the first match, as SearchResult has it; a document's beginning when only its title matches.
           items:
             $ref: "#/components/schemas/SnippetPart"
     SnippetPart:

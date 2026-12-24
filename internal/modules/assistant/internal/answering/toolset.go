@@ -94,13 +94,13 @@ func (ts *toolset) toolsOf(
 		call = ts.kit.WithRun(j, s, call, chain, set)
 	}
 	call = ts.kit.WithWeb(j, s, call, chain, set)
-	searching.WithSearch(ctx, ts.kit, ts.Questions, j, run, searcher(j, asker, keyed), set)
+	searching.WithSearch(ctx, ts.kit, ts.Questions, j, run, searcher(j, asker, keyed), asker.Allows, set)
 	ts.withHandbook(ctx, j, asker, keyed, set)
 	tools.ForAsker(asker, set)
 	if !people.Member(j.AssistantID) {
 		tools.ForVisitor(set, j)
 	}
-	if slices.ContainsFunc(modules.Tools, func(t module.AssistantTool) bool { _, ok := set[t.Name]; return ok }) {
+	if slices.ContainsFunc(modules.Tools, func(t module.AssistantTool) bool { _, ok := set[t.Name]; return ok && !t.Inside }) {
 		call.System += tools.ModuleToolRules
 	}
 	index := tools.Index{Modules: modules.Missing, Groups: modules.Groups, Connectors: conns, ModulesErr: modulesErr}

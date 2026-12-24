@@ -538,6 +538,85 @@ func (q *Queries) ExpiringEntries(ctx context.Context, arg ExpiringEntriesParams
 	return items, nil
 }
 
+const findEntries = `-- name: FindEntries :many
+SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
+FROM memory.entries
+WHERE to_tsvector('memory.search'::regconfig, text) @@ to_tsquery('memory.search'::regconfig, $1::text)
+  AND (state = 'confirmed' OR acting) AND channel_id = ANY($2::uuid[])
+  AND ($3::timestamptz IS NULL OR updated_at >= $3::timestamptz)
+  AND ($4::timestamptz IS NULL OR updated_at < $4::timestamptz)
+ORDER BY CASE WHEN $5::boolean THEN (
+             SELECT count(*) FROM unnest($6::text[]) AS q(query)
+             WHERE to_tsvector('memory.search'::regconfig, text) @@ to_tsquery('memory.search'::regconfig, q.query)) ELSE 0 END DESC,
+         CASE WHEN $5::boolean
+              THEN ts_rank(to_tsvector('memory.search'::regconfig, text), to_tsquery('memory.search'::regconfig, $1::text)) ELSE 0 END DESC,
+         updated_at DESC, id DESC
+LIMIT $7
+`
+
+type FindEntriesParams struct {
+	Query      string
+	ChannelIds []uuid.UUID
+	Since      *time.Time
+	Until      *time.Time
+	ByRank     bool
+	Queries    []string
+	RowLimit   int32
+}
+
+// The entries in effect with the words of query, through the index
+// entries_text; waiting proposals never. queries has one element per word:
+// the rank counts those found first, then how well the text matches.
+func (q *Queries) FindEntries(ctx context.Context, arg FindEntriesParams) ([]MemoryEntry, error) {
+	rows, err := q.db.Query(ctx, findEntries,
+		arg.Query,
+		arg.ChannelIds,
+		arg.Since,
+		arg.Until,
+		arg.ByRank,
+		arg.Queries,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []MemoryEntry{}
+	for rows.Next() {
+		var i MemoryEntry
+		if err := rows.Scan(
+			&i.ID,
+			&i.ChannelID,
+			&i.Kind,
+			&i.State,
+			&i.Text,
+			&i.MessageID,
+			&i.MessageAt,
+			&i.OwnerID,
+			&i.DueAt,
+			&i.ReminderID,
+			&i.ProposedBy,
+			&i.RequestedBy,
+			&i.ConfirmedBy,
+			&i.ConfirmedAt,
+			&i.ClosedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.ByKind,
+			&i.ByRun,
+			&i.Acting,
+			&i.ForeignInput,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const followUpsDue = `-- name: FollowUpsDue :many
 SELECT id, channel_id, kind, state, text, message_id, message_at, owner_id, due_at, reminder_id, proposed_by, requested_by, confirmed_by, confirmed_at, closed_at, created_at, updated_at, by_kind, by_run, acting, foreign_input
 FROM memory.entries

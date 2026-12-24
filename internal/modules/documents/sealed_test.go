@@ -3,6 +3,8 @@
 package documents_test
 
 import (
+	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"slices"
 	"strings"
@@ -11,7 +13,9 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/deciding"
 	"github.com/data-insights-ai/aiyori/internal/chat/records"
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/documentstest"
 )
@@ -261,7 +265,13 @@ func TestTheServerWritesInNoSealedDocument(t *testing.T) {
 	_, sent := f.Service.Send(f.ada, f.id, documentstest.Typing(1, "x"))
 	_, renamed := f.Service.Rename(f.ada, f.id, "Plan")
 	_, restored := f.Service.Restore(f.ada, f.id, 1)
-	for name, err := range map[string]error{"a commit": sent, "a title": renamed, "a restore": restored} {
+	edited := documents.NewEdit{DocumentID: f.id, Ref: uuid.NewV7(), Edits: []documents.BlockEdit{{Op: documents.OpAppend, Markdown: "x"}}}
+	_, wrote := f.Service.Edit(f.ada, edited)
+	_, undone := f.Service.Undo(f.ada, f.id, uuid.NewV7())
+	_, _, created := f.Service.CreateDocument(f.ada, documents.NewDocument{ChannelID: f.channel, Title: "Plan", Markdown: "x"})
+	for name, err := range map[string]error{
+		"a commit": sent, "a title": renamed, "a restore": restored, "an edit by blocks": wrote, "an undo": undone, "a document with a text": created,
+	} {
 		if !errors.Is(err, documents.ErrConflict) {
 			t.Errorf("%s: %v", name, err)
 		}
@@ -271,6 +281,46 @@ func TestTheServerWritesInNoSealedDocument(t *testing.T) {
 	}
 	if err := f.Service.Delete(f.ada, f.id); err != nil {
 		t.Errorf("deleting one: %v", err)
+	}
+}
+
+// No edit of automation is in a sealed document, not even one a store
+// brought there: none is listed, waits, is accepted or rejected.
+func TestASealedDocumentShowsNoEditsOfAutomation(t *testing.T) {
+	f := newVault(t)
+	e := documents.Edit{
+		ID: uuid.NewV7(), DocumentID: f.id, ChannelID: f.channel, Suggested: true, Version: 1, At: f.Now, Text: jsontext.Value("[]"), Places: []documents.Range{},
+	}
+	if err := f.Store.InTx(t.Context(), func(ctx context.Context, tx documents.Store) error { return tx.InsertEdit(ctx, e) }); err != nil {
+		t.Fatal(err)
+	}
+	if _, edits, err := f.Service.Edits(f.ada, f.id); len(edits) > 0 || err != nil {
+		t.Errorf("listed: %+v %v", edits, err)
+	}
+	if waiting, err := f.Service.Waiting(f.ada, deciding.Key{}, 10); len(waiting) > 0 || err != nil {
+		t.Errorf("waiting: %+v %v", waiting, err)
+	}
+	_, _, seen := f.Service.Suggestion(f.ada, e.ID)
+	_, accepted := f.Service.Accept(f.ada, e.ID, "digest")
+	rejected := f.Service.Reject(f.ada, e.ID)
+	for name, err := range map[string]error{"seen": seen, "accepted": accepted, "rejected": rejected} {
+		if !errors.Is(err, documents.ErrConflict) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+// The server's search neither reads nor finds a sealed document, also not
+// by the title the server keeps for it.
+func TestTheServerSearchesNoSealedDocument(t *testing.T) {
+	f := newVault(t)
+	f.sent(documents.EntryCommit, 1)
+	if n, err := f.Service.IndexTexts(t.Context()); n != 0 || err != nil {
+		t.Errorf("the round read %d documents, %v", n, err)
+	}
+	hits, err := f.Service.FindTexts(f.ada, search.TextQuery{Words: []string{"encrypted"}, ChannelIDs: []uuid.UUID{f.channel}, Limit: 5})
+	if len(hits) > 0 || err != nil {
+		t.Errorf("found: %+v %v", hits, err)
 	}
 }
 

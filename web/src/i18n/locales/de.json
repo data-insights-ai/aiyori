@@ -2062,6 +2062,13 @@
         "deleted": "Dokument gelöscht",
         "channel_set": "Kanaldokument festgelegt"
       },
+      "document_edit": {
+        "applied": "Dokument durch Automatisierung bearbeitet",
+        "suggested": "Dokumentänderung durch Automatisierung vorgeschlagen",
+        "accepted": "Vorgeschlagene Dokumentänderung angenommen",
+        "rejected": "Vorgeschlagene Dokumentänderung abgelehnt",
+        "undone": "Dokumentänderung durch Automatisierung rückgängig gemacht"
+      },
       "connector_app": {
         "added": "Eigene Google-App hinzugefügt",
         "secret_replaced": "Secret einer eigenen Google-App ersetzt",
@@ -2163,14 +2170,15 @@
     }
   },
   "search": {
-    "label": "Nachrichten durchsuchen",
+    "label": "Nachrichten und Dokumente durchsuchen",
     "placeholder": "Suchen",
     "title": "Suche",
-    "intro": "Finden Sie Nachrichten in den Kanälen, die Sie lesen können.",
+    "intro": "Finden Sie Nachrichten, Dokumente und Einträge des Protokolls in den Kanälen, die Sie lesen können.",
     "searching": "Suche läuft…",
     "count_one": "{{count}} Ergebnis",
     "count_other": "{{count}} Ergebnisse",
-    "none": "Keine Nachrichten gefunden",
+    "none": "Nichts gefunden",
+    "texts": "Dokumente und Protokoll",
     "noneHint": "Versuchen Sie weniger oder kürzere Wörter oder andere Filter.",
     "inThread": "in einem Thread",
     "files_one": "{{count}} Datei",
@@ -2745,6 +2753,18 @@
       "title": "Wartet auf Sie",
       "count_one": "{{count}} Eintrag",
       "count_other": "{{count}} Einträge"
+    },
+    "foreign": {
+      "title": "Warum er wartet",
+      "intro": "Er enthält Links oder Erwähnungen, die nur in Text standen, den niemand geschrieben hat, der hier schreiben darf:",
+      "from": "aus",
+      "message": "einer Nachricht in diesem Kanal",
+      "messageElsewhere": "einer Nachricht an anderer Stelle",
+      "trigger": "dem Auslöser des Workflows",
+      "toolResult": "dem Ergebnis eines Werkzeugs",
+      "file": "einer Datei",
+      "instruction": "einer Anweisung",
+      "self": "von der Automatisierung selbst geschrieben"
     }
   },
   "billing": {
@@ -3084,7 +3104,7 @@
     "others": "Weitere Kanäle",
     "people": "Personen",
     "search": "Suche",
-    "searchFor": "Nachrichten nach „{{q}}“ durchsuchen",
+    "searchFor": "Nach „{{q}}“ suchen",
     "none": "Noch keine Unterhaltungen",
     "hintMove": "↑↓ bewegen",
     "hintOpen": "↵ öffnen",
@@ -3639,17 +3659,7 @@
       "agentGone": "von einem Agenten"
     },
     "foreign": {
-      "title": "Warum er wartet",
-      "intro": "Er enthält Links oder Erwähnungen, die nur in Text standen, den niemand geschrieben hat, der hier schreiben darf:",
-      "short": "Enthält Text, den niemand hier geschrieben hat",
-      "from": "aus",
-      "message": "einer Nachricht in diesem Kanal",
-      "messageElsewhere": "einer Nachricht an anderer Stelle",
-      "trigger": "dem Auslöser des Workflows",
-      "toolResult": "dem Ergebnis eines Werkzeugs",
-      "file": "einer Datei",
-      "instruction": "einer Anweisung",
-      "self": "von der Automatisierung selbst geschrieben"
+      "short": "Enthält Text, den niemand hier geschrieben hat"
     },
     "message": {
       "label": "Einträge im Protokoll aus dieser Nachricht"
@@ -5747,6 +5757,7 @@
     "text": "Text von {{title}}",
     "placeholder": "Schreiben Sie, oder erwähnen Sie jemanden mit @",
     "empty": "Dieses Dokument ist leer.",
+    "found": "Das Suchergebnis ist im Text markiert.",
     "open": "Öffnen",
     "openNamed": "{{title}} öffnen",
     "edited": "Bearbeitet am {{date}}",
@@ -5874,7 +5885,7 @@
     },
     "encrypted": {
       "untitled": "Verschlüsseltes Dokument",
-      "newLede": "Alle, die in dieser Unterhaltung schreiben, können es bearbeiten. Titel und Text sind verschlüsselt; der Server kann sie nicht lesen.",
+      "newLede": "Alle, die in dieser Unterhaltung schreiben, können es bearbeiten. Titel und Text sind verschlüsselt: Der Server kann sie nicht lesen, Assistenten und Workflows können sie nicht ändern, und nur die Suche auf den Geräten der Mitglieder findet sie.",
       "refused": "Dokument nicht geöffnet",
       "refusedBody": "Das Dokument gehört zu einer Ende-zu-Ende-verschlüsselten Unterhaltung, der Server führt es aber als eines, das er lesen kann. Es wird nicht geöffnet.",
       "waiting": "Dieses Gerät kann das Dokument noch nicht öffnen",
@@ -5923,6 +5934,34 @@
       "notTaken": "Die Änderung verstößt gegen eine Regel des Dokuments, etwa seine Höchstgröße, und wurde nicht übernommen.",
       "noVersions": "Versionen werden behalten, während Mitglieder schreiben. Dieses Gerät führt die auf, die es lesen konnte.",
       "keptBy": "Gespeichert von {{name}}"
+    },
+    "edits": {
+      "title": "Änderungen durch Automatisierung",
+      "someone": "Ein gelöschtes Konto",
+      "suggestion": "Vorschlag von {{name}}",
+      "suggests": "Vorgeschlagen von {{by}}",
+      "alsoPart": "Teil desselben Vorschlags",
+      "for": "für {{name}}",
+      "acceptedBy": "angenommen von {{name}}",
+      "written": "Geschrieben von {{by}}",
+      "replaces": "Ersetzt den durchgestrichenen Text darüber:",
+      "removes": "Entfernt den durchgestrichenen Text darüber.",
+      "goes": "Entfernt:",
+      "old": "Bisher:",
+      "new": "Neu:",
+      "comes": "Fügt hinzu:",
+      "comesFirst": "Fügt am Anfang des Dokuments hinzu:",
+      "comesBelow": "Fügt unter „{{text}}“ hinzu:",
+      "gone": "Der Text, den dies ändern würde, ist nicht mehr da. Sie können den Vorschlag nur ablehnen.",
+      "accept": "Annehmen",
+      "reject": "Ablehnen",
+      "conflict": "Der Text hat sich seit der Anzeige geändert. Sehen Sie sich den Vorschlag noch einmal an, und entscheiden Sie dann.",
+      "targets": "Links und Erwähnungen in diesem Vorschlag",
+      "undo": "Rückgängig machen",
+      "undoNamed": "Änderung von {{name}} rückgängig machen",
+      "undoConflict": "Jemand hat diesen Text seitdem geändert. Kehren Sie zu einer früheren Version zurück, oder bearbeiten Sie ihn von Hand.",
+      "inDocument": "Vorgeschlagene Änderung in „{{title}}“",
+      "show": "Dokument in {{place}} öffnen"
     }
   }
 }

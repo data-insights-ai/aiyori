@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
@@ -187,9 +188,45 @@ type found struct {
 	Message      message `json:"message"`
 }
 
+// foundText is a document or an entry of a conversation's record that a
+// search found: the words around the match, and a link to the message it
+// came with, when it has one.
+type foundText struct {
+	Conversation string    `json:"conversation"`
+	Kind         string    `json:"kind"`
+	ID           string    `json:"id"`
+	Title        string    `json:"title,omitempty"`
+	Text         string    `json:"text"`
+	ChangedAt    time.Time `json:"changed_at"`
+	Link         string    `json:"link,omitempty"`
+}
+
+// foundTexts are texts with the labels of their conversations; an entry's
+// kind is what it is (decision, question, actionItem).
+func foundTexts(texts []api.SearchText, labels map[string]string) []foundText {
+	var out []foundText
+	for _, x := range texts {
+		f := foundText{
+			Conversation: labels[x.ChannelId.String()], Kind: string(x.Kind), ID: x.Id.String(), Title: maybe.Value(x.Title), ChangedAt: x.At,
+		}
+		if x.EntryKind != nil {
+			f.Kind = string(*x.EntryKind)
+		}
+		if x.MessageId != nil {
+			f.Link = "/messages/" + x.MessageId.String()
+		}
+		for _, part := range x.Snippet {
+			f.Text += part.Text
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
 type searchOut struct {
-	Results    []found `json:"results,omitempty"`
-	NextCursor string  `json:"next_cursor,omitempty"`
+	Results    []found     `json:"results,omitempty"`
+	Texts      []foundText `json:"texts,omitempty"`
+	NextCursor string      `json:"next_cursor,omitempty"`
 }
 
 // searchMessages calls searchMessages (CHAT-4); the tool is offered once
@@ -205,8 +242,9 @@ func (o *ops) searchMessages(ctx context.Context, in searchIn) (searchOut, error
 		Items []struct {
 			Message api.Message `json:"message"`
 		} `json:"items"`
-		Channels   []api.Channel `json:"channels"`
-		NextCursor string        `json:"nextCursor"`
+		Texts      []api.SearchText `json:"texts"`
+		Channels   []api.Channel    `json:"channels"`
+		NextCursor string           `json:"nextCursor"`
 	}](ctx, o, "searchMessages", args)
 	if err != nil {
 		return searchOut{}, err
@@ -215,7 +253,7 @@ func (o *ops) searchMessages(ctx context.Context, in searchIn) (searchOut, error
 	for _, c := range res.Channels {
 		labels[c.Id.String()] = l.label(c)
 	}
-	out := searchOut{NextCursor: res.NextCursor}
+	out := searchOut{Texts: foundTexts(res.Texts, labels), NextCursor: res.NextCursor}
 	for _, r := range res.Items {
 		out.Results = append(out.Results, found{Conversation: labels[r.Message.ChannelId.String()], Message: l.compact(r.Message)})
 	}
@@ -233,7 +271,8 @@ type cited struct {
 }
 
 type workspaceOut struct {
-	Results []cited `json:"results,omitempty"`
+	Results []cited     `json:"results,omitempty"`
+	Texts   []foundText `json:"texts,omitempty"`
 	// ByMeaning says the question's meaning took part; Problem why not.
 	ByMeaning bool   `json:"by_meaning"`
 	Problem   string `json:"problem,omitempty"`
@@ -248,9 +287,10 @@ func (o *ops) searchWorkspace(ctx context.Context, in workspaceIn) (workspaceOut
 		Items []struct {
 			Message api.Message `json:"message"`
 		} `json:"items"`
-		Channels  []api.Channel `json:"channels"`
-		ByMeaning bool          `json:"byMeaning"`
-		Problem   string        `json:"problem"`
+		Texts     []api.SearchText `json:"texts"`
+		Channels  []api.Channel    `json:"channels"`
+		ByMeaning bool             `json:"byMeaning"`
+		Problem   string           `json:"problem"`
 	}](ctx, o, "searchWorkspace", args)
 	if err != nil {
 		return workspaceOut{}, err
@@ -259,7 +299,7 @@ func (o *ops) searchWorkspace(ctx context.Context, in workspaceIn) (workspaceOut
 	for _, c := range res.Channels {
 		labels[c.Id.String()] = l.label(c)
 	}
-	out := workspaceOut{ByMeaning: res.ByMeaning, Problem: res.Problem}
+	out := workspaceOut{Texts: foundTexts(res.Texts, labels), ByMeaning: res.ByMeaning, Problem: res.Problem}
 	for _, r := range res.Items {
 		out.Results = append(out.Results, cited{
 			Conversation: labels[r.Message.ChannelId.String()], Message: l.compact(r.Message), Link: "/messages/" + r.Message.Id.String(),

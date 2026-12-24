@@ -27,13 +27,17 @@ const assistantRefusal = " 409 says what the person must connect or allow first 
 // description and input schema, each calling its one operation with the
 // arguments its module makes of the input and answering what the
 // operation answers. Each reaches the outside service its module
-// connects.
+// connects, unless it is Inside.
 func moduleTools(o *ops, logger *slog.Logger, declared []module.MCPTool) []httpapi.TaskTool {
 	out := make([]httpapi.TaskTool, 0, len(declared))
 	for _, d := range declared {
+		description := d.Description
+		if !d.Inside {
+			description += assistantRefusal
+		}
 		out = append(out, httpapi.TaskTool{
-			Name: d.Name, Description: d.Description + assistantRefusal, Schema: d.Schema,
-			Offer:    withNeeds(httpapi.Offer{Title: d.Title, ReadOnly: !d.Writes, Destructive: d.Destructive, OpenWorld: true}, d.Operation),
+			Name: d.Name, Description: description, Schema: d.Schema,
+			Offer:    withNeeds(httpapi.Offer{Title: d.Title, ReadOnly: !d.Writes, Destructive: d.Destructive, OpenWorld: !d.Inside}, d.Operation),
 			Register: moduleHandler(o, logger, d),
 		})
 	}

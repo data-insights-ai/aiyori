@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useKnownGroups } from '../parts';
 import { useNames } from '../../people/directory';
-import { groupToken, isBroadcast, isGroup, mentionToken } from './mentionText';
+import { groupToken, isBroadcast, isGroup, mentionToken } from './mentions';
 
 /** What a mention's token reads as: a person's or group's name, or
  * undefined for one not known. */

@@ -148,6 +148,23 @@ func holdsSealed(t *testing.T, s documents.Store) {
 	}
 }
 
+// holdsSealedUnsearched: the search has no index of a sealed document, not
+// even one it is given, so it finds none.
+func holdsSealedUnsearched(t *testing.T, s documents.Store) {
+	f := newSealedDoc(t, s)
+	f.append(documents.EntryCommit, 2, time.Hour, 1)
+	d, err := s.Document(t.Context(), f.id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := searched{t, s, d.ChannelID}
+	h.stale()
+	h.index(d, index("encrypted", "word"))
+	for _, behind := range []bool{false, true} {
+		h.finds(func(q *documents.Found) { q.Behind = behind }, []string{"word"})
+	}
+}
+
 func holdsObjections(t *testing.T, s documents.Store) {
 	f, ben := newSealedDoc(t, s), uuid.NewV7()
 	first, stored := f.object(1, f.ada)

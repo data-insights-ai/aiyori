@@ -289,9 +289,10 @@ test('a connector event makes its lists stale, the skills its import or deletion
   ]);
 });
 
-test('a channel’s record and a person’s notes make only their lists stale', () => {
+test('a channel’s record and a person’s notes make only their lists stale, the record also a search', () => {
   expect(keysFor({ type: 'channel-entries.changed', channelId: 'c1', entryId: 'e1' })).toEqual([
     ['memory', 'entries', 'c1'],
+    ['chat', 'search'],
   ]);
   expect(keysFor({ type: 'agent-notes.changed', agentId: 'a1', noteId: 'n1' })).toEqual([
     ['memory', 'notes', 'a1'],

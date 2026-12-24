@@ -44,7 +44,7 @@ func Status(err error) (int, bool) {
 		return http.StatusTooManyRequests, true
 	case errors.Is(err, documents.ErrConflict), errors.Is(err, documents.ErrStale), errors.Is(err, documents.ErrBehind),
 		errors.Is(err, documents.ErrOutdated), errors.Is(err, documents.ErrNewer), errors.Is(err, documents.ErrUnsettled),
-		errors.Is(err, documents.ErrStaleEpoch):
+		errors.Is(err, documents.ErrStaleEpoch), errors.Is(err, documents.ErrChanged):
 		return http.StatusConflict, true
 	}
 	return 0, false
@@ -53,7 +53,7 @@ func Status(err error) (int, bool) {
 // Types are the problem types of the module's own (module.Provides.Types).
 var Types = []api.ProblemType{
 	api.ProblemVersionStale, api.ProblemDocumentBehind, api.ProblemDocumentOutdated, api.ProblemDocumentNewer,
-	api.ProblemDocumentUnsettled, api.ProblemStaleEpoch,
+	api.ProblemDocumentUnsettled, api.ProblemStaleEpoch, api.ProblemDocumentBlocksChanged,
 }
 
 // Type names the conflicts a client acts on in ways of their own.
@@ -71,6 +71,8 @@ func Type(err error) (api.ProblemType, bool) {
 		return api.ProblemDocumentUnsettled, true
 	case errors.Is(err, documents.ErrStaleEpoch):
 		return api.ProblemStaleEpoch, true
+	case errors.Is(err, documents.ErrChanged):
+		return api.ProblemDocumentBlocksChanged, true
 	}
 	return api.ProblemType{}, false
 }
@@ -78,7 +80,8 @@ func Type(err error) (api.ProblemType, bool) {
 // Detail reports whether err's text may go to the client: it names a
 // field, a bound or the rule a commit breaks, never text of a document.
 func Detail(err error) bool {
-	return errors.Is(err, documents.ErrInvalidInput) || errors.Is(err, documents.ErrConflict) || errors.Is(err, documents.ErrForbidden)
+	return errors.Is(err, documents.ErrInvalidInput) || errors.Is(err, documents.ErrConflict) || errors.Is(err, documents.ErrForbidden) ||
+		errors.Is(err, documents.ErrChanged)
 }
 
 // ListDocuments implements api.DocumentsOperations.
@@ -103,11 +106,16 @@ func (h *Handlers) ListDocuments(ctx context.Context, r api.ListDocumentsRequest
 
 // CreateDocument implements api.DocumentsOperations.
 func (h *Handlers) CreateDocument(ctx context.Context, r api.CreateDocumentRequestObject) (api.CreateDocumentResponseObject, error) {
-	t, err := h.service.Create(ctx, uuid.UUID(r.ChannelId), r.Body.Title)
+	t, wrote, err := h.service.CreateDocument(ctx, documents.NewDocument{
+		ChannelID: uuid.UUID(r.ChannelId), Title: r.Body.Title, Markdown: maybe.Value(r.Body.Markdown),
+	})
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.toText(t, false)
+	out, err := h.toText(t, api.GetDocumentParamsFormatJson)
+	if !wrote.InEffect && !wrote.Rejected {
+		out.SuggestionId = optionalID(wrote.EditID)
+	}
 	return api.CreateDocument201JSONResponse(out), err
 }
 
@@ -117,7 +125,7 @@ func (h *Handlers) GetDocument(ctx context.Context, r api.GetDocumentRequestObje
 	if err != nil {
 		return nil, err
 	}
-	out, err := h.toText(t, maybe.Value(r.Params.Format) == api.GetDocumentParamsFormatMarkdown)
+	out, err := h.toText(t, maybe.Value(r.Params.Format))
 	return api.GetDocument200JSONResponse(out), err
 }
 
@@ -236,7 +244,7 @@ func toDocument(d documents.Document) api.Document {
 	}
 }
 
-func (h *Handlers) toText(t documents.Text, markdown bool) (api.DocumentWithText, error) {
+func (h *Handlers) toText(t documents.Text, format api.GetDocumentParamsFormat) (api.DocumentWithText, error) {
 	d := toDocument(t.Document)
 	out := api.DocumentWithText{
 		Id: d.Id, ChannelId: d.ChannelId, MessageId: d.MessageId, Title: d.Title, Version: d.Version, CreatedBy: d.CreatedBy,
@@ -246,13 +254,18 @@ func (h *Handlers) toText(t documents.Text, markdown bool) (api.DocumentWithText
 	if t.Sealed != nil {
 		return out, nil
 	}
-	if markdown {
+	switch format {
+	case api.GetDocumentParamsFormatMarkdown:
 		out.Markdown = new(h.service.Markdown(t.Tree))
 		return out, nil
+	case api.GetDocumentParamsFormatBlocks:
+		out.Blocks = new(toBlocks(h.service.Outline(t.Tree)))
+		return out, nil
+	default:
+		content, err := treeOf(t.Tree)
+		out.Content = content
+		return out, err
 	}
-	content, err := treeOf(t.Tree)
-	out.Content = content
-	return out, err
 }
 
 func toCommit(c documents.Commit) (api.DocumentCommit, error) {

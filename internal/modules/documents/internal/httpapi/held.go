@@ -17,8 +17,9 @@ import (
 )
 
 // Held is the documents' part of a legal hold's export (module.Held): each
-// document the hold covers as it is, with every version and commit kept, and
-// those of end-to-end encrypted conversations as the ciphertext they are.
+// document the hold covers as it is, with every version, commit and edit of
+// automation kept, and those of end-to-end encrypted conversations as the
+// ciphertext they are.
 type Held struct{ service *documents.Service }
 
 // NewHeld builds it on service.
@@ -27,8 +28,8 @@ func NewHeld(service *documents.Service) Held { return Held{service: service} }
 var _ module.Held = Held{}
 
 // HeldLine is one line of a conversation's documents-NNNNN.jsonl; Type says
-// whether it is a document as it is now, a version kept of it, a commit or a sealed
-// entry.
+// whether it is a document as it is now, a version kept of it, a commit, a sealed
+// entry or an edit of automation (edit).
 type HeldLine struct {
 	Type       string    `json:"type"`
 	DocumentID uuid.UUID `json:"documentId"`
@@ -64,6 +65,22 @@ type HeldLine struct {
 	// (documents.EntryKind), Ciphertext what the device sealed.
 	Kind       string `json:"kind,omitempty"`
 	Ciphertext string `json:"ciphertext,omitempty"`
+	// Of an edit, with By: whom it was for, who accepted it, whether it still
+	// waits as a suggestion or a person rejected it, and what it changes.
+	EditID     uuid.UUID    `json:"editId,omitzero"`
+	For        uuid.UUID    `json:"for,omitzero"`
+	AcceptedBy uuid.UUID    `json:"acceptedBy,omitzero"`
+	Suggested  bool         `json:"suggested,omitzero"`
+	Rejected   bool         `json:"rejected,omitzero"`
+	Removed    bool         `json:"removed,omitzero"`
+	Changes    []HeldChange `json:"changes,omitempty"`
+}
+
+// HeldChange is one change of an edit: the blocks it took away and those it
+// put there, or would, as Markdown.
+type HeldChange struct {
+	Before string `json:"before,omitempty"`
+	After  string `json:"after,omitempty"`
 }
 
 // HeldComment is where a comment, a message of the document's thread,
@@ -84,25 +101,28 @@ func (h Held) HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid.UUI
 }
 
 // cursor is a line's place (module.HeldItem): its document, and which
-// version, commit or sealed entry of it the line is.
+// version, commit, sealed entry or edit of it the line is.
 func cursor(a documents.HeldAfter) string {
-	return fmt.Sprintf(cursorFormat, a.Document, a.Version, a.Commit, a.Sealed)
+	return fmt.Sprintf(cursorFormat, a.Document, a.Version, a.Commit, a.Sealed, a.Edit)
 }
 
-const cursorFormat = "%s %d %d %s"
+const cursorFormat = "%s %d %d %s %s"
 
 func parseCursor(s string) (documents.HeldAfter, error) {
 	var out documents.HeldAfter
 	if s == "" {
 		return out, nil
 	}
-	var id, ref string
-	_, err := fmt.Sscanf(s, cursorFormat, &id, &out.Version, &out.Commit, &ref)
+	var id, ref, edit string
+	_, err := fmt.Sscanf(s, cursorFormat, &id, &out.Version, &out.Commit, &ref, &edit)
 	if err == nil {
 		out.Document, err = uuid.Parse(id)
 	}
 	if err == nil {
 		out.Sealed, err = uuid.Parse(ref)
+	}
+	if err == nil {
+		out.Edit, err = uuid.Parse(edit)
 	}
 	if err != nil {
 		return out, fmt.Errorf("documents: cursor %q: %w", s, err)
@@ -154,6 +174,16 @@ func heldItem(l documents.HeldLine) module.HeldItem {
 		return module.HeldItem{Value: HeldLine{
 			Type: "sealed", DocumentID: e.DocumentID, Version: e.Version, At: e.At, By: e.By, Ref: e.Ref, Kind: string(e.Kind), Ciphertext: e.Sealed,
 		}, Cursor: cursor(documents.HeldAfter{Document: e.DocumentID, Version: e.Version, Sealed: e.Ref}), People: []uuid.UUID{e.By}}
+	case l.Edit != nil:
+		e := l.Edit
+		out := HeldLine{
+			Type: "edit", DocumentID: e.DocumentID, Version: e.Version, At: e.At, By: e.By,
+			EditID: e.ID, For: e.For, AcceptedBy: e.AcceptedBy, Suggested: e.Suggested, Rejected: e.Rejected, Removed: e.Removed,
+		}
+		for _, c := range e.Changes {
+			out.Changes = append(out.Changes, HeldChange{Before: c.Before, After: c.After})
+		}
+		return module.HeldItem{Value: out, Cursor: cursor(documents.HeldAfter{Document: e.DocumentID, Edit: e.ID}), People: []uuid.UUID{e.By, e.For, e.AcceptedBy}}
 	default:
 		c := l.Commit
 		return module.HeldItem{Value: HeldLine{

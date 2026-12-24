@@ -58,6 +58,8 @@ type Tool struct {
 	// first round.
 	From   Source
 	Loaded bool
+	// Inside is module.AssistantTool.Inside (ForStep, ToolArgs.Material).
+	Inside bool
 	// Prepare parses a call's input before any hook sees it and names the
 	// targets hooks match; it may rewrite the input to its canonical form.
 	Prepare func(ctx context.Context, c *runs.ToolCall) (ToolArgs, error)
@@ -104,7 +106,7 @@ type ToolArgs struct {
 	// poll is create_poll's message, without its conversation.
 	poll *chat.NewMessage
 	// entries are the proposals of propose_entries; Material is what its
-	// run read and was given, which the answer loop sets (Read).
+	// run read and was given (also a tool's Inside), which the answer loop sets.
 	entries  []memory.NewEntry
 	Material []memory.Material
 	// Input is the parsed input of a tool a sub-package builds

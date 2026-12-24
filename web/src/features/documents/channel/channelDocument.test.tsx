@@ -14,7 +14,8 @@ import {
   renderChat,
 } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
-import { mockChannelDocument, mockContentOf, mockDocument } from '../mocks/documents';
+import { mockChannelDocument } from '../mocks/channelDocument';
+import { mockContentOf, mockDocument } from '../mocks/documents';
 import { documentPage } from '../testing';
 
 // Signed in as Ada, who owns #general; Bob owns #engineering.

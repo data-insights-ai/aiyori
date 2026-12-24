@@ -77,9 +77,7 @@ function LiveBlockView({
           </HeadButton>
         )}
       </header>
-      {!part && <p className="hint">{t('documents.live.unknownBody')}</p>}
-      {part && !on && <p className="hint">{t(off)}</p>}
-      {part && on && <Data part={part} params={params} channelId={channelId} />}
+      <Shown part={part} on={on} off={off} params={params} channelId={channelId} />
       {/* Beside the editor, which would take the dialog's keys as its own. */}
       {changing &&
         part &&
@@ -99,6 +97,47 @@ function LiveBlockView({
         )}
     </NodeViewWrapper>
   );
+}
+
+/** A live block to read, outside an editor. */
+export function LiveBlockToRead({
+  kind,
+  params,
+  channelId,
+}: {
+  kind: string;
+  params: LiveBlockParams;
+  channelId: string;
+}) {
+  const { t } = useTranslation();
+  const { part, on, off } = useKind(channelId, kind, params);
+  const name = part ? t(part.label) : t('documents.live.unknown');
+  return (
+    <section aria-label={name} className="live-block">
+      <header className="live-block-head">
+        <strong>{name}</strong>
+      </header>
+      <Shown part={part} on={on} off={off} params={params} channelId={channelId} />
+    </section>
+  );
+}
+
+function Shown({
+  part,
+  on,
+  off,
+  ...data
+}: {
+  part: LiveBlockPart | undefined;
+  on: boolean;
+  /** Says why it shows none while it is not on. */
+  off: ReturnType<typeof useKind>['off'];
+  params: LiveBlockParams;
+  channelId: string;
+}) {
+  const { t } = useTranslation();
+  if (part && on) return <Data part={part} {...data} />;
+  return <p className="hint">{t(part ? off : 'documents.live.unknownBody')}</p>;
 }
 
 /** The block's data, asked for once it comes into view. */

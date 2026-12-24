@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"uuid"
+
+	"github.com/data-insights-ai/aiyori/internal/chat/foreign"
 )
 
 // AssistantTools is one module's tools for the built-in assistants
@@ -47,6 +49,13 @@ type AssistantToolContext struct {
 	// Unattended is a run nobody waits on (a wake, a command), which a
 	// tool that sets up what acts later is not offered.
 	Unattended bool `json:"unattended,omitzero"`
+	// WorkflowID and RunDepth are the workflow's run the assistant answers a
+	// step of, zero for none: what a tool changes says it came from there.
+	WorkflowID uuid.UUID `json:"workflowId,omitzero"`
+	RunDepth   int       `json:"runDepth,omitzero"`
+	// Material is what the run read and was given, as it says itself, with a
+	// call of a tool Inside: a source trusts only what it reads again.
+	Material []foreign.Material `json:"material,omitzero"`
 }
 
 // The groups of the modules' tools (AssistantTool.Group): what they read,
@@ -89,6 +98,13 @@ type AssistantTool struct {
 	// unless an organization rule lets it run without asking (the hook
 	// action trust, docs/explanation/trust-rules.md).
 	Writes bool `json:"writes,omitempty"`
+	// Inside says it reads and changes what the conversation itself holds (its
+	// documents), as the assistant, nothing of the asking person's own: the
+	// answer is not held for them and no call asks them, as for the
+	// assistant's built-in tools there. It is offered from the first round and
+	// in a workflow's step, and its source decides whether a change is in
+	// effect or waits for a person. Rules that deny or ask still hold.
+	Inside bool `json:"inside,omitempty"`
 	// Sends says its input may reach people besides the person (a mail's
 	// recipients, an event's attendees, a file or document others may
 	// share or open): after any tool result in the same answer it asks the

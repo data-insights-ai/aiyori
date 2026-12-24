@@ -19,7 +19,9 @@ WHERE d.id = ANY($1::uuid[]) AND (
     OR EXISTS (SELECT FROM documents.commits c WHERE c.document_id = d.id AND c.sent_by = ANY($2::uuid[]))
     OR EXISTS (SELECT FROM documents.versions v WHERE v.document_id = d.id AND v.authors && $2::uuid[])
     OR EXISTS (SELECT FROM documents.sealed_entries e WHERE e.document_id = d.id AND e.sent_by = ANY($2::uuid[]))
-    OR EXISTS (SELECT FROM documents.sealed_objections o WHERE o.document_id = d.id AND o.sent_by = ANY($2::uuid[])))
+    OR EXISTS (SELECT FROM documents.sealed_objections o WHERE o.document_id = d.id AND o.sent_by = ANY($2::uuid[]))
+    OR EXISTS (SELECT FROM documents.edits e WHERE e.document_id = d.id AND (e.edited_by = ANY($2::uuid[]) OR e.for_person = ANY($2::uuid[])
+        OR e.accepted_by = ANY($2::uuid[]))))
 ORDER BY d.id
 `
 
@@ -57,6 +59,9 @@ SELECT n.id::uuid AS id FROM (
     UNION SELECT v.document_id FROM documents.versions v WHERE v.authors && $1::uuid[]
     UNION SELECT e.document_id FROM documents.sealed_entries e WHERE e.sent_by = ANY($1::uuid[])
     UNION SELECT o.document_id FROM documents.sealed_objections o WHERE o.sent_by = ANY($1::uuid[])
+    UNION SELECT e.document_id FROM documents.edits e WHERE e.edited_by = ANY($1::uuid[])
+    UNION SELECT f.document_id FROM documents.edits f WHERE f.for_person = ANY($1::uuid[])
+    UNION SELECT a.document_id FROM documents.edits a WHERE a.accepted_by = ANY($1::uuid[])
 ) n
 WHERE n.id > $2::uuid
 ORDER BY n.id
@@ -255,14 +260,17 @@ func (q *Queries) ForgetSetters(ctx context.Context, people []uuid.UUID) error {
 
 const heldChannels = `-- name: HeldChannels :many
 SELECT DISTINCT d.channel_id FROM documents.documents d
-WHERE ($1::timestamptz IS NULL OR d.updated_at >= $1::timestamptz)
+WHERE ($1::timestamptz IS NULL OR d.updated_at >= $1::timestamptz
+    OR EXISTS (SELECT FROM documents.edits s WHERE s.document_id = d.id AND s.created_at >= $1::timestamptz))
   AND ($2::timestamptz IS NULL OR d.created_at < $2::timestamptz)
   AND (d.channel_id = ANY($3::uuid[])
     OR d.created_by = ANY($4::uuid[]) OR d.updated_by = ANY($4::uuid[])
     OR EXISTS (SELECT FROM documents.commits c WHERE c.document_id = d.id AND c.sent_by = ANY($4::uuid[]))
     OR EXISTS (SELECT FROM documents.versions v WHERE v.document_id = d.id AND v.authors && $4::uuid[])
     OR EXISTS (SELECT FROM documents.sealed_entries e WHERE e.document_id = d.id AND e.sent_by = ANY($4::uuid[]))
-    OR EXISTS (SELECT FROM documents.sealed_objections o WHERE o.document_id = d.id AND o.sent_by = ANY($4::uuid[])))
+    OR EXISTS (SELECT FROM documents.sealed_objections o WHERE o.document_id = d.id AND o.sent_by = ANY($4::uuid[]))
+    OR EXISTS (SELECT FROM documents.edits e WHERE e.document_id = d.id AND (e.edited_by = ANY($4::uuid[]) OR e.for_person = ANY($4::uuid[])
+        OR e.accepted_by = ANY($4::uuid[]))))
 ORDER BY d.channel_id
 `
 
@@ -274,7 +282,8 @@ type HeldChannelsParams struct {
 }
 
 // Conversations with a document that lived in a hold's time and is in a
-// conversation or names a person of the hold.
+// conversation or names a person of the hold. An edit of automation counts
+// by when it was made: a suggestion leaves updated_at as it is.
 func (q *Queries) HeldChannels(ctx context.Context, arg HeldChannelsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, heldChannels,
 		arg.FromAt,
@@ -318,6 +327,9 @@ SELECT n.person::uuid AS person FROM (
     UNION SELECT unnest(v.authors) FROM documents.versions v
     UNION SELECT e.sent_by FROM documents.sealed_entries e
     UNION SELECT o.sent_by FROM documents.sealed_objections o
+    UNION SELECT e.edited_by FROM documents.edits e
+    UNION SELECT f.for_person FROM documents.edits f
+    UNION SELECT a.accepted_by FROM documents.edits a
     UNION SELECT p.updated_by FROM documents.policy p
 ) n
 WHERE n.person > $1::uuid
@@ -368,6 +380,9 @@ WHERE d.id > $1
         AND e.version = (SELECT min(f.version) FROM documents.sealed_entries f WHERE f.document_id = d.id)
         AND (s.settled OR NOT EXISTS (
             SELECT FROM documents.sealed_objections o WHERE o.document_id = d.id AND o.version = s.snapshot_version))
+  ) OR EXISTS (
+      SELECT FROM documents.edits e WHERE e.document_id = d.id
+        AND (e.created_at < $4::timestamptz OR e.removed OR e.rejected AND e.changes <> '[]')
   ))
 ORDER BY d.id
 LIMIT $5
@@ -381,8 +396,9 @@ type PrunableDocumentsParams struct {
 	RowLimit       int32
 }
 
-// Documents with a commit PruneCommits, a version PruneVersions or an entry
-// PruneSealedEntries removes.
+// Documents with a commit PruneCommits, a version PruneVersions, an entry
+// PruneSealedEntries or an edit PruneEdits removes, or with what a legal hold
+// left of edits.
 func (q *Queries) PrunableDocuments(ctx context.Context, arg PrunableDocumentsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, prunableDocuments,
 		arg.After,

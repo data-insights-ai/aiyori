@@ -33,10 +33,13 @@ paths:
           $ref: "#/components/responses/Problem"
     post:
       operationId: createDocument
-      summary: Create an empty document in a conversation.
+      summary: Create a document in a conversation, empty or with a text.
       description: >-
         Posts the document's message as the caller, whose thread is where
-        people talk about it. 403 when the policy lets only the
+        people talk about it. With `markdown` its text is written as
+        editDocumentBlocks writes: in a conversation where automation only
+        proposes, an assistant's or a workflow's waits as a suggestion
+        (`suggestionId`) in an empty document. 403 when the policy lets only the
         conversation's owners and admins create one
         (getDocumentPolicy); 409 at the policy's limit of documents, and in
         an archived or an end-to-end encrypted conversation, whose
@@ -46,6 +49,7 @@ paths:
       x-permission: channel member
       x-channels: true
       x-idempotent: get getDocument
+      x-body-limit: 1114112
       requestBody:
         required: true
         content:
@@ -54,7 +58,7 @@ paths:
               $ref: "#/components/schemas/NewDocument"
       responses:
         "201":
-          description: The document, with its empty text as content.
+          description: The document, with its text as content.
           content:
             application/json:
               schema:
@@ -152,10 +156,10 @@ paths:
         - name: format
           in: query
           required: false
-          description: json (the default) answers content, markdown answers markdown.
+          description: json (the default) answers content, markdown answers markdown, blocks the blocks an edit names (editDocumentBlocks).
           schema:
             type: string
-            enum: [json, markdown]
+            enum: [json, markdown, blocks]
       responses:
         "200":
           description: The document as it is now.
@@ -243,7 +247,8 @@ paths:
       operationId: sendDocumentCommit
       summary: Change a document's text by the editor's steps.
       description: >-
-        The steps are ProseMirror's, made on the document at `version`. The
+        For people: an assistant, a workflow or another service account edits
+        with editDocumentBlocks, 403 here. The steps are ProseMirror's, made on the document at `version`. The
         server moves them over the commits since, applies what still fits
         and answers the commit as it is stored, which every other client
         gets too. The same `ref` sent again answers the commit stored
@@ -274,6 +279,101 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DocumentCommit"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}/edits:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+    get:
+      operationId: listDocumentEdits
+      summary: List what automation wrote or suggests in a document, the oldest first.
+      description: >-
+        Edits of assistants, workflows and other service accounts: a
+        suggestion (`suggested`) with what it would change, decided with
+        acceptProposal and rejectProposal by its id, and an edit in effect
+        with the blocks that still read as it wrote them (`written`), which
+        carry its mark, undone with undoDocumentEdit. A document keeps the
+        newest 100 in effect and 20 suggestions at most. Changes reach
+        channel:<id> as document.changed.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel reader
+      x-channels: true
+      responses:
+        "200":
+          description: All of them, with every range at the version it names.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentEditList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: editDocumentBlocks
+      summary: Change a document's text by its blocks, with Markdown.
+      description: >-
+        Names blocks as getDocument with format blocks gives them, all or
+        none changed. Markdown is what getDocument answers: GitHub's, with
+        `<@id>` for a mention, `> [!INFO]` for a callout and a live block's
+        link (listLiveBlocks) alone in a paragraph. A person's edit is in
+        effect. An edit of an assistant, a workflow or another service
+        account is in effect where the conversation's autonomy is act, it
+        writes for a person who may post there and every URL and mention it
+        adds is a person's of the conversation; otherwise it is a
+        suggestion a person decides. 409 of type document-blocks-changed
+        names the blocks that read otherwise by now, which changes nothing:
+        read the document again. 409 at 20 suggestions that wait. 422 for a
+        document past its limits. 429 as for sendDocumentCommit.
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      x-body-limit: 1114112
+      x-idempotent: false
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewDocumentEdit"
+      responses:
+        "200":
+          description: What became of it.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentBlocksEdited"
+        default:
+          $ref: "#/components/responses/Problem"
+  /channel-documents/{documentId}/edits/{editId}/undo:
+    parameters:
+      - $ref: "#/components/parameters/DocumentId"
+      - name: editId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    post:
+      operationId: undoDocumentEdit
+      summary: Put the blocks an edit of automation changed back as they were.
+      description: >-
+        For a person, as a commit of theirs. 409 of type
+        document-blocks-changed names the blocks someone changed since, and
+        nothing is undone: restore a version or edit by hand. 404 for a
+        suggestion, which is rejected instead (rejectProposal).
+      tags: [channel-documents]
+      x-guests: true
+      x-permission: channel member
+      x-channels: true
+      x-idempotent: false
+      responses:
+        "200":
+          description: The document now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Document"
         default:
           $ref: "#/components/responses/Problem"
   /channels/{channelId}/sealed-documents:
@@ -484,7 +584,7 @@ paths:
       operationId: restoreDocumentVersion
       summary: Make a kept version the document's text again.
       description: >-
-        Writes the version's text as a new commit of the caller; the text
+        For a person. Writes the version's text as a new commit of the caller; the text
         before it is kept as a version first. Nothing changes when the
         document reads like the version already. It counts against the
         commits a minute by the size of both texts, one for every 16 KiB.
@@ -700,6 +800,213 @@ components:
         nextCursor:
           type: string
           description: Not set while all kinds fit one page, as they do now.
+    DocumentBlock:
+      type: object
+      required: [block, number, type, markdown]
+      properties:
+        block:
+          type: string
+          description: Its name for editDocumentBlocks, which stands for what it reads now.
+        number:
+          type: integer
+          description: Its place, the first being 1.
+        type:
+          type: string
+          description: What it is in the editor's tree, such as paragraph, heading, bulletList, table or liveBlock.
+        markdown:
+          type: string
+    DocumentMarkdown:
+      type: string
+      maxLength: 1048576
+    DocumentBlockEdit:
+      type: object
+      required: [op]
+      additionalProperties: false
+      properties:
+        op:
+          type: string
+          enum: [replace, insertAfter, append]
+          description: >-
+            replace puts markdown in the block's place, or deletes it
+            without; insertAfter puts it behind the block, or at the start
+            without one; append puts it at the document's end.
+        block:
+          type: string
+          maxLength: 100
+          description: The block's name.
+        markdown:
+          $ref: "#/components/schemas/DocumentMarkdown"
+    NewDocumentEdit:
+      type: object
+      required: [edits]
+      additionalProperties: false
+      properties:
+        ref:
+          type: string
+          format: uuid
+          description: The client's own id of the edit; the same one sent again changes nothing more.
+        edits:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/DocumentBlockEdit"
+    DocumentBlocksEdited:
+      type: object
+      required: [inEffect, document]
+      properties:
+        inEffect:
+          type: boolean
+          description: Whether the document reads so now; false for a suggestion that waits for a person.
+        rejected:
+          type: boolean
+          description: True for an edit sent again whose suggestion a person rejected, which nothing brings back.
+        document:
+          $ref: "#/components/schemas/Document"
+        editId:
+          type: string
+          format: uuid
+          description: The edit, for undoDocumentEdit or as the proposal's id; absent for a person's, and when it changed nothing.
+        foreignInput:
+          $ref: "#/components/schemas/DocumentForeignInputs"
+    DocumentForeignInputs:
+      type: array
+      description: The URLs and mentions that made it a suggestion because no person of the conversation wrote them.
+      items:
+        $ref: "#/components/schemas/DocumentForeignInput"
+    DocumentForeignInput:
+      type: object
+      required: [value, from]
+      properties:
+        value:
+          type: string
+          description: The URL, or the mention's token.
+        from:
+          type: array
+          description: What the run read that carries it; empty when the run itself wrote it.
+          items:
+            $ref: "#/components/schemas/DocumentInputOrigin"
+    DocumentInputOrigin:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          type: string
+          enum: [message, trigger, toolResult, file, instruction]
+        messageId:
+          type: string
+          format: uuid
+          description: A message of this conversation; absent for any other text.
+    DocumentEditRange:
+      type: object
+      required: [from, to]
+      description: Blocks by the editor's positions; from and to are the same where a change only inserts.
+      properties:
+        from:
+          type: integer
+          minimum: 0
+        to:
+          type: integer
+          minimum: 0
+    DocumentEditChange:
+      type: object
+      required: [range, gone]
+      properties:
+        range:
+          $ref: "#/components/schemas/DocumentEditRange"
+        before:
+          type: string
+          description: The blocks it takes away, as Markdown; absent when it only inserts.
+        after:
+          type: string
+          description: The blocks it puts there, as Markdown; absent when it only deletes.
+        below:
+          type: string
+          description: Where an insertion stands, by the start of the nearest text above it, without markup; empty at the start of the document, absent for a change that takes blocks away or whose place is gone.
+        gone:
+          type: boolean
+          description: Whether its blocks are no longer there; the suggestion is refused then.
+    DocumentEdit:
+      type: object
+      required: [id, suggested, createdAt, changes, written]
+      properties:
+        id:
+          type: string
+          format: uuid
+        suggested:
+          type: boolean
+          description: Whether it waits for a person; otherwise it is in effect.
+        digest:
+          type: string
+          description: Says what a suggestion's changes show, which who accepts it sends back; absent when a block of it is gone.
+        by:
+          type: string
+          format: uuid
+          description: The account that wrote it, an assistant's, a workflow's or another service account's.
+        for:
+          type: string
+          format: uuid
+          description: The person it wrote for.
+        acceptedBy:
+          type: string
+          format: uuid
+          description: Who accepted it as a suggestion.
+        createdAt:
+          type: string
+          format: date-time
+        foreignInput:
+          $ref: "#/components/schemas/DocumentForeignInputs"
+        changes:
+          type: array
+          description: What a suggestion would change; empty for an edit in effect.
+          items:
+            $ref: "#/components/schemas/DocumentEditChange"
+        written:
+          type: array
+          description: The blocks of an edit in effect that read as it wrote them; empty for a suggestion.
+          items:
+            $ref: "#/components/schemas/DocumentEditRange"
+    DocumentEditList:
+      type: object
+      required: [version, items]
+      properties:
+        version:
+          type: integer
+          description: The version of the document every range is in.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentEdit"
+        nextCursor:
+          type: string
+          description: Not set while all edits fit one page, as they do now.
+    DocumentEditAcceptance:
+      type: object
+      required: [digest]
+      additionalProperties: false
+      description: What acceptProposal takes as the edits of kind documentEdit.
+      properties:
+        digest:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: >-
+            The `digest` of the DocumentEdit that was shown to who accepts it.
+            409 of type document-blocks-changed when the blocks read
+            otherwise by now: show it again.
+    DocumentEditProposal:
+      type: object
+      required: [documentId, title, edit]
+      description: An edit suggested in a document, as listProposals describes it (kind documentEdit).
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          description: The document's title.
+        edit:
+          $ref: "#/components/schemas/DocumentEdit"
     DocumentRange:
       type: object
       required: [from, to]
@@ -795,6 +1102,30 @@ components:
           type: string
           format: date-time
           description: When the last change of the version was made.
+    DocumentEditRecord:
+      type: object
+      required: [documentId, editId, suggested, rejected, asked, accepted, createdAt]
+      properties:
+        documentId:
+          type: string
+          format: uuid
+        editId:
+          type: string
+          format: uuid
+        suggested:
+          type: boolean
+          description: Whether it still waits for a person.
+        rejected:
+          type: boolean
+        asked:
+          type: boolean
+          description: Whether an assistant or a workflow made it for the person.
+        accepted:
+          type: boolean
+          description: Whether the person accepted it as a suggestion.
+        createdAt:
+          type: string
+          format: date-time
     DocumentVersionWithText:
       allOf:
         - $ref: "#/components/schemas/DocumentVersion"
@@ -1008,6 +1339,15 @@ components:
             markdown:
               type: string
               description: The text as Markdown; with format markdown.
+            blocks:
+              type: array
+              description: The blocks that lie in no other, in their order; with format blocks.
+              items:
+                $ref: "#/components/schemas/DocumentBlock"
+            suggestionId:
+              type: string
+              format: uuid
+              description: With createDocument, the proposal the text waits as; absent when it is in effect.
     DocumentList:
       type: object
       required: [items]
@@ -1025,6 +1365,8 @@ components:
       properties:
         title:
           $ref: "#/components/schemas/DocumentTitle"
+        markdown:
+          $ref: "#/components/schemas/DocumentMarkdown"
     DocumentChange:
       type: object
       required: [title]
@@ -1181,6 +1523,11 @@ x-audit-actions:
   document.created: a document was created (target the conversation; details hold its id, never its title or text).
   document.deleted: a document was deleted with its message and thread (target the conversation; details hold its id).
   document.channel_set: a document became the one its channel shows first (target the conversation; details hold its id).
+  document_edit.applied: an assistant, a workflow or another service account edited a document (target the conversation; details hold documentId, editId, the count of blocks, and run, for and workflow where there are any, never the text).
+  document_edit.suggested: as document_edit.applied, for an edit that waits for a person.
+  document_edit.accepted: a person accepted a suggested edit (target the conversation; details hold documentId, editId and by, who suggested it).
+  document_edit.rejected: a person rejected a suggested edit (details as document_edit.accepted).
+  document_edit.undone: a person undid an edit of automation (details as document_edit.accepted).
   document_policy.updated: an admin changed the workspace's policy for documents (details hold version, creators and the limits).
 x-personal-data:
   documents:
@@ -1205,3 +1552,8 @@ x-personal-data:
     description: The kept versions of documents the person is an author of, without the text, which others wrote too.
     items:
       $ref: "#/components/schemas/DocumentAuthorship"
+  documentEdits:
+    type: array
+    description: Edits by assistants and workflows that are still kept and were made for the person or accepted by them, without the text, which is the conversation's.
+    items:
+      $ref: "#/components/schemas/DocumentEditRecord"

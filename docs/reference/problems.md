@@ -116,6 +116,13 @@ that answers the same, read the document anew with getDocument.
 409. The commit names an older schema than the server's. Reload the app or
 update the program; reading as Markdown still works.
 
+### document-blocks-changed
+
+409. An edit by blocks, a suggested edit someone accepts or an undo names
+blocks that read otherwise by now; the detail names them, and nothing
+changed. Read the document again (getDocument with format blocks,
+listDocumentEdits) and decide whether the edit still applies.
+
 ### document-unsettled
 
 409. Members' devices hold different texts of a document of an end-to-end

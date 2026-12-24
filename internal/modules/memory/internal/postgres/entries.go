@@ -13,6 +13,7 @@ import (
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/internal/postgres/gen"
@@ -39,45 +40,20 @@ func (s *Store) InsertEntry(ctx context.Context, e memory.Entry) error {
 	return err
 }
 
-// foreignInput is an entry's foreign input as the column keeps it.
-type foreignInput struct {
-	Value string          `json:"value"`
-	From  []foreignOrigin `json:"from,omitempty"`
-}
-
-type foreignOrigin struct {
-	Kind string `json:"kind"`
-	ID   string `json:"id,omitempty"`
-}
-
 // foreignJSON is fs as the column keeps it, nil for none.
 func foreignJSON(fs []memory.Foreign) ([]byte, error) {
 	if len(fs) == 0 {
 		return nil, nil
 	}
-	out := make([]foreignInput, len(fs))
-	for i, f := range fs {
-		out[i].Value = f.Value
-		for _, o := range f.From {
-			out[i].From = append(out[i].From, foreignOrigin{Kind: string(o.Kind), ID: o.ID})
-		}
-	}
-	return json.Marshal(out)
+	return json.Marshal(fs)
 }
 
 // foreignOf reads the column; what it cannot read is no foreign input
 // named, as the entry stays what its acting says.
 func foreignOf(raw []byte) []memory.Foreign {
-	var in []foreignInput
-	if len(raw) == 0 || json.Unmarshal(raw, &in) != nil {
+	var out []memory.Foreign
+	if len(raw) == 0 || json.Unmarshal(raw, &out) != nil {
 		return nil
-	}
-	out := make([]memory.Foreign, len(in))
-	for i, f := range in {
-		out[i].Value = f.Value
-		for _, o := range f.From {
-			out[i].From = append(out[i].From, memory.Origin{Kind: memory.OriginKind(o.Kind), ID: o.ID})
-		}
 	}
 	return out
 }
@@ -133,6 +109,19 @@ func (s *Store) CountEntries(ctx context.Context, channelID uuid.UUID) (all, pro
 // Remembered implements memory.Store.
 func (s *Store) Remembered(ctx context.Context, channelID uuid.UUID, limit int) ([]memory.Entry, error) {
 	rows, err := s.q(ctx).Remembered(ctx, gen.RememberedParams{ChannelID: channelID, Limit: limit32(limit)})
+	return entriesOf(rows), err
+}
+
+// FindEntries implements memory.Store.
+func (s *Store) FindEntries(ctx context.Context, q search.TextQuery) ([]memory.Entry, error) {
+	each := make([]string, len(q.Words))
+	for i, w := range q.Words {
+		each[i] = search.TSQuery([]string{w}, false)
+	}
+	rows, err := s.q(ctx).FindEntries(ctx, gen.FindEntriesParams{
+		Query: search.TSQuery(q.Words, q.Any), Queries: each, ByRank: q.ByRank,
+		ChannelIds: q.ChannelIDs, Since: timePtr(q.Since), Until: timePtr(q.Until), RowLimit: limit32(q.Limit),
+	})
 	return entriesOf(rows), err
 }
 

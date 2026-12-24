@@ -64,12 +64,16 @@ export function safeHref(href: string): boolean {
   return /^[\w.~!$&'()*+,;=:%-]*$/.test(parts[1] ?? '') && URL.canParse(href);
 }
 
+/** What no text on the server holds; a plain paste may bring it. */
+const nul = '\u0000';
+
 /** Whether the server takes the text as it is: how deep it nests, where
- * its links lead, and how many live blocks it holds. */
+ * its links lead, how many live blocks it holds, and no NUL. */
 export function takes(doc: Node): boolean {
   const strange: Node[] = [];
   const kinds = new Set<string>();
   doc.descendants((n) => {
+    if (n.text?.includes(nul)) strange.push(n);
     if (n.marks.some((m) => m.type.name === 'link' && !safeHref(String(m.attrs.href))))
       strange.push(n);
     if (n.type.name === 'liveBlock') kinds.add(String(n.attrs.kind));
@@ -123,7 +127,8 @@ function acceptedNodes(content: Fragment): Fragment {
     if (n.type.name === 'liveBlock' && !live(n.attrs)) return;
     const marks = acceptedMarks(n.marks);
     if (n.isText) {
-      out.push(n.mark(marks));
+      const text = (n.text ?? '').replaceAll(nul, '');
+      if (text) out.push(n.type.schema.text(text, marks));
       return;
     }
     const attrs = attributes[n.type.name]?.(n.attrs) ?? n.attrs;

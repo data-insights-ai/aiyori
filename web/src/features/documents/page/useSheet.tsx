@@ -18,7 +18,7 @@ const route = getRouteApi('/signed-in/channels/$channelId/documents/$documentId'
  * the comments or versions beside it, which the address names. */
 export function useSheet(document: Document, channel: Channel, open?: OpenDocument) {
   usePageTitle(document.title);
-  const { beside, comment } = route.useSearch();
+  const { beside, comment, block } = route.useSearch();
   const navigate = route.useNavigate();
   const show = (search: DocumentSearch) => {
     void navigate({ search, replace: true });
@@ -32,6 +32,7 @@ export function useSheet(document: Document, channel: Channel, open?: OpenDocume
   return {
     writes,
     comment,
+    block,
     onComment: (messageId: string) => {
       show({ beside: 'comments', comment: messageId });
     },

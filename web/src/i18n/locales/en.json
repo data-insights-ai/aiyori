@@ -2062,6 +2062,13 @@
         "deleted": "Document deleted",
         "channel_set": "Channel document chosen"
       },
+      "document_edit": {
+        "applied": "Document edited by automation",
+        "suggested": "Document edit suggested by automation",
+        "accepted": "Suggested document edit accepted",
+        "rejected": "Suggested document edit rejected",
+        "undone": "Document edit by automation undone"
+      },
       "connector_app": {
         "added": "Own Google app added",
         "secret_replaced": "Secret of an own Google app replaced",
@@ -2163,14 +2170,15 @@
     }
   },
   "search": {
-    "label": "Search messages",
+    "label": "Search messages and documents",
     "placeholder": "Search",
     "title": "Search",
-    "intro": "Find messages in the channels you can read.",
+    "intro": "Find messages, documents and entries of the record in the channels you can read.",
     "searching": "Searching…",
     "count_one": "{{count}} result",
     "count_other": "{{count}} results",
-    "none": "No messages found",
+    "none": "Nothing found",
+    "texts": "Documents and record",
     "noneHint": "Try fewer or shorter words, or other filters.",
     "inThread": "in a thread",
     "files_one": "{{count}} file",
@@ -2745,6 +2753,18 @@
       "title": "Waiting for you",
       "count_one": "{{count}} item",
       "count_other": "{{count}} items"
+    },
+    "foreign": {
+      "title": "Why it waits",
+      "intro": "It carries links or mentions that appeared only in text no one who may post here wrote:",
+      "from": "from",
+      "message": "a message in this channel",
+      "messageElsewhere": "a message elsewhere",
+      "trigger": "what started the workflow",
+      "toolResult": "a tool’s result",
+      "file": "a file",
+      "instruction": "an instruction",
+      "self": "written by the automation itself"
     }
   },
   "billing": {
@@ -3084,7 +3104,7 @@
     "others": "Other channels",
     "people": "People",
     "search": "Search",
-    "searchFor": "Search messages for “{{q}}”",
+    "searchFor": "Search for “{{q}}”",
     "none": "No conversations yet",
     "hintMove": "↑↓ move",
     "hintOpen": "↵ open",
@@ -3639,17 +3659,7 @@
       "agentGone": "by an agent"
     },
     "foreign": {
-      "title": "Why it waits",
-      "intro": "It carries links or mentions that appeared only in text no one who may post here wrote:",
-      "short": "Carries text no one here wrote",
-      "from": "from",
-      "message": "a message in this channel",
-      "messageElsewhere": "a message elsewhere",
-      "trigger": "what started the workflow",
-      "toolResult": "a tool’s result",
-      "file": "a file",
-      "instruction": "an instruction",
-      "self": "written by the automation itself"
+      "short": "Carries text no one here wrote"
     },
     "message": {
       "label": "Record entries from this message"
@@ -5747,6 +5757,7 @@
     "text": "Text of {{title}}",
     "placeholder": "Write, or type @ to mention someone",
     "empty": "This document is empty.",
+    "found": "The search result is marked in the text.",
     "open": "Open",
     "openNamed": "Open {{title}}",
     "edited": "Edited {{date}}",
@@ -5874,7 +5885,7 @@
     },
     "encrypted": {
       "untitled": "Encrypted document",
-      "newLede": "Everyone who writes in this conversation can edit it. Its title and text are encrypted; the server cannot read them.",
+      "newLede": "Everyone who writes in this conversation can edit it. Its title and text are encrypted: the server cannot read them, assistants and workflows cannot change them, and only the search on members’ devices finds them.",
       "refused": "Document not opened",
       "refusedBody": "The document belongs to an end-to-end encrypted conversation, but the server lists it as one it can read. It is not opened.",
       "waiting": "This device cannot open the document yet",
@@ -5923,6 +5934,34 @@
       "notTaken": "The change breaks a rule of the document, such as its largest size, and was not made.",
       "noVersions": "One is kept as members write. This device lists those it could read.",
       "keptBy": "Stored by {{name}}"
+    },
+    "edits": {
+      "title": "Changes by automation",
+      "someone": "A deleted account",
+      "suggestion": "Suggestion by {{name}}",
+      "suggests": "Suggested by {{by}}",
+      "alsoPart": "Part of the same suggestion",
+      "for": "for {{name}}",
+      "acceptedBy": "accepted by {{name}}",
+      "written": "Written by {{by}}",
+      "replaces": "Takes the place of the crossed-out text above:",
+      "removes": "Removes the crossed-out text above.",
+      "goes": "Takes away:",
+      "old": "Now:",
+      "new": "Then:",
+      "comes": "Adds:",
+      "comesFirst": "Adds at the start of the document:",
+      "comesBelow": "Adds below “{{text}}”:",
+      "gone": "The text this would change is no longer there. The suggestion can only be rejected.",
+      "accept": "Accept",
+      "reject": "Reject",
+      "conflict": "The text changed since this was shown. Look at the suggestion again and decide.",
+      "targets": "Links and mentions in this suggestion",
+      "undo": "Undo",
+      "undoNamed": "Undo the change by {{name}}",
+      "undoConflict": "Someone changed this text since. Go back to an earlier version, or edit it by hand.",
+      "inDocument": "Suggested change in “{{title}}”",
+      "show": "Open the document in {{place}}"
     }
   }
 }

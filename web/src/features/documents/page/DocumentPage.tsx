@@ -89,7 +89,8 @@ function useOpening(channelId: string, documentId: string, me: string | undefine
     if (!missing || me === undefined) return;
     // Nothing of it stays on the device of who may not read it any more.
     forgetDocument(me, documentId);
-    if (gone && engine) forgetSealed(engine, { channelId, id: documentId });
+    if (gone && engine)
+      forgetSealed(engine, { channelId, id: documentId });
   }, [missing, gone, me, engine, channelId, documentId]);
   const as = () => {
     if (missing) return 'missing';
@@ -126,7 +127,7 @@ function Sheet({
   // The list hears of a new title; the text is read once.
   const listed = useDocuments(document.channelId).data?.pages.flatMap((p) => p.items);
   const now = listed?.find((d) => d.id === document.id) ?? document;
-  const { frame, head, writes, comment, onComment } = useSheet(now, channel);
+  const { frame, head, writes, comment, block, onComment } = useSheet(now, channel);
   return frame(
     shelf ? (
       <DocumentEditor
@@ -137,6 +138,7 @@ function Sheet({
         editable={writes}
         onStartAgain={onStartAgain}
         comment={comment}
+        block={block}
         onComment={onComment}
         head={head}
       />

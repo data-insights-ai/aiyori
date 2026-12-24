@@ -50,7 +50,7 @@ func On(newStore func(module.Core) memory.Store) module.Module {
 		Work: func(*module.Env) module.WorkBuild {
 			return func(core module.Core) (module.Work, error) {
 				s, err := service(core, newStore(core))
-				return module.Work{Offers: s.Service}, err
+				return module.Work{Offers: s.Service, Texts: s.record}, err
 			}
 		},
 	}
@@ -83,6 +83,7 @@ func build(core module.Core, store memory.Store) (module.Provides, error) {
 			memory.EntryDecided: identity.ServerTopic, module.CoreEvent(memory.EntriesChanged): "channel",
 		},
 		Offers: p.Service,
+		Texts:  p.record,
 	}, nil
 }
 

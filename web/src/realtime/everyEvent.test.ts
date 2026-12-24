@@ -134,10 +134,14 @@ const updates: Record<string, QueryKey[]> = {
     ['billing', 'search'],
     ['assistant', 'models'],
   ],
-  'channel-entries.changed': [['memory', 'entries', 'c1']],
+  'channel-entries.changed': [
+    ['memory', 'entries', 'c1'],
+    ['chat', 'search'],
+  ],
   'document.changed': [
     ['documents', 'list', 'c1'],
     ['documents', 'ofChannel', 'c1'],
+    ['chat', 'search'],
   ],
   // The list and the inbox follow the positions (positionsKey): one
   // syncChanges, and the entries that moved by id.

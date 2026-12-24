@@ -27,7 +27,9 @@ Four layers enforce it, each with its own test:
 | People | a guest sees and messages only co-members; a mention or `@here` reaches it only in its channels; an assistant where a guest is reads only what the guest may, offers only the channel's connectors and resolves only members |
 | Realtime | only its channels' topics; joining or a role change reconnects it |
 
-Open: own account and settings, its channels, search, notifications,
+Open: own account and settings, its channels with their documents and record (in the app,
+also in a live block, only the entries in effect, without what waits or
+its foreign input), search, notifications,
 inbox, drafts, reminders, custom emoji, the realtime token. Closed:
 public channels, creating channels, groups, the directory, availability,
 admin operations, API keys, personal assistants, integrations,

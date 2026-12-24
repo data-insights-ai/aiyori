@@ -57,6 +57,13 @@ export const documents = {
       Part: lazyRouteComponent(() => import('./comments/CommentWords'), 'CommentWords'),
     },
   ],
+  // The edits automation suggests, in Waiting for you.
+  proposals: [
+    {
+      kind: 'documentEdit',
+      Part: lazyRouteComponent(() => import('./automation/DocumentEditItem'), 'DocumentEditItem'),
+    },
+  ],
   composerActions: [() => import('./channel/composerAction').then((m) => m.documentAction)],
   sealedComposerActions: [() => import('./channel/composerAction').then((m) => m.documentAction)],
   background: [lazyRouteComponent(() => import('./encrypted/GoneWatch'), 'GoneWatch')],

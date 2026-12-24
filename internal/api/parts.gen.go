@@ -359,6 +359,9 @@ type DocumentsOperations interface {
 	DeleteDocument(ctx context.Context, request DeleteDocumentRequestObject) (DeleteDocumentResponseObject, error)
 	ListDocumentCommits(ctx context.Context, request ListDocumentCommitsRequestObject) (ListDocumentCommitsResponseObject, error)
 	SendDocumentCommit(ctx context.Context, request SendDocumentCommitRequestObject) (SendDocumentCommitResponseObject, error)
+	ListDocumentEdits(ctx context.Context, request ListDocumentEditsRequestObject) (ListDocumentEditsResponseObject, error)
+	EditDocumentBlocks(ctx context.Context, request EditDocumentBlocksRequestObject) (EditDocumentBlocksResponseObject, error)
+	UndoDocumentEdit(ctx context.Context, request UndoDocumentEditRequestObject) (UndoDocumentEditResponseObject, error)
 	CreateSealedDocument(ctx context.Context, request CreateSealedDocumentRequestObject) (CreateSealedDocumentResponseObject, error)
 	ListSealedDocumentEntries(ctx context.Context, request ListSealedDocumentEntriesRequestObject) (ListSealedDocumentEntriesResponseObject, error)
 	SendSealedDocumentEntry(ctx context.Context, request SendSealedDocumentEntryRequestObject) (SendSealedDocumentEntryResponseObject, error)
@@ -765,7 +768,7 @@ var PersonalFields = map[string][]string{
 	"delivery":          {"deliveryChoice", "pushSubscriptions"},
 	"demo":              {},
 	"dictation":         {},
-	"documents":         {"documents", "documentChanges", "sealedDocumentEntries", "documentVersions"},
+	"documents":         {"documents", "documentChanges", "sealedDocumentEntries", "documentVersions", "documentEdits"},
 	"drafts":            {"drafts"},
 	"emoji":             {"customEmoji"},
 	"encryption":        {"encryption"},

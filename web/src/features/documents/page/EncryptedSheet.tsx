@@ -68,6 +68,7 @@ function Opened({
   state: OpenState;
   spot: HTMLElement | null;
   comment: string | undefined;
+  block: number | undefined;
   onComment: (messageId: string) => void;
 }) {
   const { t } = useTranslation();
