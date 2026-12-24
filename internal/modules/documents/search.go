@@ -6,7 +6,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
+	"strings"
 	"time"
 	"uuid"
 
@@ -19,9 +21,9 @@ const (
 	IndexEvery = 15 * time.Second
 	// indexedPerRound bounds one round; the next goes on.
 	indexedPerRound = 100
-	// A search reads at most maxBehind documents the index is behind of,
-	// each of at most maxBehindBytes: a large tree costs many times its
-	// size to parse. The others are left out until the next round.
+	// A search looks at the text of at most maxBehind documents the index is
+	// behind of, the best by it. It searches a tree of up to maxBehindBytes
+	// anew; of a larger one, whose words cost too much, the place alone.
 	maxBehind      = 3
 	maxBehindBytes = 128 << 10
 )
@@ -29,25 +31,30 @@ const (
 // Found is what the store looks for: documents of ChannelIDs changed in
 // [Since, Until) with every one of Phrases in the index, or with Any of
 // them; the newest change first, or ByRank those with the most of the
-// phrases first, then those that have their words most often.
+// phrases first, then those that have their words most often. Only those
+// are found whose index is current, or, with Behind, only those whose index
+// is of an earlier state: what it says may be gone from the text.
 type Found struct {
 	Phrases      [][]string
 	Any, ByRank  bool
+	Behind       bool
 	ChannelIDs   []uuid.UUID
 	Since, Until time.Time
 	Limit        int
 }
 
-// Hit is a document the store found and what of it matched.
+// Hit is a document the store found, what of it matched and the size of
+// its tree.
 type Hit struct {
 	Document
 	Match
+	Bytes int
 }
 
 // IndexTexts writes the index of each document that changed since it was
 // written last, for the search, and answers how many it read. It acts
-// for nobody: a round of the module calls it. One document that fails does
-// not hold up the others.
+// for nobody: a round of the module calls it. A document that fails does
+// not hold up the others, in this round or the next.
 func (s *Service) IndexTexts(ctx context.Context) (int, error) {
 	ids, err := s.store.Unindexed(ctx, SchemaVersion, indexedPerRound)
 	if err != nil {
@@ -60,11 +67,13 @@ func (s *Service) IndexTexts(ctx context.Context) (int, error) {
 		if err == nil {
 			err = s.store.SetIndex(ctx, d, x)
 		}
-		if err != nil && !unread(err) {
-			errs = append(errs, fmt.Errorf("documents: index %s: %w", id, err))
-		}
-		if err == nil {
+		switch {
+		case err == nil:
 			n++
+		case ctx.Err() != nil:
+			return n, ctx.Err()
+		case !unread(err):
+			errs = append(errs, fmt.Errorf("documents: index %s: %w", id, err), s.store.IndexFailed(ctx, id, s.now()))
 		}
 	}
 	return n, errors.Join(errs...)
@@ -90,8 +99,9 @@ func (s *Service) Kind() search.TextKind { return search.TextDocument }
 func (s *Service) Scope() string { return identity.ScopeChannelDocumentsRead }
 
 // FindTexts finds the documents with the words by the index, which shows
-// only those it is not behind of, so deleted words are not found. Of those
-// people write in right now it reads a few small ones as they are.
+// only those it is not behind of. Of those people write in right now it
+// looks at a few as they are, so it shows no text that is deleted. One it
+// cannot read is left out.
 func (s *Service) FindTexts(ctx context.Context, q search.TextQuery) ([]search.TextHit, error) {
 	f := Found{
 		Phrases: phrases(q.Words), Any: q.Any, ByRank: q.ByRank, ChannelIDs: q.ChannelIDs, Since: q.Since, Until: q.Until, Limit: q.Limit,
@@ -103,20 +113,22 @@ func (s *Service) FindTexts(ctx context.Context, q search.TextQuery) ([]search.T
 	if err != nil {
 		return nil, err
 	}
-	f.Limit = maxBehind
-	behind, err := s.store.Behind(ctx, f, maxBehindBytes)
+	f.Behind, f.Limit = true, maxBehind
+	behind, err := s.store.Find(ctx, f)
 	if err != nil {
 		return nil, err
 	}
-	for _, id := range behind {
+	for _, old := range behind {
 		// One changed between the two queries is in both.
-		hits = slices.DeleteFunc(hits, func(h Hit) bool { return h.ID == id })
-		d, x, err := s.index(ctx, id)
-		if err != nil && !unread(err) {
-			return nil, err
-		}
-		if m, ok := x.Match(f); err == nil && ok {
-			hits = append(hits, Hit{d, m})
+		hits = slices.DeleteFunc(hits, func(h Hit) bool { return h.ID == old.ID })
+		now, ok, err := s.current(ctx, old, f)
+		switch {
+		case ctx.Err() != nil:
+			return nil, ctx.Err()
+		case err != nil && !unread(err):
+			s.logger.LogAttrs(ctx, slog.LevelError, "search leaves a document out", slog.String("documentId", old.ID.String()), slog.Any("error", err))
+		case ok:
+			hits = append(hits, now)
 		}
 	}
 	out := make([]search.TextHit, len(hits))
@@ -130,4 +142,46 @@ func (s *Service) FindTexts(ctx context.Context, q search.TextQuery) ([]search.T
 		}
 	}
 	return out, nil
+}
+
+// current is a hit of an index behind its document as the document is now,
+// false when it no longer matches.
+func (s *Service) current(ctx context.Context, h Hit, f Found) (Hit, bool, error) {
+	d, tree, err := s.read(ctx, h.ID)
+	if err != nil {
+		return Hit{}, false, err
+	}
+	texts := tree.Texts()
+	if h.Bytes <= maxBehindBytes {
+		m, ok := indexOf(d.Title, texts).Match(f)
+		return Hit{Document: d, Match: m}, ok, nil
+	}
+	m, ok := h.stands(d.Title, texts, f)
+	return Hit{Document: d, Match: m}, ok, nil
+}
+
+// stands looks for what h shows in the texts as they are now: the block
+// that reads as the index says, wherever it stands, or the one in its place
+// with as many of the phrases. Where the match was the title, the title
+// must still have one. The other phrases of h are not looked for again.
+func (h Hit) stands(title string, texts []string, f Found) (Match, bool) {
+	f.Any = true
+	least := 1
+	if h.Place != TitlePlace {
+		was, _ := indexOf("", []string{h.Text}).Match(f)
+		least = was.Found
+	}
+	// The first text is what a hit of the title shows.
+	near := make([]string, len(texts))
+	first, same := true, false
+	for i, text := range texts {
+		text = strings.TrimSpace(text)
+		equal := !same && slices.Contains(pieces(strings.ReplaceAll(text, "\x00", " ")), h.Text)
+		if i == h.Place || equal || first && text != "" {
+			near[i] = text
+		}
+		same, first = same || equal, first && text == ""
+	}
+	m, _ := indexOf(title, near).Match(f)
+	return Match{Found: h.Found, Place: m.Place, Text: m.Text}, m.Found >= least
 }

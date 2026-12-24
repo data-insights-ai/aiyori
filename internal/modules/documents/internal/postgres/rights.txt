@@ -1,6 +1,6 @@
 columns documents.comments: UPDATE (range_from, range_to, version)
 columns documents.commits: UPDATE (sent_by)
-columns documents.documents: UPDATE (created_by, saved_version, searched_at, title, tree, tree_schema, unsaved_bytes, updated_at, updated_by, version)
+columns documents.documents: UPDATE (created_by, saved_version, search_failed_at, searched_at, title, tree, tree_schema, unsaved_bytes, updated_at, updated_by, version)
 columns documents.policy: UPDATE (blocks, commit_bytes, creators, per_conversation, state_bytes, updated_at, updated_by, version)
 columns documents.versions: UPDATE (authors)
 columns documents.words: UPDATE (folded, places, texts, version, words)

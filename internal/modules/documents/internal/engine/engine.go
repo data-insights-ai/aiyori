@@ -8,6 +8,7 @@
 package engine
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	_ "embed"
@@ -118,6 +119,9 @@ func (d Doc) Commit(ctx context.Context, since []jsontext.Value, steps jsontext.
 	}
 	if err := shape(steps); err != nil {
 		return Doc{}, nil, err
+	}
+	if nul(steps) {
+		return Doc{}, nil, refuse("a text holds a character no text may hold")
 	}
 	own, err := schema.ParseSteps(steps)
 	if err != nil {
@@ -250,6 +254,20 @@ func applyStep(doc prosemirror.Doc, s prosemirror.Step) (prosemirror.Doc, error)
 		return nil, refuse("steps the editor does not make")
 	}
 	return next, nil
+}
+
+// nul reports whether a string of the JSON holds a NUL, which JSON writes
+// escaped alone and PostgreSQL keeps in no text.
+func nul(raw []byte) bool {
+	for i := 0; i < len(raw); i++ {
+		if raw[i] != '\\' {
+			continue
+		}
+		if i++; bytes.HasPrefix(raw[i:], []byte("u0000")) {
+			return true
+		}
+	}
+	return false
 }
 
 func refuse(why string) error { return fmt.Errorf("%w: %s", ErrRefused, why) }

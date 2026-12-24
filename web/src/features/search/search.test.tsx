@@ -3,6 +3,7 @@ import { Outlet } from '@tanstack/react-router';
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { chooseFilter } from '../../test/filters';
+import { matchOnly } from '../../test/media';
 
 import { channelDetailsPage, chatPages, engineering, renderChat } from '../chat/testing';
 import { mockDocument } from '../documents/mocks/documents';
@@ -168,6 +169,22 @@ test('a document that matches opens at the block with the words', async () => {
   expect(scrolled.mock.contexts).toContain(text.querySelector('.is-found'));
   expect(text).toHaveFocus();
   expect(screen.getByText('The search result is marked in the text.')).toHaveRole('status');
+});
+
+test('on a touch screen the block is shown without opening the keyboard', async () => {
+  matchOnly('(pointer: coarse), (max-width: 720px)');
+  const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView');
+  mockDocument(engineering, 'Offsite', mockAccounts()[1]?.id, {
+    type: 'doc',
+    content: [paragraph('Where we go'), paragraph('The zeppelin leaves at nine')],
+  });
+  renderAt('/search?q=zeppelin');
+  const group = await screen.findByRole('region', { name: 'Documents and record' });
+  await userEvent.click(await within(group).findByRole('link', { name: /Offsite/ }));
+  const text = await screen.findByRole('textbox', { name: 'Text of Offsite' });
+  expect(await screen.findByText('The search result is marked in the text.')).toHaveRole('status');
+  expect(scrolled.mock.contexts).toContain(text.querySelector('.is-found'));
+  expect(text).not.toHaveFocus();
 });
 
 test('an entry of the record that matches opens in it', async () => {

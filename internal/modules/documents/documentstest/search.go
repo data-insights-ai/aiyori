@@ -5,6 +5,7 @@ package documentstest
 import (
 	"cmp"
 	"context"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -13,9 +14,11 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 )
 
-// indexed is a document's index, with the UpdatedAt it is of.
+// indexed is a document's index, with the UpdatedAt it is of and when
+// writing it failed last.
 type indexed struct {
 	of      time.Time
+	failed  time.Time
 	version int
 	documents.Index
 }
@@ -31,14 +34,15 @@ func (s *Store) SetIndex(ctx context.Context, d documents.Document, x documents.
 	return tx{s}.SetIndex(ctx, d, x)
 }
 
+// IndexFailed implements documents.Store.
+func (s *Store) IndexFailed(ctx context.Context, id uuid.UUID, at time.Time) error {
+	defer s.lock(ctx)()
+	return tx{s}.IndexFailed(ctx, id, at)
+}
+
 // Find implements documents.Store.
 func (s *Store) Find(ctx context.Context, f documents.Found) ([]documents.Hit, error) {
 	return locked(ctx, s, func(t tx) ([]documents.Hit, error) { return t.Find(ctx, f) })
-}
-
-// Behind implements documents.Store.
-func (s *Store) Behind(ctx context.Context, f documents.Found, bytes int) ([]uuid.UUID, error) {
-	return locked(ctx, s, func(t tx) ([]uuid.UUID, error) { return t.Behind(ctx, f, bytes) })
 }
 
 // behind reports whether the document changed since its index was written.
@@ -47,10 +51,20 @@ func (k kept) behind() bool {
 }
 
 func (t tx) Unindexed(_ context.Context, schema, limit int) ([]uuid.UUID, error) {
-	return ids(t.newest(limit, func(k kept) bool { return !k.index.of.Equal(k.UpdatedAt) && k.state.Schema <= schema })), nil
+	list := t.newest(len(t.s.docs), func(k kept) bool { return !k.index.of.Equal(k.UpdatedAt) && k.state.Schema <= schema })
+	slices.SortStableFunc(list, func(a, b documents.Document) int {
+		return t.s.docs[a.ID].index.failed.Compare(t.s.docs[b.ID].index.failed)
+	})
+	return ids(list[:min(limit, len(list))]), nil
 }
 
+// errText is PostgreSQL's refusal of a text with a NUL.
+var errText = errors.New("documentstest: a text with a NUL")
+
 func (t tx) SetIndex(_ context.Context, d documents.Document, x documents.Index) error {
+	if slices.ContainsFunc(x.Pieces, func(p documents.Piece) bool { return strings.Contains(p.Text, "\x00") }) {
+		return errText
+	}
 	k, ok := t.s.docs[d.ID]
 	if ok && k.UpdatedAt.Equal(d.UpdatedAt) && !k.index.of.Equal(d.UpdatedAt) {
 		k.index = indexed{of: d.UpdatedAt, version: d.Version, Index: x}
@@ -59,13 +73,21 @@ func (t tx) SetIndex(_ context.Context, d documents.Document, x documents.Index)
 	return nil
 }
 
+func (t tx) IndexFailed(_ context.Context, id uuid.UUID, at time.Time) error {
+	if k, ok := t.s.docs[id]; ok {
+		k.index.failed = at
+		t.s.docs[id] = k
+	}
+	return nil
+}
+
 func (t tx) Find(_ context.Context, f documents.Found) ([]documents.Hit, error) {
 	var out []documents.Hit
 	often := map[uuid.UUID]int{}
-	for _, d := range t.newest(len(t.s.docs), func(k kept) bool { return !k.behind() && within(k, f) }) {
+	for _, d := range t.newest(len(t.s.docs), func(k kept) bool { return k.behind() == f.Behind && within(k, f) }) {
 		x := t.s.docs[d.ID].index
 		if m, ok := x.Match(f); ok {
-			out = append(out, documents.Hit{Document: d, Match: m})
+			out = append(out, documents.Hit{Document: d, Match: m, Bytes: len(t.s.docs[d.ID].state.Tree)})
 			often[d.ID] = times(x.Index, f)
 		}
 	}
@@ -75,14 +97,6 @@ func (t tx) Find(_ context.Context, f documents.Found) ([]documents.Hit, error) 
 		})
 	}
 	return out[:min(f.Limit, len(out))], nil
-}
-
-func (t tx) Behind(_ context.Context, f documents.Found, bytes int) ([]uuid.UUID, error) {
-	f.Any = true
-	return ids(t.newest(f.Limit, func(k kept) bool {
-		_, ok := k.index.Match(f)
-		return ok && k.behind() && within(k, f) && len(k.state.Tree) <= bytes
-	})), nil
 }
 
 // times is how often the words of f stand in a document.

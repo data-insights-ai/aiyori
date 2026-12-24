@@ -46,7 +46,7 @@ func On(newStore func(module.Core) documents.Store) module.Module {
 		// Assistants' runs in the work role search the documents.
 		Work: func(*module.Env) module.WorkBuild {
 			return func(core module.Core) (module.Work, error) {
-				return module.Work{Texts: documents.NewService(newStore(core), chatsOf(core), core.Accounts(), core.Audit)}, nil
+				return module.Work{Texts: documents.NewService(newStore(core), chatsOf(core), core.Accounts(), core.Audit, documents.WithLogger(core.Logger))}, nil
 			}
 		},
 	}
@@ -68,7 +68,7 @@ func ceilingsOf(env *module.Env) documents.Limits {
 }
 
 func build(core module.Core, store documents.Store, ceilings documents.Limits) (module.Provides, error) {
-	opts := []documents.Option{documents.WithCeilings(ceilings)}
+	opts := []documents.Option{documents.WithCeilings(ceilings), documents.WithLogger(core.Logger)}
 	limiter, err := core.LimiterOf(documents.CommitLimiter)
 	if err != nil {
 		return module.Provides{}, err

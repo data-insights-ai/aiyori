@@ -3,8 +3,12 @@
 package documents_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json/jsontext"
+	"fmt"
+	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -137,20 +141,132 @@ func TestAQuestionFindsTheBestDocumentBehindManyNewerOnes(t *testing.T) {
 	}
 }
 
-// A document people write in right now is found by its text as it is, but a
-// large one, which costs too much to read, only once the round wrote it.
-func TestADocumentTheIndexIsBehindOfIsReadWhenSmall(t *testing.T) {
-	f := newTeam(t)
-	small, large := f.Document(f.ada, f.channel, "Zeppelin"), f.Document(f.ada, f.channel, "Zeppelin")
-	f.index()
-	f.Now = f.Now.Add(time.Minute)
-	f.Send(f.ada, small.ID, documentstest.Typing(0, "leaves"))
-	f.Send(f.ada, large.ID, documentstest.Typing(0, strings.Repeat("leaves ", 20_000)))
-	if got := f.finds(f.ada, "zeppelin leaves"); len(got) != 1 || got[0].ID != small.ID || *got[0].Block != 0 {
-		t.Errorf("before the round: %d hits", len(got))
+// replaces puts blocks of these texts from from to to stood.
+func (f team) replaces(id uuid.UUID, version, from, to int, texts ...string) {
+	f.T.Helper()
+	blocks := make([]string, len(texts))
+	for i, text := range texts {
+		blocks[i] = `{"type":"paragraph","content":[{"type":"text","text":"` + text + `"}]}`
 	}
+	f.Send(f.ada, id, documents.NewCommit{Version: version, Ref: uuid.NewV7(), Schema: documents.SchemaVersion, Steps: jsontext.Value(
+		fmt.Sprintf(`[{"stepType":"replace","from":%d,"to":%d,"slice":{"content":[%s]}}]`, from, to, strings.Join(blocks, ",")),
+	)})
+}
+
+func plain(snippet []search.SnippetPart) string {
+	var b strings.Builder
+	for _, p := range snippet {
+		b.WriteString(p.Text)
+	}
+	return b.String()
+}
+
+// While people write in a document its index is behind. It is found all the
+// same, by what still stands in it, whatever its size.
+func TestADocumentPeopleWriteInIsFound(t *testing.T) {
+	for name, filler := range map[string]string{"small": "Agenda", "large": strings.Repeat("agenda ", 20_000)} {
+		t.Run(name, func(t *testing.T) {
+			f := newTeam(t)
+			d := f.Document(f.ada, f.channel, "Offsite")
+			f.replaces(d.ID, 0, 0, 2, "The zeppelin leaves", "Bring a coat", filler)
+			f.index()
+			finds := func(q string, block int, text string) {
+				t.Helper()
+				got := f.finds(f.ada, q)
+				if len(got) != 1 || got[0].ID != d.ID || got[0].Block == nil || *got[0].Block != block || !strings.Contains(plain(got[0].Snippet), text) {
+					t.Errorf("%s: %+v, want block %d with %q", q, got, block, text)
+				}
+			}
+			f.Now = f.Now.Add(time.Minute)
+			f.replaces(d.ID, 1, 0, 0, "Hello")
+			finds("zeppelin leaves", 1, "The zeppelin leaves")
+			f.replaces(d.ID, 2, 7, 28, "The zeppelin leaves early")
+			f.replaces(d.ID, 3, 0, 7)
+			finds("zeppelin", 0, "leaves early")
+			f.replaces(d.ID, 4, 0, 27, "Nothing")
+			if got := f.finds(f.ada, "zeppelin"); len(got) != 0 {
+				t.Errorf("deleted words are found: %+v", got)
+			}
+			if got := f.finds(f.ada, "offsite"); len(got) != 1 || got[0].Block != nil {
+				t.Errorf("by the title: %+v", got)
+			}
+			if _, err := f.Service.Rename(f.ada, d.ID, "Party"); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.finds(f.ada, "offsite"); len(got) != 0 {
+				t.Errorf("by an earlier title: %+v", got)
+			}
+		})
+	}
+}
+
+// broken keeps a document whose tree is tree.
+func (f team) broken(title, tree string) documents.Document {
+	f.T.Helper()
+	posted := f.Document(f.ada, f.channel, title)
+	d := documents.Document{
+		ID: uuid.NewV7(), ChannelID: f.channel, MessageID: posted.MessageID, Title: title, CreatedAt: f.Now, UpdatedAt: f.Now,
+	}
+	err := f.Store.InTx(f.T.Context(), func(ctx context.Context, tx documents.Store) error {
+		if err := tx.Delete(ctx, posted.ID); err != nil {
+			return err
+		}
+		return tx.Insert(ctx, d, documents.State{Schema: documents.SchemaVersion, Tree: []byte(tree)}, 1000)
+	})
+	if err != nil {
+		f.T.Fatal(err)
+	}
+	return d
+}
+
+func TestATextWithANULFromBeforeIsIndexed(t *testing.T) {
+	f := newTeam(t)
+	f.broken("Plan", `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"zeppelin\u0000leaves"}]}]}`)
 	f.index()
-	if got := f.finds(f.ada, "zeppelin leaves"); len(got) != 2 {
-		t.Errorf("after it: %d hits", len(got))
+	if got := f.finds(f.ada, "leaves"); len(got) != 1 {
+		t.Errorf("found %+v", got)
+	}
+}
+
+// Documents that fail in every round leave room for the others.
+func TestDocumentsThatFailDoNotStopTheIndex(t *testing.T) {
+	f := newTeam(t)
+	fine := f.Document(f.ada, f.channel, "Zeppelin")
+	for range 100 {
+		f.Now = f.Now.Add(time.Second)
+		f.broken("Broken", `{"type":"nothing"}`)
+	}
+	for range 2 {
+		if _, err := f.Service.IndexTexts(t.Context()); err == nil {
+			t.Error("a document that fails is not reported")
+		}
+	}
+	if got := f.finds(f.ada, "zeppelin"); len(got) != 1 || got[0].ID != fine.ID {
+		t.Errorf("found %+v", got)
+	}
+}
+
+func TestADocumentThatCannotBeReadIsLeftOutAlone(t *testing.T) {
+	var logged bytes.Buffer
+	f := newTeam(t, documents.WithLogger(slog.New(slog.NewTextHandler(&logged, nil))))
+	fine, small := f.Document(f.ada, f.channel, "Zeppelin"), f.Document(f.ada, f.channel, "Zeppelin")
+	f.index()
+	broken := f.broken("Zeppelin", `{"type":"nothing"}`)
+	x := documents.Index{Words: map[string]int{"zeppelin": 1}, Pieces: []documents.Piece{{Place: documents.TitlePlace, Text: "Zeppelin", Folded: " zeppelin "}}}
+	if err := f.Store.SetIndex(t.Context(), broken, x); err != nil {
+		t.Fatal(err)
+	}
+	f.Now = f.Now.Add(time.Minute)
+	for _, id := range []uuid.UUID{broken.ID, small.ID} {
+		if _, err := f.Service.Rename(f.ada, id, "Zeppelin too"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := f.finds(f.ada, "zeppelin")
+	if len(got) != 2 || !slices.ContainsFunc(got, func(h search.TextResult) bool { return h.ID == fine.ID }) {
+		t.Errorf("found %+v", got)
+	}
+	if !strings.Contains(logged.String(), broken.ID.String()) {
+		t.Errorf("logged %q", logged.String())
 	}
 }

@@ -19,7 +19,8 @@
 **Documents and record** at the top lists up to ten documents and entries
 of a channel's record with your words. A document opens at the place that
 matches, an entry in the record. They are left out when you filter by
-person, file or thread. New text in a document is found after a few seconds.
+person, file or thread. While people write in a document, new words are found
+after about 15 seconds. The text shown is always what stands there now.
 
 For example, `budget in:#finance from:@ada after:2026-10-01` finds Ada's
 messages about the budget in #finance since October.

@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 	"uuid"
 
@@ -27,6 +28,7 @@ type Service struct {
 	audit    Audit
 	ceilings Limits
 	now      func() time.Time
+	logger   *slog.Logger
 }
 
 // Option changes how a Service is built.
@@ -41,10 +43,15 @@ func WithCeilings(l Limits) Option { return func(s *Service) { s.ceilings = l } 
 // WithLimiter bounds each person's commits; without it nothing does.
 func WithLimiter(l Limiter) Option { return func(s *Service) { s.commits = l } }
 
+// WithLogger makes the service log to logger what it passes over.
+func WithLogger(logger *slog.Logger) Option { return func(s *Service) { s.logger = logger } }
+
 // NewService builds the service on its store, chat, the accounts and the
 // audit log.
 func NewService(store Store, chats Chat, accounts Accounts, log Audit, opts ...Option) *Service {
-	s := &Service{store: store, chat: chats, accounts: accounts, audit: log, ceilings: DefaultCeilings, now: time.Now}
+	s := &Service{
+		store: store, chat: chats, accounts: accounts, audit: log, ceilings: DefaultCeilings, now: time.Now, logger: slog.Default(),
+	}
 	for _, opt := range opts {
 		opt(s)
 	}

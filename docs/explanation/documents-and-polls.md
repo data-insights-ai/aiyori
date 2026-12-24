@@ -205,9 +205,15 @@ into a document; anonymous sealed polls follow an outside review
   message can pass (`from:`, `has:file`, `is:thread`). A document is one
   hit: the block with the most of the words, which the link opens. A round
   writes the words and block texts of changed documents every 15 seconds
-  (`documents.words`), so a search parses no document. A document changed
-  since is not shown from its index, so deleted words are never found; a
-  few small ones are read as they are, others wait for the round. A source
+  (`documents.words`), so a search reads the text of no document whose index
+  is current. Of those changed since, it takes the three best by their index
+  and looks at their text as it is now; others wait for the round. One of up
+  to 128 KiB is searched anew. Of a larger one only the block that matched is
+  looked for: it is shown while it still stands there, or its changed text
+  still has as many of the words. So a hit never shows deleted text, but for
+  up to a round a large document may be found by several words of which one,
+  in another block, is gone. A document that cannot be read or indexed is
+  logged and left out alone, and the round takes it after all others. A source
   that fails or is late (`SEARCH_TIMEOUT`) is left out, never the messages.
 - **Retention.** Versions follow the conversation's period from when each
   was written. Commits go after 90 days, or after that period where it is

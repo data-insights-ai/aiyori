@@ -67,6 +67,8 @@ func StoreContract(t *testing.T, open func(t *testing.T) documents.Store) {
 		"comments":                        holdsComments,
 		"the index of the search":         holdsIndex,
 		"an index behind its document":    holdsBehind,
+		"the rank behind a document":      holdsRankBehind,
+		"an index that cannot be written": holdsFailures,
 		"the search's rank and phrases":   holdsRank,
 		"the policy by its version":       holdsPolicy,
 		"a person's data and its erasure": holdsPersonal,

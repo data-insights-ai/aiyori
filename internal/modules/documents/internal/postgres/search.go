@@ -39,6 +39,11 @@ func (s *Store) SetIndex(ctx context.Context, d documents.Document, x documents.
 	})
 }
 
+// IndexFailed implements documents.Store.
+func (s *Store) IndexFailed(ctx context.Context, id uuid.UUID, at time.Time) error {
+	return s.q(ctx).IndexFailed(ctx, gen.IndexFailedParams{ID: id, At: &at})
+}
+
 // vector writes words as a tsvector's text. A word's places say only how
 // often it stands in the document, which ts_rank reads from them.
 func vector(words map[string]int) string {
@@ -56,7 +61,7 @@ func vector(words map[string]int) string {
 // Find implements documents.Store.
 func (s *Store) Find(ctx context.Context, f documents.Found) ([]documents.Hit, error) {
 	p := gen.FindDocumentsParams{
-		Query: query(f), AnyQuery: joined(f, " | "), ByRank: f.ByRank, Least: 1, ChannelIds: f.ChannelIDs,
+		Query: query(f), AnyQuery: joined(f, " | "), ByRank: f.ByRank, Behind: f.Behind, Least: 1, ChannelIds: f.ChannelIDs,
 		Since: timePtr(f.Since), Until: timePtr(f.Until), RowLimit: safecast.IntToInt32(f.Limit),
 	}
 	if !f.Any {
@@ -74,18 +79,10 @@ func (s *Store) Find(ctx context.Context, f documents.Found) ([]documents.Hit, e
 	for i, r := range rows {
 		out[i] = documents.Hit{
 			ID: r.ID, ChannelID: r.ChannelID, MessageID: r.MessageID, Title: r.Title, UpdatedAt: r.UpdatedAt,
-			Found: int(r.Found), Place: int(r.Place), Text: r.Text,
+			Found: int(r.Found), Place: int(r.Place), Text: r.Text, Bytes: int(r.TreeBytes),
 		}
 	}
 	return out, nil
-}
-
-// Behind implements documents.Store.
-func (s *Store) Behind(ctx context.Context, f documents.Found, bytes int) ([]uuid.UUID, error) {
-	return s.q(ctx).DocumentsBehind(ctx, gen.DocumentsBehindParams{
-		Query: joined(f, " | "), Bytes: safecast.IntToInt32(bytes), ChannelIds: f.ChannelIDs, Since: timePtr(f.Since), Until: timePtr(f.Until),
-		RowLimit: safecast.IntToInt32(f.Limit),
-	})
 }
 
 // query is what a document's words must meet before its phrases are looked

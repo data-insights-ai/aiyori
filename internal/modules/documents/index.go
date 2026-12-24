@@ -48,6 +48,8 @@ func indexOf(title string, blocks []string) Index {
 	x := Index{Words: map[string]int{}}
 	size := 0
 	add := func(place int, text string) {
+		// PostgreSQL's text holds no NUL; the engine takes none any more.
+		text = strings.ReplaceAll(text, "\x00", " ")
 		words := cut(search.Words(text))
 		for _, w := range words {
 			n := x.Words[w]

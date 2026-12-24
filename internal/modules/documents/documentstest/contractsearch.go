@@ -54,6 +54,14 @@ func (h searched) index(d documents.Document, x documents.Index) {
 	}
 }
 
+// fails says that writing d's index failed, so many minutes after at.
+func (h searched) fails(d documents.Document, minute int) {
+	h.t.Helper()
+	if err := h.s.IndexFailed(h.t.Context(), d.ID, at.Add(time.Duration(minute)*time.Minute)); err != nil {
+		h.t.Fatal(err)
+	}
+}
+
 func (h searched) stale(want ...uuid.UUID) {
 	h.t.Helper()
 	got, err := h.s.Unindexed(h.t.Context(), documents.SchemaVersion, 5)
@@ -93,6 +101,8 @@ func holdsIndex(t *testing.T, s documents.Store) {
 	h := searched{t, s, uuid.NewV7()}
 	plan, budget := h.add(0, documents.Index{}), h.add(1, documents.Index{})
 	h.stale(budget.ID, plan.ID)
+	h.fails(budget, 1)
+	h.stale(plan.ID, budget.ID)
 	h.finds(asIs, []string{"launch"})
 	h.index(plan, index("plan", "launch it", "", "friday"))
 	h.index(budget, index("budget", "launches", "money"))
@@ -108,7 +118,28 @@ func holdsIndex(t *testing.T, s documents.Store) {
 	h.finds(func(f *documents.Found) { f.ChannelIDs = []uuid.UUID{uuid.NewV7()} }, []string{"launch"})
 }
 
-// Behind the document, its index shows nothing, but says where to look.
+// Documents whose index cannot be written come after all others, the one
+// that waits longest first, until it is written.
+func holdsFailures(t *testing.T, s documents.Store) {
+	h := searched{t, s, uuid.NewV7()}
+	fine, first, second := h.add(0, documents.Index{}), h.add(1, documents.Index{}), h.add(2, documents.Index{})
+	if err := s.SetIndex(t.Context(), second, index("plan", "a\x00b")); err == nil {
+		t.Error("a text with a NUL is kept")
+	}
+	h.fails(second, 20)
+	h.fails(first, 10)
+	h.stale(fine.ID, first.ID, second.ID)
+	h.fails(first, 30)
+	h.stale(fine.ID, second.ID, first.ID)
+	h.index(first, index("plan"))
+	h.stale(fine.ID, second.ID)
+	if _, err := s.Rename(t.Context(), first.ID, "party", uuid.NewV7(), at.Add(-time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	h.stale(fine.ID, first.ID, second.ID) // its failure is past
+}
+
+// Behind the document, its index shows nothing unless it is asked for.
 func holdsBehind(t *testing.T, s documents.Store) {
 	h, ctx := searched{t, s, uuid.NewV7()}, t.Context()
 	plan, budget := h.add(0, index("plan", "launch it")), h.add(1, index("budget", "launches"))
@@ -118,11 +149,16 @@ func holdsBehind(t *testing.T, s documents.Store) {
 	}
 	h.stale(plan.ID)
 	h.finds(asIs, []string{"launch"}, budget.ID)
-	f := documents.Found{Phrases: [][]string{{"launch"}}, ChannelIDs: []uuid.UUID{h.channel}, Limit: 5}
-	for bytes, want := range map[int][]uuid.UUID{1 << 10: {plan.ID}, 1: nil} {
-		if got, err := s.Behind(ctx, f, bytes); err != nil || !slices.Equal(got, want) {
-			t.Errorf("behind, up to %d bytes: %v %v, want %v", bytes, got, err, want)
-		}
+	behind := func(f *documents.Found) { f.Behind = true }
+	h.finds(behind, []string{"launch", "party"})
+	_, state, err := s.State(ctx, plan.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := h.hits(behind, "launch")
+	want := documents.Match{Found: 1, Place: 0, Text: "launch it"}
+	if len(got) != 1 || got[0].ID != plan.ID || got[0].Match != want || got[0].Bytes != len(state.Tree) {
+		t.Errorf("behind: %+v, want %s with %+v, %d bytes", got, plan.ID, want, len(state.Tree))
 	}
 	// A commit within the same instant is told by the version.
 	twin := h.add(0, index("twin"))
@@ -130,6 +166,7 @@ func holdsBehind(t *testing.T, s documents.Store) {
 		t.Fatal("not stored")
 	}
 	h.finds(asIs, []string{"twin"})
+	h.finds(behind, []string{"twin"}, twin.ID)
 	h.index(plan, index("plan", "late")) // of a version that is no longer the document's
 	h.finds(asIs, []string{"late"})
 	h.index(renamed, index("party"))
@@ -182,4 +219,23 @@ func holdsRank(t *testing.T, s documents.Store) {
 			t.Errorf("%q: %+v, want %+v", c.phrases, got, c.want)
 		}
 	}
+}
+
+// Of the documents an index is behind of, too, the best come first.
+func holdsRankBehind(t *testing.T, s documents.Store) {
+	h := searched{t, s, uuid.NewV7()}
+	best := h.add(0, index("plan", "when does the zeppelin leave"))
+	older := []uuid.UUID{best.ID}
+	for i := range 4 {
+		older = append(older, h.add(1+i, index("notes", "leave zeppelin the")).ID)
+	}
+	for i, id := range older {
+		if _, err := s.Rename(t.Context(), id, "later", uuid.NewV7(), at.Add(time.Duration(1+i)*time.Hour)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, anyOf := range []bool{true, false} {
+		h.finds(func(f *documents.Found) { f.Behind, f.Any, f.ByRank, f.Limit = true, anyOf, true, 1 }, []string{"when", "zeppelin"}, best.ID)
+	}
+	h.finds(func(f *documents.Found) { f.Behind, f.Limit = true, 1 }, []string{"when"}, best.ID)
 }

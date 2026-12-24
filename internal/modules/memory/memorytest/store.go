@@ -96,6 +96,9 @@ func (s *Store) InsertEntry(_ context.Context, e memory.Entry) error {
 		// As the postgres store answers a fixed id stored meanwhile.
 		return fmt.Errorf("%w: %w", memory.ErrConflict, errDuplicate)
 	}
+	if err := checked(e); err != nil {
+		return err
+	}
 	s.data().entries[e.ID] = e
 	return nil
 }
@@ -126,6 +129,9 @@ func (s *Store) UpdateEntry(_ context.Context, e memory.Entry) error {
 	e.ChannelID, e.Kind, e.MessageID, e.MessageAt, e.ProposedBy, e.RequestedBy, e.CreatedAt =
 		old.ChannelID, old.Kind, old.MessageID, old.MessageAt, old.ProposedBy, old.RequestedBy, old.CreatedAt
 	e.By, e.Acting, e.Foreign = old.By, old.Acting, old.Foreign
+	if err := checked(e); err != nil {
+		return err
+	}
 	s.data().entries[e.ID] = e
 	return nil
 }

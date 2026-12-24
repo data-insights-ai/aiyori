@@ -6,12 +6,13 @@
 -- searched_at is the updated_at it was written for: a round of the module
 -- writes it for every document where the two differ, also those from before,
 -- and the search shows a document by it only while the two are equal and
--- version is the document's. The work login reads both, as its assistants search.
+-- version is the document's. search_failed_at is when writing it failed
+-- last. The work login reads both, as its assistants search.
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
 
-ALTER TABLE documents.documents ADD COLUMN searched_at timestamptz;
+ALTER TABLE documents.documents ADD COLUMN searched_at timestamptz, ADD COLUMN search_failed_at timestamptz;
 
 CREATE TABLE documents.words (
     document_id uuid PRIMARY KEY REFERENCES documents.documents (id) ON DELETE CASCADE,
@@ -23,7 +24,7 @@ CREATE TABLE documents.words (
 );
 CREATE INDEX words_words ON documents.words USING gin (words);
 
-GRANT UPDATE (searched_at) ON documents.documents TO aiyori_app;
+GRANT UPDATE (searched_at, search_failed_at) ON documents.documents TO aiyori_app;
 GRANT SELECT, INSERT ON documents.words TO aiyori_app;
 GRANT UPDATE (version, words, places, texts, folded) ON documents.words TO aiyori_app;
 

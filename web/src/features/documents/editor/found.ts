@@ -4,7 +4,9 @@ import type { Node } from '@tiptap/pm/model';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { useEditorState } from '@tiptap/react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+
+import { useTouchLayout } from '../../../ui/media';
 
 interface Range {
   from: number;
@@ -56,17 +58,24 @@ export const foundBlock = () =>
 
 /** Brings the block a search result leads to into view and puts the focus
  * there, with the caret at its start where the reader writes, so a screen
- * reader reads on from it. The text may have changed since the search:
+ * reader reads on from it. On a touch screen the focus stays where it is:
+ * it would open the keyboard over the text. The text may have changed since the search:
  * without a block there it opens at its start. Answers whether it is there. */
 export function useFoundBlock(editor: Editor, place: number | undefined): boolean {
+  const touch = useTouchLayout();
+  const focuses = useRef(!touch);
+  useEffect(() => {
+    focuses.current = !touch;
+  }, [touch]);
   useEffect(() => {
     if (editor.isDestroyed) return;
     const found = place === undefined ? null : blockAt(editor.state.doc, place);
     const tr = editor.state.tr.setMeta(key, { found }).setMeta('addToHistory', false);
-    if (found) tr.setSelection(TextSelection.near(tr.doc.resolve(found.from + 1)));
+    if (found && focuses.current)
+      tr.setSelection(TextSelection.near(tr.doc.resolve(found.from + 1)));
     editor.view.dispatch(tr);
     if (!found) return;
-    editor.view.dom.focus({ preventScroll: true });
+    if (focuses.current) editor.view.dom.focus({ preventScroll: true });
     editor.view.dom.querySelector('.is-found')?.scrollIntoView({ block: 'center' });
   }, [editor, place]);
   return useEditorState({ editor, selector: ({ editor: e }) => key.getState(e.state) != null });

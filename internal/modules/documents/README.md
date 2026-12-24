@@ -44,7 +44,8 @@ own, whose thread is where people talk about it.
 - `IndexTexts`, a round of the module, writes what the search finds a
   changed document by (`index.go`, `documents.words`): its folded words and
   the texts of its title and blocks. `FindTexts`, chat's `search.Texts`,
-  ranks by them in the store, in the api and in the work role, and reads
-  only a few small documents that changed since. It checks no caller: the search does.
+  ranks by them in the store, in the api and in the work role, and looks
+  at the text of only a few documents that changed since. A document that
+  cannot be indexed waits behind the others (`IndexFailed`). It checks no caller: the search does.
 - Erasing a person drops their name from documents, commits and versions; the text
   stays, as a channel's messages do.

@@ -103,6 +103,7 @@ export function EntryRecord({
   const detail = useEntryFacts(e).slice(1).join(' · ');
   const remove = useDeleteEntry(e.channelId);
   const keeps = useMayKeep(e.channelId);
+  const guest = useMe().data?.role === 'guest';
   return (
     <SideDialog
       eyebrow={t(`memory.kind.${e.kind}`)}
@@ -112,7 +113,7 @@ export function EntryRecord({
     >
       <Stack gap={16}>
         <EntryActions entry={e} remove={remove} onEdit={onEdit} onClose={onClose} />
-        <ForeignInput entry={e} />
+        {!guest && <ForeignInput entry={e} />}
         {keeps && e.state === 'confirmed' && (
           <RemoveEntry entry={e} remove={remove} onRemoved={onClose} />
         )}
