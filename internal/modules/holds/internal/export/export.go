@@ -34,8 +34,8 @@ type Source interface {
 	Messages(ctx context.Context, hold chat.Hold, channelID, after uuid.UUID) iter.Seq2[records.HeldMessage, error]
 	OpenFile(ctx context.Context, a chat.Attachment) (io.ReadCloser, error)
 	// Kept lists the files of what the modules keep of the conversation
-	// outside its messages (its record), those with content only.
-	Kept(ctx context.Context, hold chat.Hold, channelID uuid.UUID) ([]KeptFile, error)
+	// outside its messages (its record, its documents).
+	Kept(ctx context.Context, hold chat.Hold, channelID uuid.UUID) []KeptFile
 	People(ctx context.Context, ids []uuid.UUID) ([]Person, error)
 	// MemberHistory lists who was added to or removed from a channel and
 	// when, oldest first, as the audit log keeps it.

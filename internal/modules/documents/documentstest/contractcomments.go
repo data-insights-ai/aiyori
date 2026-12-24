@@ -52,7 +52,17 @@ func holdsComments(t *testing.T, s documents.Store) {
 	first.Version, second.Range = 3, documents.Range{From: 7, To: 9}
 	stored(first, second)
 
-	if err := s.DeleteComments(ctx, []uuid.UUID{first.MessageID, uuid.NewV7()}); err != nil {
+	among, err := s.CommentsAmong(ctx, []uuid.UUID{first.MessageID, d.MessageID})
+	if err != nil || !slices.Equal(among, []documents.Comment{first}) {
+		t.Errorf("comments among messages: %+v %v", among, err)
+	}
+	if err := s.DeleteComments(ctx, []uuid.UUID{first.MessageID}); err == nil {
+		t.Error("deleted outside a transaction")
+	}
+	err = s.InTx(ctx, func(ctx context.Context, tx documents.Store) error {
+		return tx.DeleteComments(ctx, []uuid.UUID{first.MessageID, uuid.NewV7()})
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
 	stored(second)

@@ -44,7 +44,7 @@ func (s *Service) CreateDocument(ctx context.Context, in NewDocument) (Text, Edi
 	if err != nil {
 		return Text{}, Edited{}, err
 	}
-	pol, err := s.mayCreate(ctx, p, in.ChannelID)
+	_, pol, err := s.mayCreate(ctx, p, in.ChannelID)
 	if err != nil {
 		return Text{}, Edited{}, err
 	}
@@ -54,7 +54,7 @@ func (s *Service) CreateDocument(ctx context.Context, in NewDocument) (Text, Edi
 	}
 	var read []engine.Edit
 	if !there {
-		if d, read, err = s.newDocument(ctx, p, in, pol.Limits); err != nil {
+		if d, read, err = s.newDocument(ctx, p, in, pol); err != nil {
 			return Text{}, Edited{}, err
 		}
 	}
@@ -88,7 +88,7 @@ func (s *Service) created(ctx context.Context, p identity.Principal, in NewDocum
 
 // newDocument creates in, empty, once its text would fit, and answers that
 // text as read, nil for none.
-func (s *Service) newDocument(ctx context.Context, p identity.Principal, in NewDocument, l Limits) (Document, []engine.Edit, error) {
+func (s *Service) newDocument(ctx context.Context, p identity.Principal, in NewDocument, pol Policy) (Document, []engine.Edit, error) {
 	name, err := title(in.Title)
 	if err != nil {
 		return Document{}, nil, err
@@ -96,38 +96,13 @@ func (s *Service) newDocument(ctx context.Context, p identity.Principal, in NewD
 	if err := s.titled(ctx, p.UserID, in.ChannelID, name, in.Run.Material); err != nil {
 		return Document{}, nil, err
 	}
-	read, err := s.starting(ctx, p, in, l)
+	read, err := s.starting(ctx, p, in, pol.Limits)
 	if err != nil {
 		return Document{}, nil, err
 	}
-	tree, err := engine.Empty().JSON()
-	if err != nil {
-		return Document{}, nil, fmt.Errorf("documents: write the empty document: %w", err)
-	}
-	now := s.now()
-	d := Document{
-		ID: in.ID, ChannelID: in.ChannelID, Title: name, CreatedBy: p.UserID, UpdatedBy: p.UserID, CreatedAt: now, UpdatedAt: now,
-	}
-	if d.ID == (uuid.UUID{}) {
-		d.ID = uuid.NewV7()
-	}
-	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
-		// A title is no message of its own: it mentions nobody.
-		m, err := s.chat.Post(ctx, in.ChannelID, chat.NewMessage{Markdown: mentions.Escape(name)})
-		if err != nil {
-			return err
-		}
-		d.MessageID = m.ID
-		if err := tx.Insert(ctx, d, State{Schema: SchemaVersion, Tree: tree}, l.PerConversation); err != nil {
-			return err
-		}
-		return tx.Emit(ctx, d.event(Created))
-	})
-	if err != nil {
-		return Document{}, nil, err
-	}
-	s.record(ctx, p, audit.DocumentCreated, chat.ChannelTarget(in.ChannelID), map[string]string{"documentId": d.ID.String()})
-	return d, read, nil
+	in.Title = name
+	d, err := s.create(ctx, p, in, engine.Empty(), pol, nil)
+	return d, read, err
 }
 
 // starting reads the text of a new document and refuses one it could not
@@ -149,19 +124,61 @@ func (s *Service) starting(ctx context.Context, p identity.Principal, in NewDocu
 	return edits, err
 }
 
-// mayCreate is the policy as it applies, once it lets p create a document
+// create posts the message of a new document, in with a checked title, and
+// keeps it with the text;
+// then, if any, changes it in the same transaction.
+func (s *Service) create(
+	ctx context.Context, p identity.Principal, in NewDocument, text engine.Doc, pol Policy,
+	then func(context.Context, Store, Document) (Document, error),
+) (Document, error) {
+	tree, err := text.JSON()
+	if err != nil {
+		return Document{}, fmt.Errorf("documents: write a new document: %w", err)
+	}
+	now := s.now()
+	d := Document{
+		ID: in.ID, ChannelID: in.ChannelID, Title: in.Title, CreatedBy: p.UserID, UpdatedBy: p.UserID, CreatedAt: now, UpdatedAt: now,
+	}
+	if d.ID == (uuid.UUID{}) {
+		d.ID = uuid.NewV7()
+	}
+	err = s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		// A title is no message of its own: it mentions nobody.
+		m, err := s.chat.Post(ctx, in.ChannelID, chat.NewMessage{Markdown: mentions.Escape(in.Title)})
+		if err != nil {
+			return err
+		}
+		d.MessageID = m.ID
+		if err := tx.Insert(ctx, d, State{Schema: SchemaVersion, Tree: tree}, pol.Limits.PerConversation); err != nil {
+			return err
+		}
+		if then != nil {
+			if d, err = then(ctx, tx, d); err != nil {
+				return err
+			}
+		}
+		return tx.Emit(ctx, d.event(Created))
+	})
+	if err != nil {
+		return Document{}, err
+	}
+	s.record(ctx, p, audit.DocumentCreated, chat.ChannelTarget(in.ChannelID), map[string]string{"documentId": d.ID.String()})
+	return d, nil
+}
+
+// mayCreate is the conversation and the policy as it applies, once it lets p create a document
 // in the conversation.
-func (s *Service) mayCreate(ctx context.Context, p identity.Principal, channelID uuid.UUID) (Policy, error) {
+func (s *Service) mayCreate(ctx context.Context, p identity.Principal, channelID uuid.UUID) (chat.ChannelView, Policy, error) {
 	c, err := s.writable(ctx, channelID)
 	if err != nil {
-		return Policy{}, err
+		return chat.ChannelView{}, Policy{}, err
 	}
 	pol, err := s.effective(ctx)
 	if err != nil {
-		return Policy{}, err
+		return chat.ChannelView{}, Policy{}, err
 	}
 	if pol.Creators == CreatorsManagers && !manages(p, c) {
-		return Policy{}, fmt.Errorf("%w: the workspace's policy lets the conversation's owners and admins alone create documents", ErrForbidden)
+		return chat.ChannelView{}, Policy{}, fmt.Errorf("%w: the workspace's policy lets the conversation's owners and admins alone create documents", ErrForbidden)
 	}
-	return pol, nil
+	return c, pol, nil
 }

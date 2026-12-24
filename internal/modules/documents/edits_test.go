@@ -604,7 +604,7 @@ func TestEditsNameNoErasedPerson(t *testing.T) {
 	f := newDesk(t)
 	f.proposes()
 	f.edit(f.bot, f.forAda(), documents.BlockEdit{Op: documents.OpAppend, Markdown: "more"})
-	if err := f.Service.ErasePerson(t.Context(), f.adaID); err != nil {
+	if _, err := f.Service.ErasePerson(t.Context(), f.adaID); err != nil {
 		t.Fatal(err)
 	}
 	if all := f.edits(); len(all) != 1 || all[0].For != (uuid.UUID{}) || all[0].By != f.botID {

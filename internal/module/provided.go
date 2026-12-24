@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"errors"
+	"iter"
 	"time"
 	"uuid"
 
@@ -300,20 +301,26 @@ type Jobs struct {
 // of each conversation (docs/explanation/legal-holds.md). It checks no
 // caller; the holds module does.
 type Held interface {
-	// HeldFile names the file, the same for every conversation.
+	// HeldFile names the file, x.jsonl, the same for every conversation.
 	HeldFile() string
 	// HeldConversations lists the conversations the module may hold
 	// something of that hold covers, beside those chat names.
 	HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid.UUID, error)
-	// HeldItems lists what hold covers of the conversation, in a fixed
-	// order; a conversation without any has no file.
-	HeldItems(ctx context.Context, hold chat.Hold, conversation uuid.UUID) ([]HeldItem, error)
+	// HeldItems goes through what hold covers of the conversation, in a
+	// fixed order, behind the item whose Cursor is after ("" from the
+	// start); a conversation without any has no file. It ends with its
+	// first error.
+	HeldItems(ctx context.Context, hold chat.Hold, conversation uuid.UUID, after string) iter.Seq2[HeldItem, error]
 }
 
 // HeldItem is one line of a Held's file.
 type HeldItem struct {
 	// Value is marshaled as the line.
 	Value any
+	// Cursor is where HeldItems goes on after it. A module whose items may
+	// be many gives each one, and the export then splits the file into
+	// parts, x-00000.jsonl and on; without, it is one file.
+	Cursor string
 	// People are the accounts it names, which the export describes; zero
 	// ids are none.
 	People []uuid.UUID

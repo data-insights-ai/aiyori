@@ -106,6 +106,20 @@ export function useEntryLookup(): (id: string) => Entry | null | undefined {
   };
 }
 
+/** Reads the entries of accounts and waits for them, for a text that is
+ * written once; an id of no account or a deleted one has none. It fails
+ * when they cannot be read. */
+export function useEntriesRead(): (ids: readonly string[]) => Promise<Map<string, Entry>> {
+  const queryClient = useQueryClient();
+  return async (ids) => {
+    const known = ids.filter((id) => uuid.test(id));
+    const found = await Promise.all(known.map((id) => queryClient.query(entryQuery(id))));
+    return new Map(
+      found.flatMap((f): [string, Entry][] => (f && f !== 'removed' ? [[f.id, f]] : [])),
+    );
+  };
+}
+
 /** Whether an account id is a deleted account's; false until known. */
 export function useRemovedLookup(): (id: string) => boolean {
   const found = useFound();

@@ -111,11 +111,6 @@ func (s *Service) viewed(tree engine.Doc, e Edit) (EditView, bool, error) {
 	return v, true, err
 }
 
-// wrote reports whether swaps wrote a block, not only deleted some.
-func wrote(swaps []engine.Swap) bool {
-	return slices.ContainsFunc(swaps, func(w engine.Swap) bool { return !w.New.None() })
-}
-
 // Waiting lists up to limit suggestions that wait for the caller, a person
 // who may post in their conversations, the oldest first behind after, in
 // after.ChannelID when it is not zero. Anyone else lists none.
@@ -284,7 +279,12 @@ func (s *Service) Reject(ctx context.Context, id uuid.UUID) error {
 		if err := tx.Lock(ctx, d.ID); err != nil {
 			return err
 		}
-		if err := tx.RejectEdit(ctx, id); err != nil {
+		// Its text is nowhere else, so a legal hold keeps it here.
+		held, err := s.held(ctx, tx, d)
+		if err != nil {
+			return err
+		}
+		if err := tx.RejectEdit(ctx, id, len(held) > 0); err != nil {
 			return err
 		}
 		if err := tx.TrimEdits(ctx, d.ID, maxEdits, maxEditBytes); err != nil {

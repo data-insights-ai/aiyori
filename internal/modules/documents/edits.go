@@ -188,7 +188,7 @@ type writing struct {
 func (s *Service) write(ctx context.Context, w writing) (Edited, error) {
 	for range maxTries {
 		out, err := s.attempt(ctx, w)
-		again := errors.Is(err, errMoved) || errors.Is(err, ErrKept)
+		again := errors.Is(err, errMoved) || errors.Is(err, ErrTaken)
 		if !again && !errors.Is(err, ErrChanged) {
 			return out, err
 		}

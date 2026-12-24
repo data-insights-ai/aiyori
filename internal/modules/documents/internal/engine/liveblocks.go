@@ -23,15 +23,18 @@ const (
 	LiveBlockLink = "aiyori:live/"
 )
 
-// checkLive holds the live blocks a commit adds to accept. One the
+// checkLive holds the live blocks a commit adds to l. One the
 // document has already stays, also when its module is gone or takes other
 // parameters by now: nobody could write around it otherwise.
-func checkLive(before, after prosemirror.Doc, accept func(kind string, params map[string]any) error) error {
-	added := liveBlocks(after)
+func checkLive(before, after prosemirror.Doc, l Limits) error {
+	added, counts := liveBlocks(after)
 	if len(added) == 0 {
 		return nil
 	}
-	had := liveBlocks(before)
+	had, hadCounts := liveBlocks(before)
+	if err := checkCounts(hadCounts, counts, l); err != nil {
+		return err
+	}
 	for key, n := range added {
 		if _, ok := had[key]; ok {
 			continue
@@ -39,29 +42,56 @@ func checkLive(before, after prosemirror.Doc, accept func(kind string, params ma
 		if len(key) > maxParams {
 			return refuse("a live block's parameters are too large")
 		}
-		if accept == nil {
+		if l.LiveBlock == nil {
 			return refuse("live blocks are of no kind here")
 		}
-		if err := accept(n.AttrString("kind"), paramsOf(n)); err != nil {
+		if err := l.LiveBlock(n.AttrString("kind"), paramsOf(n)); err != nil {
 			return refuse(err.Error())
 		}
 	}
 	return nil
 }
 
-// liveBlocks are the live blocks of doc, one of those that are the same.
-func liveBlocks(doc prosemirror.Doc) map[string]*node {
-	out := map[string]*node{}
+// checkCounts refuses live blocks past the bounds, unless the document held
+// as many already.
+func checkCounts(had, now map[string]int, l Limits) error {
+	total := func(counts map[string]int) int {
+		n := 0
+		for _, c := range counts {
+			n += c
+		}
+		return n
+	}
+	if n := total(now); l.LiveBlocks > 0 && n > l.LiveBlocks && n > total(had) {
+		return refuse(fmt.Sprintf("a document holds at most %d live blocks", l.LiveBlocks))
+	}
+	for kind, n := range now {
+		if l.MostLive == nil {
+			break
+		}
+		if most := l.MostLive(kind); most > 0 && n > most && n > had[kind] {
+			return refuse(fmt.Sprintf("a document holds at most %d live blocks %s", most, kind))
+		}
+	}
+	return nil
+}
+
+// liveBlocks are the live blocks of doc, one of those that are the same,
+// and how many of each kind there are.
+func liveBlocks(doc prosemirror.Doc) (map[string]*node, map[string]int) {
+	out, counts := map[string]*node{}, map[string]int{}
 	doc.Descendants(func(n *node, _ int, _ *node, _ int) bool {
 		if n.Type().Name() != liveBlock {
 			return true
 		}
 		// What the parser read always writes again.
 		params, _ := json.Marshal(paramsOf(n), json.Deterministic(true))
-		out[n.AttrString("kind")+" "+string(params)] = n
+		kind := n.AttrString("kind")
+		out[kind+" "+string(params)] = n
+		counts[kind]++
 		return true
 	})
-	return out
+	return out, counts
 }
 
 // paramsOf are a live block's parameters; none for what is no object.

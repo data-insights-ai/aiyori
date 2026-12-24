@@ -1108,6 +1108,9 @@
           },
           "type": "array"
         },
+        "channelDocument": {
+          "type": "boolean"
+        },
         "channelId": {
           "items": {
             "type": "integer"
@@ -1972,6 +1975,9 @@
         "document": {
           "additionalProperties": false,
           "properties": {
+            "channelDocument": {
+              "type": "boolean"
+            },
             "channelId": {
               "items": {
                 "type": "integer"
@@ -2252,6 +2258,9 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "channelDocument": {
+                "type": "boolean"
+              },
               "channelId": {
                 "items": {
                   "type": "integer"
@@ -3695,6 +3704,9 @@
             "type": "object"
           },
           "type": "array"
+        },
+        "channelDocument": {
+          "type": "boolean"
         },
         "channelId": {
           "items": {

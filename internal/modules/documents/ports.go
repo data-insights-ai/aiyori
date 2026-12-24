@@ -10,6 +10,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/records"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
@@ -28,11 +29,19 @@ type Store interface {
 	Document(ctx context.Context, id uuid.UUID) (Document, error)
 	// State reads one with its text, both of the same version.
 	State(ctx context.Context, id uuid.UUID) (Document, State, error)
-	// ByMessage reports whether a document has this message.
+	// ByMessage reports whether a document has this message; OfMessages are
+	// the documents of these.
 	ByMessage(ctx context.Context, messageID uuid.UUID) (bool, error)
+	OfMessages(ctx context.Context, messageIDs []uuid.UUID) ([]Document, error)
 	// Of lists up to limit of a conversation's documents, the newest first,
 	// behind the cursor before (zero for the first page).
 	Of(ctx context.Context, channelID, before uuid.UUID, limit int) ([]Document, error)
+	// ChannelDocument is the one a channel shows first; ErrNotFound for
+	// none.
+	ChannelDocument(ctx context.Context, channelID uuid.UUID) (Document, error)
+	// SetChannelDocument makes a document of the channel its channel
+	// document and notes at on the one before; only inside InTx.
+	SetChannelDocument(ctx context.Context, channelID, id uuid.UUID, at time.Time) (Document, error)
 	// Rename stores the title, by and at.
 	Rename(ctx context.Context, id uuid.UUID, title string, by uuid.UUID, at time.Time) (Document, error)
 	// Lock keeps others from changing or deleting a document until the
@@ -51,6 +60,8 @@ type Store interface {
 	// a gap: none when the one right after it is gone. The first is always
 	// there; the list ends with the one whose steps bring it to bytes.
 	Commits(ctx context.Context, id uuid.UUID, after, limit, bytes int) ([]Commit, error)
+	// FirstCommit is the version of the oldest commit kept, 0 for none.
+	FirstCommit(ctx context.Context, id uuid.UUID) (int, error)
 
 	// Unsaved lists up to limit documents with commits MarkSaved has not
 	// seen: unchanged since quietSince, with at least many of them, or with
@@ -76,12 +87,14 @@ type Store interface {
 
 	// Comments are a document's comments, the oldest first. InsertComment and
 	// MoveComments store a new one and where some stand at a later version;
-	// one that is there already stays. Both only inside InTx. DeleteComments drops
-	// those of messages that are gone.
+	// one that is there already stays. DeleteComments drops those of messages
+	// that are gone. All three only inside InTx. CommentsAmong are the
+	// comments these messages are.
 	Comments(ctx context.Context, id uuid.UUID) ([]Comment, error)
 	InsertComment(ctx context.Context, c Comment) error
 	MoveComments(ctx context.Context, version int, comments []Comment) error
 	DeleteComments(ctx context.Context, messageIDs []uuid.UUID) error
+	CommentsAmong(ctx context.Context, messageIDs []uuid.UUID) ([]Comment, error)
 
 	EditStore
 
@@ -91,12 +104,51 @@ type Store interface {
 	// ErrStale.
 	SetPolicy(ctx context.Context, p Policy, from int) error
 
-	// CreatedBy and CommitsBy read what a person made, for their export, the
-	// commits by document and version, up to limit behind after (the zero
-	// Commit for the first); ErasePerson makes documents, commits and edits name them no more.
+	// CreatedBy, CommitsBy and VersionsBy read what a person made, for their
+	// export, commits and versions by document and version, up to limit
+	// behind after (the zero value for the first).
 	CreatedBy(ctx context.Context, person uuid.UUID) ([]Document, error)
 	CommitsBy(ctx context.Context, person uuid.UUID, after Commit, limit int) ([]Commit, error)
-	ErasePerson(ctx context.Context, person uuid.UUID) error
+	VersionsBy(ctx context.Context, person uuid.UUID, after Version, limit int) ([]Version, error)
+
+	KeepStore
+}
+
+// KeepStore is what retention, erasures and legal holds need of the store.
+type KeepStore interface {
+	// LockHolds takes chat.HoldsLock shared until the transaction ends; a
+	// document is locked before it. Only inside InTx.
+	LockHolds(ctx context.Context) error
+	// Expiring lists up to limit documents nobody changed since e.Before in
+	// e.Channel, or anywhere for the zero id, by id behind after; none that is
+	// its channel's document or was until e.Before.
+	Expiring(ctx context.Context, e records.Expiry, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	// Prunable lists up to limit documents Prune removes something of, by
+	// id behind after.
+	Prunable(ctx context.Context, c Cut, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	// Prune removes what c cuts of a document: commits from the oldest on,
+	// so no gap arises, but none a version was not looked at for (MarkSaved),
+	// and versions but the newest, whose text is the current one until the
+	// next is kept; automation's edits, waiting ones too, go as versions do. Only inside InTx.
+	Prune(ctx context.Context, id uuid.UUID, c Cut) error
+
+	// Naming lists which of the documents ids name one of people as who
+	// created or changed them, or sent a commit, wrote a version or is of an edit of them;
+	// NamingAfter lists all that do, up to limit by id behind after.
+	Naming(ctx context.Context, people, ids []uuid.UUID) ([]uuid.UUID, error)
+	NamingAfter(ctx context.Context, people []uuid.UUID, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	// NamedPeople lists the accounts the store names, up to limit by id
+	// behind after (identity.ErasedSweep).
+	NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
+	// ForgetPeople makes a document with its commits, versions and edits name
+	// people no more, only inside InTx; ForgetSetters the policy.
+	ForgetPeople(ctx context.Context, id uuid.UUID, people []uuid.UUID) error
+	ForgetSetters(ctx context.Context, people []uuid.UUID) error
+
+	// HeldChannels lists the conversations of channels with a document, and
+	// those with one that names one of people, of the documents that lived
+	// between from and to (zero for no bound).
+	HeldChannels(ctx context.Context, channels, people []uuid.UUID, from, to time.Time) ([]uuid.UUID, error)
 }
 
 // EditStore keeps automation's edits (Edit). What writes works only inside
@@ -106,7 +158,7 @@ type EditStore interface {
 	// is one, ErrNotFound for none.
 	Edits(ctx context.Context, documentID uuid.UUID) ([]Edit, error)
 	Edit(ctx context.Context, id uuid.UUID) (Edit, error)
-	// InsertEdit answers ErrKept for an id there is one of.
+	// InsertEdit answers ErrTaken for an id there is one of.
 	InsertEdit(ctx context.Context, e Edit) error
 	// AcceptEdit stores a suggestion as e, in effect; ErrNotFound when it
 	// was decided already.
@@ -116,16 +168,21 @@ type EditStore interface {
 	MoveEdits(ctx context.Context, version int, edits []Edit) error
 	// DeleteEdits removes edits and answers how many there were.
 	DeleteEdits(ctx context.Context, ids []uuid.UUID) (int, error)
-	// RejectEdit keeps of a suggestion that a person rejected it and nothing
-	// of its text; ErrNotFound when it was decided already.
-	RejectEdit(ctx context.Context, id uuid.UUID) error
+	// RejectEdit keeps of a suggestion that a person rejected it, its text
+	// only with keepText; ErrNotFound when it was decided already.
+	RejectEdit(ctx context.Context, id uuid.UUID, keepText bool) error
 	// SuggestedIn is how many suggestions wait in a document, and how many
 	// bytes of text they have.
 	SuggestedIn(ctx context.Context, documentID uuid.UUID) (n, bytes int, err error)
 	// TrimEdits removes a document's oldest edits in effect past keep, and
 	// those behind bytes of newer ones, and its oldest rejected ones past
-	// keep.
+	// keep, but none rejected with its text.
 	TrimEdits(ctx context.Context, documentID uuid.UUID, keep, bytes int) error
+	// EditsAfter lists up to limit of a document, rejected ones too, by id
+	// behind after, for a hold's export; EditsBy those a person asked for or
+	// accepted, for theirs.
+	EditsAfter(ctx context.Context, documentID, after uuid.UUID, limit int) ([]Edit, error)
+	EditsBy(ctx context.Context, person, after uuid.UUID, limit int) ([]Edit, error)
 	// Suggestions lists up to limit that wait in conversations, the oldest
 	// first behind the one made at afterAt with afterID.
 	Suggestions(ctx context.Context, channelIDs []uuid.UUID, afterAt time.Time, afterID uuid.UUID, limit int) ([]Edit, error)

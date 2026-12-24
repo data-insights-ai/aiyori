@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Button, EmptyState, Loading, RecordDetail, Stack } from '@data-insights-ai/ui';
+import { Button, EmptyState, Loading, RecordDetail, Stack, Toolbar } from '@data-insights-ai/ui';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { ErrorText } from '../../../ui/ErrorText';
 import { RecordRow } from '../../../ui/lists/collection';
 import type { Channel } from '../../chat';
+import { hasChannelDocument, useOpenChannelDocument } from './channelDocument';
 import { documentLink } from './documentLink';
 import { NewDocument } from './NewDocument';
 import { useDocuments } from '../queries';
@@ -20,12 +21,13 @@ export function ChannelDocumentsTab({ channel }: { channel: Channel }) {
   const navigate = useNavigate();
   const [adding, setAdding] = useState(false);
   const list = useDocuments(channel.id);
+  const open = useOpenChannelDocument(channel.id);
   const items = list.data?.pages.flatMap((p) => p.items) ?? [];
   return (
     <Stack gap={16}>
       <p>{t('documents.intro')}</p>
       {channel.mayPost === true && !channel.archived && (
-        <div>
+        <Toolbar>
           <Button
             onClick={() => {
               setAdding(true);
@@ -33,8 +35,24 @@ export function ChannelDocumentsTab({ channel }: { channel: Channel }) {
           >
             {t('documents.new')}
           </Button>
-        </div>
+          {hasChannelDocument(channel) && (
+            <Button
+              variant="secondary"
+              loading={open.isPending}
+              onClick={() => {
+                open.mutate(undefined, {
+                  onSuccess: (d) => {
+                    void navigate(documentLink(d));
+                  },
+                });
+              }}
+            >
+              {t('documents.channel.name')}
+            </Button>
+          )}
+        </Toolbar>
       )}
+      <ErrorText error={open.error} />
       <ErrorText error={list.error} />
       {list.isPending && <Loading label={t('ui.loading')} />}
       {list.isSuccess && items.length === 0 && (
@@ -49,7 +67,9 @@ export function ChannelDocumentsTab({ channel }: { channel: Channel }) {
               void navigate(documentLink(d));
             }}
           >
-            <RecordDetail>{edited(d)}</RecordDetail>
+            <RecordDetail>
+              {[...(d.channelDocument ? [t('documents.channel.name')] : []), edited(d)].join(' · ')}
+            </RecordDetail>
           </RecordRow>
         ))}
       </div>

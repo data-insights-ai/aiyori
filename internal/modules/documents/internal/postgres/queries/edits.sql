@@ -25,7 +25,11 @@ WHERE id = sqlc.arg(id) AND suggested;
 
 -- name: RejectEdit :execrows
 -- None when it was decided already.
-UPDATE documents.edits SET suggested = false, rejected = true, changes = '[]', range_froms = '{}', range_tos = '{}', foreign_input = NULL
+UPDATE documents.edits SET suggested = false, rejected = true,
+    changes = CASE WHEN sqlc.arg(keep_text)::boolean THEN changes ELSE '[]' END,
+    range_froms = CASE WHEN sqlc.arg(keep_text)::boolean THEN range_froms ELSE '{}' END,
+    range_tos = CASE WHEN sqlc.arg(keep_text)::boolean THEN range_tos ELSE '{}' END,
+    foreign_input = CASE WHEN sqlc.arg(keep_text)::boolean THEN foreign_input END
 WHERE id = sqlc.arg(id) AND suggested;
 
 -- name: SuggestedIn :one
@@ -42,13 +46,14 @@ DELETE FROM documents.edits WHERE id = ANY(sqlc.arg(ids)::uuid[]);
 
 -- name: TrimEdits :exec
 -- The newest edits in effect of a document stay, up to keep and as long as
--- the ones newer than each have less than most_bytes; of the rejected ones,
--- which have no text, the newest up to keep.
+-- the ones newer than each have less than most_bytes; of the rejected ones
+-- the newest up to keep, and each a legal hold kept the text of.
 DELETE FROM documents.edits WHERE id IN (
     SELECT o.id FROM (
         SELECT e.id, row_number() OVER newest AS place,
             sum(octet_length(e.changes)) OVER (newest ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS newer_bytes
         FROM documents.edits e WHERE e.document_id = sqlc.arg(document_id) AND NOT e.suggested
+          AND NOT (e.rejected AND e.changes <> '[]')
         WINDOW newest AS (PARTITION BY e.rejected ORDER BY e.created_at DESC, e.id DESC)
     ) o WHERE o.place > sqlc.arg(keep)::integer OR o.newer_bytes >= sqlc.arg(most_bytes)::bigint
 );
@@ -62,7 +67,28 @@ WHERE d.channel_id = ANY(sqlc.arg(channel_ids)::uuid[]) AND e.suggested
   AND (e.created_at, e.id) > (sqlc.arg(after_at)::timestamptz, sqlc.arg(after_id)::uuid)
 ORDER BY e.created_at, e.id LIMIT sqlc.arg(row_limit);
 
+-- name: EditsAfter :many
+-- All of a document, rejected ones too, by id.
+SELECT sqlc.embed(e), d.channel_id FROM documents.edits e
+JOIN documents.documents d ON d.id = e.document_id
+WHERE e.document_id = sqlc.arg(document_id) AND e.id > sqlc.arg(after)
+ORDER BY e.id LIMIT sqlc.arg(row_limit);
+
+-- name: EditsBy :many
+-- Those for a person or accepted by them, by id.
+SELECT sqlc.embed(e), d.channel_id FROM documents.edits e
+JOIN documents.documents d ON d.id = e.document_id
+WHERE (e.for_person = sqlc.arg(person)::uuid OR e.accepted_by = sqlc.arg(person)::uuid) AND e.id > sqlc.arg(after)
+ORDER BY e.id LIMIT sqlc.arg(row_limit);
+
+-- name: PruneEdits :exec
+-- Those made before a time, with the text they replaced or suggest.
+DELETE FROM documents.edits WHERE document_id = sqlc.arg(document_id) AND created_at < sqlc.arg(before);
+
 -- name: ForgetInEdits :exec
-UPDATE documents.edits SET edited_by = nullif(edited_by, sqlc.arg(person)::uuid), for_person = nullif(for_person, sqlc.arg(person)::uuid),
-    accepted_by = nullif(accepted_by, sqlc.arg(person)::uuid)
-WHERE edited_by = sqlc.arg(person)::uuid OR for_person = sqlc.arg(person)::uuid OR accepted_by = sqlc.arg(person)::uuid;
+UPDATE documents.edits SET
+    edited_by = CASE WHEN edited_by = ANY(sqlc.arg(people)::uuid[]) THEN NULL ELSE edited_by END,
+    for_person = CASE WHEN for_person = ANY(sqlc.arg(people)::uuid[]) THEN NULL ELSE for_person END,
+    accepted_by = CASE WHEN accepted_by = ANY(sqlc.arg(people)::uuid[]) THEN NULL ELSE accepted_by END
+WHERE document_id = sqlc.arg(document_id) AND (edited_by = ANY(sqlc.arg(people)::uuid[])
+    OR for_person = ANY(sqlc.arg(people)::uuid[]) OR accepted_by = ANY(sqlc.arg(people)::uuid[]));

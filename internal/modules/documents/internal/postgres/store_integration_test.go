@@ -91,7 +91,7 @@ func TestADecisionAndACommitTakeTurns(t *testing.T) {
 				if err := tx.Lock(ctx, d.ID); err != nil {
 					return err
 				}
-				return tx.RejectEdit(ctx, e.ID)
+				return tx.RejectEdit(ctx, e.ID, false)
 			})
 		}()
 		testdb.AwaitLockWait(t, pool, 1)
