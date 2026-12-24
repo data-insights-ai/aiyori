@@ -235,8 +235,8 @@ func wireCorePorts(s coreServices, built []module.Built) error {
 // modules' own (module.Provides.Hears), as River jobs: after the core's own reactions,
 // the relay inserts one job per module that hears the event, on that
 // module's own queue, unique by the entry and the module, so a resent
-// entry inserts nothing new. Each job is worked apart, with River's
-// retries, and stays in the database until it is done.
+// entry inserts nothing new. Each job is worked apart, with River's own
+// number of tries, not the relay's client's, and stays until it is done.
 type hearings struct {
 	kinds  map[module.CoreEvent]string
 	hears  map[string]map[module.CoreEvent]module.Hear
@@ -325,7 +325,7 @@ func (h *hearings) params(e rhooutbox.Entry) []river.InsertManyParams {
 		if hears[name] != nil {
 			out = append(out, river.InsertManyParams{
 				Args:       heardArgs{Module: module, EventID: uuid.UUID(e.ID), Event: e.MessageType, Payload: e.Payload},
-				InsertOpts: &river.InsertOpts{Queue: heardQueue(module), UniqueOpts: river.UniqueOpts{ByArgs: true}},
+				InsertOpts: &river.InsertOpts{Queue: heardQueue(module), MaxAttempts: river.MaxAttemptsDefault, UniqueOpts: river.UniqueOpts{ByArgs: true}},
 			})
 		}
 	}

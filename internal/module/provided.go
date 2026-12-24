@@ -284,6 +284,13 @@ type CopiedTask struct {
 	Read string
 }
 
+// JobKinds registers the workers of a module's Jobs, without what they
+// work with, in the work role, whose client leads: River's rescuer, which
+// runs there, retries a job whose api was killed only when it knows its
+// kind, and discards it otherwise. The registry gets no queue of theirs, so
+// the work role never runs one.
+type JobKinds func(*periodic.Registry)
+
 // Jobs is one River queue the api works: never leading, so the work
 // role's client keeps the periodic jobs.
 type Jobs struct {
@@ -293,6 +300,10 @@ type Jobs struct {
 	Register func(*periodic.Registry)
 	// Use hands the module the client it inserts its jobs with.
 	Use func(*river.Client[pgx.Tx])
+}
+
+func (j Jobs) complete() bool {
+	return j.Queue != "" && j.MaxWorkers > 0 && j.Register != nil && j.Use != nil
 }
 
 // Held is what a module keeps of held conversations outside their messages
