@@ -206,18 +206,20 @@ func TestWhatMakesAnEditASuggestion(t *testing.T) {
 		inEffect bool
 		foreign  []string
 	}{
-		"for a member":               {documents.Run{For: f.adaID}, "plain", true, nil},
-		"for nobody":                 {documents.Run{}, "plain", false, nil},
-		"for someone outside":        {documents.Run{For: f.eveID}, "plain", false, nil},
-		"a workflow that proposes":   {documents.Run{For: f.adaID, Propose: true}, "plain", false, nil},
-		"a member's link":            {documents.Run{For: f.adaID, Material: injected}, "[plan](https://good.example/plan)", true, nil},
-		"a member's mention":         {documents.Run{For: f.adaID, Material: injected}, "<@" + f.adaID.String() + ">", true, nil},
-		"a tool result's link":       {documents.Run{For: f.adaID, Material: injected}, "[plan](" + evil + ")", false, []string{evil}},
-		"written with an escape":     {documents.Run{For: f.adaID, Material: injected}, `https:\/\/evil.example/pay`, false, []string{evil}},
-		"a link the run made up":     {documents.Run{For: f.adaID}, evil, false, []string{evil}},
-		"a mention nobody made":      {documents.Run{For: f.adaID}, "<@" + f.eveID.String() + ">", false, []string{"<@" + f.eveID.String() + ">"}},
-		"a link past a <":            {documents.Run{For: f.adaID, Material: injected}, "[plan](https://good.example/plan</../../evil?a=1)", false, []string{"https://good.example/plan%3C/../../evil?a=1"}},
-		"a link past an entity":      {documents.Run{For: f.adaID, Material: injected}, "[plan](https://good.example/plan&lt;/../../evil)", false, []string{"https://good.example/plan%3C/../../evil"}},
+		"for a member":             {documents.Run{For: f.adaID}, "plain", true, nil},
+		"for nobody":               {documents.Run{}, "plain", false, nil},
+		"for someone outside":      {documents.Run{For: f.eveID}, "plain", false, nil},
+		"a workflow that proposes": {documents.Run{For: f.adaID, Propose: true}, "plain", false, nil},
+		"a member's link":          {documents.Run{For: f.adaID, Material: injected}, "[plan](https://good.example/plan)", true, nil},
+		"a member's mention":       {documents.Run{For: f.adaID, Material: injected}, "<@" + f.adaID.String() + ">", true, nil},
+		"a tool result's link":     {documents.Run{For: f.adaID, Material: injected}, "[plan](" + evil + ")", false, []string{evil}},
+		"written with an escape":   {documents.Run{For: f.adaID, Material: injected}, `https:\/\/evil.example/pay`, false, []string{evil}},
+		"a link the run made up":   {documents.Run{For: f.adaID}, evil, false, []string{evil}},
+		"a mention nobody made":    {documents.Run{For: f.adaID}, "<@" + f.eveID.String() + ">", false, []string{"<@" + f.eveID.String() + ">"}},
+		"a link past a <": {documents.Run{For: f.adaID, Material: injected},
+			"[plan](https://good.example/plan</../../evil?a=1)", false, []string{"https://good.example/plan%3C/../../evil?a=1"}},
+		"a link past an entity": {documents.Run{For: f.adaID, Material: injected},
+			"[plan](https://good.example/plan&lt;/../../evil)", false, []string{"https://good.example/plan%3C/../../evil"}},
 		"a mention of everyone here": {documents.Run{For: f.adaID}, "<@channel>", false, []string{"<@channel>"}},
 	} {
 		c.run.ID = answer
@@ -257,7 +259,8 @@ func TestASuggestionIsAcceptedWhereItStandsNow(t *testing.T) {
 	f.Now = f.Now.Add(time.Hour)
 	f.saved()
 	all := f.edits()
-	if len(all) != 1 || !all[0].Suggested || len(all[0].Changes) != 2 || all[0].Changes[0].Before != "two" || all[0].Changes[0].After != "zwei" || all[0].Changes[1].After != "" {
+	if len(all) != 1 || !all[0].Suggested || len(all[0].Changes) != 2 ||
+		all[0].Changes[0].Before != "two" || all[0].Changes[0].After != "zwei" || all[0].Changes[1].After != "" {
 		t.Fatalf("shown: %+v", all)
 	}
 	for who, want := range map[context.Context]int{f.ada: 1, f.ben: 1, f.eve: 0, f.bot: 0} {
@@ -405,7 +408,8 @@ func TestTheSameEditTwiceAtOnceCountsOnce(t *testing.T) {
 	f := newDesk(t)
 	for _, in := range []documents.NewEdit{
 		{DocumentID: f.doc, Ref: uuid.NewV7(), Edits: []documents.BlockEdit{{Op: documents.OpReplace, Block: f.block(2), Markdown: "zwei"}}, Run: f.forAda()},
-		{DocumentID: f.doc, Ref: uuid.NewV7(), Edits: []documents.BlockEdit{{Op: documents.OpAppend, Markdown: "more"}}, Run: documents.Run{ID: f.answer(), For: f.adaID, Propose: true}},
+		{DocumentID: f.doc, Ref: uuid.NewV7(), Edits: []documents.BlockEdit{{Op: documents.OpAppend, Markdown: "more"}},
+			Run: documents.Run{ID: f.answer(), For: f.adaID, Propose: true}},
 	} {
 		var first documents.Edited
 		f.BeforeStoring = func() {

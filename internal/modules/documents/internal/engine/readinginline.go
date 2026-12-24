@@ -39,18 +39,6 @@ func (r *reader) words(w *words, parent ast.Node, marks []tree) {
 			w.text(oneLine(string(textOf(n, r.src))), []tree{{"type": "code"}})
 		case *ast.RawHTML:
 			w.text(oneLine(string(n.Segments.Value(r.src))), marks)
-		case *ast.Emphasis:
-			kind := "italic"
-			if n.Level == 2 {
-				kind = "bold"
-			}
-			r.words(w, n, with(marks, tree{"type": kind}))
-		case *extended.Strikethrough:
-			r.words(w, n, with(marks, tree{"type": "strike"}))
-		case *ast.Link:
-			r.words(w, n, linked(marks, address(n.Destination)))
-		case *ast.Image:
-			r.words(w, n, linked(marks, address(n.Destination)))
 		case *ast.AutoLink:
 			to := string(n.URL(r.src))
 			if n.AutoLinkType == ast.AutoLinkEmail && !strings.HasPrefix(strings.ToLower(to), "mailto:") {
@@ -63,9 +51,27 @@ func (r *reader) words(w *words, parent ast.Node, marks []tree) {
 			r.box(w, n, marks)
 		case *extended.FootnoteBacklink:
 		default:
-			r.words(w, n, marks)
+			r.words(w, n, inside(n, marks))
 		}
 	}
+}
+
+// inside are the marks of the words within n, which stands within marks.
+func inside(n ast.Node, marks []tree) []tree {
+	switch n := n.(type) {
+	case *ast.Emphasis:
+		if n.Level == 2 {
+			return with(marks, tree{"type": "bold"})
+		}
+		return with(marks, tree{"type": "italic"})
+	case *extended.Strikethrough:
+		return with(marks, tree{"type": "strike"})
+	case *ast.Link:
+		return linked(marks, address(n.Destination))
+	case *ast.Image:
+		return linked(marks, address(n.Destination))
+	}
+	return marks
 }
 
 // box writes a task's box where the list is none of tasks.

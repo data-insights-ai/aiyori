@@ -84,7 +84,8 @@ func build(core module.Core, store documents.Store, ceilings documents.Limits) (
 	if core.Identity != nil && core.Identity.Demo() {
 		opts = append(opts, documents.WithDemo())
 	}
-	service := documents.NewService(store, chats{core.Chat, core.ChatParts.Channels, core.ChatParts.Messages, core.ChatParts.Presence}, core.Accounts(), core.Audit, opts...)
+	chat := chats{core.Chat, core.ChatParts.Channels, core.ChatParts.Messages, core.ChatParts.Presence}
+	service := documents.NewService(store, chat, core.Accounts(), core.Audit, opts...)
 	core.Background("document-versions", module.Round(core.Logger, "document versions round", documents.SaveEvery, service.SaveVersions))
 	handlers := httpapi.NewHandlers(service)
 	return module.Provides{

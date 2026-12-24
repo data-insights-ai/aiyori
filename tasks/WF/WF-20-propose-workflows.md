@@ -2,7 +2,7 @@
 id: WF-20
 title: Agents set up dashboards
 status: open
-depends: [CDOC-6, CDOC-7, WF-18]
+depends: [CDOC-6, WF-18]
 ---
 
 `docs/explanation/workflows.md` ("API and MCP") and

@@ -93,7 +93,10 @@ func TestAWriteInsideOrOfADraftAsksAndHoldsNothing(t *testing.T) {
 	if _, err := c.Call(t.Context(), module.AssistantToolContext{RunID: keyed.ID}, "edit_board", jsontext.Value(`{}`), uuid.UUID{}); err == nil {
 		t.Error("a key without the scope wrote")
 	}
-	deny := hooks.Hook{ID: uuid.NewV7(), Scope: hooks.ScopeOrganization, Name: "no boards", Action: hooks.ActionDeny, Mode: hooks.ModeActive, Tools: []string{"edit_board"}}
+	deny := hooks.Hook{
+		ID: uuid.NewV7(), Scope: hooks.ScopeOrganization, Name: "no boards",
+		Action: hooks.ActionDeny, Mode: hooks.ModeActive, Tools: []string{"edit_board"},
+	}
 	if err := store.InsertHook(t.Context(), deny, assistant.Event{}); err != nil {
 		t.Fatal(err)
 	}

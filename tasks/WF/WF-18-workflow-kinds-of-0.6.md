@@ -2,7 +2,7 @@
 id: WF-18
 title: The step document and the document's upkeep
 status: open
-depends: [CDOC-5, CDOC-7]
+depends: []
 ---
 
 `docs/explanation/workflows.md` ("Definition", "Templates and the

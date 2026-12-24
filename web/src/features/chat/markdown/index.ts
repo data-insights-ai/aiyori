@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // A message's text: Markdown with mentions, emoji and highlighted code.
+export type { LinkBlocks } from './linkBlocks';
 export { loadMarkdown, Markdown, MarkdownTargets } from './Markdown';
 export {
   broadcasts,
