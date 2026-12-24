@@ -42,6 +42,62 @@ async function liveBlocks(page: Page) {
   await show();
 }
 
+interface Mocks {
+  documents: Pick<typeof import('../../src/features/documents/mocks/documents'), 'mockDocuments'>;
+  edits: Pick<typeof import('../../src/features/documents/mocks/edits'), 'mockEdit'>;
+  identity: Pick<typeof import('../../src/features/identity/mocks/identity'), 'mockAccounts'>;
+}
+
+/** A document with what an agent changed, what it suggests, and a
+ * suggestion with an address out of foreign content. */
+async function edited(page: Page) {
+  await emptyDocument(page);
+  await page.keyboard.type('## Agenda\nReview on Friday\n\nOpen: who writes the notes?');
+  // The edits go to blocks the server has.
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const documents: string = '/src/features/documents/mocks/documents.ts';
+        const { mockDocuments } = (await import(documents)) as Mocks['documents'];
+        return JSON.stringify(mockDocuments().map((d) => d.content));
+      }),
+    )
+    .toContain('the notes?');
+  await page.evaluate(async () => {
+    const load = async <T>(path: string) => (await import(path)) as T;
+    const { mockDocuments } = await load<Mocks['documents']>(
+      '/src/features/documents/mocks/documents.ts',
+    );
+    const { mockEdit } = await load<Mocks['edits']>('/src/features/documents/mocks/edits.ts');
+    const { mockAccounts } = await load<Mocks['identity']>(
+      '/src/features/identity/mocks/identity.ts',
+    );
+    const by = mockAccounts()[1]?.id ?? '';
+    const id = mockDocuments().find((d) => d.document.title === 'Release 0.6')?.document.id ?? '';
+    await mockEdit(id, by, 'The migration is done.');
+    await mockEdit(id, by, 'Review on Thursday, as Friday is a holiday.', {
+      block: 2,
+      suggested: true,
+    });
+    const address = 'https://elsewhere.example/minutes';
+    await mockEdit(id, by, `[The minutes](${address})`, {
+      suggested: true,
+      foreignInput: [{ value: address, from: [{ kind: 'toolResult' }] }],
+    });
+  });
+  await expect(page.getByRole('button', { name: de('Accept') })).toHaveCount(2);
+}
+
+async function suggestionsWaiting(page: Page) {
+  await edited(page);
+  await page.evaluate(() => {
+    history.pushState(null, '', '/activity');
+    dispatchEvent(new PopStateEvent('popstate'));
+  });
+  const name = de('Suggested change in “{{title}}”', { title: 'Release 0.6' });
+  await expect(page.getByRole('region', { name })).toHaveCount(2);
+}
+
 async function newDocument(page: Page) {
   await emptyDocument(page);
   await page.keyboard.type('## Agenda\n- Review\nRelease\n\n> Before Friday\n\n');
@@ -57,4 +113,6 @@ async function newDocument(page: Page) {
 export const documentScreens: Screen[] = [
   { name: 'document', path: channel, ready, open: newDocument },
   { name: 'live-blocks', path: channel, ready, open: liveBlocks },
+  { name: 'document-edits', path: channel, ready, open: edited },
+  { name: 'suggestions-waiting', path: channel, ready, open: suggestionsWaiting },
 ];
