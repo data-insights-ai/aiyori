@@ -28,6 +28,10 @@ export const isSealed = (d: Document) => d.sealed !== undefined;
 // the open editor hears the event itself and fetches the commits.
 export const documentKeys = {
   all: ['documents'] as const,
+  /** All but the texts, which an open editor keeps up to date itself. */
+  allButTexts: (
+    ['list', 'ofChannel', 'comments', 'gone', 'edits', 'versions', 'policy', 'liveBlocks'] as const
+  ).map((of) => ['documents', of] as const),
   list: (channelId: string) => ['documents', 'list', channelId] as const,
   ofChannel: (channelId: string) => ['documents', 'ofChannel', channelId] as const,
   text: (documentId: string) => ['documents', 'text', documentId] as const,

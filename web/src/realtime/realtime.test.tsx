@@ -238,15 +238,25 @@ test('each event makes exactly its queries stale', () => {
     ['files', 'attachment', 'at1'],
   ]);
   expect(keysFor({ type: 'emoji.changed' })).toEqual([['chat', 'emoji']]);
-  expect(keysFor({ type: 'resync' })).toEqual([
-    ['identity'],
-    ['chat'],
-    ['notify'],
-    ['integrations'],
-    ['invocations'],
-    ['workspace'],
-    ['schedule'],
-  ]);
+  const missed = keysFor({ type: 'resync' });
+  for (const feature of [
+    'identity',
+    'chat',
+    'notify',
+    'integrations',
+    'invocations',
+    'workspace',
+    'schedule',
+    'memory',
+    'workflows',
+    'datasets',
+  ])
+    expect(missed).toContainEqual([feature]);
+  // An open document brings its text up to date itself.
+  expect(missed).toContainEqual(['documents', 'list']);
+  expect(missed).toContainEqual(['documents', 'gone']);
+  expect(missed).not.toContainEqual(['documents']);
+  expect(missed).not.toContainEqual(['documents', 'text']);
   expect(keysFor({ type: 'something.new' })).toEqual([]);
 });
 

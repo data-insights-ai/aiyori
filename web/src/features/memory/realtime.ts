@@ -6,8 +6,10 @@ import { chatKeys } from '../chat';
 import { memoryKeys } from './queries';
 
 /** A channel's record and a search that found of it, on the channel's
- * topic; the person's notes for an assistant, on their own. Undefined for other events. */
+ * topic; the person's notes for an assistant, on their own; all of it once
+ * events were missed. Undefined for other events. */
 export function memoryEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
+  if (event.type === 'resync') return [memoryKeys.all];
   // Changed, or left: its entries are no longer heard of.
   if (
     (event.type === 'channel-entries.changed' || event.type === 'channel.stale') &&

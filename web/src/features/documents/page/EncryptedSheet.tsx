@@ -72,8 +72,9 @@ function Opened({
   onComment: (messageId: string) => void;
 }) {
   const { t } = useTranslation();
-  const { shelf, round, startAgain } = useDraft(open);
-  const { shown, error } = state;
+  const { shelf, round, startAgain, failed } = useDraft(open);
+  const { shown } = state;
+  const error = state.error ?? failed;
   const waits = !error && !shelf && shown.phase !== 'stopped';
   return (
     <>
@@ -128,13 +129,18 @@ function useDraft(open: OpenDocument) {
   const me = useMe().data?.id;
   const [taken, setTaken] = useState<{ of: OpenDocument; by: string; shelf: Shelf }>();
   const [round, setRound] = useState(0);
+  const [failed, setFailed] = useState<Error>();
   useEffect(() => {
     if (me === undefined) return;
     const until = new AbortController();
-    void takeDraft(open, me, until.signal).then(async (shelf) => {
-      await open.start(draftOf(shelf));
-      if (!until.signal.aborted) setTaken({ of: open, by: me, shelf });
-    });
+    takeDraft(open, me, until.signal)
+      .then(async (shelf) => {
+        await open.start(draftOf(shelf));
+        if (!until.signal.aborted) setTaken({ of: open, by: me, shelf });
+      })
+      .catch((e: unknown) => {
+        if (!until.signal.aborted) setFailed(e instanceof Error ? e : new Error(String(e)));
+      });
     return () => {
       until.abort();
     };
@@ -144,6 +150,8 @@ function useDraft(open: OpenDocument) {
   return {
     shelf,
     round,
+    /** This device's store of drafts did not answer. */
+    failed,
     startAgain: () => {
       shelf?.clear();
       setRound((n) => n + 1);

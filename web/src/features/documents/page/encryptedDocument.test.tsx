@@ -138,6 +138,28 @@ test('where texts differ nobody writes until a member chose one', async () => {
   expect(await textOf('Offsite')).toHaveTextContent('By the lake.');
 });
 
+test('the text kept as a new document has the edits not sent yet', async () => {
+  const { id, field } = await created('Offsite');
+  await write(field, 'By the lake.');
+  await stored(id, 2);
+  const of = { id, channelId: general, messageId: state.messages.at(-1)?.id ?? '' };
+  const hers = openDocumentOf(engineOf(ada), of);
+  vi.spyOn(hers.text.wire, 'send').mockReturnValue(new Promise(() => undefined));
+  await write(field, 'In May. ');
+  expect(hers.state().shown.stood?.held.text.doc.textContent).toBe('By the lake.');
+  expect(hers.onScreen?.().textContent).toContain('In May.');
+  cleanup();
+  expect(hers.onScreen).toBeUndefined();
+});
+
+test('a device whose store does not give the edits it kept says so', async () => {
+  const { id } = await created('Offsite');
+  vi.spyOn(engineOf(ada), 'documentDraft').mockRejectedValue(new Error('no store'));
+  appOn(ada, at(id));
+  expect(await screen.findByRole('alert')).toBeInTheDocument();
+  expect(screen.queryByRole('textbox', { name: /^Text of/ })).not.toBeInTheDocument();
+});
+
 test('a comment is sealed with its words, and its reply leads to them', async () => {
   const { id, field } = await created('Offsite');
   await write(field, 'By the lake.');

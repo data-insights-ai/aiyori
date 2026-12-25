@@ -257,8 +257,9 @@ function OneText({
   );
 }
 
-/** Keeps the text of this device as a document of its own, whichever is
- * chosen, for whom the workspace lets create one. */
+/** Keeps the text of this device, with the edits not sent yet, as a
+ * document of its own, whichever is chosen, for whom the workspace lets
+ * create one. */
 function KeepMine({ open, shown }: { open: OpenDocument; shown: Shown }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -274,7 +275,11 @@ function KeepMine({ open, shown }: { open: OpenDocument; shown: Shown }) {
         wrap
         loading={create.isPending}
         onClick={() => {
-          create.mutate(text, { onSuccess: (made) => void navigate(documentLink(made)) });
+          const doc = open.onScreen?.() ?? text.doc;
+          create.mutate(
+            { title: text.title, doc },
+            { onSuccess: (made) => void navigate(documentLink(made)) },
+          );
         }}
       >
         {t('documents.encrypted.keepMine')}

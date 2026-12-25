@@ -23,6 +23,7 @@ export type AssistantNote = components['schemas']['AgentNote'];
 // The listings of one channel share its entries' key, so its event makes
 // each stale.
 export const memoryKeys = {
+  all: ['memory'] as const,
   entries: (channelId: string) => ['memory', 'entries', channelId] as const,
   automation: (channelId: string) => ['memory', 'entries', channelId, 'automation'] as const,
   notes: (agentId: string) => ['memory', 'notes', agentId] as const,

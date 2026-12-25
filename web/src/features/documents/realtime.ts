@@ -9,9 +9,10 @@ import { documentKeys } from './queries';
  * the channel's, not for an edit of the text, which the open editors fetch;
  * the comments of one, also when a reply is deleted; the versions kept; what
  * automation suggests and wrote; a search once a document comes, goes or is
- * renamed; whether what this device keeps is still there. Undefined for other
- * events. */
+ * renamed; whether what this device keeps is still there; all of it once
+ * events were missed. Undefined for other events. */
 export function documentEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
+  if (event.type === 'resync') return documentKeys.allButTexts;
   if (!event.channelId) return undefined;
   if (event.type === 'channel.stale')
     return [

@@ -69,6 +69,12 @@ export const takeDraft = (open: OpenDocument, person: string, until: AbortSignal
 /** What the editor needs of a sealed document (useDocumentEditor). */
 export const sealedText = (open: OpenDocument, person: string) => ({
   wire: open.text.wire as Wire,
+  shows: (text: NonNullable<OpenDocument['onScreen']>) => {
+    open.onScreen = text;
+    return () => {
+      if (open.onScreen === text) open.onScreen = undefined;
+    };
+  },
   follow: (listener: (version: number, writable: boolean) => void) =>
     open.subscribe(() => {
       const { stood, phase } = open.state().shown;

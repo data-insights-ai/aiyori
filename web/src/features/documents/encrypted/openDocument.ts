@@ -5,7 +5,7 @@
 import type { RealtimeEvent } from '../../../realtime/contract';
 import type { EngineOps } from '../../encryption';
 import type { Document } from '../queries';
-import { SealedDocument, type Shown } from '../sealed';
+import { SealedDocument, type Shown, type Text } from '../sealed';
 import { callsOf, serverOf } from './server';
 
 export interface OpenState {
@@ -19,6 +19,9 @@ type Of = Pick<Document, 'id' | 'channelId' | 'messageId'>;
 export class OpenDocument {
   readonly text: SealedDocument;
   readonly engine: EngineOps;
+  /** The text on screen, with the edits not sent yet, while an editor has
+   * it open. */
+  onScreen: (() => Text['doc']) | undefined;
   #state: OpenState;
   #started: Promise<void> | undefined;
   #hearing: Promise<void> | undefined;

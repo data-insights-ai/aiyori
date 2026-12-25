@@ -32,6 +32,8 @@ import { useAsNew } from './useAsNew';
 /** A document its members' devices read instead of the server. */
 export interface SealedText {
   wire: Wire;
+  /** Says where to read the text on screen, until called back. */
+  shows: (text: () => Editor['state']['doc']) => () => void;
   /** Tells of each version this device takes in, and whether one may write
    * on it. */
   follow: (listener: (version: number, writable: boolean) => void) => () => void;
@@ -276,8 +278,10 @@ class Live {
       session.heard(version);
       if (writable && session.standing === 'held') session.now();
     });
+    const hidden = sealed?.shows(() => editor.state.doc);
     return () => {
       unfollow?.();
+      hidden?.();
       editor.off('transaction', edited);
       editor.off('selectionUpdate', moved);
       editor.off('focus', moved);
@@ -316,7 +320,8 @@ class Live {
       take: sealed?.takeLeft ?? ((until) => takeLeft(this.#person, id, until)),
       wireOf: async (shelf) => this.#mine((await sealed?.wireOf(shelf)) ?? plainWire(id)),
       guarded: this.#guarded,
-    });
+      // The server is away again: they stay, for the next time it answers.
+    }).catch(() => false);
   }
 
   /** The text goes on as another document. */

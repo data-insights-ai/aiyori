@@ -14,18 +14,20 @@ import { type OpenDocument, useSealedChange } from '../encrypted';
 import { type Document, isSealed, useDeleteDocument, useRenameDocument } from '../queries';
 import { TitleDialog } from '../TitleDialog';
 
+type Me = ReturnType<typeof useMe>['data'];
+
+const manages = (channel: Channel, me: Me) => channel.role === 'owner' || me?.role === 'admin';
+
 /** The channel's document is replaced, not deleted. */
-const mayDelete = (document: Document, channel: Channel, me: ReturnType<typeof useMe>['data']) =>
+const mayDelete = (document: Document, channel: Channel, me: Me) =>
   !document.channelDocument &&
-  (channel.role === 'owner' ||
-    channel.kind === 'direct' ||
-    me?.role === 'admin' ||
-    document.createdBy === me?.id);
+  (manages(channel, me) || channel.kind === 'direct' || document.createdBy === me?.id);
 
 /** What one does with a document as a whole: rename it, as everyone who
  * writes in the conversation may, make it the channel's, as the channel's
  * owners and an admin may, and delete it, as they, its creator and both in a
- * direct conversation may; the server decides either way. */
+ * direct conversation may, also where nobody writes any more; the server
+ * decides either way. */
 export function DocumentMenu({
   document,
   channel,
@@ -44,8 +46,9 @@ export function DocumentMenu({
   const rename = isSealed(document) ? sealed : plain;
   const set = useSetChannelDocument(document);
   const item = closingItem(menu.close);
-  if (channel.mayPost !== true || channel.archived) return null;
-  const manages = channel.role === 'owner' || me?.role === 'admin';
+  const writes = channel.mayPost === true && !channel.archived;
+  const deletes = mayDelete(document, channel, me);
+  if (!writes && !deletes) return null;
   return (
     <>
       <Menu
@@ -66,17 +69,19 @@ export function DocumentMenu({
           </Button>
         )}
       >
-        {item(t('documents.rename'), () => {
-          rename.reset();
-          menu.setDialog('rename');
-        })}
-        {manages &&
+        {writes &&
+          item(t('documents.rename'), () => {
+            rename.reset();
+            menu.setDialog('rename');
+          })}
+        {writes &&
+          manages(channel, me) &&
           hasChannelDocument(channel) &&
           !document.channelDocument &&
           item(t('documents.channel.set'), () => {
             set.mutate();
           })}
-        {mayDelete(document, channel, me) &&
+        {deletes &&
           item(
             t('documents.delete'),
             () => {

@@ -288,14 +288,16 @@ test('nothing stays on the device of a document one may not read any more', asyn
   });
 });
 
-test('whoever may not post only reads', async () => {
+test('whoever may not post only reads, and deletes what they may', async () => {
   const channel = chat.channels.find((c) => c.id === general);
   if (channel) channel.archived = true;
   const { field } = await opened();
   expect(field).toHaveAttribute('contenteditable', 'false');
   expect(field).toHaveAttribute('aria-readonly', 'true');
   expect(screen.queryByRole('toolbar', { name: 'Formatting' })).not.toBeInTheDocument();
-  expect(screen.queryByRole('button', { name: 'Document actions' })).not.toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Document actions' }));
+  expect(await screen.findByRole('menuitem', { name: 'Delete document' })).toBeInTheDocument();
+  expect(screen.queryByRole('menuitem', { name: 'Rename' })).not.toBeInTheDocument();
 });
 
 test('an edit the server refuses is said, with a way back to the saved text', async () => {
