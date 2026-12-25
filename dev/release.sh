@@ -106,6 +106,7 @@ on_branch() {
 		[ "$(git rev-parse HEAD)" = "$(git rev-parse "origin/$branch")" ] || { echo "release: a pre-release tags origin/$branch as it is" >&2; exit 1; }
 		[ "$(git rev-parse -q --verify "refs/tags/$version^{commit}")" = "$(git rev-parse HEAD)" ] || { echo "release: $version does not tag HEAD" >&2; exit 1; }
 	else
+		! git merge-base --is-ancestor HEAD origin/main || { echo "release: $version is on main already" >&2; exit 1; }
 		# A hotfix branch holds the release commit already when CI on it failed
 		# in an earlier push.
 		[ "$(git rev-parse HEAD^)" = "$(git rev-parse "origin/$branch")" ] ||

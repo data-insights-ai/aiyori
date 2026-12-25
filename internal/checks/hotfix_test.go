@@ -163,6 +163,21 @@ func TestAHotfixIsPushedAgainAfterCIFailed(t *testing.T) {
 	}
 }
 
+// A release that is out is not merged into main a second time.
+func TestAHotfixIsPushedOnce(t *testing.T) {
+	r := newReleaseRepo(t)
+	r.release(r.hotfix)
+	r.run(r.hotfix, "bash", r.script, "push", "v1.0.1")
+	main := r.run(r.origin, "git", "rev-parse", "main")
+	out, err := r.try(r.hotfix, "bash", r.script, "push", "v1.0.1")
+	if err == nil || !strings.Contains(out, "is on main already") {
+		t.Fatalf("want refused, got %v:\n%s", err, out)
+	}
+	if r.run(r.origin, "git", "rev-parse", "main") != main {
+		t.Error("main changed")
+	}
+}
+
 // push takes only a release that tag made from a gated commit on main or
 // the hotfix branch, and on the hotfix branch only fixes picked from main
 // one by one; anything else would reach main through the merge without
