@@ -138,7 +138,7 @@ test('where texts differ nobody writes until a member chose one', async () => {
   expect(await textOf('Offsite')).toHaveTextContent('By the lake.');
 });
 
-test('the text kept as a new document has the edits not sent yet', async () => {
+test('while its editor is open, the text on screen is known with the edits not sent yet', async () => {
   const { id, field } = await created('Offsite');
   await write(field, 'By the lake.');
   await stored(id, 2);
