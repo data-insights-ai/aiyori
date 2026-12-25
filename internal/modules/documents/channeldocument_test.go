@@ -343,13 +343,14 @@ func TestADocumentSomeoneTouchedIsNotDeletedWithIt(t *testing.T) {
 func TestAnAutomatedRunMarksTheChannelDocumentItOpens(t *testing.T) {
 	f := newTeam(t, entriesOnly())
 	mark := &chat.Automation{WorkflowID: uuid.NewV7(), Name: "Weekly"}
-	d, err := f.Service.OpenChannelDocumentIn(f.ada, f.channel, documents.Run{Automation: mark})
+	by := chat.WorkflowRun{WorkflowID: mark.WorkflowID, ID: uuid.NewV7()}
+	d, err := f.Service.OpenChannelDocumentIn(f.ada, f.channel, documents.Run{Automation: mark, PostedBy: by})
 	if err != nil {
 		t.Fatal(err)
 	}
 	m, err := f.Stack.Service.Message(f.ben, d.MessageID)
-	if err != nil || m.Automation == nil || m.Automation.WorkflowID != mark.WorkflowID {
-		t.Errorf("message %+v %v", m.Automation, err)
+	if err != nil || m.Automation == nil || m.Automation.WorkflowID != mark.WorkflowID || m.Answer.WorkflowRun != by.ID {
+		t.Errorf("message %+v of run %s, %v", m.Automation, m.Answer.WorkflowRun, err)
 	}
 }
 

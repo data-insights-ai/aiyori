@@ -70,6 +70,7 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 	if err != nil {
 		return chat.MessageView{}, err
 	}
+	asked.Run = in.Run
 	m, err := s.newMessage(ctx, a, kind, in, quote)
 	if err != nil {
 		return chat.MessageView{}, err

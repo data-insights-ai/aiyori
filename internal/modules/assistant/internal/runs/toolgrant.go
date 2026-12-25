@@ -37,8 +37,8 @@ type ToolGrant struct {
 	// ExpiresAt ends the grant: a run the work role sets writing again
 	// later reads nothing with it.
 	ExpiresAt time.Time
-	// WorkflowID and RunDepth are the workflow's run whose step it answers,
-	// zero for none, which a run it wakes keeps.
+	// WorkflowID and RunDepth are the workflow's run whose step or message
+	// it answers, zero for none, which a run it wakes keeps.
 	WorkflowID uuid.UUID
 	RunDepth   int
 }

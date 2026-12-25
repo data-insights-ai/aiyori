@@ -77,6 +77,9 @@ type Run struct {
 	// Automation marks the message of a document a person's own workflow
 	// creates as them; nil for every other.
 	Automation *chat.Automation
+	// PostedBy is the workflow run that posts that message, zero for every
+	// other: an assistant's run is none, whatever its Cause.
+	PostedBy chat.WorkflowRun
 }
 
 // NewEdit is an edit by blocks and Markdown. Ref names it: the same one

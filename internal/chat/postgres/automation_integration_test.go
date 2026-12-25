@@ -23,7 +23,8 @@ import (
 )
 
 // A message a person's own workflow posted keeps its mark, which the
-// schema bounds: a name of 1 to 80 characters.
+// schema bounds: a name of 1 to 80 characters. The run that posted it
+// stays too, though the message is no answer.
 func TestAWorkflowsMarkStaysWithTheMessageInPostgreSQL(t *testing.T) {
 	pool, _ := testdb.New(t)
 	ada := uuid.NewV7()
@@ -32,11 +33,12 @@ func TestAWorkflowsMarkStaysWithTheMessageInPostgreSQL(t *testing.T) {
 	rooms, posts := channels.New(service, store), messages.New(service, store)
 	asAda := identity.WithPrincipal(context.Background(), identity.Principal{UserID: ada, Role: identity.RoleMember})
 	general := must(rooms.CreateChannel(asAda, channels.NewChannel{Name: "general", Kind: chat.KindPublic}))(t)
-	mark := &chat.Automation{WorkflowID: uuid.NewV7(), Name: "Morning digest"}
-	posted := must(posts.Post(asAda, general.ID, chat.NewMessage{Markdown: "Good morning", Automation: mark}))(t)
+	mark := &chat.Automation{WorkflowID: uuid.NewV7(), Name: strings.Repeat("🌅", 80), RunDepth: 5}
+	run := chat.WorkflowRun{WorkflowID: mark.WorkflowID, ID: uuid.NewV7(), Depth: 5}
+	posted := must(posts.Post(asAda, general.ID, chat.NewMessage{Markdown: "Good morning", Automation: mark, Run: run}))(t)
 	got := must(store.MessageByID(t.Context(), posted.ID))(t)
-	if got.Automation == nil || *got.Automation != *mark || got.AuthorID != ada {
-		t.Errorf("read back %+v", got.Automation)
+	if got.Automation == nil || *got.Automation != *mark || got.AuthorID != ada || got.Answer.State != "" || got.Answer.WorkflowRun != run.ID {
+		t.Errorf("read back %+v, %+v", got.Automation, got.Answer)
 	}
 	plain := must(posts.Post(asAda, general.ID, chat.NewMessage{Markdown: "By hand"}))(t)
 	if m := must(store.MessageByID(t.Context(), plain.ID))(t); m.Automation != nil {

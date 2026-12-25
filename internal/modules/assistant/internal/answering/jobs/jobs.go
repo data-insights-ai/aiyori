@@ -127,7 +127,8 @@ func (q *AnswerQueue) EnqueueTx(ctx context.Context, tx pgx.Tx, j chat.AnswerJob
 // a direct message) or set a follow-up or a task through a run that had
 // such a grant (Granter.WakeGrantTx), where that grant says (wakePlace);
 // for a workflow's step, its owner's without a key, unattended; none for
-// any other answer.
+// any other answer. A grant for a message a workflow's run posted, or for
+// its step, names the workflow and the run's depth.
 func (q *AnswerQueue) grantOf(ctx context.Context, tx pgx.Tx, j chat.AnswerJob) (runs.ToolGrant, bool, error) {
 	place := tools.PlaceOf(j.Asked)
 	switch {
@@ -146,7 +147,7 @@ func (q *AnswerQueue) grantOf(ctx context.Context, tx pgx.Tx, j chat.AnswerJob) 
 	case j.Wake == nil:
 		return runs.ToolGrant{
 			RequestedBy: j.RequestedBy, AssistantID: j.AssistantID, ChannelID: j.ChannelID,
-			Place: place, MessageID: j.MessageID, KeyID: j.KeyID,
+			Place: place, MessageID: j.MessageID, KeyID: j.KeyID, WorkflowID: j.Run.WorkflowID, RunDepth: j.Run.Depth,
 		}, true, nil
 	case j.Wake.Kind != wakes.WakeFollowUp && j.Wake.Kind != wakes.WakeTask:
 		return runs.ToolGrant{}, false, nil

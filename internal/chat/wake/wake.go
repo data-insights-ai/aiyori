@@ -3,6 +3,7 @@
 package wake
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -193,10 +194,11 @@ func Open(ctx context.Context, k chat.Kernel, tx chat.Store, events *chat.Events
 		ID: r.ReplyID, ChannelID: c.ID, AuthorID: r.AssistantID, CreatedAt: at,
 		ThreadRootID: r.ThreadRootID, Answer: answer,
 	}
-	wake, err := wakeDepth(ctx, tx, r)
+	wake, by, err := causedBy(ctx, tx, r)
 	if err != nil {
 		return err
 	}
+	reply.Answer.WorkflowRun = cmp.Or(reply.Answer.WorkflowRun, by)
 	// A wake that a message set off (an event rule) is one more hop than
 	// that message; a follow-up, a task or a workflow goes on at its
 	// run's own depth.
@@ -334,24 +336,25 @@ func (s *Service) OpenTaskAnswer(ctx context.Context, runID, channelID, threadRo
 	return chat.MessageView{Message: reply, AuthorKind: identity.KindAssistant}, nil
 }
 
-// wakeDepth is r's wake at its place in a chain of agents: the depth of
+// causedBy is r's wake at its place in a chain of agents: the depth of
 // the run that set it, or of the message an event rule acted on, if that
 // is deeper, so a rule that fires on an outside agent's message hands no
-// more to other agents than the chain allows.
-func wakeDepth(ctx context.Context, tx chat.Store, r Request) (wakes.Wake, error) {
+// more to other agents than the chain allows; and
+// the workflow run that posted that message, zero for none.
+func causedBy(ctx context.Context, tx chat.Store, r Request) (wakes.Wake, uuid.UUID, error) {
 	wake := r.Wake
 	if r.MessageID == (uuid.UUID{}) {
-		return wake, nil
+		return wake, uuid.UUID{}, nil
 	}
 	m, err := tx.MessageByID(ctx, r.MessageID)
 	switch {
 	case errors.Is(err, chat.ErrNotFound):
-		return wake, nil
+		return wake, uuid.UUID{}, nil
 	case err != nil:
-		return wake, err
+		return wake, uuid.UUID{}, err
 	}
 	wake.AgentDepth = max(wake.AgentDepth, m.AgentDepth)
-	return wake, nil
+	return wake, m.Answer.WorkflowRun, nil
 }
 
 // asker is the person r is for as its caller rebuilt them (Person); one

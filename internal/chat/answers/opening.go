@@ -28,7 +28,7 @@ import (
 func Open(
 	ctx context.Context, k chat.Kernel, tx chat.Store, events *chat.Events, a chat.Access, m chat.Message, asked Asked, at time.Time,
 ) ([]chat.Message, []chat.NotAsked, error) {
-	o := opening{k: k, tx: tx, events: events, a: a, m: m, by: asked.By, at: at, root: cmp.Or(m.ThreadRootID, m.ID)}
+	o := opening{k: k, tx: tx, events: events, a: a, m: m, by: asked.By, run: asked.Run, at: at, root: cmp.Or(m.ThreadRootID, m.ID)}
 	if asked.By == chat.AskedByDirect {
 		o.root = m.ThreadRootID
 	}
@@ -58,6 +58,7 @@ type opening struct {
 	a        chat.Access
 	m        chat.Message
 	by       chat.Asking
+	run      chat.WorkflowRun
 	at       time.Time
 	root     uuid.UUID
 	replies  []chat.Message
@@ -85,6 +86,7 @@ func (o *opening) assistant(ctx context.Context, id uuid.UUID, member bool, noti
 	job := chat.AnswerJob{
 		ReplyID: reply.ID, MessageID: o.m.ID, ChannelID: o.m.ChannelID, ThreadRootID: reply.ThreadRootID,
 		AssistantID: id, RequestedBy: o.m.AuthorID, KeyID: askerKey(ctx, o.m.AuthorID), Asked: o.by, AgentDepth: o.m.AgentDepth,
+		Run: o.run,
 	}
 	if err := o.tx.EnqueueAnswer(ctx, job); err != nil {
 		return fmt.Errorf("enqueue answer: %w", err)
@@ -98,7 +100,7 @@ func (o *opening) assistant(ctx context.Context, id uuid.UUID, member bool, noti
 func (o *opening) invoke(ctx context.Context, id uuid.UUID, kind identity.Kind, member bool) (chat.Message, chat.Invoked, error) {
 	reply := chat.Message{
 		ID: uuid.NewV7(), ChannelID: o.m.ChannelID, AuthorID: id, CreatedAt: o.at,
-		ThreadRootID: o.root, Answer: chat.Answer{State: chat.AnswerQueued, For: o.m.AuthorID, To: o.m.ID},
+		ThreadRootID: o.root, Answer: chat.Answer{State: chat.AnswerQueued, For: o.m.AuthorID, To: o.m.ID, WorkflowRun: o.m.Answer.WorkflowRun},
 	}
 	// Only the author's own access tells what the asker is and reads: an
 	// observer's answer (another caller) knows nothing of the author, so

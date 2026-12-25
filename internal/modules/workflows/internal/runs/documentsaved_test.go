@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/runs"
@@ -139,6 +140,35 @@ func TestAVersionOfARunFiresDeeperAndNotItsOwnWorkflow(t *testing.T) {
 	}
 	if got := depths(hearer); !slices.Equal(got, []int{1, 2}) {
 		t.Errorf("another workflow runs at depths %v", got)
+	}
+}
+
+// A post names its run and how deep it is, a person's own workflow's in its
+// mark too, so what an assistant it mentions changes counts as its effect.
+func TestAPostNamesTheRunItIsAnEffectOf(t *testing.T) {
+	w := newWorld(t)
+	place := `"place":"` + w.channel.String() + `",`
+	own := w.own(`{"trigger":{` + place + `"kind":"recordChanged","change":"documentUpdated"},"steps":[{` + place + `"id":"p","kind":"post","thread":"none","text":"Mine"}]}`)
+	channels := w.create(documentFlow)
+	_, saved := w.withDocument()
+	saved.RunDepth = new(0)
+	w.savedDocument(saved)
+	w.work()
+	posts := w.chat.posted()
+	if len(posts) != 2 {
+		t.Fatalf("posts %+v", posts)
+	}
+	for _, p := range posts {
+		wf := channels
+		if p.automation != nil {
+			wf = own
+			if p.automation.RunDepth != 1 {
+				t.Errorf("marked %+v, want depth 1", p.automation)
+			}
+		}
+		if want := (chat.WorkflowRun{WorkflowID: wf.ID, ID: w.runsOf(wf)[0].ID, Depth: 1}); p.run != want {
+			t.Errorf("%q names %+v, want %+v", p.text, p.run, want)
+		}
 	}
 }
 
