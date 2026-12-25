@@ -108,3 +108,34 @@ func TestADocumentStepReadsOnlyItsFields(t *testing.T) {
 		t.Errorf("%s: %+v", name, got.Problems)
 	}
 }
+
+// A step for the person who started the run goes with a trigger a person
+// starts, and gives later steps nothing.
+func TestATellNeedsAPersonWhoStartsTheRun(t *testing.T) {
+	const tell = `{"id":"p","kind":"tell","text":"x"}`
+	form := `{"kind":"form","text":"Ask","buttons":["Send"]}`
+	command := `{"kind":"command","command":"who"}`
+	everywhere := `{"kind":"command","command":"who","everywhere":true}`
+	answer := `{"id":"a","kind":"post","answer":true,"text":"x"}`
+	call := `{"id":"c","kind":"call","url":"https://example.com/","fields":{"a":"b"},"onFailure":"recover","recover":[` + tell + `]}`
+	for name, c := range map[string]struct {
+		def  string
+		want definition.Code
+	}{
+		"a command":             {def(command, tell), ""},
+		"a form":                {def(form, tell), ""},
+		"a schedule":            {def(`{"kind":"schedule","everyMinutes":60}`, tell), definition.CodeStarterTrigger},
+		"a message":             {def(`{"kind":"message"}`, tell), definition.CodeStarterTrigger},
+		"a command everywhere":  {def(everywhere, tell), definition.CodeAfterAnswer},
+		"its answer first":      {def(everywhere, answer+","+tell), ""},
+		"a failed call's steps": {def(everywhere, call+","+answer), definition.CodeAfterAnswer},
+		"its message":           {def(command, tell+`,{"id":"q","kind":"post","text":"{{steps.p.message}}"}`), definition.CodeUnknownReference},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := definition.Check([]byte(c.def)).Problems
+			if c.want == "" && len(got) != 0 || c.want != "" && (len(got) != 1 || got[0].Code != c.want) {
+				t.Errorf("problems %+v", got)
+			}
+		})
+	}
+}

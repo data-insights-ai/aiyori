@@ -10,6 +10,7 @@ package workflowstest
 import (
 	"context"
 	"errors"
+	"maps"
 	"slices"
 	"sync"
 	"time"
@@ -327,4 +328,33 @@ func (f fillers) Waits(ctx context.Context, effectID uuid.UUID) (bool, error) {
 // WriteDecided implements datasets.Workflows.
 func (f fillers) WriteDecided(ctx context.Context, effectID uuid.UUID) error {
 	return f.e.runs.Decided(ctx, effectID)
+}
+
+// OpenDirect implements runs.Chat: one conversation for the same people.
+func (c *Chat) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return chat.ChannelView{}, err
+	}
+	people, _ := chat.DirectKey(append(slices.Clone(others), p.UserID))
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return chat.ChannelView{ID: directAmong(c.members, people), Kind: chat.KindDirect, Role: chat.RoleMember}, nil
+}
+
+// directAmong is the conversation in members of exactly people, added the
+// first time.
+func directAmong(members map[uuid.UUID]map[uuid.UUID]chat.Role, people []uuid.UUID) uuid.UUID {
+	in := map[uuid.UUID]chat.Role{}
+	for _, id := range people {
+		in[id] = chat.RoleMember
+	}
+	for id, m := range members {
+		if maps.Equal(m, in) {
+			return id
+		}
+	}
+	id := uuid.NewV7()
+	members[id] = in
+	return id
 }

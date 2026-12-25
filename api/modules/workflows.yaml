@@ -1549,6 +1549,7 @@ components:
         a later release may add codes, and a client shows the message of one
         it does not know.
       enum:
+        - afterAnswer
         - actionWithWebhook
         - answerFirst
         - agent
@@ -1617,6 +1618,7 @@ components:
         - sameTime
         - scope
         - scopeField
+        - starterTrigger
         - startsItself
         - stepId
         - stepKind

@@ -82,6 +82,9 @@ type Chat interface {
 	InteractionAnswers(ctx context.Context, messageID, after uuid.UUID, limit int) (chat.Page[chat.InteractionAnswer], error)
 	UpdateInteraction(ctx context.Context, messageID uuid.UUID, change chat.InteractionChange) (chat.MessageView, error)
 	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
+	// OpenDirect is the caller's direct conversation with others, made the
+	// first time.
+	OpenDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error)
 	AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error)
 	// AdmitMember adds an account to a channel, checking no caller: a
 	// workspace workflow's account joins a channel its label is on, which

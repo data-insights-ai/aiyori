@@ -42,6 +42,7 @@ const schemaOf = (kind: string, role: WorkflowKind['role']) =>
 export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
   const problems: WorkflowProblem[] = [];
   const allowed = mockAllowance().stepKinds;
+  const startedByAPerson = ['command', 'form'].includes(body.definition.trigger.kind);
   const node = (path: string, n: WorkflowNode, role: WorkflowKind['role']) => {
     const schema = schemaOf(n.kind, role);
     if (!schema) {
@@ -52,6 +53,13 @@ export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
       });
       return;
     }
+    if (n.kind === 'tell' && !startedByAPerson)
+      problems.push({
+        path: `${path}/kind`,
+        code: 'starterTrigger',
+        message:
+          "goes with a command or a form as the trigger: no person starts this workflow's runs",
+      });
     if (role === 'step' && allowed && !allowed.includes(n.kind))
       problems.push({
         path: `${path}/kind`,

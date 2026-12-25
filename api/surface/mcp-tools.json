@@ -3432,6 +3432,7 @@
                     "enum": [
                       "agent",
                       "post",
+                      "tell",
                       "ask",
                       "poll",
                       "wait",

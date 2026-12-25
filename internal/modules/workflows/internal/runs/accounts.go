@@ -27,22 +27,10 @@ import (
 // meanwhile fails it and retires the account here, since its own
 // retirement may have run before the account joined.
 func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.Context, *outcome, error) {
-	id := a.w.AccountID
-	if id == (uuid.UUID{}) {
-		var err error
-		id, err = s.makeAccount(ctx, a)
-		if errors.Is(err, workflows.ErrNotFound) {
-			return nil, &outcome{failed: workflows.ErrorStepFailed}, nil
-		}
-		if err != nil {
-			return nil, nil, err
-		}
-	}
-	p, out, err := s.principal(ctx, id)
+	as, id, out, err := s.ownAccount(ctx, a)
 	if out != nil || err != nil {
 		return nil, out, err
 	}
-	as := identity.WithPrincipal(ctx, p)
 	joined, err := s.p.Chat.Channel(as, place)
 	if err != nil && !Refused(err) {
 		return nil, nil, err
@@ -66,6 +54,91 @@ func (s *Service) account(ctx context.Context, a act, place uuid.UUID) (context.
 		return nil, nil, err
 	}
 	return as, nil, nil
+}
+
+// ownAccount is a context that acts as the workflow's service account,
+// made at its first use, and the account's id.
+func (s *Service) ownAccount(ctx context.Context, a act) (context.Context, uuid.UUID, *outcome, error) {
+	id := a.w.AccountID
+	if id == (uuid.UUID{}) {
+		var err error
+		id, err = s.makeAccount(ctx, a)
+		if errors.Is(err, workflows.ErrNotFound) {
+			return nil, id, &outcome{failed: workflows.ErrorStepFailed}, nil
+		}
+		if err != nil {
+			return nil, id, nil, err
+		}
+	}
+	p, out, err := s.principal(ctx, id)
+	if out != nil || err != nil {
+		return nil, id, out, err
+	}
+	return identity.WithPrincipal(ctx, p), id, nil, nil
+}
+
+// tell sends the step's text to the person who started the run alone, in
+// the direct conversation of the workflow's account with them; a person's
+// own workflow writes there as its person, as wherever it posts. The
+// conversation is no place of the workflow: it stays the person's when the
+// workflow goes.
+func (s *Service) tell(ctx context.Context, a act) (outcome, error) {
+	person, ok, err := s.starter(ctx, a)
+	if err != nil || !ok {
+		return outcome{failed: workflows.ErrorStepFailed}, err
+	}
+	text, err := s.fill(a, "text")
+	if err != nil {
+		return outcome{}, err
+	}
+	msg := chat.NewMessage{ID: a.messageID(), Markdown: text, Run: postingRun(a)}
+	as := a.owner
+	if a.w.Personal() {
+		msg.Automation = automationOf(a)
+	} else {
+		var failed *outcome
+		if as, _, failed, err = s.ownAccount(ctx, a); err != nil || failed != nil {
+			return deref(failed), err
+		}
+	}
+	direct, err := s.p.Chat.OpenDirect(as, []uuid.UUID{person})
+	if err == nil {
+		_, err = s.p.Chat.Post(as, direct.ID, msg)
+	}
+	if Refused(err) {
+		return outcome{failed: workflows.ErrorStepFailed}, nil
+	}
+	if err != nil {
+		return outcome{}, err
+	}
+	return outcome{acted: acted(a, direct.ID, map[string]string{"messageId": msg.ID.String()})}, nil
+}
+
+// starter is the person who typed the run's command or answered its form,
+// while they still read the run's channel, or the form's place in a
+// person's own workflow, which has none. A run another workflow started, or
+// an assistant's or a service account's call, has no such person.
+func (s *Service) starter(ctx context.Context, a act) (uuid.UUID, bool, error) {
+	id, place := a.r.StartedBy, a.r.ChannelID
+	if a.prog.TriggerKind() == "form" {
+		id, _ = uuid.Parse(a.r.Data["trigger.person"])
+		place, _ = uuid.Parse(a.r.Data["trigger.place"])
+	}
+	if id == (uuid.UUID{}) {
+		return id, false, nil
+	}
+	kinds, err := s.p.Accounts.Kinds(ctx, []uuid.UUID{id})
+	if err != nil || kinds[id] != identity.KindPerson {
+		return id, false, err
+	}
+	if place == (uuid.UUID{}) { // the person's own command, typed anywhere
+		return id, id == a.w.OwnerID, nil
+	}
+	err = s.p.Chat.Readable(ctx, id, place)
+	if Refused(err) {
+		return id, false, nil
+	}
+	return id, err == nil, err
 }
 
 // principal is the workflow's account as identity authenticates it now.
@@ -257,8 +330,13 @@ func (s *Service) poster(ctx context.Context, a act, place uuid.UUID, msg *chat.
 	if !a.w.Personal() {
 		return s.account(ctx, a, place)
 	}
-	msg.Automation = &chat.Automation{WorkflowID: a.w.ID, Name: a.w.Name, RunDepth: a.r.Depth}
+	msg.Automation = automationOf(a)
 	return a.owner, nil, nil
+}
+
+// automationOf marks a message a person's workflow posts as theirs.
+func automationOf(a act) *chat.Automation {
+	return &chat.Automation{WorkflowID: a.w.ID, Name: a.w.Name, RunDepth: a.r.Depth}
 }
 
 // postingRun is a's run as what it posts names it.

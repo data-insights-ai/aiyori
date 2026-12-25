@@ -17,12 +17,11 @@ Built: the engine with its definition, versions, run history, policy,
 limits and autonomy; channel, workspace (by label) and a person's own
 workflows; the triggers `schedule`, `message`, `member`, `command`,
 `webhook`, `recordChanged`, `quiet`, `form` and `poll`; the steps `agent`,
-`post`, `ask`, `poll`, `wait`, `condition`, `parallel`, `repeat`, `start`,
+`post`, `tell`, `ask`, `poll`, `wait`, `condition`, `parallel`, `repeat`, `start`,
 `record`, `document`, `remind`, `call`, `connector` and `dataset`; the
 builder; a channel's upkeep; workflows an assistant proposes; and
 integrations, event rules and recurring tasks as workflows, copied by the
-upgrade. Open: a post for the person who started the run alone (WF-13)
-and asking an agent that runs outside WF-19.
+upgrade. Open: asking an agent that runs outside (WF-19).
 
 ## Words
 
@@ -89,7 +88,8 @@ read the same catalog.
 | `agent` | asks a hosted agent (ADR 0040) in a place with the step's own instruction, or, in a built-in workflow, with a fixed run kind and its tools (`upkeep`). In a person's own workflow it may also read a channel beside its place (`reads`), as the person may read it when it runs, as a recurring task read one: its name and its newest messages with the replies in their threads, up to half of what the run may send, and whether older ones were left out; no other workflow may, as it would hand what one person reads to whoever manages it | the answer's message; fields the step declares |
 | `ask` | posts a form or buttons to named people or a group and waits: first answer or everyone's, with a reminder and a deadline; who can no longer read the place is not waited for | who answered, the action, the values, or `timedOut` |
 | `poll` | "ask the channel": a `post` with a poll that waits for `poll.closed` | options, counts, winner or tie |
-| `post` | posts a message in a place, a thread of the run, to a person the trigger names, or in the place for the person who started the run alone (a private command's answer); its text, buttons and form are written in the step or are the message a `webhook` trigger's body describes in today's incoming webhook payload; the answers to its buttons and form may go to a URL written in the step, sent as a `call` sends; it may carry a poll and goes on without waiting | the message |
+| `post` | posts a message in a place or a thread of the run; its text, buttons and form are written in the step or are the message a `webhook` trigger's body describes in today's incoming webhook payload; the answers to its buttons and form may go to a URL written in the step, sent as a `call` sends; it may carry a poll and goes on without waiting | the message |
+| `tell` | writes to the person who typed the run's command or answered its form, alone: a direct message from the workflow's own account (from the person, in a person's own workflow). The check refuses it with any other trigger and, in a command that works everywhere, before the `post` that answers it, as only that answers the request; the step fails when another workflow, an agent or a service account started the run, or when the person no longer reads its channel. A kind of its own and no field of `post`, so that a release that does not know it fails the step and never posts the text in the channel | |
 | `record` | writes an entry of the channel's record (a decision, an open question or an action item) or a change of one (`memory`), in effect or as a proposal by the autonomy that applies | the entry, or the proposal and, if the step waits, accepted or rejected; at the step's deadline neither, and the proposal stays open for people to decide |
 | `document` | creates a document in a place, or edits one as `documents`' `editDocumentBlocks` does, where the server writes the commit: its text goes to the end, or under a heading in place of what stands there up to the next heading of its level (a writer of a step knows no block of a text that changes). The document is one the trigger or an earlier step gave, or the place's channel document, opened if it has none; no id written in the step. Creating one is the owner's right: where managers alone create documents, a writer who is none gets the problem `documentsNotAllowed`, a step whose owner lost the right fails, and a workspace workflow, which admins write, may. In effect or as a suggestion by the autonomy that applies | the document, its message and title, whether it is in effect |
 | `dataset` | writes a row, or one for each object of a JSON list, into the data set its step names, from the results of steps before it; not in a workspace workflow, which has no owner ([Data sets](../explanation/data-sets.md)) | how many rows |

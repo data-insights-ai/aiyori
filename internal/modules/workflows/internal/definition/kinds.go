@@ -145,6 +145,7 @@ var Steps = []Kind{
 				"only with a command that works everywhere, at the top after nothing but calls"},
 		threadField,
 	}, Results: map[string]ValueType{"message": ValueMessage}, check: checkPost},
+	tellKind,
 	{Name: "ask", Fields: []Field{
 		placeField,
 		{Name: "people", Type: FieldPeople, Required: true, Max: MaxAnswerers, Doc: "who is asked"},

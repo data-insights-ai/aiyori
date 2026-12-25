@@ -85,6 +85,12 @@ const (
 	// CodePressable: untilPressed names a message without buttons.
 	CodePressable       Code = "pressable"
 	CodeButtonsWithText Code = "buttonsWithText"
+	// CodeStarterTrigger: a step for the person who started the run where
+	// no person does.
+	CodeStarterTrigger Code = "starterTrigger"
+	// CodeAfterAnswer: a step for the person who typed a command that works
+	// everywhere, with no post before it that answers them.
+	CodeAfterAnswer Code = "afterAnswer"
 	// CodeWorkflow: a workflow to start that the writer may not start, or
 	// whose trigger is no command.
 	CodeWorkflow Code = "workflow"
@@ -200,6 +206,8 @@ var texts = map[Code]string{
 	CodeMaxWait:              "at least the {quiet} minutes of quietMinutes",
 	CodePressable:            "the {{reference}} to the message of an earlier post step with buttons",
 	CodeButtonsWithText:      "goes with the step's text, not a webhook's message or a command's answer",
+	CodeStarterTrigger:       "goes with a command or a form as the trigger: no person starts this workflow's runs",
+	CodeAfterAnswer:          "in a command that works everywhere, goes after the post that answers it",
 	CodeWorkflow:             "a workflow you may start here, whose trigger is a command",
 	CodeConnector:            "a connector this workflow may use here",
 	CodeTool:                 "a tool the connector has",
