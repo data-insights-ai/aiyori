@@ -74,6 +74,15 @@ const stored = (id: string, count: number) =>
     expect(mockSealed(id).entries).toHaveLength(count);
   });
 
+/** Ada's document with a line of text, and where it is. */
+async function offsite() {
+  const { id, field } = await created('Offsite');
+  await write(field, 'By the lake.');
+  await stored(id, 2);
+  const of = { id, channelId: general, messageId: state.messages.at(-1)?.id ?? '' };
+  return { id, field, of };
+}
+
 test('two devices write a document the server cannot read', async () => {
   const { id, field } = await created('Offsite');
   await write(field, 'By the lake.');
@@ -139,10 +148,7 @@ test('where texts differ nobody writes until a member chose one', async () => {
 });
 
 test('while its editor is open, the text on screen is known with the edits not sent yet', async () => {
-  const { id, field } = await created('Offsite');
-  await write(field, 'By the lake.');
-  await stored(id, 2);
-  const of = { id, channelId: general, messageId: state.messages.at(-1)?.id ?? '' };
+  const { field, of } = await offsite();
   const hers = openDocumentOf(engineOf(ada), of);
   vi.spyOn(hers.text.wire, 'send').mockReturnValue(new Promise(() => undefined));
   await write(field, 'In May. ');
@@ -239,10 +245,7 @@ test('a document the server claims to read is not opened in an encrypted convers
 });
 
 test('a document that comes back after it was deleted opens only on the person’s word', async () => {
-  const { id, field } = await created('Offsite');
-  await write(field, 'By the lake.');
-  await stored(id, 2);
-  const of = { id, channelId: general, messageId: state.messages.at(-1)?.id ?? '' };
+  const { id, of } = await offsite();
   openDocumentOf(engineOf(ada), of).forget();
   appOn(ada, at(id));
   expect(await screen.findByText(/lists it again/)).toBeInTheDocument();
