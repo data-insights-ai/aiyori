@@ -151,6 +151,18 @@ func TestAHotfixJoinsMainWithoutChangingIt(t *testing.T) {
 	}
 }
 
+// When CI failed on the hotfix branch, for a download say, that branch
+// holds the release commit already, and push goes on from there.
+func TestAHotfixIsPushedAgainAfterCIFailed(t *testing.T) {
+	r := newReleaseRepo(t)
+	r.release(r.hotfix)
+	r.run(r.hotfix, "git", "push", "-q", "origin", "hotfix/v1.0.1")
+	r.run(r.hotfix, "bash", r.script, "push", "v1.0.1")
+	if !r.pushed() {
+		t.Error("the tag was not pushed")
+	}
+}
+
 // push takes only a release that tag made from a gated commit on main or
 // the hotfix branch, and on the hotfix branch only fixes picked from main
 // one by one; anything else would reach main through the merge without

@@ -148,7 +148,8 @@ func TestAVersionOfARunFiresDeeperAndNotItsOwnWorkflow(t *testing.T) {
 func TestAPostNamesTheRunItIsAnEffectOf(t *testing.T) {
 	w := newWorld(t)
 	place := `"place":"` + w.channel.String() + `",`
-	own := w.own(`{"trigger":{` + place + `"kind":"recordChanged","change":"documentUpdated"},"steps":[{` + place + `"id":"p","kind":"post","thread":"none","text":"Mine"}]}`)
+	own := w.own(`{"trigger":{` + place + `"kind":"recordChanged","change":"documentUpdated"},` +
+		`"steps":[{` + place + `"id":"p","kind":"post","thread":"none","text":"Mine"}]}`)
 	channels := w.create(documentFlow)
 	_, saved := w.withDocument()
 	saved.RunDepth = new(0)
