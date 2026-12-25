@@ -8,6 +8,7 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { FormDialog } from '../../../ui/page/dialogs';
 import { MentionField } from '../../chat/composer';
 import { useNamedMentions } from '../../chat/markdown';
+import type { OpenDocument } from '../encrypted';
 import { asked, askedOfServer } from './marks';
 import { useComment } from './queries';
 
@@ -16,11 +17,14 @@ import { useComment } from './queries';
 export function CommentDialog({
   editor,
   document,
+  open,
   onDone,
   onClose,
 }: {
   editor: Editor;
   document: { id: string; channelId: string };
+  /** A sealed one as this device has it open. */
+  open: OpenDocument | undefined;
   /** The comment was posted, as this message. */
   onDone: (messageId: string) => void;
   onClose: () => void;
@@ -30,7 +34,7 @@ export function CommentDialog({
   const named = useNamedMentions();
   const [text, setText] = useState('');
   const [unsaved, setUnsaved] = useState(false);
-  const comment = useComment(document);
+  const comment = useComment(document, open);
   const words = useEditorState({ editor, selector: ({ editor: e }) => asked(e.state)?.words });
   return (
     <FormDialog
@@ -45,7 +49,7 @@ export function CommentDialog({
         comment.mutate(
           { markdown: text, ...at },
           {
-            onSuccess: ({ messageId }) => {
+            onSuccess: (messageId) => {
               onDone(messageId);
             },
           },

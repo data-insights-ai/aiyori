@@ -14,6 +14,14 @@ export interface Shelf {
   until: (work: Promise<unknown>) => void;
 }
 
+/** Where shelves are kept, by their key. Both are asked under the key's
+ * lock, or only to try the filled ones first. */
+export interface Slots {
+  filled: (key: string) => boolean | Promise<boolean>;
+  /** The shelf of a key; its writes go to `works` where they take time. */
+  shelf: (key: string, works: Promise<unknown>[]) => Shelf | Promise<Shelf>;
+}
+
 /** Keeps nothing, and leaves what is kept alone. */
 const nowhere: Shelf = {
   get: () => undefined,
@@ -64,6 +72,8 @@ function onDevice(key: string, works: Promise<unknown>[]): Shelf {
   };
 }
 
+const thisDevice: Slots = { filled: (key) => read(key) !== null, shelf: onDevice };
+
 function read(key: string): string | null {
   try {
     return localStorage.getItem(key);
@@ -97,13 +107,18 @@ export async function takeShelf(
   person: string,
   documentId: string,
   until: AbortSignal,
+  slots = thisDevice,
 ): Promise<Shelf> {
-  return (await inTurn(person, documentId, until, false)) ?? nowhere;
+  return (await inTurn(firstKey(person, documentId), until, slots, false)) ?? nowhere;
 }
 
 /** Takes a further shelf that a closed tab left something on, if any. */
-export const takeLeft = (person: string, documentId: string, until: AbortSignal) =>
-  inTurn(person, documentId, until, true);
+export const takeLeft = (
+  person: string,
+  documentId: string,
+  until: AbortSignal,
+  slots = thisDevice,
+) => inTurn(firstKey(person, documentId), until, slots, true);
 
 /** Removes what this device keeps of a document for a person, whichever
  * tab wrote it. */
@@ -115,9 +130,10 @@ export function forgetDocument(person: string, documentId: string) {
 const keysOf = (first: string) =>
   Array.from({ length: tabs }, (_, i) => (i === 0 ? first : `${first}.${String(i)}`));
 
-function inTurn(person: string, documentId: string, until: AbortSignal, onlyLeft: boolean) {
-  const first = firstKey(person, documentId);
-  const taken = (asking.get(first) ?? Promise.resolve()).then(() => take(first, until, onlyLeft));
+function inTurn(first: string, until: AbortSignal, slots: Slots, onlyLeft: boolean) {
+  const taken = (asking.get(first) ?? Promise.resolve()).then(() =>
+    take(first, until, slots, onlyLeft),
+  );
   asking.set(first, taken);
   return taken.finally(() => {
     if (asking.get(first) === taken) asking.delete(first);
@@ -127,6 +143,7 @@ function inTurn(person: string, documentId: string, until: AbortSignal, onlyLeft
 async function take(
   first: string,
   until: AbortSignal,
+  slots: Slots,
   onlyLeft: boolean,
 ): Promise<Shelf | undefined> {
   // Absent where the page is not served over TLS and in unit tests: one
@@ -156,23 +173,29 @@ async function take(
     });
     leaving.set(first, gone);
   };
-  const filled = (key: string) => read(key) !== null;
-  const usable = locks ? keysOf(first) : [first];
-  const keys = [...usable.filter(filled), ...(onlyLeft ? [] : usable.filter((k) => !filled(k)))];
+  const keys = await inOrder(slots, locks ? keysOf(first) : [first], onlyLeft);
   for (const key of keys) {
     const lock = locks && request(locks, key, released);
     if (lock && !(await lock.taken)) continue;
     held = Promise.all([held, lock?.held]);
-    const shelf = onDevice(key, works);
+    const shelf = await slots.shelf(key, works);
     const kept = shelf.get();
     // Read under the lock: its last holder may just have cleared it.
-    if (onlyLeft ? !readableShelf(kept) : filled(key) && !readableShelf(kept)) continue;
+    if (onlyLeft ? !readableShelf(kept) : (await slots.filled(key)) && !readableShelf(kept))
+      continue;
     if (until.aborted) leave();
     else until.addEventListener('abort', leave, { once: true });
     return shelf;
   }
   release();
   return undefined;
+}
+
+/** The filled shelves first; those alone where only they are asked for. */
+async function inOrder(slots: Slots, keys: string[], onlyFilled: boolean) {
+  const filled = await Promise.all(keys.map(async (k) => slots.filled(k)));
+  const free = onlyFilled ? [] : keys.filter((_, i) => !filled[i]);
+  return [...keys.filter((_, i) => filled[i]), ...free];
 }
 
 const readableShelf = (kept: Kept | undefined) =>

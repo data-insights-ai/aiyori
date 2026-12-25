@@ -61,9 +61,9 @@ type EncryptionPolicy interface {
 // device, is left in the group; otherwise it runs then, which stores the
 // message, while it holds the group so no commit moves it on meanwhile.
 // Without it chat creates and takes no encrypted channel
-// (ErrEncryptionUnavailable).
+// (ErrEncryptionUnavailable). then learns the generation the group is in.
 type Epochs interface {
-	Admits(ctx context.Context, channelID uuid.UUID, epoch int64, then func(context.Context) error) error
+	Admits(ctx context.Context, channelID uuid.UUID, epoch int64, then func(ctx context.Context, generation int32) error) error
 }
 
 type noPolicy struct{}
@@ -72,7 +72,7 @@ func (noPolicy) ForbidsEncryptedChannels(context.Context) (bool, error) { return
 
 type noEpochs struct{}
 
-func (noEpochs) Admits(context.Context, uuid.UUID, int64, func(context.Context) error) error {
+func (noEpochs) Admits(context.Context, uuid.UUID, int64, func(context.Context, int32) error) error {
 	return ErrEncryptionUnavailable
 }
 
@@ -111,7 +111,7 @@ func (k Kernel) MayEncrypt(ctx context.Context) error {
 // Admits asks the delivery service whether a message encrypted in epoch
 // may be posted to the channel now, and stores it with then while the
 // group cannot move on.
-func (k Kernel) Admits(ctx context.Context, channelID uuid.UUID, epoch int64, then func(context.Context) error) error {
+func (k Kernel) Admits(ctx context.Context, channelID uuid.UUID, epoch int64, then func(ctx context.Context, generation int32) error) error {
 	return k.s.records.epochs.Admits(ctx, channelID, epoch, then)
 }
 

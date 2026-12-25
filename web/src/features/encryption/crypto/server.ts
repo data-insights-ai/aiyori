@@ -198,6 +198,7 @@ export interface Server {
       threadRootId?: string;
       attachmentIds?: string[];
       sealedPoll?: SealedPollModes;
+      document?: FirstSnapshot;
     },
   ): Promise<{ id: string }>;
   /** Casts the caller's ballot on a sealed poll (castSealedBallot);
@@ -207,6 +208,15 @@ export interface Server {
     pollId: string,
     b: { ciphertext: Uint8Array; epoch: number; replace: boolean },
   ): Promise<void>;
+}
+
+/** A document a message brings along: its first snapshot, sealed in the
+ * message's epoch, which the server stores together with it. */
+export interface FirstSnapshot {
+  documentId: string;
+  ref: string;
+  schema: number;
+  snapshot: string;
 }
 
 /** What the server reads of a sealed poll: its modes and when it closes

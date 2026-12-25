@@ -1,0 +1,15 @@
+/* SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0 */
+.document-texts {
+  display: grid;
+  gap: var(--di-gap-8);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.document-texts > li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--di-gap-8);
+  align-items: center;
+}

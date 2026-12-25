@@ -60,8 +60,12 @@ func (s *Service) Edits(ctx context.Context, id uuid.UUID) (int, []EditView, err
 }
 
 func (s *Service) views(ctx context.Context, id uuid.UUID) (Document, []EditView, error) {
-	if _, _, err := s.readable(ctx, id); err != nil {
+	sealed, c, err := s.readable(ctx, id)
+	if err != nil {
 		return Document{}, nil, err
+	}
+	if c.Encrypted { // nothing but the members' devices writes in it
+		return sealed, nil, nil
 	}
 	// Before the document: an edit read after it may stand at a later version.
 	all, err := s.store.Edits(ctx, id)

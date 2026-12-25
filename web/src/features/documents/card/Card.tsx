@@ -4,31 +4,26 @@ import { Link } from '@tanstack/react-router';
 import { FileText } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import type { Message } from '../../chat';
-import { documentLink } from './documentLink';
-import { useDocumentOf } from './useDocumentOf';
+import type { Document } from '../queries';
+import { documentLink } from '../channel';
 import { useEdited } from './useEdited';
-import './documents.css';
+import './card.css';
 
-/** The document a message stands for, under it: its title now and a way to
- * open it. */
-export function DocumentCard({ message }: { message: Message }) {
+/** A document's title, who edited it last, and the way to open it. */
+export function Card({ document, title }: { document: Document; title: string }) {
   const { t } = useTranslation();
   const edited = useEdited();
-  const own = message.threadRootId === undefined && message.ciphertext === undefined;
-  const document = useDocumentOf(message.channelId, own ? message.id : undefined);
-  if (!document || message.deleted) return null;
   return (
     <div className="document-card">
       <FileText aria-hidden />
       <span className="document-card-text">
-        <strong>{document.title}</strong>
+        <strong>{title}</strong>
         <span className="hint">{edited(document)}</span>
       </span>
       <Button
         variant="secondary"
         size="sm"
-        aria-label={t('documents.openNamed', { title: document.title })}
+        aria-label={t('documents.openNamed', { title })}
         render={<Link {...documentLink(document)} />}
       >
         {t('documents.open')}

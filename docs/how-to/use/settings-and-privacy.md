@@ -99,7 +99,9 @@ admins or assistants. A lock in the channel's header marks it.
 What an encrypted channel does not have: search (the server cannot read
 its messages), reactions, editing, quoting, forwarding, translation,
 drafts kept on the server, scheduled messages, priorities, GIFs, slash
-commands, assistants and integrations. Its composer adds files only.
+commands, workflows, data sets, assistants and integrations. Its composer
+adds files, [polls](write.md#polls-in-encrypted-channels) and
+[documents](documents.md#in-an-encrypted-conversation).
 Outside the channel (saved messages, pins, threads, reminders, search)
 its messages say that they open in the channel.
 

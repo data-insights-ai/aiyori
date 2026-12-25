@@ -11,6 +11,7 @@ import { useRef } from 'react';
 import { api } from '../../api/client';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
+import { plainOnly } from '../chat';
 
 // agent-template.changed makes the gallery and each template stale,
 // applied-agent-template.changed the applied templates (realtime.ts).
@@ -86,6 +87,13 @@ export function usePreview(body: Application | undefined) {
   });
 }
 
+/** The channels a template's values name. */
+const channelsIn = (parameters: readonly Parameter[], values: Application['values']) =>
+  parameters
+    .filter((p) => p.type === 'channel' || p.type === 'channels')
+    .flatMap((p) => values[p.name])
+    .filter((id): id is string => typeof id === 'string' && id !== '');
+
 /** Applying and removing change what exists, so what applying would create. */
 const refreshed = (client: QueryClient) =>
   Promise.all([
@@ -93,14 +101,16 @@ const refreshed = (client: QueryClient) =>
     client.invalidateQueries({ queryKey: templateKeys.previews }),
   ]);
 
-/** Applies a template. A retry of the same body sends the same
+/** Applies the template with `parameters`. A retry of the same body sends the same
  * Idempotency-Key, so a dropped answer never applies it twice; another
  * body gets a new key. */
-export function useApply() {
+export function useApply(parameters: readonly Parameter[]) {
   const queryClient = useQueryClient();
   const last = useRef<{ body: string; key: string } | null>(null);
   return useMutation({
     mutationFn: async (body: Application) => {
+      // Its texts go into the channels chosen.
+      for (const id of channelsIn(parameters, body.values)) await plainOnly(queryClient, id);
       const text = JSON.stringify(body);
       if (last.current?.body !== text) last.current = { body: text, key: crypto.randomUUID() };
       const { data, error, response } = await api.POST('/applied-agent-templates', {

@@ -30,6 +30,8 @@ type kept struct {
 	comments []documents.Comment
 	edits    []documents.Edit
 	index    indexed
+	// sealed is nil for one the server reads.
+	sealed *sealed
 }
 
 // Store is a documents.Store in memory.

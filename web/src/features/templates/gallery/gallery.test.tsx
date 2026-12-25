@@ -73,6 +73,15 @@ test('a part the person may not create shows its refusal, and the template canno
   expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled();
 });
 
+test('an end-to-end encrypted channel is not offered', async () => {
+  addChannel('vault', me(), [me()], { encrypted: true });
+  addChannel('vaulting', me(), [me()]);
+  const dialog = await openStandup();
+  await userEvent.type(dialog.getByRole('combobox', { name: /Channel of the standup/ }), '#vault');
+  expect(await screen.findByRole('option', { name: '#vaulting' })).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: '#vault' })).not.toBeInTheDocument();
+});
+
 test('applying sends an Idempotency-Key, shows what it created and lists the applied template', async () => {
   const keys: (string | null)[] = [];
   const heard = ({ request }: { request: Request }) => {

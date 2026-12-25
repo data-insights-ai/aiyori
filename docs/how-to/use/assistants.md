@@ -341,7 +341,7 @@ To undo a template, open it under **Applied templates**, choose
 template created and takes the assistant out of the channels where
 applying added it; a membership the assistant had before stays.
 An assistant the template created is turned off, unless you tick
-**Keep the assistant it created turned on**; an assistant that existed
+**Keep the agent it created turned on**; an assistant that existed
 before is left as it was. A channel the template created stays with its
 members and guests, unless you tick **Archive the channel it created**.
 Messages stay. A document the template created goes only if nobody has
@@ -360,9 +360,9 @@ invites no guests: the answer to applying lists their addresses under
 
 ## Get a morning summary
 
-1. Go to **Settings → Agents** and choose **New assistant**.
+1. Go to **Settings → Agents** and choose **New agent**.
 2. Enter a **Name**, a **Model** and **Instructions**, then choose
-   **Create assistant**.
+   **Create agent**.
 3. Under **A morning summary from** its name, choose the time under
    **At**, if you like a channel under **Of channel**, and choose
    **Set up the morning summary**.

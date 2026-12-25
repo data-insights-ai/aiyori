@@ -7,7 +7,7 @@ own, whose thread is where people talk about it.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`service.go`) with creating (also with a text), reading, renaming and deleting, the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore, the mentions a version adds and the workflow runs it came from (`versions.go`), the comments (`comments.go`), the edits by blocks and Markdown (`edits.go`), whether automation's are in effect (`autonomy.go`), its suggestions, marks and undo (`suggestions.go`), where comments, edits and people stand (`places.go`), what chat's search finds (`search.go`: `IndexTexts`, `FindTexts`; `index.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), the document a channel shows first (`channeldocument.go`), retention, a demo visitor's documents and the names an erasure drops (`retention.go`), what legal holds cover and their export (`held.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`) and `held.go` (`Records`), errors (`documents.go`) and events |
+| `*.go` | the root: `Service` (`service.go`) with reading, renaming and deleting, creating one with or without a text or a sealed one (`creating.go`), the commits (`commits.go`: `Send`, `Commits`), the versions kept, their restore, the mentions a version adds and the workflow runs it came from (`versions.go`), the comments (`comments.go`), the sealed documents of encrypted conversations (`sealed.go`), the edits by blocks and Markdown (`edits.go`), whether automation's are in effect (`autonomy.go`), its suggestions, marks and undo (`suggestions.go`), where comments, edits and people stand (`places.go`), what chat's search finds (`search.go`: `IndexTexts`, `FindTexts`; `index.go`), the policy (`policy.go`), the kinds of live block (`liveblocks.go`), the document a channel shows first (`channeldocument.go`), retention, a demo visitor's documents and the names an erasure drops (`retention.go`), what legal holds cover and their export (`held.go`), a person's data (`personal.go`), ports in `ports.go` (`Store`, `Chat`, `Limiter`, `Accounts`, `Audit`) and `held.go` (`Records`), errors and events (`documents.go`) |
 | `internal/engine/` | a document's text: applies a commit's steps, moves them over the commits since, checks them against `schema.json` (the web editor's), moves a comment's range over them, writes and reads Markdown and changes named blocks (`blocks.go`); knows no person and no store |
 | `internal/postgres/` | `Store` on the schema `documents`; migrations, its logins' rights (`rights.txt`, `rights-work.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/documents.yaml` (tag `channel-documents`; `documents` is a person's own Google files) and the module's personal data (`Personal`: `documents`, `documentChanges`, `documentVersions`, `documentEdits`, `StageData`) and its part of a hold's export (`Held`: `documents-NNNNN.jsonl`) |
@@ -80,6 +80,33 @@ own, whose thread is where people talk about it.
   stays, as a channel's messages do. A held document keeps the name;
   `ForgetErased` drops it once no hold covers it.
 
+## Sealed documents
+
+In an end-to-end encrypted conversation the members' devices write and
+check the document
+([Documents, sealed](../../../docs/explanation/documents-and-polls.md));
+the server orders and bounds what they seal, and reads none of it.
+
+- A sealed document is a row like the others, titled "encrypted" and
+  without a text; its entries (commit, snapshot, settling) are its
+  versions, its objections stand beside a snapshot. `Sealing` is what the
+  server knows of it.
+- `SendSealed` takes an entry on the newest version alone and in the
+  group's current epoch (`chat.Seal`), whose envelope says in clear what
+  the request does (`NewEntry.belongs`), and no commit while members hold
+  different texts (`document-unsettled`). The other write operations refuse
+  a sealed document, and agents seal nothing.
+- Nothing of the server reads one (`Legible`): `Edit`, `Undo` and the
+  decisions on suggestions refuse it, `Edits` and `Waiting` list none,
+  `internal/tools` offers nothing in its conversation, and the search's
+  index leaves it out (`Store.Unindexed`, `Store.SetIndex`).
+- Its versions are the snapshots. `MarkDue` asks the devices for another
+  half a retention period after the last; `Store.Prune` deletes what a
+  later snapshot covers.
+- The web app's side is `web/src/features/documents/sealed/` (a device's
+  checks) and `web/src/features/documents/encrypted/` (what the page has
+  open).
+
 ## Live blocks
 
 A document shows a module's data by a node `liveBlock` with two
@@ -99,7 +126,8 @@ without a change here.
   document has already stays.
 - **Web**: a part in the feature's manifest (`liveBlocks`, typed in
   `web/src/features/slots/parts.ts`): the kind, the i18n key of its
-  name, which parameters it accepts, the component that shows the data
+  name, whether it also serves end-to-end encrypted conversations
+  (`sealed`), which parameters it accepts, the component that shows the data
   and the dialog that asks for the parameters. The component reads the
   data by the feature's own queries, so with the reader's rights, shows
   its loading, empty and refused states, and updates by the feature's

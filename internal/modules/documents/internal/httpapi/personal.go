@@ -48,6 +48,7 @@ func Personal(s *documents.Service, log *slog.Logger, people identity.Erasures) 
 			return func(w module.ExportWriter) {
 				w.Items("documents", module.All(created, toDocument))
 				w.Items("documentChanges", changes(s.CommitsBy(ctx, me)))
+				w.Items("sealedDocumentEntries", module.Each(s.SealedBy(ctx, me), toSealedAuthorship))
 				w.Items("documentVersions", module.Each(s.VersionsBy(ctx, me), func(v documents.Version) api.DocumentAuthorship {
 					return api.DocumentAuthorship{DocumentId: types.UUID(v.DocumentID), Version: v.Version, CreatedAt: v.At}
 				}))
@@ -61,8 +62,10 @@ func Personal(s *documents.Service, log *slog.Logger, people identity.Erasures) 
 		},
 		Retain: func(ctx context.Context, r module.Retention) (module.Removed, error) {
 			n, err := s.Expire(ctx, r.Now, r.Expiries)
+			// The devices seal what retention lets go again in time.
+			dueErr := s.MarkDue(ctx, r.Now, r.Expiries)
 			forgetErr := s.ForgetErased(ctx, people)
-			return module.Removed{"documents": n.Documents, "documentsPruned": n.Pruned}, errors.Join(err, forgetErr)
+			return module.Removed{"documents": n.Documents, "documentsPruned": n.Pruned}, errors.Join(err, dueErr, forgetErr)
 		},
 	}
 }

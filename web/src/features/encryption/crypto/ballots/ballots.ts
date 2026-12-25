@@ -1,26 +1,27 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // A sealed poll's open ballots on the device (docs/explanation/documents-and-polls.md, "Polls, sealed"):
 // a ballot names the poll and the choice, sealed under its epoch's ballot
-// secret and signed by the voting device's leaf (ballotSeal.ts), which
+// secret and signed by the voting device's leaf (seal.ts), which
 // every member's device opens and tallies. The server checks only the
 // epoch a ballot claims, so what a device opens is kept with the sender
 // the group names, and admit.ts holds each ballot, kept or opened now, to
 // every check of the ADR in one function. Opened ballots go to the
 // key backup, as messages do: a person's restored device knows them.
-import { fromBase64 } from '../bytes';
+import { digestOf, fromBase64 } from '../bytes';
 import {
   type Membership,
   type Synced,
-  ballotSecretAt,
+  placeOf as placeOfState,
+  secretAt,
   senderAt,
-  sweepBallotSecrets,
+  sweepSecrets,
 } from '../groups';
 import * as mls from '../mls';
 import type { Sender } from '../payload';
 import { Conflict, type Server } from '../server';
 import { type Store, getJson, putJson } from '../store';
 import { type Admitted, type Found, admit } from './admit';
-import { type Envelope, digestOf, envelopeOf, seal, unseal } from './seal';
+import { type Envelope, envelopeOf, seal, unseal } from './seal';
 
 /** A ballot's plaintext: the poll's id (its message's), the values of
  * the options chosen, and when the voter's device sealed it. kind sets it
@@ -144,10 +145,7 @@ export class Ballots {
    */
   async open(channelId: string, poll: ListedPoll, rows: ListedBallot[]): Promise<Admitted[]> {
     const synced = await this.p.groups.sync(channelId);
-    if (synced) {
-      const at = { g: mls.groupGeneration(synced.state), e: Number(mls.epoch(synced.state)) };
-      await sweepBallotSecrets(this.p.store, channelId, at);
-    }
+    if (synced) await sweepSecrets(this.p.store, channelId, placeOfState(synced.state));
     const at = placeOf(fromBase64(poll.ciphertext));
     const place = at && { ...at, id: poll.id, options: poll.options, multiple: poll.multiple };
     const out: Admitted[] = [];
@@ -178,15 +176,12 @@ export class Ballots {
     if (kept) return { sender: kept.sender, ballot: kept.ballot };
     // Opened with its epoch's secret and its leaf's key, as this device
     // kept them for that epoch (GroupStates.record).
-    const secret = await ballotSecretAt(this.p.store, channelId, env);
-    if (!secret || !from?.signatureKey) return 'unopened';
-    const plain = await unseal(channelId, env, {
-      secret: fromBase64(secret),
-      signatureKey: from.signatureKey,
-    });
+    const secret = await secretAt(this.p.store, 'ballot', channelId, env);
+    if (!secret || !from) return 'unopened';
+    const { sender, signatureKey } = from;
+    const plain = await unseal(channelId, env, { secret: fromBase64(secret), signatureKey });
     const ballot = plain && decodeBallot(plain);
     if (!ballot) return 'notBallot';
-    const { sender } = from;
     await this.keep({ channelId, digest, sender, ballot });
     return { sender, ballot };
   }

@@ -157,7 +157,7 @@ test('a manager starts a command workflow with its input, and its run opens', as
   const start = await screen.findByRole('dialog', { name: /Start Ask for help/ });
   await userEvent.type(within(start).getByRole('textbox', { name: 'Input' }), 'printer');
   await userEvent.click(within(start).getByRole('button', { name: 'Start' }));
-  const run = await screen.findByRole('dialog', { name: /Ask for help/ });
+  const run = await screen.findByRole('dialog', { name: /^(?!Start).*Ask for help/ });
   expect(await within(run).findByText('Command')).toBeInTheDocument();
   await userEvent.click(within(run).getByRole('button', { name: 'Back to Ask for help' }));
   expect(

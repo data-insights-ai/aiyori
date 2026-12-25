@@ -58,7 +58,7 @@ type AssistantToolContext struct {
 	// upkeep): RunID names no message.
 	NoAnswer bool `json:"noAnswer,omitzero"`
 	// WorkflowID and RunDepth are the workflow's run the assistant answers a
-	// step of, zero for none: what a tool changes says it came from there.
+	// step or a message of, zero for none: what a tool changes says it came from there.
 	WorkflowID uuid.UUID `json:"workflowId,omitzero"`
 	RunDepth   int       `json:"runDepth,omitzero"`
 	// Material is what the run read and was given, as it says itself, with a

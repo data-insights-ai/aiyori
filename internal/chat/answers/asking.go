@@ -44,6 +44,8 @@ type Asked struct {
 	// members: the port decides whether they are invoked as external
 	// agents; they never get an answer chat opens for them.
 	External []uuid.UUID
+	// Run is the workflow run that posted the message (chat.AnswerJob.Run).
+	Run chat.WorkflowRun
 }
 
 // ToAnswer is which assistants a new message asks: of those its text
@@ -209,6 +211,10 @@ func (s Asker) Ask(ctx context.Context, messageID, assistantID uuid.UUID) (chat.
 		return chat.MessageView{}, err
 	}
 	asked = asked.only(assistantID)
+	// Only a person's own workflow posts as someone who can ask again.
+	if by := m.Automation; by != nil {
+		asked.Run = chat.WorkflowRun{WorkflowID: by.WorkflowID, ID: m.Answer.WorkflowRun, Depth: by.RunDepth}
+	}
 	if len(asked.NotAsked) > 0 {
 		return chat.MessageView{}, fmt.Errorf("%w: agentId: %s", chat.ErrConflict, asked.NotAsked[0].Reason)
 	}

@@ -95,7 +95,7 @@ function addWorkflow(out: PreviewPart, p: Part): void {
         ...(channel ? { channelId: channel } : {}),
       })),
   };
-  if (refusedChannel.test(channel ?? ''))
+  if (refusedChannel.test(channel ?? '') && !out.refusal)
     out.refusal = {
       code: 'forbidden',
       message: 'you may not create this part, or the API key lacks the scope of its operation',
@@ -180,6 +180,8 @@ function previewPart(p: Part, i: number, body: Application, inPart?: number): Pr
   if (p.kind === 'agent') out.agent = assistantPreview(p, body);
   if (p.channelId !== undefined && p.scope !== 'person') out.channelId = p.channelId;
   if (p.kind === 'membership') out.alreadyMember = false;
+  else if (chat.channels.some((c) => c.id === out.channelId && c.encrypted))
+    out.refusal = { code: 'encrypted', message: 'the channel is end-to-end encrypted' };
   if (p.kind === 'workflow') addWorkflow(out, p);
   if (p.kind === 'skill')
     out.skill = { files: p.files ?? [], digest: 'sha256:mock', approves: true };

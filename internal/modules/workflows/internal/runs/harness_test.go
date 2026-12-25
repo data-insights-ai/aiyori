@@ -216,6 +216,8 @@ type post struct {
 	text                      string
 	// automation is the mark of a person's own workflow's post.
 	automation *chat.Automation
+	// run is the workflow run the post names.
+	run chat.WorkflowRun
 	// files are what a copied webhook's old URL took beside it; persona
 	// the display name it posted under.
 	files   []uuid.UUID
@@ -365,7 +367,7 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 	c.messages[in.ID] = m
 	c.bodies[in.ID] = in.Markdown
 	c.posts = append(c.posts, post{channel: channelID, author: author, id: in.ID, root: in.ThreadRootID, text: in.Markdown, automation: in.Automation,
-		files: in.AttachmentIDs, persona: in.Persona,
+		files: in.AttachmentIDs, persona: in.Persona, run: in.Run,
 	})
 	if in.Interaction != nil {
 		c.ask(in.ID, author, *in.Interaction)

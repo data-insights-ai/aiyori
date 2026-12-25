@@ -50,6 +50,7 @@ func (d *dataSets) Delete(ctx context.Context, id uuid.UUID) error {
 type papers struct {
 	all     map[uuid.UUID]documents.NewDocument
 	section string
+	refuses error
 	channel uuid.UUID
 	touched []uuid.UUID
 	fails   error
@@ -59,7 +60,7 @@ type papers struct {
 
 var written = time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC)
 
-func (p *papers) CheckDocument(context.Context, documents.NewDocument) error { return nil }
+func (p *papers) CheckDocument(context.Context, documents.NewDocument) error { return p.refuses }
 
 func (p *papers) CreateDocument(_ context.Context, in documents.NewDocument) (documents.Text, documents.Edited, error) {
 	p.all[in.ID] = in

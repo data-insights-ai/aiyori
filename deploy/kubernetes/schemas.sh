@@ -18,7 +18,7 @@ grep -v '^#' "$here/schemas.sha256" | while read -r sum file; do
 		*) echo "schemas.sha256: unknown catalog of $file" >&2; exit 1 ;;
 		esac
 		mkdir -p "$(dirname "$target")"
-		curl --fail --silent --show-error --location --output "$target.part" "$url"
+		curl --fail --silent --show-error --location --retry 5 --retry-all-errors --output "$target.part" "$url"
 		echo "$sum  $target.part" | shasum -a 256 -c - >/dev/null || { echo "schema $file does not match its checksum" >&2; exit 1; }
 		mv "$target.part" "$target"
 	fi

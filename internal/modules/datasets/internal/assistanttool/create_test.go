@@ -153,11 +153,15 @@ func TestADataSetIsCreatedOnlyWhereBothMay(t *testing.T) {
 	room := h.Channel(ada, "room", chat.KindPrivate).ID
 	h.Joined(ada, room, bot)
 	alone := h.Channel(ada, "without-the-assistant", chat.KindPrivate).ID
+	vault := h.Channel(ada, "vault", chat.KindPrivate).ID
+	h.Joined(ada, vault, bot)
+	h.Stack.Store.SetEncrypted(vault)
 	s := assistanttool.Source{DataSets: h.Service, Accounts: accounts{h}, Chat: h.Stack.Service}
 	asked := module.AssistantToolContext{PersonID: adaID, AssistantID: bot, ChannelID: room, RunID: answer(h, botCtx, room)}
 	for name, change := range map[string]func(*module.AssistantToolContext){
 		"a person who is no member": func(at *module.AssistantToolContext) { at.PersonID = benID },
 		"an assistant that is none": func(at *module.AssistantToolContext) { at.ChannelID = alone },
+		"an encrypted channel":      func(at *module.AssistantToolContext) { at.ChannelID = vault },
 		"nobody who waits":          func(at *module.AssistantToolContext) { at.Unattended = true },
 		"a workflow's step":         func(at *module.AssistantToolContext) { at.WorkflowID = uuid.NewV7() },
 		"no person":                 func(at *module.AssistantToolContext) { at.PersonID = uuid.UUID{} },

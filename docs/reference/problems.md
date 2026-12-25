@@ -123,6 +123,18 @@ blocks that read otherwise by now; the detail names them, and nothing
 changed. Read the document again (getDocument with format blocks,
 listDocumentEdits) and decide whether the edit still applies.
 
+### document-unsettled
+
+409. Members' devices hold different texts of a document of an end-to-end
+encrypted conversation. It takes no change until somebody chose one of
+them (a settling, sendSealedDocumentEntry).
+
+### stale-epoch
+
+409. The entry was sealed in an epoch the conversation's encryption group
+left, or while a removed member or device is still in the group. Process
+the group's commits, commit the removal and seal it again.
+
 ### document-newer
 
 409. A later release wrote the document, or the commit names a later

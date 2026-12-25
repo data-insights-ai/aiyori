@@ -19,7 +19,9 @@ import (
 type rooms struct {
 	ids   []uuid.UUID
 	posts map[uuid.UUID]bool
-	asked int
+	// sealed is the end-to-end encrypted one.
+	sealed uuid.UUID
+	asked  int
 }
 
 func (r *rooms) MyChannels(_ context.Context, after uuid.UUID, _ int, _ *uuid.UUID) (chat.Page[chat.ChannelView], error) {
@@ -33,6 +35,9 @@ func (r *rooms) MyChannels(_ context.Context, after uuid.UUID, _ int, _ *uuid.UU
 
 func (r *rooms) CanPost(_ context.Context, channelID uuid.UUID, _ chat.NewMessage) error {
 	r.asked++
+	if channelID == r.sealed {
+		return chat.ErrEncrypted
+	}
 	if !r.posts[channelID] {
 		return chat.ErrForbidden
 	}
@@ -80,6 +85,10 @@ func TestWaitingPagesThroughWhatTheCallerDecides(t *testing.T) {
 	}
 	if got := list(identity.Principal{}, deciding.Key{ChannelID: reads}, 5); len(got) != 0 {
 		t.Errorf("where they only read: %+v", got)
+	}
+	r.sealed = reads
+	if got := list(identity.Principal{}, deciding.Key{}, 9); !slices.Equal(got, want) {
+		t.Errorf("beside an encrypted conversation: %+v, want %+v", got, want)
 	}
 	limited := identity.Principal{KeyID: uuid.NewV7(), Channels: []uuid.UUID{elsewhere}}
 	if got := list(limited, deciding.Key{ChannelID: posts}, 5); len(got) != 0 {

@@ -2,17 +2,20 @@
 -- The documents that changed since their index was written, the newest
 -- change first, which a round asks for every few seconds. Those that failed
 -- come last, the one that waits longest first, so they hold up no other.
--- One a later release wrote waits for that release.
-SELECT id FROM documents.documents
-WHERE searched_at IS DISTINCT FROM updated_at AND tree_schema <= sqlc.arg(tree_schema)
-ORDER BY search_failed_at NULLS FIRST, updated_at DESC
+-- One a later release wrote waits for that release, and a sealed one is the
+-- members' devices' to search.
+SELECT d.id FROM documents.documents d
+WHERE d.searched_at IS DISTINCT FROM d.updated_at AND d.tree_schema <= sqlc.arg(tree_schema)
+  AND NOT EXISTS (SELECT FROM documents.sealed s WHERE s.document_id = d.id)
+ORDER BY d.search_failed_at NULLS FIRST, d.updated_at DESC
 LIMIT sqlc.arg(row_limit);
 
 -- name: MarkIndexed :execrows
--- None when the document changed again, is gone, or another process of the
--- api indexed it already.
-UPDATE documents.documents SET searched_at = updated_at, search_failed_at = NULL
-WHERE id = sqlc.arg(id) AND updated_at = sqlc.arg(updated_at) AND searched_at IS DISTINCT FROM updated_at;
+-- None when the document changed again, is gone or sealed, or another
+-- process of the api indexed it already.
+UPDATE documents.documents d SET searched_at = d.updated_at, search_failed_at = NULL
+WHERE d.id = sqlc.arg(id) AND d.updated_at = sqlc.arg(updated_at) AND d.searched_at IS DISTINCT FROM d.updated_at
+  AND NOT EXISTS (SELECT FROM documents.sealed s WHERE s.document_id = d.id);
 
 -- name: IndexFailed :exec
 UPDATE documents.documents SET search_failed_at = sqlc.arg(at) WHERE id = sqlc.arg(id);

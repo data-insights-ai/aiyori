@@ -4,7 +4,7 @@
 // grace window after the device reached a later epoch; another channel's
 // stay.
 import { MemoryStore, putJson } from '../store';
-import { ballotGraceMs, ballotSecretAt, sweepBallotSecrets } from './ballotSecrets';
+import { secretGraceMs, secretAt, sweepSecrets } from './epochSecrets';
 
 const channelId = crypto.randomUUID();
 const other = crypto.randomUUID();
@@ -28,14 +28,17 @@ test('the secrets of every earlier generation and epoch go a grace window after 
   await putJson(store, `ballotKey:${other}:0`, { secret: 'c2VjcmV0' });
   const left = async () => {
     const out = [];
-    for (const at of kept) if (await ballotSecretAt(store, channelId, at)) out.push(at);
+    for (const at of kept) if (await secretAt(store, 'ballot', channelId, at)) out.push(at);
     return out;
   };
 
-  await sweepBallotSecrets(store, channelId, { g: 1, e: 1 });
+  await sweepSecrets(store, channelId, { g: 1, e: 1 });
   expect(await left()).toEqual(kept);
-  vi.setSystemTime(Date.now() + ballotGraceMs + 60_000);
-  await sweepBallotSecrets(store, channelId, { g: 1, e: 1 });
+  vi.setSystemTime(Date.now() + secretGraceMs + 60_000);
+  // Also where no sweep came by: a secret past its window is not used.
+  expect(await left()).toEqual([{ g: 1, e: 1 }]);
+  expect(await store.keys(`ballotKey:${channelId}`)).toHaveLength(1);
+  await sweepSecrets(store, channelId, { g: 1, e: 1 });
   expect(await left()).toEqual([{ g: 1, e: 1 }]);
   expect(await store.get(`ballotKey:${other}:0`)).toBeDefined();
 });

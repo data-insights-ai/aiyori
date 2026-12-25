@@ -24,7 +24,8 @@ const sweepPage = 100
 // Cut is what a sweep removes of the documents of Channel, or of every
 // conversation for the zero id: commits sent before Commits and versions
 // and automation's edits written before Versions, none for a zero time,
-// and always what a legal hold alone kept of edits.
+// and always what a legal hold alone kept of edits. The entries of a sealed
+// document go by Versions, as its snapshots are its versions.
 type Cut struct {
 	Channel           uuid.UUID
 	Commits, Versions time.Time

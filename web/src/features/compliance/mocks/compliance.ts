@@ -91,7 +91,21 @@ function exportedAccount(at: string): Export['account'] {
   };
 }
 
-const noDocuments = { documents: [], documentChanges: [], documentVersions: [], documentEdits: [] };
+const noDocuments = {
+  documents: [],
+  documentChanges: [],
+  documentVersions: [],
+  documentEdits: [],
+  sealedDocumentEntries: [],
+};
+const exportedMessage = (at: string): Export['messages'][number] => ({
+  id: '0193a5d0-0000-7000-a000-000000000001',
+  channelId: 'c1',
+  createdAt: at,
+  deleted: false,
+  encrypted: false,
+  text: 'Hello',
+});
 const noDataSets = { dataSets: [], dataSetRows: [] };
 
 function exported(): Export {
@@ -117,16 +131,7 @@ function exported(): Export {
     interactionAnswers: [],
     notificationSettings: defaultNotificationSettings,
     channelNotificationSettings: [],
-    messages: [
-      {
-        id: '0193a5d0-0000-7000-a000-000000000001',
-        channelId: 'c1',
-        createdAt: at,
-        deleted: false,
-        encrypted: false,
-        text: 'Hello',
-      },
-    ],
+    messages: [exportedMessage(at)],
     reactions: [],
     notifications: [],
     agentRuns: [ruleRun(at)],

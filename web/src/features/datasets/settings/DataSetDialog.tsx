@@ -44,7 +44,7 @@ export function NewDataSetDialog({
 /** Changes a data set's name, columns and who sees it. */
 export function EditDataSetDialog({ dataSet, onClose }: { dataSet: DataSet; onClose: () => void }) {
   const { t } = useTranslation();
-  const update = useUpdateDataSet(dataSet.id);
+  const update = useUpdateDataSet(dataSet);
   // The version the person saw: a change of someone else's meanwhile is
   // refused, never overwritten.
   const [stored] = useState(dataSet);

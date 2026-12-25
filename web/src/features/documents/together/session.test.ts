@@ -306,3 +306,20 @@ test('too many requests are tried again, later each time', async () => {
   expect(standingOf(a.state).unconfirmed).toHaveLength(0);
   expect(a.standings.at(-1)).toBe('saved');
 });
+
+test('an edit waits while members choose a text, and goes once they did', async () => {
+  const server = new Server();
+  const a = new Writer(server);
+  server.failing = new ProblemError(409, 'Unsettled', undefined, problemType('document-unsettled'));
+  a.type('a');
+  await settle();
+  expect(a.session.standing).toBe('held');
+  // It asks nobody again by itself.
+  server.failing = undefined;
+  await settle(60_000);
+  expect(server.commits).toHaveLength(0);
+  a.session.now();
+  await settle();
+  expect(server.doc.textContent).toBe('a');
+  expect(a.standings.at(-1)).toBe('saved');
+});

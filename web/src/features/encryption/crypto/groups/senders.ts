@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Who sealed something in a channel's group: the leaf it was sealed by,
 // in its epoch, as this device kept it (GroupStates.record), never whom
-// the server names. Messages and ballots both take their sender from here.
+// the server names. Messages, ballots and
+// documents all take their sender from here.
 import type { ClientState } from 'ts-mls';
 
 import { fromBase64 } from '../bytes';
@@ -9,7 +10,7 @@ import * as mls from '../mls';
 import type { Sender } from '../payload';
 import { type Store, getJson } from '../store';
 import type { ChannelTrust } from '../trust';
-import type { Place } from './ballotSecrets';
+import type { Place } from './epochSecrets';
 
 /** Epochs recorded before v0.5.0 lack the key. */
 type Owner = { leaf: number; userId: string; deviceId: string; signatureKey?: string };
@@ -25,15 +26,16 @@ interface Now {
 /** The sender at a leaf in an epoch, with the leaf's signature key;
  * undefined for an epoch this device kept nothing of or a leaf whose key
  * it does not know, and none for a leaf that is no member's. verified:
- * trusted then, and in the group by a member's add then; an earlier
- * generation's sender only while trusted now, as epochs count anew in each. */
+ * trusted then, and in the group by a member's add then. Epochs count anew in
+ * each generation: an earlier one's sender is judged by that one's record. */
 export async function senderAt(
   store: Store,
   channelId: string,
   { trust, state, held }: Now,
   at: Place & { l: number },
 ): Promise<{ sender: Sender; signatureKey: Uint8Array } | 'none' | undefined> {
-  const epoch = `${mls.groupIdOf(channelId, at.g)}:${String(at.e)}`;
+  const group = mls.groupIdOf(channelId, at.g);
+  const epoch = `${group}:${String(at.e)}`;
   const owner = (await getJson<Owner[]>(store, `leaves:${epoch}`))?.find((o) => o.leaf === at.l);
   const signatureKey = owner?.signatureKey
     ? fromBase64(owner.signatureKey)
@@ -41,7 +43,8 @@ export async function senderAt(
   if (!owner || !signatureKey) return undefined;
   const { userId, deviceId } = owner;
   const current = state !== undefined && mls.groupGeneration(state) === at.g;
-  const standing = trust.leaf({ userId, deviceId, signatureKey }, current ? at.e : undefined);
+  const leaf = { userId, deviceId, signatureKey };
+  const standing = current ? trust.leaf(leaf, at.e) : await trust.earlier(group, leaf, at.e);
   if (standing === 'none') return 'none';
   const people = await getJson<string[]>(store, `peopleAt:${epoch}`);
   const verified = standing === 'trusted' && (people?.includes(userId) ?? false);

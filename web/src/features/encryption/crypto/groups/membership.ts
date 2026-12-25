@@ -11,7 +11,7 @@ import type { ClientState, MlsContext } from 'ts-mls';
 
 import { fromBase64, toBase64 } from '../bytes';
 import { Packages } from '../mls';
-import { erasingOnLeave } from './ballotSecrets';
+import { erasingOnLeave } from './epochSecrets';
 import { type Change, Changes } from './changes';
 import type { Known, PinBackup } from '../trust';
 import * as mls from '../mls';
@@ -142,6 +142,7 @@ export class Membership {
       const caught = kept
         ? await this.chain.catchUp(channelId, kept, roster.epoch, trust)
         : { state: await this.joinByWelcome(trust, channelId, roster) };
+      await this.states.stayed(group, trust.leaving);
       // A skipped commit sets the server's group back: read it again. One
       // this device cannot apply and the server holds: join again.
       if ('skipped' in caught) continue;

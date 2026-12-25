@@ -282,6 +282,9 @@ const (
 	RefusedNotFound  RefusalCode = "notFound"
 	RefusedConflict  RefusalCode = "conflict"
 	RefusedInvalid   RefusalCode = "invalid"
+	// RefusedEncrypted is any of them in an end-to-end encrypted channel,
+	// where the server reads nothing.
+	RefusedEncrypted RefusalCode = "encrypted"
 )
 
 // Refusal is why a part's operation would refuse the caller: the

@@ -360,3 +360,19 @@ func TestADraftForAnotherChannelMarksIt(t *testing.T) {
 		})
 	}
 }
+
+// No draft is proposed for an encrypted channel, nor one that acts there.
+func TestNoDraftReachesAnEncryptedChannel(t *testing.T) {
+	w := newWorld(t)
+	there, acts := w.request(w.welcome()), w.request(strings.ReplaceAll(w.welcome(), w.other.String(), w.sealed.String()))
+	there.ChannelID = w.sealed
+	for name, r := range map[string]workflows.Request{"its channel": there, "a step's place": acts} {
+		_, err := w.s.Propose(w.as(w.owner), r, workflows.Proposed{By: w.bot, RunID: uuid.NewV7(), ChannelID: w.channel})
+		if !errors.Is(err, workflows.ErrInvalidInput) || !strings.Contains(err.Error(), "end-to-end encrypted") {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if drafts, err := w.store.DraftsOf(t.Context(), w.owner); err != nil || len(drafts) != 0 {
+		t.Errorf("drafts %+v %v", drafts, err)
+	}
+}

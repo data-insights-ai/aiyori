@@ -393,6 +393,8 @@ func (f team) heldLines(hold chat.Hold) (lines []documents.HeldLine, kinds []str
 			kind = "document"
 		case l.Version != nil:
 			kind = "version"
+		case l.Sealed != nil:
+			kind = string(l.Sealed.Kind)
 		case l.Edit != nil:
 			kind = "edit"
 		}

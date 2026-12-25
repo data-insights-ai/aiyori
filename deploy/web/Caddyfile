@@ -282,6 +282,20 @@
 		request_body @editDocumentBlocks {
 			max_size 1114112
 		}
+		@createSealedDocument {
+			path /api/v1/channels/*/sealed-documents
+			method POST
+		}
+		request_body @createSealedDocument {
+			max_size 3276800
+		}
+		@sendSealedDocumentEntry {
+			path /api/v1/channel-documents/*/sealed-entries
+			method POST
+		}
+		request_body @sendSealedDocumentEntry {
+			max_size 3276800
+		}
 		@saveDraft {
 			path /api/v1/drafts
 			method PUT
@@ -525,6 +539,14 @@
 			}
 			not {
 				path /api/v1/channel-documents/*/edits
+				method POST
+			}
+			not {
+				path /api/v1/channels/*/sealed-documents
+				method POST
+			}
+			not {
+				path /api/v1/channel-documents/*/sealed-entries
 				method POST
 			}
 			not {

@@ -12,20 +12,26 @@ import { type LiveBlockParams, type LiveBlockPart, slot } from '../../slots';
 import { roomFor } from '../accepted';
 import { LiveBlock } from '../schema';
 import { useLiveBlockKinds } from './queries';
+import { useServes } from './useServes';
 
 /** Offers the live blocks of the modules that are on; `onInsert` asks what
  * the chosen one shows (InsertDialog). */
 export function InsertMenu({
   editor,
+  channelId,
   onInsert,
 }: {
   editor: Editor;
+  channelId: string;
   onInsert: (block: LiveBlockPart) => void;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const kinds = useLiveBlockKinds().data;
-  const offered = slot('liveBlocks').filter((b) => kinds?.some((k) => k.kind === b.kind && k.on));
+  const serves = useServes(channelId);
+  const offered = slot('liveBlocks').filter(
+    (b) => serves(b) && kinds?.some((k) => k.kind === b.kind && k.on),
+  );
   if (offered.length === 0) return null;
   const item = closingItem(() => {
     setOpen(false);

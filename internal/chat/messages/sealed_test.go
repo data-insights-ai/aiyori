@@ -21,11 +21,11 @@ import (
 // epochs is the delivery service at one epoch, which forbids or admits.
 type epochs struct{ current int64 }
 
-func (e *epochs) Admits(ctx context.Context, _ uuid.UUID, epoch int64, then func(context.Context) error) error {
+func (e *epochs) Admits(ctx context.Context, _ uuid.UUID, epoch int64, then func(context.Context, int32) error) error {
 	if epoch != e.current {
 		return chat.ErrStaleEpoch
 	}
-	return then(ctx)
+	return then(ctx, 0)
 }
 
 // forbidding is a legal hold that forbids encrypted channels.

@@ -9,9 +9,10 @@ import { documentKeys } from './queries';
  * the channel's, not for an edit of the text, which the open editors fetch;
  * the comments of one, also when a reply is deleted; the versions kept; what
  * automation suggests and wrote; a search once a document comes, goes or is
- * renamed. Undefined for other
- * events. */
+ * renamed; whether what this device keeps is still there; all of it once
+ * events were missed. Undefined for other events. */
 export function documentEventKeys(event: RealtimeEvent): QueryKey[] | undefined {
+  if (event.type === 'resync') return documentKeys.allButTexts;
   if (!event.channelId) return undefined;
   if (event.type === 'channel.stale')
     return [
@@ -19,15 +20,25 @@ export function documentEventKeys(event: RealtimeEvent): QueryKey[] | undefined 
       documentKeys.ofChannel(event.channelId),
       documentKeys.comments(event.channelId),
     ];
+  if (event.type === 'channel.opened') return [documentKeys.gone(event.channelId)];
   if (event.type === 'message.deleted' && event.threadRootId !== undefined)
     return [documentKeys.comments(event.channelId)];
-  if (event.type !== 'document.changed') return undefined;
+  // The server does not know which sealed replies are comments.
+  if (event.type === 'message.posted' && event.threadRootId !== undefined)
+    return [documentKeys.sealedComments(event.channelId)];
+  return event.type === 'document.changed' ? changedKeys(event, event.channelId) : undefined;
+}
+
+function changedKeys(event: RealtimeEvent, channelId: string): QueryKey[] {
   const id = event.documentId ?? '';
   switch (event.change) {
+    // What a sealed one's open page hears itself.
     case 'text':
+    case 'objections':
+    case 'due':
       return [];
     case 'comments':
-      return [documentKeys.commentsOn({ id, channelId: event.channelId })];
+      return [documentKeys.commentsOn({ id, channelId })];
     case 'edits':
       return [documentKeys.edits(id)];
     case 'version':
@@ -36,13 +47,16 @@ export function documentEventKeys(event: RealtimeEvent): QueryKey[] | undefined 
       return [
         documentKeys.edits(id),
         documentKeys.versions(id),
-        documentKeys.commentsOn({ id, channelId: event.channelId }),
+        documentKeys.commentsOn({ id, channelId }),
       ];
-    default:
+    case 'deleted':
       return [
-        documentKeys.list(event.channelId),
-        documentKeys.ofChannel(event.channelId),
+        documentKeys.list(channelId),
+        documentKeys.ofChannel(channelId),
+        documentKeys.gone(channelId),
         chatKeys.search,
       ];
+    default:
+      return [documentKeys.list(channelId), documentKeys.ofChannel(channelId), chatKeys.search];
   }
 }

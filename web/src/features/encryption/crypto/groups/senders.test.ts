@@ -5,10 +5,11 @@
 // revoked device, and an epoch kept before leaves were kept with keys.
 import * as account from '../account';
 import { toBase64 } from '../bytes';
+import * as mls from '../mls';
 import { getJson, putJson } from '../store';
 import { World, enroll, listed, person, prfOf, text } from '../testing';
 import { newDevice } from '../testing/devices';
-import { impostor, postAs } from '../testing/impostor';
+import { anyone, impostor, postAs } from '../testing/impostor';
 import { revoke } from '../trust';
 import { fingerprint } from '../trust/trust';
 
@@ -138,10 +139,82 @@ test('a message of an earlier generation is held to the key as well', async () =
   const { w, alice, bob, carol } = await three();
   const i = await impostor(w, c, bob.device.device);
   const forged = await postAs(w, c, i.state, { authorId: bob.userId, text: 'forged' });
-  const at = (w.groups.get(c)?.epoch ?? 0) - 1;
-  await alice.server.skipCommit(c, at, alice.device.device.deviceId);
-  await alice.device.restart(c);
+  await restarted(w, alice);
   const after = await alice.device.send(c, text('after the reset'));
   expect(await shown(carol, w, after)).toMatchObject(open('after the reset', true));
   expect(await shown(carol, w, forged.id)).toEqual({ state: 'notYet' });
+});
+
+/** Carol is no member any more, as only Alice's roster tells. */
+function leftFor(alice: Someone, carol: Someone, claims: { epoch?: number }) {
+  const honest = alice.server.group.bind(alice.server);
+  alice.server.group = async (channelId) => {
+    const roster = await honest(channelId);
+    return (
+      roster && {
+        ...roster,
+        ...claims,
+        members: roster.members.filter((m) => m.userId !== carol.userId),
+      }
+    );
+  };
+}
+
+test('an epoch the server once claims for a leave makes no later epoch the person’s', async () => {
+  const { w, alice, bob, carol } = await three();
+  const claims: { epoch?: number } = { epoch: 1000 };
+  leftFor(alice, carol, claims);
+  await alice.device.read(c, listed(w, c)).catch(() => undefined);
+  delete claims.epoch;
+  const last = await carol.device.send(c, text('last'));
+  expect(await shown(alice, w, last)).toMatchObject(open('last', true));
+  for (const name of ['dave', 'erin']) {
+    const p = await person(w, name);
+    w.members.get(c)?.add(p.userId);
+    await bob.device.invite(c, p.userId);
+    const later = await carol.device.send(c, text(name));
+    expect(await shown(alice, w, later)).toMatchObject(open(name, false));
+  }
+});
+
+/** Alice starts the channel's next group. */
+async function restarted(w: World, alice: Someone) {
+  const at = (w.groups.get(c)?.epoch ?? 0) - 1;
+  await alice.server.skipCommit(c, at, alice.device.device.deviceId);
+  await alice.device.restart(c);
+}
+
+test('what a person wrote before they left stays theirs in the next group, unless their key revokes it', async () => {
+  const { w, alice, bob, carol } = await three();
+  const one = await carol.device.send(c, text('one'));
+  const two = await carol.device.send(c, text('two'));
+  w.members.get(c)?.delete(carol.userId);
+  await restarted(w, alice);
+  expect(
+    (
+      await alice.device.read(
+        c,
+        listed(w, c).filter((m) => m.id === one),
+      )
+    ).get(one),
+  ).toMatchObject(open('one', true));
+  await remove(carol, carol.device.device);
+  // The server tells the revocations of a channel's members.
+  w.members.get(c)?.add(carol.userId);
+  expect(await shown(bob, w, two)).toMatchObject(open('two', false));
+});
+
+test('who left and moves the old group on by themselves after a reset is not in it there', async () => {
+  const { w, alice, carol } = await three();
+  const state = mls.decodeState((await carol.store.get(`group:${c}`)) ?? new Uint8Array());
+  const epoch = Number(mls.epoch(state));
+  w.members.get(c)?.delete(carol.userId);
+  await restarted(w, alice);
+  const { deviceId } = carol.device.device;
+  const made = await mls.commit(await anyone(), state, [], []);
+  const { commit, groupInfo } = made;
+  const who = { deviceId, userId: carol.userId, added: [], removed: [], welcomes: [] };
+  w.groups.get(c)?.left?.push({ epoch, commit, groupInfo, ...who });
+  const m = await postAs(w, c, made.state, { authorId: carol.userId, text: 'still here' });
+  expect(await shown(alice, w, m.id)).toMatchObject(open('still here', false));
 });

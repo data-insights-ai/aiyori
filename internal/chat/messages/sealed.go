@@ -52,7 +52,7 @@ func (s *Service) postSealed(ctx context.Context, channelID uuid.UUID, in chat.N
 		ThreadRootID: in.ThreadRootID, AlsoInChannel: in.AlsoInChannel, Priority: in.Priority,
 	}
 	var attached []chat.Attachment
-	err = s.k.Admits(ctx, channelID, in.Sealed.Epoch, func(ctx context.Context) error {
+	err = s.k.Admits(ctx, channelID, in.Sealed.Epoch, func(ctx context.Context, _ int32) error {
 		return s.k.InTx(ctx, func(ctx context.Context, tx chat.Store, events *chat.Events) error {
 			if err := insertPosted(ctx, tx, events, s.k.Now, a, &m, in); err != nil {
 				return err
@@ -85,6 +85,27 @@ func sealedParts(ctx context.Context, tx chat.Store, m chat.Message, in chat.New
 		return err
 	}
 	return polls.AttachSealed(ctx, tx, m, in)
+}
+
+// Seal runs store for what a module keeps of what the caller's device
+// sealed for the channel beside its messages (a document's entries), in
+// the group's current epoch and generation: for whoever may post there.
+// ErrStaleEpoch when the group moved on.
+func (s *Service) Seal(ctx context.Context, channelID uuid.UUID, epoch int64, store func(ctx context.Context, generation int32) error) error {
+	a, err := s.k.AccessTo(ctx, channelID)
+	if err != nil {
+		return err
+	}
+	if !a.Joined() {
+		return chat.ErrForbidden
+	}
+	if err := chat.CiphertextWritable(a.Channel); err != nil {
+		return err
+	}
+	if err := s.k.MayAct(ctx, a, chat.ActOf(uuid.UUID{}, false)); err != nil {
+		return err
+	}
+	return s.k.Admits(ctx, channelID, epoch, store)
 }
 
 // SealedIDSkew is how far a sealed message's id, which the browser
@@ -191,7 +212,7 @@ func (s *Service) EditSealed(ctx context.Context, messageID uuid.UUID, sealed *c
 		})
 	}
 	if sealed != nil {
-		err = s.k.Admits(ctx, m.ChannelID, sealed.Epoch, store)
+		err = s.k.Admits(ctx, m.ChannelID, sealed.Epoch, func(ctx context.Context, _ int32) error { return store(ctx) })
 	} else {
 		err = store(ctx)
 	}

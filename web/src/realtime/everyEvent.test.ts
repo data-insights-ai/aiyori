@@ -295,6 +295,7 @@ const updates: Record<string, QueryKey[]> = {
     ['chat', 'message', 'm1'],
     ['chat', 'replies', 'r1', 'newest'],
     ['chat', 'message', 'r1'],
+    ['documents', 'comments', 'c1', 'sealed'],
   ],
   'message.previewed': [['chat', 'messages', 'c1'], ['chat', 'files', 'c1'], ...changedMessage],
   'message.saved': saved,
@@ -494,6 +495,8 @@ test('a conversation followed only now reads its newest messages and itself agai
   expect(keysFor({ type: 'channel.opened', channelId: 'c1' })).toEqual([
     ['chat', 'channel', 'c1'],
     ['chat', 'messages', 'c1', 'newest'],
+    // Whether the sealed documents this device keeps are still there.
+    ['documents', 'gone', 'c1'],
   ]);
   expect(keysFor({ type: 'channel.opened' })).toEqual([]);
 });

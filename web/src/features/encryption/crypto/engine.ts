@@ -16,8 +16,10 @@ import {
   type Kept,
   type Opened,
 } from './client';
-import { sweepEveryBallotSecret } from './groups';
+import type { EntryHead, KeptSnapshot, KeptText, OpenedEntry, SealedEntry } from './documents';
+import { type Place, sweepEverySecret } from './groups';
 import type { Content } from './payload';
+import { type Hit, search } from './messages';
 import { BackupFull, Conflict, type Server } from './server';
 import { type Store, getJson, putJson } from './store';
 import { type Person, revoke } from './trust';
@@ -45,13 +47,6 @@ export interface Status {
   backup: BackupState;
 }
 
-/** A hit of the local search. */
-export interface Hit {
-  channelId: string;
-  messageId: string;
-  text: string;
-}
-
 interface SavedBackup {
   key: string;
   generation: number;
@@ -72,7 +67,7 @@ export class Engine {
   }
 
   private async load() {
-    await sweepEveryBallotSecret(this.store);
+    await sweepEverySecret(this.store);
     this.backup = await getJson<SavedBackup>(this.store, 'backup');
     this.client = await Client.open(this.server, this.store, this.backupHooks());
   }
@@ -115,6 +110,7 @@ export class Engine {
     return {
       message: (m: Kept) => this.toBackup((b) => account.remember(this.server, b, m)),
       ballot: (k) => this.toBackup((b) => account.rememberBallot(this.server, b, k)),
+      document: (s) => this.toBackup((b) => account.rememberSnapshot(this.server, b, s)),
       pins: {
         read: () => this.backedUpPins(),
         write: (p) => this.toBackup((b) => account.rememberPins(this.server, b, p)),
@@ -218,6 +214,7 @@ export class Engine {
     await this.client?.trust.restore(opened.pins);
     await this.client?.restore(opened.messages);
     await this.client?.ballots.restore(opened.ballots);
+    await this.client?.documents.texts.restore(opened.snapshots);
   }
 
   private async rotated(r: Promise<{ code: string; backup: account.BackupKey }>) {
@@ -302,6 +299,68 @@ export class Engine {
     return this.client.ballots.open(channelId, poll, rows);
   }
 
+  /** Seals an entry of a sealed document in the group's epoch. */
+  async sealEntry(channelId: string, head: EntryHead, plain: string): Promise<SealedEntry> {
+    return (await this.device()).documents.seal(channelId, head, plain);
+  }
+
+  /** What this device makes of a sealed document's stored entries. */
+  async openEntries(channelId: string, entries: readonly string[]): Promise<OpenedEntry[]> {
+    return (await this.device()).documents.open(channelId, entries);
+  }
+
+  /** Where the channel's group is now. */
+  async groupPlace(channelId: string): Promise<Place> {
+    return (await this.device()).documents.place(channelId);
+  }
+
+  /** A sealed document's text as far as this device accepted it. */
+  async documentText(channelId: string, documentId: string): Promise<KeptText | undefined> {
+    await this.ready;
+    return this.client?.documents.texts.text(channelId, documentId);
+  }
+
+  /** Keeps a text; false when this device has another entry under its
+   * version. */
+  async keepDocument(text: KeptText, line?: readonly string[]): Promise<boolean> {
+    return (await this.device()).documents.texts.keep(text, line);
+  }
+
+  async keepSnapshot(snapshot: KeptSnapshot) {
+    await (await this.device()).documents.texts.keepSnapshot(snapshot);
+  }
+
+  /** The snapshots this device opened, of those the server still lists. */
+  async snapshots(channelId: string, documentId: string, listed: readonly number[]) {
+    return (await this.device()).documents.texts.snapshots(channelId, documentId, listed);
+  }
+
+  async documentDraft(channelId: string, documentId: string, slot: string) {
+    return (await this.device()).documents.texts.draft(channelId, documentId, slot);
+  }
+
+  async keepDocumentDraft(channelId: string, documentId: string, slot: string, draft?: string) {
+    await (await this.device()).documents.texts.keepDraft(channelId, documentId, slot, draft);
+  }
+
+  /** Whether this device ever had a sealed document with this id. */
+  async knowsDocument(documentId: string): Promise<boolean> {
+    await this.ready;
+    return (await this.client?.documents.texts.knows(documentId)) ?? false;
+  }
+
+  /** The sealed documents of a channel this device has anything of. */
+  async keptDocuments(channelId: string): Promise<string[]> {
+    await this.ready;
+    return (await this.client?.documents.texts.kept(channelId)) ?? [];
+  }
+
+  /** Erases a deleted document's text and edits on this device. */
+  async forgetDocument(channelId: string, documentId: string) {
+    await this.ready;
+    await this.client?.documents.texts.forget(channelId, documentId);
+  }
+
   /** Opens a channel's messages (ciphertext in base64), oldest first. */
   async read(
     channelId: string,
@@ -317,20 +376,10 @@ export class Engine {
     return Object.fromEntries(opened);
   }
 
-  /** The messages this device opened that contain every word of q. */
+  /** The messages and sealed documents of this device that contain every
+   * word of q. */
   async search(q: string, channelId?: string): Promise<Hit[]> {
     await this.ready;
-    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-    if (words.length === 0) return [];
-    const hits: Hit[] = [];
-    for (const key of await this.store.keys(channelId ? `msg:${channelId}:` : 'msg:')) {
-      const k = await getJson<{ payload?: { text?: string } }>(this.store, key);
-      const text = k?.payload?.text ?? '';
-      if (!words.every((w) => text.toLowerCase().includes(w))) continue;
-      const [, ch = '', id = ''] = key.split(':');
-      hits.push({ channelId: ch, messageId: id, text });
-      if (hits.length >= 50) break;
-    }
-    return hits;
+    return search({ store: this.store, texts: this.client?.documents.texts }, q, channelId);
   }
 }

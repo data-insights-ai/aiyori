@@ -116,11 +116,13 @@ func (s *Service) HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid
 
 // HeldLine is one line of a conversation's documents in a hold's export:
 // a document as it is, a version kept of it, a commit or an edit of
-// automation.
+// automation, or what a device sealed for one of an end-to-end encrypted
+// conversation.
 type HeldLine struct {
 	Document *HeldDocument
 	Version  *HeldText
 	Commit   *Commit
+	Sealed   *Entry
 	Edit     *HeldEdit
 }
 
@@ -132,7 +134,8 @@ type HeldEdit struct {
 	Changes []ChangeView
 }
 
-// HeldDocument is a document as it is with the comments on its words.
+// HeldDocument is a document as it is with the comments on its words; a
+// sealed one has no text the server reads.
 type HeldDocument struct {
 	Document
 	HeldText
@@ -149,23 +152,27 @@ type HeldText struct {
 }
 
 // HeldAfter is a line HeldLines goes on after: a document, or its version,
-// commit or edit when one is set. The zero value is the start.
+// commit or edit, or, by Version and Sealed, sealed entry when one is set.
+// The zero value is the start.
 type HeldAfter struct {
 	Document        uuid.UUID
 	Version, Commit int
-	Edit            uuid.UUID
+	// Sealed is the entry's ref.
+	Sealed uuid.UUID
+	Edit   uuid.UUID
 }
 
 // HeldLines goes through the documents of a conversation hold covers, each
-// with its versions, the newest first, then the commits still kept and automation's edits, one
-// at a time: together they may be larger than the memory.
+// with its versions, the newest first, then the commits still kept and
+// automation's edits, or with what was sealed for it, in the server's order,
+// one at a time: together they may be larger than the memory.
 func (s *Service) HeldLines(ctx context.Context, hold chat.Hold, channelID uuid.UUID, after HeldAfter) iter.Seq2[HeldLine, error] {
 	return func(yield func(HeldLine, error) bool) {
 		// The rest of a document begun, which hold covered then.
 		if after.Document != (uuid.UUID{}) && !s.historyOf(ctx, after, yield) {
 			return
 		}
-		documents := pages(func(last Document) ([]Document, error) {
+		documents := pages(exportPage, func(last Document) ([]Document, error) {
 			return s.store.Of(ctx, channelID, cmp.Or(last.ID, after.Document), exportPage)
 		})
 		for d, err := range documents {
@@ -243,12 +250,23 @@ func (s *Service) historyOf(ctx context.Context, after HeldAfter, yield func(Hel
 			return false
 		}
 	}
+	last := Entry{Version: after.Version, Ref: after.Sealed}
+	for e, err := range pages(sealedPage, func(behind Entry) ([]Entry, error) {
+		if behind == (Entry{}) {
+			behind = last
+		}
+		return s.store.SealedHistory(ctx, after.Document, behind, sealedPage)
+	}) {
+		if !yield(HeldLine{Sealed: &e}, err) || err != nil {
+			return false
+		}
+	}
 	return s.editsOf(ctx, after, yield)
 }
 
 // editsOf yields a document's edits of automation, behind after.
 func (s *Service) editsOf(ctx context.Context, after HeldAfter, yield func(HeldLine, error) bool) bool {
-	edits := pages(func(last Edit) ([]Edit, error) {
+	edits := pages(exportPage, func(last Edit) ([]Edit, error) {
 		return s.store.EditsAfter(ctx, after.Document, cmp.Or(last.ID, after.Edit), exportPage)
 	})
 	for e, err := range edits {
@@ -281,6 +299,14 @@ func (s *Service) heldDocument(ctx context.Context, id uuid.UUID) (*HeldDocument
 	d, state, err := s.store.State(ctx, id)
 	if err != nil {
 		return nil, err
+	}
+	sealed, err := s.store.Sealings(ctx, []uuid.UUID{id})
+	if err != nil {
+		return nil, err
+	}
+	if at, ok := sealed[id]; ok {
+		d.Sealed = &at
+		return &HeldDocument{Document: d}, nil
 	}
 	comments, err := s.store.Comments(ctx, id)
 	now := s.heldText(Version{DocumentID: id, Version: d.Version, At: d.UpdatedAt}, state)

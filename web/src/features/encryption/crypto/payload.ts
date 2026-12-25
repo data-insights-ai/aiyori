@@ -25,11 +25,22 @@ export interface SealedPollContent {
   multiple: boolean;
 }
 
-/** What a person writes: the text and the files, and a poll's options. */
+/** Where in a sealed document's text a comment stands: the words from and
+ * to these positions of a version. */
+export interface SealedCommentPlace {
+  documentId: string;
+  version: number;
+  range: [from: number, to: number];
+}
+
+/** What a person writes: the text and the files, a poll's options, the
+ * document the message stands for, or the words of one it is about. */
 export interface Content {
   text: string;
   files: SealedFile[];
   poll?: SealedPollContent;
+  document?: { id: string };
+  comment?: SealedCommentPlace;
 }
 
 /** Where a message belongs, as its sender sealed it. */
@@ -77,8 +88,24 @@ const isPoll = (p: unknown): p is SealedPollContent => {
   );
 };
 
+const isDocument = (d: unknown): d is { id: string } =>
+  typeof (d as { id?: unknown } | null)?.id === 'string';
+
+const isComment = (c: unknown): c is SealedCommentPlace => {
+  const { documentId, version, range } = (c ?? {}) as Partial<SealedCommentPlace>;
+  return (
+    typeof documentId === 'string' &&
+    Number.isSafeInteger(version) &&
+    Array.isArray(range) &&
+    (range as unknown[]).length === 2 &&
+    range.every((n) => Number.isSafeInteger(n) && n >= 0) &&
+    range[0] < range[1]
+  );
+};
+
 /** The payload of decrypted bytes; undefined for bytes that are none. A
- * poll that is none is left out: the message shows its text. */
+ * poll, document or comment that is none is left out: the message shows
+ * its text. */
 export function decodePayload(bytes: Uint8Array): Payload | undefined {
   try {
     const p = JSON.parse(new TextDecoder().decode(bytes)) as Partial<Payload>;
@@ -87,6 +114,8 @@ export function decodePayload(bytes: Uint8Array): Payload | undefined {
     if (p.v !== 2 || typeof p.text !== 'string' || !Array.isArray(p.files) || !isPlace(p))
       return undefined;
     if (p.poll !== undefined && !isPoll(p.poll)) delete p.poll;
+    if (p.document !== undefined && !isDocument(p.document)) delete p.document;
+    if (p.comment !== undefined && !isComment(p.comment)) delete p.comment;
     return p as Payload;
   } catch {
     return undefined;

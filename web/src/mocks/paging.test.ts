@@ -7,6 +7,7 @@ import { everyPage } from '../api/client';
 import { me, state as chat } from '../features/chat/mocks/chatState';
 import { mockDataSet } from '../features/datasets/mocks/state';
 import { mockCommitFrom, mockDocument } from '../features/documents/mocks/documents';
+import { mockSealedDocument } from '../features/documents/mocks/sealed';
 import { mockReadImport, resetImportsMock } from '../features/imports/mocks/imports';
 
 /** The paths whose GET takes a limit, as the contract has them. */
@@ -40,6 +41,7 @@ const firstOf = async (path: string) => (await read(path, {})).items[0]?.id ?? '
 const needed: Record<string, Record<string, string>> = {
   '/search/messages': { q: 'e' },
   '/channel-documents/{documentId}/commits': { after: '0' },
+  '/channel-documents/{documentId}/sealed-entries': { after: '0' },
 };
 
 /** A reply of the demo's, whose thread and channel have several messages. */
@@ -67,7 +69,10 @@ const ids: Record<string, (before: string) => string | Promise<string>> = {
   agentId: () => firstOf('/agents'),
   importId: () => firstOf('/imports'),
   workflowId: () => firstOf('/workflows'),
-  documentId: writtenDocument,
+  documentId: (path) =>
+    path.endsWith('/sealed-entries')
+      ? mockSealedDocument(thread().channelId, 2)
+      : writtenDocument(),
   dataSetId: () =>
     mockDataSet(
       thread().channelId,

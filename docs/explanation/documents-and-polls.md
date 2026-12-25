@@ -26,9 +26,9 @@ Four principles hold for the record, documents and polls, for workflows (ADR 003
   nothing stands in for it.
 
 Polls, the record and its autonomy are built, and documents people and
-automation write together, with versions, comments, live blocks and a
-document for each channel, which a channel's upkeep keeps up to date;
-sealed documents are planned (the tickets CDOC);
+automation write together, sealed in end-to-end encrypted channels, with
+versions, comments, live blocks and a document for each channel, which a
+channel's upkeep keeps up to date;
 [data sets](../explanation/data-sets.md) bring numbers from outside
 into a document; anonymous sealed polls follow an outside review
 (POLL-9).
@@ -40,7 +40,7 @@ into a document; anonymous sealed polls follow an outside review
 | record | a channel's entries (`memory`) |
 | entry | one thing the record keeps: a `decision`, a `question` (open until answered) or an `actionItem` (owner, due date, open until done) |
 | document | a page of blocks that belongs to a conversation |
-| channel document | the one document a channel shows first; every channel has one |
+| channel document | the one document a channel shows first; every channel the server reads has one |
 | block | one part of a document: text, or a live block that shows data kept elsewhere |
 | step | one change of a document as the editor makes it: text replaced, a mark set, an attribute changed (ProseMirror's step) |
 | commit | the steps a sender sends together. The server gives each its place in the document's order, the document's version |
@@ -360,8 +360,9 @@ Aiyori always has.
 
 ## The channel document
 
-- **Every channel has one** (a direct conversation has none), created on first use with a default
-  layout: Purpose (text), Decisions, Open questions and Action items
+- **Every channel the server reads has one** (a direct conversation and
+  an end-to-end encrypted channel have none), created on first use with a
+  default layout: Purpose (text), Decisions, Open questions and Action items
   (live `entries` blocks), Links and files (text) and Recently (live
   `recent`). Its message is an ordinary card message,
   so people comment in its thread; a system message could not be
@@ -597,7 +598,9 @@ members' devices, with the server storing and bounding ciphertext.
   device counts"): the signature is that of the leaf it names in that
   epoch, the leaf's credential names the sender the server lists, that
   device was trusted then, and the epoch is not older than that of the
-  version before.
+  version before. What someone sealed before they left the channel stays,
+  also where a device reads it later; the cost is said in
+  [End-to-end encryption](encryption.md), "Trust".
 - **Everyone has the same document, or sees that they do not.** Each
   commit also authenticates the hash of what came right before it (the
   ciphertext of a commit or a snapshot), and holds, inside its ciphertext,
@@ -607,9 +610,43 @@ members' devices, with the server storing and bounding ciphertext.
   same version is found out at the next commit that reaches the other
   half: the hashes differ, the device applies nothing, stops sending, says
   that the document has split and asks for a new snapshot ("Settling").
+- **Which entry may change what.** An entry is *vouched for* when a device
+  trusted in its epoch signed it for this document, version, ref and kind,
+  and that device's person is the one the server lists as its sender. All a device does follows
+  from this table; what it says of a stop is worked out anew from what it
+  holds and what is listed, so nothing the server withdraws leaves a
+  trace.
+
+  | Entry | The text held | Where the device goes on | What it keeps |
+  |---|---|---|---|
+  | not vouched for: no signature that fits, a leaf that only names a member's device (its key is not the one certified), another account than the signer's, another place, or an epoch earlier than the entry held | stays; the device stops, and answers with its own text | leads nowhere: what follows it alone is not followed | nothing |
+  | of a later epoch this device was not in, so it cannot tell who signed it | stays; it stops and waits for a snapshot it can check | leads nowhere | nothing |
+  | signed, by a device not trusted (its person's identity key changed) | stays; it stops, until the person trusts it. Once its person is no longer in the channel, or somebody starts anew, the device answers with its own text and everyone goes on after the entry | leads nowhere | nothing |
+  | signed, in a newer schema | stays; it stops and asks to reload | leads nowhere | nothing |
+  | vouched, does not follow the entry held (after a split), or is of an earlier epoch | stays; it stops | leads nowhere | nothing |
+  | commit on this device's text | its steps, or none where it breaks a rule | from there | the text |
+  | commit on another text | stays; it stops | leads on, but a later snapshot must equal the text held | nothing |
+  | entry the device has no secret for any more | stays; it stops | leads on; where all from the entry held on are such, the next snapshot is taken without comparing | nothing |
+  | snapshot of an equal text | stays | from there; a split seen from here ends | the text, and a version |
+  | snapshot of another text | stays; it stops and objects | leads on, as a commit on another text | nothing |
+  | snapshot taken without comparing | the snapshot's, and the person is told whose word it rests on | from there | the text, and a version |
+  | settling whose text is found | the text it names | from there; every split it comes after ends | the text |
+  | settling whose text is not found | stays; it stops | leads on, as a commit on another text | nothing |
+  | settling not vouched for | stays; it stops | leads nowhere, and the snapshot before it takes no more objections: the device answers with a snapshot of its own | nothing |
+  | objection | stays | makes no version; a text to choose where it is vouched for and holds one, else only shown | nothing |
+
+  Two windows of one device share the text it keeps. A window replaces it
+  only where it took the entry that text is of, or a settling that comes
+  after that entry, by the links of entries that are vouched for. Otherwise
+  it was shown another line: it takes nothing in until members choose a
+  text or the person starts anew. A snapshot does not do, even one that
+  comes after both: it was compared with this window's text alone.
 - **The server orders.** It stores ciphertext with the document's id and
   version in clear, only in the current epoch, and bounds its size and
-  rate; it applies nothing. It cannot move steps it cannot read, so it
+  rate; it applies nothing. It refuses an entry whose clear part names
+  another kind, document, version, ref, schema, epoch or generation of the
+  group than the request: the devices would all stop at it, so one member
+  could end the document for everyone. It cannot move steps it cannot read, so it
   takes a commit only on the newest version and refuses another (409); the
   device then moves its steps itself, seals them anew and sends again. The
   trial ran this way too: typing, undo and offline work passed.
@@ -644,29 +681,67 @@ members' devices, with the server storing and bounding ciphertext.
   sends a settling commit on the newest version, which names the chosen
   snapshot or objection by its hash and carries no text. It is the one
   commit a device takes although its own state differs: it checks the
-  sender as always, takes the named text and goes on from there. Before
-  choosing, the person sees which edits made since are not in that text,
-  and may keep them as a new document. A split ends the same way: the
+  sender as always, takes the named text and goes on from there. After a
+  split the hash of the entry before differs too, so a settling, and the
+  snapshot asked for before it, names the last entry of each half: at most
+  64, of the texts that can be chosen alone, and what each writer held
+  before what they name beside it. A device
+  that cannot find the named text among the snapshot and its objections
+  stops and does not guess. Before
+  choosing, the person sees who changed the document since the snapshot,
+  as the server lists it and so also after a reload: none of the texts has
+  those edits. They may keep their own text as a new document. A split ends the same way: the
   device that finds one asks for a snapshot at the newest version, others
-  object, someone settles; so neither a faulty browser nor one wrong commit
+  object, someone settles; a device that stopped does not hold the newest
+  version, and objects with the last text it accepted, or its half's text
+  could not be chosen. So neither a faulty browser nor one wrong commit
   ends a document. When the epoch changes before that, the devices that
   sealed the snapshot and the objections seal them again in the new epoch;
   a text nobody sealed again can no longer be chosen by who joined since.
+- **Starting anew.** A device away for longer than the entries it needs are
+  kept, or that was listed an older version than it holds, or stopped at a
+  sender it does not trust, or that is listed a document again which the
+  server had said was deleted, has no text of its own to offer the others: it
+  says so and goes on only when the person has it start from the newest
+  snapshot, without comparing. An entry of a sender it does not trust that
+  stops it again there it answers with a snapshot of the text before, so the
+  others go on after it too; where the newest snapshot is itself such a
+  sender's, the device keeps the text it had and offers that. So no one
+  member can end a document. Of a deleted document a device erases the
+  text, the snapshots and the unsent edits, and keeps its id with the last
+  version it had. It asks which are gone as the page starts, after its key
+  backup was restored, as the conversation is opened and when it hears of a
+  deletion: for each it keeps that the conversation's list does not have,
+  and only a 404 erases it. An id it had as a sealed document is never opened as one
+  the server can read.
 - **Comments and versions** are the devices' work: a comment's range is
   sealed with its reply and every device moves it; the versions a person
-  sees are the snapshots they can open. Automation does not
-  edit there.
+  sees are the snapshots they can open, and restoring one first seals the
+  text it replaces. One larger than a commit may be is restored in several, with
+  another snapshot where someone wrote between two of them;
+  one the rules do not allow is refused with an error.
+- **What there is not.** No agent reads an encrypted channel, so nothing
+  that automation does is there: no edit or suggestion of an assistant or
+  a workflow, no edit by blocks, no document made with a text and no tool
+  of the assistants. The server refuses each (409) and lists no such edit.
+  Its search has no such document in its index and does not find one, also
+  not by title: the device's own index does, on that device alone, from
+  the documents it holds.
 - **Retention** deletes sealed commits and snapshots older than the period
   once a later snapshot without open objections covers them. So that one
   always does, the server
   also marks a document as waiting when half the period has passed since
   its last snapshot and it was changed since; that snapshot is made and
   objected to like one of a new epoch. A hold keeps them and the export contains them
-  as ciphertext. Search over them is the device's local index.
-- Live blocks: `poll` works, tallied on the device. `entries`, `query`,
+  as ciphertext.
+- Live blocks: `poll` shows a poll of the same conversation, tallied on
+  the device; the server learns that somebody looks at that message, as in
+  the conversation. `entries`, `query`,
   `recent` and `data` need the server's reading and show that they are not
   available here.
-- An assistant in an encrypted channel, and so upkeep there, is not
+- No automation: an encrypted channel is no place of a workflow, so
+  upkeep is not switched on there, and a run whose place is one fails at
+  its step, which pauses the workflow. An assistant there is not
   decided here; that comes after the outside review and rewrites ADR
   0006 then.
 

@@ -175,3 +175,23 @@ func TestCancelingAnUpkeepEndsTheAssistantsRun(t *testing.T) {
 		t.Errorf("ended %v of %+v", f.ended, f.asked)
 	}
 }
+
+// An encrypted channel has no upkeep: nothing is asked of the assistant,
+// however often the round looks, and no document is made.
+func TestAnUpkeepLeavesAnEncryptedChannelAlone(t *testing.T) {
+	w := newWorld(t)
+	f, wf := w.keeping()
+	f.docs.docs = nil
+	w.say(w.member, identity.KindPerson)
+	w.chat.encrypted[w.channel] = true
+	for range 3 {
+		w.later(11 * time.Minute)
+	}
+	if len(f.asked) != 0 || len(f.docs.docs) != 0 || len(f.docs.opened) != 0 {
+		t.Errorf("asked %+v, documents %+v", f.asked, f.docs.docs)
+	}
+	list := w.runsOf(wf)
+	if len(list) != 1 || list[0].State != workflows.RunFailed || list[0].Error != workflows.ErrorOwnerLost {
+		t.Errorf("runs %+v; want one, which paused the upkeep", list)
+	}
+}

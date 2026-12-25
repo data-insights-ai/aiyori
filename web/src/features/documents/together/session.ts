@@ -12,8 +12,11 @@ import { keep, receive, sendable, standingOf, unsend } from './state';
  * (the server has a later release), `behind` when the unsent edits are
  * older than what the server can still move them over, `refused` when it
  * takes no more edits from this person or not this one, `gone` when the
- * document is deleted or no longer the reader's. */
-export type Standing = 'saved' | 'saving' | 'offline' | 'outdated' | 'behind' | 'refused' | 'gone';
+ * document is deleted or no longer the reader's. `held` waits for members to
+ * choose between different texts of a sealed document, and goes on then
+ * (now). */
+export type Standing =
+  'saved' | 'saving' | 'offline' | 'held' | 'outdated' | 'behind' | 'refused' | 'gone';
 
 const ended: ReadonlySet<Standing> = new Set(['outdated', 'behind', 'refused', 'gone']);
 
@@ -22,6 +25,9 @@ export interface Wire {
   send: (commit: CommitJson) => Promise<DocumentCommit>;
   /** The commits after a version, a page of them. */
   after: (version: number) => Promise<readonly DocumentCommit[]>;
+  /** It cannot move a commit over others and refuses one made on an older
+   * version (a sealed document's). */
+  ordersOnly?: boolean;
 }
 
 /** The waits between attempts while the server cannot be reached or asks
@@ -80,7 +86,7 @@ export class Session {
       this.#save();
     }, gathers);
     if (this.standing === 'saved') this.#set('saving');
-    if (!this.#pushing && this.#failures === 0) this.#wait(gathers);
+    if (!this.#pushing && this.#failures === 0 && this.standing !== 'held') this.#wait(gathers);
   }
 
   /** The channel says the document has this version; without one, that
@@ -94,6 +100,7 @@ export class Session {
   now() {
     clearTimeout(this.#timer);
     this.#save();
+    if (this.standing === 'held') this.#set('saving');
     void this.#push();
   }
 
@@ -265,7 +272,7 @@ export class Session {
       // Read anew each time: a dispatch replaces the state.
       const { state } = this.#view() ?? view;
       if (c.version !== standingOf(state).version + 1) continue;
-      view.dispatch(receive(state, readCommit(state.schema, c)));
+      view.dispatch(receive(state, readCommit(state.schema, c), this.wire.ordersOnly));
     }
     this.#save();
   }
@@ -275,7 +282,7 @@ export class Session {
     const view = this.#view();
     if (!view || this.#failures > 0 || ended.has(this.standing)) return;
     if (standingOf(view.state).unconfirmed.length === 0) this.#set('saved');
-    else this.#wait(gathers);
+    else if (this.standing !== 'held') this.#wait(gathers);
   }
 
   #failed(error: unknown) {
@@ -283,6 +290,11 @@ export class Session {
     if (this.#closed) {
       if (status === 404) this.shelf.clear();
       this.#over = true;
+      return;
+    }
+    if (error instanceof ProblemError && error.is('document-unsettled')) {
+      clearTimeout(this.#timer);
+      this.#set('held');
       return;
     }
     if (unanswered(error) || status === 429 || status >= 500) {

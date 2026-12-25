@@ -196,6 +196,16 @@ func TestThePolicyBoundsDocuments(t *testing.T) {
 	if _, err := f.Service.Create(f.ben, f.channel, "Plan"); !errors.Is(err, documents.ErrForbidden) {
 		t.Errorf("created by a member: %v", err)
 	}
+	// So in an encrypted channel, whose documents the devices create.
+	vault := f.Channel(f.ada, "vault", chat.KindPrivate).ID
+	f.Joined(f.ada, vault, f.benID)
+	f.Encrypted(vault)
+	if _, err := f.Service.CreateSealed(f.ben, vault, f.NewSealed(1)); !errors.Is(err, documents.ErrForbidden) {
+		t.Errorf("a sealed one created by a member: %v", err)
+	}
+	if _, err := f.Service.CreateSealed(f.ada, vault, f.NewSealed(1)); err != nil {
+		t.Errorf("a sealed one created by an owner: %v", err)
+	}
 	f.Document(f.ada, f.channel, "One")
 	f.Document(f.ada, f.channel, "Two")
 	if _, err := f.Service.Create(f.ada, f.channel, "Three"); !errors.Is(err, documents.ErrConflict) {

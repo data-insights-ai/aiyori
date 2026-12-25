@@ -4203,8 +4203,10 @@ paths:
         limits changed: getChannelWorkflowLimits), workflow_run.changed
         (workflowId, runId: listWorkflowRuns, getWorkflowRun), document.changed
         (documentId, version, change: created, renamed, text, comments,
-        version, edits or deleted: listDocuments, getDocument, listDocumentCommits,
-        listDocumentComments, listDocumentVersions, listDocumentEdits), data_set.changed
+        version, edits, objections, due or deleted: listDocuments, getDocument,
+        listDocumentCommits, listDocumentComments, listDocumentVersions,
+        listDocumentEdits, listSealedDocumentEntries,
+        listSealedDocumentObjections), data_set.changed
         (dataSetId: listDataSets, getDataSet, listDataSetRows), and
         typing.started (channelId, userId, threadRootId) and
         document.caret (documentId, userId, version, anchor, head), which

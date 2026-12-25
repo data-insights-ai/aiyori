@@ -4,7 +4,8 @@ A **document** is a text the people of a conversation write together, such
 as an agenda, a plan or notes. A conversation can have many. Whoever reads
 the conversation reads its documents; whoever may write there edits them.
 
-There are none in an end-to-end encrypted conversation.
+In an end-to-end encrypted conversation only the members' devices read
+them ([below](#in-an-encrypted-conversation)).
 
 ## Create a document
 
@@ -130,3 +131,36 @@ Open **…** at the top of the document.
   undone. When your organization has to keep the document for now, the
   dialog says so and nothing is deleted. The channel document cannot be
   deleted; choose another one first.
+
+## In an encrypted conversation
+
+The title, the text and the comments of a document are encrypted on your
+device; the server stores them and cannot read them. You write as in any
+other document, with these differences:
+
+- Other people's cursors do not show, a mention notifies nobody, and of
+  live data only a poll of the same conversation is available.
+- There is no channel document.
+- Changes that can no longer be saved can be copied, not saved as a new
+  document.
+- Assistants and workflows can neither read nor change a document, so there
+  are no changes or suggestions by automation.
+- The server's search does not find a document. The search on your device
+  does, on each device among the documents it has read.
+- **Versions** lists the texts that members' devices stored, as far as
+  this device could read them. Someone added later reads the document from
+  when they joined.
+- A document you were just added to opens once a member who can read it
+  has it open.
+
+The devices check each other's changes. When yours finds one that does not
+fit, it stops, says why and keeps the text it has:
+
+- **Members' devices hold different texts**: nobody can write until one is
+  chosen. Choose **Read** to compare them, then **Use this text** for the
+  one everyone goes on with. **Keep this device's text as a new document**
+  loses nothing.
+- **The document was deleted and is listed again**: your device erased its
+  text and opens the stored one only when you choose to.
+- **Start from the stored text** lets go of the text on your device and of
+  changes not sent. Compare with another member first if you can.

@@ -346,3 +346,21 @@ func TestAnUpkeepOutsideItsChannelFails(t *testing.T) {
 		t.Errorf("an unknown assistant: %+v %v", state, err)
 	}
 }
+
+// An upkeep of an encrypted channel ends once, without access: the model
+// is not called, nothing is written and there is no digest.
+func TestAnUpkeepReadsNoEncryptedChannel(t *testing.T) {
+	k := newKeeping(t)
+	k.post(k.ada, k.general, "We ship on Friday.")
+	k.chatStore.SetEncrypted(k.general)
+	state := k.kept(k.run())
+	if state.State != chat.AnswerFailed || state.Problem != chat.ProblemNoAccess {
+		t.Errorf("ended %+v", state)
+	}
+	if calls := k.writer.Calls(); len(calls) != 0 || len(k.docs.edited) != 0 || len(k.jobs) != 0 {
+		t.Errorf("calls %+v, edited %+v, jobs %+v", calls, k.docs.edited, k.jobs)
+	}
+	if d, found, err := k.starter().ChannelDigest(k.ada, k.helper.ID, k.general); err != nil || found {
+		t.Errorf("digest %+v %v %v", d, found, err)
+	}
+}

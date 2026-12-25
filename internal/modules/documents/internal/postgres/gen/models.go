@@ -82,6 +82,34 @@ type DocumentsPolicy struct {
 	UpdatedAt       time.Time
 }
 
+type DocumentsSealed struct {
+	DocumentID      uuid.UUID
+	SnapshotVersion int32
+	SnapshotEpoch   int64
+	SnapshotAt      time.Time
+	Settled         bool
+	Due             bool
+}
+
+type DocumentsSealedEntry struct {
+	DocumentID uuid.UUID
+	Version    int32
+	Kind       string
+	Ref        uuid.UUID
+	Sealed     string
+	SentBy     *uuid.UUID
+	SentAt     time.Time
+}
+
+type DocumentsSealedObjection struct {
+	DocumentID uuid.UUID
+	Ref        uuid.UUID
+	Version    int32
+	Sealed     string
+	SentBy     *uuid.UUID
+	SentAt     time.Time
+}
+
 type DocumentsVersion struct {
 	DocumentID uuid.UUID
 	Version    int32

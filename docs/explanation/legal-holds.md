@@ -47,7 +47,8 @@ does not ask, or asks outside its transaction, is no hold.
   without a hold and shows no one that one exists. `documents` answers it
   with the documents, every version and commit of them and automation's
   edits, also a suggestion rejected and an edit undone or written over while the
-  hold covered it. A document is
+  hold covered it, and of an encrypted channel's documents every sealed
+  entry as ciphertext. A document is
   held when the hold names its conversation, when a custodian created it
   or wrote in it, when automation edited it for one, and with any message of its thread; retention then
   leaves all of it, and deleting it is refused with words that name no
@@ -75,7 +76,9 @@ does not ask, or asks outside its transaction, is no hold.
   at most; messages written meanwhile may be in it or not.
   An anonymous poll is exported with its counts and its voters without
   times, never who chose what. An encrypted channel is exported as ciphertext (ADR
-  0006).
+  0006): its messages, and of its documents who sealed which commit,
+  snapshot, objection or choice when (lines of the type `sealed`, their
+  field `ciphertext`); only a member's device can open it.
 - **The signing key** is derived from `INTEGRATION_KEY` and never
   stored; its public key is available through the API.
 

@@ -104,6 +104,7 @@ export const chat = {
     {
       kind: 'poll',
       label: 'chat.poll.live.name',
+      sealed: true,
       accepts: isPollParams,
       Block: lazyRouteComponent(() => import('./polls/PollBlock'), 'PollBlock'),
       Settings: lazyRouteComponent(() => import('./polls/PollBlock'), 'PollSettings'),

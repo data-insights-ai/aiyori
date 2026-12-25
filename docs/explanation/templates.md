@@ -191,7 +191,8 @@ nothing and returns each part as it would be created: the rendered
 texts, who pays each `agent` step (from `validateWorkflow`), whether
 a key of the chosen provider is in place, each skill's files and
 whether applying approves it, and for a part the applier may not
-create the operation's refusal. Applying names the template version
+create the operation's refusal, or that its channel is end-to-end
+encrypted, where a template puts no workflow, data set or document. Applying names the template version
 and each skill's digest the preview showed, and is refused (409) when
 the template changed since; it is refused while a part is refused. A part that fails after others were created undoes
 those in reverse, and the answer names it.

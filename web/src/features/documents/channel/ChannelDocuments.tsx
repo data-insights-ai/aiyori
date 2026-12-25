@@ -1,30 +1,30 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Button, EmptyState, Loading, RecordDetail, Stack, Toolbar } from '@data-insights-ai/ui';
+import { Button, EmptyState, Loading, Stack, Toolbar } from '@data-insights-ai/ui';
 import { useNavigate } from '@tanstack/react-router';
-import { useState } from 'react';
+import { Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ErrorText } from '../../../ui/ErrorText';
-import { RecordRow } from '../../../ui/lists/collection';
 import type { Channel } from '../../chat';
 import { useOffersChannelDocument, useOpenChannelDocument } from './channelDocument';
 import { documentLink } from './documentLink';
 import { NewDocument } from './NewDocument';
-import { useDocuments } from '../queries';
-import { useEdited } from './useEdited';
+import { isSealed, useDocuments } from '../queries';
+import { DocumentRow, SealedRow } from '../card';
 import { useMayCreateDocuments } from './useMayCreateDocuments';
 
 /** A conversation's documents, the newest first, in its details; whoever
  * writes there adds one, as far as the workspace lets them. */
 export function ChannelDocumentsTab({ channel }: { channel: Channel }) {
   const { t } = useTranslation();
-  const edited = useEdited();
-  const navigate = useNavigate();
   const list = useDocuments(channel.id);
   const writes = channel.mayPost === true && !channel.archived;
   const mayCreate = useMayCreateDocuments(channel) === true && writes;
   const invitation = mayCreate ? { body: t('documents.noneBody') } : {};
-  const items = list.data?.pages.flatMap((p) => p.items) ?? [];
+  // What the server could read is none of an encrypted conversation's.
+  const items = (list.data?.pages.flatMap((p) => p.items) ?? []).filter(
+    (d) => !channel.encrypted || isSealed(d),
+  );
   return (
     <Stack gap={16}>
       <p>{t('documents.intro')}</p>
@@ -35,19 +35,15 @@ export function ChannelDocumentsTab({ channel }: { channel: Channel }) {
         <EmptyState {...invitation} title={t('documents.none')} />
       )}
       <div>
-        {items.map((d) => (
-          <RecordRow
-            key={d.id}
-            title={d.title}
-            onOpen={() => {
-              void navigate(documentLink(d));
-            }}
-          >
-            <RecordDetail>
-              {[...(d.channelDocument ? [t('documents.channel.name')] : []), edited(d)].join(' · ')}
-            </RecordDetail>
-          </RecordRow>
-        ))}
+        {items.map((d) =>
+          isSealed(d) ? (
+            <Suspense key={d.id} fallback={null}>
+              <SealedRow document={d} />
+            </Suspense>
+          ) : (
+            <DocumentRow key={d.id} document={d} title={d.title} />
+          ),
+        )}
       </div>
       {list.hasNextPage && (
         <Button

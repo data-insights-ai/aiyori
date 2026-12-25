@@ -8,7 +8,6 @@ import { mayPost } from '../../chat/mocks/channelSettings';
 import { addMessage, me, reads, state as chat } from '../../chat/mocks/chatState';
 import { mockAccounts, mockMe } from '../../identity/mocks/identity';
 import { emitMessage, emitPosted } from '../../chat/mocks/fromBob';
-import { schemaNumber } from '../schemaNumber';
 import { type KeptComment, type KeptEdit, type KeptVersion, movePlaces } from './kept';
 
 type Document = components['schemas']['Document'];
@@ -18,7 +17,7 @@ type Policy = components['schemas']['DocumentPolicy'];
 type Tree = Record<string, unknown>;
 
 /** The schema the mock's server reads and writes. */
-export const schema = schemaNumber;
+export const schema = 2;
 const empty = (): Tree => ({ type: 'doc', content: [{ type: 'paragraph' }] });
 const ceilings = {
   perConversation: 1000,
@@ -50,7 +49,7 @@ export function resetDocuments() {
 }
 
 export const allKept = () => state.documents;
-const channelOf = (id: string) => chat.channels.find((c) => c.id === id && reads(c));
+export const channelOf = (id: string) => chat.channels.find((c) => c.id === id && reads(c));
 export const documentOf = (id: string) =>
   state.documents.find((d) => d.document.id === id && channelOf(d.document.channelId));
 export const mayWrite = (k: Kept) => {
@@ -58,17 +57,27 @@ export const mayWrite = (k: Kept) => {
   return c !== undefined && mayPost(c) && !c.archived;
 };
 
-/** Whether the policy lets the caller create documents in a conversation, by
- * the server's rule. */
-const mayCreate = (c: NonNullable<ReturnType<typeof channelOf>>) =>
-  state.policy.creators !== 'managers' ||
-  mockMe().role === 'admin' ||
-  c.kind === 'direct' ||
-  c.createdBy === me();
+/** Whether the caller may create documents in a conversation, by the server's
+ * rule. */
+export const mayCreate = (c: NonNullable<ReturnType<typeof channelOf>>) =>
+  mayPost(c) &&
+  (state.policy.creators !== 'managers' ||
+    mockMe().role === 'admin' ||
+    c.kind === 'direct' ||
+    c.createdBy === me());
 
 export function changed(
   d: Document,
-  change: 'created' | 'renamed' | 'text' | 'comments' | 'version' | 'edits' | 'deleted' | 'channel',
+  change:
+    | 'created'
+    | 'renamed'
+    | 'text'
+    | 'comments'
+    | 'version'
+    | 'edits'
+    | 'objections'
+    | 'deleted'
+    | 'channel',
 ) {
   mockRealtime.emit(`channel:${d.channelId}`, {
     type: 'document.changed',
@@ -79,17 +88,33 @@ export function changed(
   });
 }
 
-const withText = (k: Kept) => ({ ...k.document, schema, content: k.content });
+const withText = (k: Kept) => ({
+  ...k.document,
+  schema,
+  ...(k.document.sealed ? {} : { content: k.content }),
+});
 
 /** Adds a document as if a person had created it, with the text given. */
 export function mockDocument(channelId: string, title: string, by = me(), content = empty()) {
   const m = addMessage(channelId, by, title);
   emitPosted(m);
+  const kept = addDocument(m, title, { content });
+  changed(kept.document, 'created');
+  return kept.document;
+}
+
+/** Keeps a new document of a message, by its author. */
+export function addDocument(
+  m: { id: string; channelId: string; authorId: string },
+  title: string,
+  { id = crypto.randomUUID(), content = empty() }: { id?: string; content?: Tree } = {},
+): Kept {
+  const by = m.authorId;
   const now = new Date().toISOString();
   const kept: Kept = {
     document: {
-      id: crypto.randomUUID(),
-      channelId,
+      id,
+      channelId: m.channelId,
       messageId: m.id,
       title,
       version: 0,
@@ -106,48 +131,7 @@ export function mockDocument(channelId: string, title: string, by = me(), conten
     versions: [],
   };
   state.documents.push(kept);
-  changed(kept.document, 'created');
-  return kept.document;
-}
-
-const section = (text: string, under: Tree) => [
-  { type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text }] },
-  under,
-];
-const entries = (params: Tree) => ({ type: 'liveBlock', attrs: { kind: 'entries', params } });
-
-/** The server's default layout, in English. */
-const layout = (channelId: string): Tree => ({
-  type: 'doc',
-  content: [
-    ...section('Purpose', { type: 'paragraph' }),
-    ...section('Decisions', entries({ channelId, kind: 'decision' })),
-    ...section('Open questions', entries({ channelId, kind: 'question', open: true })),
-    ...section('Action items', entries({ channelId, kind: 'actionItem', open: true })),
-    ...section('Links and files', { type: 'paragraph' }),
-  ],
-});
-
-const ofChannel = (channelId: string) =>
-  state.documents.find((d) => d.document.channelId === channelId && d.document.channelDocument);
-
-/** Makes a document its channel's; the one before is an ordinary one. */
-function setOfChannel(k: Kept) {
-  const before = ofChannel(k.document.channelId);
-  if (before) before.document = { ...before.document, channelDocument: false };
-  k.document = { ...k.document, channelDocument: true };
-  changed(k.document, 'channel');
-  return k.document;
-}
-
-/** The channel's document, as if a person had opened it first. */
-export function mockChannelDocument(channelId: string, by = me()) {
-  const there = ofChannel(channelId);
-  if (there) return there.document;
-  const name = chat.channels.find((c) => c.id === channelId)?.name ?? '';
-  const made = mockDocument(channelId, name, by, layout(channelId));
-  const k = documentOf(made.id);
-  return k ? setOfChannel(k) : made;
+  return kept;
 }
 
 /** Stores a commit by the server's rule, one sent twice once: moved over the commits since, a
@@ -210,33 +194,6 @@ const conflict = (name: string, title: string) => ({
 });
 
 export const documentHandlers = [
-  http.get('/channels/{channelId}/document', ({ params, response }) => {
-    if (!channelOf(params.channelId)) {
-      return response('default').json(problem(404), { status: 404 });
-    }
-    const k = ofChannel(params.channelId);
-    return response(200).json(k ? { document: k.document } : {});
-  }),
-  http.post('/channels/{channelId}/document', ({ params, response }) => {
-    const c = channelOf(params.channelId);
-    if (!c) return response('default').json(problem(404), { status: 404 });
-    const there = ofChannel(c.id);
-    if (there) return response(200).json(there.document);
-    if (!mayPost(c) || !mayCreate(c))
-      return response('default').json(problem(403), { status: 403 });
-    if (c.encrypted || c.kind === 'direct')
-      return response('default').json(problem(409), { status: 409 });
-    return response(200).json(mockChannelDocument(c.id));
-  }),
-  http.put('/channels/{channelId}/document', async ({ params, request, response }) => {
-    const c = channelOf(params.channelId);
-    const { documentId } = await request.json();
-    const k = documentOf(documentId);
-    if (!c || k?.document.channelId !== c.id)
-      return response('default').json(problem(404), { status: 404 });
-    if (c.createdBy !== me()) return response('default').json(problem(403), { status: 403 });
-    return response(200).json(k.document.channelDocument ? k.document : setOfChannel(k));
-  }),
   http.get('/channels/{channelId}/documents', ({ params, response }) => {
     if (!channelOf(params.channelId))
       return response('default').json(problem(404), { status: 404 });
@@ -249,8 +206,7 @@ export const documentHandlers = [
   http.post('/channels/{channelId}/documents', async ({ params, request, response }) => {
     const c = channelOf(params.channelId);
     if (!c) return response('default').json(problem(404), { status: 404 });
-    if (!mayPost(c) || !mayCreate(c))
-      return response('default').json(problem(403), { status: 403 });
+    if (!mayCreate(c)) return response('default').json(problem(403), { status: 403 });
     if (c.encrypted) return response('default').json(problem(409), { status: 409 });
     const title = (await request.json()).title.trim();
     if (title === '') return response('default').json(problem(422), { status: 422 });
@@ -266,6 +222,7 @@ export const documentHandlers = [
     const k = documentOf(params.documentId);
     if (!k) return response('default').json(problem(404), { status: 404 });
     if (!mayWrite(k)) return response('default').json(problem(403), { status: 403 });
+    if (k.document.sealed) return response('default').json(problem(409), { status: 409 });
     const title = (await request.json()).title.trim();
     if (title === '') return response('default').json(problem(422), { status: 422 });
     k.document = { ...k.document, title, updatedBy: me(), updatedAt: new Date().toISOString() };

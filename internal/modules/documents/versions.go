@@ -193,10 +193,14 @@ func (s *Service) mention(ctx context.Context, tx Store, d Document, state State
 }
 
 // Versions pages through a document's versions, the newest first, for a
-// caller who reads its conversation.
+// caller who reads its conversation. A sealed one's are its snapshots.
 func (s *Service) Versions(ctx context.Context, id uuid.UUID, before, limit int) ([]Version, bool, error) {
-	if _, _, err := s.readable(ctx, id); err != nil {
+	_, c, err := s.readable(ctx, id)
+	if err != nil {
 		return nil, false, err
+	}
+	if c.Encrypted {
+		return s.snapshots(ctx, id, before, limit)
 	}
 	limit = paging.Limit(limit)
 	items, err := s.store.Versions(ctx, id, before, limit+1)

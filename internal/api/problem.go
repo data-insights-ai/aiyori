@@ -86,6 +86,14 @@ var (
 	// it can, moves its own steps and sends again, or reads the document
 	// anew.
 	ProblemDocumentBehind = ProblemType{"document-behind", http.StatusConflict, "Document behind"}
+	// ProblemDocumentUnsettled is a commit to an encrypted conversation's
+	// document while members' devices hold different texts of it: somebody
+	// chooses one first.
+	ProblemDocumentUnsettled = ProblemType{"document-unsettled", http.StatusConflict, "Document unsettled"}
+	// ProblemStaleEpoch is something sealed in an epoch the conversation's
+	// group left, or while a removed member is still in it: the device
+	// processes the group's commits and seals it again.
+	ProblemStaleEpoch = ProblemType{"stale-epoch", http.StatusConflict, "Stale epoch"}
 	// ProblemDocumentOutdated is a commit of a client whose schema is older
 	// than the server's: it reloads.
 	ProblemDocumentOutdated = ProblemType{"document-outdated", http.StatusConflict, "Document schema outdated"}
@@ -114,7 +122,7 @@ var (
 // ProblemTypes are every problem type, for the handbook's check.
 func ProblemTypes() []ProblemType {
 	return append(CoreProblemTypes(), ProblemNameTaken, ProblemVersionStale, ProblemDocumentBehind, ProblemDocumentOutdated, ProblemDocumentNewer,
-		ProblemDataSetAgreement, ProblemDataSetConnection, ProblemDocumentBlocksChanged)
+		ProblemDocumentUnsettled, ProblemStaleEpoch, ProblemDataSetAgreement, ProblemDataSetConnection, ProblemDocumentBlocksChanged)
 }
 
 // SharedProblemTypes mean the same for every module's resources, so any

@@ -96,6 +96,10 @@ func StoreContract(t *testing.T, open func(t *testing.T) documents.Store) {
 		"the search's rank and phrases":   holdsRank,
 		"the policy by its version":       holdsPolicy,
 		"a person's data and its erasure": holdsPersonal,
+		"sealed entries in order":         holdsSealed,
+		"no index of a sealed document":   holdsSealedUnsearched,
+		"a snapshot and its objections":   holdsObjections,
+		"a snapshot that comes due":       holdsDue,
 		"what retention finds and prunes": holdsRetention,
 		"whom the documents name":         holdsNaming,
 	} {

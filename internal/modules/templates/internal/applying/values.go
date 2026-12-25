@@ -61,21 +61,20 @@ func itemsOf(v any) []any {
 	return []any{v}
 }
 
-// channelNames are the names of the channels values are, for the texts
-// that name them (definition.Known). One the caller does not read, also
-// with a key that reads no channel, has none: the part that needs it is
-// refused by its own operation.
-func (s *Service) channelNames(ctx context.Context, d definition.Definition, values map[string]any) (map[uuid.UUID]string, error) {
-	out := map[uuid.UUID]string{}
+// readChannels notes the names of the channels pl's values are, for the
+// texts that name them (definition.Known), and which are encrypted. One the
+// caller does not read, also with a key that reads no channel, has none:
+// the part that needs it is refused by its own operation.
+func (s *Service) readChannels(ctx context.Context, pl *plan) error {
 	cctx, refused := as(ctx, identity.ScopeChatRead)
 	if refused != nil {
-		return out, nil
+		return nil
 	}
-	for _, p := range d.Parameters {
+	for _, p := range pl.def.Parameters {
 		if p.Type != definition.TypeChannel && p.Type != definition.TypeChannels {
 			continue
 		}
-		for _, item := range itemsOf(values[p.Name]) {
+		for _, item := range itemsOf(pl.values[p.Name]) {
 			text, _ := item.(string)
 			id, err := uuid.Parse(text)
 			if err != nil {
@@ -86,10 +85,10 @@ func (s *Service) channelNames(ctx context.Context, d definition.Definition, val
 				continue
 			}
 			if err != nil {
-				return nil, err
+				return err
 			}
-			out[id] = c.Name
+			pl.known.Channels[id], pl.sealed[id] = c.Name, c.Encrypted
 		}
 	}
-	return out, nil
+	return nil
 }

@@ -8,15 +8,14 @@
 // poll's epoch is none, one counts only while its sender is trusted now,
 // and an epoch's ballot secret goes a grace window after a later epoch
 // and when the device leaves.
-import * as account from '../account';
-import { toBase64 } from '../bytes';
+import { digestOf, toBase64 } from '../bytes';
 import type { Client } from '../client';
-import { type Membership, ballotGraceMs } from '../groups';
+import { type Membership, secretGraceMs } from '../groups';
 import * as mls from '../mls';
 import { decodePayload } from '../payload';
-import { World, enroll, listed, person } from '../testing';
+import { World, listed, person, restored } from '../testing';
 import { type KeptBallot, decodeBallot } from './ballots';
-import { digestOf, seal } from './seal';
+import { seal } from './seal';
 
 const channel = crypto.randomUUID();
 
@@ -168,13 +167,7 @@ test('a person’s restored device knows the ballots another of their devices op
   await alicesBallot(w, people, pollId);
   await bob.device.ballots.cast(channel, pollId, ['1'], false);
   expect(await open(alice.device, w, pollId)).toEqual(['2', '1']);
-  const opened = await account.recover(alice.server, { code: alice.keys.code });
-  const phone = await enroll(alice.server, {
-    userId: alice.userId,
-    identitySignKey: opened.identity.signKey,
-    backup: opened.backup,
-    name: 'alice phone',
-  });
+  const { opened, device: phone } = await restored(alice);
   await phone.ballots.restore(opened.ballots);
   expect(await open(phone, w, pollId)).toEqual(['2', '1']);
   // Without a sync just now, kept ballots count as ones it cannot open:
@@ -286,7 +279,7 @@ test('an epoch’s ballot secret is erased a grace window after a later epoch, a
   // Three epochs: the group made, Bob added, Carol added.
   expect(await secrets()).toHaveLength(3);
   // Within the grace window the earlier epochs' secrets stay.
-  vi.setSystemTime(Date.now() + ballotGraceMs - 60_000);
+  vi.setSystemTime(Date.now() + secretGraceMs - 60_000);
   await alice.device.send(channel, { text: 'soon', files: [] });
   expect(await secrets()).toHaveLength(3);
   vi.setSystemTime(Date.now() + 120_000);

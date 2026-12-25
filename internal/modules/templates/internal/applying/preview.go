@@ -44,6 +44,8 @@ type plan struct {
 	flows   map[flowPlace][]string
 	members map[int][]uuid.UUID
 	known   definition.Known
+	// sealed are the chosen channels that are end-to-end encrypted.
+	sealed map[uuid.UUID]bool
 	// assistant is the new assistant's request; zero ID in choice.
 	choice    Choice
 	newOne    assistant.NewAssistant
@@ -85,15 +87,15 @@ func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 	}
 	pl := plan{
 		def: d, values: r.Values, choice: r.Assistant, applierID: p.UserID,
-		names: map[string]bool{}, members: map[int][]uuid.UUID{}, flows: map[flowPlace][]string{},
-		known: definition.Known{Created: map[string]uuid.UUID{}},
+		names: map[string]bool{}, sealed: map[uuid.UUID]bool{}, members: map[int][]uuid.UUID{}, flows: map[flowPlace][]string{},
+		known: definition.Known{Created: map[string]uuid.UUID{}, Channels: map[uuid.UUID]string{}},
 	}
 	pl.TemplateID, pl.Version = d.ID, d.Version
 	pl.Problems = append(choiceProblems(r.Assistant), valueProblems(d, r.Values)...)
 	if len(pl.Problems) > 0 {
 		return pl, nil
 	}
-	if pl.known.Channels, err = s.channelNames(ctx, d, r.Values); err != nil {
+	if err := s.readChannels(ctx, &pl); err != nil {
 		return plan{}, err
 	}
 	parts, problems := s.render(pl)
@@ -150,6 +152,11 @@ func (s *Service) check(ctx context.Context, pl *plan, st *step) error {
 	}
 	if err != nil || refusal == nil {
 		return err
+	}
+	// Joining one is allowed, so a refused membership has its own reason.
+	if pl.sealed[st.preview.ChannelID] && st.part.Kind != definition.KindMembership {
+		st.preview.Refusal = &Refusal{Code: RefusedEncrypted, Err: refusal}
+		return nil
 	}
 	if st.preview.Refusal != nil { // with the problems it names
 		return nil

@@ -221,3 +221,15 @@ func TestAManagerOutsideTheReadersSeesNoRunData(t *testing.T) {
 		t.Errorf("run %+v", r)
 	}
 }
+
+// A data set of an encrypted channel refuses the step, which fails once.
+func TestADataSetStepFailsOnceInAnEncryptedChannel(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(oneRow)
+	w.sets.refused = datasets.ErrConflict
+	w.received(wf, `{"open":12}`)
+	w.later(time.Hour)
+	if r := w.onlyRun(wf); r.State != workflows.RunFailed || r.Steps[0].Error != workflows.ErrorStepFailed || len(w.sets.fills) != 1 {
+		t.Errorf("run %+v, fills %+v", r, w.sets.fills)
+	}
+}

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -227,6 +228,36 @@ func TestADocumentStepNeedsItsOwnersRight(t *testing.T) {
 			w.work()
 			if r := w.runsOf(wf)[0]; r.State != workflows.RunFailed || len(f.edits) != 0 {
 				t.Errorf("run %s %s, edits %+v", r.State, r.Error, f.edits)
+			}
+		})
+	}
+}
+
+// An encrypted channel's documents are its members' devices' alone: the
+// step fails once, its place lost, and the workflow is paused.
+func TestADocumentStepLeavesAnEncryptedChannelsDocumentsAlone(t *testing.T) {
+	for name, fields := range map[string]string{
+		"creating":             `"write":"create","title":"Notes","text":"x","place":"SEALED"`,
+		"the channel document": `"write":"append","text":"x","place":"SEALED"`,
+		"a document it names":  `"write":"section","document":"{{trigger.document}}","heading":"Next","text":"x"`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			wf := w.create(documentStep(strings.ReplaceAll(fields, "SEALED", w.second.String())))
+			f, saved := w.withDocument()
+			w.savedDocument(saved)
+			w.chat.encrypted[w.second], f.docs[0].ChannelID = true, w.second
+			w.work()
+			w.later(time.Hour)
+			list := w.runsOf(wf)
+			if len(list) != 1 || list[0].State != workflows.RunFailed || list[0].Error != workflows.ErrorPlaceLost {
+				t.Fatalf("runs %+v", list)
+			}
+			if len(f.docs) != 1 || len(f.created)+len(f.edits)+len(f.opened) != 0 {
+				t.Errorf("documents %+v, edits %+v, opened %+v", f.docs, f.edits, f.opened)
+			}
+			if got, err := w.store.Workflow(t.Context(), wf.ID); err != nil || got.Enabled {
+				t.Errorf("enabled %v, %v; want it paused", got.Enabled, err)
 			}
 		})
 	}

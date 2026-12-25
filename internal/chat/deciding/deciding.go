@@ -69,13 +69,14 @@ func Waiting[T any](ctx context.Context, c Chat, p identity.Principal, after Key
 }
 
 // mayPost is whether the caller may post in channelID, asked of chat once
-// per channel (known).
+// per channel (known). Nothing waits in an end-to-end encrypted one, whose
+// text no module reads.
 func mayPost(ctx context.Context, c Chat, known map[uuid.UUID]bool, channelID uuid.UUID) (bool, error) {
 	if posts, ok := known[channelID]; ok {
 		return posts, nil
 	}
 	err := c.CanPost(ctx, channelID, chat.NewMessage{})
-	if err != nil && !chat.Unreadable(err) && !errors.Is(err, chat.ErrForbidden) {
+	if err != nil && !chat.Unreadable(err) && !errors.Is(err, chat.ErrForbidden) && !errors.Is(err, chat.ErrEncrypted) {
 		return false, err
 	}
 	known[channelID] = err == nil

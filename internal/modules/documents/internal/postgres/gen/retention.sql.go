@@ -18,6 +18,8 @@ WHERE d.id = ANY($1::uuid[]) AND (
     d.created_by = ANY($2::uuid[]) OR d.updated_by = ANY($2::uuid[])
     OR EXISTS (SELECT FROM documents.commits c WHERE c.document_id = d.id AND c.sent_by = ANY($2::uuid[]))
     OR EXISTS (SELECT FROM documents.versions v WHERE v.document_id = d.id AND v.authors && $2::uuid[])
+    OR EXISTS (SELECT FROM documents.sealed_entries e WHERE e.document_id = d.id AND e.sent_by = ANY($2::uuid[]))
+    OR EXISTS (SELECT FROM documents.sealed_objections o WHERE o.document_id = d.id AND o.sent_by = ANY($2::uuid[]))
     OR EXISTS (SELECT FROM documents.edits e WHERE e.document_id = d.id AND (e.edited_by = ANY($2::uuid[]) OR e.for_person = ANY($2::uuid[])
         OR e.accepted_by = ANY($2::uuid[]))))
 ORDER BY d.id
@@ -55,6 +57,8 @@ SELECT n.id::uuid AS id FROM (
     UNION SELECT u.id FROM documents.documents u WHERE u.updated_by = ANY($1::uuid[])
     UNION SELECT c.document_id FROM documents.commits c WHERE c.sent_by = ANY($1::uuid[])
     UNION SELECT v.document_id FROM documents.versions v WHERE v.authors && $1::uuid[]
+    UNION SELECT e.document_id FROM documents.sealed_entries e WHERE e.sent_by = ANY($1::uuid[])
+    UNION SELECT o.document_id FROM documents.sealed_objections o WHERE o.sent_by = ANY($1::uuid[])
     UNION SELECT e.document_id FROM documents.edits e WHERE e.edited_by = ANY($1::uuid[])
     UNION SELECT f.document_id FROM documents.edits f WHERE f.for_person = ANY($1::uuid[])
     UNION SELECT a.document_id FROM documents.edits a WHERE a.accepted_by = ANY($1::uuid[])
@@ -263,6 +267,8 @@ WHERE ($1::timestamptz IS NULL OR d.updated_at >= $1::timestamptz
     OR d.created_by = ANY($4::uuid[]) OR d.updated_by = ANY($4::uuid[])
     OR EXISTS (SELECT FROM documents.commits c WHERE c.document_id = d.id AND c.sent_by = ANY($4::uuid[]))
     OR EXISTS (SELECT FROM documents.versions v WHERE v.document_id = d.id AND v.authors && $4::uuid[])
+    OR EXISTS (SELECT FROM documents.sealed_entries e WHERE e.document_id = d.id AND e.sent_by = ANY($4::uuid[]))
+    OR EXISTS (SELECT FROM documents.sealed_objections o WHERE o.document_id = d.id AND o.sent_by = ANY($4::uuid[]))
     OR EXISTS (SELECT FROM documents.edits e WHERE e.document_id = d.id AND (e.edited_by = ANY($4::uuid[]) OR e.for_person = ANY($4::uuid[])
         OR e.accepted_by = ANY($4::uuid[]))))
 ORDER BY d.channel_id
@@ -319,6 +325,8 @@ SELECT n.person::uuid AS person FROM (
     UNION SELECT u.updated_by FROM documents.documents u
     UNION SELECT c.sent_by FROM documents.commits c
     UNION SELECT unnest(v.authors) FROM documents.versions v
+    UNION SELECT e.sent_by FROM documents.sealed_entries e
+    UNION SELECT o.sent_by FROM documents.sealed_objections o
     UNION SELECT e.edited_by FROM documents.edits e
     UNION SELECT f.for_person FROM documents.edits f
     UNION SELECT a.accepted_by FROM documents.edits a
@@ -367,6 +375,12 @@ WHERE d.id > $1
       WHERE v.document_id = d.id AND v.saved_at < $4::timestamptz
         AND v.version < (SELECT max(l.version) FROM documents.versions l WHERE l.document_id = d.id)
   ) OR EXISTS (
+      SELECT FROM documents.sealed s JOIN documents.sealed_entries e ON e.document_id = s.document_id
+      WHERE s.document_id = d.id AND e.sent_at < $4::timestamptz AND e.version < s.snapshot_version
+        AND e.version = (SELECT min(f.version) FROM documents.sealed_entries f WHERE f.document_id = d.id)
+        AND (s.settled OR NOT EXISTS (
+            SELECT FROM documents.sealed_objections o WHERE o.document_id = d.id AND o.version = s.snapshot_version))
+  ) OR EXISTS (
       SELECT FROM documents.edits e WHERE e.document_id = d.id
         AND (e.created_at < $4::timestamptz OR e.removed OR e.rejected AND e.changes <> '[]')
   ))
@@ -382,8 +396,9 @@ type PrunableDocumentsParams struct {
 	RowLimit       int32
 }
 
-// Documents with a commit PruneCommits, a version PruneVersions or an edit
-// PruneEdits removes, or with what a legal hold left of edits.
+// Documents with a commit PruneCommits, a version PruneVersions, an entry
+// PruneSealedEntries or an edit PruneEdits removes, or with what a legal hold
+// left of edits.
 func (q *Queries) PrunableDocuments(ctx context.Context, arg PrunableDocumentsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, prunableDocuments,
 		arg.After,

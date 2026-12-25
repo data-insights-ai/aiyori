@@ -869,11 +869,13 @@ components:
       properties:
         code:
           type: string
-          enum: [forbidden, notFound, conflict, invalid]
+          enum: [forbidden, notFound, conflict, invalid, encrypted]
           description: >-
             forbidden: the caller, or the API key's scopes, may not; notFound:
             the caller does not reach what it names; conflict: it is taken
-            or at a limit; invalid: the part does not hold (problems).
+            or at a limit; invalid: the part does not hold (problems);
+            encrypted: its channel is end-to-end encrypted, so nothing of it
+            can be there.
         message:
           type: string
           description: The refusal in English.

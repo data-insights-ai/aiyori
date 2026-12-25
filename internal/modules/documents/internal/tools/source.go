@@ -48,17 +48,18 @@ func (s Source) as(ctx context.Context, at module.AssistantToolContext) (context
 }
 
 // Tools implements module.AssistantTools: every tool where the assistant
-// reads the conversation's documents, none anywhere else.
+// reads the conversation's documents, none anywhere else, as in an
+// end-to-end encrypted one.
 func (s Source) Tools(ctx context.Context, at module.AssistantToolContext) (module.ToolOffer, error) {
 	if at.ChannelID == (uuid.UUID{}) {
 		return module.ToolOffer{}, nil
 	}
 	as, err := s.as(ctx, at)
 	if err == nil {
-		_, err = s.Service.List(as, at.ChannelID, uuid.UUID{}, 1)
+		err = s.Service.Legible(as, at.ChannelID)
 	}
 	switch {
-	case chat.Unreadable(err), errors.Is(err, chat.ErrForbidden), errors.Is(err, identity.ErrNotFound):
+	case chat.Unreadable(err), errors.Is(err, documents.ErrConflict), errors.Is(err, chat.ErrForbidden), errors.Is(err, identity.ErrNotFound):
 		return module.ToolOffer{}, nil
 	case err != nil:
 		return module.Failed(group, err)
@@ -77,6 +78,9 @@ func (s Source) Call(ctx context.Context, at module.AssistantToolContext, name s
 	as, err := s.as(ctx, at)
 	if err != nil {
 		return module.ToolResult{}, err
+	}
+	if err := s.Service.Legible(as, at.ChannelID); err != nil {
+		return module.ToolResult{}, problem(err)
 	}
 	out, err := call(as, at, input)
 	if err != nil {

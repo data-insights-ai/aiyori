@@ -7,13 +7,15 @@ import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test } from 'vitest';
 
 import { mockAccounts } from '../../identity/mocks/identity';
-import { general, renderChat } from '../../chat/testing';
+import { state } from '../../chat/mocks/chatState';
+import { general, renderChat, renderPage } from '../../chat/testing';
 import { type FeatureManifest, installedFeatures, installFeatures } from '../../slots';
 import { mockCommitFrom, mockContentOf, mockDocument } from '../mocks/documents';
 import { mockLiveBlock } from '../mocks/liveBlocks';
 import { acceptedSlice } from '../accepted';
 import { documentNodes } from '../schema';
 import { documentPage, seenBlock } from '../testing';
+import { VersionText } from '../versions';
 
 /** A module's live block that shows the queue it is given. */
 const tickets = {
@@ -142,6 +144,19 @@ test('a block further down loads nothing until it comes into view', async () => 
   expect(screen.queryByText('Open in sales: 3')).not.toBeInTheDocument();
   await seenBlock('Document');
   expect(await screen.findByText('Open in sales: 3')).toBeInTheDocument();
+});
+
+test('a block that needs the server says so in an encrypted conversation', async () => {
+  const channel = state.channels.find((c) => c.id === general);
+  if (!channel) throw new Error('no #general');
+  channel.encrypted = true;
+  const content = { type: 'doc', content: [block('tickets', { queue: 'sales' })] };
+  renderPage(() => <VersionText channelId={general} content={content} label="Plan" />);
+  expect(
+    await screen.findByText('Not available in an end-to-end encrypted conversation.'),
+  ).toBeInTheDocument();
+  expect(screen.queryByText('Open in sales: 3')).not.toBeInTheDocument();
+  channel.encrypted = false;
 });
 
 test('the mouse and the arrow keys work in the dialog of a new block', async () => {

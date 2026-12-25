@@ -6,9 +6,9 @@ import { Fragment, type Mark, type Node, Slice } from '@tiptap/pm/model';
 
 import { slot } from '../slots';
 
-const mentioned = /^((group:)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|channel|here)$/;
-const language = /^[A-Za-z0-9+#._-]{1,40}$/;
-const callouts = ['info', 'success', 'warning', 'danger'];
+export const mentioned = /^((group:)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}|channel|here)$/;
+export const language = /^[A-Za-z0-9+#._-]{1,40}$/;
+export const callouts = ['info', 'success', 'warning', 'danger'];
 /** Whether a module brings the live block, and takes its parameters. */
 const live = ({ kind, params }: Node['attrs']) =>
   typeof params === 'object' &&
@@ -32,8 +32,8 @@ export function roomFor(doc: Node, kind: string): number {
   const most = slot('liveBlocks').find((b) => b.kind === kind)?.most ?? maxLiveBlocks;
   return Math.min(maxLiveBlocks - all, most - same);
 }
-const listTypes = ['1', 'a', 'A', 'i', 'I'];
-const aligns = ['left', 'center', 'right'];
+export const listTypes = ['1', 'a', 'A', 'i', 'I'];
+export const aligns = ['left', 'center', 'right'];
 
 /** How deep blocks nest at most (engine.go, MaxDepth). */
 export const maxDepth = 32;

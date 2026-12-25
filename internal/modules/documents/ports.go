@@ -98,12 +98,39 @@ type Store interface {
 	DeleteComments(ctx context.Context, messageIDs []uuid.UUID) error
 	CommentsAmong(ctx context.Context, messageIDs []uuid.UUID) ([]Comment, error)
 
+	// InsertSealed makes a stored document of version 0 a sealed one, with
+	// its first snapshot, sealed in epoch; AppendSealed stores the entry
+	// that makes the next version, false when the document is no longer at
+	// the one before; InsertObjection false when the member objected to that
+	// snapshot already. All only inside InTx.
+	InsertSealed(ctx context.Context, first Entry, epoch int64) error
+	AppendSealed(ctx context.Context, e Entry, epoch int64) (bool, error)
+	InsertObjection(ctx context.Context, e Entry) (bool, error)
+	// Sealings is what is known of those of ids that are sealed.
+	Sealings(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]Sealing, error)
+	// SealedByRef is the entry or objection a device knows by ref;
+	// ErrNotFound for none.
+	SealedByRef(ctx context.Context, id, ref uuid.UUID) (Entry, error)
+	// SealedAfter lists entries as Commits lists commits; Objections those
+	// to the snapshot of a version by their refs, behind after.
+	SealedAfter(ctx context.Context, id uuid.UUID, after, limit, bytes int) ([]Entry, error)
+	Objections(ctx context.Context, id uuid.UUID, version int, after uuid.UUID, limit, bytes int) ([]Entry, error)
+	// Snapshots lists up to limit snapshots as versions, the newest first,
+	// before one (zero for the first page), each by who sealed it.
+	Snapshots(ctx context.Context, id uuid.UUID, before, limit int) ([]Version, error)
+	// MarkDue marks and lists the sealed documents whose newest snapshot is
+	// older than before and whose text changed since: in one conversation,
+	// or in every one for the zero id. Only inside InTx.
+	MarkDue(ctx context.Context, channelID uuid.UUID, before time.Time) ([]Document, error)
+	// SealedBy reads what a person's devices sealed, for their export, by
+	// document and ref, up to limit behind after.
+	SealedBy(ctx context.Context, person uuid.UUID, after Entry, limit int) ([]Entry, error)
 	EditStore
 
 	// Unindexed lists up to limit documents, of this schema or an earlier
 	// one, that changed since SetIndex wrote their index, the newest change
-	// first. SetIndex writes that of d, unless it changed again, is gone or
-	// has its index already. IndexFailed puts a document behind the others
+	// first, and never a sealed one. SetIndex writes that of d, unless it
+	// changed again, is gone or sealed or has its index already. IndexFailed puts a document behind the others
 	// until SetIndex writes its index. Find lists up to f.Limit documents by
 	// their index with what matched (Index.Match).
 	Unindexed(ctx context.Context, schema, limit int) ([]uuid.UUID, error)
@@ -142,21 +169,30 @@ type KeepStore interface {
 	// Prune removes what c cuts of a document: commits from the oldest on,
 	// so no gap arises, but none a version was not looked at for (MarkSaved),
 	// and versions but the newest, whose text is the current one until the
-	// next is kept; automation's edits, waiting ones too, go as versions do. Only inside InTx.
+	// next is kept; automation's edits, waiting ones too, go as versions do.
+	// Of a sealed document it removes, by the versions' time, the entries a
+	// later snapshot without open objections covers, from the oldest on,
+	// with the objections to them. Only inside InTx.
 	Prune(ctx context.Context, id uuid.UUID, c Cut) error
 
 	// Naming lists which of the documents ids name one of people as who
-	// created or changed them, or sent a commit, wrote a version or is of an edit of them;
+	// created or changed them, or sent a commit, wrote a version, sealed an
+	// entry or is of an edit of them;
 	// NamingAfter lists all that do, up to limit by id behind after.
 	Naming(ctx context.Context, people, ids []uuid.UUID) ([]uuid.UUID, error)
 	NamingAfter(ctx context.Context, people []uuid.UUID, after uuid.UUID, limit int) ([]uuid.UUID, error)
 	// NamedPeople lists the accounts the store names, up to limit by id
 	// behind after (identity.ErasedSweep).
 	NamedPeople(ctx context.Context, after uuid.UUID, limit int) ([]uuid.UUID, error)
-	// ForgetPeople makes a document with its commits, versions and edits name
-	// people no more, only inside InTx; ForgetSetters the policy.
+	// ForgetPeople makes a document with its commits, versions, edits and
+	// sealed entries name people no more, only inside InTx; ForgetSetters the
+	// policy.
 	ForgetPeople(ctx context.Context, id uuid.UUID, people []uuid.UUID) error
 	ForgetSetters(ctx context.Context, people []uuid.UUID) error
+
+	// SealedHistory lists what was sealed for a document, objections
+	// included, by version and ref, up to limit behind after.
+	SealedHistory(ctx context.Context, id uuid.UUID, after Entry, limit int) ([]Entry, error)
 
 	// HeldChannels lists the conversations of channels with a document, and
 	// those with one that names one of people, of the documents that lived
@@ -223,6 +259,11 @@ type Chat interface {
 	// CanPost checks a post there: who may post writes documents.
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
 	Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error)
+	// Seal runs store for what the caller's device sealed in epoch for an
+	// end-to-end encrypted conversation, while its group stays in that
+	// epoch, once they may post there; else chat.ErrStaleEpoch. store learns
+	// the generation the group is in.
+	Seal(ctx context.Context, channelID uuid.UUID, epoch int64, store func(ctx context.Context, generation int32) error) error
 	// MyChannels pages through the conversations the caller is in.
 	MyChannels(ctx context.Context, after uuid.UUID, limit int, readableBy *uuid.UUID) (chat.Page[chat.ChannelView], error)
 	// Autonomy is whether automation's edits there are in effect at once.

@@ -4,6 +4,8 @@ package datasets_test
 
 import (
 	"context"
+	"errors"
+	"strings"
 	"testing"
 	"uuid"
 
@@ -71,5 +73,26 @@ func (f team) widen(ctx context.Context, id uuid.UUID) {
 	all := datasets.AudienceChannel
 	if _, err := f.Service.Update(ctx, id, datasets.Change{Version: f.get(ctx, id).Version, Audience: &all}); err != nil {
 		f.T.Fatalf("widen: %v", err)
+	}
+}
+
+// An encrypted channel has no data sets: none is created, and one that was
+// there takes no row from a person or a workflow.
+func TestAnEncryptedChannelTakesNoDataSet(t *testing.T) {
+	f := newTeam(t)
+	in := datasetstest.Tickets(datasets.Settings{})
+	d := f.DataSet(f.ada, f.channel, in)
+	w := f.flow(f.ada, f.adaID, d.ID)
+	f.Stack.Store.SetEncrypted(f.channel)
+	_, created := f.Service.Create(f.ada, f.channel, in)
+	_, written := f.Service.Write(f.ada, d.ID, []map[string]any{{"open": 1.0}})
+	_, filled := f.Service.Fill(f.ada, fill(d.ID, w, 1.0))
+	for name, err := range map[string]error{
+		"created": created, "checked": f.Service.Check(f.ada, f.channel, in), "written": written, "filled": filled,
+		"a workflow saved on it": f.Service.CheckFill(f.ada, d.ID, []string{"open"}),
+	} {
+		if !errors.Is(err, datasets.ErrConflict) || !strings.Contains(err.Error(), "end-to-end encrypted") {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

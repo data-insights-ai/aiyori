@@ -250,13 +250,20 @@ func (s *Service) personActor(owner context.Context, channelID uuid.UUID) (conte
 // poster is who posts a step's message in place: a person's workflow's
 // person, the message marked as the workflow's (chat.Automation), which
 // readers see and which starts no workflow; any other workflow's own
-// account (account).
+// account (account). Either way the message names the run, whose effect
+// an answer it asks for is.
 func (s *Service) poster(ctx context.Context, a act, place uuid.UUID, msg *chat.NewMessage) (context.Context, *outcome, error) {
+	msg.Run = postingRun(a)
 	if !a.w.Personal() {
 		return s.account(ctx, a, place)
 	}
-	msg.Automation = &chat.Automation{WorkflowID: a.w.ID, Name: a.w.Name}
+	msg.Automation = &chat.Automation{WorkflowID: a.w.ID, Name: a.w.Name, RunDepth: a.r.Depth}
 	return a.owner, nil, nil
+}
+
+// postingRun is a's run as what it posts names it.
+func postingRun(a act) chat.WorkflowRun {
+	return chat.WorkflowRun{WorkflowID: a.w.ID, ID: a.r.ID, Depth: a.r.Depth}
 }
 
 // PosterFor is who posts w's standing message msg in place, as a post step

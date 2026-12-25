@@ -3,6 +3,7 @@
 export { certify, memberAuthentication, newIdentity, revoke } from './identity';
 export type { Known } from './identity';
 export type { LeafKey, Standing } from './leaf';
+export type { Leaving } from './leaving';
 export type { PinBackup, PinRecords } from './pins';
 export { holdsStrangers, trustedLeaf } from './strangers';
 export { Trust } from './trust';

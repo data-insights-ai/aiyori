@@ -32,7 +32,19 @@ browser's code is in
   server that serves the device again gets it trusted nowhere, until the
   reader accepts a new identity key of the person. A revoked device
   still counts for the epochs before its revocation, never for adding a
-  device or joining now.
+  device or joining now. One whose owner only left the channel counts
+  through the epoch the group was in then, for as long as its leaf sat in
+  the group (`trust/leaving.ts`): until a member's next commit takes it
+  out, what the person wrote last cannot be told from what they seal after
+  they left. That holds after the channel started its next group too, for
+  the epochs of the old one this browser recorded. Revoked or under a
+  changed key later, it loses that epoch, and all of an old group's; the
+  server tells a channel only its members' revocations, so one made after the
+  person left is heard where they share another channel or come back. An
+  epoch the server claims counts only until it claims a lower one. The cost: a dishonest server can still list something the
+  person sealed in that epoch, a message or a document's change, as theirs;
+  an honest one takes nothing of who is no member. A ballot of theirs counts
+  no more either way, as its device must be trusted now.
 - **Commits and trust are separate.** Whether a commit counts, every
   member decides alike: the authentication service needs a leaf to name
   a device and nothing else. Whom it trusts, each browser decides: before
@@ -43,9 +55,9 @@ browser's code is in
   a commit), it compares the leaf's signature key with the one the device
   was certified with (`trust/leaf.ts`). A leaf with another key, or naming
   a device that a member's pinned identity key neither certifies nor
-  revokes, is nobody's: what it sealed opens as no message and no ballot,
-  a person it adds is not in the group, and its joins, its
-  removals and a member's add of it are flagged. A device whose
+  revokes, is nobody's: what it sealed opens as no message, no ballot
+  and no document's entry, a person it adds is not in the group, and its
+  joins, its removals and a member's add of it are flagged. A device whose
   certificate the browser gets only later counts from then on. Where the
   browser cannot tell (the person left, or their changed key is not
   accepted), the message shows as unverified.

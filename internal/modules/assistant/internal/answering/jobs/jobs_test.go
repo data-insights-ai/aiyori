@@ -152,6 +152,21 @@ func TestAPersonsAnswerGrantsTheToolsOfAnswers(t *testing.T) {
 	}
 }
 
+// The grant of an answer to a message a workflow's run posted names the
+// workflow and the run's depth; to a person's own message, none.
+func TestARunsMentionGrantsAsThatRunsEffect(t *testing.T) {
+	q := &AnswerQueue{Grants: wakeGrants{}}
+	for name, run := range map[string]chat.WorkflowRun{
+		"a person's": {},
+		"a run's":    {WorkflowID: uuid.NewV7(), ID: uuid.NewV7(), Depth: 2},
+	} {
+		g, ok, err := q.grantOf(t.Context(), nil, chat.AnswerJob{RequestedBy: uuid.NewV7(), Asked: chat.AskedByMention, Run: run})
+		if err != nil || !ok || g.WorkflowID != run.WorkflowID || g.RunDepth != run.Depth {
+			t.Errorf("%s mention: %+v %v %v", name, g, ok, err)
+		}
+	}
+}
+
 // A workflow's step gets its owner's grant without a key, unattended, in
 // a place others read; only with the workflow's wake, asked as a
 // workflow.

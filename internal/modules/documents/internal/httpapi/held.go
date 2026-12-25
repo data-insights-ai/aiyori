@@ -17,7 +17,9 @@ import (
 )
 
 // Held is the documents' part of a legal hold's export (module.Held): each
-// document the hold covers as it is, with every version, commit and edit of automation kept.
+// document the hold covers as it is, with every version, commit and edit of
+// automation kept, and those of end-to-end encrypted conversations as the
+// ciphertext they are.
 type Held struct{ service *documents.Service }
 
 // NewHeld builds it on service.
@@ -26,13 +28,13 @@ func NewHeld(service *documents.Service) Held { return Held{service: service} }
 var _ module.Held = Held{}
 
 // HeldLine is one line of a conversation's documents-NNNNN.jsonl; Type says
-// whether it is a document as it is now, a version kept of it, a commit or an edit
-// of automation (edit).
+// whether it is a document as it is now, a version kept of it, a commit, a sealed
+// entry or an edit of automation (edit).
 type HeldLine struct {
 	Type       string    `json:"type"`
 	DocumentID uuid.UUID `json:"documentId"`
 	Version    int       `json:"version"`
-	// At is when the text or the commit was written.
+	// At is when the text, the commit or the entry was written.
 	At time.Time `json:"at"`
 
 	// Of a document.
@@ -42,6 +44,10 @@ type HeldLine struct {
 	CreatedAt time.Time     `json:"createdAt,omitzero"`
 	UpdatedBy uuid.UUID     `json:"updatedBy,omitzero"`
 	Comments  []HeldComment `json:"comments,omitempty"`
+	// Encrypted is a document of an end-to-end encrypted conversation: it
+	// has no text here but its sealed entries, which this server cannot
+	// read.
+	Encrypted bool `json:"encrypted,omitzero"`
 
 	// Of a document and a version: Authors are who wrote in the version
 	// since the one before, Content the editor's tree, Markdown its text.
@@ -50,11 +56,15 @@ type HeldLine struct {
 	Markdown string         `json:"markdown,omitempty"`
 	Content  jsontext.Value `json:"content,omitempty"`
 
-	// Of a commit.
+	// Of a commit and a sealed entry.
 	By    uuid.UUID      `json:"by,omitzero"`
 	Ref   uuid.UUID      `json:"ref,omitzero"`
 	Steps jsontext.Value `json:"steps,omitempty"`
 
+	// Of a sealed entry: Kind is what its device says it is
+	// (documents.EntryKind), Ciphertext what the device sealed.
+	Kind       string `json:"kind,omitempty"`
+	Ciphertext string `json:"ciphertext,omitempty"`
 	// Of an edit, with By: whom it was for, who accepted it, whether it still
 	// waits as a suggestion or a person rejected it, and what it changes.
 	EditID     uuid.UUID    `json:"editId,omitzero"`
@@ -91,18 +101,25 @@ func (h Held) HeldConversations(ctx context.Context, hold chat.Hold) ([]uuid.UUI
 }
 
 // cursor is a line's place (module.HeldItem): its document, and which
-// version, commit or edit of it the line is.
-const cursor = "%s %d %d %s"
+// version, commit, sealed entry or edit of it the line is.
+func cursor(a documents.HeldAfter) string {
+	return fmt.Sprintf(cursorFormat, a.Document, a.Version, a.Commit, a.Sealed, a.Edit)
+}
+
+const cursorFormat = "%s %d %d %s %s"
 
 func parseCursor(s string) (documents.HeldAfter, error) {
 	var out documents.HeldAfter
 	if s == "" {
 		return out, nil
 	}
-	var id, edit string
-	_, err := fmt.Sscanf(s, cursor, &id, &out.Version, &out.Commit, &edit)
+	var id, ref, edit string
+	_, err := fmt.Sscanf(s, cursorFormat, &id, &out.Version, &out.Commit, &ref, &edit)
 	if err == nil {
 		out.Document, err = uuid.Parse(id)
+	}
+	if err == nil {
+		out.Sealed, err = uuid.Parse(ref)
 	}
 	if err == nil {
 		out.Edit, err = uuid.Parse(edit)
@@ -140,17 +157,23 @@ func heldItem(l documents.HeldLine) module.HeldItem {
 		out := HeldLine{
 			Type: "document", DocumentID: d.ID, Version: d.Document.Version, At: d.UpdatedAt, MessageID: d.MessageID, Title: d.Title,
 			CreatedBy: d.CreatedBy, CreatedAt: d.CreatedAt, UpdatedBy: d.UpdatedBy, Schema: d.Schema, Markdown: d.Markdown, Content: d.Tree,
+			Encrypted: d.Sealed != nil,
 		}
 		for _, c := range d.Comments {
 			out.Comments = append(out.Comments, HeldComment{MessageID: c.MessageID, Version: c.Version, From: c.Range.From, To: c.Range.To})
 		}
-		return module.HeldItem{Value: out, Cursor: fmt.Sprintf(cursor, d.ID, 0, 0, uuid.UUID{}), People: []uuid.UUID{d.CreatedBy, d.UpdatedBy}}
+		return module.HeldItem{Value: out, Cursor: cursor(documents.HeldAfter{Document: d.ID}), People: []uuid.UUID{d.CreatedBy, d.UpdatedBy}}
 	case l.Version != nil:
 		v := l.Version
 		return module.HeldItem{Value: HeldLine{
 			Type: "version", DocumentID: v.DocumentID, Version: v.Version.Version, At: v.At, Authors: v.Authors,
 			Schema: v.Schema, Markdown: v.Markdown, Content: v.Tree,
-		}, Cursor: fmt.Sprintf(cursor, v.DocumentID, v.Version.Version, 0, uuid.UUID{}), People: slices.Clone(v.Authors)}
+		}, Cursor: cursor(documents.HeldAfter{Document: v.DocumentID, Version: v.Version.Version}), People: slices.Clone(v.Authors)}
+	case l.Sealed != nil:
+		e := l.Sealed
+		return module.HeldItem{Value: HeldLine{
+			Type: "sealed", DocumentID: e.DocumentID, Version: e.Version, At: e.At, By: e.By, Ref: e.Ref, Kind: string(e.Kind), Ciphertext: e.Sealed,
+		}, Cursor: cursor(documents.HeldAfter{Document: e.DocumentID, Version: e.Version, Sealed: e.Ref}), People: []uuid.UUID{e.By}}
 	case l.Edit != nil:
 		e := l.Edit
 		out := HeldLine{
@@ -160,11 +183,11 @@ func heldItem(l documents.HeldLine) module.HeldItem {
 		for _, c := range e.Changes {
 			out.Changes = append(out.Changes, HeldChange{Before: c.Before, After: c.After})
 		}
-		return module.HeldItem{Value: out, Cursor: fmt.Sprintf(cursor, e.DocumentID, 0, 0, e.ID), People: []uuid.UUID{e.By, e.For, e.AcceptedBy}}
+		return module.HeldItem{Value: out, Cursor: cursor(documents.HeldAfter{Document: e.DocumentID, Edit: e.ID}), People: []uuid.UUID{e.By, e.For, e.AcceptedBy}}
 	default:
 		c := l.Commit
 		return module.HeldItem{Value: HeldLine{
 			Type: "commit", DocumentID: c.DocumentID, Version: c.Version, At: c.At, By: c.By, Ref: c.Ref, Steps: c.Steps,
-		}, Cursor: fmt.Sprintf(cursor, c.DocumentID, 0, c.Version, uuid.UUID{}), People: []uuid.UUID{c.By}}
+		}, Cursor: cursor(documents.HeldAfter{Document: c.DocumentID, Commit: c.Version}), People: []uuid.UUID{c.By}}
 	}
 }

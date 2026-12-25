@@ -313,7 +313,15 @@ function ThreadSummary({ message, onOpen }: { message: Message; onOpen: (id: str
 function Extras({ message, mine, author }: { message: Message; mine: boolean; author: string }) {
   // An encrypted message's files are in its sealed body; the rest would be
   // the server's word (ADR 0006), as long as the channel is not known.
-  if (useSealing(message.channelId) !== 'plain') return null;
+  const sealing = useSealing(message.channelId);
+  if (sealing === 'sealed' && !message.deleted)
+    return (
+      <>
+        <MessageParts place="lead" message={message} sealed />
+        <MessageParts place="extras" message={message} sealed />
+      </>
+    );
+  if (sealing !== 'plain') return null;
   return (
     <>
       {!message.deleted && (

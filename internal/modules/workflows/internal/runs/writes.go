@@ -63,7 +63,7 @@ func (s *Service) document(ctx context.Context, a act) (outcome, error) {
 	if err != nil || failed != nil {
 		return deref(failed), err
 	}
-	run, err := s.documentRun(a, msg.Automation)
+	run, err := s.documentRun(a, msg)
 	if err != nil {
 		return outcome{}, err
 	}
@@ -105,12 +105,13 @@ func (s *Service) documentPlace(a act) (place, target uuid.UUID, failed *outcome
 	return d.ChannelID, target, nil, err
 }
 
-// documentRun is the run as the documents judge what it writes.
-func (s *Service) documentRun(a act, mark *chat.Automation) (documents.Run, error) {
+// documentRun is the run as the documents judge what it writes, and
+// as msg, which its poster posts, names it.
+func (s *Service) documentRun(a act, msg chat.NewMessage) (documents.Run, error) {
 	material, err := s.runMaterial(a, "title", "heading", "text")
 	return documents.Run{
 		ID: a.r.ID, For: actorID(a.w), Owner: a.w.OwnerID, OfAdmins: a.w.Workspace(), Propose: a.w.Autonomy == identity.AutonomyPropose, Material: material,
-		Cause: documents.Cause{WorkflowID: a.w.ID, RunDepth: a.r.Depth}, Automation: mark,
+		Cause: documents.Cause{WorkflowID: a.w.ID, RunDepth: a.r.Depth}, Automation: msg.Automation, PostedBy: msg.Run,
 	}, err
 }
 

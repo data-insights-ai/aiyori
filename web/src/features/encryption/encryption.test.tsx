@@ -183,7 +183,7 @@ test('in a new encrypted channel a device with keys may write the first message'
   });
 });
 
-test('an encrypted channel’s composer adds files and polls only: no GIF, time, priority, dictation or draft help', async () => {
+test('an encrypted channel’s composer adds files, polls and documents only: no GIF, time, priority, dictation or draft help', async () => {
   // A browser that recognises speech, where the workspace dictates in the
   // browser: still no microphone, as the words would leave the device.
   vi.stubGlobal('webkitSpeechRecognition', vi.fn());
@@ -203,7 +203,7 @@ test('an encrypted channel’s composer adds files and polls only: no GIF, time,
     const sheet = within(await screen.findByRole('dialog', { name: 'Add' }));
     expect(
       sheet.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent),
-    ).toEqual(['Attach files', 'Poll…']);
+    ).toEqual(['Attach files', 'Poll…', 'Document…']);
   });
   vi.unstubAllGlobals();
 });

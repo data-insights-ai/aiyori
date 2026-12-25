@@ -77,11 +77,13 @@ const tools: readonly Tool[] = [
  * along, Escape goes back to the text. */
 export function DocumentToolbar({
   editor,
+  channelId,
   onInsert,
   onLink,
   onComment,
 }: {
   editor: Editor;
+  channelId: string;
   /** Asks what a live block shows, to insert it. */
   onInsert: (block: LiveBlockPart) => void;
   onLink: () => void;
@@ -152,7 +154,7 @@ export function DocumentToolbar({
         <MessageSquarePlus aria-hidden />
       </Button>
       <TableMenu editor={editor} />
-      <InsertMenu editor={editor} onInsert={onInsert} />
+      <InsertMenu editor={editor} channelId={channelId} onInsert={onInsert} />
     </div>
   );
 }

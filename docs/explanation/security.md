@@ -724,7 +724,8 @@ Annex A 8.1, 8.12.
   Messages and files of unencrypted channels live in the page's memory.
   Signing out or deleting the account clears the cache.
 - IndexedDB `aiyori-e2ee-<person>` holds the device's keys, group states
-  and what it decrypted, sealed under a non-extractable key;
+  and what it decrypted, sealed documents with their unsent edits
+  included, sealed under a non-extractable key;
   `aiyori-sealed-<person>` holds the ids of encrypted channels. Signing
   out keeps both, so the device reads on at the next sign-in. "Sign out
   and forget this device", and every sign-out of a guest, first removes
@@ -734,12 +735,18 @@ Annex A 8.1, 8.12.
   backup or the server's confirmation a member is asked before the
   deletion; a guest's databases go regardless
   ([Encryption, In the browser](./encryption.md#in-the-browser)).
+  A sealed document deleted on the server is erased there too, as soon as
+  the device learns of it: as the page starts, as the conversation is
+  opened, or at once while it is
+  (`web/src/features/documents/encrypted/GoneWatch.tsx`). What a person's
+  device read in a conversation they left, messages and documents alike,
+  stays on it and in their key backup.
 - Every sign-out ends web push in that browser, and "Sign out
   everywhere" in all of them: the server deletes the subscription and the
   browser unsubscribes. A server that does not answer does not hold up
   the sign-out; the browser unsubscribes all the same.
 - localStorage holds choices, never message content, with one exception:
-  edits of a document that the server has not confirmed, with the text
+  edits of a document outside end-to-end encrypted channels that the server has not confirmed, with the text
   they were made on, by the person's id, so a reload or a lost connection
   loses nothing. They go once the browser knows them confirmed, which
   after a closed tab is when the document is opened next, or when it

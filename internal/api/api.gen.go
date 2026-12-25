@@ -721,6 +721,7 @@ func (e AgentTemplateProblemCode) Valid() bool {
 // Defines values for AgentTemplateRefusalCode.
 const (
 	AgentTemplateRefusalCodeConflict  AgentTemplateRefusalCode = "conflict"
+	AgentTemplateRefusalCodeEncrypted AgentTemplateRefusalCode = "encrypted"
 	AgentTemplateRefusalCodeForbidden AgentTemplateRefusalCode = "forbidden"
 	AgentTemplateRefusalCodeInvalid   AgentTemplateRefusalCode = "invalid"
 	AgentTemplateRefusalCodeNotFound  AgentTemplateRefusalCode = "notFound"
@@ -730,6 +731,8 @@ const (
 func (e AgentTemplateRefusalCode) Valid() bool {
 	switch e {
 	case AgentTemplateRefusalCodeConflict:
+		return true
+	case AgentTemplateRefusalCodeEncrypted:
 		return true
 	case AgentTemplateRefusalCodeForbidden:
 		return true
@@ -4681,6 +4684,30 @@ func (e ScheduledMessageState) Valid() bool {
 	}
 }
 
+// Defines values for SealedEntryKind.
+const (
+	SealedEntryKindCommit    SealedEntryKind = "commit"
+	SealedEntryKindObjection SealedEntryKind = "objection"
+	SealedEntryKindSettling  SealedEntryKind = "settling"
+	SealedEntryKindSnapshot  SealedEntryKind = "snapshot"
+)
+
+// Valid indicates whether the value is a known member of the SealedEntryKind enum.
+func (e SealedEntryKind) Valid() bool {
+	switch e {
+	case SealedEntryKindCommit:
+		return true
+	case SealedEntryKindObjection:
+		return true
+	case SealedEntryKindSettling:
+		return true
+	case SealedEntryKindSnapshot:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SearchTextEntryKind.
 const (
 	SearchTextEntryKindActionItem SearchTextEntryKind = "actionItem"
@@ -6840,7 +6867,7 @@ type AgentTemplateProblemCode string
 
 // AgentTemplateRefusal Why the part's operation would refuse the caller.
 type AgentTemplateRefusal struct {
-	// Code forbidden: the caller, or the API key's scopes, may not; notFound: the caller does not reach what it names; conflict: it is taken or at a limit; invalid: the part does not hold (problems).
+	// Code forbidden: the caller, or the API key's scopes, may not; notFound: the caller does not reach what it names; conflict: it is taken or at a limit; invalid: the part does not hold (problems); encrypted: its channel is end-to-end encrypted, so nothing of it can be there.
 	Code AgentTemplateRefusalCode `json:"code"`
 
 	// Message The refusal in English.
@@ -6850,7 +6877,7 @@ type AgentTemplateRefusal struct {
 	Problems *[]AgentTemplateProblem `json:"problems,omitempty"`
 }
 
-// AgentTemplateRefusalCode forbidden: the caller, or the API key's scopes, may not; notFound: the caller does not reach what it names; conflict: it is taken or at a limit; invalid: the part does not hold (problems).
+// AgentTemplateRefusalCode forbidden: the caller, or the API key's scopes, may not; notFound: the caller does not reach what it names; conflict: it is taken or at a limit; invalid: the part does not hold (problems); encrypted: its channel is end-to-end encrypted, so nothing of it can be there.
 type AgentTemplateRefusalCode string
 
 // AgentTemplateSkillDigest defines model for AgentTemplateSkillDigest.
@@ -9382,8 +9409,11 @@ type Document struct {
 
 	// MessageId The document's message; its thread is where people talk about it.
 	MessageId openapi_types.UUID `json:"messageId"`
-	Title     string             `json:"title"`
-	UpdatedAt time.Time          `json:"updatedAt"`
+
+	// Sealed Set for a document of an end-to-end encrypted conversation, whose title, text and changes only its members' devices read (listSealedDocumentEntries); title is then "encrypted".
+	Sealed    *DocumentSealing `json:"sealed,omitempty"`
+	Title     string           `json:"title"`
+	UpdatedAt time.Time        `json:"updatedAt"`
 
 	// UpdatedBy Who sent the last commit or renamed it; absent once the account is erased.
 	UpdatedBy *openapi_types.UUID `json:"updatedBy,omitempty"`
@@ -9738,6 +9768,18 @@ type DocumentRange struct {
 	To   int `json:"to"`
 }
 
+// DocumentSealing Set for a document of an end-to-end encrypted conversation, whose title, text and changes only its members' devices read (listSealedDocumentEntries); title is then "encrypted".
+type DocumentSealing struct {
+	// Contested A member's device objected to that snapshot and nobody chose a text yet; no commit is taken meanwhile.
+	Contested bool `json:"contested"`
+
+	// Due Half the conversation's retention period passed since that snapshot and the text changed; the next member's device seals another.
+	Due bool `json:"due"`
+
+	// Snapshot The version of the newest snapshot, which holds the whole text.
+	Snapshot int `json:"snapshot"`
+}
+
 // DocumentStep One step as ProseMirror writes it (stepType and its fields).
 type DocumentStep map[string]any
 
@@ -9851,6 +9893,9 @@ type DocumentWithText struct {
 
 	// Schema The number of the schema the server reads and writes.
 	Schema int `json:"schema"`
+
+	// Sealed Set for a document of an end-to-end encrypted conversation, whose title, text and changes only its members' devices read (listSealedDocumentEntries); title is then "encrypted".
+	Sealed *DocumentSealing `json:"sealed,omitempty"`
 
 	// SuggestionId With createDocument, the proposal the text waits as; absent when it is in effect.
 	SuggestionId *openapi_types.UUID `json:"suggestionId,omitempty"`
@@ -13011,6 +13056,51 @@ type NewPoll struct {
 	Votes *PollVotes `json:"votes,omitempty"`
 }
 
+// NewSealedDocument defines model for NewSealedDocument.
+type NewSealedDocument struct {
+	// Ciphertext In an end-to-end encrypted channel only, and needed there: the message as an MLS PrivateMessage (RFC 9420) in standard base64, with epoch. The server stores it as it is and reads nothing in it; it refuses one whose epoch the group has left or while a removed member or revoked device is still in the group (409; process the group's commits, commit the removal, encrypt again).
+	Ciphertext Ciphertext `json:"ciphertext"`
+
+	// DocumentId A UUIDv7 the device chose, which the snapshot is bound to.
+	DocumentId openapi_types.UUID `json:"documentId"`
+
+	// Epoch The MLS epoch the ciphertext was encrypted in; with ciphertext only.
+	Epoch Epoch `json:"epoch"`
+
+	// MessageId The message's id, a UUIDv7 of now.
+	MessageId openapi_types.UUID `json:"messageId"`
+
+	// Ref The snapshot's own id, chosen by the device.
+	Ref openapi_types.UUID `json:"ref"`
+
+	// Schema The number of the schema the snapshot is written in.
+	Schema int `json:"schema"`
+
+	// Snapshot What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server checks that the clear part names what the request does and stores all of it as it is.
+	Snapshot SealedEntryText `json:"snapshot"`
+}
+
+// NewSealedDocumentEntry defines model for NewSealedDocumentEntry.
+type NewSealedDocumentEntry struct {
+	// Epoch The MLS epoch the ciphertext was encrypted in; with ciphertext only.
+	Epoch Epoch `json:"epoch"`
+
+	// Kind commit, changes to the text; snapshot, the whole text, for who joined since and for the history; objection, a member's text that is not the snapshot's; settling, the choice of one of these texts.
+	Kind SealedEntryKind `json:"kind"`
+
+	// Ref The device's own id of it; the same one sent again counts once.
+	Ref openapi_types.UUID `json:"ref"`
+
+	// Schema The number of the schema it is written in.
+	Schema int `json:"schema"`
+
+	// Sealed What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server checks that the clear part names what the request does and stores all of it as it is.
+	Sealed SealedEntryText `json:"sealed"`
+
+	// Version The version it is made on; an objection's, the snapshot's.
+	Version int `json:"version"`
+}
+
 // NewSealedPoll A poll of an end-to-end encrypted channel (docs/explanation/documents-and-polls.md, "Polls, sealed"). Its question, its options and whether a vote chooses several are sealed in the message's ciphertext; in clear the server gets only the poll's id (the message's), these modes and closesAt. Ballots are sealed too (castSealedBallot), and members' devices tally them. No reminder and no recorded decision: the server reads neither who may still vote by the question nor the result.
 type NewSealedPoll struct {
 	// Ballot open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (docs/explanation/encryption.md, "Polls and documents").
@@ -13614,6 +13704,9 @@ type PersonalDataExport struct {
 
 	// SealedBallots The person's ballots on sealed polls of end-to-end encrypted channels, as their device sealed them, and when cast.
 	SealedBallots *[]ExportedSealedBallot `json:"sealedBallots,omitempty"`
+
+	// SealedDocumentEntries The changes and texts the person's devices sealed for documents of end-to-end encrypted conversations, still kept, as ciphertext.
+	SealedDocumentEntries []SealedDocumentAuthorship `json:"sealedDocumentEntries"`
 
 	// Sessions The sessions in force, never their token.
 	Sessions    []ExportedSession    `json:"sessions"`
@@ -14466,6 +14559,55 @@ type SealedBallotRequest struct {
 	// Replace Replaces the caller's earlier ballot on a poll whose votes are changeable; 409 on a final poll.
 	Replace *bool `json:"replace,omitempty"`
 }
+
+// SealedDocumentAuthorship defines model for SealedDocumentAuthorship.
+type SealedDocumentAuthorship struct {
+	// By Who sent it; absent once the account is erased.
+	By         *openapi_types.UUID `json:"by,omitempty"`
+	CreatedAt  time.Time           `json:"createdAt"`
+	DocumentId openapi_types.UUID  `json:"documentId"`
+
+	// Kind commit, changes to the text; snapshot, the whole text, for who joined since and for the history; objection, a member's text that is not the snapshot's; settling, the choice of one of these texts.
+	Kind SealedEntryKind    `json:"kind"`
+	Ref  openapi_types.UUID `json:"ref"`
+
+	// Sealed What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server checks that the clear part names what the request does and stores all of it as it is.
+	Sealed SealedEntryText `json:"sealed"`
+
+	// Version The version the document has with it; an objection's, the snapshot's it is against.
+	Version int `json:"version"`
+}
+
+// SealedDocumentEntry defines model for SealedDocumentEntry.
+type SealedDocumentEntry struct {
+	// By Who sent it; absent once the account is erased.
+	By        *openapi_types.UUID `json:"by,omitempty"`
+	CreatedAt time.Time           `json:"createdAt"`
+
+	// Kind commit, changes to the text; snapshot, the whole text, for who joined since and for the history; objection, a member's text that is not the snapshot's; settling, the choice of one of these texts.
+	Kind SealedEntryKind    `json:"kind"`
+	Ref  openapi_types.UUID `json:"ref"`
+
+	// Sealed What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server checks that the clear part names what the request does and stores all of it as it is.
+	Sealed SealedEntryText `json:"sealed"`
+
+	// Version The version the document has with it; an objection's, the snapshot's it is against.
+	Version int `json:"version"`
+}
+
+// SealedDocumentEntryList defines model for SealedDocumentEntryList.
+type SealedDocumentEntryList struct {
+	Items []SealedDocumentEntry `json:"items"`
+
+	// NextCursor Present while more follow.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// SealedEntryKind commit, changes to the text; snapshot, the whole text, for who joined since and for the history; objection, a member's text that is not the snapshot's; settling, the choice of one of these texts.
+type SealedEntryKind string
+
+// SealedEntryText What a member's device sealed, as printable ASCII: in clear, among others, the document, version, ref and schema number it is bound to, and an AES-256-GCM ciphertext under the epoch's MLS-Exporter("aiyori document") secret of the channel's group (RFC 9420), signed by the sender's leaf. The server checks that the clear part names what the request does and stores all of it as it is.
+type SealedEntryText = string
 
 // SealedPoll What the server knows of a sealed poll; the question, options and results are on the members' devices.
 type SealedPoll struct {
@@ -16669,6 +16811,25 @@ type ListDocumentCommitsParams struct {
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListSealedDocumentObjectionsParams defines parameters for ListSealedDocumentObjections.
+type ListSealedDocumentObjectionsParams struct {
+	// Version The snapshot's version.
+	Version int `form:"version" json:"version"`
+
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListSealedDocumentEntriesParams defines parameters for ListSealedDocumentEntries.
+type ListSealedDocumentEntriesParams struct {
+	// After The version the client holds; cursor goes on from there.
+	After int `form:"after" json:"after"`
+
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListDocumentVersionsParams defines parameters for ListDocumentVersions.
 type ListDocumentVersionsParams struct {
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
@@ -17669,6 +17830,9 @@ type SendDocumentCommitJSONRequestBody = NewDocumentCommit
 // EditDocumentBlocksJSONRequestBody defines body for EditDocumentBlocks for application/json ContentType.
 type EditDocumentBlocksJSONRequestBody = NewDocumentEdit
 
+// SendSealedDocumentEntryJSONRequestBody defines body for SendSealedDocumentEntry for application/json ContentType.
+type SendSealedDocumentEntryJSONRequestBody = NewSealedDocumentEntry
+
 // UpdateChannelEntryJSONRequestBody defines body for UpdateChannelEntry for application/json ContentType.
 type UpdateChannelEntryJSONRequestBody = ChannelEntryChange
 
@@ -17728,6 +17892,9 @@ type MarkChannelReadJSONRequestBody = ReadPosition
 
 // SetChannelRetentionJSONRequestBody defines body for SetChannelRetention for application/json ContentType.
 type SetChannelRetentionJSONRequestBody = ChannelRetentionChange
+
+// CreateSealedDocumentJSONRequestBody defines body for CreateSealedDocument for application/json ContentType.
+type CreateSealedDocumentJSONRequestBody = NewSealedDocument
 
 // AcceptChannelShareJSONRequestBody defines body for AcceptChannelShare for application/json ContentType.
 type AcceptChannelShareJSONRequestBody = ChannelShareAcceptance
@@ -18807,6 +18974,15 @@ type ServerInterface interface {
 	// UndoDocumentEdit Put the blocks an edit of automation changed back as they were.
 	// (POST /channel-documents/{documentId}/edits/{editId}/undo)
 	UndoDocumentEdit(w http.ResponseWriter, r *http.Request, documentId DocumentId, editId openapi_types.UUID)
+	// ListSealedDocumentObjections List the objections to a snapshot of an encrypted conversation's document.
+	// (GET /channel-documents/{documentId}/objections)
+	ListSealedDocumentObjections(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ListSealedDocumentObjectionsParams)
+	// ListSealedDocumentEntries List the sealed entries of an encrypted conversation's document after a version, in order.
+	// (GET /channel-documents/{documentId}/sealed-entries)
+	ListSealedDocumentEntries(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ListSealedDocumentEntriesParams)
+	// SendSealedDocumentEntry Add a sealed entry to an encrypted conversation's document.
+	// (POST /channel-documents/{documentId}/sealed-entries)
+	SendSealedDocumentEntry(w http.ResponseWriter, r *http.Request, documentId DocumentId)
 	// ListDocumentVersions List the versions kept of a document, the newest first.
 	// (GET /channel-documents/{documentId}/versions)
 	ListDocumentVersions(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ListDocumentVersionsParams)
@@ -18978,6 +19154,9 @@ type ServerInterface interface {
 	// SetChannelRetention Give a channel a shorter retention than the workspace's, or let it follow the workspace again.
 	// (PUT /channels/{channelId}/retention)
 	SetChannelRetention(w http.ResponseWriter, r *http.Request, channelId ChannelId)
+	// CreateSealedDocument Create a document in an end-to-end encrypted conversation.
+	// (POST /channels/{channelId}/sealed-documents)
+	CreateSealedDocument(w http.ResponseWriter, r *http.Request, channelId ChannelId)
 	// DeleteChannelShare Stop sharing the channel, or withdraw its invitation.
 	// (DELETE /channels/{channelId}/share)
 	DeleteChannelShare(w http.ResponseWriter, r *http.Request, channelId ChannelId)
@@ -23438,6 +23617,155 @@ func (siw *ServerInterfaceWrapper) UndoDocumentEdit(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListSealedDocumentObjections operation middleware
+func (siw *ServerInterfaceWrapper) ListSealedDocumentObjections(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", r.PathValue("documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSealedDocumentObjectionsParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSealedDocumentObjections(w, r, documentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSealedDocumentEntries operation middleware
+func (siw *ServerInterfaceWrapper) ListSealedDocumentEntries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", r.PathValue("documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSealedDocumentEntriesParams
+
+	// ------------- Required query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSealedDocumentEntries(w, r, documentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendSealedDocumentEntry operation middleware
+func (siw *ServerInterfaceWrapper) SendSealedDocumentEntry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "documentId" -------------
+	var documentId DocumentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "documentId", r.PathValue("documentId"), &documentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "documentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendSealedDocumentEntry(w, r, documentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListDocumentVersions operation middleware
 func (siw *ServerInterfaceWrapper) ListDocumentVersions(w http.ResponseWriter, r *http.Request) {
 
@@ -25551,6 +25879,32 @@ func (siw *ServerInterfaceWrapper) SetChannelRetention(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetChannelRetention(w, r, channelId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSealedDocument operation middleware
+func (siw *ServerInterfaceWrapper) CreateSealedDocument(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "channelId" -------------
+	var channelId ChannelId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "channelId", r.PathValue("channelId"), &channelId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "channelId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSealedDocument(w, r, channelId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -35812,6 +36166,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/edits", wrapper.ListDocumentEdits)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/edits", wrapper.EditDocumentBlocks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/edits/{editId}/undo", wrapper.UndoDocumentEdit)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channels/{channelId}/sealed-documents", wrapper.CreateSealedDocument)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/sealed-entries", wrapper.ListSealedDocumentEntries)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/sealed-entries", wrapper.SendSealedDocumentEntry)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/objections", wrapper.ListSealedDocumentObjections)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/versions", wrapper.ListDocumentVersions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-documents/{documentId}/versions/{version}", wrapper.GetDocumentVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channel-documents/{documentId}/versions/{version}/restore", wrapper.RestoreDocumentVersion)
@@ -45443,6 +45801,255 @@ func (response UndoDocumentEditdefaultApplicationProblemPlusJSONResponse) VisitU
 	return err
 }
 
+type ListSealedDocumentObjectionsRequestObject struct {
+	DocumentId DocumentId `json:"documentId"`
+	Params     ListSealedDocumentObjectionsParams
+}
+
+type ListSealedDocumentObjectionsResponseObject interface {
+	VisitListSealedDocumentObjectionsResponse(w http.ResponseWriter) error
+}
+
+type ListSealedDocumentObjections200JSONResponse SealedDocumentEntryList
+
+func (response ListSealedDocumentObjections200JSONResponse) VisitListSealedDocumentObjectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSealedDocumentObjections429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListSealedDocumentObjections429ApplicationProblemPlusJSONResponse) VisitListSealedDocumentObjectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSealedDocumentObjectionsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListSealedDocumentObjectionsdefaultApplicationProblemPlusJSONResponse) VisitListSealedDocumentObjectionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSealedDocumentEntriesRequestObject struct {
+	DocumentId DocumentId `json:"documentId"`
+	Params     ListSealedDocumentEntriesParams
+}
+
+type ListSealedDocumentEntriesResponseObject interface {
+	VisitListSealedDocumentEntriesResponse(w http.ResponseWriter) error
+}
+
+type ListSealedDocumentEntries200JSONResponse SealedDocumentEntryList
+
+func (response ListSealedDocumentEntries200JSONResponse) VisitListSealedDocumentEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSealedDocumentEntries429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListSealedDocumentEntries429ApplicationProblemPlusJSONResponse) VisitListSealedDocumentEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSealedDocumentEntriesdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListSealedDocumentEntriesdefaultApplicationProblemPlusJSONResponse) VisitListSealedDocumentEntriesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendSealedDocumentEntryRequestObject struct {
+	DocumentId DocumentId `json:"documentId"`
+	Body       *SendSealedDocumentEntryJSONRequestBody
+}
+
+type SendSealedDocumentEntryResponseObject interface {
+	VisitSendSealedDocumentEntryResponse(w http.ResponseWriter) error
+}
+
+type SendSealedDocumentEntry200JSONResponse SealedDocumentEntry
+
+func (response SendSealedDocumentEntry200JSONResponse) VisitSendSealedDocumentEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendSealedDocumentEntry429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SendSealedDocumentEntry429ApplicationProblemPlusJSONResponse) VisitSendSealedDocumentEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SendSealedDocumentEntrydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SendSealedDocumentEntrydefaultApplicationProblemPlusJSONResponse) VisitSendSealedDocumentEntryResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListDocumentVersionsRequestObject struct {
 	DocumentId DocumentId `json:"documentId"`
 	Params     ListDocumentVersionsParams
@@ -50377,6 +50984,89 @@ type SetChannelRetentiondefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response SetChannelRetentiondefaultApplicationProblemPlusJSONResponse) VisitSetChannelRetentionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSealedDocumentRequestObject struct {
+	ChannelId ChannelId `json:"channelId"`
+	Body      *CreateSealedDocumentJSONRequestBody
+}
+
+type CreateSealedDocumentResponseObject interface {
+	VisitCreateSealedDocumentResponse(w http.ResponseWriter) error
+}
+
+type CreateSealedDocument201JSONResponse DocumentWithText
+
+func (response CreateSealedDocument201JSONResponse) VisitCreateSealedDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSealedDocument429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateSealedDocument429ApplicationProblemPlusJSONResponse) VisitCreateSealedDocumentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateSealedDocumentdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateSealedDocumentdefaultApplicationProblemPlusJSONResponse) VisitCreateSealedDocumentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -81376,6 +82066,15 @@ type StrictServerInterface interface {
 	// UndoDocumentEdit Put the blocks an edit of automation changed back as they were.
 	// (POST /channel-documents/{documentId}/edits/{editId}/undo)
 	UndoDocumentEdit(ctx context.Context, request UndoDocumentEditRequestObject) (UndoDocumentEditResponseObject, error)
+	// ListSealedDocumentObjections List the objections to a snapshot of an encrypted conversation's document.
+	// (GET /channel-documents/{documentId}/objections)
+	ListSealedDocumentObjections(ctx context.Context, request ListSealedDocumentObjectionsRequestObject) (ListSealedDocumentObjectionsResponseObject, error)
+	// ListSealedDocumentEntries List the sealed entries of an encrypted conversation's document after a version, in order.
+	// (GET /channel-documents/{documentId}/sealed-entries)
+	ListSealedDocumentEntries(ctx context.Context, request ListSealedDocumentEntriesRequestObject) (ListSealedDocumentEntriesResponseObject, error)
+	// SendSealedDocumentEntry Add a sealed entry to an encrypted conversation's document.
+	// (POST /channel-documents/{documentId}/sealed-entries)
+	SendSealedDocumentEntry(ctx context.Context, request SendSealedDocumentEntryRequestObject) (SendSealedDocumentEntryResponseObject, error)
 	// ListDocumentVersions List the versions kept of a document, the newest first.
 	// (GET /channel-documents/{documentId}/versions)
 	ListDocumentVersions(ctx context.Context, request ListDocumentVersionsRequestObject) (ListDocumentVersionsResponseObject, error)
@@ -81547,6 +82246,9 @@ type StrictServerInterface interface {
 	// SetChannelRetention Give a channel a shorter retention than the workspace's, or let it follow the workspace again.
 	// (PUT /channels/{channelId}/retention)
 	SetChannelRetention(ctx context.Context, request SetChannelRetentionRequestObject) (SetChannelRetentionResponseObject, error)
+	// CreateSealedDocument Create a document in an end-to-end encrypted conversation.
+	// (POST /channels/{channelId}/sealed-documents)
+	CreateSealedDocument(ctx context.Context, request CreateSealedDocumentRequestObject) (CreateSealedDocumentResponseObject, error)
 	// DeleteChannelShare Stop sharing the channel, or withdraw its invitation.
 	// (DELETE /channels/{channelId}/share)
 	DeleteChannelShare(ctx context.Context, request DeleteChannelShareRequestObject) (DeleteChannelShareResponseObject, error)
@@ -85605,6 +86307,93 @@ func (sh *strictHandler) UndoDocumentEdit(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ListSealedDocumentObjections operation middleware
+func (sh *strictHandler) ListSealedDocumentObjections(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ListSealedDocumentObjectionsParams) {
+	var request ListSealedDocumentObjectionsRequestObject
+
+	request.DocumentId = documentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSealedDocumentObjections(ctx, request.(ListSealedDocumentObjectionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSealedDocumentObjections")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSealedDocumentObjectionsResponseObject); ok {
+		if err := validResponse.VisitListSealedDocumentObjectionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSealedDocumentEntries operation middleware
+func (sh *strictHandler) ListSealedDocumentEntries(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ListSealedDocumentEntriesParams) {
+	var request ListSealedDocumentEntriesRequestObject
+
+	request.DocumentId = documentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListSealedDocumentEntries(ctx, request.(ListSealedDocumentEntriesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSealedDocumentEntries")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSealedDocumentEntriesResponseObject); ok {
+		if err := validResponse.VisitListSealedDocumentEntriesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SendSealedDocumentEntry operation middleware
+func (sh *strictHandler) SendSealedDocumentEntry(w http.ResponseWriter, r *http.Request, documentId DocumentId) {
+	var request SendSealedDocumentEntryRequestObject
+
+	request.DocumentId = documentId
+
+	var body SendSealedDocumentEntryJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SendSealedDocumentEntry(ctx, request.(SendSealedDocumentEntryRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SendSealedDocumentEntry")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SendSealedDocumentEntryResponseObject); ok {
+		if err := validResponse.VisitSendSealedDocumentEntryResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListDocumentVersions operation middleware
 func (sh *strictHandler) ListDocumentVersions(w http.ResponseWriter, r *http.Request, documentId DocumentId, params ListDocumentVersionsParams) {
 	var request ListDocumentVersionsRequestObject
@@ -87245,6 +88034,39 @@ func (sh *strictHandler) SetChannelRetention(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetChannelRetentionResponseObject); ok {
 		if err := validResponse.VisitSetChannelRetentionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateSealedDocument operation middleware
+func (sh *strictHandler) CreateSealedDocument(w http.ResponseWriter, r *http.Request, channelId ChannelId) {
+	var request CreateSealedDocumentRequestObject
+
+	request.ChannelId = channelId
+
+	var body CreateSealedDocumentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateSealedDocument(ctx, request.(CreateSealedDocumentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateSealedDocument")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateSealedDocumentResponseObject); ok {
+		if err := validResponse.VisitCreateSealedDocumentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

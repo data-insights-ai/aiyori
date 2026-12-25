@@ -14,6 +14,7 @@ import { PartBoundary } from '../../../ui/PartBoundary';
 import { type LiveBlockData, type LiveBlockParams, type LiveBlockPart, slot } from '../../slots';
 import { LiveBlock } from '../schema';
 import { useLiveBlockKinds } from './queries';
+import { useServes } from './useServes';
 import { useSeen } from './useSeen';
 import './live.css';
 
@@ -42,7 +43,7 @@ function LiveBlockView({
   const writes = useEditorState({ editor, selector: ({ editor: e }) => e.isEditable });
   const params = node.attrs.params as LiveBlockParams;
   const { channelId } = extension.options as { channelId: string };
-  const { part, on } = useKind(String(node.attrs.kind), params);
+  const { part, on, off } = useKind(channelId, String(node.attrs.kind), params);
   const name = title ?? t(part ? part.label : 'documents.live.unknown');
   const close = () => {
     setChanging(false);
@@ -76,7 +77,14 @@ function LiveBlockView({
           </HeadButton>
         )}
       </header>
-      <Shown part={part} on={on} params={params} channelId={channelId} onTitle={setTitle} />
+      <Shown
+        part={part}
+        on={on}
+        off={off}
+        params={params}
+        channelId={channelId}
+        onTitle={setTitle}
+      />
       {changing && part && (
         <PartBoundary>
           <part.Settings
@@ -106,14 +114,21 @@ export function LiveBlockToRead({
 }) {
   const { t } = useTranslation();
   const [title, setTitle] = useState<string>();
-  const { part, on } = useKind(kind, params);
+  const { part, on, off } = useKind(channelId, kind, params);
   const name = title ?? t(part ? part.label : 'documents.live.unknown');
   return (
     <section aria-label={name} className="live-block">
       <header className="live-block-head">
         <strong>{name}</strong>
       </header>
-      <Shown part={part} on={on} params={params} channelId={channelId} onTitle={setTitle} />
+      <Shown
+        part={part}
+        on={on}
+        off={off}
+        params={params}
+        channelId={channelId}
+        onTitle={setTitle}
+      />
     </section>
   );
 }
@@ -121,11 +136,17 @@ export function LiveBlockToRead({
 function Shown({
   part,
   on,
+  off,
   ...data
-}: LiveBlockData & { part: LiveBlockPart | undefined; on: boolean }) {
+}: LiveBlockData & {
+  part: LiveBlockPart | undefined;
+  on: boolean;
+  /** Says why it shows none while it is not on. */
+  off: ReturnType<typeof useKind>['off'];
+}) {
   const { t } = useTranslation();
   if (part && on) return <Data part={part} {...data} />;
-  return <p className="hint">{t(part ? 'documents.live.off' : 'documents.live.unknownBody')}</p>;
+  return <p className="hint">{t(part ? off : 'documents.live.unknownBody')}</p>;
 }
 
 /** The block's data, asked for once it comes into view. */
@@ -143,11 +164,15 @@ function Data({ part, params, ...data }: LiveBlockData & { part: LiveBlockPart }
 }
 
 /** The part that shows blocks of a kind with these parameters, none when
- * no feature here does, and whether its module is on. */
-function useKind(kind: string, params: LiveBlockParams) {
+ * no feature here does, whether it can show data here, and what it says
+ * while it cannot. */
+function useKind(channelId: string, kind: string, params: LiveBlockParams) {
   const kinds = useLiveBlockKinds().data;
+  const serves = useServes(channelId);
   const part = slot('liveBlocks').find((b) => b.kind === kind && b.accepts(params));
-  return { part, on: kinds?.find((k) => k.kind === kind)?.on !== false };
+  const here = part === undefined || serves(part);
+  const on = here && kinds?.find((k) => k.kind === kind)?.on !== false;
+  return { part, on, off: here ? 'documents.live.off' : 'documents.live.notHere' };
 }
 
 function HeadButton({

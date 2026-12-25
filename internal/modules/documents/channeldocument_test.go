@@ -343,12 +343,33 @@ func TestADocumentSomeoneTouchedIsNotDeletedWithIt(t *testing.T) {
 func TestAnAutomatedRunMarksTheChannelDocumentItOpens(t *testing.T) {
 	f := newTeam(t, entriesOnly())
 	mark := &chat.Automation{WorkflowID: uuid.NewV7(), Name: "Weekly"}
-	d, err := f.Service.OpenChannelDocumentIn(f.ada, f.channel, documents.Run{Automation: mark})
+	by := chat.WorkflowRun{WorkflowID: mark.WorkflowID, ID: uuid.NewV7()}
+	d, err := f.Service.OpenChannelDocumentIn(f.ada, f.channel, documents.Run{Automation: mark, PostedBy: by})
 	if err != nil {
 		t.Fatal(err)
 	}
 	m, err := f.Stack.Service.Message(f.ben, d.MessageID)
-	if err != nil || m.Automation == nil || m.Automation.WorkflowID != mark.WorkflowID {
-		t.Errorf("message %+v %v", m.Automation, err)
+	if err != nil || m.Automation == nil || m.Automation.WorkflowID != mark.WorkflowID || m.Answer.WorkflowRun != by.ID {
+		t.Errorf("message %+v of run %s, %v", m.Automation, m.Answer.WorkflowRun, err)
+	}
+}
+
+// An encrypted channel has no channel document, and one a store named there
+// all the same gets no message with its title once its own is gone.
+func TestNoChannelDocumentIsPostedAnewInAnEncryptedChannel(t *testing.T) {
+	f := newTeam(t)
+	made, err := f.Service.OpenChannelDocument(f.ada, f.channel)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if free, err := f.Records.RemoveThread(t.Context(), made.MessageID); err != nil || !free {
+		t.Fatalf("remove its message: %v %v", free, err)
+	}
+	f.Stack.Store.SetEncrypted(f.channel)
+	if _, err := f.Service.OpenChannelDocument(f.ada, f.channel); !errors.Is(err, documents.ErrConflict) {
+		t.Errorf("opened: %v", err)
+	}
+	if d, err := f.Store.Document(t.Context(), made.ID); err != nil || d.MessageID != made.MessageID {
+		t.Errorf("its message: %+v %v", d, err)
 	}
 }

@@ -4,6 +4,7 @@ package workflows_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -43,5 +44,16 @@ func TestABuiltInWorkflowIsOnlySwitchedOnAndOff(t *testing.T) {
 	}
 	if err := w.s.Delete(w.as(w.owner), created.ID); err != nil {
 		t.Errorf("delete: %v", err)
+	}
+}
+
+// An encrypted channel takes no workflow of its own, so no upkeep either.
+func TestAnEncryptedChannelTakesNoUpkeep(t *testing.T) {
+	w := newWorld(t)
+	r := w.request(w.welcome())
+	r.ChannelID, r.BuiltIn = w.sealed, workflows.BuiltInUpkeep
+	_, err := w.s.Create(w.as(w.owner), r)
+	if !errors.Is(err, workflows.ErrInvalidInput) || !strings.Contains(err.Error(), "end-to-end encrypted") {
+		t.Errorf("got %v", err)
 	}
 }

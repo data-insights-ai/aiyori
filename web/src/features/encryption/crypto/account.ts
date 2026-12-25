@@ -2,7 +2,8 @@
 // A person's keys (docs/adr/0006, "Recovery"): setting them up makes the
 // identity key, the backup key and the recovery code; the backup keeps the
 // identity key, the identity keys the person's devices pinned and every
-// message and sealed poll's ballot a device opened, so a new device opened
+// message, sealed poll's ballot and sealed document's snapshot a device
+// opened, so a new device opened
 // with a passkey or the code gets them all, and nobody else can open it. Renewing the code or
 // dropping a passkey makes a new backup key (a new generation), under
 // which the entries are stored again, so an old code or passkey opens
@@ -11,6 +12,7 @@ import * as backup from './backup';
 import { fromBase64 as unb64, toBase64 as b64 } from './bytes';
 import { newIdentity } from './trust';
 import type { KeptBallot } from './ballots';
+import type { KeptSnapshot } from './documents';
 import type { Kept } from './client';
 import { Conflict, type PasskeyWrap, type Server } from './server';
 import type { PeopleRecords } from './groups';
@@ -37,6 +39,8 @@ export interface Opened {
   identity: { signKey: Uint8Array; publicKey: Uint8Array };
   messages: Kept[];
   ballots: KeptBallot[];
+  /** Sealed documents' snapshots. */
+  snapshots: KeptSnapshot[];
   /** Every pins entry, for Trust.restore to merge. */
   pins: PinRecords[];
 }
@@ -46,6 +50,7 @@ type Entry =
   | ({ k: 'message' } & Kept)
   // A device before ballots were backed up skips this kind of entry.
   | ({ k: 'ballot' } & KeptBallot)
+  | ({ k: 'snapshot'; part: number; parts: number } & KeptSnapshot)
   | { k: 'pins'; pins: PinRecords }
   | { k: 'people'; channelId: string; people: PeopleRecords };
 
@@ -58,6 +63,8 @@ function nameOf(e: Entry): string {
       return `message:${e.channelId}:${e.messageId}`;
     case 'ballot':
       return `ballot:${e.channelId}:${e.digest}`;
+    case 'snapshot':
+      return `snapshot:${e.channelId}:${e.hash}:${String(e.part)}`;
     case 'people':
       return `people:${e.channelId}:${JSON.stringify(Object.entries(e.people).sort(([u], [v]) => u.localeCompare(v)))}`;
     case 'pins':
@@ -161,6 +168,35 @@ export const remember = (server: Server, b: BackupKey, m: Kept) =>
 export const rememberBallot = (server: Server, b: BackupKey, kept: KeptBallot) =>
   add(server, b, { k: 'ballot', ...kept });
 
+/** How much of a snapshot's text one entry holds: sealed and in base64 it
+ * stays under what the server takes for one, also when each character is
+ * three bytes. */
+const partLength = 48 * 1024;
+
+/** A sealed document's snapshot the device opened, into the backup: in
+ * parts, as a text may be larger than one entry. */
+export async function rememberSnapshot(server: Server, b: BackupKey, s: KeptSnapshot) {
+  const parts = Math.max(1, Math.ceil(s.plain.length / partLength));
+  for (let part = 0; part < parts; part++) {
+    const plain = s.plain.slice(part * partLength, (part + 1) * partLength);
+    await add(server, b, { k: 'snapshot', ...s, plain, part, parts });
+  }
+}
+
+/** The snapshots whose parts are all there. */
+function snapshotsOf(entries: readonly Entry[]): KeptSnapshot[] {
+  const found = new Map<string, Extract<Entry, { k: 'snapshot' }>[]>();
+  for (const e of entries)
+    if (e.k === 'snapshot') found.set(e.hash, [...(found.get(e.hash) ?? []), e]);
+  return [...found.values()].flatMap((parts) => {
+    const [first] = parts;
+    if (!first || new Set(parts.map((p) => p.part)).size !== first.parts) return [];
+    const { channelId, documentId, version, hash, sender } = first;
+    const plain = [...parts].sort((x, y) => x.part - y.part).map((p) => p.plain);
+    return [{ channelId, documentId, version, hash, sender, plain: plain.join('') }];
+  });
+}
+
 /** The device's pins, after a change, into the backup. */
 export const rememberPins = (server: Server, b: BackupKey, pins: PinRecords) =>
   add(server, b, { k: 'pins', pins });
@@ -219,6 +255,7 @@ export async function recover(
     identity: { signKey: new Uint8Array(), publicKey: new Uint8Array() },
     messages: [],
     ballots: [],
+    snapshots: snapshotsOf(entries),
     pins: [],
   };
   for (const e of entries) {

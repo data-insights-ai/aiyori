@@ -3,16 +3,20 @@
 // current one, with who sat at each leaf and who was in the group in each
 // epoch, which a message's sender is checked against, the devices that
 // left its tree, and the last state of each earlier generation, to open
-// its messages; and each recent epoch's ballot secret (ballotSecrets.ts).
+// its messages; and each recent epoch's ballot secret (epochSecrets.ts).
 import type { ClientState } from 'ts-mls';
 
 import type { Chain } from './chain';
 import type { Changes } from './changes';
-import { eraseBallotSecrets, keepBallotSecret } from './ballotSecrets';
+import { eraseSecrets, keepEpochSecrets } from './epochSecrets';
 import { Stuck } from './groupErrors';
 import { toBase64 } from '../bytes';
+import type { Leaving } from '../trust';
 import * as mls from '../mls';
 import { type Store, getJson, putJson } from '../store';
+
+/** Who sat at a leaf in an epoch. */
+type Owner = { leaf: number; userId: string; deviceId: string; signatureKey?: string };
 
 export class GroupStates {
   constructor(
@@ -38,7 +42,7 @@ export class GroupStates {
     }
     await this.store.delete(`group:${channelId}`);
     // Out of the group: no ballot of it is opened from here on.
-    await eraseBallotSecrets(this.store, channelId);
+    await eraseSecrets(this.store, channelId);
     if (state) await this.forget(mls.groupIdOf(channelId, mls.groupGeneration(state)));
   }
 
@@ -72,20 +76,50 @@ export class GroupStates {
       deviceId: l.deviceId,
       signatureKey: toBase64(l.signatureKey),
     }));
-    await putJson(this.store, `leaves:${group}:${String(mls.epoch(state))}`, owners);
-    await keepBallotSecret(this.store, channelId, state);
+    const epoch = Number(mls.epoch(state));
+    const known = await this.owners(group, epoch);
+    const were = (await this.people(group, epoch)) ?? [];
+    await putJson(this.store, `leaves:${group}:${String(epoch)}`, owners);
+    await keepEpochSecrets(this.store, channelId, state);
     await this.track(
       group,
       owners.map((o) => o.deviceId),
       Number(mls.epoch(state)),
     );
-    // And who was in the group then: a sender who was not is unverified.
-    await putJson(this.store, `peopleAt:${group}:${String(mls.epoch(state))}`, [
-      ...(await this.changes.people(channelId)),
-    ]);
+    // And who was in the group then: a sender who was not is unverified. In
+    // the same tree they still are, also who left the channel since.
+    const same = JSON.stringify(known) === JSON.stringify(owners);
+    const people = [...(await this.changes.people(channelId)), ...(same ? were : [])];
+    await putJson(this.store, `peopleAt:${group}:${String(epoch)}`, [...new Set(people)]);
     // The furthest epoch this device processed, which outlasts the state.
     const reached = Math.max(await this.reached(group), Number(mls.epoch(state)));
     await putJson(this.store, `reached:${group}`, reached);
+  }
+
+  private owners(group: string, epoch: number) {
+    return getJson<Owner[]>(this.store, `leaves:${group}:${String(epoch)}`);
+  }
+
+  private people(group: string, epoch: number) {
+    return getJson<string[]>(this.store, `peopleAt:${group}:${String(epoch)}`);
+  }
+
+  /** Counts who left the channel in the epochs this device followed only
+   * after that, for as long as their device sat in the group. */
+  async stayed(group: string, leaving: readonly Leaving[]) {
+    for (const d of leaving) {
+      let e = d.through;
+      while (e < d.until && (await this.people(group, e))?.includes(d.userId)) {
+        const sits = (await this.owners(group, e + 1))?.some(
+          (o) => o.deviceId === d.deviceId && o.signatureKey === d.signatureKey,
+        );
+        if (!sits) break;
+        e++;
+        const people = new Set(await this.people(group, e)).add(d.userId);
+        await putJson(this.store, `peopleAt:${group}:${String(e)}`, [...people]);
+      }
+      if (e > d.through) await d.stayed(e);
+    }
   }
 
   /** Notes the devices that left the group's tree since the last save,

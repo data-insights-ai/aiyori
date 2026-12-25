@@ -17,4 +17,18 @@ export {
   useSetUpEncryption,
   useVerifyPerson,
   useDeviceName,
+  useEngine,
 } from './queries';
+export { explained } from './sealing';
+export { digestOf, uuidV7 } from './crypto';
+export type {
+  EngineOps,
+  EntryHead,
+  EntryKind,
+  KeptSnapshot,
+  KeptText,
+  NewDocument,
+  OpenedEntry,
+  Place,
+  SealedEntry,
+} from './crypto';

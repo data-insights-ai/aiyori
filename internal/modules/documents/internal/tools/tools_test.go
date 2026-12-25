@@ -185,6 +185,27 @@ func TestToolsAreOfferedWhereTheAssistantReads(t *testing.T) {
 	}
 }
 
+// Nobody but its members' devices reads an end-to-end encrypted
+// conversation: no tool is offered there, and none that is called runs.
+func TestNoToolReachesASealedDocument(t *testing.T) {
+	a := newAsked(t)
+	a.Encrypted(a.at.ChannelID)
+	offer, err := a.source.Tools(t.Context(), a.at)
+	if err != nil || len(offer.Tools) != 0 {
+		t.Errorf("offered: %+v %v", offer.Tools, err)
+	}
+	edits := []fields{{"op": "append", "markdown": "x"}}
+	for name, in := range map[string]fields{
+		tools.List: {}, tools.Read: {"documentId": a.doc}, tools.Create: {"title": "Plan", "markdown": "x"},
+		tools.Edit: {"documentId": a.doc, "edits": edits},
+	} {
+		err := a.call(name, in, nil)
+		if _, ok := errors.AsType[*module.ToolProblem](err); !ok || !errors.Is(err, documents.ErrConflict) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
 // A document larger than one answer is read in parts.
 func TestALongDocumentIsReadInParts(t *testing.T) {
 	a := newAsked(t)

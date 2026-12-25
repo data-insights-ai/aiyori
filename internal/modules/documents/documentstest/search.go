@@ -51,7 +51,9 @@ func (k kept) behind() bool {
 }
 
 func (t tx) Unindexed(_ context.Context, schema, limit int) ([]uuid.UUID, error) {
-	list := t.newest(len(t.s.docs), func(k kept) bool { return !k.index.of.Equal(k.UpdatedAt) && k.state.Schema <= schema })
+	list := t.newest(len(t.s.docs), func(k kept) bool {
+		return k.sealed == nil && !k.index.of.Equal(k.UpdatedAt) && k.state.Schema <= schema
+	})
 	slices.SortStableFunc(list, func(a, b documents.Document) int {
 		return t.s.docs[a.ID].index.failed.Compare(t.s.docs[b.ID].index.failed)
 	})
@@ -66,7 +68,7 @@ func (t tx) SetIndex(_ context.Context, d documents.Document, x documents.Index)
 		return errText
 	}
 	k, ok := t.s.docs[d.ID]
-	if ok && k.UpdatedAt.Equal(d.UpdatedAt) && !k.index.of.Equal(d.UpdatedAt) {
+	if ok && k.sealed == nil && k.UpdatedAt.Equal(d.UpdatedAt) && !k.index.of.Equal(d.UpdatedAt) {
 		k.index = indexed{of: d.UpdatedAt, version: d.Version, Index: x}
 		t.s.docs[d.ID] = k
 	}

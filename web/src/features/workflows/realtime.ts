@@ -30,8 +30,9 @@ const changedKeys = (event: RealtimeEvent): QueryKey[] => {
  * changed, which bring its workspace workflows; or a slash command came
  * or went, which may take a channel's workflow's command
  * (commandShadowed); or a message was deleted or edited, with the digest
- * written from it. Undefined for other events. */
+ * written from it; or events were missed. Undefined for other events. */
 export const workflowEventKeys = (event: RealtimeEvent): QueryKey[] | undefined => {
+  if (event.type === 'resync') return [workflowKeys.all];
   if (event.type === 'workflow_overview.changed') return [workflowKeys.overview];
   // The event names no channel: every list and open workflow refetches.
   if (event.type === 'commands.changed') return [workflowKeys.channels, workflowKeys.anyWorkflow];

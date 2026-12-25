@@ -61,6 +61,10 @@ export interface ChannelTab {
  * their end after its form (link previews). */
 export interface MessagePart {
   place: 'answer' | 'lead' | 'extras' | 'end';
+  /** Set for one that also serves an end-to-end encrypted conversation:
+   * shown as `lead` or `extras`, it takes nothing about the message from
+   * the server's word (ADR 0006). */
+  sealed?: true;
   /** `mine` when the reader wrote the message. */
   Part: Part<{ message: Message; mine: boolean }>;
 }
@@ -306,6 +310,11 @@ export interface LiveBlockPart {
   kind: string;
   /** The i18n key of its name, over the block and in the insert menu. */
   label: string;
+  /** Set where it serves a document of an end-to-end encrypted conversation:
+   * the server learns nothing by it of what the text says but that somebody
+   * looks at a message of the same conversation. The others say that they are
+   * not available there. */
+  sealed?: true;
   /** Whether it can show these parameters; what is pasted with others is
    * left out, as the server refuses it. */
   accepts: (params: LiveBlockParams) => boolean;

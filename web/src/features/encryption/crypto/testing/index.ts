@@ -354,6 +354,7 @@ export async function enroll(
     backup: {
       message: (m) => account.remember(server, p.backup, m),
       ballot: (k) => account.rememberBallot(server, p.backup, k),
+      document: (s) => account.rememberSnapshot(server, p.backup, s),
       pins: {
         read: () => account.backedUpPins(server, p.backup),
         write: (pins) => account.rememberPins(server, p.backup, pins),
@@ -387,3 +388,13 @@ export async function person(w: World, name: string) {
 /** The messages of a channel as the server lists them to a reader. */
 export const listed = (w: World, channelId: string) =>
   w.messages.filter((m) => m.channelId === channelId);
+
+/** Another device of a person, by their recovery code, and their backup. */
+export async function restored(p: Awaited<ReturnType<typeof person>>) {
+  const { userId, server, keys } = p;
+  const opened = await account.recover(server, { code: keys.code });
+  const { identity, backup } = opened;
+  const as = { userId, identitySignKey: identity.signKey, backup, name: 'phone' };
+  const device = await enroll(server, as);
+  return { opened, device };
+}

@@ -24,11 +24,11 @@ import (
 // epoch is the delivery service at one epoch.
 type epoch int64
 
-func (e epoch) Admits(ctx context.Context, _ uuid.UUID, at int64, then func(context.Context) error) error {
+func (e epoch) Admits(ctx context.Context, _ uuid.UUID, at int64, then func(context.Context, int32) error) error {
 	if at != int64(e) {
 		return chat.ErrStaleEpoch
 	}
-	return then(ctx)
+	return then(ctx, 0)
 }
 
 // encryptedOn is a workspace whose admins turned encrypted channels on.

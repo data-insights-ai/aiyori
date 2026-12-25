@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { expect, type Page } from '@playwright/test';
 
+import { bobWritesSealed, vaultOfTwo } from '../vault';
 import { channel, feedReady, type Screen } from './screen';
 import { german as de } from './texts';
 
@@ -212,9 +213,21 @@ async function newDocument(page: Page) {
   await page.keyboard.type('Step');
 }
 
+/** A document of an encrypted channel, that Bob wrote in too. */
+async function sealedDocument(page: Page) {
+  const vault = await vaultOfTwo(page, 'tresor');
+  await page.getByRole('link', { name: /^tresor/ }).click();
+  await emptyDocument(page);
+  await page.keyboard.type('Wir treffen uns am See.');
+  await expect(page.getByText(de('Saved'), { exact: true }).first()).toBeVisible();
+  await bobWritesSealed(page, vault, 'Im Mai. ');
+  await expect(page.getByText('Im Mai. Wir treffen uns am See.')).toBeVisible();
+}
+
 export const documentScreens: Screen[] = [
   { name: 'document', path: channel, ready: feedReady, open: newDocument },
   { name: 'live-blocks', path: channel, ready: feedReady, open: liveBlocks },
+  { name: 'sealed-document', path: channel, ready: feedReady, open: sealedDocument },
   { name: 'recent-block', path: channel, ready: feedReady, open: recentDigest },
   { name: 'dashboard', path: channel, ready: feedReady, open: dashboard, shown: block(0) },
   { name: 'dashboard-end', path: channel, ready: feedReady, open: dashboard, shown: block(2) },

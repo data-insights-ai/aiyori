@@ -129,7 +129,7 @@ func (s *Service) CastSealedBallot(ctx context.Context, messageID uuid.UUID, in 
 		return chat.MessageView{}, err
 	}
 	b := chat.SealedBallot{MessageID: messageID, UserID: a.Caller.UserID, Ciphertext: ciphertext, CastAt: s.k.Now()}
-	err = s.k.Admits(ctx, m.ChannelID, in.Epoch, func(ctx context.Context) error {
+	err = s.k.Admits(ctx, m.ChannelID, in.Epoch, func(ctx context.Context, _ int32) error {
 		return chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
 			return s.cast(ctx, tx, events, a, m, b, in.Replace)
 		})

@@ -22,14 +22,29 @@ import {
   shownFor,
   type Standing,
   standingOf,
+  takeLeft,
   Telling,
   type Wire,
 } from '../together';
 import { documentExtensions, renameMentions } from './extensions';
 import { useAsNew } from './useAsNew';
 
+/** A document its members' devices read instead of the server. */
+export interface SealedText {
+  wire: Wire;
+  /** Says where to read the text on screen, until called back. */
+  shows: (text: () => Editor['state']['doc']) => () => void;
+  /** Tells of each version this device takes in, and whether one may write
+   * on it. */
+  follow: (listener: (version: number, writable: boolean) => void) => () => void;
+  /** What closed tabs left, and the server for it. */
+  takeLeft: (until: AbortSignal) => Promise<Shelf | undefined>;
+  wireOf: (shelf: Shelf) => Promise<Wire>;
+}
+
 interface Given {
-  document: DocumentWithText;
+  document: Pick<DocumentWithText, 'id' | 'channelId' | 'version' | 'content'>;
+  sealed?: SealedText | undefined;
   shelf: Shelf;
   me: string;
   editable: boolean;
@@ -89,7 +104,9 @@ export function useDocumentEditor(given: Given) {
   const leaving = useBlocker({
     // What opens beside the text leaves it open.
     shouldBlockFn: ({ current, next }) =>
-      current.pathname !== next.pathname && standing === 'offline' && live.atRisk(),
+      current.pathname !== next.pathname &&
+      (standing === 'offline' || standing === 'held') &&
+      live.atRisk(),
     enableBeforeUnload: () => live.atRisk(),
     withResolver: true,
   });
@@ -114,8 +131,9 @@ export function useDocumentEditor(given: Given) {
     caret,
     editable,
     leaving,
-    // Only for who may write.
-    asNew: given.editable ? asNew : undefined,
+    // Only for who may write, and only where the server may read the text
+    // the new document starts with.
+    asNew: given.editable && !given.sealed ? asNew : undefined,
   };
 }
 
@@ -211,6 +229,8 @@ class Live {
 
   connect(editor: Editor, onStanding: (standing: Standing) => void) {
     const { id } = this.props.document;
+    const { sealed } = this.props;
+    const wire = this.#mine(sealed?.wire ?? plainWire(id));
     const shelf = this.#shelf;
     if (this.#editor !== editor && this.#kept)
       editor.view.dispatch(resume(editor.state, this.#kept));
@@ -218,14 +238,15 @@ class Live {
     else this.#session?.cancel();
     this.#editor = editor;
     const view = () => (editor.isDestroyed ? undefined : editor.view);
-    const session = new Session(view, this.#wire(), this.#guarded(shelf), (standing) => {
+    const session = new Session(view, wire, this.#guarded(shelf), (standing) => {
       onStanding(standing);
       if (standing === 'saved') void this.#sendLeft();
     });
     const telling = new Telling(
       () => view()?.state,
       (place) => {
-        documentCalls.caret(id, place);
+        // The server would read where in a sealed text someone is.
+        if (!sealed) documentCalls.caret(id, place);
       },
     );
     this.#session = session;
@@ -253,7 +274,14 @@ class Live {
     session.heard();
     session.now();
     void this.#sendLeft();
+    const unfollow = sealed?.follow((version, writable) => {
+      session.heard(version);
+      if (writable && session.standing === 'held') session.now();
+    });
+    const hidden = sealed?.shows(() => editor.state.doc);
     return () => {
+      unfollow?.();
+      hidden?.();
       editor.off('transaction', edited);
       editor.off('selectionUpdate', moved);
       editor.off('focus', moved);
@@ -267,16 +295,11 @@ class Live {
     };
   }
 
-  #wire(): Wire {
-    const { id } = this.props.document;
-    return {
-      send: ({ version, ref, steps }) =>
-        this.#stillMe()
-          ? documentCalls.send(id, { version, ref, steps: steps as Record<string, unknown>[] })
-          : Promise.reject(new Declined()),
-      after: (version) => documentCalls.after(id, version),
-    };
-  }
+  /** Sends nothing once someone else is signed in. */
+  #mine = (wire: Wire): Wire => ({
+    ...wire,
+    send: (commit) => (this.#stillMe() ? wire.send(commit) : Promise.reject(new Declined())),
+  });
 
   /** Nothing is kept once the person's entries are gone from the device. */
   #guarded = (shelf: Shelf): Shelf => ({
@@ -292,7 +315,13 @@ class Live {
     if (this.#sendingLeft) return;
     this.#sendingLeft = true;
     const { id } = this.props.document;
-    this.#sendingLeft = await sendLeft(this.#person, id, this.#wire(), this.#guarded);
+    const { sealed } = this.props;
+    this.#sendingLeft = await sendLeft({
+      take: sealed?.takeLeft ?? ((until) => takeLeft(this.#person, id, until)),
+      wireOf: async (shelf) => this.#mine((await sealed?.wireOf(shelf)) ?? plainWire(id)),
+      guarded: this.#guarded,
+      // The server is away again: they stay, for the next time it answers.
+    }).catch(() => false);
   }
 
   /** The text goes on as another document. */
@@ -312,7 +341,7 @@ class Live {
     // A new title reaches the page by the conversation's list.
     if (event.type !== 'document.changed') return;
     if (event.change === 'deleted') this.#session?.end();
-    else if (event.change === 'text') this.#session?.heard(event.version);
+    else if (event.change === 'text' && !this.props.sealed) this.#session?.heard(event.version);
   }
 
   #caret(event: RealtimeEvent) {
@@ -331,6 +360,12 @@ class Live {
     );
   }
 }
+
+const plainWire = (id: string): Wire => ({
+  send: ({ version, ref, steps }) =>
+    documentCalls.send(id, { version, ref, steps: steps as Record<string, unknown>[] }),
+  after: (version) => documentCalls.after(id, version),
+});
 
 /** Whether an editor has edits the server has not confirmed. */
 export const unsent = (editor: Editor): boolean =>

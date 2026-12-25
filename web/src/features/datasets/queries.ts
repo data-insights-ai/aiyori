@@ -11,6 +11,7 @@ import { api } from '../../api/client';
 import { byCursor, pageAt } from '../../api/pages';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
+import { plainOnly } from '../chat';
 
 export type DataSet = components['schemas']['DataSet'];
 export type DataSetColumn = components['schemas']['DataSetColumn'];
@@ -102,6 +103,7 @@ export function useCreateDataSet(channelId: string) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (body: NewDataSet) => {
+      await plainOnly(client, channelId);
       const { data, error, response } = await api.POST('/channels/{channelId}/data-sets', {
         params: { path: { channelId } },
         body,
@@ -115,12 +117,13 @@ export function useCreateDataSet(channelId: string) {
 
 /** Changes a data set from the version read; a 409 means someone changed
  * it meanwhile, or that its rows hold the key or a column fixed. */
-export function useUpdateDataSet(dataSetId: string) {
+export function useUpdateDataSet({ id, channelId }: Pick<DataSet, 'id' | 'channelId'>) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async (body: DataSetChange) => {
+      await plainOnly(client, channelId);
       const { data, error, response } = await api.PATCH('/data-sets/{dataSetId}', {
-        params: at(dataSetId),
+        params: at(id),
         body,
       });
       if (error) fail(error, response);

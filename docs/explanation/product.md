@@ -58,7 +58,9 @@ is in the [changelog](../reference/changelog.md).
 
 - A channel's documents, which several people write at once, with
   comments and versions; a channel can show one first to who joins
-  ([Documents](../how-to/use/documents.md)).
+  ([Documents](../how-to/use/documents.md)). In an end-to-end encrypted
+  conversation only its members' devices read them, and of live data they
+  show only its polls; it has no data sets and no workflows.
 - Live data in a document: entries of the record, polls, answers from
   messages, data sets and a digest of the channel, each reader seeing
   only what they may read.

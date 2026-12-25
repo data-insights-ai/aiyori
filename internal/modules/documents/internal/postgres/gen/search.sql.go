@@ -140,8 +140,9 @@ func (q *Queries) IndexFailed(ctx context.Context, arg IndexFailedParams) error 
 }
 
 const markIndexed = `-- name: MarkIndexed :execrows
-UPDATE documents.documents SET searched_at = updated_at, search_failed_at = NULL
-WHERE id = $1 AND updated_at = $2 AND searched_at IS DISTINCT FROM updated_at
+UPDATE documents.documents d SET searched_at = d.updated_at, search_failed_at = NULL
+WHERE d.id = $1 AND d.updated_at = $2 AND d.searched_at IS DISTINCT FROM d.updated_at
+  AND NOT EXISTS (SELECT FROM documents.sealed s WHERE s.document_id = d.id)
 `
 
 type MarkIndexedParams struct {
@@ -149,8 +150,8 @@ type MarkIndexedParams struct {
 	UpdatedAt time.Time
 }
 
-// None when the document changed again, is gone, or another process of the
-// api indexed it already.
+// None when the document changed again, is gone or sealed, or another
+// process of the api indexed it already.
 func (q *Queries) MarkIndexed(ctx context.Context, arg MarkIndexedParams) (int64, error) {
 	result, err := q.db.Exec(ctx, markIndexed, arg.ID, arg.UpdatedAt)
 	if err != nil {
@@ -188,9 +189,10 @@ func (q *Queries) SetIndex(ctx context.Context, arg SetIndexParams) error {
 }
 
 const unindexedDocuments = `-- name: UnindexedDocuments :many
-SELECT id FROM documents.documents
-WHERE searched_at IS DISTINCT FROM updated_at AND tree_schema <= $1
-ORDER BY search_failed_at NULLS FIRST, updated_at DESC
+SELECT d.id FROM documents.documents d
+WHERE d.searched_at IS DISTINCT FROM d.updated_at AND d.tree_schema <= $1
+  AND NOT EXISTS (SELECT FROM documents.sealed s WHERE s.document_id = d.id)
+ORDER BY d.search_failed_at NULLS FIRST, d.updated_at DESC
 LIMIT $2
 `
 
@@ -202,7 +204,8 @@ type UnindexedDocumentsParams struct {
 // The documents that changed since their index was written, the newest
 // change first, which a round asks for every few seconds. Those that failed
 // come last, the one that waits longest first, so they hold up no other.
-// One a later release wrote waits for that release.
+// One a later release wrote waits for that release, and a sealed one is the
+// members' devices' to search.
 func (q *Queries) UnindexedDocuments(ctx context.Context, arg UnindexedDocumentsParams) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, unindexedDocuments, arg.TreeSchema, arg.RowLimit)
 	if err != nil {

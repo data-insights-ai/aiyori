@@ -20,8 +20,9 @@ import type { LiveBlockPart } from '../../slots';
 import { safeHref } from '../accepted';
 import { EditsInText } from '../automation';
 import { askComment, CommentDialog, useCommentMarks } from '../comments';
+import { type OpenDocument, type OpenState, sealedText } from '../encrypted';
 import { InsertDialog } from '../live';
-import type { DocumentWithText } from '../queries';
+import type { Document, DocumentWithText } from '../queries';
 import { peopleIn, type Shelf } from '../together';
 import { useFoundBlock } from './found';
 import { DocumentToolbar } from './Toolbar';
@@ -29,24 +30,10 @@ import { Ended, Standing } from './Standing';
 import { useDocumentEditor } from './useDocumentEditor';
 import './document.css';
 
-/**
- * A document's text with its tools, written together with everyone who has
- * it open: their edits and cursors show as they happen. `head` places what
- * the page's head shows of it: who else is there and whether everything is
- * saved.
- */
-export function DocumentEditor({
-  document,
-  title,
-  shelf,
-  editable,
-  onStartAgain,
-  comment,
-  block,
-  onComment,
-  head,
-}: {
-  document: DocumentWithText;
+interface Props {
+  document: Document & Pick<DocumentWithText, 'content'>;
+  /** A sealed one as this device has it open. */
+  opened?: { open: OpenDocument; state: OpenState };
   /** Its title now; the text is read once. */
   title: string;
   shelf: Shelf;
@@ -60,13 +47,34 @@ export function DocumentEditor({
   /** Opens a comment. */
   onComment: (messageId: string) => void;
   head: (people: ReactNode, standing: ReactNode) => ReactNode;
-}) {
+}
+
+/**
+ * A document's text with its tools, written together with everyone who has
+ * it open: their edits and cursors show as they happen. `head` places what
+ * the page's head shows of it: who else is there and whether everything is
+ * saved.
+ */
+export function DocumentEditor({
+  document,
+  opened,
+  title,
+  shelf,
+  editable,
+  onStartAgain,
+  comment,
+  block,
+  onComment,
+  head,
+}: Props) {
   const id = useId();
   const nameOf = useNames();
   const mentionName = useMentionNames();
   const me = useMe().data?.id ?? '';
   const client = useQueryClient();
   const link = useLinkForm();
+  const open = opened?.open;
+  const [sealed] = useState(() => open && sealedText(open, me));
   const keys: { list?: CompletionList } = {};
   const {
     editor,
@@ -77,6 +85,7 @@ export function DocumentEditor({
     asNew,
   } = useDocumentEditor({
     document,
+    sealed,
     shelf,
     me,
     editable,
@@ -90,7 +99,7 @@ export function DocumentEditor({
   const list = useMentionList({ id, channelId: document.channelId, caret });
   keys.list = list;
   useListAttributes(editor, list);
-  useCommentMarks(editor, document, comment);
+  useCommentMarks(editor, { document, opened }, comment);
   return (
     <>
       {head(<People editor={editor} nameOf={nameOf} />, <Standing standing={standing} />)}
@@ -98,18 +107,22 @@ export function DocumentEditor({
       <Tools
         editor={editor}
         document={document}
+        open={open}
         writes={writes}
         link={link}
         onComment={onComment}
       />
       <div className="document-scroll">
         <EditorContent editor={editor} className="document-page" />
-        <EditsInText
-          editor={editor}
-          documentId={document.id}
-          channelId={document.channelId}
-          writes={writes}
-        />
+        {/* Automation neither reads nor writes a sealed one. */}
+        {!open && (
+          <EditsInText
+            editor={editor}
+            documentId={document.id}
+            channelId={document.channelId}
+            writes={writes}
+          />
+        )}
       </div>
       <Leaving leaving={leaving} />
       {list.open && <OptionList list={list} style={atCaret(editor)} />}
@@ -138,12 +151,14 @@ function Found({ editor, block }: { editor: Editor; block: number | undefined })
 function Tools({
   editor,
   document,
+  open,
   writes,
   link,
   onComment,
 }: {
   editor: Editor;
-  document: DocumentWithText;
+  document: Document;
+  open: OpenDocument | undefined;
   writes: boolean;
   link: ReturnType<typeof useLinkForm>;
   onComment: (messageId: string) => void;
@@ -159,6 +174,7 @@ function Tools({
     <>
       <DocumentToolbar
         editor={editor}
+        channelId={document.channelId}
         onInsert={setInserting}
         onLink={link.ask}
         onComment={() => {
@@ -184,6 +200,7 @@ function Tools({
         <CommentDialog
           editor={editor}
           document={document}
+          open={open}
           onDone={(messageId) => {
             ask(false);
             onComment(messageId);

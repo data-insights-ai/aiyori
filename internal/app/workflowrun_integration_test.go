@@ -22,6 +22,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	identitypostgres "github.com/data-insights-ai/aiyori/internal/identity/postgres"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/realtime"
 )
@@ -119,6 +120,51 @@ func TestAWorkflowRunsFromItsTriggerToItsEnd(t *testing.T) {
 		owner).Scan(&entries, &reminders)
 	if err != nil || entries != 2 || reminders != 1 {
 		t.Errorf("%d entries, %d reminders, %v; want what the steps did, once each", entries, reminders, err)
+	}
+}
+
+// What an assistant does as it answers a message of a workflow's run is an
+// effect of that run (docs/explanation/workflows.md, "Loops"): its answer
+// names the run, and its tools' grant the workflow and the run's depth, for
+// a person's own workflow, which posts as them, as for a channel's.
+func TestAnAssistantARunMentionsWorksForThatRun(t *testing.T) {
+	pool, tasks := serveRole(t)
+	w := complianceOn(t, pool, time.Now)
+	ada := as(person(t, pool, identity.RoleMember), identity.RoleMember)
+	general := must(w.parts.Channels.CreateChannel(ada, channels.NewChannel{Name: "general", Kind: chat.KindPublic}))(t)
+	bot := uuid.NewV7()
+	if err := identitypostgres.NewStore(pool).InsertUser(t.Context(), identity.User{
+		ID: bot, Kind: identity.KindAssistant, DisplayName: "Helper", Initials: "HE", Role: identity.RoleMember,
+		Handle: slices.Repeat([]byte(bot.String()[:16]), 2), CreatedAt: time.Now(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	must(w.parts.Channels.AddMember(ada, general.ID, bot))(t)
+	ops := workflowsOps(t, w.built)
+	for _, scope := range []string{`"scope":"person"`, `"scope":"channel","channelId":"` + general.ID.String() + `"`} {
+		var body api.WorkflowRequest
+		request := `{` + scope + `,"name":"Summary","definition":{"trigger":{"kind":"message","place":"` + general.ID.String() + `"},"steps":[
+			{"id":"ask","kind":"post","place":"` + general.ID.String() + `","thread":"none","text":"<@` + bot.String() + `> bring the summary up to date"}]}}`
+		if err := json.Unmarshal([]byte(request), &body); err != nil {
+			t.Fatal(err)
+		}
+		must(ops.CreateWorkflow(ada, api.CreateWorkflowRequestObject{Body: &body}))(t)
+	}
+	must(w.parts.Messages.Post(ada, general.ID, chat.NewMessage{Markdown: "The plan changed"}))(t)
+	bothEnded := func(ctx context.Context, _ int) bool {
+		return exists(pool, "SELECT 1 FROM workflows.runs WHERE ended_at IS NOT NULL HAVING count(DISTINCT workflow_id) = 2")(ctx)
+	}
+	if err := checkUntilShutdown(t.Context(), tasks, bothEnded, 2*time.Minute, "audit-chain-key", "connector-entries"); err != nil {
+		t.Errorf("%v\nruns: %v\njobs: %v", err, runsOf(t, pool), jobsOf(t, pool))
+	}
+	var answers, ofRuns int
+	err := pool.Pool().QueryRow(t.Context(), `SELECT count(*),
+			count(*) FILTER (WHERE r.id IS NOT NULL AND g.workflow_id = r.workflow_id AND g.run_depth = r.depth)
+		FROM chat.messages m JOIN assistant.run_tool_grants g ON g.run_id = m.id
+			LEFT JOIN workflows.run_steps s ON s.effect_id = m.answer_to LEFT JOIN workflows.runs r ON r.id = s.run_id AND r.id = m.answer_workflow_run
+		WHERE m.author_id = $1`, bot).Scan(&answers, &ofRuns)
+	if err != nil || answers != 2 || ofRuns != 2 {
+		t.Errorf("%d answers, %d of the runs that asked, %v; want 2 and 2", answers, ofRuns, err)
 	}
 }
 

@@ -121,8 +121,10 @@ type Answer struct {
 	// EventRule is the event rule that opened the answer (WakeEventRule),
 	// kept like For; zero for any other.
 	EventRule uuid.UUID
-	// WorkflowRun is the workflow run whose assistant step opened the answer
-	// (WakeWorkflow), kept like For; zero for any other.
+	// WorkflowRun is the workflow run the answer is an effect of, kept like
+	// For: its assistant step opened it (WakeWorkflow), or it posted the
+	// message To. A message a run posted, no answer, names that run here
+	// too. Zero for any other.
 	WorkflowRun uuid.UUID
 	// HeldFor is the person the answer is held for: its run read their
 	// own data where others read, so its text is theirs to post or keep
@@ -173,6 +175,10 @@ type AnswerJob struct {
 	// (MaxAgentDepth): the asking message's, the wake's, or, for a job that
 	// resumes, the one the run stored with its confirmation or script.
 	AgentDepth int
+	// Run is the workflow run that posted the message that asked
+	// (NewMessage.Run), zero for any other: the api's grant of the run's
+	// tools keeps it, so the queued job does not.
+	Run WorkflowRun
 }
 
 // mayWrite checks that the caller is enabled and may still write in the

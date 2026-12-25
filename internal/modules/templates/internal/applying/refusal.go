@@ -61,6 +61,8 @@ func (r Refusal) Message() string {
 		return "you may not create this part, or the API key lacks the scope of its operation"
 	case RefusedNotFound:
 		return "you do not reach what this part names"
+	case RefusedEncrypted:
+		return "the channel is end-to-end encrypted: the server reads nothing there, so this part cannot be in it"
 	case RefusedConflict:
 		return "this part is taken or at a limit"
 	}

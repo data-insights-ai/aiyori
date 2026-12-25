@@ -87,7 +87,7 @@ func (s *Service) writable(ctx context.Context, channelID uuid.UUID) (chat.Chann
 		return chat.ChannelView{}, err
 	}
 	if c.Encrypted {
-		return chat.ChannelView{}, fmt.Errorf("%w: an end-to-end encrypted conversation has no documents yet", ErrConflict)
+		return chat.ChannelView{}, errSealed
 	}
 	return c, s.chat.CanPost(ctx, channelID, chat.NewMessage{})
 }
@@ -122,7 +122,7 @@ func (s *Service) Document(ctx context.Context, id uuid.UUID) (Document, error) 
 	return d, err
 }
 
-// Text is a document with its text.
+// Text is a document with its text; a sealed one's is empty.
 type Text struct {
 	Document
 	Tree engine.Doc
@@ -130,10 +130,14 @@ type Text struct {
 
 // Get is a document with its text for a caller who reads its conversation.
 func (s *Service) Get(ctx context.Context, id uuid.UUID) (Text, error) {
-	if _, _, err := s.readable(ctx, id); err != nil {
+	_, c, err := s.readable(ctx, id)
+	if err != nil {
 		return Text{}, err
 	}
 	d, tree, err := s.read(ctx, id)
+	if err == nil && c.Encrypted {
+		d, err = s.sealing(ctx, d)
+	}
 	return Text{Document: d, Tree: tree}, err
 }
 
@@ -153,11 +157,15 @@ func (s *Service) read(ctx context.Context, id uuid.UUID) (Document, engine.Doc,
 
 // List pages through a conversation's documents, the newest first.
 func (s *Service) List(ctx context.Context, channelID, before uuid.UUID, limit int) (chat.Page[Document], error) {
-	if _, err := s.chat.DocumentsChannel(ctx, channelID); err != nil {
+	c, err := s.chat.DocumentsChannel(ctx, channelID)
+	if err != nil {
 		return chat.Page[Document]{}, err
 	}
 	limit = paging.Limit(limit)
 	items, err := s.store.Of(ctx, channelID, before, limit+1)
+	if err == nil && c.Encrypted {
+		items, err = s.sealings(ctx, items)
+	}
 	if err != nil || len(items) <= limit {
 		return chat.Page[Document]{Items: items}, err
 	}

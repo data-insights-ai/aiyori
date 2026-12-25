@@ -111,7 +111,7 @@ func (noPolicy) ForbidsEncryptedChannels(context.Context) (bool, error) { return
 // noEpochs admits no encrypted message.
 type noEpochs struct{}
 
-func (noEpochs) Admits(context.Context, uuid.UUID, int64, func(context.Context) error) error {
+func (noEpochs) Admits(context.Context, uuid.UUID, int64, func(context.Context, int32) error) error {
 	return chat.ErrStaleEpoch
 }
 

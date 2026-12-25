@@ -238,6 +238,8 @@ type chats struct {
 	made, discarded, archived []uuid.UUID
 	// direct is the direct conversation opened last.
 	direct uuid.UUID
+	// encrypted are the end-to-end encrypted channels.
+	encrypted map[uuid.UUID]bool
 }
 
 func (c *chats) role(channel, user uuid.UUID) (chat.Role, bool) {
@@ -256,7 +258,7 @@ func (c *chats) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, er
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return chat.ChannelView{ID: id, Name: cmp.Or(c.called[id], "general"), Role: role}, nil
+	return chat.ChannelView{ID: id, Name: cmp.Or(c.called[id], "general"), Role: role, Encrypted: c.encrypted[id]}, nil
 }
 
 func (c *chats) MayAddMember(ctx context.Context, channel, user, _ uuid.UUID) (bool, error) {
