@@ -17,7 +17,7 @@
 # raised to at least the fixed release (XCRYPTO: age v1.4.0 requires
 # golang.org/x/crypto v0.55.0, GO-2026-6354 and GO-2026-6355); drop the
 # floor once an age release requires it.
-FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:373193bcdbf03ded14f4fce730caddd5fd877bebf719d7829c50a75589e45c8d AS age
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS age
 ARG TARGETARCH
 ARG AGE=v1.4.0
 ARG XCRYPTO=v0.60.0
@@ -26,7 +26,7 @@ RUN go mod init build/age \
     && go get filippo.io/age/cmd/age@${AGE} golang.org/x/crypto@${XCRYPTO} \
     && CGO_ENABLED=0 GOOS=linux GOARCH=$TARGETARCH go build -trimpath -ldflags="-s -w" -o /age filippo.io/age/cmd/age
 
-FROM postgres:18.7-alpine3.25@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+FROM postgres:19.0-alpine3.25@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
 ARG PGVECTOR=0.8.7
 ADD --checksum=sha256:cac0b10c360f05b2d521200105ba3697e773d4cd3731f5a915a7e37ebe0bea85 \
     https://github.com/pgvector/pgvector/archive/refs/tags/v${PGVECTOR}.tar.gz /tmp/pgvector.tar.gz

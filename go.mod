@@ -5,43 +5,43 @@ go 1.27.5
 tool github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
 
 require (
-	github.com/bds421/rho-kit/app/http/v2 v2.97.1
-	github.com/bds421/rho-kit/app/postgres/v2 v2.97.1
-	github.com/bds421/rho-kit/app/ratelimit/v2 v2.97.1
-	github.com/bds421/rho-kit/app/redis/v2 v2.97.1
-	github.com/bds421/rho-kit/app/slo/v2 v2.97.1
-	github.com/bds421/rho-kit/app/tracing/v2 v2.97.1
-	github.com/bds421/rho-kit/app/v2 v2.97.1
-	github.com/bds421/rho-kit/auth/oauth2/redis/v2 v2.97.1
-	github.com/bds421/rho-kit/auth/oauth2/server/v2 v2.97.1
-	github.com/bds421/rho-kit/auth/oauth2/v2 v2.97.1
-	github.com/bds421/rho-kit/auth/saml/v2 v2.97.1
-	github.com/bds421/rho-kit/core/v2 v2.97.1
-	github.com/bds421/rho-kit/crypto/envelope/pgcolumn/v2 v2.97.1
-	github.com/bds421/rho-kit/crypto/v2 v2.97.1
-	github.com/bds421/rho-kit/data/budget/redis/v2 v2.97.1
-	github.com/bds421/rho-kit/data/cache/rediscache/v2 v2.97.1
-	github.com/bds421/rho-kit/data/idempotency/pgstore/v2 v2.97.1
-	github.com/bds421/rho-kit/data/lock/redislock/v2 v2.97.1
-	github.com/bds421/rho-kit/data/queue/riverqueue/v2 v2.97.1
-	github.com/bds421/rho-kit/data/ratelimit/redis/v2 v2.97.1
-	github.com/bds421/rho-kit/data/v2 v2.97.1
-	github.com/bds421/rho-kit/httpx/v2 v2.97.1
-	github.com/bds421/rho-kit/infra/outbox/postgres/v2 v2.97.1
-	github.com/bds421/rho-kit/infra/redis/v2 v2.97.1
-	github.com/bds421/rho-kit/infra/sqldb/pgx/v2 v2.97.1
-	github.com/bds421/rho-kit/infra/storage/s3backend/v2 v2.97.1
-	github.com/bds421/rho-kit/infra/storage/storagetest/v2 v2.97.1
-	github.com/bds421/rho-kit/infra/v2 v2.97.1
-	github.com/bds421/rho-kit/observability/auditlog/postgres/v2 v2.97.1
-	github.com/bds421/rho-kit/observability/v2 v2.97.1
-	github.com/bds421/rho-kit/realtime/centrifuge/v2 v2.97.1
-	github.com/bds421/rho-kit/resilience/v2 v2.97.1
-	github.com/bds421/rho-kit/runtime/v2 v2.97.1
-	github.com/bds421/rho-kit/security/v2 v2.97.1
+	github.com/bds421/rho-kit/app/http/v2 v2.97.2
+	github.com/bds421/rho-kit/app/postgres/v2 v2.97.2
+	github.com/bds421/rho-kit/app/ratelimit/v2 v2.97.2
+	github.com/bds421/rho-kit/app/redis/v2 v2.97.2
+	github.com/bds421/rho-kit/app/slo/v2 v2.97.2
+	github.com/bds421/rho-kit/app/tracing/v2 v2.97.2
+	github.com/bds421/rho-kit/app/v2 v2.97.2
+	github.com/bds421/rho-kit/auth/oauth2/redis/v2 v2.97.2
+	github.com/bds421/rho-kit/auth/oauth2/server/v2 v2.97.2
+	github.com/bds421/rho-kit/auth/oauth2/v2 v2.97.2
+	github.com/bds421/rho-kit/auth/saml/v2 v2.97.2
+	github.com/bds421/rho-kit/core/v2 v2.97.2
+	github.com/bds421/rho-kit/crypto/envelope/pgcolumn/v2 v2.97.2
+	github.com/bds421/rho-kit/crypto/v2 v2.97.2
+	github.com/bds421/rho-kit/data/budget/redis/v2 v2.97.2
+	github.com/bds421/rho-kit/data/cache/rediscache/v2 v2.97.2
+	github.com/bds421/rho-kit/data/idempotency/pgstore/v2 v2.97.2
+	github.com/bds421/rho-kit/data/lock/redislock/v2 v2.97.2
+	github.com/bds421/rho-kit/data/queue/riverqueue/v2 v2.97.2
+	github.com/bds421/rho-kit/data/ratelimit/redis/v2 v2.97.2
+	github.com/bds421/rho-kit/data/v2 v2.97.2
+	github.com/bds421/rho-kit/httpx/v2 v2.97.2
+	github.com/bds421/rho-kit/infra/outbox/postgres/v2 v2.97.2
+	github.com/bds421/rho-kit/infra/redis/v2 v2.97.2
+	github.com/bds421/rho-kit/infra/sqldb/pgx/v2 v2.97.2
+	github.com/bds421/rho-kit/infra/storage/s3backend/v2 v2.97.2
+	github.com/bds421/rho-kit/infra/storage/storagetest/v2 v2.97.2
+	github.com/bds421/rho-kit/infra/v2 v2.97.2
+	github.com/bds421/rho-kit/observability/auditlog/postgres/v2 v2.97.2
+	github.com/bds421/rho-kit/observability/v2 v2.97.2
+	github.com/bds421/rho-kit/realtime/centrifuge/v2 v2.97.2
+	github.com/bds421/rho-kit/resilience/v2 v2.97.2
+	github.com/bds421/rho-kit/runtime/v2 v2.97.2
+	github.com/bds421/rho-kit/security/v2 v2.97.2
 	github.com/bds421/rho-llm v0.21.1
 	github.com/centrifugal/centrifuge v0.40.1
-	github.com/coder/websocket v1.8.16
+	github.com/coder/websocket v1.8.17
 	github.com/fxamacker/cbor/v2 v2.10.0
 	github.com/getkin/kin-openapi v0.154.0
 	github.com/go-webauthn/webauthn v0.18.2
@@ -52,11 +52,11 @@ require (
 	github.com/prometheus/client_golang v1.25.0
 	github.com/prometheus/client_model v0.6.3
 	github.com/redis/go-redis/v9 v9.24.1
-	github.com/riverqueue/river v0.51.2
-	github.com/riverqueue/river/riverdriver/riverpgxv5 v0.51.2
-	github.com/riverqueue/river/rivertype v0.51.2
+	github.com/riverqueue/river v0.51.3
+	github.com/riverqueue/river/riverdriver/riverpgxv5 v0.51.3
+	github.com/riverqueue/river/rivertype v0.51.3
 	github.com/santhosh-tekuri/jsonschema/v6 v6.0.3
-	github.com/yuin/goldmark v1.8.7
+	github.com/yuin/goldmark v1.8.8
 	github.com/zweiundeins/prosemirror-go v0.2.1
 	go.yaml.in/yaml/v3 v3.0.6
 	golang.org/x/image v0.49.0
@@ -89,8 +89,8 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.44.5 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sts v1.53.0 // indirect
 	github.com/aws/smithy-go v1.28.9 // indirect
-	github.com/bds421/rho-kit/infra/storage/sftpbackend/v2 v2.97.1 // indirect
-	github.com/bds421/rho-kit/io/v2 v2.97.1 // indirect
+	github.com/bds421/rho-kit/infra/storage/sftpbackend/v2 v2.97.2 // indirect
+	github.com/bds421/rho-kit/io/v2 v2.97.2 // indirect
 	github.com/bds421/rho-mclock v0.3.0 // indirect
 	github.com/beevik/etree v1.8.1 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
@@ -169,9 +169,9 @@ require (
 	github.com/prometheus/procfs v0.23.0 // indirect
 	github.com/quagmt/udecimal v1.12.0 // indirect
 	github.com/redis/rueidis v1.0.80 // indirect
-	github.com/riverqueue/river/riverdriver v0.51.2 // indirect
+	github.com/riverqueue/river/riverdriver v0.51.3 // indirect
 	github.com/riverqueue/river/riverdriver/riverdatabasesql v0.51.2 // indirect
-	github.com/riverqueue/river/rivershared v0.51.2 // indirect
+	github.com/riverqueue/river/rivershared v0.51.3 // indirect
 	github.com/russellhaering/gosaml2 v0.12.0 // indirect
 	github.com/russellhaering/goxmldsig v1.6.1 // indirect
 	github.com/segmentio/asm v1.2.1 // indirect
