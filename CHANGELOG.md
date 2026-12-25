@@ -11,6 +11,358 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-25
+
+Documents, live data and workflows that do more. People write documents
+together inside a conversation, a document shows live numbers, tables and
+charts, and agents can keep a channel's record and document up to date.
+
+### Upgrade
+
+- **The api keeps running** while the migrations run; they only add. A
+  host on v0.5.0, v0.5.1 or v0.5.2 takes v0.5.3 first, then v0.6.0.
+- **No new setting is needed.** The operator may lower the ceilings of
+  documents with `DOCUMENTS_MAX_*` and of data sets with `DATASETS_MAX_*`;
+  admins set the limits below them, and who may create documents and data
+  sets, on pages of their own.
+- **Everyone reloads the open page once.** The app asks for it.
+- **An API key needs new scopes** for documents
+  (`channel-documents:read`, `channel-documents:write`). `documents:*`
+  stays what it was: a person's own Google files.
+- **After a rollback to 0.5.x:**
+  - A workflow with new kinds of steps, such as an upkeep, runs there as
+    an ordinary agent step or fails.
+  - A channel's document opens again after the next upgrade. Any other
+    document whose message the older release removed for its age stays
+    closed.
+
+### Added
+
+- **Documents in conversations.** A conversation keeps documents that
+  several people write at once, with everyone's cursor, headings, lists,
+  tables, tasks, callouts and mentions. What is not saved yet stays on
+  the device through a lost connection. Versions can be compared and
+  restored, and comments stand on the words they are about.
+- **A document for every channel**, shown to new members on their first
+  look.
+- **Documents in encrypted conversations.** Their text and title are
+  encrypted on the devices. Agents, live data, search and exports do not
+  reach them.
+- **Live data in documents**: the channel's record, a poll, a search, a
+  digest of what was recent, and data sets.
+- **Data sets**: rows that a workflow, a webhook, an agent, the API or a
+  person brings, shown as a number with its trend, a table, a line chart
+  or a bar chart. Each says who sees it: everyone in the channel, chosen
+  people and groups, or each reader through their own connection.
+  A scheduled workflow fills them every five minutes at the shortest,
+  unless an admin allows less.
+- **Agents and workflows write in documents**, at once or as suggestions
+  that a person accepts, as the channel decides. Each edit shows who made
+  it and for whom, and can be undone.
+- **Workflows do more**: standing forms, calls of a connector's tools,
+  steps for documents and data sets, starting other workflows, repeating
+  until someone presses a button, and a start when a document was
+  updated. A call that writes asks a named person first, unless an admin
+  lets one confirmation hold for the whole workflow.
+- **Upkeep**: an agent keeps a channel's record and document current and
+  writes a digest. The channel's owners switch it on.
+- **Agents propose workflows and dashboards.** A proposal does nothing
+  until a person checked and enabled it.
+- **Templates bring a channel** with its members and guests, documents,
+  data sets and dashboards. New: the Incident companion.
+- **The search finds documents and the channel's record** beside
+  messages.
+- **A run shows the whole workflow**, with each step's state and the
+  branch it took.
+- **Retention, legal holds, exports and erasure cover** documents and
+  data sets.
+
+### Changed
+
+- Where only managers create documents, a workflow's step that creates
+  one is judged by the workflow's owner.
+- Dialogs fade out with their content, long names on buttons wrap, and a
+  copy that failed says so (design system 0.66.1).
+
+### Fixed
+
+- Turning a phone keeps what is open on the page: dialogs, typed text and
+  what is shown only once.
+- A workspace workflow's poll step works where only admins create polls.
+- "Waiting for you" and the search page follow changes while they are
+  open.
+- A workflow whose post mentions an agent no longer starts itself again
+  through what the agent then changes; the limit on how deep workflows
+  start workflows holds there too.
+
+### Known limits
+
+- Erasing a person does not find their words quoted inside an answer an
+  agent or a connector gave.
+- The Limits page shows an upkeep's name in English.
+
+### API changes
+
+- **Warning:** `POST /agent-template-previews`: added the new `buttonsWithText` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `channel` enum value to the `parts/items/kind` response property for the response status `200`
+- **Warning:** `POST /agent-template-previews`: added the new `connector` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `dataSet` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `dataSetCells` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `dataset` enum value to the `parts/items/kind` response property for the response status `200`
+- **Warning:** `POST /agent-template-previews`: added the new `document` enum value to the `parts/items/kind` response property for the response status `200`
+- **Warning:** `POST /agent-template-previews`: added the new `documentsNotAllowed` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `encrypted` enum value to the `parts/items/refusal/code` response property for the response status `200`
+- **Warning:** `POST /agent-template-previews`: added the new `maxWait` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `pressable` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `startsItself` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `titleOrSection` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/AgentTemplateProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/AgentTemplateProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `tool` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `unknownColumn` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/AgentTemplateProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/AgentTemplateProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `unknownLabel` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/AgentTemplateProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/AgentTemplateProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `workflow` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]`)
+- **Warning:** `POST /agent-template-validations`: added the new `buttonsWithText` enum value to the `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `connector` enum value to the `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `dataSet` enum value to the `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `dataSetCells` enum value to the `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `documentsNotAllowed` enum value to the `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `maxWait` enum value to the `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `pressable` enum value to the `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `startsItself` enum value to the `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `titleOrSection` enum value to the `problems/items/code/oneOf[#/components/schemas/AgentTemplateProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `tool` enum value to the `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `unknownColumn` enum value to the `problems/items/code/oneOf[#/components/schemas/AgentTemplateProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `unknownLabel` enum value to the `problems/items/code/oneOf[#/components/schemas/AgentTemplateProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `workflow` enum value to the `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200`
+- **Warning:** `GET /agent-templates/{templateId}`: added the new `channel` enum value to the `definition/parts/items/kind` response property for the response status `200`
+- **Warning:** `GET /agent-templates/{templateId}`: added the new `dataset` enum value to the `definition/parts/items/kind` response property for the response status `200`
+- **Warning:** `GET /agent-templates/{templateId}`: added the new `document` enum value to the `definition/parts/items/kind` response property for the response status `200`
+- **Warning:** `GET /agent-templates/{templateId}`: added the new `person` enum value to the `definition/parts/items/scope` response property for the response status `200`
+- **Warning:** `GET /applied-agent-templates`: added the new `channel` enum value to the `items/items/parts/items/kind` response property for the response status `200`
+- **Warning:** `GET /applied-agent-templates`: added the new `dataset` enum value to the `items/items/parts/items/kind` response property for the response status `200`
+- **Warning:** `GET /applied-agent-templates`: added the new `document` enum value to the `items/items/parts/items/kind` response property for the response status `200`
+- **Warning:** `POST /applied-agent-templates`: added the new `channel` enum value to the `parts/items/kind` response property for the response status `201`
+- **Warning:** `POST /applied-agent-templates`: added the new `dataset` enum value to the `parts/items/kind` response property for the response status `201`
+- **Warning:** `POST /applied-agent-templates`: added the new `document` enum value to the `parts/items/kind` response property for the response status `201`
+- **Warning:** `DELETE /applied-agent-templates/{appliedId}`: added the new `archived` enum value to the `parts/items/outcome` response property for the response status `200`
+- **Warning:** `DELETE /applied-agent-templates/{appliedId}`: added the new `channel` enum value to the `parts/items/kind` response property for the response status `200`
+- **Warning:** `DELETE /applied-agent-templates/{appliedId}`: added the new `dataset` enum value to the `parts/items/kind` response property for the response status `200`
+- **Warning:** `DELETE /applied-agent-templates/{appliedId}`: added the new `document` enum value to the `parts/items/kind` response property for the response status `200`
+- **Warning:** `GET /applied-agent-templates/{appliedId}`: added the new `channel` enum value to the `parts/items/kind` response property for the response status `200`
+- **Warning:** `GET /applied-agent-templates/{appliedId}`: added the new `dataset` enum value to the `parts/items/kind` response property for the response status `200`
+- **Warning:** `GET /applied-agent-templates/{appliedId}`: added the new `document` enum value to the `parts/items/kind` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `data_set.created` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `data_set.deleted` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `data_set.source_called` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `data_set.updated` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `data_set_policy.updated` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `document.channel_set` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `document.created` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `document.deleted` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `document_edit.accepted` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `document_edit.applied` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `document_edit.rejected` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `document_edit.suggested` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `document_edit.undone` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `document_policy.updated` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `data_set.created` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `data_set.deleted` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `data_set.source_called` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `data_set.updated` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `data_set_policy.updated` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `document.channel_set` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `document.created` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `document.deleted` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `document_edit.accepted` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `document_edit.applied` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `document_edit.rejected` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `document_edit.suggested` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `document_edit.undone` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `document_policy.updated` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `channel` enum value to the `appliedTemplates/items/parts/items/kind` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `data_set.created` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `data_set.deleted` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `data_set.source_called` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `data_set.updated` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `data_set_policy.updated` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `dataset` enum value to the `appliedTemplates/items/parts/items/kind` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `document` enum value to the `appliedTemplates/items/parts/items/kind` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `document.channel_set` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `document.created` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `document.deleted` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `document_edit.accepted` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `document_edit.applied` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `document_edit.rejected` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `document_edit.suggested` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `document_edit.undone` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `document_policy.updated` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `form` enum value to the `workflowRuns/items/trigger` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `involved` enum value to the `workflowRuns/items/as/items` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `poll` enum value to the `workflowRuns/items/trigger` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `quiet` enum value to the `workflowRuns/items/trigger` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `buttonsWithText` enum value to the `problems/items/code` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `connector` enum value to the `problems/items/code` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `dataSet` enum value to the `examples/items/type` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `dataSet` enum value to the `problems/items/code` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `dataSetCells` enum value to the `problems/items/code` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `documentsNotAllowed` enum value to the `problems/items/code` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `maxWait` enum value to the `problems/items/code` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `pressable` enum value to the `problems/items/code` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `startsItself` enum value to the `problems/items/code` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `tool` enum value to the `problems/items/code` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `workflow` enum value to the `problems/items/code` response property for the response status `200`
+- `POST /agent-template-previews`: added the optional property `parts/items/channel` to the response with the `200` status
+- `POST /agent-template-previews`: added the optional property `parts/items/channelPart` to the response with the `200` status
+- `POST /agent-template-previews`: added the optional property `parts/items/dataSet` to the response with the `200` status
+- `POST /agent-template-previews`: added the optional property `parts/items/document` to the response with the `200` status
+- `POST /agent-template-previews`: added the required property `parts/items/workflow/enabled` to the response with the `200` status
+- `POST /agent-template-previews`: added the required property `parts/items/workflow/scope` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `definition/parts/items/as` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `definition/parts/items/channelKind` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `definition/parts/items/columns` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `definition/parts/items/guests` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `definition/parts/items/keyColumn` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `definition/parts/items/labels` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `definition/parts/items/markdown` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `definition/parts/items/members` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `definition/parts/items/section` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `definition/parts/items/title` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `definition/parts/items/topic` to the response with the `200` status
+- `GET /applied-agent-templates`: added the optional property `items/items/parts/items/invitationIds` to the response with the `200` status
+- `GET /applied-agent-templates`: added the optional property `items/items/parts/items/uninvited` to the response with the `200` status
+- `POST /applied-agent-templates`: added the optional property `parts/items/invitationIds` to the response with the `201` status
+- `POST /applied-agent-templates`: added the optional property `parts/items/uninvited` to the response with the `201` status
+- `DELETE /applied-agent-templates/{appliedId}`: added the new optional `query` request parameter `archiveChannels`
+- `GET /applied-agent-templates/{appliedId}`: added the optional property `parts/items/invitationIds` to the response with the `200` status
+- `GET /applied-agent-templates/{appliedId}`: added the optional property `parts/items/uninvited` to the response with the `200` status
+- `POST /applied-agent-templates/{appliedId}/guest-invitations`: endpoint added
+- `GET /audit-events`: added the new enum value `data_set.created` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `data_set.deleted` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `data_set.source_called` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `data_set.updated` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `data_set_policy.updated` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `document.channel_set` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `document.created` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `document.deleted` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `document_edit.accepted` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `document_edit.applied` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `document_edit.rejected` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `document_edit.suggested` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `document_edit.undone` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `document_policy.updated` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `data_set.created` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `data_set.deleted` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `data_set.source_called` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `data_set.updated` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `data_set_policy.updated` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `document.channel_set` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `document.created` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `document.deleted` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `document_edit.accepted` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `document_edit.applied` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `document_edit.rejected` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `document_edit.suggested` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `document_edit.undone` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `document_policy.updated` to the `query` request parameter `action`
+- `GET /channel-directory`: added the optional property `items/items/firstLook` to the response with the `200` status
+- `DELETE /channel-documents/{documentId}`: endpoint added
+- `GET /channel-documents/{documentId}`: endpoint added
+- `PATCH /channel-documents/{documentId}`: endpoint added
+- `POST /channel-documents/{documentId}/caret`: endpoint added
+- `GET /channel-documents/{documentId}/comments`: endpoint added
+- `POST /channel-documents/{documentId}/comments`: endpoint added
+- `GET /channel-documents/{documentId}/commits`: endpoint added
+- `POST /channel-documents/{documentId}/commits`: endpoint added
+- `GET /channel-documents/{documentId}/edits`: endpoint added
+- `POST /channel-documents/{documentId}/edits`: endpoint added
+- `POST /channel-documents/{documentId}/edits/{editId}/undo`: endpoint added
+- `GET /channel-documents/{documentId}/objections`: endpoint added
+- `GET /channel-documents/{documentId}/sealed-entries`: endpoint added
+- `POST /channel-documents/{documentId}/sealed-entries`: endpoint added
+- `GET /channel-documents/{documentId}/versions`: endpoint added
+- `GET /channel-documents/{documentId}/versions/{version}`: endpoint added
+- `POST /channel-documents/{documentId}/versions/{version}/restore`: endpoint added
+- `PATCH /channel-entries/{entryId}`: added the optional property `closedBy` to the response with the `200` status
+- `GET /channels`: added the optional property `items/items/firstLook` to the response with the `200` status
+- `POST /channels`: added the optional property `firstLook` to the response with the `201` status
+- `GET /channels/by-id`: added the optional property `items/items/firstLook` to the response with the `200` status
+- `GET /channels/{channelId}`: added the optional property `firstLook` to the response with the `200` status
+- `PATCH /channels/{channelId}`: added the optional property `firstLook` to the response with the `200` status
+- `GET /channels/{channelId}/data-sets`: endpoint added
+- `POST /channels/{channelId}/data-sets`: endpoint added
+- `GET /channels/{channelId}/digest`: endpoint added
+- `GET /channels/{channelId}/document`: endpoint added
+- `POST /channels/{channelId}/document`: endpoint added
+- `PUT /channels/{channelId}/document`: endpoint added
+- `GET /channels/{channelId}/documents`: endpoint added
+- `POST /channels/{channelId}/documents`: endpoint added
+- `GET /channels/{channelId}/entries`: added the optional property `items/items/closedBy` to the response with the `200` status
+- `POST /channels/{channelId}/entries`: added the optional property `items/items/closedBy` to the response with the `201` status
+- `POST /channels/{channelId}/join`: added the optional property `firstLook` to the response with the `200` status
+- `POST /channels/{channelId}/sealed-documents`: endpoint added
+- `PUT /channels/{channelId}/upkeep`: endpoint added
+- `GET /data-set-policy`: endpoint added
+- `PUT /data-set-policy`: endpoint added
+- `GET /data-set-tools`: endpoint added
+- `DELETE /data-sets/{dataSetId}`: endpoint added
+- `GET /data-sets/{dataSetId}`: endpoint added
+- `PATCH /data-sets/{dataSetId}`: endpoint added
+- `GET /data-sets/{dataSetId}/rows`: endpoint added
+- `POST /data-sets/{dataSetId}/rows`: endpoint added
+- `POST /data-sets/{dataSetId}/source-agreement`: endpoint added
+- `POST /data-sets/{dataSetId}/workflows/{workflowId}/agreement`: endpoint added
+- `POST /direct-channels`: added the optional property `firstLook` to the response with the `200` status
+- `GET /document-policy`: endpoint added
+- `PUT /document-policy`: endpoint added
+- `GET /live-blocks`: endpoint added
+- `GET /me/export`: added the optional property `appliedTemplates/items/parts/items/invitationIds` to the response with the `200` status
+- `GET /me/export`: added the optional property `appliedTemplates/items/parts/items/uninvited` to the response with the `200` status
+- `GET /me/export`: added the optional property `channelEntries/items/closedBy` to the response with the `200` status
+- `GET /me/export`: added the optional property `workflowRuns/items/answers` to the response with the `200` status
+- `GET /me/export`: added the optional property `workflowRuns/items/options` to the response with the `200` status
+- `GET /me/export`: added the optional property `workflows/items/draft` to the response with the `200` status
+- `GET /me/export`: added the required property `dataSetRows` to the response with the `200` status
+- `GET /me/export`: added the required property `dataSets` to the response with the `200` status
+- `GET /me/export`: added the required property `documentChanges` to the response with the `200` status
+- `GET /me/export`: added the required property `documentEdits` to the response with the `200` status
+- `GET /me/export`: added the required property `documentVersions` to the response with the `200` status
+- `GET /me/export`: added the required property `documents` to the response with the `200` status
+- `GET /me/export`: added the required property `sealedDocumentEntries` to the response with the `200` status
+- `GET /proposals`: added the new enum value `dataSetWrite` to the `query` request parameter `kind`
+- `GET /proposals`: added the new enum value `documentEdit` to the `query` request parameter `kind`
+- `GET /search/messages`: added the optional property `channels/items/firstLook` to the response with the `200` status
+- `GET /search/messages`: added the optional property `texts` to the response with the `200` status
+- `GET /search/workspace`: added the optional property `channels/items/firstLook` to the response with the `200` status
+- `GET /search/workspace`: added the optional property `texts` to the response with the `200` status
+- `GET /users/{userId}/shared-channels`: added the optional property `items/items/firstLook` to the response with the `200` status
+- `GET /workflow-runs/{workflowRunId}`: added the optional property `steps/items/call` to the response with the `200` status
+- `POST /workflow-runs/{workflowRunId}/cancel`: added the optional property `steps/items/call` to the response with the `200` status
+- `POST /workflow-runs/{workflowRunId}/retry`: added the optional property `steps/items/call` to the response with the `200` status
+- `POST /workflow-validations`: added the new optional request property `draft`
+- `GET /workflows`: added the optional property `items/items/builtIn` to the response with the `200` status
+- `GET /workflows`: added the optional property `items/items/proposal` to the response with the `200` status
+- `POST /workflows`: added the new optional request property `draft`
+- `POST /workflows`: added the optional property `builtIn` to the response with the `201` status
+- `POST /workflows`: added the optional property `proposal` to the response with the `201` status
+- `GET /workflows/{workflowId}`: added the optional property `builtIn` to the response with the `200` status
+- `GET /workflows/{workflowId}`: added the optional property `proposal` to the response with the `200` status
+- `PATCH /workflows/{workflowId}`: added the optional property `builtIn` to the response with the `200` status
+- `PATCH /workflows/{workflowId}`: added the optional property `proposal` to the response with the `200` status
+- `PUT /workflows/{workflowId}/bearer-token`: added the required property `tools` to the response with the `200` status
+- `POST /workflows/{workflowId}/confirm`: added the optional property `builtIn` to the response with the `200` status
+- `POST /workflows/{workflowId}/confirm`: added the optional property `proposal` to the response with the `200` status
+- `GET /workflows/{workflowId}/endpoints`: added the required property `tools` to the response with the `200` status
+- `POST /workflows/{workflowId}/resume`: added the optional property `builtIn` to the response with the `200` status
+- `POST /workflows/{workflowId}/resume`: added the optional property `proposal` to the response with the `200` status
+- `GET /workflows/{workflowId}/runs`: added the optional property `items/items/steps/items/call` to the response with the `200` status
+- `POST /workflows/{workflowId}/runs`: added the optional property `steps/items/call` to the response with the `201` status
+- `POST /mcp/tools/create_document`: endpoint added
+- `POST /mcp/tools/edit_document`: endpoint added
+- `POST /mcp/tools/list_documents`: endpoint added
+- `POST /mcp/tools/propose_workflow`: endpoint added
+- `POST /mcp/tools/read_document`: endpoint added
+- `POST /mcp/tools/search_messages`: added the optional property `texts` to the response with the `200` status
+- `POST /mcp/tools/search_workspace`: added the optional property `texts` to the response with the `200` status
+
 ## [0.5.3] - 2026-12-25
 
 A hotfix of 0.5.2 with one security fix for encrypted channels. Nothing
