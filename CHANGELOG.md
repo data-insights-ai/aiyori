@@ -11,6 +11,39 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.5.3] - 2026-12-25
+
+A hotfix of 0.5.2 with one security fix for encrypted channels. Nothing
+else changes.
+
+### Upgrade
+
+- **From v0.5.0 and later the api keeps running.** There is no migration
+  and no new setting.
+- **Every member of an encrypted channel reloads the open page once.** The
+  fix is in the web app. A page still open from before the update is not
+  protected, and through it a stranger could still be added for everyone.
+- **The update does not undo an earlier attack.** What a browser opened or
+  recorded before stays as it was, also on devices restored from a key
+  backup. Check the log of each encrypted channel for people you did not
+  expect; if in doubt, start a new channel.
+
+### Security
+
+- **In an encrypted channel, only a person's certified devices count as
+  theirs.** From 0.4.0 to 0.5.2 a browser took who wrote a message, cast a
+  ballot or changed the group from the name the group gave. Whoever
+  controls the server could therefore make forged messages and votes
+  appear as verified, or add a reader under a member's name. A browser now
+  also checks the device's key against the one that the person's identity
+  key certified. What does not match opens as no message and no ballot,
+  brings nobody into the group and is marked in the channel's log.
+
+### Fixed
+
+- A message of a device whose certificate arrives late opens once the
+  certificate is there, instead of staying unverified.
+
 ## [0.5.2] - 2026-12-24
 
 A hotfix of 0.5.1: workflows run again. Nothing else changes.
