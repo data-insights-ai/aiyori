@@ -482,8 +482,10 @@ server is protected by its lower bound, not its upper one.
   A message of a workflow, or of an assistant answering for one, fires
   no `message` or `quiet` trigger of the same workflow. Every effect
   carries its run's depth: an entry it wrote, a document it changed, a
-  form it posted, a message another workflow hears and a workflow it started fire at
-  depth + 1, and past the depth limit nothing fires. A definition that
+  form it posted, a message another workflow hears and a workflow it
+  started fire at depth + 1, and past the depth limit nothing fires.
+  What an assistant writes as it answers the run, in its step or because
+  a message of the run mentions it, is such an effect too. A definition that
   starts itself, directly or around, is refused.
 - Whom a step may address is the owner's right: a group, a whole
   channel where the owner may mention it. An `ask` is held to chat's

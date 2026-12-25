@@ -317,7 +317,7 @@ func (s *Service) answerCommand(ctx context.Context, a act) (outcome, error) {
 	if failed, err := s.joinAsCaller(ctx, cmd, a, place); failed != nil || err != nil {
 		return deref(failed), err
 	}
-	m, err := s.p.Chat.Post(a.owner, place, chat.NewMessage{ID: a.claim.EffectID, Markdown: text, ThreadRootID: cmd.run.ThreadRootID})
+	m, err := s.p.Chat.Post(a.owner, place, chat.NewMessage{ID: a.claim.EffectID, Markdown: text, ThreadRootID: cmd.run.ThreadRootID, Run: postingRun(a)})
 	if Refused(err) {
 		return outcome{failed: workflows.ErrorStepFailed}, nil
 	}

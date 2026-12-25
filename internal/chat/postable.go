@@ -325,6 +325,10 @@ type NewMessage struct {
 	// on their behalf; only the workflows module sets it, for the person
 	// whose workflow it runs, never the API.
 	Automation *Automation
+	// Run is the workflow run that posts the message, which the answers it
+	// asks for are an effect of; only the workflows module sets it, never
+	// the API.
+	Run WorkflowRun
 	// Cards are the structured blocks under the text that an incoming
 	// webhook or an import gave it (CheckCards); nil for most messages.
 	Cards []rich.Card

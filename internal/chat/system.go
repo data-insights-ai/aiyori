@@ -138,4 +138,17 @@ type Persona struct {
 type Automation struct {
 	WorkflowID uuid.UUID `json:"workflowId"`
 	Name       string    `json:"name"`
+	// RunDepth is WorkflowRun.Depth of the run that posted it, for an
+	// assistant asked to answer it later (answers.Asker.Ask).
+	RunDepth int `json:"runDepth,omitzero"`
+}
+
+// WorkflowRun is the run of a workflow that posts a message, a person's
+// own or any other: what an assistant does as it answers the message is an
+// effect of that run (docs/explanation/workflows.md, "Loops"). Depth is
+// how deep it is in a chain of runs. The zero WorkflowRun is no run.
+type WorkflowRun struct {
+	WorkflowID uuid.UUID
+	ID         uuid.UUID
+	Depth      int
 }

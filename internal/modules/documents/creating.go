@@ -191,7 +191,7 @@ func (s *Service) create(
 
 // titleMessage is the message of a document: its title, which mentions nobody.
 func titleMessage(title string, run Run) chat.NewMessage {
-	return chat.NewMessage{Markdown: mentions.Escape(title), Automation: run.Automation}
+	return chat.NewMessage{Markdown: mentions.Escape(title), Automation: run.Automation, Run: run.PostedBy}
 }
 
 // mayCreate is the conversation and the policy as it applies, once it lets p create a document
