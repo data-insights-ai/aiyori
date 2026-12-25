@@ -20,11 +20,15 @@ import (
 // as the kind takes them.
 type Parameters func(kind string, query url.Values) map[string]any
 
+// unheld takes out what no text of a document holds: NUL, which Markdown
+// reads as U+FFFD, and the carriage returns of line ends.
+var unheld = strings.NewReplacer("\r", "", "\x00", "\uFFFD")
+
 // Written reads Markdown as Doc.Markdown writes it and as a message has it
 // (GitHub Flavored): what a document cannot hold becomes its text. The zero
 // Doc for a text of nothing.
 func Written(text string, parameters Parameters) (Doc, error) {
-	src := []byte(strings.ReplaceAll(strings.ToValidUTF8(text, "\uFFFD"), "\r", ""))
+	src := []byte(unheld.Replace(strings.ToValidUTF8(text, "\uFFFD")))
 	doc, err := gfm.Read(src)
 	if err != nil {
 		return Doc{}, refuse("Markdown with too much markup in one place")
