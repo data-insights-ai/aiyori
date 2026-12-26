@@ -29,6 +29,8 @@ export interface AnonymousPoll {
   closesAt: number;
   /** Accounts deleted since they asked for a token. */
   erased: number;
+  /** What a ballot is answered in place of being taken. */
+  refusal?: Error;
 }
 
 interface World {
@@ -65,7 +67,9 @@ export function anonymousPolls(
     },
     castAnonymousBallot(pollId, ballot) {
       return new Promise((resolve) => {
-        if (!poll(pollId, true).box.cast(ballot)) throw new Conflict('a later revision');
+        const { box, refusal } = poll(pollId, true);
+        if (refusal) throw refusal;
+        if (!box.cast(ballot)) throw new Conflict('a later revision');
         resolve();
       });
     },

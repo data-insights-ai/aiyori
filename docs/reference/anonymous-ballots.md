@@ -153,7 +153,12 @@ address, one process first reads a ballot whole, up to 8 KiB and within
 5 seconds, and only then takes one of 16 turns to check and store it (up
 to 10 seconds). A ballot waits up to 3 seconds for its turn, then the
 answer is 503 and the device tries again after a new random wait. A
-sender that is slow holds a connection and no turn.
+sender that is slow holds a connection and no turn, and is answered 408.
+
+Only an answer about the ballot itself ends the device's attempts: 409
+(the poll closed, or its box holds another ballot of the voter key) and
+422 (the ballot does not verify). After any other answer, or none, the
+ballot waits anew as under Timing, until `closesAt`.
 
 ### 6. Storage
 

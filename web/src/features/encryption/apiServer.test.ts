@@ -23,7 +23,7 @@ function answers(status: number, body: string, type = json) {
 }
 
 /** Failures with the status that are not the server's. */
-const foreign = (status: 404 | 409 | 422 | 500 | 507): [body: string, type: string][] => [
+const foreign = (status: number): [body: string, type: string][] => [
   ['', 'text/plain'],
   ['', json],
   ['<html>Not here</html>', 'text/html'],
@@ -108,4 +108,14 @@ test('an anonymous ballot goes without the session, a referrer or a header of th
   });
   expect([...request.headers]).toEqual([['content-type', 'application/json']]);
   expect(await request.json()).toEqual({ pollId: 'poll', ballot });
+});
+
+test('a ballot whose failure is not the server’s was not refused', async () => {
+  for (const status of [403, 408, 429, 502, 503])
+    for (const [body, type] of foreign(status)) {
+      answers(status, body, type);
+      await expect(apiServer.castAnonymousBallot('poll', ballot)).rejects.toMatchObject({
+        name: 'Unreachable',
+      });
+    }
 });

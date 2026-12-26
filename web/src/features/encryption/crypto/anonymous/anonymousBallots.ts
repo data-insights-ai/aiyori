@@ -58,6 +58,14 @@ export const requestText = (
     `aiyori ballot token request\n${channelId}\n${pollId}\n${String(r.generation)}:${String(r.epoch)}\n${r.blinded}`,
   );
 
+/** Whether the server judged the ballot: the poll closed or its box holds
+ * another of this token (409), or it does not verify (422). Any other
+ * answer is of the way there (a slow connection's 408, a limit's 429, a
+ * proxy's 403, a release without the route) and must not cost the vote;
+ * the poll's closing ends the attempts. */
+const refusedForGood = (e: unknown) =>
+  e instanceof Conflict || (e instanceof Refused && e.status === 422);
+
 export class AnonymousBallots {
   /** Set once this engine looked at what was due before it started. */
   private started = false;
@@ -220,8 +228,8 @@ export class AnonymousBallots {
     return next;
   }
 
-  /** Sends one ballot; it answers when to try again, if the server did not
-   * answer or could not take it now. */
+  /** Sends one ballot; it answers when to try again, unless the server
+   * took it or refused the ballot itself. */
   private async sendOne(pollId: string, vote: Vote): Promise<number | undefined> {
     const rest = { ...vote };
     delete rest.due;
@@ -233,7 +241,7 @@ export class AnonymousBallots {
     try {
       await this.p.server.castAnonymousBallot(pollId, vote.ballot);
     } catch (e) {
-      if (e instanceof Conflict || e instanceof Refused) {
+      if (refusedForGood(e)) {
         await keepVote(this.p.store, pollId, { ...rest, tried: true, late: true });
         return undefined;
       }
