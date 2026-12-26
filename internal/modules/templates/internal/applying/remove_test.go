@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -109,7 +110,7 @@ func TestRemovingATemplateWhosePartsNameNoChannel(t *testing.T) {
 	} {
 		w := newWorld(t)
 		a := w.apply(w.as(w.owner), w.standup())
-		if err := w.store.Delete(t.Context(), a.ID, templates.AppliedEvent{}); err != nil {
+		if err := w.store.Delete(t.Context(), a.ID, time.Time{}, templates.AppliedEvent{}); err != nil {
 			t.Fatal(err)
 		}
 		for i := range a.Parts {

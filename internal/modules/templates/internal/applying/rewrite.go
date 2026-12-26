@@ -71,6 +71,7 @@ func (s *Service) update(ctx context.Context, a Applied, r UpdateRequest, undone
 	if next.Parts, undos, err = s.writeAll(ctx, u); err != nil {
 		return Applied{}, err
 	}
+	u.keepDirect(next.Parts)
 	for _, part := range u.left {
 		part.Obsolete = true
 		next.Parts = append(next.Parts, part)
@@ -85,6 +86,19 @@ func (s *Service) update(ctx context.Context, a Applied, r UpdateRequest, undone
 	s.recordUpdate(ctx, u, next)
 	next.Uninvited = u.guests()
 	return next, err
+}
+
+// keepDirect keeps in the row the direct conversation of who applied the
+// template when another person updates it, whose own is not theirs.
+func (u *updating) keepDirect(parts []AppliedPart) {
+	if u.applierID == u.from.AppliedBy {
+		return
+	}
+	for i, c := range u.changes {
+		if parts[i].Kind == definition.KindAgent && c.part != nil {
+			parts[i].Direct = c.part.Direct
+		}
+	}
 }
 
 // may refuses an update that is not the one the preview showed, or one

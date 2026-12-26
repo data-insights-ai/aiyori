@@ -101,12 +101,15 @@ func (s *Store) Release(_ context.Context, id uuid.UUID, at time.Time, restored 
 }
 
 // Delete implements applying.Store.
-func (s *Store) Delete(_ context.Context, id uuid.UUID, ev templates.AppliedEvent) error {
+func (s *Store) Delete(_ context.Context, id uuid.UUID, claimed time.Time, ev templates.AppliedEvent) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	i := slices.IndexFunc(s.applied, func(a applying.Applied) bool { return a.ID == id })
 	if i < 0 {
 		return templates.ErrNotFound
+	}
+	if !s.applied[i].Claimed.Equal(claimed) {
+		return templates.ErrStale
 	}
 	s.applied = slices.Delete(s.applied, i, i+1)
 	s.events = append(s.events, ev)

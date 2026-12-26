@@ -215,7 +215,7 @@ func (s *Service) nameApplied(ctx context.Context, u *updating, groups map[int][
 		if part.Kind == definition.KindAgent {
 			u.choice.ID = part.ID
 			var err error
-			if id, err = s.direct(ctx, u.from, part, as); err != nil {
+			if id, err = s.direct(ctx, u, part, as); err != nil {
 				return err
 			}
 		}
@@ -227,16 +227,21 @@ func (s *Service) nameApplied(ctx context.Context, u *updating, groups map[int][
 }
 
 // direct is the caller's direct conversation with the template's
-// assistant, where applying opened one: a row of 0.6.0 and before does not
+// assistant. The row names that of who applied it, which nobody else
+// reads; for them it is where applying opened one: a row of 0.6.0 and before does not
 // say so, but has a workflow without a channel, which posts there. Zero
 // for one the new version names first or that is not there: the update
 // opens it once it writes (named).
-func (s *Service) direct(ctx context.Context, a Applied, part AppliedPart, name string) (uuid.UUID, error) {
-	named := slices.ContainsFunc(a.Parts, func(p AppliedPart) bool {
+func (s *Service) direct(ctx context.Context, u *updating, part AppliedPart, name string) (uuid.UUID, error) {
+	theirs := u.applierID != u.from.AppliedBy
+	named := theirs || slices.ContainsFunc(u.from.Parts, func(p AppliedPart) bool {
 		return p.Kind == definition.KindWorkflow && p.Key == "" && p.ChannelID == uuid.UUID{}
 	})
-	if part.Direct != (uuid.UUID{}) || name == "" || !named {
+	if !theirs && part.Direct != (uuid.UUID{}) {
 		return part.Direct, nil
+	}
+	if name == "" || !named {
+		return uuid.UUID{}, nil
 	}
 	cctx, err := as(ctx, identity.ScopeChatWrite)
 	if err != nil {

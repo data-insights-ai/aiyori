@@ -2,8 +2,8 @@
 
 package applying
 
-// One update of an applied template at a time: it claims the row before it
-// reads any part, so that another one is refused before it wrote anything
+// One update or removal of an applied template at a time: it claims the row
+// before it reads any part, so that another is refused before it did anything
 // (Applied.Claimed), and gives the row back however it ends.
 
 import (
@@ -17,18 +17,18 @@ import (
 )
 
 // claimLasts is after how long a claim is one that nobody gave back, as
-// the server stopped: far longer than any update runs.
+// the server stopped: far longer than any of them runs.
 const claimLasts = 10 * time.Minute
 
-// free refuses a while an update of it runs.
+// free refuses a while an update or a removal of it runs.
 func (s *Service) free(a Applied) error {
 	if a.Claimed.IsZero() || s.p.Now().Sub(a.Claimed) >= claimLasts {
 		return nil
 	}
-	return fmt.Errorf("%w: another update of it is running", templates.ErrStale)
+	return fmt.Errorf("%w: another update or its removal is running", templates.ErrStale)
 }
 
-// claim is a, claimed for the caller's update.
+// claim is a, claimed for the caller's update or removal.
 func (s *Service) claim(ctx context.Context, a Applied) (Applied, error) {
 	if err := s.free(a); err != nil {
 		return Applied{}, err
@@ -41,8 +41,7 @@ func (s *Service) claim(ctx context.Context, a Applied) (Applied, error) {
 	return a, nil
 }
 
-// release gives the row back as it was before the update that claimed it
-// as a, with what undoing made of parts, also when the request was
+// release gives the row back as it was before what claimed it as a, with what undoing made of parts, also when the request was
 // canceled.
 func (s *Service) release(ctx context.Context, a Applied, parts []AppliedPart) {
 	ctx = context.WithoutCancel(ctx)

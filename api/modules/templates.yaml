@@ -234,9 +234,10 @@ paths:
         (updateChannel). Messages stay. A part removed by hand since is reported gone. When a part's
         operation fails, the parts before it stay removed, the applied
         template stays, and the answer is that operation's error, its
-        detail naming the part; removing again goes on from there. Another
-        person's own workflow, which only they may remove, is such an error
-        (403). 409 while an update of the applied template runs. 404 for
+        detail naming the part; removing again goes on from there. While
+        it has another person's own workflow, which only they may remove,
+        it answers 403 and removes nothing. 409 while an update or another
+        removal of the applied template runs. 404 for
         an applied template the caller does not see
         (getAppliedAgentTemplate).
       tags: [template]
@@ -331,8 +332,8 @@ paths:
         caller; one that fills a data set is disabled until a person checked
         it. The request names the templateVersion and the digest of each
         skill the preview showed; a template, a skill or a part named that
-        changed since is 409, and so is an update while another one of the
-        same applied template runs. What someone writes into a part while
+        changed since is 409, and so is an update while another one or the
+        removal of the same applied template runs. What someone writes into a part while
         the update runs stays: the update is a conflict, or its undoing
         names the part. While a part is refused nothing is written. A
         part that fails undoes the changes before it, and the answer is the

@@ -10,6 +10,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents/documentstest"
 )
 
 // A document gets another title and text in the place of all its blocks,
@@ -76,5 +77,39 @@ func TestARefusedRewriteSaysWhenItPutTheTitleBack(t *testing.T) {
 	since, err := f.Service.SinceWritten(f.ada, d.ID, got.UpdatedAt)
 	if err != nil || !since.Untouched || since.Title != "Guide" {
 		t.Errorf("since: %+v %v", since, err)
+	}
+}
+
+// Someone writes in the document while it is rewritten: their text stays,
+// and so does no title of the refused rewrite, unless they renamed it.
+func TestARewriteBesideSomeoneWritingLeavesNoTitle(t *testing.T) {
+	for name, renames := range map[string]bool{"wrote": false, "renamed": true} {
+		f := newTeam(t)
+		made := f.Document(f.ada, f.channel, "Guide")
+		d, err := f.Service.Rewrite(f.ada, made.ID, made.UpdatedAt, "Guide", "one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		beside := func() {
+			f.Now = f.Now.Add(time.Minute)
+			f.Send(f.ben, d.ID, documentstest.Typing(1, "zero "))
+			if !renames {
+				return
+			}
+			if _, err := f.Service.Rename(f.ben, d.ID, "Ours"); err != nil {
+				t.Error(err)
+			}
+		}
+		// The first time asked for is the renaming's, the next the text's.
+		f.BeforeStoring = func() { f.BeforeStoring = beside }
+		got, err := f.Service.Rewrite(f.ada, d.ID, d.UpdatedAt, "Handbook", "two")
+		if !errors.Is(err, documents.ErrChanged) || errors.Is(err, documents.ErrNotUndone) != renames || !got.UpdatedAt.IsZero() {
+			t.Errorf("%s: %+v %v", name, got, err)
+		}
+		now, err := f.Service.Get(f.ada, d.ID)
+		want := map[bool]string{false: "Guide", true: "Ours"}[renames]
+		if err != nil || now.Title != want || strings.TrimSpace(now.Tree.Markdown(nil)) != "zero one" {
+			t.Errorf("%s: %q reads %q, %v", name, now.Title, now.Tree.Markdown(nil), err)
+		}
 	}
 }

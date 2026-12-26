@@ -68,7 +68,14 @@ func deleted(t *testing.T, s applying.Store) {
 	if err != nil || len(got.Parts) != 2 || got.Parts[1].Joined == nil || !got.Parts[1].Joined.Equal(joined) {
 		t.Fatalf("read %+v, %v", got, err)
 	}
-	err = s.Delete(t.Context(), a.ID, templates.AppliedEvent{AppliedID: a.ID, OwnerID: ada})
+	if err := s.Claim(t.Context(), got, joined); err != nil {
+		t.Fatal(err)
+	}
+	err = s.Delete(t.Context(), a.ID, time.Time{}, templates.AppliedEvent{AppliedID: a.ID, OwnerID: ada})
+	if !errors.Is(err, templates.ErrStale) {
+		t.Errorf("claimed by another: %v", err)
+	}
+	err = s.Delete(t.Context(), a.ID, joined, templates.AppliedEvent{AppliedID: a.ID, OwnerID: ada})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +85,7 @@ func deleted(t *testing.T, s applying.Store) {
 	if _, err := s.Applied(t.Context(), other.ID); err != nil {
 		t.Errorf("another: %v", err)
 	}
-	err = s.Delete(t.Context(), a.ID, templates.AppliedEvent{AppliedID: a.ID, OwnerID: ada})
+	err = s.Delete(t.Context(), a.ID, joined, templates.AppliedEvent{AppliedID: a.ID, OwnerID: ada})
 	if !errors.Is(err, templates.ErrNotFound) {
 		t.Errorf("removed twice: %v", err)
 	}

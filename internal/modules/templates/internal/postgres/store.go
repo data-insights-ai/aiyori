@@ -198,18 +198,21 @@ func (s *Store) Release(ctx context.Context, id uuid.UUID, at time.Time, restore
 }
 
 // Delete implements applying.Store.
-func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev templates.AppliedEvent) error {
+func (s *Store) Delete(ctx context.Context, id uuid.UUID, claimed time.Time, ev templates.AppliedEvent) error {
 	payload, err := ev.Payload()
 	if err != nil {
 		return fmt.Errorf("encode the event: %w", err)
 	}
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
-		n, err := s.q(ctx).DeleteApplied(ctx, id)
+		now, err := s.locked(ctx, id)
 		if err != nil {
 			return err
 		}
-		if n == 0 {
-			return templates.ErrNotFound
+		if !now.Claimed.Equal(claimed) {
+			return templates.ErrStale
+		}
+		if err := s.q(ctx).DeleteApplied(ctx, id); err != nil {
+			return err
 		}
 		return s.writeEvent(ctx, ev, payload)
 	})

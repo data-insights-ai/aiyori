@@ -241,6 +241,9 @@ func (s *Service) liveDocument(ctx context.Context, u *updating, st *step, part 
 		d, err := s.p.Documents.Rewrite(wctx, part.ID, since.UpdatedAt, want.Title, want.Markdown)
 		if err != nil {
 			restore(d)
+			if errors.Is(err, documents.ErrNotUndone) {
+				return rewritten{back: func(context.Context) error { return err }}, err // for the answer to name it
+			}
 			return rewritten{}, err
 		}
 		return rewritten{written: &d.UpdatedAt, back: scoped(identity.ScopeDocumentsWrite, func(ctx context.Context) error {

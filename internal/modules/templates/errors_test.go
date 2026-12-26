@@ -29,6 +29,14 @@ func TestAnUpdatesErrorSaysWhatIsLeft(t *testing.T) {
 	}
 }
 
+// A removal refused before it began says that nothing was removed.
+func TestARefusedRemovalSaysNothingWasRemoved(t *testing.T) {
+	e := templates.PartError{Index: 3, Kind: "workflow", Removing: true, Refused: true, Err: errors.New("secret")}
+	if got := e.Error(); !strings.Contains(got, "nothing was removed") || strings.Contains(got, "secret") {
+		t.Errorf("%q", got)
+	}
+}
+
 // What is left once storing failed is told without the store's own text,
 // and nothing left is the error alone.
 func TestAnUndoneRequestSaysWhatIsLeft(t *testing.T) {

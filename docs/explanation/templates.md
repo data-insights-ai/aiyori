@@ -238,10 +238,10 @@ rights applying needs for what it writes, and names the template version
 and skill digests its preview showed; when one of them, or a part named
 in `overwrite` or `restore`, changed since, it answers 409.
 
-One update of an applied template runs at a time. It claims the row
-(`claimed_at`) before it reads any part, so another one, and removing it,
-answer 409 and write nothing. The claim ends with the update, or after
-ten minutes when the server stopped.
+One update or removal of an applied template runs at a time. It claims
+the row (`claimed_at`) before it reads any part, so another one answers
+409 and does nothing. The claim ends with it, or after ten minutes when
+the server stopped.
 
 - **Which part is which.** A part of the new version is the applied one
   of its kind with the same `as`, or else the same name, title, section
@@ -291,8 +291,10 @@ renamed, replied to or made the channel's stays, and so does text put
 into the channel's document. A data set goes while it is empty, nothing
 else fills it and no document of the template stayed. What is not found
 counts as gone only while the caller reads the channel it was in:
-otherwise removing is refused, since the applied template alone still
-knows of it. A channel the template created stays too, with its members and
+otherwise removing stops there, since the applied template alone still
+knows of it. Another person's own workflow is looked for first: while
+there is one, removing is refused with nothing removed, until that
+person removes the workflow. A channel the template created stays too, with its members and
 guests, since people work in it; it is archived only when the request
 says so (`archiveChannels`), by a caller who may archive it. An
 existing assistant is left as it was. Deleting a template

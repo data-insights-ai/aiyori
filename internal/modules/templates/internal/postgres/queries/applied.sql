@@ -18,7 +18,7 @@ LIMIT sqlc.arg(max_rows);
 SELECT id, template_id, source, version, parameter_values, applied_by, owner_id, applied_at, parts, claimed_at
 FROM templates.applied WHERE owner_id = $1 ORDER BY id;
 
--- name: DeleteApplied :execrows
+-- name: DeleteApplied :exec
 DELETE FROM templates.applied WHERE id = $1;
 
 -- name: DeleteAppliedOwnedBy :exec

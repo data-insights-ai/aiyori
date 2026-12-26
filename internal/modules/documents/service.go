@@ -247,7 +247,8 @@ func (s *Service) CheckRewrite(ctx context.Context, id uuid.UUID, title, markdow
 // Rewrite gives a document another title and text in the place of its
 // own, as the caller. ErrChanged is one that changed since written, its
 // UpdatedAt when the caller read it, or that someone writes in meanwhile.
-// With an error it returns the document whose title it put back, if any.
+// A failure puts the title back and returns the document, unless someone
+// wrote in it since; ErrNotUndone comes with a title that could not be.
 func (s *Service) Rewrite(ctx context.Context, id uuid.UUID, written time.Time, title, markdown string) (Document, error) {
 	t, err := s.Get(ctx, id)
 	if err != nil {
@@ -271,16 +272,16 @@ func (s *Service) Rewrite(ctx context.Context, id uuid.UUID, written time.Time, 
 		}
 	}
 	e, err := s.Edit(ctx, NewEdit{DocumentID: id, Ref: uuid.NewV7(), Edits: edits})
-	if err != nil {
-		ctx = context.WithoutCancel(ctx)
-		now, read := s.store.Document(ctx, id)
-		if title == t.Title || read != nil || !now.UpdatedAt.Equal(named.UpdatedAt) {
-			return Document{}, errors.Join(err, read) // someone wrote since: theirs stays
-		}
-		back, undo := s.Rename(ctx, id, t.Title)
-		return back, errors.Join(err, undo)
+	switch {
+	case err == nil:
+		return e.Document, nil
+	case e.InEffect: // written, and then not read again
+		return Document{}, errors.Join(err, ErrNotUndone)
+	case title == t.Title:
+		return Document{}, err
 	}
-	return e.Document, nil
+	back, undo := s.titleBack(context.WithoutCancel(ctx), named, t.Title)
+	return back, errors.Join(err, undo)
 }
 
 // delete is Delete, for a document untouched since written alone unless

@@ -9,6 +9,9 @@ import (
 	"testing"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -55,8 +58,12 @@ func TestAnothersOwnWorkflowIsHiddenAndKept(t *testing.T) {
 			t.Fatalf("parts %+v, deleted %v", next.Parts, w.flows.deleted)
 		}
 	}
-	if _, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{}); !errors.Is(err, workflows.ErrForbidden) || w.store.Len() != 1 {
+	if _, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{}); !errors.Is(err, workflows.ErrForbidden) || w.store.Len() != 1 ||
+		!strings.Contains(err.Error(), "nothing was removed") {
 		t.Errorf("removed: %v, %d stored", err, w.store.Len())
+	}
+	if len(w.assistants.skills.files) != 1 || len(w.docs.all) != 1 || len(w.sets.all) != 1 || len(w.flows.deleted) != 0 {
+		t.Errorf("a refused removal removed parts: deleted %v", w.flows.deleted)
 	}
 	w.flows.person(mine, func(f *workflows.Workflow) { f.OwnerID = w.owner })
 	next := w.update(a.ID, applying.UpdateRequest{Version: 1})
@@ -109,5 +116,36 @@ func TestIDsAreStoredInOneSpelling(t *testing.T) {
 	w.update(a.ID, applying.UpdateRequest{Version: 1})
 	if stored, _ = w.stored(a.ID); stored.Values["channel"] != w.channel.String() {
 		t.Errorf("updated with %v", stored.Values)
+	}
+}
+
+// Another admin who updates the organization's template gets their own
+// direct conversation, not that of who applied it, which the row keeps.
+func TestAnotherAdminUpdatesWithTheirOwnDirectConversation(t *testing.T) {
+	as := []string{"kind: agent, displayName", "kind: agent, as: direct, displayName"}
+	first := kit(as...)
+	first["kit.yaml"].Data = []byte(strings.Replace(string(first["kit.yaml"].Data), "version: 2", "version: 1", 1))
+	w := newWorldOf(t, first)
+	second := uuid.NewV7()
+	w.channels.members[w.channel][w.admin], w.channels.members[w.channel][second] = chat.RoleOwner, chat.RoleOwner
+	organizations := newAssistant
+	organizations.Owner = assistant.OwnerOrganization
+	a := w.apply(w.as(w.admin), applying.Request{
+		TemplateID: "kit", Version: 1, Assistant: organizations, Values: map[string]any{"channel": w.channel.String()}, SkillDigests: map[int]string{6: "d1"},
+	})
+	appliers := a.Parts[0].Direct
+	w.ship(kit(append(as, "  - kind: document", ownWorkflow+"  - kind: document")...))
+	ctx := identity.WithPrincipal(t.Context(), identity.Principal{UserID: second, Role: identity.RoleAdmin})
+	next, err := w.s.Update(ctx, a.ID, applying.UpdateRequest{Version: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	made := w.flows.created[len(w.flows.created)-1]
+	text := string(made.Definition)
+	if made.Name != "Mine" || strings.Contains(text, appliers.String()) || !strings.Contains(text, w.channels.direct.String()) {
+		t.Errorf("created %s: %s, the applier's is %s", made.Name, text, appliers)
+	}
+	if _, reads := w.channels.role(w.channels.direct, second); !reads || next.Parts[0].Direct != appliers {
+		t.Errorf("reads theirs: %v; the row keeps %s, was %s", reads, next.Parts[0].Direct, appliers)
 	}
 }

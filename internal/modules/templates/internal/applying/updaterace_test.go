@@ -13,6 +13,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -241,5 +242,42 @@ func TestAnUndoStartsNoStoppedWorkflow(t *testing.T) {
 		if got := w.flows.all[id]; got.Enabled || got.PausedReason != workflows.ErrorReview || !strings.Contains(string(got.Definition), "Hello.") {
 			t.Errorf("%s: enabled %v, paused %q, %s", name, got.Enabled, got.PausedReason, got.Definition)
 		}
+	}
+}
+
+// A removal claims the row as an update does, so that none adds parts
+// beside it, and gives it back when it fails.
+func TestAnUpdateDuringARemovalWritesNothing(t *testing.T) {
+	w, a := withKit(t, "  - kind: dataset", secondWorkflow+"  - kind: dataset")
+	var beside error
+	w.flows.failsDelete = errBroken
+	w.flows.beforeDelete = func() {
+		w.flows.beforeDelete = nil
+		_, beside = w.s.Update(w.as(w.owner), a.ID, applying.UpdateRequest{Version: 2})
+	}
+	if _, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{}); !errors.Is(err, errBroken) {
+		t.Fatalf("removed: %v", err)
+	}
+	if !errors.Is(beside, templates.ErrStale) || w.flows.count() != 2 {
+		t.Errorf("updated beside it: %v, %d workflows", beside, w.flows.count())
+	}
+	if stored, _ := w.stored(a.ID); !stored.Claimed.IsZero() {
+		t.Errorf("still claimed at %v", stored.Claimed)
+	}
+	w.flows.failsDelete = nil
+	if _, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{}); err != nil || w.store.Len() != 0 {
+		t.Errorf("removed again: %v, %d stored", err, w.store.Len())
+	}
+}
+
+// A document that keeps the template's new title after a failure is named
+// as not undone.
+func TestATitleThatStaysIsNamed(t *testing.T) {
+	w, a := withKit(t, changes...)
+	w.docs.failsRewrite = errors.Join(documents.ErrChanged, documents.ErrNotUndone)
+	_, err := w.s.Update(w.as(w.owner), a.ID, toVersion2)
+	part, _ := errors.AsType[*templates.PartError](err)
+	if part == nil || !slices.Equal(part.UndoFailed, []int{5}) || !errors.Is(err, documents.ErrChanged) {
+		t.Errorf("updated: %v", err)
 	}
 }

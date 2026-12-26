@@ -122,15 +122,16 @@ type Store interface {
 	// writes ev in its transaction. templates.ErrStale is one that changed
 	// since (Unchanged), templates.ErrNotFound one no longer there.
 	Replace(ctx context.Context, was, next Applied, ev templates.AppliedEvent) error
-	// Claim notes at as when an update claimed was, which it read;
+	// Claim notes at as when an update or a removal claimed was, as read;
 	// templates.ErrStale and templates.ErrNotFound as for Replace.
 	Claim(ctx context.Context, was Applied, at time.Time) error
 	// Release ends the claim of at and keeps what undoing made of the
 	// parts restored (WithRestored); nothing once that claim is over.
 	Release(ctx context.Context, id uuid.UUID, at time.Time, restored []AppliedPart) error
-	// Delete deletes the applied template id and writes ev in its
-	// transaction; one not there is templates.ErrNotFound.
-	Delete(ctx context.Context, id uuid.UUID, ev templates.AppliedEvent) error
+	// Delete deletes the applied template id while claimed is its claim and
+	// writes ev in its transaction. templates.ErrStale is one another has
+	// claimed since, templates.ErrNotFound one not there.
+	Delete(ctx context.Context, id uuid.UUID, claimed time.Time, ev templates.AppliedEvent) error
 	Applied(ctx context.Context, id uuid.UUID) (Applied, error)
 	// Visible lists, newest first, up to limit applied templates with an
 	// id below before (zero: from the newest) that viewer owns or applied
@@ -332,7 +333,8 @@ type Applied struct {
 	OwnerID   uuid.UUID
 	AppliedAt time.Time
 	Parts     []AppliedPart
-	// Claimed is when the update that runs now claimed it; zero for none.
+	// Claimed is when the update or removal that runs now claimed it; zero
+	// for none.
 	Claimed time.Time
 	// Uninvited are the guests' addresses by their channel part's index,
 	// for an admin to invite: only in Apply's answer, never stored.

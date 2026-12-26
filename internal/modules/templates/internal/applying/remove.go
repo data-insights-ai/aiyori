@@ -78,19 +78,38 @@ func (r Removal) keeps(part AppliedPart) bool {
 // it created are disabled and archived as r says. When a part's operation fails, the
 // parts removed before it stay removed, the applied template stays, and
 // the answer is a templates.PartError; removing again goes on, finding
-// those parts gone.
+// those parts gone. Another person's own workflow, which only they may
+// remove, refuses the whole before anything is removed.
 func (s *Service) Remove(ctx context.Context, id uuid.UUID, r Removal) ([]RemovedPart, error) {
 	a, err := s.Get(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.free(a); err != nil {
+	if a, err = s.claim(ctx, a); err != nil {
 		return nil, err
 	}
+	out, err := s.remove(ctx, a, r)
+	if err != nil {
+		s.release(ctx, a, nil)
+		return nil, err
+	}
+	s.recordRemoval(ctx, a, out)
+	return out, nil
+}
+
+// remove is Remove of a, which it claimed.
+func (s *Service) remove(ctx context.Context, a Applied, r Removal) ([]RemovedPart, error) {
 	var assistantID uuid.UUID
 	for _, part := range a.Parts {
 		if part.Kind == definition.KindAgent {
 			assistantID = part.ID
+		}
+		hidden, err := s.hidden(ctx, part)
+		if err == nil && hidden {
+			err = errHidden
+		}
+		if err != nil {
+			return nil, &templates.PartError{Index: part.Index, Kind: part.Kind, Removing: true, Refused: true, Err: err}
 		}
 	}
 	out := make([]RemovedPart, len(a.Parts))
@@ -103,11 +122,7 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, r Removal) ([]Remove
 		out[i] = RemovedPart{AppliedPart: part, Outcome: outcome}
 		shown = shown || part.Kind == definition.KindDocument && outcome == Kept
 	}
-	if err := s.p.Store.Delete(ctx, a.ID, a.event()); err != nil {
-		return nil, err
-	}
-	s.recordRemoval(ctx, a, out)
-	return out, nil
+	return out, s.p.Store.Delete(ctx, a.ID, a.Claimed, a.event())
 }
 
 // takeBack removes one part, which is gone only once the caller

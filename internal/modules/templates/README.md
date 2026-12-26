@@ -64,8 +64,8 @@ templates and the policy follow.
 - Updating (`update.go`, docs/explanation/templates.md, "Applied
   templates") plans the new version as the preview of applying does, with
   the parts that are there in the place of new ones, and reads each as
-  the caller. It claims the row first (`Store.Claim`), so a second update
-  and a removal are refused before they write. Each write names what it
+  the caller. It claims the row first (`Store.Claim`), as removing does, so a second
+  update or removal is refused before it does anything. Each write names what it
   replaces, and the part's owner refuses it once that changed: by version
   (`assistant.Service.Update`, `datasets.Service.Update`,
   `workflows.Service.Update`, which also compares the name), by time
@@ -90,7 +90,8 @@ templates and the policy follow.
   stayed. A part deleted by hand is gone; one not found while the caller
   does not read its channel (`AppliedPart.ChannelID`), or that is another
   person's own workflow (`workflows.Service.Exists`), stops the removal,
-  as it is or may be still there. When one fails, the
+  as it is or may be still there; such a workflow is looked for before
+  anything is removed. When one fails, the
   ones before it stay removed and so does the applied template, and
   removing again goes on from there.
 

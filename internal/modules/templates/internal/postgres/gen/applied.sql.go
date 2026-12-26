@@ -152,16 +152,13 @@ func (q *Queries) ClaimApplied(ctx context.Context, arg ClaimAppliedParams) erro
 	return err
 }
 
-const deleteApplied = `-- name: DeleteApplied :execrows
+const deleteApplied = `-- name: DeleteApplied :exec
 DELETE FROM templates.applied WHERE id = $1
 `
 
-func (q *Queries) DeleteApplied(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteApplied, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) DeleteApplied(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteApplied, id)
+	return err
 }
 
 const deleteAppliedOwnedBy = `-- name: DeleteAppliedOwnedBy :exec

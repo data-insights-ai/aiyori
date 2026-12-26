@@ -42,6 +42,8 @@ type PartError struct {
 	// Removing is a failure while the applied template was removed: the
 	// parts removed before it stay removed, and the applied template stays.
 	Removing bool
+	// Refused is, with Removing, one before anything was removed.
+	Refused bool
 	// Updating is a refusal or a failure while the applied template was
 	// updated; with Removing, of a part the new version does not have.
 	Updating bool
@@ -102,6 +104,8 @@ func (e *PartError) Error() string {
 	switch {
 	case e.Updating:
 		return e.updating()
+	case e.Removing && e.Refused:
+		return fmt.Sprintf("templates: removing the %s part (parts/%d) is refused; nothing was removed", e.Kind, e.Index)
 	case e.Removing:
 		return fmt.Sprintf("templates: removing the %s part (parts/%d) failed; "+
 			"the parts removed before it stay removed, and removing again goes on from it", e.Kind, e.Index)

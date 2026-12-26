@@ -30,6 +30,8 @@ type flows struct {
 	// afterCreate runs once a workflow is created: a test cancels the
 	// request there.
 	afterCreate func()
+	// beforeDelete runs in Delete.
+	beforeDelete func()
 }
 
 func (f *flows) MayCreate(ctx context.Context, r workflows.Request, taken ...string) (string, error) {
@@ -146,6 +148,9 @@ func (f *flows) Update(ctx context.Context, id uuid.UUID, ch workflows.Change) (
 // Delete answers as the workflows module, which refuses a canceled
 // context as its store does.
 func (f *flows) Delete(ctx context.Context, id uuid.UUID) error {
+	if f.beforeDelete != nil {
+		f.beforeDelete()
+	}
 	if err := cmp.Or(ctx.Err(), f.failsDelete); err != nil {
 		return err
 	}
