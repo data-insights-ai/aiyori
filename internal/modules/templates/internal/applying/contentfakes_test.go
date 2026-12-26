@@ -24,7 +24,8 @@ type dataSets struct {
 func (d *dataSets) Check(context.Context, uuid.UUID, datasets.New) error { return d.refuses }
 
 func (d *dataSets) Create(_ context.Context, channel uuid.UUID, in datasets.New) (datasets.View, error) {
-	v := datasets.View{ID: uuid.NewV7(), ChannelID: channel, Name: in.Name, Columns: in.Columns, Key: in.Key, Settings: in.Settings}
+	v := datasets.View{ID: uuid.NewV7(), ChannelID: channel, Name: in.Name, Columns: in.Columns, Key: in.Key, Settings: in.Settings, Version: 1}
+	v.Manages = true
 	d.all[v.ID] = v
 	return v, nil
 }
@@ -53,7 +54,9 @@ type papers struct {
 	refuses error
 	channel uuid.UUID
 	touched []uuid.UUID
-	fails   error
+	// rewritten is when Rewrite wrote a document last.
+	rewritten map[uuid.UUID]time.Time
+	fails     error
 	// late fails FillSection once its text is written.
 	late error
 }
@@ -79,10 +82,18 @@ func (p *papers) Delete(ctx context.Context, id uuid.UUID) error {
 }
 
 func (p *papers) DeleteUntouched(ctx context.Context, id uuid.UUID, at time.Time) (bool, error) {
-	if slices.Contains(p.touched, id) || !at.Equal(written) {
+	if slices.Contains(p.touched, id) || !at.Equal(p.last(id)) {
 		return false, nil
 	}
 	return true, p.Delete(ctx, id)
+}
+
+// last is when id was written last by a template.
+func (p *papers) last(id uuid.UUID) time.Time {
+	if at, ok := p.rewritten[id]; ok {
+		return at
+	}
+	return written
 }
 
 func (p *papers) CheckSection(context.Context, uuid.UUID, documents.Section, string) (bool, error) {

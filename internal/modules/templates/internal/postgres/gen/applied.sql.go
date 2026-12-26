@@ -34,6 +34,59 @@ func (q *Queries) Applied(ctx context.Context, id uuid.UUID) (TemplatesApplied, 
 	return i, err
 }
 
+const appliedForUpdate = `-- name: AppliedForUpdate :one
+SELECT id, template_id, source, version, parameter_values, applied_by, owner_id, applied_at, parts
+FROM templates.applied WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) AppliedForUpdate(ctx context.Context, id uuid.UUID) (TemplatesApplied, error) {
+	row := q.db.QueryRow(ctx, appliedForUpdate, id)
+	var i TemplatesApplied
+	err := row.Scan(
+		&i.ID,
+		&i.TemplateID,
+		&i.Source,
+		&i.Version,
+		&i.ParameterValues,
+		&i.AppliedBy,
+		&i.OwnerID,
+		&i.AppliedAt,
+		&i.Parts,
+	)
+	return i, err
+}
+
+const appliedNaming = `-- name: AppliedNaming :many
+SELECT id, parameter_values FROM templates.applied
+WHERE position($1::text IN parameter_values::text) > 0
+FOR UPDATE
+`
+
+type AppliedNamingRow struct {
+	ID              uuid.UUID
+	ParameterValues []byte
+}
+
+func (q *Queries) AppliedNaming(ctx context.Context, person string) ([]AppliedNamingRow, error) {
+	rows, err := q.db.Query(ctx, appliedNaming, person)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []AppliedNamingRow{}
+	for rows.Next() {
+		var i AppliedNamingRow
+		if err := rows.Scan(&i.ID, &i.ParameterValues); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const appliedOwnedBy = `-- name: AppliedOwnedBy :many
 SELECT id, template_id, source, version, parameter_values, applied_by, owner_id, applied_at, parts
 FROM templates.applied WHERE owner_id = $1 ORDER BY id
@@ -142,6 +195,27 @@ func (q *Queries) InsertApplied(ctx context.Context, arg InsertAppliedParams) er
 	return err
 }
 
+const replaceApplied = `-- name: ReplaceApplied :exec
+UPDATE templates.applied SET version = $2, parameter_values = $3, parts = $4 WHERE id = $1
+`
+
+type ReplaceAppliedParams struct {
+	ID              uuid.UUID
+	Version         int32
+	ParameterValues []byte
+	Parts           []byte
+}
+
+func (q *Queries) ReplaceApplied(ctx context.Context, arg ReplaceAppliedParams) error {
+	_, err := q.db.Exec(ctx, replaceApplied,
+		arg.ID,
+		arg.Version,
+		arg.ParameterValues,
+		arg.Parts,
+	)
+	return err
+}
+
 const setAppliedParts = `-- name: SetAppliedParts :exec
 UPDATE templates.applied SET parts = $2 WHERE id = $1
 `
@@ -153,6 +227,20 @@ type SetAppliedPartsParams struct {
 
 func (q *Queries) SetAppliedParts(ctx context.Context, arg SetAppliedPartsParams) error {
 	_, err := q.db.Exec(ctx, setAppliedParts, arg.ID, arg.Parts)
+	return err
+}
+
+const setAppliedValues = `-- name: SetAppliedValues :exec
+UPDATE templates.applied SET parameter_values = $2 WHERE id = $1
+`
+
+type SetAppliedValuesParams struct {
+	ID              uuid.UUID
+	ParameterValues []byte
+}
+
+func (q *Queries) SetAppliedValues(ctx context.Context, arg SetAppliedValuesParams) error {
+	_, err := q.db.Exec(ctx, setAppliedValues, arg.ID, arg.ParameterValues)
 	return err
 }
 

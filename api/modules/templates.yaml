@@ -263,6 +263,99 @@ paths:
         default:
           $ref: "#/components/responses/Problem"
 
+  /applied-agent-templates/{appliedId}/update-previews:
+    parameters:
+      - $ref: "#/components/parameters/AppliedId"
+    post:
+      operationId: previewAppliedAgentTemplateUpdate
+      x-body-limit: 294912
+      summary: Show what updating an applied template to its template's version now would do, without doing it.
+      description: >-
+        Takes the same body as updateAppliedAgentTemplate and writes
+        nothing. Returns each part with its state and, for one that is
+        changed or edited, what it says now beside what it would say.
+        `writes` says whether the update writes, creates or removes it: a
+        changed and an added part, an edited one named in `overwrite` and a
+        gone one named in `restore`. A part of the new version is one
+        applied before when both have the same `as`, else the same name,
+        title, section or place, else the next of its kind, so a renamed
+        workflow stays the workflow it was. The values are those the
+        template was applied with; a parameter without one that holds (a new
+        one, or a person whose account was deleted) is a problem at
+        /values/<name> until `values` brings it. Each part is read and
+        checked as the caller, with an API key's scope of its operation; a
+        part the caller does not reach or may not write carries the
+        refusal. 404 for an applied template the caller does not see
+        (getAppliedAgentTemplate) and for one whose template no longer
+        exists.
+      tags: [template]
+      x-permission: signed-in; each part as its own operation
+      x-also-scopes: [assistant:write, chat:write, workflow:write, skill:write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppliedAgentTemplateUpdate"
+      responses:
+        "200":
+          description: >-
+            The preview; `applicable` is true when no value has a problem
+            and no part is refused.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppliedAgentTemplateUpdatePreview"
+        default:
+          $ref: "#/components/responses/Problem"
+  /applied-agent-templates/{appliedId}/updates:
+    parameters:
+      - $ref: "#/components/parameters/AppliedId"
+    post:
+      operationId: updateAppliedAgentTemplate
+      x-body-limit: 294912
+      x-idempotent: get getAppliedAgentTemplate
+      summary: Update an applied template to its template's version now, keeping what people changed.
+      description: >-
+        Writes the changed parts, creates the added ones and removes those
+        the new version does not have, each through its own operation as the
+        caller, with the caller's rights and, with an API key, that
+        operation's scope. An edited part stays unless `overwrite` names
+        it, a gone one stays gone unless `restore` does. An existing
+        assistant keeps its name and instructions, text in the channel's
+        document is not written a second time, a channel keeps its labels,
+        members and guests, and a data set gains columns and loses none. A
+        workflow that is written gets a new version whose owner is the
+        caller; one that fills a data set is disabled until a person checked
+        it. The request names the templateVersion and the digest of each
+        skill the preview showed; a template, a skill or a part named that
+        changed since is 409. While a part is refused nothing is written. A
+        part that fails undoes the changes before it, and the answer is the
+        failing part's error, its detail naming the part. What the new
+        version does not have is removed last, as removeAppliedAgentTemplate
+        does but for a channel, which stays: when that fails the applied
+        template is updated, keeps the part, and updating again goes on
+        from there. Guests of an added channel are `uninvited`, as in
+        applyAgentTemplate.
+      tags: [template]
+      x-permission: signed-in; each part as its own operation
+      x-also-scopes: [assistant:write, chat:write, workflow:write, skill:write]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppliedAgentTemplateUpdate"
+      responses:
+        "200":
+          description: The applied template at its new version.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppliedAgentTemplate"
+        default:
+          $ref: "#/components/responses/Problem"
+
   /applied-agent-templates/{appliedId}/guest-invitations:
     parameters:
       - $ref: "#/components/parameters/AppliedId"
@@ -951,6 +1044,131 @@ components:
             answer.
           items:
             type: string
+    AppliedAgentTemplateUpdate:
+      type: object
+      additionalProperties: false
+      description: What to update an applied template with, for the preview and for updating.
+      properties:
+        templateVersion:
+          type: integer
+          minimum: 1
+          description: The version the preview showed; updating needs it, the preview ignores it.
+        values:
+          type: object
+          additionalProperties: true
+          description: >-
+            Values, as in AgentTemplateApplication, for the parameters the
+            applied template has none of; one for a parameter that has a
+            value that holds is 422.
+        overwrite:
+          type: array
+          maxItems: 300
+          description: The ids of edited parts to write anyway; one that is not edited by then is 409.
+          items:
+            type: string
+            format: uuid
+        restore:
+          type: array
+          maxItems: 300
+          description: >-
+            The ids of gone parts to create again; one that is not gone by
+            then is 409, a channel 422, as it is archived and comes back by
+            opening it again.
+          items:
+            type: string
+            format: uuid
+        skillDigests:
+          type: array
+          maxItems: 30
+          description: The digest the preview showed of each skill part it writes; updating needs it.
+          items:
+            $ref: "#/components/schemas/AgentTemplateSkillDigest"
+    AppliedAgentTemplateUpdatePreview:
+      type: object
+      additionalProperties: false
+      required: [appliedId, templateId, fromVersion, templateVersion, applicable, problems, parts]
+      properties:
+        appliedId:
+          type: string
+          format: uuid
+        templateId:
+          type: string
+        fromVersion:
+          type: integer
+          description: The version applied.
+        templateVersion:
+          type: integer
+          description: The template's version now, which updating names.
+        applicable:
+          type: boolean
+          description: True when no value has a problem and no part is refused.
+        problems:
+          type: array
+          description: The values' problems, at /values/<name>; with any, parts is empty.
+          items:
+            $ref: "#/components/schemas/AgentTemplateProblem"
+        parts:
+          type: array
+          description: The new version's parts in the order the update writes them, then those it does not have.
+          items:
+            $ref: "#/components/schemas/AppliedAgentTemplateUpdatePart"
+    AppliedAgentTemplateUpdatePart:
+      type: object
+      additionalProperties: false
+      required: [state, writes, after]
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: What the part created or used (AppliedAgentTemplatePart), which overwrite and restore name; absent for an added part.
+        state:
+          $ref: "#/components/schemas/AppliedAgentTemplateUpdateState"
+        writes:
+          type: boolean
+          description: Whether the update writes, creates or removes it.
+        now:
+          $ref: "#/components/schemas/AppliedAgentTemplatePartContent"
+        after:
+          $ref: "#/components/schemas/AgentTemplatePreviewPart"
+    AppliedAgentTemplateUpdateState:
+      type: string
+      enum: [same, changed, edited, added, removed, gone]
+      description: >-
+        same: the new version writes what is there, or the part is not the
+        template's to write (an existing assistant, text in the channel's
+        document). changed: the template changed it, and nobody did since it
+        was written. edited: someone changed it since it was written; a
+        document also when someone replied to it or made it the channel's.
+        added, removed: the new version has a part more or less. gone:
+        someone removed it, or archived the channel.
+    AppliedAgentTemplatePartContent:
+      type: object
+      additionalProperties: false
+      description: >-
+        What a changed or an edited part says now, in the fields its kind
+        has; `after` has what it would say.
+      properties:
+        name:
+          type: string
+          description: The channel's, the assistant's, the data set's or the workflow's name.
+        topic:
+          type: string
+        instructions:
+          type: string
+        definition:
+          $ref: "#/components/schemas/WorkflowDefinition"
+        columns:
+          type: array
+          items:
+            $ref: "#/components/schemas/DataSetColumn"
+        files:
+          type: array
+          items:
+            $ref: "#/components/schemas/AgentTemplateFile"
+        title:
+          type: string
+        markdown:
+          type: string
     AppliedAgentTemplateGuests:
       type: object
       additionalProperties: false
@@ -1075,10 +1293,11 @@ components:
         - unusedParameter
 x-audit-actions:
   assistant_template.applied: a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry.
+  assistant_template.updated: an applied template was updated (target applied-assistant-templates/<id>; details templateId, version and per part written, created or removed its kind, id and state), beside each part's own entry.
   assistant_template.removed: an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry.
 x-personal-data:
   appliedTemplates:
     type: array
-    description: The applied templates the person owns. When the account is deleted they are deleted; one without owner stays and loses who applied it.
+    description: The applied templates the person owns. When the account is deleted they are deleted; one without owner stays and loses who applied it, and every one loses the person's id from its values.
     items:
       $ref: "#/components/schemas/ExportedAppliedAgentTemplate"

@@ -132,10 +132,7 @@ func (s *Service) createChannel(ctx context.Context, pl plan, st step, part Appl
 	if err != nil {
 		return part, nil, err
 	}
-	// The hash is kept, and one of a few addresses can be guessed.
-	content := maps.Clone(st.part.Fields)
-	delete(content, "guests")
-	part.ID, part.Created, part.Hash = c.ID, true, hashOf(content)
+	part.ID, part.Created = c.ID, true
 	back := scoped(identity.ScopeChatWrite, func(ctx context.Context) error { return s.p.NewChannels.DiscardChannel(ctx, c.ID) })
 	for _, id := range pl.members[st.part.Index] {
 		if _, err := s.p.NewChannels.AddMember(cctx, c.ID, id); err != nil {
@@ -152,10 +149,10 @@ func (s *Service) createChannel(ctx context.Context, pl plan, st step, part Appl
 
 // named puts the id of what st created into the steps that name it: a
 // channel, a data set, or an assistant's direct conversation with the
-// caller, which it opens.
+// caller, which it opens. One named already stays.
 func (s *Service) named(ctx context.Context, pl plan, st step, id uuid.UUID) error {
 	name, _ := pl.def.Parts[st.part.Index]["as"].(string)
-	if name == "" {
+	if _, there := pl.known.Created[name]; there || name == "" {
 		return nil
 	}
 	if st.part.Kind == definition.KindAgent {
@@ -173,15 +170,22 @@ func (s *Service) named(ctx context.Context, pl plan, st step, id uuid.UUID) err
 	if c := st.preview.Channel; c != nil {
 		pl.known.Channels[id] = c.Name
 	}
+	for i := range pl.steps {
+		if at := pl.steps[i].preview.ChannelPart; at != nil && *at == st.part.Index {
+			pl.steps[i].preview.ChannelID = id
+		}
+	}
+	return s.again(pl)
+}
+
+// again renders pl's steps with what is known by now.
+func (s *Service) again(pl plan) error {
 	parts, problems := s.render(pl)
-	if len(problems) > 0 { // its id may be longer than the name it stood for
+	if len(problems) > 0 { // an id may be longer than the name it stood for
 		return fmt.Errorf("%w: %s", chat.ErrInvalidInput, problems[0].Message)
 	}
 	for i := range pl.steps {
 		pl.steps[i].part = parts[i]
-		if at := pl.steps[i].preview.ChannelPart; at != nil && *at == st.part.Index {
-			pl.steps[i].preview.ChannelID = id
-		}
 	}
 	return nil
 }
@@ -280,7 +284,7 @@ func WithInvitations(parts []AppliedPart, issued map[uuid.UUID][]uuid.UUID) []Ap
 func guestRows(a Applied, guests map[int][]string) ([]invitations.InviteRequest, error) {
 	var rows []invitations.InviteRequest
 	for _, part := range slices.Sorted(maps.Keys(guests)) {
-		at := slices.IndexFunc(a.Parts, func(p AppliedPart) bool { return p.Index == part && p.Kind == definition.KindChannel })
+		at := slices.IndexFunc(a.Parts, func(p AppliedPart) bool { return p.Index == part && p.Kind == definition.KindChannel && !p.Obsolete })
 		if at < 0 {
 			return nil, templates.ErrNotFound
 		}

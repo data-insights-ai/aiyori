@@ -214,6 +214,71 @@ func (s *Service) DeleteUntouched(ctx context.Context, id uuid.UUID, written tim
 	return s.delete(ctx, id, written)
 }
 
+// Since is a document as it reads now and whether nobody touched it since
+// it was written.
+type Since struct {
+	Title, Markdown string
+	UpdatedAt       time.Time
+	Untouched       bool
+}
+
+// SinceWritten reads a document its creator left at written, its UpdatedAt
+// then: Untouched is what DeleteUntouched would delete.
+func (s *Service) SinceWritten(ctx context.Context, id uuid.UUID, written time.Time) (Since, error) {
+	t, err := s.Get(ctx, id)
+	if err != nil {
+		return Since{}, err
+	}
+	touched := t.ChannelDocument
+	if !touched {
+		touched, err = s.touched(ctx, t.Document, written)
+	}
+	return Since{Title: t.Title, UpdatedAt: t.UpdatedAt, Markdown: s.Markdown(t.Tree), Untouched: !touched}, err
+}
+
+// CheckRewrite refuses what Rewrite would, writing nothing.
+func (s *Service) CheckRewrite(ctx context.Context, id uuid.UUID, title, markdown string) error {
+	if _, err := s.editable(ctx, id); err != nil {
+		return err
+	}
+	return s.CheckDocument(ctx, NewDocument{Title: title, Markdown: markdown})
+}
+
+// Rewrite gives a document another title and text in the place of its
+// own, as the caller. ErrChanged is one that changed since written, its
+// UpdatedAt when the caller read it, or that someone writes in meanwhile.
+func (s *Service) Rewrite(ctx context.Context, id uuid.UUID, written time.Time, title, markdown string) (Document, error) {
+	t, err := s.Get(ctx, id)
+	if err != nil {
+		return Document{}, err
+	}
+	if !t.UpdatedAt.Equal(written) {
+		return Document{}, ErrChanged
+	}
+	edits := []BlockEdit{{Op: OpAppend, Markdown: markdown}}
+	for i, b := range s.Outline(t.Tree) {
+		if i == 0 {
+			edits = []BlockEdit{{Op: OpReplace, Block: b.Name, Markdown: markdown}}
+			continue
+		}
+		edits = append(edits, BlockEdit{Op: OpReplace, Block: b.Name})
+	}
+	renamed := title != t.Title
+	if renamed {
+		if _, err := s.Rename(ctx, id, title); err != nil {
+			return Document{}, err
+		}
+	}
+	if _, err := s.Edit(ctx, NewEdit{DocumentID: id, Ref: uuid.NewV7(), Edits: edits}); err != nil {
+		if renamed {
+			_, undo := s.Rename(context.WithoutCancel(ctx), id, t.Title)
+			err = errors.Join(err, undo)
+		}
+		return Document{}, err
+	}
+	return s.Document(ctx, id)
+}
+
 // delete is Delete, for a document untouched since written alone unless
 // that is zero; false for one that stays.
 func (s *Service) delete(ctx context.Context, id uuid.UUID, written time.Time) (bool, error) {

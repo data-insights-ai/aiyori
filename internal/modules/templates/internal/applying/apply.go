@@ -77,12 +77,23 @@ func (s *Service) Apply(ctx context.Context, r Request) (Applied, error) {
 // take them back; when one fails, those before it, and what of it was
 // created, are undone.
 func (s *Service) createAll(ctx context.Context, pl plan) ([]AppliedPart, []undo, error) {
+	assistantID := pl.choice.ID
+	return s.each(ctx, pl, false, func(_ int, st step) (AppliedPart, func(context.Context) error, error) {
+		return s.create(ctx, pl, st, &assistantID)
+	})
+}
+
+// each runs one on every step of pl in order and puts the id of its part
+// into the steps that name it. one returns how to take back what it did,
+// nil for nothing; when a step fails, all of that is taken back.
+func (s *Service) each(
+	ctx context.Context, pl plan, updating bool, one func(i int, st step) (AppliedPart, func(context.Context) error, error),
+) ([]AppliedPart, []undo, error) {
 	var parts []AppliedPart
 	var undos []undo
-	assistantID := pl.choice.ID
 	for i := range pl.steps {
 		st := pl.steps[i] // read again each time: what is created fills the steps after it (named)
-		part, back, err := s.create(ctx, pl, st, &assistantID)
+		part, back, err := one(i, st)
 		if back != nil {
 			undos = append(undos, undo{index: st.part.Index, run: back})
 		}
@@ -90,7 +101,12 @@ func (s *Service) createAll(ctx context.Context, pl plan) ([]AppliedPart, []undo
 			err = s.named(ctx, pl, st, part.ID)
 		}
 		if err != nil {
-			return nil, nil, s.undone(ctx, undos, &templates.PartError{Index: st.part.Index, Kind: st.part.Kind, Created: len(undos) > 0, Err: err})
+			return nil, nil, s.undone(ctx, undos, &templates.PartError{
+				Index: st.part.Index, Kind: st.part.Kind, Updating: updating, Created: len(undos) > 0, Err: err,
+			})
+		}
+		if as, _ := pl.def.Parts[st.part.Index]["as"].(string); part.Kind == definition.KindAgent {
+			part.Direct = pl.known.Created[as]
 		}
 		parts = append(parts, part)
 	}
@@ -115,7 +131,8 @@ func storedValues(def definition.Definition, values map[string]any) map[string]a
 // nothing (an existing assistant, a membership there already). With an
 // error it takes back what the part created before it failed.
 func (s *Service) create(ctx context.Context, pl plan, st step, assistantID *uuid.UUID) (AppliedPart, func(context.Context) error, error) {
-	part := AppliedPart{Index: st.part.Index, Kind: st.part.Kind, ChannelID: st.preview.ChannelID, Hash: hashOf(st.part.Fields)}
+	part := AppliedPart{Index: st.part.Index, Kind: st.part.Kind, ChannelID: st.preview.ChannelID,
+		Hash: hashOf(contentOf(st.part.Kind, st.part.Fields)), Key: definition.KeyOf(pl.def.Parts[st.part.Index])}
 	switch st.part.Kind {
 	case definition.KindChannel:
 		return s.createChannel(ctx, pl, st, part)
@@ -217,7 +234,7 @@ func (s *Service) createWorkflow(ctx context.Context, st step, part AppliedPart,
 	if err != nil {
 		return part, nil, err
 	}
-	part.ID, part.Created, part.Hash = w.ID, true, hashOf(fields)
+	part.ID, part.Created, part.Hash = w.ID, true, hashOf(contentOf(part.Kind, fields))
 	return part, scoped(identity.ScopeWorkflowWrite, func(ctx context.Context) error { return s.p.Workflows.Delete(ctx, w.ID) }), nil
 }
 

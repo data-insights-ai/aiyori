@@ -46,6 +46,12 @@ type SkillParts interface {
 	// Create stores the files as a skill of the assistant, waiting for
 	// approval, and returns its id and digest.
 	Create(ctx context.Context, assistantID uuid.UUID, files map[string][]byte) (uuid.UUID, string, error)
+	// Contents are a skill's files and whether they are approved as they
+	// are, for whoever manages it.
+	Contents(ctx context.Context, id uuid.UUID) (files map[string][]byte, approved bool, err error)
+	// Replace puts files in the place of the skill's, which then wait for
+	// approval, and returns their digest.
+	Replace(ctx context.Context, id uuid.UUID, files map[string][]byte) (string, error)
 	Approve(ctx context.Context, id uuid.UUID, digest string) error
 	Delete(ctx context.Context, id uuid.UUID) error
 }
@@ -73,6 +79,12 @@ func (noSkillParts) Inspect(context.Context, map[string][]byte) (string, bool, e
 func (noSkillParts) MayCreate(context.Context, uuid.UUID) error { return errNoSkillParts }
 func (noSkillParts) Create(context.Context, uuid.UUID, map[string][]byte) (uuid.UUID, string, error) {
 	return uuid.UUID{}, "", errNoSkillParts
+}
+func (noSkillParts) Contents(context.Context, uuid.UUID) (map[string][]byte, bool, error) {
+	return nil, false, errNoSkillParts
+}
+func (noSkillParts) Replace(context.Context, uuid.UUID, map[string][]byte) (string, error) {
+	return "", errNoSkillParts
 }
 func (noSkillParts) Approve(context.Context, uuid.UUID, string) error { return errNoSkillParts }
 func (noSkillParts) Delete(context.Context, uuid.UUID) error          { return errNoSkillParts }

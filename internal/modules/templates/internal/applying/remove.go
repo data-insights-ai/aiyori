@@ -92,10 +92,7 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, r Removal) ([]Remove
 	out := make([]RemovedPart, len(a.Parts))
 	shown := false // a document stays, which may show the data set
 	for i, part := range slices.Backward(a.Parts) {
-		outcome, err := s.removePart(ctx, part, assistantID, r, shown)
-		if outcome == Gone {
-			err = s.stillReads(ctx, a, part)
-		}
+		outcome, err := s.takeBack(ctx, a, part, assistantID, r, shown)
 		if err != nil {
 			return nil, &templates.PartError{Index: part.Index, Kind: part.Kind, Removing: true, Err: err}
 		}
@@ -107,6 +104,16 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, r Removal) ([]Remove
 	}
 	s.recordRemoval(ctx, a, out)
 	return out, nil
+}
+
+// takeBack removes one part of a, which is gone only once the caller
+// reads where it was.
+func (s *Service) takeBack(ctx context.Context, a Applied, part AppliedPart, assistantID uuid.UUID, r Removal, shown bool) (Outcome, error) {
+	outcome, err := s.removePart(ctx, part, assistantID, r, shown)
+	if outcome == Gone {
+		err = s.stillReads(ctx, a, part)
+	}
+	return outcome, err
 }
 
 // stillReads refuses to take a part that was not found for a part that is

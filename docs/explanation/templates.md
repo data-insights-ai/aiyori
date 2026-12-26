@@ -214,14 +214,14 @@ creates counts against the bounds of workflows, skills and documents.
 
 Applying stores one row, `templates.applied`: the template's id,
 source and version, the parameter values, the applier, the owner (a
-person or none), and for each part its kind, the id of what was created
-and a hash of the content as written. Of an `addresses` parameter it
-keeps the invitations' ids, never the addresses. It serves updating and
-removing.
+person or none), and for each part its kind, the id of what was created,
+the name the part has in the template and a hash of its content as
+written. Of an `addresses` parameter it keeps the invitations' ids,
+never the addresses. It serves updating and removing.
 
-**Updating.** When the template has a newer version,
-`previewAppliedAssistantTemplateUpdate` returns each part with one
-state and, where text changes, the text now and the text after:
+**Updating.** `previewAppliedAgentTemplateUpdate` compares the applied
+template with its template's version now and returns each part with one
+state and, where it changed, what it says now and what it would say:
 
 | State | Means | The update |
 |---|---|---|
@@ -232,9 +232,41 @@ state and, where text changes, the text now and the text after:
 | `gone` | someone removed it | leaves it gone, unless named in `restore` |
 
 Nothing updates by itself, on a release or on a change of a written
-template. The update runs as the caller, with the rights applying
-needs, and names the template version and skill digests its preview
-showed (409 otherwise). An updated workflow is a new version of it (ADR 0037).
+template. `updateAppliedAgentTemplate` runs as the caller, with the
+rights applying needs for what it writes, and names the template version
+and skill digests its preview showed; when one of them, or a part named
+in `overwrite` or `restore`, changed since, it answers 409.
+
+- **Which part is which.** A part of the new version is the applied one
+  of its kind with the same `as`, or else the same name, title, section
+  or place as the template writes it; what is left is matched in order.
+  So a part keeps its identity when others are put before it, and a
+  renamed one is changed rather than removed and created. With a part per
+  channel, each belongs to its channel.
+- **What counts as content.** An assistant's name and instructions, a
+  channel's name and topic, a workflow's name and definition, a skill's
+  files, a data set's name and columns, a document's title and text. The
+  labels, members and guests of a channel are applied once, as people
+  change them while they work in it.
+- **What is never written.** An existing assistant, and text in the
+  channel's document. A data set gains columns and loses none. A
+  document is edited as soon as somebody changed, renamed or replied to
+  it or made it the channel's.
+- **An updated workflow** is a new version of it (ADR 0037), whose owner
+  is the caller. One that fills a data set is turned off until a person
+  checked it, as after applying.
+- **An archived channel** is gone and is not restored: whoever wants it
+  back opens it again.
+- **Values.** The stored ones stay. A parameter that is new, or whose
+  value no longer holds, asks for one in `values`; a value for any other
+  is refused, since another channel or person is another application of
+  the template. The guests of a new `addresses` parameter are optional,
+  as the row keeps no address.
+- **Failures.** While a part is refused nothing is written. A part that
+  fails undoes the changes before it, but for columns a data set gained.
+  Removing comes last, as nothing takes it back: when it fails, the row
+  has the new version already and keeps the part, and updating again
+  goes on from there. A channel the new version lacks stays.
 
 **Removing** deletes the workflows and skills the template created that
 still exist, takes the assistant out of the channels it was added to
@@ -255,7 +287,8 @@ leaves what was applied from it in place.
 An applied template of a person is their personal data (export field
 `appliedTemplates`, erased with the account); one without an owner
 keeps its row and loses the applier's id. Erasing an account also takes
-its id out of every applied row's parameter values (ADR 0016).
+its id out of every applied row's parameter values (ADR 0016): the next
+update asks for another person.
 
 ## Operations, audit, realtime
 
@@ -269,8 +302,8 @@ part needs its own operation's scope as well. `listAgentTemplates`,
 `previewAgentTemplate`, `applyAgentTemplate`,
 `inviteAppliedAgentTemplateGuests` (a browser session alone),
 `listAppliedAgentTemplates`, `getAppliedAgentTemplate`,
-`previewAppliedAssistantTemplateUpdate`,
-`updateAppliedAssistantTemplate`, `removeAppliedAgentTemplate` and
+`previewAppliedAgentTemplateUpdate`,
+`updateAppliedAgentTemplate`, `removeAppliedAgentTemplate` and
 the two policy operations. All others work with an API key and through MCP;
 assistants get no tool for them in this version: an agent drafts a
 template through `draftAssistantTemplate` over MCP.
@@ -303,8 +336,8 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 
 ## Shipped templates
 
-These six are shipped. Updating, written templates, save as template,
-export and import and the policy are tickets TPL-3 to TPL-11.
+These six are shipped. Written templates, save as template, export and
+import and the policy are tickets TPL-4 to TPL-11.
 
 | Template | Workflow | Other parts |
 |---|---|---|

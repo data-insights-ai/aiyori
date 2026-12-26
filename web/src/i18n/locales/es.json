@@ -1795,6 +1795,7 @@
       },
       "assistant_template": {
         "applied": "Plantilla de agente aplicada",
+        "updated": "Plantilla de agente aplicada actualizada",
         "removed": "Plantilla de agente aplicada eliminada"
       },
       "assistant": {

@@ -116,6 +116,46 @@ func (s *Store) AddInvitations(ctx context.Context, id uuid.UUID, issued map[uui
 	})
 }
 
+// Replace implements applying.Store: the row is locked while what it
+// holds is compared with what the update read.
+func (s *Store) Replace(ctx context.Context, was, next applying.Applied, ev templates.AppliedEvent) error {
+	values, err := json.Marshal(next.Values, json.Deterministic(true))
+	if err != nil {
+		return fmt.Errorf("encode the values: %w", err)
+	}
+	parts, err := json.Marshal(storedParts(next.Parts))
+	if err != nil {
+		return fmt.Errorf("encode the parts: %w", err)
+	}
+	payload, err := ev.Payload()
+	if err != nil {
+		return fmt.Errorf("encode the event: %w", err)
+	}
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		r, err := s.q(ctx).AppliedForUpdate(ctx, was.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return templates.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		now, err := fromRow(r)
+		if err != nil {
+			return err
+		}
+		if !applying.Unchanged(was, now) {
+			return templates.ErrStale
+		}
+		err = s.q(ctx).ReplaceApplied(ctx, gen.ReplaceAppliedParams{
+			ID: was.ID, Version: safecast.IntToInt32(next.Version), ParameterValues: values, Parts: parts,
+		})
+		if err != nil {
+			return err
+		}
+		return s.writeEvent(ctx, ev, payload)
+	})
+}
+
 // Delete implements applying.Store.
 func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev templates.AppliedEvent) error {
 	payload, err := ev.Payload()
@@ -182,8 +222,33 @@ func (s *Store) ErasePerson(ctx context.Context, person uuid.UUID) error {
 		if err := s.q(ctx).DeleteAppliedOwnedBy(ctx, &person); err != nil {
 			return err
 		}
-		return s.q(ctx).ForgetApplier(ctx, &person)
+		if err := s.q(ctx).ForgetApplier(ctx, &person); err != nil {
+			return err
+		}
+		return s.forgetIn(ctx, person)
 	})
+}
+
+// forgetIn takes person's id out of the values of every row that names it.
+func (s *Store) forgetIn(ctx context.Context, person uuid.UUID) error {
+	rows, err := s.q(ctx).AppliedNaming(ctx, person.String())
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		var values map[string]any
+		if err := json.Unmarshal(r.ParameterValues, &values); err != nil {
+			return fmt.Errorf("decode the values of %s: %w", r.ID, err)
+		}
+		raw, err := json.Marshal(applying.WithoutPerson(values, person), json.Deterministic(true))
+		if err != nil {
+			return fmt.Errorf("encode the values of %s: %w", r.ID, err)
+		}
+		if err := s.q(ctx).SetAppliedValues(ctx, gen.SetAppliedValuesParams{ID: r.ID, ParameterValues: raw}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func fromRows(rows []gen.TemplatesApplied) ([]applying.Applied, error) {

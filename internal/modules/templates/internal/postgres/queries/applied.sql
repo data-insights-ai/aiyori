@@ -32,3 +32,18 @@ SELECT parts FROM templates.applied WHERE id = $1 FOR UPDATE;
 
 -- name: SetAppliedParts :exec
 UPDATE templates.applied SET parts = $2 WHERE id = $1;
+
+-- name: AppliedForUpdate :one
+SELECT id, template_id, source, version, parameter_values, applied_by, owner_id, applied_at, parts
+FROM templates.applied WHERE id = $1 FOR UPDATE;
+
+-- name: ReplaceApplied :exec
+UPDATE templates.applied SET version = $2, parameter_values = $3, parts = $4 WHERE id = $1;
+
+-- name: AppliedNaming :many
+SELECT id, parameter_values FROM templates.applied
+WHERE position(sqlc.arg(person)::text IN parameter_values::text) > 0
+FOR UPDATE;
+
+-- name: SetAppliedValues :exec
+UPDATE templates.applied SET parameter_values = $2 WHERE id = $1;

@@ -20,6 +20,8 @@ func StoreContract(t *testing.T, open func(t *testing.T) applying.Store) {
 	t.Run("an applied template reads back as stored", func(t *testing.T) { readsBack(t, open(t)) })
 	t.Run("each sees their own, admins the organization's, newest first", func(t *testing.T) { visible(t, open(t)) })
 	t.Run("erasing deletes the owned and forgets the applier", func(t *testing.T) { erased(t, open(t)) })
+	t.Run("erasing takes the person's id out of every value", func(t *testing.T) { unnamed(t, open(t)) })
+	t.Run("an update replaces only what it read", func(t *testing.T) { replaced(t, open(t)) })
 	t.Run("the invitations sent afterwards are kept by id", func(t *testing.T) { invited(t, open(t)) })
 	t.Run("a removed applied template is gone", func(t *testing.T) { deleted(t, open(t)) })
 }
@@ -148,5 +150,60 @@ func erased(t *testing.T, s applying.Store) {
 	got, err := s.Applied(t.Context(), org.ID)
 	if err != nil || got.AppliedBy != (uuid.UUID{}) {
 		t.Errorf("the organization's %+v, %v", got, err)
+	}
+}
+
+func unnamed(t *testing.T, s applying.Store) {
+	ada, bob := uuid.NewV7(), uuid.NewV7()
+	a, other := applied(bob, bob), applied(bob, bob)
+	a.Values = map[string]any{
+		"lead": ada.String(), "team": []any{ada.String(), bob.String()}, "alone": []any{ada.String()}, "text": "Ask <@" + ada.String() + ">.",
+	}
+	insert(t, s, a, other)
+	if err := s.ErasePerson(t.Context(), ada); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Applied(t.Context(), a.ID)
+	want := map[string]any{"team": []any{bob.String()}, "text": "Ask <@" + uuid.UUID{}.String() + ">."}
+	if err != nil || !reflect.DeepEqual(got.Values, want) {
+		t.Errorf("values %v, %v", got.Values, err)
+	}
+	got, err = s.Applied(t.Context(), other.ID)
+	if err != nil || !reflect.DeepEqual(got.Values, other.Values) {
+		t.Errorf("another: %v, %v", got.Values, err)
+	}
+}
+
+func replaced(t *testing.T, s applying.Store) {
+	ada := uuid.NewV7()
+	a, other := applied(ada, ada), applied(ada, ada)
+	insert(t, s, a, other)
+	was, err := s.Applied(t.Context(), a.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	next, ev := was, templates.AppliedEvent{AppliedID: a.ID, OwnerID: ada}
+	next.Version, next.Values = 2, map[string]any{"questions": "What now?"}
+	next.Parts = []applying.AppliedPart{
+		{Index: 1, Kind: "agent", ID: a.Parts[0].ID, Created: true, Hash: "i", Key: "as:direct", Direct: uuid.NewV7()},
+		{Index: 2, Kind: "workflow", ID: uuid.NewV7(), Created: true, Hash: "j", Key: "name:Report", Obsolete: true},
+	}
+	if err := s.Replace(t.Context(), was, next, ev); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Applied(t.Context(), a.ID)
+	if err != nil || got.Version != 2 || got.Values["questions"] != "What now?" || !reflect.DeepEqual(got.Parts, next.Parts) || got.AppliedBy != ada {
+		t.Errorf("read %+v, %v", got, err)
+	}
+	if err := s.Replace(t.Context(), was, next, ev); !errors.Is(err, templates.ErrStale) {
+		t.Errorf("on what was read before: %v", err)
+	}
+	was.ID = uuid.NewV7()
+	if err := s.Replace(t.Context(), was, next, ev); !errors.Is(err, templates.ErrNotFound) {
+		t.Errorf("one not there: %v", err)
+	}
+	got, err = s.Applied(t.Context(), other.ID)
+	if err != nil || got.Version != 1 {
+		t.Errorf("another: %+v, %v", got, err)
 	}
 }

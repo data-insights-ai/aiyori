@@ -48,6 +48,22 @@ func (f ForTemplates) Create(ctx context.Context, assistantID uuid.UUID, files m
 	return v.ID, v.Digest, err
 }
 
+// Contents implements assistant.SkillParts.
+func (f ForTemplates) Contents(ctx context.Context, id uuid.UUID) (map[string][]byte, bool, error) {
+	skill, files, err := f.Service.Contents(ctx, id)
+	out := make(map[string][]byte, len(files))
+	for _, file := range files {
+		out[file.Path] = file.Content
+	}
+	return out, skill.Approved(), err
+}
+
+// Replace implements assistant.SkillParts.
+func (f ForTemplates) Replace(ctx context.Context, id uuid.UUID, files map[string][]byte) (string, error) {
+	v, err := f.Service.Replace(ctx, id, fileList(files))
+	return v.Digest, err
+}
+
 // Approve implements assistant.SkillParts.
 func (f ForTemplates) Approve(ctx context.Context, id uuid.UUID, digest string) error {
 	_, err := f.Service.Approve(ctx, id, digest)

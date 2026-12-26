@@ -21,10 +21,12 @@ import (
 )
 
 // DataSets are the datasets module's operations a data set part runs
-// (createDataSet, deleteDataSet).
+// (createDataSet, updateDataSet, deleteDataSet).
 type DataSets interface {
 	Check(ctx context.Context, channelID uuid.UUID, in datasets.New) error
 	Create(ctx context.Context, channelID uuid.UUID, in datasets.New) (datasets.View, error)
+	Get(ctx context.Context, id uuid.UUID) (datasets.View, error)
+	Update(ctx context.Context, id uuid.UUID, ch datasets.Change) (datasets.View, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	DeleteUnused(ctx context.Context, id uuid.UUID) (bool, error)
 }
@@ -35,6 +37,9 @@ type DataSets interface {
 type Documents interface {
 	CheckDocument(ctx context.Context, in documents.NewDocument) error
 	CreateDocument(ctx context.Context, in documents.NewDocument) (documents.Text, documents.Edited, error)
+	SinceWritten(ctx context.Context, id uuid.UUID, written time.Time) (documents.Since, error)
+	CheckRewrite(ctx context.Context, id uuid.UUID, title, markdown string) error
+	Rewrite(ctx context.Context, id uuid.UUID, written time.Time, title, markdown string) (documents.Document, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 	DeleteUntouched(ctx context.Context, id uuid.UUID, written time.Time) (bool, error)
 	CheckSection(ctx context.Context, channelID uuid.UUID, section documents.Section, markdown string) (bool, error)
@@ -65,7 +70,7 @@ type DocumentPreview struct {
 // placed is the channel of a data set or a document part: an existing
 // one's id, or zero for one applying creates, which the preview names.
 func placed(pl *plan, st *step) (uuid.UUID, error) {
-	if at, ok := definition.PlaceOf(pl.def, st.part.Index); ok {
+	if at, ok := pl.newPlace(st.part.Index); ok {
 		st.preview.ChannelPart = &at
 		return uuid.UUID{}, nil
 	}

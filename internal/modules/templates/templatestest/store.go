@@ -52,6 +52,26 @@ func (s *Store) AddInvitations(_ context.Context, id uuid.UUID, issued map[uuid.
 	return nil
 }
 
+// Replace implements applying.Store.
+func (s *Store) Replace(_ context.Context, was, next applying.Applied, ev templates.AppliedEvent) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if err := s.Fails; err != nil {
+		s.Fails = nil
+		return err
+	}
+	i := slices.IndexFunc(s.applied, func(a applying.Applied) bool { return a.ID == was.ID })
+	if i < 0 {
+		return templates.ErrNotFound
+	}
+	if !applying.Unchanged(was, s.applied[i]) {
+		return templates.ErrStale
+	}
+	s.applied[i].Version, s.applied[i].Values, s.applied[i].Parts = next.Version, next.Values, slices.Clone(next.Parts)
+	s.events = append(s.events, ev)
+	return nil
+}
+
 // Delete implements applying.Store.
 func (s *Store) Delete(_ context.Context, id uuid.UUID, ev templates.AppliedEvent) error {
 	s.mu.Lock()
@@ -112,6 +132,7 @@ func (s *Store) ErasePerson(_ context.Context, person uuid.UUID) error {
 		if s.applied[i].AppliedBy == person {
 			s.applied[i].AppliedBy = uuid.UUID{}
 		}
+		s.applied[i].Values = applying.WithoutPerson(s.applied[i].Values, person)
 	}
 	return nil
 }

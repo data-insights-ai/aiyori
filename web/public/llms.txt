@@ -643,7 +643,9 @@ Agent templates: a definition that names, for one use, an assistant and the part
 - `listAgentTemplates` (GET /api/v1/agent-templates, template:read): List the templates, by id, with their texts in each language.
 - `listAppliedAgentTemplates` (GET /api/v1/applied-agent-templates, template:read): List the applied templates the caller owns or applied, and for admins those without owner, newest first.
 - `previewAgentTemplate` (POST /api/v1/agent-template-previews, template:write): Show what applying a template would create, without creating it.
+- `previewAppliedAgentTemplateUpdate` (POST /api/v1/applied-agent-templates/{appliedId}/update-previews, template:write): Show what updating an applied template to its template's version now would do, without doing it.
 - `removeAppliedAgentTemplate` (DELETE /api/v1/applied-agent-templates/{appliedId}, template:write): Remove an applied template, taking back what it created.
+- `updateAppliedAgentTemplate` (POST /api/v1/applied-agent-templates/{appliedId}/updates, template:write): Update an applied template to its template's version now, keeping what people changed.
 - `validateAgentTemplate` (POST /api/v1/agent-template-validations, template:write): Check a template's definition without storing it.
 
 ## API: workflow

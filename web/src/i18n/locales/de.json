@@ -1795,6 +1795,7 @@
       },
       "assistant_template": {
         "applied": "Agenten-Vorlage angewendet",
+        "updated": "Angewendete Agenten-Vorlage aktualisiert",
         "removed": "Angewendete Agenten-Vorlage entfernt"
       },
       "assistant": {

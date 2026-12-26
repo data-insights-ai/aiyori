@@ -22,18 +22,35 @@ import (
 // The parts' operations, each allowing everything, for the answers'
 // form; the applying package tests who may.
 type (
-	assistants struct{}
-	members    struct{}
-	flows      struct{}
-	auditLog   struct{}
+	assistants struct {
+		kept map[uuid.UUID]assistant.Assistant
+	}
+	members struct{}
+	flows   struct {
+		kept map[uuid.UUID]workflows.Workflow
+	}
+	auditLog struct{}
 )
 
-func (assistants) Assistant(context.Context, uuid.UUID) (assistant.Assistant, error) {
-	return assistant.Assistant{}, assistant.ErrNotFound
+func (a assistants) Assistant(_ context.Context, id uuid.UUID) (assistant.Assistant, error) {
+	got, ok := a.kept[id]
+	if !ok {
+		return assistant.Assistant{}, assistant.ErrNotFound
+	}
+	return got, nil
+}
+func (a assistants) Managed(ctx context.Context, id uuid.UUID) (assistant.Assistant, error) {
+	return a.Assistant(ctx, id)
+}
+func (a assistants) Update(ctx context.Context, id uuid.UUID, _ assistant.Change) (assistant.Assistant, error) {
+	return a.Assistant(ctx, id)
 }
 func (assistants) CheckNew(context.Context, assistant.NewAssistant) error { return nil }
-func (assistants) Create(_ context.Context, in assistant.NewAssistant) (assistant.Assistant, error) {
-	return assistant.Assistant{ID: uuid.NewV7(), DisplayName: in.DisplayName}, nil
+func (a assistants) Create(_ context.Context, in assistant.NewAssistant) (assistant.Assistant, error) {
+	made := assistant.Assistant{ID: uuid.NewV7(), DisplayName: in.DisplayName}
+	made.Provider, made.Model, made.Instructions = in.Provider, in.Model, in.Instructions
+	a.kept[made.ID] = made
+	return made, nil
 }
 func (assistants) SetDisabled(context.Context, uuid.UUID, bool) (assistant.Assistant, error) {
 	return assistant.Assistant{}, nil
@@ -43,6 +60,9 @@ func (assistants) SkillParts() assistant.SkillParts                             
 
 func (members) MayAddMember(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) (bool, error) {
 	return false, nil
+}
+func (members) MembersAmong(_ context.Context, _ uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return ids, nil
 }
 func (members) AddNewMember(context.Context, uuid.UUID, uuid.UUID) (chat.Member, bool, error) {
 	return chat.Member{}, true, nil
@@ -55,8 +75,19 @@ func (flows) Validate(context.Context, workflows.Request) (workflows.Validation,
 func (flows) MayCreate(_ context.Context, r workflows.Request, _ ...string) (string, error) {
 	return r.Name, nil
 }
-func (flows) Create(_ context.Context, r workflows.Request) (workflows.Workflow, error) {
-	return workflows.Workflow{ID: uuid.NewV7(), ChannelID: r.ChannelID}, nil
+func (f flows) Create(_ context.Context, r workflows.Request) (workflows.Workflow, error) {
+	w := workflows.Workflow{ID: uuid.NewV7(), Scope: r.Scope, ChannelID: r.ChannelID, Name: r.Name, Definition: r.Definition, Manageable: true}
+	f.kept[w.ID] = w
+	return w, nil
+}
+func (f flows) Get(_ context.Context, id uuid.UUID) (workflows.Workflow, error) {
+	return f.kept[id], nil
+}
+func (f flows) Update(_ context.Context, id uuid.UUID, ch workflows.Change) (workflows.Workflow, error) {
+	w := f.kept[id]
+	w.Name, w.Definition = *ch.Name, ch.Definition
+	f.kept[id] = w
+	return w, nil
 }
 func (flows) Delete(context.Context, uuid.UUID) error { return nil }
 

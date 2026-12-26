@@ -175,6 +175,13 @@ func (c *checker) value(path string, p Parameter, v any) {
 	}
 }
 
+// Holds reports whether v is a value of p.
+func Holds(p Parameter, v any) bool {
+	c := &checker{}
+	c.value("", p, v)
+	return len(c.problems) == 0
+}
+
 // address is a plain email address.
 func (c *checker) address(path string, v any) {
 	s, ok := v.(string)
