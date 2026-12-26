@@ -348,7 +348,9 @@ each part before anything is written:
   it with the template’s**. **What it says now** shows the present text.
 - **Removed here** stays away, unless you tick **Create it again**. An
   archived channel does not come back this way: open it again instead.
-- **Will be removed**: the new version no longer has it.
+- **Will be removed**, **Will be turned off**: the new version no longer
+  has it. A document or data set says **Will be removed unless in use**,
+  and a channel **Stays, no longer part of it**.
 - **Someone else’s own**: another person's own workflow, which you do
   not see and which stays.
 
@@ -385,7 +387,8 @@ another workspace, can apply it. It holds no keys and gives no access.
    whoever applies the template fills in.
 3. Read every text. Names, addresses and channels of your workspace are
    taken out; whatever else a sentence says, such as a customer's name,
-   is still there.
+   is still there. The names that link steps, rows and files are shown
+   to read; change those in the exported file.
 4. Choose who sees the template: only you, or everyone in the workspace
    but guests. Then choose **Save template**.
 
@@ -397,8 +400,8 @@ everyone sees, and never see the ones only you do.
 To take a template to another workspace, open it, choose **Export**, and
 there choose **Import template** in the gallery.
 
-If one of these actions is missing, an admin has limited who applies or
-writes templates.
+If you cannot apply a template, or **Save as template** or **Import
+template** is missing, an admin has limited who may.
 
 With an API key, `POST /agent-template-previews` shows the preview,
 `POST /applied-agent-templates` applies (send an `Idempotency-Key`

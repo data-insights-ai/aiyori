@@ -4868,7 +4868,10 @@
       "export": "Exportar",
       "manage": "Cambiar o eliminar",
       "onlyYou": "Solo usted",
-      "byAuthor": "De {{name}}"
+      "byAuthor": "De {{name}}",
+      "names": "Nombres que enlazan pasos, filas y archivos; cámbielos en el archivo exportado",
+      "byYou": "De usted",
+      "byDeleted": "De una cuenta eliminada"
     },
     "policy": {
       "title": "Plantillas",
@@ -4881,7 +4884,7 @@
       },
       "whoHint": {
         "everyone": "Cada uno con sus propios derechos: una plantilla no da más.",
-        "admins": "Nadie más ve la acción."
+        "admins": "Los demás solo leen las plantillas."
       },
       "offered": "Plantillas de Aiyori que se ofrecen",
       "offeredHint": "Nadie puede aplicar ni actualizar una que no se ofrece. Lo que se creó con ella se conserva.",
@@ -4912,9 +4915,9 @@
       "updating": "Comparando …",
       "refused": "No puede actualizarla así: una parte o un valor de abajo dice por qué.",
       "ready": "La actualización escribe las partes marcadas de abajo, con los derechos de usted.",
-      "readyBody": "Un flujo de trabajo que cambie pasa a ser suyo. Lo que la nueva versión ya no tiene se elimina.",
+      "readyBody": "Un flujo de trabajo que cambie pasa a ser suyo.",
       "nothing": "La actualización no cambia nada.",
-      "rest": "No se escribe",
+      "rest": "Otras partes",
       "now": "Contenido actual",
       "columns": "Columnas",
       "overwrite": "Sustituir por lo de la plantilla",
@@ -4926,7 +4929,10 @@
         "added": "Nueva",
         "removed": "Se eliminará",
         "gone": "Eliminada aquí",
-        "hidden": "De otra persona"
+        "hidden": "De otra persona",
+        "stays": "Se queda, ya no forma parte",
+        "removedUnused": "Se eliminará si no se usa",
+        "disabled": "Se desactivará"
       }
     }
   },
@@ -6076,8 +6082,7 @@
       "failed": "No se pudo traducir el mensaje.",
       "translate": "Traducir",
       "translateThread": "Traducir el hilo"
-    },
-    "saveAsTemplate": "Guardar como plantilla"
+    }
   },
   "documents": {
     "kind": "Documento",

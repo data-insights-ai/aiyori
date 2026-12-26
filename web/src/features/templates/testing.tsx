@@ -24,3 +24,16 @@ export async function applyStandup() {
   if (!data) throw new Error('the standup was not applied');
   return data;
 }
+
+/** The project channel applied, which creates a channel. */
+export async function applyProject() {
+  const { error } = await api.POST('/applied-agent-templates', {
+    body: {
+      templateId: 'project-channel',
+      templateVersion: 1,
+      values: { project: 'acme', team: [], guests: [] },
+      agent: { owner: 'me', provider: 'anthropic', model: 'claude-sonnet-5-5' },
+    },
+  });
+  if (error) throw new Error('the project channel was not applied');
+}

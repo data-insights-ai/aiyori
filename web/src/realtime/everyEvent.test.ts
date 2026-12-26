@@ -236,7 +236,10 @@ const updates: Record<string, QueryKey[]> = {
     ['templates', 'gallery'],
     ['templates', 'preview'],
   ],
-  'applied-agent-template.changed': [['templates', 'applied']],
+  'applied-agent-template.changed': [
+    ['templates', 'applied'],
+    ['templates', 'preview'],
+  ],
   'gifs.changed': [
     ['integrations', 'gif-settings'],
     ['integrations', 'commands'],

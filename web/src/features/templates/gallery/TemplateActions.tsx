@@ -22,7 +22,9 @@ export function TemplateActions({
         variant="secondary"
         size="sm"
         onClick={() => {
-          const text = `${JSON.stringify(template.definition, null, 2)}\n`;
+          // Without spaces, as the server measures it: an indented one may be
+          // larger than what importing takes.
+          const text = JSON.stringify(template.definition);
           saveFile(
             new Blob([text], { type: 'application/json' }),
             `${template.definition.id}.json`,

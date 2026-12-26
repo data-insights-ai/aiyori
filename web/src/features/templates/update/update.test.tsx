@@ -3,13 +3,14 @@ import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { api } from '../../../api/client';
+import { mockRealtime } from '../../../mocks/realtime';
 import { openRecord } from '../../../test/dialogs';
-import { state as chat } from '../../chat/mocks/chatState';
+import { me, state as chat } from '../../chat/mocks/chatState';
 import { general, renderPage } from '../../chat/testing';
 import { touchApplied } from '../mocks/updates';
 import { shipNext, writeTemplateMock } from '../mocks/written';
 import { TemplatesPage } from '../TemplatesPage';
-import { MyTopic, applyStandup } from '../testing';
+import { MyTopic, applyProject, applyStandup } from '../testing';
 
 // Updating the standup, applied in #general with a new assistant, to a
 // version whose assistant has another name.
@@ -147,9 +148,43 @@ test('texts for a channel that is end-to-end encrypted by now never leave the br
   channel.encrypted = true;
   const sent = vi.spyOn(api, 'POST');
   await submit(dialog);
-  expect(await dialog.findByRole('alert')).toBeInTheDocument();
+  expect((await dialog.findAllByRole('alert')).length).toBeGreaterThan(0);
   expect(sent.mock.calls.map((call: unknown[]) => call[0])).not.toContain(
     '/applied-agent-templates/{appliedId}/updates',
   );
   sent.mockRestore();
+});
+
+test('a tick whose part was put back meanwhile is not sent', async () => {
+  const applied = await applyStandup();
+  const [agent, flow] = ['agent', 'workflow'].map((k) => applied.parts.find((p) => p.kind === k));
+  if (!agent || !flow) throw new Error('the standup has no agent or workflow');
+  touchApplied(agent, 'edited');
+  touchApplied(flow, 'edited');
+  const dialog = await openUpdate('Compare with the template');
+  await dialog.findByText('Updating changes nothing.');
+  for (const box of dialog.getAllByRole('checkbox')) await userEvent.click(box);
+  // Someone removes the workflow: another screen's event says so.
+  touchApplied(flow, 'gone');
+  mockRealtime.emit(`user:${me()}`, {
+    type: 'applied-agent-template.changed',
+    appliedId: applied.id,
+  });
+  expect(await dialog.findByRole('checkbox', { name: 'Create it again' })).not.toBeChecked();
+  const sent = vi.spyOn(api, 'POST');
+  await submit(dialog);
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledWith(
+      '/applied-agent-templates/{appliedId}/updates',
+      expect.objectContaining({ body: { overwrite: [agent.id], templateVersion: 1 } }),
+    );
+  });
+  sent.mockRestore();
+});
+
+test('a part the new version lacks says whether it goes or stays', async () => {
+  await applyProject();
+  shipNext('project-channel', (d) => ({ ...d, parts: d.parts.filter((p) => p.kind === 'agent') }));
+  const dialog = await openUpdate('Update', 'Project channel');
+  expect(await dialog.findByText('Stays, no longer part of it')).toBeInTheDocument();
 });

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { Definition } from './queries';
 
-// The texts of a definition a person reads and edits: whatever its parts
-// say, wherever it stands. What is no text (kinds, places, times) stays as
-// it is and is changed in the file.
+// What a person reads before sharing a definition: every string its parts
+// hold, wherever it stands, but those a list or the app sets. One this
+// file does not know shows too, so nothing goes along unseen.
 
 /** Where a value is in a definition. */
 type Path = readonly (string | number)[];
@@ -13,55 +13,88 @@ export interface PartText {
   path: Path;
   /** The index of its part. */
   part: number;
-  field: TextField;
+  field: string;
+  /** Its place in a list of texts, such as a poll's options. */
+  nth?: number;
   value: string;
 }
 
-const textFields = [
-  'displayName',
-  'instructions',
-  'name',
-  'topic',
-  'title',
-  'instruction',
-  'text',
-  'markdown',
-  'content',
-  'question',
-] as const;
-export type TextField = (typeof textFields)[number];
+/** Fields whose value is chosen from a list, never written. */
+const chosen = new Set([
+  'kind',
+  'type',
+  'scope',
+  'channelKind',
+  'timeZone',
+  'times',
+  'weekdays',
+  'mode',
+  'join',
+  'match',
+  'operator',
+  'change',
+  'visibility',
+  'thread',
+  'onFailure',
+  'entryKind',
+]);
 
-const isTextField = (key: string): key is TextField =>
-  (textFields as readonly string[]).includes(key);
+/** Fields other parts and rows name: changed here alone, they would no
+ * longer hold together, so they are shown and changed in the file. */
+const isName = (path: Path) => {
+  const key = path.at(-1);
+  return key === 'id' || key === 'as' || key === 'path' || path.includes('columns');
+};
 
 /** The fields that hold more than a line. */
-export const isLong = (field: TextField) =>
-  ['instructions', 'instruction', 'text', 'markdown', 'content', 'topic'].includes(field);
+export const isLong = (field: string) =>
+  [
+    'instructions',
+    'instruction',
+    'text',
+    'markdown',
+    'content',
+    'topic',
+    'body',
+    'message',
+  ].includes(field);
 
-/** The texts of a definition's parts, in their order. A text that is one
- * reference alone is a value the person sets when applying. */
-export function textsOf(definition: Definition): PartText[] {
+/** The strings of a definition's parts, in their order. One that is a
+ * single reference is a value the person sets when applying. */
+function stringsOf(definition: Definition): PartText[] {
   const found: PartText[] = [];
-  const walk = (value: unknown, path: Path, part: number) => {
-    if (Array.isArray(value)) {
+  const walk = (value: unknown, path: Path, field: string, part: number) => {
+    if (chosen.has(field)) return;
+    if (typeof value === 'string') {
+      const at = path.at(-1);
+      if (value !== '' && /^\{\{[^}]*\}\}$/.test(value)) return;
+      found.push({ path, part, field, ...(typeof at === 'number' ? { nth: at + 1 } : {}), value });
+    } else if (Array.isArray(value)) {
       value.forEach((v, i) => {
-        walk(v, [...path, i], part);
+        walk(v, [...path, i], field, part);
       });
-      return;
-    }
-    if (typeof value !== 'object' || value === null) return;
-    for (const [key, v] of Object.entries(value)) {
-      if (typeof v !== 'string') walk(v, [...path, key], part);
-      // The name of a data set's column is what its rows are read by.
-      else if (isTextField(key) && !path.includes('columns') && !/^\{\{[^}]*\}\}$/.test(v))
-        found.push({ path: [...path, key], part, field: key, value: v });
+    } else if (typeof value === 'object' && value !== null) {
+      for (const [key, v] of Object.entries(value)) walk(v, [...path, key], key, part);
     }
   };
   definition.parts.forEach((p, i) => {
-    walk(p, ['parts', i], i);
+    walk(p, ['parts', i], '', i);
   });
   return found;
 }
+
+/** The texts one edits. */
+export const textsOf = (definition: Definition) =>
+  stringsOf(definition).filter((x) => !isName(x.path));
+
+/** The names of a part's steps, buttons, columns and files, each once. */
+export const namesOf = (definition: Definition, part: number) => [
+  ...new Set(
+    stringsOf(definition)
+      .filter((x) => x.part === part && isName(x.path))
+      .map((x) => x.value),
+  ),
+];
 
 /** `definition` with `value` at `path`. */
 export function withValue(definition: Definition, path: Path, value: unknown): Definition {

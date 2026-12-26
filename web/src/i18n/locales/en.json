@@ -4868,7 +4868,10 @@
       "export": "Export",
       "manage": "Change or delete",
       "onlyYou": "Only you",
-      "byAuthor": "By {{name}}"
+      "byAuthor": "By {{name}}",
+      "names": "Names that link steps, rows and files; change them in the exported file",
+      "byYou": "By you",
+      "byDeleted": "By a deleted account"
     },
     "policy": {
       "title": "Templates",
@@ -4881,7 +4884,7 @@
       },
       "whoHint": {
         "everyone": "Each with their own rights: a template gives no more.",
-        "admins": "Nobody else sees the action."
+        "admins": "Everyone else reads the templates only."
       },
       "offered": "Offered templates of Aiyori",
       "offeredHint": "One that is not offered cannot be applied or updated by anyone. What was applied from it stays.",
@@ -4912,9 +4915,9 @@
       "updating": "Comparing …",
       "refused": "You cannot update it as it is: a part or a value below says why.",
       "ready": "Updating writes the marked parts below, with your rights.",
-      "readyBody": "A workflow it changes is yours afterwards. What the new version no longer has is removed.",
+      "readyBody": "A workflow it changes is yours afterwards.",
       "nothing": "Updating changes nothing.",
-      "rest": "Not written",
+      "rest": "Other parts",
       "now": "What it says now",
       "columns": "Columns",
       "overwrite": "Replace it with the template’s",
@@ -4926,7 +4929,10 @@
         "added": "New",
         "removed": "Will be removed",
         "gone": "Removed here",
-        "hidden": "Someone else’s own"
+        "hidden": "Someone else’s own",
+        "stays": "Stays, no longer part of it",
+        "removedUnused": "Will be removed unless in use",
+        "disabled": "Will be turned off"
       }
     }
   },
@@ -6076,8 +6082,7 @@
       "failed": "The message could not be translated.",
       "translate": "Translate",
       "translateThread": "Translate thread"
-    },
-    "saveAsTemplate": "Save as template"
+    }
   },
   "documents": {
     "kind": "Document",

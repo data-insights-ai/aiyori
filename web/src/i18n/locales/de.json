@@ -4868,7 +4868,10 @@
       "export": "Exportieren",
       "manage": "Ändern oder löschen",
       "onlyYou": "Nur Sie",
-      "byAuthor": "Von {{name}}"
+      "byAuthor": "Von {{name}}",
+      "names": "Namen, die Schritte, Zeilen und Dateien verbinden; ändern Sie sie in der exportierten Datei",
+      "byYou": "Von Ihnen",
+      "byDeleted": "Von einem gelöschten Konto"
     },
     "policy": {
       "title": "Vorlagen",
@@ -4881,7 +4884,7 @@
       },
       "whoHint": {
         "everyone": "Mit den eigenen Rechten: Eine Vorlage gibt nicht mehr.",
-        "admins": "Alle anderen sehen die Aktion nicht."
+        "admins": "Alle anderen lesen die Vorlagen nur."
       },
       "offered": "Angebotene Vorlagen von Aiyori",
       "offeredHint": "Eine nicht angebotene Vorlage kann niemand anwenden oder aktualisieren. Was mit ihr angelegt wurde, bleibt.",
@@ -4912,9 +4915,9 @@
       "updating": "Wird verglichen …",
       "refused": "So können Sie nicht aktualisieren: Ein Teil oder ein Wert unten sagt, warum.",
       "ready": "Das Aktualisieren schreibt die markierten Teile unten, mit Ihren Rechten.",
-      "readyBody": "Ein geänderter Workflow gehört danach Ihnen. Was die neue Version nicht mehr hat, wird entfernt.",
+      "readyBody": "Ein geänderter Workflow gehört danach Ihnen.",
       "nothing": "Das Aktualisieren ändert nichts.",
-      "rest": "Wird nicht geschrieben",
+      "rest": "Weitere Teile",
       "now": "Aktueller Inhalt",
       "columns": "Spalten",
       "overwrite": "Durch den Stand der Vorlage ersetzen",
@@ -4926,7 +4929,10 @@
         "added": "Neu",
         "removed": "Wird entfernt",
         "gone": "Hier entfernt",
-        "hidden": "Gehört jemand anderem"
+        "hidden": "Gehört jemand anderem",
+        "stays": "Bleibt, gehört nicht mehr dazu",
+        "removedUnused": "Wird entfernt, wenn unbenutzt",
+        "disabled": "Wird ausgeschaltet"
       }
     }
   },
@@ -6076,8 +6082,7 @@
       "failed": "Die Nachricht konnte nicht übersetzt werden.",
       "translate": "Übersetzen",
       "translateThread": "Thread übersetzen"
-    },
-    "saveAsTemplate": "Als Vorlage speichern"
+    }
   },
   "documents": {
     "kind": "Dokument",

@@ -8,7 +8,6 @@ import {
   StatusPill,
   Toolbar,
 } from '@data-insights-ai/ui';
-import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -18,6 +17,7 @@ import { SettingsSection } from '../../../ui/page/settings';
 import { useMe } from '../../identity';
 import { ErrorText } from '../../../ui/ErrorText';
 import { AssistantNotes } from '../../memory';
+import { slot } from '../../slots';
 import { ScopeRules } from '../agentrules';
 import { AssistantTasks } from '../tasks';
 import { AssistantEvaluations, AssistantResults } from '../feedback';
@@ -102,13 +102,9 @@ function Actions({ assistant }: { assistant: Assistant }) {
         >
           {t(assistant.default ? 'agents.clearDefault' : 'agents.makeDefault', { name })}
         </Button>
-        <Button
-          variant="secondary"
-          size="sm"
-          render={<Link to="/settings/ai/templates" search={{ from: assistant.id }} />}
-        >
-          {t('agents.saveAsTemplate')}
-        </Button>
+        {slot('assistantActions').map((Part, i) => (
+          <Part key={i} assistantId={assistant.id} />
+        ))}
         <Button
           variant={assistant.disabled ? 'secondary' : 'danger'}
           size="sm"

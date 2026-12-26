@@ -11,7 +11,7 @@ import { useMe } from '../../identity';
 import { useListTime } from '../../people/preferences';
 import { type Template, useTemplate, useViewer } from '../queries';
 import { useTemplateTexts } from '../texts';
-import { useAuthorName } from './author';
+import { useAuthor } from './author';
 import { DefinitionError } from './DefinitionError';
 import { DefinitionFields } from './DefinitionFields';
 import { type TemplateScope, useDeleteTemplate, useUpdateTemplate } from './queries';
@@ -133,14 +133,14 @@ function Content({
 
 function Facts({ template }: { template: Template }) {
   const { t } = useTranslation();
-  const author = useAuthorName();
+  const author = useAuthor();
   const when = useListTime();
   return (
     <FactList>
       <Fact label={t('templates.written.scope')}>
         {t(`templates.written.scopeName.${template.scope ?? 'workspace'}`)}
       </Fact>
-      <Fact label={t('templates.written.author')}>{author(template.authorId)}</Fact>
+      <Fact label={t('templates.written.author')}>{author(template.authorId).name}</Fact>
       <Fact label={t('templates.written.version')}>{template.version}</Fact>
       {template.updatedAt && (
         <Fact label={t('templates.written.updatedAt')}>{when(template.updatedAt)}</Fact>

@@ -26,17 +26,27 @@ const tone = {
   edited: 'warn',
   added: 'ok',
   removed: 'warn',
+  removedUnused: 'warn',
+  disabled: 'warn',
+  stays: 'neutral',
   gone: 'neutral',
   hidden: 'neutral',
 } as const;
 
 const quiet: readonly UpdatePart['state'][] = ['same', 'removed', 'hidden'];
 
+/** What becomes of a part the new version does not have, as removing the
+ * applied template does it but for a channel, which stays. */
+function leaving({ writes, after }: UpdatePart) {
+  if (!writes || after.kind === 'channel') return 'stays';
+  if (after.kind === 'document' || after.kind === 'dataset') return 'removedUnused';
+  return after.kind === 'agent' ? 'disabled' : 'removed';
+}
+
 function State({ part }: { part: UpdatePart }) {
   const { t } = useTranslation();
-  return (
-    <StatusPill tone={tone[part.state]}>{t(`templates.update.state.${part.state}`)}</StatusPill>
-  );
+  const what = part.state === 'removed' ? leaving(part) : part.state;
+  return <StatusPill tone={tone[what]}>{t(`templates.update.state.${what}`)}</StatusPill>;
 }
 
 /**
@@ -51,7 +61,7 @@ export function UpdateParts({
   onChoose,
 }: {
   parts: readonly UpdatePart[];
-  chosen: readonly string[];
+  chosen: { overwrite: readonly string[]; restore: readonly string[] };
   onChoose: (part: UpdatePart, on: boolean) => void;
 }) {
   const { t } = useTranslation();
@@ -73,7 +83,9 @@ export function UpdateParts({
                   </div>
                   <Choice
                     part={part}
-                    checked={chosen.includes(part.id ?? '')}
+                    checked={(part.state === 'gone' ? chosen.restore : chosen.overwrite).includes(
+                      part.id ?? '',
+                    )}
                     onChange={(on) => {
                       onChoose(part, on);
                     }}

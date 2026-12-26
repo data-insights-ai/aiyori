@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Assistant templates (docs/explanation/templates.md): Settings → AI → Templates with the
 // gallery, a template's form beside its preview, and the applied
-// templates, and the admins' policy; their part of the mock server and their realtime events.
+// templates, the admins' policy, and saving an assistant as one on its page; their part of the mock server and their realtime events.
 import { createRoute, lazyRouteComponent } from '@tanstack/react-router';
 
 import { adminRoute, settingsRoute } from '../../app/baseRoutes';
@@ -45,5 +45,6 @@ export const templates = {
     },
   ],
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
+  assistantActions: [lazyRouteComponent(() => import('./written'), 'SaveAsTemplateLink')],
   realtime: { keys: templateEventKeys },
 } satisfies FeatureManifest;

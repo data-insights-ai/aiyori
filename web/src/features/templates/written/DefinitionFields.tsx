@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { Section, Stack, TextArea, TextField } from '@data-insights-ai/ui';
+import { Fact, FactList, Section, Stack, TextArea, TextField } from '@data-insights-ai/ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useLanguageName } from '../texts';
-import { type PartText, isLong, textsOf, withValue } from './definitionTexts';
+import { type PartText, isLong, namesOf, textsOf, withValue } from './definitionTexts';
 import type { Definition } from './queries';
 
 const languages = ['en', 'de', 'es'] as const;
@@ -13,7 +13,7 @@ const languages = ['en', 'de', 'es'] as const;
  * Every text of a definition as a field: its title, summary and the
  * labels of its values in each language it has, then what each part says,
  * so whoever shares a setup reads all of it and takes out what should
- * stay.
+ * stay. The names that link its steps and rows show below, to read.
  */
 export function DefinitionFields({
   definition,
@@ -27,7 +27,6 @@ export function DefinitionFields({
   const languageName = useLanguageName();
   const written = languages.filter((l) => definition.texts[l]);
   const texts = textsOf(definition);
-  const parts = [...new Set(texts.map((x) => x.part))];
   return (
     <Stack gap={24}>
       {written.map((l) => (
@@ -45,12 +44,8 @@ export function DefinitionFields({
           />
         </Section>
       ))}
-      {parts.map((part) => (
-        <Section
-          key={part}
-          title={t(`templates.applied.kind.${kindOf(definition, part)}`)}
-          heading={3}
-        >
+      {definition.parts.map(({ kind }, part) => (
+        <Section key={part} title={t(`templates.applied.kind.${kind}`)} heading={3}>
           <Stack variant="form">
             {texts
               .filter((x) => x.part === part)
@@ -64,6 +59,7 @@ export function DefinitionFields({
                   }}
                 />
               ))}
+            <LinkingNames names={namesOf(definition, part)} />
           </Stack>
         </Section>
       ))}
@@ -71,7 +67,16 @@ export function DefinitionFields({
   );
 }
 
-const kindOf = (definition: Definition, part: number) => definition.parts[part]?.kind ?? 'agent';
+/** The names that link a part's steps and rows, to read alone. */
+function LinkingNames({ names }: { names: readonly string[] }) {
+  const { t } = useTranslation();
+  if (names.length === 0) return null;
+  return (
+    <FactList layout="rows">
+      <Fact label={t('templates.written.names')}>{names.join(', ')}</Fact>
+    </FactList>
+  );
+}
 
 function LanguageFields({
   id,
@@ -129,8 +134,12 @@ function PartField({
   text: PartText;
   onChange: (value: string) => void;
 }) {
-  const { t } = useTranslation();
-  const label = t(`templates.written.field.${text.field}`);
+  const { t, i18n } = useTranslation();
+  // A field of a step is called as in the builder; one no text names yet,
+  // or a value of a row, by its key.
+  const known = [`templates.written.field.${text.field}`, `workflows.field.${text.field}`];
+  const key = known.find((k) => i18n.exists(k));
+  const label = [key ? t(key) : text.field, text.nth].filter(Boolean).join(' ');
   if (!isLong(text.field))
     return (
       <TextField

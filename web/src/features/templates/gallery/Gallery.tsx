@@ -11,7 +11,7 @@ import {
   ImportTemplate,
   SaveAsTemplate,
   WrittenTemplate,
-  useAuthorName,
+  useAuthor,
   writableScopes,
 } from '../written';
 import { ApplyDialog } from './ApplyDialog';
@@ -91,13 +91,13 @@ function Managed({ id, onClose }: { id: string; onClose: () => void }) {
 function TemplateRow({ template, onOpen }: { template: TemplateSummary; onOpen: () => void }) {
   const { t } = useTranslation();
   const texts = useTemplateTexts()(template.texts);
-  const author = useAuthorName();
+  const author = useAuthor();
   const origin =
     template.source === 'shipped'
       ? undefined
       : template.scope === 'person'
         ? t('templates.written.onlyYou')
-        : t('templates.written.byAuthor', { name: author(template.authorId) });
+        : author(template.authorId).by;
   return (
     <RecordRow title={texts.title} onOpen={onOpen}>
       <RecordDetail>{[origin, texts.summary].filter(Boolean).join(' · ')}</RecordDetail>

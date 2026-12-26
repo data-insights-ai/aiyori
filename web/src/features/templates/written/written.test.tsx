@@ -10,6 +10,7 @@ import { renderPage } from '../../chat/testing';
 import { Gallery } from '../gallery';
 import { resetWrittenMock, templateMock, writeTemplateMock } from '../mocks/written';
 import { TemplatesPage } from '../TemplatesPage';
+import { SaveAsTemplateLink } from './SaveAsTemplateLink';
 import type { Definition } from './queries';
 
 // Settings → AI → Templates on the mocks, signed in as Ada, an admin: the
@@ -100,4 +101,67 @@ test('who may neither apply nor write reads the gallery alone', async () => {
   expect(dialog.getByRole('button', { name: 'Export' })).toBeEnabled();
   expect(dialog.queryByRole('button', { name: 'Change or delete' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Import template' })).not.toBeInTheDocument();
+});
+
+test('every text that goes along is read before it is shared, also one of a list or a row', async () => {
+  const { id } = writeTemplateMock({
+    definition: {
+      ...sales,
+      parts: [
+        {
+          kind: 'workflow',
+          scope: 'channel',
+          name: 'Ask',
+          definition: {
+            trigger: { kind: 'message', words: ['Contoso offer'] },
+            steps: [
+              { id: 'contoso', kind: 'poll', question: 'Who?', options: ['Contoso GmbH', 'Us'] },
+              { id: 'row', kind: 'dataset', cells: { Customer: 'Contoso AG' } },
+            ],
+          },
+        },
+      ] as unknown as Definition['parts'],
+    },
+  });
+  renderPage(TemplatesPage);
+  const row = await openRecord('Sales helper');
+  await userEvent.click(row.getByRole('button', { name: 'Change or delete' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Sales helper' }));
+  await userEvent.click(await dialog.findByRole('button', { name: /^Edit/ }));
+  expect(dialog.getByRole('textbox', { name: 'Words 1' })).toHaveValue('Contoso offer');
+  expect(dialog.getByRole('textbox', { name: 'Customer' })).toHaveValue('Contoso AG');
+  // What links the steps is read alone.
+  expect(dialog.getByText('contoso, row')).toBeInTheDocument();
+  const option = dialog.getByRole('textbox', { name: 'Options 1' });
+  await userEvent.clear(option);
+  await userEvent.type(option, 'A customer');
+  await userEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => {
+    expect(JSON.stringify(templateMock(id)?.definition)).toContain('"options":["A customer","Us"]');
+  });
+});
+
+const saveLink = () => <SaveAsTemplateLink assistantId="0193a5d0-0000-7000-9000-000000000001" />;
+
+test('an agent is offered to be saved as a template', async () => {
+  renderPage(saveLink);
+  expect(await screen.findByRole('link', { name: 'Save as template' })).toBeInTheDocument();
+});
+
+test('who may write no template is not offered to save one', async () => {
+  const asked = vi.fn();
+  server.use(
+    http.get('/agent-templates', ({ response }) => {
+      asked();
+      return response(200).json({
+        items: [],
+        viewer: { mayApply: true, mayWritePerson: false, mayWriteWorkspace: false },
+      });
+    }),
+  );
+  renderPage(saveLink);
+  await waitFor(() => {
+    expect(asked).toHaveBeenCalled();
+  });
+  expect(screen.queryByRole('link', { name: 'Save as template' })).not.toBeInTheDocument();
 });

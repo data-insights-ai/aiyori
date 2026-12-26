@@ -125,7 +125,8 @@ export function useAgentSkills(agentId: string) {
   });
 }
 
-/** The workflows that start the agent: the caller's own, or a channel's. */
+/** The workflows a template can take along: a channel's, or those of the
+ * caller's own that start the agent. */
 export function useAgentWorkflows(agentId: string, channelId?: string) {
   return useQuery({
     queryKey: [...templateKeys.setup, agentId, 'workflows', channelId ?? 'own'],
@@ -136,24 +137,32 @@ export function useAgentWorkflows(agentId: string, channelId?: string) {
       });
       if (error) fail(error, response);
       return data.items.filter(
-        (w) => w.scope !== 'workspace' && JSON.stringify(w.definition).includes(agentId),
+        (w) =>
+          w.scope !== 'workspace' &&
+          (channelId !== undefined || JSON.stringify(w.definition).includes(agentId)),
       );
     },
     staleTime: 0,
   });
 }
 
-/** The documents of a channel. */
+/** The documents of a channel, every page of them. */
 export function useChannelDocuments(channelId: string) {
   return useQuery({
     queryKey: [...templateKeys.setup, 'documents', channelId],
     enabled: channelId !== '',
     queryFn: async (): Promise<Choice[]> => {
-      const { data, error, response } = await api.GET('/channels/{channelId}/documents', {
-        params: { path: { channelId } },
-      });
-      if (error) fail(error, response);
-      return data.items.map((d) => ({ id: d.id, name: d.title }));
+      const all: Choice[] = [];
+      let cursor: string | undefined;
+      do {
+        const { data, error, response } = await api.GET('/channels/{channelId}/documents', {
+          params: { path: { channelId }, query: { limit: 200, ...(cursor ? { cursor } : {}) } },
+        });
+        if (error) fail(error, response);
+        all.push(...data.items.map((d) => ({ id: d.id, name: d.title })));
+        cursor = data.nextCursor;
+      } while (cursor);
+      return all;
     },
     staleTime: 0,
   });

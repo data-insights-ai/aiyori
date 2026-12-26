@@ -32,15 +32,20 @@ export function useUpdatePreview(id: string, body: Update) {
   });
 }
 
-/** The channels the parts the update writes are in or name. One only an
- * unwritten part names does not count: it may be gone. */
+/** The channels the texts the update writes go into: those the written
+ * parts are in, and those chosen or created by the template that they
+ * name. A part that is removed and a membership bring no text. */
 function channelsWritten(applied: Applied, template: Template, body: Update, parts: UpdatePart[]) {
-  const written = parts.filter((p) => p.writes).map((p) => p.after);
+  const written = parts
+    .filter((p) => p.writes && p.state !== 'removed' && p.after.kind !== 'membership')
+    .map((p) => p.after);
   const text = JSON.stringify(written);
-  const named = channelsIn(template.definition.parameters ?? [], {
+  const created = applied.parts.filter((p) => p.kind === 'channel').map((p) => p.id);
+  const chosen = channelsIn(template.definition.parameters ?? [], {
     ...applied.values,
     ...body.values,
-  }).filter((id) => text.includes(id));
+  });
+  const named = [...chosen, ...created].filter((id) => text.includes(id));
   return new Set([...named, ...written.flatMap((p) => p.channelId ?? [])]);
 }
 
@@ -70,6 +75,7 @@ export function useUpdateApplied(applied: Applied, template: Template) {
       if (error) fail(error, response);
       return data;
     },
-    onSuccess: () => refreshed(client),
+    // Also after a refusal: what it was refused for shows in the preview.
+    onSettled: () => refreshed(client),
   });
 }
