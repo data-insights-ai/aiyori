@@ -25,7 +25,10 @@ test('two people write a document in an encrypted channel, and one comes back to
   await text.click();
   await page.keyboard.type('Ada writes a whole sentence.');
   await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
-  await bobWritesSealed(page, vault, 'Bob: hello! ');
+  await bobWritesSealed(page, vault, {
+    text: 'Bob: hello! ',
+    after: 'Ada writes a whole sentence.',
+  });
   await expect(text).toHaveText('Bob: hello! Ada writes a whole sentence.');
   await page.keyboard.type(' More.');
   await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
@@ -33,7 +36,10 @@ test('two people write a document in an encrypted channel, and one comes back to
 
   // She leaves, he goes on, and she comes back to what both wrote.
   await page.getByRole('link', { name: 'Back to #vault' }).click();
-  await bobWritesSealed(page, vault, 'Good news. ');
+  await bobWritesSealed(page, vault, {
+    text: 'Good news. ',
+    after: 'Bob: hello! Ada writes a whole sentence. More.',
+  });
   await page.getByRole('link', { name: 'Open Offsite' }).click();
   await expect(text).toHaveText('Good news. Bob: hello! Ada writes a whole sentence. More.');
   await expect(page.getByText('Saved', { exact: true }).first()).toBeVisible();
