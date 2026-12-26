@@ -11,8 +11,8 @@ from the browsers' source; what a real browser does was not seen yet.
 
 Done when, with Markus on a server with push:
 
-- Chrome and Firefox, on a computer and on Android: an alert closes about
-  15 seconds after its conversation was read on another device, and
+- Chrome and Firefox, on a computer and on Android: an alert closes within
+  about 15 seconds after its conversation was read on another device, and
   nothing else shows.
 - Safari on macOS and the Home Screen app on an iPhone: the alert stays,
   the next one closes it, and push still arrives the day after.

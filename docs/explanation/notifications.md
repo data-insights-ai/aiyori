@@ -42,7 +42,7 @@
 
   So only Chrome's and Firefox's push services get one, at most two in
   24 hours, the next two only once the browser was opened again, and none
-  three days after it was; readings within 15 seconds share one. The
+  three days after it was; readings in the same 15-second span share one. The
   server does not know which browser the reading came from, so that one
   may get it too.
 - Others see only whether a person does not want to be disturbed, not

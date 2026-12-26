@@ -44,7 +44,11 @@ func (args) InsertOpts() river.InsertOpts {
 
 // Queue schedules delayed pushes; it implements delivery.Later. The
 // client is set once it is built.
-type Queue struct{ client *river.Client[pgx.Tx] }
+type Queue struct {
+	client *river.Client[pgx.Tx]
+	// Now is the clock of the withdrawals' spans; nil is time.Now.
+	Now func() time.Time
+}
 
 // Use sets the client the queue inserts with.
 func (q *Queue) Use(client *river.Client[pgx.Tx]) { q.client = client }

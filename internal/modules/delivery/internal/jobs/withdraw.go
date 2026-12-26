@@ -50,7 +50,11 @@ func (q *Queue) Withdraw(ctx context.Context, userID uuid.UUID) error {
 	if !ok {
 		return errors.New("delivery/jobs: Withdraw outside InTx")
 	}
-	at := time.Now().UTC().Truncate(gather).Add(gather)
+	now := time.Now
+	if q.Now != nil {
+		now = q.Now
+	}
+	at := now().UTC().Truncate(gather).Add(gather)
 	if _, err := q.client.InsertTx(ctx, tx, withdrawArgs{UserID: userID, At: at}, &river.InsertOpts{ScheduledAt: at}); err != nil {
 		return fmt.Errorf("queue the withdrawal: %w", err)
 	}
