@@ -8,6 +8,13 @@
   border-block: 1px solid var(--di-rule);
 }
 
+/* What is on at the caret, and what is open beside the text. */
+.document-tools [aria-pressed='true'],
+.document-beside[aria-pressed='true'] {
+  color: var(--di-choice-selected-fg);
+  background: var(--di-choice-selected-bg);
+}
+
 /* On a touch screen each tool has a target of its own, in one row that
  * scrolls. */
 @media (pointer: coarse), (max-width: 720px) {
@@ -38,19 +45,20 @@
   overscroll-behavior: contain;
 }
 
-/* The whole sheet takes the click that puts the caret into the text. */
+/* The whole sheet takes the click that puts the caret into the text. It
+ * starts where the title and the tools do; a line stays short enough to
+ * read. */
 .document-page {
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
   inline-size: 100%;
   max-inline-size: 80ch;
-  margin-inline: auto;
 }
 
 .document-text {
   flex: 1 0 auto;
-  padding: var(--di-space-24) var(--di-space-16) var(--di-space-32);
+  padding: var(--di-space-24) var(--di-space-24) var(--di-space-32);
   outline: none;
 }
 
