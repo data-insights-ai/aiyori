@@ -279,8 +279,10 @@ closes it earlier.
   backup, can neither vote nor count.
 - Under the result stands a check code. Members who see the same code
   counted the same votes: compare it if the outcome matters.
-- The poll shows no result if the server lists more votes than members
-  who took part, and says so if your own vote is missing.
+- The poll warns you if it lists more votes than members proven to have
+  taken part, as after an account was deleted, and shows no result where
+  those votes could change the outcome. It says so if your own vote is
+  missing.
 - The server sees the network address from which a vote comes. If that
   must not point to you, vote from a network others use too.
 

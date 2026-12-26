@@ -52,6 +52,8 @@ export type SigningKey = Awaited<ReturnType<typeof newBallotKey>>;
 export class BallotBox {
   readonly requests: Request[] = [];
   readonly ballots: Ballot[] = [];
+  /** Requests gone with their account, as the server says. */
+  erased = 0;
 
   constructor(private readonly key: SigningKey) {}
 

@@ -2,9 +2,11 @@
 // How a device counts an anonymous poll's box, from its list alone, so
 // every device that lists the same counts the same (docs/explanation/
 // documents-and-polls.md, "Anonymous ballots"). A ballot counts with a
-// token of the poll's key, once per voter key; a box with more of them
-// than members whose device asked for a token holds ballots the server
-// signed for nobody, and is refused whole, as nothing tells which.
+// token of the poll's key, once per voter key. More of them than members
+// proven to have asked for a token may be ballots the server signed for
+// nobody, and nothing tells which: the server's word that the requests
+// went with deleted accounts is no proof, so a result shows only where the
+// lead stands whichever ballots they are, and says how many they are.
 import { validChoice } from '../ballots';
 import { digestOf, fromBase64 } from '../bytes';
 import type { AnonymousBallot } from '../server';
@@ -25,15 +27,16 @@ export type Count =
       ballots: number;
       /** Ballots with a token that hold no choice of the poll. */
       spoiled: number;
-      /** Accounts deleted since, whose request for a token is gone: that
-       * many ballots nobody is known to have asked for. */
-      erased: number;
+      /** Ballots beyond the members proven to have asked for a token: of
+       * accounts deleted since, as the server says, or added by it. */
+      unproven: number;
       /** The box's digest, for members to compare. */
       code: string;
       /** This device's ballot is not in the box as it sent it last. */
       mine?: 'missing';
     }
-  /** The server signed tokens nobody asked for. */
+  /** More ballots than proven requests, enough to change the outcome or
+   * more than the server accounts for. */
   | { state: 'stuffed'; ballots: number; asked: number; code: string }
   | { state: 'few' }
   /** This device does not hold the poll's secret. */
@@ -72,21 +75,29 @@ const codeOf = async (pollId: string, box: ReadonlyMap<string, AnonymousBallot>)
   return fingerprint(fromBase64(await digestOf(bytes)));
 };
 
+/** How far the leading option is ahead of the next. */
+function leadOf(votes: Record<string, number>) {
+  const [first = 0, second = 0] = Object.values(votes).sort((a, b) => b - a);
+  return first - second;
+}
+
 export async function count(
   poll: Poll,
   box: {
     ballots: readonly AnonymousBallot[];
     /** Members whose device asked for a token, each checked. */
     asked: number;
+    /** Requests the server says went with their account: its word alone. */
     erased: number;
   },
   mine: { key: string; revision: number } | undefined,
 ): Promise<Count> {
   const taken = await tokened(poll, box.ballots);
   const code = await codeOf(poll.pollId, taken);
-  if (taken.size > box.asked + box.erased)
-    return { state: 'stuffed', ballots: taken.size, asked: box.asked, code };
-  if (taken.size < fewestShown) return { state: 'few' };
+  const unproven = Math.max(0, taken.size - box.asked);
+  const stuffed = { state: 'stuffed', ballots: taken.size, asked: box.asked, code } as const;
+  if (unproven > box.erased) return stuffed;
+  if (Math.min(taken.size, box.asked) < fewestShown) return { state: 'few' };
   const votes: Record<string, number> = {};
   let spoiled = 0;
   for (const b of taken.values()) {
@@ -97,13 +108,14 @@ export async function count(
     }
     for (const value of choice) votes[value] = (votes[value] ?? 0) + 1;
   }
+  if (unproven > 0 && leadOf(votes) <= unproven) return stuffed;
   const missing = mine && (taken.get(mine.key)?.revision ?? 0) < mine.revision;
   return {
     state: 'counted',
     votes,
     ballots: taken.size,
     spoiled,
-    erased: Math.max(0, taken.size - box.asked),
+    unproven,
     code,
     ...(missing ? { mine: 'missing' } : {}),
   };

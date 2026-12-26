@@ -295,10 +295,13 @@ func (s *Store) DueAnonymousPolls(_ context.Context, now time.Time, limit int) (
 }
 
 // CloseAnonymousPoll implements polls.BlindBox.
-func (s *Store) CloseAnonymousPoll(_ context.Context, messageID uuid.UUID, at time.Time) ([]uuid.UUID, error) {
+func (s *Store) CloseAnonymousPoll(_ context.Context, messageID uuid.UUID, at time.Time, fewest int) ([]uuid.UUID, error) {
 	defer s.lock()()
 	p, box := s.data.sealedPolls[messageID], s.data.blind.boxes[messageID]
 	p.ClosedAt, box.key.Private = &at, nil
+	if len(box.ballots) < fewest {
+		box.ballots = nil
+	}
 	s.data.sealedPolls[messageID], s.data.blind.boxes[messageID] = p, box
 	voters := make([]uuid.UUID, len(box.tokens))
 	for i, t := range box.tokens {

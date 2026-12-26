@@ -70,10 +70,11 @@ type BlindBox interface {
 	CastAnonymousBallot(ctx context.Context, b chat.AnonymousBallot, changeable bool) (bool, error)
 	// DueAnonymousPolls lists up to limit open ones whose closesAt came.
 	DueAnonymousPolls(ctx context.Context, now time.Time, limit int) ([]uuid.UUID, error)
-	// CloseAnonymousPoll closes the poll, deletes its private key and
-	// writes its tokens and ballots anew in the order of their keys; it
-	// returns who took a token, by account.
-	CloseAnonymousPoll(ctx context.Context, messageID uuid.UUID, at time.Time) ([]uuid.UUID, error)
+	// CloseAnonymousPoll closes the poll, deletes its private key, writes
+	// its tokens and ballots anew in the order of their keys, and deletes
+	// the ballots where they are fewer than fewest; it returns who took a
+	// token, by account.
+	CloseAnonymousPoll(ctx context.Context, messageID uuid.UUID, at time.Time, fewest int) ([]uuid.UUID, error)
 	// BallotTokensAfter lists up to limit tokens after a person's, by
 	// person, and how many more were erased with theirs.
 	BallotTokensAfter(ctx context.Context, messageID, after uuid.UUID, limit int) ([]chat.BallotToken, int, error)
@@ -267,20 +268,33 @@ func (s *Service) BallotTokens(ctx context.Context, messageID, after uuid.UUID, 
 	return chat.PageOf(items, limit, func(t chat.BallotToken) uuid.UUID { return t.UserID }), erased, nil
 }
 
+// BallotPage is a page of a closed poll's ballots: Next is the key the
+// next one starts after, TooFew that fewer than chat.CountsFrom came, of
+// which none is listed.
+type BallotPage struct {
+	Items  []chat.AnonymousBallot
+	Next   []byte
+	TooFew bool
+}
+
 // AnonymousBallots lists a page of a closed anonymous sealed poll's
-// ballots after the key after, and the key the next page starts after.
-func (s *Service) AnonymousBallots(ctx context.Context, messageID uuid.UUID, after []byte, limit int) (items []chat.AnonymousBallot, next []byte, err error) {
+// ballots after the key after.
+func (s *Service) AnonymousBallots(ctx context.Context, messageID uuid.UUID, after []byte, limit int) (BallotPage, error) {
 	if err := s.closedAnonymous(ctx, messageID); err != nil {
-		return nil, nil, err
+		return BallotPage{}, err
 	}
-	if items, err = s.store.AnonymousBallotsAfter(ctx, messageID, after, limit+1); err != nil {
-		return nil, nil, err
+	items, err := s.store.AnonymousBallotsAfter(ctx, messageID, after, max(limit+1, chat.CountsFrom))
+	if err != nil {
+		return BallotPage{}, err
+	}
+	// Closing deleted a box of too few; the first page says so.
+	if after == nil && len(items) < chat.CountsFrom {
+		return BallotPage{TooFew: true}, nil
 	}
 	if len(items) > limit {
-		items = items[:limit]
-		next = items[limit-1].Key
+		return BallotPage{Items: items[:limit], Next: items[limit-1].Key}, nil
 	}
-	return items, next, nil
+	return BallotPage{Items: items}, nil
 }
 
 // settleAnonymous closes one anonymous sealed poll whose time came: no
@@ -301,7 +315,7 @@ func (s *Service) settleAnonymous(ctx context.Context, id uuid.UUID, now time.Ti
 		if err != nil || p.ClosedAt != nil {
 			return err
 		}
-		if voters, err = tx.CloseAnonymousPoll(ctx, id, now); err != nil {
+		if voters, err = tx.CloseAnonymousPoll(ctx, id, now, chat.CountsFrom); err != nil {
 			return err
 		}
 		if m.Deleted() {

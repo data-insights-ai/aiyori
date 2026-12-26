@@ -92,19 +92,19 @@ func (h *Handlers) ListAnonymousBallots(ctx context.Context, r api.ListAnonymous
 			return nil, fmt.Errorf("%w: cursor", chat.ErrInvalidInput)
 		}
 	}
-	items, next, err := h.parts.Polls.AnonymousBallots(ctx, uuid.UUID(r.MessageId), after, limit(r.Params.Limit))
+	page, err := h.parts.Polls.AnonymousBallots(ctx, uuid.UUID(r.MessageId), after, limit(r.Params.Limit))
 	if err != nil {
 		return nil, err
 	}
-	out := api.ListAnonymousBallots200JSONResponse{Items: make([]api.AnonymousBallot, len(items))}
-	for i, b := range items {
+	out := api.ListAnonymousBallots200JSONResponse{Items: make([]api.AnonymousBallot, len(page.Items)), TooFew: page.TooFew}
+	for i, b := range page.Items {
 		out.Items[i] = api.AnonymousBallot{
 			Key: b64.EncodeToString(b.Key), Randomizer: b64.EncodeToString(b.Randomizer), Token: b64.EncodeToString(b.Token),
 			Revision: b.Revision, Nonce: b64.EncodeToString(b.Nonce), Ciphertext: b64.EncodeToString(b.Ciphertext), Signature: b64.EncodeToString(b.Signature),
 		}
 	}
-	if next != nil {
-		out.NextCursor = new(b64.EncodeToString(next))
+	if page.Next != nil {
+		out.NextCursor = new(b64.EncodeToString(page.Next))
 	}
 	return out, nil
 }

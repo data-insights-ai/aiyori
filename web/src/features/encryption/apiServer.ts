@@ -363,13 +363,17 @@ export const apiServer: Server = {
     ok(await nobodysApi.POST('/anonymous-ballots', { ...nobodys, body: { pollId, ballot } }));
   },
   async anonymousBallots(pollId) {
-    return everyPage(async (at) =>
-      ok(
+    let tooFew = false;
+    const items = await everyPage(async (at) => {
+      const page = ok(
         await api.GET('/messages/{messageId}/anonymous-ballots', {
           params: { path: { messageId: pollId }, query: { limit: listed, ...at } },
         }),
-      ),
-    );
+      );
+      tooFew ||= page.tooFew;
+      return page;
+    });
+    return { items, tooFew };
   },
   async ballotTokens(pollId) {
     let erased = 0;

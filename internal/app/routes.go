@@ -199,7 +199,7 @@ func mountBallots(mux *http.ServeMux, logger *slog.Logger, spec *openapi3.T, par
 	if err != nil {
 		return err
 	}
-	mux.Handle("POST "+unrecorded.Path, unrecorded.Handler(h))
+	mux.Handle("POST "+unrecorded.Path, unrecorded.Handler(h, unrecorded.Default))
 	return nil
 }
 

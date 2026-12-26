@@ -254,7 +254,8 @@ export class AnonymousBallots {
     const poll = await this.poll(channelId, pollId);
     if (!poll || Date.now() < poll.closesAt) return { state: 'closed' };
     const requests = await server.ballotTokens(pollId);
-    const ballots = await server.anonymousBallots(pollId);
+    const { items: ballots, tooFew } = await server.anonymousBallots(pollId);
+    if (tooFew) return { state: 'few' };
     const asked = await this.asked(channelId, pollId, requests.items);
     const vote = await voteOf(store, pollId);
     const sent = vote?.due === undefined && !vote?.late;

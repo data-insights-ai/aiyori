@@ -52,7 +52,6 @@ function countLines(t: T, count: Count | undefined, closed: boolean): string[] {
   return [
     t('chat.poll.voters', { count: count.ballots }),
     ...(count.spoiled ? [t('encryption.poll.anonymous.spoiled', { count: count.spoiled })] : []),
-    ...(count.erased ? [t('encryption.poll.anonymous.erased', { count: count.erased })] : []),
     code,
   ];
 }
@@ -185,11 +184,21 @@ function Doubts({ count }: { count: Count }) {
         })}
       />
     );
-  if (count.state !== 'counted' || count.mine !== 'missing') return null;
+  if (count.state !== 'counted') return null;
   return (
-    <Warning
-      title={t('encryption.poll.anonymous.missingTitle')}
-      body={t('encryption.poll.anonymous.missing')}
-    />
+    <>
+      {count.unproven > 0 && (
+        <Warning
+          title={t('encryption.poll.anonymous.unprovenTitle')}
+          body={t('encryption.poll.anonymous.unproven', { count: count.unproven })}
+        />
+      )}
+      {count.mine === 'missing' && (
+        <Warning
+          title={t('encryption.poll.anonymous.missingTitle')}
+          body={t('encryption.poll.anonymous.missing')}
+        />
+      )}
+    </>
   );
 }

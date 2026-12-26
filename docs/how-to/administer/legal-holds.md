@@ -87,7 +87,8 @@ The export is a zip file with:
   and when, each choice only as the ciphertext the voter's device
   sealed, with `replacedAt` and `kept` as for votes; its anonymous poll
   has `anonymousPoll` with who voted, without times, and once closed
-  `ballots`, the sealed ballots without names;
+  `ballots`, the sealed ballots without names, none if fewer than three
+  came;
 - for a conversation with a record, `record.jsonl`: every decision,
   action item and question the hold covers, with who proposed it, the
   message it comes from, all its versions while on hold (`versions`,

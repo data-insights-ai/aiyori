@@ -3,14 +3,20 @@
 package unrecorded_test
 
 import (
+	"bufio"
 	"bytes"
 	"errors"
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/bds421/rho-kit/httpx/v2/middleware/stack"
 	"go.opentelemetry.io/otel/trace"
@@ -27,7 +33,7 @@ func served(next http.HandlerFunc) (http.Handler, *bytes.Buffer) {
 	var log bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	mux := http.NewServeMux()
-	mux.Handle("POST "+unrecorded.Path, unrecorded.Handler(next))
+	mux.Handle("POST "+unrecorded.Path, unrecorded.Handler(next, unrecorded.Default))
 	mux.HandleFunc("/", func(http.ResponseWriter, *http.Request) {})
 	var ballots unrecorded.Outer
 	return stack.Default(ballots.Serve(mux), logger, stack.WithOuter(ballots.Middleware)), &log
@@ -84,12 +90,92 @@ func TestABallotThatNamesItsSenderIsRefused(t *testing.T) {
 
 func TestABallotIsBounded(t *testing.T) {
 	t.Parallel()
-	var err error
-	h, _ := served(func(_ http.ResponseWriter, r *http.Request) { _, err = io.ReadAll(r.Body) })
-	post(t, h, unrecorded.Path, strings.Repeat("x", 9<<10))
-	if _, ok := errors.AsType[*http.MaxBytesError](err); !ok {
-		t.Errorf("9 KiB: %v, want it cut off", err)
+	h, log := served(func(http.ResponseWriter, *http.Request) { t.Error("9 KiB reached the service") })
+	if w := post(t, h, unrecorded.Path, strings.Repeat("x", 9<<10)); w.Code != http.StatusRequestEntityTooLarge || log.Len() != 0 {
+		t.Errorf("9 KiB: %d, logged %q, want 413 and nothing", w.Code, log)
 	}
+}
+
+// slowBody says when it is first read and has nothing until the test ends.
+type slowBody struct {
+	reading chan<- struct{}
+	end     <-chan struct{}
+}
+
+func (b slowBody) Read([]byte) (int, error) {
+	b.reading <- struct{}{}
+	<-b.end
+	return 0, io.ErrUnexpectedEOF
+}
+
+// Senders that never finish their ballot, more than are checked at once,
+// keep nobody else from voting.
+func TestSlowSendersTakeNoTurn(t *testing.T) {
+	t.Parallel()
+	h := unrecorded.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }),
+		unrecorded.Bounds{Read: time.Hour, AtOnce: 2, Check: time.Hour})
+	reading, end := make(chan struct{}), make(chan struct{})
+	var slow sync.WaitGroup
+	for range 5 {
+		slow.Go(func() {
+			r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, unrecorded.Path, slowBody{reading, end})
+			h.ServeHTTP(httptest.NewRecorder(), r)
+		})
+		<-reading
+	}
+	if w := post(t, h, unrecorded.Path, "{}"); w.Code != http.StatusNoContent {
+		t.Errorf("a whole ballot beside slow ones: %d, want 204", w.Code)
+	}
+	close(end)
+	slow.Wait()
+}
+
+// A connection that stops in the middle of its ballot is answered and
+// given up.
+func TestAnUnfinishedBallotIsGivenUp(t *testing.T) {
+	t.Parallel()
+	server := httptest.NewServer(unrecorded.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("half a ballot reached the service") }),
+		unrecorded.Bounds{Read: time.Millisecond, AtOnce: 1, Check: time.Hour}))
+	defer server.Close()
+	var dialer net.Dialer
+	conn, err := dialer.DialContext(t.Context(), "tcp", server.Listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	if _, err := io.WriteString(conn, "POST "+unrecorded.Path+" HTTP/1.1\r\nHost: a\r\nContent-Length: 100\r\n\r\n{"); err != nil {
+		t.Fatal(err)
+	}
+	answer, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer answer.Body.Close()
+	if answer.StatusCode != http.StatusRequestTimeout || !answer.Close {
+		t.Errorf("%d, closing %t, want 408 and the connection closed", answer.StatusCode, answer.Close)
+	}
+}
+
+// A ballot waits a moment for its turn, and is told to come again only
+// after that.
+func TestABallotWaitsForItsTurn(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h := unrecorded.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			time.Sleep(2 * time.Second) // the bubble's clock
+			w.WriteHeader(http.StatusNoContent)
+		}), unrecorded.Bounds{AtOnce: 1, Wait: 3 * time.Second, Check: time.Minute})
+		codes := make(chan int, 3)
+		for range 3 {
+			go func() { codes <- post(t, h, unrecorded.Path, "{}").Code }()
+		}
+		got := []int{<-codes, <-codes, <-codes}
+		slices.Sort(got)
+		// Done after 2 s and 4 s; the third gave up after 3 s.
+		if want := []int{http.StatusNoContent, http.StatusNoContent, http.StatusServiceUnavailable}; !slices.Equal(got, want) {
+			t.Errorf("answers %v, want %v", got, want)
+		}
+	})
 }
 
 // A refusal is answered and not logged; a fault is logged without a word

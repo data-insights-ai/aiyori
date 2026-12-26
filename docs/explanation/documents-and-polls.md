@@ -845,10 +845,13 @@ members' devices, with the server storing and bounding ciphertext.
     neither while the poll is open. Closing deletes the signing key and
     writes both lists anew, sorted.
   - Each device then verifies the requests against the devices of that
-    time, and every token and ballot, and counts. It refuses a result
-    with more ballots than members who asked for a token, says when its
-    own ballot is missing, shows nothing below three ballots, and shows a
+    time, and every token and ballot, and counts. Ballots beyond the
+    members proven to have asked for a token are named in a warning, and
+    no result shows where they could change the outcome. It says when its
+    own ballot is missing, and shows a
     code of the box by which members see that they counted the same.
+  - The server deletes fewer than three ballots as the poll closes and
+    lists none; devices keep the same minimum.
   - A device that was not in the group when the poll was posted, or was
     restored from the backup, neither votes nor counts.
 - **What it does not hide.** The server sees the address and time of

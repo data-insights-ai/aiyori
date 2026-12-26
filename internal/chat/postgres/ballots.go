@@ -99,7 +99,7 @@ func (s *Store) DueAnonymousPolls(ctx context.Context, now time.Time, limit int)
 // CloseAnonymousPoll implements polls.BlindBox; the caller runs it in
 // InTx, with the poll locked. Every row is written anew here, by its key:
 // where it stood and which transaction wrote it would tell when it came.
-func (s *Store) CloseAnonymousPoll(ctx context.Context, messageID uuid.UUID, at time.Time) ([]uuid.UUID, error) {
+func (s *Store) CloseAnonymousPoll(ctx context.Context, messageID uuid.UUID, at time.Time, fewest int) ([]uuid.UUID, error) {
 	q := s.q(ctx)
 	if err := q.CloseSealedAnonymousPoll(ctx, gen.CloseSealedAnonymousPollParams{MessageID: messageID, ClosedAt: at}); err != nil {
 		return nil, err
@@ -119,6 +119,9 @@ func (s *Store) CloseAnonymousPoll(ctx context.Context, messageID uuid.UUID, at 
 	ballots, err := q.TakeAnonymousBallots(ctx, messageID)
 	if err != nil {
 		return nil, err
+	}
+	if len(ballots) < fewest {
+		return voters, nil // taken, and not written again
 	}
 	slices.SortFunc(ballots, func(a, b gen.ChatAnonymousBallot) int { return bytes.Compare(a.Key, b.Key) })
 	for _, b := range ballots {

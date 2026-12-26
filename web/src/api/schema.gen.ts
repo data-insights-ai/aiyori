@@ -1902,7 +1902,7 @@ export interface paths {
         };
         /**
          * List the ballots of a closed anonymous sealed poll, for members' devices to verify and tally.
-         * @description Each ballot with its token, sealed as its device sent it, sorted by key: no voter, no time and no order of arrival. 409 while the poll is open. 404 for a message that is no anonymous sealed poll, or is deleted.
+         * @description Each ballot with its token, sealed as its device sent it, sorted by key: no voter, no time and no order of arrival. Where fewer than three ballots came there are none, as they are deleted when the poll closes, and tooFew says so. 409 while the poll is open. 404 for a message that is no anonymous sealed poll, or is deleted.
          */
         get: operations["listAnonymousBallots"];
         put?: never;
@@ -9587,7 +9587,7 @@ export interface components {
              * @description When its sender or a channel owner closed it; absent while open. A poll whose closesAt passed takes no ballot either. An anonymous poll closes only at its closesAt, up to a minute later, and its lists are there from then.
              */
             closedAt?: string;
-            /** @description How many cast a ballot; 0 while an anonymous poll is open. */
+            /** @description How many cast a ballot; on an anonymous poll 0 while it is open and where fewer than three did. */
             voters: number;
             /** @description Whether the caller cast a ballot; on an anonymous poll, whether they took a ballot token (issueBallotToken). */
             voted: boolean;
@@ -9666,6 +9666,8 @@ export interface components {
             ballot: components["schemas"]["AnonymousBallot"];
         };
         AnonymousBallotList: {
+            /** @description Fewer than three ballots came, so each voter would know the others'; the server deleted them and lists none. */
+            tooFew: boolean;
             items: components["schemas"]["AnonymousBallot"][];
             /** @description Leads to the next page; absent after the last. */
             nextCursor?: string;

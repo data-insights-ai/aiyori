@@ -19,6 +19,7 @@ import { ada, bob, bothIn, encrypts } from '../testing';
 encrypts(general);
 
 const carol = '0193a5d0-0000-7000-8000-000000000003';
+const dave = '0193a5d0-0000-7000-8000-000000000004';
 const hour = 60 * 60_000;
 
 beforeEach(() => {
@@ -30,13 +31,15 @@ afterEach(() => {
 
 const pass = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
-/** Ada's anonymous poll, with Ada, Bob and Carol in the group. */
+/** Ada's anonymous poll, with Ada, Bob, Carol and Dave in the group. */
 async function lunchPoll() {
-  state.members.get(general)?.add(carol);
-  mockSignInAs(carol);
-  await engineOf(carol).setUp(prfOf(), 'laptop');
+  for (const who of [carol, dave]) {
+    state.members.get(general)?.add(who);
+    mockSignInAs(who);
+    await engineOf(who).setUp(prfOf(), 'laptop');
+  }
   await bothIn(general);
-  await engineOf(ada).invite(general, carol);
+  for (const who of [carol, dave]) await engineOf(ada).invite(general, who);
   const closesAt = new Date(Date.now() + 2 * hour).toISOString();
   const poll = { options: ['Pizza', 'Sushi'], ballot: 'anonymous', closesAt } as const;
   const { id } = await post(general, {
@@ -122,4 +125,33 @@ test('a box with more ballots than members who asked for one shows no result', a
   const poll = await pageOf(ada);
   expect(await screen.findByText('The result cannot be trusted')).toBeInTheDocument();
   expect(poll.queryByText(/of 3 votes/)).not.toBeInTheDocument();
+});
+
+test('votes no member is proven to have asked for show under a warning', async () => {
+  const { id, box } = await lunchPoll();
+  await voteAll(id, [
+    [ada, '1'],
+    [bob, '1'],
+    [carol, '1'],
+    [dave, '1'],
+  ]);
+  box.requests.pop();
+  box.erased = 1;
+  pass(hour);
+  closeSealedPoll(id);
+  const poll = await pageOf(ada);
+  expect(await screen.findByText('Not every vote is proven')).toBeInTheDocument();
+  expect(poll.getByText('4 of 4 votes, 100%')).toBeInTheDocument();
+});
+
+test('a poll of two votes says that there are too few', async () => {
+  const { id } = await lunchPoll();
+  await voteAll(id, [
+    [ada, '1'],
+    [bob, '1'],
+  ]);
+  pass(hour);
+  closeSealedPoll(id);
+  const poll = await pageOf(ada);
+  expect(await poll.findByText(/Fewer than three voted/)).toBeInTheDocument();
 });

@@ -256,10 +256,51 @@ func TestAChangeableBallotIsReplacedByALaterOneOnly(t *testing.T) {
 	if err := h.polls.CastAnonymousBallot(t.Context(), last); err != nil {
 		t.Fatal(err)
 	}
+	h.votes(h.ada, h.cyd)
 	h.close()
-	items, _, err := h.polls.AnonymousBallots(h.cyd, h.poll.ID, nil, 10)
-	if err != nil || len(items) != 1 || items[0].Revision != 3 {
-		t.Errorf("ballots %+v, %v, want the last alone", items, err)
+	page, err := h.polls.AnonymousBallots(h.cyd, h.poll.ID, nil, 10)
+	revisions := make([]int, len(page.Items))
+	for i, b := range page.Items {
+		revisions[i] = int(b.Revision)
+	}
+	slices.Sort(revisions)
+	if err != nil || !slices.Equal(revisions, []int{1, 1, 3}) {
+		t.Errorf("revisions %v, %v, want of bob the last alone", revisions, err)
+	}
+}
+
+// Of fewer than three ballots each voter would know the others': the
+// server lists none, says that there are too few and keeps none.
+func TestTooFewAnonymousBallotsAreNotListedNorKept(t *testing.T) {
+	h := newBlind(t, chat.VotesFinal)
+	h.votes(h.ada, h.bob)
+	h.close()
+	page, err := h.polls.AnonymousBallots(h.ada, h.poll.ID, nil, 1)
+	if err != nil || !page.TooFew || len(page.Items) != 0 || page.Next != nil {
+		t.Errorf("%+v, %v, want too few and no ballot", page, err)
+	}
+	kept, err := h.Store.AnonymousBallotsAfter(t.Context(), h.poll.ID, nil, 10)
+	if err != nil || len(kept) != 0 {
+		t.Errorf("kept %d, %v, want none", len(kept), err)
+	}
+	seen, err := h.Service.Message(h.cyd, h.poll.ID)
+	if err != nil || seen.SealedPoll.Voters != 0 {
+		t.Errorf("%d voters, %v, want none told", seen.SealedPoll.Voters, err)
+	}
+}
+
+// A page smaller than the minimum is a page, not too few.
+func TestAnonymousBallotsPage(t *testing.T) {
+	h := newBlind(t, chat.VotesFinal)
+	h.votes(h.ada, h.bob, h.cyd)
+	h.close()
+	first, err := h.polls.AnonymousBallots(h.ada, h.poll.ID, nil, 2)
+	if err != nil || first.TooFew || len(first.Items) != 2 || first.Next == nil {
+		t.Fatalf("first page %+v, %v", first, err)
+	}
+	rest, err := h.polls.AnonymousBallots(h.ada, h.poll.ID, first.Next, 2)
+	if err != nil || rest.TooFew || len(rest.Items) != 1 || rest.Next != nil {
+		t.Errorf("last page %+v, %v", rest, err)
 	}
 }
 
@@ -284,7 +325,7 @@ func TestNothingTellsWhoseBallotItIs(t *testing.T) {
 	if _, _, err := h.polls.BallotTokens(h.ada, h.poll.ID, uuid.UUID{}, 10); !errors.Is(err, chat.ErrConflict) {
 		t.Errorf("tokens while open: %v, want 409", err)
 	}
-	if _, _, err := h.polls.AnonymousBallots(h.ada, h.poll.ID, nil, 10); !errors.Is(err, chat.ErrConflict) {
+	if _, err := h.polls.AnonymousBallots(h.ada, h.poll.ID, nil, 10); !errors.Is(err, chat.ErrConflict) {
 		t.Errorf("ballots while open: %v, want 409", err)
 	}
 	if _, err := h.polls.CloseSealed(h.ada, h.poll.ID); !errors.Is(err, chat.ErrConflict) {
@@ -296,9 +337,9 @@ func TestNothingTellsWhoseBallotItIs(t *testing.T) {
 	if err != nil || erased != 0 || !slices.Equal(want, usersOf(tokens.Items)) {
 		t.Errorf("tokens of %v, %v, want %v", usersOf(tokens.Items), err, want)
 	}
-	ballots, _, err := h.polls.AnonymousBallots(h.ada, h.poll.ID, nil, 10)
-	if err != nil || len(ballots) != 3 || !slices.IsSortedFunc(ballots, func(a, b chat.AnonymousBallot) int { return bytes.Compare(a.Key, b.Key) }) {
-		t.Errorf("ballots %d, %v, want three by key", len(ballots), err)
+	page, err := h.polls.AnonymousBallots(h.ada, h.poll.ID, nil, 10)
+	if err != nil || len(page.Items) != 3 || !slices.IsSortedFunc(page.Items, func(a, b chat.AnonymousBallot) int { return bytes.Compare(a.Key, b.Key) }) {
+		t.Errorf("ballots %d, %v, want three by key", len(page.Items), err)
 	}
 	var voters []uuid.UUID
 	for _, e := range h.Audit.Entries()[audited:] {
@@ -325,6 +366,16 @@ func TestTokensAndBallotsHaveNoTime(t *testing.T) {
 	}
 	if _, ok := reflect.TypeFor[chat.AnonymousBallot]().FieldByName("UserID"); ok {
 		t.Error("a ballot names an account")
+	}
+}
+
+// votes casts a ballot of each.
+func (h *blindHarness) votes(people ...context.Context) {
+	h.T.Helper()
+	for _, ctx := range people {
+		if err := h.polls.CastAnonymousBallot(h.T.Context(), h.voter(ctx, h.poll, h.public).Ballot(1)); err != nil {
+			h.T.Fatal(err)
+		}
 	}
 }
 
@@ -368,17 +419,18 @@ func TestErasureTakesWhoVotedAndLeavesTheBallot(t *testing.T) {
 	if err != nil || len(data.Voted) != 1 || data.Voted[0].MessageID != h.poll.ID || len(data.Ballots) != 0 {
 		t.Errorf("bob's export %+v, %v, want that he voted and no ballot", data.Voted, err)
 	}
+	h.votes(h.ada, h.cyd)
 	if err := h.Store.ErasePersonal(t.Context(), h.bobID, nil); err != nil {
 		t.Fatal(err)
 	}
 	h.close()
 	tokens, erased, err := h.polls.BallotTokens(h.ada, h.poll.ID, uuid.UUID{}, 10)
-	if err != nil || len(tokens.Items) != 0 || erased != 1 {
-		t.Errorf("tokens %+v, erased %d, %v, want one erased", tokens.Items, erased, err)
+	if err != nil || len(tokens.Items) != 2 || erased != 1 {
+		t.Errorf("tokens %+v, erased %d, %v, want two and one erased", tokens.Items, erased, err)
 	}
-	ballots, _, err := h.polls.AnonymousBallots(h.ada, h.poll.ID, nil, 10)
-	if err != nil || len(ballots) != 1 {
-		t.Errorf("ballots %d, %v, want the one nobody can name", len(ballots), err)
+	page, err := h.polls.AnonymousBallots(h.ada, h.poll.ID, nil, 10)
+	if err != nil || len(page.Items) != 3 {
+		t.Errorf("ballots %d, %v, want the one nobody can name among them", len(page.Items), err)
 	}
 }
 

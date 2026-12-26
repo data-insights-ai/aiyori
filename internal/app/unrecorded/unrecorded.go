@@ -10,8 +10,10 @@
 package unrecorded
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"sync/atomic"
@@ -26,21 +28,31 @@ import (
 // Path is where a ballot is posted.
 const Path = api.BasePath + "/anonymous-ballots"
 
-const (
-	// maxBody bounds a ballot, about 1.5 KB of JSON.
-	maxBody = 8 << 10
-	timeout = 10 * time.Second
-	// atOnce bounds the ballots an api replica checks at once, in place of
-	// a limit per address, which would keep the address and the time.
-	atOnce = 16
-)
+// maxBody bounds a ballot, about 1.5 KB of JSON.
+const maxBody = 8 << 10
+
+// Bounds are what one api replica gives the ballots, in place of a limit
+// per address, which would keep the address and the time.
+type Bounds struct {
+	// Read is how long a sender may take over the body. No slot is held
+	// meanwhile: who sends slowly keeps nobody else from voting.
+	Read time.Duration
+	// AtOnce is how many whole ballots are checked and stored at once,
+	// Wait how long another one waits for its turn, and Check how long one
+	// may take.
+	AtOnce      int
+	Wait, Check time.Duration
+}
+
+// Default is what the api serves with.
+var Default = Bounds{Read: 5 * time.Second, AtOnce: 16, Wait: 3 * time.Second, Check: 10 * time.Second}
 
 // Is reports whether r is posted to Path.
 func Is(r *http.Request) bool { return r.Method == http.MethodPost && r.URL.Path == Path }
 
 // Handler wraps the contract's handler, whose errors go to Problem.
-func Handler(next http.Handler) http.Handler {
-	slots := make(chan struct{}, atOnce)
+func Handler(next http.Handler, b Bounds) http.Handler {
+	slots := make(chan struct{}, b.AtOnce)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
@@ -48,20 +60,45 @@ func Handler(next http.Handler) http.Handler {
 			api.WriteProblem(w, api.StatusProblem(http.StatusUnprocessableEntity), "a ballot carries no cookie and no Authorization header")
 			return
 		}
+		body, status := whole(w, r, b.Read)
+		if status != 0 {
+			api.WriteProblem(w, api.StatusProblem(status), "")
+			return
+		}
+		turn := time.NewTimer(b.Wait)
+		defer turn.Stop()
 		select {
 		case slots <- struct{}{}:
 			defer func() { <-slots }()
-		default:
+		case <-r.Context().Done():
+			return
+		case <-turn.C:
 			w.Header().Set("Retry-After", "5")
 			limits.WriteRefusal(w, r, http.StatusServiceUnavailable, "server busy")
 			return
 		}
-		ctx, cancel := context.WithTimeout(untraced(r.Context()), timeout)
+		ctx, cancel := context.WithTimeout(untraced(r.Context()), b.Check)
 		defer cancel()
 		r = r.WithContext(ctx)
-		r.Body = http.MaxBytesReader(w, r.Body, maxBody)
+		r.Body = io.NopCloser(bytes.NewReader(body))
 		next.ServeHTTP(w, r)
 	})
+}
+
+// whole reads the body, or answers the status that refuses it: too large,
+// or not there within the time.
+func whole(w http.ResponseWriter, r *http.Request, within time.Duration) ([]byte, int) {
+	conn := http.NewResponseController(w)
+	_ = conn.SetReadDeadline(time.Now().Add(within)) // a writer without a connection has none
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	if _, large := errors.AsType[*http.MaxBytesError](err); large {
+		return nil, http.StatusRequestEntityTooLarge
+	}
+	if err != nil {
+		return nil, http.StatusRequestTimeout
+	}
+	_ = conn.SetReadDeadline(time.Time{})
+	return body, 0
 }
 
 // untraced makes every span below ctx, those of the database's queries

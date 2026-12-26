@@ -49,12 +49,16 @@ export const anonymousPollHandlers = [
     const box = closedBox(params.messageId);
     if (typeof box === 'number') return response('default').json(problem(box), { status: box });
     const requests = box.requests.toSorted((a, b) => a.userId.localeCompare(b.userId));
-    return response(200).json({ ...pageInOrder(requests, (r) => r.userId, query), erased: 0 });
+    return response(200).json({
+      ...pageInOrder(requests, (r) => r.userId, query),
+      erased: box.erased,
+    });
   }),
   http.get('/messages/{messageId}/anonymous-ballots', ({ params, query, response }) => {
     const box = closedBox(params.messageId);
     if (typeof box === 'number') return response('default').json(problem(box), { status: box });
+    if (box.ballots.length < 3) return response(200).json({ items: [], tooFew: true });
     const ballots = box.ballots.toSorted((a, b) => (a.key < b.key ? -1 : 1));
-    return response(200).json(pageInOrder(ballots, (b) => b.key, query));
+    return response(200).json({ ...pageInOrder(ballots, (b) => b.key, query), tooFew: false });
   }),
 ];

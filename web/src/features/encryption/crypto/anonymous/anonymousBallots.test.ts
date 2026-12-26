@@ -126,7 +126,7 @@ test('members vote and change their vote; each device counts the same', async ()
     votes: { '1': 2, '2': 1 },
     ballots: 3,
     spoiled: 0,
-    erased: 0,
+    unproven: 0,
   });
   expect(counts[0]).not.toHaveProperty('mine');
   expect(counts[1]).toEqual(counts[0]);
@@ -316,13 +316,42 @@ test('a key of another size or exponent is none', async () => {
   expect(await keyOf(await spki(3072, [1, 0, 1]))).toBeDefined();
 });
 
-test('ballots of deleted accounts count, and the count says how many', async () => {
-  const { people, p } = await threeVoted('carol', ['1', '1', '2']);
-  const [alice] = people;
-  p.box.requests.splice(1, 1);
-  p.held.erased = 1;
+/** Five members voted 1, 1, 1, 1 and as given; the server says it lost the
+ * requests of so many of them with their accounts. */
+async function requestsLost(lost: number, last: string) {
+  const group = await members('alice', 'bob', 'carol', 'dave', 'erin');
+  const p = await poll(group);
+  await vote(
+    p.id,
+    group.people.map((who, i): [Person, string] => [who, i < 4 ? '1' : last]),
+  );
+  p.box.requests.splice(1, lost);
+  p.held.erased = lost;
   pass(hour);
-  expect(await count(alice, p.id)).toMatchObject({ state: 'counted', ballots: 3, erased: 1 });
+  return count(group.author, p.id);
+}
+
+test('ballots of deleted accounts count where the lead stands without them, and are named', async () => {
+  // 4 to 1: two ballots less leave it ahead.
+  expect(await requestsLost(2, '2')).toMatchObject({
+    state: 'counted',
+    votes: { '1': 4, '2': 1 },
+    unproven: 2,
+  });
+});
+
+test('fewer than three proven requests show no result, however many ballots there are', async () => {
+  expect(await requestsLost(3, '1')).toEqual({ state: 'few' });
+});
+
+test('a server that explains its own ballots with deleted accounts changes no outcome', async () => {
+  const { people, p } = await threeVoted('mallory', ['1', '1', '2']);
+  const [alice, , mallory] = people;
+  p.box.ballots.push(await stuffed(mallory, p, '2'), await stuffed(mallory, p, '2'));
+  p.held.erased = 2;
+  pass(hour);
+  // 2 to 3 for the other option, by the two that were added.
+  expect(await count(alice, p.id)).toMatchObject({ state: 'stuffed', ballots: 5, asked: 3 });
 });
 
 test('a result of fewer than three ballots is not shown', async () => {

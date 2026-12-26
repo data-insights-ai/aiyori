@@ -672,7 +672,8 @@ Annex A 5.28, 5.33, 5.34, 8.10. Details:
   re-wraps it). `POST /api/v1/anonymous-ballots` is the one route
   without log line, request id, sampled trace, audit entry or limit per
   address (`internal/app/unrecorded`): it refuses any cookie or
-  credential and takes 16 requests at a time in each process. The audit
+  credential and reads a ballot whole before it takes one of 16 turns in each process.
+  Fewer than three ballots are deleted at closing. The audit
   names each voter once at closing (`poll.voted`). A person's export
   lists the polls they took a token of; erasure deletes the request and
   counts it, except on a held poll, and leaves the ballot, as nothing

@@ -71,7 +71,8 @@ export function anonymousPolls(
     },
     anonymousBallots: (pollId) =>
       new Promise((resolve) => {
-        resolve([...poll(pollId, false).box.ballots]);
+        // A server that keeps no minimum: the device has its own.
+        resolve({ items: [...poll(pollId, false).box.ballots], tooFew: false });
       }),
     ballotTokens: (pollId) =>
       new Promise((resolve) => {

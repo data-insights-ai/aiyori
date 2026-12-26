@@ -199,6 +199,7 @@ func TestErasingAnAnonymousVoterAndPoll(t *testing.T) {
 	bob, cyd := uuid.NewV7(), uuid.NewV7()
 	w.vote(bob)
 	w.vote(cyd)
+	w.vote(w.ada)
 	hold := chat.Held{{Channels: []uuid.UUID{w.channel}}}
 	erase := func(id uuid.UUID, h chat.Held) {
 		if err := w.store.InTx(ctx, func(ctx context.Context, tx chat.Store) error { return tx.(*postgres.Store).ErasePersonal(ctx, id, h) }); err != nil {
@@ -210,21 +211,42 @@ func TestErasingAnAnonymousVoterAndPoll(t *testing.T) {
 	w.now = w.now.Add(time.Hour)
 	_ = must(w.polls.Round(ctx))(t)
 	tokens, erased, err := w.store.BallotTokensAfter(ctx, w.poll, uuid.UUID{}, 10)
-	if err != nil || erased != 1 || len(tokens) != 1 || tokens[0].UserID != cyd {
-		t.Errorf("tokens %+v, erased %d, %v, want the held one and one erased", tokens, erased, err)
+	if err != nil || erased != 1 || len(tokens) != 2 || slices.ContainsFunc(tokens, func(b chat.BallotToken) bool { return b.UserID == bob }) {
+		t.Errorf("tokens %+v, erased %d, %v, want the held one among two and bob's erased", tokens, erased, err)
 	}
 	first := must(w.store.AnonymousBallotsAfter(ctx, w.poll, nil, 1))(t)
 	rest := must(w.store.AnonymousBallotsAfter(ctx, w.poll, first[0].Key, 10))(t)
-	if len(rest) != 1 || bytes.Compare(first[0].Key, rest[0].Key) >= 0 {
-		t.Errorf("pages %d, %d, want one each by key", len(first), len(rest))
+	if len(rest) != 2 || bytes.Compare(first[0].Key, rest[0].Key) >= 0 {
+		t.Errorf("pages %d, %d, want one and two by key", len(first), len(rest))
 	}
-	if held := must(w.store.HeldAnonymousPolls(ctx, []uuid.UUID{w.poll}))(t)[w.poll]; len(held.Ballots) != 2 {
-		t.Errorf("a hold's export once closed %+v, want both ciphertexts", held)
+	if held := must(w.store.HeldAnonymousPolls(ctx, []uuid.UUID{w.poll}))(t)[w.poll]; len(held.Ballots) != 3 {
+		t.Errorf("a hold's export once closed %+v, want every ciphertext", held)
 	}
 	if err := w.store.InTx(ctx, func(ctx context.Context, tx chat.Store) error { return tx.DeleteSealedPoll(ctx, w.poll) }); err != nil {
 		t.Fatal(err)
 	}
 	if left := w.strings(`SELECT key::text FROM chat.anonymous_ballots`); len(left) != 0 {
 		t.Errorf("%d ballots left of the deleted poll", len(left))
+	}
+}
+
+// Two ballots would tell each voter the other's: closing deletes them, so
+// neither a list, a count nor a hold's export has them; who voted stays.
+func TestClosingDeletesTooFewAnonymousBallots(t *testing.T) {
+	w := newBlindWorld(t)
+	ctx := t.Context()
+	bob := uuid.NewV7()
+	w.vote(bob)
+	w.vote(uuid.NewV7())
+	w.now = w.now.Add(time.Hour)
+	_ = must(w.polls.Round(ctx))(t)
+	if left := w.strings(`SELECT key::text FROM chat.anonymous_ballots`); len(left) != 0 {
+		t.Errorf("%d ballots kept, want none", len(left))
+	}
+	if n := must(w.store.BallotCounts(ctx, []uuid.UUID{w.poll}, bob))(t)[w.poll]; n != (chat.BallotCount{Voted: true}) {
+		t.Errorf("counts %+v, want none but that bob voted", n)
+	}
+	if held := must(w.store.HeldAnonymousPolls(ctx, []uuid.UUID{w.poll}))(t)[w.poll]; held == nil || len(held.Voters) != 2 || len(held.Ballots) != 0 {
+		t.Errorf("a hold's export %+v, want who voted and no ballot", held)
 	}
 }

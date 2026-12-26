@@ -217,8 +217,8 @@ export interface Server {
   /** Puts an anonymous ballot in the box, in a request that carries no
    * session. Conflict when the poll closed or a later revision is there. */
   castAnonymousBallot(pollId: string, ballot: AnonymousBallot): Promise<void>;
-  /** A closed anonymous poll's box. */
-  anonymousBallots(pollId: string): Promise<AnonymousBallot[]>;
+  /** A closed anonymous poll's box; none where too few voted. */
+  anonymousBallots(pollId: string): Promise<{ items: AnonymousBallot[]; tooFew: boolean }>;
   /** Who asked for a token of a closed anonymous poll, and how many more
    * requests went with their account. */
   ballotTokens(

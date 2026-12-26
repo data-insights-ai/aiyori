@@ -7441,6 +7441,9 @@ type AnonymousBallotList struct {
 
 	// NextCursor Leads to the next page; absent after the last.
 	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// TooFew Fewer than three ballots came, so each voter would know the others'; the server deleted them and lists none.
+	TooFew bool `json:"tooFew"`
 }
 
 // Answer An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listProposals of kind toolCall, acceptProposal, rejectProposal), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAgentAnswerPreview, decideAgentAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAgentAnswer, takeOverAgentAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`.
@@ -15069,7 +15072,7 @@ type SealedPoll struct {
 	// Voted Whether the caller cast a ballot; on an anonymous poll, whether they took a ballot token (issueBallotToken).
 	Voted bool `json:"voted"`
 
-	// Voters How many cast a ballot; 0 while an anonymous poll is open.
+	// Voters How many cast a ballot; on an anonymous poll 0 while it is open and where fewer than three did.
 	Voters int `json:"voters"`
 
 	// Votes changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.

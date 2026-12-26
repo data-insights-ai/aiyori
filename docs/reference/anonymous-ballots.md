@@ -32,13 +32,13 @@ that refuses service.
 
 ## Who might attack
 
-| Party | Has |
-|---|---|
-| the server's operator | the database at any moment, `SECRETS_KEK`, the api's memory, every request with its address and time; may answer each device differently |
-| a reader of the database afterwards | a dump, a base backup, WAL files |
-| a member | the poll's secret, both lists once the poll closed, their own device |
-| the poll's author | as a member, and what is sealed in the poll |
-| a thief of a device | what that device stores |
+| Party                               | Has                                                                                                                                      |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| the server's operator               | the database at any moment, `SECRETS_KEK`, the api's memory, every request with its address and time; may answer each device differently |
+| a reader of the database afterwards | a dump, a base backup, WAL files                                                                                                         |
+| a member                            | the poll's secret, both lists once the poll closed, their own device                                                                     |
+| the poll's author                   | as a member, and what is sealed in the poll                                                                                              |
+| a thief of a device                 | what that device stores                                                                                                                  |
 
 A server that serves the web app can serve changed code. That holds for
 all of Aiyori's encryption in the browser (ADR 0006) and is not examined
@@ -47,12 +47,12 @@ here. Two parties together are treated under
 
 ## Primitives and libraries
 
-| Use | Primitive | Server | Browser |
-|---|---|---|---|
-| blind signature | RFC 9474, RSABSSA-SHA384-PSS-Randomized: 3072-bit modulus, e = 65537, salt 48 bytes, 32-byte message randomizer | `github.com/cloudflare/circl` v1.6.5, `blindsign/blindrsa` (BSD-3-Clause), Go's `crypto/rsa` for keys | `@cloudflare/blindrsa-ts` 0.4.6 (Apache-2.0), which computes on `sjcl` 1.0.9 (BSD-2-Clause or GPL-2.0) and verifies with WebCrypto |
-| signatures | Ed25519 | Go's `crypto/ed25519` | ts-mls's ciphersuite (`@noble/curves` or WebCrypto) |
-| sealing | AES-256-GCM, random 12-byte nonce | none | WebCrypto |
-| the poll's secret | MLS-Exporter("aiyori anonymous ballot", "", 32), RFC 9420, 8.5 | none | ts-mls 2.0.0 |
+| Use               | Primitive                                                                                                       | Server                                                                                                | Browser                                                                                                                            |
+| ----------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| blind signature   | RFC 9474, RSABSSA-SHA384-PSS-Randomized: 3072-bit modulus, e = 65537, salt 48 bytes, 32-byte message randomizer | `github.com/cloudflare/circl` v1.6.5, `blindsign/blindrsa` (BSD-3-Clause), Go's `crypto/rsa` for keys | `@cloudflare/blindrsa-ts` 0.4.6 (Apache-2.0), which computes on `sjcl` 1.0.9 (BSD-2-Clause or GPL-2.0) and verifies with WebCrypto |
+| signatures        | Ed25519                                                                                                         | Go's `crypto/ed25519`                                                                                 | ts-mls's ciphersuite (`@noble/curves` or WebCrypto)                                                                                |
+| sealing           | AES-256-GCM, random 12-byte nonce                                                                               | none                                                                                                  | WebCrypto                                                                                                                          |
+| the poll's secret | MLS-Exporter("aiyori anonymous ballot", "", 32), RFC 9420, 8.5                                                  | none                                                                                                  | ts-mls 2.0.0                                                                                                                       |
 
 No primitive is written by us. We know of no published audit of circl's
 `blindrsa`, of `blindrsa-ts` or of ts-mls. `sjcl`'s big numbers are not
@@ -89,7 +89,7 @@ where the server's description of the poll differs from the sealed one.
 
 As the member presses **Vote**, their device
 
-1. makes a new Ed25519 key pair for this poll, the *voter key*;
+1. makes a new Ed25519 key pair for this poll, the _voter key_;
 2. prepares the message
    `aiyori ballot token\n{pollId}\n{voterKey}` (RFC 9474 Prepare: a
    random 32-byte prefix) and blinds it with the poll's public key;
@@ -149,8 +149,11 @@ The route stands outside everything that records requests: no access
 log, no request id, an unsampled trace, no audit entry, no count per
 address in Redis, no realtime event, no kept answer. A fault of the
 server's own is logged as one fixed sentence. In place of the limit per
-address, one process handles at most 16 ballots at a time, each up to
-8 KiB and 10 seconds.
+address, one process first reads a ballot whole, up to 8 KiB and within
+5 seconds, and only then takes one of 16 turns to check and store it (up
+to 10 seconds). A ballot waits up to 3 seconds for its turn, then the
+answer is 503 and the device tries again after a new random wait. A
+sender that is slow holds a connection and no turn.
 
 ### 6. Storage
 
@@ -163,8 +166,10 @@ neither and reports no count, only to each member whether they voted.
 Within a minute after `closesAt` the server closes the poll in one
 transaction: it deletes the private key, and deletes and writes both
 tables' rows anew, sorted by member and by voter key, so neither their
-place nor their `xmin` keeps an order. Afterwards one audit entry per
-member says that they voted.
+place nor their `xmin` keeps an order. A box of fewer than 3 ballots is
+deleted instead of written again, a legal hold or not: each voter would
+know the others'. The API then lists none and says `tooFew`. Afterwards
+one audit entry per member says that they voted.
 
 ### 7. Counting
 
@@ -177,14 +182,18 @@ Each device lists both tables (`listBallotTokens`,
 2. keeps the ballots whose token verifies for this poll and their voter
    key and whose signature holds, the highest revision of each voter
    key: `box`;
-3. shows **no result** if the box holds more ballots than `asked` plus
-   the number of requests the server says were erased with their account;
-4. shows no result of fewer than 3 ballots;
+3. takes the ballots beyond `asked` as **unproven**. The server says how
+   many requests it erased with their accounts; that is its word alone. No
+   result shows if more are unproven than that;
+4. shows no result of fewer than 3 ballots or fewer than 3 in `asked`;
 5. opens the ballots; one that does not open or holds no valid choice is
    named as spoiled;
-6. says so if its own ballot is missing or in an earlier revision, and
-   how many ballots only the erased requests explain;
-7. shows a check code, SHA-256 of the box as twelve groups of five
+6. shows no result if any are unproven and the leading option is not
+   ahead of the next by more than their number, as leaving them out could
+   then change the outcome; otherwise it shows the result with a warning
+   that names their number;
+7. says so if its own ballot is missing or in an earlier revision;
+8. shows a check code, SHA-256 of the box as twelve groups of five
    digits, which members can compare.
 
 A result once counted is kept on the device, whatever the server lists
@@ -192,12 +201,12 @@ later.
 
 ## What the server learns
 
-| When | What |
-|---|---|
-| as the poll is posted | that it is an anonymous poll, its mode and `closesAt` |
-| as a member votes | who, from which device, when; that a member changed their mind only from revisions, not who |
-| as a ballot comes | the address, time, TLS and HTTP fingerprint of its request; voter key and revision |
-| never | question, options, choices, result |
+| When                  | What                                                                                        |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| as the poll is posted | that it is an anonymous poll, its mode and `closesAt`                                       |
+| as a member votes     | who, from which device, when; that a member changed their mind only from revisions, not who |
+| as a ballot comes     | the address, time, TLS and HTTP fingerprint of its request; voter key and revision          |
+| never                 | question, options, choices, result                                                          |
 
 ## What each party can do
 
@@ -209,7 +218,8 @@ later.
   differently, which only comparing codes shows.
 - **The server and one member** can add ballots with valid choices, up to
   the number of members who asked for a token and cast nothing. Beyond
-  that the result is refused. This is the gap between the two lists that
+  that the ballots are unproven: they change no outcome, and the counts
+  shown carry a warning. This is the gap between the two lists that
   blind signatures leave open.
 - **The server and the author** can seal another public key than others
   see only by sending different poll messages; MLS delivers one message
@@ -260,6 +270,20 @@ reviewer to confirm.
 
 ## Known limits
 
+- Requests erased with their account cannot be proven. A device that has
+  not counted yet then shows a warning, or no result where the vote was
+  close. A lying server can bring about the same. A signed trace of the
+  erased request would prove it, but the signature is a device's of the
+  erased person, so none is kept.
+- With unproven ballots shown under a warning, fewer than 3 of the
+  ballots may be members'. The minimum counts proven requests, and a
+  member who asked may have cast nothing.
+- The server can claim `tooFew`, or lose the ballots: members see no
+  result, and those who voted know only that they did.
+- Many senders at once can still fill the 16 turns of a process with
+  whole ballots, valid or not, and delay others'. Nothing in Aiyori counts
+  them per address; a limit on connections in front of it is the
+  operator's.
 - The request that brings a ballot shows its address, and often the same
   browser holds a session from that address at the time. In a small
   office behind one address this tells little; at home it can tell whose
@@ -286,25 +310,27 @@ reviewer to confirm.
 
 ## Where the code is
 
-| Part | Path |
-|---|---|
-| keys, blind signing, checks | `internal/chat/polls/blind/` |
-| rules: token, ballot, lists, closing | `internal/chat/polls/ballots.go` |
-| the route that records nothing | `internal/app/unrecorded/`, mounted in `internal/app/routes.go` and `serve.go` |
-| storage, closing's rewrite | `internal/chat/postgres/ballots.go`, `internal/chat/postgres/queries/sealed_anonymous_polls.sql`, migration `00062_anonymous_sealed_polls.sql` |
-| API contract | `api/core.yaml`: `createBallotKey`, `issueBallotToken`, `castAnonymousBallot`, `listBallotTokens`, `listAnonymousBallots` |
-| the device: token, ballot, wait, count | `web/src/features/encryption/crypto/anonymous/` |
-| the poll's secret | `web/src/features/encryption/crypto/groups/pollSecrets.ts` |
-| the request without a session | `web/src/features/encryption/apiServer.ts` (`castAnonymousBallot`) |
-| what the page shows and when it sends | `web/src/features/encryption/polls/` (`AnonymousSealedPoll.tsx`, `BallotSender.tsx`) |
+| Part                                   | Path                                                                                                                                           |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| keys, blind signing, checks            | `internal/chat/polls/blind/`                                                                                                                   |
+| rules: token, ballot, lists, closing   | `internal/chat/polls/ballots.go`                                                                                                               |
+| the route that records nothing         | `internal/app/unrecorded/`, mounted in `internal/app/routes.go` and `serve.go`                                                                 |
+| storage, closing's rewrite             | `internal/chat/postgres/ballots.go`, `internal/chat/postgres/queries/sealed_anonymous_polls.sql`, migration `00062_anonymous_sealed_polls.sql` |
+| API contract                           | `api/core.yaml`: `createBallotKey`, `issueBallotToken`, `castAnonymousBallot`, `listBallotTokens`, `listAnonymousBallots`                      |
+| the device: token, ballot, wait, count | `web/src/features/encryption/crypto/anonymous/`                                                                                                |
+| the poll's secret                      | `web/src/features/encryption/crypto/groups/pollSecrets.ts`                                                                                     |
+| the request without a session          | `web/src/features/encryption/apiServer.ts` (`castAnonymousBallot`)                                                                             |
+| what the page shows and when it sends  | `web/src/features/encryption/polls/` (`AnonymousSealedPoll.tsx`, `BallotSender.tsx`)                                                           |
 
-| Attack or property | Test |
-|---|---|
-| a second token, a token for another poll or key, a ballot replayed, late or changed | `internal/chat/polls/ballots_test.go`, `internal/chat/polls/blind/blind_test.go` |
-| a ballot with a session or another field; nothing logged, no id, no sampled trace | `internal/app/unrecorded/unrecorded_test.go`, `internal/app/ballots_test.go`, `web/src/features/encryption/apiServer.test.ts` |
-| row order, `xmin`, times and shared columns after closing | `internal/chat/postgres/ballots_integration_test.go` |
-| tokens signed for nobody, invented requests, another signing key, dropped ballots, lists that differ, the wait | `web/src/features/encryption/crypto/anonymous/anonymousBallots.test.ts`, `delay.test.ts` |
-| browser and server compute the same | `internal/chat/polls/blind/testdata/vectors.json`, checked by `blind_test.go` and `vectors.test.ts` |
+| Attack or property                                                                                                                                | Test                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| a second token, a token for another poll or key, a ballot replayed, late or changed                                                               | `internal/chat/polls/ballots_test.go`, `internal/chat/polls/blind/blind_test.go`                                              |
+| a ballot with a session or another field; nothing logged, no id, no sampled trace                                                                 | `internal/app/unrecorded/unrecorded_test.go`, `internal/app/ballots_test.go`, `web/src/features/encryption/apiServer.test.ts` |
+| row order, `xmin`, times and shared columns after closing                                                                                         | `internal/chat/postgres/ballots_integration_test.go`                                                                          |
+| slow senders, turns, size                                                                                                                         | `internal/app/unrecorded/unrecorded_test.go`                                                                                  |
+| fewer than three ballots                                                                                                                          | `internal/chat/polls/ballots_test.go`, `internal/chat/postgres/ballots_integration_test.go`, `anonymousBallots.test.ts`       |
+| tokens signed for nobody, a false number of erased requests, invented requests, another signing key, dropped ballots, lists that differ, the wait | `web/src/features/encryption/crypto/anonymous/anonymousBallots.test.ts`, `delay.test.ts`                                      |
+| browser and server compute the same                                                                                                               | `internal/chat/polls/blind/testdata/vectors.json`, checked by `blind_test.go` and `vectors.test.ts`                           |
 
 ## Questions
 
@@ -333,5 +359,10 @@ reviewer to confirm.
    checks its size and exponent only.
 9. Is comparing a code by hand enough against a server that lists
    different ballots to different members?
-10. Are three ballots the right minimum, and should a unanimous result be
-    shown?
+10. Are three ballots the right minimum, is deleting fewer at closing
+    right, and should a unanimous result be shown?
+11. Is it right to show a result with unproven ballots under a warning
+    where the lead is larger than their number, or should any unproven
+    ballot leave the poll without a result?
+12. Is a bound per process, without a limit per address, enough against a
+    flood, or is there a limit that does not tie an address to a ballot?
