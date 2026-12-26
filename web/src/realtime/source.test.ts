@@ -214,18 +214,18 @@ class UnreachableSocket extends FakeWebSocket {
 }
 
 /** Follows a topic over a server whose sockets cannot be reached, with
- * the client's waits between attempts on a clock the test moves; its
- * token is answered by the proxy's 502 the first time when `restarting`.
+ * the client's waits between attempts on a clock the test moves; the
+ * proxy answers for its token the first time when `proxys` is given.
  * Returns how often the token was asked for. */
-async function followUnreachable(restarting: boolean) {
+async function followUnreachable(proxys?: Response) {
   sockets.length = 0;
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   vi.stubGlobal('WebSocket', UnreachableSocket);
   const asked = { count: 0 };
   server.use(
     http.get('/realtime/token', ({ response }) =>
-      ++asked.count === 1 && restarting
-        ? response.untyped(new Response('Bad Gateway', { status: 502 }))
+      ++asked.count === 1 && proxys
+        ? response.untyped(proxys)
         : response(200).json({ token: 'ada', expiresAt: '2026-12-05T10:00:00Z' }),
     ),
   );
@@ -247,7 +247,7 @@ function nextFailure(): Promise<void> {
 
 // Only an attempt made at once counts: the clock stands still.
 test('a client that cannot connect tries again at once when the person returns to the tab', async () => {
-  await followUnreachable(false);
+  await followUnreachable();
   await nextFailure();
   const before = sockets.length;
   const failed = nextFailure();
@@ -256,10 +256,15 @@ test('a client that cannot connect tries again at once when the person returns t
   expect(sockets).toHaveLength(before + 1);
 });
 
-// While the server restarts its proxy answers 502: the token is asked for
-// again after the client's wait, not given up as a refusal would be.
-test('a token the proxy could not give is asked for again', async () => {
-  const asked = await followUnreachable(true);
+// While the server restarts its proxy answers 502, and one that asks for a
+// sign-in of its own a 401 or 403: the token is asked for again after the
+// client's wait, not given up as the server's own refusal is.
+test.each([
+  ['502', () => new Response('Bad Gateway', { status: 502 })],
+  ['401', () => Response.json({ error: 'log in first' }, { status: 401 })],
+  ['403', () => Response.json({ error: 'not from here' }, { status: 403 })],
+])('a token the proxy answered for with %s is asked for again', async (_, answer) => {
+  const asked = await followUnreachable(answer());
   await nextFailure();
   expect(asked.count).toBe(1);
   const failed = nextFailure();

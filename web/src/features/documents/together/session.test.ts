@@ -167,6 +167,7 @@ test('a composition is neither sent nor changed until it ends', async () => {
 
 test.each([
   [403, 'forbidden', 'refused'],
+  [413, 'too-large', 'refused'],
   [422, 'unprocessable', 'refused'],
   [409, 'document-outdated', 'outdated'],
   [409, 'document-newer', 'outdated'],
@@ -183,17 +184,31 @@ test.each([
   expect(store.kept).toBeDefined();
 });
 
-test('a document the person may not read any more leaves nothing on the device', async () => {
+/** Writes "mine", whose sending is answered with a 404 of the type. */
+async function writtenTo404(type?: string) {
   const server = new Server();
   const store: { kept?: Kept } = {};
   const a = new Writer(server, store);
   a.type('mine');
-  server.failing = new ProblemError(404, 'Not found');
+  server.failing = new ProblemError(404, 'Not found', undefined, type);
   await settle();
+  return { a, store };
+}
+
+test('a document the person may not read any more leaves nothing on the device', async () => {
+  const { a, store } = await writtenTo404(problemType('not-found'));
   a.session.now();
   expect(a.session.standing).toBe('gone');
   expect(a.text).toBe('mine');
   expect(store.kept).toBeUndefined();
+});
+
+test('a 404 that is not the server’s word on the document keeps the edits and tries again', async () => {
+  const { a, store } = await writtenTo404();
+  expect(a.session.standing).toBe('offline');
+  expect(store.kept?.steps).toHaveLength(1);
+  await a.session.close();
+  expect(store.kept?.steps).toHaveLength(1);
 });
 
 test('edits too old for the server to move go again once this browser moved them', async () => {
@@ -288,7 +303,7 @@ test('a page that closes without a connection leaves its edits on the device', a
   expect(store.kept?.steps).toHaveLength(1);
   // It may not read the document any more: nothing stays.
   const b = new Writer(server, store);
-  server.failing = new ProblemError(404, 'Not found');
+  server.failing = new ProblemError(404, 'Not found', undefined, problemType('not-found'));
   await b.session.close();
   expect(store.kept).toBeUndefined();
 });

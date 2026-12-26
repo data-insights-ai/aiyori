@@ -30,9 +30,9 @@ export class Explained extends Error {
 }
 
 /** The call did not reach the server: the network dropped or changed
- * (fetch's TypeError), or the proxy in front answered for a server that
- * is restarting (502, 503 or 504 without a problem of the server's own;
- * client.ts decides it).
+ * (fetch's TypeError), or something in front answered for it, as for a
+ * server that is restarting (a failure without a problem of the server's
+ * own; client.ts decides it).
  * Nothing about the request is wrong; the same call works once the
  * connection is back, so reads run again then (status.ts) and the page
  * says so instead of "Something went wrong" (ErrorText). */
@@ -60,6 +60,28 @@ export function fail(
     response.headers.get('X-Request-Id') ?? undefined,
     error.type,
   );
+}
+
+type Answered = { status: number; title: string; type?: string };
+
+/** The problem Aiyori's server answered; undefined for a failure of
+ * something in between, which says nothing of the request, so nobody may
+ * act on it for good. The server's has a type of its own and the status it
+ * was sent with. */
+export function serversProblem(error: unknown, response: Response): Answered | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const { status, type } = error as Partial<Answered>;
+  const own = typeof type === 'string' && type.startsWith(problemType(''));
+  return own && status === response.status ? (error as Answered) : undefined;
+}
+
+/** Whether the server answered that nobody is signed in, on which the page
+ * forgets the person. A 401 of something in between (a proxy with a
+ * sign-in of its own) does not say who is: it throws Unreachable. */
+export function nobodySignedIn(error: unknown, response: Response): boolean {
+  if (response.status !== 401) return false;
+  if (serversProblem(error, response)) return true;
+  throw new Unreachable(new Error('the 401 is not the server’s'));
 }
 
 /** The type of the problems named `name` (docs/reference/problems.md): a

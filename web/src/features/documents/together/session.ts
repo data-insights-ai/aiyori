@@ -18,6 +18,17 @@ import { keep, receive, sendable, standingOf, unsend } from './state';
 export type Standing =
   'saved' | 'saving' | 'offline' | 'held' | 'outdated' | 'behind' | 'refused' | 'gone';
 
+/** The server's word that the document is not there for this person. */
+const isGone = (error: unknown) => error instanceof ProblemError && error.is('not-found');
+
+/** Whether a call may succeed later. A 404 without the server's word is a
+ * proxy's, which knows nothing of the document. */
+function mayPass(error: unknown): boolean {
+  if (!(error instanceof ProblemError)) return unanswered(error);
+  const { status } = error;
+  return status === 429 || status >= 500 || (status === 404 && !isGone(error));
+}
+
 const ended: ReadonlySet<Standing> = new Set(['outdated', 'behind', 'refused', 'gone']);
 
 /** The server, as the session needs it. */
@@ -286,9 +297,8 @@ export class Session {
   }
 
   #failed(error: unknown) {
-    const status = error instanceof ProblemError ? error.status : 0;
     if (this.#closed) {
-      if (status === 404) this.shelf.clear();
+      if (isGone(error)) this.shelf.clear();
       this.#over = true;
       return;
     }
@@ -297,7 +307,7 @@ export class Session {
       this.#set('held');
       return;
     }
-    if (unanswered(error) || status === 429 || status >= 500) {
+    if (mayPass(error)) {
       const wait = retryAfter[Math.min(this.#failures, retryAfter.length - 1)] ?? 0;
       this.#failures += 1;
       this.#set('offline');
@@ -312,7 +322,7 @@ export class Session {
     }
     if (error.is('document-outdated') || error.is('document-newer')) this.#set('outdated');
     else if (error.is('document-behind')) this.#set('behind');
-    else if (status === 404) this.end();
+    else if (isGone(error)) this.end();
     else this.#set('refused');
   }
 

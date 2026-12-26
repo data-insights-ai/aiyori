@@ -17,6 +17,7 @@ const types: Partial<Record<number, [name: string, title: string]>> = {
   500: ['internal', 'Internal error'],
   502: ['upstream', 'Upstream failed'],
   503: ['unavailable', 'Unavailable'],
+  507: ['storage-full', 'Storage full'],
 };
 
 type Problem<S extends number> = { type: string; title: string; status: S; detail?: string };
