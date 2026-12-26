@@ -126,7 +126,7 @@ func (s *Service) mayWriteDocument(ctx context.Context, d definition.NewDocument
 	return may, err
 }
 
-// checkAccounts checks the people and assistants a definition names.
+// checkAccounts checks the people and agents a definition names.
 func (s *Service) checkAccounts(ctx context.Context, c definition.Checked) ([]Problem, error) {
 	ids := make([]uuid.UUID, 0, len(c.People)+len(c.Assistants))
 	for _, n := range slices.Concat(c.People, c.Assistants) {
@@ -143,15 +143,13 @@ func (s *Service) checkAccounts(ctx context.Context, c definition.Checked) ([]Pr
 	if err != nil {
 		return nil, err
 	}
-	var out []Problem
+	out, err := s.checkAgents(ctx, c.Assistants, kinds, active)
+	if err != nil {
+		return nil, err
+	}
 	for _, n := range c.People {
 		if kinds[n.ID] != identity.KindPerson {
 			out = append(out, problem("/definition"+n.Path, definition.CodePerson, nil))
-		}
-	}
-	for _, n := range c.Assistants {
-		if kinds[n.ID] != identity.KindAssistant || !slices.Contains(active, n.ID) {
-			out = append(out, problem("/definition"+n.Path, definition.CodeAgent, nil))
 		}
 	}
 	return out, nil
@@ -177,8 +175,8 @@ func places(channelID uuid.UUID, c definition.Checked) []uuid.UUID {
 // same for a channel's workflow).
 func payers(channelID uuid.UUID, c definition.Checked) []Payer {
 	out := make([]Payer, 0, len(c.AgentSteps))
-	for _, id := range c.AgentSteps {
-		out = append(out, Payer{StepID: id, Side: SideChannel, ChannelID: channelID})
+	for _, st := range c.AgentSteps {
+		out = append(out, Payer{StepID: st.ID, Side: SideChannel, ChannelID: channelID})
 	}
 	return out
 }
@@ -324,4 +322,55 @@ func mayChange(w Workflow, ch Change, manage error) error {
 		return fmt.Errorf("%w: a built-in workflow is switched on and off; its settings are its own operation's (setChannelUpkeep)", ErrInvalidInput)
 	}
 	return nil
+}
+
+// Agents tell what service accounts are: an agent that runs outside, a
+// workflow's or a system account. The invocations module answers it;
+// without it no step asks an agent outside.
+type Agents interface {
+	DescribeServices(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]identity.Described, error)
+}
+
+// checkAgents checks that each agent step's agent is an enabled agent: an
+// assistant, or a service account that is an agent of a person or the
+// organization. Whether the workflow's owner may ask it in the step's
+// place is decided when the step runs, as membership and rules change.
+func (s *Service) checkAgents(ctx context.Context, named []definition.Named, kinds map[uuid.UUID]identity.Kind, active []uuid.UUID) ([]Problem, error) {
+	var services []uuid.UUID
+	for _, n := range named {
+		if kinds[n.ID] == identity.KindService {
+			services = append(services, n.ID)
+		}
+	}
+	var described map[uuid.UUID]identity.Described
+	if len(services) > 0 && s.p.Agents != nil {
+		var err error
+		if described, err = s.p.Agents.DescribeServices(ctx, services); err != nil {
+			return nil, err
+		}
+	}
+	var out []Problem
+	for _, n := range named {
+		agent := kinds[n.ID] == identity.KindAssistant || described[n.ID].Party == identity.PartyAgent
+		if !agent || !slices.Contains(active, n.ID) {
+			out = append(out, problem("/definition"+n.Path, definition.CodeAgent, nil))
+		}
+	}
+	return out, nil
+}
+
+// paidSteps are the agent steps somebody pays for: not those that ask an
+// agent that runs outside.
+func (s *Service) paidSteps(ctx context.Context, steps []definition.AgentStep) ([]definition.AgentStep, error) {
+	if len(steps) == 0 {
+		return nil, nil
+	}
+	ids := make([]uuid.UUID, len(steps))
+	for i, st := range steps {
+		ids[i] = st.AgentID
+	}
+	kinds, err := s.p.Accounts.Kinds(ctx, ids)
+	return slices.DeleteFunc(slices.Clone(steps), func(st definition.AgentStep) bool {
+		return kinds[st.AgentID] == identity.KindService
+	}), err
 }

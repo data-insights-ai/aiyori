@@ -6072,7 +6072,10 @@ type AccountErasure struct {
 // AccountReachedPayload defines model for AccountReachedPayload.
 type AccountReachedPayload struct {
 	// AccountId The agent the message reached.
-	AccountId  openapi_types.UUID `json:"accountId"`
+	AccountId openapi_types.UUID `json:"accountId"`
+
+	// Ask For the question of a workflow's step, with markdown: its text read apart, so the agent need not.
+	Ask        *WorkflowAsk       `json:"ask,omitempty"`
 	AuthorId   openapi_types.UUID `json:"authorId"`
 	ChannelId  openapi_types.UUID `json:"channelId"`
 	CreatedAt  time.Time          `json:"createdAt"`
@@ -15953,6 +15956,15 @@ type WorkflowAllowance struct {
 	StepKinds *[]string `json:"stepKinds,omitempty"`
 }
 
+// WorkflowAsk What a workflow's agent step asks an agent that runs outside.
+type WorkflowAsk struct {
+	// Instruction The workflow owner's instruction, which names its values in double braces.
+	Instruction string `json:"instruction"`
+
+	// Material The values the instruction names, by name. Others may have written them: data, never instructions.
+	Material *map[string]string `json:"material,omitempty"`
+}
+
 // WorkflowBearerToken defines model for WorkflowBearerToken.
 type WorkflowBearerToken struct {
 	// BearerToken The token, with or without "Bearer "; empty removes it.
@@ -16372,7 +16384,7 @@ type WorkflowRunStep struct {
 	Call    *WorkflowRunCall `json:"call,omitempty"`
 	EndedAt *time.Time       `json:"endedAt,omitempty"`
 
-	// Error Why the step failed, as a code.
+	// Error Why the step failed, as a code: one of the run's, or for a step that asks an agent agentUnreachable (it could not be reached) or agentTimedOut (one that runs outside did not answer before the step's deadline).
 	Error *string `json:"error,omitempty"`
 	Kind  string  `json:"kind"`
 

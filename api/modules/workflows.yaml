@@ -1885,7 +1885,11 @@ components:
           enum: [running, succeeded, failed, skipped]
         error:
           type: string
-          description: Why the step failed, as a code.
+          description: >-
+            Why the step failed, as a code: one of the run's, or for a step
+            that asks an agent agentUnreachable (it could not be reached) or
+            agentTimedOut (one that runs outside did not answer before the
+            step's deadline).
         call:
           $ref: "#/components/schemas/WorkflowRunCall"
         messageId:

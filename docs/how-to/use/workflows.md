@@ -157,7 +157,7 @@ answer is text and never chooses a channel, a person or a URL.
 | **Post a message** (`post`) | posts the **Text** (Markdown) in a channel, or with **Message** set to the webhook's message, the message the webhook's body describes as an [incoming webhook](../administer/integrations.md#webhooks-and-slash-commands) would post it; the answers to its buttons and form go to its **Action URL** | the message |
 | **Ask people and wait** (`ask`) | posts the **Question** with **Buttons** (1 to 5) that only the chosen **People** (up to 50) can press, and waits. **Go on** at the first answer or when everyone answered. Someone who left the place is not waited for. **Remind after … minutes** reminds who has not answered, once. **Stop waiting after … minutes** ends the wait (7 days when empty) | who answered, the chosen button, whether it timed out |
 | **Start a poll** (`poll`) | posts the **Question** with a poll of 2 to 20 **Options** and waits until the poll closes. **People may choose several options** and **Votes** (changeable or final) work as in a poll you start yourself. It closes after **Stop waiting after … minutes** (7 days when empty) | the message, the options and their counts as text, the number of voters, the winning option or a tie; if someone deleted the poll, that it was deleted |
-| **Ask an agent** (`agent`) | runs the **Agent** (one that runs in Aiyori) in a channel with the step's **Instruction** and waits up to an hour for its answer; in your own workflow it may also read a channel you read, **Reads**, as you may read it when it runs | the answer's message and text |
+| **Ask an agent** (`agent`) | asks the **Agent** in a channel with the step's **Instruction** and waits for its answer: up to an hour for one that runs in Aiyori, up to a day for one that [runs outside](#ask-an-agent-that-runs-outside); in your own workflow it may also read a channel you read, **Reads**, as you may read it when it runs | the answer's message and text |
 | **Add to the record** (`record`) | posts the **Text** and writes it to the channel's record as a decision, question or action item (**For** names its owner). With **Wait for a decision** it waits until a person accepts or rejects a proposal | the entry, its message, whether it is in effect, the decision, whether it timed out |
 | **Write in a document** (`document`) | writes the **Text** (Markdown) in **A new document** with a **Title**, **At the end of a document**, or **Under a heading**, where it replaces what stood there ([below](#write-in-a-document)) | the document, its message and title, whether it is in effect |
 | **Update data set** (`dataset`) | writes a row of **Values** into a **Data set** of a channel, or one row for each entry of a JSON list named under **List of rows** ([Fill a data set](data-sets.md#fill-it)); not in a workspace workflow | how many rows |
@@ -192,6 +192,32 @@ the steps for failures** listed under **Steps when it fails**.
 A workflow never starts itself again, directly or through others: saving
 one that would is refused, and runs that start each other end at the
 policy's depth. Canceling a run leaves a run it started.
+
+### Ask an agent that runs outside
+
+**Agent** also lists agents that run outside Aiyori: your own (for an
+admin all of them) and those that are members of the channel. Such a step works by
+messages:
+
+- It posts the **Instruction** in the channel, mentioning the agent. The
+  values it names follow in a block marked as material, so that the agent
+  can tell your words from what others wrote; whether it does is up to
+  who runs it. Everyone in the channel reads the message, and it
+  goes to the agent's operator outside Aiyori.
+- The agent answers in that message's thread; the workflow goes on with its
+  first message there. An agent that is no member of the channel is asked only where
+  a mention of it by the person the workflow acts for would be
+  ([Agents](agents.md)).
+- **Stop waiting after … minutes** says how long the step waits: 1440 (24
+  hours) when empty, from 5 minutes to 10080 (7 days). Without an answer
+  by then the step fails with **The agent did not answer in time.**, and **If it fails**
+  says what the run does next. A later answer stays in the
+  channel and does not change the run.
+- When the agent's webhook does not take the question, the step fails with
+  **Its agent could not be reached.**
+- **Retry** on such a run asks the agent again, in a new message.
+
+Nobody is billed in Aiyori for the answer.
 
 ## Hear and call outside systems
 

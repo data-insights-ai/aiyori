@@ -67,6 +67,9 @@ type Ports struct {
 	// Costs tells the runs' history what agent steps cost; without it
 	// (no assistant module) a run costs nothing.
 	Costs history.Costs
+	// OutsideAgents are the calls the agent steps make of agents that run
+	// outside; without them (tests) such a step fails.
+	OutsideAgents OutsideAgents
 	// Invocations log the commands that work everywhere; without them
 	// (tests) none is logged or limited.
 	Invocations Invocations
@@ -91,6 +94,9 @@ func NewService(p Ports) *Service {
 	}
 	if p.Calls == nil {
 		p.Calls = noCalls{}
+	}
+	if p.OutsideAgents == nil {
+		p.OutsideAgents = noOutsideAgents{}
 	}
 	if p.Invocations == nil {
 		p.Invocations = noInvocations{}

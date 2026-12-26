@@ -50,8 +50,8 @@ type Checked struct {
 	// Scoped are the fields set that only one scope of workflow may set
 	// (Field.Only).
 	Scoped []Scoped
-	// AgentSteps are the ids of the agent steps, for who pays.
-	AgentSteps []string
+	// AgentSteps are the agent steps, for who pays.
+	AgentSteps []AgentStep
 	// StepKinds are the steps' kinds with their fields, for the policy.
 	StepKinds []StepKind
 	// Steps counts the steps, nested ones included, and Intervals are the
@@ -87,6 +87,13 @@ type Example struct {
 type URL struct {
 	Path string
 	URL  string
+}
+
+// AgentStep is an agent step's id and its agent, zero for one the run gives
+// or an example.
+type AgentStep struct {
+	ID      string
+	AgentID uuid.UUID
 }
 
 // StepKind is a step's kind and its field.
@@ -252,7 +259,7 @@ func (c *checker) step(path string, v any, sc scope) map[string]ValueType {
 	}
 	c.passed(path, k.Name)
 	if k.Name == "agent" {
-		c.out.AgentSteps = append(c.out.AgentSteps, id)
+		c.out.AgentSteps = append(c.out.AgentSteps, agentStep(id, n))
 	}
 	given := c.joined[path+"/branches"]
 	if id == "" {

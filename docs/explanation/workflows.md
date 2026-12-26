@@ -21,7 +21,7 @@ workflows; the triggers `schedule`, `message`, `member`, `command`,
 `record`, `document`, `remind`, `call`, `connector` and `dataset`; the
 builder; a channel's upkeep; workflows an assistant proposes; and
 integrations, event rules and recurring tasks as workflows, copied by the
-upgrade. Open: asking an agent that runs outside (WF-19).
+upgrade.
 
 ## Words
 
@@ -85,7 +85,7 @@ read the same catalog.
 
 | Kind | Does | Result |
 |---|---|---|
-| `agent` | asks a hosted agent (ADR 0040) in a place with the step's own instruction, or, in a built-in workflow, with a fixed run kind and its tools (`upkeep`). In a person's own workflow it may also read a channel beside its place (`reads`), as the person may read it when it runs, as a recurring task read one: its name and its newest messages with the replies in their threads, up to half of what the run may send, and whether older ones were left out; no other workflow may, as it would hand what one person reads to whoever manages it | the answer's message; fields the step declares |
+| `agent` | asks an agent (ADR 0040) in a place with the step's own instruction: a hosted one, or one that [runs outside](#an-agent-that-runs-outside), which it waits for up to `deadlineMinutes`; or, in a built-in workflow, with a fixed run kind and its tools (`upkeep`). In a person's own workflow it may also read a channel beside its place (`reads`), as the person may read it when it runs, as a recurring task read one: its name and its newest messages with the replies in their threads, up to half of what the run may send, and whether older ones were left out; no other workflow may, as it would hand what one person reads to whoever manages it | the answer's message; fields the step declares |
 | `ask` | posts a form or buttons to named people or a group and waits: first answer or everyone's, with a reminder and a deadline; who can no longer read the place is not waited for | who answered, the action, the values, or `timedOut` |
 | `poll` | "ask the channel": a `post` with a poll that waits for `poll.closed` | options, counts, winner or tie |
 | `post` | posts a message in a place or a thread of the run; its text, buttons and form are written in the step or are the message a `webhook` trigger's body describes in today's incoming webhook payload; the answers to its buttons and form may go to a URL written in the step, sent as a `call` sends; it may carry a poll and goes on without waiting | the message |
@@ -391,6 +391,47 @@ undoes them, from the item itself.
   trigger or an earlier step delivered: others may have written it.
   What a workflow must write beyond that is a step, which a person wrote and can read.
 
+### An agent that runs outside
+
+An `agent` step may also ask an agent of runtime `external`. It is asked
+as a mention asks it ([Agents](../explanation/agents.md#a-workflow-s-step)), not run:
+
+- **The question is a message.** The step posts its instruction
+  in its place and thread, mentioning the agent, as the
+  workflow's account (as the person, in a person's own workflow). Everyone
+  in the place reads it, and the run's history links to it.
+- **The owner asks.** The rules of a mention decide for the workflow's
+  owner (a workspace workflow's: its account) whether the agent may be asked
+  there, member or not: switches, grants, askers, caps, the chain of
+  agents. Not allowed, nothing is posted and the run fails as `agentLost`,
+  which pauses the workflow, as for a hosted agent. A cap fails the step as
+  `agentLimit`, an agent that cannot be reached as `agentUnreachable`.
+- **Values stay apart from the instruction**, as for a hosted agent. The
+  instruction goes out as its owner wrote it, references in double braces;
+  what they name follows in one marked block of JSON (`chat/stepask`).
+  JSON keeps a value on its own line and writes `<` as an escape, so no
+  value closes or imitates the block, or mentions anyone. The webhook of a
+  member gets both read apart too (`ask`). Aiyori can mark material, not
+  make an agent outside respect it: its operator must
+  ([Build an agent](../how-to/build-an-agent.md#answer-a-workflow)).
+- **It waits up to a day**, or the step's `deadlineMinutes`: at least 5
+  minutes and at most 7 days, for everyone, as the agent's read handle
+  lives as long. Without an answer by then the step fails as `agentTimedOut`, and
+  `onFailure` says what the run does then, as for any step. A retry asks
+  again, in a new message.
+- **The call ends with the wait.** A deadline, a cancel or any other end of
+  the run closes it. A late answer of a member stays a message in the
+  conversation, one of an agent that is no member is refused; neither
+  resumes a run.
+- **The answer is material.** The step gives the answer's message
+  (`message`, `text`), written by a service account: later steps, an
+  agent's among them, treat it as what others wrote, never as an
+  instruction. It stands beside no trust rule, as the agent holds no
+  tool of Aiyori's.
+
+Nobody pays for such a step in Aiyori; it counts toward the caps on calls
+of agents where the agent is no member. `reads` does not apply to it.
+
 ## Billing
 
 `billing.ResolvePayer` stays the only place that decides. The run's
@@ -399,7 +440,8 @@ that channel's side, of a workspace workflow by the side of the
 labelled channel the run belongs to, whichever place the step acts in;
 a person's workflow by the personal side. The owner is the requester
 for limits per person; a workspace workflow has none, and only the
-channel's limits count. `agent` steps count against the run's
+channel's limits count. A step that asks an agent outside has no payer.
+The others count against the run's
 channel's hourly cap of event rules.
 At a spending limit or a billing refusal the workflow pauses and says
 why; whoever changed the key, limit or policy resumes it. The hour's
@@ -421,9 +463,9 @@ causes it, locks the run and executes the next step.
   starts one run per workflow and event (outbox entry, due time,
   delivery id, `Idempotency-Key`).
 - **Waiting holds no process.** A step that waits (an answer, an
-  approval, a poll, a `record` step's proposal, a delivery, a child, a
+  outside agent's message, an approval, a poll, a `record` step's proposal, a delivery, a child, a
   time) stores what it waits for and its deadline and ends the job. The
-  event (`answer.updated`, `interaction.answered`, `poll.closed`, the
+  event (`answer.updated`, `message.posted`, `interaction.answered`, `poll.closed`, the
   proposal accepted or rejected, the delivery settled, a due
   row claimed with `SKIP LOCKED`) enqueues the next job. Restarts,
   deploys and a switched-off module only delay.
@@ -437,7 +479,7 @@ causes it, locks the run and executes the next step.
   the run, so branches advance one step at a time while their waits
   overlap; the join is decided under the same lock.
 - **Timeouts.** Every wait has a deadline the step sets: an approval 7
-  days and a run 30 days unless set otherwise.
+  days, an agent outside a day and a run 30 days unless set otherwise.
 - **Retention.** Run data (form values, webhook bodies, tool and call
   results) follows the retention of the channel the run belongs to (a
   labelled workspace workflow's run belongs to its channel); a run of a

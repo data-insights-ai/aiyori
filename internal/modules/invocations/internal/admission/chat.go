@@ -50,10 +50,10 @@ var _ chat.Invocations = Chat{}
 func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) {
 	ask := c.ask(in)
 	var host string
-	if !in.Member {
+	if reach := c.reach(in); reach != nil {
 		var none bool
 		var err error
-		if host, none, err = c.outside(ctx, in, &ask); err != nil || none {
+		if host, none, err = reach(ctx, in, &ask); err != nil || none {
 			// None is no call: not asked and not logged, as before.
 			return chat.Invoked{NotAsked: none}, err
 		}
@@ -93,11 +93,36 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 	// before its first envelope; the envelope hands out a new token of
 	// it (Hand), never a handle of its own.
 	if out.Admitted() && inv.Runtime == runtime.External && !inv.Member {
-		if _, _, err := c.s.p.Handles.Issue(ctx, inv); err != nil {
+		if _, _, err := c.s.p.Handles.Issue(ctx, inv, in.Until); err != nil {
 			return chat.Invoked{}, err
 		}
 	}
 	return out, nil
+}
+
+// reach is how in's agent is told apart before it is admitted: one that is
+// no member (outside), and a member that runs outside and a workflow's step
+// asks (stepMember); nil for any other member, which is reached as today.
+func (c Chat) reach(in chat.Invoke) func(context.Context, chat.Invoke, *Ask) (string, bool, error) {
+	switch {
+	case !in.Member:
+		return c.outside
+	case in.AgentKind == identity.KindService:
+		return c.stepMember
+	}
+	return nil
+}
+
+// stepMember fills in ask the runtime of a member that runs outside, and
+// gives the host its webhook sends to; none for an account that is no
+// agent, a workflow's own or a system's.
+func (c Chat) stepMember(ctx context.Context, in chat.Invoke, ask *Ask) (string, bool, error) {
+	d, err := c.s.p.Describe(ctx, in.AgentID, in.AgentKind)
+	if err != nil || d.Party != identity.PartyAgent {
+		return "", err == nil, err
+	}
+	ask.Runtime = d.Runtime
+	return d.Host, false, nil
 }
 
 // outside fills in ask what an agent that is no member is asked by: its

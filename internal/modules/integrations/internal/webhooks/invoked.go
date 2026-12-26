@@ -21,11 +21,16 @@ import (
 // envelope, with a read handle instead of the message.
 
 // reachedLogged queues d for a member service account and logs it as the
-// account's invocation, asked by the message's author.
-func (s *Service) reachedLogged(ctx context.Context, h integrations.Integration, author uuid.UUID, d integrations.Delivery) (bool, error) {
+// account's invocation, asked by the message's author; a workflow's step
+// opened its call with the message, which d then delivers.
+func (s *Service) reachedLogged(ctx context.Context, h integrations.Integration, r reached, d integrations.Delivery) (bool, error) {
+	if r.asked != (uuid.UUID{}) {
+		d.InvocationID = r.asked
+		return s.logged(ctx, d, opened)
+	}
 	d.InvocationID = uuid.NewV7()
 	return s.logged(ctx, d, func(ctx context.Context) error {
-		return s.Invocations.Reached(ctx, d.InvocationID, h.AccountID, author, d.ChannelID, d.MessageID)
+		return s.Invocations.Reached(ctx, d.InvocationID, h.AccountID, r.message.AuthorID, d.ChannelID, d.MessageID)
 	})
 }
 

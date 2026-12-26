@@ -32,12 +32,15 @@ import { ReferenceText } from './TextValue';
 
 /** What a field shows: its label, its hint and what validateWorkflow
  * found wrong with it. A field this release has no text for shows its
- * name and the catalog's description. */
+ * name and the catalog's description; a kind may have its own hint for a
+ * field others have too. */
 export function useFieldText(field: Field, path: Path) {
   const { t, i18n } = useTranslation();
-  const { problemsAt } = useEditing();
+  const { definition, problemsAt } = useEditing();
   const known = i18n.exists(`workflows.field.${field.name}`);
-  const hintKey = `workflows.fieldHint.${field.name}`;
+  const { kind = '' } = (at(definition, path.slice(0, -1)) ?? {}) as { kind?: string };
+  const ofKind = `workflows.kindFieldHint.${kind}.${field.name}`;
+  const hintKey = i18n.exists(ofKind) ? ofKind : `workflows.fieldHint.${field.name}`;
   const hint = i18n.exists(hintKey) ? t(hintKey) : known ? '' : (field.schema.description ?? '');
   const problems = problemsAt(pointer(path), field.control !== 'steps');
   return {

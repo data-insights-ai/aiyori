@@ -586,7 +586,8 @@ one's keys, webhook and envelope.
   an outside agent that cannot be reached) or `rateLimited`. The other
   refusals (switches, guest, encryption, policy) ask no agent, as a
   mention of one that is no member did before.
-- **The read handle** lasts 15 minutes from the envelope and ends with
+- **The read handle** lasts 15 minutes from the envelope (for a
+  workflow's step until its deadline, 7 days at most) and ends with
   the reply and every event ADR 0040 lists (`ends.go`); an external
   reply still open then fails as `timedOut`.
 - **Switches.** The workspace's switch (Administration → Agents) ends

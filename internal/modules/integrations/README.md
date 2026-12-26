@@ -68,12 +68,14 @@ the upgrade copies them, and then as their workflows' endpoints.
   the workspace's, as its keys are; it posts nothing. Each new message
   is checked as the account, among the conversation's members
   (`Members`, chat's changes), again when it is sent; messages of
-  service accounts and assistants reach none, and the text goes only
+  service accounts and assistants reach none but the one agent a
+  workflow's step asks with it (`Invocations.StepAsked`), and the text goes only
   while one of the account's keys reads the conversation
   (`Accounts.KeyReads`). Its events go to the owner's or the admins'
   topic (`AccountTopic`), never the conversation's. Each such delivery
   is an invocation (`webhooks/invoked.go`, `Invocations`): a member's
-  is logged with trigger membership, uncapped; an external agent that a
+  is logged with trigger membership, uncapped (a step's under the call
+  the step opened); an external agent that a
   message asked where it is no member gets its envelope
   (`accountInvoked`) instead, ids and a read handle with a new token
   each attempt, never text, once the agent is still enabled and the

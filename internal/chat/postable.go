@@ -334,6 +334,9 @@ type NewMessage struct {
 	// asks for are an effect of; only the workflows module sets it, never
 	// the API.
 	Run WorkflowRun
+	// Asks is the agent a workflow's agent step asks with the message; only
+	// the workflows module sets it, never the API.
+	Asks *AgentAsk
 	// Cards are the structured blocks under the text that an incoming
 	// webhook or an import gave it (CheckCards); nil for most messages.
 	Cards []rich.Card

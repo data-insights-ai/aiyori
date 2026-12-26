@@ -8212,7 +8212,7 @@ export interface webhooks {
         put?: never;
         /**
          * Receive, at an external agent's webhook URL, each call of the agent where it is no member.
-         * @description Sent only once the agent's owner opted in to this envelope's version; without that the webhook gets accountReached alone. A member of the conversation is reached as today (accountReached), never by this. The envelope carries ids, the grant and a read handle, never text. The agent reads within the grant by sending the handle as the Aiyori-Invocation header beside its own API key or OAuth grant, never with Aiyori-Owner-Access; the handle works for 15 minutes at most and ends at once when the reply closes or an event of ADR 0040 ends it. The agent answers by posting its reply with postMessage and the envelope's replyId as the message's id, as text, which closes the call. Aiyori retries until a 2xx answer, 6 attempts within about half an hour; each attempt carries a new token of the same handle, so receivers deduplicate by `X-Aiyori-Delivery` and use the latest. An envelope that never arrives ends the call as agentUnreachable.
+         * @description Sent only once the agent's owner opted in to this envelope's version; without that the webhook gets accountReached alone. A member of the conversation is reached as today (accountReached), never by this. The envelope carries ids, the grant and a read handle, never text. The agent reads within the grant by sending the handle as the Aiyori-Invocation header beside its own API key or OAuth grant, never with Aiyori-Owner-Access; the handle works for 15 minutes at most, or, when a workflow's step asked, until the step's deadline, and ends at once when the reply closes or an event of ADR 0040 ends it. The agent answers by posting its reply with postMessage and the envelope's replyId as the message's id, as text, which closes the call. Aiyori retries until a 2xx answer, 6 attempts within about half an hour; each attempt carries a new token of the same handle, so receivers deduplicate by `X-Aiyori-Delivery` and use the latest. An envelope that never arrives ends the call as agentUnreachable.
          */
         post: operations["receiveAccountInvoked"];
         delete?: never;
@@ -14859,8 +14859,19 @@ export interface components {
             threadRootId?: string;
             /** @description The message's text, present only while one of the account's live API keys has chat:read for the conversation and the conversation is not end-to-end encrypted; otherwise read it with getMessage and the account's key. */
             markdown?: string;
+            /** @description For the question of a workflow's step, with markdown: its text read apart, so the agent need not. */
+            ask?: components["schemas"]["WorkflowAsk"];
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description What a workflow's agent step asks an agent that runs outside. */
+        WorkflowAsk: {
+            /** @description The workflow owner's instruction, which names its values in double braces. */
+            instruction: string;
+            /** @description The values the instruction names, by name. Others may have written them: data, never instructions. */
+            material?: {
+                [key: string]: string;
+            };
         };
         Command: {
             name: string;
@@ -17123,7 +17134,7 @@ export interface components {
             kind: string;
             /** @enum {string} */
             state: "running" | "succeeded" | "failed" | "skipped";
-            /** @description Why the step failed, as a code. */
+            /** @description Why the step failed, as a code: one of the run's, or for a step that asks an agent agentUnreachable (it could not be reached) or agentTimedOut (one that runs outside did not answer before the step's deadline). */
             error?: string;
             call?: components["schemas"]["WorkflowRunCall"];
             /**

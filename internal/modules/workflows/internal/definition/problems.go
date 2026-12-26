@@ -237,7 +237,7 @@ var texts = map[Code]string{
 	CodePlaceUnreadable:      "a channel you read",
 	CodePlaceEncrypted:       "a channel that is not end-to-end encrypted",
 	CodePerson:               "a person",
-	CodeAgent:                "an enabled agent that runs in Aiyori",
+	CodeAgent:                "an enabled agent, in Aiyori or outside",
 	CodeURL:                  "an http or https URL of at most {max} characters, with a host, without user information and without {{",
 	CodeFields:               "an object of 1 to {max} fields",
 	CodeFieldName:            "a field name of letters, digits, _ and -, at most 64 characters",

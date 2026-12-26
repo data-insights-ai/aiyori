@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -232,6 +233,9 @@ type Invoke struct {
 	AskerGuest, AskerMember bool
 	AskerReads              Grant
 	Asked                   Asking
+	// Until is when a workflow's step stops waiting for an agent that runs
+	// outside (AgentAsk); zero for any other call.
+	Until time.Time
 	// Members are the conversation's members as the transaction reads
 	// them, for an agent that is no member (MembersFor): who must say yes,
 	// whether a guest or the agent's owner is among them. Nil for a member.

@@ -42,6 +42,7 @@ type world struct {
 	integrations              *workflowstest.Integrations
 	tools                     *fakeTools
 	invocations               *fakeInvocations
+	outside                   *outsideWorld
 	sets                      *fakeDataSets
 	audit                     *auditLog
 	now                       time.Time
@@ -91,6 +92,7 @@ func newWorld(t *testing.T) *world {
 	w.store.Audit, w.tools = w.audit, newTools(func() time.Time { return w.now })
 	w.chat.now = func() time.Time { return w.now }
 	w.record = &fakeRecord{chat: w.chat}
+	w.outside = newOutside(w)
 	w.accounts = &fakeAccounts{kinds: map[uuid.UUID]identity.Kind{
 		w.owner: identity.KindPerson, w.member: identity.KindPerson, w.other: identity.KindPerson, w.bot: identity.KindAssistant,
 	}, disabled: map[uuid.UUID]bool{}}
@@ -99,13 +101,14 @@ func newWorld(t *testing.T) *world {
 	w.defs = workflows.NewService(workflows.Ports{
 		Store: w.store, Chat: w.chat, Accounts: w.accounts, Audit: w.audit, Now: now,
 		Integrations: w.integrations, Connectors: w.tools, DataSets: w.sets,
+		Agents:     w.outside.calls,
 		Held:       func(context.Context) (records.HeldScope, error) { return w.held, nil },
 		Workspaces: workspace.New(workspace.Ports{Store: w.store, Labels: w.labels, Accounts: w.accounts, Now: now}),
 	})
 	w.runs = engineOn(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
 		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Connectors: w.tools, Trust: w.tools,
-		Invocations: w.invocations, DataSets: w.sets,
+		Invocations: w.invocations, OutsideAgents: w.outside.calls, DataSets: w.sets,
 	})
 	w.orphans = &orphans.Service{Store: w.store, Definitions: w.defs, Runs: w.runs.Service, Chat: w.chat, Now: now}
 	return w
@@ -209,6 +212,8 @@ type fakeChat struct {
 	// posting, when set, runs once right before the next post or opened
 	// answer, as a person may cancel the run meanwhile.
 	posting func()
+	// asking opens the call of a message that asks an agent outside.
+	asking func(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
 }
 
 type post struct {
@@ -369,6 +374,12 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 	c.posts = append(c.posts, post{channel: channelID, author: author, id: in.ID, root: in.ThreadRootID, text: in.Markdown, automation: in.Automation,
 		files: in.AttachmentIDs, persona: in.Persona, run: in.Run,
 	})
+	if in.Asks != nil {
+		if err := c.asking(ctx, channelID, in); err != nil {
+			delete(c.messages, in.ID)
+			return chat.MessageView{}, err
+		}
+	}
 	if in.Interaction != nil {
 		c.ask(in.ID, author, *in.Interaction)
 	}

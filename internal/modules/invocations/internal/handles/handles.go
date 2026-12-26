@@ -17,8 +17,13 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 )
 
-// Lifetime is how long a handle reads from the envelope at most.
-const Lifetime = 15 * time.Minute
+// Lifetime is how long a handle reads from the envelope at most;
+// StepLifetime one of a call a workflow's step waits for, which lives until
+// the step's deadline.
+const (
+	Lifetime     = 15 * time.Minute
+	StepLifetime = 7 * 24 * time.Hour
+)
 
 // Handle is the read handle of an invocation, by its token's hash; it
 // ended early at EndedAt for EndReason.

@@ -15,7 +15,7 @@ versions, checks them against the catalog of kinds, and runs them.
 | `internal/callquestion/` | The message that asks a person for their yes to a connector's call: what it shows and which it is |
 | `internal/filling/` | the rows a `dataset` step writes, from its cells and the run's values |
 | `internal/history/` | `Service`: the runs as they are read (`List`/`ListIn`, `Get`) and kept (`Retain`); `internal/runs` embeds it; who gets a run's data (`hiding.go`) and what a call that asks sends (`calls.go`) |
-| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`), first the workspace workflows whose command works everywhere, not paused where it is typed, which run in the request until their `answer` post (`answerCommand`) answers, each an invocation of their account (port `Invocations`); `workspace.go`: who acts for a workflow, a workspace workflow's account in each labeled channel, and `PlaceChanged`), what wakes them (`round.go`: `Round` for waits, deadlines and lost jobs; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`; `webhook.go`: the webhook message's post and `PostCopied`, a copied incoming webhook's leading post in the request, on a held run), the job's steps (`advance.go`: `Advance`; `job.go`: a move of the run at each position) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `writes.go`: `document` and `dataset`, `nested.go`: `parallel` and `repeat`, `start.go`, `connector.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record`, `Entries`, `Documents` |
+| `internal/runs/` | `Service` on the root: starting runs (`runs.go`: `Start`/`StartIn`, `Cancel`, `Retry`; `commands.go`: `Commands`, the channel's command workflows as slash commands (`module.Provides.SlashCommands`), first the workspace workflows whose command works everywhere, not paused where it is typed, which run in the request until their `answer` post (`answerCommand`) answers, each an invocation of their account (port `Invocations`); `workspace.go`: who acts for a workflow, a workspace workflow's account in each labeled channel, and `PlaceChanged`), what wakes them (`job.go`: `Round` for waits, deadlines and lost jobs; `ask.go`: `Answered`; `poll.go`: `PollClosed`, `MessageDeleted`; `assistant.go`: `AnswerChanged`; `entry.go`: `Decided`; `webhook.go`: the webhook message's post and `PostCopied`, a copied incoming webhook's leading post in the request, on a held run), the job's steps (`advance.go`: `Advance`; `job.go`: a move of the run at each position) and the steps (`steps.go`, `assistant.go`, `ask.go`, `poll.go`, `entry.go`, `writes.go`: `document` and `dataset`, `nested.go`: `parallel` and `repeat`, `start.go`, `connector.go`), the workflow's account (`accounts.go`: `Retire`), with its ports `Definitions`, `Chat`, `Labels`, `Accounts`, `Audit`, `Reminders`, `Record`, `Entries`, `Documents` |
 | `internal/triggers/` | `Service` on `internal/runs`, which it starts the runs with (`Begin`): `MessagePosted` (also counted for `quiet`), `MemberAdded` (`triggers.go`), the standing form `form` posts (`standingform.go`) and `FormAnswered` (`form.go`), `PollEnded` (`poll.go`), `WebhookReceived` (`webhook.go`), `EntryChanged` on memory's `channel-entries.changed` (`recordchanged.go`) and `Round` for schedules, overdue entries, quiet places (`quiet.go`) and forms to post or close (`schedule.go`). What it does to runs is tested with them (`internal/runs/`) |
 | `internal/marks/` | what a draft reaches or tells a connector's tool or a workflow it starts, each with its field, and which of it no text of the person's carries |
 | `internal/proposing/` | the assistants' tools `propose_workflow` and `workflow_kinds` (`module.AssistantTools`, `Drafts`) on the root's `Propose`, and `ForClient`, the same tool for an MCP client |
@@ -32,8 +32,7 @@ versions, checks them against the catalog of kinds, and runs them.
   (`x-field-type`) and its place in a form (`x-order`), from which the
   web app's builder builds its forms. A text field names a
   value of the trigger or an earlier step between double braces; a
-  field that names a place, a person or an agent (`agentId`, one that
-  runs in Aiyori) takes an id, or a whole-value reference to one the
+  field that names a place, a person or an agent (`agentId`) takes an id, or a whole-value reference to one the
   engine produced, never text.
   `validateWorkflow` also takes `{"example": "<label>"}` there, checked
   for its form only; storing refuses it.
@@ -335,7 +334,21 @@ versions, checks them against the catalog of kinds, and runs them.
   account posts (`chat.PollsFor`, which moves only that rule to the
   owner); an owner who lost the right fails the step. A workspace
   workflow, which only admins write, may post one.
-- `agent` runs its assistant in its place through chat's wake
+- `agent` with an agent that runs outside (`runs/outsideagent.go`) posts
+  its instruction under the step's effect id, mentioning the agent, with
+  the values it names apart from it as material (chat's `stepask`), with
+  the ask for the owner (`chat.NewMessage.Asks`): chat asks the
+  invocations module in the post's transaction and posts nothing where the
+  agent may not be asked (`agentLost`). The call (port `OutsideAgents`)
+  is open while the step waits, a day unless `deadlineMinutes` says (7
+  days at most). `message.posted` of a service account that answers it
+  wakes the run (`AgentAnswered`); every 10 minutes the step looks whether
+  the call ended without one. A failed, timed out or canceled step ends the
+  call, so a late answer wakes nothing. `steps.<id>.message` is the
+  answer; the history links to the question. Nobody pays for it
+  (`paidSteps`), and validation takes only a service account that is an
+  agent (port `Agents`).
+- `agent` with a hosted one runs its assistant in its place through chat's wake
   (`WakeAssistant`, asked as `workflow`), once the owner may post there
   (`ownerPosts`, as every step that acts in a place) and the assistant
   answers there (an active account, a member, with the channel's

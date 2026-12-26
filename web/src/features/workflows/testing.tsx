@@ -37,7 +37,7 @@ export const builder = (w: Workflow) =>
     return (
       now && (
         <Builder
-          channelId={general}
+          channelId={w.channelId ?? ''}
           workflow={now}
           back={<Link to="/" />}
           backLabel="Workflows"

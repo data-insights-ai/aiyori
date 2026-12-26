@@ -369,12 +369,12 @@ type Ports struct {
 	Chat       Chat
 	Workspaces Workspaces
 	Accounts   Accounts
+	Agents     Agents
 	Audit      Audit
 	Now        func() time.Time
 	// Ceilings are the operator's (WORKFLOWS_MAX_*); DefaultCeilings when zero.
 	Ceilings Limits
-	// Cursors seals the admins' overview's page cursors (ListAll).
-	Cursors Sealer
+	Cursors  Sealer // seals the admins' overview's page cursors (ListAll)
 	// OtherCommands are the names of the slash commands the menu lists
 	// before the workflows' (every other source's module.SlashCommands
 	// Names), which a workflow's command may not take; nil: none.

@@ -79,7 +79,8 @@ func (st StepRun) Acted() bool { return st.State == StepFailed && st.Error == Er
 
 // postingKinds are the step kinds that post a message under their effect
 // id: the post, the ask with its buttons, the poll, the entry's message
-// and the assistant's answer.
+// and the assistant's answer, or the question to an agent that runs
+// outside.
 var postingKinds = map[string]bool{"post": true, "ask": true, "poll": true, "record": true, "agent": true}
 
 // MessageID is the message st posted, which the run's history links to:
@@ -226,6 +227,13 @@ const (
 	// or billing refused: a spending limit, no key that pays, or too many
 	// runs of the hour.
 	ErrorAgentLimit = "agentLimit"
+	// ErrorAgentUnreachable is an agent step whose agent could not be
+	// reached: its webhook never took the question, integrations is off, or
+	// the chain of agents is too long.
+	ErrorAgentUnreachable = "agentUnreachable"
+	// ErrorAgentTimedOut is an agent step whose agent, one that runs
+	// outside, did not answer before the step's deadline.
+	ErrorAgentTimedOut = "agentTimedOut"
 	// ErrorNotAllowed: a step of a kind the workspace's policy no longer
 	// allows; the workflow pauses.
 	ErrorNotAllowed = "stepNotAllowed"

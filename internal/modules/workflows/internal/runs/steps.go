@@ -5,6 +5,7 @@ package runs
 import (
 	"cmp"
 	"context"
+	"errors"
 	"maps"
 	"strings"
 	"time"
@@ -142,6 +143,9 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 		with(&msg)
 	}
 	m, err := s.postOnce(as, a, place, msg)
+	if errors.Is(err, chat.ErrAgentNotAsked) {
+		return posted{}, &outcome{failed: workflows.ErrorAgentLost, lost: true}, nil
+	}
 	if Refused(err) {
 		return posted{}, &outcome{failed: workflows.ErrorStepFailed}, nil
 	}

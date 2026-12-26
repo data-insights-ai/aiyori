@@ -121,7 +121,10 @@ func (s *Service) insertAnswer(ctx context.Context, tx chat.Store, events *chat.
 	if err := tx.InsertVersion(ctx, chat.Version{MessageID: m.ID, Number: 1, Markdown: text, CreatedAt: m.CreatedAt}); err != nil {
 		return err
 	}
-	events.Add(chat.MessageEvent(chat.MessagePosted, m))
+	posted := chat.MessageEvent(chat.MessagePosted, m)
+	// The author, whose answer a workflow's step may wait for.
+	posted.UserID = m.AuthorID
+	events.Add(posted)
 	told, err := mentions.RecordAnswer(ctx, tx, events, m, set)
 	if err != nil {
 		return err

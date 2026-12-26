@@ -4,6 +4,7 @@ package invocations
 
 import (
 	"context"
+	"errors"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/envelopes"
@@ -52,9 +53,9 @@ func (s *Service) Unreachable(ctx context.Context, agent uuid.UUID) error {
 
 // Sweep ends every external agent's handles while integrations is
 // switched off, and closes as timedOut each external call whose handle
-// ended or expired.
+// ended or expired and a workflow step's call that outlived its run.
 func (s *Service) Sweep(ctx context.Context, integrationsOn bool) error {
-	return s.envelopes.Sweep(ctx, integrationsOn)
+	return errors.Join(s.envelopes.Sweep(ctx, integrationsOn), s.steps.Lapse(ctx))
 }
 
 // Lapse closes as timedOut each external call still open whose handle

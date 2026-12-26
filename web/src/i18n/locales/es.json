@@ -5062,6 +5062,8 @@
       "inputRestricted": "Quien autoriza la llamada de un paso de conector no puede leer los datos restringidos que envía.",
       "agentLost": "Su agente ya no existe.",
       "agentLimit": "Su agente ha alcanzado un límite.",
+      "agentUnreachable": "No se pudo contactar con su agente.",
+      "agentTimedOut": "El agente no respondió a tiempo.",
       "sourcePaused": "Se copió de una regla de eventos que estaba en pausa. Actívelo para que se ejecute.",
       "review": "Se copió de una tarea recurrente con límites que un flujo de trabajo no conserva. Revíselo y luego actívelo.",
       "runDepth": "Los flujos de trabajo se iniciaron unos a otros más veces seguidas de lo permitido."
@@ -5204,6 +5206,7 @@
       "takesOver": "Al guardar los pasos cambiados, usted pasa a ser el propietario de este flujo de trabajo: se ejecuta entonces con sus permisos.",
       "forbidden": "Solo los administradores del espacio de trabajo crean y cambian flujos de trabajo.",
       "unknownAgent": "Un agente que usted no ve",
+      "outsideAgent": "{{name}} (funciona fuera)",
       "newOwnTitle": "Nuevo flujo de trabajo propio",
       "fieldName": "Nombre del campo {{n}}",
       "fieldValue": "Valor del campo {{n}}",
@@ -5438,6 +5441,12 @@
       "document": "El documento del canal si se deja vacío, o uno que dio el desencadenador o un paso anterior. No con un documento nuevo.",
       "title": "Solo para un documento nuevo.",
       "heading": "Solo con «Bajo un título»: el texto sustituye lo que hay allí hasta el siguiente título de su nivel."
+    },
+    "kindFieldHint": {
+      "agent": {
+        "instruction": "El único texto que da instrucciones al agente. Un agente que funciona fuera lo recibe como mensaje en el canal, que todos leen allí.",
+        "deadlineMinutes": "Para un agente que funciona fuera: 1440 (24 horas) si está vacío, 10080 (7 días) como máximo. Sin respuesta hasta entonces, el paso falla. Un agente en Aiyori tiene una hora."
+      }
     },
     "choice": {
       "thread": {

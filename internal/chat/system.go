@@ -152,3 +152,14 @@ type WorkflowRun struct {
 	ID         uuid.UUID
 	Depth      int
 }
+
+// AgentAsk is what a workflow's agent step asks with the message it posts
+// (NewMessage.Asks): one agent that runs outside, a member of the
+// conversation or not, for Asker, the workflow's owner, whose rights
+// decide whether the agent may be asked and what it reads. The call stays
+// open until Until at the latest.
+type AgentAsk struct {
+	AgentID uuid.UUID
+	Asker   identity.Principal
+	Until   time.Time
+}

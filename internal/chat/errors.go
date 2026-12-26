@@ -16,6 +16,10 @@ var (
 	ErrNotFound = errors.New("chat: not found")
 	// ErrForbidden: the caller sees it but may not do this.
 	ErrForbidden = errors.New("chat: not allowed")
+	// ErrAgentNotAsked: the agent of a workflow step's question
+	// (NewMessage.Asks) may not be asked there, and nothing was posted. It
+	// is an ErrForbidden.
+	ErrAgentNotAsked = fmt.Errorf("%w: the agent may not be asked in this conversation", ErrForbidden)
 	// ErrInvalidInput: a field is malformed; rich returns it too.
 	ErrInvalidInput = rich.ErrInvalid
 	// ErrUploadUnavailable: an attachment id is no upload of the caller to

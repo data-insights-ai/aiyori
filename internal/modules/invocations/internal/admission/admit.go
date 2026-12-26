@@ -102,10 +102,11 @@ type People interface {
 }
 
 // Handles are the read handles of external calls (handles.Service): a
-// call gets one as it opens, chat reads by the one presented, and an
+// call gets one as it opens, which reads until the time a workflow's step
+// waits, zero for the usual end; chat reads by the one presented, and an
 // answer ends the one of its call.
 type Handles interface {
-	Issue(ctx context.Context, inv calllog.Invocation) (string, handles.Handle, error)
+	Issue(ctx context.Context, inv calllog.Invocation, until time.Time) (string, handles.Handle, error)
 	Presented(ctx context.Context) (*calllog.Invocation, error)
 	CloseReply(ctx context.Context, replyID uuid.UUID, outcome calllog.Outcome) error
 }
