@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -62,13 +63,14 @@ func newReleaseGate(t *testing.T) *releaseGate {
 	r.write(r.work, "Makefile", "api-breaking:\n\t@true\n"+
 		"check-generated lint test fuzz test-integration test-e2e test-services-down postgres-image dev-up changelog:\n"+
 		"\t@if [ -e \"$$FAILS/hold-$@\" ]; then read -r _ <\"$$FAILS/hold-$@\"; fi\n"+
-		"\t@echo $@ >>\"$$CALLS\"\n\t@test ! -e \"$$FAILS/$@\"\n\t@if [ -n \"$(COVER)\" ]; then echo 'mode: set' >\"$(COVER)\"; fi\n"+
+		"\t@echo $@ >>\"$$CALLS\"\n\t@if [ $@ = dev-up ]; then echo \"dev-up $(STATE)\" >>\"$$CALLS.state\"; fi\n"+
+		"\t@test ! -e \"$$FAILS/$@\"\n\t@if [ -n \"$(COVER)\" ]; then echo 'mode: set' >\"$(COVER)\"; fi\n"+
 		"\t@if [ -e \"$$FAILS/move-$@\" ]; then git commit -q --allow-empty -s -m 'fix: meanwhile'; fi\n"+
 		"\t@if [ -e \"$$FAILS/dirty-$@\" ]; then touch stray; fi\n"+
 		"\t@if [ -e \"$$FAILS/image-$@\" ]; then cp \"$$FAILS/image-$@\" \"$$FAILS/image\"; fi\n"+
 		"\t@if [ -e \"$$FAILS/signal-$@\" ]; then echo >\"$$FAILS/signal-$@\"; fi\n\t@echo $@ >>\"$$CALLS.done\"\n")
 	r.write(r.work, "deploy/upgrade.env", "FROM=v1.0.0\nSTOP=\n")
-	r.write(r.work, "deploy/compose/compose", "#!/bin/sh\n")
+	r.write(r.work, "deploy/compose/compose", "#!/bin/sh\necho \"compose $AIYORI_STATE\" >>\"$CALLS.state\"\n")
 	if err := os.Chmod(filepath.Join(r.work, "deploy/compose/compose"), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -135,6 +137,53 @@ func sortedSteps(steps ...string) []string {
 }
 
 var allSteps = sortedSteps(append(slices.Clone(alwaysRun), "test", "fuzz", "test-integration", "test-e2e", "test-services-down")...)
+
+// The seed stack is the one of STATE, which make release-notes hands on:
+// its load-test seed is looked for there, and dev-up and the log of its
+// migrations are of the same stack.
+func TestTheGateMigratesTheSeedOfItsState(t *testing.T) {
+	g := newReleaseGate(t)
+	state := filepath.Join(t.TempDir(), "seed")
+	if _, out, err := g.notes("STATE=" + state); err == nil || !strings.Contains(out, "no load-test seed in "+state) {
+		t.Fatalf("without a seed there: %v:\n%s", err, out)
+	}
+	g.write(state, "load.json", "{}\n")
+	if _, out, err := g.notes("STATE=" + state); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	raw, err := os.ReadFile(g.calls + ".state")
+	if err != nil || string(raw) != "dev-up "+state+"\ncompose "+state+"\n" {
+		t.Errorf("ran on %q, %v", raw, err)
+	}
+}
+
+// make release-notes and make dev-up take STATE inside the checkout or
+// outside it.
+func TestMakeHandsTheStateOn(t *testing.T) {
+	root, err := filepath.Abs(filepath.Join("..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for given, want := range map[string]string{
+		"":              filepath.Join(root, "deploy/compose/.state"),
+		"STATE=other":   filepath.Join(root, "other"),
+		"STATE=/a/seed": "/a/seed",
+	} {
+		says := map[string]string{"release-notes": " STATE=" + want + " dev/release.sh notes"}
+		for _, target := range []string{"dev-up", "dev-invite", "load", "dev-down", "demo-down"} {
+			says[target] = "AIYORI_STATE=" + want + " "
+		}
+		for target, says := range says {
+			args := slices.DeleteFunc([]string{"-n", target, "VERSION=v1.1.0", "EMAIL=a@example.org", given}, func(a string) bool { return a == "" })
+			cmd := exec.CommandContext(t.Context(), "make", args...)
+			cmd.Dir = root
+			out, err := cmd.Output()
+			if err != nil || !strings.Contains(string(out), says) {
+				t.Errorf("make %s %s: %v, no %q in\n%s", target, given, err, says, out)
+			}
+		}
+	}
+}
 
 // A rerun of the gate on the commit it passed reuses the passes of the
 // unit, fuzz, integration and e2e suites, which depend on the commit and
