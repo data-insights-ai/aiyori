@@ -23,7 +23,8 @@ func (w *engineWorld) person() uuid.UUID {
 }
 
 // Each request is answered in its own thread, by what the applier wrote
-// about who takes it and about action items; a reply there starts nothing.
+// about who takes it and about action items; a reply there starts nothing,
+// nor does a message to an agent, hosted or external.
 func TestARequestIsTriagedInItsThread(t *testing.T) {
 	w := newEngineWorld(t)
 	const who, actionItems = "Invoices: Ann. Faults: Bo.", "Only for faults."
@@ -49,8 +50,15 @@ func TestARequestIsTriagedInItsThread(t *testing.T) {
 	if _, err := w.engine.Say(t.Context(), w.channel, member, request, "It is back"); err != nil {
 		t.Fatal(err)
 	}
+	external := uuid.NewV7()
+	w.engine.People.Add(external, identity.KindService, false)
+	for _, agent := range []uuid.UUID{a.Parts[0].ID, external} {
+		if _, err := w.engine.Say(t.Context(), w.channel, member, uuid.UUID{}, "<@"+agent.String()+"> my invoice is wrong"); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if asked := w.engine.Chat.Wakes(); len(asked) != 1 {
-		t.Errorf("asked %d times, also at a reply", len(asked))
+		t.Errorf("asked %d times, also at a reply or a mention", len(asked))
 	}
 }
 

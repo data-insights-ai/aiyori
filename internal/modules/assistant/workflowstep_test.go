@@ -122,19 +122,24 @@ func TestAWorkflowsStepRunsTheAssistantWithItsInstructionAndMaterial(t *testing.
 
 // The person a run names reaches the assistant by their ref, with their
 // name in the list of people, never as a bare id; so does a mention in the
-// text of a message.
+// text of a message. The channel comes with its name and topic.
 func TestAWorkflowsMaterialNamesPeopleByRef(t *testing.T) {
 	a := newAnswers(t)
+	if _, err := a.chats.UpdateChannel(a.ada, a.general, channels.ChannelChange{Topic: new("News for all")}); err != nil {
+		t.Fatal(err)
+	}
 	m, err := a.chats.Post(a.ada, a.general, chat.NewMessage{Markdown: "Ask <@" + a.adaID.String() + ">"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	j := a.flowRun(step{
 		place: a.general, billed: a.general, instruction: "Welcome {{trigger.member}}, see {{trigger.text}}.",
-		material: map[string]string{"trigger.member": a.adaID.String()}, messages: map[string]uuid.UUID{"trigger.text": m.ID},
+		material: map[string]string{"trigger.member": a.adaID.String(), "trigger.place": a.general.String()}, messages: map[string]uuid.UUID{"trigger.text": m.ID},
 	})
 	ref, prompt := runs.RefOf(a.general, a.adaID), promptOf(a.answerWith(j)[0])
-	if !strings.Contains(prompt, `"trigger.member":"`+ref+`"`) || !strings.Contains(prompt, `"ref":"`+ref+`","name":"`) ||
+	if !strings.Contains(prompt, `"trigger.member":"`+ref+`"`) ||
+		!strings.Contains(prompt, `"trigger.place":"#general (`+a.general.String()+`): News for all"`) ||
+		!strings.Contains(prompt, `"ref":"`+ref+`","name":"`) ||
 		strings.Contains(prompt, a.adaID.String()) {
 		t.Errorf("want %s for Ada's id in %s", ref, prompt)
 	}

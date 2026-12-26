@@ -13,13 +13,22 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
 
-// byRef is material with the ref of each account whose id is a value.
-func byRef(material map[string]string, people runs.Roster) map[string]string {
+// named is material with the ref of each account whose id is a value, and
+// the name and the topic of the channel here beside its id.
+func named(material map[string]string, here chat.ChannelView, people runs.Roster) map[string]string {
 	out := maps.Clone(material)
 	for name, value := range out {
 		id, err := uuid.Parse(value)
-		if _, known := people.People[id]; err == nil && known {
+		if err != nil {
+			continue
+		}
+		if _, known := people.People[id]; known {
 			out[name] = people.Ref(id)
+		} else if id == here.ID && here.Name != "" {
+			out[name] = "#" + here.Name + " (" + value + ")"
+			if here.Topic != "" {
+				out[name] += ": " + people.Render(here.Topic)
+			}
 		}
 	}
 	return out
@@ -33,8 +42,8 @@ func byRef(material map[string]string, people runs.Roster) map[string]string {
 // An owner who may no longer sign in or read ends the run with noAccess.
 // A value that is an account's id and a mention in a text are the person's
 // ref, by which the prompt lists their name and the answer mentions them.
-func (rd *Reader) workflowMaterial(ctx context.Context, j chat.AnswerJob, people runs.Roster) (map[string]string, error) {
-	out := byRef(j.Wake.Material, people)
+func (rd *Reader) workflowMaterial(ctx context.Context, j chat.AnswerJob, here chat.ChannelView, people runs.Roster) (map[string]string, error) {
+	out := named(j.Wake.Material, here, people)
 	if len(j.Wake.Messages) == 0 {
 		return out, nil
 	}

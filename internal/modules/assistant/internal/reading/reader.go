@@ -134,7 +134,7 @@ func (rd *Reader) Readable(ctx context.Context, j chat.AnswerJob, limit int) (m 
 	}
 	m.Remembered = rd.remembered(ctx, j, m.People, limit)
 	// A task's channel takes at most half the budget again.
-	m.frame, err = rd.framed(ctx, j, m.People, limit/2)
+	m.frame, err = rd.framed(ctx, j, c, m.People, limit/2)
 	return m, c.Kind == chat.KindDirect, err
 }
 

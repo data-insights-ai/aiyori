@@ -68,6 +68,7 @@ var Triggers = []Kind{
 		{Name: "senderId", Type: FieldPerson, Doc: "only this person's messages"},
 		{Name: "withFile", Type: FieldBoolean, Doc: "only messages with a file"},
 		{Name: "outsideThreads", Type: FieldBoolean, Doc: "only messages outside a thread: no reply fires it"},
+		{Name: "withoutAgents", Type: FieldBoolean, Doc: "only messages that mention no agent: one that does is left to that agent"},
 	}, Results: map[string]ValueType{"message": ValueMessage, "author": ValuePerson, "place": ValuePlace, "text": ValueText}},
 	{Name: "member", Fields: []Field{placeField},
 		Results: map[string]ValueType{"member": ValuePerson, "place": ValuePlace}},

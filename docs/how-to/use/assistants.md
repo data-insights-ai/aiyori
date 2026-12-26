@@ -266,7 +266,7 @@ data set and a document. Aiyori ships these:
 | Template | What it does |
 |---|---|
 | **Daily standup** | posts your questions in a channel and sums up the answers and blockers in that thread |
-| **Support triage** | answers each new request in a channel in its thread: what kind it is, who takes it by the rule you write down, and a suggested answer from the channel's record and document; where you want it, the assistant proposes an action item, which people in the channel confirm. A reply in a thread starts nothing |
+| **Support triage** | answers each new request in a channel in its thread: what kind it is, who takes it by the rule you write down, and a suggested answer from the channel's record and document; where you want it, the assistant proposes an action item, which people in the channel confirm. A reply in a thread starts nothing, and a message that mentions an assistant or another agent is left to that one |
 | **Onboarding buddy** | welcomes everyone who joins a channel with what it is for, the decisions that apply and where to read on; mention the assistant in that thread to ask on. Your text becomes the purpose in the channel's document if it has none |
 | **Incident companion** | `/incident` opens an incident, whose thread asks for the current state until someone presses the button; then the assistant writes the timeline and drafts the postmortem as a document |
 | **Weekly digest** | once a week an assistant of yours reads the channels you choose, as you may read them, and tells you alone their decisions, action items and risks |

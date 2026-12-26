@@ -17,6 +17,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
 	"github.com/data-insights-ai/aiyori/internal/chat/search"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -108,15 +109,16 @@ func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channe
 }
 
 // matches reports whether a message matches a message trigger: who and
-// where it is from (from), any of its words, its pattern; each that is
-// set.
+// where it is from (from), any of its words, its pattern, that it mentions
+// no agent; each that is set.
 func (s *Service) matches(owner context.Context, trigger map[string]any, m chat.MessageView) (bool, error) {
 	if !from(trigger, m) {
 		return false, nil
 	}
 	words, _ := trigger["words"].([]any)
 	pattern, _ := trigger["pattern"].(string)
-	if len(words) == 0 && pattern == "" {
+	withoutAgents, _ := trigger["withoutAgents"].(bool)
+	if len(words) == 0 && pattern == "" && !withoutAgents {
 		return true, nil
 	}
 	bodies, err := s.p.Chat.Bodies(owner, m.ChannelID, []uuid.UUID{m.ID})
@@ -127,16 +129,40 @@ func (s *Service) matches(owner context.Context, trigger map[string]any, m chat.
 		return false, err
 	}
 	text := bodies[m.ID]
-	if len(words) > 0 && !hasWord(text, words) {
+	if !says(text, words, pattern) {
 		return false, nil
 	}
-	if pattern != "" {
-		re, err := regexp.Compile(pattern)
-		if err != nil || !re.MatchString(text) {
-			return false, nil
-		}
+	if withoutAgents {
+		asks, err := s.asksAgent(owner, text)
+		return err == nil && !asks, err
 	}
 	return true, nil
+}
+
+// says reports whether text has any of words and matches pattern, each
+// where it is set.
+func says(text string, words []any, pattern string) bool {
+	if len(words) > 0 && !hasWord(text, words) {
+		return false
+	}
+	if pattern == "" {
+		return true
+	}
+	re, err := regexp.Compile(pattern)
+	return err == nil && re.MatchString(text)
+}
+
+// asksAgent reports whether text mentions an agent, hosted or external,
+// to which chat hands the message (chat's answers).
+func (s *Service) asksAgent(ctx context.Context, text string) (bool, error) {
+	people, _ := mentions.IDs(text)
+	if len(people) == 0 {
+		return false, nil
+	}
+	kinds, err := s.p.Accounts.Kinds(ctx, people)
+	return slices.ContainsFunc(people, func(id uuid.UUID) bool {
+		return kinds[id] == identity.KindAssistant || kinds[id] == identity.KindService
+	}), err
 }
 
 // from reports whether a message matches what a message trigger says of

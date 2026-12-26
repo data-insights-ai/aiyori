@@ -59,7 +59,8 @@ parts:
           agentId:
             example: Onboarding buddy
           instruction: >-
-            {{trigger.member}} has just joined this channel. Read the
+            {{trigger.member}} has just joined this channel, {{trigger.place}}, whose
+            name and topic you are given. Read the
             channel's document and its record, then welcome them, mentioning
             them once: what the channel is for, the decisions in effect that
             matter to someone new, at most five, and where to read on. Leave

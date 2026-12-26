@@ -280,11 +280,15 @@ func (r Roster) Listing(turns []Line, parts []Message, within int) ([]Listed, in
 	return r.listed(slices.Concat(named, near, far), last, within)
 }
 
-// namesakes are the accounts whose first name is a word of text written
-// with a capital, a possessive 's left off.
+// escaped parts the words of a text sent as JSON (Part) where it writes a
+// line break or a tab as an escape, whose letter is no part of the word.
+var escaped = strings.NewReplacer(`\\`, " ", `\n`, " ", `\r`, " ", `\t`, " ")
+
+// namesakes are the accounts whose first name is a word of text, as Part
+// writes it, with a capital, a possessive 's left off.
 func (r Roster) namesakes(text string) []uuid.UUID {
 	var out []uuid.UUID
-	for _, word := range strings.FieldsFunc(text, notNamePart) {
+	for _, word := range strings.FieldsFunc(escaped.Replace(text), notNamePart) {
 		if first, _ := utf8.DecodeRuneInString(word); !unicode.IsUpper(first) {
 			continue
 		}

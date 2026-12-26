@@ -5179,6 +5179,7 @@
       "senderId": "Remitente",
       "withFile": "Solo mensajes con un archivo",
       "outsideThreads": "Solo mensajes fuera de un hilo",
+      "withoutAgents": "Solo mensajes que no mencionan a ningún agente",
       "command": "Comando",
       "label": "Texto del botón",
       "instruction": "Instrucción",

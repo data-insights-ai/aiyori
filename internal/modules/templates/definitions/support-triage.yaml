@@ -1,7 +1,8 @@
 # The support triage (docs/explanation/templates.md, "Shipped templates"): each
 # request a person posts in the channel is answered in its thread with its
 # kind, who takes it and a suggested answer from the channel's record and
-# document. A reply in a thread starts nothing. The agent proposes the action
+# document. A reply in a thread starts nothing, nor does a message to an
+# agent, which is left to that one. The agent proposes the action
 # item itself, as only it knows whom it named and what is to be done.
 id: support-triage
 version: 1
@@ -60,6 +61,7 @@ parts:
       trigger:
         kind: message
         outsideThreads: true
+        withoutAgents: true
       steps:
         - id: triage
           kind: agent

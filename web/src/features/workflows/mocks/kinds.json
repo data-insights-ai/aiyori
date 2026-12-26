@@ -97,6 +97,12 @@
           "x-order": 6,
           "x-field-type": "boolean"
         },
+        "withoutAgents": {
+          "description": "only messages that mention no agent: one that does is left to that agent",
+          "type": "boolean",
+          "x-order": 7,
+          "x-field-type": "boolean"
+        },
         "kind": {
           "const": "message"
         },

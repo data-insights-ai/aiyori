@@ -5179,6 +5179,7 @@
       "senderId": "Sender",
       "withFile": "Only messages with a file",
       "outsideThreads": "Only messages outside a thread",
+      "withoutAgents": "Only messages that mention no agent",
       "command": "Command",
       "label": "Button label",
       "instruction": "Instruction",
