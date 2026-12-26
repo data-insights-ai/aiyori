@@ -112,7 +112,7 @@ export function usePreview(body: Application | undefined) {
 }
 
 /** The channels a template's values name. */
-const channelsIn = (parameters: readonly Parameter[], values: Application['values']) =>
+export const channelsIn = (parameters: readonly Parameter[], values: Application['values']) =>
   parameters
     .filter((p) => p.type === 'channel' || p.type === 'channels')
     .flatMap((p) => values[p.name])

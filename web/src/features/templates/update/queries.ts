@@ -4,7 +4,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
-import { refreshed, templateKeys } from '../queries';
+import { plainOnly } from '../../chat';
+import { type Applied, type Template, channelsIn, refreshed, templateKeys } from '../queries';
 
 export type Update = components['schemas']['AppliedAgentTemplateUpdate'];
 export type UpdatePreview = components['schemas']['AppliedAgentTemplateUpdatePreview'];
@@ -31,19 +32,34 @@ export function useUpdatePreview(id: string, body: Update) {
   });
 }
 
+/** The channels the parts the update writes are in or name. One only an
+ * unwritten part names does not count: it may be gone. */
+function channelsWritten(applied: Applied, template: Template, body: Update, parts: UpdatePart[]) {
+  const written = parts.filter((p) => p.writes).map((p) => p.after);
+  const text = JSON.stringify(written);
+  const named = channelsIn(template.definition.parameters ?? [], {
+    ...applied.values,
+    ...body.values,
+  }).filter((id) => text.includes(id));
+  return new Set([...named, ...written.flatMap((p) => p.channelId ?? [])]);
+}
+
 /** Updates with body as the preview showed it: the version and the
  * digests of the skills it writes, so what changed since is refused. */
-export function useUpdateApplied(id: string) {
+export function useUpdateApplied(applied: Applied, template: Template) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: async ({ body, preview }: { body: Update; preview: UpdatePreview }) => {
+      // Its texts go into these channels, which may have been encrypted since.
+      for (const id of channelsWritten(applied, template, body, preview.parts))
+        await plainOnly(client, id);
       const skillDigests = preview.parts.flatMap(({ after, writes }) =>
         writes && after.skill ? [{ part: after.part, digest: after.skill.digest }] : [],
       );
       const { data, error, response } = await api.POST(
         '/applied-agent-templates/{appliedId}/updates',
         {
-          params: { path: { appliedId: id } },
+          params: { path: { appliedId: applied.id } },
           body: {
             ...body,
             templateVersion: preview.templateVersion,

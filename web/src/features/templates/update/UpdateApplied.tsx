@@ -77,7 +77,7 @@ function UpdateDialog({
     applied,
     template,
   );
-  const update = useUpdateApplied(applied.id);
+  const update = useUpdateApplied(applied, template);
   const problems = problemsByField(preview.data?.problems ?? [], useProblemText());
   const writes = current?.parts.some((p) => p.writes) ?? false;
   const newer = template.version > applied.templateVersion;

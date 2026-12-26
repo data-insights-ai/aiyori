@@ -4,7 +4,8 @@ import { userEvent } from '@testing-library/user-event';
 
 import { api } from '../../../api/client';
 import { openRecord } from '../../../test/dialogs';
-import { renderPage } from '../../chat/testing';
+import { state as chat } from '../../chat/mocks/chatState';
+import { general, renderPage } from '../../chat/testing';
 import { touchApplied } from '../mocks/updates';
 import { shipNext, writeTemplateMock } from '../mocks/written';
 import { TemplatesPage } from '../TemplatesPage';
@@ -131,4 +132,24 @@ test('a written template says that its author changed it, and what it says now',
   expect(await dialog.findByText('Be brief.')).toBeInTheDocument();
   await userEvent.click(dialog.getByRole('button', { name: 'What it says now' }));
   expect(dialog.getByText('Answer.')).toBeInTheDocument();
+});
+
+test('texts for a channel that is end-to-end encrypted by now never leave the browser', async () => {
+  await applyStandup();
+  shipNext('daily-standup', (d) => ({
+    ...d,
+    parts: d.parts.map((p) => (p.kind === 'workflow' ? { ...p, name: 'Second' } : p)),
+  }));
+  const dialog = await openUpdate();
+  await dialog.findByText('Changed by the template');
+  const channel = chat.channels.find((c) => c.id === general);
+  if (!channel) throw new Error('no #general');
+  channel.encrypted = true;
+  const sent = vi.spyOn(api, 'POST');
+  await submit(dialog);
+  expect(await dialog.findByRole('alert')).toBeInTheDocument();
+  expect(sent.mock.calls.map((call: unknown[]) => call[0])).not.toContain(
+    '/applied-agent-templates/{appliedId}/updates',
+  );
+  sent.mockRestore();
 });
