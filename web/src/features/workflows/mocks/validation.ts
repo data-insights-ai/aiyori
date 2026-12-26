@@ -97,10 +97,10 @@ function answering(trigger: WorkflowNode) {
 /**
  * The problems the editor shows on its fields, as validateWorkflow finds
  * them, with the server's codes and messages: a workspace workflow
- * without its label, a kind the catalog lacks
- * or the policy does not allow, a field that is needed and absent, at
- * every depth, and who a run answers (answering). The server checks more (values, references, ids); the
- * mock checks only these.
+ * without its label, a kind the catalog lacks or the policy does not
+ * allow, a field that is needed and absent, at every depth, a place not
+ * chosen yet, and who a run answers (answering). The server checks more
+ * (values, references, ids); the mock checks only these.
  */
 export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
   const problems: WorkflowProblem[] = [];
@@ -129,6 +129,8 @@ export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
       if (field['x-field-type'] === 'steps' && Array.isArray(value))
         steps(`${path}/${name}`, value as WorkflowNode[]);
     }
+    if (n.place === '')
+      problems.push({ path: `${path}/place`, code: 'targetId', message: 'an id' });
     problems.push(...answers(path, n));
   };
   const steps = (path: string, list: WorkflowNode[]) => {

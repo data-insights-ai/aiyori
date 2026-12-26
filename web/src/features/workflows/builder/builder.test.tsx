@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { workflowProblemCodeValues } from '../../../api/schema.gen';
@@ -10,7 +10,7 @@ import { http } from '../../../mocks/http';
 import { server } from '../../../mocks/server';
 import { matchOnly } from '../../../test/media';
 import { signal } from '../../../test/requests';
-import { general, renderPage } from '../../chat/testing';
+import { renderPage } from '../../chat/testing';
 import { mockAccounts } from '../../identity/mocks/identity';
 import { allowWorkflowStepKindsMock } from '../mocks/policy';
 import { mockKinds } from '../mocks/validation';
@@ -23,80 +23,14 @@ import {
 import type { Workflow } from '../queries';
 import { Link } from '@tanstack/react-router';
 
-import { type Definition, useStoredWorkflow } from '../editor';
+import type { Definition } from '../editor';
 import { Builder } from './Builder';
+import { builder, editOn, member, row, save, step, stored } from '../testing';
 
 // The builder on the mocks, whose catalog is the server's (mocks/kinds.json)
 // and whose validateWorkflow marks absent needed fields at any depth.
 
-function stored(definition: Definition): Workflow {
-  return {
-    id: crypto.randomUUID(),
-    scope: 'channel',
-    channelId: general,
-    name: 'Greeting',
-    enabled: true,
-    version: 1,
-    definition,
-    autonomy: 'act',
-    manageable: true,
-    createdAt: '2026-12-14T09:00:00Z',
-    updatedAt: '2026-12-14T09:00:00Z',
-  };
-}
-
-/** The builder of `w`, as its page shows it. */
-const builder = (w: Workflow) =>
-  function StoredBuilder() {
-    const now = useStoredWorkflow(w.id, true).data;
-    return (
-      now && (
-        <Builder
-          channelId={general}
-          workflow={now}
-          back={<Link to="/" />}
-          backLabel="Workflows"
-          onSaved={() => undefined}
-        />
-      )
-    );
-  };
-
-/** Opens the builder on a workflow with this definition; the trigger's
- * form is the panel's. */
-async function edit(definition: Definition) {
-  const w = stored(definition);
-  resetWorkflowsMock([w]);
-  renderPage(builder(w));
-  await screen.findByRole('heading', { name: 'Then' });
-  return document.body;
-}
-
-/** Saves the draft and returns the definition the server stored. */
-async function save(dialog: HTMLElement) {
-  const before = state.workflows[0]?.version;
-  await userEvent.click(within(dialog).getByRole('button', { name: 'Save version' }));
-  await waitFor(() => {
-    expect(state.workflows[0]?.version).not.toBe(before);
-  });
-  return state.workflows[0]?.definition;
-}
-
-/** The row of the n-th step in the list (of the first list that has one). */
-const row = (page: HTMLElement, n: number) =>
-  within(page).getAllByRole('group', { name: new RegExp(`^Step ${String(n)}:`) })[0] as HTMLElement;
-
-/** Selects the n-th step and returns its form, the panel beside the list. */
-function step(page: HTMLElement, n: number): HTMLElement {
-  const name = new RegExp(`^Step ${String(n)}:`);
-  const open = within(page).queryByRole('region', { name });
-  if (open) return open;
-  // The row's own button comes before those of the steps it holds.
-  fireEvent.click(within(row(page, n)).getAllByRole('button', { name })[0] as HTMLElement);
-  return within(page).getByRole('region', { name });
-}
-
-const member = { kind: 'member' };
+const edit = editOn(renderPage);
 
 test('a text names a value of the trigger from the list "{{" opens, and a choice its option', async () => {
   const dialog = await edit({ trigger: member, steps: [{ id: 'hi', kind: 'post', text: 'Hi ' }] });
@@ -161,26 +95,6 @@ test("lists: times and weekdays typed or chosen, an ask's buttons one field each
   const def = await save(dialog);
   expect(def?.trigger).toMatchObject({ times: ['09:00', '17:30'], weekdays: ['fri'] });
   expect(def?.steps[0]).toMatchObject({ actions: ['Yes', 'Not today'] });
-});
-
-test('a place is this channel, one the trigger gave or another; an assistant is chosen by name', async () => {
-  const dialog = await edit({
-    trigger: member,
-    steps: [{ id: 'sum', kind: 'agent', agentId: '', instruction: 'Welcome them.' }],
-  });
-  const card = step(dialog, 1);
-  const place = within(card).getByRole('combobox', { name: 'Channel' });
-  expect(within(place).getByRole('option', { name: 'This channel' })).toBeInTheDocument();
-  await userEvent.selectOptions(place, 'Trigger: channel');
-  await userEvent.selectOptions(
-    within(card).getByRole('combobox', { name: 'Agent' }),
-    await within(card).findByRole('option', { name: 'Release Helper' }),
-  );
-  const def = await save(dialog);
-  expect(def?.steps[0]).toMatchObject({ place: '{{trigger.place}}' });
-  expect(def?.steps[0]?.agentId).toMatch(/^[0-9a-f-]{36}$/);
-  await userEvent.selectOptions(place, 'Another channel');
-  expect(within(card).getByRole('combobox', { name: 'Channel: channel' })).toBeInTheDocument();
 });
 
 /** A condition on the new member whose one branch posts `post`. */
