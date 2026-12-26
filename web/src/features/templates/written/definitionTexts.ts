@@ -36,7 +36,10 @@ const chosen = new Set([
   'mode',
   'join',
   'match',
-  'operator',
+  'op',
+  'write',
+  'votes',
+  'section',
   'change',
   'visibility',
   'thread',
@@ -57,7 +60,13 @@ const isName = (path: Path) => {
   const key = path.at(-1);
   if (ownKeys(path)) return false;
   if (path[0] === 'parameters' && key === 'name') return true;
-  return key === 'id' || key === 'as' || key === 'path' || path.includes('columns');
+  return (
+    key === 'id' ||
+    key === 'as' ||
+    key === 'path' ||
+    key === 'keyColumn' ||
+    path.includes('columns')
+  );
 };
 
 /** The fields that hold more than a line. */
