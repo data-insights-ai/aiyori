@@ -1171,6 +1171,7 @@ const (
 	AppliedAgentTemplateUpdateStateChanged AppliedAgentTemplateUpdateState = "changed"
 	AppliedAgentTemplateUpdateStateEdited  AppliedAgentTemplateUpdateState = "edited"
 	AppliedAgentTemplateUpdateStateGone    AppliedAgentTemplateUpdateState = "gone"
+	AppliedAgentTemplateUpdateStateHidden  AppliedAgentTemplateUpdateState = "hidden"
 	AppliedAgentTemplateUpdateStateRemoved AppliedAgentTemplateUpdateState = "removed"
 	AppliedAgentTemplateUpdateStateSame    AppliedAgentTemplateUpdateState = "same"
 )
@@ -1185,6 +1186,8 @@ func (e AppliedAgentTemplateUpdateState) Valid() bool {
 	case AppliedAgentTemplateUpdateStateEdited:
 		return true
 	case AppliedAgentTemplateUpdateStateGone:
+		return true
+	case AppliedAgentTemplateUpdateStateHidden:
 		return true
 	case AppliedAgentTemplateUpdateStateRemoved:
 		return true
@@ -7515,7 +7518,7 @@ type AppliedAgentTemplateUpdatePart struct {
 	// Now What a changed or an edited part says now, in the fields its kind has; `after` has what it would say.
 	Now *AppliedAgentTemplatePartContent `json:"now,omitempty"`
 
-	// State same: the new version writes what is there, or the part is not the template's to write (an existing assistant, text in the channel's document). changed: the template changed it, and nobody did since it was written. edited: someone changed it since it was written; a document also when someone replied to it or made it the channel's. added, removed: the new version has a part more or less. gone: someone removed it, or archived the channel.
+	// State same: the new version writes what is there, or the part is not the template's to write (an existing assistant, text in the channel's document). changed: the template changed it, and nobody did since it was written. edited: someone changed it since it was written; a document also when someone replied to it or made it the channel's. added, removed: the new version has a part more or less. gone: someone removed it, or archived the channel. hidden: another person's own workflow, which the caller may not see: it stays as it is and with the applied template, also when the new version does not have it, until its owner updates.
 	State AppliedAgentTemplateUpdateState `json:"state"`
 
 	// Writes Whether the update writes, creates or removes it.
@@ -7542,7 +7545,7 @@ type AppliedAgentTemplateUpdatePreview struct {
 	TemplateVersion int `json:"templateVersion"`
 }
 
-// AppliedAgentTemplateUpdateState same: the new version writes what is there, or the part is not the template's to write (an existing assistant, text in the channel's document). changed: the template changed it, and nobody did since it was written. edited: someone changed it since it was written; a document also when someone replied to it or made it the channel's. added, removed: the new version has a part more or less. gone: someone removed it, or archived the channel.
+// AppliedAgentTemplateUpdateState same: the new version writes what is there, or the part is not the template's to write (an existing assistant, text in the channel's document). changed: the template changed it, and nobody did since it was written. edited: someone changed it since it was written; a document also when someone replied to it or made it the channel's. added, removed: the new version has a part more or less. gone: someone removed it, or archived the channel. hidden: another person's own workflow, which the caller may not see: it stays as it is and with the applied template, also when the new version does not have it, until its owner updates.
 type AppliedAgentTemplateUpdateState string
 
 // AskAgentRequest defines model for AskAgentRequest.

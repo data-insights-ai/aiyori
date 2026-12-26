@@ -8,6 +8,7 @@ package applying
 import (
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strings"
 	"uuid"
@@ -101,6 +102,7 @@ func placeOf(part definition.Part) uuid.UUID {
 // addresses parameters without a value, whose guests nobody asks for: an
 // applied template keeps no address.
 func updateValues(d definition.Definition, stored, given map[string]any) (values map[string]any, unsent map[string]bool, err error) {
+	given, stored = canonical(d, given), canonical(d, stored) // a row may hold another spelling
 	values, unsent = maps.Clone(given), map[string]bool{}
 	if values == nil {
 		values = map[string]any{}
@@ -125,28 +127,35 @@ func updateValues(d definition.Definition, stored, given map[string]any) (values
 // erased: their id is gone from a person and a people parameter, whose
 // next update asks for another, and no text names them any more.
 func WithoutPerson(values map[string]any, person uuid.UUID) map[string]any {
+	spelled := spellings(person)
 	out := map[string]any{}
 	for name, v := range values {
-		if v = without(v, person.String()); v != nil {
+		if v = without(v, person, spelled); v != nil {
 			out[name] = v
 		}
 	}
 	return out
 }
 
+// spellings matches id in a text, in either case and with or without its
+// hyphens: rows written before ids were spelled one way may hold any.
+func spellings(id uuid.UUID) *regexp.Regexp {
+	return regexp.MustCompile("(?i)" + strings.ReplaceAll(id.String(), "-", "-?"))
+}
+
 // without is v without id: nil for v itself and for a list of nothing
 // else. In a text the zero id takes its place.
-func without(v any, id string) any {
+func without(v any, id uuid.UUID, spelled *regexp.Regexp) any {
 	switch x := v.(type) {
 	case string:
-		if x == id {
+		if named, err := uuid.Parse(x); err == nil && named == id {
 			return nil
 		}
-		return strings.ReplaceAll(x, id, uuid.UUID{}.String())
+		return spelled.ReplaceAllString(x, uuid.UUID{}.String())
 	case []any:
 		out := make([]any, 0, len(x))
 		for _, item := range x {
-			if item = without(item, id); item != nil {
+			if item = without(item, id, spelled); item != nil {
 				out = append(out, item)
 			}
 		}
@@ -161,5 +170,5 @@ func without(v any, id string) any {
 // Unchanged reports whether now is still what was was when an update read
 // it: a store replaces no other.
 func Unchanged(was, now Applied) bool {
-	return was.Version == now.Version && hashOf(was.Values) == hashOf(now.Values) && hashOf(was.Parts) == hashOf(now.Parts)
+	return was.Version == now.Version && was.Claimed.Equal(now.Claimed) && hashOf(was.Values) == hashOf(now.Values) && hashOf(was.Parts) == hashOf(now.Parts)
 }

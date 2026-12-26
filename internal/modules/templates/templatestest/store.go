@@ -8,6 +8,7 @@ import (
 	"context"
 	"slices"
 	"sync"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
@@ -19,7 +20,7 @@ type Store struct {
 	mu      sync.Mutex
 	applied []applying.Applied
 	events  []templates.AppliedEvent
-	// Fails, when set, is what the next Insert fails with.
+	// Fails, when set, is what the next Insert or Replace fails with.
 	Fails error
 }
 
@@ -68,7 +69,34 @@ func (s *Store) Replace(_ context.Context, was, next applying.Applied, ev templa
 		return templates.ErrStale
 	}
 	s.applied[i].Version, s.applied[i].Values, s.applied[i].Parts = next.Version, next.Values, slices.Clone(next.Parts)
+	s.applied[i].Claimed = next.Claimed
 	s.events = append(s.events, ev)
+	return nil
+}
+
+// Claim implements applying.Store.
+func (s *Store) Claim(_ context.Context, was applying.Applied, at time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.applied, func(a applying.Applied) bool { return a.ID == was.ID })
+	if i < 0 {
+		return templates.ErrNotFound
+	}
+	if !applying.Unchanged(was, s.applied[i]) {
+		return templates.ErrStale
+	}
+	s.applied[i].Claimed = at
+	return nil
+}
+
+// Release implements applying.Store.
+func (s *Store) Release(_ context.Context, id uuid.UUID, at time.Time, restored []applying.AppliedPart) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	i := slices.IndexFunc(s.applied, func(a applying.Applied) bool { return a.ID == id && a.Claimed.Equal(at) })
+	if i >= 0 {
+		s.applied[i].Claimed, s.applied[i].Parts = time.Time{}, applying.WithRestored(s.applied[i].Parts, restored)
+	}
 	return nil
 }
 

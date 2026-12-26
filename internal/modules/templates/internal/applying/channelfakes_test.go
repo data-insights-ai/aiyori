@@ -77,10 +77,17 @@ func (c *chats) UpdateChannel(ctx context.Context, channel uuid.UUID, change cha
 	if change.Archived != nil && *change.Archived {
 		c.archived = append(c.archived, channel)
 	}
+	now, err := c.Channel(ctx, channel)
+	if err != nil {
+		return now, err
+	}
+	if was := change.Was; was != nil && (was.Name != now.Name || was.Topic != now.Topic) {
+		return chat.ChannelView{}, chat.ErrConflict
+	}
 	if change.Name != nil && change.Topic != nil {
 		c.say(channel, *change.Name, *change.Topic)
 	}
-	return chat.ChannelView{}, nil
+	return c.Channel(ctx, channel)
 }
 
 // say sets a channel's name and topic.

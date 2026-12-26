@@ -210,3 +210,21 @@ func (s *Service) mine(ctx context.Context, l Memberships) ([]chat.ChannelView, 
 	}
 	return channels, nil
 }
+
+// FindDirect is the caller's direct conversation with others, which it
+// neither opens nor shows again: chat.ErrNotFound without one.
+func (s *Service) FindDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return chat.ChannelView{}, err
+	}
+	_, key := chat.DirectKey(append(slices.Clone(others), p.UserID))
+	c, err := s.store.ChannelByDirectKey(ctx, key)
+	if err == nil && !p.Reaches(c.ID) {
+		err = chat.ErrNotFound
+	}
+	if err != nil {
+		return chat.ChannelView{}, err
+	}
+	return chat.ChannelView{Channel: c, Role: chat.RoleMember}, nil
+}

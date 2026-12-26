@@ -58,7 +58,7 @@ func (s *Service) Apply(ctx context.Context, r Request) (Applied, error) {
 		}
 	}
 	a := Applied{
-		ID: uuid.NewV7(), TemplateID: pl.def.ID, Source: templates.SourceShipped, Version: pl.def.Version, Values: storedValues(pl.def, r.Values),
+		ID: uuid.NewV7(), TemplateID: pl.def.ID, Source: templates.SourceShipped, Version: pl.def.Version, Values: storedValues(pl.def, pl.values),
 		AppliedBy: pl.applierID, OwnerID: pl.ownerID, AppliedAt: s.p.Now(),
 	}
 	var undos []undo
@@ -266,6 +266,10 @@ func (s *Service) createSkill(ctx context.Context, st step, part AppliedPart, as
 // owner was another person.
 var errTurnedOff = errors.New("templates/applying: the workflow is turned off")
 
+// errTakenOver is an undo that put a workflow back that was not enabled,
+// as the caller's now, where its owner was another person.
+var errTakenOver = errors.New("templates/applying: the workflow has another owner")
+
 // undone undoes the created parts in reverse, even when the request was
 // canceled, and returns those it did not leave as they were.
 func (s *Service) undone(ctx context.Context, undos []undo) templates.Leftovers {
@@ -276,6 +280,8 @@ func (s *Service) undone(ctx context.Context, undos []undo) templates.Leftovers 
 		switch {
 		case errors.Is(err, errTurnedOff):
 			left.TurnedOff = append(left.TurnedOff, u.index)
+		case errors.Is(err, errTakenOver):
+			left.TakenOver = append(left.TakenOver, u.index)
 		case err != nil:
 			left.UndoFailed = append(left.UndoFailed, u.index)
 			s.p.Logger.LogAttrs(ctx, slog.LevelError, "undo a template's part", slog.Int("part", u.index), slog.Any("error", err))

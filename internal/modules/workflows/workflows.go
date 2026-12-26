@@ -217,7 +217,10 @@ type Request struct {
 // Change changes a workflow that is still at Version; only the fields set
 // change, and a new Definition is a new version.
 type Change struct {
-	Version    int
+	Version int
+	// Named refuses the change (ErrStale) once the workflow has another
+	// name, which counts no version; nil for any.
+	Named      *string
 	Name       *string
 	Enabled    *bool
 	Definition []byte

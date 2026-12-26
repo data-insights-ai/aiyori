@@ -62,3 +62,19 @@ func TestSinceWrittenTellsWhoTouchedADocument(t *testing.T) {
 		t.Errorf("a member: %v", err)
 	}
 }
+
+// A text that is refused once the title was changed puts the title back
+// and says when that was, so that the document still counts as untouched.
+func TestARefusedRewriteSaysWhenItPutTheTitleBack(t *testing.T) {
+	f := newTeam(t)
+	d := f.Document(f.ada, f.channel, "Guide")
+	f.Now = f.Now.Add(time.Minute)
+	got, err := f.Service.Rewrite(f.ada, d.ID, d.UpdatedAt, "Handbook", strings.Repeat("Far too long. ", 1<<20))
+	if err == nil || got.Title != "Guide" || !got.UpdatedAt.After(d.UpdatedAt) {
+		t.Fatalf("rewritten: %q at %v, %v", got.Title, got.UpdatedAt, err)
+	}
+	since, err := f.Service.SinceWritten(f.ada, d.ID, got.UpdatedAt)
+	if err != nil || !since.Untouched || since.Title != "Guide" {
+		t.Errorf("since: %+v %v", since, err)
+	}
+}

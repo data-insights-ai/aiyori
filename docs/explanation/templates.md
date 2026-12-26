@@ -230,12 +230,18 @@ state and, where it changed, what it says now and what it would say:
 | `edited` | someone changed the content since it was written | leaves it, unless the request names the part in `overwrite` |
 | `added`, `removed` | the new version has a part more or less | creates or removes it |
 | `gone` | someone removed it | leaves it gone, unless named in `restore` |
+| `hidden` | another person's own workflow, which the caller may not see | leaves it, and keeps it with the applied template |
 
 Nothing updates by itself, on a release or on a change of a written
 template. `updateAppliedAgentTemplate` runs as the caller, with the
 rights applying needs for what it writes, and names the template version
 and skill digests its preview showed; when one of them, or a part named
 in `overwrite` or `restore`, changed since, it answers 409.
+
+One update of an applied template runs at a time. It claims the row
+(`claimed_at`) before it reads any part, so another one, and removing it,
+answer 409 and write nothing. The claim ends with the update, or after
+ten minutes when the server stopped.
 
 - **Which part is which.** A part of the new version is the applied one
   of its kind with the same `as`, or else the same name, title, section
@@ -264,10 +270,14 @@ in `overwrite` or `restore`, changed since, it answers 409.
   as the row keeps no address.
 - **Failures.** While a part is refused nothing is written. A part that
   fails undoes the changes before it, but for columns a data set gained.
+  Every write and every undo is made on what was read: a part somebody
+  changed meanwhile keeps their text and is a conflict, and one they
+  changed before the undo is named in the answer.
   Undoing writes a workflow's old definition as the caller, who owns it
   from then on; one another person owned is therefore put back turned
   off, so that it never runs with the rights of someone who did not
-  enable it, and the answer names it.
+  enable it, and the answer names it, as it names one that was not
+  enabled. An undo enables no workflow that somebody stopped meanwhile.
   Removing comes last, as nothing takes it back: when it fails, the row
   has the new version already and keeps the part, and updating again
   goes on from there. A channel the new version lacks stays.

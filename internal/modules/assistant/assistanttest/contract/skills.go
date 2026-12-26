@@ -104,8 +104,11 @@ func replacedSkills(t *testing.T, s Stores) {
 	files := skillFiles("translate better")
 	changed := in
 	changed.Description, changed.Digest, changed.UpdatedAt = "Translates.", skills.Digest(files), at(3)
-	if err := s.Skills.ReplaceSkill(ctx, changed, files, skillEvent(in)); err != nil {
+	if err := s.Skills.ReplaceSkill(ctx, changed, in.Digest, files, skillEvent(in)); err != nil {
 		t.Fatal(err)
+	}
+	if err := s.Skills.ReplaceSkill(ctx, in, in.Digest, skillFiles("late"), skillEvent(in)); !errors.Is(err, assistant.ErrConflict) {
+		t.Errorf("on files that are there no more: %v", err)
 	}
 	got := must(s.Skills.Skill(ctx, in.ID))(t)
 	if got.Description != "Translates." || got.Digest != changed.Digest || got.ApprovedDigest != in.Digest || got.ApprovedBy != approver ||
@@ -120,11 +123,11 @@ func replacedSkills(t *testing.T, s Stores) {
 	}
 	taken := changed
 	taken.Name = "shorten"
-	if err := s.Skills.ReplaceSkill(ctx, taken, files, skillEvent(in)); !errors.Is(err, assistant.ErrConflict) {
+	if err := s.Skills.ReplaceSkill(ctx, taken, taken.Digest, files, skillEvent(in)); !errors.Is(err, assistant.ErrConflict) {
 		t.Errorf("renamed to a taken name: %v", err)
 	}
 	unknown, unknownFiles := newSkill(skills.ScopePerson, ada, "unknown", 1)
-	if err := s.Skills.ReplaceSkill(ctx, unknown, unknownFiles, skillEvent(unknown)); !errors.Is(err, assistant.ErrNotFound) {
+	if err := s.Skills.ReplaceSkill(ctx, unknown, unknown.Digest, unknownFiles, skillEvent(unknown)); !errors.Is(err, assistant.ErrNotFound) {
 		t.Errorf("an unknown skill replaced: %v", err)
 	}
 }

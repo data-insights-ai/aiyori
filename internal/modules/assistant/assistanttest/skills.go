@@ -67,12 +67,15 @@ func (s *Skills) InsertSkill(_ context.Context, skill skills.Skill, files []skil
 }
 
 // ReplaceSkill implements skills.Store.
-func (s *Skills) ReplaceSkill(_ context.Context, skill skills.Skill, files []skills.File, ev assistant.Event) error {
+func (s *Skills) ReplaceSkill(_ context.Context, skill skills.Skill, was string, files []skills.File, ev assistant.Event) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	old, ok := s.skills[skill.ID]
 	if !ok {
 		return assistant.ErrNotFound
+	}
+	if old.Digest != was {
+		return fmt.Errorf("%w: digest", assistant.ErrConflict)
 	}
 	if s.taken(skill) {
 		return fmt.Errorf("%w: name", assistant.ErrConflict)

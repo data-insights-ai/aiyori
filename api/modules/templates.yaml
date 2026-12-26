@@ -234,7 +234,9 @@ paths:
         (updateChannel). Messages stay. A part removed by hand since is reported gone. When a part's
         operation fails, the parts before it stay removed, the applied
         template stays, and the answer is that operation's error, its
-        detail naming the part; removing again goes on from there. 404 for
+        detail naming the part; removing again goes on from there. Another
+        person's own workflow, which only they may remove, is such an error
+        (403). 409 while an update of the applied template runs. 404 for
         an applied template the caller does not see
         (getAppliedAgentTemplate).
       tags: [template]
@@ -272,7 +274,7 @@ paths:
       summary: Show what updating an applied template to its template's version now would do, without doing it.
       description: >-
         Takes the same body as updateAppliedAgentTemplate and writes
-        nothing. Returns each part with its state and, for one that is
+        nothing, not even a direct conversation the update would open. Returns each part with its state and, for one that is
         changed or edited, what it says now beside what it would say.
         `writes` says whether the update writes, creates or removes it: a
         changed and an added part, an edited one named in `overwrite` and a
@@ -329,12 +331,16 @@ paths:
         caller; one that fills a data set is disabled until a person checked
         it. The request names the templateVersion and the digest of each
         skill the preview showed; a template, a skill or a part named that
-        changed since is 409. While a part is refused nothing is written. A
+        changed since is 409, and so is an update while another one of the
+        same applied template runs. What someone writes into a part while
+        the update runs stays: the update is a conflict, or its undoing
+        names the part. While a part is refused nothing is written. A
         part that fails undoes the changes before it, and the answer is the
         failing part's error, its detail naming the part. Undoing writes
         a workflow's old definition as the caller, who becomes its owner:
-        one another person owned stays turned off until someone enables
-        it, and the detail names it. What the new version does not have is removed last, as removeAppliedAgentTemplate
+        one another person had enabled stays turned off until someone
+        enables it, and the detail names it as well as one that was not
+        enabled. What the new version does not have is removed last, as removeAppliedAgentTemplate
         does but for a channel, which stays: when that fails the applied
         template is updated, keeps the part, and updating again goes on
         from there. Guests of an added channel are `uninvited`, as in
@@ -1134,7 +1140,7 @@ components:
           $ref: "#/components/schemas/AgentTemplatePreviewPart"
     AppliedAgentTemplateUpdateState:
       type: string
-      enum: [same, changed, edited, added, removed, gone]
+      enum: [same, changed, edited, added, removed, gone, hidden]
       description: >-
         same: the new version writes what is there, or the part is not the
         template's to write (an existing assistant, text in the channel's
@@ -1142,7 +1148,10 @@ components:
         was written. edited: someone changed it since it was written; a
         document also when someone replied to it or made it the channel's.
         added, removed: the new version has a part more or less. gone:
-        someone removed it, or archived the channel.
+        someone removed it, or archived the channel. hidden: another
+        person's own workflow, which the caller may not see: it stays as
+        it is and with the applied template, also when the new version does
+        not have it, until its owner updates.
     AppliedAgentTemplatePartContent:
       type: object
       additionalProperties: false

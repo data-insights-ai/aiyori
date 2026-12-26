@@ -80,9 +80,14 @@ func (w *world) ship(shipped fs.FS) {
 		w.t.Fatal(err)
 	}
 	w.templates = tpl
-	w.s = applying.NewService(applying.Ports{
-		Templates: tpl, Assistants: w.assistants, Chat: w.channels, Channels: w.channels, NewChannels: w.channels, Labels: w.labels, Invitations: w.invites,
-		Workflows: w.flows, DataSets: w.sets, Documents: w.docs, Store: w.store, Audit: w.audit, Logger: slog.New(slog.DiscardHandler),
+	w.s = w.storeOf(w.store)
+}
+
+// storeOf is the world's service on store.
+func (w *world) storeOf(store applying.Store) *applying.Service {
+	return applying.NewService(applying.Ports{
+		Templates: w.templates, Assistants: w.assistants, Chat: w.channels, Channels: w.channels, NewChannels: w.channels, Labels: w.labels, Invitations: w.invites,
+		Workflows: w.flows, DataSets: w.sets, Documents: w.docs, Store: store, Audit: w.audit, Logger: slog.New(slog.DiscardHandler),
 		Now: func() time.Time { return time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC) },
 	})
 }
@@ -150,6 +155,8 @@ type assistants struct {
 	all      map[uuid.UUID]assistant.Assistant
 	disabled []uuid.UUID
 	skills   *skills
+	// beforeUpdate runs in Update, the first part's of an update.
+	beforeUpdate func()
 	// created, when set, gives a new assistant its account elsewhere, as
 	// the assistant module does in identity.
 	created func(uuid.UUID)
@@ -257,10 +264,13 @@ type chats struct {
 	people                    []uuid.UUID
 	names                     map[string]bool
 	made, discarded, archived []uuid.UUID
-	// direct is the direct conversation opened last.
-	direct uuid.UUID
+	// direct is the direct conversation opened last, of directs.
+	direct  uuid.UUID
+	directs []uuid.UUID
 	// encrypted are the end-to-end encrypted channels.
 	encrypted map[uuid.UUID]bool
+	// whenRead runs once, after the next read of a channel as its member.
+	whenRead func()
 }
 
 func (c *chats) role(channel, user uuid.UUID) (chat.Role, bool) {
@@ -279,7 +289,11 @@ func (c *chats) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, er
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	out := chat.ChannelView{ID: id, Name: cmp.Or(c.called[id], "general"), Topic: c.topics[id], Role: role, Encrypted: c.encrypted[id]}
+	if then := c.whenRead; then != nil {
+		c.whenRead = nil
+		defer then()
+	}
+	out := chat.ChannelView{ID: id, Name: cmp.Or(c.called[id], "general"), Topic: c.topics[id], Kind: chat.KindPrivate, Role: role, Encrypted: c.encrypted[id]}
 	if slices.Contains(c.archived, id) {
 		out.ArchivedAt = new(time.Unix(1, 0))
 	}

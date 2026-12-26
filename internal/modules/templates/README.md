@@ -12,7 +12,7 @@ templates and the policy follow.
 |---|---|
 | `*.go` | the root: `Service` (`List`, `Get`, `Validate`, `Definition`), its `Ports` (the parts' `Owners` and `Shipped`), the types, the errors (`PartError`) and the event `applied-agent-template.changed` |
 | `internal/definition/` | a definition: its check (`definition.go`, `parameters.go`, `parts.go`), the references and rendering (`references.go`, `render.go`: `Render`, `Examples`, `RenderIn` with what applying knows, `WithAssistant`), a channel part (`channels.go`), the parts others name with `as` and the parts per channel (`names.go`: `PlaceOf`, and `KeyOf`, a part's name across versions), a data set and a document part (`documents.go`), the workflow catalog's field types (`catalog.go`) and the owners' checks of the rendered parts (`owners.go`: `CheckParts`, with its ports) |
-| `internal/applying/` | the preview, applying, updating and removing (`preview.go` with a part's refusal in `refusal.go` and the request's problems in `values.go`, `apply.go`, `remove.go`, the channel part and its guests in `channel.go`, a data set and a document in `content.go`; updating in `update.go`, the preview with each part's state, `rewrite.go`, `match.go`, which part is which, `written.go`, a part's content and its hash, and `live.go` and `livecontent.go`, each kind as it is now and its rewriting) with their ports to the parts' owners, and the applied templates (`applied.go`) |
+| `internal/applying/` | the preview, applying, updating and removing (`preview.go` with a part's refusal in `refusal.go` and the request's problems in `values.go`, `apply.go`, `remove.go`, the channel part and its guests in `channel.go`, a data set and a document in `content.go`; updating in `update.go`, the preview with each part's state, `rewrite.go`, `claim.go`, one update at a time, `match.go`, which part is which, `written.go`, a part's content and its hash, and `live.go` and `livecontent.go`, each kind as it is now and its rewriting) with their ports to the parts' owners, and the applied templates (`applied.go`) |
 | `internal/shipped/` | reads the shipped definitions from YAML and checks their form, their file name and their texts in every language |
 | `internal/postgres/` | the store of applied templates and its migrations |
 | `internal/httpapi/` | the operations of `api/modules/templates.yaml` (tag `template`) and the personal data (`appliedTemplates`) |
@@ -64,12 +64,17 @@ templates and the policy follow.
 - Updating (`update.go`, docs/explanation/templates.md, "Applied
   templates") plans the new version as the preview of applying does, with
   the parts that are there in the place of new ones, and reads each as
-  the caller. What it writes goes through the owner's update with the
-  version read (`assistant.Service.Update`, `workflows.Service.Update`,
-  `datasets.Service.Update`, `documents.Service.Rewrite`,
-  `assistant.SkillParts`' `Replace`, `channels.Service.UpdateChannel`), so a change
-  in between is a conflict, and is undone by writing the old content back.
-  `Store.Replace` replaces a row only as the update read it. A part whose
+  the caller. It claims the row first (`Store.Claim`), so a second update
+  and a removal are refused before they write. Each write names what it
+  replaces, and the part's owner refuses it once that changed: by version
+  (`assistant.Service.Update`, `datasets.Service.Update`,
+  `workflows.Service.Update`, which also compares the name), by time
+  (`documents.Service.Rewrite`), by digest (`assistant.SkillParts`'
+  `Replace`) or by name and topic (`channels.Service.UpdateChannel`).
+  Undoing writes the old content back the same way, so it never replaces
+  what somebody wrote since. `Store.Release` ends the claim and keeps what
+  an undo made of a document's time and a data set's hash, so both still
+  count as untouched. A part whose
   removal failed stays in the row as `obsolete`.
 - A row of 0.6.0 has no part's name and hashes all fields of a part:
   `writtenAs` compares with those too, and its parts are matched in order.
@@ -83,8 +88,9 @@ templates and the policy follow.
   (`documents.Service.DeleteUntouched`), a data set only while it is
   empty (`datasets.Service.DeleteUnused`) and no document of the template
   stayed. A part deleted by hand is gone; one not found while the caller
-  does not read its channel (`AppliedPart.ChannelID`) stops the removal,
-  as it may still be there. When one fails, the
+  does not read its channel (`AppliedPart.ChannelID`), or that is another
+  person's own workflow (`workflows.Service.Exists`), stops the removal,
+  as it is or may be still there. When one fails, the
   ones before it stay removed and so does the applied template, and
   removing again goes on from there.
 

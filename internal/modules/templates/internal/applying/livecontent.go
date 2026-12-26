@@ -18,6 +18,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
+	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -103,7 +104,7 @@ func (s *Service) rewriteWorkflow(ctx context.Context, w workflows.Workflow, st 
 		return rewritten{}, err
 	}
 	enabled := enabledWith(w, want)
-	ch := workflows.Change{Version: w.Version, Name: &st.preview.Workflow.Name, Definition: rawOf(want)}
+	ch := workflows.Change{Version: w.Version, Named: &w.Name, Name: &st.preview.Workflow.Name, Definition: rawOf(want)}
 	if enabled != w.Enabled {
 		ch.Enabled = &enabled
 	}
@@ -111,22 +112,40 @@ func (s *Service) rewriteWorkflow(ctx context.Context, w workflows.Workflow, st 
 	if err != nil {
 		return rewritten{}, err
 	}
-	return rewritten{back: scoped(identity.ScopeWorkflowWrite, func(ctx context.Context) error {
-		// Writing a definition makes its writer the owner, and nothing gives
-		// a workflow back. What another person let run with their rights
-		// never runs with the caller's before someone enables it.
-		p, _ := identity.PrincipalFrom(ctx)
-		off := w.Enabled && w.OwnerID != p.UserID
-		enabled := w.Enabled && !off
-		_, err := s.p.Workflows.Update(ctx, w.ID, workflows.Change{Version: next.Version, Name: &w.Name, Definition: w.Definition, Enabled: &enabled})
-		if err == nil && off {
-			return errTurnedOff
-		}
-		return err
-	})}, nil
+	return rewritten{back: scoped(identity.ScopeWorkflowWrite, func(ctx context.Context) error { return s.workflowBack(ctx, w, next) })}, nil
 }
 
-func (s *Service) liveDataSet(ctx context.Context, st *step, part AppliedPart, l *live) error {
+// workflowBack writes w back over next, what an update made of it. That
+// makes the caller its owner, and nothing gives a workflow back: what
+// another person let run with their rights never runs with the caller's
+// before someone enables it. One that was stopped since stays stopped.
+func (s *Service) workflowBack(ctx context.Context, w, next workflows.Workflow) error {
+	now, err := s.p.Workflows.Get(ctx, w.ID)
+	if err != nil {
+		return err
+	}
+	taken := next.OwnerID != w.OwnerID
+	ch := workflows.Change{Version: next.Version, Named: &next.Name, Name: &w.Name, Definition: w.Definition}
+	off := now.Enabled && (taken || now.OwnerID != next.OwnerID)
+	switch {
+	case off:
+		ch.Enabled = new(false)
+	case !taken && w.Enabled && !next.Enabled && !now.Enabled:
+		ch.Enabled = new(true) // the update alone had turned it off
+	}
+	_, err = s.p.Workflows.Update(ctx, w.ID, ch)
+	switch {
+	case err != nil:
+		return err
+	case off || taken && w.Enabled:
+		return errTurnedOff
+	case taken:
+		return errTakenOver
+	}
+	return nil
+}
+
+func (s *Service) liveDataSet(ctx context.Context, u *updating, st *step, part AppliedPart, l *live) error {
 	dctx, err := as(ctx, identity.ScopeDatasetsWrite)
 	if err != nil {
 		return err
@@ -166,7 +185,12 @@ func (s *Service) liveDataSet(ctx context.Context, st *step, part AppliedPart, l
 		}
 		// The columns stay: rows may be in them by then.
 		return rewritten{back: scoped(identity.ScopeDatasetsWrite, func(ctx context.Context) error {
-			_, err := s.p.DataSets.Update(ctx, d.ID, datasets.Change{Version: next.Version, Name: &d.Name})
+			back, err := s.p.DataSets.Update(ctx, d.ID, datasets.Change{Version: next.Version, Name: &d.Name})
+			if err == nil {
+				was := part
+				was.Hash = hashOf(Content{Name: back.Name, Columns: back.Columns, Key: back.Key})
+				u.restored(was)
+			}
 			return err
 		})}, nil
 	}
@@ -175,7 +199,7 @@ func (s *Service) liveDataSet(ctx context.Context, st *step, part AppliedPart, l
 
 // liveDocument reads a new document; text put into a section of the
 // channel's document is the channel's since, and is written once.
-func (s *Service) liveDocument(ctx context.Context, st *step, part AppliedPart, l *live) error {
+func (s *Service) liveDocument(ctx context.Context, u *updating, st *step, part AppliedPart, l *live) error {
 	in, section := definition.DocumentOf(st.part.Fields)
 	if section != "" {
 		l.kept = true
@@ -205,12 +229,25 @@ func (s *Service) liveDocument(ctx context.Context, st *step, part AppliedPart, 
 		if err != nil {
 			return rewritten{}, err
 		}
+		// Writing it back is a change of its own, and so is a title put back
+		// after the text was refused: the row notes when that was.
+		restore := func(d documents.Document) {
+			if !d.UpdatedAt.IsZero() {
+				was := part
+				was.Written = &d.UpdatedAt
+				u.restored(was)
+			}
+		}
 		d, err := s.p.Documents.Rewrite(wctx, part.ID, since.UpdatedAt, want.Title, want.Markdown)
 		if err != nil {
+			restore(d)
 			return rewritten{}, err
 		}
 		return rewritten{written: &d.UpdatedAt, back: scoped(identity.ScopeDocumentsWrite, func(ctx context.Context) error {
-			_, err := s.p.Documents.Rewrite(ctx, part.ID, d.UpdatedAt, since.Title, since.Markdown)
+			back, err := s.p.Documents.Rewrite(ctx, part.ID, d.UpdatedAt, since.Title, since.Markdown)
+			if err == nil {
+				restore(back)
+			}
 			return err
 		})}, nil
 	}

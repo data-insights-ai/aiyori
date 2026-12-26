@@ -54,9 +54,19 @@ func (s *Skills) InsertSkill(ctx context.Context, skill skills.Skill, files []sk
 }
 
 // ReplaceSkill implements skills.Store.
-func (s *Skills) ReplaceSkill(ctx context.Context, skill skills.Skill, files []skills.File, ch assistant.Event) error {
+func (s *Skills) ReplaceSkill(ctx context.Context, skill skills.Skill, was string, files []skills.File, ch assistant.Event) error {
 	return s.changes.inTx(ctx, ch, func(q *gen.Queries) error {
-		n, err := q.ReplaceSkill(ctx, gen.ReplaceSkillParams{
+		now, err := q.SkillDigestForUpdate(ctx, skill.ID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return assistant.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if now != was {
+			return fmt.Errorf("%w: the skill changed; read it again", assistant.ErrConflict)
+		}
+		_, err = q.ReplaceSkill(ctx, gen.ReplaceSkillParams{
 			ID: skill.ID, Name: skill.Name, Description: skill.Description, License: skill.License, Compatibility: skill.Compatibility,
 			AllowedTools: skill.AllowedTools, Network: string(skill.Network), Scripts: skill.Scripts, Digest: skill.Digest, Size: skill.Size,
 			UpdatedBy: skill.UpdatedBy, UpdatedAt: skill.UpdatedAt, CpuMillis: safecast.IntToInt32(skill.Resources.CPUMillis),
@@ -65,9 +75,6 @@ func (s *Skills) ReplaceSkill(ctx context.Context, skill skills.Skill, files []s
 		})
 		if err != nil {
 			return nameTaken(err)
-		}
-		if n == 0 {
-			return assistant.ErrNotFound
 		}
 		if err := q.DeleteSkillFiles(ctx, skill.ID); err != nil {
 			return err

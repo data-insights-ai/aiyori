@@ -198,7 +198,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 	if err := mayChange(w, ch, manage); err != nil {
 		return Workflow{}, err
 	}
-	if ch.Version != w.Version {
+	if ch.Version != w.Version || ch.Named != nil && *ch.Named != w.Name {
 		return Workflow{}, fmt.Errorf("%w: it is at version %d", ErrStale, w.Version)
 	}
 	next, err := s.nextOf(ctx, p, w, ch)

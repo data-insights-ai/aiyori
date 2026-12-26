@@ -3,8 +3,10 @@
 package applying
 
 // What each kind of part says now, and its owner's operation that writes
-// it anew, as the caller. An update writes only on what it read: a part
-// that changed meanwhile is a conflict.
+// it anew, as the caller. Writing and undoing name what they replace, by
+// the owner's version or by the content itself (a channel's name and
+// topic, a skill's digest), which the owner compares: a part somebody
+// changed meanwhile is a conflict and keeps what they wrote.
 
 import (
 	"context"
@@ -63,13 +65,13 @@ func (s *Service) live(ctx context.Context, u *updating, st *step, part AppliedP
 	case definition.KindMembership:
 		err = s.liveMembership(ctx, u, st, part, &l)
 	case definition.KindDataSet:
-		err = s.liveDataSet(ctx, st, part, &l)
+		err = s.liveDataSet(ctx, u, st, part, &l)
 	case definition.KindWorkflow:
 		err = s.liveWorkflow(ctx, st, part, &l)
 	case definition.KindSkill:
 		err = s.liveSkill(ctx, u, st, part, &l)
 	case definition.KindDocument:
-		err = s.liveDocument(ctx, st, part, &l)
+		err = s.liveDocument(ctx, u, st, part, &l)
 	}
 	return l, err
 }
@@ -101,15 +103,21 @@ func (s *Service) liveChannel(ctx context.Context, st *step, part AppliedPart, l
 		return err
 	}
 	l.write = func(ctx context.Context, want Content) (rewritten, error) {
-		put := func(ctx context.Context, to Content) error {
-			_, err := s.p.NewChannels.UpdateChannel(ctx, c.ID, channels.ChannelChange{Name: &to.Name, Topic: &to.Topic})
-			return err
-		}
-		err := scoped(identity.ScopeChatWrite, func(ctx context.Context) error { return put(ctx, want) })(ctx)
+		wctx, err := as(ctx, identity.ScopeChatWrite)
 		if err != nil {
 			return rewritten{}, err
 		}
-		return rewritten{back: scoped(identity.ScopeChatWrite, func(ctx context.Context) error { return put(ctx, l.content) })}, nil
+		put := func(ctx context.Context, was channels.Named, to Content) (chat.ChannelView, error) {
+			return s.p.NewChannels.UpdateChannel(ctx, c.ID, channels.ChannelChange{Name: &to.Name, Topic: &to.Topic, Was: &was})
+		}
+		next, err := put(wctx, channels.Named{Name: c.Name, Topic: c.Topic}, want)
+		if err != nil {
+			return rewritten{}, err
+		}
+		return rewritten{back: scoped(identity.ScopeChatWrite, func(ctx context.Context) error {
+			_, err := put(ctx, channels.Named{Name: next.Name, Topic: next.Topic}, l.content)
+			return err
+		})}, nil
 	}
 	return nil
 }
@@ -193,31 +201,35 @@ func (s *Service) liveSkill(ctx context.Context, u *updating, st *step, part App
 	if err != nil {
 		return err
 	}
-	files, approved, err := s.p.Assistants.SkillParts().Contents(sctx, part.ID)
+	now, err := s.p.Assistants.SkillParts().Contents(sctx, part.ID)
 	if err != nil {
 		return err
 	}
-	l.content = Content{Files: sortedFiles(files)}
+	l.content = Content{Files: sortedFiles(now.Files)}
 	st.files = filesOf(st.part.Fields)
 	l.show = func(want Content) { st.preview.Skill = &SkillPreview{Files: want.Files} }
 	l.refuses = func(Content) error { return s.maySkill(ctx, &u.plan, st) }
 	l.write = func(ctx context.Context, _ Content) (rewritten, error) {
-		// Taken back also where the files were replaced and not approved;
-		// the same files again change nothing.
-		back := scoped(identity.ScopeSkillWrite, func(ctx context.Context) error { return s.replaceSkill(ctx, part.ID, files, approved) })
-		approves := st.preview.Skill.Approves
-		return rewritten{back: back, approved: approves}, scoped(identity.ScopeSkillWrite, func(ctx context.Context) error {
-			return s.replaceSkill(ctx, part.ID, st.files, approves)
-		})(ctx)
+		wctx, err := as(ctx, identity.ScopeSkillWrite)
+		if err != nil {
+			return rewritten{}, err
+		}
+		skills, approves := s.p.Assistants.SkillParts(), st.preview.Skill.Approves
+		digest, err := skills.Replace(wctx, part.ID, now.Digest, st.files)
+		if err != nil {
+			return rewritten{}, err
+		}
+		did := rewritten{approved: approves, back: scoped(identity.ScopeSkillWrite, func(ctx context.Context) error {
+			was, err := skills.Replace(ctx, part.ID, digest, now.Files)
+			if err != nil || !now.Approved {
+				return err
+			}
+			return skills.Approve(ctx, part.ID, was)
+		})}
+		if approves {
+			err = skills.Approve(wctx, part.ID, digest)
+		}
+		return did, err // files replaced and not approved are taken back too
 	}
 	return nil
-}
-
-func (s *Service) replaceSkill(ctx context.Context, id uuid.UUID, files map[string][]byte, approve bool) error {
-	skills := s.p.Assistants.SkillParts()
-	digest, err := skills.Replace(ctx, id, files)
-	if err != nil || !approve {
-		return err
-	}
-	return skills.Approve(ctx, id, digest)
 }

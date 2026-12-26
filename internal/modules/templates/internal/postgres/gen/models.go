@@ -20,4 +20,5 @@ type TemplatesApplied struct {
 	OwnerID         *uuid.UUID
 	AppliedAt       time.Time
 	Parts           []byte
+	ClaimedAt       *time.Time
 }

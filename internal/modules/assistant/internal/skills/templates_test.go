@@ -68,21 +68,25 @@ func TestATemplatesSkillIsReplaced(t *testing.T) {
 	if err := parts.Approve(f.owner, id, digest); err != nil {
 		t.Fatal(err)
 	}
-	files, approved, err := parts.Contents(f.owner, id)
-	if err != nil || !approved || len(files) != len(first) || !bytes.Equal(files["SKILL.md"], first["release-notes/SKILL.md"]) {
-		t.Errorf("read %v %v %v", files, approved, err)
+	now, err := parts.Contents(f.owner, id)
+	if err != nil || !now.Approved || now.Digest != digest || len(now.Files) != len(first) ||
+		!bytes.Equal(now.Files["SKILL.md"], first["release-notes/SKILL.md"]) {
+		t.Errorf("read %v %v", now, err)
 	}
 	next := filesOf(folder("release-notes", skills.File{Path: "more.md", Content: []byte("More.")}))
 	want, _, err := parts.Inspect(f.owner, next)
 	if err != nil {
 		t.Fatal(err)
 	}
-	replaced, err := parts.Replace(f.owner, id, next)
+	replaced, err := parts.Replace(f.owner, id, digest, next)
 	if err != nil || replaced != want || replaced == digest {
 		t.Errorf("replaced %q, want %q: %v", replaced, want, err)
 	}
-	files, approved, err = parts.Contents(f.owner, id)
-	if err != nil || approved || string(files["more.md"]) != "More." {
-		t.Errorf("read again %v %v %v", files, approved, err)
+	if _, err := parts.Replace(f.owner, id, digest, first); !errors.Is(err, assistant.ErrConflict) {
+		t.Errorf("on files that are there no more: %v", err)
+	}
+	now, err = parts.Contents(f.owner, id)
+	if err != nil || now.Approved || string(now.Files["more.md"]) != "More." {
+		t.Errorf("read again %v %v", now, err)
 	}
 }

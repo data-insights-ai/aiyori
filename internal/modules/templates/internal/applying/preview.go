@@ -75,10 +75,11 @@ func (s *Service) Preview(ctx context.Context, r Request) (Preview, error) {
 	return pl.Preview, err
 }
 
-// newPlan is a plan of nothing yet for d with values.
+// newPlan is a plan of nothing yet for d with values, whose ids it spells
+// one way.
 func newPlan(d definition.Definition, values map[string]any, choice Choice, applier uuid.UUID) plan {
 	return plan{
-		Version: d.Version, def: d, values: values, choice: choice, applierID: applier,
+		Version: d.Version, def: d, values: canonical(d, values), choice: choice, applierID: applier,
 		names: map[string]bool{}, sealed: map[uuid.UUID]bool{}, members: map[int][]uuid.UUID{}, flows: map[flowPlace][]string{},
 		known: definition.Known{Created: map[string]uuid.UUID{}, Channels: map[uuid.UUID]string{}},
 	}

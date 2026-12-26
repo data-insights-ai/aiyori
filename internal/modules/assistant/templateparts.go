@@ -46,14 +46,22 @@ type SkillParts interface {
 	// Create stores the files as a skill of the assistant, waiting for
 	// approval, and returns its id and digest.
 	Create(ctx context.Context, assistantID uuid.UUID, files map[string][]byte) (uuid.UUID, string, error)
-	// Contents are a skill's files and whether they are approved as they
-	// are, for whoever manages it.
-	Contents(ctx context.Context, id uuid.UUID) (files map[string][]byte, approved bool, err error)
-	// Replace puts files in the place of the skill's, which then wait for
-	// approval, and returns their digest.
-	Replace(ctx context.Context, id uuid.UUID, files map[string][]byte) (string, error)
+	// Contents are a skill's files as they are, for whoever manages it.
+	Contents(ctx context.Context, id uuid.UUID) (SkillContents, error)
+	// Replace puts files in the place of those of the digest was, which
+	// then wait for approval, and returns their digest; ErrConflict once
+	// the skill has others.
+	Replace(ctx context.Context, id uuid.UUID, was string, files map[string][]byte) (string, error)
 	Approve(ctx context.Context, id uuid.UUID, digest string) error
 	Delete(ctx context.Context, id uuid.UUID) error
+}
+
+// SkillContents are a skill's files by path, the digest they are stored
+// under and whether that is approved.
+type SkillContents struct {
+	Files    map[string][]byte
+	Digest   string
+	Approved bool
 }
 
 // UseSkillParts binds the skills' operations once the wire built them,
@@ -80,10 +88,10 @@ func (noSkillParts) MayCreate(context.Context, uuid.UUID) error { return errNoSk
 func (noSkillParts) Create(context.Context, uuid.UUID, map[string][]byte) (uuid.UUID, string, error) {
 	return uuid.UUID{}, "", errNoSkillParts
 }
-func (noSkillParts) Contents(context.Context, uuid.UUID) (map[string][]byte, bool, error) {
-	return nil, false, errNoSkillParts
+func (noSkillParts) Contents(context.Context, uuid.UUID) (SkillContents, error) {
+	return SkillContents{}, errNoSkillParts
 }
-func (noSkillParts) Replace(context.Context, uuid.UUID, map[string][]byte) (string, error) {
+func (noSkillParts) Replace(context.Context, uuid.UUID, string, map[string][]byte) (string, error) {
 	return "", errNoSkillParts
 }
 func (noSkillParts) Approve(context.Context, uuid.UUID, string) error { return errNoSkillParts }

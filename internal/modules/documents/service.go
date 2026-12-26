@@ -247,6 +247,7 @@ func (s *Service) CheckRewrite(ctx context.Context, id uuid.UUID, title, markdow
 // Rewrite gives a document another title and text in the place of its
 // own, as the caller. ErrChanged is one that changed since written, its
 // UpdatedAt when the caller read it, or that someone writes in meanwhile.
+// With an error it returns the document whose title it put back, if any.
 func (s *Service) Rewrite(ctx context.Context, id uuid.UUID, written time.Time, title, markdown string) (Document, error) {
 	t, err := s.Get(ctx, id)
 	if err != nil {
@@ -263,20 +264,23 @@ func (s *Service) Rewrite(ctx context.Context, id uuid.UUID, written time.Time, 
 		}
 		edits = append(edits, BlockEdit{Op: OpReplace, Block: b.Name})
 	}
-	renamed := title != t.Title
-	if renamed {
-		if _, err := s.Rename(ctx, id, title); err != nil {
+	named := t.Document
+	if title != t.Title {
+		if named, err = s.Rename(ctx, id, title); err != nil {
 			return Document{}, err
 		}
 	}
-	if _, err := s.Edit(ctx, NewEdit{DocumentID: id, Ref: uuid.NewV7(), Edits: edits}); err != nil {
-		if renamed {
-			_, undo := s.Rename(context.WithoutCancel(ctx), id, t.Title)
-			err = errors.Join(err, undo)
+	e, err := s.Edit(ctx, NewEdit{DocumentID: id, Ref: uuid.NewV7(), Edits: edits})
+	if err != nil {
+		ctx = context.WithoutCancel(ctx)
+		now, read := s.store.Document(ctx, id)
+		if title == t.Title || read != nil || !now.UpdatedAt.Equal(named.UpdatedAt) {
+			return Document{}, errors.Join(err, read) // someone wrote since: theirs stays
 		}
-		return Document{}, err
+		back, undo := s.Rename(ctx, id, t.Title)
+		return back, errors.Join(err, undo)
 	}
-	return s.Document(ctx, id)
+	return e.Document, nil
 }
 
 // delete is Delete, for a document untouched since written alone unless

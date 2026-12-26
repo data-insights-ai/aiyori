@@ -53,10 +53,11 @@ type PartError struct {
 }
 
 // Leftovers are the parts, by index, that undoing did not leave as they
-// were: UndoFailed as the failed request wrote them, and TurnedOff
-// workflows another person owned, whose owner is the caller now and which
-// run again once someone enables them.
-type Leftovers struct{ UndoFailed, TurnedOff []int }
+// were: UndoFailed as the failed request wrote them or as somebody
+// changed them since, and workflows another person owned, whose owner is
+// the caller now: TurnedOff run again once someone enables them, TakenOver
+// were not enabled before.
+type Leftovers struct{ UndoFailed, TurnedOff, TakenOver []int }
 
 func (l Leftovers) String() string {
 	out := ""
@@ -65,6 +66,9 @@ func (l Leftovers) String() string {
 	}
 	if len(l.TurnedOff) > 0 {
 		out += fmt.Sprintf("; the workflows of parts %v belonged to someone else, are yours now and are turned off until someone enables them", l.TurnedOff)
+	}
+	if len(l.TakenOver) > 0 {
+		out += fmt.Sprintf("; the workflows of parts %v, which are not enabled, belonged to someone else and are yours now", l.TakenOver)
 	}
 	return out
 }
@@ -78,7 +82,7 @@ type UndoneError struct {
 
 // Undone is err, as an UndoneError when undoing left something.
 func Undone(err error, left Leftovers) error {
-	if len(left.UndoFailed) == 0 && len(left.TurnedOff) == 0 {
+	if left.String() == "" {
 		return err
 	}
 	return &UndoneError{Leftovers: left, Err: err}

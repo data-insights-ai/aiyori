@@ -5,6 +5,7 @@ package templatestest
 import (
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
@@ -22,6 +23,7 @@ func StoreContract(t *testing.T, open func(t *testing.T) applying.Store) {
 	t.Run("erasing deletes the owned and forgets the applier", func(t *testing.T) { erased(t, open(t)) })
 	t.Run("erasing takes the person's id out of every value", func(t *testing.T) { unnamed(t, open(t)) })
 	t.Run("an update replaces only what it read", func(t *testing.T) { replaced(t, open(t)) })
+	t.Run("one update at a time has the row", func(t *testing.T) { claimed(t, open(t)) })
 	t.Run("the invitations sent afterwards are kept by id", func(t *testing.T) { invited(t, open(t)) })
 	t.Run("a removed applied template is gone", func(t *testing.T) { deleted(t, open(t)) })
 }
@@ -159,9 +161,21 @@ func unnamed(t *testing.T, s applying.Store) {
 	a.Values = map[string]any{
 		"lead": ada.String(), "team": []any{ada.String(), bob.String()}, "alone": []any{ada.String()}, "text": "Ask <@" + ada.String() + ">.",
 	}
-	insert(t, s, a, other)
+	// A release before kept an id as the caller had spelled it.
+	loud, bare := applied(bob, bob), applied(bob, bob)
+	loud.Values = map[string]any{"lead": strings.ToUpper(ada.String()), "text": "Ask " + strings.ToUpper(ada.String()) + "."}
+	bare.Values = map[string]any{"team": []any{strings.ReplaceAll(ada.String(), "-", ""), bob.String()}}
+	insert(t, s, a, other, loud, bare)
 	if err := s.ErasePerson(t.Context(), ada); err != nil {
 		t.Fatal(err)
+	}
+	for id, want := range map[uuid.UUID]map[string]any{
+		loud.ID: {"text": "Ask " + uuid.UUID{}.String() + "."}, bare.ID: {"team": []any{bob.String()}},
+	} {
+		got, err := s.Applied(t.Context(), id)
+		if err != nil || !reflect.DeepEqual(got.Values, want) {
+			t.Errorf("in another spelling: %v, %v", got.Values, err)
+		}
 	}
 	got, err := s.Applied(t.Context(), a.ID)
 	want := map[string]any{"team": []any{bob.String()}, "text": "Ask <@" + uuid.UUID{}.String() + ">."}
@@ -205,5 +219,46 @@ func replaced(t *testing.T, s applying.Store) {
 	got, err = s.Applied(t.Context(), other.ID)
 	if err != nil || got.Version != 1 {
 		t.Errorf("another: %+v, %v", got, err)
+	}
+}
+
+func claimed(t *testing.T, s applying.Store) {
+	ada := uuid.NewV7()
+	a := applied(ada, ada)
+	a.Parts = append(a.Parts, applying.AppliedPart{Index: 1, Kind: "document", ID: uuid.NewV7(), Created: true, Hash: "h", Written: &at})
+	insert(t, s, a)
+	was, err := s.Applied(t.Context(), a.ID)
+	if err != nil || !was.Claimed.IsZero() {
+		t.Fatalf("read %+v, %v", was, err)
+	}
+	since, later := at.Add(time.Minute), at.Add(time.Hour)
+	if err := s.Claim(t.Context(), was, since); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Claim(t.Context(), was, later); !errors.Is(err, templates.ErrStale) {
+		t.Errorf("claimed twice: %v", err)
+	}
+	if err := s.Replace(t.Context(), was, was, templates.AppliedEvent{AppliedID: a.ID, OwnerID: ada}); !errors.Is(err, templates.ErrStale) {
+		t.Errorf("replaced beside the claim: %v", err)
+	}
+	restored := a.Parts[1]
+	restored.Hash, restored.Written = "i", &later
+	if err := s.Release(t.Context(), a.ID, later, []applying.AppliedPart{restored}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Applied(t.Context(), a.ID)
+	if err != nil || !got.Claimed.Equal(since) || got.Parts[1].Hash != "h" {
+		t.Errorf("released by another: %+v, %v", got, err)
+	}
+	if err := s.Release(t.Context(), a.ID, since, []applying.AppliedPart{restored}); err != nil {
+		t.Fatal(err)
+	}
+	got, err = s.Applied(t.Context(), a.ID)
+	if err != nil || !got.Claimed.IsZero() || got.Parts[0].Hash != "h" || got.Parts[1].Hash != "i" || !got.Parts[1].Written.Equal(later) {
+		t.Errorf("released: %+v, %v", got, err)
+	}
+	was.ID = uuid.NewV7()
+	if err := s.Claim(t.Context(), was, since); !errors.Is(err, templates.ErrNotFound) {
+		t.Errorf("one not there: %v", err)
 	}
 }

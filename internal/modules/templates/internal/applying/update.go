@@ -13,6 +13,7 @@ import (
 	"slices"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
@@ -37,6 +38,9 @@ const (
 	StateRemoved State = "removed"
 	// StateGone is one someone removed.
 	StateGone State = "gone"
+	// StateHidden is one the caller may not see, another person's own
+	// workflow: it stays in the applied template as it is, for them.
+	StateHidden State = "hidden"
 )
 
 // UpdateRequest is what an applied template is updated with: the version
@@ -95,13 +99,20 @@ type updating struct {
 	from    Applied
 	changes []change
 	left    []AppliedPart
+	// undone are parts as the row is to keep them once an update that
+	// failed was undone (restored).
+	undone  []AppliedPart
 	catalog definition.Catalog
 }
 
 // PreviewUpdate shows what updating the applied template id would do,
 // writing nothing.
 func (s *Service) PreviewUpdate(ctx context.Context, id uuid.UUID, r UpdateRequest) (UpdatePreview, error) {
-	u, err := s.updatePlan(ctx, id, r)
+	a, err := s.Get(ctx, id)
+	if err != nil {
+		return UpdatePreview{}, err
+	}
+	u, err := s.updatePlan(ctx, a, r)
 	if err != nil {
 		return UpdatePreview{}, err
 	}
@@ -117,20 +128,22 @@ func (s *Service) PreviewUpdate(ctx context.Context, id uuid.UUID, r UpdateReque
 		out.Parts = append(out.Parts, part)
 	}
 	for _, part := range u.left {
+		state := StateRemoved
+		if hidden, err := s.hidden(ctx, part); err != nil {
+			return UpdatePreview{}, err
+		} else if hidden {
+			state = StateHidden
+		}
 		out.Parts = append(out.Parts, UpdatePart{
-			Index: part.Index, Kind: part.Kind, ChannelID: part.ChannelID, ID: part.ID, State: StateRemoved, Writes: part.Created,
+			Index: part.Index, Kind: part.Kind, ChannelID: part.ChannelID, ID: part.ID, State: state, Writes: part.Created && state == StateRemoved,
 		})
 	}
 	return out, nil
 }
 
-// updatePlan compares the applied template id with its template now.
-func (s *Service) updatePlan(ctx context.Context, id uuid.UUID, r UpdateRequest) (*updating, error) {
+// updatePlan compares a with its template now, writing nothing.
+func (s *Service) updatePlan(ctx context.Context, a Applied, r UpdateRequest) (*updating, error) {
 	p, err := identity.PrincipalFrom(ctx)
-	if err != nil {
-		return nil, err
-	}
-	a, err := s.Get(ctx, id)
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +229,8 @@ func (s *Service) nameApplied(ctx context.Context, u *updating, groups map[int][
 // direct is the caller's direct conversation with the template's
 // assistant, where applying opened one: a row of 0.6.0 and before does not
 // say so, but has a workflow without a channel, which posts there. Zero
-// for one the new version names first.
+// for one the new version names first or that is not there: the update
+// opens it once it writes (named).
 func (s *Service) direct(ctx context.Context, a Applied, part AppliedPart, name string) (uuid.UUID, error) {
 	named := slices.ContainsFunc(a.Parts, func(p AppliedPart) bool {
 		return p.Kind == definition.KindWorkflow && p.Key == "" && p.ChannelID == uuid.UUID{}
@@ -228,7 +242,10 @@ func (s *Service) direct(ctx context.Context, a Applied, part AppliedPart, name 
 	if err != nil {
 		return uuid.UUID{}, err
 	}
-	c, err := s.p.NewChannels.OpenDirect(cctx, []uuid.UUID{part.ID})
+	c, err := s.p.NewChannels.FindDirect(cctx, []uuid.UUID{part.ID})
+	if errors.Is(err, chat.ErrNotFound) {
+		return uuid.UUID{}, nil
+	}
 	return c.ID, err
 }
 
@@ -279,7 +296,7 @@ func refuse(st *step, refusal error) error {
 }
 
 // missing is step i whose part could not be read: gone, once the caller
-// reads where it was (stillReads), or refused. A gone part the caller
+// reads where it was (stillReads), hidden from them, or refused. A gone part the caller
 // restores is created anew, and those that name it name the new one.
 func (s *Service) missing(ctx context.Context, u *updating, i int, r UpdateRequest, cause error) error {
 	st, c := &u.steps[i], &u.changes[i]
@@ -293,12 +310,15 @@ func (s *Service) missing(ctx context.Context, u *updating, i int, r UpdateReque
 			st.preview.Refusal = refusal
 			return nil
 		}
-		if unread := s.stillReads(ctx, u.from, *c.part); unread != nil {
+		switch unread := s.stillReads(ctx, *c.part, u.choice.ID); {
+		case errors.Is(unread, errHidden):
+			c.state = StateHidden
+		case unread != nil:
 			return refuse(st, unread)
 		}
 	}
 	// A channel is archived, not deleted: whoever wants it back opens it.
-	c.writes = st.part.Kind != definition.KindChannel && slices.Contains(r.Restore, c.part.ID)
+	c.writes = c.state == StateGone && st.part.Kind != definition.KindChannel && slices.Contains(r.Restore, c.part.ID)
 	if c.writes {
 		as, _ := u.def.Parts[st.part.Index]["as"].(string)
 		if _, named := u.known.Created[as]; named {

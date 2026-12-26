@@ -83,6 +83,10 @@ func (f flows) Create(_ context.Context, r workflows.Request) (workflows.Workflo
 func (f flows) Get(_ context.Context, id uuid.UUID) (workflows.Workflow, error) {
 	return f.kept[id], nil
 }
+func (f flows) Exists(_ context.Context, id uuid.UUID) (bool, error) {
+	_, ok := f.kept[id]
+	return ok, nil
+}
 func (f flows) Update(_ context.Context, id uuid.UUID, ch workflows.Change) (workflows.Workflow, error) {
 	w := f.kept[id]
 	w.Name, w.Definition = *ch.Name, ch.Definition

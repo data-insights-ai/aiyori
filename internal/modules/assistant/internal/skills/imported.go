@@ -55,13 +55,14 @@ func (s *Service) Import(ctx context.Context, in Imported) (Skill, error) {
 	case skill.Digest == Digest(files):
 		return skill, nil
 	}
+	was := skill.Digest
 	skill.Manifest, skill.Digest, skill.Size = manifest, Digest(files), sizeOf(files)
 	skill.UpdatedBy, skill.UpdatedAt = p.UserID, s.now()
 	ev, err := s.event(ctx, skill)
 	if err != nil {
 		return Skill{}, err
 	}
-	if err := s.store.ReplaceSkill(ctx, skill, files, ev); err != nil {
+	if err := s.store.ReplaceSkill(ctx, skill, was, files, ev); err != nil {
 		return Skill{}, err
 	}
 	s.record(ctx, audit.SkillReplaced, skill)

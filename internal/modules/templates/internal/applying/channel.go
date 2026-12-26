@@ -218,6 +218,9 @@ func (s *Service) InviteGuests(ctx context.Context, id uuid.UUID, guests map[int
 	if err != nil {
 		return nil, err
 	}
+	if err := s.free(a); err != nil { // which would not keep the invitations' ids
+		return nil, err
+	}
 	rows, err := guestRows(a, guests)
 	if err != nil {
 		return nil, err

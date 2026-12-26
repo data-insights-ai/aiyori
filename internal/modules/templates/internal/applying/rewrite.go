@@ -2,7 +2,7 @@
 
 package applying
 
-// The update itself: what is new is created and what changed is written,
+// The update itself, under its claim (claim.go): what is new is created and what changed is written,
 // in the order applying creates; a failure takes all of it back. Only then
 // is what the new version no longer has removed, which nothing takes back.
 
@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -32,7 +33,25 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, r UpdateRequest) (Ap
 	if r.Version == 0 {
 		return Applied{}, fmt.Errorf("%w: templateVersion: the version the preview showed", templates.ErrInvalidInput)
 	}
-	u, err := s.updatePlan(ctx, id, r)
+	a, err := s.Get(ctx, id)
+	if err != nil {
+		return Applied{}, err
+	}
+	if a, err = s.claim(ctx, a); err != nil {
+		return Applied{}, err
+	}
+	var undone []AppliedPart
+	next, err := s.update(ctx, a, r, &undone)
+	if err != nil {
+		s.release(ctx, a, undone) // nothing, once the update stored the row
+	}
+	return next, err
+}
+
+// update is Update of a, which it claimed; undone gets what a failure left
+// of the parts it had written.
+func (s *Service) update(ctx context.Context, a Applied, r UpdateRequest, undone *[]AppliedPart) (Applied, error) {
+	u, err := s.updatePlan(ctx, a, r)
 	if err != nil {
 		return Applied{}, err
 	}
@@ -45,6 +64,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, r UpdateRequest) (Ap
 	if err := u.may(r); err != nil {
 		return Applied{}, err
 	}
+	defer func() { *undone = u.undone }()
 	next := u.from
 	next.Version, next.Values = u.Version, storedValues(u.def, u.values)
 	var undos []undo
@@ -54,6 +74,9 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, r UpdateRequest) (Ap
 	for _, part := range u.left {
 		part.Obsolete = true
 		next.Parts = append(next.Parts, part)
+	}
+	if len(u.left) == 0 { // else claimed until they are removed
+		next.Claimed = time.Time{}
 	}
 	if err := s.p.Store.Replace(ctx, u.from, next, next.event()); err != nil {
 		return Applied{}, templates.Undone(err, s.undone(ctx, undos))
@@ -146,7 +169,7 @@ func (s *Service) rewritePart(ctx context.Context, u *updating, st step, c chang
 // removeLeft removes the parts the new version does not have, the last
 // created first, as removing the applied template does: a channel stays,
 // and so do a document someone touched and a data set in use, which are
-// the channel's from now on.
+// the channel's from now on. One the caller may not see stays in the row.
 func (s *Service) removeLeft(ctx context.Context, u *updating, a Applied) (Applied, error) {
 	if len(u.left) == 0 {
 		return a, nil
@@ -156,23 +179,26 @@ func (s *Service) removeLeft(ctx context.Context, u *updating, a Applied) (Appli
 		return c.state == StateEdited && !c.writes && c.part.Kind == definition.KindDocument
 	})
 	next := a
+	next.Claimed = time.Time{}
 	next.Parts = slices.DeleteFunc(slices.Clone(a.Parts), func(p AppliedPart) bool { return p.Obsolete })
-	staying := len(next.Parts)
 	var failed error
+	var stay []AppliedPart
 	for i, part := range slices.Backward(u.left) {
-		outcome, err := s.takeBack(ctx, a, part, u.choice.ID, Removal{}, shown)
+		outcome, err := s.takeBack(ctx, part, u.choice.ID, Removal{}, shown)
+		if errors.Is(err, errHidden) { // for who sees it to remove, by updating again
+			stay = slices.Insert(stay, 0, part)
+			continue
+		}
 		if err != nil {
 			failed = &templates.PartError{Index: part.Index, Kind: part.Kind, Updating: true, Removing: true, Err: err}
-			for _, p := range u.left[:i+1] {
-				p.Obsolete = true
-				next.Parts = append(next.Parts, p)
-			}
+			stay = slices.Concat(u.left[:i+1], stay)
 			break
 		}
 		shown = shown || part.Kind == definition.KindDocument && outcome == Kept
 	}
-	if len(next.Parts) == staying+len(u.left) {
-		return next, failed // nothing removed
+	for _, part := range stay {
+		part.Obsolete = true
+		next.Parts = append(next.Parts, part)
 	}
 	// What was removed is gone also when the request was canceled since.
 	return next, errors.Join(failed, s.p.Store.Replace(context.WithoutCancel(ctx), a, next, next.event()))
@@ -189,6 +215,9 @@ func (s *Service) recordUpdate(ctx context.Context, u *updating, a Applied) {
 		}
 	}
 	for _, part := range u.left {
+		if slices.ContainsFunc(a.Parts, func(p AppliedPart) bool { return p.Obsolete && p.ID == part.ID }) {
+			continue // still there
+		}
 		parts = append(parts, part.Kind+":"+part.ID.String()+":"+string(StateRemoved))
 	}
 	s.p.Audit.Record(ctx, audit.Entry{

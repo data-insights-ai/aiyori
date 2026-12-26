@@ -23,6 +23,8 @@ type flows struct {
 	// held are the names by who holds them.
 	held    map[uuid.UUID][]string
 	deleted []uuid.UUID
+	// unseen are those the caller does not find, though they are there.
+	unseen []uuid.UUID
 	// fails fails creating, failsUpdate updating and failsDelete deleting.
 	fails, failsUpdate, failsDelete error
 	// afterCreate runs once a workflow is created: a test cancels the
@@ -89,14 +91,32 @@ func (f *flows) Create(ctx context.Context, r workflows.Request) (workflows.Work
 	return w, nil
 }
 
-func (f *flows) Get(_ context.Context, id uuid.UUID) (workflows.Workflow, error) {
+// Get answers as the workflows module: a person's own only to them.
+func (f *flows) Get(ctx context.Context, id uuid.UUID) (workflows.Workflow, error) {
+	there, _ := f.Exists(ctx, id)
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	w, ok := f.all[id]
-	if !ok || slices.Contains(f.deleted, id) {
+	w := f.all[id]
+	if !there || slices.Contains(f.unseen, id) || w.Personal() && w.OwnerID != caller(ctx).UserID {
 		return workflows.Workflow{}, workflows.ErrNotFound
 	}
 	return w, nil
+}
+
+func (f *flows) Exists(_ context.Context, id uuid.UUID) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	_, ok := f.all[id]
+	return ok && !slices.Contains(f.deleted, id), nil
+}
+
+// person changes the workflow id as somebody does in the web app.
+func (f *flows) person(id uuid.UUID, change func(w *workflows.Workflow)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	w := f.all[id]
+	change(&w)
+	f.all[id] = w
 }
 
 func (f *flows) Update(ctx context.Context, id uuid.UUID, ch workflows.Change) (workflows.Workflow, error) {
@@ -109,12 +129,15 @@ func (f *flows) Update(ctx context.Context, id uuid.UUID, ch workflows.Change) (
 	if f.failsUpdate != nil {
 		return workflows.Workflow{}, f.failsUpdate
 	}
-	if ch.Version != w.Version {
-		return workflows.Workflow{}, workflows.ErrConflict
+	if ch.Version != w.Version || ch.Named != nil && *ch.Named != w.Name {
+		return workflows.Workflow{}, workflows.ErrStale
 	}
-	w.Name, w.Enabled, w.Version = *cmp.Or(ch.Name, &w.Name), *cmp.Or(ch.Enabled, &w.Enabled), w.Version+1
+	w.Name = *cmp.Or(ch.Name, &w.Name)
+	if ch.Enabled != nil {
+		w.Enabled, w.PausedReason = *ch.Enabled, ""
+	}
 	if ch.Definition != nil {
-		w.Definition, w.OwnerID = ch.Definition, caller(ctx).UserID
+		w.Definition, w.OwnerID, w.Version = ch.Definition, caller(ctx).UserID, w.Version+1
 	}
 	f.all[id] = w
 	return w, nil
@@ -126,11 +149,11 @@ func (f *flows) Delete(ctx context.Context, id uuid.UUID) error {
 	if err := cmp.Or(ctx.Err(), f.failsDelete); err != nil {
 		return err
 	}
+	if _, err := f.Get(ctx, id); err != nil {
+		return err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if slices.Contains(f.deleted, id) {
-		return workflows.ErrNotFound
-	}
 	f.deleted = append(f.deleted, id)
 	return nil
 }

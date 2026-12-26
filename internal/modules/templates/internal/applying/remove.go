@@ -20,6 +20,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
 // Outcome is what removing did to a part.
@@ -83,6 +84,9 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, r Removal) ([]Remove
 	if err != nil {
 		return nil, err
 	}
+	if err := s.free(a); err != nil {
+		return nil, err
+	}
 	var assistantID uuid.UUID
 	for _, part := range a.Parts {
 		if part.Kind == definition.KindAgent {
@@ -92,7 +96,7 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, r Removal) ([]Remove
 	out := make([]RemovedPart, len(a.Parts))
 	shown := false // a document stays, which may show the data set
 	for i, part := range slices.Backward(a.Parts) {
-		outcome, err := s.takeBack(ctx, a, part, assistantID, r, shown)
+		outcome, err := s.takeBack(ctx, part, assistantID, r, shown)
 		if err != nil {
 			return nil, &templates.PartError{Index: part.Index, Kind: part.Kind, Removing: true, Err: err}
 		}
@@ -106,45 +110,69 @@ func (s *Service) Remove(ctx context.Context, id uuid.UUID, r Removal) ([]Remove
 	return out, nil
 }
 
-// takeBack removes one part of a, which is gone only once the caller
+// takeBack removes one part, which is gone only once the caller
 // reads where it was.
-func (s *Service) takeBack(ctx context.Context, a Applied, part AppliedPart, assistantID uuid.UUID, r Removal, shown bool) (Outcome, error) {
+func (s *Service) takeBack(ctx context.Context, part AppliedPart, assistantID uuid.UUID, r Removal, shown bool) (Outcome, error) {
 	outcome, err := s.removePart(ctx, part, assistantID, r, shown)
 	if outcome == Gone {
-		err = s.stillReads(ctx, a, part)
+		err = s.stillReads(ctx, part, assistantID)
 	}
 	return outcome, err
 }
 
+// errHidden is a part that is there, though not for the caller.
+var errHidden = fmt.Errorf("%w: it is another person's own", workflows.ErrForbidden)
+
 // stillReads refuses to take a part that was not found for a part that is
-// gone while the caller does not read its channel: there it may well be,
-// and the applied template, which alone knows of it, stays. A workflow
-// applied before its channel was kept is in one its memberships are in.
-func (s *Service) stillReads(ctx context.Context, a Applied, part AppliedPart) error {
-	var in []uuid.UUID
+// gone while the caller does not read its channel, does not manage the
+// assistant a skill is of, or the part is another person's own workflow
+// (errHidden): there it may well be, and the applied template, which alone
+// knows of it, stays.
+func (s *Service) stillReads(ctx context.Context, part AppliedPart, assistantID uuid.UUID) error {
 	switch {
 	case part.ChannelID != (uuid.UUID{}):
-		in = append(in, part.ChannelID)
-	case part.Kind == definition.KindWorkflow:
-		for _, other := range a.Parts {
-			if other.Kind == definition.KindMembership {
-				in = append(in, other.ID)
-			}
+		cctx, err := as(ctx, identity.ScopeChatRead)
+		if err != nil {
+			return err
 		}
-	}
-	if len(in) == 0 {
-		return nil
-	}
-	cctx, err := as(ctx, identity.ScopeChatRead)
-	if err != nil {
-		return err
-	}
-	for _, id := range in {
-		if _, err := s.p.Chat.Channel(cctx, id); err != nil {
+		if _, err := s.p.Chat.Channel(cctx, part.ChannelID); err != nil {
 			return fmt.Errorf("the part's channel: %w", err)
+		}
+	case part.Kind == definition.KindWorkflow: // its applier's own, or applied before its channel was kept
+		there, err := s.p.Workflows.Exists(ctx, part.ID)
+		if err == nil && there {
+			err = errHidden
+		}
+		return err
+	case part.Kind == definition.KindSkill:
+		actx, err := as(ctx, identity.ScopeAssistantWrite)
+		if err != nil {
+			return err
+		}
+		if _, err := s.p.Assistants.Managed(actx, assistantID); err != nil {
+			return fmt.Errorf("the skill's assistant: %w", err)
 		}
 	}
 	return nil
+}
+
+// hidden reports whether part is there, though not for the caller.
+func (s *Service) hidden(ctx context.Context, part AppliedPart) (bool, error) {
+	if part.Kind != definition.KindWorkflow || part.ChannelID != (uuid.UUID{}) {
+		return false, nil
+	}
+	wctx, err := as(ctx, identity.ScopeWorkflowWrite)
+	if err != nil {
+		return false, nil // the key's missing scope is the removal's refusal
+	}
+	if _, err = s.p.Workflows.Get(wctx, part.ID); !errors.Is(err, workflows.ErrNotFound) {
+		return false, err
+	}
+	err = s.stillReads(ctx, part, uuid.UUID{})
+	if errors.Is(err, errHidden) {
+		return true, nil
+	}
+	return false, err
 }
 
 // removePart runs the part's removal as the caller with its operation's

@@ -6,6 +6,9 @@ VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $
 -- name: InsertSkillFile :exec
 INSERT INTO assistant.skill_files (skill_id, path, content) VALUES ($1, $2, $3);
 
+-- name: SkillDigestForUpdate :one
+SELECT digest FROM assistant.skills WHERE id = $1 FOR UPDATE;
+
 -- name: ReplaceSkill :execrows
 UPDATE assistant.skills SET name = $2, description = $3, license = $4, compatibility = $5, allowed_tools = $6, network = $7,
     scripts = $8, digest = $9, size = $10, updated_by = $11, updated_at = $12, cpu_millis = $13, memory_mib = $14,

@@ -75,6 +75,8 @@ type NewChannels interface {
 	// OpenDirect is the caller's direct conversation with others, which an
 	// assistant part names for the applier's own workflow (openDirect).
 	OpenDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error)
+	// FindDirect is that conversation without opening one.
+	FindDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error)
 	DiscardChannel(ctx context.Context, channelID uuid.UUID) error
 	UpdateChannel(ctx context.Context, id uuid.UUID, change channels.ChannelChange) (chat.ChannelView, error)
 }
@@ -101,6 +103,8 @@ type Workflows interface {
 	MayCreate(ctx context.Context, r workflows.Request, taken ...string) (string, error)
 	Create(ctx context.Context, r workflows.Request) (workflows.Workflow, error)
 	Get(ctx context.Context, id uuid.UUID) (workflows.Workflow, error)
+	// Exists tells one the caller may not see from one that is gone.
+	Exists(ctx context.Context, id uuid.UUID) (bool, error)
 	Update(ctx context.Context, id uuid.UUID, ch workflows.Change) (workflows.Workflow, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 }
@@ -118,6 +122,12 @@ type Store interface {
 	// writes ev in its transaction. templates.ErrStale is one that changed
 	// since (Unchanged), templates.ErrNotFound one no longer there.
 	Replace(ctx context.Context, was, next Applied, ev templates.AppliedEvent) error
+	// Claim notes at as when an update claimed was, which it read;
+	// templates.ErrStale and templates.ErrNotFound as for Replace.
+	Claim(ctx context.Context, was Applied, at time.Time) error
+	// Release ends the claim of at and keeps what undoing made of the
+	// parts restored (WithRestored); nothing once that claim is over.
+	Release(ctx context.Context, id uuid.UUID, at time.Time, restored []AppliedPart) error
 	// Delete deletes the applied template id and writes ev in its
 	// transaction; one not there is templates.ErrNotFound.
 	Delete(ctx context.Context, id uuid.UUID, ev templates.AppliedEvent) error
@@ -322,6 +332,8 @@ type Applied struct {
 	OwnerID   uuid.UUID
 	AppliedAt time.Time
 	Parts     []AppliedPart
+	// Claimed is when the update that runs now claimed it; zero for none.
+	Claimed time.Time
 	// Uninvited are the guests' addresses by their channel part's index,
 	// for an admin to invite: only in Apply's answer, never stored.
 	Uninvited map[int][]string
