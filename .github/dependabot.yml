@@ -35,8 +35,8 @@ updates:
     # for them (GitHub, Troubleshooting Dependabot errors); their alerts
     # still appear and are fixed through the design system.
     # jsdom 31.3.0 hangs the web tests that upload a file.
-    # typescript-eslint does not lint with TypeScript 7.0; it plans to from
-    # 7.1 (typescript-eslint#10940). The docs, not linted by it, are on 7.0.
+    # typescript-eslint (8.76) does not lint with TypeScript 7
+    # (typescript-eslint#10940). The docs, not linted by it, are on 7.0.
     ignore:
       - dependency-name: "@types/node"
         versions: [">= 27"]
@@ -45,7 +45,7 @@ updates:
       - dependency-name: "jsdom"
         versions: ["31.3.0"]
       - dependency-name: "typescript"
-        versions: ["7.0.x"]
+        versions: [">= 7"]
     cooldown:
       default-days: 7
 
@@ -59,11 +59,16 @@ updates:
   # The Dockerfiles, and the images of the Kubernetes manifests, which are
   # Compose's (TestImagesMatchCompose). OpenSandbox's controller and execd
   # are in dev/pins.yaml and move by hand with its server and CRDs
-  # (TestOpenSandboxIsOneRelease).
+  # (TestOpenSandboxIsOneRelease). A new major of PostgreSQL does not read
+  # the data directory of the one before: it needs an upgrade that
+  # deploy.sh runs, never the image alone.
   - package-ecosystem: docker
     directories: ["/deploy", "/deploy/web", "/deploy/postgres", "/deploy/kubernetes/base", "/deploy/kubernetes/components/redis", "/deploy/kubernetes/components/tracing"]
     multi-ecosystem-group: dependencies
     patterns: ["*"]
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
     cooldown:
       default-days: 7
 

@@ -1,5 +1,6 @@
 {
   "path": ["src", "e2e", "scripts"],
+  "minLines": 6,
   "minTokens": 50,
   "threshold": 0,
   "ignore": ["**/*.gen.ts", "src/features/workflows/mocks/kinds.json"],
