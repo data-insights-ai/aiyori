@@ -52,7 +52,8 @@ func writtenOnce(t *testing.T, s WrittenStore) {
 	insertWritten(t, s, w)
 	next, ev := w, templates.ChangedEvent{TemplateID: w.ID}
 	next.Version, next.Scope, next.UpdatedAt = 2, templates.ScopeWorkspace, at.Add(time.Hour)
-	next.Definition, next.Texts = []byte(`{"id":"retro"}`), map[string]templates.Texts{"de": {Title: "Rückblick"}}
+	next.Definition = []byte(`{"id":"retro"}`)
+	next.Texts = map[string]templates.Texts{"de": {Title: "Rückblick", Parameters: map[string]string{"channel": "Kanal"}}}
 	if err := s.UpdateWritten(t.Context(), next, 1, true, templates.DefaultLimits, ev); err != nil {
 		t.Fatal(err)
 	}
