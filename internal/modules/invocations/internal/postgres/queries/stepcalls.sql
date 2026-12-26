@@ -7,6 +7,10 @@ SELECT * FROM invocations.invocations
 WHERE agent_id = sqlc.arg(agent) AND created_at >= sqlc.arg(since) AND trigger = 'workflow' AND message_id IS NOT NULL
 ORDER BY created_at, id;
 
+-- name: StepQuestions :many
+SELECT id, message_id::uuid AS message_id FROM invocations.invocations
+WHERE id = ANY(sqlc.arg(ids)::uuid[]) AND trigger = 'workflow' AND message_id IS NOT NULL;
+
 -- name: OpenStepCalls :many
 SELECT * FROM invocations.invocations
 WHERE message_id = sqlc.arg(message) AND closed_at IS NULL AND trigger = 'workflow'

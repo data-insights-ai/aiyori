@@ -27,6 +27,32 @@ type outsideWorld struct {
 	port  invocations.Chat
 	// asked are the asks the steps posted.
 	asked []chat.AgentAsk
+	// answering, when set, runs once before a call is closed as answered.
+	answering func(id, reply uuid.UUID)
+}
+
+func (o *outsideWorld) StepCall(ctx context.Context, id uuid.UUID) (invocations.Invocation, bool, error) {
+	return o.calls.StepCall(ctx, id)
+}
+
+func (o *outsideWorld) StepQuestions(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	return o.calls.StepQuestions(ctx, ids)
+}
+
+func (o *outsideWorld) StepCallAnswered(ctx context.Context, p invocations.Posted) (invocations.Invocation, bool, error) {
+	return o.calls.StepCallAnswered(ctx, p)
+}
+
+func (o *outsideWorld) AnswerStepCall(ctx context.Context, id, reply uuid.UUID) (bool, error) {
+	if hook := o.answering; hook != nil {
+		o.answering = nil
+		hook(id, reply)
+	}
+	return o.calls.AnswerStepCall(ctx, id, reply)
+}
+
+func (o *outsideWorld) EndStepCall(ctx context.Context, id uuid.UUID, outcome invocations.Outcome) (bool, error) {
+	return o.calls.EndStepCall(ctx, id, outcome)
 }
 
 func newOutside(w *world) *outsideWorld {
@@ -41,7 +67,7 @@ func newOutside(w *world) *outsideWorld {
 		o.asked = append(o.asked, *in.Asks)
 		_, member := w.chat.members[channelID][in.Asks.AgentID]
 		got, err := o.port.Invoke(ctx, chat.Invoke{
-			AgentID: in.Asks.AgentID, AgentKind: identity.KindService, Member: member,
+			CallID: in.Asks.CallID, AgentID: in.Asks.AgentID, AgentKind: identity.KindService, Member: member,
 			Channel: chat.Channel{ID: channelID, Kind: chat.KindPrivate, AssistantMode: chat.AssistantMention},
 			Message: chat.Message{ID: in.ID, ChannelID: channelID, ThreadRootID: in.ThreadRootID}, ReplyID: uuid.NewV7(),
 			AskerID: in.Asks.Asker.UserID, AskerMember: true, Asked: chat.AskedByWorkflow, Until: in.Asks.Until,
@@ -141,6 +167,9 @@ func TestAStepWaitsForAnAgentOutside(t *testing.T) {
 	}
 	answer := w.agentPosts(question.id, "It holds.")
 	w.ended(run, workflows.RunSucceeded, "", invocations.OutcomeAnswered)
+	if got := w.run(run).Steps[0].MessageID(); got != question.id {
+		t.Errorf("the history links %v; want the question %v", got, question.id)
+	}
 	if last := w.chat.posts[len(w.chat.posts)-1]; last.text != "Said: It holds." || w.outsideCall().ReplyID != answer {
 		t.Errorf("posted %q after the answer %v, call %+v", last.text, answer, w.outsideCall())
 	}

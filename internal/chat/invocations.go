@@ -233,6 +233,8 @@ type Invoke struct {
 	AskerGuest, AskerMember bool
 	AskerReads              Grant
 	Asked                   Asking
+	// CallID is the id of a workflow step's call (AgentAsk); zero makes one.
+	CallID uuid.UUID
 	// Until is when a workflow's step stops waiting for an agent that runs
 	// outside (AgentAsk); zero for any other call.
 	Until time.Time
@@ -268,6 +270,11 @@ type Invocations interface {
 	// Closed closes the invocation whose reply is replyID with how its
 	// answer closed; nothing for a reply of none.
 	Closed(ctx context.Context, replyID uuid.UUID, a Answer) error
+	// AnsweredAs closes the open call of the agent in the channel whose
+	// reply is replyID as answered by its message instead, in ctx's
+	// transaction, for an agent that is a member (by now); ErrInvalidInput
+	// when there is none.
+	AnsweredAs(ctx context.Context, agentID, channelID, replyID, message uuid.UUID) error
 	// Depth is the depth of a message author, of kind, posts in the
 	// channel: 0 for a person's.
 	Depth(ctx context.Context, author uuid.UUID, kind identity.Kind, channelID uuid.UUID) (int, error)
@@ -293,6 +300,11 @@ func (NoInvocations) Open(context.Context, uuid.UUID, uuid.UUID) ([]Invocation, 
 // Closed implements Invocations: nothing was logged.
 func (NoInvocations) Closed(context.Context, uuid.UUID, Answer) error { return nil }
 
+// AnsweredAs implements Invocations: nothing was called.
+func (NoInvocations) AnsweredAs(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) error {
+	return ErrNoCall
+}
+
 // Depth implements Invocations: a message keeps what it declared.
 func (NoInvocations) Depth(context.Context, uuid.UUID, identity.Kind, uuid.UUID) (int, error) {
 	return 0, nil
@@ -312,6 +324,12 @@ func (k Kernel) Invoke(ctx context.Context, in Invoke) (Invoked, error) {
 // in the transaction that closes its answer.
 func (k Kernel) AnswerClosed(ctx context.Context, replyID uuid.UUID, a Answer) error {
 	return k.s.invocations.Closed(ctx, replyID, a)
+}
+
+// AnsweredAs closes a member's call as answered by its message
+// (Invocations.AnsweredAs).
+func (k Kernel) AnsweredAs(ctx context.Context, agentID, channelID, replyID, message uuid.UUID) error {
+	return k.s.invocations.AnsweredAs(ctx, agentID, channelID, replyID, message)
 }
 
 // AgentDepth is the depth of m, posted by an author of kind: what it
@@ -372,27 +390,4 @@ func (k Kernel) StillInvoked(ctx context.Context, a Access, replyID uuid.UUID) e
 		return ErrForbidden
 	}
 	return nil
-}
-
-// DocumentsChannel is Channel for whoever lists its documents: who reads
-// the conversation, never an agent there by an invocation alone.
-func (s *Service) DocumentsChannel(ctx context.Context, id uuid.UUID) (ChannelView, error) {
-	a, err := s.accessTo(ctx, id)
-	if err != nil {
-		return ChannelView{}, err
-	}
-	return a.View(), nil
-}
-
-// DocumentChannel is the conversation of the document whose message this
-// is, for whoever reads the document (Access.ReadsDocument).
-func (s *Service) DocumentChannel(ctx context.Context, messageID uuid.UUID) (ChannelView, error) {
-	m, a, err := s.readMessage(ctx, messageID)
-	if err != nil {
-		return ChannelView{}, err
-	}
-	if !a.ReadsDocument(m) {
-		return ChannelView{}, ErrNotFound
-	}
-	return a.View(), nil
 }

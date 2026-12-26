@@ -49,7 +49,8 @@ func TestAWorkflowsStepReachesAMemberAgent(t *testing.T) {
 	h.Posted(asked)
 	h.Posted(asked)
 	payload := sent(h, grok.secret)
-	if payload["messageId"] != asked.ID.String() || payload["type"] != "mention" || payload["markdown"] != text {
+	if payload["messageId"] != asked.ID.String() || payload["type"] != "mention" || payload["markdown"] != text ||
+		payload["replyId"] != call.ReplyID.String() {
 		t.Errorf("payload %+v", payload)
 	}
 	ask, _ := payload["ask"].(map[string]any)

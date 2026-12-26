@@ -6085,6 +6085,9 @@ type AccountReachedPayload struct {
 	Markdown  *string            `json:"markdown,omitempty"`
 	MessageId openapi_types.UUID `json:"messageId"`
 
+	// ReplyId For the question of a workflow's step: names the call. An answer posted with it as its id (postMessage) reaches its question wherever in the conversation it stands.
+	ReplyId *openapi_types.UUID `json:"replyId,omitempty"`
+
 	// ThreadRootId The thread's first message, for a reply.
 	ThreadRootId *openapi_types.UUID `json:"threadRootId,omitempty"`
 
@@ -13354,7 +13357,7 @@ type NewMessage struct {
 	// Epoch The MLS epoch the ciphertext was encrypted in; with ciphertext only.
 	Epoch *Epoch `json:"epoch,omitempty"`
 
-	// Id With ciphertext, and only then, required: the message's id, a UUIDv7 of now (within 5 minutes of the server's clock, as messages are ordered by id) the browser chose and sealed into the ciphertext with the channel and thread, so readers notice a message the server moved. Posting again with the same id answers the message posted (a retry); another person's or channel's id is a 409.
+	// Id Without ciphertext, the replyId of a call an agent answers (InvocationEnvelope, AccountReachedPayload), anything else is a 400: where the agent is no member it becomes the message's id, where it is, it says which call the message answers. With ciphertext required: the message's id, a UUIDv7 of now (within 5 minutes of the server's clock, as messages are ordered by id) the browser chose and sealed into the ciphertext with the channel and thread, so readers notice a message the server moved. Posting again with the same id answers the message posted (a retry); another person's or channel's id is a 409.
 	Id *openapi_types.UUID `json:"id,omitempty"`
 
 	// Interaction Buttons and a form for the message, which may then have no text.
@@ -16320,7 +16323,7 @@ type WorkflowRun struct {
 	Data    *map[string]string `json:"data,omitempty"`
 	EndedAt *time.Time         `json:"endedAt,omitempty"`
 
-	// Error Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), runDepth (a start step past the policy's depth of what runs cause), inputTooLong (a connector step whose call asks for a yes with an input longer than a message may be), inputRestricted (whoever would allow a connector step's call may not read the restricted data it sends), perHour (past the policy's runs per hour).
+	// Error Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), runDepth (a start step past the policy's depth of what runs cause), inputTooLong (a connector step whose call asks for a yes, or a step that asks an agent outside, with more text than a message may have), inputRestricted (whoever would allow a connector step's call may not read the restricted data it sends), perHour (past the policy's runs per hour).
 	Error *string            `json:"error,omitempty"`
 	Id    openapi_types.UUID `json:"id"`
 
@@ -16388,7 +16391,7 @@ type WorkflowRunStep struct {
 	Error *string `json:"error,omitempty"`
 	Kind  string  `json:"kind"`
 
-	// MessageId The message the step posted (post, ask, poll, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
+	// MessageId The message the step posted (post, ask, poll, entry, an assistant's answer, the question to an agent outside), once it acted; absent for any other step. The caller opens it only where they read.
 	MessageId *openapi_types.UUID `json:"messageId,omitempty"`
 
 	// Path The step's place in the definition, as a JSON pointer (/steps/1/then/0).

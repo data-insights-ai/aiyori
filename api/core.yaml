@@ -8122,7 +8122,11 @@ components:
           type: string
           format: uuid
           description: >-
-            With ciphertext, and only then, required: the message's id, a
+            Without ciphertext, the replyId of a call an agent answers
+            (InvocationEnvelope, AccountReachedPayload), anything else is a
+            400: where the agent is no member it becomes the message's id,
+            where it is, it says which call the message answers.
+            With ciphertext required: the message's id, a
             UUIDv7 of now (within 5 minutes of the server's clock, as messages
             are ordered by id) the browser chose and sealed into the ciphertext
             with the channel and thread, so readers notice a message the server

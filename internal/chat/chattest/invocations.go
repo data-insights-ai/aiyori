@@ -116,6 +116,22 @@ func (f *Invocations) Closed(_ context.Context, replyID uuid.UUID, a chat.Answer
 	return nil
 }
 
+// AnsweredAs implements chat.Invocations.
+func (f *Invocations) AnsweredAs(ctx context.Context, agentID, channelID, replyID, message uuid.UUID) error {
+	f.mu.Lock()
+	open := slices.ContainsFunc(f.open, func(i openInvocation) bool {
+		return i.AgentID == agentID && i.ChannelID == channelID && i.ReplyID == replyID
+	})
+	f.mu.Unlock()
+	if !open {
+		return chat.ErrNoCall
+	}
+	if err := f.Closed(ctx, replyID, chat.Answer{State: chat.AnswerDone}); err != nil {
+		return err
+	}
+	return f.Closed(ctx, message, chat.Answer{State: chat.AnswerDone})
+}
+
 // Depth implements chat.Invocations: 0 for a person's message, for an
 // agent's the highest hops of its open invocations there, at least 1.
 func (f *Invocations) Depth(_ context.Context, author uuid.UUID, kind identity.Kind, channelID uuid.UUID) (int, error) {

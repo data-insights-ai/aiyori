@@ -32,6 +32,10 @@ func stepping(t *testing.T, s invocations.Store) {
 	if err != nil || !slices.Equal(idsOf(got), []uuid.UUID{member.ID, visiting.ID}) {
 		t.Errorf("the agent's calls since: %v, %v", idsOf(got), err)
 	}
+	questions, err := s.StepQuestions(ctx, []uuid.UUID{member.ID, hosted.ID, mention.ID, uuid.NewV7()})
+	if err != nil || len(questions) != 1 || questions[member.ID] != message {
+		t.Errorf("the calls' questions: %v, %v", questions, err)
+	}
 	answeredOnce(t, s, member.ID)
 	open, err := s.OpenStepCalls(ctx, message)
 	if err != nil || !slices.Equal(idsOf(open), []uuid.UUID{old.ID, visiting.ID}) {

@@ -160,3 +160,33 @@ func (q *Queries) StepCalls(ctx context.Context, arg StepCallsParams) ([]Invocat
 	}
 	return items, nil
 }
+
+const stepQuestions = `-- name: StepQuestions :many
+SELECT id, message_id::uuid AS message_id FROM invocations.invocations
+WHERE id = ANY($1::uuid[]) AND trigger = 'workflow' AND message_id IS NOT NULL
+`
+
+type StepQuestionsRow struct {
+	ID        uuid.UUID
+	MessageID uuid.UUID
+}
+
+func (q *Queries) StepQuestions(ctx context.Context, ids []uuid.UUID) ([]StepQuestionsRow, error) {
+	rows, err := q.db.Query(ctx, stepQuestions, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []StepQuestionsRow{}
+	for rows.Next() {
+		var i StepQuestionsRow
+		if err := rows.Scan(&i.ID, &i.MessageID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}

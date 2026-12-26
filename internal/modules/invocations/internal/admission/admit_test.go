@@ -5,11 +5,13 @@ package admission_test
 import (
 	"context"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/admission"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/calllog"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/handles"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/revoke"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/rules"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
@@ -31,6 +33,18 @@ func (h hops) OpenWithoutMembership(context.Context, uuid.UUID, uuid.UUID) ([]ca
 }
 
 func (h hops) OpenHops(_ context.Context, agent, _ uuid.UUID) ([]int, error) { return h[agent], nil }
+
+func (h hops) StepCalls(context.Context, uuid.UUID, time.Time) ([]calllog.Invocation, error) {
+	return nil, nil
+}
+
+func (h hops) AnswerStepCall(context.Context, uuid.UUID, uuid.UUID, time.Time) (bool, error) {
+	return false, nil
+}
+
+func (h hops) EndHandles(context.Context, handles.Scope, handles.Reason, time.Time) (int, error) {
+	return 0, nil
+}
 
 // A person's message has depth 0, an agent's the highest hops of its
 // open calls there and at least 1; a chain past chat.MaxAgentDepth is

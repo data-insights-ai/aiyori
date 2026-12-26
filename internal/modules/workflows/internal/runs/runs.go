@@ -103,6 +103,7 @@ func NewService(p Ports) *Service {
 	}
 	read := &history.Service{
 		Store: p.Store, Definitions: p.Definitions, Chat: p.Chat, Held: p.Held, DataSets: p.DataSets, Costs: p.Costs, Calls: p.Connectors,
+		Questions: p.OutsideAgents,
 	}
 	return &Service{Service: read, p: p, m: workflows.Measures()}
 }

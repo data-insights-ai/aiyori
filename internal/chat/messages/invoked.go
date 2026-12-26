@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/forms"
 	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
 	"github.com/data-insights-ai/aiyori/internal/chat/notices"
 )
@@ -145,5 +146,25 @@ func (s *Service) settled(ctx context.Context, channelID uuid.UUID, in chat.NewM
 	if done, ok, err := s.posted(ctx, channelID, in.ID); err != nil || ok {
 		return done, ok, err
 	}
+	if in.ReplyID != (uuid.UUID{}) {
+		reply := in
+		reply.ID = in.ReplyID
+		if done, ok, err := s.posted(ctx, channelID, reply.ID); err != nil || ok {
+			return done, ok, err
+		}
+		return s.answer(ctx, channelID, reply)
+	}
 	return s.answer(ctx, channelID, in)
+}
+
+// attach attaches what the member's message m carries and closes the call
+// it answers, when it names one (chat.NewMessage.ReplyID), in the message's
+// transaction.
+func (s *Service) attach(ctx context.Context, tx chat.Store, a chat.Access, m chat.Message, in chat.NewMessage) ([]chat.Attachment, error) {
+	if in.ReplyID != (uuid.UUID{}) {
+		if err := s.k.AnsweredAs(ctx, m.AuthorID, m.ChannelID, in.ReplyID, m.ID); err != nil {
+			return nil, err
+		}
+	}
+	return forms.AttachParts(ctx, tx, a, m, in)
 }

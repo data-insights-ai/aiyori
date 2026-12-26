@@ -85,3 +85,13 @@ func TestTheInstructionIsTheOwners(t *testing.T) {
 		t.Errorf("read %+v", got)
 	}
 }
+
+// Markup keeps about its size: only "<" is escaped, six characters for
+// one.
+func TestMarkupStaysShort(t *testing.T) {
+	page := strings.Repeat("<p class='x'>Some text &amp; more</p>\n", 500)
+	text, err := stepask.Text(uuid.NewV7(), "Read {{trigger.text}}", map[string]string{"trigger.text": page})
+	if err != nil || len(text) > len(page)*3/2 {
+		t.Errorf("%d characters became %d, %v", len(page), len(text), err)
+	}
+}

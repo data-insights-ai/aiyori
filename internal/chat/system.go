@@ -158,8 +158,10 @@ type WorkflowRun struct {
 // conversation or not, for Asker, the workflow's owner, whose rights
 // decide whether the agent may be asked and what it reads. The call stays
 // open until Until at the latest.
+//
+// CallID is the call's id, the step's effect, so the call finds its step.
 type AgentAsk struct {
-	AgentID uuid.UUID
-	Asker   identity.Principal
-	Until   time.Time
+	CallID, AgentID uuid.UUID
+	Asker           identity.Principal
+	Until           time.Time
 }

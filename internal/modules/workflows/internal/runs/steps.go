@@ -143,6 +143,9 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 		with(&msg)
 	}
 	m, err := s.postOnce(as, a, place, msg)
+	if errors.Is(err, chat.ErrAgentBusy) {
+		return posted{place: place}, nil, err
+	}
 	if errors.Is(err, chat.ErrAgentNotAsked) {
 		return posted{}, &outcome{failed: workflows.ErrorAgentLost, lost: true}, nil
 	}

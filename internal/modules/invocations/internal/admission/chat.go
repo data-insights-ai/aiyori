@@ -13,8 +13,10 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/calllog"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/grants"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/handles"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/revoke"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/stepcalls"
 )
 
 // The modules whose switch Chat asks (module.Core.On): an external agent
@@ -64,7 +66,7 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 	}
 	now := c.s.p.Now()
 	inv := calllog.Invocation{
-		ID: uuid.NewV7(), AgentID: in.AgentID, AskerID: in.AskerID, ChannelID: in.Channel.ID,
+		ID: callID(in), AgentID: in.AgentID, AskerID: in.AskerID, ChannelID: in.Channel.ID,
 		MessageID: in.Message.ID, ThreadRootID: in.Message.ThreadRootID, ReplyID: in.ReplyID,
 		Trigger: ask.Trigger, Hops: adm.Hops, Grant: adm.Grant, Runtime: ask.Runtime, Member: adm.Member, CreatedAt: now,
 		Host: host,
@@ -100,6 +102,14 @@ func (c Chat) Invoke(ctx context.Context, in chat.Invoke) (chat.Invoked, error) 
 	return out, nil
 }
 
+// callID is the id a workflow's step gave its call, else a new one.
+func callID(in chat.Invoke) uuid.UUID {
+	if in.CallID != (uuid.UUID{}) {
+		return in.CallID
+	}
+	return uuid.NewV7()
+}
+
 // reach is how in's agent is told apart before it is admitted: one that is
 // no member (outside), and a member that runs outside and a workflow's step
 // asks (stepMember); nil for any other member, which is reached as today.
@@ -115,13 +125,25 @@ func (c Chat) reach(in chat.Invoke) func(context.Context, chat.Invoke, *Ask) (st
 
 // stepMember fills in ask the runtime of a member that runs outside, and
 // gives the host its webhook sends to; none for an account that is no
-// agent, a workflow's own or a system's.
+// agent, a workflow's own or a system's. It fails with chat.ErrAgentBusy
+// where another question could take the answer, decided behind the
+// agent's lock so two steps that ask at once see each other.
 func (c Chat) stepMember(ctx context.Context, in chat.Invoke, ask *Ask) (string, bool, error) {
 	d, err := c.s.p.Describe(ctx, in.AgentID, in.AgentKind)
 	if err != nil || d.Party != identity.PartyAgent {
 		return "", err == nil, err
 	}
 	ask.Runtime = d.Runtime
+	if err := c.s.p.Store.LockRules(ctx, revoke.RuleLock{Agent: in.AgentID, Exclusive: true}); err != nil {
+		return "", false, fmt.Errorf("lock the agent's calls: %w", err)
+	}
+	calls, err := c.s.p.Store.StepCalls(ctx, in.AgentID, c.s.p.Now().Add(-stepcalls.Kept))
+	if err != nil {
+		return "", false, fmt.Errorf("read the agent's calls: %w", err)
+	}
+	if stepcalls.Taken(calls, in.Channel.ID, in.Message.ThreadRootID, in.Channel.Kind == chat.KindDirect) {
+		return "", false, chat.ErrAgentBusy
+	}
 	return d.Host, false, nil
 }
 
@@ -271,6 +293,36 @@ func (c Chat) Open(ctx context.Context, agentID, channelID uuid.UUID) ([]chat.In
 // transaction.
 func (c Chat) Closed(ctx context.Context, replyID uuid.UUID, a chat.Answer) error {
 	return c.s.p.Handles.CloseReply(ctx, replyID, outcomeOf(a))
+}
+
+// AnsweredAs implements chat.Invocations: a step's call of a member, or a
+// call from before the agent became one, names the message as its reply.
+func (c Chat) AnsweredAs(ctx context.Context, agentID, channelID, replyID, message uuid.UUID) error {
+	calls, err := c.s.p.Store.OpenWithoutMembership(ctx, agentID, channelID)
+	if err != nil {
+		return err
+	}
+	now := c.s.p.Now()
+	steps, err := c.s.p.Store.StepCalls(ctx, agentID, now.Add(-stepcalls.Kept))
+	if err != nil {
+		return err
+	}
+	calls = append(calls, steps...)
+	i := slices.IndexFunc(calls, func(inv calllog.Invocation) bool {
+		return inv.ReplyID == replyID && inv.ChannelID == channelID && inv.Outcome == "" && inv.Runtime == runtime.External
+	})
+	if i < 0 {
+		return chat.ErrNoCall
+	}
+	ok, err := c.s.p.Store.AnswerStepCall(ctx, calls[i].ID, message, now)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return chat.ErrNoCall // it closed meanwhile
+	}
+	_, err = c.s.p.Store.EndHandles(ctx, handles.Scope{Invocation: calls[i].ID}, handles.ReplyClosed, now)
+	return err
 }
 
 // outcomeOf is how an answer that closed ends its invocation.

@@ -108,7 +108,7 @@ func newWorld(t *testing.T) *world {
 	w.runs = engineOn(runs.Ports{
 		Store: w.store, Definitions: w.defs, Chat: w.chat, Labels: w.labels, Accounts: w.accounts, Audit: w.audit,
 		Reminders: w.reminders, Record: w.record, Now: now, Calls: w.integrations, Connectors: w.tools, Trust: w.tools,
-		Invocations: w.invocations, OutsideAgents: w.outside.calls, DataSets: w.sets,
+		Invocations: w.invocations, OutsideAgents: w.outside, DataSets: w.sets,
 	})
 	w.orphans = &orphans.Service{Store: w.store, Definitions: w.defs, Runs: w.runs.Service, Chat: w.chat, Now: now}
 	return w
@@ -377,6 +377,7 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 	if in.Asks != nil {
 		if err := c.asking(ctx, channelID, in); err != nil {
 			delete(c.messages, in.ID)
+			c.posts = c.posts[:len(c.posts)-1]
 			return chat.MessageView{}, err
 		}
 	}

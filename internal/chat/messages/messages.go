@@ -83,7 +83,7 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 		if err := insertPosted(ctx, tx, events, s.k.Now, a, &m, in); err != nil {
 			return err
 		}
-		if attached, err = forms.AttachParts(ctx, tx, a, m, in); err != nil {
+		if attached, err = s.attach(ctx, tx, a, m, in); err != nil {
 			return err
 		}
 		mentioned, err := firstVersion(ctx, tx, events, m, text, set)

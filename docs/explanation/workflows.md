@@ -399,11 +399,18 @@ as a mention asks it ([Agents](../explanation/agents.md#a-workflow-s-step)), not
 - **The question is a message.** The step posts its instruction
   in its place and thread, mentioning the agent, as the
   workflow's account (as the person, in a person's own workflow). Everyone
-  in the place reads it, and the run's history links to it.
+  in the place reads it, and the run's history links to it. A question
+  longer than a message fails the step as `inputTooLong`.
+- **Each answer reaches its question.** In a thread that holds another
+  question to the agent, open or never answered, the step asks at the top
+  of the channel instead, which starts a thread of its own. At the top of a
+  direct conversation it waits until no question is open there. An agent
+  may also name the call by its `replyId`, which counts anywhere.
 - **The owner asks.** The rules of a mention decide for the workflow's
   owner (a workspace workflow's: its account) whether the agent may be asked
   there, member or not: switches, grants, askers, caps, the chain of
-  agents. Not allowed, nothing is posted and the run fails as `agentLost`,
+  agents. A member that leaves the place while the step waits is missed
+  within 10 minutes. Not allowed, nothing is posted and the run fails as `agentLost`,
   which pauses the workflow, as for a hosted agent. A cap fails the step as
   `agentLimit`, an agent that cannot be reached as `agentUnreachable`.
 - **Values stay apart from the instruction**, as for a hosted agent. The
@@ -429,6 +436,7 @@ as a mention asks it ([Agents](../explanation/agents.md#a-workflow-s-step)), not
   instruction. It stands beside no trust rule, as the agent holds no
   tool of Aiyori's.
 
+A channel's upkeep asks hosted agents only.
 Nobody pays for such a step in Aiyori; it counts toward the caps on calls
 of agents where the agent is no member. `reads` does not apply to it.
 

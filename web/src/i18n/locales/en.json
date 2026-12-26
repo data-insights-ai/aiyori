@@ -5058,7 +5058,7 @@
       "accountLost": "Its account is gone.",
       "stepNotAllowed": "The workspace no longer allows a step's kind.",
       "dataLimit": "A run held more data than allowed.",
-      "inputTooLong": "What a connector step sends is too long to be shown for a yes.",
+      "inputTooLong": "What the step sends is too long for a message: a connector's input to be shown for a yes, or an agent's question.",
       "inputRestricted": "Whoever allows a connector step's call may not read the restricted data it sends.",
       "agentLost": "Its agent is gone.",
       "agentLimit": "Its agent reached a limit.",

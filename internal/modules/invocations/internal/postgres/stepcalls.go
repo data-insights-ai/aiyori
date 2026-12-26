@@ -17,6 +17,16 @@ func (s *Store) StepCalls(ctx context.Context, agent uuid.UUID, since time.Time)
 	return all(rows, invocation), err
 }
 
+// StepQuestions implements invocations.Store.
+func (s *Store) StepQuestions(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	rows, err := s.q(ctx).StepQuestions(ctx, ids)
+	out := make(map[uuid.UUID]uuid.UUID, len(rows))
+	for _, row := range rows {
+		out[row.ID] = row.MessageID
+	}
+	return out, err
+}
+
 // OpenStepCalls implements invocations.Store.
 func (s *Store) OpenStepCalls(ctx context.Context, message uuid.UUID) ([]invocations.Invocation, error) {
 	rows, err := s.q(ctx).OpenStepCalls(ctx, &message)

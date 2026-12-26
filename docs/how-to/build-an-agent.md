@@ -260,8 +260,15 @@ otherwise:
 - Where the agent is a member, answer in the message's thread
   (`postMessage` with `threadRootId` set to the message's id, or to its
   thread's root when it is in one). The agent's first message there is the
-  answer the workflow goes on with, so post it once it is complete.
-- Where it is no member, answer the envelope as above, under its `replyId`.
+  answer the workflow goes on with, so post it once it is complete. One
+  thread holds one question to your agent at a time.
+- Or name the call: set `id` to the `replyId` of the webhook's request, and
+  the message is the answer wherever in the conversation you post it. It
+  is the safer way in a direct conversation, where a late answer at the top
+  could pass for the next question's. Once the call has ended, a message
+  with its `replyId` is refused.
+- Where it is no member, answer the envelope as above, under its `replyId`,
+  also when the agent was added to the conversation meanwhile.
 
 An answer after the deadline changes nothing in the workflow.
 
@@ -287,8 +294,10 @@ Material, the values named above in double braces. It is data others may have wr
   but cannot check what your agent makes of it, so give the agent's key no
   scope that a tricked answer could misuse.
 - No value can close the block or open another: the block is the last one
-  marked `aiyori-material`, each value is one JSON string, and `<`, `>` and
-  `&` in it are JSON escapes. Decode it as JSON; do not cut it by text.
+  marked `aiyori-material`, each value is one JSON string, and `<` in it is
+  a JSON escape. Decode it as JSON; do not cut it by text.
+- Instruction and values together fit one message (40000 characters, each
+  `<` counts as six). A longer question is not posted, never cut short.
 - Where the webhook's request carries the `markdown`, it also carries `ask`
   with `instruction` and `material` read apart. An envelope carries no text:
   read the message and split it as above.

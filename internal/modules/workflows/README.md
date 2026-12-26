@@ -335,7 +335,9 @@ versions, checks them against the catalog of kinds, and runs them.
   owner); an owner who lost the right fails the step. A workspace
   workflow, which only admins write, may post one.
 - `agent` with an agent that runs outside (`runs/outsideagent.go`) posts
-  its instruction under the step's effect id, mentioning the agent, with
+  its instruction, mentioning the agent, under an id derived from the
+  step's effect id, which is the call's own (so an older release, which
+  looks for the answer under the effect id, never finds the question), with
   the values it names apart from it as material (chat's `stepask`), with
   the ask for the owner (`chat.NewMessage.Asks`): chat asks the
   invocations module in the post's transaction and posts nothing where the
@@ -343,7 +345,9 @@ versions, checks them against the catalog of kinds, and runs them.
   is open while the step waits, a day unless `deadlineMinutes` says (7
   days at most). `message.posted` of a service account that answers it
   wakes the run (`AgentAnswered`); every 10 minutes the step looks whether
-  the call ended without one. A failed, timed out or canceled step ends the
+  the call ended without one or the agent left. Where the answer could be
+  another question's chat posts nothing (`chat.ErrAgentBusy`) and the step
+  asks at the top, or waits in a direct conversation. A failed, timed out or canceled step ends the
   call, so a late answer wakes nothing. `steps.<id>.message` is the
   answer; the history links to the question. Nobody pays for it
   (`paidSteps`), and validation takes only a service account that is an

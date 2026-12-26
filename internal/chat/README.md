@@ -98,7 +98,10 @@ Each part is a package on the kernel; a part with tables has its own `Store`.
   agent a reply closed at once with the problem, the message posting all
   the same; an admitted external agent no reply chat opens. A workflow's step asks
   one with `NewMessage.Asks` (`answers/step.go`), for the step's asker and
-  until its deadline; not allowed, nothing is posted (`ErrAgentNotAsked`). Closing an
+  until its deadline; not allowed, or where another question could take the answer, nothing is
+  posted (`ErrAgentNotAsked`, `ErrAgentBusy`). An agent names the call it answers by
+  its reply id (`NewMessage.ReplyID`): where it is no member that is the
+  message's id, a member's message closes the call as its answer. Closing an
   answer closes its invocation. The assistant alone writes its open
   answer. The reply of an agent that is no member keeps the grant it was
   admitted with (`Message.ReadGrant`, stored as the reply is), which

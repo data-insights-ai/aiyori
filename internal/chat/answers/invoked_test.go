@@ -73,3 +73,45 @@ func TestAnExternalAgentsAnswerMentionsWhoItNames(t *testing.T) {
 		t.Errorf("told %v, not ada of her mention", told)
 	}
 }
+
+// Through the API an answer names its call by the reply's id: of an agent
+// that is no member it becomes the message; of one that is a member by now
+// it is a message of its own that closes the call.
+func TestAnAnswerNamesItsCall(t *testing.T) {
+	for name, joined := range map[string]bool{"no member": false, "a member by now": true} {
+		t.Run(name, func(t *testing.T) {
+			a := assistants.NewAnswers(t)
+			agent := uuid.NewV7()
+			a.Accounts.Accounts[agent], a.Accounts.Services[agent] = true, true
+			a.Invocations.External = &chat.Grant{Reach: chat.ReachMessage}
+			a.Post(t, a.Ada, a.Design, chattest.Mention(agent)+" look", uuid.UUID{})
+			reply := a.Invocations.Calls[0].ReplyID
+			if joined {
+				if _, err := a.Channels.AddMember(a.Ada, a.Design, agent); err != nil {
+					t.Fatal(err)
+				}
+			}
+			got, err := a.Messages.Post(a.As(agent), a.Design, chat.NewMessage{ReplyID: reply, Markdown: "done"})
+			if err != nil || (got.ID == reply) == joined {
+				t.Fatalf("the answer %v to %v, %v", got.ID, reply, err)
+			}
+			if ended, ok := a.Invocations.Ended[got.ID]; !ok || ended.State != chat.AnswerDone {
+				t.Errorf("the call closed with %+v, %t", ended, ok)
+			}
+		})
+	}
+}
+
+// An id that is no open call's of the author posts nothing.
+func TestAMessageThatAnswersNoCallIsNotPosted(t *testing.T) {
+	a := assistants.NewAnswers(t)
+	if _, err := a.Channels.AddMember(a.Ada, a.Design, a.BobID); err != nil {
+		t.Fatal(err)
+	}
+	for _, as := range []uuid.UUID{a.AdaID, a.BobID} {
+		_, err := a.Messages.Post(a.As(as), a.Design, chat.NewMessage{ReplyID: uuid.NewV7(), Markdown: "to nothing"})
+		if !errors.Is(err, chat.ErrInvalidInput) {
+			t.Errorf("an id of no call: %v", err)
+		}
+	}
+}

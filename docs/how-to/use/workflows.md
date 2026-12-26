@@ -205,7 +205,8 @@ messages:
   who runs it. Everyone in the channel reads the message, and it
   goes to the agent's operator outside Aiyori.
 - The agent answers in that message's thread; the workflow goes on with its
-  first message there. An agent that is no member of the channel is asked only where
+  first message there. When that thread already holds a question to the
+  same agent without an answer, the step asks in the channel instead. An agent that is no member of the channel is asked only where
   a mention of it by the person the workflow acts for would be
   ([Agents](agents.md)).
 - **Stop waiting after … minutes** says how long the step waits: 1440 (24
@@ -215,6 +216,8 @@ messages:
   channel and does not change the run.
 - When the agent's webhook does not take the question, the step fails with
   **Its agent could not be reached.**
+- When the instruction with its values is longer than a message (40000
+  characters), nothing is posted and the step fails. Name fewer or shorter values.
 - **Retry** on such a run asks the agent again, in a new message.
 
 Nobody is billed in Aiyori for the answer.

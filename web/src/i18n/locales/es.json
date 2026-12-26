@@ -5058,7 +5058,7 @@
       "accountLost": "Su cuenta ya no existe.",
       "stepNotAllowed": "El espacio de trabajo ya no permite el tipo de un paso.",
       "dataLimit": "Una ejecución contenía más datos de los permitidos.",
-      "inputTooLong": "Lo que envía un paso de conector es demasiado largo para mostrarlo y autorizarlo.",
+      "inputTooLong": "Lo que envía el paso es demasiado largo para un mensaje: la entrada de un conector que se debe autorizar o la pregunta a un agente.",
       "inputRestricted": "Quien autoriza la llamada de un paso de conector no puede leer los datos restringidos que envía.",
       "agentLost": "Su agente ya no existe.",
       "agentLimit": "Su agente ha alcanzado un límite.",

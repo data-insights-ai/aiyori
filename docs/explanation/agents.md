@@ -250,9 +250,11 @@ waits:
   admitted at its depth and ends with the step, so two agents cannot answer
   each other forever. Its delivery logs no second invocation. Its next
   message in the question's thread, or at the top of a direct
-  conversation, is the answer; it needs no webhook to answer.
+  conversation, is the answer; it needs no webhook to answer. A message
+  posted with the payload's `replyId` as its id is the answer wherever it
+  stands.
 - **One that is no member** gets its envelope and answers under the
-  `replyId`, as for any mention. Its read handle lives until the step's
+  `replyId`, as for any mention, also once it became a member. Its read handle lives until the step's
   deadline, 7 days at most, and ends early by every event above.
 - **When the wait ends** without an answer the call closes as `timedOut`
   or `stopped`, and the handle with it.

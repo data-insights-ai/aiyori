@@ -81,8 +81,8 @@ type reached struct {
 	// conversation, which the server cannot read.
 	text string
 	// asked is the call of a workflow's step the message asked the account
-	// with; zero for any other message.
-	asked uuid.UUID
+	// with, reply the id that answers it; zero for any other message.
+	asked, reply uuid.UUID
 }
 
 // reach reads the message as h's account and says how it reaches it; no
@@ -112,7 +112,7 @@ func (s *Service) reach(ctx context.Context, h integrations.Integration, channel
 	if err != nil && !errors.Is(err, chat.ErrEncrypted) {
 		return reached{}, err
 	}
-	r := reached{message: m, text: bodies[messageID], asked: call.ID}
+	r := reached{message: m, text: bodies[messageID], asked: call.ID, reply: call.ReplyID}
 	switch {
 	case c.Kind == chat.KindDirect:
 		r.reason = ReasonDirect
@@ -170,7 +170,9 @@ type accountPayload struct {
 	MessageID    uuid.UUID `json:"messageId"`
 	AuthorID     uuid.UUID `json:"authorId"`
 	ThreadRootID uuid.UUID `json:"threadRootId,omitzero"`
-	Markdown     string    `json:"markdown,omitzero"`
+	// ReplyID names the call of a workflow's step to the answer.
+	ReplyID  uuid.UUID `json:"replyId,omitzero"`
+	Markdown string    `json:"markdown,omitzero"`
 	// Ask is the text of a workflow's step read apart, sent with it.
 	Ask       *stepask.Ask `json:"ask,omitzero"`
 	CreatedAt time.Time    `json:"createdAt"`
@@ -205,7 +207,7 @@ func (s *Service) attemptAccount(ctx context.Context, h integrations.Integration
 	}
 	p := accountPayload{
 		Type: r.reason, DeliveryID: d.ID, WebhookID: h.ID, AccountID: h.AccountID, ChannelID: d.ChannelID,
-		MessageID: d.MessageID, AuthorID: r.message.AuthorID, ThreadRootID: r.message.ThreadRootID, CreatedAt: r.message.CreatedAt,
+		MessageID: d.MessageID, AuthorID: r.message.AuthorID, ThreadRootID: r.message.ThreadRootID, ReplyID: r.reply, CreatedAt: r.message.CreatedAt,
 	}
 	if r.text != "" {
 		reads, err := s.Accounts.KeyReads(ctx, h.AccountID, d.ChannelID)

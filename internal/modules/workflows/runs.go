@@ -79,16 +79,19 @@ func (st StepRun) Acted() bool { return st.State == StepFailed && st.Error == Er
 
 // postingKinds are the step kinds that post a message under their effect
 // id: the post, the ask with its buttons, the poll, the entry's message
-// and the assistant's answer, or the question to an agent that runs
-// outside.
+// and the assistant's answer.
 var postingKinds = map[string]bool{"post": true, "ask": true, "poll": true, "record": true, "agent": true}
 
 // MessageID is the message st posted, which the run's history links to:
-// its effect id once it acted (succeeded, or Acted); zero for a step that
+// its effect id, or its question to an agent that runs outside, once it
+// acted (succeeded, or Acted); zero for a step that
 // posts nothing or has not posted yet.
 func (st StepRun) MessageID() uuid.UUID {
 	if !postingKinds[st.Kind] || (st.State != StepSucceeded && !st.Acted()) {
 		return uuid.UUID{}
+	}
+	if st.Question != (uuid.UUID{}) {
+		return st.Question
 	}
 	return st.EffectID
 }
@@ -116,6 +119,9 @@ type StepRun struct {
 	Error     string
 	StartedAt time.Time
 	EndedAt   time.Time
+	// Question is the message that asked an agent that runs outside; read
+	// for a run's history only.
+	Question uuid.UUID
 }
 
 // RunLimits bound the runs of one workflow (docs/explanation/workflows.md, "Limits").
@@ -244,9 +250,9 @@ const (
 	// ErrorRunDepth: a start step past the policy's depth of what runs
 	// cause, as a loop between workflows meets.
 	ErrorRunDepth = "runDepth"
-	// ErrorInputTooLong: the message that asks for a connector step's call
-	// would be longer than a message may be, so nobody could see what they
-	// say yes to.
+	// ErrorInputTooLong: the message that asks for a connector step's call,
+	// so nobody could see what they say yes to, or that asks an agent that
+	// runs outside would be longer than a message may be.
 	ErrorInputTooLong = "inputTooLong"
 	// ErrorInputRestricted: whoever would allow a connector step's call may
 	// not read what it sends, which holds restricted data.

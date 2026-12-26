@@ -26,7 +26,8 @@ func (asked Asked) ByStep(ask *chat.AgentAsk) Asked {
 // step asks the invocations port about the agent a workflow's step asks
 // with o.m, for the step's asker rather than the account that posts, as
 // wake.Open asks a hosted one. A refusal without a problem posts nothing
-// (chat.ErrAgentNotAsked); one with a problem closes a reply, so the
+// (chat.ErrAgentNotAsked), and neither does a place where another question
+// waits for the agent (chat.ErrAgentBusy); one with a problem closes a reply, so the
 // conversation shows why. An admitted agent gets no reply here, as any
 // external one.
 func (o *opening) step(ctx context.Context, ask chat.AgentAsk) error {
@@ -44,7 +45,7 @@ func (o *opening) step(ctx context.Context, ask chat.AgentAsk) error {
 	}
 	reply := o.reply(ask.AgentID)
 	in, err := o.k.Invoke(ctx, chat.Invoke{
-		AgentID: ask.AgentID, AgentKind: identity.KindService, Member: member, Channel: o.a.Channel, Message: o.m, ReplyID: reply.ID,
+		CallID: ask.CallID, AgentID: ask.AgentID, AgentKind: identity.KindService, Member: member, Channel: o.a.Channel, Message: o.m, ReplyID: reply.ID,
 		AskerID: ask.Asker.UserID, AskerGuest: ask.Asker.Guest(), AskerMember: asker,
 		AskerReads: chat.AskerReadsOf(ask.Asker, asker, o.m.ChannelID), Asked: chat.AskedByWorkflow, Until: ask.Until, Members: members,
 	})

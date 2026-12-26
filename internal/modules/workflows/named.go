@@ -36,7 +36,7 @@ func (s *Service) checkNamed(ctx context.Context, r Request, c definition.Checke
 			out = append(out, problem("/definition"+n.Path, definition.CodePlaceEncrypted, nil))
 		}
 	}
-	accounts, err := s.checkAccounts(ctx, c)
+	accounts, err := s.checkAccounts(ctx, r, c)
 	if err != nil {
 		return nil, err
 	}
@@ -127,7 +127,7 @@ func (s *Service) mayWriteDocument(ctx context.Context, d definition.NewDocument
 }
 
 // checkAccounts checks the people and agents a definition names.
-func (s *Service) checkAccounts(ctx context.Context, c definition.Checked) ([]Problem, error) {
+func (s *Service) checkAccounts(ctx context.Context, r Request, c definition.Checked) ([]Problem, error) {
 	ids := make([]uuid.UUID, 0, len(c.People)+len(c.Assistants))
 	for _, n := range slices.Concat(c.People, c.Assistants) {
 		ids = append(ids, n.ID)
@@ -143,7 +143,7 @@ func (s *Service) checkAccounts(ctx context.Context, c definition.Checked) ([]Pr
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.checkAgents(ctx, c.Assistants, kinds, active)
+	out, err := s.checkAgents(ctx, r, c.Assistants, kinds, active)
 	if err != nil {
 		return nil, err
 	}
@@ -333,9 +333,11 @@ type Agents interface {
 
 // checkAgents checks that each agent step's agent is an enabled agent: an
 // assistant, or a service account that is an agent of a person or the
-// organization. Whether the workflow's owner may ask it in the step's
+// organization, which no built-in workflow asks. Whether the workflow's owner may ask it in the step's
 // place is decided when the step runs, as membership and rules change.
-func (s *Service) checkAgents(ctx context.Context, named []definition.Named, kinds map[uuid.UUID]identity.Kind, active []uuid.UUID) ([]Problem, error) {
+func (s *Service) checkAgents(
+	ctx context.Context, r Request, named []definition.Named, kinds map[uuid.UUID]identity.Kind, active []uuid.UUID,
+) ([]Problem, error) {
 	var services []uuid.UUID
 	for _, n := range named {
 		if kinds[n.ID] == identity.KindService {
@@ -343,7 +345,7 @@ func (s *Service) checkAgents(ctx context.Context, named []definition.Named, kin
 		}
 	}
 	var described map[uuid.UUID]identity.Described
-	if len(services) > 0 && s.p.Agents != nil {
+	if len(services) > 0 && s.p.Agents != nil && r.BuiltIn == "" {
 		var err error
 		if described, err = s.p.Agents.DescribeServices(ctx, services); err != nil {
 			return nil, err

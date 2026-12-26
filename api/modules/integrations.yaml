@@ -638,6 +638,13 @@ components:
           type: string
           format: uuid
           description: The thread's first message, for a reply.
+        replyId:
+          type: string
+          format: uuid
+          description: >-
+            For the question of a workflow's step: names the call. An answer
+            posted with it as its id (postMessage) reaches its question
+            wherever in the conversation it stands.
         markdown:
           type: string
           description: >-

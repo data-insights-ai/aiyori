@@ -3,6 +3,7 @@
 package invocations_test
 
 import (
+	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -29,12 +30,13 @@ func asked(t *testing.T, member bool, wait time.Duration) (*invocations.Service,
 	s := invocations.NewService(invocations.Ports{
 		Store: store, People: w.people, Agents: w.agents, Webhooks: w.webhooks, Now: func() time.Time { return now },
 	})
+	in.CallID = uuid.NewV7()
 	in.Asked, in.Member, in.Until = chat.AskedByWorkflow, member, now.Add(wait)
 	got, err := invocations.NewChat(s, func(string) bool { return true }).Invoke(t.Context(), in)
 	if err != nil || !got.Admitted() {
 		t.Fatalf("invoked %+v, %v", got, err)
 	}
-	call, ok, err := s.StepCall(t.Context(), in.AgentID, in.Message.ID)
+	call, ok, err := s.StepCall(t.Context(), in.CallID)
 	if err != nil || !ok || call.Member != member || call.Trigger != invocations.TriggerWorkflow || call.Outcome != "" {
 		t.Fatalf("the step's call %+v, %t, %v", call, ok, err)
 	}
@@ -78,7 +80,7 @@ func TestAMembersStepCallStaysOpenOnceDelivered(t *testing.T) {
 		if err := s.Delivered(t.Context(), call.ID, delivered); err != nil {
 			t.Fatal(err)
 		}
-		got, _, err := s.StepCall(t.Context(), call.AgentID, call.MessageID)
+		got, _, err := s.StepCall(t.Context(), call.ID)
 		if err != nil || got.Outcome != want {
 			t.Errorf("delivered %t: %+v, %v", delivered, got, err)
 		}
@@ -105,8 +107,8 @@ func TestAMemberAnswersInTheQuestionsThread(t *testing.T) {
 	if err != nil || !ok || got.ID != call.ID {
 		t.Fatalf("the answer: %+v, %t, %v", got, ok, err)
 	}
-	if err := s.AnswerStepCall(t.Context(), call.ID, p.Message); err != nil {
-		t.Fatal(err)
+	if ok, err := s.AnswerStepCall(t.Context(), call.ID, p.Message); err != nil || !ok {
+		t.Fatal(ok, err)
 	}
 	got, ok, err = s.StepCallAnswered(t.Context(), p)
 	if err != nil || !ok || got.Outcome != invocations.OutcomeAnswered || got.ReplyID != p.Message {
@@ -122,11 +124,11 @@ func TestAMemberAnswersInTheQuestionsThread(t *testing.T) {
 // open call.
 func TestAnEndedStepCallIsClosedForGood(t *testing.T) {
 	s, store, call, _ := asked(t, false, time.Hour)
-	was, err := s.EndStepCall(t.Context(), call.MessageID, invocations.OutcomeTimedOut)
+	was, err := s.EndStepCall(t.Context(), call.ID, invocations.OutcomeTimedOut)
 	if err != nil || !was {
 		t.Fatalf("ended %t, %v", was, err)
 	}
-	got, _, err := s.StepCall(t.Context(), call.AgentID, call.MessageID)
+	got, _, err := s.StepCall(t.Context(), call.ID)
 	if err != nil || got.Outcome != invocations.OutcomeTimedOut {
 		t.Errorf("the call %+v, %v", got, err)
 	}
@@ -134,7 +136,98 @@ func TestAnEndedStepCallIsClosedForGood(t *testing.T) {
 	if err != nil || h.EndedAt.IsZero() {
 		t.Errorf("its handle %+v, %v", h, err)
 	}
-	if was, err := s.EndStepCall(t.Context(), call.MessageID, invocations.OutcomeStopped); err != nil || was {
+	if was, err := s.EndStepCall(t.Context(), call.ID, invocations.OutcomeStopped); err != nil || !was {
 		t.Errorf("ended twice: %t, %v", was, err)
+	}
+	got, _, err = s.StepCall(t.Context(), call.ID)
+	if err != nil || got.Outcome != invocations.OutcomeTimedOut {
+		t.Errorf("ended twice the call is %+v, %v", got, err)
+	}
+	if was, err := s.EndStepCall(t.Context(), uuid.NewV7(), invocations.OutcomeStopped); err != nil || was {
+		t.Errorf("no step's call: %t, %v", was, err)
+	}
+}
+
+// A second step asks a member nowhere its answer could be the first one's:
+// not in the thread that holds an open question or one given up, and not
+// at the top of a direct conversation while a question is open there. At
+// the top of a channel, and once the first is answered, it asks.
+func TestAStepAsksWhereItsAnswerIsItsOwn(t *testing.T) {
+	root := uuid.NewV7()
+	for name, c := range map[string]struct {
+		kind          chat.Kind
+		first, second uuid.UUID
+		outcome       invocations.Outcome
+		busy          bool
+	}{
+		"one thread":                    {chat.KindPrivate, root, root, "", true},
+		"a thread with one timed out":   {chat.KindPrivate, root, root, invocations.OutcomeTimedOut, true},
+		"a thread with one stopped":     {chat.KindPrivate, root, root, invocations.OutcomeStopped, true},
+		"a thread with one unreachable": {chat.KindPrivate, root, root, invocations.OutcomeAgentUnreachable, false},
+		"a thread with one answered":    {chat.KindPrivate, root, root, invocations.OutcomeAnswered, false},
+		"another thread":                {chat.KindPrivate, root, uuid.NewV7(), "", false},
+		"the top of a channel":          {chat.KindPrivate, uuid.UUID{}, uuid.UUID{}, "", false},
+		"the top of a direct one":       {chat.KindDirect, uuid.UUID{}, uuid.UUID{}, "", true},
+		"it is free again":              {chat.KindDirect, uuid.UUID{}, uuid.UUID{}, invocations.OutcomeTimedOut, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, in := external(t, invocations.Nobody, true, c.kind)
+			port, store := opted(t, w, in, true)
+			in.Asked, in.Member, in.CallID, in.Message.ThreadRootID = chat.AskedByWorkflow, true, uuid.NewV7(), c.first
+			if _, err := port.Invoke(t.Context(), in); err != nil {
+				t.Fatal(err)
+			}
+			if c.outcome != "" {
+				if _, err := store.CloseInvocation(t.Context(), in.CallID, c.outcome, time.Now()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			in.CallID, in.Message.ID, in.ReplyID, in.Message.ThreadRootID = uuid.NewV7(), uuid.NewV7(), uuid.NewV7(), c.second
+			_, err := port.Invoke(t.Context(), in)
+			if errors.Is(err, chat.ErrAgentBusy) != c.busy || !c.busy && err != nil {
+				t.Errorf("the second question: %v; want it refused: %t", err, c.busy)
+			}
+			if locks := store.Locks(); len(locks) != 2 || locks[0].Agent != in.AgentID || !locks[0].Exclusive {
+				t.Errorf("decided behind %+v; want the agent's lock each time", locks)
+			}
+		})
+	}
+}
+
+// Named by its reply id a call takes its answer from anywhere in the
+// conversation, also of an agent that became a member since, and once.
+func TestAnAnswerThatNamesItsCallClosesIt(t *testing.T) {
+	for _, member := range []bool{true, false} {
+		s, store, call, now := asked(t, member, time.Hour)
+		*now = now.Add(time.Minute)
+		port := invocations.NewChat(s, func(string) bool { return true })
+		message := uuid.NewV7()
+		for name, err := range map[string]error{
+			"another agent":        port.AnsweredAs(t.Context(), uuid.NewV7(), call.ChannelID, call.ReplyID, message),
+			"another conversation": port.AnsweredAs(t.Context(), call.AgentID, uuid.NewV7(), call.ReplyID, message),
+			"another id":           port.AnsweredAs(t.Context(), call.AgentID, call.ChannelID, uuid.NewV7(), message),
+		} {
+			if !errors.Is(err, chat.ErrNoCall) {
+				t.Errorf("%s: %v", name, err)
+			}
+		}
+		// Heard before it closed, a message under the reply's id is the answer.
+		open, ok, err := s.StepCallAnswered(t.Context(), invocations.Posted{Agent: call.AgentID, Channel: call.ChannelID, Message: call.ReplyID})
+		if err != nil || !ok || open.ID != call.ID {
+			t.Errorf("under the reply's id: %+v, %t, %v", open, ok, err)
+		}
+		if err := port.AnsweredAs(t.Context(), call.AgentID, call.ChannelID, call.ReplyID, message); err != nil {
+			t.Fatal(err)
+		}
+		got, ok, err := s.StepCallAnswered(t.Context(), invocations.Posted{Agent: call.AgentID, Channel: call.ChannelID, Message: message})
+		if err != nil || !ok || got.ID != call.ID || got.Outcome != invocations.OutcomeAnswered {
+			t.Errorf("member %t: %+v, %t, %v", member, got, ok, err)
+		}
+		if h, had, err := store.HandleOf(t.Context(), call.ID); err != nil || had && h.EndedAt.IsZero() {
+			t.Errorf("its handle %+v, %v", h, err)
+		}
+		if err := port.AnsweredAs(t.Context(), call.AgentID, call.ChannelID, call.ReplyID, uuid.NewV7()); !errors.Is(err, chat.ErrNoCall) {
+			t.Errorf("a second answer: %v", err)
+		}
 	}
 }

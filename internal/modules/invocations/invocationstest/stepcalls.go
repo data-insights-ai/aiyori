@@ -29,6 +29,15 @@ func (s *Store) StepCalls(_ context.Context, agent uuid.UUID, since time.Time) (
 	return s.stepCalls(func(i invocations.Invocation) bool { return i.AgentID == agent && !i.CreatedAt.Before(since) }), nil
 }
 
+// StepQuestions implements invocations.Store.
+func (s *Store) StepQuestions(_ context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error) {
+	out := map[uuid.UUID]uuid.UUID{}
+	for _, i := range s.stepCalls(func(i invocations.Invocation) bool { return slices.Contains(ids, i.ID) }) {
+		out[i.ID] = i.MessageID
+	}
+	return out, nil
+}
+
 // OpenStepCalls implements invocations.Store.
 func (s *Store) OpenStepCalls(_ context.Context, message uuid.UUID) ([]invocations.Invocation, error) {
 	return s.stepCalls(func(i invocations.Invocation) bool { return i.MessageID == message && i.Outcome == "" }), nil
