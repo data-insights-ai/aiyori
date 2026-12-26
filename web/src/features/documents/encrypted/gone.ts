@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { api } from '../../../api/client';
-import { fail } from '../../../api/problem';
+import { fail, problemType, serversProblem } from '../../../api/problem';
 import type { EngineOps } from '../../encryption';
 import { forgetSealed } from './openDocument';
 
@@ -17,7 +17,8 @@ export async function forgetGoneDocument(
     params: { path: { documentId: of.id } },
   });
   if (!document.error) return;
-  if (document.response.status !== 404) fail(document.error, document.response);
+  const said = serversProblem(document.error, document.response);
+  if (said?.type !== problemType('not-found')) fail(document.error, document.response);
   const channel = await api.GET('/channels/{channelId}', {
     params: { path: { channelId: of.channelId } },
   });

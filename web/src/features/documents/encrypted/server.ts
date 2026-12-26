@@ -62,7 +62,12 @@ export const serverOf = (documentId: string): SealedServer => ({
 function asCall(e: unknown): unknown {
   if (e instanceof ProblemError || e instanceof Unreachable) return e;
   if (e instanceof Error && e.name === 'Refused' && 'status' in e)
-    return new ProblemError(Number(e.status), e.message);
+    return new ProblemError(
+      Number(e.status),
+      e.message,
+      undefined,
+      'type' in e && typeof e.type === 'string' ? e.type : undefined,
+    );
   return new Unreachable(e);
 }
 

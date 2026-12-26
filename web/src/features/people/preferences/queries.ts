@@ -2,7 +2,7 @@
 import { useMutation, useMutationState, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../../../api/client';
-import { fail } from '../../../api/problem';
+import { fail, nobodySignedIn } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { identityKeys } from '../../identity';
 
@@ -34,7 +34,7 @@ export function usePreferences() {
     queryKey: preferenceKeys.mine,
     queryFn: async () => {
       const { data, error, response } = await api.GET('/me/preferences');
-      if (response.status === 401) return defaultPreferences;
+      if (nobodySignedIn(error, response)) return defaultPreferences;
       if (error) fail(error, response);
       return data;
     },

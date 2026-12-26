@@ -139,15 +139,20 @@ check pass.
   back, each topic recovers what it missed from the server's history; a
   topic that cannot, or that is first subscribed after the outage,
   refetches its keys (`resync`).
-- A call that did not reach the server (the network, or the proxy's 502,
-  503 or 504 while the server restarts) fails as `Unreachable`
-  (`src/api/`). A read runs up to three times more, and again when
-  realtime connects or the browser comes back online; `ErrorText` says
-  the server could not be reached, not that something went wrong. A
-  change is never sent again by itself: the person does it again. Only
-  what the person does not see failing tries again until it is through
-  (`keepTrying`): saving a draft, and following what moved in the
-  conversation list.
+- A call that did not reach the server fails as `Unreachable`
+  (`src/api/`): the network did not carry it, or something in front
+  answered in the server's place, with a failure of any status without a
+  JSON body, such as the proxy's 502 while the server restarts. Only a
+  413 stays a refusal, as the proxy bounds the size of a request's body
+  itself. The person is signed out, and what the browser keeps of a
+  conversation or document erased, only on a problem of the server's
+  own type (`serversProblem`), never on another's JSON. A read runs up
+  to three times more, and again when realtime connects or the browser
+  comes back online; `ErrorText` says the server could not be reached,
+  not that something went wrong. A change is never sent again by itself:
+  the person does it again. Only what the person does not see failing
+  tries again until it is through (`keepTrying`): saving a draft, and
+  following what moved in the conversation list.
 - What a change must clean up after itself goes into the mutation's own
   callbacks, or after `mutateAsync`, never into the callbacks given to
   `mutate()`: those are skipped once the component is gone (ESLint

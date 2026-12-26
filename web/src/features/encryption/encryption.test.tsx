@@ -16,6 +16,7 @@ import { HttpResponse, delay, http as mswHttp } from 'msw';
 import type { ReactNode } from 'react';
 
 import { createQueryClient } from '../../app/queryClient';
+import { problem } from '../../mocks/problem';
 import { server } from '../../mocks/server';
 import { authorRights } from '../chat/actions';
 import { state } from '../chat/mocks/chatState';
@@ -229,10 +230,10 @@ test('a message the server refuses for the device’s clock says to set the cloc
     try {
       server.use(
         mswHttp.post('*/channels/:channelId/messages', () =>
-          HttpResponse.json(
-            { status: 400, title: 'Bad Request' },
-            { status: 400, headers: { Date: new Date(Date.now() - 3_600_000).toUTCString() } },
-          ),
+          HttpResponse.json(problem(400), {
+            status: 400,
+            headers: { Date: new Date(Date.now() - 3_600_000).toUTCString() },
+          }),
         ),
       );
       renderChat(`/channels/${general}`);

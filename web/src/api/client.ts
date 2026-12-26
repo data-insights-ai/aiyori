@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import createClient from 'openapi-fetch';
 
-import { Unreachable } from './problem';
+import { ProblemError, Unreachable } from './problem';
 import type { paths } from './schema.gen';
 
 // The typed client of api/openapi.yaml. Types come from schema.gen.ts
@@ -39,16 +39,16 @@ async function fetchWithTimeout(request: Request): Promise<Response> {
   }
 }
 
-/** The proxy's answers while the server cannot take the call. */
-const gatewayStatuses = new Set([502, 503, 504]);
-
 /** Sends a request; one that did not reach the server fails as
  * Unreachable, which the page tells apart from a fault: the network did
- * not carry it (fetch's TypeError, in every browser's words), or the proxy
- * in front answered for a server that is restarting (502, 503 or 504 with
- * no JSON body: Caddy's is empty, which openapi-fetch would hand over as
- * no error at all). The server's own problem, a JSON body, stays its
- * problem. An abort stays what it is. */
+ * not carry it (fetch's TypeError, in every browser's words), or something
+ * in front answered for it: a failure with no JSON body, whatever its
+ * status, such as Caddy's for a server that is restarting (empty, which
+ * openapi-fetch would hand over as no error at all) or a filter's page.
+ * Only a 413 is about the request, whoever answers it (Caddy, which bounds
+ * the bodies, does so with an empty one): it stays too large however often
+ * it is sent. The server's own problem, a JSON body, stays its problem. An
+ * abort stays what it is. */
 async function reach(request: Request, init?: RequestInit): Promise<Response> {
   let response: Response;
   try {
@@ -56,9 +56,13 @@ async function reach(request: Request, init?: RequestInit): Promise<Response> {
   } catch (error) {
     throw error instanceof TypeError ? new Unreachable(error) : error;
   }
-  const json = /^application\/(problem\+)?json\b/.test(response.headers.get('Content-Type') ?? '');
-  if (gatewayStatuses.has(response.status) && !json) {
+  const { headers } = response;
+  const json =
+    /^application\/(problem\+)?json\b/.test(headers.get('Content-Type') ?? '') &&
+    headers.get('Content-Length') !== '0';
+  if (response.status >= 400 && !json) {
     void response.body?.cancel();
+    if (response.status === 413) throw new ProblemError(413, 'Content Too Large');
     throw new Unreachable(new Error(`the proxy answered ${String(response.status)}`));
   }
   return response;

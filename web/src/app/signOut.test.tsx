@@ -8,6 +8,7 @@ import { ceremonies } from '../features/identity/webauthn';
 import { onForgetDevice, onSignOut } from '../features/identity';
 import { signOutWait } from '../features/identity/signOut';
 import { mockAccounts, mockMeAs } from '../features/identity/mocks/identity';
+import { problem } from '../mocks/problem';
 import { server } from '../mocks/server';
 import { renderApp } from './testing';
 
@@ -23,10 +24,7 @@ function refuseWithoutSession() {
       if (path === '/api/v1/logout') session = false;
       if (path === '/api/v1/login') session = true;
       if (session || open.test(path)) return undefined;
-      return HttpResponse.json(
-        { type: 'about:blank', title: 'Unauthorized', status: 401 },
-        { status: 401 },
-      );
+      return HttpResponse.json(problem(401), { status: 401 });
     }),
   );
 }
@@ -251,7 +249,7 @@ test('a sign-out that fails while the server says the person is still signed in 
 
 test('a sign-out that fails while the server says nobody is signed in keeps the device forgotten and deletes it again', async () => {
   const { ada, deleted } = await failedSignOut(() =>
-    HttpResponse.json({ type: 'about:blank', title: 'Unauthorized', status: 401 }, { status: 401 }),
+    HttpResponse.json(problem(401), { status: 401 }),
   );
   await screen.findByRole('button', { name: 'Sign in with a passkey' });
   const stores = [`aiyori-e2ee-${ada.id}`, `aiyori-sealed-${ada.id}`];

@@ -2,6 +2,7 @@
 import { Centrifuge, State, type Subscription, UnauthorizedError } from 'centrifuge';
 
 import { api } from '../api/client';
+import { serversProblem } from '../api/problem';
 import {
   type RealtimeEvent,
   type RealtimeSource,
@@ -254,6 +255,18 @@ function subscribeTo(
   return sub;
 }
 
+/** The connection's token. Only the server's refusal of the session (401,
+ * 403) stops the client for good; any other failure, the network's or
+ * whatever the proxy answers itself, is an error after which centrifuge-js
+ * tries again. */
+async function sessionToken(): Promise<string> {
+  const { data, error, response } = await api.GET('/realtime/token');
+  const refused = serversProblem(error, response)?.status;
+  if (refused === 401 || refused === 403) throw new UnauthorizedError('');
+  if (!data) throw new Error(`realtime token: ${String(response.status)}`);
+  return data.token;
+}
+
 /** One WebSocket for the page, opened on the first subscription. Topics are
  * counted, so two components may follow the same one.
  *
@@ -274,15 +287,7 @@ export function centrifugeSource(Client: typeof Centrifuge = Centrifuge): Realti
     const c = new Client(`${scheme}://${window.location.host}${path}`, {
       maxReconnectDelay,
       networkEventTarget: networkEventsOf(),
-      // Only a refusal of the session (401, 403) stops the client for good;
-      // any other failure, the network's or the proxy's 502 while the server
-      // restarts, is an error after which centrifuge-js tries again.
-      getToken: async () => {
-        const { data, response } = await api.GET('/realtime/token');
-        if (response.status === 401 || response.status === 403) throw new UnauthorizedError('');
-        if (!data) throw new Error(`realtime token: ${String(response.status)}`);
-        return data.token;
-      },
+      getToken: sessionToken,
     });
     // A connection that was up and is refused because its session ended
     // would leave the tab without events until a reload. The browser may

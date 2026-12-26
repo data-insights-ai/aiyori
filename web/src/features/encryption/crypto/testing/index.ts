@@ -4,9 +4,9 @@
 // current epoch without strays, a backup kept per generation once per
 // dedupe key (backup.ts), and the last-resort KeyPackage of a device kept.
 import * as account from '../account';
+import { problemType } from '../../../../api/problem';
 import { toBase64 } from '../bytes';
 import { Client } from '../client';
-import type { Content } from '../payload';
 import {
   Conflict,
   type NewCommit,
@@ -23,6 +23,9 @@ import * as backupKeys from './backup';
 import { type ListedBallot, castBallot } from './ballots';
 import * as groups from './groups';
 import type { Group } from './groups';
+import { prfOf } from './made';
+
+export { prfOf, text } from './made';
 
 type Device = ServerDevice & { revoked?: boolean; revocation?: Uint8Array };
 
@@ -90,7 +93,8 @@ class PersonServer implements Server {
   ) {}
 
   private member(channelId: string) {
-    if (!this.w.members.get(channelId)?.has(this.me)) throw new Refused(404, 'channel');
+    if (!this.w.members.get(channelId)?.has(this.me))
+      throw new Refused(404, 'channel', problemType('not-found'));
   }
 
   private own(deviceId: string) {
@@ -322,16 +326,6 @@ class PersonServer implements Server {
     });
   }
 }
-
-/** A message's content of only text. */
-export const text = (t: string): Content => ({ text: t, files: [] });
-
-/** A passkey's PRF answer, made up. */
-export const prfOf = () => ({
-  credentialId: crypto.getRandomValues(new Uint8Array(16)),
-  salt: crypto.getRandomValues(new Uint8Array(32)),
-  output: crypto.getRandomValues(new Uint8Array(32)),
-});
 
 /** A device of a person, with its own store, backing up to the person's
  * backup as the engine does. */

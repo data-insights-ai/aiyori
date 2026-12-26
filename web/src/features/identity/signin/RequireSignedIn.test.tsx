@@ -15,6 +15,7 @@ import {
 import { act, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
+import { Unreachable } from '../../../api/problem';
 import { createQueryClient } from '../../../app/queryClient';
 import { server } from '../../../mocks/server';
 import { accountSignal, identityKeys } from '..';
@@ -193,6 +194,25 @@ test('a failed refetch of who is signed in leaves the app as it is', async () =>
   expect(queryClient.getQueryState(identityKeys.me)?.status).toBe('error');
   expect(screen.getByText(me.displayName)).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+// A proxy that asks for a sign-in of its own says nothing of the person's
+// session here: taken for signed out, the page would drop what they wrote
+// and did not send yet.
+test('a proxy’s 401 signs nobody out and keeps what the browser holds of the person', async () => {
+  const { queryClient, me } = await signedInAsAda();
+  const unsent = `aiyori.document.${me.id}`;
+  localStorage.setItem(unsent, 'not sent yet');
+  onTestFinished(() => {
+    localStorage.removeItem(unsent);
+  });
+  server.use(
+    http.get('/api/v1/me', () => HttpResponse.json({ error: 'log in first' }, { status: 401 })),
+  );
+  await act(() => queryClient.refetchQueries({ queryKey: identityKeys.me }));
+  expect(queryClient.getQueryState(identityKeys.me)?.error).toBeInstanceOf(Unreachable);
+  expect(screen.getByText(me.displayName)).toBeInTheDocument();
+  expect(localStorage.getItem(unsent)).toBe('not sent yet');
 });
 
 test('who is signed in that could not be asked says the server could not be reached', async () => {

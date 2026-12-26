@@ -12,8 +12,6 @@ export class Conflict extends Error {
   }
 }
 
-/** The server refused for good (another 4xx): it stored nothing, unlike
- * a 5xx or a lost answer, after which it may have. */
 /** The server refused a message because this device's clock is off by
  * more than it allows: the message's id says its time (ADR 0006). */
 export class ClockOff extends Error {
@@ -23,10 +21,14 @@ export class ClockOff extends Error {
   }
 }
 
+/** The server refused for good (another 4xx): it stored nothing, unlike
+ * a 5xx or a lost answer, after which it may have. type is its problem's
+ * (docs/reference/problems.md). */
 export class Refused extends Error {
   constructor(
     readonly status: number,
     what: string,
+    readonly type?: string,
   ) {
     super(`refused (${String(status)}): ${what}`);
     this.name = 'Refused';

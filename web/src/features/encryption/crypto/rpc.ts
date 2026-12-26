@@ -19,6 +19,7 @@ export interface WireError {
   message: string;
   name: string;
   status?: number;
+  type?: string | undefined;
 }
 
 export type ToWorker =
@@ -36,7 +37,7 @@ export function toWire(err: unknown): WireError {
   return {
     message: err.message,
     name: err.name,
-    ...(err instanceof Refused ? { status: err.status } : {}),
+    ...(err instanceof Refused ? { status: err.status, type: err.type } : {}),
   };
 }
 
@@ -51,7 +52,7 @@ function errorOf(w: WireError): Error {
   if (w.name === 'Conflict') return new Conflict(w.message);
   if (w.name === 'BackupFull') return new BackupFull();
   if (w.name === 'ClockOff') return new ClockOff();
-  if (w.name === 'Refused') return new Refused(w.status ?? 400, w.message);
+  if (w.name === 'Refused') return new Refused(w.status ?? 400, w.message, w.type);
   const e = new Error(w.message);
   e.name = w.name;
   return e;

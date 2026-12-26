@@ -3,7 +3,7 @@
 // postMessage): bytes go as base64, 409 is a Conflict, other problems throw
 // as the app's ProblemError.
 import { timedClient } from '../../api/client';
-import { fail } from '../../api/problem';
+import { Unreachable, fail, serversProblem } from '../../api/problem';
 import { accountSignal } from '../identity';
 import {
   BackupFull,
@@ -26,14 +26,20 @@ const api = timedClient(engineRequestTimeout, accountSignal);
 type Answer<T> = { data?: T; error?: { status: number; title: string }; response: Response };
 
 /** The answer's data; 409 as a Conflict, 507 as BackupFull, another 4xx
- * as Refused (the server stored nothing), the rest as the app's problem. */
+ * as Refused (the server stored nothing), the rest as the app's problem.
+ * The engine acts on the first three for good, so they come from the
+ * server's own problem alone; a failure of something in between may pass
+ * (Unreachable). */
 function ok<T>(a: Answer<T>): T {
-  if (a.error) {
-    const { status } = a.response;
-    if (status === 409) throw new Conflict(a.error.title);
+  const { status } = a.response;
+  if (a.error || !a.response.ok) {
+    const error = serversProblem(a.error, a.response);
+    if (!error) throw new Unreachable(new Error(`no problem of the server's: ${String(status)}`));
+    if (status === 409) throw new Conflict(error.title);
     if (status === 507) throw new BackupFull();
-    if (status >= 400 && status < 500 && status !== 401) throw new Refused(status, a.error.title);
-    fail(a.error, a.response);
+    if (status >= 400 && status < 500 && status !== 401)
+      throw new Refused(status, error.title, error.type);
+    fail(error, a.response);
   }
   return a.data as T;
 }
@@ -86,7 +92,8 @@ async function postDocument(
 /** The message's id carries this device's time, which the server takes
  * within 5 minutes of its own: a refusal then is the clock's. */
 function refuseClock(answer: Answer<unknown>) {
-  if (answer.error && answer.response.status === 400 && clockOff(answer.response))
+  const { error, response } = answer;
+  if (response.status === 400 && serversProblem(error, response) && clockOff(response))
     throw new ClockOff();
 }
 

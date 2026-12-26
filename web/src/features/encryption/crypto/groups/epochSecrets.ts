@@ -9,6 +9,7 @@
 // epoch's secret went counts as one it cannot open.
 import type { ClientState } from 'ts-mls';
 
+import { problemType } from '../../../../api/problem';
 import { toBase64 } from '../bytes';
 import * as mls from '../mls';
 import { Refused } from '../server';
@@ -116,9 +117,14 @@ export async function secretAt(store: Store, use: mls.SecretUse, channelId: stri
   return undefined;
 }
 
-/** What get answers of the server for a channel; refused as no member of
- * it any more (404), the device first erases the channel's secrets: no
- * ballot or document of it is opened from here on. */
+/** The problem getEncryptionGroup answers whoever reads no such channel,
+ * and nobody else: a channel without a group is no error. */
+const notFound = problemType('not-found');
+
+/** What get, the channel's group, answers; refused as no member of the
+ * channel any more, the device first erases the channel's secrets: no
+ * ballot or document of it is opened from here on. Any other failure
+ * leaves them, a 404 of another type too, as they do not come back. */
 export async function erasingOnLeave<T>(
   store: Store,
   channelId: string,
@@ -127,7 +133,7 @@ export async function erasingOnLeave<T>(
   try {
     return await get();
   } catch (e) {
-    if (e instanceof Refused && e.status === 404) await eraseSecrets(store, channelId);
+    if (e instanceof Refused && e.type === notFound) await eraseSecrets(store, channelId);
     throw e;
   }
 }

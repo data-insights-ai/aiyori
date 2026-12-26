@@ -5,10 +5,12 @@
 // words.
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
+import { http as mswHttp, HttpResponse } from 'msw';
 
 import { api } from '../../../api/client';
 import { ProblemError, problemType } from '../../../api/problem';
 import { http } from '../../../mocks/http';
+import { problem } from '../../../mocks/problem';
 import { server } from '../../../mocks/server';
 import { state } from '../../chat/mocks/chatState';
 import {
@@ -324,11 +326,26 @@ test('a document deleted while nothing shows it leaves this device, also one the
   expect(await engineOf(ada).keptDocuments('left')).toEqual([elsewhere.documentId]);
 });
 
+test('a proxy’s 404 is no word that a document is gone', async () => {
+  const { id, field } = await created('Offsite');
+  await write(field, 'By the lake.');
+  await stored(id, 2);
+  for (const foreign of [
+    () => new HttpResponse('<html>Not here</html>', { status: 404 }),
+    () => new HttpResponse(null, { status: 404 }),
+    () => HttpResponse.json({ title: 'Not here', status: 404 }, { status: 404 }),
+  ]) {
+    server.use(mswHttp.get('*/channel-documents/:documentId', foreign));
+    await expect(forgetGoneDocument(engineOf(ada), { channelId: general, id })).rejects.toThrow();
+    expect(await engineOf(ada).keptDocuments(general)).toEqual([id]);
+  }
+});
+
 test('who was removed from the conversation keeps what this device has of its document', async () => {
   const { id, field } = await created('Offsite');
   await write(field, 'By the lake.');
   await stored(id, 2);
-  const missing = { type: 'about:blank', title: 'Not Found', status: 404 };
+  const missing = problem(404);
   // The page has the conversation from before, and hears of the document first.
   server.use(
     http.get('/channel-documents/{documentId}', ({ response }) =>

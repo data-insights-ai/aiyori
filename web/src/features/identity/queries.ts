@@ -13,7 +13,7 @@ import {
 import { api, searchPage } from '../../api/client';
 import { useSettled } from '../../ui/settled';
 import type { components } from '../../api/schema.gen';
-import { fail, isSignInAgain } from '../../api/problem';
+import { fail, isSignInAgain, nobodySignedIn } from '../../api/problem';
 import { endAccount } from './accountTime';
 import { confirmItsYou, freshly } from './confirm';
 import { restartRealtime } from '../../realtime/source';
@@ -69,7 +69,7 @@ export const meQuery = queryOptions({
   queryKey: identityKeys.me,
   queryFn: async () => {
     const { data, error, response } = await api.GET('/me');
-    if (response.status === 401) return null;
+    if (nobodySignedIn(error, response)) return null;
     if (error) fail(error, response);
     return data;
   },
