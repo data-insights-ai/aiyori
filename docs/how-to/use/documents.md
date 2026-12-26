@@ -52,7 +52,9 @@ typed, and where the others are by a line with their name.
 
 - The tools above the text add headings, lists, tasks, quotes, code,
   callouts, tables and links. As you type, `## ` starts a heading, `- ` a
-  list and `**two stars**` make text bold.
+  list, `- [ ] ` a task, and `**two stars**` make text bold. Markdown you
+  paste is formatted the same way; Ctrl+Shift+V (⌘⇧V on a Mac) pastes it
+  as plain text.
 - **@** mentions a person or a group. Those who can read the document are
   notified once nobody has written for about two minutes, each once per
   document. **@channel** and **@here** notify nobody here.

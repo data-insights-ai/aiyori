@@ -16,7 +16,7 @@ import {
   standingOf,
 } from '../together';
 import { gathers, retryAfter } from '../together/session';
-import { Server } from '../together/testing';
+import { noHooks, Server } from '../together/testing';
 import { depth, maxDepth, takes } from '../accepted';
 import { documentExtensions } from './extensions';
 
@@ -53,16 +53,7 @@ class Person {
     };
     this.editor = new Editor({
       element: document.body.appendChild(document.createElement('div')),
-      extensions: documentExtensions({
-        start,
-        channelId: 'c1',
-        placeholder: () => '',
-        nameOf: (id) => id,
-        onCaret: () => undefined,
-        onKey: () => false,
-        onLink: () => undefined,
-        onComment: () => undefined,
-      }),
+      extensions: documentExtensions({ ...noHooks, start }),
       content: start.content,
       injectCSS: false,
     });

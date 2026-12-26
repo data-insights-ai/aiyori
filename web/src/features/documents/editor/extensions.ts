@@ -11,6 +11,7 @@ import { commentMarks } from '../comments';
 import { shownLiveBlock } from '../live';
 import { DocumentMention, documentNodes, LiveBlock } from '../schema';
 import { carets, fromServer, ownEditsOnly, together } from '../together';
+import { reachedByKey, written } from './formats';
 import { foundBlock } from './found';
 import { DocumentUndo } from './undo';
 
@@ -63,10 +64,11 @@ export function renameMentions(editor: object, nameOf: (id: string) => string) {
   for (const { id, dom } of shownMentions.get(editor) ?? []) dom.textContent = `@${nameOf(id)}`;
 }
 
-/** A table whose shape only the person who edits it mends (ownEditsOnly). */
+/** A table whose shape only the person who edits it mends (ownEditsOnly),
+ * and which scrolls by itself when it is wider than the text. */
 const SharedTable = Table.extend({
   addProseMirrorPlugins() {
-    return (this.parent?.() ?? []).map(ownEditsOnly);
+    return [...(this.parent?.() ?? []).map(ownEditsOnly), reachedByKey()];
   },
 });
 
@@ -86,8 +88,10 @@ export const readingExtensions = (channelId: string, nameOf: (id: string) => str
 
 /** What makes the editor one of several on the same document. */
 export function documentExtensions(hooks: EditorHooks): Extensions {
+  const own = nodes(hooks.channelId, hooks.nameOf);
   return [
-    ...nodes(hooks.channelId, hooks.nameOf),
+    ...own,
+    written(own),
     DocumentUndo,
     Placeholder.configure({ placeholder: hooks.placeholder }),
     Completion.configure({ onCaret: hooks.onCaret, onKey: hooks.onKey }),
