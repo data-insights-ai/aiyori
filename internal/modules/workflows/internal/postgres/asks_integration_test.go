@@ -144,7 +144,9 @@ func TestACallsQuestionStandsForItsStep(t *testing.T) {
 }
 
 // Jobs that note one question at once agree on its message; one known to
-// ask no more is passed over, and another question is its own.
+// ask no more is passed over, and another question is its own. The held
+// run has both wait at once: jobs that read what is noted before
+// they wait would each note their own.
 func TestJobsNoteAQuestionOnce(t *testing.T) {
 	pool, _ := testdb.New(t)
 	store := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), &workflowstest.Queue{}, &audittest.Recorder{})
@@ -164,14 +166,22 @@ func TestJobsNoteAQuestionOnce(t *testing.T) {
 		}
 		return id
 	}
-	ids := make([]uuid.UUID, 4)
+	run := hold(t, pool)
+	if _, err := run.Exec(t.Context(), "SELECT 1 FROM workflows.runs WHERE id = $1 FOR UPDATE", r.ID); err != nil {
+		t.Fatal(err)
+	}
+	ids := make([]uuid.UUID, 2)
 	var jobs sync.WaitGroup
 	for i := range ids {
 		jobs.Go(func() { ids[i] = note(time.Duration(i)*time.Second, "one") })
 	}
+	testdb.AwaitLockWait(t, pool, len(ids))
+	if err := run.Rollback(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	jobs.Wait()
 	if slices.ContainsFunc(ids, func(id uuid.UUID) bool { return id != ids[0] }) {
-		t.Errorf("four jobs noted %v", ids)
+		t.Errorf("two jobs noted %v", ids)
 	}
 	other, again := note(0, "two"), note(time.Minute, "one", ids[0])
 	if other != chat.MessageIDAt(runsAt, "two") || again != chat.MessageIDAt(runsAt.Add(time.Minute), "one") {
