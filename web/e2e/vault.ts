@@ -2,7 +2,7 @@
 // An encrypted channel of two on the mock server, for what two people do
 // there: the server lives in the page, so Bob's device does as well, with
 // its own keys and store, and acts while the page asks for nothing.
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 const ada = '0193a5d0-0000-7000-8000-000000000001';
 const bob = '0193a5d0-0000-7000-8000-000000000002';
@@ -19,7 +19,9 @@ interface Of {
 }
 interface Open {
   start: () => Promise<void>;
-  state: () => { shown: { stood?: { held: { version: number } } } };
+  state: () => {
+    shown: { stood?: { held: { version: number; text: { doc: { textContent: string } } } } };
+  };
   text: {
     heard: (moved: boolean) => Promise<void>;
     wire: { send: (commit: object) => Promise<unknown> };
@@ -77,9 +79,26 @@ export async function vaultOfTwo(page: Page, name: string): Promise<string> {
 }
 
 /** Bob's device writes text at the start of the newest document of a
- * channel, sealed. */
-export async function bobWritesSealed(page: Page, channelId: string, text: string): Promise<void> {
+ * channel, sealed, once the server has what Ada wrote (`after`): the mock
+ * server takes who is signed in as the sender, and an edit of hers it got
+ * while that is Bob would be refused as forged. */
+export async function bobWritesSealed(
+  page: Page,
+  channelId: string,
+  { text, after }: { text: string; after: string },
+): Promise<void> {
   const modules = await modulesOf(page);
+  const stored = () =>
+    modules.evaluate(
+      async ({ engines, open }, given) => {
+        const listed = await fetch(`/api/v1/channels/${given.channelId}/documents`);
+        const of = ((await listed.json()) as { items: Of[] }).items[0];
+        const hers = of && open.openDocumentOf(engines.engineOf(given.ada), of);
+        return hers?.state().shown.stood?.held.text.doc.textContent;
+      },
+      { ada, channelId },
+    );
+  await expect.poll(stored).toBe(after);
   await modules.evaluate(
     async ({ engines, identity, open }, given) => {
       const listed = await fetch(`/api/v1/channels/${given.channelId}/documents`);

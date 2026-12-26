@@ -220,7 +220,7 @@ async function sealedDocument(page: Page) {
   await emptyDocument(page);
   await page.keyboard.type('Wir treffen uns am See.');
   await expect(page.getByText(de('Saved'), { exact: true }).first()).toBeVisible();
-  await bobWritesSealed(page, vault, 'Im Mai. ');
+  await bobWritesSealed(page, vault, { text: 'Im Mai. ', after: 'Wir treffen uns am See.' });
   await expect(page.getByText('Im Mai. Wir treffen uns am See.')).toBeVisible();
 }
 
