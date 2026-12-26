@@ -124,7 +124,7 @@ func routes(
 	problem := problemWriter(logger, answers)
 	handlers := server{
 		system{version: version, reports: clienterrors.New(logger, m.reports)},
-		cores.IdentityHandlers(m.identities, m.identityParts, scopes), cores.ChatHandlers(m.chats, m.chatParts),
+		cores.IdentityHandlers(m.identities, m.identityParts, scopes, logger), cores.ChatHandlers(m.chats, m.chatParts),
 		cores.NotifyHandlers(m.notifyParts), audithttp.NewHandlers(m.audits),
 		compliancehttp.NewHandlers(m.compliance), switches.NewHandlers(m.switching), realtime.Handler{Tokens: rt.Tokens},
 	}

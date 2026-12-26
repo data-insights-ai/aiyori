@@ -83,9 +83,10 @@ func (guestList) Invites(_ context.Context, rows []invitations.InviteRequest) ([
 }
 
 // inviteResult stands for identity's adapter (module.Core.InviteResult).
-func inviteResult(_ context.Context, r invitations.InviteResult) (api.InviteResult, error) {
+func inviteResult(ctx context.Context, r invitations.InviteResult) (api.InviteResult, error) {
 	if r.Err != nil {
-		return api.InviteResult{}, r.Err
+		p := api.ProblemInternal.Problem(ctx, "")
+		return api.InviteResult{Email: r.Email, Problem: &api.InviteProblem{Type: p.Type, Title: p.Title, Status: p.Status}}, r.Err
 	}
 	return api.InviteResult{Email: r.Email, Invite: &api.Invite{
 		Id: types.UUID(r.Issued.Invite.ID), Email: types.Email(r.Email), Role: api.RoleGuest,

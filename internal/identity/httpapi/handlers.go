@@ -9,6 +9,7 @@ import (
 	"context"
 	"encoding/json/v2"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"time"
@@ -44,6 +45,7 @@ type Handlers struct {
 	service *identity.Service
 	parts   Parts
 	scopes  *Scopes
+	logger  *slog.Logger
 }
 
 // Parts are the services of identity's parts (internal/identity/<part>)
@@ -68,9 +70,9 @@ type Parts struct {
 }
 
 // NewHandlers returns the handlers for service and its parts; scopes lists
-// what keys may carry.
-func NewHandlers(service *identity.Service, parts Parts, scopes *Scopes) *Handlers {
-	return &Handlers{service: service, parts: parts, scopes: scopes}
+// what keys may carry, and logger gets what fails one row of an answer.
+func NewHandlers(service *identity.Service, parts Parts, scopes *Scopes, logger *slog.Logger) *Handlers {
+	return &Handlers{service: service, parts: parts, scopes: scopes, logger: logger}
 }
 
 // BeginRegistration implements api.StrictServerInterface.

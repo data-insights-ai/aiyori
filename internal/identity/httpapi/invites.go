@@ -5,6 +5,7 @@ package httpapi
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"uuid"
 
@@ -15,9 +16,9 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 )
 
-// CreateInvites implements api.StrictServerInterface. A row that fails for
-// a reason of its own (a malformed address, a role it may not have) gets
-// a problem; any other failure fails the request.
+// CreateInvites implements api.StrictServerInterface. A row that fails gets
+// a problem. One that is no refusal is logged beside it: failing the
+// request would lose the links issued for the other rows.
 func (h *Handlers) CreateInvites(ctx context.Context, r api.CreateInvitesRequestObject) (api.CreateInvitesResponseObject, error) {
 	rows := make([]invitations.InviteRequest, len(r.Body.Items))
 	for i, item := range r.Body.Items {
@@ -34,15 +35,15 @@ func (h *Handlers) CreateInvites(ctx context.Context, r api.CreateInvitesRequest
 	items := make([]api.InviteResult, len(results))
 	for i, res := range results {
 		if items[i], err = ToInviteResult(ctx, res); err != nil {
-			return nil, err
+			h.logger.LogAttrs(ctx, slog.LevelError, "create an invitation", slog.Int("row", i), slog.Any("error", err))
 		}
 	}
 	return api.CreateInvites200JSONResponse{Items: items}, nil
 }
 
 // ToInviteResult is a row's outcome as createInvites answers it, with the
-// link of an invitation that was not mailed; an error that is no refusal
-// of the row's is returned.
+// link of an invitation that was not mailed. An error that is no refusal
+// of the row's is an internal problem in it, and returned for the log.
 func ToInviteResult(ctx context.Context, res invitations.InviteResult) (api.InviteResult, error) {
 	out := api.InviteResult{Email: res.Email}
 	if res.Err == nil {
@@ -55,7 +56,9 @@ func ToInviteResult(ctx context.Context, res invitations.InviteResult) (api.Invi
 	}
 	status, ok := Status(res.Err)
 	if !ok {
-		return api.InviteResult{}, res.Err
+		p := api.ProblemInternal.Problem(ctx, "")
+		out.Problem = &api.InviteProblem{Type: p.Type, Title: p.Title, Status: p.Status, Instance: p.Instance}
+		return out, res.Err
 	}
 	kind, detail := api.StatusProblem(status), ""
 	switch {

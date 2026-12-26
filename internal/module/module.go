@@ -194,8 +194,9 @@ type Core struct {
 	// implements it.
 	Message func(context.Context, chat.MessageView) api.Message
 	// InviteResult shows an invitation's outcome as identity's own handlers
-	// do (createInvites), for a module's operation that invites guests;
-	// identity's adapter implements it.
+	// do (createInvites), for a module's operation that invites guests; the
+	// error, one that is no refusal, is for its log. Identity's adapter
+	// implements it.
 	InviteResult func(context.Context, invitations.InviteResult) (api.InviteResult, error)
 	// SlashCommands are the other modules' slash command sources
 	// (Provides.SlashCommands), for the integrations module's menu; bound

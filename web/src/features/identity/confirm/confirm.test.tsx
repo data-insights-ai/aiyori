@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 
@@ -31,6 +31,12 @@ function withDialog() {
   );
   render(<ConfirmItsYouDialog />, { wrapper });
   return wrapper;
+}
+
+/** Answers the question with a passkey once it is asked. */
+async function confirmByPasskey() {
+  const ask = await screen.findByRole('dialog', { name: "Confirm it's you" });
+  await userEvent.click(await within(ask).findByRole('button', { name: 'Use passkey' }));
 }
 
 test('a single sign-on account confirms at its own provider, freshly, back to this page', async () => {
@@ -124,8 +130,7 @@ test('invitations refused for a stale session are sent again after confirming, t
       { email: 'lea@example.org', role: 'member' },
     ]);
   });
-  const ask = await screen.findByRole('dialog', { name: "Confirm it's you" });
-  await userEvent.click(await within(ask).findByRole('button', { name: 'Use passkey' }));
+  await confirmByPasskey();
   await waitFor(() => {
     expect(invites?.isSuccess).toBe(true);
   });
@@ -137,6 +142,54 @@ test('invitations refused for a stale session are sent again after confirming, t
     ['mia@example.org', 'member'],
     ['ada@example.org', 'admin'],
     ['lea@example.org', 'member'],
+  ]);
+});
+
+test('the links of the first answer stay when sending the refused invitations again fails', async () => {
+  const wrapper = withDialog();
+  passkey.getPasskey.mockResolvedValue({ id: 'credential' });
+  let sent = 0;
+  server.use(
+    http.post('/invites', ({ response }) => {
+      sent += 1;
+      if (sent > 1)
+        return response('default').json(
+          { type: 'about:blank', title: 'Internal error', status: 500 },
+          { status: 500 },
+        );
+      return response(200).json({
+        items: [
+          {
+            email: 'mia@example.org',
+            invite: {
+              id: crypto.randomUUID(),
+              email: 'mia@example.org',
+              role: 'member',
+              expiresAt: '2026-12-12T09:00:00Z',
+              mailed: false,
+              link: 'https://chat.example/join#once',
+            },
+          },
+          { email: 'ada@example.org', problem: signInAgain('needs a recent sign-in') },
+        ],
+      });
+    }),
+  );
+  const { result } = renderHook(() => useInvites(), { wrapper });
+  act(() => {
+    result.current.mutate([
+      { email: 'mia@example.org', role: 'member' },
+      { email: 'ada@example.org', role: 'admin' },
+    ]);
+  });
+  await confirmByPasskey();
+  await waitFor(() => {
+    expect(result.current.isPending).toBe(false);
+  });
+  expect(sent).toBe(2);
+  expect(result.current.data?.map((row) => row.invite?.link ?? row.problem?.status)).toEqual([
+    'https://chat.example/join#once',
+    403,
   ]);
 });
 
