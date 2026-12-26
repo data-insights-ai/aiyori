@@ -21,7 +21,7 @@ type alert struct {
 
 // withdrawals are the pushes that show nothing a browser got.
 type withdrawals struct {
-	since time.Time
+	last  time.Time
 	count int
 }
 
@@ -32,12 +32,25 @@ func (s *Store) ShowAlert(_ context.Context, a delivery.Alert, at time.Time) err
 	return nil
 }
 
+// covered is the unread alert seen covers, if there is one.
+func (s *Store) covered(seen notify.Seen) (key [2]uuid.UUID, a alert, ok bool) {
+	key = [2]uuid.UUID{seen.UserID, seen.ChannelID}
+	a, ok = s.data.alerts[key]
+	return key, a, ok && a.read.IsZero() && a.ThreadRootID == seen.ThreadRootID && a.MessageID.Compare(seen.UpTo) <= 0
+}
+
+// HasAlert implements delivery.AlertStore.
+func (s *Store) HasAlert(_ context.Context, seen notify.Seen) (bool, error) {
+	defer s.lock()()
+	_, _, ok := s.covered(seen)
+	return ok, nil
+}
+
 // ReadAlert implements delivery.AlertStore.
 func (s *Store) ReadAlert(_ context.Context, seen notify.Seen, at time.Time) (bool, error) {
 	defer s.lock()()
-	key := [2]uuid.UUID{seen.UserID, seen.ChannelID}
-	a, ok := s.data.alerts[key]
-	if !ok || !a.read.IsZero() || a.ThreadRootID != seen.ThreadRootID || a.MessageID.Compare(seen.UpTo) > 0 {
+	key, a, ok := s.covered(seen)
+	if !ok {
 		return false, nil
 	}
 	a.read = at
@@ -58,20 +71,20 @@ func (s *Store) AlertsRead(_ context.Context, userID uuid.UUID, limit int) ([]uu
 		if c := b.read.Compare(a.read); c != 0 {
 			return c
 		}
-		return b.MessageID.Compare(a.MessageID)
+		return b.ID.Compare(a.ID)
 	})
 	var out []uuid.UUID
 	for _, a := range read[:min(limit, len(read))] {
-		out = append(out, a.MessageID)
+		out = append(out, a.ID)
 	}
 	return out, nil
 }
 
 // ForgetAlerts implements delivery.AlertStore.
-func (s *Store) ForgetAlerts(_ context.Context, userID uuid.UUID, messageIDs []uuid.UUID) error {
+func (s *Store) ForgetAlerts(_ context.Context, userID uuid.UUID, ids []uuid.UUID) error {
 	defer s.lock()()
 	maps.DeleteFunc(s.data.alerts, func(_ [2]uuid.UUID, a alert) bool {
-		return a.UserID == userID && slices.Contains(messageIDs, a.MessageID)
+		return a.UserID == userID && slices.Contains(ids, a.ID)
 	})
 	return nil
 }
@@ -84,13 +97,13 @@ func (s *Store) ClaimWithdrawal(_ context.Context, subscriptionID uuid.UUID, at 
 		return false, nil
 	}
 	w := s.data.withdrawn[subscriptionID]
-	if w.since.IsZero() || w.since.Before(at.Add(-delivery.WithdrawalWindow)) && sub.RenewedAt.After(w.since) {
-		w = withdrawals{since: at}
+	if !w.last.After(at.Add(-delivery.WithdrawalWindow)) && sub.RenewedAt.After(w.last) {
+		w.count = 0
 	}
 	if w.count >= delivery.WithdrawalsPerWindow {
 		return false, nil
 	}
-	w.count++
+	w.count, w.last = w.count+1, at
 	s.data.withdrawn[subscriptionID] = w
 	return true, nil
 }

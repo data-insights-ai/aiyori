@@ -124,12 +124,12 @@ test('after a takeover, a file of the previous build still comes from its cache'
 
 test('a push shows its alert and closes the read ones; one that only closes shows nothing', async () => {
   const close = vi.fn();
-  scope.registration.getNotifications.mockResolvedValue([{ data: { url: '/messages/a' }, close }]);
+  scope.registration.getNotifications.mockResolvedValue([{ data: { id: 'a' }, close }]);
   const push = (data: object) => play('push', { json: () => data });
-  await push({ title: 'Ben', url: '/messages/b', read: ['/messages/a'] });
+  await push({ title: 'Ben', url: '/messages/b', read: ['a'] });
   expect(scope.registration.showNotification).toHaveBeenCalledOnce();
   expect(close).toHaveBeenCalledOnce();
-  await push({ read: ['/messages/a'] });
+  await push({ read: ['a'] });
   expect(scope.registration.showNotification).toHaveBeenCalledOnce();
   expect(close).toHaveBeenCalledTimes(2);
 });

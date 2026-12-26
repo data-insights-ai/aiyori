@@ -91,8 +91,7 @@ Your other devices follow:
   since.
 - Chrome and Firefox close them shortly after, without waiting for one,
   up to twice a day and only if you opened Aiyori there in the last
-  three days. Browsers allow a site no more
-  than a few pushes that show nothing.
+  three days. Browsers allow a site only a few pushes that show nothing.
 - Safari, on the iPhone, iPad and Mac, allows none, so there it is always
   the next push.
 

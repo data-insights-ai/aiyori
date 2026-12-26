@@ -260,42 +260,53 @@ func (s *Service) sendPush(ctx context.Context, p push) error {
 		s.droppedIf(ctx, err == nil, p, reasonNoSubscription)
 		return err
 	}
-	payload, read, err := s.pushPayload(ctx, p, *n)
+	id := uuid.NewV7()
+	payload, read, err := s.pushPayload(ctx, p, *n, id)
 	if err != nil {
 		return err
 	}
 	if claimed, err := s.Store.ClaimPush(ctx, p.RecipientID, p.about(), s.Now()); err != nil || !claimed {
 		return err
 	}
-	taken := false
-	errs := []error{s.shown(ctx, p, subs)} // before it goes, so that a reading meanwhile finds it
+	// Before it goes, so that a reading meanwhile finds it.
+	shown := s.shown(ctx, p, id)
+	taken, errs := s.toBrowsers(ctx, subs, payload)
+	if err := errors.Join(errs...); err != nil && !taken {
+		// Also when the job's time is up, which is when a push service hangs.
+		ctx = context.WithoutCancel(ctx)
+		return errors.Join(err, shown, s.Store.ReleasePush(ctx, p.RecipientID, p.about()), s.Store.ForgetAlerts(ctx, p.RecipientID, []uuid.UUID{id}))
+	} else if err != nil {
+		return errors.Join(err, shown) // a browser it missed closes the read ones with the next
+	}
+	return errors.Join(shown, s.Store.ForgetAlerts(ctx, p.RecipientID, read))
+}
+
+// toBrowsers sends payload to each browser and says whether one took it,
+// and what failed; it deletes those the push service no longer knows.
+func (s *Service) toBrowsers(ctx context.Context, subs []delivery.Subscription, payload []byte) (taken bool, errs []error) {
 	for _, sub := range subs {
 		err := s.Push.Send(ctx, sub, payload)
 		taken = taken || err == nil
 		if errors.Is(err, delivery.ErrPushGone) {
 			err = s.forget(ctx, sub)
 		}
-		errs = append(errs, err)
+		if err != nil {
+			errs = append(errs, err)
+		}
 	}
-	if taken {
-		return errors.Join(append(errs, s.Store.ForgetAlerts(ctx, p.RecipientID, read))...)
-	}
-	if err := errors.Join(errs...); err == nil {
-		return nil
-	}
-	// Also when the job's time is up, which is when a push service hangs.
-	ctx = context.WithoutCancel(ctx)
-	errs = append(errs, s.Store.ReleasePush(ctx, p.RecipientID, p.about()), s.Store.ForgetAlerts(ctx, p.RecipientID, []uuid.UUID{p.MessageID}))
-	return errors.Join(errs...)
+	return taken, errs
 }
 
-// shown records the alert the push shows, for its closing on the
-// person's other devices once its place is read on one (Withdraw).
-func (s *Service) shown(ctx context.Context, p push, subs []delivery.Subscription) error {
-	if p.ChannelID == (uuid.UUID{}) || p.MessageID == (uuid.UUID{}) || len(subs) < 2 {
-		return nil // one browser closes its own as it reads (closeAlerts)
+// shown records the alert the push id shows, for its closing on the
+// person's other devices once its place is read on one (Withdraw). Also
+// with a single browser: they may read on a device without push.
+func (s *Service) shown(ctx context.Context, p push, id uuid.UUID) error {
+	if p.ChannelID == (uuid.UUID{}) || p.MessageID == (uuid.UUID{}) {
+		return nil
 	}
-	return s.Store.ShowAlert(ctx, delivery.Alert{UserID: p.RecipientID, ChannelID: p.ChannelID, ThreadRootID: p.ThreadRootID, MessageID: p.MessageID}, s.Now())
+	return s.Store.ShowAlert(ctx, delivery.Alert{
+		ID: id, UserID: p.RecipientID, ChannelID: p.ChannelID, ThreadRootID: p.ThreadRootID, MessageID: p.MessageID,
+	}, s.Now())
 }
 
 // told is what the push tells of, while the person may still hear of it

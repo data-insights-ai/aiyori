@@ -212,7 +212,7 @@ func (s *Store) ReleaseDigest(ctx context.Context, userID uuid.UUID, day, previo
 func toSubscription(r gen.DeliveryPushSubscription) delivery.Subscription {
 	return delivery.Subscription{
 		ID: r.ID, UserID: r.UserID, Endpoint: r.Endpoint, P256dh: r.P256dh, Auth: r.Auth, CreatedAt: r.CreatedAt, RenewedAt: r.RenewedAt,
-		Withdraws: r.Withdraws,
+		Withdraws: r.WithdrawsAt != nil && r.WithdrawsAt.Equal(r.RenewedAt),
 	}
 }
 

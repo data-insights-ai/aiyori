@@ -316,7 +316,7 @@ func (q *Queries) PrunePushed(ctx context.Context, arg PrunePushedParams) (int64
 }
 
 const pushSubscriptionsOf = `-- name: PushSubscriptionsOf :many
-SELECT id, user_id, endpoint, p256dh, auth, created_at, renewed_at, withdraws, withdrawn, withdrawn_since FROM delivery.push_subscriptions WHERE user_id = $1 ORDER BY renewed_at DESC, id DESC
+SELECT id, user_id, endpoint, p256dh, auth, created_at, renewed_at, withdraws_at, withdrawn, withdrawn_at FROM delivery.push_subscriptions WHERE user_id = $1 ORDER BY renewed_at DESC, id DESC
 `
 
 func (q *Queries) PushSubscriptionsOf(ctx context.Context, userID uuid.UUID) ([]DeliveryPushSubscription, error) {
@@ -336,9 +336,9 @@ func (q *Queries) PushSubscriptionsOf(ctx context.Context, userID uuid.UUID) ([]
 			&i.Auth,
 			&i.CreatedAt,
 			&i.RenewedAt,
-			&i.Withdraws,
+			&i.WithdrawsAt,
 			&i.Withdrawn,
-			&i.WithdrawnSince,
+			&i.WithdrawnAt,
 		); err != nil {
 			return nil, err
 		}
@@ -460,12 +460,12 @@ func (q *Queries) SaveChoice(ctx context.Context, arg SaveChoiceParams) error {
 }
 
 const savePushSubscription = `-- name: SavePushSubscription :one
-INSERT INTO delivery.push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at, renewed_at, withdraws)
-VALUES ($1, $2, $3, $4, $5, $6, $6, $7)
+INSERT INTO delivery.push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at, renewed_at, withdraws_at)
+VALUES ($1, $2, $3, $4, $5, $6, $6, CASE WHEN $7::boolean THEN $6::timestamptz END)
 ON CONFLICT (endpoint) DO UPDATE SET
-    p256dh = excluded.p256dh, auth = excluded.auth, renewed_at = excluded.renewed_at, withdraws = excluded.withdraws
+    p256dh = excluded.p256dh, auth = excluded.auth, renewed_at = excluded.renewed_at, withdraws_at = excluded.withdraws_at
 WHERE delivery.push_subscriptions.user_id = excluded.user_id
-RETURNING id, user_id, endpoint, p256dh, auth, created_at, renewed_at, withdraws, withdrawn, withdrawn_since
+RETURNING id, user_id, endpoint, p256dh, auth, created_at, renewed_at, withdraws_at, withdrawn, withdrawn_at
 `
 
 type SavePushSubscriptionParams struct {
@@ -499,9 +499,9 @@ func (q *Queries) SavePushSubscription(ctx context.Context, arg SavePushSubscrip
 		&i.Auth,
 		&i.CreatedAt,
 		&i.RenewedAt,
-		&i.Withdraws,
+		&i.WithdrawsAt,
 		&i.Withdrawn,
-		&i.WithdrawnSince,
+		&i.WithdrawnAt,
 	)
 	return i, err
 }

@@ -58,10 +58,10 @@ DELETE FROM delivery.choices WHERE user_id = $1;
 -- name: SavePushSubscription :one
 -- A known endpoint of the same account is renewed; its id stays. One
 -- another account holds is not touched: no row comes back.
-INSERT INTO delivery.push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at, renewed_at, withdraws)
-VALUES ($1, $2, $3, $4, $5, $6, $6, $7)
+INSERT INTO delivery.push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at, renewed_at, withdraws_at)
+VALUES ($1, $2, $3, $4, $5, $6, $6, CASE WHEN sqlc.arg(withdraws)::boolean THEN $6::timestamptz END)
 ON CONFLICT (endpoint) DO UPDATE SET
-    p256dh = excluded.p256dh, auth = excluded.auth, renewed_at = excluded.renewed_at, withdraws = excluded.withdraws
+    p256dh = excluded.p256dh, auth = excluded.auth, renewed_at = excluded.renewed_at, withdraws_at = excluded.withdraws_at
 WHERE delivery.push_subscriptions.user_id = excluded.user_id
 RETURNING *;
 

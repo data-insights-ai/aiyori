@@ -15,10 +15,10 @@ import (
 // it, as the person sees them, after an important or urgent message's
 // priority; a line naming the conversation and why, never message text
 // (ADR 0006); the page to open and a tag that folds pushes of one
-// conversation into one alert, and the pages of alerts read elsewhere, which
-// the browser closes; read are their messages, to forget once it was told.
+// conversation into one alert, the alert's id, and those of alerts read
+// elsewhere, which the browser closes (read, to forget once it was told).
 // It is encrypted for the browser, so the push service reads none of it.
-func (s *Service) pushPayload(ctx context.Context, p push, n notify.Notification) (payload []byte, read []uuid.UUID, err error) {
+func (s *Service) pushPayload(ctx context.Context, p push, n notify.Notification, id uuid.UUID) (payload []byte, read []uuid.UUID, err error) {
 	c, err := s.Directory.Contact(ctx, p.RecipientID)
 	if err != nil {
 		return nil, nil, err
@@ -35,7 +35,7 @@ func (s *Service) pushPayload(ctx context.Context, p push, n notify.Notification
 	if err != nil {
 		return nil, nil, err
 	}
-	paths, read, err := s.readPaths(ctx, p.RecipientID)
+	read, err = s.Store.AlertsRead(ctx, p.RecipientID, maxRead)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -43,13 +43,17 @@ func (s *Service) pushPayload(ctx context.Context, p push, n notify.Notification
 	// there, not when only the conversation's main view is (worker's
 	// closeAlerts).
 	payload, err = json.Marshal(struct {
-		Title  string    `json:"title"`
-		Body   string    `json:"body"`
-		URL    string    `json:"url"`
-		Tag    string    `json:"tag"`
-		Thread uuid.UUID `json:"thread,omitzero"`
-		Read   []string  `json:"read,omitempty"`
-	}{pushTitle(c.Language, p.Priority, sender, workspace), pushLine(c.Language, n, place, sender.Name), pushPath(p, n.Link), pushTag(p), p.ThreadRootID, paths})
+		Title  string      `json:"title"`
+		Body   string      `json:"body"`
+		URL    string      `json:"url"`
+		Tag    string      `json:"tag"`
+		Thread uuid.UUID   `json:"thread,omitzero"`
+		ID     uuid.UUID   `json:"id"`
+		Read   []uuid.UUID `json:"read,omitempty"`
+	}{
+		pushTitle(c.Language, p.Priority, sender, workspace), pushLine(c.Language, n, place, sender.Name), pushPath(p, n.Link),
+		pushTag(p), p.ThreadRootID, id, read,
+	})
 	return payload, read, err
 }
 
@@ -71,7 +75,7 @@ func (s *Service) sender(ctx context.Context, recipientID, actorID uuid.UUID) (d
 func pushPath(p push, link string) string {
 	switch {
 	case p.MessageID != (uuid.UUID{}):
-		return messagePath(p.MessageID)
+		return "/messages/" + p.MessageID.String()
 	case p.ChannelID != (uuid.UUID{}):
 		return "/channels/" + p.ChannelID.String()
 	case link != "":
@@ -79,9 +83,6 @@ func pushPath(p push, link string) string {
 	}
 	return "/"
 }
-
-// messagePath is the page that opens a message.
-func messagePath(id uuid.UUID) string { return "/messages/" + id.String() }
 
 func pushTag(p push) string {
 	if p.ChannelID != (uuid.UUID{}) {

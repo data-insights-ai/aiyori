@@ -7,7 +7,7 @@ import {
   alertOptions,
   closeRead,
   onlyCloses,
-  readPages,
+  readAlerts,
   cacheName,
   localPath,
   openMessage,
@@ -156,7 +156,7 @@ async function pushed(data: unknown): Promise<void> {
     const alert = pushAlert(data);
     await worker.registration.showNotification(alert.title, alertOptions(alert));
   }
-  await closeRead(worker.registration, readPages(data));
+  await closeRead(worker.registration, readAlerts(data));
 }
 
 worker.addEventListener('push', (event) => {

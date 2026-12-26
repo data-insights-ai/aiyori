@@ -5,7 +5,7 @@ import {
   closeAlerts,
   closeRead,
   onlyCloses,
-  readPages,
+  readAlerts,
   pushAlert,
   route,
   staleCaches,
@@ -138,23 +138,26 @@ test('reading a conversation closes its alerts in this browser: the main view it
   expect(closed).toEqual(['main of c1', 'thread t1 of c1']);
 });
 
-test('a push closes the alerts of the pages read elsewhere, and no newer one', async () => {
+test('a push closes the alerts read elsewhere, and no newer one of the same message', async () => {
   const closed: string[] = [];
-  const shown = (url: string) => ({ data: { url }, close: () => closed.push(url) });
-  const all = [shown('/messages/read'), shown('/messages/newer'), { data: null, close: vi.fn() }];
+  const shown = (id: string) => ({
+    data: alertOptions(pushAlert({ url: '/messages/same', id })).data as unknown,
+    close: () => closed.push(id),
+  });
+  const all = [shown('read'), shown('newer'), { data: null, close: vi.fn() }];
   const getNotifications = vi.fn(() => Promise.resolve(all));
-  await closeRead({ getNotifications }, readPages({ read: ['/messages/read', '/messages/gone'] }));
-  expect(closed).toEqual(['/messages/read']);
+  await closeRead({ getNotifications }, readAlerts({ read: ['read', 'gone'] }));
+  expect(closed).toEqual(['read']);
   getNotifications.mockClear();
-  await closeRead({ getNotifications }, readPages({ title: 'Ben' }));
+  await closeRead({ getNotifications }, readAlerts({ title: 'Ben' }));
   expect(getNotifications).not.toHaveBeenCalled();
 });
 
-test('only a push without a title that names read pages shows nothing', () => {
-  expect(onlyCloses({ read: ['/messages/a'] })).toBe(true);
-  expect(onlyCloses({ title: 'Ben', read: ['/messages/a'] })).toBe(false);
+test('only a push without a title that names read alerts shows nothing', () => {
+  expect(onlyCloses({ read: ['a'] })).toBe(true);
+  expect(onlyCloses({ title: 'Ben', read: ['a'] })).toBe(false);
   // Whatever else comes shows an alert: a browser may end a site's push
   // that shows nothing.
-  for (const data of [null, {}, { read: [] }, { read: 'x' }, { read: ['//evil.example'] }])
+  for (const data of [null, {}, { read: [] }, { read: 'x' }, { read: [1] }])
     expect(onlyCloses(data)).toBe(false);
 });

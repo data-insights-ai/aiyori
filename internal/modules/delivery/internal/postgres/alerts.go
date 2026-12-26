@@ -25,7 +25,14 @@ func threadOf(id uuid.UUID) *uuid.UUID {
 // ShowAlert implements delivery.AlertStore.
 func (s *Store) ShowAlert(ctx context.Context, a delivery.Alert, at time.Time) error {
 	return s.q(ctx).ShowAlert(ctx, gen.ShowAlertParams{
-		UserID: a.UserID, ChannelID: a.ChannelID, ThreadRootID: threadOf(a.ThreadRootID), MessageID: a.MessageID, ShownAt: at,
+		ID: a.ID, UserID: a.UserID, ChannelID: a.ChannelID, ThreadRootID: threadOf(a.ThreadRootID), MessageID: a.MessageID, ShownAt: at,
+	})
+}
+
+// HasAlert implements delivery.AlertStore.
+func (s *Store) HasAlert(ctx context.Context, seen notify.Seen) (bool, error) {
+	return s.q(ctx).HasAlert(ctx, gen.HasAlertParams{
+		UserID: seen.UserID, ChannelID: seen.ChannelID, ThreadRootID: threadOf(seen.ThreadRootID), UpTo: seen.UpTo,
 	})
 }
 
@@ -43,8 +50,8 @@ func (s *Store) AlertsRead(ctx context.Context, userID uuid.UUID, limit int) ([]
 }
 
 // ForgetAlerts implements delivery.AlertStore.
-func (s *Store) ForgetAlerts(ctx context.Context, userID uuid.UUID, messageIDs []uuid.UUID) error {
-	return s.q(ctx).ForgetAlerts(ctx, gen.ForgetAlertsParams{UserID: userID, MessageIds: messageIDs})
+func (s *Store) ForgetAlerts(ctx context.Context, userID uuid.UUID, ids []uuid.UUID) error {
+	return s.q(ctx).ForgetAlerts(ctx, gen.ForgetAlertsParams{UserID: userID, Ids: ids})
 }
 
 // ClaimWithdrawal implements delivery.AlertStore.

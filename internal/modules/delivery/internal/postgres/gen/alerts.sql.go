@@ -13,8 +13,8 @@ import (
 )
 
 const alertsRead = `-- name: AlertsRead :many
-SELECT message_id FROM delivery.alerts WHERE user_id = $1 AND read_at IS NOT NULL
-ORDER BY read_at DESC, message_id DESC LIMIT $2::integer
+SELECT id FROM delivery.alerts WHERE user_id = $1 AND read_at IS NOT NULL
+ORDER BY read_at DESC, id DESC LIMIT $2::integer
 `
 
 type AlertsReadParams struct {
@@ -30,11 +30,11 @@ func (q *Queries) AlertsRead(ctx context.Context, arg AlertsReadParams) ([]uuid.
 	defer rows.Close()
 	items := []uuid.UUID{}
 	for rows.Next() {
-		var message_id uuid.UUID
-		if err := rows.Scan(&message_id); err != nil {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
 			return nil, err
 		}
-		items = append(items, message_id)
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -44,14 +44,12 @@ func (q *Queries) AlertsRead(ctx context.Context, arg AlertsReadParams) ([]uuid.
 
 const claimWithdrawal = `-- name: ClaimWithdrawal :execrows
 UPDATE delivery.push_subscriptions SET
-    withdrawn = CASE WHEN withdrawn_since < $2::timestamptz AND renewed_at > withdrawn_since
+    withdrawn = CASE WHEN withdrawn_at <= $2::timestamptz AND renewed_at > withdrawn_at
         THEN 1 ELSE withdrawn + 1 END,
-    withdrawn_since = CASE WHEN withdrawn_since IS NULL
-        OR withdrawn_since < $2::timestamptz AND renewed_at > withdrawn_since
-        THEN $3::timestamptz ELSE withdrawn_since END
-WHERE id = $1 AND withdraws AND renewed_at > $4::timestamptz
+    withdrawn_at = $3::timestamptz
+WHERE id = $1 AND withdraws_at = renewed_at AND renewed_at > $4::timestamptz
     AND (withdrawn < $5::smallint
-        OR withdrawn_since < $2::timestamptz AND renewed_at > withdrawn_since)
+        OR withdrawn_at <= $2::timestamptz AND renewed_at > withdrawn_at)
 `
 
 type ClaimWithdrawalParams struct {
@@ -63,9 +61,9 @@ type ClaimWithdrawalParams struct {
 }
 
 // Counts one more push that shows nothing; zero rows when the browser may
-// get none: it did not say it closes alerts, it was not opened lately, or
-// it had its number. The count starts again once the window is over and
-// the browser was opened since it began.
+// get none: its worker does not close alerts, it was not opened lately, or
+// it had its number. The count starts again a window after the last one,
+// once the browser was opened since.
 func (q *Queries) ClaimWithdrawal(ctx context.Context, arg ClaimWithdrawalParams) (int64, error) {
 	result, err := q.db.Exec(ctx, claimWithdrawal,
 		arg.ID,
@@ -90,22 +88,48 @@ func (q *Queries) DeleteAlertsOf(ctx context.Context, userID uuid.UUID) error {
 }
 
 const forgetAlerts = `-- name: ForgetAlerts :exec
-DELETE FROM delivery.alerts WHERE user_id = $1 AND message_id = ANY($2::uuid[])
+DELETE FROM delivery.alerts WHERE user_id = $1 AND id = ANY($2::uuid[])
 `
 
 type ForgetAlertsParams struct {
-	UserID     uuid.UUID
-	MessageIds []uuid.UUID
+	UserID uuid.UUID
+	Ids    []uuid.UUID
 }
 
 func (q *Queries) ForgetAlerts(ctx context.Context, arg ForgetAlertsParams) error {
-	_, err := q.db.Exec(ctx, forgetAlerts, arg.UserID, arg.MessageIds)
+	_, err := q.db.Exec(ctx, forgetAlerts, arg.UserID, arg.Ids)
 	return err
 }
 
+const hasAlert = `-- name: HasAlert :one
+SELECT EXISTS (SELECT 1 FROM delivery.alerts
+    WHERE user_id = $1 AND channel_id = $2 AND thread_root_id IS NOT DISTINCT FROM $3::uuid
+    AND message_id <= $4::uuid AND read_at IS NULL)
+`
+
+type HasAlertParams struct {
+	UserID       uuid.UUID
+	ChannelID    uuid.UUID
+	ThreadRootID *uuid.UUID
+	UpTo         uuid.UUID
+}
+
+// Every reading asks, and most find none: one lookup by the key.
+func (q *Queries) HasAlert(ctx context.Context, arg HasAlertParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasAlert,
+		arg.UserID,
+		arg.ChannelID,
+		arg.ThreadRootID,
+		arg.UpTo,
+	)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const pruneAlerts = `-- name: PruneAlerts :execrows
-DELETE FROM delivery.alerts WHERE (user_id, channel_id) IN (
-    SELECT user_id, channel_id FROM delivery.alerts WHERE shown_at < $1::timestamptz
+DELETE FROM delivery.alerts o WHERE o.shown_at < $1::timestamptz AND (o.user_id, o.channel_id) IN (
+    SELECT a.user_id, a.channel_id FROM delivery.alerts a WHERE a.shown_at < $1::timestamptz
     LIMIT $2::integer)
 `
 
@@ -114,6 +138,8 @@ type PruneAlertsParams struct {
 	Batch  int32
 }
 
+// The outer check repeats the age: an alert that replaced one while the
+// delete waited on its row is kept.
 func (q *Queries) PruneAlerts(ctx context.Context, arg PruneAlertsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, pruneAlerts, arg.Before, arg.Batch)
 	if err != nil {
@@ -136,7 +162,6 @@ type ReadAlertParams struct {
 	UpTo         uuid.UUID
 }
 
-// Every reading runs it, and most find no alert: one lookup by the key.
 func (q *Queries) ReadAlert(ctx context.Context, arg ReadAlertParams) (int64, error) {
 	result, err := q.db.Exec(ctx, readAlert,
 		arg.UserID,
@@ -152,13 +177,14 @@ func (q *Queries) ReadAlert(ctx context.Context, arg ReadAlertParams) (int64, er
 }
 
 const showAlert = `-- name: ShowAlert :exec
-INSERT INTO delivery.alerts (user_id, channel_id, thread_root_id, message_id, shown_at)
-VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (user_id, channel_id) DO UPDATE SET
+INSERT INTO delivery.alerts (id, user_id, channel_id, thread_root_id, message_id, shown_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+ON CONFLICT (user_id, channel_id) DO UPDATE SET id = excluded.id,
     thread_root_id = excluded.thread_root_id, message_id = excluded.message_id, shown_at = excluded.shown_at, read_at = NULL
 `
 
 type ShowAlertParams struct {
+	ID           uuid.UUID
 	UserID       uuid.UUID
 	ChannelID    uuid.UUID
 	ThreadRootID *uuid.UUID
@@ -168,6 +194,7 @@ type ShowAlertParams struct {
 
 func (q *Queries) ShowAlert(ctx context.Context, arg ShowAlertParams) error {
 	_, err := q.db.Exec(ctx, showAlert,
+		arg.ID,
 		arg.UserID,
 		arg.ChannelID,
 		arg.ThreadRootID,

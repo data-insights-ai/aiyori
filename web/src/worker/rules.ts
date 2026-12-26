@@ -84,10 +84,10 @@ export async function closeAlerts(
   }
 }
 
-/** The pages of alerts read on another device, which a push names. */
-export function readPages(data: unknown): string[] {
+/** The ids of alerts read on another device, which a push names. */
+export function readAlerts(data: unknown): string[] {
   const read = (data as { read?: unknown } | null)?.read;
-  return Array.isArray(read) ? read.filter(isLocalPath) : [];
+  return Array.isArray(read) ? read.filter((id) => typeof id === 'string') : [];
 }
 
 /** Whether a push only closes alerts and shows none: it names read ones and
@@ -95,19 +95,19 @@ export function readPages(data: unknown): string[] {
  * (delivery's Withdraw), after this browser said its worker knows it
  * (`withdraws`). */
 export function onlyCloses(data: unknown): boolean {
-  return readPages(data).length > 0 && typeof (data as { title?: unknown }).title !== 'string';
+  return readAlerts(data).length > 0 && typeof (data as { title?: unknown }).title !== 'string';
 }
 
-/** Closes the alerts of the pages read elsewhere. An alert that a newer
- * one replaced meanwhile opens another page, and stays. */
+/** Closes the alerts read elsewhere. One that replaced such an alert
+ * meanwhile has an id of its own, and stays, also about the same message. */
 export async function closeRead(
   registration: { getNotifications(): Promise<{ data: unknown; close(): void }[]> },
-  pages: readonly string[],
+  read: readonly string[],
 ): Promise<void> {
-  if (pages.length === 0) return;
+  if (read.length === 0) return;
   for (const alert of await registration.getNotifications()) {
-    const url = (alert.data as { url?: unknown } | null)?.url;
-    if (typeof url === 'string' && pages.includes(url)) alert.close();
+    const id = (alert.data as { id?: unknown } | null)?.id;
+    if (typeof id === 'string' && read.includes(id)) alert.close();
   }
 }
 
@@ -144,6 +144,8 @@ export interface PushAlert {
   url: string;
   /** The thread it tells of; none for the conversation's main view. */
   thread?: string;
+  /** Its own, by which a later push closes it (closeRead). */
+  id?: string;
 }
 
 /** A push the server encrypted for this browser (RFC 8291): a title, a line
@@ -157,6 +159,7 @@ export function pushAlert(data: unknown): PushAlert {
     tag: typeof value.tag === 'string' ? value.tag : undefined,
     url: localPath(value.url),
     ...(typeof value.thread === 'string' && value.thread !== '' && { thread: value.thread }),
+    ...(typeof value.id === 'string' && { id: value.id }),
   };
 }
 
@@ -175,12 +178,17 @@ export function alertOptions(alert: {
   tag: string | undefined;
   url?: string;
   thread?: string;
+  id?: string;
   silent?: boolean;
 }): AlertOptions {
   return {
     body: alert.body,
     ...(alert.url !== undefined && {
-      data: { url: alert.url, ...(alert.thread !== undefined && { thread: alert.thread }) },
+      data: {
+        url: alert.url,
+        ...(alert.thread !== undefined && { thread: alert.thread }),
+        ...(alert.id !== undefined && { id: alert.id }),
+      },
     }),
     ...(alert.tag !== undefined && { tag: alert.tag, renotify: true }),
     ...(alert.silent !== undefined && { silent: alert.silent }),

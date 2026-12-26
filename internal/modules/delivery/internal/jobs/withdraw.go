@@ -10,6 +10,7 @@ import (
 	"uuid"
 
 	"github.com/bds421/rho-kit/data/queue/riverqueue/v2/periodic"
+	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 )
@@ -17,20 +18,22 @@ import (
 // WithdrawKind is the River kind of the closing of a person's read alerts.
 const WithdrawKind = "delivery.withdraw"
 
-// gather is how long a withdrawal waits, so that conversations read one
-// after the other close with one push: browsers allow few.
+// gather is the span whose readings share one withdrawal, which goes at
+// its end: browsers allow few.
 const gather = 15 * time.Second
 
-// withdrawArgs names the person whose read alerts to close.
+// withdrawArgs names the person whose read alerts to close, and the end of
+// the span: a reading while a job runs belongs to the next one's.
 type withdrawArgs struct {
 	UserID uuid.UUID `json:"userId" river:"unique"`
+	At     time.Time `json:"at" river:"unique"`
 }
 
 // Kind implements river.JobArgs.
 func (withdrawArgs) Kind() string { return WithdrawKind }
 
 // InsertOpts implements river.JobArgsWithInsertOpts: one job per person
-// while it waits, tried again only when the database failed.
+// and span, tried again only when the database failed.
 func (withdrawArgs) InsertOpts() river.InsertOpts {
 	return river.InsertOpts{Queue: QueueName, MaxAttempts: 3, UniqueOpts: river.UniqueOpts{
 		ByArgs:  true,
@@ -38,12 +41,17 @@ func (withdrawArgs) InsertOpts() river.InsertOpts {
 	}}
 }
 
-// Withdraw implements delivery.Withdrawals.
+// Withdraw implements delivery.Withdrawals, in the transaction of ctx.
 func (q *Queue) Withdraw(ctx context.Context, userID uuid.UUID) error {
 	if q.client == nil {
 		return errors.New("delivery/jobs: the queue has no client yet")
 	}
-	if _, err := q.client.Insert(ctx, withdrawArgs{UserID: userID}, &river.InsertOpts{ScheduledAt: time.Now().Add(gather)}); err != nil {
+	tx, ok := pgxbackend.TxFromContext(ctx)
+	if !ok {
+		return errors.New("delivery/jobs: Withdraw outside InTx")
+	}
+	at := time.Now().UTC().Truncate(gather).Add(gather)
+	if _, err := q.client.InsertTx(ctx, tx, withdrawArgs{UserID: userID, At: at}, &river.InsertOpts{ScheduledAt: at}); err != nil {
 		return fmt.Errorf("queue the withdrawal: %w", err)
 	}
 	return nil
