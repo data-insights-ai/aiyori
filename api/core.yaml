@@ -139,7 +139,8 @@ paths:
       operationId: createInvites
       summary: Invite people by email address, one or many at once.
       description: >-
-        Each row gets a one-time link valid for 24 hours, or a problem; rows
+        Each row gets a one-time link valid for 24 hours, or a problem (500
+        for one the server failed at; send that row again); rows
         succeed or fail independently, in the order sent. A new person's
         link is returned for the inviter to hand on, or with mail true goes
         by mail to the address (mailed): a job sends it after the answer,

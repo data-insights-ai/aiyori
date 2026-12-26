@@ -11,7 +11,7 @@
 // commits out before it writes.
 import type { ClientState } from 'ts-mls';
 
-import type { ChannelTrust } from '../trust';
+import { type ChannelTrust, ended, noteLeft } from '../trust';
 import { sameBytes } from '../bytes';
 import * as mls from '../mls';
 import { type Store, getJson, putJson } from '../store';
@@ -117,6 +117,23 @@ export class Changes {
     await this.backup.write(channelId, records);
   }
 
+  /** Takes out the people who are no members of the channel any more, and
+   * keeps by which epoch of the group each left. */
+  async leave(
+    channelId: string,
+    members: ReadonlySet<string>,
+    at: { group: string; epoch: number },
+  ) {
+    const people = [...(await this.people(channelId))];
+    const left = people.filter((u) => !members.has(u));
+    await noteLeft(this.store, `leftBy:${at.group}`, left, at.epoch);
+    if (left.length === 0) return;
+    await this.setPeople(
+      channelId,
+      people.filter((u) => members.has(u)),
+    );
+  }
+
   /** The channel's log of changes, newest last. */
   async log(channelId: string): Promise<Change[]> {
     return (await getJson<Change[]>(this.store, `log:${channelId}`)) ?? [];
@@ -131,7 +148,8 @@ export class Changes {
   /** Processes a commit and checks what it changed, by the leaves before
    * and after: a device added by a member (someone in before this commit,
    * from a device trusted now) brings its person in; a device that joined
-   * by itself must be a device of someone in; a removed device must be one
+   * by itself must be a device of someone in then, not revoked by then as
+   * far as this device can tell (ended.ts); a removed device must be one
    * not trusted now (revoked, its owner gone or their key changed) or the
    * committer's own. A leaf that only names a device (ChannelTrust.leaf:
    * none) is no member and owns nothing. A stranger's add brings nobody
@@ -139,7 +157,7 @@ export class Changes {
   async process(
     channelId: string,
     p: {
-      trust: Pick<ChannelTrust, 'leaf'>;
+      trust: Pick<ChannelTrust, 'leaf' | 'knewRevoked'>;
       state: ClientState;
       commit: Uint8Array;
       /** The GroupInfo its committer posted, which must state the group
@@ -150,6 +168,7 @@ export class Changes {
   ): Promise<ClientState> {
     const before = mls.leaves(p.state);
     const epoch = Number(mls.epoch(p.state));
+    const generation = mls.groupGeneration(p.state);
     const done = await mls.processCommit(p.ctx, p.state, p.commit);
     if (!mls.removed(done.state) && !mls.sameContext(p.stated, done.state))
       throw new Error('the GroupInfo posted with the commit states another group');
@@ -163,14 +182,19 @@ export class Changes {
       p.trust.leaf(committer) === 'trusted';
     const nobody = (l: mls.Leaf) => p.trust.leaf(l) === 'none';
     const owns = (l: mls.Leaf) => committer !== undefined && by === l.userId && !nobody(committer);
+    const left = await ended(this.store, `leftBy:${mls.groupIdOf(channelId, generation)}`);
+    const wasIn = (u: string) => people.has(u) || epoch < (left[u] ?? 0);
+    // A member's add is the member's invitation; a device that joins by
+    // itself needs its person in and no revocation before. Neither lets in
+    // a leaf that is not the device it names. A device that lost the trust
+    // only later is committed out, but its join broke no rule.
+    const letIn = (l: mls.Leaf) =>
+      !nobody(l) && (by === undefined ? wasIn(l.userId) && !p.trust.knewRevoked(l, epoch) : member);
     const changes: Change[] = [];
     for (const l of after.filter((x) => !holds(before, x))) {
-      // A member's add is the member's invitation; a device that joins by
-      // itself is let in only for a person already in. Neither lets in a
-      // leaf that is not the device it names.
       const kind = by === undefined ? 'joined' : 'added';
-      const allowed = !nobody(l) && (by === undefined ? people.has(l.userId) : member);
-      if (allowed && people.has(l.userId)) continue;
+      const allowed = letIn(l);
+      if (allowed && (by === undefined || people.has(l.userId))) continue;
       if (allowed) people.add(l.userId);
       changes.push({ epoch, by, kind, userId: l.userId, deviceId: l.deviceId, allowed });
     }

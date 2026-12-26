@@ -5,6 +5,7 @@ package httpapi_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"image"
 	"image/png"
 	"net/http"
@@ -44,6 +45,37 @@ func TestBulkInvitationsAnswerPerRow(t *testing.T) {
 	}
 	if i := results.Items[0].Invite; i.Mailed || i.Link == nil || !strings.Contains(*i.Link, "/join#") {
 		t.Errorf("invitation %+v, want its link", i)
+	}
+}
+
+// brokenChannels cannot say what a guest may be invited to.
+type brokenChannels struct{ identity.Channels }
+
+func (brokenChannels) Invitable(context.Context, uuid.UUID, uuid.UUID) (bool, error) {
+	return false, errors.New("the store broke")
+}
+
+// A row that fails for no reason of its own keeps the links of the others,
+// which are in this answer alone.
+func TestAFailingInvitationLosesNoLink(t *testing.T) {
+	c, service := newClient(t, identity.WithChannels(brokenChannels{}))
+	signUp(t, c, service)
+	rec := c.do(http.MethodPost, "/invites", map[string]any{"items": []map[string]any{
+		{"email": "bob@example.org", "role": "member"},
+		{"email": "eve@partner.example", "role": "guest", "channelIds": []string{uuid.NewV7().String()}},
+		{"email": "carol@example.org", "role": "member"},
+	}})
+	results := decode[api.InviteResults](t, rec)
+	if rec.Code != http.StatusOK || len(results.Items) != 3 {
+		t.Fatalf("%d %+v", rec.Code, results)
+	}
+	for _, i := range []int{0, 2} {
+		if invite := results.Items[i].Invite; invite == nil || invite.Link == nil {
+			t.Errorf("row %d has no link: %+v", i, results.Items[i])
+		}
+	}
+	if p := results.Items[1].Problem; p == nil || p.Status != http.StatusInternalServerError || p.Detail != nil {
+		t.Errorf("the failed row's problem %+v", p)
 	}
 }
 

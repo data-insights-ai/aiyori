@@ -9,14 +9,14 @@ import { unsafeTestingAuthenticationService } from 'ts-mls';
 import * as account from './account';
 import { uuidV7 } from './bytes';
 import { encodePayload } from './payload';
-import { certify, revoke } from './trust/identity';
+import { certify, fingerprint, revoke } from './trust/identity';
 import { Stuck, Untrusted } from './groups/membership';
 import * as mls from './mls/mls';
 import { MemoryStore } from './store';
-import { IdentityMoved, Trust, fingerprint } from './trust/trust';
+import { IdentityMoved, Trust } from './trust/trust';
 import { World, enroll, listed, person, text } from './testing';
-import { newDevice } from './testing/devices';
-import { slip } from './testing/impostor';
+import { newDevice, two } from './testing/devices';
+import { anyone, slip } from './testing/impostor';
 
 const a = crypto.randomUUID();
 const b = crypto.randomUUID();
@@ -36,19 +36,6 @@ async function ghost(w: World, channelId: string, userId: string, identitySignKe
   slip(w, channelId, made.commit, { deviceId: id, groupInfo: made.groupInfo });
   g.seats.add(id);
   return { id, state: made.state, keys: { userId, deviceId: id, ...pair } };
-}
-
-/** Alice and Bob in the channels' groups, which Alice made. */
-async function two(...channels: string[]) {
-  const w = new World();
-  const alice = await person(w, 'alice');
-  const bob = await person(w, 'bob');
-  for (const c of channels) {
-    w.members.set(c, new Set([alice.userId, bob.userId]));
-    await alice.device.send(c, text('opening'));
-    await alice.device.invite(c, bob.userId);
-  }
-  return { w, alice, bob };
 }
 
 /** The server serves the person's backup entries in reverse, the oldest
@@ -308,6 +295,24 @@ test('a revoked device whose revocation the server drops later stays untrusted a
   const roster = await alice.server.group(a);
   if (!roster) throw new Error('no group');
   expect((await alice.device.trust.of(a, roster)).current.has(old.deviceId)).toBe(false);
+});
+
+test('a revoked device that joins by itself is flagged in the log and committed out', async () => {
+  const { w, alice, bob } = await two(a);
+  const old = bob.device.device;
+  await revokeOld(w, alice, bob);
+  // The server takes the join it should refuse.
+  const g = w.groups.get(a);
+  if (!g) throw new Error('no group');
+  const made = await mls.joinExternally(await anyone(), old, g.groupInfo);
+  slip(w, a, made.commit, { deviceId: old.deviceId, groupInfo: made.groupInfo });
+  g.seats.add(old.deviceId);
+  await alice.device.send(a, text('without it'));
+  expect((await alice.device.channel(a))?.log.slice(-2)).toMatchObject([
+    { kind: 'joined', userId: bob.userId, deviceId: old.deviceId, allowed: false },
+    { kind: 'removed', by: alice.userId, deviceId: old.deviceId, allowed: true },
+  ]);
+  expect([...g.seats]).not.toContain(old.deviceId);
 });
 
 test('an older pins entry served last rolls no accepted key change back', async () => {

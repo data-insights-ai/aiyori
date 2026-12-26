@@ -164,6 +164,9 @@ func (s *Service) check(ctx context.Context, pl *plan, st *step) error {
 		refusal, err = s.checkChannel(ctx, pl, st)
 	case definition.KindAgent:
 		refusal, err = s.checkAssistant(ctx, pl, st)
+		if err == nil && refusal == nil {
+			refusal = opensDirect(ctx, pl)
+		}
 	case definition.KindMembership:
 		refusal, err = s.checkMembership(ctx, pl, st)
 	case definition.KindWorkflow:

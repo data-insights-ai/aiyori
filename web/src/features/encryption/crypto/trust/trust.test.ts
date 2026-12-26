@@ -7,12 +7,12 @@
 
 import type { MlsContext } from 'ts-mls';
 
-import { certify, revoke } from './identity';
+import { certify, fingerprint, revoke } from './identity';
 import { ciphersuite, credentialOf } from '../mls/mls';
 import type { Roster } from '../server';
 import { MemoryStore } from '../store';
 import { type PinBackup, type PinRecords, mergePins } from './pins';
-import { IdentityMoved, Trust, fingerprint } from './trust';
+import { IdentityMoved, Trust } from './trust';
 
 const channel = crypto.randomUUID();
 const userId = crypto.randomUUID();

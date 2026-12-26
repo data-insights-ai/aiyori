@@ -11,6 +11,7 @@ import {
   StepForm,
   TriggerForm,
   at,
+  pointer,
   useEditing,
   useKindLabel,
 } from '../editor';
@@ -29,9 +30,12 @@ function useSelectedTitle(): string | undefined {
   return t('workflows.editor.stepTitle', { n, kind: label('step', node.kind) });
 }
 
+/** The form of what is selected; each step's is its own, so that what was
+ * typed in one never shows in the next. */
 function SelectedForm() {
   const { selected } = useSelection();
-  return selected[0] === 'trigger' ? <TriggerForm /> : <StepForm path={selected} role="step" />;
+  if (selected[0] === 'trigger') return <TriggerForm />;
+  return <StepForm key={pointer(selected)} path={selected} role="step" />;
 }
 
 /**

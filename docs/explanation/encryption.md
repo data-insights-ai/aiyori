@@ -122,10 +122,15 @@ never what the server lists.
   the group's people.
 - Each processed commit is checked and kept as the channel's log, which
   the UI shows ("Ada added Bob"). A device that joined by itself must be
-  a certified one of a person in the group, else it is a stranger, flagged
-  and committed out. A removed device must be one not trusted now or the committer's
-  own, else the removal is flagged. A flagged commit is still processed,
-  so the group goes on.
+  a device of a person in the group at that time, else its join is
+  flagged. So is the join of a revoked device, if this browser had seen the
+  revocation in this channel before that commit. One whose trust ended only later (it was
+  revoked, its owner left or their identity key changed, while the reader
+  was away or before the browser knew) is not flagged: its join broke no
+  rule. Every device not trusted now is committed out, flagged or not. A
+  removed device must be one not trusted now or the committer's own, else
+  the removal is flagged. A flagged commit is still processed, so the
+  group goes on.
 - A commit's secrets are erased only once the server answered, so a
   commit the server stored without confirming is settled from the
   server's list.

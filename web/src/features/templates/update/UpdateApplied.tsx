@@ -16,7 +16,7 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { FormDialog } from '../../../ui/page/dialogs';
 import { useSettled } from '../../../ui/settled';
 import { useTimeZone } from '../../people';
-import { ParameterFields, initialValues, problemsByField } from '../parameters';
+import { ParameterFields, initialValues, problemsByField, valueProblems } from '../parameters';
 import { useProblemText } from '../problems';
 import type { Applied, Template } from '../queries';
 import { useTemplateTexts } from '../texts';
@@ -73,12 +73,13 @@ function UpdateDialog({
 }) {
   const { t } = useTranslation();
   const texts = useTemplateTexts()(template.definition.texts);
-  const { asked, values, setValues, chosen, setChosen, body, preview, current } = useUpdateRequest(
-    applied,
-    template,
-  );
+  const { asked, values, setValues, found, chosen, setChosen, body, preview, current } =
+    useUpdateRequest(applied, template);
   const update = useUpdateApplied(applied, template);
-  const problems = problemsByField(preview.data?.problems ?? [], useProblemText());
+  const problems = problemsByField(
+    found.length > 0 ? found : (preview.data?.problems ?? []),
+    useProblemText(),
+  );
   const writes = current?.parts.some((p) => p.writes) ?? false;
   const newer = template.version > applied.templateVersion;
   return (
@@ -136,9 +137,10 @@ function choose(c: Chosen, part: UpdatePart, on: boolean): Chosen {
   return { ...c, [list]: on && part.id ? [...others, part.id] : others };
 }
 
-/** The values the new version asks for, the parts the person takes from
- * the template anyway, and the preview of both: `current` while it shows
- * them as they are. */
+/** The values the new version asks for with what is wrong with them
+ * (`found`), the parts the person takes from the template anyway, and the
+ * preview of both: `current` while it shows them as they are. Values with
+ * something wrong are not sent: the preview then lacks them all. */
 function useUpdateRequest(applied: Applied, template: Template) {
   const zone = useTimeZone();
   // Only what the applied template has no value for may be sent.
@@ -150,8 +152,9 @@ function useUpdateRequest(applied: Applied, template: Template) {
   const [chosen, setChosen] = useState<Chosen>({ overwrite: [], restore: [] });
   const filled = { ...initialValues(asked, zone), ...typed };
   const values = Object.fromEntries(asked.map((p) => [p.name, filled[p.name]]));
+  const found = valueProblems(asked, values);
   const body: Update = {
-    ...(asked.length > 0 ? { values } : {}),
+    ...(asked.length > 0 && found.length === 0 ? { values } : {}),
     ...(chosen.overwrite.length > 0 ? { overwrite: chosen.overwrite } : {}),
     ...(chosen.restore.length > 0 ? { restore: chosen.restore } : {}),
   };
@@ -159,7 +162,7 @@ function useUpdateRequest(applied: Applied, template: Template) {
   const settled = useSettled(text);
   const preview = useUpdatePreview(applied.id, JSON.parse(settled) as Update);
   const current = !preview.isPlaceholderData && settled === text ? preview.data : undefined;
-  return { asked, values, setValues, chosen, setChosen, body, preview, current };
+  return { asked, values, setValues, found, chosen, setChosen, body, preview, current };
 }
 
 function Verdict({

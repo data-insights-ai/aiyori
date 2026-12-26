@@ -8,12 +8,12 @@ package applying
 // stays unless the caller names it.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"slices"
 	"uuid"
 
-	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
@@ -226,43 +226,24 @@ func (s *Service) nameApplied(ctx context.Context, u *updating, groups map[int][
 	return nil
 }
 
-// direct is the caller's direct conversation with the template's
-// assistant. The row names that of who applied it, which nobody else
-// reads; for them it is where applying opened one: a row of 0.6.0 and before does not
-// say so, but has a workflow without a channel, which posts there. Zero
-// for one the new version names first or that is not there: the update
-// opens it once it writes (named).
-func (s *Service) direct(ctx context.Context, u *updating, part AppliedPart, name string) (uuid.UUID, error) {
-	theirs := u.applierID != u.from.AppliedBy
-	named := theirs || slices.ContainsFunc(u.from.Parts, func(p AppliedPart) bool {
-		return p.Kind == definition.KindWorkflow && p.Key == "" && p.ChannelID == uuid.UUID{}
-	})
-	if !theirs && part.Direct != (uuid.UUID{}) {
-		return part.Direct, nil
-	}
-	if name == "" || !named {
-		return uuid.UUID{}, nil
-	}
-	cctx, err := as(ctx, identity.ScopeChatWrite)
-	if err != nil {
-		return uuid.UUID{}, err
-	}
-	c, err := s.p.NewChannels.FindDirect(cctx, []uuid.UUID{part.ID})
-	if errors.Is(err, chat.ErrNotFound) {
-		return uuid.UUID{}, nil
-	}
-	return c.ID, err
-}
-
-// compare finds the state of step i and what the update does to it.
+// compare finds the state of step i and what the update does to it. One
+// that needs the direct conversation is refused to a caller who may not
+// open it: what names it cannot be told from what is there either.
 func (s *Service) compare(ctx context.Context, u *updating, i int, r UpdateRequest) error {
 	st, c := &u.steps[i], &u.changes[i]
+	unopened := opensNamed(ctx, u, st)
 	if c.part == nil {
 		c.state, c.writes = StateAdded, true
-		return s.check(ctx, &u.plan, st)
+		if err := s.check(ctx, &u.plan, st); err != nil {
+			return err
+		}
+		return refuse(st, unopened)
 	}
 	var err error
 	c.now, err = s.live(ctx, u, st, *c.part)
+	if err == nil {
+		err = unopened
+	}
 	if err != nil {
 		return s.missing(ctx, u, i, r, err)
 	}
@@ -284,10 +265,14 @@ func (s *Service) compare(ctx context.Context, u *updating, i int, r UpdateReque
 		c.state, c.writes = StateEdited, slices.Contains(r.Overwrite, c.part.ID)
 	}
 	c.now.show(want)
-	if !c.writes || c.now.refuses == nil {
-		return nil
+	var refused error
+	if c.writes && c.now.refuses != nil {
+		refused = c.now.refuses(want)
 	}
-	return refuse(st, c.now.refuses(want))
+	if st.part.Kind == definition.KindAgent {
+		refused = cmp.Or(opensDirect(ctx, &u.plan), refused)
+	}
+	return refuse(st, refused)
 }
 
 // refuse notes refusal at st's preview; an error that is none is returned.
@@ -336,11 +321,12 @@ func (s *Service) missing(ctx context.Context, u *updating, i int, r UpdateReque
 	if err := s.check(ctx, &u.plan, st); err != nil {
 		return err
 	}
-	if !c.writes {
-		st.preview.Refusal = nil
-		if room := st.preview.Channel; room != nil {
-			room.Guests = []string{} // nobody is asked to invite into it
-		}
+	if c.writes {
+		return refuse(st, opensNamed(ctx, u, st))
+	}
+	st.preview.Refusal = nil
+	if room := st.preview.Channel; room != nil {
+		room.Guests = []string{} // nobody is asked to invite into it
 	}
 	return nil
 }

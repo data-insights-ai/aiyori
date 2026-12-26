@@ -58,6 +58,67 @@ test('a template opens with its form beside the preview, which shows every part 
   expect(dialog.getByRole('button', { name: 'Apply' })).toBeEnabled();
 });
 
+/** The bodies of the previews asked for from now on. */
+function previewsAsked() {
+  const bodies: string[] = [];
+  const heard = ({ request }: { request: Request }) => {
+    if (request.url.endsWith('/agent-template-previews'))
+      void request
+        .clone()
+        .text()
+        .then((body) => bodies.push(body));
+  };
+  server.events.on('request:start', heard);
+  onTestFinished(() => {
+    server.events.removeListener('request:start', heard);
+  });
+  return bodies;
+}
+
+test('a value the server would refuse is said at its field and never sent', async () => {
+  const asked = previewsAsked();
+  const dialog = await openStandup();
+  const channel = dialog.getByRole('combobox', { name: /Channel of the standup/ });
+  await waitFor(() => {
+    expect(channel).toHaveAccessibleDescription(/Needed\./);
+  });
+  await chooseChannel(dialog, 'general');
+  await dialog.findByText('Applying creates the parts below, with your rights.');
+  expect(asked).toHaveLength(1);
+
+  const questions = dialog.getByRole('textbox', { name: /Questions/ });
+  await userEvent.clear(questions);
+  expect(questions).toHaveAccessibleDescription(/Needed\./);
+  await userEvent.click(questions);
+  await userEvent.paste('What {{blocks}} you?');
+  expect(questions).toHaveAccessibleDescription(/without \{\{/);
+  expect(
+    dialog.getByText('Fill in the marked fields to see what applying creates.'),
+  ).toBeInTheDocument();
+  expect(dialog.queryByRole('heading', { name: 'Agent Standup' })).not.toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled();
+
+  await userEvent.clear(questions);
+  await userEvent.click(questions);
+  await userEvent.paste('What next?');
+  await waitFor(() => {
+    expect(dialog.getByRole('button', { name: 'Apply' })).toBeEnabled();
+  });
+  expect(asked).toHaveLength(2);
+  expect(asked.at(-1)).toContain('What next?');
+});
+
+test('an agent that exists is asked for before anything is sent', async () => {
+  const asked = previewsAsked();
+  const dialog = await openStandup();
+  await chooseChannel(dialog, 'general');
+  await dialog.findByText('Applying creates the parts below, with your rights.');
+  await userEvent.click(dialog.getByRole('radio', { name: /An agent that exists/ }));
+  expect(await dialog.findByText('Needed.')).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Apply' })).toBeDisabled();
+  expect(asked).toHaveLength(1);
+});
+
 test('a part the person may not create shows its refusal, and the template cannot be applied', async () => {
   addChannel('locked', me(), [me()], { id: '0193a5d0-0000-7000-9000-0000000000ff' });
   const dialog = await openStandup();
@@ -176,14 +237,22 @@ test('a dashboard shows who reads its data set, that its workflow waits, and its
   expect(dialog.getByText('Document')).toBeInTheDocument();
 });
 
-/** Applies the template with a new channel, with a guest. */
-async function applyProject() {
-  renderPage(TemplatesPage);
+/** Opens the template with a new channel and fills in its team and a guest. */
+async function openProject() {
+  renderPage(TemplatesPage, <MyTopic />);
   const dialog = await openRecord('Project channel');
+  await userEvent.type(dialog.getByRole('combobox', { name: /Team/ }), 'Bob');
+  await userEvent.click(await screen.findByRole('option', { name: /Backend engineer/ }));
   await userEvent.type(
     dialog.getByRole('textbox', { name: /Guests/ }),
     'eve@client.example{Enter}',
   );
+  return dialog;
+}
+
+/** Applies it. */
+async function applyProject() {
+  const dialog = await openProject();
   const preview = dialog.getByRole('complementary', { name: 'What applying creates' });
   await within(preview).findByText('eve@client.example');
   const apply = dialog.getByRole('button', { name: 'Apply' });
@@ -264,13 +333,8 @@ test('when inviting fails, the error is shown with the addresses nobody was invi
 });
 
 test('a template with a new channel shows it with each guest, invites them and gives their links once', async () => {
-  renderPage(TemplatesPage, <MyTopic />);
-  const dialog = await openRecord('Project channel');
+  const dialog = await openProject();
   const preview = dialog.getByRole('complementary', { name: 'What applying creates' });
-  await userEvent.type(
-    dialog.getByRole('textbox', { name: /Guests/ }),
-    'eve@client.example{Enter}',
-  );
   expect(
     await within(preview).findByRole('heading', { name: 'Channel #acme' }),
   ).toBeInTheDocument();

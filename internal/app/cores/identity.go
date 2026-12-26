@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/url"
 	"slices"
 	"time"
@@ -223,8 +224,10 @@ func IdentityParts(core *identity.Service, store IdentityStore, opts IdentityOpt
 
 // IdentityHandlers is identity's HTTP adapter on its core and parts;
 // scopes lists what keys may carry.
-func IdentityHandlers(core *identity.Service, parts module.IdentityParts, scopes *identityhttp.Scopes) *identityhttp.Handlers {
-	return identityhttp.NewHandlers(core, identityServed(parts), scopes)
+func IdentityHandlers(
+	core *identity.Service, parts module.IdentityParts, scopes *identityhttp.Scopes, logger *slog.Logger,
+) *identityhttp.Handlers {
+	return identityhttp.NewHandlers(core, identityServed(parts), scopes, logger)
 }
 
 // identityServed are the parts identity's public HTTP adapter serves, named

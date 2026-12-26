@@ -66,8 +66,7 @@ func toWritten(a applying.Applied) api.AppliedAgentTemplate {
 }
 
 // InviteAppliedAgentTemplateGuests implements api.TemplatesOperations. A
-// row that failed for a reason that is no refusal is logged and answered
-// as an internal problem: failing the request would lose the links of the
+// row that failed for a reason that is no refusal is logged: failing the request would lose the links of the
 // guests invited beside it.
 func (h *Handlers) InviteAppliedAgentTemplateGuests(
 	ctx context.Context, r api.InviteAppliedAgentTemplateGuestsRequestObject,
@@ -84,8 +83,6 @@ func (h *Handlers) InviteAppliedAgentTemplateGuests(
 	for i, result := range results {
 		if items[i], err = h.invites(ctx, result); err != nil {
 			h.logger.LogAttrs(ctx, slog.LevelError, "invite an applied template's guest", slog.String("applied_id", r.AppliedId.String()), slog.Any("error", err))
-			p := api.ProblemInternal.Problem(ctx, "")
-			items[i] = api.InviteResult{Email: result.Email, Problem: &api.InviteProblem{Type: p.Type, Title: p.Title, Status: p.Status, Instance: p.Instance}}
 		}
 	}
 	return api.InviteAppliedAgentTemplateGuests200JSONResponse{Items: items}, nil

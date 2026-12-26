@@ -95,6 +95,17 @@ test('a value the new version asks for is filled in before updating', async () =
   const motto = await dialog.findByRole('textbox', { name: /Motto/ });
   expect(dialog.queryByRole('textbox', { name: /question/i })).not.toBeInTheDocument();
   expect(dialog.getByRole('button', { name: 'Update' })).toBeDisabled();
+  expect(motto).toHaveAccessibleDescription(/Needed\./);
+  const sent = vi.spyOn(api, 'POST');
+  await userEvent.click(motto);
+  await userEvent.paste('{{who}}');
+  expect(motto).toHaveAccessibleDescription(/without \{\{/);
+  expect(
+    await dialog.findByText('You cannot update it as it is: a part or a value below says why.'),
+  ).toBeInTheDocument();
+  expect(JSON.stringify(sent.mock.calls)).not.toContain('{{who}}');
+  sent.mockRestore();
+  await userEvent.clear(motto);
   await userEvent.type(motto, 'Short and kind');
   await submit(dialog);
   await waitFor(async () => {

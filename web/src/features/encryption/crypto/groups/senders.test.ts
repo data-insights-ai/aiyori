@@ -11,7 +11,7 @@ import { World, enroll, listed, person, prfOf, text } from '../testing';
 import { newDevice } from '../testing/devices';
 import { anyone, impostor, postAs } from '../testing/impostor';
 import { revoke } from '../trust';
-import { fingerprint } from '../trust/trust';
+import { fingerprint } from '../trust/identity';
 
 const c = crypto.randomUUID();
 type Someone = Awaited<ReturnType<typeof person>>;

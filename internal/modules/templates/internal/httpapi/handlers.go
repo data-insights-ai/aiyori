@@ -35,7 +35,8 @@ func NewHandlers(service *templates.Service, applying *applying.Service, draftin
 	return &Handlers{service: service, applying: applying, drafting: drafting, invites: invites, logger: logger}
 }
 
-// Invites shows an invitation's outcome; its error is no refusal.
+// Invites shows an invitation's outcome, a failure that is no refusal as an
+// internal problem with its error for the log.
 type Invites func(context.Context, invitations.InviteResult) (api.InviteResult, error)
 
 var _ api.TemplatesOperations = (*Handlers)(nil)

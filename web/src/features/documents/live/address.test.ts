@@ -16,6 +16,14 @@ test('an address says its kind and parameters as the kind takes them', () => {
   expect(liveBlockAt('aiyori:live/charts')).toEqual({ kind: 'charts', params: {} });
 });
 
+test('NUL is read as the server reads it, in the kind and in a parameter', () => {
+  expect(liveBlockAt('aiyori:live/%00')).toEqual({ kind: '\0', params: {} });
+  expect(liveBlockAt('aiyori:live/query?q=a%00b')).toEqual({
+    kind: 'query',
+    params: { q: 'a\0b' },
+  });
+});
+
 test.each([
   'https://example.com/',
   'aiyori:live/%',

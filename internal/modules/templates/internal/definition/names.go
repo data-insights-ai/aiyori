@@ -8,7 +8,9 @@ package definition
 // then its id (docs/explanation/templates.md, "Applying").
 
 import (
+	"encoding/json/v2"
 	"maps"
+	"slices"
 	"strings"
 	"unicode/utf8"
 	"uuid"
@@ -88,6 +90,16 @@ func ParameterIn(text string) (string, bool) {
 		return "", false
 	}
 	return name[1], true
+}
+
+// Refers reports whether a text of part m names the parameter, or the
+// part whose `as` it is, name.
+func Refers(m map[string]any, name string) bool {
+	raw, err := json.Marshal(m)
+	if err != nil || name == "" {
+		return false
+	}
+	return slices.ContainsFunc(paramRef.FindAllSubmatch(raw, -1), func(ref [][]byte) bool { return string(ref[1]) == name })
 }
 
 // eachChannel are the values part m is rendered with, once per channel of

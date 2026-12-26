@@ -31,18 +31,81 @@ function needed(n: WorkflowNode, schema: Schema, role: WorkflowKind['role']): st
 const schemaOf = (kind: string, role: WorkflowKind['role']) =>
   mockKinds.find((k) => k.kind === kind && k.role === role)?.fields as Schema | undefined;
 
+const topStep = /^\/definition\/steps\/\d+$/;
+
+/**
+ * The rules of who a run answers, for each node in order once the steps
+ * inside it were checked (checkCommand and checkAnswer in everywhere.go,
+ * tellKind in activity.go): what goes only with a command that works
+ * everywhere, a post that answers it after nothing but calls, and a tell
+ * only where a person started the run, after that answer.
+ */
+function answering(trigger: WorkflowNode) {
+  const startedByAPerson = ['command', 'form'].includes(trigger.kind);
+  const everywhere = trigger.kind === 'command' && trigger.everywhere === true;
+  let pastCalls = false;
+  let answered = false;
+  const everywhereAlone = (path: string): WorkflowProblem => ({
+    path,
+    code: 'everywhereCommand',
+    message: 'goes only with a command that works in every channel',
+  });
+  const post = (path: string): WorkflowProblem[] => {
+    if (!everywhere) return [everywhereAlone(`${path}/answer`)];
+    if (!topStep.test(path) || pastCalls)
+      return [
+        {
+          path: `${path}/answer`,
+          code: 'answerFirst',
+          message: 'answers the command only at the top, after nothing but calls',
+        },
+      ];
+    answered = true;
+    return [];
+  };
+  const tell = (path: string): WorkflowProblem[] => {
+    if (!startedByAPerson)
+      return [
+        {
+          path: `${path}/kind`,
+          code: 'starterTrigger',
+          message:
+            "goes with a command or a form as the trigger: no person starts this workflow's runs",
+        },
+      ];
+    if (!everywhere || answered) return [];
+    return [
+      {
+        path: `${path}/kind`,
+        code: 'afterAnswer',
+        message: 'in a command that works everywhere, goes after the post that answers it',
+      },
+    ];
+  };
+  return (path: string, n: WorkflowNode): WorkflowProblem[] => {
+    if (n === trigger)
+      return n.kind === 'command' && n.visibility !== undefined && !everywhere
+        ? [everywhereAlone(`${path}/visibility`)]
+        : [];
+    const found =
+      n.kind === 'tell' ? tell(path) : n.kind === 'post' && n.answer === true ? post(path) : [];
+    if (topStep.test(path) && n.kind !== 'call') pastCalls = true;
+    return found;
+  };
+}
+
 /**
  * The problems the editor shows on its fields, as validateWorkflow finds
  * them, with the server's codes and messages: a workspace workflow
- * without its label, a kind the catalog lacks
- * or the policy does not allow, a field that is needed and absent, at
- * every depth. The server checks more (values, references, ids); the
- * mock checks only these.
+ * without its label, a kind the catalog lacks or the policy does not
+ * allow, a field that is needed and absent, at every depth, a place not
+ * chosen yet, and who a run answers (answering). The server checks more
+ * (values, references, ids); the mock checks only these.
  */
 export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
   const problems: WorkflowProblem[] = [];
   const allowed = mockAllowance().stepKinds;
-  const startedByAPerson = ['command', 'form'].includes(body.definition.trigger.kind);
+  const answers = answering(body.definition.trigger);
   const node = (path: string, n: WorkflowNode, role: WorkflowKind['role']) => {
     const schema = schemaOf(n.kind, role);
     if (!schema) {
@@ -53,13 +116,6 @@ export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
       });
       return;
     }
-    if (n.kind === 'tell' && !startedByAPerson)
-      problems.push({
-        path: `${path}/kind`,
-        code: 'starterTrigger',
-        message:
-          "goes with a command or a form as the trigger: no person starts this workflow's runs",
-      });
     if (role === 'step' && allowed && !allowed.includes(n.kind))
       problems.push({
         path: `${path}/kind`,
@@ -73,6 +129,9 @@ export function mockProblems(body: WorkflowRequest): WorkflowProblem[] {
       if (field['x-field-type'] === 'steps' && Array.isArray(value))
         steps(`${path}/${name}`, value as WorkflowNode[]);
     }
+    if (n.place === '')
+      problems.push({ path: `${path}/place`, code: 'targetId', message: 'an id' });
+    problems.push(...answers(path, n));
   };
   const steps = (path: string, list: WorkflowNode[]) => {
     if (list.length === 0)

@@ -134,11 +134,7 @@ export class Membership {
       // A person who left the channel is out of its group for good; coming
       // back takes a member's add again.
       const members = new Set(roster.members.map((m) => m.userId));
-      const people = await this.changes.people(channelId);
-      await this.changes.setPeople(
-        channelId,
-        [...people].filter((u) => members.has(u)),
-      );
+      await this.changes.leave(channelId, members, { group, epoch: roster.epoch });
       const caught = kept
         ? await this.chain.catchUp(channelId, kept, roster.epoch, trust)
         : { state: await this.joinByWelcome(trust, channelId, roster) };

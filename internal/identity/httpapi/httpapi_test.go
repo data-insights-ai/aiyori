@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json/v2"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -93,7 +94,7 @@ func newClientWith(t *testing.T, signOn []signon.Option, opts ...identity.Option
 		Invitations: invitations.New(service, store), Sessions: sessions.New(service, store), Keys: keys.New(service, store),
 		Settings: settings.New(service, store), Passkeys: passkeys.New(service, store),
 	}
-	strict := api.NewStrictHandlerWithOptions(all{Handlers: httpapi.NewHandlers(service, parts, scopes)},
+	strict := api.NewStrictHandlerWithOptions(all{Handlers: httpapi.NewHandlers(service, parts, scopes, slog.New(slog.DiscardHandler))},
 		[]api.StrictMiddlewareFunc{scopes.Middleware(), httpapi.Exchange()}, api.StrictHTTPServerOptions{ResponseErrorHandlerFunc: problem})
 	handler := httpapi.Authenticate(service, origin, problem)(apitest.Routes(t, strict))
 	return &client{t: t, handler: handler, invitations: parts.Invitations, store: store}, service

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { Select, Stack } from '@data-insights-ai/ui';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { ChannelField, useAssistants } from '../../../assistant';
 import { usePersonLookup } from '../../../people/directory';
 import { PeoplePicker } from '../../../people/picker';
 import { type FieldProps, useEditing } from '../context';
+import { setAt } from '../draft';
 import { NamedField } from './NamedField';
 import { useReferenceLabel } from '../TextValue';
 
@@ -30,26 +30,29 @@ function useOptions(type: string, references: FieldProps['references']) {
  * field left out), a place the trigger or an earlier step gave, or
  * another channel found by name. A workspace workflow acts in each run's
  * channel and names no other (docs/explanation/workflows.md, "A label as a place"); a person's
- * own has no channel and names each place.
+ * own has no channel and names each place. Another channel not chosen yet
+ * is the empty text, which the server refuses: without the field the step
+ * would act in the workflow's own channel.
  */
-export function PlaceField({ id, field, value, set, text, references }: FieldProps) {
+export function PlaceField({ id, field, path, value, set, text, references }: FieldProps) {
   const { t } = useTranslation();
-  const { workspace, personal } = useEditing();
+  const { workspace, personal, change } = useEditing();
   const options = useOptions('place', references);
-  const [other, setOther] = useState(false);
-  const current = typeof value === 'string' ? value : '';
-  const mode = reference(current) ? current : current !== '' || other ? 'channel' : '';
+  const mode = typeof value !== 'string' ? '' : reference(value) ? value : 'channel';
+  const other = (channelId: string) => {
+    change((d) => setAt(d, path, channelId));
+  };
   return (
     <Stack gap={8}>
       <Select
         id={id}
         {...text}
+        {...(value === '' ? { hint: '', hintTone: 'neutral' } : {})}
         required={field.required}
         value={mode}
         onChange={(e) => {
-          const next = e.target.value;
-          setOther(next === 'channel');
-          set(next === 'channel' ? undefined : next);
+          if (e.target.value === 'channel') other('');
+          else set(e.target.value);
         }}
       >
         {!field.required && (
@@ -77,10 +80,10 @@ export function PlaceField({ id, field, value, set, text, references }: FieldPro
         <ChannelField
           id={`${id}-channel`}
           label={t('workflows.editor.channelOf', { name: text.label })}
-          value={reference(current) ? '' : current}
-          onChange={(channelId) => {
-            set(channelId === '' ? undefined : channelId);
-          }}
+          required
+          value={String(value)}
+          onChange={other}
+          {...(value === '' ? { hint: t('workflows.problem.needed'), hintTone: 'error' } : {})}
         />
       )}
     </Stack>

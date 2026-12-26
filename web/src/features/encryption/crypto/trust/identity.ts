@@ -173,3 +173,15 @@ export function knownAuthentication(known: Known): AuthenticationService {
     },
   };
 }
+
+/** A key's fingerprint for people to compare out of band, as in Signal's
+ * safety numbers: SHA-256 of the key as twelve groups of five digits. */
+export async function fingerprint(key: Uint8Array): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(key)));
+  const groups: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    const n = ((d[i * 2] ?? 0) << 16) | ((d[i * 2 + 1] ?? 0) << 8) | (d[24 + (i % 8)] ?? 0);
+    groups.push(String(n % 100000).padStart(5, '0'));
+  }
+  return groups.join(' ');
+}

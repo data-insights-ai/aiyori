@@ -417,13 +417,13 @@ dev-secrets: ## Create the local stack's secrets once
 # The start of a deploy (deploy/compose/deploy.sh), so the local stack
 # takes a new login or Redis rule as a host does.
 dev-up: image ## Start the local stack and wait until it is healthy
-	AIYORI_STATE=$(CURDIR)/$(STATE) deploy/compose/deploy.sh start
+	AIYORI_STATE=$(abspath $(STATE)) deploy/compose/deploy.sh start
 
 # The command that prints Caddy's local CA, the address the calls go to
 # and the promtool that asks Prometheus for its targets (empty: the one in
 # the Compose service); k8s-smoke reads the CA from the web pod, calls the
 # kind cluster and asks the prometheus pod.
-SMOKE_CA ?= $(COMPOSE) exec -T web cat /data/caddy/pki/authorities/local/root.crt
+SMOKE_CA ?= AIYORI_STATE=$(abspath $(STATE)) $(COMPOSE) exec -T web cat /data/caddy/pki/authorities/local/root.crt
 SMOKE_URL ?= https://localhost:8443
 SMOKE_PROMTOOL ?=
 
@@ -431,32 +431,32 @@ SMOKE_PROMTOOL ?=
 dev-smoke: ## Call the API and the documentation through Caddy, trusting Caddy's local CA, and check every Prometheus target is up (deploy.sh smoke)
 	@ca=$$(mktemp); trap 'rm -f "$$ca"' EXIT; \
 	$(SMOKE_CA) >"$$ca"; \
-	SMOKE_URL=$(SMOKE_URL) SMOKE_CA_FILE="$$ca" SMOKE_PROMTOOL="$(SMOKE_PROMTOOL)" deploy/compose/deploy.sh smoke
+	SMOKE_URL=$(SMOKE_URL) SMOKE_CA_FILE="$$ca" AIYORI_STATE=$(abspath $(STATE)) SMOKE_PROMTOOL="$(SMOKE_PROMTOOL)" deploy/compose/deploy.sh smoke
 
 .PHONY: dev-ca
 dev-ca: ## Save Caddy's local CA to $(STATE)/caddy-root.crt, for your browser to trust
-	$(COMPOSE) exec -T web cat /data/caddy/pki/authorities/local/root.crt >$(STATE)/caddy-root.crt
+	AIYORI_STATE=$(abspath $(STATE)) $(COMPOSE) exec -T web cat /data/caddy/pki/authorities/local/root.crt >$(STATE)/caddy-root.crt
 	@echo "trust $(STATE)/caddy-root.crt in your browser or system (docs/tutorials/run-locally.md)"
 
 .PHONY: dev-invite
 dev-invite: ## Print a one-time invitation link: make dev-invite EMAIL=you@example.org [ROLE=admin]
 	@test -n "$(EMAIL)" || { echo "usage: make dev-invite EMAIL=you@example.org [ROLE=admin]" >&2; exit 1; }
-	@AIYORI_STATE=$(CURDIR)/$(STATE) $(COMPOSE) run --rm --no-deps -T api invite -email "$(EMAIL)" -role "$(or $(ROLE),admin)"
+	@AIYORI_STATE=$(abspath $(STATE)) $(COMPOSE) run --rm --no-deps -T api invite -email "$(EMAIL)" -role "$(or $(ROLE),admin)"
 
 .PHONY: load
 # The admin is invited only while the state has none.
 load: ## Load test of the local stack (make dev-up): make load ARGS="-mode ramp|soak -people 1000 -rate 20 -duration 1h"
-	@$(COMPOSE) exec -T web cat /data/caddy/pki/authorities/local/root.crt >$(STATE)/caddy-root.crt
-	@invite=$$(test -f $(STATE)/load.json || AIYORI_STATE=$(CURDIR)/$(STATE) $(COMPOSE) run --rm --no-deps -T api invite -email load-admin@example.org -role admin); \
-	AIYORI_STATE=$(CURDIR)/$(STATE) go run ./internal/loadtest/cmd/aiyori-load -ca $(STATE)/caddy-root.crt -state $(STATE)/load.json -invite "$$invite" $(ARGS)
+	@AIYORI_STATE=$(abspath $(STATE)) $(COMPOSE) exec -T web cat /data/caddy/pki/authorities/local/root.crt >$(STATE)/caddy-root.crt
+	@invite=$$(test -f $(STATE)/load.json || AIYORI_STATE=$(abspath $(STATE)) $(COMPOSE) run --rm --no-deps -T api invite -email load-admin@example.org -role admin); \
+	AIYORI_STATE=$(abspath $(STATE)) go run ./internal/loadtest/cmd/aiyori-load -ca $(STATE)/caddy-root.crt -state $(STATE)/load.json -invite "$$invite" $(ARGS)
 
 .PHONY: dev-down
 dev-down: ## Stop the local stack, keep its data
-	AIYORI_STATE=$(CURDIR)/$(STATE) $(COMPOSE) down
+	AIYORI_STATE=$(abspath $(STATE)) $(COMPOSE) down
 
 .PHONY: dev-clean
 dev-clean: ## Stop the local stack and delete its data, certificates and secrets
-	AIYORI_STATE=$(CURDIR)/$(STATE) $(COMPOSE) down --volumes
+	AIYORI_STATE=$(abspath $(STATE)) $(COMPOSE) down --volumes
 	@test -n "$(STATE)" && rm -rf "$(STATE)"
 
 ## Kubernetes (deploy/OPERATIONS.md, Kubernetes)
@@ -504,7 +504,7 @@ k8s-smoke: image ## Deploy the dev overlay on kind, call it as dev-smoke does, r
 ## Demo mode (deploy/OPERATIONS.md, Demo mode)
 
 # A project of its own, so a demo never runs on the local stack's volumes.
-DEMO := AIYORI_STATE=$(CURDIR)/$(STATE) deploy/compose/compose -p aiyori-demo -f deploy/compose/demo.yaml
+DEMO := AIYORI_STATE=$(abspath $(STATE)) deploy/compose/compose -p aiyori-demo -f deploy/compose/demo.yaml
 
 .PHONY: demo-up demo-ca demo-reset demo-down demo-clean
 demo-up: dev-secrets image ## Start a seeded demo (DEMO_LANGUAGE=en|de|es) that resets every DEMO_RESET_INTERVAL (24h)
@@ -569,8 +569,8 @@ pages-check: ## The built public website in Chromium: axe, light and dark, desk 
 ## Releases (.claude/skills/release)
 
 .PHONY: release-notes release-tag
-release-notes: ## Gate merged main (lint, unit with coverage, fuzzing, integration and e2e side by side; a rerun on the same commit reuses what passed), then write the changelog section (a pre-release's notes): make release-notes VERSION=vX.Y.Z[-beta.N|-rc.N] [FRESH=1]
-	FRESH=$(FRESH) dev/release.sh notes $(VERSION)
+release-notes: ## Gate merged main (lint, unit with coverage, fuzzing, integration and e2e side by side; a rerun on the same commit reuses what passed), then write the changelog section (a pre-release's notes): make release-notes VERSION=vX.Y.Z[-beta.N|-rc.N] [FRESH=1] [STATE=<the seed stack's state>]
+	FRESH=$(FRESH) STATE=$(abspath $(STATE)) dev/release.sh notes $(VERSION)
 
 release-tag: ## After editing the notes: docs, release commit, tag, push, follow the release workflow (a pre-release: tag with its notes, push): make release-tag VERSION=vX.Y.Z[-beta.N|-rc.N]
 	dev/release.sh tag $(VERSION)

@@ -424,12 +424,14 @@ e2e_ports_free() {
 # release. `make dev-up` builds this commit's images and runs migrate on
 # that database before the roles start, so a migration that waits for a
 # lock (lock_timeout) or rewrites a large table fails or shows its time
-# here, not on a host. Its log is build/release/seed-migrations.log.
+# here, not on a host. STATE is that stack's state, the local stack's
+# unless make release-notes was given another. Its log is
+# build/release/seed-migrations.log.
 seed_migrations() {
-	local state=deploy/compose/.state log=$1/seed-migrations.log start=$SECONDS
+	local state=${STATE:-$PWD/deploy/compose/.state} log=$1/seed-migrations.log start=$SECONDS
 	[ -f "$state/load.json" ] || { echo "release: no load-test seed in $state; start the last release's stack and run make load (docs/how-to/run-a-load-test.md)" >&2; exit 1; }
-	make dev-up >"$log" 2>&1 || { echo "release: the migrations failed on the load-test seed; see $log" >&2; exit 1; }
-	AIYORI_STATE=$PWD/$state deploy/compose/compose logs --no-color migrate >>"$log" 2>&1
+	make dev-up STATE="$state" >"$log" 2>&1 || { echo "release: the migrations failed on the load-test seed; see $log" >&2; exit 1; }
+	AIYORI_STATE=$state deploy/compose/compose logs --no-color migrate >>"$log" 2>&1
 	echo "release: migrated the load-test seed in $((SECONDS - start)) s with the image build ($log)"
 }
 

@@ -308,7 +308,8 @@ export function useSetDisabled() {
 /** Invites everyone of rows at once; the answer has a link or a problem
  * per row. A guest's row names its channels and end. Rows refused for a
  * stale session (an admin or compliance role) are sent once more after
- * the person confirmed who they are; on cancel they keep their problem. */
+ * the person confirmed who they are; on cancel, or when that fails, they
+ * keep their problem. */
 export function useInvites() {
   return useMutation({
     mutationFn: async (items: InviteRequest[]) => {
@@ -322,7 +323,8 @@ export function useInvites() {
         row.problem && isSignInAgain(row.problem) ? [i] : [],
       );
       if (stale.length === 0 || !(await confirmItsYou())) return results;
-      const again = await invite(items.filter((_, i) => stale.includes(i)));
+      // Each link is in one answer alone, so a failure here keeps the first.
+      const again = await invite(items.filter((_, i) => stale.includes(i))).catch(() => []);
       return results.map((row, i) => (stale.includes(i) ? (again[stale.indexOf(i)] ?? row) : row));
     },
   });
