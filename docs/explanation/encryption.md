@@ -123,8 +123,8 @@ never what the server lists.
 - Each processed commit is checked and kept as the channel's log, which
   the UI shows ("Ada added Bob"). A device that joined by itself must be
   a device of a person in the group at that time, else its join is
-  flagged. So is the join of a revoked device, if this browser knew of the
-  revocation before that commit. One whose trust ended only later (it was
+  flagged. So is the join of a revoked device, if this browser had seen the
+  revocation in this channel before that commit. One whose trust ended only later (it was
   revoked, its owner left or their identity key changed, while the reader
   was away or before the browser knew) is not flagged: its join broke no
   rule. Every device not trusted now is committed out, flagged or not. A

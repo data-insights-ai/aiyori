@@ -34,6 +34,29 @@ async function revokePhone({ bob, phone }: Awaited<ReturnType<typeof phoneJoined
   await bob.device.send(channel, text('without the phone'));
 }
 
+/** Alice's sync reads who is in the channel and what was revoked, then
+ * goes offline before the commits she missed: the first call only checks
+ * the state she has. */
+async function syncFails({ alice }: Awaited<ReturnType<typeof phoneJoined>>) {
+  const commits = alice.server.commits.bind(alice.server);
+  vi.spyOn(alice.server, 'commits')
+    .mockImplementationOnce(commits)
+    .mockRejectedValueOnce(new Error('offline'));
+  await expect(alice.device.send(channel, text('lost'))).rejects.toThrow('offline');
+}
+
+/** Whatever joins as Bob's phone after he left is flagged, and goes again. */
+async function expectFlaggedAgain(s: Awaited<ReturnType<typeof phoneJoined>>) {
+  const g = s.w.groups.get(channel);
+  if (!g) throw new Error('no group');
+  const made = await mls.joinExternally(await anyone(), s.phone, g.groupInfo);
+  slip(s.w, channel, made.commit, { deviceId: s.phone.deviceId, groupInfo: made.groupInfo });
+  g.seats.add(s.phone.deviceId);
+  await s.alice.device.send(channel, text('still without Bob'));
+  expect(await s.flagged()).toMatchObject([{ kind: 'joined', deviceId: s.phone.deviceId }]);
+  expect([...g.seats]).toEqual([s.alice.device.device.deviceId]);
+}
+
 test('a device revoked after it joined is not flagged for who was away', async () => {
   const s = await phoneJoined();
   await revokePhone(s);
@@ -45,8 +68,7 @@ test('a device revoked after it joined is not flagged for who was away', async (
 test('nor when the reader learned of the revocation in a sync that failed before the join', async () => {
   const s = await phoneJoined();
   await revokePhone(s);
-  vi.spyOn(s.alice.server, 'commits').mockRejectedValueOnce(new Error('offline'));
-  await expect(s.alice.device.send(channel, text('lost'))).rejects.toThrow('offline');
+  await syncFails(s);
   await s.alice.device.read(channel, listed(s.w, channel));
   expect(await s.flagged()).toEqual([]);
 });
@@ -64,21 +86,27 @@ test('a device whose owner’s identity key changed after it joined is not flagg
 test('a device whose owner left after it joined is not flagged, also after a failed sync', async () => {
   const s = await phoneJoined();
   s.w.members.get(channel)?.delete(s.bob.userId);
-  vi.spyOn(s.alice.server, 'commits').mockRejectedValueOnce(new Error('offline'));
-  await expect(s.alice.device.send(channel, text('lost'))).rejects.toThrow('offline');
+  await syncFails(s);
   await s.alice.device.send(channel, text('without Bob'));
   expect(await s.flagged()).toEqual([]);
   const g = s.w.groups.get(channel);
   if (!g) throw new Error('no group');
   expect([...g.seats]).toEqual([s.alice.device.device.deviceId]);
 
-  // Whatever joins as his after the leave is flagged, and goes again.
-  const made = await mls.joinExternally(await anyone(), s.phone, g.groupInfo);
-  slip(s.w, channel, made.commit, { deviceId: s.phone.deviceId, groupInfo: made.groupInfo });
-  g.seats.add(s.phone.deviceId);
-  await s.alice.device.send(channel, text('still without Bob'));
-  expect(await s.flagged()).toMatchObject([{ kind: 'joined', deviceId: s.phone.deviceId }]);
-  expect([...g.seats]).toEqual([s.alice.device.device.deviceId]);
+  await expectFlaggedAgain(s);
+});
+
+test('one false epoch of the server does not hide later joins of who left', async () => {
+  const s = await phoneJoined();
+  s.w.members.get(channel)?.delete(s.bob.userId);
+  const group = await s.alice.server.group(channel);
+  if (!group) throw new Error('no group');
+  const lie = vi.spyOn(s.alice.server, 'group');
+  lie.mockResolvedValue({ ...group, epoch: 1_000_000 });
+  await syncFails(s);
+  lie.mockRestore();
+  await s.alice.device.send(channel, text('without Bob'));
+  await expectFlaggedAgain(s);
 });
 
 test('a leave counts from the last one: a join between two is not flagged', async () => {

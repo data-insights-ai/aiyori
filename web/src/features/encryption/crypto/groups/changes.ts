@@ -126,8 +126,8 @@ export class Changes {
   ) {
     const people = [...(await this.people(channelId))];
     const left = people.filter((u) => !members.has(u));
-    if (left.length === 0) return;
     await noteLeft(this.store, `leftBy:${at.group}`, left, at.epoch);
+    if (left.length === 0) return;
     await this.setPeople(
       channelId,
       people.filter((u) => members.has(u)),

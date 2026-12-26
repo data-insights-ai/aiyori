@@ -13,15 +13,19 @@ export type Ended = Record<string, number>;
 export const ended = async (store: Store, name: string): Promise<Ended> =>
   (await getJson<Ended>(store, name)) ?? {};
 
-/** Keeps the people as gone by the epoch, the last time each left. */
+/** Keeps the people as gone by the epoch, the last time each left, and
+ * nobody as gone later than it: asked at every roster, so that one false
+ * epoch does not stay. */
 export async function noteLeft(
   store: Store,
   name: string,
   people: readonly string[],
   epoch: number,
 ) {
-  const now = Object.fromEntries(people.map((u) => [u, epoch]));
-  await putJson(store, name, { ...(await ended(store, name)), ...now });
+  const known = Object.entries(await ended(store, name));
+  if (people.length === 0 && known.every(([, at]) => at <= epoch)) return;
+  const kept = known.map(([u, at]) => [u, Math.min(at, epoch)] as const);
+  await putJson(store, name, Object.fromEntries([...kept, ...people.map((u) => [u, epoch])]));
 }
 
 /** Keeps the keys as revoked by the epoch, the earliest one told of each:
