@@ -13,12 +13,14 @@ import {
   type Certified,
   type Known,
   type Pins as PinMap,
+  fingerprint,
   knownAuthentication,
   pin,
   revoked,
   trustedDevices,
 } from './identity';
 import { contextOf } from '../mls';
+import { type Ended, noteRevoked } from './ended';
 import { type LeafKey, type Seen, type Settled, type Standing, standing } from './leaf';
 import { type Leaving, endTrust, leavingOf } from './leaving';
 import { type PinBackup, type PinRecord, type PinRecords, mergePins, noPinBackup } from './pins';
@@ -33,7 +35,10 @@ export interface ChannelTrust {
   now: MlsContext;
   /** What a leaf of the group is in an epoch, or now when none is given. */
   leaf: (l: LeafKey, epoch?: number) => Standing;
-  /** The same for an epoch of another generation of the channel's group:
+  /** Whether this device knew the leaf's key as revoked before the commit
+   * made from an epoch: only then did that commit come after it for sure. */
+  knewRevoked: (l: LeafKey, epoch: number) => boolean;
+  /** The same as leaf for an epoch of another generation of the channel's group:
    * who only left since counts as that group's own record has them. */
   earlier: (group: string, l: LeafKey, epoch: number) => Promise<Standing>;
   /** Devices whose owner left, to follow on (GroupStates.stayed). */
@@ -240,7 +245,7 @@ export class Trust {
     channelId: string,
     seen: Record<string, Seen>,
     current: Known,
-    settled: Settled & { intact: (s: Seen) => boolean },
+    settled: Settled & { since: Ended; intact: (s: Seen) => boolean },
   ): Promise<ChannelTrust> {
     const save = () => putJson(this.store, `seen:${channelId}`, seen);
     await save();
@@ -249,6 +254,10 @@ export class Trust {
       current,
       now: await contextOf(knownAuthentication(current)),
       leaf: (l, epoch) => standing(seen, settled, l, epoch),
+      knewRevoked: (l, epoch) => {
+        const key = `${l.userId}:${toBase64(l.signatureKey)}`;
+        return settled.revoked.has(key) && epoch >= (settled.since[key] ?? Infinity);
+      },
       earlier: async (group, l, epoch) => {
         const now = standing(seen, settled, l);
         const was = now === 'untrusted' ? await this.seen(group) : {};
@@ -266,7 +275,7 @@ export class Trust {
       channelId,
       { [deviceId]: { ...d, current: true, through: 0, pin } },
       new Map([[deviceId, d]]),
-      { people: new Set(), revoked: new Set(), intact: () => false },
+      { people: new Set(), revoked: new Set(), since: {}, intact: () => false },
     );
   }
 
@@ -369,7 +378,8 @@ export class Trust {
       };
     }
     const people = new Set([...members].filter((u) => pins.has(u) && !doubted.has(u)));
-    return this.channel(channelId, seen, current, { people, revoked: gone, intact });
+    const since = await noteRevoked(this.store, `revokedSince:${channelId}`, gone, roster.epoch);
+    return this.channel(channelId, seen, current, { people, revoked: gone, since, intact });
   }
 }
 
@@ -379,16 +389,4 @@ export class IdentityMoved extends Error {
     super(`the identity key of ${userId} changed again: compare the new fingerprint`);
     this.name = 'IdentityMoved';
   }
-}
-
-/** A key's fingerprint for people to compare out of band, as in Signal's
- * safety numbers: SHA-256 of the key as twelve groups of five digits. */
-export async function fingerprint(key: Uint8Array): Promise<string> {
-  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(key)));
-  const groups: string[] = [];
-  for (let i = 0; i < 12; i++) {
-    const n = ((d[i * 2] ?? 0) << 16) | ((d[i * 2 + 1] ?? 0) << 8) | (d[24 + (i % 8)] ?? 0);
-    groups.push(String(n % 100000).padStart(5, '0'));
-  }
-  return groups.join(' ');
 }

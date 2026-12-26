@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 // Whom a device trusts: identities and their certificates, pinned people, strangers in a group, a channel's trust.
 export { certify, memberAuthentication, newIdentity, revoke } from './identity';
+export { ended, noteLeft } from './ended';
 export type { Known } from './identity';
 export type { LeafKey, Standing } from './leaf';
 export type { Leaving } from './leaving';
