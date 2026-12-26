@@ -17,6 +17,8 @@ export interface PartText {
   /** Its place in a list of texts, such as a poll's options. */
   nth?: number;
   value: string;
+  /** To read, not to edit: a number or a yes or no. */
+  fixed?: true;
 }
 
 /** Fields whose value is chosen from a list, never written. */
@@ -39,10 +41,16 @@ const chosen = new Set([
   'entryKind',
 ]);
 
+/** Whether a person named the keys at path: a row's columns, a call's or
+ * a connector's fields. One called "type" is no field of ours. */
+const ownKeys = (path: Path) =>
+  path.slice(0, -1).some((key) => key === 'cells' || key === 'fields' || key === 'input');
+
 /** Fields other parts and rows name: changed here alone, they would no
  * longer hold together, so they are shown and changed in the file. */
 const isName = (path: Path) => {
   const key = path.at(-1);
+  if (ownKeys(path)) return false;
   return key === 'id' || key === 'as' || key === 'path' || path.includes('columns');
 };
 
@@ -64,11 +72,15 @@ export const isLong = (field: string) =>
 function stringsOf(definition: Definition): PartText[] {
   const found: PartText[] = [];
   const walk = (value: unknown, path: Path, field: string, part: number) => {
-    if (chosen.has(field)) return;
+    const own = ownKeys(path);
+    if (chosen.has(field) && !own) return;
     if (typeof value === 'string') {
       const at = path.at(-1);
       if (value !== '' && /^\{\{[^}]*\}\}$/.test(value)) return;
       found.push({ path, part, field, ...(typeof at === 'number' ? { nth: at + 1 } : {}), value });
+    } else if (own && (typeof value === 'number' || typeof value === 'boolean')) {
+      // Shown to read: a field for it would turn it into a text.
+      found.push({ path, part, field, value: `${field}: ${String(value)}`, fixed: true });
     } else if (Array.isArray(value)) {
       value.forEach((v, i) => {
         walk(v, [...path, i], field, part);
@@ -85,13 +97,13 @@ function stringsOf(definition: Definition): PartText[] {
 
 /** The texts one edits. */
 export const textsOf = (definition: Definition) =>
-  stringsOf(definition).filter((x) => !isName(x.path));
+  stringsOf(definition).filter((x) => !x.fixed && !isName(x.path));
 
 /** The names of a part's steps, buttons, columns and files, each once. */
 export const namesOf = (definition: Definition, part: number) => [
   ...new Set(
     stringsOf(definition)
-      .filter((x) => x.part === part && isName(x.path))
+      .filter((x) => x.part === part && (x.fixed ?? isName(x.path)))
       .map((x) => x.value),
   ),
 ];
