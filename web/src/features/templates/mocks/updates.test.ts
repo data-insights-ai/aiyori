@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { expect, test } from 'vitest';
 import { api } from '../../../api/client';
-import { general } from '../../chat/testing';
+import { state as chat } from '../../chat/mocks/chatState';
 import { shipNext, touchApplied } from './updates';
+
+const general = chat.channels.find((c) => c.name === 'general')?.id ?? '';
 
 async function standup() {
   const { data } = await api.POST('/applied-agent-templates', {
