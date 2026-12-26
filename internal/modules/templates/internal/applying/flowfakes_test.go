@@ -80,7 +80,7 @@ func (f *flows) Create(ctx context.Context, r workflows.Request) (workflows.Work
 	f.held[holder(ctx, r)] = append(f.held[holder(ctx, r)], r.Name)
 	w := workflows.Workflow{
 		ID: uuid.NewV7(), Scope: r.Scope, ChannelID: r.ChannelID, Name: r.Name, Definition: r.Definition,
-		Enabled: r.Enabled == nil || *r.Enabled, Version: 1, Manageable: true,
+		Enabled: r.Enabled == nil || *r.Enabled, Version: 1, Manageable: true, OwnerID: caller(ctx).UserID,
 	}
 	f.all[w.ID] = w
 	if f.afterCreate != nil {
@@ -114,7 +114,7 @@ func (f *flows) Update(ctx context.Context, id uuid.UUID, ch workflows.Change) (
 	}
 	w.Name, w.Enabled, w.Version = *cmp.Or(ch.Name, &w.Name), *cmp.Or(ch.Enabled, &w.Enabled), w.Version+1
 	if ch.Definition != nil {
-		w.Definition = ch.Definition
+		w.Definition, w.OwnerID = ch.Definition, caller(ctx).UserID
 	}
 	f.all[id] = w
 	return w, nil

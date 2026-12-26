@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strconv"
@@ -66,7 +67,7 @@ func (s *Service) Apply(ctx context.Context, r Request) (Applied, error) {
 		return Applied{}, err
 	}
 	if err := s.p.Store.Insert(ctx, a, a.event()); err != nil {
-		return Applied{}, errors.Join(err, s.undone(ctx, undos, nil))
+		return Applied{}, templates.Undone(err, s.undone(ctx, undos))
 	}
 	s.record(ctx, a)
 	a.Uninvited = pl.guests()
@@ -101,9 +102,9 @@ func (s *Service) each(
 			err = s.named(ctx, pl, st, part.ID)
 		}
 		if err != nil {
-			return nil, nil, s.undone(ctx, undos, &templates.PartError{
-				Index: st.part.Index, Kind: st.part.Kind, Updating: updating, Created: len(undos) > 0, Err: err,
-			})
+			return nil, nil, &templates.PartError{
+				Index: st.part.Index, Kind: st.part.Kind, Updating: updating, Created: len(undos) > 0, Leftovers: s.undone(ctx, undos), Err: err,
+			}
 		}
 		if as, _ := pl.def.Parts[st.part.Index]["as"].(string); part.Kind == definition.KindAgent {
 			part.Direct = pl.known.Created[as]
@@ -261,23 +262,26 @@ func (s *Service) createSkill(ctx context.Context, st step, part AppliedPart, as
 	return part, back, nil
 }
 
+// errTurnedOff is an undo that put a workflow back turned off, as its
+// owner was another person.
+var errTurnedOff = errors.New("templates/applying: the workflow is turned off")
+
 // undone undoes the created parts in reverse, even when the request was
-// canceled, and returns failed with the parts whose undoing failed.
-func (s *Service) undone(ctx context.Context, undos []undo, failed *templates.PartError) error {
+// canceled, and returns those it did not leave as they were.
+func (s *Service) undone(ctx context.Context, undos []undo) templates.Leftovers {
 	ctx = context.WithoutCancel(ctx)
-	var errs []error
+	var left templates.Leftovers
 	for _, u := range slices.Backward(undos) {
-		if err := u.run(ctx); err != nil {
-			errs = append(errs, fmt.Errorf("undo parts/%d: %w", u.index, err))
-			if failed != nil {
-				failed.UndoFailed = append(failed.UndoFailed, u.index)
-			}
+		err := u.run(ctx)
+		switch {
+		case errors.Is(err, errTurnedOff):
+			left.TurnedOff = append(left.TurnedOff, u.index)
+		case err != nil:
+			left.UndoFailed = append(left.UndoFailed, u.index)
+			s.p.Logger.LogAttrs(ctx, slog.LevelError, "undo a template's part", slog.Int("part", u.index), slog.Any("error", err))
 		}
 	}
-	if failed == nil {
-		return errors.Join(errs...)
-	}
-	return failed
+	return left
 }
 
 // record audits the applying by identifiers, beside each part's own

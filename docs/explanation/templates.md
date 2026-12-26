@@ -264,6 +264,10 @@ in `overwrite` or `restore`, changed since, it answers 409.
   as the row keeps no address.
 - **Failures.** While a part is refused nothing is written. A part that
   fails undoes the changes before it, but for columns a data set gained.
+  Undoing writes a workflow's old definition as the caller, who owns it
+  from then on; one another person owned is therefore put back turned
+  off, so that it never runs with the rights of someone who did not
+  enable it, and the answer names it.
   Removing comes last, as nothing takes it back: when it fails, the row
   has the new version already and keeps the part, and updating again
   goes on from there. A channel the new version lacks stays.

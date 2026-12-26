@@ -89,6 +89,9 @@ func (p *papers) SinceWritten(_ context.Context, id uuid.UUID, at time.Time) (do
 func (p *papers) CheckRewrite(context.Context, uuid.UUID, string, string) error { return p.refuses }
 
 func (p *papers) Rewrite(_ context.Context, id uuid.UUID, at time.Time, title, markdown string) (documents.Document, error) {
+	if p.failsRewrite != nil {
+		return documents.Document{}, p.failsRewrite
+	}
 	if !at.Equal(p.last(id)) {
 		return documents.Document{}, documents.ErrChanged
 	}

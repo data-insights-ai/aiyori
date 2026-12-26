@@ -60,6 +60,38 @@ func TestAFailedUpdateIsTakenBack(t *testing.T) {
 	}
 }
 
+// Undoing writes a workflow's old definition as the caller, who becomes
+// its owner: one another person let run comes back turned off, and the
+// answer says so, whether a part or the store failed. The caller's own
+// runs again.
+func TestAnotherPersonsWorkflowComesBackTurnedOff(t *testing.T) {
+	r := applying.UpdateRequest{Version: 2, SkillDigests: map[int]string{6: "d1"}}
+	for name, c := range map[string]struct {
+		fail func(*world)
+		want error
+	}{
+		"a part":    {func(w *world) { w.docs.failsRewrite = errBroken }, errBroken},
+		"the store": {func(w *world) { w.store.Fails = templates.ErrStale }, templates.ErrStale},
+	} {
+		w, a := withKit(t, changes...)
+		theirs, own := a.Parts[3].ID, a.Parts[4].ID
+		flow := w.flows.all[theirs]
+		flow.OwnerID = w.member
+		w.flows.all[theirs] = flow
+		c.fail(w)
+		_, err := w.s.Update(w.as(w.owner), a.ID, r)
+		if !errors.Is(err, c.want) || !strings.Contains(err.Error(), "parts [3] belonged to someone else") {
+			t.Errorf("%s: %v", name, err)
+		}
+		if got := w.flows.all[theirs]; got.Enabled || !strings.Contains(string(got.Definition), "Hello.") {
+			t.Errorf("%s: another's enabled %v, %s", name, got.Enabled, got.Definition)
+		}
+		if got := w.flows.all[own]; !got.Enabled || got.Name != "Part" {
+			t.Errorf("%s: the caller's own %+v", name, got)
+		}
+	}
+}
+
 // A removal that fails leaves the part with the updated template, and
 // updating again removes it.
 func TestAFailedRemovalIsTakenUpAgain(t *testing.T) {

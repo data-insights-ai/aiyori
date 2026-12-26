@@ -46,11 +46,53 @@ type PartError struct {
 	// updated; with Removing, of a part the new version does not have.
 	Updating bool
 	// Created says the parts before it had been created: they were undone
-	// in reverse, but for UndoFailed, the indexes whose undoing failed.
-	Created    bool
-	UndoFailed []int
-	Err        error
+	// in reverse, but for the Leftovers.
+	Created bool
+	Leftovers
+	Err error
 }
+
+// Leftovers are the parts, by index, that undoing did not leave as they
+// were: UndoFailed as the failed request wrote them, and TurnedOff
+// workflows another person owned, whose owner is the caller now and which
+// run again once someone enables them.
+type Leftovers struct{ UndoFailed, TurnedOff []int }
+
+func (l Leftovers) String() string {
+	out := ""
+	if len(l.UndoFailed) > 0 {
+		out = fmt.Sprintf(" but for parts %v", l.UndoFailed)
+	}
+	if len(l.TurnedOff) > 0 {
+		out += fmt.Sprintf("; the workflows of parts %v belonged to someone else, are yours now and are turned off until someone enables them", l.TurnedOff)
+	}
+	return out
+}
+
+// UndoneError is a request that failed, with Err, once all its parts were
+// written, and whose undoing left something. Its text is no text of Err's.
+type UndoneError struct {
+	Leftovers
+	Err error
+}
+
+// Undone is err, as an UndoneError when undoing left something.
+func Undone(err error, left Leftovers) error {
+	if len(left.UndoFailed) == 0 && len(left.TurnedOff) == 0 {
+		return err
+	}
+	return &UndoneError{Leftovers: left, Err: err}
+}
+
+func (e *UndoneError) Error() string {
+	why := "templates: storing the result failed"
+	if errors.Is(e.Err, ErrStale) {
+		why = ErrStale.Error()
+	}
+	return why + "; the changes were undone" + e.String()
+}
+
+func (e *UndoneError) Unwrap() error { return e.Err }
 
 func (e *PartError) Error() string {
 	switch {
@@ -61,10 +103,8 @@ func (e *PartError) Error() string {
 			"the parts removed before it stay removed, and removing again goes on from it", e.Kind, e.Index)
 	case !e.Created:
 		return fmt.Sprintf("templates: the %s part (parts/%d) is refused; nothing was created", e.Kind, e.Index)
-	case len(e.UndoFailed) > 0:
-		return fmt.Sprintf("templates: the %s part (parts/%d) failed; the parts created before it were undone but for parts %v", e.Kind, e.Index, e.UndoFailed)
 	}
-	return fmt.Sprintf("templates: the %s part (parts/%d) failed; the parts created before it were undone", e.Kind, e.Index)
+	return fmt.Sprintf("templates: the %s part (parts/%d) failed; the parts created before it were undone%s", e.Kind, e.Index, e.Leftovers)
 }
 
 func (e *PartError) updating() string {
@@ -74,10 +114,8 @@ func (e *PartError) updating() string {
 			"updating again goes on from it", e.Kind, e.Index)
 	case !e.Created:
 		return fmt.Sprintf("templates: the update of the %s part (parts/%d) is refused; nothing was changed", e.Kind, e.Index)
-	case len(e.UndoFailed) > 0:
-		return fmt.Sprintf("templates: updating the %s part (parts/%d) failed; the changes before it were undone but for parts %v", e.Kind, e.Index, e.UndoFailed)
 	}
-	return fmt.Sprintf("templates: updating the %s part (parts/%d) failed; the changes before it were undone", e.Kind, e.Index)
+	return fmt.Sprintf("templates: updating the %s part (parts/%d) failed; the changes before it were undone%s", e.Kind, e.Index, e.Leftovers)
 }
 
 func (e *PartError) Unwrap() error { return e.Err }

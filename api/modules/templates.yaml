@@ -331,8 +331,10 @@ paths:
         skill the preview showed; a template, a skill or a part named that
         changed since is 409. While a part is refused nothing is written. A
         part that fails undoes the changes before it, and the answer is the
-        failing part's error, its detail naming the part. What the new
-        version does not have is removed last, as removeAppliedAgentTemplate
+        failing part's error, its detail naming the part. Undoing writes
+        a workflow's old definition as the caller, who becomes its owner:
+        one another person owned stays turned off until someone enables
+        it, and the detail names it. What the new version does not have is removed last, as removeAppliedAgentTemplate
         does but for a channel, which stays: when that fails the applied
         template is updated, keeps the part, and updating again goes on
         from there. Guests of an added channel are `uninvited`, as in

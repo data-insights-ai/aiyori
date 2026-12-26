@@ -112,7 +112,16 @@ func (s *Service) rewriteWorkflow(ctx context.Context, w workflows.Workflow, st 
 		return rewritten{}, err
 	}
 	return rewritten{back: scoped(identity.ScopeWorkflowWrite, func(ctx context.Context) error {
-		_, err := s.p.Workflows.Update(ctx, w.ID, workflows.Change{Version: next.Version, Name: &w.Name, Definition: w.Definition, Enabled: &w.Enabled})
+		// Writing a definition makes its writer the owner, and nothing gives
+		// a workflow back. What another person let run with their rights
+		// never runs with the caller's before someone enables it.
+		p, _ := identity.PrincipalFrom(ctx)
+		off := w.Enabled && w.OwnerID != p.UserID
+		enabled := w.Enabled && !off
+		_, err := s.p.Workflows.Update(ctx, w.ID, workflows.Change{Version: next.Version, Name: &w.Name, Definition: w.Definition, Enabled: &enabled})
+		if err == nil && off {
+			return errTurnedOff
+		}
 		return err
 	})}, nil
 }

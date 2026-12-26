@@ -57,6 +57,8 @@ type papers struct {
 	// rewritten is when Rewrite wrote a document last.
 	rewritten map[uuid.UUID]time.Time
 	fails     error
+	// failsRewrite fails Rewrite.
+	failsRewrite error
 	// late fails FillSection once its text is written.
 	late error
 }

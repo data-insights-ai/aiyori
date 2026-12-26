@@ -56,7 +56,7 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, r UpdateRequest) (Ap
 		next.Parts = append(next.Parts, part)
 	}
 	if err := s.p.Store.Replace(ctx, u.from, next, next.event()); err != nil {
-		return Applied{}, errors.Join(err, s.undone(ctx, undos, nil))
+		return Applied{}, templates.Undone(err, s.undone(ctx, undos))
 	}
 	next, err = s.removeLeft(ctx, u, next)
 	s.recordUpdate(ctx, u, next)
