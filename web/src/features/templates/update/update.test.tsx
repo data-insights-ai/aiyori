@@ -20,6 +20,16 @@ const renamed: Parameters<typeof shipNext>[1] = (d) => ({
   parts: d.parts.map((p) => (p.kind === 'agent' ? { ...p, displayName: 'Second' } : p)),
 });
 
+/** A version that also asks for a motto. */
+const withMotto: typeof renamed = (d) => ({
+  ...renamed(d),
+  parameters: [...(d.parameters ?? []), { name: 'motto', type: 'text', example: '' }],
+  texts: {
+    ...d.texts,
+    en: { title: 'Daily standup', summary: '', parameters: { motto: 'Motto' } },
+  },
+});
+
 async function openUpdate(button = 'Update', title = 'Daily standup') {
   renderPage(TemplatesPage, <MyTopic />);
   const list = await screen.findByRole('region', { name: 'Applied templates' });
@@ -80,14 +90,7 @@ test('what someone edited or removed here is written only when chosen', async ()
 
 test('a value the new version asks for is filled in before updating', async () => {
   const { id } = await applyStandup();
-  shipNext('daily-standup', (d) => ({
-    ...renamed(d),
-    parameters: [...(d.parameters ?? []), { name: 'motto', type: 'text', example: '' }],
-    texts: {
-      ...d.texts,
-      en: { title: 'Daily standup', summary: '', parameters: { motto: 'Motto' } },
-    },
-  }));
+  shipNext('daily-standup', withMotto);
   const dialog = await openUpdate();
   const motto = await dialog.findByRole('textbox', { name: /Motto/ });
   expect(dialog.queryByRole('textbox', { name: /question/i })).not.toBeInTheDocument();
@@ -187,4 +190,38 @@ test('a part the new version lacks says whether it goes or stays', async () => {
   shipNext('project-channel', (d) => ({ ...d, parts: d.parts.filter((p) => p.kind === 'agent') }));
   const dialog = await openUpdate('Update', 'Project channel');
   expect(await dialog.findByText('Stays, no longer part of it')).toBeInTheDocument();
+});
+
+test('a part edited while the dialog is open can be ticked, and one put back is not sent', async () => {
+  const applied = await applyStandup();
+  const [agent, flow] = ['agent', 'workflow'].map((k) => applied.parts.find((p) => p.kind === k));
+  if (!agent || !flow) throw new Error('the standup has no agent or workflow');
+  shipNext('daily-standup', withMotto);
+  touchApplied(agent, 'edited');
+  const dialog = await openUpdate();
+  await userEvent.type(await dialog.findByRole('textbox', { name: /Motto/ }), 'Kind');
+  await userEvent.click(await dialog.findByRole('checkbox', { name: /^Replace it/ }));
+  // No event tells of either: the next preview does.
+  touchApplied(flow, 'edited');
+  touchApplied(agent, 'hidden');
+  await userEvent.type(dialog.getByRole('textbox', { name: /Motto/ }), 'er');
+  const box = await waitFor(() => {
+    const boxes = dialog.getAllByRole('checkbox');
+    expect(boxes).toHaveLength(1);
+    expect(boxes[0]).not.toBeChecked();
+    return boxes[0] as HTMLElement;
+  });
+  await userEvent.click(box);
+  expect(box).toBeChecked();
+  const sent = vi.spyOn(api, 'POST');
+  await submit(dialog);
+  await waitFor(() => {
+    expect(sent).toHaveBeenCalledWith(
+      '/applied-agent-templates/{appliedId}/updates',
+      expect.objectContaining({
+        body: { values: { motto: 'Kinder' }, overwrite: [flow.id], templateVersion: 2 },
+      }),
+    );
+  });
+  sent.mockRestore();
 });

@@ -136,31 +136,18 @@ function choose(c: Chosen, part: UpdatePart, on: boolean): Chosen {
   return { ...c, [list]: on && part.id ? [...others, part.id] : others };
 }
 
-/** The ticks whose part is still in the state they were set for: someone
- * may have put it back or removed it since, and the server refuses to
- * overwrite or restore what no longer needs it. While a value is missing
- * no part is known, and the ticks wait. */
-function stillHolds(c: Chosen, parts: readonly UpdatePart[]): Chosen {
-  if (parts.length === 0) return c;
-  const are = (state: UpdatePart['state']) => (id: string) =>
-    parts.some((p) => p.id === id && p.state === state);
-  return { overwrite: c.overwrite.filter(are('edited')), restore: c.restore.filter(are('gone')) };
-}
-
 /** The values the new version asks for, the parts the person takes from
  * the template anyway, and the preview of both: `current` while it shows
  * them as they are. */
 function useUpdateRequest(applied: Applied, template: Template) {
   const zone = useTimeZone();
   // Only what the applied template has no value for may be sent.
-  const base = useUpdatePreview(applied.id, {});
-  const missing = base.data?.problems ?? [];
+  const missing = useUpdatePreview(applied.id, {}).data?.problems ?? [];
   const names = [...problemsByField(missing, (p) => p.code).keys()];
   const parameters = template.definition.parameters ?? [];
   const asked = parameters.filter((p) => names.includes(p.name));
   const [typed, setValues] = useState<Record<string, unknown>>({});
-  const [ticked, setChosen] = useState<Chosen>({ overwrite: [], restore: [] });
-  const chosen = stillHolds(ticked, base.data?.parts ?? []);
+  const [chosen, setChosen] = useState<Chosen>({ overwrite: [], restore: [] });
   const filled = { ...initialValues(asked, zone), ...typed };
   const values = Object.fromEntries(asked.map((p) => [p.name, filled[p.name]]));
   const body: Update = {

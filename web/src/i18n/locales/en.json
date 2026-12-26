@@ -4817,7 +4817,9 @@
         "text": "Text",
         "markdown": "Text",
         "content": "File",
-        "question": "Question"
+        "question": "Question",
+        "example": "Example",
+        "values": "Choice"
       },
       "scope": "Who sees it",
       "scopeName": {
@@ -4871,7 +4873,10 @@
       "byAuthor": "By {{name}}",
       "names": "Names that link steps, rows and files; change them in the exported file",
       "byYou": "By you",
-      "byDeleted": "By a deleted account"
+      "byDeleted": "By a deleted account",
+      "id": "Short name",
+      "idHint": "The exported file is called after it. Lower-case letters, digits and hyphens.",
+      "values": "Values to fill in"
     },
     "policy": {
       "title": "Templates",

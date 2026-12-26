@@ -4,7 +4,7 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useLanguageName } from '../texts';
-import { type PartText, isLong, namesOf, textsOf, withValue } from './definitionTexts';
+import { type PartOf, type PartText, isLong, namesOf, textsOf, withValue } from './definitionTexts';
 import type { Definition } from './queries';
 
 const languages = ['en', 'de', 'es'] as const;
@@ -27,8 +27,27 @@ export function DefinitionFields({
   const languageName = useLanguageName();
   const written = languages.filter((l) => definition.texts[l]);
   const texts = textsOf(definition);
+  const groups: { part: PartOf; title: string }[] = [
+    ...((definition.parameters ?? []).length > 0
+      ? [{ part: 'parameters' as const, title: t('templates.written.values') }]
+      : []),
+    ...definition.parts.map(({ kind }, part) => ({
+      part,
+      title: t(`templates.applied.kind.${kind}`),
+    })),
+  ];
   return (
     <Stack gap={24}>
+      <TextField
+        id={`${id}-id`}
+        label={t('templates.written.id')}
+        hint={t('templates.written.idHint')}
+        required
+        value={definition.id}
+        onChange={(e) => {
+          onChange({ ...definition, id: e.target.value });
+        }}
+      />
       {written.map((l) => (
         <Section
           key={l}
@@ -44,8 +63,8 @@ export function DefinitionFields({
           />
         </Section>
       ))}
-      {definition.parts.map(({ kind }, part) => (
-        <Section key={part} title={t(`templates.applied.kind.${kind}`)} heading={3}>
+      {groups.map(({ part, title }) => (
+        <Section key={part} title={title} heading={3}>
           <Stack variant="form">
             {texts
               .filter((x) => x.part === part)

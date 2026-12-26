@@ -4817,7 +4817,9 @@
         "text": "Text",
         "markdown": "Text",
         "content": "Datei",
-        "question": "Frage"
+        "question": "Frage",
+        "example": "Beispiel",
+        "values": "Auswahl"
       },
       "scope": "Wer sie sieht",
       "scopeName": {
@@ -4871,7 +4873,10 @@
       "byAuthor": "Von {{name}}",
       "names": "Namen, die Schritte, Zeilen und Dateien verbinden; ändern Sie sie in der exportierten Datei",
       "byYou": "Von Ihnen",
-      "byDeleted": "Von einem gelöschten Konto"
+      "byDeleted": "Von einem gelöschten Konto",
+      "id": "Kurzname",
+      "idHint": "Danach heißt die exportierte Datei. Kleinbuchstaben, Ziffern und Bindestriche.",
+      "values": "Auszufüllende Werte"
     },
     "policy": {
       "title": "Vorlagen",

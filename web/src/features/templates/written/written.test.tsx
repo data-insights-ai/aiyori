@@ -76,6 +76,9 @@ test('an agent is saved as a template once its texts are read', async () => {
   const title = texts.getByRole('textbox', { name: 'Title' });
   await userEvent.clear(title);
   await userEvent.type(title, 'Answers');
+  // Made from the agent's name, and in the exported file's.
+  expect(texts.getByRole('textbox', { name: 'Short name' })).toHaveValue('agent');
+  expect(texts.getByRole('region', { name: 'Values to fill in' })).toBeInTheDocument();
   await userEvent.click(texts.getByRole('button', { name: 'Save template' }));
   await waitFor(() => {
     expect(saved).toHaveBeenCalled();

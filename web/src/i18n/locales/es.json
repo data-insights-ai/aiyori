@@ -4817,7 +4817,9 @@
         "text": "Texto",
         "markdown": "Texto",
         "content": "Archivo",
-        "question": "Pregunta"
+        "question": "Pregunta",
+        "example": "Ejemplo",
+        "values": "Opción"
       },
       "scope": "Quién la ve",
       "scopeName": {
@@ -4871,7 +4873,10 @@
       "byAuthor": "De {{name}}",
       "names": "Nombres que enlazan pasos, filas y archivos; cámbielos en el archivo exportado",
       "byYou": "De usted",
-      "byDeleted": "De una cuenta eliminada"
+      "byDeleted": "De una cuenta eliminada",
+      "id": "Nombre corto",
+      "idHint": "El archivo exportado se llama así. Minúsculas, cifras y guiones.",
+      "values": "Valores por rellenar"
     },
     "policy": {
       "title": "Plantillas",
