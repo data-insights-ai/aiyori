@@ -3,8 +3,8 @@
 package workflows
 
 import (
+	"cmp"
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -195,11 +195,8 @@ func (s *Service) Update(ctx context.Context, id uuid.UUID, ch Change) (Workflow
 	if err != nil {
 		return s.updateDraft(ctx, id, ch, err)
 	}
-	if err := mayChange(w, ch, manage); err != nil {
+	if err := cmp.Or(mayChange(w, ch, manage), ch.on(w)); err != nil {
 		return Workflow{}, err
-	}
-	if ch.Version != w.Version || ch.Named != nil && *ch.Named != w.Name {
-		return Workflow{}, fmt.Errorf("%w: it is at version %d", ErrStale, w.Version)
 	}
 	next, err := s.nextOf(ctx, p, w, ch)
 	if err != nil {

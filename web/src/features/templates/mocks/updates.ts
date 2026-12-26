@@ -159,22 +159,28 @@ function update(
   return { ...a, templateVersion: d.version, values: Object.fromEntries(values), parts };
 }
 
+/** An applied template and its template now. */
+function named(id: unknown) {
+  const a = state.applied.find((x) => x.id === id);
+  const d = a && current(a.templateId);
+  return d ? { a, d } : undefined;
+}
+
 export const updateHandlers = [
   http.post(
     '/applied-agent-templates/{appliedId}/update-previews',
     async ({ params, request, response }) => {
-      const a = state.applied.find((x) => x.id === params.appliedId);
-      const d = a && current(a.templateId);
-      if (!d) return response('default').json(problem(404), { status: 404 });
-      return response(200).json(updatePreview(a, d, await request.json()));
+      const found = named(params.appliedId);
+      if (!found) return response('default').json(problem(404), { status: 404 });
+      return response(200).json(updatePreview(found.a, found.d, await request.json()));
     },
   ),
   http.post(
     '/applied-agent-templates/{appliedId}/updates',
     async ({ params, request, response }) => {
-      const a = state.applied.find((x) => x.id === params.appliedId);
-      const d = a && current(a.templateId);
-      if (!d) return response('default').json(problem(404), { status: 404 });
+      const found = named(params.appliedId);
+      if (!found) return response('default').json(problem(404), { status: 404 });
+      const { a, d } = found;
       const body = await request.json();
       const p = updatePreview(a, d, body);
       if (!holds(p, body)) return response('default').json(problem(409), { status: 409 });

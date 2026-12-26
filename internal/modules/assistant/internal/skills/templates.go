@@ -60,7 +60,7 @@ func (f ForTemplates) Contents(ctx context.Context, id uuid.UUID) (assistant.Ski
 
 // Replace implements assistant.SkillParts.
 func (f ForTemplates) Replace(ctx context.Context, id uuid.UUID, was string, files map[string][]byte) (string, error) {
-	v, err := f.Service.replace(ctx, id, was, fileList(files))
+	v, err := f.replace(ctx, id, was, fileList(files))
 	return v.Digest, err
 }
 

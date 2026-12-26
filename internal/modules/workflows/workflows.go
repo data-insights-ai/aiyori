@@ -233,6 +233,14 @@ type Change struct {
 	BuiltIn bool
 }
 
+// on refuses a change that was not made on w as it is.
+func (ch Change) on(w Workflow) error {
+	if ch.Version != w.Version || ch.Named != nil && *ch.Named != w.Name {
+		return fmt.Errorf("%w: it is at version %d", ErrStale, w.Version)
+	}
+	return nil
+}
+
 // Problem is one thing wrong with a request, at its JSON pointer
 // (/definition/steps/2/text), with its code, the values it names and its
 // English message: a definition's, the request's and the policy's

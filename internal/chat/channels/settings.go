@@ -41,7 +41,7 @@ type ChannelChange struct {
 	// Autonomy sets the channel's own autonomy, the empty one to follow
 	// the workspace's again (chat.Channel.Autonomy): owners and admins.
 	Autonomy *identity.Autonomy
-	// Was refuses the change (ErrConflict) once these moved (moved.go).
+	// Was refuses the change (ErrConflict) once these moved (named.go).
 	Was *Named
 }
 
@@ -238,19 +238,9 @@ func updated(ctx context.Context, tx Store, events *chat.Events, was chat.Kind, 
 
 // apply is the channel as the change leaves it, checked.
 func (change ChannelChange) apply(a chat.Access, s *Service) (chat.Channel, error) {
-	c, err := a.Channel, change.Was.moved(a.Channel)
+	c, err := change.named(a.Channel)
 	if err != nil {
 		return chat.Channel{}, err
-	}
-	if change.Name != nil {
-		if c.Name, err = chat.NormalizeChannelName(*change.Name); err != nil {
-			return chat.Channel{}, err
-		}
-	}
-	if change.Topic != nil {
-		if c.Topic, err = chat.NormalizeTopic(*change.Topic); err != nil {
-			return chat.Channel{}, err
-		}
 	}
 	if change.Description != nil {
 		if c.Description, err = chat.NormalizeDescription(*change.Description); err != nil {
