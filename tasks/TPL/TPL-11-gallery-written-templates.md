@@ -2,7 +2,7 @@
 id: TPL-11
 title: The gallery's workspace and own templates, update, remove and policy
 status: open
-depends: [TPL-6, TPL-2, TPL-3, TPL-4, TPL-5]
+depends: [TPL-6, TPL-2, TPL-4, TPL-5]
 ---
 
 docs/explanation/templates.md, "Web app", the part after 0.5.0. Same rules as TPL-6.

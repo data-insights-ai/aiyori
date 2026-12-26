@@ -126,6 +126,9 @@ var (
 	// ErrChanged: an edit of blocks that read otherwise by now, which its
 	// text names.
 	ErrChanged = errors.New("documents: these blocks changed since")
+	// ErrNotUndone: a change that failed is there in part, as putting back
+	// what it had done failed or somebody changed it since.
+	ErrNotUndone = errors.New("documents: the failed change stays in part")
 	// ErrTaken: the store has an edit of this id already.
 	ErrTaken = errors.New("documents: an edit of this id is kept already")
 	// ErrBehind: the commit was made too far back to move, or the commits

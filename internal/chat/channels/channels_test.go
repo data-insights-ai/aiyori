@@ -114,6 +114,14 @@ func TestDirectConversationsAreFoundAgain(t *testing.T) {
 	if err != nil || again.ID != first.ID {
 		t.Errorf("bob opens the same conversation: %v, %v", again.ID, err)
 	}
+	found, err := h.Channels.FindDirect(bob, []uuid.UUID{adaID})
+	if err != nil || found.ID != first.ID {
+		t.Errorf("bob finds it: %v, %v", found.ID, err)
+	}
+	_, eveID := h.Member()
+	if _, err := h.Channels.FindDirect(ada, []uuid.UUID{eveID}); !errors.Is(err, chat.ErrNotFound) {
+		t.Errorf("one nobody opened: %v", err)
+	}
 	if _, err := h.Channels.OpenDirect(ada, nil); !errors.Is(err, chat.ErrInvalidInput) {
 		t.Errorf("alone: %v", err)
 	}

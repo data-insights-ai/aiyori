@@ -15,6 +15,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/api/apitest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/definitions"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
@@ -36,6 +37,12 @@ func handlers(t *testing.T) *Handlers {
 // handlersOf answer with shipped's templates.
 func handlersOf(t *testing.T, shipped fs.FS) *Handlers {
 	t.Helper()
+	return handlersOn(t, shipped, flows{kept: map[uuid.UUID]workflows.Workflow{}})
+}
+
+// handlersOn are handlersOf whose workflows are kept.
+func handlersOn(t *testing.T, shipped fs.FS, kept flows) *Handlers {
+	t.Helper()
 	s, err := templates.NewService(templates.Ports{
 		Owners: templatestest.Owners(t, workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), skills{}), Shipped: shipped,
 	})
@@ -43,8 +50,9 @@ func handlersOf(t *testing.T, shipped fs.FS) *Handlers {
 		t.Fatal(err)
 	}
 	return NewHandlers(s, applying.NewService(applying.Ports{
-		Templates: s, Assistants: assistants{}, Chat: members{}, Channels: members{}, NewChannels: members{}, Labels: customerLabel{},
-		Invitations: guestList{}, Workflows: flows{}, DataSets: sets{}, Documents: papers{},
+		Templates: s, Assistants: assistants{kept: map[uuid.UUID]assistant.Assistant{}}, Chat: members{},
+		Channels: members{}, NewChannels: members{}, Labels: customerLabel{},
+		Invitations: guestList{}, Workflows: kept, DataSets: sets{}, Documents: papers{},
 		Store: &templatestest.Store{}, Audit: auditLog{}, Logger: slog.New(slog.DiscardHandler),
 	}), inviteResult, slog.New(slog.DiscardHandler))
 }

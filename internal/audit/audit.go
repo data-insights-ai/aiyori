@@ -177,6 +177,7 @@ const (
 	// A person applied an assistant template; each part's own operation
 	// records its entry beside it (docs/explanation/templates.md).
 	AssistantTemplateApplied Action = "assistant_template.applied"
+	AssistantTemplateUpdated Action = "assistant_template.updated"
 	AssistantTemplateRemoved Action = "assistant_template.removed"
 	// A document was created, deleted or made its channel's first one
 	// (docs/adr/0038-documents.md), and an admin changed the workspace's

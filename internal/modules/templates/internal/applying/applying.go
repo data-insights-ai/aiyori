@@ -37,6 +37,8 @@ type Assistants interface {
 	Assistant(ctx context.Context, id uuid.UUID) (assistant.Assistant, error)
 	CheckNew(ctx context.Context, in assistant.NewAssistant) error
 	Create(ctx context.Context, in assistant.NewAssistant) (assistant.Assistant, error)
+	Managed(ctx context.Context, id uuid.UUID) (assistant.Assistant, error)
+	Update(ctx context.Context, id uuid.UUID, c assistant.Change) (assistant.Assistant, error)
 	SetDisabled(ctx context.Context, id uuid.UUID, disabled bool) (assistant.Assistant, error)
 	Models(ctx context.Context, embedding bool) ([]assistant.ModelOption, error)
 	SkillParts() assistant.SkillParts
@@ -47,6 +49,9 @@ type Assistants interface {
 // one that is gone.
 type Chat interface {
 	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
+	// MembersAmong are those of ids in the channel, for a caller who reads
+	// it (Channel): it checks none.
+	MembersAmong(ctx context.Context, channelID uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error)
 }
 
 // Channels are chat's membership operations a membership part runs
@@ -70,6 +75,8 @@ type NewChannels interface {
 	// OpenDirect is the caller's direct conversation with others, which an
 	// assistant part names for the applier's own workflow (openDirect).
 	OpenDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error)
+	// FindDirect is that conversation without opening one.
+	FindDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error)
 	DiscardChannel(ctx context.Context, channelID uuid.UUID) error
 	UpdateChannel(ctx context.Context, id uuid.UUID, change channels.ChannelChange) (chat.ChannelView, error)
 }
@@ -87,7 +94,7 @@ type Invitations interface {
 }
 
 // Workflows are the workflows module's operations a workflow part runs
-// (validateWorkflow, createWorkflow) and its undoing.
+// (validateWorkflow, createWorkflow, updateWorkflow) and its undoing.
 // ValidateInNewChannel is for one in a channel part's channel; MayCreate
 // returns the name a workflow gets beside those taken.
 type Workflows interface {
@@ -95,6 +102,10 @@ type Workflows interface {
 	Validate(ctx context.Context, r workflows.Request) (workflows.Validation, error)
 	MayCreate(ctx context.Context, r workflows.Request, taken ...string) (string, error)
 	Create(ctx context.Context, r workflows.Request) (workflows.Workflow, error)
+	Get(ctx context.Context, id uuid.UUID) (workflows.Workflow, error)
+	// Exists tells one the caller may not see from one that is gone.
+	Exists(ctx context.Context, id uuid.UUID) (bool, error)
+	Update(ctx context.Context, id uuid.UUID, ch workflows.Change) (workflows.Workflow, error)
 	Delete(ctx context.Context, id uuid.UUID) error
 }
 
@@ -107,9 +118,20 @@ type Store interface {
 	// channel they are for, at the part that created it, beside those it
 	// has (WithInvitations), and writes ev in its transaction; an applied template not there is templates.ErrNotFound.
 	AddInvitations(ctx context.Context, id uuid.UUID, issued map[uuid.UUID][]uuid.UUID, ev templates.AppliedEvent) error
-	// Delete deletes the applied template id and writes ev in its
-	// transaction; one not there is templates.ErrNotFound.
-	Delete(ctx context.Context, id uuid.UUID, ev templates.AppliedEvent) error
+	// Replace stores next in the place of was, which an update read, and
+	// writes ev in its transaction. templates.ErrStale is one that changed
+	// since (Unchanged), templates.ErrNotFound one no longer there.
+	Replace(ctx context.Context, was, next Applied, ev templates.AppliedEvent) error
+	// Claim notes at as when an update or a removal claimed was, as read;
+	// templates.ErrStale and templates.ErrNotFound as for Replace.
+	Claim(ctx context.Context, was Applied, at time.Time) error
+	// Release ends the claim of at and keeps what undoing made of the
+	// parts restored (WithRestored); nothing once that claim is over.
+	Release(ctx context.Context, id uuid.UUID, at time.Time, restored []AppliedPart) error
+	// Delete deletes the applied template id while claimed is its claim and
+	// writes ev in its transaction. templates.ErrStale is one another has
+	// claimed since, templates.ErrNotFound one not there.
+	Delete(ctx context.Context, id uuid.UUID, claimed time.Time, ev templates.AppliedEvent) error
 	Applied(ctx context.Context, id uuid.UUID) (Applied, error)
 	// Visible lists, newest first, up to limit applied templates with an
 	// id below before (zero: from the newest) that viewer owns or applied
@@ -117,8 +139,8 @@ type Store interface {
 	Visible(ctx context.Context, viewer uuid.UUID, admin bool, before uuid.UUID, limit int) ([]Applied, error)
 	// OwnedBy lists those a person owns, oldest first.
 	OwnedBy(ctx context.Context, person uuid.UUID) ([]Applied, error)
-	// ErasePerson deletes those a person owns and takes them off those
-	// they applied.
+	// ErasePerson deletes those a person owns, takes them off those they
+	// applied and their id out of every other's values (WithoutPerson).
 	ErasePerson(ctx context.Context, person uuid.UUID) error
 }
 
@@ -311,6 +333,9 @@ type Applied struct {
 	OwnerID   uuid.UUID
 	AppliedAt time.Time
 	Parts     []AppliedPart
+	// Claimed is when the update or removal that runs now claimed it; zero
+	// for none.
+	Claimed time.Time
 	// Uninvited are the guests' addresses by their channel part's index,
 	// for an admin to invite: only in Apply's answer, never stored.
 	Uninvited map[int][]string
@@ -347,7 +372,17 @@ type AppliedPart struct {
 	// Invitations are the ids of the guest invitations issued for a channel
 	// part (InviteGuests).
 	Invitations []uuid.UUID `json:"invitations,omitempty"`
-	// Hash is the content as written, for updating (docs/explanation/templates.md);
-	// a channel part's without its guests.
+	// Hash is the hash of the part's content as written (Content), which
+	// updating compares with what is there.
 	Hash string `json:"hash"`
+	// Key is what the part is known by in every version of its template
+	// (definition.KeyOf); empty for one that has none, and for one applied
+	// before it was kept.
+	Key string `json:"key,omitempty"`
+	// Direct is an assistant's direct conversation with who applied it,
+	// where the template names it.
+	Direct uuid.UUID `json:"direct,omitzero"`
+	// Obsolete is a part the version applied no longer has, whose removal
+	// has not succeeded yet.
+	Obsolete bool `json:"obsolete,omitempty"`
 }

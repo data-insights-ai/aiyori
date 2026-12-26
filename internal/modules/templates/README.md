@@ -4,15 +4,15 @@ Assistant templates (docs/explanation/templates.md): a template
 names, for one use, an assistant and the parts around it, and owns no
 engine. What applying creates is an ordinary channel, assistant,
 membership, data set, workflow, skill or document. This release serves the shipped templates, checks a
-definition, previews, applies and removes one and keeps what was
-applied in its schema `templates` (`templates.applied`); updating an
-applied template, written templates and the policy follow.
+definition, previews, applies, updates and removes one and keeps what was
+applied in its schema `templates` (`templates.applied`); written
+templates and the policy follow.
 
 | Path | Holds |
 |---|---|
 | `*.go` | the root: `Service` (`List`, `Get`, `Validate`, `Definition`), its `Ports` (the parts' `Owners` and `Shipped`), the types, the errors (`PartError`) and the event `applied-agent-template.changed` |
-| `internal/definition/` | a definition: its check (`definition.go`, `parameters.go`, `parts.go`), the references and rendering (`references.go`, `render.go`: `Render`, `Examples`, `RenderIn` with what applying knows, `WithAssistant`), a channel part (`channels.go`), the parts others name with `as` and the parts per channel (`names.go`: `PlaceOf`), a data set and a document part (`documents.go`), the workflow catalog's field types (`catalog.go`) and the owners' checks of the rendered parts (`owners.go`: `CheckParts`, with its ports) |
-| `internal/applying/` | the preview, applying and removing (`preview.go` with a part's refusal in `refusal.go` and the request's problems in `values.go`, `apply.go`, `remove.go`, the channel part and its guests in `channel.go`, a data set and a document in `content.go`) with their ports to the parts' owners, and the applied templates (`applied.go`) |
+| `internal/definition/` | a definition: its check (`definition.go`, `parameters.go`, `parts.go`), the references and rendering (`references.go`, `render.go`: `Render`, `Examples`, `RenderIn` with what applying knows, `WithAssistant`), a channel part (`channels.go`), the parts others name with `as` and the parts per channel (`names.go`: `PlaceOf`, and `KeyOf`, a part's name across versions), a data set and a document part (`documents.go`), the workflow catalog's field types (`catalog.go`) and the owners' checks of the rendered parts (`owners.go`: `CheckParts`, with its ports) |
+| `internal/applying/` | the preview, applying, updating and removing (`preview.go` with a part's refusal in `refusal.go` and the request's problems in `values.go`, `apply.go`, `remove.go`, the channel part and its guests in `channel.go`, a data set and a document in `content.go`; updating in `update.go`, the preview with each part's state, `rewrite.go`, `claim.go`, one update at a time, `match.go`, which part is which, `written.go`, a part's content and its hash, and `live.go` and `livecontent.go`, each kind as it is now and its rewriting) with their ports to the parts' owners, and the applied templates (`applied.go`) |
 | `internal/shipped/` | reads the shipped definitions from YAML and checks their form, their file name and their texts in every language |
 | `internal/postgres/` | the store of applied templates and its migrations |
 | `internal/httpapi/` | the operations of `api/modules/templates.yaml` (tag `template`) and the personal data (`appliedTemplates`) |
@@ -61,6 +61,24 @@ applied template, written templates and the policy follow.
   part's operation's status.
 - A retried apply with the same Idempotency-Key answers the applied
   template (`x-idempotent: get getAppliedAgentTemplate`).
+- Updating (`update.go`, docs/explanation/templates.md, "Applied
+  templates") plans the new version as the preview of applying does, with
+  the parts that are there in the place of new ones, and reads each as
+  the caller. It claims the row first (`Store.Claim`), as removing does, so a second
+  update or removal is refused before it does anything. Each write names what it
+  replaces, and the part's owner refuses it once that changed: by version
+  (`assistant.Service.Update`, `datasets.Service.Update`,
+  `workflows.Service.Update`, which also compares the name), by time
+  (`documents.Service.Rewrite`), by digest (`assistant.SkillParts`'
+  `Replace`) or by name and topic (`channels.Service.UpdateChannel`).
+  Undoing writes the old content back the same way, so it never replaces
+  what somebody wrote since. `Store.Release` ends the claim and keeps what
+  an undo made of a document's time and a data set's hash, so both still
+  count as untouched. A part whose
+  removal failed stays in the row as `obsolete`.
+- A row of 0.6.0 has no part's name and hashes all fields of a part:
+  `writtenAs` compares with those too, and its parts are matched in order.
+  The next update writes both anew.
 - Removing (`remove.go`) runs each part's operation as the caller, the
   last created first, with the same scopes: it deletes the skills and
   workflows applying created, takes back the membership where the
@@ -70,8 +88,10 @@ applied template, written templates and the policy follow.
   (`documents.Service.DeleteUntouched`), a data set only while it is
   empty (`datasets.Service.DeleteUnused`) and no document of the template
   stayed. A part deleted by hand is gone; one not found while the caller
-  does not read its channel (`AppliedPart.ChannelID`) stops the removal,
-  as it may still be there. When one fails, the
+  does not read its channel (`AppliedPart.ChannelID`), or that is another
+  person's own workflow (`workflows.Service.Exists`), stops the removal,
+  as it is or may be still there; such a workflow is looked for before
+  anything is removed. When one fails, the
   ones before it stay removed and so does the applied template, and
   removing again goes on from there.
 

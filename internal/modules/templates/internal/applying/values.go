@@ -7,6 +7,7 @@ package applying
 
 import (
 	"context"
+	"maps"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -91,4 +92,35 @@ func (s *Service) readChannels(ctx context.Context, pl *plan) error {
 		}
 	}
 	return nil
+}
+
+// canonical is values with every id a parameter of d is spelled one way,
+// so that what is rendered and stored names an account as identity does.
+func canonical(d definition.Definition, values map[string]any) map[string]any {
+	out := maps.Clone(values)
+	for _, p := range d.Parameters {
+		switch p.Type {
+		case definition.TypeChannel, definition.TypeChannels, definition.TypePerson, definition.TypePeople:
+			if v, given := out[p.Name]; given {
+				out[p.Name] = canonicalID(v)
+			}
+		}
+	}
+	return out
+}
+
+func canonicalID(v any) any {
+	switch x := v.(type) {
+	case string:
+		if id, err := uuid.Parse(x); err == nil {
+			return id.String()
+		}
+	case []any:
+		out := make([]any, len(x))
+		for i, item := range x {
+			out[i] = canonicalID(item)
+		}
+		return out
+	}
+	return v
 }

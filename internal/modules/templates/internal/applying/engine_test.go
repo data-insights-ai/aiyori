@@ -4,6 +4,7 @@ package applying_test
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -56,6 +57,14 @@ func (d *directs) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.Chan
 	return chat.ChannelView{ID: d.opened, Kind: chat.KindDirect}, nil
 }
 
+// members reads who is in a channel of the engine's chat.
+type members struct{ *workflowstest.Chat }
+
+func (m members) MembersAmong(ctx context.Context, channel uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	all, err := m.MemberIDs(ctx, channel)
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { return !slices.Contains(all, id) }), err
+}
+
 func newEngineWorld(t *testing.T) *engineWorld {
 	t.Helper()
 	w := &engineWorld{t: t, engine: workflowstest.NewEngine(at(8, 0)), owner: uuid.NewV7(), channel: uuid.NewV7()}
@@ -71,7 +80,7 @@ func newEngineWorld(t *testing.T) *engineWorld {
 		t.Fatal(err)
 	}
 	w.s = applying.NewService(applying.Ports{
-		Templates: tpl, Assistants: w.assistants, Chat: w.engine.Chat, Channels: w.engine.Chat, NewChannels: w.directs,
+		Templates: tpl, Assistants: w.assistants, Chat: members{w.engine.Chat}, Channels: w.engine.Chat, NewChannels: w.directs,
 		Workflows: w.engine.Workflows, DataSets: w.engine.DataSets, Documents: w.docs,
 		Store: &templatestest.Store{}, Audit: &auditLog{}, Now: w.engine.Now,
 	})

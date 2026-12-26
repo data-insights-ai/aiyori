@@ -87,8 +87,9 @@ func replaceListDelete(t *testing.T, store *postgres.Skills, s skills.Skill, cha
 	t.Helper()
 	ctx := t.Context()
 	files := []skills.File{{Path: "SKILL.md", Content: []byte("changed")}}
+	was := s.Digest
 	s.Digest = skills.Digest(files)
-	if err := store.ReplaceSkill(ctx, s, files, changed); err != nil {
+	if err := store.ReplaceSkill(ctx, s, was, files, changed); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.Skill(ctx, s.ID)

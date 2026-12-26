@@ -27,9 +27,9 @@ type Store interface {
 	// scope holds a skill of that name already.
 	InsertSkill(ctx context.Context, s Skill, files []File, ev assistant.Event) error
 	// ReplaceSkill puts s's manifest, digest and files in place of the
-	// stored ones, keeping the approved digest; assistant.ErrConflict as
-	// for InsertSkill.
-	ReplaceSkill(ctx context.Context, s Skill, files []File, ev assistant.Event) error
+	// stored ones, keeping the approved digest, while these have the digest
+	// was; assistant.ErrConflict otherwise and as for InsertSkill.
+	ReplaceSkill(ctx context.Context, s Skill, was string, files []File, ev assistant.Event) error
 	// ApproveSkill records the approval of digest, if it is still the
 	// skill's; assistant.ErrConflict otherwise.
 	ApproveSkill(ctx context.Context, id uuid.UUID, digest string, by uuid.UUID, at time.Time, ev assistant.Event) error

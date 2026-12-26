@@ -78,7 +78,12 @@ func perChannel(params []Parameter, m map[string]any) []Parameter {
 // channelParam is the name part m has in its channelId.
 func channelParam(m map[string]any) (string, bool) {
 	place, _ := m["channelId"].(string)
-	name := wholeParam.FindStringSubmatch(place)
+	return ParameterIn(place)
+}
+
+// ParameterIn is the name of the parameter that is all of text.
+func ParameterIn(text string) (string, bool) {
+	name := wholeParam.FindStringSubmatch(text)
 	if name == nil {
 		return "", false
 	}
@@ -152,6 +157,19 @@ func partLabel(name, as string) string {
 		return string(runes[:maxExampleLabel])
 	}
 	return name
+}
+
+// KeyOf is what part m is known by in every version of its template: its
+// `as`, else its own name, title, section or place as the definition
+// writes it. An agent and a skill have none, as nothing in the format
+// names them.
+func KeyOf(m map[string]any) string {
+	for _, field := range []string{"as", "name", "title", "section", "channelId"} {
+		if key, _ := m[field].(string); key != "" {
+			return field + ":" + key
+		}
+	}
+	return ""
 }
 
 // PlaceOf is the index of the channel part that part i of d has as its

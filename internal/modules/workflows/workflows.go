@@ -217,7 +217,10 @@ type Request struct {
 // Change changes a workflow that is still at Version; only the fields set
 // change, and a new Definition is a new version.
 type Change struct {
-	Version    int
+	Version int
+	// Named refuses the change (ErrStale) once the workflow has another
+	// name, which counts no version; nil for any.
+	Named      *string
 	Name       *string
 	Enabled    *bool
 	Definition []byte
@@ -228,6 +231,14 @@ type Change struct {
 	// BuiltIn is a change by what ships a built-in workflow, whose
 	// definition nobody else writes.
 	BuiltIn bool
+}
+
+// on refuses a change that was not made on w as it is.
+func (ch Change) on(w Workflow) error {
+	if ch.Version != w.Version || ch.Named != nil && *ch.Named != w.Name {
+		return fmt.Errorf("%w: it is at version %d", ErrStale, w.Version)
+	}
+	return nil
 }
 
 // Problem is one thing wrong with a request, at its JSON pointer

@@ -3,6 +3,7 @@
 package skills_test
 
 import (
+	"bytes"
 	"errors"
 	"testing"
 
@@ -51,5 +52,41 @@ func TestATemplatesSkillIsCreatedAndApprovedAsByHand(t *testing.T) {
 	}
 	if err := parts.Delete(f.owner, id); err != nil {
 		t.Errorf("delete: %v", err)
+	}
+}
+
+// An update reads what a skill's current version has and replaces it,
+// which waits for an approval as a skill changed by hand does.
+func TestATemplatesSkillIsReplaced(t *testing.T) {
+	f := newFixture()
+	parts := skills.ForTemplates{Service: f.service}
+	first := filesOf(folder("release-notes"))
+	id, digest, err := parts.Create(f.owner, f.assistID, first)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := parts.Approve(f.owner, id, digest); err != nil {
+		t.Fatal(err)
+	}
+	now, err := parts.Contents(f.owner, id)
+	if err != nil || !now.Approved || now.Digest != digest || len(now.Files) != len(first) ||
+		!bytes.Equal(now.Files["SKILL.md"], first["release-notes/SKILL.md"]) {
+		t.Errorf("read %v %v", now, err)
+	}
+	next := filesOf(folder("release-notes", skills.File{Path: "more.md", Content: []byte("More.")}))
+	want, _, err := parts.Inspect(f.owner, next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	replaced, err := parts.Replace(f.owner, id, digest, next)
+	if err != nil || replaced != want || replaced == digest {
+		t.Errorf("replaced %q, want %q: %v", replaced, want, err)
+	}
+	if _, err := parts.Replace(f.owner, id, digest, first); !errors.Is(err, assistant.ErrConflict) {
+		t.Errorf("on files that are there no more: %v", err)
+	}
+	now, err = parts.Contents(f.owner, id)
+	if err != nil || now.Approved || string(now.Files["more.md"]) != "More." {
+		t.Errorf("read again %v %v", now, err)
 	}
 }

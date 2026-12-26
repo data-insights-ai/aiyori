@@ -739,6 +739,8 @@ type TemplatesOperations interface {
 	ApplyAgentTemplate(ctx context.Context, request ApplyAgentTemplateRequestObject) (ApplyAgentTemplateResponseObject, error)
 	GetAppliedAgentTemplate(ctx context.Context, request GetAppliedAgentTemplateRequestObject) (GetAppliedAgentTemplateResponseObject, error)
 	RemoveAppliedAgentTemplate(ctx context.Context, request RemoveAppliedAgentTemplateRequestObject) (RemoveAppliedAgentTemplateResponseObject, error)
+	PreviewAppliedAgentTemplateUpdate(ctx context.Context, request PreviewAppliedAgentTemplateUpdateRequestObject) (PreviewAppliedAgentTemplateUpdateResponseObject, error)
+	UpdateAppliedAgentTemplate(ctx context.Context, request UpdateAppliedAgentTemplateRequestObject) (UpdateAppliedAgentTemplateResponseObject, error)
 	InviteAppliedAgentTemplateGuests(ctx context.Context, request InviteAppliedAgentTemplateGuestsRequestObject) (InviteAppliedAgentTemplateGuestsResponseObject, error)
 }
 

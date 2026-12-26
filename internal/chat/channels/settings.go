@@ -41,17 +41,17 @@ type ChannelChange struct {
 	// Autonomy sets the channel's own autonomy, the empty one to follow
 	// the workspace's again (chat.Channel.Autonomy): owners and admins.
 	Autonomy *identity.Autonomy
+	// Was refuses the change (ErrConflict) once these moved (named.go).
+	Was *Named
 }
 
 // UpdateChannel renames, sets the topic or description, archives or
 // unarchives a channel, makes it private, sets its posting mode and
 // what its readers may (chat.Posting), or turns its link previews of new
 // links on or off; owners and admins may.
-// Making a public channel private is one way: a private one stays
-// private, as making it public would open its history to everyone. Only
-// admins make a public channel a default one; a channel made private is
-// no default any more. Only admins of the workspace set the assistant
-// mode (withAssistant).
+// Making a public channel private is one way, as making it public would
+// open its history to everyone. Only admins make a public channel a default
+// one; made private it is none. Only they set the assistant mode.
 func (s *Service) UpdateChannel(ctx context.Context, id uuid.UUID, change ChannelChange) (chat.ChannelView, error) {
 	a, err := s.k.AccessTo(ctx, id)
 	if err != nil {
@@ -238,17 +238,9 @@ func updated(ctx context.Context, tx Store, events *chat.Events, was chat.Kind, 
 
 // apply is the channel as the change leaves it, checked.
 func (change ChannelChange) apply(a chat.Access, s *Service) (chat.Channel, error) {
-	c := a.Channel
-	var err error
-	if change.Name != nil {
-		if c.Name, err = chat.NormalizeChannelName(*change.Name); err != nil {
-			return chat.Channel{}, err
-		}
-	}
-	if change.Topic != nil {
-		if c.Topic, err = chat.NormalizeTopic(*change.Topic); err != nil {
-			return chat.Channel{}, err
-		}
+	c, err := change.named(a.Channel)
+	if err != nil {
+		return chat.Channel{}, err
 	}
 	if change.Description != nil {
 		if c.Description, err = chat.NormalizeDescription(*change.Description); err != nil {

@@ -291,3 +291,23 @@ func TestOwnersTurnLinkPreviewsOfNewLinksOff(t *testing.T) {
 		t.Errorf("read back: %+v, %v", read.Channel, err)
 	}
 }
+
+// A change made on a name and a topic that somebody changed since is
+// refused and writes nothing.
+func TestAChangeNamesWhatItReplaces(t *testing.T) {
+	h := newHarness(t)
+	ada, _ := h.Member()
+	c := h.Channel(ada, "plans", chat.KindPublic)
+	read := channels.Named{Name: c.Name, Topic: c.Topic}
+	if _, err := h.Channels.UpdateChannel(ada, c.ID, channels.ChannelChange{Topic: new("Ours")}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := h.Channels.UpdateChannel(ada, c.ID, channels.ChannelChange{Name: new("late"), Was: &read}); !errors.Is(err, chat.ErrConflict) {
+		t.Errorf("on the topic before: %v", err)
+	}
+	read.Topic = "Ours"
+	v, err := h.Channels.UpdateChannel(ada, c.ID, channels.ChannelChange{Topic: new("New"), Was: &read})
+	if err != nil || v.Name != "plans" || v.Topic != "New" {
+		t.Errorf("on what is there: %+v %v", v.Channel, err)
+	}
+}

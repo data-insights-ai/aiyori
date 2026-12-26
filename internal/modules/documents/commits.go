@@ -325,3 +325,35 @@ func (s *Service) Commits(ctx context.Context, id uuid.UUID, after, limit int) (
 	}
 	return commits, commits[len(commits)-1].Version < d.Version, nil
 }
+
+// titleBack gives the document that a failed Rewrite named its title from
+// before, while it still has the one the rewrite gave it: ErrNotUndone
+// otherwise. A document someone wrote in meanwhile is returned as zero, as
+// it is not as the rewrite left it.
+func (s *Service) titleBack(ctx context.Context, named Document, title string) (Document, error) {
+	var back Document
+	err := s.store.InTx(ctx, func(ctx context.Context, tx Store) error {
+		if err := tx.Lock(ctx, named.ID); err != nil {
+			return err
+		}
+		now, err := tx.Document(ctx, named.ID)
+		if err != nil {
+			return err
+		}
+		if now.Title != named.Title {
+			return fmt.Errorf("%w: it was renamed", ErrConflict)
+		}
+		d, err := tx.Rename(ctx, named.ID, title, named.UpdatedBy, s.now())
+		if err != nil {
+			return err
+		}
+		if now.UpdatedAt.Equal(named.UpdatedAt) {
+			back = d
+		}
+		return tx.Emit(ctx, d.event(Renamed))
+	})
+	if err != nil {
+		return Document{}, errors.Join(ErrNotUndone, err)
+	}
+	return back, nil
+}

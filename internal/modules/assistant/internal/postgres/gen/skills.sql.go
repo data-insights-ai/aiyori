@@ -338,6 +338,17 @@ func (q *Queries) Skill(ctx context.Context, id uuid.UUID) (AssistantSkill, erro
 	return i, err
 }
 
+const skillDigestForUpdate = `-- name: SkillDigestForUpdate :one
+SELECT digest FROM assistant.skills WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) SkillDigestForUpdate(ctx context.Context, id uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, skillDigestForUpdate, id)
+	var digest string
+	err := row.Scan(&digest)
+	return digest, err
+}
+
 const skillFiles = `-- name: SkillFiles :many
 SELECT path, content FROM assistant.skill_files WHERE skill_id = $1 ORDER BY path COLLATE "C"
 `

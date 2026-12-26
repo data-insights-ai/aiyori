@@ -50,13 +50,19 @@ func (h *Handlers) ApplyAgentTemplate(
 	if err != nil {
 		return nil, err
 	}
+	return api.ApplyAgentTemplate201JSONResponse(toWritten(a)), nil
+}
+
+// toWritten is what applying or updating answers: with the guests left to
+// invite, which are kept nowhere.
+func toWritten(a applying.Applied) api.AppliedAgentTemplate {
 	out := toApplied(a)
 	for i := range out.Parts {
 		if addresses := a.Uninvited[out.Parts[i].Part]; len(addresses) > 0 {
 			out.Parts[i].Uninvited = &addresses
 		}
 	}
-	return api.ApplyAgentTemplate201JSONResponse(out), nil
+	return out
 }
 
 // InviteAppliedAgentTemplateGuests implements api.TemplatesOperations. A
@@ -141,7 +147,7 @@ func (h *Handlers) RemoveAppliedAgentTemplate(
 
 // request is the service's request of the contract's.
 func request(b api.AgentTemplateApplication) applying.Request {
-	r := applying.Request{TemplateID: b.TemplateId, Values: b.Values, SkillDigests: map[int]string{}}
+	r := applying.Request{TemplateID: b.TemplateId, Values: b.Values, SkillDigests: toDigests(b.SkillDigests)}
 	if b.TemplateVersion != nil {
 		r.Version = *b.TemplateVersion
 	}
@@ -160,11 +166,6 @@ func request(b api.AgentTemplateApplication) applying.Request {
 	}
 	if c.Model != nil {
 		r.Assistant.Model = *c.Model
-	}
-	if b.SkillDigests != nil {
-		for _, d := range *b.SkillDigests {
-			r.SkillDigests[d.Part] = d.Digest
-		}
 	}
 	return r
 }
@@ -197,11 +198,7 @@ func toPreviewPart(p applying.PartPreview) (api.AgentTemplatePreviewPart, error)
 		}
 	}
 	if sk := p.Skill; sk != nil {
-		files := make([]api.AgentTemplateFile, len(sk.Files))
-		for i, f := range sk.Files {
-			files[i] = api.AgentTemplateFile{Path: f.Path, Content: f.Content}
-		}
-		out.Skill = &api.AgentTemplatePreviewSkill{Files: files, Digest: sk.Digest, Approves: sk.Approves}
+		out.Skill = &api.AgentTemplatePreviewSkill{Files: toFiles(sk.Files), Digest: sk.Digest, Approves: sk.Approves}
 	}
 	contentPreview(p, &out)
 	if r := p.Refusal; r != nil {
@@ -220,11 +217,9 @@ func toPreviewPart(p applying.PartPreview) (api.AgentTemplatePreviewPart, error)
 // contentPreview puts a data set or a document part's preview into out.
 func contentPreview(p applying.PartPreview, out *api.AgentTemplatePreviewPart) {
 	if d := p.DataSet; d != nil {
-		columns := make([]api.DataSetColumn, len(d.Columns))
-		for i, c := range d.Columns {
-			columns[i] = api.DataSetColumn{Name: c.Name, Type: api.DataSetColumnType(c.Type)}
+		out.DataSet = &api.AgentTemplatePreviewDataSet{
+			Name: d.Name, Columns: toColumns(d.Columns), KeyColumn: optionalText(d.Key), Audience: api.DataSetAudience(d.Audience),
 		}
-		out.DataSet = &api.AgentTemplatePreviewDataSet{Name: d.Name, Columns: columns, KeyColumn: optionalText(d.Key), Audience: api.DataSetAudience(d.Audience)}
 	}
 	if d := p.Document; d != nil {
 		out.Document = &api.AgentTemplatePreviewDocument{Title: optionalText(d.Title), Markdown: d.Markdown, Writes: d.Writes}

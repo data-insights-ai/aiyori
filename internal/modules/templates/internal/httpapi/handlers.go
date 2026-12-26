@@ -57,11 +57,12 @@ func Status(err error) (int, bool) {
 }
 
 // Detail reports whether err's text may go to the client: a part's error
-// names the part and what was undone, never its operation's text; a
-// stale template and invalid input name a field.
+// names the part and what was undone, never its operation's text, and so
+// does that of an undone request; a stale template and invalid input name a field.
 func Detail(err error) bool {
 	var part *templates.PartError
-	return errors.As(err, &part) || errors.Is(err, templates.ErrStale) || errors.Is(err, templates.ErrInvalidInput)
+	var undone *templates.UndoneError
+	return errors.As(err, &part) || errors.As(err, &undone) || errors.Is(err, templates.ErrStale) || errors.Is(err, templates.ErrInvalidInput)
 }
 
 // ListAgentTemplates implements api.TemplatesOperations.

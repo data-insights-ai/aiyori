@@ -7,6 +7,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/audit"
@@ -15,6 +16,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
 // outcomes are the removed parts' outcomes by kind.
@@ -94,8 +96,8 @@ func TestRemovingFindsPartsDeletedByHandGone(t *testing.T) {
 }
 
 // A template applied before its parts named their channel is removed by
-// the channel its assistant joined: a workflow not found there is gone,
-// one out of the caller's sight keeps the applied template.
+// their ids alone: a workflow that is there no more is gone, one out of the
+// caller's sight keeps the applied template.
 func TestRemovingATemplateWhosePartsNameNoChannel(t *testing.T) {
 	for name, c := range map[string]struct {
 		deleted, outside bool
@@ -103,11 +105,12 @@ func TestRemovingATemplateWhosePartsNameNoChannel(t *testing.T) {
 	}{
 		"in the channel":  {want: applying.Removed},
 		"deleted by hand": {deleted: true, want: applying.Gone},
-		"outside":         {deleted: true, outside: true},
+		"gone outside":    {deleted: true, want: applying.Gone},
+		"outside":         {outside: true},
 	} {
 		w := newWorld(t)
 		a := w.apply(w.as(w.owner), w.standup())
-		if err := w.store.Delete(t.Context(), a.ID, templates.AppliedEvent{}); err != nil {
+		if err := w.store.Delete(t.Context(), a.ID, time.Time{}, templates.AppliedEvent{}); err != nil {
 			t.Fatal(err)
 		}
 		for i := range a.Parts {
@@ -116,15 +119,15 @@ func TestRemovingATemplateWhosePartsNameNoChannel(t *testing.T) {
 		if err := w.store.Insert(t.Context(), a, templates.AppliedEvent{}); err != nil {
 			t.Fatal(err)
 		}
-		if c.deleted { // or, outside, not found
+		if c.deleted {
 			w.flows.deleted = append(w.flows.deleted, partOf(a, "workflow").ID)
 		}
 		if c.outside {
-			delete(w.channels.members[w.channel], w.owner)
+			w.flows.unseen = append(w.flows.unseen, partOf(a, "workflow").ID)
 		}
 		parts, err := w.s.Remove(w.as(w.owner), a.ID, applying.Removal{})
 		if c.outside {
-			if !errors.Is(err, chat.ErrNotFound) || w.store.Len() != 1 {
+			if !errors.Is(err, workflows.ErrForbidden) || w.store.Len() != 1 {
 				t.Errorf("%s: %v, %d stored", name, err, w.store.Len())
 			}
 			continue

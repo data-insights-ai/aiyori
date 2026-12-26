@@ -14,12 +14,14 @@ import (
 	"fmt"
 	"io/fs"
 	"slices"
+	"time"
 	"uuid"
 
 	"github.com/bds421/rho-kit/core/v2/safecast"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/data-insights-ai/aiyori/internal/maybe"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
@@ -116,19 +118,101 @@ func (s *Store) AddInvitations(ctx context.Context, id uuid.UUID, issued map[uui
 	})
 }
 
-// Delete implements applying.Store.
-func (s *Store) Delete(ctx context.Context, id uuid.UUID, ev templates.AppliedEvent) error {
+// Replace implements applying.Store: the row is locked while what it
+// holds is compared with what the update read.
+func (s *Store) Replace(ctx context.Context, was, next applying.Applied, ev templates.AppliedEvent) error {
+	values, err := json.Marshal(next.Values, json.Deterministic(true))
+	if err != nil {
+		return fmt.Errorf("encode the values: %w", err)
+	}
+	parts, err := json.Marshal(storedParts(next.Parts))
+	if err != nil {
+		return fmt.Errorf("encode the parts: %w", err)
+	}
 	payload, err := ev.Payload()
 	if err != nil {
 		return fmt.Errorf("encode the event: %w", err)
 	}
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
-		n, err := s.q(ctx).DeleteApplied(ctx, id)
+		if err := s.unchanged(ctx, was); err != nil {
+			return err
+		}
+		err := s.q(ctx).ReplaceApplied(ctx, gen.ReplaceAppliedParams{
+			ID: was.ID, Version: safecast.IntToInt32(next.Version), ParameterValues: values, Parts: parts,
+			ClaimedAt: maybe.Of(next.Claimed),
+		})
 		if err != nil {
 			return err
 		}
-		if n == 0 {
-			return templates.ErrNotFound
+		return s.writeEvent(ctx, ev, payload)
+	})
+}
+
+// locked is the row id, locked until the transaction of ctx ends.
+func (s *Store) locked(ctx context.Context, id uuid.UUID) (applying.Applied, error) {
+	r, err := s.q(ctx).AppliedForUpdate(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return applying.Applied{}, templates.ErrNotFound
+	}
+	if err != nil {
+		return applying.Applied{}, err
+	}
+	return fromRow(r)
+}
+
+// unchanged locks was's row and refuses one that is not was any more.
+func (s *Store) unchanged(ctx context.Context, was applying.Applied) error {
+	now, err := s.locked(ctx, was.ID)
+	if err == nil && !applying.Unchanged(was, now) {
+		err = templates.ErrStale
+	}
+	return err
+}
+
+// Claim implements applying.Store.
+func (s *Store) Claim(ctx context.Context, was applying.Applied, at time.Time) error {
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		if err := s.unchanged(ctx, was); err != nil {
+			return err
+		}
+		return s.q(ctx).ClaimApplied(ctx, gen.ClaimAppliedParams{ID: was.ID, ClaimedAt: &at})
+	})
+}
+
+// Release implements applying.Store.
+func (s *Store) Release(ctx context.Context, id uuid.UUID, at time.Time, restored []applying.AppliedPart) error {
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		now, err := s.locked(ctx, id)
+		if errors.Is(err, templates.ErrNotFound) || err == nil && !now.Claimed.Equal(at) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		parts, err := json.Marshal(storedParts(applying.WithRestored(now.Parts, restored)))
+		if err != nil {
+			return fmt.Errorf("encode the parts: %w", err)
+		}
+		return s.q(ctx).ReleaseApplied(ctx, gen.ReleaseAppliedParams{ID: id, Parts: parts})
+	})
+}
+
+// Delete implements applying.Store.
+func (s *Store) Delete(ctx context.Context, id uuid.UUID, claimed time.Time, ev templates.AppliedEvent) error {
+	payload, err := ev.Payload()
+	if err != nil {
+		return fmt.Errorf("encode the event: %w", err)
+	}
+	return s.pool.InTx(ctx, func(ctx context.Context) error {
+		now, err := s.locked(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !now.Claimed.Equal(claimed) {
+			return templates.ErrStale
+		}
+		if err := s.q(ctx).DeleteApplied(ctx, id); err != nil {
+			return err
 		}
 		return s.writeEvent(ctx, ev, payload)
 	})
@@ -182,8 +266,33 @@ func (s *Store) ErasePerson(ctx context.Context, person uuid.UUID) error {
 		if err := s.q(ctx).DeleteAppliedOwnedBy(ctx, &person); err != nil {
 			return err
 		}
-		return s.q(ctx).ForgetApplier(ctx, &person)
+		if err := s.q(ctx).ForgetApplier(ctx, &person); err != nil {
+			return err
+		}
+		return s.forgetIn(ctx, person)
 	})
+}
+
+// forgetIn takes person's id out of the values of every row that names it.
+func (s *Store) forgetIn(ctx context.Context, person uuid.UUID) error {
+	rows, err := s.q(ctx).AppliedNaming(ctx, person.String())
+	if err != nil {
+		return err
+	}
+	for _, r := range rows {
+		var values map[string]any
+		if err := json.Unmarshal(r.ParameterValues, &values); err != nil {
+			return fmt.Errorf("decode the values of %s: %w", r.ID, err)
+		}
+		raw, err := json.Marshal(applying.WithoutPerson(values, person), json.Deterministic(true))
+		if err != nil {
+			return fmt.Errorf("encode the values of %s: %w", r.ID, err)
+		}
+		if err := s.q(ctx).SetAppliedValues(ctx, gen.SetAppliedValuesParams{ID: r.ID, ParameterValues: raw}); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func fromRows(rows []gen.TemplatesApplied) ([]applying.Applied, error) {
@@ -202,6 +311,9 @@ func fromRow(r gen.TemplatesApplied) (applying.Applied, error) {
 	a := applying.Applied{
 		ID: r.ID, TemplateID: r.TemplateID, Source: templates.Source(r.Source), Version: int(r.Version),
 		AppliedBy: deref(r.AppliedBy), OwnerID: deref(r.OwnerID), AppliedAt: r.AppliedAt,
+	}
+	if r.ClaimedAt != nil {
+		a.Claimed = *r.ClaimedAt
 	}
 	if err := json.Unmarshal(r.ParameterValues, &a.Values); err != nil {
 		return applying.Applied{}, fmt.Errorf("decode the values of %s: %w", r.ID, err)

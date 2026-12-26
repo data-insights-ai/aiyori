@@ -24,7 +24,8 @@ type dataSets struct {
 func (d *dataSets) Check(context.Context, uuid.UUID, datasets.New) error { return d.refuses }
 
 func (d *dataSets) Create(_ context.Context, channel uuid.UUID, in datasets.New) (datasets.View, error) {
-	v := datasets.View{ID: uuid.NewV7(), ChannelID: channel, Name: in.Name, Columns: in.Columns, Key: in.Key, Settings: in.Settings}
+	v := datasets.View{ID: uuid.NewV7(), ChannelID: channel, Name: in.Name, Columns: in.Columns, Key: in.Key, Settings: in.Settings, Version: 1}
+	v.Manages = true
 	d.all[v.ID] = v
 	return v, nil
 }
@@ -53,7 +54,14 @@ type papers struct {
 	refuses error
 	channel uuid.UUID
 	touched []uuid.UUID
-	fails   error
+	// rewritten is when Rewrite wrote a document last.
+	rewritten map[uuid.UUID]time.Time
+	fails     error
+	// failsRewrite fails Rewrite, with failsLate once it changed the title.
+	failsRewrite error
+	failsLate    bool
+	// beforeRewrite runs in Rewrite, the last part's of an update.
+	beforeRewrite func()
 	// late fails FillSection once its text is written.
 	late error
 }
@@ -79,10 +87,18 @@ func (p *papers) Delete(ctx context.Context, id uuid.UUID) error {
 }
 
 func (p *papers) DeleteUntouched(ctx context.Context, id uuid.UUID, at time.Time) (bool, error) {
-	if slices.Contains(p.touched, id) || !at.Equal(written) {
+	if slices.Contains(p.touched, id) || !at.Equal(p.last(id)) {
 		return false, nil
 	}
 	return true, p.Delete(ctx, id)
+}
+
+// last is when id was written last by a template.
+func (p *papers) last(id uuid.UUID) time.Time {
+	if at, ok := p.rewritten[id]; ok {
+		return at
+	}
+	return written
 }
 
 func (p *papers) CheckSection(context.Context, uuid.UUID, documents.Section, string) (bool, error) {
@@ -110,5 +126,16 @@ func (c *chats) OpenDirect(ctx context.Context, others []uuid.UUID) (chat.Channe
 	defer c.mu.Unlock()
 	c.members[id] = map[uuid.UUID]chat.Role{caller(ctx).UserID: chat.RoleMember, others[0]: chat.RoleMember}
 	c.direct = id
+	c.directs = append(c.directs, id)
 	return chat.ChannelView{ID: id, Kind: chat.KindDirect}, nil
+}
+
+func (c *chats) FindDirect(ctx context.Context, others []uuid.UUID) (chat.ChannelView, error) {
+	for _, id := range c.directs {
+		_, mine := c.role(id, caller(ctx).UserID)
+		if _, theirs := c.role(id, others[0]); mine && theirs {
+			return chat.ChannelView{ID: id, Kind: chat.KindDirect}, nil
+		}
+	}
+	return chat.ChannelView{}, chat.ErrNotFound
 }

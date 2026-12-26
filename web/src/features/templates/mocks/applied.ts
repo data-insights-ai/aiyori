@@ -11,6 +11,7 @@ type Applied = components['schemas']['AppliedAgentTemplate'];
 type Part = components['schemas']['AgentTemplatePart'];
 type PreviewPart = components['schemas']['AgentTemplatePreviewPart'];
 type Problem = components['schemas']['AgentTemplateProblem'];
+type Content = components['schemas']['AppliedAgentTemplatePartContent'];
 type Outcome = components['schemas']['AppliedAgentTemplateRemovedPart']['outcome'];
 
 // Previewing, applying and removing the templates. The mock puts the values
@@ -24,11 +25,28 @@ const refusedChannel = /0000ff$/;
 const order = ['channel', 'agent', 'membership', 'dataset', 'workflow', 'skill', 'document'];
 const zero = '00000000-0000-0000-0000-000000000000';
 
-const state = { applied: [] as Applied[] };
+/** What applying keeps: written is what each part said then (updates.ts). */
+export const state = { applied: [] as Applied[], written: new Map<string, Content>() };
+
+/** An applied part: a membership has its channel's id. */
+export const keyOf = (p: { kind: string; id: string }) => `${p.kind}:${p.id}`;
 
 /** Starts over after each test. */
 export function resetAppliedMock() {
   state.applied = [];
+  state.written.clear();
+}
+
+/** What a part says, in the fields its kind has. */
+export function contentOf(p: PreviewPart): Content {
+  if (p.channel) return { name: p.channel.name, topic: p.channel.topic };
+  if (p.agent) return { name: p.agent.displayName, instructions: p.agent.instructions };
+  if (p.dataSet) return { name: p.dataSet.name, columns: p.dataSet.columns };
+  if (p.workflow) return { name: p.workflow.name, definition: p.workflow.definition };
+  if (p.skill) return { files: p.skill.files };
+  if (!p.document) return {};
+  const { title, markdown } = p.document;
+  return { ...(title === undefined ? {} : { title }), markdown };
 }
 
 // A value inside a longer text renders only as a string, number or boolean.
@@ -188,7 +206,7 @@ function previewPart(p: Part, i: number, body: Application, inPart?: number): Pr
   return out;
 }
 
-function preview(d: (typeof shipped)[number], body: Application) {
+export function preview(d: (typeof shipped)[number], body: Application) {
   const found = problems(body);
   const parts =
     found.length > 0
@@ -222,7 +240,7 @@ function invitation(email: string) {
   };
 }
 
-function appliedPart(
+export function appliedPart(
   p: PreviewPart,
   body: Application,
   created: Map<number, string>,
@@ -262,7 +280,7 @@ function removed(p: Applied['parts'][number], query: URLSearchParams): Outcome {
 }
 
 // kept is what the applied template keeps of the answer: no address.
-function kept(a: Applied): Applied {
+export function kept(a: Applied): Applied {
   const parts = a.parts.map((p) => {
     const copy = { ...p };
     delete copy.uninvited;
@@ -302,6 +320,10 @@ export const appliedHandlers = [
       appliedAt: new Date().toISOString(),
       parts: p.parts.map((part) => appliedPart(part, body, created)),
     };
+    for (const [i, part] of p.parts.entries()) {
+      const made = applied.parts[i];
+      if (made) state.written.set(keyOf(made), contentOf(part));
+    }
     state.applied.unshift(kept(applied));
     mockRealtime.emit(`user:${me()}`, {
       type: 'applied-agent-template.changed',

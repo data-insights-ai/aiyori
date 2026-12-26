@@ -33,6 +33,7 @@ import (
 type world struct {
 	t                    *testing.T
 	s                    *applying.Service
+	templates            *templates.Service
 	store                *templatestest.Store
 	assistants           *assistants
 	channels             *chats
@@ -65,18 +66,30 @@ func newWorldOf(t *testing.T, shipped fs.FS) *world {
 	w.sets, w.docs = &dataSets{all: map[uuid.UUID]datasets.View{}}, &papers{all: map[uuid.UUID]documents.NewDocument{}}
 	w.assistants = &assistants{all: map[uuid.UUID]assistant.Assistant{}, skills: &skills{}}
 	w.flows = &flows{channels: w.channels}
+	w.ship(shipped)
+	return w
+}
+
+// ship makes shipped the templates there are, as a release does.
+func (w *world) ship(shipped fs.FS) {
+	w.t.Helper()
 	tpl, err := templates.NewService(templates.Ports{
-		Owners: templatestest.Owners(t, workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), skillFormat{}), Shipped: shipped,
+		Owners: templatestest.Owners(w.t, workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), skillFormat{}), Shipped: shipped,
 	})
 	if err != nil {
-		t.Fatal(err)
+		w.t.Fatal(err)
 	}
-	w.s = applying.NewService(applying.Ports{
-		Templates: tpl, Assistants: w.assistants, Chat: w.channels, Channels: w.channels, NewChannels: w.channels, Labels: w.labels, Invitations: w.invites,
-		Workflows: w.flows, DataSets: w.sets, Documents: w.docs, Store: w.store, Audit: w.audit, Logger: slog.New(slog.DiscardHandler),
+	w.templates = tpl
+	w.s = w.storeOf(w.store)
+}
+
+// storeOf is the world's service on store.
+func (w *world) storeOf(store applying.Store) *applying.Service {
+	return applying.NewService(applying.Ports{
+		Templates: w.templates, Assistants: w.assistants, Chat: w.channels, Channels: w.channels, NewChannels: w.channels, Labels: w.labels, Invitations: w.invites,
+		Workflows: w.flows, DataSets: w.sets, Documents: w.docs, Store: store, Audit: w.audit, Logger: slog.New(slog.DiscardHandler),
 		Now: func() time.Time { return time.Date(2026, 12, 18, 9, 0, 0, 0, time.UTC) },
 	})
-	return w
 }
 
 func (w *world) as(id uuid.UUID) context.Context {
@@ -142,6 +155,8 @@ type assistants struct {
 	all      map[uuid.UUID]assistant.Assistant
 	disabled []uuid.UUID
 	skills   *skills
+	// beforeUpdate runs in Update, the first part's of an update.
+	beforeUpdate func()
 	// created, when set, gives a new assistant its account elsewhere, as
 	// the assistant module does in identity.
 	created func(uuid.UUID)
@@ -169,8 +184,9 @@ func (a *assistants) Create(ctx context.Context, in assistant.NewAssistant) (ass
 	if err := a.CheckNew(ctx, in); err != nil {
 		return assistant.Assistant{}, err
 	}
-	created := assistant.Assistant{ID: uuid.NewV7(), DisplayName: in.DisplayName}
-	created.Provider, created.Model, created.Instructions = in.Provider, in.Model, in.Instructions
+	created := assistant.Assistant{
+		ID: uuid.NewV7(), DisplayName: in.DisplayName, Version: 1, Provider: in.Provider, Model: in.Model, Instructions: in.Instructions,
+	}
 	if in.Owner == assistant.OwnerMe {
 		created.OwnerID = new(caller(ctx).UserID)
 	}
@@ -209,17 +225,29 @@ func (a *assistants) count() int {
 	return len(a.all)
 }
 
-type skills struct{}
+// skills are an assistant's by id; digest is Inspect's, "d1" unless set.
+type skills struct {
+	digest string
+	files  map[uuid.UUID]map[string][]byte
+}
 
-func (*skills) Inspect(context.Context, map[string][]byte) (string, bool, error) {
-	return "d1", true, nil
+func (s *skills) Inspect(context.Context, map[string][]byte) (string, bool, error) {
+	return cmp.Or(s.digest, "d1"), true, nil
 }
 func (*skills) MayCreate(context.Context, uuid.UUID) error { return nil }
-func (*skills) Create(context.Context, uuid.UUID, map[string][]byte) (uuid.UUID, string, error) {
-	return uuid.NewV7(), "d1", nil
+func (s *skills) Create(_ context.Context, _ uuid.UUID, files map[string][]byte) (uuid.UUID, string, error) {
+	id := uuid.NewV7()
+	if s.files == nil {
+		s.files = map[uuid.UUID]map[string][]byte{}
+	}
+	s.files[id] = files
+	return id, cmp.Or(s.digest, "d1"), nil
 }
 func (*skills) Approve(context.Context, uuid.UUID, string) error { return nil }
-func (*skills) Delete(context.Context, uuid.UUID) error          { return nil }
+func (s *skills) Delete(_ context.Context, id uuid.UUID) error {
+	delete(s.files, id)
+	return nil
+}
 
 // chats answers as chat: a member adds others and takes back their
 // own add.
@@ -229,17 +257,20 @@ type chats struct {
 	adds    map[[2]uuid.UUID]chat.Member
 	joins   int64
 	removed []uuid.UUID
-	// called are the channels' names.
-	called map[uuid.UUID]string
+	// called are the channels' names, topics their topics.
+	called, topics map[uuid.UUID]string
 	// people are who may be added, names the channels' names taken, made
 	// the channels created, discarded and archived what became of them.
 	people                    []uuid.UUID
 	names                     map[string]bool
 	made, discarded, archived []uuid.UUID
-	// direct is the direct conversation opened last.
-	direct uuid.UUID
+	// direct is the direct conversation opened last, of directs.
+	direct  uuid.UUID
+	directs []uuid.UUID
 	// encrypted are the end-to-end encrypted channels.
 	encrypted map[uuid.UUID]bool
+	// whenRead runs once, after the next read of a channel as its member.
+	whenRead func()
 }
 
 func (c *chats) role(channel, user uuid.UUID) (chat.Role, bool) {
@@ -258,12 +289,27 @@ func (c *chats) Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, er
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return chat.ChannelView{ID: id, Name: cmp.Or(c.called[id], "general"), Role: role, Encrypted: c.encrypted[id]}, nil
+	if then := c.whenRead; then != nil {
+		c.whenRead = nil
+		defer then()
+	}
+	out := chat.ChannelView{ID: id, Name: cmp.Or(c.called[id], "general"), Topic: c.topics[id], Kind: chat.KindPrivate, Role: role, Encrypted: c.encrypted[id]}
+	if slices.Contains(c.archived, id) {
+		out.ArchivedAt = new(time.Unix(1, 0))
+	}
+	return out, nil
+}
+
+func (c *chats) MembersAmong(_ context.Context, channel uuid.UUID, ids []uuid.UUID) ([]uuid.UUID, error) {
+	return slices.DeleteFunc(slices.Clone(ids), func(id uuid.UUID) bool { _, in := c.role(channel, id); return !in }), nil
 }
 
 func (c *chats) MayAddMember(ctx context.Context, channel, user, _ uuid.UUID) (bool, error) {
 	if _, ok := c.role(channel, caller(ctx).UserID); !ok {
 		return false, chat.ErrNotFound
+	}
+	if slices.Contains(c.archived, channel) {
+		return false, chat.ErrArchived
 	}
 	_, already := c.role(channel, user)
 	return already, nil
@@ -308,89 +354,6 @@ func (c *chats) TakeBackAdd(ctx context.Context, channel, user uuid.UUID, joined
 	delete(c.adds, [2]uuid.UUID{channel, user})
 	c.removed = append(c.removed, user)
 	return nil
-}
-
-// flows answers as workflows: a channel's owner creates one, and a name
-// is taken once in a channel and once among a person's own.
-type flows struct {
-	mu       sync.Mutex
-	channels *chats
-	created  []workflows.Request
-	// held are the names by who holds them.
-	held    map[uuid.UUID][]string
-	deleted []uuid.UUID
-	fails   error
-	// afterCreate runs once a workflow is created: a test cancels the
-	// request there.
-	afterCreate func()
-}
-
-func (f *flows) MayCreate(ctx context.Context, r workflows.Request, taken ...string) (string, error) {
-	holder := r.ChannelID
-	if r.Scope == workflows.ScopePerson {
-		holder = caller(ctx).UserID
-	} else if role, _ := f.channels.role(r.ChannelID, caller(ctx).UserID); role != chat.RoleOwner {
-		return "", workflows.ErrForbidden
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	name := r.Name
-	for n := 2; slices.Contains(taken, name) || slices.Contains(f.held[holder], name); n++ {
-		if r.Scope != workflows.ScopePerson {
-			return "", workflows.ErrNameTaken
-		}
-		name = workflows.Numbered(r.Name, n)
-	}
-	return name, nil
-}
-
-func (f *flows) Validate(context.Context, workflows.Request) (workflows.Validation, error) {
-	return workflows.Validation{Payers: []workflows.Payer{{StepID: "summary", Side: workflows.SideChannel}}}, nil
-}
-
-func (f *flows) Create(ctx context.Context, r workflows.Request) (workflows.Workflow, error) {
-	if name, err := f.MayCreate(ctx, r); err != nil || name != r.Name {
-		return workflows.Workflow{}, cmp.Or(err, workflows.ErrNameTaken)
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.fails != nil {
-		return workflows.Workflow{}, f.fails
-	}
-	f.created = append(f.created, r)
-	holder := r.ChannelID
-	if r.Scope == workflows.ScopePerson {
-		holder = caller(ctx).UserID
-	}
-	if f.held == nil {
-		f.held = map[uuid.UUID][]string{}
-	}
-	f.held[holder] = append(f.held[holder], r.Name)
-	if f.afterCreate != nil {
-		f.afterCreate()
-	}
-	return workflows.Workflow{ID: uuid.NewV7(), ChannelID: r.ChannelID}, nil
-}
-
-// Delete answers as the workflows module, which refuses a canceled
-// context as its store does.
-func (f *flows) Delete(ctx context.Context, id uuid.UUID) error {
-	if err := ctx.Err(); err != nil {
-		return err
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if slices.Contains(f.deleted, id) {
-		return workflows.ErrNotFound
-	}
-	f.deleted = append(f.deleted, id)
-	return nil
-}
-
-func (f *flows) count() int {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	return len(f.created)
 }
 
 var errBroken = errors.New("the store broke")

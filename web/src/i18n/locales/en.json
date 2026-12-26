@@ -1795,6 +1795,7 @@
       },
       "assistant_template": {
         "applied": "Agent template applied",
+        "updated": "Applied agent template updated",
         "removed": "Applied agent template removed"
       },
       "assistant": {

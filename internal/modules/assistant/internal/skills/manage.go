@@ -143,10 +143,20 @@ func (s *Service) File(ctx context.Context, id uuid.UUID, path string) (File, er
 // approval again, so the skill is not used until someone approves them;
 // the same files change nothing. A person's skill only they replace.
 func (s *Service) Replace(ctx context.Context, id uuid.UUID, in []File) (View, error) {
+	return s.replace(ctx, id, "", in)
+}
+
+// replace is Replace, for the files of digest was alone unless that is
+// empty: assistant.ErrConflict once others are in their place.
+func (s *Service) replace(ctx context.Context, id uuid.UUID, was string, in []File) (View, error) {
 	p, skill, err := s.managed(ctx, id, rewrite)
 	if err != nil {
 		return View{}, err
 	}
+	if was != "" && was != skill.Digest {
+		return View{}, fmt.Errorf("%w: the skill changed; read it again", assistant.ErrConflict)
+	}
+	was = skill.Digest
 	manifest, files, err := Parse(in)
 	if err != nil {
 		return View{}, err
@@ -158,7 +168,7 @@ func (s *Service) Replace(ctx context.Context, id uuid.UUID, in []File) (View, e
 		if err != nil {
 			return View{}, err
 		}
-		if err := s.store.ReplaceSkill(ctx, skill, files, ev); err != nil {
+		if err := s.store.ReplaceSkill(ctx, skill, was, files, ev); err != nil {
 			return View{}, err
 		}
 		s.record(ctx, audit.SkillReplaced, skill)

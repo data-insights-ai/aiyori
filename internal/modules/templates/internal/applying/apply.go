@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"strconv"
@@ -57,7 +58,7 @@ func (s *Service) Apply(ctx context.Context, r Request) (Applied, error) {
 		}
 	}
 	a := Applied{
-		ID: uuid.NewV7(), TemplateID: pl.def.ID, Source: templates.SourceShipped, Version: pl.def.Version, Values: storedValues(pl.def, r.Values),
+		ID: uuid.NewV7(), TemplateID: pl.def.ID, Source: templates.SourceShipped, Version: pl.def.Version, Values: storedValues(pl.def, pl.values),
 		AppliedBy: pl.applierID, OwnerID: pl.ownerID, AppliedAt: s.p.Now(),
 	}
 	var undos []undo
@@ -66,7 +67,7 @@ func (s *Service) Apply(ctx context.Context, r Request) (Applied, error) {
 		return Applied{}, err
 	}
 	if err := s.p.Store.Insert(ctx, a, a.event()); err != nil {
-		return Applied{}, errors.Join(err, s.undone(ctx, undos, nil))
+		return Applied{}, templates.Undone(err, s.undone(ctx, undos))
 	}
 	s.record(ctx, a)
 	a.Uninvited = pl.guests()
@@ -77,12 +78,23 @@ func (s *Service) Apply(ctx context.Context, r Request) (Applied, error) {
 // take them back; when one fails, those before it, and what of it was
 // created, are undone.
 func (s *Service) createAll(ctx context.Context, pl plan) ([]AppliedPart, []undo, error) {
+	assistantID := pl.choice.ID
+	return s.each(ctx, pl, false, func(_ int, st step) (AppliedPart, func(context.Context) error, error) {
+		return s.create(ctx, pl, st, &assistantID)
+	})
+}
+
+// each runs one on every step of pl in order and puts the id of its part
+// into the steps that name it. one returns how to take back what it did,
+// nil for nothing; when a step fails, all of that is taken back.
+func (s *Service) each(
+	ctx context.Context, pl plan, updating bool, one func(i int, st step) (AppliedPart, func(context.Context) error, error),
+) ([]AppliedPart, []undo, error) {
 	var parts []AppliedPart
 	var undos []undo
-	assistantID := pl.choice.ID
 	for i := range pl.steps {
 		st := pl.steps[i] // read again each time: what is created fills the steps after it (named)
-		part, back, err := s.create(ctx, pl, st, &assistantID)
+		part, back, err := one(i, st)
 		if back != nil {
 			undos = append(undos, undo{index: st.part.Index, run: back})
 		}
@@ -90,7 +102,12 @@ func (s *Service) createAll(ctx context.Context, pl plan) ([]AppliedPart, []undo
 			err = s.named(ctx, pl, st, part.ID)
 		}
 		if err != nil {
-			return nil, nil, s.undone(ctx, undos, &templates.PartError{Index: st.part.Index, Kind: st.part.Kind, Created: len(undos) > 0, Err: err})
+			return nil, nil, &templates.PartError{
+				Index: st.part.Index, Kind: st.part.Kind, Updating: updating, Created: len(undos) > 0, Leftovers: s.undone(ctx, undos), Err: err,
+			}
+		}
+		if as, _ := pl.def.Parts[st.part.Index]["as"].(string); part.Kind == definition.KindAgent {
+			part.Direct = pl.known.Created[as]
 		}
 		parts = append(parts, part)
 	}
@@ -115,7 +132,8 @@ func storedValues(def definition.Definition, values map[string]any) map[string]a
 // nothing (an existing assistant, a membership there already). With an
 // error it takes back what the part created before it failed.
 func (s *Service) create(ctx context.Context, pl plan, st step, assistantID *uuid.UUID) (AppliedPart, func(context.Context) error, error) {
-	part := AppliedPart{Index: st.part.Index, Kind: st.part.Kind, ChannelID: st.preview.ChannelID, Hash: hashOf(st.part.Fields)}
+	part := AppliedPart{Index: st.part.Index, Kind: st.part.Kind, ChannelID: st.preview.ChannelID,
+		Hash: hashOf(contentOf(st.part.Kind, st.part.Fields)), Key: definition.KeyOf(pl.def.Parts[st.part.Index])}
 	switch st.part.Kind {
 	case definition.KindChannel:
 		return s.createChannel(ctx, pl, st, part)
@@ -217,7 +235,7 @@ func (s *Service) createWorkflow(ctx context.Context, st step, part AppliedPart,
 	if err != nil {
 		return part, nil, err
 	}
-	part.ID, part.Created, part.Hash = w.ID, true, hashOf(fields)
+	part.ID, part.Created, part.Hash = w.ID, true, hashOf(contentOf(part.Kind, fields))
 	return part, scoped(identity.ScopeWorkflowWrite, func(ctx context.Context) error { return s.p.Workflows.Delete(ctx, w.ID) }), nil
 }
 
@@ -244,23 +262,32 @@ func (s *Service) createSkill(ctx context.Context, st step, part AppliedPart, as
 	return part, back, nil
 }
 
+// errTurnedOff is an undo that put a workflow back turned off, as its
+// owner was another person.
+var errTurnedOff = errors.New("templates/applying: the workflow is turned off")
+
+// errTakenOver is an undo that put a workflow back that was not enabled,
+// as the caller's now, where its owner was another person.
+var errTakenOver = errors.New("templates/applying: the workflow has another owner")
+
 // undone undoes the created parts in reverse, even when the request was
-// canceled, and returns failed with the parts whose undoing failed.
-func (s *Service) undone(ctx context.Context, undos []undo, failed *templates.PartError) error {
+// canceled, and returns those it did not leave as they were.
+func (s *Service) undone(ctx context.Context, undos []undo) templates.Leftovers {
 	ctx = context.WithoutCancel(ctx)
-	var errs []error
+	var left templates.Leftovers
 	for _, u := range slices.Backward(undos) {
-		if err := u.run(ctx); err != nil {
-			errs = append(errs, fmt.Errorf("undo parts/%d: %w", u.index, err))
-			if failed != nil {
-				failed.UndoFailed = append(failed.UndoFailed, u.index)
-			}
+		err := u.run(ctx)
+		switch {
+		case errors.Is(err, errTurnedOff):
+			left.TurnedOff = append(left.TurnedOff, u.index)
+		case errors.Is(err, errTakenOver):
+			left.TakenOver = append(left.TakenOver, u.index)
+		case err != nil:
+			left.UndoFailed = append(left.UndoFailed, u.index)
+			s.p.Logger.LogAttrs(ctx, slog.LevelError, "undo a template's part", slog.Int("part", u.index), slog.Any("error", err))
 		}
 	}
-	if failed == nil {
-		return errors.Join(errs...)
-	}
-	return failed
+	return left
 }
 
 // record audits the applying by identifiers, beside each part's own

@@ -238,3 +238,14 @@ func (s *Service) creator(ctx context.Context, r Request) (identity.Principal, P
 	pol, err := s.mayWrite(ctx, p, r.ChannelID)
 	return p, pol, err
 }
+
+// Exists reports whether there is a workflow id, whoever may see it: for
+// the server's own callers, who know the id of one they made, and never an
+// API's answer.
+func (s *Service) Exists(ctx context.Context, id uuid.UUID) (bool, error) {
+	_, err := s.p.Store.Workflow(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return false, nil
+	}
+	return err == nil, err
+}

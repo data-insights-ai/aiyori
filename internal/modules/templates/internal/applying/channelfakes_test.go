@@ -13,11 +13,10 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/chat/labels"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
-	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// The fakes of a channel part's operations, beside the memberships and
-// workflows in fakes_test.go.
+// The fakes of a channel part's operations, beside the memberships in
+// fakes_test.go.
 
 func (c *chats) CheckNewChannel(_ context.Context, req channels.NewChannel) (chat.Channel, error) {
 	c.mu.Lock()
@@ -52,6 +51,7 @@ func (c *chats) CreateChannel(ctx context.Context, req channels.NewChannel) (cha
 		c.names = map[string]bool{}
 	}
 	c.names[made.Name] = true
+	c.say(made.ID, made.Name, made.Topic)
 	c.made = append(c.made, made.ID)
 	c.members[made.ID] = map[uuid.UUID]chat.Role{caller(ctx).UserID: chat.RoleOwner}
 	return chat.ChannelView{Channel: made}, nil
@@ -77,7 +77,28 @@ func (c *chats) UpdateChannel(ctx context.Context, channel uuid.UUID, change cha
 	if change.Archived != nil && *change.Archived {
 		c.archived = append(c.archived, channel)
 	}
-	return chat.ChannelView{}, nil
+	now, err := c.Channel(ctx, channel)
+	if err != nil {
+		return now, err
+	}
+	if was := change.Was; was != nil && (was.Name != now.Name || was.Topic != now.Topic) {
+		return chat.ChannelView{}, chat.ErrConflict
+	}
+	if change.Name != nil && change.Topic != nil {
+		c.say(channel, *change.Name, *change.Topic)
+	}
+	return c.Channel(ctx, channel)
+}
+
+// say sets a channel's name and topic.
+func (c *chats) say(channel uuid.UUID, name, topic string) {
+	if c.called == nil {
+		c.called = map[uuid.UUID]string{}
+	}
+	if c.topics == nil {
+		c.topics = map[uuid.UUID]string{}
+	}
+	c.called[channel], c.topics[channel] = name, topic
 }
 
 func (c *chats) owns(ctx context.Context, channel uuid.UUID) error {
@@ -141,8 +162,4 @@ func (g *guestList) Invites(ctx context.Context, rows []invitations.InviteReques
 		out[i].Issued = invitations.IssuedInvite{Invite: identity.Invite{ID: id, Email: r.Email}, Link: "https://aiyori.example/invite#link"}
 	}
 	return out, nil
-}
-
-func (f *flows) ValidateInNewChannel(ctx context.Context, r workflows.Request) (workflows.Validation, error) {
-	return f.Validate(ctx, r)
 }

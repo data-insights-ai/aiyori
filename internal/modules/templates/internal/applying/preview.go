@@ -9,11 +9,8 @@ package applying
 import (
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
-	"maps"
 	"slices"
 	"uuid"
 
@@ -46,6 +43,8 @@ type plan struct {
 	known   definition.Known
 	// sealed are the chosen channels that are end-to-end encrypted.
 	sealed map[uuid.UUID]bool
+	// unsent are the addresses parameters an update has no value of.
+	unsent map[string]bool
 	// assistant is the new assistant's request; zero ID in choice.
 	choice    Choice
 	newOne    assistant.NewAssistant
@@ -76,6 +75,28 @@ func (s *Service) Preview(ctx context.Context, r Request) (Preview, error) {
 	return pl.Preview, err
 }
 
+// newPlan is a plan of nothing yet for d with values, whose ids it spells
+// one way.
+func newPlan(d definition.Definition, values map[string]any, choice Choice, applier uuid.UUID) plan {
+	return plan{
+		Version: d.Version, def: d, values: canonical(d, values), choice: choice, applierID: applier,
+		names: map[string]bool{}, sealed: map[uuid.UUID]bool{}, members: map[int][]uuid.UUID{}, flows: map[flowPlace][]string{},
+		known: definition.Known{Created: map[string]uuid.UUID{}, Channels: map[uuid.UUID]string{}},
+	}
+}
+
+// newPlace is the channel part whose channel part i is in while that
+// channel is not there yet.
+func (pl *plan) newPlace(i int) (int, bool) {
+	at, ok := definition.PlaceOf(pl.def, i)
+	if !ok {
+		return 0, false
+	}
+	as, _ := pl.def.Parts[at]["as"].(string)
+	_, there := pl.known.Created[as]
+	return at, !there
+}
+
 func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 	p, err := identity.PrincipalFrom(ctx)
 	if err != nil {
@@ -85,12 +106,8 @@ func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 	if err != nil {
 		return plan{}, err
 	}
-	pl := plan{
-		def: d, values: r.Values, choice: r.Assistant, applierID: p.UserID,
-		names: map[string]bool{}, sealed: map[uuid.UUID]bool{}, members: map[int][]uuid.UUID{}, flows: map[flowPlace][]string{},
-		known: definition.Known{Created: map[string]uuid.UUID{}, Channels: map[uuid.UUID]string{}},
-	}
-	pl.TemplateID, pl.Version = d.ID, d.Version
+	pl := newPlan(d, r.Values, r.Assistant, p.UserID)
+	pl.TemplateID = d.ID
 	pl.Problems = append(choiceProblems(r.Assistant), valueProblems(d, r.Values)...)
 	if len(pl.Problems) > 0 {
 		return pl, nil
@@ -126,6 +143,12 @@ func (s *Service) render(pl plan) ([]definition.Part, []templates.Problem) {
 	slices.SortStableFunc(parts, func(a, b definition.Part) int {
 		return cmp.Compare(slices.Index(kindOrder, a.Kind), slices.Index(kindOrder, b.Kind))
 	})
+	for _, part := range parts {
+		guests, _ := pl.def.Parts[part.Index]["guests"].(string)
+		if name, ok := definition.ParameterIn(guests); ok && pl.unsent[name] {
+			delete(part.Fields, "guests")
+		}
+	}
 	return parts, problems
 }
 
@@ -223,7 +246,7 @@ func (s *Service) keyed(ctx context.Context) (map[string]bool, error) {
 }
 
 func (s *Service) checkMembership(ctx context.Context, pl *plan, st *step) (error, error) {
-	if at, ok := definition.PlaceOf(pl.def, st.part.Index); ok {
+	if at, ok := pl.newPlace(st.part.Index); ok {
 		return s.checkNewMembership(ctx, pl, st, at), nil
 	}
 	channel, err := channelOf(st.part)
@@ -265,15 +288,20 @@ func (s *Service) checkWorkflow(ctx context.Context, pl *plan, st *step) (error,
 		return refused, nil
 	}
 	st.preview.Workflow.Name, st.preview.Workflow.Payers = name, v.Payers
-	if len(v.Problems) > 0 {
-		st.preview.Refusal = &Refusal{Code: RefusedInvalid, Err: &workflows.Invalid{Problems: v.Problems}}
-		for _, problem := range v.Problems {
-			problem.Path = "/parts/" + itoa(st.part.Index) + problem.Path
-			st.preview.Refusal.Problems = append(st.preview.Refusal.Problems, problem)
-		}
-		return st.preview.Refusal.Err, nil
+	return holds(st, v), nil
+}
+
+// holds refuses a workflow whose definition has problems, naming them.
+func holds(st *step, v workflows.Validation) error {
+	if len(v.Problems) == 0 {
+		return nil
 	}
-	return nil, nil
+	st.preview.Refusal = &Refusal{Code: RefusedInvalid, Err: &workflows.Invalid{Problems: v.Problems}}
+	for _, problem := range v.Problems {
+		problem.Path = "/parts/" + itoa(st.part.Index) + problem.Path
+		st.preview.Refusal.Problems = append(st.preview.Refusal.Problems, problem)
+	}
+	return st.preview.Refusal.Err
 }
 
 // validate checks the workflow and the caller's right to create it, in
@@ -302,34 +330,30 @@ func (s *Service) validate(ctx context.Context, pl *plan, st *step, r workflows.
 }
 
 func (s *Service) checkSkill(ctx context.Context, pl *plan, st *step) (error, error) {
-	items, _ := st.part.Fields["files"].([]any)
-	st.files = map[string][]byte{}
-	var files []File
-	for _, item := range items {
-		m, _ := item.(map[string]any)
-		path, _ := m["path"].(string)
-		content, _ := m["content"].(string)
-		st.files[path] = []byte(content)
-	}
-	for _, path := range slices.Sorted(maps.Keys(st.files)) {
-		files = append(files, File{Path: path, Content: string(st.files[path])})
-	}
-	st.preview.Skill = &SkillPreview{Files: files}
-	sctx, refused := as(ctx, identity.ScopeSkillWrite)
-	if refused != nil {
-		return refused, nil
+	st.files = filesOf(st.part.Fields)
+	st.preview.Skill = &SkillPreview{Files: sortedFiles(st.files)}
+	return s.maySkill(ctx, pl, st), nil
+}
+
+// maySkill refuses the skill's files, or a caller who may not manage the
+// assistant's skills, and notes their digest and whether applying them
+// approves them.
+func (s *Service) maySkill(ctx context.Context, pl *plan, st *step) error {
+	sctx, err := as(ctx, identity.ScopeSkillWrite)
+	if err != nil {
+		return err
 	}
 	skills := s.p.Assistants.SkillParts()
-	digest, approves, refused := skills.Inspect(sctx, st.files)
-	if refused != nil {
-		return refused, nil
+	digest, approves, err := skills.Inspect(sctx, st.files)
+	if err != nil {
+		return err
 	}
 	st.preview.Skill.Digest, st.preview.Skill.Approves = digest, approves
 	if pl.choice.ID != (uuid.UUID{}) {
 		// A new assistant's skills are managed by whoever creates it.
-		return skills.MayCreate(sctx, pl.choice.ID), nil
+		return skills.MayCreate(sctx, pl.choice.ID)
 	}
-	return nil, nil
+	return nil
 }
 
 // channelOf is a rendered part's channel, which Render checked is an id.
@@ -358,16 +382,6 @@ func workflowRequest(channel uuid.UUID, fields map[string]any) (workflows.Reques
 	name, _ := fields["name"].(string)
 	enabled := !definition.Fills(fields)
 	return workflows.Request{Scope: scopeOf(fields), ChannelID: channel, Name: name, Enabled: &enabled, Definition: raw}, nil
-}
-
-// hashOf is the hash of a part's content as written.
-func hashOf(v any) string {
-	raw, err := json.Marshal(v, json.Deterministic(true))
-	if err != nil {
-		return ""
-	}
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:])
 }
 
 func ownerOf(id *uuid.UUID) uuid.UUID {
