@@ -16,21 +16,23 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/identity/invitations"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/drafting"
 )
 
 // Handlers answer the templates fragment's operations (api.TemplatesOperations).
 type Handlers struct {
 	service  *templates.Service
 	applying *applying.Service
+	drafting *drafting.Service
 	invites  Invites
 	logger   *slog.Logger
 }
 
-// NewHandlers answers through service and, for previewing and applying,
-// through applying; invites shows a guest's invitation as createInvites
+// NewHandlers answers through service, for previewing and applying through
+// applying and for a draft through drafting; invites shows a guest's invitation as createInvites
 // does (module.Core.InviteResult).
-func NewHandlers(service *templates.Service, applying *applying.Service, invites Invites, logger *slog.Logger) *Handlers {
-	return &Handlers{service: service, applying: applying, invites: invites, logger: logger}
+func NewHandlers(service *templates.Service, applying *applying.Service, drafting *drafting.Service, invites Invites, logger *slog.Logger) *Handlers {
+	return &Handlers{service: service, applying: applying, drafting: drafting, invites: invites, logger: logger}
 }
 
 // Invites shows an invitation's outcome; its error is no refusal.
@@ -48,7 +50,9 @@ func Status(err error) (int, bool) {
 		return 0, false
 	case errors.Is(err, templates.ErrNotFound):
 		return http.StatusNotFound, true
-	case errors.Is(err, templates.ErrStale):
+	case errors.Is(err, templates.ErrForbidden):
+		return http.StatusForbidden, true
+	case errors.Is(err, templates.ErrStale), errors.Is(err, templates.ErrVersion), errors.Is(err, templates.ErrLimit):
 		return http.StatusConflict, true
 	case errors.Is(err, templates.ErrInvalidInput):
 		return http.StatusUnprocessableEntity, true
@@ -62,35 +66,16 @@ func Status(err error) (int, bool) {
 func Detail(err error) bool {
 	var part *templates.PartError
 	var undone *templates.UndoneError
-	return errors.As(err, &part) || errors.As(err, &undone) || errors.Is(err, templates.ErrStale) || errors.Is(err, templates.ErrInvalidInput)
+	return errors.As(err, &part) || errors.As(err, &undone) || errors.Is(err, templates.ErrStale) || errors.Is(err, templates.ErrLimit) ||
+		errors.Is(err, templates.ErrInvalidInput)
 }
 
-// ListAgentTemplates implements api.TemplatesOperations.
-func (h *Handlers) ListAgentTemplates(ctx context.Context, _ api.ListAgentTemplatesRequestObject) (api.ListAgentTemplatesResponseObject, error) {
-	list, err := h.service.List(ctx)
-	if err != nil {
-		return nil, err
-	}
-	items := make([]api.AgentTemplateSummary, len(list))
-	for i, t := range list {
-		items[i] = api.AgentTemplateSummary{Id: t.ID, Version: t.Version, Source: api.AgentTemplateSource(t.Source), Texts: toTexts(t.Texts)}
-	}
-	return api.ListAgentTemplates200JSONResponse{Items: items}, nil
-}
+// Types are the problem types of the module's own (module.Provides.Types).
+var Types = []api.ProblemType{api.ProblemVersionStale}
 
-// GetAgentTemplate implements api.TemplatesOperations.
-func (h *Handlers) GetAgentTemplate(ctx context.Context, r api.GetAgentTemplateRequestObject) (api.GetAgentTemplateResponseObject, error) {
-	t, err := h.service.Get(ctx, r.TemplateId)
-	if err != nil {
-		return nil, err
-	}
-	var def api.AgentTemplateDefinition
-	if err := json.Unmarshal(t.Definition, &def); err != nil {
-		return nil, fmt.Errorf("templates/httpapi: the definition of %s: %w", t.ID, err)
-	}
-	return api.GetAgentTemplate200JSONResponse{
-		Id: t.ID, Version: t.Version, Source: api.AgentTemplateSource(t.Source), Definition: def,
-	}, nil
+// Type names the conflicts a client acts on in ways of their own.
+func Type(err error) (api.ProblemType, bool) {
+	return api.ProblemVersionStale, errors.Is(err, templates.ErrVersion)
 }
 
 // ValidateAgentTemplate implements api.TemplatesOperations.

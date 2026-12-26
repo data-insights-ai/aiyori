@@ -15,21 +15,13 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/assistant"
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
+	"github.com/data-insights-ai/aiyori/internal/modules/templates"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
-// as is ctx with the caller doing what scope allows: an API key without
-// it is refused, as the scope's own operation would refuse it.
+// as is ctx with the caller doing what scope allows (templates.Doing).
 func as(ctx context.Context, scope string) (context.Context, error) {
-	p, err := identity.PrincipalFrom(ctx)
-	if err != nil {
-		return nil, err
-	}
-	q, err := p.Doing(scope)
-	if err != nil {
-		return nil, err
-	}
-	return identity.WithPrincipal(ctx, q), nil
+	return templates.Doing(ctx, scope)
 }
 
 // refusalOf is the refusal of an operation's error; an error that is no

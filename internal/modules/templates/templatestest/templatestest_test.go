@@ -12,3 +12,7 @@ import (
 func TestTheFakeHoldsTheStoreContract(t *testing.T) {
 	templatestest.StoreContract(t, func(*testing.T) applying.Store { return &templatestest.Store{} })
 }
+
+func TestTheFakeHoldsTheWrittenContract(t *testing.T) {
+	templatestest.WrittenContract(t, func(*testing.T) templatestest.WrittenStore { return &templatestest.Store{} })
+}

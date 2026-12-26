@@ -443,6 +443,20 @@
 		request_body @receiveChannelShareEvent {
 			max_size 262144
 		}
+		@createAgentTemplate {
+			path /api/v1/agent-templates
+			method POST
+		}
+		request_body @createAgentTemplate {
+			max_size 294912
+		}
+		@updateAgentTemplate {
+			path /api/v1/agent-templates/*
+			method PUT
+		}
+		request_body @updateAgentTemplate {
+			max_size 294912
+		}
 		@validateAgentTemplate {
 			path /api/v1/agent-template-validations
 			method POST
@@ -646,6 +660,14 @@
 			not {
 				path /api/v1/channel-shares/events
 				method POST
+			}
+			not {
+				path /api/v1/agent-templates
+				method POST
+			}
+			not {
+				path /api/v1/agent-templates/*
+				method PUT
 			}
 			not {
 				path /api/v1/agent-template-validations

@@ -65,6 +65,9 @@ export interface FeatureManifest {
   channelSettings?: readonly ChannelSettingsPart[];
   /** Sections of an outside agent's dialog, after its keys. */
   externalAgentParts?: readonly ExternalAgentPart[];
+  /** Actions of an assistant on its page, after its own; each decides
+   * whether it shows. */
+  assistantActions?: readonly Part<{ assistantId: string }>[];
   /** Its runtime of agents on the Agents pages of the settings and the
    * administration: the dialog a row opens, the form "New agent" opens
    * for it and what a row adds of it. */

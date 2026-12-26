@@ -76,6 +76,8 @@ export interface RealtimeEvent {
   workflowId?: string;
   /** The skill that changed (skill.updated). */
   skillId?: string;
+  /** The written template that changed (agent-template.changed); absent for the policy. */
+  templateId?: string;
   /** The applied template that changed (applied-agent-template.changed). */
   appliedId?: string;
   /** The proposal that came or went (proposals.changed). */
@@ -132,6 +134,7 @@ const kinds: { [K in keyof RealtimeEvent]-?: 'string' | 'number' | 'list' } = {
   scheduledMessageId: 'string',
   reminderId: 'string',
   agentTaskId: 'string',
+  templateId: 'string',
   appliedId: 'string',
   labelId: 'string',
   entryId: 'string',

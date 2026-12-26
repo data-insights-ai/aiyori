@@ -5,7 +5,8 @@ import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
 import { me } from '../../chat/mocks/chatState';
 import { appliedPart, contentOf, kept, keyOf, preview, state } from './applied';
-import { shipped } from './templates';
+import type { shipped } from './templates';
+import { templateMock } from './written';
 
 type Applied = components['schemas']['AppliedAgentTemplate'];
 type AppliedPart = Applied['parts'][number];
@@ -19,20 +20,13 @@ type Touched = 'edited' | 'gone' | 'hidden';
 // Updating an applied template. The mock matches parts by their kind, in
 // order, and keeps no content of what they created: a test says what
 // became of a part (touchApplied) and what the template says next
-// (shipNext).
+// (shipNext in written.ts).
 
-const mock = { next: new Map<string, Template>(), touched: new Map<string, Touched>() };
+const mock = { touched: new Map<string, Touched>() };
 
 /** Starts over after each test. */
 export function resetUpdatesMock() {
-  mock.next.clear();
   mock.touched.clear();
-}
-
-/** Makes change the next version of the shipped template id. */
-export function shipNext(id: string, change: (d: Template) => Template) {
-  const d = current(id);
-  if (d) mock.next.set(id, { ...change(d), id, version: d.version + 1 });
 }
 
 /** Says that someone edited or removed an applied part, or that the
@@ -41,7 +35,7 @@ export function touchApplied(part: AppliedPart, how: Touched) {
   mock.touched.set(keyOf(part), how);
 }
 
-const current = (id: string) => mock.next.get(id) ?? shipped.find((t) => t.id === id);
+const current = (id: string) => templateMock(id)?.definition;
 
 const addressesOf = (d: Template) =>
   (d.parameters ?? []).filter((p) => p.type === 'addresses').map((p) => p.name);

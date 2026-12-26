@@ -2,7 +2,8 @@
 import { expect, test } from 'vitest';
 import { api } from '../../../api/client';
 import { state as chat } from '../../chat/mocks/chatState';
-import { shipNext, touchApplied } from './updates';
+import { touchApplied } from './updates';
+import { shipNext } from './written';
 
 const general = chat.channels.find((c) => c.name === 'general')?.id ?? '';
 

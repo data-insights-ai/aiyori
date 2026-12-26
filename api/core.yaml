@@ -4223,15 +4223,19 @@ paths:
         that no message holds yet), applied-agent-template.changed
         (appliedId: an applied template of yours or one you applied, and
         for an admin one of the organization's: listAppliedAgentTemplates,
-        getAppliedAgentTemplate), workflow.changed (workflowId) and
+        getAppliedAgentTemplate), agent-template.changed (templateId: a
+        template you wrote for yourself: listAgentTemplates,
+        getAgentTemplate), workflow.changed (workflowId) and
         workflow_run.changed (workflowId, runId) of your own workflows
         (scope person: listWorkflows, getWorkflow, listWorkflowRuns), and
         for an admin scanning.changed (the
         count of stored files still waiting for the malware scanner
         changed: getScanningSettings, backfillWaiting).
         On directory: profile.updated (userId: name, profile or avatar
-        changed, or the account was disabled or enabled) and group.updated
-        (groupId).
+        changed, or the account was disabled or enabled), group.updated
+        (groupId) and agent-template.changed (templateId, absent when the
+        policy changed: a template of the workspace, listAgentTemplates,
+        getAgentTemplate, getAgentTemplatePolicy).
         On public-channels: commands.changed (integrations, assistants
         and workflows with a command), emoji.changed, gifs.changed, dictation.changed and
         scanning.changed.

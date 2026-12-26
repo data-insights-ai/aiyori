@@ -8,9 +8,10 @@ import { templateKeys } from './queries';
  * template and every preview refetch. An applied template of the person,
  * or for an admin one without owner, changed
  * (applied-agent-template.changed): the list and each one refetch,
- * since the key of one is below the list's. Undefined for other events. */
+ * since the key of one is below the list's, and an update's preview. Undefined for other events. */
 export const templateEventKeys = (event: RealtimeEvent): QueryKey[] | undefined => {
   if (event.type === 'agent-template.changed') return [templateKeys.gallery, templateKeys.previews];
-  if (event.type === 'applied-agent-template.changed') return [templateKeys.applied];
+  if (event.type === 'applied-agent-template.changed')
+    return [templateKeys.applied, templateKeys.previews];
   return undefined;
 };

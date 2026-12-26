@@ -10,25 +10,144 @@ tags:
       what it creates is an ordinary channel, assistant, membership,
       workflow or skill.
     x-scope-group: integrations
+    x-admin-rights: [write]
 
 paths:
   /agent-templates:
     get:
       operationId: listAgentTemplates
-      summary: List the templates, by id, with their texts in each language.
+      summary: List the templates, the shipped ones by id, then the written ones, the newest first.
       description: >-
-        The templates the release ships, each with its version and its
-        title, summary and parameter labels in English, German and Spanish.
-        getAgentTemplate gives a template's definition.
+        The templates the release ships and the policy offers, with their
+        texts in English, German and Spanish, on the first page; after them
+        the workspace's written ones and the caller's own, with their texts
+        in the languages their author wrote. A guest sees the shipped ones
+        alone. getAgentTemplate gives a template's definition; `viewer`
+        says what the policy lets the caller do.
       tags: [template]
       x-permission: signed-in
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
       responses:
         "200":
-          description: Every template; the list is one page.
+          description: One page.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentTemplateList"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: createAgentTemplate
+      x-body-limit: 294912
+      summary: Store a template the caller wrote, or import one from a file.
+      description: >-
+        Takes a definition as getAgentTemplate returns it, checked as
+        validateAgentTemplate checks it (422 names the first problem). The
+        template gets an id of its own and version 1, whatever `version` the
+        definition has; the definition's own id stays its short name. Of
+        scope person it is seen by its author alone, of scope workspace by
+        everyone but guests, with its author. 403 for a guest and where the
+        policy leaves the scope to the admins; 409 at the policy's limit of
+        templates per person or in the workspace; 422 for a definition past
+        the policy's size or number of parts.
+      tags: [template]
+      x-permission: every member, as the policy allows
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentTemplateCreate"
+      responses:
+        "201":
+          description: The template as stored.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentTemplate"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agent-template-drafts:
+    post:
+      operationId: draftAgentTemplate
+      summary: Draft a template from an agent and what works around it, without storing it.
+      description: >-
+        Returns a definition for the caller to edit and create
+        (createAgentTemplate). It holds the agent, its membership in each
+        channel a workflow or a document names, the workflows, skills and
+        documents named and the data sets those use. Each channel, person
+        and time becomes a parameter: a time keeps its value as its example,
+        a channel or a person gets a neutral label. In texts, an id, a
+        mention, an email address, a person's name, a channel written with #
+        and the workspace's own address give way to a neutral text, as does
+        the URL a workflow calls. The agent keeps its name, without another
+        account's in it. The names of a data set's columns and of a
+        workflow's steps stay, since cells and references use them, and so
+        does anything else a text says: read it before you share it. Each thing named must be one the caller may
+        read (404 otherwise). 422 for a workflow that names another agent, or
+        a message, an entry, a document, a workflow or a connector itself, which no
+        template can hold, for a skill's file that is no text, and for an
+        end-to-end encrypted document.
+      tags: [template]
+      x-permission: every member, for what they may read
+      x-also-scopes: [assistant:read, workflow:read, skill:read, documents:read, datasets:read, chat:read]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentTemplateDraftRequest"
+      responses:
+        "200":
+          description: The draft.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentTemplateDraft"
+        default:
+          $ref: "#/components/responses/Problem"
+  /agent-template-policy:
+    get:
+      operationId: getAgentTemplatePolicy
+      summary: Get the workspace's policy for templates, with the release's ceilings and every shipped template.
+      tags: [template]
+      x-permission: admin
+      responses:
+        "200":
+          description: The policy; until an admin sets one, the defaults.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentTemplatePolicy"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: setAgentTemplatePolicy
+      summary: Replace the workspace's policy for templates.
+      description: >-
+        Narrows what is open by default: who applies templates, who writes
+        them and which shipped ones are offered. 409 of type version-stale
+        when the policy is no longer at `version`; 422 for a limit above its
+        ceiling and for a hidden template nobody ships. What is there
+        already stays: a written template past a lowered limit until its next
+        change, and everything applied.
+      tags: [template]
+      x-permission: admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentTemplatePolicyChange"
+      responses:
+        "200":
+          description: The policy now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentTemplatePolicy"
         default:
           $ref: "#/components/responses/Problem"
   /agent-templates/{templateId}:
@@ -39,7 +158,8 @@ paths:
       summary: Get a template with its definition.
       description: >-
         The definition as its author wrote it, with its parameters and
-        their example values; 404 for an id no template has.
+        their example values: a file another workspace imports with
+        createAgentTemplate. 404 for an id no template the caller sees has.
       tags: [template]
       x-permission: signed-in
       responses:
@@ -49,6 +169,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AgentTemplate"
+        default:
+          $ref: "#/components/responses/Problem"
+    put:
+      operationId: updateAgentTemplate
+      x-body-limit: 294912
+      summary: Replace a written template's definition or change who sees it.
+      description: >-
+        By its author; an admin also changes a workspace template of someone
+        else, but not its scope. The definition is checked as
+        createAgentTemplate checks it and becomes the next version. What was
+        applied from the template stays as it is. 409 of type version-stale
+        when the template is no longer at `version`. A shipped template is
+        never changed (403).
+      tags: [template]
+      x-permission: its author; an admin for a workspace template
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AgentTemplateUpdate"
+      responses:
+        "200":
+          description: The template now.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AgentTemplate"
+        default:
+          $ref: "#/components/responses/Problem"
+    delete:
+      operationId: deleteAgentTemplate
+      summary: Delete a written template.
+      description: >-
+        By its author; an admin also deletes a workspace template of someone
+        else. What was applied from it stays. A shipped template is never
+        deleted (403).
+      tags: [template]
+      x-permission: its author; an admin for a workspace template
+      responses:
+        "204":
+          description: Deleted.
         default:
           $ref: "#/components/responses/Problem"
   /agent-template-validations:
@@ -422,8 +584,12 @@ components:
   schemas:
     AgentTemplateSource:
       type: string
-      enum: [shipped]
-      description: shipped by the release; written templates follow.
+      enum: [shipped, written]
+      description: Shipped by the release, or written by a member of the workspace.
+    AgentTemplateScope:
+      type: string
+      enum: [person, workspace]
+      description: Who sees a written template, its author alone or everyone but guests.
     AgentTemplateTexts:
       type: object
       additionalProperties: false
@@ -632,6 +798,29 @@ components:
           $ref: "#/components/schemas/AgentTemplateSource"
         texts:
           $ref: "#/components/schemas/AgentTemplateTextsByLanguage"
+        scope:
+          $ref: "#/components/schemas/AgentTemplateScope"
+        authorId:
+          type: string
+          format: uuid
+          description: Who wrote a written template; absent once their account was deleted.
+        manageable:
+          type: boolean
+          description: Whether the caller may change and delete it; absent for a shipped one.
+    AgentTemplateViewer:
+      type: object
+      additionalProperties: false
+      required: [mayApply, mayWritePerson, mayWriteWorkspace]
+      description: What the policy lets the caller do.
+      properties:
+        mayApply:
+          type: boolean
+        mayWritePerson:
+          type: boolean
+          description: Write templates of scope person.
+        mayWriteWorkspace:
+          type: boolean
+          description: Write templates of scope workspace.
     AgentTemplateList:
       type: object
       additionalProperties: false
@@ -643,7 +832,9 @@ components:
             $ref: "#/components/schemas/AgentTemplateSummary"
         nextCursor:
           type: string
-          description: Absent after the last page; the shipped templates are one page.
+          description: Absent after the last page.
+        viewer:
+          $ref: "#/components/schemas/AgentTemplateViewer"
     AgentTemplate:
       type: object
       additionalProperties: false
@@ -657,6 +848,189 @@ components:
           $ref: "#/components/schemas/AgentTemplateSource"
         definition:
           $ref: "#/components/schemas/AgentTemplateDefinition"
+        scope:
+          $ref: "#/components/schemas/AgentTemplateScope"
+        authorId:
+          type: string
+          format: uuid
+          description: Who wrote a written template; absent once their account was deleted.
+        manageable:
+          type: boolean
+          description: Whether the caller may change and delete it; absent for a shipped one.
+        updatedAt:
+          type: string
+          format: date-time
+          description: When a written template last changed.
+    AgentTemplateCreate:
+      type: object
+      additionalProperties: false
+      required: [scope, definition]
+      properties:
+        scope:
+          $ref: "#/components/schemas/AgentTemplateScope"
+        definition:
+          type: object
+          description: An AgentTemplateDefinition.
+    AgentTemplateUpdate:
+      type: object
+      additionalProperties: false
+      required: [version, definition]
+      properties:
+        version:
+          type: integer
+          minimum: 1
+          description: The version it replaces.
+        scope:
+          $ref: "#/components/schemas/AgentTemplateScope"
+        definition:
+          type: object
+          description: An AgentTemplateDefinition.
+    AgentTemplateDraftRequest:
+      type: object
+      additionalProperties: false
+      required: [agentId]
+      properties:
+        agentId:
+          type: string
+          format: uuid
+        language:
+          type: string
+          enum: [en, de, es]
+          default: en
+          description: The language of the draft's title and of its parameters' labels.
+        workflowIds:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            format: uuid
+        skillIds:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            format: uuid
+        documentIds:
+          type: array
+          maxItems: 20
+          items:
+            type: string
+            format: uuid
+    AgentTemplateDraft:
+      type: object
+      additionalProperties: false
+      required: [definition]
+      properties:
+        definition:
+          $ref: "#/components/schemas/AgentTemplateDefinition"
+    AgentTemplateWriters:
+      type: string
+      enum: [everyone, admins]
+      description: Every member, or the admins alone.
+    AgentTemplateLimits:
+      type: object
+      additionalProperties: false
+      required: [perPerson, workspace, definitionBytes, parts, channels]
+      properties:
+        perPerson:
+          type: integer
+          minimum: 1
+          description: Written templates of one author, of both scopes.
+        workspace:
+          type: integer
+          minimum: 1
+          description: Templates of scope workspace.
+        definitionBytes:
+          type: integer
+          minimum: 1024
+          description: The size of a written definition.
+        parts:
+          type: integer
+          minimum: 1
+          description: The parts of a written definition.
+        channels:
+          type: integer
+          minimum: 1
+          description: The channels one channels parameter takes when a template is applied.
+    AgentTemplatePolicy:
+      type: object
+      additionalProperties: false
+      required: [version, apply, writePerson, writeWorkspace, hidden, limits, ceilings, shipped]
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: Sent back with a change; 0 while no admin set one.
+        apply:
+          $ref: "#/components/schemas/AgentTemplateWriters"
+        writePerson:
+          $ref: "#/components/schemas/AgentTemplateWriters"
+        writeWorkspace:
+          $ref: "#/components/schemas/AgentTemplateWriters"
+        hidden:
+          type: array
+          description: The shipped templates nobody is offered, by id.
+          items:
+            type: string
+        limits:
+          $ref: "#/components/schemas/AgentTemplateLimits"
+        ceilings:
+          $ref: "#/components/schemas/AgentTemplateLimits"
+        shipped:
+          type: array
+          description: Every template the release ships, the hidden ones too.
+          items:
+            $ref: "#/components/schemas/AgentTemplateSummary"
+        updatedBy:
+          type: string
+          format: uuid
+        updatedAt:
+          type: string
+          format: date-time
+    AgentTemplatePolicyChange:
+      type: object
+      additionalProperties: false
+      required: [version, apply, writePerson, writeWorkspace, hidden, limits]
+      properties:
+        version:
+          type: integer
+          minimum: 0
+          description: The version it replaces.
+        apply:
+          $ref: "#/components/schemas/AgentTemplateWriters"
+        writePerson:
+          $ref: "#/components/schemas/AgentTemplateWriters"
+        writeWorkspace:
+          $ref: "#/components/schemas/AgentTemplateWriters"
+        hidden:
+          type: array
+          maxItems: 100
+          items:
+            type: string
+            minLength: 1
+            maxLength: 64
+        limits:
+          $ref: "#/components/schemas/AgentTemplateLimits"
+    ExportedAgentTemplate:
+      type: object
+      additionalProperties: false
+      required: [id, scope, version, definition, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        scope:
+          $ref: "#/components/schemas/AgentTemplateScope"
+        version:
+          type: integer
+        definition:
+          $ref: "#/components/schemas/AgentTemplateDefinition"
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     AgentTemplateValidationRequest:
       type: object
       additionalProperties: false
@@ -1304,10 +1678,19 @@ components:
         - unknownParameter
         - unusedParameter
 x-audit-actions:
+  assistant_template.created: a member stored a template they wrote (target assistant-templates/<id>; details scope and version, never its texts).
+  assistant_template.changed: a written template's definition or scope changed (target assistant-templates/<id>; details scope and version).
+  assistant_template.deleted: a written template was deleted (target assistant-templates/<id>; details scope and version).
+  assistant_template_policy.updated: an admin changed the workspace's policy for templates (details hold version, who applies and writes, the hidden templates and the limits).
   assistant_template.applied: a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry.
   assistant_template.updated: an applied template was updated (target applied-assistant-templates/<id>; details templateId, version and per part written, created or removed its kind, id and state), beside each part's own entry.
   assistant_template.removed: an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry.
 x-personal-data:
+  agentTemplates:
+    type: array
+    description: The templates the person wrote. When the account is deleted those of scope person are deleted; those of the workspace stay and lose their author.
+    items:
+      $ref: "#/components/schemas/ExportedAgentTemplate"
   appliedTemplates:
     type: array
     description: The applied templates the person owns. When the account is deleted they are deleted; one without owner stays and loses who applied it, and every one loses the person's id from its values.

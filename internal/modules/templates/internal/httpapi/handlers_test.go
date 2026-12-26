@@ -44,7 +44,8 @@ func handlersOf(t *testing.T, shipped fs.FS) *Handlers {
 func handlersOn(t *testing.T, shipped fs.FS, kept flows) *Handlers {
 	t.Helper()
 	s, err := templates.NewService(templates.Ports{
-		Owners: templatestest.Owners(t, workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), skills{}), Shipped: shipped,
+		Owners:  templatestest.Owners(t, workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), skills{}),
+		Shipped: shipped, Store: &templatestest.Store{}, Audit: templatestest.Audit{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +55,7 @@ func handlersOn(t *testing.T, shipped fs.FS, kept flows) *Handlers {
 		Channels: members{}, NewChannels: members{}, Labels: customerLabel{},
 		Invitations: guestList{}, Workflows: kept, DataSets: sets{}, Documents: papers{},
 		Store: &templatestest.Store{}, Audit: auditLog{}, Logger: slog.New(slog.DiscardHandler),
-	}), inviteResult, slog.New(slog.DiscardHandler))
+	}), nil, inviteResult, slog.New(slog.DiscardHandler))
 }
 
 // validate checks definition and its answer against the contract.

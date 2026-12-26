@@ -1796,7 +1796,10 @@
       "assistant_template": {
         "applied": "Agent template applied",
         "updated": "Applied agent template updated",
-        "removed": "Applied agent template removed"
+        "removed": "Applied agent template removed",
+        "created": "Agent template written",
+        "changed": "Agent template changed",
+        "deleted": "Agent template deleted"
       },
       "assistant": {
         "created": "Agent created",
@@ -2117,6 +2120,9 @@
       },
       "document_policy": {
         "updated": "Document policy changed"
+      },
+      "assistant_template_policy": {
+        "updated": "Agent template policy changed"
       }
     },
     "removedAccount": "Removed account",
@@ -4637,9 +4643,9 @@
     "loading": "Loading the template",
     "gallery": {
       "title": "Templates",
-      "intro": "A template sets up an agent for one use, with its workflow, in one step. You see everything it will create before you apply it, and it creates only what you could create yourself.",
+      "intro": "A template sets up an agent for one use, with its workflow, in one step. You see everything it will create before you apply it, and it creates only what you could create yourself. Below the ones Aiyori brings are those people here wrote.",
       "none": "No templates",
-      "noneBody": "The templates of this release show here."
+      "noneBody": "Templates of this release and those people here write show here."
     },
     "form": {
       "mode": {
@@ -4731,11 +4737,13 @@
       "unknownColumn": "The data set has no column {{name}}.",
       "titleOrSection": "A document needs a title or a section, not both.",
       "address": "An email address, such as name@example.com.",
-      "unknownLabel": "The workspace has no label {{name}}. An admin creates labels."
+      "unknownLabel": "The workspace has no label {{name}}. An admin creates labels.",
+      "refused": "Not accepted: {{error}}."
     },
     "apply": {
       "submit": "Apply",
-      "done": "The template is applied. Here is what it created."
+      "done": "The template is applied. Here is what it created.",
+      "adminsAlone": "Only admins apply templates in this workspace."
     },
     "removal": {
       "title": "Remove the applied template",
@@ -4791,7 +4799,146 @@
       "existed": "Existed already",
       "approved": "Approved",
       "waits": "Waits for approval",
-      "anAgent": "An agent"
+      "anAgent": "An agent",
+      "goneTemplate": "A template that is gone"
+    },
+    "written": {
+      "shown": "How it shows in the gallery",
+      "title": "Title",
+      "summary": "Summary",
+      "labelOf": "Label of the value {{name}}",
+      "field": {
+        "displayName": "Name",
+        "instructions": "Instructions",
+        "name": "Name",
+        "topic": "Topic",
+        "title": "Title",
+        "instruction": "What the agent does",
+        "text": "Text",
+        "markdown": "Text",
+        "content": "File",
+        "question": "Question",
+        "example": "Example",
+        "values": "Choice"
+      },
+      "scope": "Who sees it",
+      "scopeName": {
+        "person": "Only you",
+        "workspace": "Everyone in the workspace"
+      },
+      "scopeHint": {
+        "person": "Nobody else sees it, admins included.",
+        "workspace": "Everyone but guests may apply it, and admins may change it."
+      },
+      "refused": "The template does not hold:",
+      "invalid": "The template does not hold. Check its texts.",
+      "full": "There are as many templates as the workspace allows. Delete one you no longer need first.",
+      "import": "Import template",
+      "importLede": "Choose a file that was exported from Aiyori, here or in another workspace. It holds no keys and no access.",
+      "importSubmit": "Import",
+      "file": "Template file",
+      "fileDrop": "Drop the file here",
+      "fileChoose": "Choose a file",
+      "fileEmpty": "No file chosen",
+      "fileClear": "Remove the file",
+      "fileWrongType": "A template is a .json file.",
+      "fileTooLarge": "A template has at most 256 KB.",
+      "unreadable": "This file holds no template.",
+      "save": "Save as template",
+      "saveLede": "Choose what goes along with the agent. Channels, people and times become fields that whoever applies the template fills in.",
+      "next": "Continue",
+      "channel": "Channel of the setup",
+      "channelHint": "Shows the workflows and documents of this channel. Leave it empty for an agent without a channel.",
+      "takes": {
+        "workflows": "Workflows",
+        "skills": "Skills",
+        "documents": "Documents"
+      },
+      "notDrafted": "One of these cannot be in a template: a workflow with another agent or for every channel with a label, a skill with a file that is no text, or a document without text.",
+      "check": "Check the texts",
+      "checkLede": "Names, addresses and channels of this workspace were taken out. Read every text before you share it: what else a sentence says, such as a customer’s name, is still there.",
+      "saveSubmit": "Save template",
+      "content": "Content",
+      "author": "Written by",
+      "you": "You",
+      "version": "Version",
+      "updatedAt": "Changed",
+      "conflict": "Someone else changed this template meanwhile.",
+      "delete": "Delete template",
+      "deleteBody": "It leaves the gallery. What was applied from it stays.",
+      "actions": "Actions of the template",
+      "export": "Export",
+      "manage": "Change or delete",
+      "onlyYou": "Only you",
+      "byAuthor": "By {{name}}",
+      "names": "Names that link steps, rows and files; change them in the exported file",
+      "byYou": "By you",
+      "byDeleted": "By a deleted account",
+      "id": "Short name",
+      "idHint": "The exported file is called after it. Lower-case letters, digits and hyphens.",
+      "values": "Values to fill in"
+    },
+    "policy": {
+      "title": "Templates",
+      "apply": "Who applies templates",
+      "writePerson": "Who writes templates for themselves",
+      "writeWorkspace": "Who writes templates for everyone",
+      "who": {
+        "everyone": "Everyone but guests",
+        "admins": "Only admins"
+      },
+      "whoHint": {
+        "everyone": "Each with their own rights: a template gives no more.",
+        "admins": "Everyone else reads the templates only."
+      },
+      "offered": "Offered templates of Aiyori",
+      "offeredHint": "One that is not offered cannot be applied or updated by anyone. What was applied from it stays.",
+      "hidden": "Not offered",
+      "noneHidden": "All are offered",
+      "limit": {
+        "perPerson": "Templates per person",
+        "workspace": "Templates for everyone",
+        "kilobytes": "Size of a template in KB",
+        "parts": "Parts of a template",
+        "channels": "Channels chosen for one field"
+      },
+      "upTo": "From 1 to {{max}}",
+      "conflict": "Another admin changed the policy meanwhile.",
+      "invalid": "One of the values is outside its range."
+    },
+    "update": {
+      "title": "Version",
+      "newer": "Version {{version}} of the template is out.",
+      "current": "This is the template’s current version, {{version}}.",
+      "open": "Update",
+      "compare": "Compare with the template",
+      "dialog": "Update {{title}}",
+      "lede": "You see what updating does to each part before it writes anything. What people changed stays unless you choose otherwise.",
+      "submit": "Update",
+      "values": "New values",
+      "conflict": "Something changed since this was shown, or another update is running. Look at it again.",
+      "updating": "Comparing …",
+      "refused": "You cannot update it as it is: a part or a value below says why.",
+      "ready": "Updating writes the marked parts below, with your rights.",
+      "readyBody": "A workflow it changes is yours afterwards.",
+      "nothing": "Updating changes nothing.",
+      "rest": "Other parts",
+      "now": "What it says now",
+      "columns": "Columns",
+      "overwrite": "Replace it with the template’s",
+      "restore": "Create it again",
+      "state": {
+        "same": "Unchanged",
+        "changed": "Changed by the template",
+        "edited": "Changed by someone here",
+        "added": "New",
+        "removed": "Will be removed",
+        "gone": "Removed here",
+        "hidden": "Someone else’s own",
+        "stays": "Stays, no longer part of it",
+        "removedUnused": "Will be removed unless in use",
+        "disabled": "Will be turned off"
+      }
     }
   },
   "workflows": {

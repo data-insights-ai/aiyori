@@ -232,7 +232,14 @@ const updates: Record<string, QueryKey[]> = {
     ['workflows', 'digest', 'c1'],
   ],
   'workflow_overview.changed': [['workflows', 'overview']],
-  'applied-agent-template.changed': [['templates', 'applied']],
+  'agent-template.changed': [
+    ['templates', 'gallery'],
+    ['templates', 'preview'],
+  ],
+  'applied-agent-template.changed': [
+    ['templates', 'applied'],
+    ['templates', 'preview'],
+  ],
   'gifs.changed': [
     ['integrations', 'gif-settings'],
     ['integrations', 'commands'],

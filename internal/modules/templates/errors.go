@@ -14,6 +14,14 @@ var (
 	ErrNotFound = errors.New("templates: not found")
 	// ErrInvalidInput: a field of the request is malformed.
 	ErrInvalidInput = errors.New("templates: invalid input")
+	// ErrForbidden: the caller, or the policy, does not allow it.
+	ErrForbidden = errors.New("templates: forbidden")
+	// ErrVersion: the written template or the policy is no longer at the
+	// version the change names.
+	ErrVersion = errors.New("templates: changed since it was read")
+	// ErrLimit: the author or the workspace has as many written templates
+	// as the policy allows.
+	ErrLimit = errors.New("templates: at the policy's limit of written templates")
 	// ErrStale: the template or a skill changed since the preview.
 	ErrStale = errors.New("templates: changed since the preview; preview again")
 )

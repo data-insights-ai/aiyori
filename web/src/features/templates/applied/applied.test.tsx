@@ -2,34 +2,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
-import { api } from '../../../api/client';
-import { useTopic } from '../../../realtime/useTopic';
 import { openRecord } from '../../../test/dialogs';
-import { me } from '../../chat/mocks/chatState';
-import { general, renderPage } from '../../chat/testing';
+import { renderPage } from '../../chat/testing';
+import { MyTopic, applyProject, applyStandup } from '../testing';
 import { TemplatesPage } from '../TemplatesPage';
 import { AppliedGuests } from './AppliedGuests';
 
 // The applied templates on the mocks, signed in as Ada: the standup
 // applied in #general with a new assistant of hers, opened from its row
 // and removed, with and without keeping the assistant.
-
-function MyTopic() {
-  useTopic(`user:${me()}`);
-  return null;
-}
-
-async function applyStandup() {
-  const { error } = await api.POST('/applied-agent-templates', {
-    body: {
-      templateId: 'daily-standup',
-      templateVersion: 1,
-      values: { channel: general, questions: 'What blocks you?' },
-      agent: { owner: 'me', provider: 'anthropic', model: 'claude-sonnet-5-5' },
-    },
-  });
-  expect(error).toBeUndefined();
-}
 
 async function openApplied() {
   await applyStandup();
@@ -74,15 +55,7 @@ test('the assistant the template created can be kept on', async () => {
 });
 
 async function openAppliedProject() {
-  const { error } = await api.POST('/applied-agent-templates', {
-    body: {
-      templateId: 'project-channel',
-      templateVersion: 1,
-      values: { project: 'acme', team: [], guests: [] },
-      agent: { owner: 'me', provider: 'anthropic', model: 'claude-sonnet-5-5' },
-    },
-  });
-  expect(error).toBeUndefined();
+  await applyProject();
   renderPage(TemplatesPage, <MyTopic />);
   const list = await screen.findByRole('region', { name: 'Applied templates' });
   return openRecord('Project channel', list);

@@ -10,16 +10,16 @@ import {
   Stack,
   StatusPill,
 } from '@data-insights-ai/ui';
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { useChannelLabel } from '../../chat/channels';
 import { useMe } from '../../identity';
-import type { Preview, PreviewPart } from '../queries';
+import type { PreviewPart } from '../queries';
 import { ChannelPart } from './ChannelPart';
 import { DataSetPart, DocumentPart } from './ContentParts';
 import { flatten, type Node, useNodeText } from './nodeText';
-import { useProblemText } from './values';
+import { useProblemText } from '../problems';
 import '../templates.css';
 
 type Payer = NonNullable<PreviewPart['workflow']>['payers'][number];
@@ -32,19 +32,27 @@ type Payer = NonNullable<PreviewPart['workflow']>['payers'][number];
  * texts and who pays each assistant step; each data set with who reads it;
  * each skill with its files and whether applying approves it; each document's
  * text; and for a part the caller may not create,
- * why its operation refuses it.
+ * why its operation refuses it. `status` shows first in the part at its
+ * index: what updating does to it.
  */
-export function PreviewParts({ preview }: { preview: Preview }) {
-  const assistant = preview.parts.find((p) => p.agent)?.agent?.displayName ?? '';
+export function PreviewParts({
+  parts,
+  status,
+}: {
+  parts: readonly PreviewPart[];
+  status?: (index: number) => ReactNode;
+}) {
+  const assistant = parts.find((p) => p.agent)?.agent?.displayName ?? '';
   // A channel applying creates has no id yet: the parts in it name its part.
   const created = (part: number) =>
-    preview.parts.find((p) => p.part === part && p.channel)?.channel?.name ?? '';
+    parts.find((p) => p.part === part && p.channel)?.channel?.name ?? '';
   return (
     <Stack gap={16}>
-      {preview.parts.map((p, i) => (
+      {parts.map((p, i) => (
         <PartView
           key={`${String(p.part)}-${String(i)}`}
           part={p}
+          status={status?.(i)}
           assistant={assistant}
           {...(p.channelPart === undefined ? {} : { newChannel: `#${created(p.channelPart)}` })}
         />
@@ -55,10 +63,12 @@ export function PreviewParts({ preview }: { preview: Preview }) {
 
 function PartView({
   part,
+  status,
   assistant,
   newChannel,
 }: {
   part: PreviewPart;
+  status: ReactNode;
   assistant: string;
   /** The name of the channel applying creates for this part. */
   newChannel?: string;
@@ -75,9 +85,10 @@ function PartView({
         {t(`templates.part.${part.kind}`, { name: title })}
       </h4>
       <Stack gap={12}>
+        {status}
         {part.refusal && <Refusal refusal={part.refusal} />}
         {part.channel && <ChannelPart channel={part.channel} />}
-        {part.agent && <AssistantPart assistant={part.agent} />}
+        {part.agent && <AssistantPart assistant={part.agent} applying={status === undefined} />}
         {part.kind === 'membership' && <p>{t(joins, { agent: assistant, channel: place })}</p>}
         {part.dataSet && <DataSetPart dataSet={part.dataSet} channel={place} />}
         {part.workflow && (
@@ -126,14 +137,23 @@ function Refusal({ refusal }: { refusal: NonNullable<PreviewPart['refusal']> }) 
   );
 }
 
-function AssistantPart({ assistant: a }: { assistant: NonNullable<PreviewPart['agent']> }) {
+function AssistantPart({
+  assistant: a,
+  applying,
+}: {
+  assistant: NonNullable<PreviewPart['agent']>;
+  /** Whether applying creates or uses it; an update's state says it otherwise. */
+  applying: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <>
       <FactList layout="columns">
-        <Fact label={t('templates.preview.agentIs')}>
-          {t(a.agentId ? 'templates.preview.existing' : 'templates.preview.new')}
-        </Fact>
+        {applying && (
+          <Fact label={t('templates.preview.agentIs')}>
+            {t(a.agentId ? 'templates.preview.existing' : 'templates.preview.new')}
+          </Fact>
+        )}
         <Fact label={t('templates.preview.model')}>{`${a.provider} · ${a.model}`}</Fact>
         <Fact label={t('templates.preview.key')}>
           {a.keyed ? (

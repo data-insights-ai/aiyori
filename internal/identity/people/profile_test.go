@@ -139,6 +139,9 @@ func TestADisabledAccountHasNoProfileAndOthersHearOfIt(t *testing.T) {
 	if _, err := h.People.Profile(h.As(ada.Token), bob.User.ID); !errors.Is(err, identity.ErrNotFound) {
 		t.Errorf("profile of a disabled account: %v", err)
 	}
+	if names, err := h.People.Names(h.As(ada.Token)); err != nil || !slices.Contains(names, bob.User.DisplayName) {
+		t.Errorf("the names, a disabled account's too: %v, %v", names, err)
+	}
 	if !announced(h.Store.Events(), bob.User.ID) {
 		t.Error("disabling was not announced")
 	}

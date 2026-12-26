@@ -10,6 +10,7 @@ export const serverEvents: readonly string[] = [
   'account_webhook.changed',
   'agent-notes.changed',
   'agent-tasks.changed',
+  'agent-template.changed',
   'agent_access.changed',
   'agent_instructions.changed',
   'agent_results.updated',

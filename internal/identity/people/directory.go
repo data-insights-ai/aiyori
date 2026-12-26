@@ -31,13 +31,37 @@ const (
 // minimization); a profile shows the address its account chose to show.
 // A guest sees only the people it shares a channel with (docs/explanation/guests.md).
 func (s *Service) Directory(ctx context.Context) ([]identity.Person, error) {
-	p, err := identity.PrincipalFrom(ctx)
+	p, users, err := s.seen(ctx)
 	if err != nil {
 		return nil, err
 	}
-	seen, err := s.kernel.Seen(ctx, p)
+	return s.entries(ctx, p, slices.DeleteFunc(users, func(u identity.User) bool { return u.Disabled }))
+}
+
+// Names are the display names of the accounts [Service.Directory] lists
+// and of the disabled ones, for a check of texts: no answer holds them.
+func (s *Service) Names(ctx context.Context) ([]string, error) {
+	_, users, err := s.seen(ctx)
 	if err != nil {
 		return nil, err
+	}
+	names := make([]string, len(users))
+	for i, u := range users {
+		names[i] = u.DisplayName
+	}
+	return names, nil
+}
+
+// seen are the accounts the caller may know of: every one, or for a guest
+// the people it shares a channel with.
+func (s *Service) seen(ctx context.Context) (identity.Principal, []identity.User, error) {
+	p, err := identity.PrincipalFrom(ctx)
+	if err != nil {
+		return identity.Principal{}, nil, err
+	}
+	seen, err := s.kernel.Seen(ctx, p)
+	if err != nil {
+		return identity.Principal{}, nil, err
 	}
 	var users []identity.User
 	if seen != nil {
@@ -46,9 +70,9 @@ func (s *Service) Directory(ctx context.Context) ([]identity.Person, error) {
 		users, err = s.store.ListUsers(ctx)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("list accounts: %w", err)
+		return identity.Principal{}, nil, fmt.Errorf("list accounts: %w", err)
 	}
-	return s.entries(ctx, p, slices.DeleteFunc(users, func(u identity.User) bool { return u.Disabled }))
+	return p, users, nil
 }
 
 // DirectoryEntries returns the directory entries of the accounts ids name,

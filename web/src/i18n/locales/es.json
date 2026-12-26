@@ -1796,7 +1796,10 @@
       "assistant_template": {
         "applied": "Plantilla de agente aplicada",
         "updated": "Plantilla de agente aplicada actualizada",
-        "removed": "Plantilla de agente aplicada eliminada"
+        "removed": "Plantilla de agente aplicada eliminada",
+        "created": "Plantilla de agente escrita",
+        "changed": "Plantilla de agente cambiada",
+        "deleted": "Plantilla de agente eliminada"
       },
       "assistant": {
         "created": "Agente creado",
@@ -2117,6 +2120,9 @@
       },
       "document_policy": {
         "updated": "Política de documentos modificada"
+      },
+      "assistant_template_policy": {
+        "updated": "Política de plantillas de agente cambiada"
       }
     },
     "removedAccount": "Cuenta eliminada",
@@ -4637,9 +4643,9 @@
     "loading": "Cargando la plantilla",
     "gallery": {
       "title": "Plantillas",
-      "intro": "Una plantilla configura un agente para un uso, con su flujo de trabajo, en un solo paso. Usted ve todo lo que creará antes de aplicarla, y solo crea lo que usted mismo podría crear.",
+      "intro": "Una plantilla configura un agente para un uso, con su flujo de trabajo, en un solo paso. Usted ve todo lo que creará antes de aplicarla, y solo crea lo que usted mismo podría crear. Debajo de las que trae Aiyori están las escritas aquí.",
       "none": "No hay plantillas",
-      "noneBody": "Aquí aparecen las plantillas de esta versión."
+      "noneBody": "Aquí aparecen las plantillas de esta versión y las que se escriban aquí."
     },
     "form": {
       "mode": {
@@ -4731,11 +4737,13 @@
       "unknownColumn": "El conjunto de datos no tiene la columna {{name}}.",
       "titleOrSection": "Un documento necesita un título o una sección, no ambos.",
       "address": "Una dirección de correo, como nombre@example.com.",
-      "unknownLabel": "El espacio de trabajo no tiene la etiqueta {{name}}. Un administrador crea las etiquetas."
+      "unknownLabel": "El espacio de trabajo no tiene la etiqueta {{name}}. Un administrador crea las etiquetas.",
+      "refused": "No aceptado: {{error}}."
     },
     "apply": {
       "submit": "Aplicar",
-      "done": "La plantilla está aplicada. Esto es lo que creó."
+      "done": "La plantilla está aplicada. Esto es lo que creó.",
+      "adminsAlone": "En este espacio de trabajo solo los administradores aplican plantillas."
     },
     "removal": {
       "title": "Quitar la plantilla aplicada",
@@ -4791,7 +4799,146 @@
       "existed": "Ya existía",
       "approved": "Aprobada",
       "waits": "Espera aprobación",
-      "anAgent": "Un agente"
+      "anAgent": "Un agente",
+      "goneTemplate": "Una plantilla que ya no existe"
+    },
+    "written": {
+      "shown": "Cómo se muestra en la galería",
+      "title": "Título",
+      "summary": "Resumen",
+      "labelOf": "Etiqueta del valor {{name}}",
+      "field": {
+        "displayName": "Nombre",
+        "instructions": "Instrucciones",
+        "name": "Nombre",
+        "topic": "Tema",
+        "title": "Título",
+        "instruction": "Qué hace el agente",
+        "text": "Texto",
+        "markdown": "Texto",
+        "content": "Archivo",
+        "question": "Pregunta",
+        "example": "Ejemplo",
+        "values": "Opción"
+      },
+      "scope": "Quién la ve",
+      "scopeName": {
+        "person": "Solo usted",
+        "workspace": "Todo el espacio de trabajo"
+      },
+      "scopeHint": {
+        "person": "Nadie más la ve, tampoco los administradores.",
+        "workspace": "Todos menos los invitados pueden aplicarla, y los administradores pueden cambiarla."
+      },
+      "refused": "La plantilla no es válida:",
+      "invalid": "La plantilla no es válida. Revise sus textos.",
+      "full": "Hay tantas plantillas como permite el espacio de trabajo. Elimine primero una que ya no necesite.",
+      "import": "Importar plantilla",
+      "importLede": "Elija un archivo exportado de Aiyori, aquí o en otro espacio de trabajo. No contiene claves ni accesos.",
+      "importSubmit": "Importar",
+      "file": "Archivo de la plantilla",
+      "fileDrop": "Suelte el archivo aquí",
+      "fileChoose": "Elegir un archivo",
+      "fileEmpty": "Ningún archivo elegido",
+      "fileClear": "Quitar el archivo",
+      "fileWrongType": "Una plantilla es un archivo .json.",
+      "fileTooLarge": "Una plantilla tiene como máximo 256 KB.",
+      "unreadable": "Este archivo no contiene ninguna plantilla.",
+      "save": "Guardar como plantilla",
+      "saveLede": "Elija qué acompaña al agente. Los canales, las personas y las horas se convierten en campos que rellena quien aplica la plantilla.",
+      "next": "Continuar",
+      "channel": "Canal de la configuración",
+      "channelHint": "Muestra los flujos de trabajo y los documentos de este canal. Déjelo vacío para un agente sin canal.",
+      "takes": {
+        "workflows": "Flujos de trabajo",
+        "skills": "Habilidades",
+        "documents": "Documentos"
+      },
+      "notDrafted": "Uno de estos no puede estar en una plantilla: un flujo de trabajo con otro agente o para todos los canales con una etiqueta, una habilidad con un archivo que no es texto o un documento sin texto.",
+      "check": "Revisar los textos",
+      "checkLede": "Se quitaron los nombres, las direcciones y los canales de este espacio de trabajo. Lea cada texto antes de compartirlo: lo demás que diga una frase, como el nombre de un cliente, sigue ahí.",
+      "saveSubmit": "Guardar plantilla",
+      "content": "Contenido",
+      "author": "Escrita por",
+      "you": "Usted",
+      "version": "Versión",
+      "updatedAt": "Cambiada",
+      "conflict": "Otra persona cambió esta plantilla entretanto.",
+      "delete": "Eliminar plantilla",
+      "deleteBody": "Deja de aparecer en la galería. Lo que se creó con ella se conserva.",
+      "actions": "Acciones de la plantilla",
+      "export": "Exportar",
+      "manage": "Cambiar o eliminar",
+      "onlyYou": "Solo usted",
+      "byAuthor": "De {{name}}",
+      "names": "Nombres que enlazan pasos, filas y archivos; cámbielos en el archivo exportado",
+      "byYou": "De usted",
+      "byDeleted": "De una cuenta eliminada",
+      "id": "Nombre corto",
+      "idHint": "El archivo exportado se llama así. Minúsculas, cifras y guiones.",
+      "values": "Valores por rellenar"
+    },
+    "policy": {
+      "title": "Plantillas",
+      "apply": "Quién aplica plantillas",
+      "writePerson": "Quién escribe plantillas para sí",
+      "writeWorkspace": "Quién escribe plantillas para todos",
+      "who": {
+        "everyone": "Todos menos los invitados",
+        "admins": "Solo los administradores"
+      },
+      "whoHint": {
+        "everyone": "Cada uno con sus propios derechos: una plantilla no da más.",
+        "admins": "Los demás solo leen las plantillas."
+      },
+      "offered": "Plantillas de Aiyori que se ofrecen",
+      "offeredHint": "Nadie puede aplicar ni actualizar una que no se ofrece. Lo que se creó con ella se conserva.",
+      "hidden": "No se ofrecen",
+      "noneHidden": "Se ofrecen todas",
+      "limit": {
+        "perPerson": "Plantillas por persona",
+        "workspace": "Plantillas para todos",
+        "kilobytes": "Tamaño de una plantilla en KB",
+        "parts": "Partes de una plantilla",
+        "channels": "Canales que admite un campo"
+      },
+      "upTo": "De 1 a {{max}}",
+      "conflict": "Otro administrador cambió la política entretanto.",
+      "invalid": "Uno de los valores está fuera de su rango."
+    },
+    "update": {
+      "title": "Versión",
+      "newer": "Hay una versión {{version}} de la plantilla.",
+      "current": "Es la versión actual de la plantilla, {{version}}.",
+      "open": "Actualizar",
+      "compare": "Comparar con la plantilla",
+      "dialog": "Actualizar {{title}}",
+      "lede": "Usted ve qué hará la actualización con cada parte antes de que escriba nada. Lo que se cambió aquí se conserva si no elige otra cosa.",
+      "submit": "Actualizar",
+      "values": "Valores nuevos",
+      "conflict": "Algo cambió desde que se mostró, o hay otra actualización en curso. Vuelva a mirarlo.",
+      "updating": "Comparando …",
+      "refused": "No puede actualizarla así: una parte o un valor de abajo dice por qué.",
+      "ready": "La actualización escribe las partes marcadas de abajo, con los derechos de usted.",
+      "readyBody": "Un flujo de trabajo que cambie pasa a ser suyo.",
+      "nothing": "La actualización no cambia nada.",
+      "rest": "Otras partes",
+      "now": "Contenido actual",
+      "columns": "Columnas",
+      "overwrite": "Sustituir por lo de la plantilla",
+      "restore": "Crear de nuevo",
+      "state": {
+        "same": "Sin cambios",
+        "changed": "Cambiada por la plantilla",
+        "edited": "Cambiada aquí",
+        "added": "Nueva",
+        "removed": "Se eliminará",
+        "gone": "Eliminada aquí",
+        "hidden": "De otra persona",
+        "stays": "Se queda, ya no forma parte",
+        "removedUnused": "Se eliminará si no se usa",
+        "disabled": "Se desactivará"
+      }
     }
   },
   "workflows": {

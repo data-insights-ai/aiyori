@@ -178,7 +178,7 @@ func TestANewParameterAsksForItsValue(t *testing.T) {
 func TestARowOfTheReleaseBeforeIsUpdated(t *testing.T) {
 	w, a := withKit(t, changes...)
 	first := newWorldOf(t, kit())
-	def, err := first.templates.Definition(first.as(first.owner), "kit")
+	def, _, err := first.templates.Definition(first.as(first.owner), "kit")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,6 +9,9 @@
 package templates
 
 import (
+	"time"
+	"uuid"
+
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
@@ -19,9 +22,12 @@ const ModuleName = "templates"
 // Source is where a template comes from.
 type Source string
 
-// SourceShipped is a template the release ships; written ones follow
-// (docs/explanation/templates.md, "Shipped and written templates").
-const SourceShipped Source = "shipped"
+// The sources (docs/explanation/templates.md, "Shipped and written
+// templates"): a template the release ships, or one a member wrote.
+const (
+	SourceShipped Source = "shipped"
+	SourceWritten Source = "written"
+)
 
 // Texts are a template's title, summary and parameter labels in one
 // language.
@@ -35,6 +41,13 @@ type Template struct {
 	// Texts are by language (en, de, es).
 	Texts      map[string]Texts
 	Definition []byte
+	// Scope, AuthorID (zero once their account was deleted), Manageable
+	// (the caller may change and delete it) and UpdatedAt are a written
+	// template's.
+	Scope      Scope
+	AuthorID   uuid.UUID
+	Manageable bool
+	UpdatedAt  time.Time
 }
 
 // Problem is one thing wrong with a definition, at its JSON pointer in

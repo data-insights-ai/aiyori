@@ -100,26 +100,46 @@ broken one fails `make test`.
 | shipped | YAML files in the binary, in the module's folder `definitions` | English, German, Spanish | a release |
 | written | `templates.definitions`, scope `person` or `workspace` | at least one language | its author; a workspace's also admins |
 
-- Every member (no guest) writes templates: `createAssistantTemplate`,
-  `updateAssistantTemplate` (names the version it changes, 409
-  otherwise), `deleteAssistantTemplate`. A `person` template is seen
-  only by its author, a `workspace` template by everyone, with its
-  author's name. By default every member may publish a `workspace`
-  template; the policy narrows it.
-- **Save a setup as a template.** `draftAssistantTemplate` takes an
+- Every member (no guest) writes templates: `createAgentTemplate`,
+  `updateAgentTemplate` (names the version it changes, 409
+  otherwise), `deleteAgentTemplate`. A `person` template is seen
+  only by its author, a `workspace` template by everyone but guests,
+  with its author's name. By default every member may publish a
+  `workspace` template; the policy narrows it. An admin also changes
+  and deletes a `workspace` template of someone else, never its scope.
+- The server counts the version: the one a definition holds is
+  replaced. A definition is checked when it is written and again when it
+  is applied, as a later release may know less or more kinds.
+- **Save a setup as a template.** `draftAgentTemplate` takes an
   assistant and the workflows, skills and documents the caller names
   and may read, and returns a definition without storing it: each
-  channel, person and time becomes a parameter. A time keeps its
-  current value as its example; a channel, person or address gets a
-  neutral placeholder marked as an example, never the current value,
-  so no id, name or address of the workspace stays in it. The caller
+  channel and time becomes a parameter, as does each person a workflow
+  names. A time keeps its current value as its example; a channel,
+  person or address gets a neutral placeholder marked as an example,
+  never the current value. In every text the ids, the names of accounts
+  and channels, mail addresses and the workspace's own address are
+  replaced by neutral words. A name of several words is found in any
+  case and with any separator (`bob-miller`); one word alone in a
+  sentence only as the account writes it, as many are ordinary words too.
+  The path of a skill's file loses names in any case, addresses and ids,
+  and the skill's texts name the file by its new path; `SKILL.md` stays.
+  The agent keeps its own name, and the columns of a data set and the
+  steps of a workflow theirs, since cells and references use them.
+  What no list of the workspace holds, such as a customer's name in a
+  sentence, stays: the caller reads the draft,
   edits it and creates the template.
+- A draft has one agent. The data sets a workflow fills or a document
+  shows come along empty, by their columns. Refused, with the place in
+  the request, are a workflow that names another agent, writes into a
+  direct conversation with others or runs in every channel with a label,
+  a skill with a file that is no text, and a document without text the
+  server reads.
 - **Export and import.** `getAgentTemplate` returns the definition;
-  the web app saves it as a file. Importing is `createAssistantTemplate`
+  the web app saves it as a file. Importing is `createAgentTemplate`
   with the file's content. A file is checked like any definition and
   carries no identifiers, keys or approvals.
 - A written template is its author's personal data (export field
-  `assistantTemplates`). Erasing the author deletes their `person`
+  `agentTemplates`). Erasing the author deletes their `person`
   templates and takes their name off `workspace` ones (ADR 0016).
 
 ## Applying
@@ -202,10 +222,14 @@ Billing is unchanged: `billing.ResolvePayer` decides for each run
 
 ## Policy and limits
 
-`getAssistantTemplatePolicy` and `setAssistantTemplatePolicy` (admins)
+`getAgentTemplatePolicy` and `setAgentTemplatePolicy` (admins)
 narrow what is open by default: who may apply, who may write `person`
 and `workspace` templates, which shipped templates the gallery offers.
-They also hold the limits, each a default an admin changes: 50 written
+A hidden shipped template is neither listed nor applied by anyone, admins
+included; what was applied from it stays. Admins apply and write
+whatever the policy says. A narrower policy leaves stored templates as
+they are, and their authors may still delete them.
+The policy also holds the limits, each a default an admin changes: 50 written
 templates per person, 500 in the workspace, 256 KiB and 30 parts per
 definition, 10 channels in a `channels` parameter. What a template
 creates counts against the bounds of workflows, skills and documents.
@@ -285,7 +309,7 @@ the server stopped.
 **Removing** deletes the workflows and skills the template created that
 still exist, takes the assistant out of the channels it was added to
 and disables an assistant the template created, unless the request
-says `keepAssistant`. Messages stay. A document the template created
+says `keepAgent`. Messages stay. A document the template created
 goes only while it is as applying wrote it: one somebody edited,
 renamed, replied to or made the channel's stays, and so does text put
 into the channel's document. A data set goes while it is empty, nothing
@@ -313,8 +337,8 @@ Tag `template`, scopes `template:read` and `template:write`, and
 operations and an admin's changes to others' templates (ADR 0009); each
 part needs its own operation's scope as well. `listAgentTemplates`,
 `getAgentTemplate`, `validateAgentTemplate`,
-`draftAssistantTemplate`, `createAssistantTemplate`,
-`updateAssistantTemplate`, `deleteAssistantTemplate`,
+`draftAgentTemplate`, `createAgentTemplate`,
+`updateAgentTemplate`, `deleteAgentTemplate`,
 `previewAgentTemplate`, `applyAgentTemplate`,
 `inviteAppliedAgentTemplateGuests` (a browser session alone),
 `listAppliedAgentTemplates`, `getAppliedAgentTemplate`,
@@ -322,15 +346,15 @@ part needs its own operation's scope as well. `listAgentTemplates`,
 `updateAppliedAgentTemplate`, `removeAppliedAgentTemplate` and
 the two policy operations. All others work with an API key and through MCP;
 assistants get no tool for them in this version: an agent drafts a
-template through `draftAssistantTemplate` over MCP.
+template through `draftAgentTemplate` over MCP.
 
 Each part's operation writes its own audit entry. On top, by
 identifiers only: `assistant_template.created`, `.changed`, `.deleted`,
 `.applied`, `.updated`, `.removed`, `assistant_template_policy.updated`.
 
-`assistant-template.changed` goes to everyone signed in for a shipped
+`agent-template.changed` goes to everyone signed in for a shipped
 or `workspace` template and to the author for a `person` one;
-`applied-assistant-template.changed` to the owner, or the admins. Clients
+`applied-agent-template.changed` to the owner, or the admins. Clients
 refetch.
 
 ## Module
@@ -352,8 +376,7 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 
 ## Shipped templates
 
-These six are shipped. Written templates, save as template, export and
-import and the policy are tickets TPL-4 to TPL-11.
+These six are shipped.
 
 | Template | Workflow | Other parts |
 |---|---|---|

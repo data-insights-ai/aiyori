@@ -526,6 +526,27 @@ func (e AgentTemplateDocumentSection) Valid() bool {
 	}
 }
 
+// Defines values for AgentTemplateDraftRequestLanguage.
+const (
+	AgentTemplateDraftRequestLanguageDe AgentTemplateDraftRequestLanguage = "de"
+	AgentTemplateDraftRequestLanguageEn AgentTemplateDraftRequestLanguage = "en"
+	AgentTemplateDraftRequestLanguageEs AgentTemplateDraftRequestLanguage = "es"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateDraftRequestLanguage enum.
+func (e AgentTemplateDraftRequestLanguage) Valid() bool {
+	switch e {
+	case AgentTemplateDraftRequestLanguageDe:
+		return true
+	case AgentTemplateDraftRequestLanguageEn:
+		return true
+	case AgentTemplateDraftRequestLanguageEs:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentTemplateParameterType.
 const (
 	AgentTemplateParameterTypeAddresses AgentTemplateParameterType = "addresses"
@@ -745,15 +766,54 @@ func (e AgentTemplateRefusalCode) Valid() bool {
 	}
 }
 
+// Defines values for AgentTemplateScope.
+const (
+	AgentTemplateScopePerson    AgentTemplateScope = "person"
+	AgentTemplateScopeWorkspace AgentTemplateScope = "workspace"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateScope enum.
+func (e AgentTemplateScope) Valid() bool {
+	switch e {
+	case AgentTemplateScopePerson:
+		return true
+	case AgentTemplateScopeWorkspace:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentTemplateSource.
 const (
 	AgentTemplateSourceShipped AgentTemplateSource = "shipped"
+	AgentTemplateSourceWritten AgentTemplateSource = "written"
 )
 
 // Valid indicates whether the value is a known member of the AgentTemplateSource enum.
 func (e AgentTemplateSource) Valid() bool {
 	switch e {
 	case AgentTemplateSourceShipped:
+		return true
+	case AgentTemplateSourceWritten:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentTemplateWriters.
+const (
+	AgentTemplateWritersAdmins   AgentTemplateWriters = "admins"
+	AgentTemplateWritersEveryone AgentTemplateWriters = "everyone"
+)
+
+// Valid indicates whether the value is a known member of the AgentTemplateWriters enum.
+func (e AgentTemplateWriters) Valid() bool {
+	switch e {
+	case AgentTemplateWritersAdmins:
+		return true
+	case AgentTemplateWritersEveryone:
 		return true
 	default:
 		return false
@@ -1281,6 +1341,10 @@ const (
 	AuditActionAssistantObserved                 AuditAction = "assistant.observed"
 	AuditActionAssistantSummaryReset             AuditAction = "assistant.summary_reset"
 	AuditActionAssistantTemplateApplied          AuditAction = "assistant_template.applied"
+	AuditActionAssistantTemplateChanged          AuditAction = "assistant_template.changed"
+	AuditActionAssistantTemplateCreated          AuditAction = "assistant_template.created"
+	AuditActionAssistantTemplateDeleted          AuditAction = "assistant_template.deleted"
+	AuditActionAssistantTemplatePolicyUpdated    AuditAction = "assistant_template_policy.updated"
 	AuditActionAssistantTemplateRemoved          AuditAction = "assistant_template.removed"
 	AuditActionAssistantTemplateUpdated          AuditAction = "assistant_template.updated"
 	AuditActionAssistantToolCalled               AuditAction = "assistant.tool_called"
@@ -1549,6 +1613,14 @@ func (e AuditAction) Valid() bool {
 	case AuditActionAssistantSummaryReset:
 		return true
 	case AuditActionAssistantTemplateApplied:
+		return true
+	case AuditActionAssistantTemplateChanged:
+		return true
+	case AuditActionAssistantTemplateCreated:
+		return true
+	case AuditActionAssistantTemplateDeleted:
+		return true
+	case AuditActionAssistantTemplatePolicyUpdated:
 		return true
 	case AuditActionAssistantTemplateRemoved:
 		return true
@@ -6624,13 +6696,25 @@ type AgentTaskList struct {
 
 // AgentTemplate defines model for AgentTemplate.
 type AgentTemplate struct {
+	// AuthorId Who wrote a written template; absent once their account was deleted.
+	AuthorId *openapi_types.UUID `json:"authorId,omitempty"`
+
 	// Definition A template's definition, one document with one schema whoever wrote it (docs/explanation/templates.md). It names exactly one assistant part.
 	Definition AgentTemplateDefinition `json:"definition"`
 	Id         string                  `json:"id"`
 
-	// Source shipped by the release; written templates follow.
-	Source  AgentTemplateSource `json:"source"`
-	Version int                 `json:"version"`
+	// Manageable Whether the caller may change and delete it; absent for a shipped one.
+	Manageable *bool `json:"manageable,omitempty"`
+
+	// Scope Who sees a written template, its author alone or everyone but guests.
+	Scope *AgentTemplateScope `json:"scope,omitempty"`
+
+	// Source Shipped by the release, or written by a member of the workspace.
+	Source AgentTemplateSource `json:"source"`
+
+	// UpdatedAt When a written template last changed.
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+	Version   int        `json:"version"`
 }
 
 // AgentTemplateAgentChoice The template's assistant: an existing one (agentId), which keeps its name and instructions, or a new one with owner, provider and model (listAgentModels), named and instructed by the template. An admin creates the organization's, everyone their own (createAgent).
@@ -6660,6 +6744,15 @@ type AgentTemplateApplication struct {
 	Values map[string]any `json:"values"`
 }
 
+// AgentTemplateCreate defines model for AgentTemplateCreate.
+type AgentTemplateCreate struct {
+	// Definition An AgentTemplateDefinition.
+	Definition map[string]any `json:"definition"`
+
+	// Scope Who sees a written template, its author alone or everyone but guests.
+	Scope AgentTemplateScope `json:"scope"`
+}
+
 // AgentTemplateDefinition A template's definition, one document with one schema whoever wrote it (docs/explanation/templates.md). It names exactly one assistant part.
 type AgentTemplateDefinition struct {
 	Id         string                    `json:"id"`
@@ -6676,18 +6769,59 @@ type AgentTemplateDefinition struct {
 // AgentTemplateDocumentSection A section of a channel document's default layout that people write themselves, whatever language its heading is in: Purpose, or Links and files.
 type AgentTemplateDocumentSection string
 
+// AgentTemplateDraft defines model for AgentTemplateDraft.
+type AgentTemplateDraft struct {
+	// Definition A template's definition, one document with one schema whoever wrote it (docs/explanation/templates.md). It names exactly one assistant part.
+	Definition AgentTemplateDefinition `json:"definition"`
+}
+
+// AgentTemplateDraftRequest defines model for AgentTemplateDraftRequest.
+type AgentTemplateDraftRequest struct {
+	AgentId     openapi_types.UUID    `json:"agentId"`
+	DocumentIds *[]openapi_types.UUID `json:"documentIds,omitempty"`
+
+	// Language The language of the draft's title and of its parameters' labels.
+	Language    *AgentTemplateDraftRequestLanguage `json:"language,omitempty"`
+	SkillIds    *[]openapi_types.UUID              `json:"skillIds,omitempty"`
+	WorkflowIds *[]openapi_types.UUID              `json:"workflowIds,omitempty"`
+}
+
+// AgentTemplateDraftRequestLanguage The language of the draft's title and of its parameters' labels.
+type AgentTemplateDraftRequestLanguage string
+
 // AgentTemplateFile defines model for AgentTemplateFile.
 type AgentTemplateFile struct {
 	Content string `json:"content"`
 	Path    string `json:"path"`
 }
 
+// AgentTemplateLimits defines model for AgentTemplateLimits.
+type AgentTemplateLimits struct {
+	// Channels The channels one channels parameter takes when a template is applied.
+	Channels int `json:"channels"`
+
+	// DefinitionBytes The size of a written definition.
+	DefinitionBytes int `json:"definitionBytes"`
+
+	// Parts The parts of a written definition.
+	Parts int `json:"parts"`
+
+	// PerPerson Written templates of one author, of both scopes.
+	PerPerson int `json:"perPerson"`
+
+	// Workspace Templates of scope workspace.
+	Workspace int `json:"workspace"`
+}
+
 // AgentTemplateList defines model for AgentTemplateList.
 type AgentTemplateList struct {
 	Items []AgentTemplateSummary `json:"items"`
 
-	// NextCursor Absent after the last page; the shipped templates are one page.
+	// NextCursor Absent after the last page.
 	NextCursor *string `json:"nextCursor,omitempty"`
+
+	// Viewer What the policy lets the caller do.
+	Viewer *AgentTemplateViewer `json:"viewer,omitempty"`
 }
 
 // AgentTemplateParameter A value whoever applies the template chooses, written {{params.<name>}} where it goes. In a text field it is put in as text (text, choice, timeOfDay, timeZone; in a workflow's name and its steps' texts also a channel, as its name); a field that holds a place, a person, a time, weekdays, words or a choice takes it only as its whole value, of its type. Any other {{reference}} stays as written, for a workflow's engine to resolve in each run.
@@ -6745,6 +6879,48 @@ type AgentTemplatePartScope string
 
 // AgentTemplatePartKind defines model for AgentTemplatePartKind.
 type AgentTemplatePartKind string
+
+// AgentTemplatePolicy defines model for AgentTemplatePolicy.
+type AgentTemplatePolicy struct {
+	// Apply Every member, or the admins alone.
+	Apply    AgentTemplateWriters `json:"apply"`
+	Ceilings AgentTemplateLimits  `json:"ceilings"`
+
+	// Hidden The shipped templates nobody is offered, by id.
+	Hidden []string            `json:"hidden"`
+	Limits AgentTemplateLimits `json:"limits"`
+
+	// Shipped Every template the release ships, the hidden ones too.
+	Shipped   []AgentTemplateSummary `json:"shipped"`
+	UpdatedAt *time.Time             `json:"updatedAt,omitempty"`
+	UpdatedBy *openapi_types.UUID    `json:"updatedBy,omitempty"`
+
+	// Version Sent back with a change; 0 while no admin set one.
+	Version int `json:"version"`
+
+	// WritePerson Every member, or the admins alone.
+	WritePerson AgentTemplateWriters `json:"writePerson"`
+
+	// WriteWorkspace Every member, or the admins alone.
+	WriteWorkspace AgentTemplateWriters `json:"writeWorkspace"`
+}
+
+// AgentTemplatePolicyChange defines model for AgentTemplatePolicyChange.
+type AgentTemplatePolicyChange struct {
+	// Apply Every member, or the admins alone.
+	Apply  AgentTemplateWriters `json:"apply"`
+	Hidden []string             `json:"hidden"`
+	Limits AgentTemplateLimits  `json:"limits"`
+
+	// Version The version it replaces.
+	Version int `json:"version"`
+
+	// WritePerson Every member, or the admins alone.
+	WritePerson AgentTemplateWriters `json:"writePerson"`
+
+	// WriteWorkspace Every member, or the admins alone.
+	WriteWorkspace AgentTemplateWriters `json:"writeWorkspace"`
+}
 
 // AgentTemplatePreview defines model for AgentTemplatePreview.
 type AgentTemplatePreview struct {
@@ -6922,6 +7098,9 @@ type AgentTemplateRefusal struct {
 // AgentTemplateRefusalCode forbidden: the caller, or the API key's scopes, may not; notFound: the caller does not reach what it names; conflict: it is taken or at a limit; invalid: the part does not hold (problems); encrypted: its channel is end-to-end encrypted, so nothing of it can be there.
 type AgentTemplateRefusalCode string
 
+// AgentTemplateScope Who sees a written template, its author alone or everyone but guests.
+type AgentTemplateScope string
+
 // AgentTemplateSkillDigest defines model for AgentTemplateSkillDigest.
 type AgentTemplateSkillDigest struct {
 	Digest string `json:"digest"`
@@ -6930,14 +7109,22 @@ type AgentTemplateSkillDigest struct {
 	Part int `json:"part"`
 }
 
-// AgentTemplateSource shipped by the release; written templates follow.
+// AgentTemplateSource Shipped by the release, or written by a member of the workspace.
 type AgentTemplateSource string
 
 // AgentTemplateSummary defines model for AgentTemplateSummary.
 type AgentTemplateSummary struct {
-	Id string `json:"id"`
+	// AuthorId Who wrote a written template; absent once their account was deleted.
+	AuthorId *openapi_types.UUID `json:"authorId,omitempty"`
+	Id       string              `json:"id"`
 
-	// Source shipped by the release; written templates follow.
+	// Manageable Whether the caller may change and delete it; absent for a shipped one.
+	Manageable *bool `json:"manageable,omitempty"`
+
+	// Scope Who sees a written template, its author alone or everyone but guests.
+	Scope *AgentTemplateScope `json:"scope,omitempty"`
+
+	// Source Shipped by the release, or written by a member of the workspace.
 	Source AgentTemplateSource `json:"source"`
 
 	// Texts The texts by language; a shipped template has all three.
@@ -6960,6 +7147,18 @@ type AgentTemplateTextsByLanguage struct {
 	Es *AgentTemplateTexts `json:"es,omitempty"`
 }
 
+// AgentTemplateUpdate defines model for AgentTemplateUpdate.
+type AgentTemplateUpdate struct {
+	// Definition An AgentTemplateDefinition.
+	Definition map[string]any `json:"definition"`
+
+	// Scope Who sees a written template, its author alone or everyone but guests.
+	Scope *AgentTemplateScope `json:"scope,omitempty"`
+
+	// Version The version it replaces.
+	Version int `json:"version"`
+}
+
 // AgentTemplateValidation defines model for AgentTemplateValidation.
 type AgentTemplateValidation struct {
 	Problems []AgentTemplateProblem `json:"problems"`
@@ -6971,6 +7170,20 @@ type AgentTemplateValidationRequest struct {
 	// Definition An AgentTemplateDefinition; what does not hold is a problem of the answer.
 	Definition map[string]any `json:"definition"`
 }
+
+// AgentTemplateViewer What the policy lets the caller do.
+type AgentTemplateViewer struct {
+	MayApply bool `json:"mayApply"`
+
+	// MayWritePerson Write templates of scope person.
+	MayWritePerson bool `json:"mayWritePerson"`
+
+	// MayWriteWorkspace Write templates of scope workspace.
+	MayWriteWorkspace bool `json:"mayWriteWorkspace"`
+}
+
+// AgentTemplateWriters Every member, or the admins alone.
+type AgentTemplateWriters string
 
 // AgentTrustLevel How far a trust rule reaches: conversation, the tools it names in one conversation (channelId); target, the destinations it names in targets (mail:<address>, mail:@<domain>, host:<name>, host:*.<domain> one label below, host:**.<domain> the domain and below, folder:<id>, file:<id>), every destination of a call matching; tool, the tools it names; all, every tool that would ask, for a person 30 days at most.
 type AgentTrustLevel string
@@ -7403,7 +7616,7 @@ type AppliedAgentTemplate struct {
 	OwnerId *openapi_types.UUID        `json:"ownerId,omitempty"`
 	Parts   []AppliedAgentTemplatePart `json:"parts"`
 
-	// Source shipped by the release; written templates follow.
+	// Source Shipped by the release, or written by a member of the workspace.
 	Source          AgentTemplateSource `json:"source"`
 	TemplateId      string              `json:"templateId"`
 	TemplateVersion int                 `json:"templateVersion"`
@@ -7603,12 +7816,12 @@ type AttachmentThumbnail struct {
 	Width int `json:"width"`
 }
 
-// AuditAction What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote. assistant.created is an assistant created (details hold its owner and model, never its instructions). assistant.updated is an assistant's settings changed (details name the fields). assistant.disabled is an assistant disabled, its keys ended. assistant.enabled is an assistant enabled again. assistant.answered is an answer of an assistant (details hold the model, the usage and the key that paid). assistant.tool_called is a tool an assistant called in a run. assistant_hook.created is a rule of the assistants created. assistant_hook.deleted is a rule of the assistants deleted. assistant_event_rule.created is a channel's event rule created. assistant_event_rule.updated is a channel's event rule changed. assistant_event_rule.deleted is a channel's event rule deleted. assistant_confirmation.decided is a confirmation an assistant asked for decided. assistant.answer_reviewed is an answer held for the person it is for posted or kept by them (details hold the decision, never the text). assistant.observed is an observing assistant's decision to answer in a channel. assistant.browser_run is a browser an assistant ran in a sandbox. assistant.command_run is a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output). assistant.summary_reset is the summaries of a conversation reset. assistant.answer_stopped is an answer stopped or taken over. assistant.evaluation_started is an evaluation of an assistant's versions started. assistant_instructions.updated is the organization's instructions for every assistant changed (details hold their length, never their text). assistant_trust_policy.updated is the organization's caps on what people let assistants do without asking changed. ai_billing.updated is the policy of who pays the assistants changed. ai_search.updated is the model of the workspace search changed. ai_key.created is a provider key added. ai_key.replaced is a provider key replaced. ai_key.limits_set is a provider key's limits set. ai_key.deleted is a provider key deleted. ai_person_limit.set is a person's limit of AI spend set. ai_person_limit.removed is a person's limit of AI spend removed. skill.created is a skill added. skill.replaced is a skill's files replaced. skill.approved is a skill approved. skill.deleted is a skill deleted. skill.read is a skill an assistant read in a run. skill.script_run is a skill's script run in a sandbox. skill_proposal.created is a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason). skill_proposal.accepted is a skill proposal accepted, as proposed or edited; the skill's own write is recorded too. skill_proposal.rejected is a skill proposal rejected and deleted. connector.called is a tool of a connector called in a run. connector_server.created is a server added to the connector catalog. connector_server.deleted is a server removed from the connector catalog. connector_server.updated is a server of the connector catalog changed. connector.created is a connector bound. connector.deleted is a connector removed. connector.connected is a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address). connector.accesses_changed is what a connection to a built-in connector may be used for changed. connector.disconnected is a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant). connector.skills_imported is a connector's skills imported. connector_app.added is a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret). connector_app.secret_replaced is a person replaced the client secret of an app of their own. connector_app.removed is a person removed an app of their own. connector_installation_app.set is an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret). connector_installation_app.removed is an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it. data_set.created is a data set was created (target the channel; details hold its id and who reads it, never its name). data_set.updated is a data set's settings changed (target the channel; details hold its id, who reads it and how many rows widening deleted). data_set.deleted is a data set was deleted with its rows (target the channel; details hold its id). data_set.source_called is a data set of the setting own called its tool for a reader (target the channel; details hold its id and the tool, never its arguments or answer). data_set_policy.updated is an admin changed the workspace's policy for data sets (details hold version, the limits and the released tools). dictation_settings.updated is the dictation settings changed (details name the fields, never the key). document.created is a document was created (target the conversation; details hold its id, never its title or text). document.deleted is a document was deleted with its message and thread (target the conversation; details hold its id). document.channel_set is a document became the one its channel shows first (target the conversation; details hold its id). document_edit.applied is an assistant, a workflow or another service account edited a document (target the conversation; details hold documentId, editId, the count of blocks, and run, for and workflow where there are any, never the text). document_edit.suggested is as document_edit.applied, for an edit that waits for a person. document_edit.accepted is a person accepted a suggested edit (target the conversation; details hold documentId, editId and by, who suggested it). document_edit.rejected is a person rejected a suggested edit (details as document_edit.accepted). document_edit.undone is a person undid an edit of automation (details as document_edit.accepted). document_policy.updated is an admin changed the workspace's policy for documents (details hold version, creators and the limits). emoji.added is a custom emoji was added. emoji.deleted is a custom emoji was deleted. encryption.keys_set is a person set up their encryption keys and key backup, or reset them (details.reset). encryption.recovery_code_regenerated is a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing. encryption.passkey_added is a person let one more passkey open their key backup. encryption.passkey_removed is a person stopped a passkey from opening their key backup. encryption.backup_recovered is a device of the person opened their key backup (details.method passkey or recoveryCode). encryption.device_added is a person added a device for encrypted channels (target the device). encryption.device_removed is a person removed a device (target the device). encryption.commit_skipped is a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters). encryption.group_reset is a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device). gif_provider.updated is the GIF search's settings changed (details name the fields, never the key). my_mail.searched is an API key searched its owner's own mail (details.found, how many mails; never the query or the mails). my_mail.read is an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content). my_mail.draft_created is a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.sent is a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.labels_changed is a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes). calendar_event.created is a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content). calendar_event.updated is the same, changed an event. calendar_event.deleted is the same, deleted an event. drive_file.created is a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text). drive_file.updated is the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content). document.edited is a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text). group.created is a group was created (target groups/<id>). group.updated is a group's handle or name changed. group.deleted is a group was deleted; channels keep the members it brought in. group.member_added is someone was added to a group (details.user). group.member_removed is someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out. group.claim_set is an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim). group.claim_failed is a sign-in's group claim could not be applied (details.provider); the sign-in went on. group.google_failed is no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason). group.google_set is no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it. hold.created is a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels). hold.updated is a compliance account changed what a hold covers (details hold the id of its step, the counts and the version). hold.released is a compliance account released a hold (details hold the id of its step). hold.settings_updated is a compliance account changed the settings for legal holds (details hold the id of its step and the setting). hold.export_requested is a compliance account asked for an export of a hold (details hold the id of its step and the export's id). hold.export_finished is an export of a hold was written or failed (details hold its state, counts, SHA-256 and key). hold.export_downloaded is a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256). import.created is an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content). import.finished is a run of an import from Mattermost (details hold its state and counts, never content). import.people_mapped is an admin chose where people of an import go (details hold how many, never names). import.person_mapped is an admin sent a person of an import to an existing account, the target (details hold the import's id). webhook.created is someone created a webhook in a channel. webhook.updated is a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token). webhook.secret_rotated is a webhook got a new token or signing secret. webhook.deleted is a webhook was deleted. webhook.paused is a channel owner's webhook paused because its creator's account was disabled or left its channel. webhook.resumed is an owner of the channel or an admin resumed a paused webhook and became its creator. slash_command.created is an admin registered a slash command. slash_command.updated is a slash command changed. slash_command.secret_rotated is a slash command got a new signing secret. slash_command.deleted is a slash command was deleted. meeting_app.set is an admin set up a meeting tool or replaced its credentials. meeting_app.deleted is an admin removed a meeting tool. meeting_call_settings.set is an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount). meeting_delegation.set is no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access). meeting_delegation.deleted is no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool. mailbox.settings_changed is no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode). mailbox.connected is no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode). mailbox.mode_changed is no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past). mailbox.disconnected is no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address). mailbox.stopped is no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason). mailbox.mail_sent is no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains). meeting_feed.connected is a channel was connected to a meeting tool. meeting_feed.updated is a feed's assistant or meeting changed. meeting_feed.deleted is a channel was disconnected from a meeting tool. meeting_connection.removed is no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day). meeting_call.created is a person started a video call in a conversation. scanning_settings.updated is the malware scanning settings changed (details name the fields). message_proposal.sent is a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text). scim.connection_created is an admin connected a provider's provisioning (target the provider, details.account its service account). scim.token_rotated is an admin replaced a connection's token. scim.connection_deleted is an admin removed a provider's provisioning; its service account is disabled. scim.account_adopted is an admin handed an existing account to a provider's provisioning (details.provider). scim.user_created is a provider created an account, or brought back one it removed (actor its service account). scim.user_updated is a provider changed an account (details.fields names them). scim.user_deactivated is a provider disabled an account (active false); its sessions ended. scim.user_removed is a provider deleted an account; it is disabled, its data kept. scim.user_relinked is a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended. channel_share.created is an admin invited another workspace into a channel. channel_share.connected is a channel was connected with the other workspace. channel_share.ended is sharing a channel ended, on either side. assistant_template.applied is a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry. assistant_template.updated is an applied template was updated (target applied-assistant-templates/<id>; details templateId, version and per part written, created or removed its kind, id and state), beside each part's own entry. assistant_template.removed is an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry. workflow.created is a workflow was created (target workflows/<id>; details channelId), or, with details.draft, one was proposed to its actor as a draft (details proposedBy, and run for an assistant's). workflow.changed is a workflow got a new version or name (details version); with details.draft a draft. workflow.enabled is a workflow was enabled, a draft among them, which makes it a workflow; with details.channelId a workspace workflow resumed in that channel alone. workflow.paused is a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, formDeleted when someone deleted the form it keeps in a channel, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row). workflow.deleted is a workflow was deleted with its versions; with details.draft a draft, by its person or, with reason expired and no actor, because nobody enabled it. workflow_run.started is a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time. workflow_run.canceled is a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced. workflow_run.retried is a person let a failed workflow run go on from the step that failed. workflow_step.acted is a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted). workflow_policy.updated is an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays). workflow_limits.updated is a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
+// AuditAction What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote. assistant.created is an assistant created (details hold its owner and model, never its instructions). assistant.updated is an assistant's settings changed (details name the fields). assistant.disabled is an assistant disabled, its keys ended. assistant.enabled is an assistant enabled again. assistant.answered is an answer of an assistant (details hold the model, the usage and the key that paid). assistant.tool_called is a tool an assistant called in a run. assistant_hook.created is a rule of the assistants created. assistant_hook.deleted is a rule of the assistants deleted. assistant_event_rule.created is a channel's event rule created. assistant_event_rule.updated is a channel's event rule changed. assistant_event_rule.deleted is a channel's event rule deleted. assistant_confirmation.decided is a confirmation an assistant asked for decided. assistant.answer_reviewed is an answer held for the person it is for posted or kept by them (details hold the decision, never the text). assistant.observed is an observing assistant's decision to answer in a channel. assistant.browser_run is a browser an assistant ran in a sandbox. assistant.command_run is a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output). assistant.summary_reset is the summaries of a conversation reset. assistant.answer_stopped is an answer stopped or taken over. assistant.evaluation_started is an evaluation of an assistant's versions started. assistant_instructions.updated is the organization's instructions for every assistant changed (details hold their length, never their text). assistant_trust_policy.updated is the organization's caps on what people let assistants do without asking changed. ai_billing.updated is the policy of who pays the assistants changed. ai_search.updated is the model of the workspace search changed. ai_key.created is a provider key added. ai_key.replaced is a provider key replaced. ai_key.limits_set is a provider key's limits set. ai_key.deleted is a provider key deleted. ai_person_limit.set is a person's limit of AI spend set. ai_person_limit.removed is a person's limit of AI spend removed. skill.created is a skill added. skill.replaced is a skill's files replaced. skill.approved is a skill approved. skill.deleted is a skill deleted. skill.read is a skill an assistant read in a run. skill.script_run is a skill's script run in a sandbox. skill_proposal.created is a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason). skill_proposal.accepted is a skill proposal accepted, as proposed or edited; the skill's own write is recorded too. skill_proposal.rejected is a skill proposal rejected and deleted. connector.called is a tool of a connector called in a run. connector_server.created is a server added to the connector catalog. connector_server.deleted is a server removed from the connector catalog. connector_server.updated is a server of the connector catalog changed. connector.created is a connector bound. connector.deleted is a connector removed. connector.connected is a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address). connector.accesses_changed is what a connection to a built-in connector may be used for changed. connector.disconnected is a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant). connector.skills_imported is a connector's skills imported. connector_app.added is a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret). connector_app.secret_replaced is a person replaced the client secret of an app of their own. connector_app.removed is a person removed an app of their own. connector_installation_app.set is an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret). connector_installation_app.removed is an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it. data_set.created is a data set was created (target the channel; details hold its id and who reads it, never its name). data_set.updated is a data set's settings changed (target the channel; details hold its id, who reads it and how many rows widening deleted). data_set.deleted is a data set was deleted with its rows (target the channel; details hold its id). data_set.source_called is a data set of the setting own called its tool for a reader (target the channel; details hold its id and the tool, never its arguments or answer). data_set_policy.updated is an admin changed the workspace's policy for data sets (details hold version, the limits and the released tools). dictation_settings.updated is the dictation settings changed (details name the fields, never the key). document.created is a document was created (target the conversation; details hold its id, never its title or text). document.deleted is a document was deleted with its message and thread (target the conversation; details hold its id). document.channel_set is a document became the one its channel shows first (target the conversation; details hold its id). document_edit.applied is an assistant, a workflow or another service account edited a document (target the conversation; details hold documentId, editId, the count of blocks, and run, for and workflow where there are any, never the text). document_edit.suggested is as document_edit.applied, for an edit that waits for a person. document_edit.accepted is a person accepted a suggested edit (target the conversation; details hold documentId, editId and by, who suggested it). document_edit.rejected is a person rejected a suggested edit (details as document_edit.accepted). document_edit.undone is a person undid an edit of automation (details as document_edit.accepted). document_policy.updated is an admin changed the workspace's policy for documents (details hold version, creators and the limits). emoji.added is a custom emoji was added. emoji.deleted is a custom emoji was deleted. encryption.keys_set is a person set up their encryption keys and key backup, or reset them (details.reset). encryption.recovery_code_regenerated is a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing. encryption.passkey_added is a person let one more passkey open their key backup. encryption.passkey_removed is a person stopped a passkey from opening their key backup. encryption.backup_recovered is a device of the person opened their key backup (details.method passkey or recoveryCode). encryption.device_added is a person added a device for encrypted channels (target the device). encryption.device_removed is a person removed a device (target the device). encryption.commit_skipped is a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters). encryption.group_reset is a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device). gif_provider.updated is the GIF search's settings changed (details name the fields, never the key). my_mail.searched is an API key searched its owner's own mail (details.found, how many mails; never the query or the mails). my_mail.read is an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content). my_mail.draft_created is a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.sent is a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.labels_changed is a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes). calendar_event.created is a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content). calendar_event.updated is the same, changed an event. calendar_event.deleted is the same, deleted an event. drive_file.created is a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text). drive_file.updated is the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content). document.edited is a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text). group.created is a group was created (target groups/<id>). group.updated is a group's handle or name changed. group.deleted is a group was deleted; channels keep the members it brought in. group.member_added is someone was added to a group (details.user). group.member_removed is someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out. group.claim_set is an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim). group.claim_failed is a sign-in's group claim could not be applied (details.provider); the sign-in went on. group.google_failed is no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason). group.google_set is no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it. hold.created is a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels). hold.updated is a compliance account changed what a hold covers (details hold the id of its step, the counts and the version). hold.released is a compliance account released a hold (details hold the id of its step). hold.settings_updated is a compliance account changed the settings for legal holds (details hold the id of its step and the setting). hold.export_requested is a compliance account asked for an export of a hold (details hold the id of its step and the export's id). hold.export_finished is an export of a hold was written or failed (details hold its state, counts, SHA-256 and key). hold.export_downloaded is a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256). import.created is an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content). import.finished is a run of an import from Mattermost (details hold its state and counts, never content). import.people_mapped is an admin chose where people of an import go (details hold how many, never names). import.person_mapped is an admin sent a person of an import to an existing account, the target (details hold the import's id). webhook.created is someone created a webhook in a channel. webhook.updated is a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token). webhook.secret_rotated is a webhook got a new token or signing secret. webhook.deleted is a webhook was deleted. webhook.paused is a channel owner's webhook paused because its creator's account was disabled or left its channel. webhook.resumed is an owner of the channel or an admin resumed a paused webhook and became its creator. slash_command.created is an admin registered a slash command. slash_command.updated is a slash command changed. slash_command.secret_rotated is a slash command got a new signing secret. slash_command.deleted is a slash command was deleted. meeting_app.set is an admin set up a meeting tool or replaced its credentials. meeting_app.deleted is an admin removed a meeting tool. meeting_call_settings.set is an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount). meeting_delegation.set is no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access). meeting_delegation.deleted is no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool. mailbox.settings_changed is no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode). mailbox.connected is no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode). mailbox.mode_changed is no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past). mailbox.disconnected is no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address). mailbox.stopped is no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason). mailbox.mail_sent is no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains). meeting_feed.connected is a channel was connected to a meeting tool. meeting_feed.updated is a feed's assistant or meeting changed. meeting_feed.deleted is a channel was disconnected from a meeting tool. meeting_connection.removed is no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day). meeting_call.created is a person started a video call in a conversation. scanning_settings.updated is the malware scanning settings changed (details name the fields). message_proposal.sent is a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text). scim.connection_created is an admin connected a provider's provisioning (target the provider, details.account its service account). scim.token_rotated is an admin replaced a connection's token. scim.connection_deleted is an admin removed a provider's provisioning; its service account is disabled. scim.account_adopted is an admin handed an existing account to a provider's provisioning (details.provider). scim.user_created is a provider created an account, or brought back one it removed (actor its service account). scim.user_updated is a provider changed an account (details.fields names them). scim.user_deactivated is a provider disabled an account (active false); its sessions ended. scim.user_removed is a provider deleted an account; it is disabled, its data kept. scim.user_relinked is a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended. channel_share.created is an admin invited another workspace into a channel. channel_share.connected is a channel was connected with the other workspace. channel_share.ended is sharing a channel ended, on either side. assistant_template.created is a member stored a template they wrote (target assistant-templates/<id>; details scope and version, never its texts). assistant_template.changed is a written template's definition or scope changed (target assistant-templates/<id>; details scope and version). assistant_template.deleted is a written template was deleted (target assistant-templates/<id>; details scope and version). assistant_template_policy.updated is an admin changed the workspace's policy for templates (details hold version, who applies and writes, the hidden templates and the limits). assistant_template.applied is a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry. assistant_template.updated is an applied template was updated (target applied-assistant-templates/<id>; details templateId, version and per part written, created or removed its kind, id and state), beside each part's own entry. assistant_template.removed is an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry. workflow.created is a workflow was created (target workflows/<id>; details channelId), or, with details.draft, one was proposed to its actor as a draft (details proposedBy, and run for an assistant's). workflow.changed is a workflow got a new version or name (details version); with details.draft a draft. workflow.enabled is a workflow was enabled, a draft among them, which makes it a workflow; with details.channelId a workspace workflow resumed in that channel alone. workflow.paused is a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, formDeleted when someone deleted the form it keeps in a channel, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row). workflow.deleted is a workflow was deleted with its versions; with details.draft a draft, by its person or, with reason expired and no actor, because nobody enabled it. workflow_run.started is a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time. workflow_run.canceled is a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced. workflow_run.retried is a person let a failed workflow run go on from the step that failed. workflow_step.acted is a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted). workflow_policy.updated is an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays). workflow_limits.updated is a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
 type AuditAction string
 
 // AuditEvent defines model for AuditEvent.
 type AuditEvent struct {
-	// Action What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote. assistant.created is an assistant created (details hold its owner and model, never its instructions). assistant.updated is an assistant's settings changed (details name the fields). assistant.disabled is an assistant disabled, its keys ended. assistant.enabled is an assistant enabled again. assistant.answered is an answer of an assistant (details hold the model, the usage and the key that paid). assistant.tool_called is a tool an assistant called in a run. assistant_hook.created is a rule of the assistants created. assistant_hook.deleted is a rule of the assistants deleted. assistant_event_rule.created is a channel's event rule created. assistant_event_rule.updated is a channel's event rule changed. assistant_event_rule.deleted is a channel's event rule deleted. assistant_confirmation.decided is a confirmation an assistant asked for decided. assistant.answer_reviewed is an answer held for the person it is for posted or kept by them (details hold the decision, never the text). assistant.observed is an observing assistant's decision to answer in a channel. assistant.browser_run is a browser an assistant ran in a sandbox. assistant.command_run is a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output). assistant.summary_reset is the summaries of a conversation reset. assistant.answer_stopped is an answer stopped or taken over. assistant.evaluation_started is an evaluation of an assistant's versions started. assistant_instructions.updated is the organization's instructions for every assistant changed (details hold their length, never their text). assistant_trust_policy.updated is the organization's caps on what people let assistants do without asking changed. ai_billing.updated is the policy of who pays the assistants changed. ai_search.updated is the model of the workspace search changed. ai_key.created is a provider key added. ai_key.replaced is a provider key replaced. ai_key.limits_set is a provider key's limits set. ai_key.deleted is a provider key deleted. ai_person_limit.set is a person's limit of AI spend set. ai_person_limit.removed is a person's limit of AI spend removed. skill.created is a skill added. skill.replaced is a skill's files replaced. skill.approved is a skill approved. skill.deleted is a skill deleted. skill.read is a skill an assistant read in a run. skill.script_run is a skill's script run in a sandbox. skill_proposal.created is a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason). skill_proposal.accepted is a skill proposal accepted, as proposed or edited; the skill's own write is recorded too. skill_proposal.rejected is a skill proposal rejected and deleted. connector.called is a tool of a connector called in a run. connector_server.created is a server added to the connector catalog. connector_server.deleted is a server removed from the connector catalog. connector_server.updated is a server of the connector catalog changed. connector.created is a connector bound. connector.deleted is a connector removed. connector.connected is a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address). connector.accesses_changed is what a connection to a built-in connector may be used for changed. connector.disconnected is a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant). connector.skills_imported is a connector's skills imported. connector_app.added is a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret). connector_app.secret_replaced is a person replaced the client secret of an app of their own. connector_app.removed is a person removed an app of their own. connector_installation_app.set is an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret). connector_installation_app.removed is an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it. data_set.created is a data set was created (target the channel; details hold its id and who reads it, never its name). data_set.updated is a data set's settings changed (target the channel; details hold its id, who reads it and how many rows widening deleted). data_set.deleted is a data set was deleted with its rows (target the channel; details hold its id). data_set.source_called is a data set of the setting own called its tool for a reader (target the channel; details hold its id and the tool, never its arguments or answer). data_set_policy.updated is an admin changed the workspace's policy for data sets (details hold version, the limits and the released tools). dictation_settings.updated is the dictation settings changed (details name the fields, never the key). document.created is a document was created (target the conversation; details hold its id, never its title or text). document.deleted is a document was deleted with its message and thread (target the conversation; details hold its id). document.channel_set is a document became the one its channel shows first (target the conversation; details hold its id). document_edit.applied is an assistant, a workflow or another service account edited a document (target the conversation; details hold documentId, editId, the count of blocks, and run, for and workflow where there are any, never the text). document_edit.suggested is as document_edit.applied, for an edit that waits for a person. document_edit.accepted is a person accepted a suggested edit (target the conversation; details hold documentId, editId and by, who suggested it). document_edit.rejected is a person rejected a suggested edit (details as document_edit.accepted). document_edit.undone is a person undid an edit of automation (details as document_edit.accepted). document_policy.updated is an admin changed the workspace's policy for documents (details hold version, creators and the limits). emoji.added is a custom emoji was added. emoji.deleted is a custom emoji was deleted. encryption.keys_set is a person set up their encryption keys and key backup, or reset them (details.reset). encryption.recovery_code_regenerated is a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing. encryption.passkey_added is a person let one more passkey open their key backup. encryption.passkey_removed is a person stopped a passkey from opening their key backup. encryption.backup_recovered is a device of the person opened their key backup (details.method passkey or recoveryCode). encryption.device_added is a person added a device for encrypted channels (target the device). encryption.device_removed is a person removed a device (target the device). encryption.commit_skipped is a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters). encryption.group_reset is a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device). gif_provider.updated is the GIF search's settings changed (details name the fields, never the key). my_mail.searched is an API key searched its owner's own mail (details.found, how many mails; never the query or the mails). my_mail.read is an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content). my_mail.draft_created is a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.sent is a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.labels_changed is a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes). calendar_event.created is a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content). calendar_event.updated is the same, changed an event. calendar_event.deleted is the same, deleted an event. drive_file.created is a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text). drive_file.updated is the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content). document.edited is a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text). group.created is a group was created (target groups/<id>). group.updated is a group's handle or name changed. group.deleted is a group was deleted; channels keep the members it brought in. group.member_added is someone was added to a group (details.user). group.member_removed is someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out. group.claim_set is an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim). group.claim_failed is a sign-in's group claim could not be applied (details.provider); the sign-in went on. group.google_failed is no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason). group.google_set is no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it. hold.created is a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels). hold.updated is a compliance account changed what a hold covers (details hold the id of its step, the counts and the version). hold.released is a compliance account released a hold (details hold the id of its step). hold.settings_updated is a compliance account changed the settings for legal holds (details hold the id of its step and the setting). hold.export_requested is a compliance account asked for an export of a hold (details hold the id of its step and the export's id). hold.export_finished is an export of a hold was written or failed (details hold its state, counts, SHA-256 and key). hold.export_downloaded is a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256). import.created is an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content). import.finished is a run of an import from Mattermost (details hold its state and counts, never content). import.people_mapped is an admin chose where people of an import go (details hold how many, never names). import.person_mapped is an admin sent a person of an import to an existing account, the target (details hold the import's id). webhook.created is someone created a webhook in a channel. webhook.updated is a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token). webhook.secret_rotated is a webhook got a new token or signing secret. webhook.deleted is a webhook was deleted. webhook.paused is a channel owner's webhook paused because its creator's account was disabled or left its channel. webhook.resumed is an owner of the channel or an admin resumed a paused webhook and became its creator. slash_command.created is an admin registered a slash command. slash_command.updated is a slash command changed. slash_command.secret_rotated is a slash command got a new signing secret. slash_command.deleted is a slash command was deleted. meeting_app.set is an admin set up a meeting tool or replaced its credentials. meeting_app.deleted is an admin removed a meeting tool. meeting_call_settings.set is an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount). meeting_delegation.set is no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access). meeting_delegation.deleted is no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool. mailbox.settings_changed is no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode). mailbox.connected is no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode). mailbox.mode_changed is no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past). mailbox.disconnected is no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address). mailbox.stopped is no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason). mailbox.mail_sent is no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains). meeting_feed.connected is a channel was connected to a meeting tool. meeting_feed.updated is a feed's assistant or meeting changed. meeting_feed.deleted is a channel was disconnected from a meeting tool. meeting_connection.removed is no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day). meeting_call.created is a person started a video call in a conversation. scanning_settings.updated is the malware scanning settings changed (details name the fields). message_proposal.sent is a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text). scim.connection_created is an admin connected a provider's provisioning (target the provider, details.account its service account). scim.token_rotated is an admin replaced a connection's token. scim.connection_deleted is an admin removed a provider's provisioning; its service account is disabled. scim.account_adopted is an admin handed an existing account to a provider's provisioning (details.provider). scim.user_created is a provider created an account, or brought back one it removed (actor its service account). scim.user_updated is a provider changed an account (details.fields names them). scim.user_deactivated is a provider disabled an account (active false); its sessions ended. scim.user_removed is a provider deleted an account; it is disabled, its data kept. scim.user_relinked is a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended. channel_share.created is an admin invited another workspace into a channel. channel_share.connected is a channel was connected with the other workspace. channel_share.ended is sharing a channel ended, on either side. assistant_template.applied is a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry. assistant_template.updated is an applied template was updated (target applied-assistant-templates/<id>; details templateId, version and per part written, created or removed its kind, id and state), beside each part's own entry. assistant_template.removed is an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry. workflow.created is a workflow was created (target workflows/<id>; details channelId), or, with details.draft, one was proposed to its actor as a draft (details proposedBy, and run for an assistant's). workflow.changed is a workflow got a new version or name (details version); with details.draft a draft. workflow.enabled is a workflow was enabled, a draft among them, which makes it a workflow; with details.channelId a workspace workflow resumed in that channel alone. workflow.paused is a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, formDeleted when someone deleted the form it keeps in a channel, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row). workflow.deleted is a workflow was deleted with its versions; with details.draft a draft, by its person or, with reason expired and no actor, because nobody enabled it. workflow_run.started is a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time. workflow_run.canceled is a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced. workflow_run.retried is a person let a failed workflow run go on from the step that failed. workflow_step.acted is a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted). workflow_policy.updated is an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays). workflow_limits.updated is a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
+	// Action What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote. assistant.created is an assistant created (details hold its owner and model, never its instructions). assistant.updated is an assistant's settings changed (details name the fields). assistant.disabled is an assistant disabled, its keys ended. assistant.enabled is an assistant enabled again. assistant.answered is an answer of an assistant (details hold the model, the usage and the key that paid). assistant.tool_called is a tool an assistant called in a run. assistant_hook.created is a rule of the assistants created. assistant_hook.deleted is a rule of the assistants deleted. assistant_event_rule.created is a channel's event rule created. assistant_event_rule.updated is a channel's event rule changed. assistant_event_rule.deleted is a channel's event rule deleted. assistant_confirmation.decided is a confirmation an assistant asked for decided. assistant.answer_reviewed is an answer held for the person it is for posted or kept by them (details hold the decision, never the text). assistant.observed is an observing assistant's decision to answer in a channel. assistant.browser_run is a browser an assistant ran in a sandbox. assistant.command_run is a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output). assistant.summary_reset is the summaries of a conversation reset. assistant.answer_stopped is an answer stopped or taken over. assistant.evaluation_started is an evaluation of an assistant's versions started. assistant_instructions.updated is the organization's instructions for every assistant changed (details hold their length, never their text). assistant_trust_policy.updated is the organization's caps on what people let assistants do without asking changed. ai_billing.updated is the policy of who pays the assistants changed. ai_search.updated is the model of the workspace search changed. ai_key.created is a provider key added. ai_key.replaced is a provider key replaced. ai_key.limits_set is a provider key's limits set. ai_key.deleted is a provider key deleted. ai_person_limit.set is a person's limit of AI spend set. ai_person_limit.removed is a person's limit of AI spend removed. skill.created is a skill added. skill.replaced is a skill's files replaced. skill.approved is a skill approved. skill.deleted is a skill deleted. skill.read is a skill an assistant read in a run. skill.script_run is a skill's script run in a sandbox. skill_proposal.created is a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason). skill_proposal.accepted is a skill proposal accepted, as proposed or edited; the skill's own write is recorded too. skill_proposal.rejected is a skill proposal rejected and deleted. connector.called is a tool of a connector called in a run. connector_server.created is a server added to the connector catalog. connector_server.deleted is a server removed from the connector catalog. connector_server.updated is a server of the connector catalog changed. connector.created is a connector bound. connector.deleted is a connector removed. connector.connected is a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address). connector.accesses_changed is what a connection to a built-in connector may be used for changed. connector.disconnected is a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant). connector.skills_imported is a connector's skills imported. connector_app.added is a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret). connector_app.secret_replaced is a person replaced the client secret of an app of their own. connector_app.removed is a person removed an app of their own. connector_installation_app.set is an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret). connector_installation_app.removed is an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it. data_set.created is a data set was created (target the channel; details hold its id and who reads it, never its name). data_set.updated is a data set's settings changed (target the channel; details hold its id, who reads it and how many rows widening deleted). data_set.deleted is a data set was deleted with its rows (target the channel; details hold its id). data_set.source_called is a data set of the setting own called its tool for a reader (target the channel; details hold its id and the tool, never its arguments or answer). data_set_policy.updated is an admin changed the workspace's policy for data sets (details hold version, the limits and the released tools). dictation_settings.updated is the dictation settings changed (details name the fields, never the key). document.created is a document was created (target the conversation; details hold its id, never its title or text). document.deleted is a document was deleted with its message and thread (target the conversation; details hold its id). document.channel_set is a document became the one its channel shows first (target the conversation; details hold its id). document_edit.applied is an assistant, a workflow or another service account edited a document (target the conversation; details hold documentId, editId, the count of blocks, and run, for and workflow where there are any, never the text). document_edit.suggested is as document_edit.applied, for an edit that waits for a person. document_edit.accepted is a person accepted a suggested edit (target the conversation; details hold documentId, editId and by, who suggested it). document_edit.rejected is a person rejected a suggested edit (details as document_edit.accepted). document_edit.undone is a person undid an edit of automation (details as document_edit.accepted). document_policy.updated is an admin changed the workspace's policy for documents (details hold version, creators and the limits). emoji.added is a custom emoji was added. emoji.deleted is a custom emoji was deleted. encryption.keys_set is a person set up their encryption keys and key backup, or reset them (details.reset). encryption.recovery_code_regenerated is a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing. encryption.passkey_added is a person let one more passkey open their key backup. encryption.passkey_removed is a person stopped a passkey from opening their key backup. encryption.backup_recovered is a device of the person opened their key backup (details.method passkey or recoveryCode). encryption.device_added is a person added a device for encrypted channels (target the device). encryption.device_removed is a person removed a device (target the device). encryption.commit_skipped is a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters). encryption.group_reset is a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device). gif_provider.updated is the GIF search's settings changed (details name the fields, never the key). my_mail.searched is an API key searched its owner's own mail (details.found, how many mails; never the query or the mails). my_mail.read is an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content). my_mail.draft_created is a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.sent is a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.labels_changed is a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes). calendar_event.created is a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content). calendar_event.updated is the same, changed an event. calendar_event.deleted is the same, deleted an event. drive_file.created is a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text). drive_file.updated is the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content). document.edited is a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text). group.created is a group was created (target groups/<id>). group.updated is a group's handle or name changed. group.deleted is a group was deleted; channels keep the members it brought in. group.member_added is someone was added to a group (details.user). group.member_removed is someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out. group.claim_set is an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim). group.claim_failed is a sign-in's group claim could not be applied (details.provider); the sign-in went on. group.google_failed is no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason). group.google_set is no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it. hold.created is a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels). hold.updated is a compliance account changed what a hold covers (details hold the id of its step, the counts and the version). hold.released is a compliance account released a hold (details hold the id of its step). hold.settings_updated is a compliance account changed the settings for legal holds (details hold the id of its step and the setting). hold.export_requested is a compliance account asked for an export of a hold (details hold the id of its step and the export's id). hold.export_finished is an export of a hold was written or failed (details hold its state, counts, SHA-256 and key). hold.export_downloaded is a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256). import.created is an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content). import.finished is a run of an import from Mattermost (details hold its state and counts, never content). import.people_mapped is an admin chose where people of an import go (details hold how many, never names). import.person_mapped is an admin sent a person of an import to an existing account, the target (details hold the import's id). webhook.created is someone created a webhook in a channel. webhook.updated is a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token). webhook.secret_rotated is a webhook got a new token or signing secret. webhook.deleted is a webhook was deleted. webhook.paused is a channel owner's webhook paused because its creator's account was disabled or left its channel. webhook.resumed is an owner of the channel or an admin resumed a paused webhook and became its creator. slash_command.created is an admin registered a slash command. slash_command.updated is a slash command changed. slash_command.secret_rotated is a slash command got a new signing secret. slash_command.deleted is a slash command was deleted. meeting_app.set is an admin set up a meeting tool or replaced its credentials. meeting_app.deleted is an admin removed a meeting tool. meeting_call_settings.set is an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount). meeting_delegation.set is no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access). meeting_delegation.deleted is no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool. mailbox.settings_changed is no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode). mailbox.connected is no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode). mailbox.mode_changed is no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past). mailbox.disconnected is no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address). mailbox.stopped is no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason). mailbox.mail_sent is no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains). meeting_feed.connected is a channel was connected to a meeting tool. meeting_feed.updated is a feed's assistant or meeting changed. meeting_feed.deleted is a channel was disconnected from a meeting tool. meeting_connection.removed is no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day). meeting_call.created is a person started a video call in a conversation. scanning_settings.updated is the malware scanning settings changed (details name the fields). message_proposal.sent is a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text). scim.connection_created is an admin connected a provider's provisioning (target the provider, details.account its service account). scim.token_rotated is an admin replaced a connection's token. scim.connection_deleted is an admin removed a provider's provisioning; its service account is disabled. scim.account_adopted is an admin handed an existing account to a provider's provisioning (details.provider). scim.user_created is a provider created an account, or brought back one it removed (actor its service account). scim.user_updated is a provider changed an account (details.fields names them). scim.user_deactivated is a provider disabled an account (active false); its sessions ended. scim.user_removed is a provider deleted an account; it is disabled, its data kept. scim.user_relinked is a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended. channel_share.created is an admin invited another workspace into a channel. channel_share.connected is a channel was connected with the other workspace. channel_share.ended is sharing a channel ended, on either side. assistant_template.created is a member stored a template they wrote (target assistant-templates/<id>; details scope and version, never its texts). assistant_template.changed is a written template's definition or scope changed (target assistant-templates/<id>; details scope and version). assistant_template.deleted is a written template was deleted (target assistant-templates/<id>; details scope and version). assistant_template_policy.updated is an admin changed the workspace's policy for templates (details hold version, who applies and writes, the hidden templates and the limits). assistant_template.applied is a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry. assistant_template.updated is an applied template was updated (target applied-assistant-templates/<id>; details templateId, version and per part written, created or removed its kind, id and state), beside each part's own entry. assistant_template.removed is an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry. workflow.created is a workflow was created (target workflows/<id>; details channelId), or, with details.draft, one was proposed to its actor as a draft (details proposedBy, and run for an assistant's). workflow.changed is a workflow got a new version or name (details version); with details.draft a draft. workflow.enabled is a workflow was enabled, a draft among them, which makes it a workflow; with details.channelId a workspace workflow resumed in that channel alone. workflow.paused is a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, formDeleted when someone deleted the form it keeps in a channel, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row). workflow.deleted is a workflow was deleted with its versions; with details.draft a draft, by its person or, with reason expired and no actor, because nobody enabled it. workflow_run.started is a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time. workflow_run.canceled is a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced. workflow_run.retried is a person let a failed workflow run go on from the step that failed. workflow_step.acted is a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted). workflow_policy.updated is an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays). workflow_limits.updated is a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
 	Action AuditAction `json:"action"`
 
 	// Actor The account that acted; absent when it is unknown, as for a sign-in that failed. An entry whose `details.handedBy` is `work` was stated by the work role and sealed by the api at its own time; its actor is only ever an assistant, checked against the api's grant of the run it names (`details.run`), and unchecked where it names `details.runUnverified` instead.
@@ -10446,6 +10659,20 @@ type ExportedAgent struct {
 	Id          openapi_types.UUID `json:"id"`
 }
 
+// ExportedAgentTemplate defines model for ExportedAgentTemplate.
+type ExportedAgentTemplate struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Definition A template's definition, one document with one schema whoever wrote it (docs/explanation/templates.md). It names exactly one assistant part.
+	Definition AgentTemplateDefinition `json:"definition"`
+	Id         openapi_types.UUID      `json:"id"`
+
+	// Scope Who sees a written template, its author alone or everyone but guests.
+	Scope     AgentTemplateScope `json:"scope"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+	Version   int                `json:"version"`
+}
+
 // ExportedAgentVersion defines model for ExportedAgentVersion.
 type ExportedAgentVersion struct {
 	AgentId      openapi_types.UUID `json:"agentId"`
@@ -10541,7 +10768,7 @@ type ExportedAppliedAgentTemplate struct {
 
 // ExportedAuditEvent defines model for ExportedAuditEvent.
 type ExportedAuditEvent struct {
-	// Action What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote. assistant.created is an assistant created (details hold its owner and model, never its instructions). assistant.updated is an assistant's settings changed (details name the fields). assistant.disabled is an assistant disabled, its keys ended. assistant.enabled is an assistant enabled again. assistant.answered is an answer of an assistant (details hold the model, the usage and the key that paid). assistant.tool_called is a tool an assistant called in a run. assistant_hook.created is a rule of the assistants created. assistant_hook.deleted is a rule of the assistants deleted. assistant_event_rule.created is a channel's event rule created. assistant_event_rule.updated is a channel's event rule changed. assistant_event_rule.deleted is a channel's event rule deleted. assistant_confirmation.decided is a confirmation an assistant asked for decided. assistant.answer_reviewed is an answer held for the person it is for posted or kept by them (details hold the decision, never the text). assistant.observed is an observing assistant's decision to answer in a channel. assistant.browser_run is a browser an assistant ran in a sandbox. assistant.command_run is a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output). assistant.summary_reset is the summaries of a conversation reset. assistant.answer_stopped is an answer stopped or taken over. assistant.evaluation_started is an evaluation of an assistant's versions started. assistant_instructions.updated is the organization's instructions for every assistant changed (details hold their length, never their text). assistant_trust_policy.updated is the organization's caps on what people let assistants do without asking changed. ai_billing.updated is the policy of who pays the assistants changed. ai_search.updated is the model of the workspace search changed. ai_key.created is a provider key added. ai_key.replaced is a provider key replaced. ai_key.limits_set is a provider key's limits set. ai_key.deleted is a provider key deleted. ai_person_limit.set is a person's limit of AI spend set. ai_person_limit.removed is a person's limit of AI spend removed. skill.created is a skill added. skill.replaced is a skill's files replaced. skill.approved is a skill approved. skill.deleted is a skill deleted. skill.read is a skill an assistant read in a run. skill.script_run is a skill's script run in a sandbox. skill_proposal.created is a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason). skill_proposal.accepted is a skill proposal accepted, as proposed or edited; the skill's own write is recorded too. skill_proposal.rejected is a skill proposal rejected and deleted. connector.called is a tool of a connector called in a run. connector_server.created is a server added to the connector catalog. connector_server.deleted is a server removed from the connector catalog. connector_server.updated is a server of the connector catalog changed. connector.created is a connector bound. connector.deleted is a connector removed. connector.connected is a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address). connector.accesses_changed is what a connection to a built-in connector may be used for changed. connector.disconnected is a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant). connector.skills_imported is a connector's skills imported. connector_app.added is a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret). connector_app.secret_replaced is a person replaced the client secret of an app of their own. connector_app.removed is a person removed an app of their own. connector_installation_app.set is an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret). connector_installation_app.removed is an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it. data_set.created is a data set was created (target the channel; details hold its id and who reads it, never its name). data_set.updated is a data set's settings changed (target the channel; details hold its id, who reads it and how many rows widening deleted). data_set.deleted is a data set was deleted with its rows (target the channel; details hold its id). data_set.source_called is a data set of the setting own called its tool for a reader (target the channel; details hold its id and the tool, never its arguments or answer). data_set_policy.updated is an admin changed the workspace's policy for data sets (details hold version, the limits and the released tools). dictation_settings.updated is the dictation settings changed (details name the fields, never the key). document.created is a document was created (target the conversation; details hold its id, never its title or text). document.deleted is a document was deleted with its message and thread (target the conversation; details hold its id). document.channel_set is a document became the one its channel shows first (target the conversation; details hold its id). document_edit.applied is an assistant, a workflow or another service account edited a document (target the conversation; details hold documentId, editId, the count of blocks, and run, for and workflow where there are any, never the text). document_edit.suggested is as document_edit.applied, for an edit that waits for a person. document_edit.accepted is a person accepted a suggested edit (target the conversation; details hold documentId, editId and by, who suggested it). document_edit.rejected is a person rejected a suggested edit (details as document_edit.accepted). document_edit.undone is a person undid an edit of automation (details as document_edit.accepted). document_policy.updated is an admin changed the workspace's policy for documents (details hold version, creators and the limits). emoji.added is a custom emoji was added. emoji.deleted is a custom emoji was deleted. encryption.keys_set is a person set up their encryption keys and key backup, or reset them (details.reset). encryption.recovery_code_regenerated is a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing. encryption.passkey_added is a person let one more passkey open their key backup. encryption.passkey_removed is a person stopped a passkey from opening their key backup. encryption.backup_recovered is a device of the person opened their key backup (details.method passkey or recoveryCode). encryption.device_added is a person added a device for encrypted channels (target the device). encryption.device_removed is a person removed a device (target the device). encryption.commit_skipped is a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters). encryption.group_reset is a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device). gif_provider.updated is the GIF search's settings changed (details name the fields, never the key). my_mail.searched is an API key searched its owner's own mail (details.found, how many mails; never the query or the mails). my_mail.read is an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content). my_mail.draft_created is a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.sent is a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.labels_changed is a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes). calendar_event.created is a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content). calendar_event.updated is the same, changed an event. calendar_event.deleted is the same, deleted an event. drive_file.created is a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text). drive_file.updated is the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content). document.edited is a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text). group.created is a group was created (target groups/<id>). group.updated is a group's handle or name changed. group.deleted is a group was deleted; channels keep the members it brought in. group.member_added is someone was added to a group (details.user). group.member_removed is someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out. group.claim_set is an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim). group.claim_failed is a sign-in's group claim could not be applied (details.provider); the sign-in went on. group.google_failed is no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason). group.google_set is no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it. hold.created is a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels). hold.updated is a compliance account changed what a hold covers (details hold the id of its step, the counts and the version). hold.released is a compliance account released a hold (details hold the id of its step). hold.settings_updated is a compliance account changed the settings for legal holds (details hold the id of its step and the setting). hold.export_requested is a compliance account asked for an export of a hold (details hold the id of its step and the export's id). hold.export_finished is an export of a hold was written or failed (details hold its state, counts, SHA-256 and key). hold.export_downloaded is a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256). import.created is an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content). import.finished is a run of an import from Mattermost (details hold its state and counts, never content). import.people_mapped is an admin chose where people of an import go (details hold how many, never names). import.person_mapped is an admin sent a person of an import to an existing account, the target (details hold the import's id). webhook.created is someone created a webhook in a channel. webhook.updated is a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token). webhook.secret_rotated is a webhook got a new token or signing secret. webhook.deleted is a webhook was deleted. webhook.paused is a channel owner's webhook paused because its creator's account was disabled or left its channel. webhook.resumed is an owner of the channel or an admin resumed a paused webhook and became its creator. slash_command.created is an admin registered a slash command. slash_command.updated is a slash command changed. slash_command.secret_rotated is a slash command got a new signing secret. slash_command.deleted is a slash command was deleted. meeting_app.set is an admin set up a meeting tool or replaced its credentials. meeting_app.deleted is an admin removed a meeting tool. meeting_call_settings.set is an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount). meeting_delegation.set is no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access). meeting_delegation.deleted is no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool. mailbox.settings_changed is no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode). mailbox.connected is no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode). mailbox.mode_changed is no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past). mailbox.disconnected is no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address). mailbox.stopped is no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason). mailbox.mail_sent is no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains). meeting_feed.connected is a channel was connected to a meeting tool. meeting_feed.updated is a feed's assistant or meeting changed. meeting_feed.deleted is a channel was disconnected from a meeting tool. meeting_connection.removed is no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day). meeting_call.created is a person started a video call in a conversation. scanning_settings.updated is the malware scanning settings changed (details name the fields). message_proposal.sent is a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text). scim.connection_created is an admin connected a provider's provisioning (target the provider, details.account its service account). scim.token_rotated is an admin replaced a connection's token. scim.connection_deleted is an admin removed a provider's provisioning; its service account is disabled. scim.account_adopted is an admin handed an existing account to a provider's provisioning (details.provider). scim.user_created is a provider created an account, or brought back one it removed (actor its service account). scim.user_updated is a provider changed an account (details.fields names them). scim.user_deactivated is a provider disabled an account (active false); its sessions ended. scim.user_removed is a provider deleted an account; it is disabled, its data kept. scim.user_relinked is a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended. channel_share.created is an admin invited another workspace into a channel. channel_share.connected is a channel was connected with the other workspace. channel_share.ended is sharing a channel ended, on either side. assistant_template.applied is a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry. assistant_template.updated is an applied template was updated (target applied-assistant-templates/<id>; details templateId, version and per part written, created or removed its kind, id and state), beside each part's own entry. assistant_template.removed is an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry. workflow.created is a workflow was created (target workflows/<id>; details channelId), or, with details.draft, one was proposed to its actor as a draft (details proposedBy, and run for an assistant's). workflow.changed is a workflow got a new version or name (details version); with details.draft a draft. workflow.enabled is a workflow was enabled, a draft among them, which makes it a workflow; with details.channelId a workspace workflow resumed in that channel alone. workflow.paused is a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, formDeleted when someone deleted the form it keeps in a channel, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row). workflow.deleted is a workflow was deleted with its versions; with details.draft a draft, by its person or, with reason expired and no actor, because nobody enabled it. workflow_run.started is a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time. workflow_run.canceled is a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced. workflow_run.retried is a person let a failed workflow run go on from the step that failed. workflow_step.acted is a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted). workflow_policy.updated is an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays). workflow_limits.updated is a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
+	// Action What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote. assistant.created is an assistant created (details hold its owner and model, never its instructions). assistant.updated is an assistant's settings changed (details name the fields). assistant.disabled is an assistant disabled, its keys ended. assistant.enabled is an assistant enabled again. assistant.answered is an answer of an assistant (details hold the model, the usage and the key that paid). assistant.tool_called is a tool an assistant called in a run. assistant_hook.created is a rule of the assistants created. assistant_hook.deleted is a rule of the assistants deleted. assistant_event_rule.created is a channel's event rule created. assistant_event_rule.updated is a channel's event rule changed. assistant_event_rule.deleted is a channel's event rule deleted. assistant_confirmation.decided is a confirmation an assistant asked for decided. assistant.answer_reviewed is an answer held for the person it is for posted or kept by them (details hold the decision, never the text). assistant.observed is an observing assistant's decision to answer in a channel. assistant.browser_run is a browser an assistant ran in a sandbox. assistant.command_run is a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output). assistant.summary_reset is the summaries of a conversation reset. assistant.answer_stopped is an answer stopped or taken over. assistant.evaluation_started is an evaluation of an assistant's versions started. assistant_instructions.updated is the organization's instructions for every assistant changed (details hold their length, never their text). assistant_trust_policy.updated is the organization's caps on what people let assistants do without asking changed. ai_billing.updated is the policy of who pays the assistants changed. ai_search.updated is the model of the workspace search changed. ai_key.created is a provider key added. ai_key.replaced is a provider key replaced. ai_key.limits_set is a provider key's limits set. ai_key.deleted is a provider key deleted. ai_person_limit.set is a person's limit of AI spend set. ai_person_limit.removed is a person's limit of AI spend removed. skill.created is a skill added. skill.replaced is a skill's files replaced. skill.approved is a skill approved. skill.deleted is a skill deleted. skill.read is a skill an assistant read in a run. skill.script_run is a skill's script run in a sandbox. skill_proposal.created is a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason). skill_proposal.accepted is a skill proposal accepted, as proposed or edited; the skill's own write is recorded too. skill_proposal.rejected is a skill proposal rejected and deleted. connector.called is a tool of a connector called in a run. connector_server.created is a server added to the connector catalog. connector_server.deleted is a server removed from the connector catalog. connector_server.updated is a server of the connector catalog changed. connector.created is a connector bound. connector.deleted is a connector removed. connector.connected is a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address). connector.accesses_changed is what a connection to a built-in connector may be used for changed. connector.disconnected is a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant). connector.skills_imported is a connector's skills imported. connector_app.added is a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret). connector_app.secret_replaced is a person replaced the client secret of an app of their own. connector_app.removed is a person removed an app of their own. connector_installation_app.set is an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret). connector_installation_app.removed is an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it. data_set.created is a data set was created (target the channel; details hold its id and who reads it, never its name). data_set.updated is a data set's settings changed (target the channel; details hold its id, who reads it and how many rows widening deleted). data_set.deleted is a data set was deleted with its rows (target the channel; details hold its id). data_set.source_called is a data set of the setting own called its tool for a reader (target the channel; details hold its id and the tool, never its arguments or answer). data_set_policy.updated is an admin changed the workspace's policy for data sets (details hold version, the limits and the released tools). dictation_settings.updated is the dictation settings changed (details name the fields, never the key). document.created is a document was created (target the conversation; details hold its id, never its title or text). document.deleted is a document was deleted with its message and thread (target the conversation; details hold its id). document.channel_set is a document became the one its channel shows first (target the conversation; details hold its id). document_edit.applied is an assistant, a workflow or another service account edited a document (target the conversation; details hold documentId, editId, the count of blocks, and run, for and workflow where there are any, never the text). document_edit.suggested is as document_edit.applied, for an edit that waits for a person. document_edit.accepted is a person accepted a suggested edit (target the conversation; details hold documentId, editId and by, who suggested it). document_edit.rejected is a person rejected a suggested edit (details as document_edit.accepted). document_edit.undone is a person undid an edit of automation (details as document_edit.accepted). document_policy.updated is an admin changed the workspace's policy for documents (details hold version, creators and the limits). emoji.added is a custom emoji was added. emoji.deleted is a custom emoji was deleted. encryption.keys_set is a person set up their encryption keys and key backup, or reset them (details.reset). encryption.recovery_code_regenerated is a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing. encryption.passkey_added is a person let one more passkey open their key backup. encryption.passkey_removed is a person stopped a passkey from opening their key backup. encryption.backup_recovered is a device of the person opened their key backup (details.method passkey or recoveryCode). encryption.device_added is a person added a device for encrypted channels (target the device). encryption.device_removed is a person removed a device (target the device). encryption.commit_skipped is a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters). encryption.group_reset is a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device). gif_provider.updated is the GIF search's settings changed (details name the fields, never the key). my_mail.searched is an API key searched its owner's own mail (details.found, how many mails; never the query or the mails). my_mail.read is an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content). my_mail.draft_created is a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.sent is a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.labels_changed is a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes). calendar_event.created is a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content). calendar_event.updated is the same, changed an event. calendar_event.deleted is the same, deleted an event. drive_file.created is a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text). drive_file.updated is the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content). document.edited is a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text). group.created is a group was created (target groups/<id>). group.updated is a group's handle or name changed. group.deleted is a group was deleted; channels keep the members it brought in. group.member_added is someone was added to a group (details.user). group.member_removed is someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out. group.claim_set is an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim). group.claim_failed is a sign-in's group claim could not be applied (details.provider); the sign-in went on. group.google_failed is no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason). group.google_set is no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it. hold.created is a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels). hold.updated is a compliance account changed what a hold covers (details hold the id of its step, the counts and the version). hold.released is a compliance account released a hold (details hold the id of its step). hold.settings_updated is a compliance account changed the settings for legal holds (details hold the id of its step and the setting). hold.export_requested is a compliance account asked for an export of a hold (details hold the id of its step and the export's id). hold.export_finished is an export of a hold was written or failed (details hold its state, counts, SHA-256 and key). hold.export_downloaded is a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256). import.created is an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content). import.finished is a run of an import from Mattermost (details hold its state and counts, never content). import.people_mapped is an admin chose where people of an import go (details hold how many, never names). import.person_mapped is an admin sent a person of an import to an existing account, the target (details hold the import's id). webhook.created is someone created a webhook in a channel. webhook.updated is a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token). webhook.secret_rotated is a webhook got a new token or signing secret. webhook.deleted is a webhook was deleted. webhook.paused is a channel owner's webhook paused because its creator's account was disabled or left its channel. webhook.resumed is an owner of the channel or an admin resumed a paused webhook and became its creator. slash_command.created is an admin registered a slash command. slash_command.updated is a slash command changed. slash_command.secret_rotated is a slash command got a new signing secret. slash_command.deleted is a slash command was deleted. meeting_app.set is an admin set up a meeting tool or replaced its credentials. meeting_app.deleted is an admin removed a meeting tool. meeting_call_settings.set is an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount). meeting_delegation.set is no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access). meeting_delegation.deleted is no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool. mailbox.settings_changed is no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode). mailbox.connected is no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode). mailbox.mode_changed is no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past). mailbox.disconnected is no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address). mailbox.stopped is no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason). mailbox.mail_sent is no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains). meeting_feed.connected is a channel was connected to a meeting tool. meeting_feed.updated is a feed's assistant or meeting changed. meeting_feed.deleted is a channel was disconnected from a meeting tool. meeting_connection.removed is no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day). meeting_call.created is a person started a video call in a conversation. scanning_settings.updated is the malware scanning settings changed (details name the fields). message_proposal.sent is a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text). scim.connection_created is an admin connected a provider's provisioning (target the provider, details.account its service account). scim.token_rotated is an admin replaced a connection's token. scim.connection_deleted is an admin removed a provider's provisioning; its service account is disabled. scim.account_adopted is an admin handed an existing account to a provider's provisioning (details.provider). scim.user_created is a provider created an account, or brought back one it removed (actor its service account). scim.user_updated is a provider changed an account (details.fields names them). scim.user_deactivated is a provider disabled an account (active false); its sessions ended. scim.user_removed is a provider deleted an account; it is disabled, its data kept. scim.user_relinked is a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended. channel_share.created is an admin invited another workspace into a channel. channel_share.connected is a channel was connected with the other workspace. channel_share.ended is sharing a channel ended, on either side. assistant_template.created is a member stored a template they wrote (target assistant-templates/<id>; details scope and version, never its texts). assistant_template.changed is a written template's definition or scope changed (target assistant-templates/<id>; details scope and version). assistant_template.deleted is a written template was deleted (target assistant-templates/<id>; details scope and version). assistant_template_policy.updated is an admin changed the workspace's policy for templates (details hold version, who applies and writes, the hidden templates and the limits). assistant_template.applied is a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry. assistant_template.updated is an applied template was updated (target applied-assistant-templates/<id>; details templateId, version and per part written, created or removed its kind, id and state), beside each part's own entry. assistant_template.removed is an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry. workflow.created is a workflow was created (target workflows/<id>; details channelId), or, with details.draft, one was proposed to its actor as a draft (details proposedBy, and run for an assistant's). workflow.changed is a workflow got a new version or name (details version); with details.draft a draft. workflow.enabled is a workflow was enabled, a draft among them, which makes it a workflow; with details.channelId a workspace workflow resumed in that channel alone. workflow.paused is a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, formDeleted when someone deleted the form it keeps in a channel, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row). workflow.deleted is a workflow was deleted with its versions; with details.draft a draft, by its person or, with reason expired and no actor, because nobody enabled it. workflow_run.started is a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time. workflow_run.canceled is a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced. workflow_run.retried is a person let a failed workflow run go on from the step that failed. workflow_step.acted is a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted). workflow_policy.updated is an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays). workflow_limits.updated is a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
 	Action AuditAction `json:"action"`
 
 	// As Whether the entry names the person as who acted or as what it was done to.
@@ -13674,6 +13901,9 @@ type PersonalDataExport struct {
 	// AgentSwitches The conversations where this account turned mention without membership off.
 	AgentSwitches []ExportedInvocationSwitch `json:"agentSwitches"`
 
+	// AgentTemplates The templates the person wrote. When the account is deleted those of scope person are deleted; those of the workspace stay and lose their author.
+	AgentTemplates []ExportedAgentTemplate `json:"agentTemplates"`
+
 	// AgentVersions Every saved version of the person's own assistants.
 	AgentVersions []ExportedAgentVersion `json:"agentVersions"`
 
@@ -16442,7 +16672,7 @@ type Around = openapi_types.UUID
 // AttachmentId defines model for AttachmentId.
 type AttachmentId = openapi_types.UUID
 
-// AuditActionFilter What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote. assistant.created is an assistant created (details hold its owner and model, never its instructions). assistant.updated is an assistant's settings changed (details name the fields). assistant.disabled is an assistant disabled, its keys ended. assistant.enabled is an assistant enabled again. assistant.answered is an answer of an assistant (details hold the model, the usage and the key that paid). assistant.tool_called is a tool an assistant called in a run. assistant_hook.created is a rule of the assistants created. assistant_hook.deleted is a rule of the assistants deleted. assistant_event_rule.created is a channel's event rule created. assistant_event_rule.updated is a channel's event rule changed. assistant_event_rule.deleted is a channel's event rule deleted. assistant_confirmation.decided is a confirmation an assistant asked for decided. assistant.answer_reviewed is an answer held for the person it is for posted or kept by them (details hold the decision, never the text). assistant.observed is an observing assistant's decision to answer in a channel. assistant.browser_run is a browser an assistant ran in a sandbox. assistant.command_run is a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output). assistant.summary_reset is the summaries of a conversation reset. assistant.answer_stopped is an answer stopped or taken over. assistant.evaluation_started is an evaluation of an assistant's versions started. assistant_instructions.updated is the organization's instructions for every assistant changed (details hold their length, never their text). assistant_trust_policy.updated is the organization's caps on what people let assistants do without asking changed. ai_billing.updated is the policy of who pays the assistants changed. ai_search.updated is the model of the workspace search changed. ai_key.created is a provider key added. ai_key.replaced is a provider key replaced. ai_key.limits_set is a provider key's limits set. ai_key.deleted is a provider key deleted. ai_person_limit.set is a person's limit of AI spend set. ai_person_limit.removed is a person's limit of AI spend removed. skill.created is a skill added. skill.replaced is a skill's files replaced. skill.approved is a skill approved. skill.deleted is a skill deleted. skill.read is a skill an assistant read in a run. skill.script_run is a skill's script run in a sandbox. skill_proposal.created is a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason). skill_proposal.accepted is a skill proposal accepted, as proposed or edited; the skill's own write is recorded too. skill_proposal.rejected is a skill proposal rejected and deleted. connector.called is a tool of a connector called in a run. connector_server.created is a server added to the connector catalog. connector_server.deleted is a server removed from the connector catalog. connector_server.updated is a server of the connector catalog changed. connector.created is a connector bound. connector.deleted is a connector removed. connector.connected is a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address). connector.accesses_changed is what a connection to a built-in connector may be used for changed. connector.disconnected is a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant). connector.skills_imported is a connector's skills imported. connector_app.added is a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret). connector_app.secret_replaced is a person replaced the client secret of an app of their own. connector_app.removed is a person removed an app of their own. connector_installation_app.set is an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret). connector_installation_app.removed is an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it. data_set.created is a data set was created (target the channel; details hold its id and who reads it, never its name). data_set.updated is a data set's settings changed (target the channel; details hold its id, who reads it and how many rows widening deleted). data_set.deleted is a data set was deleted with its rows (target the channel; details hold its id). data_set.source_called is a data set of the setting own called its tool for a reader (target the channel; details hold its id and the tool, never its arguments or answer). data_set_policy.updated is an admin changed the workspace's policy for data sets (details hold version, the limits and the released tools). dictation_settings.updated is the dictation settings changed (details name the fields, never the key). document.created is a document was created (target the conversation; details hold its id, never its title or text). document.deleted is a document was deleted with its message and thread (target the conversation; details hold its id). document.channel_set is a document became the one its channel shows first (target the conversation; details hold its id). document_edit.applied is an assistant, a workflow or another service account edited a document (target the conversation; details hold documentId, editId, the count of blocks, and run, for and workflow where there are any, never the text). document_edit.suggested is as document_edit.applied, for an edit that waits for a person. document_edit.accepted is a person accepted a suggested edit (target the conversation; details hold documentId, editId and by, who suggested it). document_edit.rejected is a person rejected a suggested edit (details as document_edit.accepted). document_edit.undone is a person undid an edit of automation (details as document_edit.accepted). document_policy.updated is an admin changed the workspace's policy for documents (details hold version, creators and the limits). emoji.added is a custom emoji was added. emoji.deleted is a custom emoji was deleted. encryption.keys_set is a person set up their encryption keys and key backup, or reset them (details.reset). encryption.recovery_code_regenerated is a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing. encryption.passkey_added is a person let one more passkey open their key backup. encryption.passkey_removed is a person stopped a passkey from opening their key backup. encryption.backup_recovered is a device of the person opened their key backup (details.method passkey or recoveryCode). encryption.device_added is a person added a device for encrypted channels (target the device). encryption.device_removed is a person removed a device (target the device). encryption.commit_skipped is a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters). encryption.group_reset is a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device). gif_provider.updated is the GIF search's settings changed (details name the fields, never the key). my_mail.searched is an API key searched its owner's own mail (details.found, how many mails; never the query or the mails). my_mail.read is an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content). my_mail.draft_created is a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.sent is a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.labels_changed is a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes). calendar_event.created is a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content). calendar_event.updated is the same, changed an event. calendar_event.deleted is the same, deleted an event. drive_file.created is a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text). drive_file.updated is the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content). document.edited is a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text). group.created is a group was created (target groups/<id>). group.updated is a group's handle or name changed. group.deleted is a group was deleted; channels keep the members it brought in. group.member_added is someone was added to a group (details.user). group.member_removed is someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out. group.claim_set is an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim). group.claim_failed is a sign-in's group claim could not be applied (details.provider); the sign-in went on. group.google_failed is no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason). group.google_set is no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it. hold.created is a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels). hold.updated is a compliance account changed what a hold covers (details hold the id of its step, the counts and the version). hold.released is a compliance account released a hold (details hold the id of its step). hold.settings_updated is a compliance account changed the settings for legal holds (details hold the id of its step and the setting). hold.export_requested is a compliance account asked for an export of a hold (details hold the id of its step and the export's id). hold.export_finished is an export of a hold was written or failed (details hold its state, counts, SHA-256 and key). hold.export_downloaded is a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256). import.created is an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content). import.finished is a run of an import from Mattermost (details hold its state and counts, never content). import.people_mapped is an admin chose where people of an import go (details hold how many, never names). import.person_mapped is an admin sent a person of an import to an existing account, the target (details hold the import's id). webhook.created is someone created a webhook in a channel. webhook.updated is a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token). webhook.secret_rotated is a webhook got a new token or signing secret. webhook.deleted is a webhook was deleted. webhook.paused is a channel owner's webhook paused because its creator's account was disabled or left its channel. webhook.resumed is an owner of the channel or an admin resumed a paused webhook and became its creator. slash_command.created is an admin registered a slash command. slash_command.updated is a slash command changed. slash_command.secret_rotated is a slash command got a new signing secret. slash_command.deleted is a slash command was deleted. meeting_app.set is an admin set up a meeting tool or replaced its credentials. meeting_app.deleted is an admin removed a meeting tool. meeting_call_settings.set is an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount). meeting_delegation.set is no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access). meeting_delegation.deleted is no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool. mailbox.settings_changed is no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode). mailbox.connected is no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode). mailbox.mode_changed is no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past). mailbox.disconnected is no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address). mailbox.stopped is no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason). mailbox.mail_sent is no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains). meeting_feed.connected is a channel was connected to a meeting tool. meeting_feed.updated is a feed's assistant or meeting changed. meeting_feed.deleted is a channel was disconnected from a meeting tool. meeting_connection.removed is no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day). meeting_call.created is a person started a video call in a conversation. scanning_settings.updated is the malware scanning settings changed (details name the fields). message_proposal.sent is a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text). scim.connection_created is an admin connected a provider's provisioning (target the provider, details.account its service account). scim.token_rotated is an admin replaced a connection's token. scim.connection_deleted is an admin removed a provider's provisioning; its service account is disabled. scim.account_adopted is an admin handed an existing account to a provider's provisioning (details.provider). scim.user_created is a provider created an account, or brought back one it removed (actor its service account). scim.user_updated is a provider changed an account (details.fields names them). scim.user_deactivated is a provider disabled an account (active false); its sessions ended. scim.user_removed is a provider deleted an account; it is disabled, its data kept. scim.user_relinked is a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended. channel_share.created is an admin invited another workspace into a channel. channel_share.connected is a channel was connected with the other workspace. channel_share.ended is sharing a channel ended, on either side. assistant_template.applied is a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry. assistant_template.updated is an applied template was updated (target applied-assistant-templates/<id>; details templateId, version and per part written, created or removed its kind, id and state), beside each part's own entry. assistant_template.removed is an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry. workflow.created is a workflow was created (target workflows/<id>; details channelId), or, with details.draft, one was proposed to its actor as a draft (details proposedBy, and run for an assistant's). workflow.changed is a workflow got a new version or name (details version); with details.draft a draft. workflow.enabled is a workflow was enabled, a draft among them, which makes it a workflow; with details.channelId a workspace workflow resumed in that channel alone. workflow.paused is a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, formDeleted when someone deleted the form it keeps in a channel, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row). workflow.deleted is a workflow was deleted with its versions; with details.draft a draft, by its person or, with reason expired and no actor, because nobody enabled it. workflow_run.started is a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time. workflow_run.canceled is a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced. workflow_run.retried is a person let a failed workflow run go on from the step that failed. workflow_step.acted is a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted). workflow_policy.updated is an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays). workflow_limits.updated is a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
+// AuditActionFilter What happened. session.sign_in_failed is a passkey or single sign-on that did not verify or was refused (details.method sso, details.reason); invite.accepted is an invitation turned into an account or a passkey; invite.mail_resent an admin's sending of a mailed invitation's link again (target invites/<id>). account_mail.failed is a notice about an account that its person did not get (target the account; details.mail passkey_added, api_key_created, sign_on_linked, address_changed or sign_on_refused, the mail every admin gets when a provider vouched for an address an account holds and the sign-on was refused; or invitation, a mailed invitation's link, target invites/<id>; details.reason send_failed after 5 attempts, no_recipient when the account has no address any more, or no_mail_server). sign_on.logged_out is a provider's back-channel logout (details.count, sessions and users; on failure details.reason invalid or replayed). passkey.removed names the passkey and the sessions it ended (details.passkey, details.sessions), its target the person. auditlog.chain_key_rotated is written by the audit log itself when a new chain key seals its first entry. internal_host.allowed and internal_host.removed are an admin's change of the internal hosts (target internal-hosts/<host:port>); integration_host.allowed and integration_host.removed are no longer written; they are the same change, recorded when the integrations module kept the list. attachment.blocked is an upload the malware scanner found something in (target attachments/<id>; details channelId, uploaderId and threat, the scanner's name for it); attachment.released_unscanned is a file released without a scan because the scanner could not check it within the time the admins chose (same details but threat); both have no actor. switch.changed is an admin's change of a kill switch (target switches/<name>, details.on true or false). oauth.consented is a person letting an MCP client act as their own service account (target the grant, the key it is listed as; details hold the account, client (its client_id, never the name it gives itself), redirectHost, scopes, channels, messageIsYes, added when a later consent added scopes, and created when the account was created on the way). oauth.refused is a person refusing a client at consent (target the client). oauth_client.registered, oauth_client.changed and oauth_client.deleted are an admin's change of a client registered in advance (target oauth-clients/<client_id>). oauth_grant.ended is a grant that stopped working (details.by person, admin, client, client_deleted, refresh_reuse, code_reuse when its code was redeemed twice by its client, account_disabled or expiry). oauth.owner_access_requested is a connected tool asking to read with its owner's memberships (details hold the scopes, channels, the owner's message it answers and the tool's reason). oauth.owner_access_decided is the owner's answer (details.decision request, standing, refused, message when the owner's message was the yes, or ended). oauth.owner_read is a call of a connected tool that read with its owner's memberships (details name the tool's account, the owner, the operation and the handle). label.created, label.renamed and label.deleted are an admin's change of the channel labels (target labels/<id>; label.deleted details.channels, how many channels it was taken off); channel.label_added and channel.label_removed are a label put on a channel or taken off (target the channel; details.label). poll.voted is that a person (the actor) voted on an anonymous poll, written when the poll closes, one per voter (target messages/<id>; details.channelId), never with the choice or the time of the vote. assistant.created is an assistant created (details hold its owner and model, never its instructions). assistant.updated is an assistant's settings changed (details name the fields). assistant.disabled is an assistant disabled, its keys ended. assistant.enabled is an assistant enabled again. assistant.answered is an answer of an assistant (details hold the model, the usage and the key that paid). assistant.tool_called is a tool an assistant called in a run. assistant_hook.created is a rule of the assistants created. assistant_hook.deleted is a rule of the assistants deleted. assistant_event_rule.created is a channel's event rule created. assistant_event_rule.updated is a channel's event rule changed. assistant_event_rule.deleted is a channel's event rule deleted. assistant_confirmation.decided is a confirmation an assistant asked for decided. assistant.answer_reviewed is an answer held for the person it is for posted or kept by them (details hold the decision, never the text). assistant.observed is an observing assistant's decision to answer in a channel. assistant.browser_run is a browser an assistant ran in a sandbox. assistant.command_run is a command an assistant ran in a sandbox over its conversation's workspace (details hold its digest, network and how it ended, never its text or output). assistant.summary_reset is the summaries of a conversation reset. assistant.answer_stopped is an answer stopped or taken over. assistant.evaluation_started is an evaluation of an assistant's versions started. assistant_instructions.updated is the organization's instructions for every assistant changed (details hold their length, never their text). assistant_trust_policy.updated is the organization's caps on what people let assistants do without asking changed. ai_billing.updated is the policy of who pays the assistants changed. ai_search.updated is the model of the workspace search changed. ai_key.created is a provider key added. ai_key.replaced is a provider key replaced. ai_key.limits_set is a provider key's limits set. ai_key.deleted is a provider key deleted. ai_person_limit.set is a person's limit of AI spend set. ai_person_limit.removed is a person's limit of AI spend removed. skill.created is a skill added. skill.replaced is a skill's files replaced. skill.approved is a skill approved. skill.deleted is a skill deleted. skill.read is a skill an assistant read in a run. skill.script_run is a skill's script run in a sandbox. skill_proposal.created is a change to a skill or a new skill an assistant proposed in a run (details hold its scope, name and digest, never its files or reason). skill_proposal.accepted is a skill proposal accepted, as proposed or edited; the skill's own write is recorded too. skill_proposal.rejected is a skill proposal rejected and deleted. connector.called is a tool of a connector called in a run. connector_server.created is a server added to the connector catalog. connector_server.deleted is a server removed from the connector catalog. connector_server.updated is a server of the connector catalog changed. connector.created is a connector bound. connector.deleted is a connector removed. connector.connected is a connection signed in to a connector's server (details hold the issuer, the scopes and an account's domain, never a token or an address). connector.accesses_changed is what a connection to a built-in connector may be used for changed. connector.disconnected is a connection to a connector's server removed (details.reason account_disabled when its person was disabled, refused when the provider refused renewing a built-in connector's grant). connector.skills_imported is a connector's skills imported. connector_app.added is a person kept an OAuth app of their own for a built-in connector (details hold its client ID, never the secret). connector_app.secret_replaced is a person replaced the client secret of an app of their own. connector_app.removed is a person removed an app of their own. connector_installation_app.set is an admin set up or replaced the installation's OAuth app of a built-in connector (details hold its client ID, never the secret). connector_installation_app.removed is an admin removed the installation's OAuth app of a built-in connector, with the connections signed in with it. data_set.created is a data set was created (target the channel; details hold its id and who reads it, never its name). data_set.updated is a data set's settings changed (target the channel; details hold its id, who reads it and how many rows widening deleted). data_set.deleted is a data set was deleted with its rows (target the channel; details hold its id). data_set.source_called is a data set of the setting own called its tool for a reader (target the channel; details hold its id and the tool, never its arguments or answer). data_set_policy.updated is an admin changed the workspace's policy for data sets (details hold version, the limits and the released tools). dictation_settings.updated is the dictation settings changed (details name the fields, never the key). document.created is a document was created (target the conversation; details hold its id, never its title or text). document.deleted is a document was deleted with its message and thread (target the conversation; details hold its id). document.channel_set is a document became the one its channel shows first (target the conversation; details hold its id). document_edit.applied is an assistant, a workflow or another service account edited a document (target the conversation; details hold documentId, editId, the count of blocks, and run, for and workflow where there are any, never the text). document_edit.suggested is as document_edit.applied, for an edit that waits for a person. document_edit.accepted is a person accepted a suggested edit (target the conversation; details hold documentId, editId and by, who suggested it). document_edit.rejected is a person rejected a suggested edit (details as document_edit.accepted). document_edit.undone is a person undid an edit of automation (details as document_edit.accepted). document_policy.updated is an admin changed the workspace's policy for documents (details hold version, creators and the limits). emoji.added is a custom emoji was added. emoji.deleted is a custom emoji was deleted. encryption.keys_set is a person set up their encryption keys and key backup, or reset them (details.reset). encryption.recovery_code_regenerated is a person replaced their recovery code and with it the backup key (details.generation); the old code and other passkeys open nothing. encryption.passkey_added is a person let one more passkey open their key backup. encryption.passkey_removed is a person stopped a passkey from opening their key backup. encryption.backup_recovered is a device of the person opened their key backup (details.method passkey or recoveryCode). encryption.device_added is a person added a device for encrypted channels (target the device). encryption.device_removed is a person removed a device (target the device). encryption.commit_skipped is a commit of an encrypted channel was skipped once most members reported that their browsers could not apply it (target the channel; details.generation, details.epoch, details.user and details.device of its poster, and details.reporters). encryption.group_reset is a member started an encrypted channel's next group because it could not go on (target the channel; details.generation, details.device). gif_provider.updated is the GIF search's settings changed (details name the fields, never the key). my_mail.searched is an API key searched its owner's own mail (details.found, how many mails; never the query or the mails). my_mail.read is an API key read one of its owner's own mails, a thread or a mail's file (details.mailId, details.threadId or details.attachment, the file's name; never content). my_mail.draft_created is a person, or their assistant with their yes, put a mail into their own Gmail as a draft, which they send there (details.reply, whether it answers a mail; details.recipients, their count; details.domains, the recipients' domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.sent is a person, or their assistant with their yes, sent a mail from their own Gmail (details.mailId; details.reply; details.recipients; details.domains; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never the text). my_mail.labels_changed is a person, or their assistant with their yes, changed the labels of one of their mails or threads (details.mailId or details.threadId; details.added and details.removed, the labels' counts; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes). calendar_event.created is a person, or their assistant with their yes, created an event in their own calendar (details.event; details.attendees, their count; details.notified; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its content). calendar_event.updated is the same, changed an event. calendar_event.deleted is the same, deleted an event. drive_file.created is a person, or their assistant with their yes, created a file in their Google Drive (details.file; details.kind; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never its name or text). drive_file.updated is the same, renamed, moved or rewrote a file (details.renamed, details.moved, details.content). document.edited is a person, or their assistant with their yes, edited a Google document, spreadsheet or presentation (details.file; details.kind; details.edits, their count; details.domain, the account's domain; details.assistant and details.run when an assistant asked, with the person's yes; never their text). group.created is a group was created (target groups/<id>). group.updated is a group's handle or name changed. group.deleted is a group was deleted; channels keep the members it brought in. group.member_added is someone was added to a group (details.user). group.member_removed is someone was taken out of a group or left it (details.user); details.reason claim when a sign-in's group claim took them out. group.claim_set is an admin marked a group as managed by a sign-on provider's group claim, or cleared it (details.provider, details.claim). group.claim_failed is a sign-in's group claim could not be applied (details.provider); the sign-in went on. group.google_failed is no longer written (Google Groups links are gone); reading a group's Google Group failed for a new reason (details.googleGroup, details.reason). group.google_set is no longer written (Google Groups links are gone); an admin linked a group to a Google Group (details.googleGroup) or unlinked it. hold.created is a compliance account put custodians and channels on legal hold, the target (details hold the id of its step and how many custodians and channels). hold.updated is a compliance account changed what a hold covers (details hold the id of its step, the counts and the version). hold.released is a compliance account released a hold (details hold the id of its step). hold.settings_updated is a compliance account changed the settings for legal holds (details hold the id of its step and the setting). hold.export_requested is a compliance account asked for an export of a hold (details hold the id of its step and the export's id). hold.export_finished is an export of a hold was written or failed (details hold its state, counts, SHA-256 and key). hold.export_downloaded is a compliance account downloaded an export, once (details hold the id of its step, the export's id and its SHA-256). import.created is an admin, or the operator on the host (details.by operator), stored the archive of an import from Mattermost (details.bytes its size, never content). import.finished is a run of an import from Mattermost (details hold its state and counts, never content). import.people_mapped is an admin chose where people of an import go (details hold how many, never names). import.person_mapped is an admin sent a person of an import to an existing account, the target (details hold the import's id). webhook.created is someone created a webhook in a channel. webhook.updated is a webhook's URL, trigger words, allowed overrides or bearer token changed (the detail bearer says set or removed, never the token). webhook.secret_rotated is a webhook got a new token or signing secret. webhook.deleted is a webhook was deleted. webhook.paused is a channel owner's webhook paused because its creator's account was disabled or left its channel. webhook.resumed is an owner of the channel or an admin resumed a paused webhook and became its creator. slash_command.created is an admin registered a slash command. slash_command.updated is a slash command changed. slash_command.secret_rotated is a slash command got a new signing secret. slash_command.deleted is a slash command was deleted. meeting_app.set is an admin set up a meeting tool or replaced its credentials. meeting_app.deleted is an admin removed a meeting tool. meeting_call_settings.set is an admin changed where the events of a call provider's calls come in (details.pubsubTopic, details.pushServiceAccount). meeting_delegation.set is no longer written (domain-wide delegation is gone); an admin connected the organization at a tool or replaced its key (details.clientId, details.access). meeting_delegation.deleted is no longer written (domain-wide delegation is gone); an admin removed the organization's connection at a tool. mailbox.settings_changed is no longer written (team mailboxes are gone); an admin turned team mailboxes on or off or changed the storage modes allowed (details.enabled, details.modes, details.defaultMode). mailbox.connected is no longer written (team mailboxes are gone); an admin connected a team address to a channel (details.address, details.channelId, details.mode). mailbox.mode_changed is no longer written (team mailboxes are gone); an admin switched a mailbox's storage mode (details.mode, details.past). mailbox.disconnected is no longer written (team mailboxes are gone); an admin disconnected a mailbox (details.address). mailbox.stopped is no longer written (team mailboxes are gone); Aiyori stopped reading and sending as a mailbox (details.address, details.reason). mailbox.mail_sent is no longer written (team mailboxes are gone); a person replied by email as a team address (details.messageId, details.recipients, details.domains). meeting_feed.connected is a channel was connected to a meeting tool. meeting_feed.updated is a feed's assistant or meeting changed. meeting_feed.deleted is a channel was disconnected from a meeting tool. meeting_connection.removed is no longer written (the move to the connectors module is done); a Google connection this module kept before Google became a built-in connector went, handed over to the connectors module (details.reason moved) or dropped (no_account, refused, unreadable, account, or attempts once it failed to move for a day). meeting_call.created is a person started a video call in a conversation. scanning_settings.updated is the malware scanning settings changed (details name the fields). message_proposal.sent is a person sent a message their own service account proposed, as the account (target the message; details hold the account, the proposal and whether the person edited it, never the text). scim.connection_created is an admin connected a provider's provisioning (target the provider, details.account its service account). scim.token_rotated is an admin replaced a connection's token. scim.connection_deleted is an admin removed a provider's provisioning; its service account is disabled. scim.account_adopted is an admin handed an existing account to a provider's provisioning (details.provider). scim.user_created is a provider created an account, or brought back one it removed (actor its service account). scim.user_updated is a provider changed an account (details.fields names them). scim.user_deactivated is a provider disabled an account (active false); its sessions ended. scim.user_removed is a provider deleted an account; it is disabled, its data kept. scim.user_relinked is a provider, or an admin adopting the account again, moved its link to a new externalId (details.previous and details.externalId); its sessions and keys ended. channel_share.created is an admin invited another workspace into a channel. channel_share.connected is a channel was connected with the other workspace. channel_share.ended is sharing a channel ended, on either side. assistant_template.created is a member stored a template they wrote (target assistant-templates/<id>; details scope and version, never its texts). assistant_template.changed is a written template's definition or scope changed (target assistant-templates/<id>; details scope and version). assistant_template.deleted is a written template was deleted (target assistant-templates/<id>; details scope and version). assistant_template_policy.updated is an admin changed the workspace's policy for templates (details hold version, who applies and writes, the hidden templates and the limits). assistant_template.applied is a template was applied (target applied-assistant-templates/<id>; details templateId, version and per part its kind and id), beside each part's own entry. assistant_template.updated is an applied template was updated (target applied-assistant-templates/<id>; details templateId, version and per part written, created or removed its kind, id and state), beside each part's own entry. assistant_template.removed is an applied template was removed (target applied-assistant-templates/<id>; details templateId and per part its kind, id and outcome), beside each part's own entry. workflow.created is a workflow was created (target workflows/<id>; details channelId), or, with details.draft, one was proposed to its actor as a draft (details proposedBy, and run for an assistant's). workflow.changed is a workflow got a new version or name (details version); with details.draft a draft. workflow.enabled is a workflow was enabled, a draft among them, which makes it a workflow; with details.channelId a workspace workflow resumed in that channel alone. workflow.paused is a workflow was disabled, by a person, because the owner of an enabled workflow was deleted, or by its runs (details.reason ownerLost or placeLost when the owner lost the rights a step needs, formDeleted when someone deleted the form it keeps in a channel, accountLost when an admin disabled its account, agentLost or agentLimit when an agent step may not answer or a limit or billing refused it, stepNotAllowed when the workspace's policy no longer allows a step's kind, failures after failed runs in a row). workflow.deleted is a workflow was deleted with its versions; with details.draft a draft, by its person or, with reason expired and no actor, because nobody enabled it. workflow_run.started is a workflow run started (target workflow-runs/<id>; details workflowId, trigger, and startedBy for a command); its actor is the person who started a command, none for an event or a time. workflow_run.canceled is a person canceled a workflow run, or, without an actor, the engine one whose unconfirmed calls a newer version replaced. workflow_run.retried is a person let a failed workflow run go on from the step that failed. workflow_step.acted is a step of a workflow run acted for the workflow's owner, its actor (details workflowId, runId, step, kind, place and the message it posted). workflow_policy.updated is an admin changed the workspace's policy for workflows (target workflow-policy; details version, creators, stepKinds, the limits and retentionDays). workflow_limits.updated is a channel's owner or an admin changed the channel's own workflow limits (target channels/<id>; details version, each limit the channel sets and retentionDays).
 type AuditActionFilter = AuditAction
 
 // AuditActor defines model for AuditActor.
@@ -16696,6 +16926,13 @@ type ListAgentTasksParams struct {
 	// AgentId Every task of this assistant, for its owner or an admin (404 for anyone else); without it, those kept for the caller.
 	AgentId *openapi_types.UUID `form:"agentId,omitempty" json:"agentId,omitempty"`
 
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListAgentTemplatesParams defines parameters for ListAgentTemplates.
+type ListAgentTemplatesParams struct {
 	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
@@ -17863,11 +18100,23 @@ type UpdateAgentNoteJSONRequestBody = AgentNoteRequest
 // UpdateAgentSettingsJSONRequestBody defines body for UpdateAgentSettings for application/json ContentType.
 type UpdateAgentSettingsJSONRequestBody = AgentSettings
 
+// DraftAgentTemplateJSONRequestBody defines body for DraftAgentTemplate for application/json ContentType.
+type DraftAgentTemplateJSONRequestBody = AgentTemplateDraftRequest
+
+// SetAgentTemplatePolicyJSONRequestBody defines body for SetAgentTemplatePolicy for application/json ContentType.
+type SetAgentTemplatePolicyJSONRequestBody = AgentTemplatePolicyChange
+
 // PreviewAgentTemplateJSONRequestBody defines body for PreviewAgentTemplate for application/json ContentType.
 type PreviewAgentTemplateJSONRequestBody = AgentTemplateApplication
 
 // ValidateAgentTemplateJSONRequestBody defines body for ValidateAgentTemplate for application/json ContentType.
 type ValidateAgentTemplateJSONRequestBody = AgentTemplateValidationRequest
+
+// CreateAgentTemplateJSONRequestBody defines body for CreateAgentTemplate for application/json ContentType.
+type CreateAgentTemplateJSONRequestBody = AgentTemplateCreate
+
+// UpdateAgentTemplateJSONRequestBody defines body for UpdateAgentTemplate for application/json ContentType.
+type UpdateAgentTemplateJSONRequestBody = AgentTemplateUpdate
 
 // SetAgentTrustPolicyJSONRequestBody defines body for SetAgentTrustPolicy for application/json ContentType.
 type SetAgentTrustPolicyJSONRequestBody = AgentTrustPolicy
@@ -18842,18 +19091,36 @@ type ServerInterface interface {
 	// CancelAgentTask Cancel a follow-up, a recurring task or a long job.
 	// (DELETE /agent-tasks/{agentTaskId})
 	CancelAgentTask(w http.ResponseWriter, r *http.Request, agentTaskId AgentTaskId)
+	// DraftAgentTemplate Draft a template from an agent and what works around it, without storing it.
+	// (POST /agent-template-drafts)
+	DraftAgentTemplate(w http.ResponseWriter, r *http.Request)
+	// GetAgentTemplatePolicy Get the workspace's policy for templates, with the release's ceilings and every shipped template.
+	// (GET /agent-template-policy)
+	GetAgentTemplatePolicy(w http.ResponseWriter, r *http.Request)
+	// SetAgentTemplatePolicy Replace the workspace's policy for templates.
+	// (PUT /agent-template-policy)
+	SetAgentTemplatePolicy(w http.ResponseWriter, r *http.Request)
 	// PreviewAgentTemplate Show what applying a template would create, without creating it.
 	// (POST /agent-template-previews)
 	PreviewAgentTemplate(w http.ResponseWriter, r *http.Request)
 	// ValidateAgentTemplate Check a template's definition without storing it.
 	// (POST /agent-template-validations)
 	ValidateAgentTemplate(w http.ResponseWriter, r *http.Request)
-	// ListAgentTemplates List the templates, by id, with their texts in each language.
+	// ListAgentTemplates List the templates, the shipped ones by id, then the written ones, the newest first.
 	// (GET /agent-templates)
-	ListAgentTemplates(w http.ResponseWriter, r *http.Request)
+	ListAgentTemplates(w http.ResponseWriter, r *http.Request, params ListAgentTemplatesParams)
+	// CreateAgentTemplate Store a template the caller wrote, or import one from a file.
+	// (POST /agent-templates)
+	CreateAgentTemplate(w http.ResponseWriter, r *http.Request)
+	// DeleteAgentTemplate Delete a written template.
+	// (DELETE /agent-templates/{templateId})
+	DeleteAgentTemplate(w http.ResponseWriter, r *http.Request, templateId TemplateId)
 	// GetAgentTemplate Get a template with its definition.
 	// (GET /agent-templates/{templateId})
 	GetAgentTemplate(w http.ResponseWriter, r *http.Request, templateId TemplateId)
+	// UpdateAgentTemplate Replace a written template's definition or change who sees it.
+	// (PUT /agent-templates/{templateId})
+	UpdateAgentTemplate(w http.ResponseWriter, r *http.Request, templateId TemplateId)
 	// GetAgentTrustPolicy Get the organization's caps on what people let assistants do without asking.
 	// (GET /agent-trust-policy)
 	GetAgentTrustPolicy(w http.ResponseWriter, r *http.Request)
@@ -20927,6 +21194,48 @@ func (siw *ServerInterfaceWrapper) CancelAgentTask(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// DraftAgentTemplate operation middleware
+func (siw *ServerInterfaceWrapper) DraftAgentTemplate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DraftAgentTemplate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAgentTemplatePolicy operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentTemplatePolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentTemplatePolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetAgentTemplatePolicy operation middleware
+func (siw *ServerInterfaceWrapper) SetAgentTemplatePolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetAgentTemplatePolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PreviewAgentTemplate operation middleware
 func (siw *ServerInterfaceWrapper) PreviewAgentTemplate(w http.ResponseWriter, r *http.Request) {
 
@@ -20958,8 +21267,80 @@ func (siw *ServerInterfaceWrapper) ValidateAgentTemplate(w http.ResponseWriter, 
 // ListAgentTemplates operation middleware
 func (siw *ServerInterfaceWrapper) ListAgentTemplates(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAgentTemplatesParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListAgentTemplates(w, r)
+		siw.Handler.ListAgentTemplates(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAgentTemplate operation middleware
+func (siw *ServerInterfaceWrapper) CreateAgentTemplate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAgentTemplate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAgentTemplate operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAgentTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId TemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", r.PathValue("templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAgentTemplate(w, r, templateId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20986,6 +21367,32 @@ func (siw *ServerInterfaceWrapper) GetAgentTemplate(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAgentTemplate(w, r, templateId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAgentTemplate operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAgentTemplate(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "templateId" -------------
+	var templateId TemplateId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "templateId", r.PathValue("templateId"), &templateId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "templateId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAgentTemplate(w, r, templateId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36552,7 +36959,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/channels/{channelId}/share/accept", wrapper.AcceptChannelShare)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/channel-shares", wrapper.ListChannelShares)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-templates", wrapper.ListAgentTemplates)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agent-templates", wrapper.CreateAgentTemplate)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agent-template-drafts", wrapper.DraftAgentTemplate)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-template-policy", wrapper.GetAgentTemplatePolicy)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agent-template-policy", wrapper.SetAgentTemplatePolicy)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/agent-templates/{templateId}", wrapper.DeleteAgentTemplate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/agent-templates/{templateId}", wrapper.GetAgentTemplate)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/agent-templates/{templateId}", wrapper.UpdateAgentTemplate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agent-template-validations", wrapper.ValidateAgentTemplate)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/agent-template-previews", wrapper.PreviewAgentTemplate)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/applied-agent-templates", wrapper.ListAppliedAgentTemplates)
@@ -38670,6 +39083,251 @@ func (response CancelAgentTaskdefaultApplicationProblemPlusJSONResponse) VisitCa
 	return err
 }
 
+type DraftAgentTemplateRequestObject struct {
+	Body *DraftAgentTemplateJSONRequestBody
+}
+
+type DraftAgentTemplateResponseObject interface {
+	VisitDraftAgentTemplateResponse(w http.ResponseWriter) error
+}
+
+type DraftAgentTemplate200JSONResponse AgentTemplateDraft
+
+func (response DraftAgentTemplate200JSONResponse) VisitDraftAgentTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DraftAgentTemplate429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DraftAgentTemplate429ApplicationProblemPlusJSONResponse) VisitDraftAgentTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DraftAgentTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DraftAgentTemplatedefaultApplicationProblemPlusJSONResponse) VisitDraftAgentTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentTemplatePolicyRequestObject struct {
+}
+
+type GetAgentTemplatePolicyResponseObject interface {
+	VisitGetAgentTemplatePolicyResponse(w http.ResponseWriter) error
+}
+
+type GetAgentTemplatePolicy200JSONResponse AgentTemplatePolicy
+
+func (response GetAgentTemplatePolicy200JSONResponse) VisitGetAgentTemplatePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentTemplatePolicy429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response GetAgentTemplatePolicy429ApplicationProblemPlusJSONResponse) VisitGetAgentTemplatePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentTemplatePolicydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response GetAgentTemplatePolicydefaultApplicationProblemPlusJSONResponse) VisitGetAgentTemplatePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAgentTemplatePolicyRequestObject struct {
+	Body *SetAgentTemplatePolicyJSONRequestBody
+}
+
+type SetAgentTemplatePolicyResponseObject interface {
+	VisitSetAgentTemplatePolicyResponse(w http.ResponseWriter) error
+}
+
+type SetAgentTemplatePolicy200JSONResponse AgentTemplatePolicy
+
+func (response SetAgentTemplatePolicy200JSONResponse) VisitSetAgentTemplatePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAgentTemplatePolicy429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response SetAgentTemplatePolicy429ApplicationProblemPlusJSONResponse) VisitSetAgentTemplatePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetAgentTemplatePolicydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response SetAgentTemplatePolicydefaultApplicationProblemPlusJSONResponse) VisitSetAgentTemplatePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PreviewAgentTemplateRequestObject struct {
 	Body *PreviewAgentTemplateJSONRequestBody
 }
@@ -38835,6 +39493,7 @@ func (response ValidateAgentTemplatedefaultApplicationProblemPlusJSONResponse) V
 }
 
 type ListAgentTemplatesRequestObject struct {
+	Params ListAgentTemplatesParams
 }
 
 type ListAgentTemplatesResponseObject interface {
@@ -38904,6 +39563,164 @@ type ListAgentTemplatesdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAgentTemplatesdefaultApplicationProblemPlusJSONResponse) VisitListAgentTemplatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentTemplateRequestObject struct {
+	Body *CreateAgentTemplateJSONRequestBody
+}
+
+type CreateAgentTemplateResponseObject interface {
+	VisitCreateAgentTemplateResponse(w http.ResponseWriter) error
+}
+
+type CreateAgentTemplate201JSONResponse AgentTemplate
+
+func (response CreateAgentTemplate201JSONResponse) VisitCreateAgentTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentTemplate429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAgentTemplate429ApplicationProblemPlusJSONResponse) VisitCreateAgentTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAgentTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateAgentTemplatedefaultApplicationProblemPlusJSONResponse) VisitCreateAgentTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAgentTemplateRequestObject struct {
+	TemplateId TemplateId `json:"templateId"`
+}
+
+type DeleteAgentTemplateResponseObject interface {
+	VisitDeleteAgentTemplateResponse(w http.ResponseWriter) error
+}
+
+type DeleteAgentTemplate204Response struct {
+}
+
+func (response DeleteAgentTemplate204Response) VisitDeleteAgentTemplateResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAgentTemplate429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAgentTemplate429ApplicationProblemPlusJSONResponse) VisitDeleteAgentTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAgentTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response DeleteAgentTemplatedefaultApplicationProblemPlusJSONResponse) VisitDeleteAgentTemplateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -38986,6 +39803,89 @@ type GetAgentTemplatedefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetAgentTemplatedefaultApplicationProblemPlusJSONResponse) VisitGetAgentTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAgentTemplateRequestObject struct {
+	TemplateId TemplateId `json:"templateId"`
+	Body       *UpdateAgentTemplateJSONRequestBody
+}
+
+type UpdateAgentTemplateResponseObject interface {
+	VisitUpdateAgentTemplateResponse(w http.ResponseWriter) error
+}
+
+type UpdateAgentTemplate200JSONResponse AgentTemplate
+
+func (response UpdateAgentTemplate200JSONResponse) VisitUpdateAgentTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAgentTemplate429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAgentTemplate429ApplicationProblemPlusJSONResponse) VisitUpdateAgentTemplateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAgentTemplatedefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response UpdateAgentTemplatedefaultApplicationProblemPlusJSONResponse) VisitUpdateAgentTemplateResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -82249,18 +83149,36 @@ type StrictServerInterface interface {
 	// CancelAgentTask Cancel a follow-up, a recurring task or a long job.
 	// (DELETE /agent-tasks/{agentTaskId})
 	CancelAgentTask(ctx context.Context, request CancelAgentTaskRequestObject) (CancelAgentTaskResponseObject, error)
+	// DraftAgentTemplate Draft a template from an agent and what works around it, without storing it.
+	// (POST /agent-template-drafts)
+	DraftAgentTemplate(ctx context.Context, request DraftAgentTemplateRequestObject) (DraftAgentTemplateResponseObject, error)
+	// GetAgentTemplatePolicy Get the workspace's policy for templates, with the release's ceilings and every shipped template.
+	// (GET /agent-template-policy)
+	GetAgentTemplatePolicy(ctx context.Context, request GetAgentTemplatePolicyRequestObject) (GetAgentTemplatePolicyResponseObject, error)
+	// SetAgentTemplatePolicy Replace the workspace's policy for templates.
+	// (PUT /agent-template-policy)
+	SetAgentTemplatePolicy(ctx context.Context, request SetAgentTemplatePolicyRequestObject) (SetAgentTemplatePolicyResponseObject, error)
 	// PreviewAgentTemplate Show what applying a template would create, without creating it.
 	// (POST /agent-template-previews)
 	PreviewAgentTemplate(ctx context.Context, request PreviewAgentTemplateRequestObject) (PreviewAgentTemplateResponseObject, error)
 	// ValidateAgentTemplate Check a template's definition without storing it.
 	// (POST /agent-template-validations)
 	ValidateAgentTemplate(ctx context.Context, request ValidateAgentTemplateRequestObject) (ValidateAgentTemplateResponseObject, error)
-	// ListAgentTemplates List the templates, by id, with their texts in each language.
+	// ListAgentTemplates List the templates, the shipped ones by id, then the written ones, the newest first.
 	// (GET /agent-templates)
 	ListAgentTemplates(ctx context.Context, request ListAgentTemplatesRequestObject) (ListAgentTemplatesResponseObject, error)
+	// CreateAgentTemplate Store a template the caller wrote, or import one from a file.
+	// (POST /agent-templates)
+	CreateAgentTemplate(ctx context.Context, request CreateAgentTemplateRequestObject) (CreateAgentTemplateResponseObject, error)
+	// DeleteAgentTemplate Delete a written template.
+	// (DELETE /agent-templates/{templateId})
+	DeleteAgentTemplate(ctx context.Context, request DeleteAgentTemplateRequestObject) (DeleteAgentTemplateResponseObject, error)
 	// GetAgentTemplate Get a template with its definition.
 	// (GET /agent-templates/{templateId})
 	GetAgentTemplate(ctx context.Context, request GetAgentTemplateRequestObject) (GetAgentTemplateResponseObject, error)
+	// UpdateAgentTemplate Replace a written template's definition or change who sees it.
+	// (PUT /agent-templates/{templateId})
+	UpdateAgentTemplate(ctx context.Context, request UpdateAgentTemplateRequestObject) (UpdateAgentTemplateResponseObject, error)
 	// GetAgentTrustPolicy Get the organization's caps on what people let assistants do without asking.
 	// (GET /agent-trust-policy)
 	GetAgentTrustPolicy(ctx context.Context, request GetAgentTrustPolicyRequestObject) (GetAgentTrustPolicyResponseObject, error)
@@ -84326,6 +85244,92 @@ func (sh *strictHandler) CancelAgentTask(w http.ResponseWriter, r *http.Request,
 	}
 }
 
+// DraftAgentTemplate operation middleware
+func (sh *strictHandler) DraftAgentTemplate(w http.ResponseWriter, r *http.Request) {
+	var request DraftAgentTemplateRequestObject
+
+	var body DraftAgentTemplateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DraftAgentTemplate(ctx, request.(DraftAgentTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DraftAgentTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DraftAgentTemplateResponseObject); ok {
+		if err := validResponse.VisitDraftAgentTemplateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAgentTemplatePolicy operation middleware
+func (sh *strictHandler) GetAgentTemplatePolicy(w http.ResponseWriter, r *http.Request) {
+	var request GetAgentTemplatePolicyRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAgentTemplatePolicy(ctx, request.(GetAgentTemplatePolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAgentTemplatePolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAgentTemplatePolicyResponseObject); ok {
+		if err := validResponse.VisitGetAgentTemplatePolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetAgentTemplatePolicy operation middleware
+func (sh *strictHandler) SetAgentTemplatePolicy(w http.ResponseWriter, r *http.Request) {
+	var request SetAgentTemplatePolicyRequestObject
+
+	var body SetAgentTemplatePolicyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetAgentTemplatePolicy(ctx, request.(SetAgentTemplatePolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetAgentTemplatePolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetAgentTemplatePolicyResponseObject); ok {
+		if err := validResponse.VisitSetAgentTemplatePolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PreviewAgentTemplate operation middleware
 func (sh *strictHandler) PreviewAgentTemplate(w http.ResponseWriter, r *http.Request) {
 	var request PreviewAgentTemplateRequestObject
@@ -84389,8 +85393,10 @@ func (sh *strictHandler) ValidateAgentTemplate(w http.ResponseWriter, r *http.Re
 }
 
 // ListAgentTemplates operation middleware
-func (sh *strictHandler) ListAgentTemplates(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListAgentTemplates(w http.ResponseWriter, r *http.Request, params ListAgentTemplatesParams) {
 	var request ListAgentTemplatesRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.ListAgentTemplates(ctx, request.(ListAgentTemplatesRequestObject))
@@ -84405,6 +85411,63 @@ func (sh *strictHandler) ListAgentTemplates(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAgentTemplatesResponseObject); ok {
 		if err := validResponse.VisitListAgentTemplatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAgentTemplate operation middleware
+func (sh *strictHandler) CreateAgentTemplate(w http.ResponseWriter, r *http.Request) {
+	var request CreateAgentTemplateRequestObject
+
+	var body CreateAgentTemplateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAgentTemplate(ctx, request.(CreateAgentTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAgentTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAgentTemplateResponseObject); ok {
+		if err := validResponse.VisitCreateAgentTemplateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAgentTemplate operation middleware
+func (sh *strictHandler) DeleteAgentTemplate(w http.ResponseWriter, r *http.Request, templateId TemplateId) {
+	var request DeleteAgentTemplateRequestObject
+
+	request.TemplateId = templateId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteAgentTemplate(ctx, request.(DeleteAgentTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAgentTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAgentTemplateResponseObject); ok {
+		if err := validResponse.VisitDeleteAgentTemplateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -84431,6 +85494,39 @@ func (sh *strictHandler) GetAgentTemplate(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAgentTemplateResponseObject); ok {
 		if err := validResponse.VisitGetAgentTemplateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAgentTemplate operation middleware
+func (sh *strictHandler) UpdateAgentTemplate(w http.ResponseWriter, r *http.Request, templateId TemplateId) {
+	var request UpdateAgentTemplateRequestObject
+
+	request.TemplateId = templateId
+
+	var body UpdateAgentTemplateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAgentTemplate(ctx, request.(UpdateAgentTemplateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAgentTemplate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAgentTemplateResponseObject); ok {
+		if err := validResponse.VisitUpdateAgentTemplateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

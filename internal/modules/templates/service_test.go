@@ -33,7 +33,8 @@ func (skills) CheckSkill(files map[string][]byte) error {
 func service(t *testing.T, shipped fs.FS) (*templates.Service, error) {
 	t.Helper()
 	return templates.NewService(templates.Ports{
-		Owners: templatestest.Owners(t, workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), skills{}), Shipped: shipped,
+		Owners:  templatestest.Owners(t, workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), skills{}),
+		Shipped: shipped, Store: &templatestest.Store{}, Audit: templatestest.Audit{},
 	})
 }
 
@@ -48,7 +49,7 @@ func TestEveryShippedTemplateIsValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	list, err := s.List(member())
+	list, _, _, err := s.List(member(), nil, 0)
 	if err != nil || len(list) == 0 {
 		t.Fatalf("shipped %v %v", list, err)
 	}

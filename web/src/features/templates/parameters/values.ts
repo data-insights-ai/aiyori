@@ -1,20 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useTranslation } from 'react-i18next';
-
-import type { AssistantChoice, Parameter, Problem } from '../queries';
+import type { Parameter, Problem } from '../queries';
 
 export type Values = Record<string, unknown>;
-
-/** Whose assistant the template uses: a new one of the caller's or, for
- * an admin, of the organization, or one that exists. */
-export type AssistantMode = 'me' | 'organization' | 'existing';
-
-export interface AssistantDraft {
-  mode: AssistantMode;
-  provider: string;
-  model: string;
-  agentId: string;
-}
 
 // The example of a value a person sets once (a text, a time, a choice) is
 // a sensible start; that of a channel or person is a neutral label, never
@@ -33,26 +20,6 @@ export function initialValues(parameters: readonly Parameter[], zone: string): V
       return [p.name, lists.has(p.type) ? [] : ''];
     }),
   );
-}
-
-/** The assistant choice as the API takes it. */
-export function assistantChoice(d: AssistantDraft): AssistantChoice {
-  if (d.mode === 'existing') return { agentId: d.agentId };
-  return { owner: d.mode, provider: d.provider, model: d.model };
-}
-
-/** A problem in the reader's language, by its code and params: the
- * template's own codes, then a workflow's, else the server's English
- * message for a code a later release added. */
-export function useProblemText() {
-  const { t, i18n } = useTranslation();
-  return (p: Problem) => {
-    const code = p.code;
-    const key = [`templates.problem.${code}`, `workflows.problem.${code}`].find((k) =>
-      i18n.exists(k),
-    );
-    return key ? t(key, { ...(p.params ?? {}), open: '{{', close: '}}' }) : p.message;
-  };
 }
 
 /** The problems by the field they belong to: a parameter's name, or

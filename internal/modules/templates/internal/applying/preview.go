@@ -33,6 +33,7 @@ var kindOrder = []string{
 type plan struct {
 	Preview
 	def    definition.Definition
+	source templates.Source
 	values map[string]any
 	steps  []step
 	// names are the new channels' names, flows the workflows' by place,
@@ -102,12 +103,13 @@ func (s *Service) plan(ctx context.Context, r Request) (plan, error) {
 	if err != nil {
 		return plan{}, err
 	}
-	d, err := s.p.Templates.Definition(ctx, r.TemplateID)
+	d, source, err := s.p.Templates.Definition(ctx, r.TemplateID)
 	if err != nil {
 		return plan{}, err
 	}
 	pl := newPlan(d, r.Values, r.Assistant, p.UserID)
-	pl.TemplateID = d.ID
+	// A written template's id is its own; the definition's is a short name.
+	pl.TemplateID, pl.source = r.TemplateID, source
 	pl.Problems = append(choiceProblems(r.Assistant), valueProblems(d, r.Values)...)
 	if len(pl.Problems) > 0 {
 		return pl, nil

@@ -4,7 +4,8 @@ import { http } from '../../../mocks/http';
 import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
 import { addChannel, me, state as chat } from '../../chat/mocks/chatState';
-import { shipped } from './templates';
+import type { shipped } from './templates';
+import { templateMock } from './written';
 
 type Application = components['schemas']['AgentTemplateApplication'];
 type Applied = components['schemas']['AppliedAgentTemplate'];
@@ -67,7 +68,7 @@ function render(value: unknown, values: Record<string, unknown>): unknown {
 }
 
 function problems(body: Application): Problem[] {
-  const d = shipped.find((t) => t.id === body.templateId);
+  const d = templateMock(body.templateId)?.definition;
   const missing: Problem[] = (d?.parameters ?? [])
     .filter((p) => body.values[p.name] === undefined || body.values[p.name] === '')
     .map((p) => ({ path: `/values/${p.name}`, code: 'needed', message: 'is needed' }));
@@ -216,7 +217,7 @@ export function preview(d: (typeof shipped)[number], body: Application) {
           .sort((a, b) => order.indexOf(a.part.kind) - order.indexOf(b.part.kind))
           .map(({ part, i }) => previewPart(part, i, body, channelPartOf(d, i)));
   return {
-    templateId: d.id,
+    templateId: body.templateId,
     templateVersion: d.version,
     applicable: found.length === 0 && parts.every((p) => !p.refusal),
     problems: found,
@@ -292,13 +293,13 @@ export function kept(a: Applied): Applied {
 export const appliedHandlers = [
   http.post('/agent-template-previews', async ({ request, response }) => {
     const body = await request.json();
-    const d = shipped.find((t) => t.id === body.templateId);
+    const d = templateMock(body.templateId)?.definition;
     if (!d) return response('default').json(problem(404), { status: 404 });
     return response(200).json(preview(d, body));
   }),
   http.post('/applied-agent-templates', async ({ request, response }) => {
     const body = await request.json();
-    const d = shipped.find((t) => t.id === body.templateId);
+    const d = templateMock(body.templateId)?.definition;
     if (!d) return response('default').json(problem(404), { status: 404 });
     if (body.templateVersion !== d.version)
       return response('default').json(problem(409), { status: 409 });
@@ -309,8 +310,8 @@ export const appliedHandlers = [
     const addresses = (d.parameters ?? []).filter((x) => x.type === 'addresses').map((x) => x.name);
     const applied: Applied = {
       id: crypto.randomUUID(),
-      templateId: d.id,
-      source: 'shipped',
+      templateId: body.templateId,
+      source: templateMock(body.templateId)?.source ?? 'shipped',
       templateVersion: d.version,
       values: Object.fromEntries(
         Object.entries(body.values).filter(([name]) => !addresses.includes(name)),

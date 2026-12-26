@@ -17,11 +17,13 @@ import { useChannelLabel } from '../../chat/channels';
 import { useMe } from '../../identity';
 import { usePersonLookup } from '../../people/directory';
 import { useListTime } from '../../people/preferences';
-import { type Applied, type Parameter, type Removal, useTemplate } from '../queries';
+import { type Applied, type Parameter, type Removal, useTemplate, useViewer } from '../queries';
 import { useTemplateTexts } from '../texts';
+import { UpdateApplied } from '../update';
 import { AppliedParts } from './AppliedParts';
 import { invitationCount } from './invitations';
 import { RemoveApplied } from './RemoveApplied';
+import { useAppliedTitle } from './title';
 import '../templates.css';
 
 /**
@@ -32,8 +34,9 @@ import '../templates.css';
 export function AppliedDialog({ applied, onClose }: { applied: Applied; onClose: () => void }) {
   const { t } = useTranslation();
   const template = useTemplate(applied.templateId).data;
+  const mayApply = useViewer()?.mayApply === true;
   const texts = useTemplateTexts();
-  const title = template ? texts(template.definition.texts).title : applied.templateId;
+  const title = useAppliedTitle(applied);
   const labels = template ? (texts(template.definition.texts).parameters ?? {}) : {};
   const value = useValueText();
   const parameters = template?.definition.parameters ?? [];
@@ -77,6 +80,9 @@ export function AppliedDialog({ applied, onClose }: { applied: Applied; onClose:
               ))}
             </FactList>
           </Section>
+        )}
+        {!removal && template && mayApply && (
+          <UpdateApplied applied={applied} template={template} />
         )}
         <Section
           title={t(removal ? 'templates.removal.parts' : 'templates.applied.parts')}

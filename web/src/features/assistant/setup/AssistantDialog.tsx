@@ -17,6 +17,7 @@ import { SettingsSection } from '../../../ui/page/settings';
 import { useMe } from '../../identity';
 import { ErrorText } from '../../../ui/ErrorText';
 import { AssistantNotes } from '../../memory';
+import { slot } from '../../slots';
 import { ScopeRules } from '../agentrules';
 import { AssistantTasks } from '../tasks';
 import { AssistantEvaluations, AssistantResults } from '../feedback';
@@ -101,6 +102,9 @@ function Actions({ assistant }: { assistant: Assistant }) {
         >
           {t(assistant.default ? 'agents.clearDefault' : 'agents.makeDefault', { name })}
         </Button>
+        {slot('assistantActions').map((Part, i) => (
+          <Part key={i} assistantId={assistant.id} />
+        ))}
         <Button
           variant={assistant.disabled ? 'secondary' : 'danger'}
           size="sm"

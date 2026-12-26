@@ -1,8 +1,8 @@
 # AI
 
 **Administration → AI** is one section with a page each: **Rules for
-agents**, **Connectors** (the catalog and the organization's sign-ins)
-and **AI providers and usage**. The workspace's assistants are on
+agents**, **Connectors** (the catalog and the organization's sign-ins),
+**AI providers and usage** and **Templates**. The workspace's assistants are on
 **Administration → Agents** ([Agents](agents.md)), every limit on what
 agents use on **Administration → Limits**. A channel's own rules for
 agents and AI providers are on the channel's **Details → Agents**, an
@@ -141,6 +141,25 @@ their words.
 
 Changing the model processes every message again, which costs as much as
 a mention in its channel.
+
+## Say who applies and writes templates
+
+A template sets up an assistant for one use
+([Set up an assistant from a template](../use/assistants.md#set-up-an-assistant-from-a-template)).
+Everyone but guests may apply and write them, each with their own rights.
+To change that:
+
+1. Go to **Administration → AI → Templates** and choose **Edit**.
+2. Choose who applies templates, who writes them for themselves and who
+   writes them for everyone.
+3. Under **Offered templates of Aiyori**, clear the ones nobody should
+   apply. What was applied from them stays.
+4. Set the limits: how many templates a person and the workspace have,
+   and how large one is.
+5. Choose **Save**.
+
+You may change and delete every template the workspace sees. A template
+someone wrote for themselves is theirs alone: no admin sees it.
 
 ## Rules for agents
 

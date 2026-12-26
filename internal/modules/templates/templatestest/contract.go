@@ -18,14 +18,18 @@ import (
 // in its unit test and the postgres store in its integration test. open
 // returns an empty store.
 func StoreContract(t *testing.T, open func(t *testing.T) applying.Store) {
-	t.Run("an applied template reads back as stored", func(t *testing.T) { readsBack(t, open(t)) })
-	t.Run("each sees their own, admins the organization's, newest first", func(t *testing.T) { visible(t, open(t)) })
-	t.Run("erasing deletes the owned and forgets the applier", func(t *testing.T) { erased(t, open(t)) })
-	t.Run("erasing takes the person's id out of every value", func(t *testing.T) { unnamed(t, open(t)) })
-	t.Run("an update replaces only what it read", func(t *testing.T) { replaced(t, open(t)) })
-	t.Run("one update at a time has the row", func(t *testing.T) { claimed(t, open(t)) })
-	t.Run("the invitations sent afterwards are kept by id", func(t *testing.T) { invited(t, open(t)) })
-	t.Run("a removed applied template is gone", func(t *testing.T) { deleted(t, open(t)) })
+	for name, holds := range map[string]func(*testing.T, applying.Store){
+		"an applied template reads back as stored":                     readsBack,
+		"each sees their own, admins the organization's, newest first": visible,
+		"erasing deletes the owned and forgets the applier":            erased,
+		"erasing takes the person's id out of every value":             unnamed,
+		"an update replaces only what it read":                         replaced,
+		"one update at a time has the row":                             claimed,
+		"the invitations sent afterwards are kept by id":               invited,
+		"a removed applied template is gone":                           deleted,
+	} {
+		t.Run(name, func(t *testing.T) { holds(t, open(t)) })
+	}
 }
 
 func invited(t *testing.T, s applying.Store) {

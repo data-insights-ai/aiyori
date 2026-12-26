@@ -22,3 +22,30 @@ type TemplatesApplied struct {
 	Parts           []byte
 	ClaimedAt       *time.Time
 }
+
+type TemplatesDefinition struct {
+	ID         uuid.UUID
+	Scope      string
+	AuthorID   *uuid.UUID
+	Version    int32
+	Texts      []byte
+	Definition []byte
+	CreatedAt  time.Time
+	UpdatedAt  time.Time
+}
+
+type TemplatesPolicy struct {
+	ID              bool
+	Version         int32
+	Apply           string
+	WritePerson     string
+	WriteWorkspace  string
+	Hidden          []string
+	PerPerson       int32
+	Workspace       int32
+	DefinitionBytes int32
+	Parts           int32
+	Channels        int32
+	UpdatedBy       *uuid.UUID
+	UpdatedAt       time.Time
+}

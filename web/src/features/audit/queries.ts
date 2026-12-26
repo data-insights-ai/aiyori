@@ -2,6 +2,7 @@
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
 
 import { api } from '../../api/client';
+import { saveFile } from '../../api/download';
 import { fail } from '../../api/problem';
 import { useTimeZone } from '../people';
 import { atDayTime, endOfDay } from '../../ui/when';
@@ -60,15 +61,7 @@ export function useAuditExport(filter: AuditFilter) {
         parseAs: 'blob',
       });
       if (error) fail(error, response);
-      const url = URL.createObjectURL(data);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `audit.${format}`;
-      link.click();
-      // The download starts after this task; revoking at once can cancel it.
-      setTimeout(() => {
-        URL.revokeObjectURL(url);
-      }, 0);
+      saveFile(data, `audit.${format}`);
     },
   });
 }
