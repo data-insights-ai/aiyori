@@ -34,7 +34,13 @@ import {
   useViewer,
 } from '../queries';
 import { useTemplateTexts } from '../texts';
-import { ParameterFields, initialValues, problemsByField } from '../parameters';
+import {
+  ParameterFields,
+  agentProblems,
+  initialValues,
+  problemsByField,
+  valueProblems,
+} from '../parameters';
 import { PreviewParts } from '../preview';
 import { AssistantChoiceFields } from './AssistantChoiceFields';
 import { type AssistantDraft, assistantChoice } from './assistantDraft';
@@ -70,7 +76,7 @@ export function ApplyDialog({
 /**
  * The parameter form, with the assistant to use, beside the preview of
  * what applying creates (previewAgentTemplate), made again once the
- * values settle. Apply is open while the preview shows the values as
+ * values settle and none has a problem the form finds itself. Apply is open while the preview shows the values as
  * they are and no part is refused; it names the version and the skills'
  * digests that preview showed, so a template changed since is refused.
  */
@@ -88,7 +94,7 @@ function ApplyForm({
   const parameters = template.definition.parameters ?? [];
   const mayApply = useViewer()?.mayApply !== false;
   const application = useApplication(template);
-  const { body, preview, current } = application;
+  const { body, problems, preview, current } = application;
   const apply = useApply(parameters);
   const invite = useInviteGuests();
   // Whom the template was applied with, as its preview listed them.
@@ -129,7 +135,8 @@ function ApplyForm({
         </SplitMain>
         <SplitAside label={t('templates.preview.title')}>
           <PreviewColumn
-            preview={preview.data}
+            preview={problems.length > 0 ? undefined : preview.data}
+            incomplete={problems.length > 0}
             pending={current === undefined}
             error={preview.error}
           />
@@ -144,14 +151,17 @@ function ApplyForm({
  * wrong with it. */
 function Fields({
   template,
-  application: { values, setValues, assistant, setDraft, preview },
+  application: { values, setValues, assistant, setDraft, problems: found, preview },
 }: {
   template: Template;
   application: ReturnType<typeof useApplication>;
 }) {
   const texts = useTemplateTexts()(template.definition.texts);
   const admin = useMe().data?.role === 'admin';
-  const problems = problemsByField(preview.data?.problems ?? [], useProblemText());
+  const problems = problemsByField(
+    found.length > 0 ? found : (preview.data?.problems ?? []),
+    useProblemText(),
+  );
   return (
     <Stack variant="form">
       <AssistantChoiceFields
@@ -174,8 +184,9 @@ function Fields({
 }
 
 /** The values and the assistant as the person sets them, the body they
- * make, its preview once the models are known, and that preview while it
- * shows the body as it is (`current`). */
+ * make, what is wrong with it (`problems`), its preview once the models are
+ * known and nothing is wrong, and that preview while it shows the body as
+ * it is (`current`). */
 function useApplication(template: Template) {
   const zone = useTimeZone();
   const models = useAssistantModels();
@@ -195,11 +206,18 @@ function useApplication(template: Template) {
     values,
     agent: assistantChoice(assistant),
   };
-  const typed = JSON.stringify(body);
+  const problems = [
+    // Until the models are known no agent can be chosen.
+    ...(models.data ? agentProblems(body.agent) : []),
+    ...valueProblems(template.definition.parameters ?? [], values),
+  ];
+  // Empty while there is nothing to preview.
+  const typed = models.data && problems.length === 0 ? JSON.stringify(body) : '';
   const settled = useSettled(typed);
-  const preview = usePreview(models.data ? (JSON.parse(settled) as Application) : undefined);
-  const current = !preview.isPlaceholderData && settled === typed ? preview.data : undefined;
-  return { values, setValues, assistant, setDraft, body, preview, current };
+  const preview = usePreview(settled ? (JSON.parse(settled) as Application) : undefined);
+  const current =
+    typed && !preview.isPlaceholderData && settled === typed ? preview.data : undefined;
+  return { values, setValues, assistant, setDraft, body, problems, preview, current };
 }
 
 /** The body applying sends: the version and skill digests the preview
@@ -217,10 +235,13 @@ function withPreview(body: Application, preview: Preview): Application {
 
 function PreviewColumn({
   preview,
+  incomplete,
   pending,
   error,
 }: {
   preview: Preview | undefined;
+  /** A field says what is wrong with its value. */
+  incomplete: boolean;
   pending: boolean;
   error: Error | null;
 }) {
@@ -230,10 +251,10 @@ function PreviewColumn({
       <ErrorText error={error} />
       {/* Polite, so the new state is heard once the values settle. */}
       <p role="status" className="template-preview-state">
-        {pending
-          ? t('templates.preview.updating')
-          : preview && preview.problems.length > 0
-            ? t('templates.preview.incomplete')
+        {incomplete || (!pending && preview && preview.problems.length > 0)
+          ? t('templates.preview.incomplete')
+          : pending
+            ? t('templates.preview.updating')
             : preview && !preview.applicable
               ? t('templates.preview.refused')
               : t('templates.preview.ready')}

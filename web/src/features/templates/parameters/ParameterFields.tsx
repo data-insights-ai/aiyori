@@ -9,13 +9,14 @@ import { ChannelPicker } from '../../chat/channels';
 import { useMe } from '../../identity';
 import { PeoplePicker } from '../../people/picker';
 import type { Parameter } from '../queries';
+import { isAddress, maxWordLength } from './problems';
 import type { Values } from './values';
 
 interface ControlProps {
   id: string;
   parameter: Parameter;
   label: string;
-  /** What the preview found wrong with the value, else empty. */
+  /** What is wrong with the value, else empty. */
   problem: string;
   value: unknown;
   set: (value: unknown) => void;
@@ -27,8 +28,6 @@ const text = (v: unknown) => (typeof v === 'string' ? v : '');
 const hintOf = (problem: string) =>
   problem ? { hint: problem, hintTone: 'error' as const } : { hint: '' };
 
-// An address as the guest invitation takes it; the server checks it again.
-const address = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const weekdays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const zones =
   typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
@@ -133,10 +132,10 @@ function TypedListControl({ id, parameter, label, problem, value, set }: Control
       values={strings(value)}
       onChange={set}
       freeEntry
-      maxLength={addresses ? 254 : 50}
+      maxLength={addresses ? 254 : maxWordLength}
       {...(addresses
         ? {
-            validate: (v: string) => address.test(v),
+            validate: isAddress,
             invalidLabel: t('templates.form.notAnAddress'),
           }
         : {})}
