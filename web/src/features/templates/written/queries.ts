@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { api } from '../../../api/client';
+import { api, everyPage } from '../../../api/client';
 import { fail } from '../../../api/problem';
 import type { components } from '../../../api/schema.gen';
 import { type Problem, type Template, templateKeys } from '../queries';
@@ -132,11 +132,16 @@ export function useAgentWorkflows(agentId: string, channelId?: string) {
     queryKey: [...templateKeys.setup, agentId, 'workflows', channelId ?? 'own'],
     enabled: channelId !== '',
     queryFn: async (): Promise<Choice[]> => {
-      const { data, error, response } = await api.GET('/workflows', {
-        params: { query: channelId ? { channelId } : { scope: 'person' } },
+      const all = await everyPage(async (at) => {
+        const { data, error, response } = await api.GET('/workflows', {
+          params: {
+            query: { limit: 200, ...at, ...(channelId ? { channelId } : { scope: 'person' }) },
+          },
+        });
+        if (error) fail(error, response);
+        return data;
       });
-      if (error) fail(error, response);
-      return data.items.filter(
+      return all.filter(
         (w) =>
           w.scope !== 'workspace' &&
           (channelId !== undefined || JSON.stringify(w.definition).includes(agentId)),
@@ -152,17 +157,14 @@ export function useChannelDocuments(channelId: string) {
     queryKey: [...templateKeys.setup, 'documents', channelId],
     enabled: channelId !== '',
     queryFn: async (): Promise<Choice[]> => {
-      const all: Choice[] = [];
-      let cursor: string | undefined;
-      do {
+      const all = await everyPage(async (at) => {
         const { data, error, response } = await api.GET('/channels/{channelId}/documents', {
-          params: { path: { channelId }, query: { limit: 200, ...(cursor ? { cursor } : {}) } },
+          params: { path: { channelId }, query: { limit: 200, ...at } },
         });
         if (error) fail(error, response);
-        all.push(...data.items.map((d) => ({ id: d.id, name: d.title })));
-        cursor = data.nextCursor;
-      } while (cursor);
-      return all;
+        return data;
+      });
+      return all.map((d) => ({ id: d.id, name: d.title }));
     },
     staleTime: 0,
   });

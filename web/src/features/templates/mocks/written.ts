@@ -5,6 +5,7 @@
 import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { problem, versionStale } from '../../../mocks/problem';
+import { pageInOrder } from '../../../mocks/keyset';
 import { mockRealtime } from '../../../mocks/realtime';
 import { me } from '../../chat/mocks/chatState';
 import { shipped } from './templates';
@@ -110,9 +111,9 @@ const drafted = (language: 'en' | 'de' | 'es'): Definition => ({
 });
 
 export const writtenHandlers = [
-  http.get('/agent-templates', ({ response }) =>
+  http.get('/agent-templates', ({ query, response }) =>
     response(200).json({
-      items: [...offered(), ...state.written].map(summary),
+      ...pageInOrder([...offered(), ...state.written].map(summary), (s) => s.id, query),
       viewer: { mayApply: true, mayWritePerson: true, mayWriteWorkspace: true },
     }),
   ),
