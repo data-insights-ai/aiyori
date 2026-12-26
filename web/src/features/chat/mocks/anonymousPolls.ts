@@ -2,10 +2,9 @@
 import { http } from '../../../mocks/http';
 import { pageInOrder } from '../../../mocks/keyset';
 import { problem } from '../../../mocks/problem';
-import { newBallotKey } from './ballotBox';
 import { me } from './chatState';
 import { emitMessageEvent } from './reactions';
-import { ballotKeys, sealedPolls, takesVotes } from './sealedPollState';
+import { ballotKeys, newBallotKey, sealedPolls, takesVotes } from './pollState';
 import { pollMessage } from './sealedPolls';
 
 // Anonymous sealed polls in the chat mock, as the server answers them: a

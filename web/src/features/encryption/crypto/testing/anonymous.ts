@@ -14,7 +14,7 @@ import {
 type MemberRequest = BallotTokenRequest & { userId: string };
 
 /** A poll's tokens and ballots with its signing key; a test brings the
- * mock server's (chat/mocks/ballotBox.ts). */
+ * mock server's (chat/mocks/pollState). */
 export interface BallotBox {
   readonly requests: MemberRequest[];
   readonly ballots: AnonymousBallot[];

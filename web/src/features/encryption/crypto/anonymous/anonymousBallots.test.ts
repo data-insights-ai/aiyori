@@ -2,7 +2,7 @@
 // Anonymous sealed polls against the server in memory, and what a lying
 // server, a lying author or a lying member can do to them (docs/reference/
 // anonymous-ballots.md, "What each party can do").
-import { BallotBox, newBallotKey } from '../../../chat/mocks/ballotBox';
+import { BallotBox, newBallotKey } from '../../../chat/mocks/pollState';
 import { fromBase64, toBase64 } from '../bytes';
 import * as mls from '../mls';
 import { type AnonymousBallot, Conflict, Refused } from '../server';
@@ -354,16 +354,22 @@ test('a server that explains its own ballots with deleted accounts changes no ou
   expect(await count(alice, p.id)).toMatchObject({ state: 'stuffed', ballots: 5, asked: 3 });
 });
 
+/** Alice's vote, whose ballot waits on her device. */
+async function waitingBallot() {
+  const group = await members('alice');
+  const p = await poll(group);
+  const { anonymous } = group.author.device;
+  await anonymous.vote(channel, p.id, ['1']);
+  await anonymous.send();
+  return { p, anonymous };
+}
+
 // What a proxy, a limit, a slow connection or a release without the route
 // answers says nothing of the ballot.
 test.each([400, 403, 404, 405, 408, 413, 425, 429, 500, 502, 503, 504])(
   'a ballot answered %i waits and goes later',
   async (status) => {
-    const group = await members('alice');
-    const p = await poll(group);
-    const { anonymous } = group.author.device;
-    await anonymous.vote(channel, p.id, ['1']);
-    await anonymous.send();
+    const { p, anonymous } = await waitingBallot();
     p.held.refusal = status < 500 ? new Refused(status, 'not now') : new Error('not now');
     pass(hour);
     expect(await anonymous.send()).toBeGreaterThan(Date.now());
@@ -376,15 +382,11 @@ test.each([400, 403, 404, 405, 408, 413, 425, 429, 500, 502, 503, 504])(
   },
 );
 
-test.each([
+test.each<[string, Error]>([
   ['the poll closed or holds another', new Conflict('closed')],
   ['the ballot does not verify', new Refused(422, 'ballot')],
 ])('a ballot is given up where %s, and the voter is told', async (_, refusal) => {
-  const group = await members('alice');
-  const p = await poll(group);
-  const { anonymous } = group.author.device;
-  await anonymous.vote(channel, p.id, ['1']);
-  await anonymous.send();
+  const { p, anonymous } = await waitingBallot();
   p.held.refusal = refusal;
   pass(hour);
   expect(await anonymous.send()).toBeUndefined();

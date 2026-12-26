@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
 import { me } from './chatState';
-import { sealedPollRefusal } from './sealedPollState';
+import { sealedPollRefusal } from './pollState';
 
 type Channel = components['schemas']['Channel'];
 type NewSealedPoll = components['schemas']['NewSealedPoll'];

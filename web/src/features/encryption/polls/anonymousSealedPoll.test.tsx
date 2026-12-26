@@ -8,7 +8,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 
 import { state } from '../../chat/mocks/chatState';
-import { closeSealedPoll, sealedPolls } from '../../chat/mocks/sealedPollState';
+import { closeSealedPoll, sealedPolls } from '../../chat/mocks/pollState';
 import { general, renderChat } from '../../chat/testing';
 import { mockSignInAs } from '../../identity/mocks/identity';
 import { prfOf } from '../crypto/testing';

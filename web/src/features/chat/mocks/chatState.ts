@@ -9,7 +9,7 @@ import {
   reactionsOf,
 } from './chatExtraState';
 import { formView } from './formState';
-import { sealedPollView } from './sealedPollState';
+import { sealedPollView } from './pollState';
 import { mockChangesSince } from '../../../mocks/realtime';
 import {
   mockAccounts,

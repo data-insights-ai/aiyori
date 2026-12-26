@@ -157,7 +157,8 @@ sender that is slow holds a connection and no turn, and is answered 408.
 
 Only an answer about the ballot itself ends the device's attempts: 409
 (the poll closed, or its box holds another ballot of the voter key) and
-422 (the ballot does not verify). After any other answer, or none, the
+422 (the ballot does not verify), as a problem of Aiyori's own type.
+After any other answer, a proxy's among them, or none, the
 ballot waits anew as under Timing, until `closesAt`.
 
 ### 6. Storage

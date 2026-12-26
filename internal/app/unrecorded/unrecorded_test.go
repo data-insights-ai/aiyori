@@ -113,7 +113,7 @@ func (b slowBody) Read([]byte) (int, error) {
 func TestSlowSendersTakeNoTurn(t *testing.T) {
 	t.Parallel()
 	h := unrecorded.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }),
-		unrecorded.Bounds{Read: time.Hour, AtOnce: 2, Check: time.Hour})
+		unrecorded.Bounds{Read: time.Hour, AtOnce: 2, Wait: time.Hour, Check: time.Hour})
 	reading, end := make(chan struct{}), make(chan struct{})
 	var slow sync.WaitGroup
 	for range 5 {
@@ -142,7 +142,7 @@ func TestAnUnfinishedBallotIsGivenUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	if _, err := io.WriteString(conn, "POST "+unrecorded.Path+" HTTP/1.1\r\nHost: a\r\nContent-Length: 100\r\n\r\n{"); err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestAnUnfinishedBallotIsGivenUp(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer answer.Body.Close()
+	defer func() { _ = answer.Body.Close() }()
 	if answer.StatusCode != http.StatusRequestTimeout || !answer.Close {
 		t.Errorf("%d, closing %t, want 408 and the connection closed", answer.StatusCode, answer.Close)
 	}

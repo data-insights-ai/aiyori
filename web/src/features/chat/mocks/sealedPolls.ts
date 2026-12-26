@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { me, state, viewMessage } from './chatState';
-import { ballotsOf, castBallot, closeSealedPoll, sealedPolls } from './sealedPollState';
+import { ballotsOf, castBallot, closeSealedPoll, sealedPolls } from './pollState';
 import { http } from '../../../mocks/http';
 import { emitMessageEvent } from './reactions';
 import { problem } from '../../../mocks/problem';

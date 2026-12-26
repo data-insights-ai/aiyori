@@ -12,7 +12,7 @@ import { forgetMessage, resetMemoryMock } from '../../memory/mocks/memory';
 import { resetNotifyState, seen, withIgnored } from '../../notify/mocks/notifyState';
 import { resetExtraState } from './chatExtraState';
 import { addForm, addPoll, pollRefusal, resetForms } from './formState';
-import { addSealedPoll, resetSealedPolls } from './sealedPollState';
+import { addSealedPoll, resetSealedPolls } from './pollState';
 import { emitMessageEvent } from './reactions';
 import { emitMessage, emitPosted } from './fromBob';
 import { seedChat } from './chatSeed';

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { RSABSSA } from '@cloudflare/blindrsa-ts';
 
-import type { components } from '../../../api/schema.gen';
+import type { components } from '../../../../api/schema.gen';
 
 // The server's side of anonymous sealed polls in the mock (docs/reference/
 // anonymous-ballots.md): it signs one token per member without seeing it,

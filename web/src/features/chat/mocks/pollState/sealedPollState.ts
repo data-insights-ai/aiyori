@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import type { components } from '../../../api/schema.gen';
+import type { components } from '../../../../api/schema.gen';
 import { BallotBox, type SigningKey } from './ballotBox';
 
 // The chat mock's memory of sealed polls (docs/explanation/documents-and-polls.md, "Polls, sealed"),
