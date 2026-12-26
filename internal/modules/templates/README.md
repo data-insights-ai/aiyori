@@ -67,7 +67,7 @@ templates and the policy follow.
   the caller. What it writes goes through the owner's update with the
   version read (`assistant.Service.Update`, `workflows.Service.Update`,
   `datasets.Service.Update`, `documents.Service.Rewrite`,
-  `SkillParts.Replace`, `channels.Service.UpdateChannel`), so a change
+  `assistant.SkillParts`' `Replace`, `channels.Service.UpdateChannel`), so a change
   in between is a conflict, and is undone by writing the old content back.
   `Store.Replace` replaces a row only as the update read it. A part whose
   removal failed stays in the row as `obsolete`.

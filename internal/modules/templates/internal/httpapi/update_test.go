@@ -27,6 +27,7 @@ func TestAnUpdateAnswersAsTheContractSays(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	apitest.Answer(t, applied)
 	id := applied.(api.ApplyAgentTemplate201JSONResponse).Id
 	flow := uuid.UUID(applied.(api.ApplyAgentTemplate201JSONResponse).Parts[2].Id)
 	renamed := kept.kept[flow]
