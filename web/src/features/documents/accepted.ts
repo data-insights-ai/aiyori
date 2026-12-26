@@ -64,7 +64,8 @@ export function safeHref(href: string): boolean {
   return /^[\w.~!$&'()*+,;=:%-]*$/.test(parts[1] ?? '') && URL.canParse(href);
 }
 
-/** What no text on the server holds; a plain paste may bring it. */
+/** What no text on the server holds; a plain paste may bring it, as it may
+ * bring half a character. */
 const nul = '\u0000';
 
 /** The marks that may stand together: code stands alone, and gives way to a
@@ -75,7 +76,7 @@ function together(marks: readonly Mark[]): readonly Mark[] {
   return kept.reduce((set, m) => m.addToSet(set), Mark.none);
 }
 
-/** The first number of a list, as the server takes it. */
+/** The highest number the server takes as a list's first. */
 const lastStart = 1e9;
 
 /** Whether the server takes the text as it is: how deep it nests, where
@@ -146,7 +147,7 @@ function acceptedNodes(content: Fragment): Fragment {
     if (n.type.name === 'liveBlock' && !live(n.attrs)) return;
     const marks = acceptedMarks(n.marks);
     if (n.isText) {
-      const text = (n.text ?? '').replaceAll(nul, '');
+      const text = (n.text ?? '').replaceAll(nul, '').replace(/\p{Surrogate}/gu, '\ufffd');
       if (text) out.push(n.type.schema.text(text, marks));
       return;
     }

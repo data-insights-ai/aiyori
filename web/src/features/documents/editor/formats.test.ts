@@ -126,8 +126,18 @@ test.each([
   expect(pasted(text)).toContain(html);
 });
 
+test('half a character pasted is replaced', () => {
+  pasted('a\ud800b');
+  expect(e.state.doc.textContent).toBe('a\ufffdb');
+});
+
 test.each([
   '<script>alert(1)</script>',
+  '1. ![i](https://a.example/c.png)\n2. ![j](https://a.example/d.png)',
+  '> ![i](https://a.example/c.png)',
+  '- [ ]\n- [x] w',
+  '- ![i](https://a.example/c.png)\n1. ![i](https://a.example/c.png)\n- [ ] ![i](https://a.example/c.png)',
+  '- [ ]\n- [x] @everyone\n\nmore',
   '<div>\nhello\n</div>',
   '- <span data-mention="everyone">q</span>',
   `${'> '.repeat(40)}deep`,

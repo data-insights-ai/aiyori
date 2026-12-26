@@ -4,7 +4,7 @@ import { MarkdownManager } from '@tiptap/markdown';
 import { type Schema, Slice } from '@tiptap/pm/model';
 import { AllSelection, Plugin, TextSelection } from '@tiptap/pm/state';
 
-import { depth, maxDepth } from '../accepted';
+import { acceptedSlice, depth, maxDepth } from '../accepted';
 
 /** Puts the selected blocks into a block of the type, or takes them out of
  * it. A selection of the whole document names no block to take out, so it
@@ -54,10 +54,12 @@ function markdownReader(nodes: Extensions, schema: Schema) {
   return (text: string): Slice | null => {
     if (text.length > longest) return null;
     try {
-      const doc = schema.nodeFromJSON(markdown.parse(text));
+      const parsed = schema.nodeFromJSON(markdown.parse(text));
+      const doc = parsed.copy(acceptedSlice(new Slice(parsed.content, 0, 0)).content);
+      doc.check();
       return depth(doc) > maxDepth ? null : Slice.maxOpen(doc.content);
     } catch {
-      return null; // nested too deep to read
+      return null; // nested too deep to read, or blocks where none may stand
     }
   };
 }
