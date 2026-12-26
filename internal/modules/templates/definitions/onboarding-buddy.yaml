@@ -1,0 +1,68 @@
+# The onboarding buddy (docs/explanation/templates.md, "Shipped templates"):
+# whoever joins the channel is welcomed once, from the channel's own topic,
+# record and document, and asks on in the welcome's thread. The channel's
+# purpose goes into its document when nobody wrote one there.
+id: onboarding-buddy
+version: 1
+texts:
+  en:
+    title: Onboarding buddy
+    summary: Welcomes everyone who joins a channel. The agent says what the channel is for, which decisions apply and where to read on, and answers questions in the welcome's thread. If the channel's document has no purpose yet, your text goes there.
+    parameters:
+      channel: Channel that welcomes people
+      purpose: What the channel is for
+  de:
+    title: Hilfe beim Einstieg
+    summary: Begrüßt alle, die einem Kanal beitreten. Der Agent sagt, wofür der Kanal da ist, welche Entscheidungen gelten und wo man weiterliest, und beantwortet Fragen im Thread der Begrüßung. Hat das Dokument des Kanals noch keinen Zweck, wird Ihr Text dort eingetragen.
+    parameters:
+      channel: Kanal, der Personen begrüßt
+      purpose: Wofür der Kanal da ist
+  es:
+    title: Ayuda para empezar
+    summary: Da la bienvenida a quien se une a un canal. El agente explica para qué sirve el canal, qué decisiones están vigentes y dónde seguir leyendo, y responde a las preguntas en el hilo de la bienvenida. Si el documento del canal aún no tiene propósito, su texto se añade allí.
+    parameters:
+      channel: Canal que da la bienvenida
+      purpose: Para qué sirve el canal
+parameters:
+  - name: channel
+    type: channel
+    example: Team channel
+  - name: purpose
+    type: text
+    maxLength: 1000
+    example: Here the team plans its work, decides together and answers each other's questions.
+parts:
+  - kind: agent
+    displayName: Onboarding buddy
+    instructions: >-
+      You help people who are new in a channel. Write in the language the
+      channel is written in, warmly and briefly. Say only what the channel's
+      topic, record, document and messages say, and name where it stands.
+      When they do not answer a question, say so and name a member who wrote
+      about the topic, if there is one.
+  - kind: membership
+    channelId: "{{params.channel}}"
+  - kind: document
+    channelId: "{{params.channel}}"
+    section: purpose
+    markdown: "{{params.purpose}}"
+  - kind: workflow
+    scope: channel
+    channelId: "{{params.channel}}"
+    name: Onboarding buddy
+    definition:
+      trigger:
+        kind: member
+      steps:
+        - id: welcome
+          kind: agent
+          agentId:
+            example: Onboarding buddy
+          instruction: >-
+            {{trigger.member}} has just joined this channel. Read the
+            channel's document and its record, then welcome them, mentioning
+            them once: what the channel is for, the decisions in effect that
+            matter to someone new, at most five, and where to read on. Leave
+            out what the channel has nothing about. Close by saying that they
+            can ask you anything in this thread by mentioning you. Keep it
+            under 150 words.

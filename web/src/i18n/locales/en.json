@@ -5178,6 +5178,7 @@
       "pattern": "Pattern",
       "senderId": "Sender",
       "withFile": "Only messages with a file",
+      "outsideThreads": "Only messages outside a thread",
       "command": "Command",
       "label": "Button label",
       "instruction": "Instruction",

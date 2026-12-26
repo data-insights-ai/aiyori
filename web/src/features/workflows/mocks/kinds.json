@@ -91,6 +91,12 @@
           "x-order": 5,
           "x-field-type": "boolean"
         },
+        "outsideThreads": {
+          "description": "only messages outside a thread: no reply fires it",
+          "type": "boolean",
+          "x-order": 6,
+          "x-field-type": "boolean"
+        },
         "kind": {
           "const": "message"
         },

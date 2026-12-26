@@ -107,13 +107,11 @@ func (s *Service) heardMessage(ctx context.Context, w workflows.Workflow, channe
 	return err
 }
 
-// matches reports whether a message matches a message trigger: its
-// sender, a file, any of its words, its pattern; each that is set.
+// matches reports whether a message matches a message trigger: who and
+// where it is from (from), any of its words, its pattern; each that is
+// set.
 func (s *Service) matches(owner context.Context, trigger map[string]any, m chat.MessageView) (bool, error) {
-	if sender, _ := trigger["senderId"].(string); sender != "" && sender != m.AuthorID.String() {
-		return false, nil
-	}
-	if withFile, _ := trigger["withFile"].(bool); withFile && len(m.Attachments) == 0 {
+	if !from(trigger, m) {
 		return false, nil
 	}
 	words, _ := trigger["words"].([]any)
@@ -139,6 +137,17 @@ func (s *Service) matches(owner context.Context, trigger map[string]any, m chat.
 		}
 	}
 	return true, nil
+}
+
+// from reports whether a message matches what a message trigger says of
+// it beside its text: its sender, a file, outside a thread.
+func from(trigger map[string]any, m chat.MessageView) bool {
+	sender, _ := trigger["senderId"].(string)
+	withFile, _ := trigger["withFile"].(bool)
+	outside, _ := trigger["outsideThreads"].(bool)
+	return (sender == "" || sender == m.AuthorID.String()) &&
+		(!withFile || len(m.Attachments) > 0) &&
+		(!outside || m.ThreadRootID == (uuid.UUID{}))
 }
 
 // hasWord reports whether text holds any of words, each a word or a

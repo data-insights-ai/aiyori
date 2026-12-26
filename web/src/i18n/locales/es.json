@@ -5178,6 +5178,7 @@
       "pattern": "Patrón",
       "senderId": "Remitente",
       "withFile": "Solo mensajes con un archivo",
+      "outsideThreads": "Solo mensajes fuera de un hilo",
       "command": "Comando",
       "label": "Texto del botón",
       "instruction": "Instrucción",

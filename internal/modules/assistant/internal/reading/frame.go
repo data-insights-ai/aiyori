@@ -62,8 +62,9 @@ type ruleEvent struct {
 	Person  string `json:"person,omitzero"`
 }
 
-// framed is the frame of j; limit bounds a task's channel.
-func (rd *Reader) framed(ctx context.Context, j chat.AnswerJob, limit int) (frame, error) {
+// framed is the frame of j, which names people as the conversation does;
+// limit bounds a task's channel.
+func (rd *Reader) framed(ctx context.Context, j chat.AnswerJob, people runs.Roster, limit int) (frame, error) {
 	var f frame
 	if rd.ActsLater || j.Wake != nil {
 		f.Now, f.TimeZone = rd.Now().UTC().Format(time.RFC3339), rd.Frames.TimeZoneOf(ctx, j.RequestedBy)
@@ -77,7 +78,7 @@ func (rd *Reader) framed(ctx context.Context, j chat.AnswerJob, limit int) (fram
 	case j.Wake.Kind == wakes.WakeEventRule:
 		f.EventRule, f.Event = j.Wake.Instruction, eventOf(j)
 	case j.Wake.Kind == wakes.WakeWorkflow:
-		material, err := rd.workflowMaterial(ctx, j)
+		material, err := rd.workflowMaterial(ctx, j, people)
 		if err != nil {
 			return frame{}, err
 		}

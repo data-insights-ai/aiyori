@@ -10,7 +10,20 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/assistant/internal/runs"
 )
+
+// byRef is material with the ref of each account whose id is a value.
+func byRef(material map[string]string, people runs.Roster) map[string]string {
+	out := maps.Clone(material)
+	for name, value := range out {
+		id, err := uuid.Parse(value)
+		if _, known := people.People[id]; err == nil && known {
+			out[name] = people.Ref(id)
+		}
+	}
+	return out
+}
 
 // workflowMaterial is what a workflow's step hands its assistant: the
 // values the run held, and the text of each message a reference names,
@@ -18,8 +31,10 @@ import (
 // read it: an edited message gives its new text, a deleted or unreadable
 // one nothing, and an encrypted one is never sent to a model (ADR 0006).
 // An owner who may no longer sign in or read ends the run with noAccess.
-func (rd *Reader) workflowMaterial(ctx context.Context, j chat.AnswerJob) (map[string]string, error) {
-	out := maps.Clone(j.Wake.Material)
+// A value that is an account's id and a mention in a text are the person's
+// ref, by which the prompt lists their name and the answer mentions them.
+func (rd *Reader) workflowMaterial(ctx context.Context, j chat.AnswerJob, people runs.Roster) (map[string]string, error) {
+	out := byRef(j.Wake.Material, people)
 	if len(j.Wake.Messages) == 0 {
 		return out, nil
 	}
@@ -59,7 +74,7 @@ func (rd *Reader) workflowMaterial(ctx context.Context, j chat.AnswerJob) (map[s
 	}
 	for ref, id := range j.Wake.Messages {
 		if text, ok := texts[id]; ok {
-			out[ref] = text
+			out[ref] = people.Render(text)
 		}
 	}
 	return out, nil
