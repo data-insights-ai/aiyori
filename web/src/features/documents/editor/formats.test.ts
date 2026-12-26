@@ -2,6 +2,7 @@
 import { Editor } from '@tiptap/core';
 import { afterEach, expect, test } from 'vitest';
 
+import { takes } from '../accepted';
 import { emptyDocument } from '../schema';
 import { noHooks } from '../together/testing';
 import { documentExtensions } from './extensions';
@@ -87,7 +88,7 @@ test('a word pasted stays in its line, and what is unsafe stays out', () => {
   expect(e.getHTML()).toBe('<p>Hello <strong>world</strong></p>');
   e.commands.clearContent();
   paste('[x](javascript:alert(1)) ![pic](https://example.com/a.png) <b onclick="x">hi</b>');
-  expect(e.getHTML()).not.toMatch(/javascript:|<img|onclick/);
+  expect(e.view.dom.querySelector('a, img, [onclick]')).toBeNull();
   expect(e.state.doc.textContent).toContain('x');
 });
 
@@ -97,4 +98,43 @@ test('the keyboard reaches a table where one only reads', () => {
   expect(table?.hasAttribute('tabindex')).toBe(false);
   e.setEditable(false);
   expect(table?.getAttribute('tabindex')).toBe('0');
+});
+
+const pasted = (text: string) => {
+  editor();
+  paste(text);
+  // What the server refuses would end the editing (accepted.ts).
+  expect(() => {
+    e.state.doc.check();
+  }).not.toThrow();
+  expect(takes(e.state.doc)).toBe(true);
+  return e.getHTML();
+};
+
+test.each([
+  ['**`x`**', '<code class="md-code">x</code>'],
+  ['*`x`*', '<code class="md-code">x</code>'],
+  ['~~`x`~~', '<code class="md-code">x</code>'],
+  ['- **`x`** y', '<code class="md-code">x</code> y'],
+  ['| **`x`** |\n|---|\n| a |', '<code class="md-code">x</code>'],
+  ['[`x`](https://a.example)', 'href="https://a.example">x</a>'],
+  ['1. a\n2. [x](https://a.example)', 'href="https://a.example">x</a>'],
+  ['99999999999. x', '<ol><li><p>x</p></li></ol>'],
+  ['| a<br>b |\n|---|\n| c |', 'a<br>b'],
+  ['```\nmake\n```', '<pre><code>make</code></pre>'],
+])('%s pasted is what a document may hold', (text, html) => {
+  expect(pasted(text)).toContain(html);
+});
+
+test.each([
+  '<script>alert(1)</script>',
+  '<div>\nhello\n</div>',
+  '- <span data-mention="everyone">q</span>',
+  `${'> '.repeat(40)}deep`,
+  `${'>'.repeat(6000)} deeper`,
+  `# ${'word '.repeat(9000)}end`,
+])('no word of text that is no Markdown is lost', (text) => {
+  pasted(text);
+  const letters = (s: string) => s.replace(/[^a-z0-9<]/gi, '');
+  expect(letters(e.state.doc.textContent)).toBe(letters(text));
 });

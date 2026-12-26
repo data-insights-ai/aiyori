@@ -71,8 +71,11 @@ function writtenLive(el: HTMLElement) {
   }
 }
 
-/** A numbered list as typed: only from a number the server takes. */
+/** A numbered list as typed: only from a number the server takes. One
+ * pasted is read as any other text (editor/formats.ts), not by a rule of
+ * the list's own, which no filter sees. */
 const NumberedList = OrderedList.extend({
+  addProseMirrorPlugins: () => [],
   addInputRules() {
     return [
       wrappingInputRule({
