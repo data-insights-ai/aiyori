@@ -267,7 +267,7 @@
           "scim": "Bereitstellung (SCIM)",
           "meetings": "Videoanrufe",
           "dictation": "Diktieren",
-          "template": "Agentenvorlagen"
+          "template": "Agenten-Vorlagen"
         },
         "levels": {
           "none": "Kein Zugriff",
@@ -1473,7 +1473,7 @@
         "shares": "Geteilte Kanäle",
         "agents": "Agenten (A2A, AG-UI)",
         "mcp": "MCP-Server",
-        "templates": "Agentenvorlagen"
+        "templates": "Agenten-Vorlagen"
       },
       "confirm": {
         "title": "„{{name}}“ ausschalten?",
@@ -1796,7 +1796,10 @@
       "assistant_template": {
         "applied": "Agenten-Vorlage angewendet",
         "updated": "Angewendete Agenten-Vorlage aktualisiert",
-        "removed": "Angewendete Agenten-Vorlage entfernt"
+        "removed": "Angewendete Agenten-Vorlage entfernt",
+        "created": "Agenten-Vorlage geschrieben",
+        "changed": "Agenten-Vorlage geändert",
+        "deleted": "Agenten-Vorlage gelöscht"
       },
       "assistant": {
         "created": "Agent erstellt",
@@ -2117,6 +2120,9 @@
       },
       "document_policy": {
         "updated": "Dokument-Richtlinie geändert"
+      },
+      "assistant_template_policy": {
+        "updated": "Regeln für Agenten-Vorlagen geändert"
       }
     },
     "removedAccount": "Entferntes Konto",
@@ -4637,9 +4643,9 @@
     "loading": "Die Vorlage wird geladen",
     "gallery": {
       "title": "Vorlagen",
-      "intro": "Eine Vorlage richtet einen Agenten für einen Zweck samt Workflow in einem Schritt ein. Sie sehen alles, was sie anlegt, bevor Sie sie anwenden, und sie legt nur an, was Sie auch selbst anlegen könnten.",
+      "intro": "Eine Vorlage richtet einen Agenten für einen Zweck samt Workflow in einem Schritt ein. Sie sehen vor dem Anwenden alles, was angelegt wird, und es entsteht nur, was Sie auch selbst anlegen könnten. Unter den Vorlagen von Aiyori stehen jene, die hier geschrieben wurden.",
       "none": "Keine Vorlagen",
-      "noneBody": "Hier erscheinen die Vorlagen dieser Version."
+      "noneBody": "Hier erscheinen die Vorlagen dieser Version und jene, die hier geschrieben werden."
     },
     "form": {
       "mode": {
@@ -4731,11 +4737,13 @@
       "unknownColumn": "Die Datentabelle hat keine Spalte {{name}}.",
       "titleOrSection": "Ein Dokument braucht einen Titel oder einen Abschnitt, nicht beides.",
       "address": "Eine E-Mail-Adresse, etwa name@example.com.",
-      "unknownLabel": "Der Arbeitsbereich hat kein Label {{name}}. Labels legt ein Admin an."
+      "unknownLabel": "Der Arbeitsbereich hat kein Label {{name}}. Labels legt ein Admin an.",
+      "refused": "Nicht angenommen: {{error}}."
     },
     "apply": {
       "submit": "Anwenden",
-      "done": "Die Vorlage ist angewendet. Das hat sie angelegt."
+      "done": "Die Vorlage ist angewendet. Das hat sie angelegt.",
+      "adminsAlone": "In diesem Arbeitsbereich wenden nur Admins Vorlagen an."
     },
     "removal": {
       "title": "Angewendete Vorlage entfernen",
@@ -4791,7 +4799,104 @@
       "existed": "Bestand bereits",
       "approved": "Freigegeben",
       "waits": "Wartet auf Freigabe",
-      "anAgent": "Ein Agent"
+      "anAgent": "Ein Agent",
+      "goneTemplate": "Eine Vorlage, die es nicht mehr gibt"
+    },
+    "written": {
+      "shown": "Anzeige in der Übersicht",
+      "title": "Titel",
+      "summary": "Zusammenfassung",
+      "labelOf": "Beschriftung des Werts {{name}}",
+      "field": {
+        "displayName": "Name",
+        "instructions": "Anweisungen",
+        "name": "Name",
+        "topic": "Thema",
+        "title": "Titel",
+        "instruction": "Aufgabe des Agenten",
+        "text": "Text",
+        "markdown": "Text",
+        "content": "Datei",
+        "question": "Frage"
+      },
+      "scope": "Wer sie sieht",
+      "scopeName": {
+        "person": "Nur Sie",
+        "workspace": "Alle im Arbeitsbereich"
+      },
+      "scopeHint": {
+        "person": "Niemand sonst sieht sie, auch Admins nicht.",
+        "workspace": "Alle außer Gästen können sie anwenden, Admins können sie ändern."
+      },
+      "refused": "Die Vorlage ist nicht gültig:",
+      "invalid": "Die Vorlage ist nicht gültig. Prüfen Sie die Texte.",
+      "full": "Es gibt so viele Vorlagen, wie der Arbeitsbereich erlaubt. Löschen Sie zuerst eine, die Sie nicht mehr brauchen.",
+      "import": "Vorlage importieren",
+      "importLede": "Wählen Sie eine Datei, die hier oder in einem anderen Arbeitsbereich aus Aiyori exportiert wurde. Sie enthält keine Schlüssel und keine Zugänge.",
+      "importSubmit": "Importieren",
+      "file": "Datei der Vorlage",
+      "fileDrop": "Datei hier ablegen",
+      "fileChoose": "Datei auswählen",
+      "fileEmpty": "Keine Datei ausgewählt",
+      "fileClear": "Datei entfernen",
+      "fileWrongType": "Eine Vorlage ist eine .json-Datei.",
+      "fileTooLarge": "Eine Vorlage hat höchstens 256 KB.",
+      "unreadable": "Diese Datei enthält keine Vorlage.",
+      "save": "Als Vorlage speichern",
+      "saveLede": "Wählen Sie, was mit dem Agenten in die Vorlage kommt. Kanäle, Personen und Uhrzeiten werden zu Feldern, die beim Anwenden ausgefüllt werden.",
+      "next": "Weiter",
+      "channel": "Kanal der Einrichtung",
+      "channelHint": "Zeigt die Workflows und Dokumente dieses Kanals. Für einen Agenten ohne Kanal lassen Sie das Feld leer.",
+      "takes": {
+        "workflows": "Workflows",
+        "skills": "Skills",
+        "documents": "Dokumente"
+      },
+      "notDrafted": "Eines davon kann nicht in eine Vorlage: ein Workflow mit einem anderen Agenten oder für alle Kanäle mit einem Label, ein Skill mit einer Datei, die kein Text ist, oder ein Dokument ohne Text.",
+      "check": "Texte prüfen",
+      "checkLede": "Namen, Adressen und Kanäle dieses Arbeitsbereichs wurden entfernt. Lesen Sie jeden Text, bevor Sie ihn teilen: Was sonst in einem Satz steht, etwa der Name eines Kunden, ist noch da.",
+      "saveSubmit": "Vorlage speichern",
+      "content": "Inhalt",
+      "author": "Geschrieben von",
+      "you": "Ihnen",
+      "version": "Version",
+      "updatedAt": "Geändert",
+      "conflict": "Jemand anderes hat diese Vorlage inzwischen geändert.",
+      "delete": "Vorlage löschen",
+      "deleteBody": "Sie verschwindet aus der Übersicht. Was mit ihr angelegt wurde, bleibt.",
+      "actions": "Aktionen der Vorlage",
+      "export": "Exportieren",
+      "manage": "Ändern oder löschen",
+      "onlyYou": "Nur Sie",
+      "byAuthor": "Von {{name}}"
+    },
+    "policy": {
+      "title": "Vorlagen",
+      "apply": "Wer Vorlagen anwendet",
+      "writePerson": "Wer Vorlagen für sich selbst schreibt",
+      "writeWorkspace": "Wer Vorlagen für alle schreibt",
+      "who": {
+        "everyone": "Alle außer Gästen",
+        "admins": "Nur Admins"
+      },
+      "whoHint": {
+        "everyone": "Mit den eigenen Rechten: Eine Vorlage gibt nicht mehr.",
+        "admins": "Alle anderen sehen die Aktion nicht."
+      },
+      "offered": "Angebotene Vorlagen von Aiyori",
+      "offeredHint": "Eine nicht angebotene Vorlage kann niemand anwenden oder aktualisieren. Was mit ihr angelegt wurde, bleibt.",
+      "hidden": "Nicht angeboten",
+      "noneHidden": "Alle werden angeboten",
+      "limit": {
+        "perPerson": "Vorlagen pro Person",
+        "workspace": "Vorlagen für alle",
+        "kilobytes": "Größe einer Vorlage in KB",
+        "parts": "Teile einer Vorlage",
+        "channels": "Kanäle, die ein Feld aufnimmt"
+      },
+      "upTo": "Von 1 bis {{max}}",
+      "conflict": "Jemand anderes aus der Administration hat die Regeln inzwischen geändert.",
+      "invalid": "Einer der Werte liegt außerhalb seines Bereichs."
     }
   },
   "workflows": {
@@ -5940,7 +6045,8 @@
       "failed": "Die Nachricht konnte nicht übersetzt werden.",
       "translate": "Übersetzen",
       "translateThread": "Thread übersetzen"
-    }
+    },
+    "saveAsTemplate": "Als Vorlage speichern"
   },
   "documents": {
     "kind": "Dokument",

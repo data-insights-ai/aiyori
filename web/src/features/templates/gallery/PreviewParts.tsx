@@ -19,7 +19,7 @@ import type { Preview, PreviewPart } from '../queries';
 import { ChannelPart } from './ChannelPart';
 import { DataSetPart, DocumentPart } from './ContentParts';
 import { flatten, type Node, useNodeText } from './nodeText';
-import { useProblemText } from './values';
+import { useProblemText } from '../problems';
 import '../templates.css';
 
 type Payer = NonNullable<PreviewPart['workflow']>['payers'][number];

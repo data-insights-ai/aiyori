@@ -86,7 +86,38 @@ async function openIncident(page: Page) {
   await dialog.getByRole('heading', { name: /^Schritt 2: / }).scrollIntoViewIfNeeded();
 }
 
+/** The texts of a template drafted from an agent, to read before it is
+ * stored. */
+async function openDraft(page: Page) {
+  await page.getByRole('button', { name: de('Continue'), exact: true }).click();
+  await expect(page.getByRole('dialog', { name: de('Check the texts') })).toBeVisible();
+}
+
+/** Stores that draft and opens it to change it. */
+async function openWritten(page: Page) {
+  await openDraft(page);
+  await page.getByRole('button', { name: de('Save template'), exact: true }).click();
+  await page.getByRole('button', { name: 'Agent', exact: true }).click();
+  await page.getByRole('button', { name: de('Change or delete'), exact: true }).click();
+  await expect(page.getByText(de('How it shows in the gallery'))).toBeHidden();
+  await expect(page.getByRole('button', { name: de('Delete template') })).toBeVisible();
+}
+
+// The mock drafts the same from every agent.
+const fromAgent = () => `${path()}?from=0193a5d0-0000-7000-9000-000000000001`;
+
 export const templateScreens: Screen[] = [
+  {
+    name: 'dialog-template-import',
+    path,
+    open: async (page) => {
+      await page.getByRole('button', { name: de('Import template') }).click();
+      await expect(page.getByRole('dialog', { name: de('Import template') })).toBeVisible();
+    },
+  },
+  { name: 'dialog-template-save', path: fromAgent },
+  { name: 'dialog-template-draft', path: fromAgent, open: openDraft },
+  { name: 'dialog-template-written', path: fromAgent, open: openWritten },
   { name: 'dialog-template-incident', path, open: openIncident },
   { name: 'dialog-template-digest', path, open: openDigest },
   { name: 'dialog-template-dashboard', path, open: openDashboard },

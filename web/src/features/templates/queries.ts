@@ -17,15 +17,20 @@ import { plainOnly } from '../chat';
 // applied-agent-template.changed the applied templates (realtime.ts).
 export const templateKeys = {
   all: ['templates'] as const,
-  /** The gallery and each template's definition. */
+  /** The gallery with each template's definition and the policy. */
   gallery: ['templates', 'gallery'] as const,
-  template: (id: string) => ['templates', 'gallery', id] as const,
+  list: ['templates', 'gallery', 'list'] as const,
+  template: (id: string) => ['templates', 'gallery', 'one', id] as const,
   previews: ['templates', 'preview'] as const,
   /** What applying would create, for one set of values. */
   preview: (body: Application) => ['templates', 'preview', body] as const,
   /** The applied templates: their list and each one. */
   applied: ['templates', 'applied'] as const,
   appliedOne: (id: string) => ['templates', 'applied', id] as const,
+  /** What an agent has that a template can take along. */
+  setup: ['templates', 'setup'] as const,
+  /** The admins' policy. */
+  policy: ['templates', 'gallery', 'policy'] as const,
 };
 
 export type TemplateSummary = components['schemas']['AgentTemplateSummary'];
@@ -39,21 +44,40 @@ export type PreviewPart = components['schemas']['AgentTemplatePreviewPart'];
 export type Problem = components['schemas']['AgentTemplateProblem'];
 export type Applied = components['schemas']['AppliedAgentTemplate'];
 
-/** The shipped templates, with their texts in each language. */
-export function useTemplates() {
-  return useQuery({
-    queryKey: templateKeys.gallery,
-    queryFn: async () => {
-      const { data, error, response } = await api.GET('/agent-templates');
-      if (error) fail(error, response);
-      return data.items;
-    },
+/** A list read a page at a time. */
+function usePages<T extends { nextCursor?: string }>(
+  queryKey: readonly string[],
+  read: (query: { cursor?: string }) => Promise<T>,
+) {
+  return useInfiniteQuery({
+    queryKey,
+    initialPageParam: {},
+    queryFn: ({ pageParam }) => read(pageParam),
+    getNextPageParam: ({ nextCursor }) => (nextCursor ? { cursor: nextCursor } : undefined),
   });
 }
 
+export type Viewer = components['schemas']['AgentTemplateViewer'];
+
+/** The templates the caller is offered, the shipped ones first, then the
+ * written ones, newest first, a page at a time. */
+export function useTemplates() {
+  return usePages(templateKeys.list, async (query) => {
+    const { data, error, response } = await api.GET('/agent-templates', { params: { query } });
+    if (error) fail(error, response);
+    return data;
+  });
+}
+
+/** What the policy lets the caller do, once the gallery is read. */
+export function useViewer(): Viewer | undefined {
+  return useTemplates().data?.pages[0]?.viewer;
+}
+
 /** One template with its definition: its parameters and parts. */
-export function useTemplate(id: string) {
+export function useTemplate(id: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: templateKeys.template(id),
     queryFn: async () => {
       const { data, error, response } = await api.GET('/agent-templates/{templateId}', {
@@ -179,16 +203,11 @@ export type Removal = components['schemas']['AppliedAgentTemplateRemoval'];
 /** The applied templates the caller owns or applied, and for an admin the
  * organization's, newest first, a page at a time. */
 export function useAppliedTemplates() {
-  return useInfiniteQuery({
-    queryKey: templateKeys.applied,
-    initialPageParam: undefined as string | undefined,
-    queryFn: async ({ pageParam }) => {
-      const { data, error, response } = await api.GET('/applied-agent-templates', {
-        params: { query: pageParam ? { cursor: pageParam } : {} },
-      });
-      if (error) fail(error, response);
-      return data;
-    },
-    getNextPageParam: (page) => page.nextCursor,
+  return usePages(templateKeys.applied, async (query) => {
+    const { data, error, response } = await api.GET('/applied-agent-templates', {
+      params: { query },
+    });
+    if (error) fail(error, response);
+    return data;
   });
 }

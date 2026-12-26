@@ -1,6 +1,4 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useTranslation } from 'react-i18next';
-
 import type { AssistantChoice, Parameter, Problem } from '../queries';
 
 export type Values = Record<string, unknown>;
@@ -39,20 +37,6 @@ export function initialValues(parameters: readonly Parameter[], zone: string): V
 export function assistantChoice(d: AssistantDraft): AssistantChoice {
   if (d.mode === 'existing') return { agentId: d.agentId };
   return { owner: d.mode, provider: d.provider, model: d.model };
-}
-
-/** A problem in the reader's language, by its code and params: the
- * template's own codes, then a workflow's, else the server's English
- * message for a code a later release added. */
-export function useProblemText() {
-  const { t, i18n } = useTranslation();
-  return (p: Problem) => {
-    const code = p.code;
-    const key = [`templates.problem.${code}`, `workflows.problem.${code}`].find((k) =>
-      i18n.exists(k),
-    );
-    return key ? t(key, { ...(p.params ?? {}), open: '{{', close: '}}' }) : p.message;
-  };
 }
 
 /** The problems by the field they belong to: a parameter's name, or

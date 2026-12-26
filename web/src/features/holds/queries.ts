@@ -2,6 +2,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../../api/client';
+import { saveFile } from '../../api/download';
 import { fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 
@@ -116,15 +117,7 @@ export function useDownloadExport(holdId: string, exportId: string) {
       },
     );
     if (error) fail(error, response);
-    const url = URL.createObjectURL(data);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `legal-hold-${exportId}.zip`;
-    link.click();
-    // The download starts after this task; revoking at once can cancel it.
-    setTimeout(() => {
-      URL.revokeObjectURL(url);
-    }, 0);
+    saveFile(data, `legal-hold-${exportId}.zip`);
   });
 }
 

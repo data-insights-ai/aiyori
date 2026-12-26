@@ -352,13 +352,41 @@ empty; text it put into the channel's document stays. Afterwards each part says 
 **Turned off**, **Archived**, **Kept**, or **Already gone** when someone
 had removed it by hand.
 
+### Write your own template
+
+A template of your own holds a setup you made, so that others here, or
+another workspace, can apply it. It holds no keys and gives no access.
+
+1. Open the assistant on **Settings → Agents** and choose **Save as
+   template**.
+2. Choose the channel of the setup and tick the workflows, skills and
+   documents that go along. Channels, people and times become fields that
+   whoever applies the template fills in.
+3. Read every text. Names, addresses and channels of your workspace are
+   taken out; whatever else a sentence says, such as a customer's name,
+   is still there.
+4. Choose who sees the template: only you, or everyone in the workspace
+   but guests. Then choose **Save template**.
+
+It shows in the gallery below the ones Aiyori ships. Open it and choose
+**Change or delete** to change its texts, or to delete it; what was
+applied from it stays. Admins may change and delete the templates
+everyone sees, and never see the ones only you do.
+
+To take a template to another workspace, open it, choose **Export**, and
+there choose **Import template** in the gallery.
+
+If one of these actions is missing, an admin has limited who applies or
+writes templates.
+
 With an API key, `POST /agent-template-previews` shows the preview,
 `POST /applied-agent-templates` applies (send an `Idempotency-Key`
 so that a retry does not apply it twice) and
 `DELETE /applied-agent-templates/{appliedId}` removes, with
 `keepAgent=true` and `archiveChannels=true` as the two boxes. An API key
 invites no guests: the answer to applying lists their addresses under
-`uninvited`.
+`uninvited`. `POST /agent-template-drafts` makes a definition from an
+assistant and `POST /agent-templates` stores one.
 
 ## Get a morning summary
 
@@ -402,7 +430,7 @@ You create and change your own assistants on **Settings → Agents**.
 |---|---|
 | **Rules for agents** | your rules (allowing, denying or **Ask to confirm** the tools agents call for you), skills and connectors, which hold in your direct conversations with agents after the workspace's |
 | **AI providers and usage** | your own AI provider and what your questions cost, if your organization lets people pay for their own |
-| **Templates** | setting up an assistant for one use from a template, and removing a template you applied |
+| **Templates** | setting up an assistant for one use from a template, removing one you applied, and importing and writing your own |
 
 **Settings → Connectors** holds your Google accounts and the outside
 services you connected. A channel's settings are on its **Details → Agents**;

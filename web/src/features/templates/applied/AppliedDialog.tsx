@@ -22,6 +22,7 @@ import { useTemplateTexts } from '../texts';
 import { AppliedParts } from './AppliedParts';
 import { invitationCount } from './invitations';
 import { RemoveApplied } from './RemoveApplied';
+import { useAppliedTitle } from './title';
 import '../templates.css';
 
 /**
@@ -33,7 +34,7 @@ export function AppliedDialog({ applied, onClose }: { applied: Applied; onClose:
   const { t } = useTranslation();
   const template = useTemplate(applied.templateId).data;
   const texts = useTemplateTexts();
-  const title = template ? texts(template.definition.texts).title : applied.templateId;
+  const title = useAppliedTitle(applied);
   const labels = template ? (texts(template.definition.texts).parameters ?? {}) : {};
   const value = useValueText();
   const parameters = template?.definition.parameters ?? [];

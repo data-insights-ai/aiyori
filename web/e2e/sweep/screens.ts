@@ -54,6 +54,7 @@ const admin = [
   'ai/rules',
   'ai/connectors',
   'ai/providers',
+  'ai/templates',
   'meeting-tools',
   'hosts',
   'switches',

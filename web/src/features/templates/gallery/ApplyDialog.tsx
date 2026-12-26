@@ -20,6 +20,7 @@ import { firstModel, useAssistantModels } from '../../assistant';
 import { useMe } from '../../identity';
 import { useTimeZone } from '../../people';
 import { AppliedGuests, AppliedParts } from '../applied';
+import { useProblemText } from '../problems';
 import {
   type Application,
   type ChannelGuests,
@@ -30,25 +31,31 @@ import {
   useInviteGuests,
   usePreview,
   useTemplate,
+  useViewer,
 } from '../queries';
 import { useTemplateTexts } from '../texts';
 import { AssistantChoiceFields } from './AssistantChoiceFields';
 import { ParameterFields } from './ParameterFields';
 import { PreviewParts } from './PreviewParts';
-import {
-  type AssistantDraft,
-  assistantChoice,
-  initialValues,
-  problemsByField,
-  useProblemText,
-} from './values';
+import { TemplateActions } from './TemplateActions';
+import { type AssistantDraft, assistantChoice, initialValues, problemsByField } from './values';
 
 /** A template opened from the gallery: its form beside what applying
  * would create, then what it created. */
-export function ApplyDialog({ templateId, onClose }: { templateId: string; onClose: () => void }) {
+export function ApplyDialog({
+  templateId,
+  onManage,
+  onClose,
+}: {
+  templateId: string;
+  /** Opens the written template to change or delete it. */
+  onManage: () => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const template = useTemplate(templateId);
-  if (template.data) return <ApplyForm template={template.data} onClose={onClose} />;
+  if (template.data)
+    return <ApplyForm template={template.data} onManage={onManage} onClose={onClose} />;
   return (
     <SideDialog eyebrow={t('templates.eyebrow')} title={t('templates.loading')} onClose={onClose}>
       {template.error ? (
@@ -67,19 +74,25 @@ export function ApplyDialog({ templateId, onClose }: { templateId: string; onClo
  * they are and no part is refused; it names the version and the skills'
  * digests that preview showed, so a template changed since is refused.
  */
-function ApplyForm({ template, onClose }: { template: Template; onClose: () => void }) {
+function ApplyForm({
+  template,
+  onManage,
+  onClose,
+}: {
+  template: Template;
+  onManage: () => void;
+  onClose: () => void;
+}) {
   const { t } = useTranslation();
   const texts = useTemplateTexts()(template.definition.texts);
   const parameters = template.definition.parameters ?? [];
-  const admin = useMe().data?.role === 'admin';
-  const { values, setValues, assistant, setDraft, body, preview, current } =
-    useApplication(template);
+  const mayApply = useViewer()?.mayApply !== false;
+  const application = useApplication(template);
+  const { body, preview, current } = application;
   const apply = useApply(parameters);
   const invite = useInviteGuests();
   // Whom the template was applied with, as its preview listed them.
   const [guests, setGuests] = useState<ChannelGuests[]>([]);
-  const problemText = useProblemText();
-  const problems = problemsByField(preview.data?.problems ?? [], problemText);
   return (
     <FormDialog
       size="lg"
@@ -88,7 +101,7 @@ function ApplyForm({ template, onClose }: { template: Template; onClose: () => v
       lede={texts.summary}
       submitLabel={t('templates.apply.submit')}
       pending={apply.isPending}
-      canSubmit={current?.applicable === true}
+      canSubmit={mayApply && current?.applicable === true}
       onSubmit={() => {
         if (!current) return;
         const channels = guestsOf(current);
@@ -104,27 +117,15 @@ function ApplyForm({ template, onClose }: { template: Template; onClose: () => v
       onClose={onClose}
       done={apply.data && <Applied applied={apply.data} guests={guests} invite={invite} />}
     >
+      <TemplateActions template={template} onManage={onManage} />
+      {!mayApply && (
+        <Notice variant="line">
+          <NoticeTitle>{t('templates.apply.adminsAlone')}</NoticeTitle>
+        </Notice>
+      )}
       <Split variant="preview">
         <SplitMain>
-          <Stack variant="form">
-            <AssistantChoiceFields
-              draft={assistant}
-              admin={admin}
-              problem={(problems.get('agent') ?? []).join(' ')}
-              onChange={(change) => {
-                setDraft((d) => ({ ...d, ...change }));
-              }}
-            />
-            <ParameterFields
-              parameters={parameters}
-              labels={texts.parameters ?? {}}
-              values={values}
-              problems={problems}
-              onChange={(name, value) => {
-                setValues((v) => ({ ...v, [name]: value }));
-              }}
-            />
-          </Stack>
+          <Fields template={template} application={application} />
         </SplitMain>
         <SplitAside label={t('templates.preview.title')}>
           <PreviewColumn
@@ -136,6 +137,41 @@ function ApplyForm({ template, onClose }: { template: Template; onClose: () => v
       </Split>
       <ErrorText error={apply.error} />
     </FormDialog>
+  );
+}
+
+/** The assistant to use and the template's values, each with what is
+ * wrong with it. */
+function Fields({
+  template,
+  application: { values, setValues, assistant, setDraft, preview },
+}: {
+  template: Template;
+  application: ReturnType<typeof useApplication>;
+}) {
+  const texts = useTemplateTexts()(template.definition.texts);
+  const admin = useMe().data?.role === 'admin';
+  const problems = problemsByField(preview.data?.problems ?? [], useProblemText());
+  return (
+    <Stack variant="form">
+      <AssistantChoiceFields
+        draft={assistant}
+        admin={admin}
+        problem={(problems.get('agent') ?? []).join(' ')}
+        onChange={(change) => {
+          setDraft((d) => ({ ...d, ...change }));
+        }}
+      />
+      <ParameterFields
+        parameters={template.definition.parameters ?? []}
+        labels={texts.parameters ?? {}}
+        values={values}
+        problems={problems}
+        onChange={(name, value) => {
+          setValues((v) => ({ ...v, [name]: value }));
+        }}
+      />
+    </Stack>
   );
 }
 

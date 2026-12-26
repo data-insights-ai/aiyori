@@ -6,9 +6,9 @@ import { ErrorText } from '../../../ui/ErrorText';
 import { AutoLoad } from '../../../ui/lists/LoadMore';
 import { Collection, RecordRow, useOpened } from '../../../ui/lists/collection';
 import { useListTime } from '../../people/preferences';
-import { type Applied, useAppliedTemplates, useTemplates } from '../queries';
-import { useTemplateTexts } from '../texts';
+import { type Applied, useAppliedTemplates } from '../queries';
 import { AppliedDialog } from './AppliedDialog';
+import { useAppliedTitle } from './title';
 
 /**
  * The applied templates the person owns or applied, and for an admin the
@@ -60,15 +60,14 @@ export function AppliedTemplates() {
 
 function AppliedRow({ applied, onOpen }: { applied: Applied; onOpen: () => void }) {
   const { t } = useTranslation();
-  const texts = useTemplateTexts();
+  const title = useAppliedTitle(applied);
   const when = useListTime();
-  const summary = useTemplates().data?.find((s) => s.id === applied.templateId);
   const detail = [
     when(applied.appliedAt),
     t(applied.ownerId ? 'templates.applied.person' : 'templates.applied.organization'),
   ];
   return (
-    <RecordRow title={summary ? texts(summary.texts).title : applied.templateId} onOpen={onOpen}>
+    <RecordRow title={title} onOpen={onOpen}>
       <RecordDetail>{detail.join(' · ')}</RecordDetail>
     </RecordRow>
   );

@@ -8,6 +8,7 @@ import {
   StatusPill,
   Toolbar,
 } from '@data-insights-ai/ui';
+import { Link } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -100,6 +101,13 @@ function Actions({ assistant }: { assistant: Assistant }) {
           }}
         >
           {t(assistant.default ? 'agents.clearDefault' : 'agents.makeDefault', { name })}
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
+          render={<Link to="/settings/ai/templates" search={{ from: assistant.id }} />}
+        >
+          {t('agents.saveAsTemplate')}
         </Button>
         <Button
           variant={assistant.disabled ? 'secondary' : 'danger'}

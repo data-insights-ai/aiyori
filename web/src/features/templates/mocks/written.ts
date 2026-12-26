@@ -5,6 +5,7 @@
 import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
 import { problem, versionStale } from '../../../mocks/problem';
+import { me } from '../../chat/mocks/chatState';
 import { shipped } from './templates';
 
 type Definition = components['schemas']['AgentTemplateDefinition'];
@@ -95,7 +96,7 @@ export const writtenHandlers = [
   http.post('/agent-templates', async ({ request, response }) => {
     const { scope, definition } = await request.json();
     return response(201).json(
-      writeTemplateMock({ scope, definition: asDefinition(definition, 1) }),
+      writeTemplateMock({ scope, authorId: me(), definition: asDefinition(definition, 1) }),
     );
   }),
   http.get('/agent-templates/{templateId}', ({ params, response }) => {
