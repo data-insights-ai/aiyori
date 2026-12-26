@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './test';
 
 import { expectAccessible } from './accessibility';
-import { openConversation } from './navigation';
+import { openConversation, onPhone } from './navigation';
 import { join } from './passkeys';
 
 // A document written with real keys: what the editor makes of them, which
@@ -184,4 +184,25 @@ test('a comment stays on its words, and an earlier version comes back', async ({
   // Bob's cursor, with his name, stands at the start.
   await expect(text).toHaveText(/^(Bob)?Plan: .*Travel 400$/);
   await expect(text.locator('[data-comment]').first()).toHaveText('Travel 400');
+});
+
+test('the text starts where its tools do, and a tool shows that it is on', async ({ page }) => {
+  await join(page, 'Ada');
+  await openConversation(page, /^general/);
+  if (!onPhone(page)) await page.setViewportSize({ width: 1920, height: 900 });
+  const text = await newDocument(page, 'Offsite plan');
+  await text.click();
+  await page.keyboard.type('Talk about **2027**');
+  const tools = page.getByRole('toolbar', { name: 'Formatting' });
+  const words = await text.locator('p').first().boundingBox();
+  const undo = await tools.getByRole('button', { name: 'Undo' }).boundingBox();
+  expect(Math.abs((words?.x ?? 0) - (undo?.x ?? 1000))).toBeLessThan(20);
+
+  await text.locator('strong').dblclick();
+  const bold = tools.getByRole('button', { name: 'Bold' });
+  const italic = tools.getByRole('button', { name: 'Italic' });
+  await expect(bold).toHaveAttribute('aria-pressed', 'true');
+  const off = await italic.evaluate((b) => getComputedStyle(b).backgroundColor);
+  await expect(bold).not.toHaveCSS('background-color', off);
+  await expectAccessible(page);
 });

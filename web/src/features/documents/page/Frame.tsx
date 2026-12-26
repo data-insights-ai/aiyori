@@ -91,6 +91,7 @@ export function DocumentHead({
           variant="ghost"
           size="sm"
           iconOnly
+          className="document-beside"
           aria-label={t('documents.comments.title')}
           title={t('documents.comments.title')}
           aria-pressed={beside === 'comments'}
@@ -104,6 +105,7 @@ export function DocumentHead({
           variant="ghost"
           size="sm"
           iconOnly
+          className="document-beside"
           aria-label={t('documents.versions.title')}
           title={t('documents.versions.title')}
           aria-pressed={beside === 'versions'}

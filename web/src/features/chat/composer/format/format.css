@@ -21,3 +21,9 @@
   inline-size: min(calc(var(--di-space-32) * 10), calc(100vw - 2 * var(--di-space-16)));
   padding: var(--di-space-8);
 }
+
+/* The formats that are on at the selection. */
+.format-bar [aria-pressed='true'] {
+  color: var(--di-choice-selected-fg);
+  background: var(--di-choice-selected-bg);
+}
