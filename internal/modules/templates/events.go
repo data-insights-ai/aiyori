@@ -42,3 +42,34 @@ func (e AppliedEvent) Topics() []string {
 func (e AppliedEvent) Payload() ([]byte, error) {
 	return json.Marshal(map[string]string{"type": EventAppliedChanged, "appliedId": e.AppliedID.String()}, json.Deterministic(true))
 }
+
+// EventChanged is the realtime event that a template of the gallery or the
+// policy changed; the web app refetches (listAgentTemplates,
+// getAgentTemplate). It goes to everyone signed in, and to its author alone
+// for a template only they see.
+const EventChanged = "agent-template.changed"
+
+// ChangedEvent is a template's change for other screens.
+type ChangedEvent struct {
+	// TemplateID is the written template; zero for the policy.
+	TemplateID uuid.UUID
+	// Only is who alone sees it; zero for everyone.
+	Only uuid.UUID
+}
+
+// Topic is where the event goes.
+func (e ChangedEvent) Topic() string {
+	if e.Only != (uuid.UUID{}) {
+		return identity.UserTopic(e.Only)
+	}
+	return identity.DirectoryTopic
+}
+
+// Payload is the event as the browser receives it.
+func (e ChangedEvent) Payload() ([]byte, error) {
+	out := map[string]string{"type": EventChanged}
+	if e.TemplateID != (uuid.UUID{}) {
+		out["templateId"] = e.TemplateID.String()
+	}
+	return json.Marshal(out, json.Deterministic(true))
+}

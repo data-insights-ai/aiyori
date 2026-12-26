@@ -58,7 +58,7 @@ func (s *Service) Apply(ctx context.Context, r Request) (Applied, error) {
 		}
 	}
 	a := Applied{
-		ID: uuid.NewV7(), TemplateID: pl.def.ID, Source: templates.SourceShipped, Version: pl.def.Version, Values: storedValues(pl.def, pl.values),
+		ID: uuid.NewV7(), TemplateID: pl.TemplateID, Source: pl.source, Version: pl.def.Version, Values: storedValues(pl.def, pl.values),
 		AppliedBy: pl.applierID, OwnerID: pl.ownerID, AppliedAt: s.p.Now(),
 	}
 	var undos []undo

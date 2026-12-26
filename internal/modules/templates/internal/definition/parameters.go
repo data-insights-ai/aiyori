@@ -3,6 +3,7 @@
 package definition
 
 import (
+	"cmp"
 	"net/mail"
 	"regexp"
 	"slices"
@@ -50,9 +51,9 @@ const (
 	// maxExampleLabel is the longest label of an example where a channel or
 	// a person goes, as a workflow takes it.
 	maxExampleLabel = 40
-	// maxTargets is how many channels, people or addresses one parameter
+	// MaxTargets is how many channels, people or addresses one parameter
 	// holds; the policy narrows it (docs/explanation/templates.md, "Policy and limits").
-	maxTargets = 10
+	MaxTargets = 10
 	maxWords   = 20
 	maxWordLen = 50
 )
@@ -153,7 +154,7 @@ func (c *checker) example(path string, p Parameter) {
 	case TypeChannel, TypePerson:
 		c.plain(path, p.Example, maxExampleLabel)
 	case TypeChannels, TypePeople:
-		c.list(path, p.Example, maxTargets, func(path string, v any) { c.plain(path, v, maxExampleLabel) })
+		c.list(path, p.Example, MaxTargets, func(path string, v any) { c.plain(path, v, maxExampleLabel) })
 	default:
 		c.value(path, p, p.Example)
 	}
@@ -166,10 +167,12 @@ func (c *checker) value(path string, p Parameter, v any) {
 	switch p.Type {
 	case TypeChannel, TypePerson:
 		c.target(path, v)
-	case TypeChannels, TypePeople:
-		c.list(path, v, maxTargets, c.target)
+	case TypeChannels:
+		c.list(path, v, cmp.Or(c.channels, MaxTargets), c.target)
+	case TypePeople:
+		c.list(path, v, MaxTargets, c.target)
 	case TypeAddresses:
-		c.list(path, v, maxTargets, c.address)
+		c.list(path, v, MaxTargets, c.address)
 	default:
 		c.scalar(path, p, v)
 	}

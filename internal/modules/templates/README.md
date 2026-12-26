@@ -3,21 +3,23 @@
 Assistant templates (docs/explanation/templates.md): a template
 names, for one use, an assistant and the parts around it, and owns no
 engine. What applying creates is an ordinary channel, assistant,
-membership, data set, workflow, skill or document. This release serves the shipped templates, checks a
-definition, previews, applies, updates and removes one and keeps what was
-applied in its schema `templates` (`templates.applied`); written
-templates and the policy follow.
+membership, data set, workflow, skill or document. The module serves the
+shipped templates and those members write, drafts one from an agent,
+checks a definition, previews, applies, updates and removes one, and
+keeps in its schema `templates` what was applied (`applied`), what was
+written (`definitions`) and the admins' `policy`.
 
 | Path | Holds |
 |---|---|
-| `*.go` | the root: `Service` (`List`, `Get`, `Validate`, `Definition`), its `Ports` (the parts' `Owners` and `Shipped`), the types, the errors (`PartError`) and the event `applied-agent-template.changed` |
-| `internal/definition/` | a definition: its check (`definition.go`, `parameters.go`, `parts.go`), the references and rendering (`references.go`, `render.go`: `Render`, `Examples`, `RenderIn` with what applying knows, `WithAssistant`), a channel part (`channels.go`), the parts others name with `as` and the parts per channel (`names.go`: `PlaceOf`, and `KeyOf`, a part's name across versions), a data set and a document part (`documents.go`), the workflow catalog's field types (`catalog.go`) and the owners' checks of the rendered parts (`owners.go`: `CheckParts`, with its ports) |
+| `*.go` | the root: `Service` with the gallery (`service.go`), the written templates (`written.go`: who sees, changes and deletes one) and the policy with its limits (`policy.go`), its `Ports` (the parts' `Owners`, `Shipped`, the `Store`, the audit), the types, the errors (`PartError`) and the events `agent-template.changed` and `applied-agent-template.changed` |
+| `internal/definition/` | a definition: its check (`definition.go`, `parameters.go`, `parts.go`), the references and rendering (`references.go`, `render.go`: `Render`, `Examples`, `RenderIn` with what applying knows, `WithAssistant`), a channel part (`channels.go`), the parts others name with `as` and the parts per channel (`names.go`: `PlaceOf`, and `KeyOf`, a part's name across versions), a data set and a document part (`documents.go`), the workflow catalog's field types (`catalog.go`) and the owners' checks of the rendered parts (`owners.go`: `CheckParts`, with its ports), and a definition made from what exists (`draft.go`, `cleaning.go`, `paths.go`: the workspace's ids, names and addresses out of its texts) |
+| `internal/drafting/` | `draftAgentTemplate`: reads the agent, workflows, data sets, skills and documents as the caller, each with its operation's scope, and refuses what no template can hold |
 | `internal/applying/` | the preview, applying, updating and removing (`preview.go` with a part's refusal in `refusal.go` and the request's problems in `values.go`, `apply.go`, `remove.go`, the channel part and its guests in `channel.go`, a data set and a document in `content.go`; updating in `update.go`, the preview with each part's state, `rewrite.go`, `claim.go`, one update at a time, `match.go`, which part is which, `written.go`, a part's content and its hash, and `live.go` and `livecontent.go`, each kind as it is now and its rewriting) with their ports to the parts' owners, and the applied templates (`applied.go`) |
 | `internal/shipped/` | reads the shipped definitions from YAML and checks their form, their file name and their texts in every language |
-| `internal/postgres/` | the store of applied templates and its migrations |
-| `internal/httpapi/` | the operations of `api/modules/templates.yaml` (tag `template`) and the personal data (`appliedTemplates`) |
+| `internal/postgres/` | the store of applied (`store.go`) and written templates and the policy (`written.go`), and its migrations |
+| `internal/httpapi/` | the operations of `api/modules/templates.yaml` (tag `template`; `gallery.go` for the written ones and the policy) and the personal data (`agentTemplates`, `appliedTemplates`) |
 | `definitions/` | the shipped definitions, one YAML file each, named after its id, embedded in the binary |
-| `templatestest/` | the store in memory and its contract, a template with a channel part and the owners of data sets and documents for the tests |
+| `templatestest/` | the store in memory and its contracts, a template with a channel part and the owners of data sets and documents for the tests |
 | `wire/` | the module's composition root: the workflows, data sets and documents modules' services, the assistant module's service (assistants, the skill format and the skills' operations), chat's channels and labels and identity's invitations |
 
 ## Applying

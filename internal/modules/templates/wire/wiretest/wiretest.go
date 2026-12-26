@@ -8,12 +8,11 @@ package wiretest
 
 import (
 	"github.com/data-insights-ai/aiyori/internal/module"
-	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/templatestest"
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/wire"
 )
 
 // Module is the templates module in memory.
 func Module() module.Module {
-	return wire.On(func(module.Core) applying.Store { return &templatestest.Store{} })
+	return wire.On(func(module.Core) wire.Store { return &templatestest.Store{} })
 }

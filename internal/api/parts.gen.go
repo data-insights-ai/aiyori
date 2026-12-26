@@ -732,7 +732,13 @@ func (SharesPart) fragment() string { return "api/modules/shares.yaml" }
 // TemplatesOperations are the operations of api/modules/templates.yaml.
 type TemplatesOperations interface {
 	ListAgentTemplates(ctx context.Context, request ListAgentTemplatesRequestObject) (ListAgentTemplatesResponseObject, error)
+	CreateAgentTemplate(ctx context.Context, request CreateAgentTemplateRequestObject) (CreateAgentTemplateResponseObject, error)
+	DraftAgentTemplate(ctx context.Context, request DraftAgentTemplateRequestObject) (DraftAgentTemplateResponseObject, error)
+	GetAgentTemplatePolicy(ctx context.Context, request GetAgentTemplatePolicyRequestObject) (GetAgentTemplatePolicyResponseObject, error)
+	SetAgentTemplatePolicy(ctx context.Context, request SetAgentTemplatePolicyRequestObject) (SetAgentTemplatePolicyResponseObject, error)
 	GetAgentTemplate(ctx context.Context, request GetAgentTemplateRequestObject) (GetAgentTemplateResponseObject, error)
+	UpdateAgentTemplate(ctx context.Context, request UpdateAgentTemplateRequestObject) (UpdateAgentTemplateResponseObject, error)
+	DeleteAgentTemplate(ctx context.Context, request DeleteAgentTemplateRequestObject) (DeleteAgentTemplateResponseObject, error)
 	ValidateAgentTemplate(ctx context.Context, request ValidateAgentTemplateRequestObject) (ValidateAgentTemplateResponseObject, error)
 	PreviewAgentTemplate(ctx context.Context, request PreviewAgentTemplateRequestObject) (PreviewAgentTemplateResponseObject, error)
 	ListAppliedAgentTemplates(ctx context.Context, request ListAppliedAgentTemplatesRequestObject) (ListAppliedAgentTemplatesResponseObject, error)
@@ -814,7 +820,7 @@ var PersonalFields = map[string][]string{
 	"scheduledmessages": {"scheduledMessages", "messageProposals"},
 	"scim":              {},
 	"shares":            {},
-	"templates":         {"appliedTemplates"},
+	"templates":         {"agentTemplates", "appliedTemplates"},
 	"workflows":         {"workflowRuns", "workflows", "workflowVersions"},
 }
 

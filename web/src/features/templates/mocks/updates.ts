@@ -5,7 +5,8 @@ import { problem } from '../../../mocks/problem';
 import { mockRealtime } from '../../../mocks/realtime';
 import { me } from '../../chat/mocks/chatState';
 import { appliedPart, contentOf, kept, keyOf, preview, state } from './applied';
-import { shipped } from './templates';
+import type { shipped } from './templates';
+import { templateMock } from './written';
 
 type Applied = components['schemas']['AppliedAgentTemplate'];
 type AppliedPart = Applied['parts'][number];
@@ -29,7 +30,7 @@ export function resetUpdatesMock() {
   mock.touched.clear();
 }
 
-/** Makes change the next version of the shipped template id. */
+/** Makes change the next version of the template id. */
 export function shipNext(id: string, change: (d: Template) => Template) {
   const d = current(id);
   if (d) mock.next.set(id, { ...change(d), id, version: d.version + 1 });
@@ -41,7 +42,7 @@ export function touchApplied(part: AppliedPart, how: Touched) {
   mock.touched.set(keyOf(part), how);
 }
 
-const current = (id: string) => mock.next.get(id) ?? shipped.find((t) => t.id === id);
+const current = (id: string) => mock.next.get(id) ?? templateMock(id)?.definition;
 
 const addressesOf = (d: Template) =>
   (d.parameters ?? []).filter((p) => p.type === 'addresses').map((p) => p.name);

@@ -106,6 +106,7 @@ const exportedMessage = (at: string): Export['messages'][number] => ({
   encrypted: false,
   text: 'Hello',
 });
+const noTemplates = { appliedTemplates: [], agentTemplates: [] };
 const noDataSets = { dataSets: [], dataSetRows: [] };
 
 function exported(): Export {
@@ -173,7 +174,7 @@ function exported(): Export {
     ...noDocuments,
     ...noDataSets,
     workflowRuns: [],
-    appliedTemplates: [],
+    ...noTemplates,
     agentNotes: [],
     channelEntries: [],
     auditEvents: [],

@@ -74,7 +74,8 @@ func newWorldOf(t *testing.T, shipped fs.FS) *world {
 func (w *world) ship(shipped fs.FS) {
 	w.t.Helper()
 	tpl, err := templates.NewService(templates.Ports{
-		Owners: templatestest.Owners(w.t, workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), skillFormat{}), Shipped: shipped,
+		Owners:  templatestest.Owners(w.t, workflows.NewService(workflows.Ports{Store: &workflowstest.Store{}}), skillFormat{}),
+		Shipped: shipped, Store: w.store, Audit: w.audit,
 	})
 	if err != nil {
 		w.t.Fatal(err)

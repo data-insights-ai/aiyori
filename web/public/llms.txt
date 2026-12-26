@@ -638,13 +638,19 @@ Provisioning of accounts and groups by an identity provider over SCIM 2.0, and i
 Agent templates: a definition that names, for one use, an assistant and the parts around it (a new channel, its membership in channels, a channel's workflow, a skill). A template owns no engine; what it creates is an ordinary channel, assistant, membership, workflow or skill.
 
 - `applyAgentTemplate` (POST /api/v1/applied-agent-templates, template:write): Apply a template, creating its parts as the caller.
+- `createAgentTemplate` (POST /api/v1/agent-templates, template:write): Store a template the caller wrote, or import one from a file.
+- `deleteAgentTemplate` (DELETE /api/v1/agent-templates/{templateId}, template:write): Delete a written template.
+- `draftAgentTemplate` (POST /api/v1/agent-template-drafts, template:write): Draft a template from an agent and what works around it, without storing it.
 - `getAgentTemplate` (GET /api/v1/agent-templates/{templateId}, template:read): Get a template with its definition.
+- `getAgentTemplatePolicy` (GET /api/v1/agent-template-policy, template:admin-read): Get the workspace's policy for templates, with the release's ceilings and every shipped template.
 - `getAppliedAgentTemplate` (GET /api/v1/applied-agent-templates/{appliedId}, template:read): Get an applied template with what each part created.
-- `listAgentTemplates` (GET /api/v1/agent-templates, template:read): List the templates, by id, with their texts in each language.
+- `listAgentTemplates` (GET /api/v1/agent-templates, template:read): List the templates, the shipped ones by id, then the written ones, the newest first.
 - `listAppliedAgentTemplates` (GET /api/v1/applied-agent-templates, template:read): List the applied templates the caller owns or applied, and for admins those without owner, newest first.
 - `previewAgentTemplate` (POST /api/v1/agent-template-previews, template:write): Show what applying a template would create, without creating it.
 - `previewAppliedAgentTemplateUpdate` (POST /api/v1/applied-agent-templates/{appliedId}/update-previews, template:write): Show what updating an applied template to its template's version now would do, without doing it.
 - `removeAppliedAgentTemplate` (DELETE /api/v1/applied-agent-templates/{appliedId}, template:write): Remove an applied template, taking back what it created.
+- `setAgentTemplatePolicy` (PUT /api/v1/agent-template-policy, template:admin-write): Replace the workspace's policy for templates.
+- `updateAgentTemplate` (PUT /api/v1/agent-templates/{templateId}, template:write): Replace a written template's definition or change who sees it.
 - `updateAppliedAgentTemplate` (POST /api/v1/applied-agent-templates/{appliedId}/updates, template:write): Update an applied template to its template's version now, keeping what people changed.
 - `validateAgentTemplate` (POST /api/v1/agent-template-validations, template:write): Check a template's definition without storing it.
 

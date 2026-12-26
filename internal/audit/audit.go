@@ -179,6 +179,12 @@ const (
 	AssistantTemplateApplied Action = "assistant_template.applied"
 	AssistantTemplateUpdated Action = "assistant_template.updated"
 	AssistantTemplateRemoved Action = "assistant_template.removed"
+	// A member wrote, changed or deleted a template, and an admin changed
+	// the workspace's policy for them.
+	AssistantTemplateCreated       Action = "assistant_template.created"
+	AssistantTemplateChanged       Action = "assistant_template.changed"
+	AssistantTemplateDeleted       Action = "assistant_template.deleted"
+	AssistantTemplatePolicyUpdated Action = "assistant_template_policy.updated"
 	// A document was created, deleted or made its channel's first one
 	// (docs/adr/0038-documents.md), and an admin changed the workspace's
 	// policy for them.

@@ -5,6 +5,8 @@
 package postgres_test
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 	"uuid"
@@ -40,5 +42,41 @@ func TestApplyingWakesTheRelay(t *testing.T) {
 	}
 	if woken != 1 {
 		t.Errorf("woken %d", woken)
+	}
+}
+
+func TestTheStoreHoldsTheWrittenContract(t *testing.T) {
+	templatestest.WrittenContract(t, func(t *testing.T) templatestest.WrittenStore {
+		pool, _ := testdb.New(t)
+		return postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}))
+	})
+}
+
+// Two templates written at once for the last place: the second waits for
+// the first and is refused. Without the lock neither would wait, and
+// AwaitLockWait fails.
+func TestTheLastPlaceIsTakenOnce(t *testing.T) {
+	pool, _ := testdb.New(t)
+	s := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}))
+	ada := uuid.NewV7()
+	limits := templates.Limits{PerPerson: 1, Workspace: 1}
+	written := func() templates.Written {
+		return templates.Written{ID: uuid.NewV7(), Scope: templates.ScopePerson, AuthorID: ada, Version: 1, Definition: []byte("{}"),
+			Texts: map[string]templates.Texts{}, CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	}
+	second := make(chan error, 1)
+	err := pool.InTx(t.Context(), func(ctx context.Context) error {
+		if err := s.InsertWritten(ctx, written(), limits, templates.ChangedEvent{}); err != nil {
+			return err
+		}
+		go func() { second <- s.InsertWritten(t.Context(), written(), limits, templates.ChangedEvent{}) }()
+		testdb.AwaitLockWait(t, pool, 1)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-second; !errors.Is(err, templates.ErrLimit) {
+		t.Errorf("the second: %v", err)
 	}
 }

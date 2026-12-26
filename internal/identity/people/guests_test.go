@@ -51,6 +51,9 @@ func TestAGuestSeesOnlyItsCoMembers(t *testing.T) {
 	if err := h.Service.Addable(as, []uuid.UUID{ada.User.ID}); err != nil {
 		t.Errorf("a guest brings in a co-member: %v", err)
 	}
+	if known, err := h.People.Names(as); err != nil || slices.Contains(known, bob.User.DisplayName) {
+		t.Errorf("a guest learns the names %v, %v", known, err)
+	}
 	if dir, err := h.People.Directory(h.As(bob.Token)); err != nil || len(dir) != 3 {
 		t.Errorf("a member's directory %v, %v", names(dir), err)
 	}

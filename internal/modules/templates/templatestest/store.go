@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package templatestest holds the templates module's fakes: its store of
-// applied templates in memory, for tests and the module's wiretest.
+// Package templatestest holds the templates module's fakes: its store in
+// memory, for tests and the module's wiretest.
 package templatestest
 
 import (
@@ -15,11 +15,15 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/applying"
 )
 
-// Store keeps applied templates in memory and records their events.
+// Store keeps applied and written templates and the policy in memory and
+// records their events.
 type Store struct {
 	mu      sync.Mutex
 	applied []applying.Applied
 	events  []templates.AppliedEvent
+	written []templates.Written
+	changes []templates.ChangedEvent
+	policy  *templates.Policy
 	// Fails, when set, is what the next Insert or Replace fails with.
 	Fails error
 }
@@ -158,6 +162,7 @@ func (s *Store) OwnedBy(_ context.Context, person uuid.UUID) ([]applying.Applied
 func (s *Store) ErasePerson(_ context.Context, person uuid.UUID) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.eraseAuthor(person)
 	s.applied = slices.DeleteFunc(s.applied, func(a applying.Applied) bool { return a.OwnerID == person })
 	for i := range s.applied {
 		if s.applied[i].AppliedBy == person {

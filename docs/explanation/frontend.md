@@ -275,6 +275,7 @@ exact keys of each event and fails for an event from
 | a channel's workflows and their limits | `workflow.changed` |
 | a workflow's runs | `workflow_run.changed` |
 | the admins' overview of workflows (to every admin, without ids) | `workflow_overview.changed` |
+| the templates and their policy (to everyone; one written for oneself to its author alone) | `agent-template.changed` |
 | the applied assistant templates (to their owner, or the admins for the organization's, and to who applied them) | `applied-agent-template.changed` |
 | command answers, skills, AI providers, ratings, results, evaluations | `command.answer.updated`, `skill.updated`, `ai_key.updated`, `answer.rated`, `agent_results.updated`, `evaluation.updated`, `evaluation_set.updated` |
 | the connectors' catalog, connectors and connections | `connector_server.updated`, `connector.updated`, `connector_connection.updated` |

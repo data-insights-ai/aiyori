@@ -39,6 +39,8 @@ type slot struct {
 	// ids is a text that takes a channel or a data set too, as its id;
 	// names one that takes a channel, as its name.
 	ids, names bool
+	// url is an address outside a run calls, which takes no parameter.
+	url bool
 }
 
 var (
@@ -166,6 +168,8 @@ func walkBranches(path string, v any, cat Catalog, f visit) any {
 func walkField(path string, v any, fd field, f visit) any {
 	if _, list := v.([]any); list {
 		switch fd.typ {
+		case "weekdays":
+			return f(path, slotOf(fd), v) // one value: a parameter is the whole list
 		case "people":
 			return walkAny(path, v, slot{}, func(path string, _ slot, v any) any {
 				return f(path, slot{accepts: []Type{TypePerson}, target: true}, v)
@@ -231,6 +235,8 @@ func slotOf(fd field) slot {
 		return slot{accepts: []Type{TypePeople}}
 	case "words":
 		return slot{accepts: []Type{TypeWords}}
+	case "url":
+		return slot{url: true}
 	case "message", "entry", "document", "workflow", "connector":
 		// Only a run gives one: no parameter stands for it.
 		return slot{target: true}
