@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { type ChainedCommands, type Extensions, Extension, InputRule } from '@tiptap/core';
 import { MarkdownManager } from '@tiptap/markdown';
-import { Fragment, Slice } from '@tiptap/pm/model';
+import { type Schema, Slice } from '@tiptap/pm/model';
 import { AllSelection, Plugin, TextSelection } from '@tiptap/pm/state';
+
+import { acceptedSlice, depth, maxDepth } from '../accepted';
 
 /** Puts the selected blocks into a block of the type, or takes them out of
  * it. A selection of the whole document names no block to take out, so it
@@ -34,6 +36,34 @@ export const reachedByKey = () =>
     },
   });
 
+/** The longest text read as Markdown: the time it takes grows faster than
+ * the text, and the page stands still meanwhile. */
+const longest = 32_000;
+
+/** Reads text as Markdown; null for what is no Markdown a document could
+ * hold, so that nothing pasted is lost. HTML in it stays text, but for the
+ * line break that a table's cell has no other way to write. */
+function markdownReader(nodes: Extensions, schema: Schema) {
+  const markdown = new MarkdownManager({ extensions: nodes });
+  markdown.instance.use({
+    tokenizer: {
+      html: () => undefined,
+      tag: (src) => (/^<br\s*\/?>/i.test(src) ? false : undefined),
+    },
+  });
+  return (text: string): Slice | null => {
+    if (text.length > longest) return null;
+    try {
+      const parsed = schema.nodeFromJSON(markdown.parse(text));
+      const doc = parsed.copy(acceptedSlice(new Slice(parsed.content, 0, 0)).content);
+      doc.check();
+      return depth(doc) > maxDepth ? null : Slice.maxOpen(doc.content);
+    } catch {
+      return null; // nested too deep to read, or blocks where none may stand
+    }
+  };
+}
+
 /** What one writes and pastes as Markdown, beyond the extensions' own
  * rules: `- [ ] ` makes a task, and plain text pasted is read as Markdown,
  * as in a message (Ctrl+Shift+V pastes it as it is). */
@@ -62,17 +92,13 @@ export const written = (nodes: Extensions) =>
       }),
     ],
     addProseMirrorPlugins() {
-      const { schema } = this.editor;
-      const markdown = new MarkdownManager({ extensions: nodes });
+      const read = markdownReader(nodes, this.editor.schema);
       return [
         new Plugin({
           props: {
             // Null leaves the text to ProseMirror, a paragraph a line.
-            clipboardTextParser: (text, _context, plain) => {
-              if (plain) return null as unknown as Slice;
-              const doc = schema.nodeFromJSON(markdown.parse(text));
-              return Slice.maxOpen(Fragment.from(doc.content));
-            },
+            clipboardTextParser: (text, _context, plain) =>
+              (plain ? null : read(text)) as unknown as Slice,
           },
         }),
       ];

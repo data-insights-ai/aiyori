@@ -2,7 +2,7 @@
 // What the server takes in a document beyond its schema (rules.go in
 // internal/modules/documents/internal/engine), so nothing pasted makes it
 // refuse the edit.
-import { Fragment, type Mark, type Node, Slice } from '@tiptap/pm/model';
+import { Fragment, Mark, type Node, Slice } from '@tiptap/pm/model';
 
 import { slot } from '../slots';
 
@@ -64,17 +64,33 @@ export function safeHref(href: string): boolean {
   return /^[\w.~!$&'()*+,;=:%-]*$/.test(parts[1] ?? '') && URL.canParse(href);
 }
 
-/** What no text on the server holds; a plain paste may bring it. */
+/** What no text on the server holds; a plain paste may bring it, as it may
+ * bring half a character. */
 const nul = '\u0000';
 
+/** The marks that may stand together: code stands alone, and gives way to a
+ * link, whose address is more than its look. */
+function together(marks: readonly Mark[]): readonly Mark[] {
+  const linked = marks.some((m) => m.type.name === 'link');
+  const kept = linked ? marks.filter((m) => m.type.name !== 'code') : marks;
+  return kept.reduce((set, m) => m.addToSet(set), Mark.none);
+}
+
+/** The highest number the server takes as a list's first. */
+const lastStart = 1e9;
+
 /** Whether the server takes the text as it is: how deep it nests, where
- * its links lead, how many live blocks it holds, and no NUL. */
+ * its links lead, which marks stand together, where its lists start, how
+ * many live blocks it holds, and no NUL. */
 export function takes(doc: Node): boolean {
   const strange: Node[] = [];
   const kinds = new Set<string>();
   doc.descendants((n) => {
     if (n.text?.includes(nul)) strange.push(n);
     if (n.marks.some((m) => m.type.name === 'link' && !safeHref(String(m.attrs.href))))
+      strange.push(n);
+    if (n.marks.length > 1 && !Mark.sameSet(n.marks, together(n.marks))) strange.push(n);
+    if (n.type.name === 'orderedList' && whole(n.attrs.start, 0, lastStart, -1) === -1)
       strange.push(n);
     if (n.type.name === 'liveBlock') kinds.add(String(n.attrs.kind));
   });
@@ -102,9 +118,12 @@ const cell = (a: Node['attrs']) => ({
 const attributes: Record<string, (a: Node['attrs']) => Node['attrs']> = {
   codeBlock: (a) => ({
     ...a,
-    language: language.test(String(a.language)) ? String(a.language) : null,
+    language: typeof a.language === 'string' && language.test(a.language) ? a.language : null,
   }),
-  orderedList: (a) => ({ start: whole(a.start, 0, 1e9, 1), type: oneOf(a.type, listTypes, null) }),
+  orderedList: (a) => ({
+    start: whole(a.start, 0, lastStart, 1),
+    type: oneOf(a.type, listTypes, null),
+  }),
   callout: (a) => ({ kind: oneOf(a.kind, callouts, 'info') }),
   tableCell: cell,
   tableHeader: cell,
@@ -112,12 +131,13 @@ const attributes: Record<string, (a: Node['attrs']) => Node['attrs']> = {
 
 /** A link keeps its address alone: its title, class and target are not
  * the writer's. */
-function acceptedMarks(marks: readonly Mark[]): Mark[] {
-  return marks.flatMap((m) => {
+function acceptedMarks(marks: readonly Mark[]): readonly Mark[] {
+  const own = marks.flatMap((m) => {
     if (m.type.name !== 'link') return [m];
     const href = String(m.attrs.href);
     return safeHref(href) ? [m.type.create({ href })] : [];
   });
+  return together(own);
 }
 
 function acceptedNodes(content: Fragment): Fragment {
@@ -127,7 +147,7 @@ function acceptedNodes(content: Fragment): Fragment {
     if (n.type.name === 'liveBlock' && !live(n.attrs)) return;
     const marks = acceptedMarks(n.marks);
     if (n.isText) {
-      const text = (n.text ?? '').replaceAll(nul, '');
+      const text = (n.text ?? '').replaceAll(nul, '').replace(/\p{Surrogate}/gu, '\ufffd');
       if (text) out.push(n.type.schema.text(text, marks));
       return;
     }
