@@ -230,6 +230,37 @@ func (e *Engine) Command(ctx context.Context, workflowID uuid.UUID, text string)
 	return e.Work(ctx)
 }
 
+// Say posts a person's message, in a thread with root, and runs the jobs
+// it enqueued.
+func (e *Engine) Say(ctx context.Context, channelID, authorID, root uuid.UUID, text string) (uuid.UUID, error) {
+	id := e.Chat.say(channelID, authorID, root, text)
+	if err := e.triggers.MessagePosted(ctx, channelID, id); err != nil {
+		return id, err
+	}
+	return id, e.Work(ctx)
+}
+
+// say keeps a person's message.
+func (c *Chat) say(channelID, authorID, root uuid.UUID, text string) uuid.UUID {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	m := chat.MessageView{ID: uuid.NewV7(), ChannelID: channelID, AuthorID: authorID, ThreadRootID: root, AuthorKind: identity.KindPerson}
+	m.Markdown = text
+	c.messages[m.ID] = m
+	c.order = append(c.order, m.ID)
+	return m.ID
+}
+
+// Joined adds a member to the channel, as chat's member.added tells, and
+// runs the jobs that enqueued.
+func (e *Engine) Joined(ctx context.Context, channelID, userID uuid.UUID) error {
+	e.Chat.Join(channelID, userID, chat.RoleMember)
+	if err := e.triggers.MemberAdded(ctx, channelID, userID); err != nil {
+		return err
+	}
+	return e.Work(ctx)
+}
+
 // Press presses a button of a message as userID, which closes them, and
 // runs the jobs that enqueued.
 func (e *Engine) Press(ctx context.Context, messageID, userID uuid.UUID) error {

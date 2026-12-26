@@ -86,7 +86,7 @@ time.
 | Trigger | In the builder | Starts a run |
 |---|---|---|
 | `schedule` | **On a schedule** | at **Times** of day in a **Time zone**, on **Weekdays** (every day when empty) or on a **Day of the month**; or **Every … minutes** instead of times |
-| `message` | **When a message is posted** | when a person posts in the **Channel** (this one unless you choose another). Each filter you set must hold: one of the **Words**, the **Pattern** (RE2), the **Sender**, **Only messages with a file** |
+| `message` | **When a message is posted** | when a person posts in the **Channel** (this one unless you choose another). Each filter you set must hold: one of the **Words**, the **Pattern** (RE2), the **Sender**, **Only messages with a file**, **Only messages outside a thread** (a reply then starts nothing), **Only messages that mention no agent** (a message that does is left to that agent) |
 | `member` | **When someone joins** | once for each person who joins the **Channel** |
 | `command` | **When started with a command** | when a person types its **Command** in this channel or starts it (below) |
 | `webhook` | **When an outside system posts to it** | when an outside system posts a JSON object to the workflow's webhook URL (below) |

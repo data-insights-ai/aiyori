@@ -91,6 +91,17 @@ func TestOnlyCapitalizedFirstNamesAreNamesakes(t *testing.T) {
 	}
 }
 
+// A name counts at the start of a line too: the text is JSON, whose line
+// break is the letters of an escape.
+func TestANameAtTheStartOfALineIsANamesake(t *testing.T) {
+	ann, bo := personNamed("Ann Lee"), personNamed("Bo Ray")
+	r := RosterOf([]identity.Person{ann, bo}, uuid.NewV7())
+	got := r.namesakes(Part("Rules:\nAnn: invoices\r\n\tBo: faults").Text)
+	if len(got) != 2 || got[0] != ann.ID || got[1] != bo.ID {
+		t.Errorf("namesakes %v", got)
+	}
+}
+
 // Beside a guest the roster is the conversation's members: a name in it
 // lists no namesake from elsewhere in the directory (docs/explanation/guests.md).
 func TestARosterBesideAGuestNamesOnlyMembers(t *testing.T) {

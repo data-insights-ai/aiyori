@@ -303,19 +303,23 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 
 ## Shipped templates
 
-Daily standup, Incident companion, Weekly digest and Dashboard are
-shipped. Support triage and Onboarding buddy, updating, written
-templates, save as template, export and import and the policy are
-tickets TPL-3 to TPL-11.
+These six are shipped. Updating, written templates, save as template,
+export and import and the policy are tickets TPL-3 to TPL-11.
 
 | Template | Workflow | Other parts |
 |---|---|---|
 | Daily standup | `schedule` on the chosen weekdays and time: `post` the questions in the channel, `wait` until the chosen time, `agent` summarizes that thread's answers and blockers | agent, membership |
-| Support triage | `message` in the channel: `agent` classifies, names who takes it and suggests an answer from the record and the channel's document; optional `record` for an action item | agent, membership |
-| Onboarding buddy | `member`: `agent` welcomes the person with the channel's description, record and document and answers in that thread | agent, membership, `document`: the channel's purpose, when its section is empty |
+| Support triage | `message` in the channel, outside a thread and without the mention of an agent: `agent` answers in its thread: classifies, names who takes it by the team's own rule and suggests an answer from the record and the channel's document; it proposes the action item itself, when the applier's text says so | agent, membership |
+| Onboarding buddy | `member`: `agent` welcomes the person with the channel's name, topic, record and document and answers in that thread | agent, membership, `document`: the channel's purpose, when its section is empty |
 | Incident companion | `command` `/incident`: `post` opens the thread with a button; `repeat` asks there for the state every 30 minutes until someone presses it, for 8 hours at most; `agent` writes the timeline from the thread, then drafts the postmortem, which `document` creates as a document per incident | agent, membership, skill `postmortem` (the outline of `docs/reference/postmortem-template.md`), `document`: the outline, for an incident without a thread |
 | Weekly digest | a `person` workflow per chosen channel, `schedule` weekly: `agent` reads the channel as the owner, threads included (not new replies to a thread older than what was read), and tells them its decisions, action items and risks in their direct conversation | the person's own agent |
 | Dashboard | `webhook`: `dataset` writes the figure another system posts; created disabled | agent, membership, `dataset`: time, value and note, `document`: the latest value, its course and the rows |
+
+Support triage has no `record` step: a step cannot take its owner from
+an answer, and the agent, which named the person, proposes the entry with
+its own tool (`propose_entries`), which people in the channel confirm. Who
+takes what is a text and no list of people, as it says who for which
+request; the agent reads the names as the channel's members.
 
 The Incident companion starts by its command alone: a word in ordinary
 talk, or in an answer about the incident, would open another one. The

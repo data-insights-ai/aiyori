@@ -1,0 +1,80 @@
+# The support triage (docs/explanation/templates.md, "Shipped templates"): each
+# request a person posts in the channel is answered in its thread with its
+# kind, who takes it and a suggested answer from the channel's record and
+# document. A reply in a thread starts nothing, nor does a message to an
+# agent, which is left to that one. The agent proposes the action
+# item itself, as only it knows whom it named and what is to be done.
+id: support-triage
+version: 1
+texts:
+  en:
+    title: Support triage
+    summary: Answers each new request in a channel in its thread. The agent says what kind of request it is, names who takes it and suggests an answer from the channel's record and document. Where you want it, it proposes an action item for the person it named.
+    parameters:
+      channel: Channel for requests
+      who: Who takes which requests
+      actionItems: When to propose an action item
+  de:
+    title: Anfragen einordnen
+    summary: Beantwortet jede neue Anfrage in einem Kanal in ihrem Thread. Der Agent sagt, um welche Art von Anfrage es sich handelt, nennt, wer sie übernimmt, und schlägt eine Antwort aus dem Protokoll und dem Dokument des Kanals vor. Wenn Sie es wünschen, schlägt er eine Aufgabe für die genannte Person vor.
+    parameters:
+      channel: Kanal für Anfragen
+      who: Wer welche Anfragen übernimmt
+      actionItems: Wann eine Aufgabe vorgeschlagen wird
+  es:
+    title: Clasificación de solicitudes
+    summary: Responde en su hilo a cada solicitud nueva de un canal. El agente dice de qué tipo es, nombra a quien se encarga y sugiere una respuesta a partir del registro y del documento del canal. Si usted lo desea, propone una tarea para la persona nombrada.
+    parameters:
+      channel: Canal para las solicitudes
+      who: Quién se encarga de qué solicitudes
+      actionItems: Cuándo proponer una tarea
+parameters:
+  - name: channel
+    type: channel
+    example: Support channel
+  - name: who
+    type: text
+    maxLength: 1000
+    example: >-
+      Invoices and contracts: the office. Faults and access: the person on
+      call. Everything else: whoever in this channel knows the topic.
+  - name: actionItems
+    type: text
+    maxLength: 300
+    example: When someone has to do more than answer the message.
+parts:
+  - kind: agent
+    displayName: Support triage
+    instructions: >-
+      You receive the requests of a support channel. Write in the language of
+      the request, briefly and politely. Take an answer only from the
+      channel's record, its document and its messages, and name which of them
+      it comes from. When they do not answer the request, say so and ask for
+      what is missing; never guess.
+  - kind: membership
+    channelId: "{{params.channel}}"
+  - kind: workflow
+    scope: channel
+    channelId: "{{params.channel}}"
+    name: Support triage
+    definition:
+      trigger:
+        kind: message
+        outsideThreads: true
+        withoutAgents: true
+      steps:
+        - id: triage
+          kind: agent
+          agentId:
+            example: Support triage
+          thread: trigger
+          instruction: |-
+            Someone posted this in the channel: {{trigger.text}}
+
+            If it is no request (a greeting, a note, a thank you), answer in one short sentence and stop. Otherwise read the channel's document and its record, then answer with:
+
+            1. what kind of request it is, in a few words: a question, a fault, a wish or something else, and whether it is urgent;
+            2. who takes it. Mention one member of the channel only when it is clear who that is. The team wrote down who takes what: {{params.who}}
+            3. a suggested answer, with the entry or the document it comes from.
+
+            Propose one action item for the channel's record, with the person you named as its owner, only in this case: {{params.actionItems}}

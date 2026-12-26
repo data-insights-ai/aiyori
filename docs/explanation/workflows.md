@@ -72,7 +72,7 @@ read the same catalog.
 | Kind | Fires on | From |
 |---|---|---|
 | `schedule` | weekdays and times of day in an IANA time zone, a day of the month, or every N minutes. After downtime the missed times fire once, not each. A time the clocks skip fires as much later as they skip | the module's round, by the database's clock |
-| `message` | a person's message in a place: whole words or phrases, RE2 pattern, sender, with a file (as an event rule matches) | `message.posted` |
+| `message` | a person's message in a place: whole words or phrases, RE2 pattern, sender, with a file (as an event rule matches), outside a thread, without the mention of an agent, to which the message is left. A release before these last two ignores them and fires on every message | `message.posted` |
 | `quiet` | a place was quiet for `quietMinutes` after at least `minMessages` new messages of people, and at the latest `maxWaitMinutes` after the first of them: a channel that is never quiet still fires then. The workflow's owner sets the three (defaults 10 minutes, 5 messages, 2 hours; [Record, documents and polls](../explanation/documents-and-polls.md)'s upkeep) | `message.posted` and the round |
 | `member` | a person joins a place, once per person | `member.added` |
 | `form` | an answer to the standing form the workflow keeps in its place, once per person, or a press of a button a `post` step of it posted. The round posts a form that is missing, one retention removed too; one a person deleted pauses the workflow (`formDeleted`) | `interaction.answered` |
