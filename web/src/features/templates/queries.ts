@@ -119,7 +119,7 @@ const channelsIn = (parameters: readonly Parameter[], values: Application['value
     .filter((id): id is string => typeof id === 'string' && id !== '');
 
 /** Applying and removing change what exists, so what applying would create. */
-const refreshed = (client: QueryClient) =>
+export const refreshed = (client: QueryClient) =>
   Promise.all([
     client.invalidateQueries({ queryKey: templateKeys.applied }),
     client.invalidateQueries({ queryKey: templateKeys.previews }),

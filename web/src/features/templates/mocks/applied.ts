@@ -217,7 +217,7 @@ export function preview(d: (typeof shipped)[number], body: Application) {
           .sort((a, b) => order.indexOf(a.part.kind) - order.indexOf(b.part.kind))
           .map(({ part, i }) => previewPart(part, i, body, channelPartOf(d, i)));
   return {
-    templateId: d.id,
+    templateId: body.templateId,
     templateVersion: d.version,
     applicable: found.length === 0 && parts.every((p) => !p.refusal),
     problems: found,
@@ -310,7 +310,7 @@ export const appliedHandlers = [
     const addresses = (d.parameters ?? []).filter((x) => x.type === 'addresses').map((x) => x.name);
     const applied: Applied = {
       id: crypto.randomUUID(),
-      templateId: d.id,
+      templateId: body.templateId,
       source: templateMock(body.templateId)?.source ?? 'shipped',
       templateVersion: d.version,
       values: Object.fromEntries(

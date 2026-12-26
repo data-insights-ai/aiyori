@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 
 import { ModeChoice } from '../../../ui/page/settings';
 import { ModelFields, useAssistantModels, useAssistants } from '../../assistant';
-import type { AssistantDraft, AssistantMode } from './values';
+import type { AssistantDraft, AssistantMode } from './assistantDraft';
 
 /**
  * Which assistant the template uses: a new one, the caller's own or, for

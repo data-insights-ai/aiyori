@@ -50,7 +50,7 @@ export function ParameterFields({
   labels: Record<string, string>;
   values: Values;
   problems: Map<string, string[]>;
-  onChange: (name: string, value: unknown) => void;
+  onChange: (change: (values: Values) => Values) => void;
 }) {
   const id = useId();
   return parameters.map((p) => {
@@ -64,7 +64,7 @@ export function ParameterFields({
         problem={(problems.get(p.name) ?? []).join(' ')}
         value={values[p.name]}
         set={(v) => {
-          onChange(p.name, v);
+          onChange((all) => ({ ...all, [p.name]: v }));
         }}
       />
     );

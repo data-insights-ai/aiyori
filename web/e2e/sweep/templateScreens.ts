@@ -103,6 +103,47 @@ async function openWritten(page: Page) {
   await expect(page.getByRole('button', { name: de('Delete template') })).toBeVisible();
 }
 
+/** Applies a written template, changes it as its author does, and opens
+ * its update. */
+async function openUpdate(page: Page) {
+  await page.evaluate(async () => {
+    const send = async (method: string, path: string, body: object) => {
+      const answer = await fetch(`/api/v1/${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return (await answer.json()) as { id: string };
+    };
+    const definition = (instructions: string) => ({
+      id: 'faq',
+      version: 1,
+      texts: { de: { title: 'Fragen im Team', summary: 'Beantwortet Fragen.' } },
+      parts: [{ kind: 'agent', displayName: 'Auskunft', instructions }],
+    });
+    const { id } = await send('POST', 'agent-templates', {
+      scope: 'workspace',
+      definition: definition('Beantworte Fragen aus dem Kanal.'),
+    });
+    await send('POST', 'applied-agent-templates', {
+      templateId: id,
+      templateVersion: 1,
+      values: {},
+      agent: { owner: 'me', provider: 'anthropic', model: 'claude-sonnet-5-5' },
+    });
+    await send('PUT', `agent-templates/${id}`, {
+      version: 1,
+      definition: definition('Beantworte Fragen aus dem Kanal kurz und nenne die Quelle.'),
+    });
+  });
+  await page
+    .getByRole('region', { name: de('Applied templates') })
+    .getByRole('button', { name: 'Fragen im Team' })
+    .click();
+  await page.getByRole('button', { name: de('Update'), exact: true }).click();
+  await page.getByRole('button', { name: de('What it says now') }).click();
+}
+
 // The mock drafts the same from every agent.
 const fromAgent = () => `${path()}?from=0193a5d0-0000-7000-9000-000000000001`;
 
@@ -123,6 +164,7 @@ export const templateScreens: Screen[] = [
   { name: 'dialog-template-dashboard', path, open: openDashboard },
   { name: 'dialog-template', path, open: openStandup },
   { name: 'dialog-template-applied', path, open: openApplied },
+  { name: 'dialog-template-update', path, open: openUpdate },
   { name: 'dialog-template-channel', path, open: openProject },
   {
     // Applied: the guests' links, shown this once.

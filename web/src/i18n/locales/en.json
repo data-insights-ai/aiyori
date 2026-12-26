@@ -4897,6 +4897,37 @@
       "upTo": "From 1 to {{max}}",
       "conflict": "Another admin changed the policy meanwhile.",
       "invalid": "One of the values is outside its range."
+    },
+    "update": {
+      "title": "Version",
+      "newer": "Version {{version}} of the template is out.",
+      "current": "This is the template’s current version, {{version}}.",
+      "open": "Update",
+      "compare": "Compare with the template",
+      "dialog": "Update {{title}}",
+      "lede": "You see what updating does to each part before it writes anything. What people changed stays unless you choose otherwise.",
+      "submit": "Update",
+      "values": "New values",
+      "conflict": "Something changed since this was shown, or another update is running. Look at it again.",
+      "updating": "Comparing …",
+      "refused": "You cannot update it as it is: a part or a value below says why.",
+      "ready": "Updating writes the marked parts below, with your rights.",
+      "readyBody": "A workflow it changes is yours afterwards. What the new version no longer has is removed.",
+      "nothing": "Updating changes nothing.",
+      "rest": "Not written",
+      "now": "What it says now",
+      "columns": "Columns",
+      "overwrite": "Replace it with the template’s",
+      "restore": "Create it again",
+      "state": {
+        "same": "Unchanged",
+        "changed": "Changed by the template",
+        "edited": "Changed by someone here",
+        "added": "New",
+        "removed": "Will be removed",
+        "gone": "Removed here",
+        "hidden": "Someone else’s own"
+      }
     }
   },
   "workflows": {

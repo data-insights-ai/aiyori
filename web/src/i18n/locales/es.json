@@ -4897,6 +4897,37 @@
       "upTo": "De 1 a {{max}}",
       "conflict": "Otro administrador cambió la política entretanto.",
       "invalid": "Uno de los valores está fuera de su rango."
+    },
+    "update": {
+      "title": "Versión",
+      "newer": "Hay una versión {{version}} de la plantilla.",
+      "current": "Es la versión actual de la plantilla, {{version}}.",
+      "open": "Actualizar",
+      "compare": "Comparar con la plantilla",
+      "dialog": "Actualizar {{title}}",
+      "lede": "Usted ve qué hará la actualización con cada parte antes de que escriba nada. Lo que se cambió aquí se conserva si no elige otra cosa.",
+      "submit": "Actualizar",
+      "values": "Valores nuevos",
+      "conflict": "Algo cambió desde que se mostró, o hay otra actualización en curso. Vuelva a mirarlo.",
+      "updating": "Comparando …",
+      "refused": "No puede actualizarla así: una parte o un valor de abajo dice por qué.",
+      "ready": "La actualización escribe las partes marcadas de abajo, con los derechos de usted.",
+      "readyBody": "Un flujo de trabajo que cambie pasa a ser suyo. Lo que la nueva versión ya no tiene se elimina.",
+      "nothing": "La actualización no cambia nada.",
+      "rest": "No se escribe",
+      "now": "Contenido actual",
+      "columns": "Columnas",
+      "overwrite": "Sustituir por lo de la plantilla",
+      "restore": "Crear de nuevo",
+      "state": {
+        "same": "Sin cambios",
+        "changed": "Cambiada por la plantilla",
+        "edited": "Cambiada aquí",
+        "added": "Nueva",
+        "removed": "Se eliminará",
+        "gone": "Eliminada aquí",
+        "hidden": "De otra persona"
+      }
     }
   },
   "workflows": {

@@ -376,8 +376,7 @@ German and Spanish, at phone width, WCAG 2.2 AA.
 
 ## Shipped templates
 
-These six are shipped. The web app's part of written templates, updating
-and the policy is TPL-11.
+These six are shipped.
 
 | Template | Workflow | Other parts |
 |---|---|---|

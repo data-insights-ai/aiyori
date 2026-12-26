@@ -4897,6 +4897,37 @@
       "upTo": "Von 1 bis {{max}}",
       "conflict": "Jemand anderes aus der Administration hat die Regeln inzwischen geändert.",
       "invalid": "Einer der Werte liegt außerhalb seines Bereichs."
+    },
+    "update": {
+      "title": "Version",
+      "newer": "Version {{version}} der Vorlage ist da.",
+      "current": "Das ist die aktuelle Version der Vorlage, {{version}}.",
+      "open": "Aktualisieren",
+      "compare": "Mit der Vorlage vergleichen",
+      "dialog": "{{title}} aktualisieren",
+      "lede": "Sie sehen für jeden Teil, was das Aktualisieren bewirkt, bevor etwas geschrieben wird. Was hier geändert wurde, bleibt, wenn Sie nichts anderes wählen.",
+      "submit": "Aktualisieren",
+      "values": "Neue Werte",
+      "conflict": "Seit der Anzeige hat sich etwas geändert, oder eine andere Aktualisierung läuft. Sehen Sie es sich noch einmal an.",
+      "updating": "Wird verglichen …",
+      "refused": "So können Sie nicht aktualisieren: Ein Teil oder ein Wert unten sagt, warum.",
+      "ready": "Das Aktualisieren schreibt die markierten Teile unten, mit Ihren Rechten.",
+      "readyBody": "Ein geänderter Workflow gehört danach Ihnen. Was die neue Version nicht mehr hat, wird entfernt.",
+      "nothing": "Das Aktualisieren ändert nichts.",
+      "rest": "Wird nicht geschrieben",
+      "now": "Aktueller Inhalt",
+      "columns": "Spalten",
+      "overwrite": "Durch den Stand der Vorlage ersetzen",
+      "restore": "Wieder anlegen",
+      "state": {
+        "same": "Unverändert",
+        "changed": "Von der Vorlage geändert",
+        "edited": "Hier geändert",
+        "added": "Neu",
+        "removed": "Wird entfernt",
+        "gone": "Hier entfernt",
+        "hidden": "Gehört jemand anderem"
+      }
     }
   },
   "workflows": {

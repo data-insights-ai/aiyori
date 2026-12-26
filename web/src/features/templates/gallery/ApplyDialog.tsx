@@ -34,11 +34,11 @@ import {
   useViewer,
 } from '../queries';
 import { useTemplateTexts } from '../texts';
+import { ParameterFields, initialValues, problemsByField } from '../parameters';
+import { PreviewParts } from '../preview';
 import { AssistantChoiceFields } from './AssistantChoiceFields';
-import { ParameterFields } from './ParameterFields';
-import { PreviewParts } from './PreviewParts';
+import { type AssistantDraft, assistantChoice } from './assistantDraft';
 import { TemplateActions } from './TemplateActions';
-import { type AssistantDraft, assistantChoice, initialValues, problemsByField } from './values';
 
 /** A template opened from the gallery: its form beside what applying
  * would create, then what it created. */
@@ -167,9 +167,7 @@ function Fields({
         labels={texts.parameters ?? {}}
         values={values}
         problems={problems}
-        onChange={(name, value) => {
-          setValues((v) => ({ ...v, [name]: value }));
-        }}
+        onChange={setValues}
       />
     </Stack>
   );
@@ -240,7 +238,7 @@ function PreviewColumn({
               ? t('templates.preview.refused')
               : t('templates.preview.ready')}
       </p>
-      {preview && preview.parts.length > 0 && <PreviewParts preview={preview} />}
+      {preview && preview.parts.length > 0 && <PreviewParts parts={preview.parts} />}
     </Section>
   );
 }

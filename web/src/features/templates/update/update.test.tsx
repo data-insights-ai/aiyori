@@ -1,0 +1,134 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+import { screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
+
+import { api } from '../../../api/client';
+import { openRecord } from '../../../test/dialogs';
+import { renderPage } from '../../chat/testing';
+import { touchApplied } from '../mocks/updates';
+import { shipNext, writeTemplateMock } from '../mocks/written';
+import { TemplatesPage } from '../TemplatesPage';
+import { MyTopic, applyStandup } from '../testing';
+
+// Updating the standup, applied in #general with a new assistant, to a
+// version whose assistant has another name.
+
+const renamed: Parameters<typeof shipNext>[1] = (d) => ({
+  ...d,
+  parts: d.parts.map((p) => (p.kind === 'agent' ? { ...p, displayName: 'Second' } : p)),
+});
+
+async function openUpdate(button = 'Update', title = 'Daily standup') {
+  renderPage(TemplatesPage, <MyTopic />);
+  const list = await screen.findByRole('region', { name: 'Applied templates' });
+  const record = await openRecord(title, list);
+  await userEvent.click(await record.findByRole('button', { name: button }));
+  return within(await screen.findByRole('dialog', { name: `Update ${title}` }));
+}
+
+async function submit(dialog: Awaited<ReturnType<typeof openUpdate>>) {
+  await waitFor(() => {
+    expect(dialog.getByRole('button', { name: 'Update' })).toBeEnabled();
+  });
+  await userEvent.click(dialog.getByRole('button', { name: 'Update' }));
+}
+
+const versionOf = async (id: string) =>
+  (
+    await api.GET('/applied-agent-templates/{appliedId}', {
+      params: { path: { appliedId: id } },
+    })
+  ).data?.templateVersion;
+
+test('an update shows what each part becomes and then writes it', async () => {
+  const { id } = await applyStandup();
+  shipNext('daily-standup', renamed);
+  const dialog = await openUpdate();
+  expect(await dialog.findByText('Changed by the template')).toBeInTheDocument();
+  expect(dialog.getByRole('heading', { name: /Second/ })).toBeInTheDocument();
+  expect(dialog.getAllByText('Unchanged').length).toBeGreaterThan(0);
+  await submit(dialog);
+  await waitFor(() => {
+    expect(screen.queryByRole('dialog', { name: 'Update Daily standup' })).not.toBeInTheDocument();
+  });
+  expect(await versionOf(id)).toBe(2);
+  expect(await screen.findByText(/template’s current version, 2/)).toBeInTheDocument();
+});
+
+test('what someone edited or removed here is written only when chosen', async () => {
+  const applied = await applyStandup();
+  for (const p of applied.parts) {
+    if (p.kind === 'agent') touchApplied(p, 'edited');
+    if (p.kind === 'workflow') touchApplied(p, 'gone');
+  }
+  const dialog = await openUpdate('Compare with the template');
+  expect(await dialog.findByText('Updating changes nothing.')).toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Update' })).toBeDisabled();
+  await userEvent.click(dialog.getByRole('checkbox', { name: 'Replace it with the template’s' }));
+  await userEvent.click(dialog.getByRole('checkbox', { name: 'Create it again' }));
+  await submit(dialog);
+  await waitFor(async () => {
+    const { data } = await api.POST('/applied-agent-templates/{appliedId}/update-previews', {
+      params: { path: { appliedId: applied.id } },
+      body: {},
+    });
+    expect(data?.parts.map((p) => p.state)).toEqual(applied.parts.map(() => 'same'));
+  });
+});
+
+test('a value the new version asks for is filled in before updating', async () => {
+  const { id } = await applyStandup();
+  shipNext('daily-standup', (d) => ({
+    ...renamed(d),
+    parameters: [...(d.parameters ?? []), { name: 'motto', type: 'text', example: '' }],
+    texts: {
+      ...d.texts,
+      en: { title: 'Daily standup', summary: '', parameters: { motto: 'Motto' } },
+    },
+  }));
+  const dialog = await openUpdate();
+  const motto = await dialog.findByRole('textbox', { name: /Motto/ });
+  expect(dialog.queryByRole('textbox', { name: /question/i })).not.toBeInTheDocument();
+  expect(dialog.getByRole('button', { name: 'Update' })).toBeDisabled();
+  await userEvent.type(motto, 'Short and kind');
+  await submit(dialog);
+  await waitFor(async () => {
+    expect(await versionOf(id)).toBe(2);
+  });
+});
+
+test('a written template says that its author changed it, and what it says now', async () => {
+  const written = writeTemplateMock({
+    definition: {
+      id: 'faq',
+      version: 1,
+      texts: { en: { title: 'Team questions', summary: 'Answers.' } },
+      parts: [{ kind: 'agent', displayName: 'Helper', instructions: 'Answer.' }],
+    },
+  });
+  await api.POST('/applied-agent-templates', {
+    body: {
+      templateId: written.id,
+      templateVersion: 1,
+      values: {},
+      agent: { owner: 'me', provider: 'anthropic', model: 'claude-sonnet-5-5' },
+    },
+  });
+  const [agent] = written.definition.parts;
+  if (!agent) throw new Error('the template has no agent');
+  const { error } = await api.PUT('/agent-templates/{templateId}', {
+    params: { path: { templateId: written.id } },
+    body: {
+      version: 1,
+      definition: {
+        ...written.definition,
+        parts: [{ ...agent, instructions: 'Be brief.' }],
+      } as unknown as Record<string, never>,
+    },
+  });
+  expect(error).toBeUndefined();
+  const dialog = await openUpdate('Update', 'Team questions');
+  expect(await dialog.findByText('Be brief.')).toBeInTheDocument();
+  await userEvent.click(dialog.getByRole('button', { name: 'What it says now' }));
+  expect(dialog.getByText('Answer.')).toBeInTheDocument();
+});

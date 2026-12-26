@@ -91,7 +91,9 @@ function usePartName(applied: Applied) {
     if (p.kind === 'agent')
       return assistants.find((a) => a.id === p.id)?.displayName ?? t('templates.applied.anAgent');
     if (p.kind === 'membership' || p.kind === 'channel') return channel(p.id);
-    const named = parts[p.part];
+    // The template may have moved on since: a part of another kind there is
+    // not the one applied.
+    const named = parts[p.part]?.kind === p.kind ? parts[p.part] : undefined;
     if (named?.section) return t(`templates.section.${named.section}`);
     return templateName(named, applied.values) ?? t(`templates.applied.kind.${p.kind}`);
   };

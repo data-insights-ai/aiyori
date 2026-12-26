@@ -338,6 +338,27 @@ and you see the addresses to give to an admin, who invites them
 for admins what was applied for the organization. Open one to see the
 values it was applied with and what each part created.
 
+A template can change after you applied it: with a release, or because
+its author changed it. Nothing updates by itself. Open the applied
+template, which names the newer version, and choose **Update**. You see
+each part before anything is written:
+
+- **Changed by the template** and **New** parts are written.
+- **Changed by someone here** stays as it is, unless you tick **Replace
+  it with the template’s**. **What it says now** shows the present text.
+- **Removed here** stays away, unless you tick **Create it again**. An
+  archived channel does not come back this way: open it again instead.
+- **Will be removed**: the new version no longer has it.
+- **Someone else’s own**: another person's own workflow, which you do
+  not see and which stays.
+
+If the new version needs a value the old one did not have, a field asks
+for it. The update runs with your rights, so a workflow it changes is
+yours afterwards. When a part cannot be written, the update stops and
+undoes what it did. **Compare with the template** shows the same when
+there is no newer version, for example to take a part back you had
+changed.
+
 To undo a template, open it under **Applied templates**, choose
 **Remove** and confirm. Removing deletes the workflows and skills the
 template created and takes the assistant out of the channels where
@@ -382,6 +403,8 @@ writes templates.
 With an API key, `POST /agent-template-previews` shows the preview,
 `POST /applied-agent-templates` applies (send an `Idempotency-Key`
 so that a retry does not apply it twice) and
+`POST /applied-agent-templates/{appliedId}/update-previews` and `/updates`
+compare and update, and
 `DELETE /applied-agent-templates/{appliedId}` removes, with
 `keepAgent=true` and `archiveChannels=true` as the two boxes. An API key
 invites no guests: the answer to applying lists their addresses under
