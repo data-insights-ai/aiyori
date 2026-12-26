@@ -98,6 +98,8 @@ const (
 	ScopeScanningAdminWrite     = "scanning:admin-write"
 	ScopeScimAdminRead          = "scim:admin-read"
 	ScopeScimAdminWrite         = "scim:admin-write"
+	ScopeTemplateAdminRead      = "template:admin-read"
+	ScopeTemplateAdminWrite     = "template:admin-write"
 	ScopeWorkflowAdminRead      = "workflow:admin-read"
 	ScopeWorkflowAdminWrite     = "workflow:admin-write"
 )

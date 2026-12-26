@@ -135,7 +135,7 @@ func TestTheScopesComeFromTheContract(t *testing.T) {
 		"billing:admin-write skill:admin-read skill:admin-write connector:admin-read connector:admin-write " +
 		"datasets:admin-read datasets:admin-write " +
 		"dictation:admin-write channel-documents:admin-read channel-documents:admin-write agent:admin-read agent:admin-write " +
-		"scanning:admin-write scim:admin-read scim:admin-write workflow:admin-read workflow:admin-write"
+		"scanning:admin-write scim:admin-read scim:admin-write template:admin-read template:admin-write workflow:admin-read workflow:admin-write"
 	if strings.Join(names, " ") != want {
 		t.Errorf("scopes %v", names)
 	}

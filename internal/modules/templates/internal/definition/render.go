@@ -144,7 +144,7 @@ type Known struct {
 
 // RenderIn is Render in a workspace of which known is known.
 func RenderIn(d Definition, values map[string]any, known Known, cat Catalog) ([]Part, []Problem) {
-	c := &checker{cat: cat}
+	c := &checker{cat: cat, channels: d.MaxChannels}
 	for _, p := range d.Parameters {
 		v, ok := values[p.Name]
 		if !ok {

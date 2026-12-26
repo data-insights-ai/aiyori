@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
 import { http } from '../../../mocks/http';
-import { problem } from '../../../mocks/problem';
 import { incident } from './incident';
 
 type Definition = components['schemas']['AgentTemplateDefinition'];
@@ -250,22 +249,6 @@ function problems(definition: Record<string, unknown>): Problem[] {
 }
 
 export const templateHandlers = [
-  http.get('/agent-templates', ({ response }) =>
-    response(200).json({
-      items: shipped.map((d) => ({
-        id: d.id,
-        version: d.version,
-        source: 'shipped',
-        texts: d.texts,
-      })),
-    }),
-  ),
-  http.get('/agent-templates/{templateId}', ({ params, response }) => {
-    const d = shipped.find((t) => t.id === params.templateId);
-    return d
-      ? response(200).json({ id: d.id, version: d.version, source: 'shipped', definition: d })
-      : response('default').json(problem(404), { status: 404 });
-  }),
   http.post('/agent-template-validations', async ({ request, response }) => {
     const found = problems((await request.json()).definition);
     return response(200).json({ valid: found.length === 0, problems: found });

@@ -27,7 +27,9 @@ import (
 
 // Templates are the module's definitions (templates.Service).
 type Templates interface {
-	Definition(ctx context.Context, id string) (definition.Definition, error)
+	// Definition is the template of id and where it comes from, for a
+	// caller who may apply it.
+	Definition(ctx context.Context, id string) (definition.Definition, templates.Source, error)
 	Catalog() definition.Catalog
 }
 

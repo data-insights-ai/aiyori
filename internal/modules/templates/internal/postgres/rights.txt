@@ -1,3 +1,7 @@
 columns templates.applied: UPDATE (applied_by, claimed_at, parameter_values, parts, version)
+columns templates.definitions: UPDATE (author_id, definition, scope, texts, updated_at, version)
+columns templates.policy: UPDATE (apply, channels, definition_bytes, hidden, parts, per_person, updated_at, updated_by, version, workspace, write_person, write_workspace)
 schema templates: USAGE
 table templates.applied: DELETE, INSERT, SELECT
+table templates.definitions: DELETE, INSERT, SELECT
+table templates.policy: INSERT, SELECT

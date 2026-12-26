@@ -51,6 +51,9 @@ type Definition struct {
 	Parameters []Parameter
 	Parts      []map[string]any
 	JSON       []byte
+	// MaxChannels narrows how many channels a channels parameter takes when
+	// the definition is rendered (the policy); 0 leaves MaxTargets.
+	MaxChannels int
 }
 
 // Parameter is a parameter by its name, its type, the bounds of a text
@@ -79,18 +82,13 @@ func Check(raw []byte, cat Catalog) (Definition, []Problem) {
 		c.add("", workflows.CodeNeeded, nil)
 		return Definition{}, c.problems
 	}
+	if place, bad := unstorable(def); bad {
+		c.add(pathOf(place), CodeRefused, workflows.Params{"owner": "templates", "error": "holds the character U+0000"})
+		return Definition{}, c.problems
+	}
 	d := Definition{JSON: raw}
 	c.fields("", def, "a definition", []string{"id", "version", "texts", "parts"}, []string{"parameters"})
-	if s, ok := def["id"].(string); ok && len(s) <= maxID && templateID.MatchString(s) {
-		d.ID = s
-	} else if has(def, "id") {
-		c.add("/id", CodeTemplateID, workflows.Params{"max": maxID})
-	}
-	if n, ok := whole(def["version"]); ok && n >= 1 && n <= maxVersion {
-		d.Version = n
-	} else if has(def, "version") {
-		c.add("/version", workflows.CodeNumber, workflows.Params{"min": 1, "max": maxVersion})
-	}
+	d.ID, d.Version = c.head(def)
 	d.Parameters = c.parameters(def["parameters"], has(def, "parameters"))
 	d.Texts = c.texts(def["texts"], has(def, "texts"), d.Parameters)
 	d.Parts = c.parts(def["parts"], has(def, "parts"), d.Parameters)
@@ -104,6 +102,65 @@ func Check(raw []byte, cat Catalog) (Definition, []Problem) {
 		c.examples(d)
 	}
 	return d, c.problems
+}
+
+// head are a definition's id and version.
+func (c *checker) head(def map[string]any) (id string, version int) {
+	id, ok := def["id"].(string)
+	if has(def, "id") && (!ok || len(id) > maxID || !templateID.MatchString(id)) {
+		c.add("/id", CodeTemplateID, workflows.Params{"max": maxID})
+		id = ""
+	}
+	version, ok = whole(def["version"])
+	if has(def, "version") && (!ok || version < 1 || version > maxVersion) {
+		c.add("/version", workflows.CodeNumber, workflows.Params{"min": 1, "max": maxVersion})
+		version = 0
+	}
+	return id, version
+}
+
+// maxPath is how much of the place of a refused character is said: a field
+// name is as long as whoever sent it likes.
+const maxPath = 200
+
+// unstorable is where v first has a NUL character, which JSON has and the
+// database's jsonb does not, the innermost segment first. It stops there
+// and builds no path before: v is nested as deep and as wide as its size
+// lets it be.
+func unstorable(v any) (place []string, found bool) {
+	const nul = "\x00"
+	switch v := v.(type) {
+	case string:
+		return nil, strings.Contains(v, nul)
+	case []any:
+		for i, one := range v {
+			if in, bad := unstorable(one); bad {
+				return append(in, strconv.Itoa(i)), true
+			}
+		}
+	case map[string]any:
+		for _, name := range sortedKeys(v) {
+			if strings.Contains(name, nul) {
+				return nil, true
+			}
+			if in, bad := unstorable(v[name]); bad {
+				return append(in, name), true
+			}
+		}
+	}
+	return nil, false
+}
+
+// pathOf is the place of unstorable as a problem says it.
+func pathOf(place []string) string {
+	var b strings.Builder
+	for _, segment := range slices.Backward(place) {
+		if b.Len()+len(segment) > maxPath {
+			break
+		}
+		b.WriteString("/" + segment)
+	}
+	return b.String()
 }
 
 // examples renders d with its examples, which are checked already: what
@@ -124,6 +181,7 @@ func (c *checker) examples(d Definition) {
 // parts use.
 type checker struct {
 	cat      Catalog
+	channels int // Definition.MaxChannels
 	problems []Problem
 	used     map[string]bool
 	// rendered is the size of the fields rendered so far, bound by

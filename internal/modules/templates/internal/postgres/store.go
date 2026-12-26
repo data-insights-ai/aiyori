@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package postgres stores the templates module's applied templates in its
+// Package postgres stores the templates module's applied and written
+// templates and its policy in its
 // PostgreSQL schema "templates", through the queries sqlc generates into
 // gen. Applying writes its event into rho-kit's outbox in the
 // transaction of the row.
@@ -269,7 +270,10 @@ func (s *Store) ErasePerson(ctx context.Context, person uuid.UUID) error {
 		if err := s.q(ctx).ForgetApplier(ctx, &person); err != nil {
 			return err
 		}
-		return s.forgetIn(ctx, person)
+		if err := s.forgetIn(ctx, person); err != nil {
+			return err
+		}
+		return s.eraseAuthor(ctx, person)
 	})
 }
 

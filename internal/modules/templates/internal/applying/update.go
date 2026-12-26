@@ -147,7 +147,7 @@ func (s *Service) updatePlan(ctx context.Context, a Applied, r UpdateRequest) (*
 	if err != nil {
 		return nil, err
 	}
-	d, err := s.p.Templates.Definition(ctx, a.TemplateID)
+	d, _, err := s.p.Templates.Definition(ctx, a.TemplateID)
 	if err != nil {
 		return nil, err
 	}

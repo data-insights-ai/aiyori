@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/templates/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -161,5 +162,27 @@ func TestTheAssistantFillsItsPlaceInAWorkflow(t *testing.T) {
 	}
 	if got := definition.WithAssistant(parts[0], "a1", catalog()); got["displayName"] != "Bot" {
 		t.Errorf("the assistant part %+v", got)
+	}
+}
+
+// The policy narrows how many channels a parameter takes; ten without one.
+func TestAChannelsParameterTakesAsManyAsTheTemplatesPolicyAllows(t *testing.T) {
+	for limit, want := range map[int]int{0: definition.MaxTargets, 2: 2} {
+		d := definition.Definition{
+			MaxChannels: limit, Parameters: []definition.Parameter{{Name: "rooms", Type: definition.TypeChannels}},
+			Parts: []map[string]any{{"kind": definition.KindMembership, "channelId": "{{params.rooms}}"}},
+		}
+		var rooms []any
+		for range want {
+			rooms = append(rooms, uuid.NewV7().String())
+		}
+		parts, problems := definition.Render(d, map[string]any{"rooms": rooms}, catalog())
+		if len(problems) > 0 || len(parts) != want {
+			t.Errorf("%d channels: %d parts, %+v", want, len(parts), problems)
+		}
+		_, problems = definition.Render(d, map[string]any{"rooms": append(rooms, uuid.NewV7().String())}, catalog())
+		if len(problems) != 1 || problems[0].Path != "/rooms" {
+			t.Errorf("%d channels: %+v", want+1, problems)
+		}
 	}
 }
