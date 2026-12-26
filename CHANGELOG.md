@@ -11,6 +11,59 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-26
+
+Two more templates, and a workflow step that writes to one person alone.
+
+### Upgrade
+
+- **Nothing to prepare**: no new setting and no new migration. A host on
+  v0.6.0 takes it as it is.
+- **After a rollback to v0.6.0:**
+  - Turn off the workflow of Support triage before you roll back. There it
+    would also answer replies in a thread and messages that mention
+    another agent.
+  - A workflow with the step "Write to who started it" fails at that step.
+  - If your policy lists the kinds of steps people may use and "Write to
+    who started it" is among them, take it off before you change the
+    policy there; v0.6.0 refuses to save it.
+
+### Added
+
+- **Support triage**, a template: an agent answers each new request of a
+  channel in its thread, with its kind, who takes it by the team's own
+  rule, and a suggested answer from the channel's record and document.
+- **Onboarding buddy**, a template: an agent welcomes whoever joins a
+  channel with what the channel is for, and answers their questions in
+  that thread.
+- **The workflow step "Write to who started it"** answers a command or a
+  form in a direct message from the workflow. The channel sees nothing.
+- **A workflow that starts on a message can leave out** replies in a
+  thread and messages that mention an agent.
+
+### Changed
+
+- **Agent steps of a workflow name people by name** instead of by a bare
+  id.
+- **Dependencies** are up to date, except PostgreSQL 19 and TypeScript 7,
+  which come later.
+
+### Fixed
+
+- **For maintainers:** releasing a hotfix that is already out does not
+  push it a second time.
+
+### API changes
+
+- **Warning:** `POST /agent-template-previews`: added the new `afterAnswer` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]`)
+- **Warning:** `POST /agent-template-previews`: added the new `starterTrigger` enum value to the `parts/items/refusal/problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200` (shared schema: `AgentTemplateProblem`, also at `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]`)
+- **Warning:** `POST /agent-template-validations`: added the new `afterAnswer` enum value to the `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200`
+- **Warning:** `POST /agent-template-validations`: added the new `starterTrigger` enum value to the `problems/items/code/oneOf[#/components/schemas/WorkflowProblemCode]` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `afterAnswer` enum value to the `problems/items/code` response property for the response status `200`
+- **Warning:** `POST /workflow-validations`: added the new `starterTrigger` enum value to the `problems/items/code` response property for the response status `200`
+- `POST /mcp/tools/propose_workflow`: added the new `tell` enum value to the request property `definition/steps/items/kind`
+- A message trigger takes the new fields `outsideThreads` and `withoutAgents`, also in `propose_workflow`.
+
 ## [0.6.0] - 2026-12-25
 
 Documents, live data and workflows that do more. People write documents
