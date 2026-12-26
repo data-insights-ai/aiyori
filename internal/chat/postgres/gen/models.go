@@ -17,6 +17,17 @@ type ChatAcknowledgement struct {
 	CreatedAt time.Time
 }
 
+type ChatAnonymousBallot struct {
+	MessageID  uuid.UUID
+	Key        []byte
+	Randomizer []byte
+	Token      []byte
+	Revision   int32
+	Nonce      []byte
+	Ciphertext []byte
+	Signature  []byte
+}
+
 type ChatAnonymousPoll struct {
 	MessageID uuid.UUID
 	Secret    []byte
@@ -42,6 +53,23 @@ type ChatAttachment struct {
 	ScanDueAt    *time.Time
 	ScanAttempts int32
 	Threat       *string
+}
+
+type ChatBallotKey struct {
+	UserID     uuid.UUID
+	ID         uuid.UUID
+	PublicKey  []byte
+	PrivateKey []byte
+	CreatedAt  time.Time
+}
+
+type ChatBallotToken struct {
+	MessageID  uuid.UUID
+	UserID     uuid.UUID
+	Generation int32
+	Epoch      int64
+	Blinded    []byte
+	Signature  []byte
 }
 
 type ChatBroadcast struct {
@@ -354,6 +382,17 @@ type ChatSavedMessage struct {
 	UserID    uuid.UUID
 	MessageID uuid.UUID
 	SavedAt   time.Time
+}
+
+type ChatSealedAnonymousPoll struct {
+	MessageID  uuid.UUID
+	Votes      string
+	ClosesAt   time.Time
+	ClosedAt   *time.Time
+	KeyID      uuid.UUID
+	PublicKey  []byte
+	PrivateKey []byte
+	Erased     int32
 }
 
 type ChatSealedBallot struct {

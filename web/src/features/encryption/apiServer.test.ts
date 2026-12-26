@@ -80,3 +80,32 @@ test('a channel’s secrets are erased on the server’s word that the person le
   await expect(ask()).rejects.toThrow();
   expect(await store.get(key)).toBeUndefined();
 });
+
+const ballot = {
+  key: 'k',
+  randomizer: 'r',
+  token: 't',
+  revision: 1,
+  nonce: 'n',
+  ciphertext: 'c',
+  signature: 's',
+};
+
+// The one request that must not say whose it is.
+test('an anonymous ballot goes without the session, a referrer or a header of the app’s', async () => {
+  const sent = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response(undefined, { status: 204 }));
+  await apiServer.castAnonymousBallot('poll', ballot);
+  expect(sent).toHaveBeenCalledTimes(1);
+  const [request, init] = sent.mock.calls[0] ?? [];
+  if (!(request instanceof Request)) throw new Error('no request');
+  expect(Object.keys(init ?? {})).toEqual(['signal']);
+  expect(request).toMatchObject({
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store',
+  });
+  expect([...request.headers]).toEqual([['content-type', 'application/json']]);
+  expect(await request.json()).toEqual({ pollId: 'poll', ballot });
+});

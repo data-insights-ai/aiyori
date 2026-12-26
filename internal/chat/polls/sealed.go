@@ -5,6 +5,7 @@ package polls
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -40,12 +41,8 @@ type BallotBoxSealed interface {
 	SealedBallotsAfter(ctx context.Context, messageID, after uuid.UUID, limit int) ([]chat.SealedBallot, error)
 }
 
-// ErrAnonymousSealed refuses an anonymous poll in an encrypted channel:
-// its ballots need blind signatures, which wait for an outside review of
-// their design (docs/explanation/encryption.md, "Polls and documents").
-var ErrAnonymousSealed = fmt.Errorf(
-	"%w: sealedPoll.ballot: anonymous polls come to end-to-end encrypted channels only after an outside review of their design; open ballots work",
-	chat.ErrInvalidInput)
+// errClosed refuses a ballot or a token once the poll closed.
+var errClosed = fmt.Errorf("%w: the poll closed", chat.ErrConflict)
 
 // PrepareSealed checks the sealed poll a sealed message is posted with
 // against its rules and the workspace's (who creates polls) and fills in
@@ -63,9 +60,13 @@ func PrepareSealed(ctx context.Context, k chat.Kernel, in *chat.NewMessage) erro
 	case !slices.Contains(Votes, p.Votes):
 		return fmt.Errorf("%w: sealedPoll.votes: one of %s", chat.ErrInvalidInput, joined(Votes))
 	case p.Ballot == chat.BallotAnonymous:
-		return ErrAnonymousSealed
+		if err := prepareAnonymous(p, k.Now()); err != nil {
+			return err
+		}
 	case p.Ballot != chat.BallotOpen:
-		return fmt.Errorf("%w: sealedPoll.ballot: open", chat.ErrInvalidInput)
+		return fmt.Errorf("%w: sealedPoll.ballot: open or anonymous", chat.ErrInvalidInput)
+	case p.KeyID != (uuid.UUID{}):
+		return fmt.Errorf("%w: sealedPoll.keyId: only for an anonymous poll", chat.ErrInvalidInput)
 	case p.ClosesAt != nil && !p.ClosesAt.After(k.Now()):
 		return fmt.Errorf("%w: sealedPoll.closesAt: in the future", chat.ErrInvalidInput)
 	}
@@ -82,7 +83,15 @@ func AttachSealed(ctx context.Context, tx chat.Store, m chat.Message, in chat.Ne
 	if in.SealedPoll == nil {
 		return nil
 	}
-	return tx.InsertSealedPoll(ctx, sealedOf(m, *in.SealedPoll))
+	p := sealedOf(m, *in.SealedPoll)
+	if p.Ballot != chat.BallotAnonymous {
+		return tx.InsertSealedPoll(ctx, p)
+	}
+	ok, err := tx.InsertAnonymousPoll(ctx, p, m.AuthorID, in.SealedPoll.KeyID, m.CreatedAt.Add(-chat.BallotKeyAge))
+	if err == nil && !ok {
+		err = fmt.Errorf("%w: sealedPoll.keyId: used or too old; get a new key", chat.ErrConflict)
+	}
+	return err
 }
 
 // PostedSealed is the view of the sealed poll a message was just posted
@@ -109,23 +118,8 @@ func (s *Service) CastSealedBallot(ctx context.Context, messageID uuid.UUID, in 
 	if err != nil {
 		return chat.MessageView{}, err
 	}
-	m, a, err := s.k.Message(ctx, messageID)
+	m, a, err := s.voting(ctx, messageID)
 	if err != nil {
-		return chat.MessageView{}, err
-	}
-	switch {
-	case m.Deleted():
-		return chat.MessageView{}, chat.ErrNotFound
-	case !a.Joined():
-		return chat.MessageView{}, chat.ErrForbidden
-	}
-	if err := chat.CiphertextWritable(a.Channel); err != nil {
-		return chat.MessageView{}, err
-	}
-	if err := s.k.MayAct(ctx, a, chat.ActAnswer); err != nil {
-		return chat.MessageView{}, err
-	}
-	if err := Voter(ctx, s.k, a.Caller.UserID); err != nil {
 		return chat.MessageView{}, err
 	}
 	b := chat.SealedBallot{MessageID: messageID, UserID: a.Caller.UserID, Ciphertext: ciphertext, CastAt: s.k.Now()}
@@ -141,28 +135,71 @@ func (s *Service) CastSealedBallot(ctx context.Context, messageID uuid.UUID, in 
 	return s.k.View(ctx, messageID)
 }
 
-// cast stores b in tx: refused once the voter of a left the channel or
-// the poll was deleted (either may commit after the checks outside the
-// transaction), once the poll closed, and a second ballot unless replace
-// on a changeable poll. It takes the channel's key share, the message and
-// then the poll, the order of the other writes.
-func (s *Service) cast(ctx context.Context, tx Store, events *chat.Events, a chat.Access, m chat.Message, b chat.SealedBallot, replace bool) error {
+// voting is the message of a sealed poll and the caller's access when they
+// may vote there: a member who may answer in the channel, and a person.
+func (s *Service) voting(ctx context.Context, messageID uuid.UUID) (chat.Message, chat.Access, error) {
+	m, a, err := s.k.Message(ctx, messageID)
+	switch {
+	case err != nil:
+		return m, a, err
+	case m.Deleted():
+		return m, a, chat.ErrNotFound
+	case !a.Joined():
+		return m, a, chat.ErrForbidden
+	}
+	if err := chat.CiphertextWritable(a.Channel); err != nil {
+		return m, a, err
+	}
+	if err := s.k.MayAct(ctx, a, chat.ActAnswer); err != nil {
+		return m, a, err
+	}
+	return m, a, Voter(ctx, s.k, a.Caller.UserID)
+}
+
+// stillVoting refuses in tx a voter who left the channel or a message that
+// was deleted: either may commit after voting checked them.
+func stillVoting(ctx context.Context, tx Store, a chat.Access, messageID uuid.UUID) error {
 	if err := chat.StillMember(ctx, tx, a); err != nil {
 		return err
 	}
-	locked, err := tx.MessageForUpdate(ctx, m.ID)
+	locked, err := tx.MessageForUpdate(ctx, messageID)
 	if err != nil {
 		return err
 	}
 	if locked.Deleted() {
 		return chat.ErrNotFound
 	}
-	p, err := tx.SealedPollForUpdate(ctx, m.ID)
+	return nil
+}
+
+// sealedForUpdate locks the message's sealed poll with open ballots;
+// errAnonymousOnly for one with anonymous ones.
+func sealedForUpdate(ctx context.Context, tx Store, messageID uuid.UUID) (chat.SealedPoll, error) {
+	p, err := tx.SealedPollForUpdate(ctx, messageID)
+	if !errors.Is(err, chat.ErrNotFound) {
+		return p, err
+	}
+	if _, _, other := tx.AnonymousPollForUpdate(ctx, messageID); other == nil {
+		return p, errAnonymousOnly
+	}
+	return p, err
+}
+
+// cast stores b in tx: refused once the voter of a left the channel or
+// the poll was deleted (either may commit after the checks outside the
+// transaction), once the poll closed, and a second ballot unless replace
+// on a changeable poll. It takes the channel's key share, the message and
+// then the poll, the order of the other writes.
+func (s *Service) cast(ctx context.Context, tx Store, events *chat.Events, a chat.Access, m chat.Message, b chat.SealedBallot, replace bool) error {
+	if err := stillVoting(ctx, tx, a, m.ID); err != nil {
+		return err
+	}
+	p, err := sealedForUpdate(ctx, tx, m.ID)
 	if err != nil {
 		return err
 	}
 	if p.Closed(b.CastAt) {
-		return fmt.Errorf("%w: the poll closed", chat.ErrConflict)
+		return errClosed
 	}
 	if replace && p.Votes != chat.VotesChangeable {
 		return fmt.Errorf("%w: replace: only a ballot on a poll whose votes are changeable", chat.ErrConflict)
@@ -187,18 +224,11 @@ func (s *Service) cast(ctx context.Context, tx Store, events *chat.Events, a cha
 // SealedBallots lists a page of a sealed poll's ballots to a reader of its
 // channel: its ballots are open, and only members' devices open them.
 func (s *Service) SealedBallots(ctx context.Context, messageID, after uuid.UUID, limit int) (chat.Page[chat.SealedBallot], error) {
-	m, _, err := s.k.ReadMessage(ctx, messageID)
+	p, err := s.readSealed(ctx, messageID)
 	if err != nil {
 		return chat.Page[chat.SealedBallot]{}, err
 	}
-	if m.Deleted() {
-		return chat.Page[chat.SealedBallot]{}, chat.ErrNotFound
-	}
-	found, err := s.store.SealedPollsOf(ctx, []uuid.UUID{messageID})
-	if err != nil {
-		return chat.Page[chat.SealedBallot]{}, err
-	}
-	if _, ok := found[messageID]; !ok {
+	if p.Ballot != chat.BallotOpen {
 		return chat.Page[chat.SealedBallot]{}, chat.ErrNotFound
 	}
 	items, err := s.store.SealedBallotsAfter(ctx, messageID, after, limit+1)
@@ -206,6 +236,24 @@ func (s *Service) SealedBallots(ctx context.Context, messageID, after uuid.UUID,
 		return chat.Page[chat.SealedBallot]{}, err
 	}
 	return chat.PageOf(items, limit, func(b chat.SealedBallot) uuid.UUID { return b.UserID }), nil
+}
+
+// readSealed is the sealed poll of a message its caller reads; ErrNotFound
+// for one that is none, or is deleted.
+func (s *Service) readSealed(ctx context.Context, messageID uuid.UUID) (chat.SealedPoll, error) {
+	m, _, err := s.k.ReadMessage(ctx, messageID)
+	if err != nil {
+		return chat.SealedPoll{}, err
+	}
+	found, err := s.store.SealedPollsOf(ctx, []uuid.UUID{messageID})
+	if err != nil {
+		return chat.SealedPoll{}, err
+	}
+	p, ok := found[messageID]
+	if !ok || m.Deleted() {
+		return chat.SealedPoll{}, chat.ErrNotFound
+	}
+	return p, nil
 }
 
 // CloseSealed closes a sealed poll before its time: its sender while a
@@ -228,7 +276,7 @@ func (s *Service) CloseSealed(ctx context.Context, messageID uuid.UUID) (chat.Me
 	}
 	closed := false
 	err = chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, events *chat.Events) error {
-		p, err := tx.SealedPollForUpdate(ctx, messageID)
+		p, err := sealedForUpdate(ctx, tx, messageID)
 		if err != nil || p.ClosedAt != nil {
 			return err
 		}

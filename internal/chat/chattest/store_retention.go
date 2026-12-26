@@ -132,6 +132,7 @@ func (s *Store) ErasePersonal(_ context.Context, userID uuid.UUID, held chat.Hel
 	defer s.lock()()
 	eraseMarks(s, &s.data.answers, &s.data.kept.answers, userID, held, func(a chat.InteractionAnswer) (uuid.UUID, uuid.UUID) { return a.UserID, a.MessageID })
 	s.eraseVotes(userID, held)
+	s.eraseTokens(userID, held)
 	keepBallots(&s.data.ballots, &s.data.kept.ballots, func(b chat.SealedBallot) bool {
 		return b.UserID == userID && s.covers(s.data.messages[b.MessageID], held)
 	})

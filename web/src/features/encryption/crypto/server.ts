@@ -210,6 +210,41 @@ export interface Server {
     pollId: string,
     b: { ciphertext: Uint8Array; epoch: number; replace: boolean },
   ): Promise<void>;
+  /** The poll key's blind signature of the caller's one token (base64);
+   * the same request gets the same one again. Conflict when the epoch is
+   * past, the poll closed, or the caller asked for another before. */
+  issueBallotToken(pollId: string, r: BallotTokenRequest & { deviceId: string }): Promise<string>;
+  /** Puts an anonymous ballot in the box, in a request that carries no
+   * session. Conflict when the poll closed or a later revision is there. */
+  castAnonymousBallot(pollId: string, ballot: AnonymousBallot): Promise<void>;
+  /** A closed anonymous poll's box. */
+  anonymousBallots(pollId: string): Promise<AnonymousBallot[]>;
+  /** Who asked for a token of a closed anonymous poll, and how many more
+   * requests went with their account. */
+  ballotTokens(
+    pollId: string,
+  ): Promise<{ items: (BallotTokenRequest & { userId: string })[]; erased: number }>;
+}
+
+/** A member's request for the token of an anonymous poll, signed by their
+ * device; bytes in base64, as in the signed text. */
+export interface BallotTokenRequest {
+  generation: number;
+  epoch: number;
+  blinded: string;
+  signature: string;
+}
+
+/** An anonymous ballot as the server keeps it; bytes in base64, as in the
+ * signed text. */
+export interface AnonymousBallot {
+  key: string;
+  randomizer: string;
+  token: string;
+  revision: number;
+  nonce: string;
+  ciphertext: string;
+  signature: string;
 }
 
 /** A document a message brings along: its first snapshot, sealed in the
@@ -226,4 +261,7 @@ export interface FirstSnapshot {
 export interface SealedPollModes {
   votes: 'changeable' | 'final';
   closesAt?: string;
+  /** With the poll's signing key; the ballots are open without. */
+  ballot?: 'anonymous';
+  keyId?: string;
 }

@@ -155,6 +155,7 @@ function develop(): Item[] {
         { text: 'How assistants are built', link: '/explanation/assistants' },
         { text: 'Web app', link: '/explanation/frontend' },
         { text: 'Testing', link: '/explanation/testing' },
+        { text: 'Anonymous ballots', link: '/reference/anonymous-ballots' },
         { text: 'Folder structure', link: '/reference/folder-structure' },
         { text: 'Glossary', link: '/reference/glossary' },
         {

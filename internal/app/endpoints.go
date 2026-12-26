@@ -8,13 +8,17 @@ import (
 	"fmt"
 	"io"
 	"maps"
+	"net"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/data-insights-ai/aiyori/internal/api"
+	"github.com/data-insights-ai/aiyori/internal/app/auditing"
 	"github.com/data-insights-ai/aiyori/internal/app/idempotency"
 	"github.com/data-insights-ai/aiyori/internal/app/limits"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	identityhttp "github.com/data-insights-ai/aiyori/internal/identity/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/module"
 )
 
@@ -242,4 +246,26 @@ func moduleRoutes(routes map[string][]api.Endpoint) map[string][]api.Endpoint {
 		delete(out, core)
 	}
 	return out
+}
+
+// mountSignOn mounts what brings no session: what an identity provider
+// posts, whose signature is its credential, and the OAuth endpoints.
+func mountSignOn(mux *http.ServeMux, m modules, trusted []*net.IPNet, operations http.Handler, problem func(http.ResponseWriter, *http.Request, error)) {
+	for _, path := range []string{logoutPath, acsPath} {
+		mux.Handle("POST "+path, limits.LimitBody(auditing.WithRequest(trusted)(m.limits.Anonymous(operations))))
+	}
+	mountOAuth(mux, m, trusted, problem)
+}
+
+// mountOAuth mounts the OAuth endpoints MCP clients call themselves (docs/explanation/mcp-oauth.md, core.yaml x-endpoints with x-access open) and the discovery
+// documents, outside the session and Origin checks and open to every site
+// (a browser-based client too): no cookie is read, the client's secret or
+// PKCE is its credential.
+func mountOAuth(mux *http.ServeMux, m modules, trusted []*net.IPNet, problem func(http.ResponseWriter, *http.Request, error)) {
+	for pattern, h := range identityhttp.OAuthEndpoints(m.identityParts.OAuth, problem) {
+		h = anySite(limits.LimitBody(auditing.WithRequest(trusted)(m.limits.Anonymous(h))))
+		_, path, _ := strings.Cut(pattern, " ")
+		mux.Handle(pattern, h)
+		mux.Handle("OPTIONS "+path, h)
+	}
 }

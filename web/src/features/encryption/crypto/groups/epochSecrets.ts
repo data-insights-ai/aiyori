@@ -14,13 +14,15 @@ import { toBase64 } from '../bytes';
 import * as mls from '../mls';
 import { Refused } from '../server';
 import { type Store, getJson, putJson } from '../store';
+import { type Place, isBefore, placeOf } from './place';
+import { erasePollSecrets } from './pollSecrets';
 
 /** How long a superseded epoch's secrets stay: a device that was away
  * still opens the ballots and documents of the epochs it caught up on, a
  * stolen device no older ones. */
 export const secretGraceMs = 7 * 24 * 60 * 60_000;
 
-const uses: readonly mls.SecretUse[] = ['ballot', 'document'];
+const uses: readonly mls.SecretUse[] = ['ballot', 'document', 'anonymous ballot'];
 
 interface Kept {
   secret: string;
@@ -30,22 +32,6 @@ interface Kept {
 
 const expired = ({ supersededAt }: Kept) =>
   supersededAt !== undefined && Date.now() - supersededAt > secretGraceMs;
-
-/** Where a group's epoch is: its generation and its epoch in it. */
-export interface Place {
-  g: number;
-  e: number;
-}
-
-/** Whether a comes before b: an earlier generation, or an earlier epoch
- * of the same one. */
-export const isBefore = (a: Place, b: Place) => a.g < b.g || (a.g === b.g && a.e < b.e);
-
-/** Where a group's state is. */
-export const placeOf = (state: ClientState): Place => ({
-  g: mls.groupGeneration(state),
-  e: Number(mls.epoch(state)),
-});
 
 const prefixOf = (use: mls.SecretUse, channelId = '') => `${use}Key:${channelId}`;
 
@@ -140,6 +126,7 @@ export async function erasingOnLeave<T>(
 
 /** Erases every secret of a channel's groups: the device left. */
 export async function eraseSecrets(store: Store, channelId: string) {
+  await erasePollSecrets(store, channelId);
   for (const use of uses)
     for (const key of await store.keys(prefixOf(use, channelId))) await store.delete(key);
 }

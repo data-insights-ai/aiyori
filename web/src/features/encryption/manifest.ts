@@ -56,7 +56,10 @@ export const encryption = {
     },
   ],
   sealing: [sealing],
-  background: [lazyRouteComponent(() => import('./storeWatch'), 'StoreWatch')],
+  background: [
+    lazyRouteComponent(() => import('./storeWatch'), 'StoreWatch'),
+    lazyRouteComponent(() => import('./polls/BallotSender'), 'BallotSender'),
+  ],
   realtime: { keys: encryptionEventKeys },
   mocks: import.meta.env.MODE === 'production' ? undefined : () => import('./mocks'),
 } satisfies FeatureManifest;

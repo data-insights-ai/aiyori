@@ -2,7 +2,7 @@
 // The crypto client's server on the API (api/modules/encryption.yaml and
 // postMessage): bytes go as base64, 409 is a Conflict, other problems throw
 // as the app's ProblemError.
-import { timedClient } from '../../api/client';
+import { everyPage, timedClient } from '../../api/client';
 import { Unreachable, fail, serversProblem } from '../../api/problem';
 import { accountSignal } from '../identity';
 import {
@@ -22,6 +22,12 @@ import {
 export const engineRequestTimeout = { ms: 30_000 };
 
 const api = timedClient(engineRequestTimeout, accountSignal);
+
+/** For an anonymous ballot alone: the request carries no session, comes
+ * from no page and is kept in no cache. It does not end with the session,
+ * which would tie the two together. */
+const nobodysApi = timedClient(engineRequestTimeout, () => new AbortController().signal);
+const nobodys = { credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store' } as const;
 
 type Answer<T> = { data?: T; error?: { status: number; title: string }; response: Response };
 
@@ -50,6 +56,10 @@ function clockOff(response: Response): boolean {
   return !Number.isNaN(date) && Math.abs(Date.now() - date) > 5 * 60_000;
 }
 
+/** The most ballots or requests one page lists (the API's). */
+const listed = 200;
+
+const message = (messageId: string) => ({ params: { path: { messageId } } });
 const device = (deviceId: string) => ({ params: { path: { deviceId } } });
 const wrap = (p: { credentialId: Uint8Array; wrapped: Uint8Array; name?: string }) => ({
   credentialId: b64(p.credentialId),
@@ -340,5 +350,38 @@ export const apiServer: Server = {
         body: { ciphertext: b64(b.ciphertext), epoch: b.epoch, replace: b.replace },
       }),
     );
+  },
+
+  async issueBallotToken(pollId, body) {
+    const answer = await api.POST('/messages/{messageId}/ballot-tokens', {
+      ...message(pollId),
+      body,
+    });
+    return ok(answer).blindSignature;
+  },
+  async castAnonymousBallot(pollId, ballot) {
+    ok(await nobodysApi.POST('/anonymous-ballots', { ...nobodys, body: { pollId, ballot } }));
+  },
+  async anonymousBallots(pollId) {
+    return everyPage(async (at) =>
+      ok(
+        await api.GET('/messages/{messageId}/anonymous-ballots', {
+          params: { path: { messageId: pollId }, query: { limit: listed, ...at } },
+        }),
+      ),
+    );
+  },
+  async ballotTokens(pollId) {
+    let erased = 0;
+    const items = await everyPage(async (at) => {
+      const page = ok(
+        await api.GET('/messages/{messageId}/ballot-tokens', {
+          params: { path: { messageId: pollId }, query: { limit: listed, ...at } },
+        }),
+      );
+      erased = page.erased;
+      return page;
+    });
+    return { items, erased };
   },
 };

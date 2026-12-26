@@ -19,6 +19,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/app/cores"
+	"github.com/data-insights-ai/aiyori/internal/app/unrecorded"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/channels"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -47,7 +48,7 @@ func serveRole(t *testing.T) (*pgxbackend.Pool, map[string]func(context.Context)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cfg.router(logger, "test", rt, membackend.New(), newIdentity, scopes)(infra)
+	cfg.router(logger, "test", rt, membackend.New(), newIdentity, scopes, new(unrecorded.Outer))(infra)
 	return pool, tasks
 }
 

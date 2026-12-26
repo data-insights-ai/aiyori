@@ -7411,6 +7411,38 @@ type AiyoriRule struct {
 // AiyoriRuleId defines model for AiyoriRule.Id.
 type AiyoriRuleId string
 
+// AnonymousBallot A ballot and the token it is cast with (docs/reference/anonymous-ballots.md); every binary field in standard base64.
+type AnonymousBallot struct {
+	// Ciphertext The choice, padded to 256 bytes and sealed under the poll's secret, with its tag.
+	Ciphertext string `json:"ciphertext"`
+
+	// Key The ballot's own Ed25519 public key, made for this poll and used for nothing else.
+	Key string `json:"key"`
+
+	// Nonce The 12 bytes AES-256-GCM sealed with.
+	Nonce string `json:"nonce"`
+
+	// Randomizer The 32 bytes RFC 9474 prepares the token message with.
+	Randomizer string `json:"randomizer"`
+
+	// Revision 1 for the first ballot, higher for each that replaces it.
+	Revision int32 `json:"revision"`
+
+	// Signature The key's Ed25519 signature of the ballot.
+	Signature string `json:"signature"`
+
+	// Token The unblinded signature of the poll's id and key.
+	Token string `json:"token"`
+}
+
+// AnonymousBallotList defines model for AnonymousBallotList.
+type AnonymousBallotList struct {
+	Items []AnonymousBallot `json:"items"`
+
+	// NextCursor Leads to the next page; absent after the last.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
 // Answer An assistant's answer, on the reply it writes; absent on every other message. It is the status of the assistant's run in the thread, which every change updates live ("answer.updated" events). A message that mentions an assistant opens the reply in its thread, and so does every message of a person in their direct conversation with one assistant, where the reply is in the conversation itself unless the message is a reply (queued); its text streams in (writing: it works) until it is done or failed. It waits (waiting) while a tool call needs the confirmation of the person it is for, or the assistant asked them a question (tool ask_person; listProposals of kind toolCall, acceptProposal, rejectProposal), and goes on once they decide, or while a skill's script waits for a sandbox or runs in one (waitingFor sandbox, with its place in the queue until it runs), or while the person it is for reviews it (waitingFor review): its run read their own calendar, Drive or mail in a conversation others read, so its text reaches the conversation only once they post it, or stays theirs (getAgentAnswerPreview, decideAgentAnswerPreview; problem keptPrivate). `steps` show what the run went through, the last one the current; the message's `createdAt` and `closedAt` give the time it took. The person it is for (`forId`) and the owners and admins of the conversation cancel it or take it over (cancelAgentAnswer, takeOverAgentAnswer). Failures carry their reason in `problem`, which the client shows in its own language: `canceled` and `takenOver` are the stops, with `stoppedBy`.
 type Answer struct {
 	// ClosedAt When it closed; absent while it is open.
@@ -7917,11 +7949,62 @@ type BackupRotation struct {
 // BallotCiphertext A ballot in standard base64, sealed in the epoch given beside it: AES-256-GCM under the epoch's MLS-Exporter("aiyori ballot") secret of the channel's group (RFC 9420), signed by the voter's leaf, so it uses no sender's message ratchet (docs/explanation/documents-and-polls.md, "Polls, sealed"). It names the poll and the choice inside. The server stores it as it is.
 type BallotCiphertext = string
 
+// BallotKey defines model for BallotKey.
+type BallotKey struct {
+	Id openapi_types.UUID `json:"id"`
+
+	// PublicKey The RSA public key (3072 bits, exponent 65537) as SubjectPublicKeyInfo in standard base64.
+	PublicKey string `json:"publicKey"`
+}
+
+// BallotTokenHolder A member's request for their token as their device signed it.
+type BallotTokenHolder struct {
+	Blinded string `json:"blinded"`
+
+	// Epoch The MLS epoch the ciphertext was encrypted in; with ciphertext only.
+	Epoch      Epoch              `json:"epoch"`
+	Generation int32              `json:"generation"`
+	Signature  string             `json:"signature"`
+	UserId     openapi_types.UUID `json:"userId"`
+}
+
+// BallotTokenRequest defines model for BallotTokenRequest.
+type BallotTokenRequest struct {
+	// Blinded The blinded message, 384 bytes in standard base64 (RFC 9474, section 4.2).
+	Blinded string `json:"blinded"`
+
+	// DeviceId The caller's device, a member of the channel's group.
+	DeviceId openapi_types.UUID `json:"deviceId"`
+
+	// Epoch The MLS epoch the ciphertext was encrypted in; with ciphertext only.
+	Epoch      Epoch `json:"epoch"`
+	Generation int32 `json:"generation"`
+
+	// Signature The device's Ed25519 signature of the request (docs/reference/anonymous-ballots.md), in standard base64.
+	Signature string `json:"signature"`
+}
+
+// BallotTokenRequestList defines model for BallotTokenRequestList.
+type BallotTokenRequestList struct {
+	// Erased How many requests are missing because their person was erased.
+	Erased int                 `json:"erased"`
+	Items  []BallotTokenHolder `json:"items"`
+
+	// NextCursor Leads to the next page; absent after the last.
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
 // BearerToken A token the receiver expects, sent as `Authorization: Bearer <token>` with every request beside the signature headers, for tools that accept a webhook only so (Grok Bot's routines). Stored sealed under SECRETS_KEK and never answered (bearerTokenSet tells whether one is set). Absent keeps it; only an empty string removes it, a blank one is refused (422). A leading "Bearer " and surrounding whitespace are dropped, so the request may carry up to 4112 characters; the token itself is at most 4096 visible ASCII characters without spaces. Bound to the URL: a request that changes the URL of an integration with a token must give it again, or empty to remove it (422 otherwise), so a token never follows a URL to another receiver. Set, replaced and removed by who may change the URL; that of a privileged webhook (an admin set its URL) only by an admin (403), as its secret.
 type BearerToken = string
 
 // BearerTokenSet A bearer token is set and sent with every request (BearerToken); the token itself is never answered.
 type BearerTokenSet = bool
+
+// BlindSignature defines model for BlindSignature.
+type BlindSignature struct {
+	// BlindSignature 384 bytes in standard base64 (RFC 9474, section 4.3).
+	BlindSignature string `json:"blindSignature"`
+}
 
 // CalendarBusy defines model for CalendarBusy.
 type CalendarBusy struct {
@@ -8096,6 +8179,15 @@ type CapabilitySwitch struct {
 
 // CapabilitySwitchName defines model for CapabilitySwitch.Name.
 type CapabilitySwitchName string
+
+// CastAnonymousBallot defines model for CastAnonymousBallot.
+type CastAnonymousBallot struct {
+	// Ballot A ballot and the token it is cast with (docs/reference/anonymous-ballots.md); every binary field in standard base64.
+	Ballot AnonymousBallot `json:"ballot"`
+
+	// PollId The poll's message.
+	PollId openapi_types.UUID `json:"pollId"`
+}
 
 // Channel defines model for Channel.
 type Channel struct {
@@ -13444,11 +13536,14 @@ type NewSealedDocumentEntry struct {
 
 // NewSealedPoll A poll of an end-to-end encrypted channel (docs/explanation/documents-and-polls.md, "Polls, sealed"). Its question, its options and whether a vote chooses several are sealed in the message's ciphertext; in clear the server gets only the poll's id (the message's), these modes and closesAt. Ballots are sealed too (castSealedBallot), and members' devices tally them. No reminder and no recorded decision: the server reads neither who may still vote by the question nor the result.
 type NewSealedPoll struct {
-	// Ballot open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (docs/explanation/encryption.md, "Polls and documents").
+	// Ballot open (default) or anonymous, which needs keyId and closesAt.
 	Ballot *PollBallot `json:"ballot,omitempty"`
 
-	// ClosesAt When the poll stops taking ballots; in the future. Absent, its sender or a channel owner closes it (closeSealedPoll).
+	// ClosesAt When the poll stops taking ballots; in the future. Absent, its sender or a channel owner closes it (closeSealedPoll). An anonymous poll needs one, 15 minutes to 30 days ahead.
 	ClosesAt *time.Time `json:"closesAt,omitempty"`
+
+	// KeyId The signing key of an anonymous poll (createBallotKey), whose public half is sealed in the message; 409 once used or older than an hour. Only for an anonymous poll.
+	KeyId *openapi_types.UUID `json:"keyId,omitempty"`
 
 	// Votes changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.
 	Votes *PollVotes `json:"votes,omitempty"`
@@ -14961,20 +15056,20 @@ type SealedPoll struct {
 	// Ballot open (default) - every reader sees who chose what (listInteractionAnswers). anonymous - nobody does: not the sender, admins, the API, a person's export or a legal hold's export. Only people vote on it. While it is open the poll stores each vote only under a key derived from the voter with a secret sealed under the server's key-encryption key, and no voter; closing stores who voted, without a time, and the counts apart from it. While it is open nobody sees a count or how many voted; closing shows how many voted and, where at least three did, the votes of each option. Until it closes, someone with the database and the server's key-encryption key could link voter and choice (linkable); the database or a backup of it alone cannot.
 	Ballot PollBallot `json:"ballot"`
 
-	// CanChange Whether the caller voted and may replace the ballot now (castSealedBallot with replace).
+	// CanChange Whether the caller voted and may replace the ballot now (castSealedBallot with replace, or castAnonymousBallot with a higher revision).
 	CanChange bool `json:"canChange"`
 
-	// CanVote Whether the caller may cast a first ballot now (castSealedBallot).
+	// CanVote Whether the caller may cast a first ballot now (castSealedBallot, or issueBallotToken on an anonymous poll).
 	CanVote bool `json:"canVote"`
 
-	// ClosedAt When its sender or a channel owner closed it; absent while open. A poll whose closesAt passed takes no ballot either.
+	// ClosedAt When its sender or a channel owner closed it; absent while open. A poll whose closesAt passed takes no ballot either. An anonymous poll closes only at its closesAt, up to a minute later, and its lists are there from then.
 	ClosedAt *time.Time `json:"closedAt,omitempty"`
 	ClosesAt *time.Time `json:"closesAt,omitempty"`
 
-	// Voted Whether the caller cast a ballot.
+	// Voted Whether the caller cast a ballot; on an anonymous poll, whether they took a ballot token (issueBallotToken).
 	Voted bool `json:"voted"`
 
-	// Voters How many cast a ballot.
+	// Voters How many cast a ballot; 0 while an anonymous poll is open.
 	Voters int `json:"voters"`
 
 	// Votes changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.
@@ -17648,10 +17743,24 @@ type GetMessagesParams struct {
 	MessageIds []openapi_types.UUID `form:"messageIds" json:"messageIds"`
 }
 
+// ListAnonymousBallotsParams defines parameters for ListAnonymousBallots.
+type ListAnonymousBallotsParams struct {
+	// Cursor nextCursor of the page before.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // AskAgentParams defines parameters for AskAgent.
 type AskAgentParams struct {
 	// IdempotencyKey A key the client chooses for this request, such as a UUID: a retry with the same key, body and caller (the API key, or the person of a browser session) within 24 hours gets the first answer again instead of doing it twice (a 429 or 5xx is not kept, so its retry runs). Reused on the same route with a different body it is 422 idempotency-key-reused; while the first request is still answered, 409 idempotency-key-in-flight. Should the server be lost before it kept the answer, the key is free again after 2 minutes: a retry of a post (postMessage, quoteMessage, an incoming webhook) then gets the message the first request posted and never posts another, and any other operation runs again. Once the message the first request posted is edited, deleted or removed by retention, its retry gets 410 message-edited or message-deleted with the message's id and none of its text: the message was posted, so do not send it again, not even with a new key. A POST takes it when its answer is about a posted message or holds no content (ids, flags, counts, times, states), or when it creates something its GET reads: then the key keeps only the id, a retry reads it again as you, and once it is deleted or out of your reach the retry gets 410 created-gone (403 created-unreadable, with its id, to a key that may not read it); while the read cannot answer (429, a 5xx such as 503 switched-off) the retry gets that answer: retry it later with the same key. A kept answer holds no secret and no text that outlives its deletion (ADR 0033).
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListBallotTokensParams defines parameters for ListBallotTokens.
+type ListBallotTokensParams struct {
+	// Cursor The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit  *Limit  `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListSealedBallotsParams defines parameters for ListSealedBallots.
@@ -18172,6 +18281,9 @@ type ReplaceAiProviderSecretJSONRequestBody = AiProviderSecret
 // SetAiSearchJSONRequestBody defines body for SetAiSearch for application/json ContentType.
 type SetAiSearchJSONRequestBody = AiSearch
 
+// CastAnonymousBallotJSONRequestBody defines body for CastAnonymousBallot for application/json ContentType.
+type CastAnonymousBallotJSONRequestBody = CastAnonymousBallot
+
 // RateAnswerJSONRequestBody defines body for RateAnswer for application/json ContentType.
 type RateAnswerJSONRequestBody = AnswerRatingRequest
 
@@ -18510,6 +18622,9 @@ type EditMessageJSONRequestBody = MessageChange
 
 // AskAgentJSONRequestBody defines body for AskAgent for application/json ContentType.
 type AskAgentJSONRequestBody = AskAgentRequest
+
+// IssueBallotTokenJSONRequestBody defines body for IssueBallotToken for application/json ContentType.
+type IssueBallotTokenJSONRequestBody = BallotTokenRequest
 
 // CastSealedBallotJSONRequestBody defines body for CastSealedBallot for application/json ContentType.
 type CastSealedBallotJSONRequestBody = SealedBallotRequest
@@ -19271,6 +19386,9 @@ type ServerInterface interface {
 	// GetAiUsage Get what assistants' answers used and cost in a month, by person, channel or model.
 	// (GET /ai-usage)
 	GetAiUsage(w http.ResponseWriter, r *http.Request, params GetAiUsageParams)
+	// CastAnonymousBallot Cast a ballot on an anonymous sealed poll, without a session.
+	// (POST /anonymous-ballots)
+	CastAnonymousBallot(w http.ResponseWriter, r *http.Request)
 	// ListMyAnswerRatings List the caller's own ratings of the answers named.
 	// (GET /answer-ratings)
 	ListMyAnswerRatings(w http.ResponseWriter, r *http.Request, params ListMyAnswerRatingsParams)
@@ -19325,6 +19443,9 @@ type ServerInterface interface {
 	// ListAvailability List whether people do not want to be disturbed now.
 	// (GET /availability)
 	ListAvailability(w http.ResponseWriter, r *http.Request, params ListAvailabilityParams)
+	// CreateBallotKey Get the signing key a new anonymous sealed poll is posted with.
+	// (POST /ballot-keys)
+	CreateBallotKey(w http.ResponseWriter, r *http.Request)
 	// ListCalendarEvents Read the caller's calendar events with their details.
 	// (GET /calendar/events)
 	ListCalendarEvents(w http.ResponseWriter, r *http.Request, params ListCalendarEventsParams)
@@ -20165,9 +20286,18 @@ type ServerInterface interface {
 	// AcknowledgeMessage Acknowledge a message that asks for it.
 	// (PUT /messages/{messageId}/acknowledgement)
 	AcknowledgeMessage(w http.ResponseWriter, r *http.Request, messageId MessageId)
+	// ListAnonymousBallots List the ballots of a closed anonymous sealed poll, for members' devices to verify and tally.
+	// (GET /messages/{messageId}/anonymous-ballots)
+	ListAnonymousBallots(w http.ResponseWriter, r *http.Request, messageId MessageId, params ListAnonymousBallotsParams)
 	// AskAgent Ask an assistant that a message names but did not ask.
 	// (POST /messages/{messageId}/answers)
 	AskAgent(w http.ResponseWriter, r *http.Request, messageId MessageId, params AskAgentParams)
+	// ListBallotTokens List who took a ballot token of a closed anonymous sealed poll.
+	// (GET /messages/{messageId}/ballot-tokens)
+	ListBallotTokens(w http.ResponseWriter, r *http.Request, messageId MessageId, params ListBallotTokensParams)
+	// IssueBallotToken Take the caller's one ballot token of an anonymous sealed poll.
+	// (POST /messages/{messageId}/ballot-tokens)
+	IssueBallotToken(w http.ResponseWriter, r *http.Request, messageId MessageId)
 	// ListSealedBallots List the ballots of a sealed poll, sealed, for members' devices to tally.
 	// (GET /messages/{messageId}/ballots)
 	ListSealedBallots(w http.ResponseWriter, r *http.Request, messageId MessageId, params ListSealedBallotsParams)
@@ -22832,6 +22962,20 @@ func (siw *ServerInterfaceWrapper) GetAiUsage(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// CastAnonymousBallot operation middleware
+func (siw *ServerInterfaceWrapper) CastAnonymousBallot(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CastAnonymousBallot(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMyAnswerRatings operation middleware
 func (siw *ServerInterfaceWrapper) ListMyAnswerRatings(w http.ResponseWriter, r *http.Request) {
 
@@ -23512,6 +23656,20 @@ func (siw *ServerInterfaceWrapper) ListAvailability(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAvailability(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateBallotKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateBallotKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateBallotKey(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -31577,6 +31735,61 @@ func (siw *ServerInterfaceWrapper) AcknowledgeMessage(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListAnonymousBallots operation middleware
+func (siw *ServerInterfaceWrapper) ListAnonymousBallots(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "messageId" -------------
+	var messageId MessageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "messageId", r.PathValue("messageId"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAnonymousBallotsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAnonymousBallots(w, r, messageId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AskAgent operation middleware
 func (siw *ServerInterfaceWrapper) AskAgent(w http.ResponseWriter, r *http.Request) {
 
@@ -31618,6 +31831,87 @@ func (siw *ServerInterfaceWrapper) AskAgent(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AskAgent(w, r, messageId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListBallotTokens operation middleware
+func (siw *ServerInterfaceWrapper) ListBallotTokens(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "messageId" -------------
+	var messageId MessageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "messageId", r.PathValue("messageId"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListBallotTokensParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListBallotTokens(w, r, messageId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// IssueBallotToken operation middleware
+func (siw *ServerInterfaceWrapper) IssueBallotToken(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "messageId" -------------
+	var messageId MessageId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "messageId", r.PathValue("messageId"), &messageId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "messageId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.IssueBallotToken(w, r, messageId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -36593,6 +36887,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/messages/{messageId}/ballots", wrapper.ListSealedBallots)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/messages/{messageId}/ballots", wrapper.CastSealedBallot)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/messages/{messageId}/sealed-poll/close", wrapper.CloseSealedPoll)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/ballot-keys", wrapper.CreateBallotKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/messages/{messageId}/ballot-tokens", wrapper.ListBallotTokens)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/messages/{messageId}/ballot-tokens", wrapper.IssueBallotToken)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/messages/{messageId}/anonymous-ballots", wrapper.ListAnonymousBallots)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/anonymous-ballots", wrapper.CastAnonymousBallot)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/messages/{messageId}/replies", wrapper.ListReplies)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/messages/{messageId}/versions", wrapper.ListMessageVersions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/messages/{messageId}/answers", wrapper.AskAgent)
@@ -43967,6 +44266,82 @@ func (response GetAiUsagedefaultApplicationProblemPlusJSONResponse) VisitGetAiUs
 	return err
 }
 
+type CastAnonymousBallotRequestObject struct {
+	Body *CastAnonymousBallotJSONRequestBody
+}
+
+type CastAnonymousBallotResponseObject interface {
+	VisitCastAnonymousBallotResponse(w http.ResponseWriter) error
+}
+
+type CastAnonymousBallot204Response struct {
+}
+
+func (response CastAnonymousBallot204Response) VisitCastAnonymousBallotResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type CastAnonymousBallot429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CastAnonymousBallot429ApplicationProblemPlusJSONResponse) VisitCastAnonymousBallotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CastAnonymousBallotdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CastAnonymousBallotdefaultApplicationProblemPlusJSONResponse) VisitCastAnonymousBallotResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListMyAnswerRatingsRequestObject struct {
 	Params ListMyAnswerRatingsParams
 }
@@ -45715,6 +46090,87 @@ type ListAvailabilitydefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response ListAvailabilitydefaultApplicationProblemPlusJSONResponse) VisitListAvailabilityResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBallotKeyRequestObject struct {
+}
+
+type CreateBallotKeyResponseObject interface {
+	VisitCreateBallotKeyResponse(w http.ResponseWriter) error
+}
+
+type CreateBallotKey200JSONResponse BallotKey
+
+func (response CreateBallotKey200JSONResponse) VisitCreateBallotKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBallotKey429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response CreateBallotKey429ApplicationProblemPlusJSONResponse) VisitCreateBallotKeyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateBallotKeydefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response CreateBallotKeydefaultApplicationProblemPlusJSONResponse) VisitCreateBallotKeyResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -69468,6 +69924,89 @@ func (response AcknowledgeMessagedefaultApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type ListAnonymousBallotsRequestObject struct {
+	MessageId MessageId `json:"messageId"`
+	Params    ListAnonymousBallotsParams
+}
+
+type ListAnonymousBallotsResponseObject interface {
+	VisitListAnonymousBallotsResponse(w http.ResponseWriter) error
+}
+
+type ListAnonymousBallots200JSONResponse AnonymousBallotList
+
+func (response ListAnonymousBallots200JSONResponse) VisitListAnonymousBallotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnonymousBallots429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListAnonymousBallots429ApplicationProblemPlusJSONResponse) VisitListAnonymousBallotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAnonymousBallotsdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListAnonymousBallotsdefaultApplicationProblemPlusJSONResponse) VisitListAnonymousBallotsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AskAgentRequestObject struct {
 	MessageId MessageId `json:"messageId"`
 	Params    AskAgentParams
@@ -69589,6 +70128,172 @@ type AskAgentdefaultApplicationProblemPlusJSONResponse struct {
 }
 
 func (response AskAgentdefaultApplicationProblemPlusJSONResponse) VisitAskAgentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBallotTokensRequestObject struct {
+	MessageId MessageId `json:"messageId"`
+	Params    ListBallotTokensParams
+}
+
+type ListBallotTokensResponseObject interface {
+	VisitListBallotTokensResponse(w http.ResponseWriter) error
+}
+
+type ListBallotTokens200JSONResponse BallotTokenRequestList
+
+func (response ListBallotTokens200JSONResponse) VisitListBallotTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBallotTokens429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response ListBallotTokens429ApplicationProblemPlusJSONResponse) VisitListBallotTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListBallotTokensdefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response ListBallotTokensdefaultApplicationProblemPlusJSONResponse) VisitListBallotTokensResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(response.StatusCode)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueBallotTokenRequestObject struct {
+	MessageId MessageId `json:"messageId"`
+	Body      *IssueBallotTokenJSONRequestBody
+}
+
+type IssueBallotTokenResponseObject interface {
+	VisitIssueBallotTokenResponse(w http.ResponseWriter) error
+}
+
+type IssueBallotToken200JSONResponse BlindSignature
+
+func (response IssueBallotToken200JSONResponse) VisitIssueBallotTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueBallotToken429ApplicationProblemPlusJSONResponse struct {
+	TooManyRequestsApplicationProblemPlusJSONResponse
+}
+
+func (response IssueBallotToken429ApplicationProblemPlusJSONResponse) VisitIssueBallotTokenResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	if response.Headers.RateLimit != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit", *response.Headers.RateLimit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit: %w", err)
+			}
+			w.Header().Set("RateLimit", v)
+		}
+	}
+	if response.Headers.RateLimitPolicy != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "RateLimit-Policy", *response.Headers.RateLimitPolicy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header RateLimit-Policy: %w", err)
+			}
+			w.Header().Set("RateLimit-Policy", v)
+		}
+	}
+	if response.Headers.RetryAfter != nil {
+		{
+			v, err := runtime.StyleParamWithOptions("simple", false, "Retry-After", *response.Headers.RetryAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "integer", Format: ""})
+			if err != nil {
+				return fmt.Errorf("error styling response header Retry-After: %w", err)
+			}
+			w.Header().Set("Retry-After", v)
+		}
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type IssueBallotTokendefaultApplicationProblemPlusJSONResponse struct {
+	Body       Problem
+	StatusCode int
+}
+
+func (response IssueBallotTokendefaultApplicationProblemPlusJSONResponse) VisitIssueBallotTokenResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.Body); err != nil {
@@ -83329,6 +84034,9 @@ type StrictServerInterface interface {
 	// GetAiUsage Get what assistants' answers used and cost in a month, by person, channel or model.
 	// (GET /ai-usage)
 	GetAiUsage(ctx context.Context, request GetAiUsageRequestObject) (GetAiUsageResponseObject, error)
+	// CastAnonymousBallot Cast a ballot on an anonymous sealed poll, without a session.
+	// (POST /anonymous-ballots)
+	CastAnonymousBallot(ctx context.Context, request CastAnonymousBallotRequestObject) (CastAnonymousBallotResponseObject, error)
 	// ListMyAnswerRatings List the caller's own ratings of the answers named.
 	// (GET /answer-ratings)
 	ListMyAnswerRatings(ctx context.Context, request ListMyAnswerRatingsRequestObject) (ListMyAnswerRatingsResponseObject, error)
@@ -83383,6 +84091,9 @@ type StrictServerInterface interface {
 	// ListAvailability List whether people do not want to be disturbed now.
 	// (GET /availability)
 	ListAvailability(ctx context.Context, request ListAvailabilityRequestObject) (ListAvailabilityResponseObject, error)
+	// CreateBallotKey Get the signing key a new anonymous sealed poll is posted with.
+	// (POST /ballot-keys)
+	CreateBallotKey(ctx context.Context, request CreateBallotKeyRequestObject) (CreateBallotKeyResponseObject, error)
 	// ListCalendarEvents Read the caller's calendar events with their details.
 	// (GET /calendar/events)
 	ListCalendarEvents(ctx context.Context, request ListCalendarEventsRequestObject) (ListCalendarEventsResponseObject, error)
@@ -84223,9 +84934,18 @@ type StrictServerInterface interface {
 	// AcknowledgeMessage Acknowledge a message that asks for it.
 	// (PUT /messages/{messageId}/acknowledgement)
 	AcknowledgeMessage(ctx context.Context, request AcknowledgeMessageRequestObject) (AcknowledgeMessageResponseObject, error)
+	// ListAnonymousBallots List the ballots of a closed anonymous sealed poll, for members' devices to verify and tally.
+	// (GET /messages/{messageId}/anonymous-ballots)
+	ListAnonymousBallots(ctx context.Context, request ListAnonymousBallotsRequestObject) (ListAnonymousBallotsResponseObject, error)
 	// AskAgent Ask an assistant that a message names but did not ask.
 	// (POST /messages/{messageId}/answers)
 	AskAgent(ctx context.Context, request AskAgentRequestObject) (AskAgentResponseObject, error)
+	// ListBallotTokens List who took a ballot token of a closed anonymous sealed poll.
+	// (GET /messages/{messageId}/ballot-tokens)
+	ListBallotTokens(ctx context.Context, request ListBallotTokensRequestObject) (ListBallotTokensResponseObject, error)
+	// IssueBallotToken Take the caller's one ballot token of an anonymous sealed poll.
+	// (POST /messages/{messageId}/ballot-tokens)
+	IssueBallotToken(ctx context.Context, request IssueBallotTokenRequestObject) (IssueBallotTokenResponseObject, error)
 	// ListSealedBallots List the ballots of a sealed poll, sealed, for members' devices to tally.
 	// (GET /messages/{messageId}/ballots)
 	ListSealedBallots(ctx context.Context, request ListSealedBallotsRequestObject) (ListSealedBallotsResponseObject, error)
@@ -86923,6 +87643,37 @@ func (sh *strictHandler) GetAiUsage(w http.ResponseWriter, r *http.Request, para
 	}
 }
 
+// CastAnonymousBallot operation middleware
+func (sh *strictHandler) CastAnonymousBallot(w http.ResponseWriter, r *http.Request) {
+	var request CastAnonymousBallotRequestObject
+
+	var body CastAnonymousBallotJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CastAnonymousBallot(ctx, request.(CastAnonymousBallotRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CastAnonymousBallot")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CastAnonymousBallotResponseObject); ok {
+		if err := validResponse.VisitCastAnonymousBallotResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListMyAnswerRatings operation middleware
 func (sh *strictHandler) ListMyAnswerRatings(w http.ResponseWriter, r *http.Request, params ListMyAnswerRatingsParams) {
 	var request ListMyAnswerRatingsRequestObject
@@ -87419,6 +88170,30 @@ func (sh *strictHandler) ListAvailability(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAvailabilityResponseObject); ok {
 		if err := validResponse.VisitListAvailabilityResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateBallotKey operation middleware
+func (sh *strictHandler) CreateBallotKey(w http.ResponseWriter, r *http.Request) {
+	var request CreateBallotKeyRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateBallotKey(ctx, request.(CreateBallotKeyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateBallotKey")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateBallotKeyResponseObject); ok {
+		if err := validResponse.VisitCreateBallotKeyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -95349,6 +96124,33 @@ func (sh *strictHandler) AcknowledgeMessage(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// ListAnonymousBallots operation middleware
+func (sh *strictHandler) ListAnonymousBallots(w http.ResponseWriter, r *http.Request, messageId MessageId, params ListAnonymousBallotsParams) {
+	var request ListAnonymousBallotsRequestObject
+
+	request.MessageId = messageId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAnonymousBallots(ctx, request.(ListAnonymousBallotsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAnonymousBallots")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAnonymousBallotsResponseObject); ok {
+		if err := validResponse.VisitListAnonymousBallotsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // AskAgent operation middleware
 func (sh *strictHandler) AskAgent(w http.ResponseWriter, r *http.Request, messageId MessageId, params AskAgentParams) {
 	var request AskAgentRequestObject
@@ -95376,6 +96178,66 @@ func (sh *strictHandler) AskAgent(w http.ResponseWriter, r *http.Request, messag
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AskAgentResponseObject); ok {
 		if err := validResponse.VisitAskAgentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListBallotTokens operation middleware
+func (sh *strictHandler) ListBallotTokens(w http.ResponseWriter, r *http.Request, messageId MessageId, params ListBallotTokensParams) {
+	var request ListBallotTokensRequestObject
+
+	request.MessageId = messageId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListBallotTokens(ctx, request.(ListBallotTokensRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListBallotTokens")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListBallotTokensResponseObject); ok {
+		if err := validResponse.VisitListBallotTokensResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// IssueBallotToken operation middleware
+func (sh *strictHandler) IssueBallotToken(w http.ResponseWriter, r *http.Request, messageId MessageId) {
+	var request IssueBallotTokenRequestObject
+
+	request.MessageId = messageId
+
+	var body IssueBallotTokenJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.IssueBallotToken(ctx, request.(IssueBallotTokenRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "IssueBallotToken")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(IssueBallotTokenResponseObject); ok {
+		if err := validResponse.VisitIssueBallotTokenResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

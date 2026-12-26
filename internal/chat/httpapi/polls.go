@@ -68,6 +68,9 @@ func toNewSealedPoll(in *api.NewSealedPoll) *chat.NewSealedPoll {
 	if in.Ballot != nil {
 		out.Ballot = chat.PollBallot(*in.Ballot)
 	}
+	if in.KeyId != nil {
+		out.KeyID = uuid.UUID(*in.KeyId)
+	}
 	return out
 }
 

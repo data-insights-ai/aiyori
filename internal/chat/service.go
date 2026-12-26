@@ -49,14 +49,15 @@ type Service struct {
 
 // recordPorts are what chat keeps for compliance: the audit log
 // (WithAudit), the legal holds in force (SetHolds; none without them),
-// whether encrypted channels are forbidden (SetEncryptionPolicy) and the
+// whether encrypted channels are forbidden (SetEncryptionPolicy), the
 // MLS delivery service (SetEpochs), without which no channel is
-// encrypted.
+// encrypted, and the keys of the devices in its groups (SetSeatKeys).
 type recordPorts struct {
 	audit  Audit
 	holds  Holds
 	policy EncryptionPolicy
 	epochs Epochs
+	seats  SeatKeys
 }
 
 // presencePorts are who a broadcast reaches: who is online for <@here>
@@ -88,7 +89,7 @@ func WithLogger(l *slog.Logger) Option { return func(s *Service) { s.logger = l 
 func NewService(store Store, accounts Accounts, blobs BlobStore, opts ...Option) *Service {
 	s := &Service{
 		store: store, accounts: accounts, blobs: blobs, now: time.Now, logger: slog.New(slog.DiscardHandler),
-		records:     recordPorts{audit: noAudit{}, holds: noHolds{}, policy: noPolicy{}, epochs: noEpochs{}},
+		records:     recordPorts{audit: noAudit{}, holds: noHolds{}, policy: noPolicy{}, epochs: noEpochs{}, seats: noSeatKeys{}},
 		presence:    presencePorts{online: noPresence{}, ignorers: noIgnorers{}},
 		workspace:   workspacePorts{rules: noRules{}, groups: noGroups{}},
 		previews:    noPreviews{},

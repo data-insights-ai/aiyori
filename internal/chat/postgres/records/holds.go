@@ -191,6 +191,7 @@ func (s *Store) ReleaseUnheld(ctx context.Context, h chat.Held) (int, error) {
 	}
 	for _, del := range []func(context.Context, []uuid.UUID) error{
 		s.q(ctx).DeleteInteractionAnswersOf, s.q(ctx).DeleteInteractionsOf, s.q(ctx).DeleteSealedPollsOf,
+		s.q(ctx).DeleteSealedAnonymousPollsOf,
 	} {
 		if err := del(ctx, ids); err != nil {
 			return 0, err
@@ -285,7 +286,7 @@ func (s *Store) HeldAnonymousPolls(ctx context.Context, ids []uuid.UUID) (map[uu
 		}
 		out[r.MessageID] = &records.AnonymousPoll{Voters: voters, Counts: counts}
 	}
-	return out, nil
+	return out, s.heldAnonymousBallots(ctx, ids, out)
 }
 
 // answersByMessage groups answer rows by message.

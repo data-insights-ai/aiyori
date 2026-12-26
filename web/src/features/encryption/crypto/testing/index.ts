@@ -19,6 +19,7 @@ import {
   type ServerKeys,
 } from '../server';
 import { MemoryStore } from '../store';
+import { type AnonymousPoll, type BallotBox, addPoll, anonymousPolls } from './anonymous';
 import * as backupKeys from './backup';
 import { type ListedBallot, castBallot } from './ballots';
 import * as groups from './groups';
@@ -51,6 +52,9 @@ export class World {
   }[] = [];
   /** Sealed polls' ballots by poll, one per voter. */
   readonly ballots = new Map<string, ListedBallot[]>();
+  /** Anonymous sealed polls, and the boxes of the keys made for them. */
+  readonly anonymousPolls = new Map<string, AnonymousPoll>();
+  readonly ballotBoxes = new Map<string, BallotBox>();
   readonly recovered: string[] = [];
   /** Devices the roster leaves out, as a lying server would. */
   readonly hidden = new Set<string>();
@@ -64,7 +68,7 @@ export class World {
 
   /** The server as one person sees it. */
   as(userId: string): Server {
-    return new PersonServer(this, userId);
+    return Object.assign(new PersonServer(this, userId), anonymousPolls(this, userId));
   }
 
   strays(channelId: string): string[] {
@@ -86,7 +90,7 @@ function later<T>(run: () => T): Promise<T> {
   }
 }
 
-class PersonServer implements Server {
+class PersonServer implements Omit<Server, keyof ReturnType<typeof anonymousPolls>> {
   constructor(
     private readonly w: World,
     private readonly me: string,
@@ -295,10 +299,7 @@ class PersonServer implements Server {
     return Promise.resolve();
   }
 
-  postSealed(
-    channelId: string,
-    m: { id: string; ciphertext: Uint8Array; epoch: number; threadRootId?: string },
-  ) {
+  postSealed(channelId: string, m: Parameters<Server['postSealed']>[1]) {
     this.member(channelId);
     const posted = this.w.messages.find((x) => x.id === m.id);
     if (posted) {
@@ -317,6 +318,7 @@ class PersonServer implements Server {
       ciphertext: m.ciphertext,
       epoch: m.epoch,
     });
+    addPoll(this.w, m.id, m.sealedPoll);
     return Promise.resolve({ id: m.id });
   }
 

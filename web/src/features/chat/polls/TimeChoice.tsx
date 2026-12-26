@@ -6,6 +6,12 @@ import { regional } from '../../../i18n/regional';
 import { toFields } from '../../../ui/when';
 import type { TimeDraft } from './pollDraft';
 
+/** The time turned on, which starts at `start`. */
+export const turnedOn = (value: TimeDraft, start: Date, zone: string): TimeDraft => ({
+  ...(value.day === '' ? toFields(start, zone) : value),
+  on: true,
+});
+
 /**
  * A time the poll may have (when it closes, when it reminds): a checkbox,
  * and while it is on a day and a time in the person's time zone, which
@@ -19,6 +25,7 @@ export function TimeChoice({
   zone,
   start,
   problem,
+  required = false,
   onChange,
 }: {
   id: string;
@@ -28,6 +35,8 @@ export function TimeChoice({
   zone: string;
   start: Date;
   problem: string | undefined;
+  /** The poll cannot do without it: on, and not to turn off. */
+  required?: boolean;
   onChange: (next: TimeDraft) => void;
 }) {
   const { t, i18n } = useTranslation();
@@ -39,9 +48,9 @@ export function TimeChoice({
         label={label}
         description={description}
         checked={value.on}
+        disabled={required}
         onChange={(e) => {
-          const fields = value.day === '' ? toFields(start, zone) : value;
-          onChange({ ...fields, on: e.target.checked });
+          onChange({ ...turnedOn(value, start, zone), on: e.target.checked });
         }}
       />
       {value.on && (

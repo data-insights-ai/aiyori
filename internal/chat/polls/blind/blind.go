@@ -1,0 +1,153 @@
+// SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
+
+// Package blind is what the server computes for an anonymous poll of an
+// end-to-end encrypted channel (docs/reference/anonymous-ballots.md): the
+// poll's RSA key, the blind signature of a member's token request
+// (RFC 9474, RSABSSA-SHA384-PSS-Randomized, by cloudflare/circl), and the
+// checks of a request, a token and a ballot. The texts signed here are the
+// ones the browser signs (web/src/features/encryption/crypto/anonymous);
+// testdata/vectors.json holds both to the same bytes.
+package blind
+
+import (
+	"crypto/ed25519"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"slices"
+	"uuid"
+
+	"github.com/cloudflare/circl/blindsign/blindrsa"
+)
+
+// Sizes of the protocol in bytes.
+const (
+	// KeyBits is the RSA modulus: 128-bit security until 2030 and beyond
+	// (NIST SP 800-57), as the token must hold until the poll closes.
+	KeyBits = 3072
+	// TokenSize is a blinded message, a blind signature and a token.
+	TokenSize = KeyBits / 8
+	// RandomizerSize is the prefix PrepareRandomize adds (RFC 9474, 4.1).
+	RandomizerSize = 32
+	// NonceSize and CiphertextSize are a ballot's: the choice padded to 256
+	// bytes with AES-GCM's tag, so its length tells no choice.
+	NonceSize      = 12
+	CiphertextSize = 256 + 16
+)
+
+// ErrInvalid is a request, token or ballot that does not verify.
+var ErrInvalid = errors.New("blind: does not verify")
+
+// NewKey makes a poll's key: the private half in PKCS #8, the public one
+// as SubjectPublicKeyInfo.
+func NewKey() (private, public []byte, err error) {
+	key, err := rsa.GenerateKey(rand.Reader, KeyBits)
+	if err != nil {
+		return nil, nil, fmt.Errorf("blind: make a key: %w", err)
+	}
+	if private, err = x509.MarshalPKCS8PrivateKey(key); err != nil {
+		return nil, nil, fmt.Errorf("blind: encode the key: %w", err)
+	}
+	if public, err = x509.MarshalPKIXPublicKey(&key.PublicKey); err != nil {
+		return nil, nil, fmt.Errorf("blind: encode the key: %w", err)
+	}
+	return private, public, nil
+}
+
+// Sign signs a blinded message with a poll's private key (RFC 9474, 4.3).
+func Sign(private, blinded []byte) ([]byte, error) {
+	parsed, err := x509.ParsePKCS8PrivateKey(private)
+	if err != nil {
+		return nil, fmt.Errorf("blind: read the key: %w", err)
+	}
+	key, ok := parsed.(*rsa.PrivateKey)
+	if !ok {
+		return nil, errors.New("blind: the key is no RSA key")
+	}
+	signature, err := blindrsa.NewSigner(key).BlindSign(blinded)
+	if err != nil {
+		return nil, fmt.Errorf("%w: blinded message: %w", ErrInvalid, err)
+	}
+	return signature, nil
+}
+
+// Request is a member's request for their token on a poll.
+type Request struct {
+	ChannelID, PollID uuid.UUID
+	Generation        int32
+	Epoch             int64
+	Blinded           []byte
+}
+
+// Text is what the member's device signs. Its first line, as those of the
+// other texts here, is one no MLS structure and no ballot of an open poll
+// starts with.
+func (r Request) Text() []byte {
+	return fmt.Appendf(nil, "aiyori ballot token request\n%s\n%s\n%d:%d\n%s",
+		r.ChannelID, r.PollID, r.Generation, r.Epoch, base64.StdEncoding.EncodeToString(r.Blinded))
+}
+
+// Check verifies the request's signature by the device with this key.
+func (r Request) Check(deviceKey, signature []byte) error {
+	if len(r.Blinded) != TokenSize || !verified(deviceKey, r.Text(), signature) {
+		return ErrInvalid
+	}
+	return nil
+}
+
+// Ballot is a ballot with the token it is cast with.
+type Ballot struct {
+	ChannelID, PollID uuid.UUID
+	Key               []byte
+	Randomizer        []byte
+	Token             []byte
+	Revision          int32
+	Nonce             []byte
+	Ciphertext        []byte
+	Signature         []byte
+}
+
+// TokenText is the message the token signs: this key's, on this poll.
+func (b Ballot) TokenText() []byte {
+	return fmt.Appendf(nil, "aiyori ballot token\n%s\n%s", b.PollID, base64.StdEncoding.EncodeToString(b.Key))
+}
+
+// Text is what the ballot's own key signs.
+func (b Ballot) Text() []byte {
+	enc := base64.StdEncoding.EncodeToString
+	return fmt.Appendf(nil, "aiyori anonymous ballot\n%s\n%s\n%s\n%d\n%s\n%s",
+		b.ChannelID, b.PollID, enc(b.Key), b.Revision, enc(b.Nonce), enc(b.Ciphertext))
+}
+
+// Check verifies the ballot against the poll's public key: every field of
+// its size, the token a signature of the ballot's key on this poll, and
+// the ballot signed by that key.
+func (b Ballot) Check(public []byte) error {
+	if len(b.Randomizer) != RandomizerSize || len(b.Token) != TokenSize || len(b.Nonce) != NonceSize ||
+		len(b.Ciphertext) != CiphertextSize || b.Revision < 1 {
+		return ErrInvalid
+	}
+	parsed, err := x509.ParsePKIXPublicKey(public)
+	if err != nil {
+		return fmt.Errorf("blind: read the key: %w", err)
+	}
+	key, ok := parsed.(*rsa.PublicKey)
+	if !ok {
+		return errors.New("blind: the key is no RSA key")
+	}
+	verifier, err := blindrsa.NewVerifier(blindrsa.SHA384PSSRandomized, key)
+	if err != nil {
+		return fmt.Errorf("blind: %w", err)
+	}
+	if verifier.Verify(slices.Concat(b.Randomizer, b.TokenText()), b.Token) != nil || !verified(b.Key, b.Text(), b.Signature) {
+		return ErrInvalid
+	}
+	return nil
+}
+
+func verified(key, text, signature []byte) bool {
+	return len(key) == ed25519.PublicKeySize && ed25519.Verify(key, text, signature)
+}

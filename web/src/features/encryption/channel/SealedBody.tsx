@@ -9,7 +9,7 @@ import type { components } from '../../../api/schema.gen';
 import { fetchContent, formatSize, isPdf, PdfViewer } from '../../files';
 import { type Opened, type SealedFile, openFile } from '../crypto';
 import { useEncryptionStatus, useOpened } from '..';
-import { SealedPoll } from '../polls';
+import { AnonymousSealedPoll, SealedPoll } from '../polls';
 import './encryption.css';
 
 type Message = components['schemas']['Message'];
@@ -50,7 +50,7 @@ function OpenedBody({ message, mine }: { message: Message; mine: boolean }) {
       {/* A poll where both say so: the server keeps its ballots, the
           sealed message its options. */}
       {o.payload.poll && message.sealedPoll && (
-        <SealedPoll
+        <PollOfMessage
           message={message}
           sealed={message.sealedPoll}
           question={o.payload.text}
@@ -74,6 +74,14 @@ function OpenedBody({ message, mine }: { message: Message; mine: boolean }) {
       <Marks opened={o} authorId={message.authorId} mine={mine} />
     </div>
   );
+}
+
+/** An anonymous poll where either side says so: a vote goes under its
+ * voter's name only where the sealed message and the server both say it is
+ * an open one. */
+function PollOfMessage(poll: Parameters<typeof SealedPoll>[0]) {
+  const anonymous = poll.content.anonymous !== undefined || poll.sealed.ballot === 'anonymous';
+  return anonymous ? <AnonymousSealedPoll {...poll} /> : <SealedPoll {...poll} />;
 }
 
 /** Whether the reader can rely on who sent a message. */

@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 
 	"fmt"
+	"time"
 	"uuid"
 )
 
@@ -166,3 +167,97 @@ const SealedContentType = "application/octet-stream"
 // SealedFileName is the name the server keeps for every file of an
 // encrypted channel; the real one is in the message.
 const SealedFileName = "encrypted"
+
+// An anonymous sealed poll (docs/explanation/documents-and-polls.md,
+// "Anonymous ballots"; docs/reference/anonymous-ballots.md) is a sealed
+// poll whose ballots name nobody: the server signs one token per member
+// without seeing it, and takes the ballot with the token on a request
+// without a session. It keeps who took a token and, apart from it, the
+// ballots; no row joins the two (internal/chat/polls).
+
+// BallotKeyAge is how long a poll may be posted with a key after it was
+// made.
+const BallotKeyAge = time.Hour
+
+// BallotKey is the RSA key an anonymous sealed poll's tokens are signed
+// with: Private in PKCS #8, Public as SubjectPublicKeyInfo.
+type BallotKey struct {
+	ID              uuid.UUID
+	Public, Private []byte
+}
+
+// BallotToken is that a member took their token: the request their device
+// signed in the group's epoch. It has no time, as its time beside a
+// ballot's would name the voter.
+type BallotToken struct {
+	MessageID          uuid.UUID
+	UserID             uuid.UUID
+	Generation         int32
+	Epoch              int64
+	Blinded, Signature []byte
+}
+
+// BallotPoll is what the server checks an anonymous ballot against.
+type BallotPoll struct {
+	SealedPoll
+	ChannelID uuid.UUID
+	PublicKey []byte
+}
+
+// AnonymousBallot is a ballot with its token, under the key made for it.
+type AnonymousBallot struct {
+	MessageID         uuid.UUID
+	Key               []byte
+	Randomizer, Token []byte
+	Revision          int32
+	Nonce, Ciphertext []byte
+	Signature         []byte
+}
+
+// AnonymousPollStore keeps the anonymous sealed polls beside their
+// messages.
+type AnonymousPollStore interface {
+	// InsertAnonymousPoll stores the anonymous sealed poll p of author with
+	// their unused key keyID made after since; false without that key.
+	InsertAnonymousPoll(ctx context.Context, p SealedPoll, author, keyID uuid.UUID, since time.Time) (bool, error)
+}
+
+// SeatKeys names the signature key of a device seated in a channel's MLS
+// group, for chat to check a request signed by it; the encryption module
+// implements it beside Epochs. ErrNotFound for a device that is not the
+// person's or not in the group.
+type SeatKeys interface {
+	SeatKey(ctx context.Context, channelID, userID, deviceID uuid.UUID) ([]byte, error)
+}
+
+type noSeatKeys struct{}
+
+func (noSeatKeys) SeatKey(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) ([]byte, error) {
+	return nil, ErrEncryptionUnavailable
+}
+
+// SetSeatKeys lets chat check what devices of an encrypted channel signed;
+// internal/app calls it from its table of core ports.
+func (s *Service) SetSeatKeys(k SeatKeys) { s.records.seats = k }
+
+// SeatKey is SeatKeys.SeatKey.
+func (k Kernel) SeatKey(ctx context.Context, channelID, userID, deviceID uuid.UUID) ([]byte, error) {
+	return k.s.records.seats.SeatKey(ctx, channelID, userID, deviceID)
+}
+
+// ErrAnonymousPollKept refuses changing the message of an anonymous
+// sealed poll: the options and the key its members vote by are in it.
+var ErrAnonymousPollKept = fmt.Errorf("%w: an anonymous poll keeps its question, options and key", ErrConflict)
+
+// CheckEditable is ErrAnonymousPollKept for the message of an anonymous
+// sealed poll.
+func (k Kernel) CheckEditable(ctx context.Context, messageID uuid.UUID) error {
+	found, err := k.s.store.SealedPollsOf(ctx, []uuid.UUID{messageID})
+	if err != nil {
+		return err
+	}
+	if found[messageID].Ballot == BallotAnonymous {
+		return ErrAnonymousPollKept
+	}
+	return nil
+}

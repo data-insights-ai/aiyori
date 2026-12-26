@@ -1845,6 +1845,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/ballot-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get the signing key a new anonymous sealed poll is posted with.
+         * @description The first step of an anonymous poll in an end-to-end encrypted channel (docs/explanation/documents-and-polls.md, "Anonymous ballots"): the server makes an RSA key for this poll alone and keeps its private half sealed under SECRETS_KEK. The device seals the public key in the poll's message, so members' devices trust no key the server names later, and posts the message with keyId (NewSealedPoll). A caller has one unused key, which this returns again for an hour.
+         */
+        post: operations["createBallotKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/{messageId}/ballot-tokens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List who took a ballot token of a closed anonymous sealed poll.
+         * @description For members' devices to check, once the poll closed, that each token was asked for by a member's device: more ballots than verified requests mean the server signed tokens of its own. No entry has a time. Sorted by account. 409 while the poll is open. 404 for a message that is no anonymous sealed poll, or is deleted.
+         */
+        get: operations["listBallotTokens"];
+        put?: never;
+        /**
+         * Take the caller's one ballot token of an anonymous sealed poll.
+         * @description The server signs blinded, a message it cannot read, with the poll's key (RFC 9474, RSABSSA-SHA384-PSS-Randomized), once per member: the same blinded message gets the same answer again, another is 409. The caller must be a member who may post, and a person; signature is their device's over the request, in the group's current epoch (409 otherwise). The server learns that the caller took a token, not which ballot it is for. It keeps no time, and no event or audit entry follows before the poll closes. 409 once the poll closed.
+         */
+        post: operations["issueBallotToken"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/{messageId}/anonymous-ballots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the ballots of a closed anonymous sealed poll, for members' devices to verify and tally.
+         * @description Each ballot with its token, sealed as its device sent it, sorted by key: no voter, no time and no order of arrival. 409 while the poll is open. 404 for a message that is no anonymous sealed poll, or is deleted.
+         */
+        get: operations["listAnonymousBallots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/anonymous-ballots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cast a ballot on an anonymous sealed poll, without a session.
+         * @description The ballot's token is its only credential. A request with a session cookie or an Authorization header is refused (422), so no client names its voter by mistake; the poll is in the body, so no path names it. The server writes no log line, metric, trace, audit entry or event for the request and counts it against no address. One ballot per token: on a poll whose votes are changeable one with a higher revision replaces it, any other second ballot is 409; the same ballot again changes nothing. 409 once the poll closed. 422 for a poll that does not exist and for a token that is not this poll's alike.
+         */
+        post: operations["castAnonymousBallot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/{messageId}/replies": {
         parameters: {
             query?: never;
@@ -9476,12 +9564,17 @@ export interface components {
         NewSealedPoll: {
             /**
              * Format: date-time
-             * @description When the poll stops taking ballots; in the future. Absent, its sender or a channel owner closes it (closeSealedPoll).
+             * @description When the poll stops taking ballots; in the future. Absent, its sender or a channel owner closes it (closeSealedPoll). An anonymous poll needs one, 15 minutes to 30 days ahead.
              */
             closesAt?: string;
             votes?: components["schemas"]["PollVotes"];
-            /** @description open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (docs/explanation/encryption.md, "Polls and documents"). */
+            /** @description open (default) or anonymous, which needs keyId and closesAt. */
             ballot?: components["schemas"]["PollBallot"];
+            /**
+             * Format: uuid
+             * @description The signing key of an anonymous poll (createBallotKey), whose public half is sealed in the message; 409 once used or older than an hour. Only for an anonymous poll.
+             */
+            keyId?: string;
         };
         /** @description What the server knows of a sealed poll; the question, options and results are on the members' devices. */
         SealedPoll: {
@@ -9491,17 +9584,91 @@ export interface components {
             closesAt?: string;
             /**
              * Format: date-time
-             * @description When its sender or a channel owner closed it; absent while open. A poll whose closesAt passed takes no ballot either.
+             * @description When its sender or a channel owner closed it; absent while open. A poll whose closesAt passed takes no ballot either. An anonymous poll closes only at its closesAt, up to a minute later, and its lists are there from then.
              */
             closedAt?: string;
-            /** @description How many cast a ballot. */
+            /** @description How many cast a ballot; 0 while an anonymous poll is open. */
             voters: number;
-            /** @description Whether the caller cast a ballot. */
+            /** @description Whether the caller cast a ballot; on an anonymous poll, whether they took a ballot token (issueBallotToken). */
             voted: boolean;
-            /** @description Whether the caller may cast a first ballot now (castSealedBallot). */
+            /** @description Whether the caller may cast a first ballot now (castSealedBallot, or issueBallotToken on an anonymous poll). */
             canVote: boolean;
-            /** @description Whether the caller voted and may replace the ballot now (castSealedBallot with replace). */
+            /** @description Whether the caller voted and may replace the ballot now (castSealedBallot with replace, or castAnonymousBallot with a higher revision). */
             canChange: boolean;
+        };
+        BallotKey: {
+            /** Format: uuid */
+            id: string;
+            /** @description The RSA public key (3072 bits, exponent 65537) as SubjectPublicKeyInfo in standard base64. */
+            publicKey: string;
+        };
+        BallotTokenRequest: {
+            /**
+             * Format: uuid
+             * @description The caller's device, a member of the channel's group.
+             */
+            deviceId: string;
+            /** Format: int32 */
+            generation: number;
+            epoch: components["schemas"]["Epoch"];
+            /** @description The blinded message, 384 bytes in standard base64 (RFC 9474, section 4.2). */
+            blinded: string;
+            /** @description The device's Ed25519 signature of the request (docs/reference/anonymous-ballots.md), in standard base64. */
+            signature: string;
+        };
+        BlindSignature: {
+            /** @description 384 bytes in standard base64 (RFC 9474, section 4.3). */
+            blindSignature: string;
+        };
+        /** @description A member's request for their token as their device signed it. */
+        BallotTokenHolder: {
+            /** Format: uuid */
+            userId: string;
+            /** Format: int32 */
+            generation: number;
+            epoch: components["schemas"]["Epoch"];
+            blinded: string;
+            signature: string;
+        };
+        BallotTokenRequestList: {
+            items: components["schemas"]["BallotTokenHolder"][];
+            /** @description How many requests are missing because their person was erased. */
+            erased: number;
+            /** @description Leads to the next page; absent after the last. */
+            nextCursor?: string;
+        };
+        /** @description A ballot and the token it is cast with (docs/reference/anonymous-ballots.md); every binary field in standard base64. */
+        AnonymousBallot: {
+            /** @description The ballot's own Ed25519 public key, made for this poll and used for nothing else. */
+            key: string;
+            /** @description The 32 bytes RFC 9474 prepares the token message with. */
+            randomizer: string;
+            /** @description The unblinded signature of the poll's id and key. */
+            token: string;
+            /**
+             * Format: int32
+             * @description 1 for the first ballot, higher for each that replaces it.
+             */
+            revision: number;
+            /** @description The 12 bytes AES-256-GCM sealed with. */
+            nonce: string;
+            /** @description The choice, padded to 256 bytes and sealed under the poll's secret, with its tag. */
+            ciphertext: string;
+            /** @description The key's Ed25519 signature of the ballot. */
+            signature: string;
+        };
+        CastAnonymousBallot: {
+            /**
+             * Format: uuid
+             * @description The poll's message.
+             */
+            pollId: string;
+            ballot: components["schemas"]["AnonymousBallot"];
+        };
+        AnonymousBallotList: {
+            items: components["schemas"]["AnonymousBallot"][];
+            /** @description Leads to the next page; absent after the last. */
+            nextCursor?: string;
         };
         SealedBallotRequest: {
             ciphertext: components["schemas"]["BallotCiphertext"];
@@ -20485,6 +20652,136 @@ export interface operations {
             409: components["responses"]["IdempotencyKeyInFlight"];
             410: components["responses"]["MessageGone"];
             422: components["responses"]["IdempotencyKeyReused"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    createBallotKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BallotKey"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listBallotTokens: {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page; absent for the first. It is opaque: where a list is sorted by more than its id, it carries the last item's place in that order, and a cursor made for another order or list is refused with 422. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page; nextCursor leads to the next. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BallotTokenRequestList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    issueBallotToken: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BallotTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description The blind signature, which the device unblinds. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlindSignature"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    listAnonymousBallots: {
+        parameters: {
+            query?: {
+                /** @description nextCursor of the page before. */
+                cursor?: string;
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                messageId: components["parameters"]["MessageId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page; nextCursor leads to the next. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnonymousBallotList"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    castAnonymousBallot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CastAnonymousBallot"];
+            };
+        };
+        responses: {
+            /** @description The ballot is in the box. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["Problem"];
         };

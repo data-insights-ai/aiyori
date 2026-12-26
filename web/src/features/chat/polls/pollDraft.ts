@@ -38,10 +38,22 @@ export type Problems = Partial<Record<string, string>>;
 const instant = (d: TimeDraft, zone: string) =>
   d.on ? fromFields(d.day, d.time, zone) : undefined;
 
+const minute = 60_000;
+
+/** The problem with the closing of an anonymous poll in an encrypted
+ * channel: it closes only at a set time, 15 minutes to 30 days ahead, so
+ * that no ballot's time or an early closing tells whose it is. */
+function sealedClosing(closes: Date | undefined, now: Date): string | undefined {
+  if (!closes) return 'notAfterNow';
+  const ahead = closes.getTime() - now.getTime();
+  if (ahead < 15 * minute) return 'closesSoon';
+  return ahead > 30 * 24 * 60 * minute ? 'closesLate' : undefined;
+}
+
 /** The problems of a draft, at `now` in `zone`, as the server would refuse
  * them: a question, every option written and each once, times after now
- * and the reminder before the closing. */
-export function problemsOf(d: PollDraft, zone: string, now: Date): Problems {
+ * and the reminder before the closing; `sealed` in an encrypted channel. */
+export function problemsOf(d: PollDraft, zone: string, now: Date, sealed = false): Problems {
   const out: Problems = {};
   if (d.question.trim() === '') out.question = 'questionMissing';
   const seen = new Set<string>();
@@ -51,9 +63,18 @@ export function problemsOf(d: PollDraft, zone: string, now: Date): Problems {
     else if (seen.has(text)) out[`option-${o.key}`] = 'optionTwice';
     seen.add(text);
   }
+  return { ...out, ...timeProblems(d, zone, now, sealed) };
+}
+
+function timeProblems(d: PollDraft, zone: string, now: Date, sealed: boolean): Problems {
+  const out: Problems = {};
   const closes = instant(d.closes, zone);
   const remind = instant(d.remind, zone);
   if (d.closes.on && (!closes || closes <= now)) out.closes = 'notAfterNow';
+  else if (sealed && d.ballot === 'anonymous') {
+    const problem = sealedClosing(closes, now);
+    if (problem) out.closes = problem;
+  }
   if (d.remind.on && (!remind || remind <= now)) out.remind = 'notAfterNow';
   else if (remind && closes && remind >= closes) out.remind = 'notBeforeClosing';
   return out;

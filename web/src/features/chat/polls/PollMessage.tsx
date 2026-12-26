@@ -37,9 +37,12 @@ export interface PollWiring {
   /** Whether the caller may cast a first vote now. */
   canVote: boolean;
   vote: Request<{ choice: string[]; replace: boolean }>;
-  close: Request<undefined>;
+  /** Absent for a poll that closes only at its time. */
+  close?: Request<undefined>;
   /** Who chose what, on an open ballot. */
   votes: readonly Chosen[] | undefined;
+  /** What the status line says of the count, where not the server's. */
+  counted?: readonly string[];
   /** What the status line says beyond the vote and the count. */
   notes?: readonly string[];
 }
@@ -205,7 +208,9 @@ function PollActions({
   const { t } = useTranslation();
   const me = useMe().data;
   const channel = useChannel(frame.message.channelId).data;
+  const { close } = frame.wiring;
   const closer =
+    close !== undefined &&
     frame.wiring.closedAt === undefined &&
     channel !== undefined &&
     !channel.archived &&
@@ -223,9 +228,7 @@ function PollActions({
           {frame.poll.voted ? t('chat.poll.change') : t('chat.poll.vote')}
         </Button>
       )}
-      {closer && (
-        <ClosePoll close={frame.wiring.close} poll={frame.poll} markClosedHere={markClosedHere} />
-      )}
+      {closer && <ClosePoll close={close} poll={frame.poll} markClosedHere={markClosedHere} />}
     </div>
   );
 }
@@ -247,13 +250,20 @@ function statusLines(t: T, { wiring, poll }: Frame, vote: Vote): string[] {
     );
     if (poll.votes === 'final') lines.push(t('chat.poll.final'));
   }
-  if (poll.ballot === 'open' || closed) lines.push(t('chat.poll.voters', { count: poll.voters }));
-  else lines.push(t('chat.poll.hiddenUntilClosed'));
-  if (closed && !poll.countsShown && poll.voters > 0) lines.push(t('chat.poll.fewVoters'));
-  lines.push(...(wiring.notes ?? []));
+  lines.push(...(wiring.counted ?? countLines(t, poll, closed)), ...(wiring.notes ?? []));
   if (closed) lines.push(t('chat.poll.closed'));
   else if (!vote.may && !poll.voted) lines.push(t('chat.poll.readOnly'));
   return lines;
+}
+
+/** How many voted, as far as the ballot shows it. */
+function countLines(t: T, poll: Poll, closed: boolean): string[] {
+  if (poll.ballot !== 'open' && !closed) return [t('chat.poll.hiddenUntilClosed')];
+  const few = closed && !poll.countsShown && poll.voters > 0;
+  return [
+    t('chat.poll.voters', { count: poll.voters }),
+    ...(few ? [t('chat.poll.fewVoters')] : []),
+  ];
 }
 
 /** When the poll closes by itself, or closed. */
@@ -277,7 +287,7 @@ function ClosePoll({
   poll,
   markClosedHere,
 }: {
-  close: PollWiring['close'];
+  close: NonNullable<PollWiring['close']>;
   poll: Poll;
   markClosedHere: (here: boolean) => void;
 }) {

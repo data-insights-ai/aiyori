@@ -130,10 +130,13 @@ type HeldMessage struct {
 
 // AnonymousPoll is what a hold keeps of an anonymous poll (docs/explanation/documents-and-polls.md): the
 // counts its readers see (nil until they show) and who voted, by
-// account, without times; never who chose what.
+// account, without times; never who chose what. Of one in an encrypted
+// channel Voters took a ballot token, and Ballots are the ciphertexts the
+// server holds once it closed, which name nobody.
 type AnonymousPoll struct {
-	Counts map[string]int
-	Voters []uuid.UUID
+	Counts  map[string]int
+	Voters  []uuid.UUID
+	Ballots []string
 }
 
 // heldPage is how many messages HeldMessages reads at once.

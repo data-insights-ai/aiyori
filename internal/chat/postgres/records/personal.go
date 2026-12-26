@@ -100,6 +100,13 @@ func (s *Store) votesOf(ctx context.Context, userID uuid.UUID) ([]chat.Interacti
 	for _, r := range voted {
 		polls = append(polls, records.PollVote{MessageID: r.MessageID, ChannelID: r.ChannelID})
 	}
+	tokens, err := s.q(ctx).BallotTokensByUser(ctx, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, r := range tokens {
+		polls = append(polls, records.PollVote{MessageID: r.MessageID, ChannelID: r.ChannelID})
+	}
 	open, err := s.openVotesOf(ctx, userID)
 	polls = append(polls, open...)
 	slices.SortFunc(polls, func(a, b records.PollVote) int { return a.MessageID.Compare(b.MessageID) })

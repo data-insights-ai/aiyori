@@ -1102,7 +1102,6 @@
       "openHint": "Alle in der Unterhaltung sehen laufend, wer was gewählt hat.",
       "anonymous": "Anonym",
       "anonymousHint": "Niemand sieht, wer was gewählt hat. Zahlen erscheinen erst, wenn die Umfrage endet, und nur ab drei Abstimmenden.",
-      "anonymousComing": "Kommt in verschlüsselte Kanäle, sobald eine externe Prüfung des Entwurfs abgeschlossen ist.",
       "closes": "Zu einer festen Zeit beenden",
       "closesHint": "Sonst beenden Sie oder ein Kanaleigentümer sie.",
       "remind": "An alle erinnern, die nicht abgestimmt haben",
@@ -1111,7 +1110,11 @@
       "notBeforeClosing": "Bitte wählen Sie eine Zeit, bevor die Umfrage endet.",
       "decision": "Ergebnis als Entscheidung festhalten",
       "decisionHint": "Beim Beenden kommt die Option mit den meisten Stimmen ins Protokoll des Kanals. Ein Gleichstand fügt nichts hinzu, ebenso eine anonyme Umfrage mit weniger als drei Abstimmenden.",
-      "forbidden": "Sie können hier keine Umfrage senden."
+      "forbidden": "Sie können hier keine Umfrage senden.",
+      "anonymousSealedHint": "Niemand sieht, wer was gewählt hat, auch der Server nicht. Wer abgestimmt hat, zeigt sich nach dem Ende der Umfrage, das Ergebnis ab drei Stimmen.",
+      "closesRequired": "Eine anonyme Umfrage in einem verschlüsselten Kanal endet nur zu dieser Zeit, frühestens in 15 Minuten und spätestens in 30 Tagen.",
+      "closesSoon": "Bitte wählen Sie eine Zeit, die mindestens 15 Minuten entfernt ist.",
+      "closesLate": "Bitte wählen Sie eine Zeit, die höchstens 30 Tage entfernt ist."
     },
     "groupLinks": {
       "title": "Verknüpfte Gruppen",
@@ -3977,7 +3980,29 @@
       "unopened_one": "Dieses Gerät kann {{count}} Stimme nicht öffnen und zählt sie nicht.",
       "unopened_other": "Dieses Gerät kann {{count}} Stimmen nicht öffnen und zählt sie nicht.",
       "dropped_one": "{{count}} Stimme wurde nicht gezählt: Sie stammt nicht von der Person, unter der sie steht, gilt nicht dieser Umfrage oder ist keine gültige Wahl.",
-      "dropped_other": "{{count}} Stimmen wurden nicht gezählt: Sie stammen nicht von der Person, unter der sie stehen, gelten nicht dieser Umfrage oder sind keine gültige Wahl."
+      "dropped_other": "{{count}} Stimmen wurden nicht gezählt: Sie stammen nicht von der Person, unter der sie stehen, gelten nicht dieser Umfrage oder sind keine gültige Wahl.",
+      "anonymous": {
+        "waiting": "Ihre Stimme geht innerhalb der nächsten Stunde zu einer zufälligen Zeit von selbst an den Server, damit die Zeit nicht verrät, dass sie Ihre ist. Lassen Sie Aiyori offen oder öffnen Sie es wieder, bevor die Umfrage endet: Sonst zählt Ihre Stimme nicht.",
+        "late": "Ihre Stimme hat den Server nicht erreicht, bevor die Umfrage endete. Sie zählt nicht.",
+        "unfinished": "Ihre Stimmabgabe wurde unterbrochen. Bitte wählen Sie erneut und stimmen Sie ab.",
+        "cannot": "Dieses Gerät kann hier nicht abstimmen: Es war nicht in der verschlüsselten Gruppe des Kanals, als die Umfrage gesendet wurde.",
+        "elsewhere": "Sie haben auf einem anderen Gerät abgestimmt. Nur jenes Gerät kann Ihre Stimme ändern.",
+        "conflict": "Die Umfrage nimmt keine Stimmen mehr an, Ihre lässt sich nicht ändern, oder Sie haben auf einem anderen Gerät abgestimmt.",
+        "cannotVote": "Dieses Gerät kann in dieser Umfrage nicht abstimmen: Es war nicht in der verschlüsselten Gruppe des Kanals, als die Umfrage gesendet wurde, oder der Schlüssel der Umfrage ist nicht in Ordnung.",
+        "counting": "Dieses Gerät zählt die Stimmen, sobald der Server die Umfrage beendet hat.",
+        "cannotCount": "Dieses Gerät kann die Stimmen nicht zählen: Es war nicht in der verschlüsselten Gruppe des Kanals, als die Umfrage gesendet wurde, oder die Umfrage endete vor mehr als einer Woche.",
+        "code": "Prüfcode {{code}}. Mitglieder, die denselben Code sehen, haben dieselben Stimmen gezählt.",
+        "spoiled_one": "{{count}} Stimme enthält keine gültige Wahl.",
+        "spoiled_other": "{{count}} Stimmen enthalten keine gültige Wahl.",
+        "erased_one": "{{count}} Stimme gehört zu niemandem, den der Server noch nennt, etwa nach dem Löschen eines Kontos.",
+        "erased_other": "{{count}} Stimmen gehören zu niemandem, den der Server noch nennt, etwa nach dem Löschen von Konten.",
+        "mismatchTitle": "Das Abstimmen ist auf diesem Gerät gesperrt",
+        "mismatch": "Der Server beschreibt diese Umfrage anders, als ihr Absender sie verschlüsselt hat. Eine Stimme bliebe hier vielleicht nicht anonym.",
+        "stuffedTitle": "Dem Ergebnis ist nicht zu trauen",
+        "stuffed": "Der Server führt {{ballots}} Stimmen, nachweislich teilgenommen haben aber nur {{asked}} Mitglieder. Es können Stimmen hinzugefügt worden sein, daher wird kein Ergebnis gezeigt.",
+        "missingTitle": "Ihre Stimme fehlt",
+        "missing": "Die Liste des Servers enthält Ihre Stimme nicht so, wie dieses Gerät sie zuletzt gesendet hat. Der Server hat sie vielleicht ausgelassen."
+      }
     },
     "unknownBrowser": "Browser",
     "passkeyLabel": "Aiyori-Schlüsselsicherung",

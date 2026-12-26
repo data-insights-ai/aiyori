@@ -104,6 +104,7 @@ func (s *Store) ReleaseUnheld(_ context.Context, held chat.Held) (int, error) {
 		delete(s.data.held, id)
 		delete(s.data.interactions, id)
 		delete(s.data.sealedPolls, id)
+		delete(s.data.blind.boxes, id)
 		n++
 	}
 	return n, nil

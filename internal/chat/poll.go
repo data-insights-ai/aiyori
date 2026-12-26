@@ -253,6 +253,9 @@ type NewSealedPoll struct {
 	Votes    PollVotes
 	Ballot   PollBallot
 	ClosesAt *time.Time
+	// KeyID is the author's unused key (BallotKey) an anonymous one signs
+	// its tokens with.
+	KeyID uuid.UUID
 }
 
 // SealedBallot is a voter's ballot on a sealed poll as their device
@@ -278,7 +281,8 @@ type SealedVoting struct {
 	Replace    bool
 }
 
-// BallotCount is how many voted on a sealed poll and whether the caller did.
+// BallotCount is how many voted on a sealed poll and whether the caller did:
+// on an anonymous one none until it closed, and whether they took a token.
 type BallotCount struct {
 	Voters int
 	Voted  bool
@@ -296,6 +300,7 @@ type SealedPollView struct {
 
 // SealedPollStore keeps sealed polls beside their messages.
 type SealedPollStore interface {
+	AnonymousPollStore
 	InsertSealedPoll(ctx context.Context, p SealedPoll) error
 	// SealedPollsOf returns the sealed polls among ids.
 	SealedPollsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]SealedPoll, error)

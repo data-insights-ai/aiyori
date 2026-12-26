@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import type { components } from '../../../api/schema.gen';
+import { BallotBox, type SigningKey } from './ballotBox';
 
 // The chat mock's memory of sealed polls (docs/explanation/documents-and-polls.md, "Polls, sealed"),
 // beside chatState.ts; sealedPolls.ts answers from it. As on the server, it
@@ -18,34 +19,63 @@ interface Kept {
   closedAt?: string;
   /** One per voter, the latest. */
   ballots: SealedBallot[];
+  /** An anonymous poll's requests and ballots, and what closes it. */
+  box?: BallotBox;
+  closing?: ReturnType<typeof setTimeout>;
 }
 
 export const sealedPolls = new Map<string, Kept>();
 
+/** The keys made for polls not posted yet. */
+export const ballotKeys = new Map<string, SigningKey>();
+
 export function resetSealedPolls() {
+  for (const p of sealedPolls.values()) clearTimeout(p.closing);
   sealedPolls.clear();
+  ballotKeys.clear();
 }
 
 /** The status the server refuses a new sealed poll with, or undefined:
- * only with ciphertext, never anonymous, closing in the future. */
+ * only with ciphertext, closing in the future, and an anonymous one with a
+ * key of its own and at least a quarter of an hour. */
 export function sealedPollRefusal(body: {
   ciphertext?: string;
   sealedPoll?: NewSealedPoll;
 }): 422 | undefined {
   const p = body.sealedPoll;
   if (p === undefined) return undefined;
-  if (body.ciphertext === undefined || p.ballot === 'anonymous') return 422;
-  return p.closesAt !== undefined && Date.parse(p.closesAt) <= Date.now() ? 422 : undefined;
+  if (body.ciphertext === undefined) return 422;
+  const left = p.closesAt === undefined ? undefined : Date.parse(p.closesAt) - Date.now();
+  if (p.ballot !== 'anonymous') return left !== undefined && left <= 0 ? 422 : undefined;
+  const sound = p.keyId !== undefined && ballotKeys.has(p.keyId);
+  return sound && left !== undefined && left >= 14 * 60_000 ? undefined : 422;
 }
 
-export function addSealedPoll(messageId: string, p: NewSealedPoll) {
-  sealedPolls.set(messageId, {
+/** Keeps a new sealed poll; an anonymous one closes by itself, which
+ * closed tells. */
+export function addSealedPoll(messageId: string, p: NewSealedPoll, closed: () => void) {
+  const key = ballotKeys.get(p.keyId ?? '');
+  const kept: Kept = {
     votes: p.votes ?? 'changeable',
-    ballot: 'open',
+    ballot: p.ballot ?? 'open',
     ...(p.closesAt === undefined ? {} : { closesAt: p.closesAt }),
     ballots: [],
-  });
+  };
+  if (key && p.closesAt !== undefined) {
+    kept.box = new BallotBox(key);
+    ballotKeys.delete(key.id);
+    kept.closing = setTimeout(
+      () => {
+        if (closeSealedPoll(messageId)) closed();
+      },
+      Date.parse(p.closesAt) - Date.now(),
+    );
+  }
+  sealedPolls.set(messageId, kept);
 }
+
+/** Whether a poll still takes tokens and ballots. */
+export const takesVotes = (p: Kept) => !closed(p);
 
 const closed = (p: Kept) =>
   p.closedAt !== undefined || (p.closesAt !== undefined && Date.parse(p.closesAt) <= Date.now());
@@ -59,14 +89,15 @@ export function sealedPollView(
 ): SealedPoll | undefined {
   const p = sealedPolls.get(messageId);
   if (!p) return undefined;
-  const voted = p.ballots.some((b) => b.userId === me);
+  const voted = (p.box?.requests ?? p.ballots).some((b) => b.userId === me);
+  const boxed = p.closedAt === undefined ? 0 : p.box?.ballots.length;
   const open = member && !closed(p);
   return {
     votes: p.votes,
     ballot: p.ballot,
     ...(p.closesAt === undefined ? {} : { closesAt: p.closesAt }),
     ...(p.closedAt === undefined ? {} : { closedAt: p.closedAt }),
-    voters: p.ballots.length,
+    voters: p.box ? (boxed ?? 0) : p.ballots.length,
     voted,
     canVote: open && !voted,
     canChange: open && voted && p.votes === 'changeable',

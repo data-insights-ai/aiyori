@@ -203,7 +203,7 @@ test('an end-to-end encrypted channel’s composer runs the poll action too', as
   expect(composerActions(true)).toContain(pollAction);
 });
 
-test('a sealed poll shows the anonymous ballot as coming and asks for no reminder or decision', async () => {
+test('a sealed poll’s anonymous ballot closes at a set time, and no sealed poll reminds or records a decision', async () => {
   const channel = state.channels.find((c) => c.id === general);
   if (!channel) throw new Error('no #general');
   channel.encrypted = true;
@@ -219,10 +219,13 @@ test('a sealed poll shows the anonymous ballot as coming and asks for no reminde
     ));
     const dialog = within(await screen.findByRole('dialog', { name: 'New poll' }));
     const anonymous = await dialog.findByRole('radio', { name: /Anonymous/ });
-    expect(anonymous).toBeDisabled();
-    expect(anonymous).toHaveAccessibleDescription(/Coming to encrypted channels/);
-    expect(dialog.getByRole('radio', { name: /Open/ })).toBeChecked();
-    expect(dialog.getByText('Close at a set time')).toBeInTheDocument();
+    expect(anonymous).toHaveAccessibleDescription(/not even the server/);
+    const closes = dialog.getByRole('checkbox', { name: /Close at a set time/ });
+    expect(closes).not.toBeChecked();
+    await userEvent.click(anonymous);
+    expect(closes).toBeChecked();
+    expect(closes).toBeDisabled();
+    expect(closes).toHaveAccessibleDescription(/15 minutes to 30 days/);
     expect(dialog.queryByText('Remind who has not voted')).not.toBeInTheDocument();
     expect(dialog.queryByText('Record the outcome as a decision')).not.toBeInTheDocument();
   } finally {

@@ -188,6 +188,9 @@ func (s *Service) EditSealed(ctx context.Context, messageID uuid.UUID, sealed *c
 	if err != nil {
 		return chat.MessageView{}, err
 	}
+	if err := s.k.CheckEditable(ctx, messageID); err != nil {
+		return chat.MessageView{}, err
+	}
 	ciphertext := ""
 	if sealed != nil {
 		if ciphertext, err = chat.NormalizeCiphertext(sealed.Ciphertext); err != nil {

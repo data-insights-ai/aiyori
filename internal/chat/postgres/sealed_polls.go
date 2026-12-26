@@ -28,6 +28,13 @@ func (s *Store) SealedPollsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 	for _, r := range rows {
 		out[r.MessageID] = toSealedPoll(r)
 	}
+	if err != nil || len(rows) == len(ids) {
+		return out, err
+	}
+	anonymous, err := s.q(ctx).SealedAnonymousPollsOf(ctx, ids)
+	for _, r := range anonymous {
+		out[r.MessageID] = anonymousPoll(r.MessageID, r.Votes, r.ClosesAt, r.ClosedAt)
+	}
 	return out, err
 }
 
@@ -38,12 +45,22 @@ func (s *Store) BallotCounts(ctx context.Context, ids []uuid.UUID, caller uuid.U
 	for _, r := range rows {
 		out[r.MessageID] = chat.BallotCount{Voters: int(r.Voters), Voted: r.Voted}
 	}
+	if err != nil || len(rows) == len(ids) {
+		return out, err
+	}
+	anonymous, err := s.q(ctx).AnonymousBallotCounts(ctx, gen.AnonymousBallotCountsParams{Ids: ids, Caller: caller})
+	for _, r := range anonymous {
+		out[r.MessageID] = chat.BallotCount{Voters: int(r.Voters), Voted: r.Voted}
+	}
 	return out, err
 }
 
 // DeleteSealedPoll implements chat.Store; the caller runs it in InTx.
 func (s *Store) DeleteSealedPoll(ctx context.Context, messageID uuid.UUID) error {
-	return s.q(ctx).DeleteSealedPoll(ctx, messageID)
+	if err := s.q(ctx).DeleteSealedPoll(ctx, messageID); err != nil {
+		return err
+	}
+	return s.q(ctx).DeleteSealedAnonymousPollsOf(ctx, []uuid.UUID{messageID})
 }
 
 // SealedPollForUpdate implements polls.Store.

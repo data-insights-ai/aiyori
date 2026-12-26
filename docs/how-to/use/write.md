@@ -240,8 +240,6 @@ learns who voted and when, never what. Each member's device opens the
 votes and counts them, so everyone sees the same result and who chose
 what.
 
-- The ballot is always **Open**. **Anonymous** shows as coming: it
-  follows once an outside review of its design is done.
 - Such a poll has no reminder and records no decision: both would need
   the server to read the poll.
 - Your device counts a vote only from the person it is listed under,
@@ -263,6 +261,28 @@ what.
 - The server could withhold a vote from the list, or list one the voter
   replaced, as it can withhold any message: devices count what it
   lists.
+
+**Anonymous polls in encrypted channels.** With the ballot
+**Anonymous** nobody sees who chose what, not even the server. Such a
+poll always has a closing time, 15 minutes to 30 days ahead, and nobody
+closes it earlier.
+
+- Your vote goes to the server by itself at a random time within the
+  hour, so that the time does not tell it is yours. Keep Aiyori open, or
+  open it again before the poll closes; otherwise your vote does not
+  count, and the poll says so.
+- Who voted, and what the votes come to, shows once the poll closed; the
+  result only with three votes or more. If everyone chose the same, the
+  result tells each choice.
+- Only the device you voted on can change your vote. A device that joined
+  the channel after the poll was posted, or was restored from your key
+  backup, can neither vote nor count.
+- Under the result stands a check code. Members who see the same code
+  counted the same votes: compare it if the outcome matters.
+- The poll shows no result if the server lists more votes than members
+  who took part, and says so if your own vote is missing.
+- The server sees the network address from which a vote comes. If that
+  must not point to you, vote from a network others use too.
 
 ## Start a video call
 

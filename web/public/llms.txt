@@ -161,6 +161,7 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `castSealedBallot` (POST /api/v1/messages/{messageId}/ballots, chat:write): Cast the caller's ballot on a sealed poll.
 - `clearMyStatus` (DELETE /api/v1/me/status, chat:write): Clear the caller's custom status.
 - `closeSealedPoll` (POST /api/v1/messages/{messageId}/sealed-poll/close, chat:write): Close a sealed poll before its time.
+- `createBallotKey` (POST /api/v1/ballot-keys, chat:write): Get the signing key a new anonymous sealed poll is posted with.
 - `createChannel` (POST /api/v1/channels, chat:write): Create a public or private channel owned by the caller.
 - `createLabel` (POST /api/v1/labels, chat:admin-write): Create a channel label.
 - `deleteAttachment` (DELETE /api/v1/attachments/{attachmentId}, chat:write): Delete one of the caller's uploads that is not attached yet.
@@ -181,8 +182,11 @@ Channels, direct conversations, their members and messages; pins, saved messages
 - `getMySidebar` (GET /api/v1/me/sidebar, chat:read): Get how the caller arranged the conversations in their sidebar.
 - `getRealtimeToken` (GET /api/v1/realtime/token, chat:read): Get a token for the realtime WebSocket.
 - `hideConversation` (PUT /api/v1/channels/{channelId}/hidden, chat:write): Close a direct or group conversation in the caller's sidebar, as Mattermost's "Close conversation" and Slack's "Hide".
+- `issueBallotToken` (POST /api/v1/messages/{messageId}/ballot-tokens, chat:write): Take the caller's one ballot token of an anonymous sealed poll.
 - `joinChannel` (POST /api/v1/channels/{channelId}/join, chat:write): Join a public channel.
 - `linkChannelGroup` (PUT /api/v1/channels/{channelId}/groups/{groupId}, chat:write): Make a channel follow a group.
+- `listAnonymousBallots` (GET /api/v1/messages/{messageId}/anonymous-ballots, chat:read): List the ballots of a closed anonymous sealed poll, for members' devices to verify and tally.
+- `listBallotTokens` (GET /api/v1/messages/{messageId}/ballot-tokens, chat:read): List who took a ballot token of a closed anonymous sealed poll.
 - `listChannelChanges` (GET /api/v1/channels/{channelId}/changes, chat:read): List what changed in a channel after a position, oldest first.
 - `listChannelDirectory` (GET /api/v1/channel-directory, chat:read): Browse the channels, with their member counts and the caller's role; the open public ones and the caller's private ones unless `type` or `show` asks otherwise.
 - `listChannelFiles` (GET /api/v1/channels/{channelId}/files, chat:read): List the files of a channel's messages, newest first or by name or size.
