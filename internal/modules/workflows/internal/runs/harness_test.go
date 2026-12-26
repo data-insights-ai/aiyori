@@ -88,7 +88,7 @@ func newWorld(t *testing.T) *world {
 		w.channel: {w.owner: chat.RoleOwner, w.member: chat.RoleMember},
 		w.second:  {w.owner: chat.RoleMember},
 	}, encrypted: map[uuid.UUID]bool{}, archived: map[uuid.UUID]bool{}, bodies: map[uuid.UUID]string{}, messages: map[uuid.UUID]chat.MessageView{}}
-	w.store.Audit, w.tools = w.audit, newTools()
+	w.store.Audit, w.tools = w.audit, newTools(func() time.Time { return w.now })
 	w.chat.now = func() time.Time { return w.now }
 	w.record = &fakeRecord{chat: w.chat}
 	w.accounts = &fakeAccounts{kinds: map[uuid.UUID]identity.Kind{

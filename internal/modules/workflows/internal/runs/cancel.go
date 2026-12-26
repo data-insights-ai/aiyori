@@ -256,3 +256,41 @@ func (s *Service) dropFormsIn(ctx context.Context, accountID, place uuid.UUID) e
 		after = forms[len(forms)-1].MessageID
 	}
 }
+
+// endCall empties the call of a connector step that ended with a move of
+// its run, which holds its answer now, and has nobody wait for its
+// questions. One whose results the run could not hold (Acted) keeps them
+// for a retry. What fails here connectors' purge makes good, and the
+// questions show to nobody once their step ended.
+func (s *Service) endCall(ctx context.Context, r workflows.Run, st workflows.StepRun) {
+	if st.Kind != "connector" || s.p.Connectors == nil {
+		return
+	}
+	var err error
+	if !st.Acted() {
+		err = s.p.Connectors.EndCall(ctx, st.EffectID)
+	}
+	if err = errors.Join(err, s.unaskAll(ctx, r.ID, st.EffectID)); err != nil {
+		s.p.Logger.LogAttrs(ctx, slog.LevelWarn, "workflows: a connector call could not be emptied",
+			slog.String("run", r.ID.String()), slog.Any("error", err))
+	}
+}
+
+// unaskAll has nobody wait for the questions of a step's call any more.
+func (s *Service) unaskAll(ctx context.Context, runID, effect uuid.UUID) error {
+	questions, err := s.p.Store.Questions(ctx, runID, effect)
+	if err != nil {
+		return err
+	}
+	return s.unask(ctx, runID, effect, questions)
+}
+
+// unask has nobody wait for those of the questions any more.
+func (s *Service) unask(ctx context.Context, runID, effect uuid.UUID, questions []uuid.UUID) error {
+	for _, id := range questions {
+		if err := s.p.Store.SetAsked(ctx, workflows.Asked{MessageID: id, RunID: runID, EffectID: effect}, nil); err != nil {
+			return err
+		}
+	}
+	return nil
+}

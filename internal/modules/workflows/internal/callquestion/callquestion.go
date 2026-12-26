@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 
-// Package callquestion says what a message shows that asks a person for
-// their yes to a call of a connector's tool.
+// Package callquestion is the message that asks a person for their yes to
+// a call of a connector's tool: what it shows, and which one it is.
 package callquestion
 
 import (

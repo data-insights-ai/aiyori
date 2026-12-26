@@ -44,9 +44,9 @@ func (w *worker) thread(
 		}
 	}
 	rootKey := []string{w.r.Namespace(), conversation, root.User, strconv.FormatInt(root.CreateAt, 10)}
-	ids := []uuid.UUID{messageID(millis(root.CreateAt), rootKey...)}
+	ids := []uuid.UUID{chat.MessageIDAt(millis(root.CreateAt), rootKey...)}
 	for _, r := range posts[1:] {
-		ids = append(ids, messageID(millis(r.CreateAt), append(slices.Clone(rootKey), r.User, strconv.FormatInt(r.CreateAt, 10))...))
+		ids = append(ids, chat.MessageIDAt(millis(r.CreateAt), append(slices.Clone(rootKey), r.User, strconv.FormatInt(r.CreateAt, 10))...))
 	}
 	if err := w.lookupMade(ctx, ids); err != nil {
 		return err
@@ -87,8 +87,8 @@ func (w *worker) known(usernames []string) []uuid.UUID {
 // by their text.
 func (w *worker) message(ctx context.Context, channelID, rootID uuid.UUID, key []string, p mattermost.Reply) (uuid.UUID, error) {
 	at := millis(p.CreateAt)
-	in := importing.ImportedMessage{ID: messageID(at, key...), ChannelID: channelID, ThreadRootID: rootID, AuthorID: w.people[p.User],
-		CreatedAt: at, Pinned: p.IsPinned, Made: w.made[messageID(at, key...)]}
+	in := importing.ImportedMessage{ID: chat.MessageIDAt(at, key...), ChannelID: channelID, ThreadRootID: rootID, AuthorID: w.people[p.User],
+		CreatedAt: at, Pinned: p.IsPinned, Made: w.made[chat.MessageIDAt(at, key...)]}
 	if p.EditAt > p.CreateAt {
 		edited := millis(p.EditAt)
 		in.EditedAt = &edited
@@ -113,7 +113,7 @@ func (w *worker) message(ctx context.Context, channelID, rootID uuid.UUID, key [
 	in.Priority, in.Acknowledgements = w.priority(rootID, p)
 	res, err := w.importMessage(ctx, in)
 	if errors.Is(err, importing.ErrSameTime) {
-		in.ID = messageID(at, append(slices.Clone(key), text)...)
+		in.ID = chat.MessageIDAt(at, append(slices.Clone(key), text)...)
 		if in.Files, err = w.files(in.ID, p.Attachments); err != nil {
 			return uuid.UUID{}, err
 		}

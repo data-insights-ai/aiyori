@@ -29,13 +29,17 @@ type fakeTools struct {
 	order    []uuid.UUID
 	allowed  []string
 	ended    map[uuid.UUID]bool
+	now      func() time.Time
+	// titling runs once as the next question is written, before it is noted.
+	titling func()
 }
 
-func newTools() *fakeTools {
-	return &fakeTools{asks: map[uuid.UUID][]connectors.CallQuestion{}, calls: map[uuid.UUID]*connectors.Call{}, ended: map[uuid.UUID]bool{}}
+func newTools(now func() time.Time) *fakeTools {
+	return &fakeTools{now: now, asks: map[uuid.UUID][]connectors.CallQuestion{}, calls: map[uuid.UUID]*connectors.Call{}, ended: map[uuid.UUID]bool{}}
 }
 
 func (f *fakeTools) step(c *connectors.Call) {
+	c.ChangedAt = f.now()
 	if left := f.asks[c.ID]; len(left) > 0 {
 		c.State, c.CallQuestion, f.asks[c.ID] = connectors.CallAsks, left[0], left[1:]
 		return
@@ -80,7 +84,13 @@ func (f *fakeTools) EndCalls(_ context.Context, workflowID uuid.UUID) error {
 	return nil
 }
 
-func (f *fakeTools) TitleOf(context.Context, uuid.UUID) (string, error) { return "Tickets", nil }
+func (f *fakeTools) TitleOf(context.Context, uuid.UUID) (string, error) {
+	if hook := f.titling; hook != nil {
+		f.titling = nil
+		hook()
+	}
+	return "Tickets", nil
+}
 
 func (f *fakeTools) CheckCall(_ context.Context, _ connectors.Run, _ uuid.UUID, tool string) (connectors.CallProblem, error) {
 	if tool == "gone" {

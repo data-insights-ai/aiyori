@@ -6,12 +6,15 @@ package postgres_test
 
 import (
 	"errors"
+	"slices"
+	"sync"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/app/testdb"
 	"github.com/data-insights-ai/aiyori/internal/audit/audittest"
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/postgres"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/workflowstest"
@@ -137,5 +140,44 @@ func TestACallsQuestionStandsForItsStep(t *testing.T) {
 	}
 	if got, err := store.Questions(t.Context(), r.ID, effect); err != nil || len(got) != 0 {
 		t.Errorf("after it: %v, %v", got, err)
+	}
+}
+
+// Jobs that note one question at once agree on its message; one known to
+// ask no more is passed over, and another question is its own.
+func TestJobsNoteAQuestionOnce(t *testing.T) {
+	pool, _ := testdb.New(t)
+	store := postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), func() {}), &workflowstest.Queue{}, &audittest.Recorder{})
+	w := storedWorkflow(t, store, definition)
+	r, _, err := store.InsertRun(t.Context(), runOf(w, "member:1"), workflows.RunLimits{PerHour: 10, AtOnce: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	effect, ada := uuid.NewV7(), uuid.NewV7()
+	note := func(after time.Duration, key string, before ...uuid.UUID) uuid.UUID {
+		id, err := store.NoteQuestion(t.Context(), workflows.Asked{
+			MessageID: chat.MessageIDAt(runsAt.Add(after), key), EffectID: effect, RunID: r.ID, ChannelID: w.ChannelID, AccountID: uuid.NewV7(),
+			CreatedAt: runsAt, ExpiresAt: runsAt.Add(time.Hour),
+		}, []uuid.UUID{ada}, before)
+		if err != nil {
+			t.Error(err)
+		}
+		return id
+	}
+	ids := make([]uuid.UUID, 4)
+	var jobs sync.WaitGroup
+	for i := range ids {
+		jobs.Go(func() { ids[i] = note(time.Duration(i)*time.Second, "one") })
+	}
+	jobs.Wait()
+	if slices.ContainsFunc(ids, func(id uuid.UUID) bool { return id != ids[0] }) {
+		t.Errorf("four jobs noted %v", ids)
+	}
+	other, again := note(0, "two"), note(time.Minute, "one", ids[0])
+	if other != chat.MessageIDAt(runsAt, "two") || again != chat.MessageIDAt(runsAt.Add(time.Minute), "one") {
+		t.Errorf("another question noted %v, the first again %v", other, again)
+	}
+	if got, err := store.Questions(t.Context(), r.ID, effect); err != nil || len(got) != 3 {
+		t.Errorf("the step's questions: %v, %v", got, err)
 	}
 }

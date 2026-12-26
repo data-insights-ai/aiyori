@@ -11,6 +11,8 @@ import (
 
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
+
+	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/callquestion"
 )
 
 type advancer struct{ ran []uuid.UUID }
@@ -37,8 +39,9 @@ func TestARunsJobIsRetriedAndStaysShort(t *testing.T) {
 	if err != nil || !slices.Equal(a.ran, []uuid.UUID{id}) {
 		t.Errorf("worked %v, %v", a.ran, err)
 	}
-	if w.Timeout(nil) != Timeout {
-		t.Error("timeout")
+	// A question a job noted counts as lost once no job can still post it.
+	if w.Timeout(nil) != Timeout || Timeout >= callquestion.Posting {
+		t.Errorf("a job may take %v, and post a question for %v", w.Timeout(nil), callquestion.Posting)
 	}
 	if err := (&Queue{}).EnqueueTx(t.Context(), nil, id); err == nil {
 		t.Error("a queue without a client took a run")

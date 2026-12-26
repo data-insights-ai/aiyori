@@ -94,7 +94,8 @@ func NewRequest() Request { return Request{ID: uuid.NewV7()} }
 // DerivedID is the same id for the same message, purpose and person, so a
 // request a producer may make again (a mention added by an edit, and by a
 // later edit once more) reaches the person once. It is a version 8 UUID
-// of the inputs' SHA-256.
+// of the inputs' SHA-256, in no order, so never the id of a message
+// (chat.MessageIDAt).
 func DerivedID(messageID uuid.UUID, purpose string, userID uuid.UUID) uuid.UUID {
 	sum := sha256.Sum256(slices.Concat(messageID[:], []byte(purpose), userID[:]))
 	var id uuid.UUID

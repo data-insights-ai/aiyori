@@ -44,6 +44,20 @@ func (s *Store) SetAsked(_ context.Context, a workflows.Asked, people []uuid.UUI
 	return nil
 }
 
+// NoteQuestion implements workflows.AskStore.
+func (s *Store) NoteQuestion(ctx context.Context, a workflows.Asked, people, before []uuid.UUID) (uuid.UUID, error) {
+	noted, err := s.Questions(ctx, a.RunID, a.EffectID)
+	if err != nil {
+		return uuid.UUID{}, err
+	}
+	for _, id := range noted {
+		if a.SameQuestion(id) && !slices.Contains(before, id) {
+			return id, nil
+		}
+	}
+	return a.MessageID, s.SetAsked(ctx, a, people)
+}
+
 // Questions implements workflows.AskStore; it takes only its own lock,
 // since a step is closed under the store's (SettleAbandoned).
 func (s *Store) Questions(_ context.Context, runID, effectID uuid.UUID) ([]uuid.UUID, error) {

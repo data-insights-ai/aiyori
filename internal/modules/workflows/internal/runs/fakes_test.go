@@ -305,13 +305,15 @@ type fakeAsk struct {
 	ui      chat.NewInteraction
 	answers []chat.InteractionAnswer
 	closed  bool
+	// closedAt is when, for closed.
+	closedAt time.Time
 }
 
 // view is the buttons as a reader sees them.
 func (a *fakeAsk) view() *chat.InteractionView {
 	v := &chat.InteractionView{Answers: chat.AnswerSummary{Count: len(a.answers)}}
 	if a.closed {
-		v.ClosedAt = new(time.Time{})
+		v.ClosedAt = new(a.closedAt)
 	}
 	return v
 }
@@ -357,7 +359,9 @@ func (c *fakeChat) UpdateInteraction(ctx context.Context, messageID uuid.UUID, c
 	if !ok || a.sender != c.caller(ctx) || !c.senderReads(messageID) {
 		return chat.MessageView{}, chat.ErrForbidden
 	}
-	a.closed = a.closed || change.Close
+	if change.Close && !a.closed {
+		a.closed, a.closedAt = true, c.now()
+	}
 	return c.messages[messageID], nil
 }
 

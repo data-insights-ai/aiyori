@@ -4,9 +4,13 @@ package chat
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat/rich"
@@ -295,7 +299,8 @@ type NewMessage struct {
 	// the member and the thread. Lists and read positions follow the ids,
 	// so a preset one, made before, stands below what others posted since:
 	// whoever read up to one of those has this one as read (README.md,
-	// "Order and unread go by id").
+	// "Order and unread go by id"). One derived from what it is for is
+	// MessageIDAt's.
 	ID uuid.UUID
 	// Once, when set, is the request's Idempotency-Key: a message it
 	// posted already is returned as it is, and a new one is named in its
@@ -354,4 +359,25 @@ type NewMessage struct {
 // (SealedPoll) is none: the server shows nothing of it but its modes.
 func (n NewMessage) Structured() bool {
 	return n.Interaction != nil || n.Poll != nil || len(n.Cards) > 0
+}
+
+// MessageIDAt is the id of the message of key posted at at (NewMessage.ID):
+// the same for the same two, so a job that runs again finds its message.
+// Lists and read positions follow the ids (README.md, "Order and unread go
+// by id"), so it is a UUIDv7 of that time, to the millisecond, its random
+// part taken from the key: a hash alone would stand anywhere, mostly after
+// every later message, which whoever read it would never have as unread.
+// at must be about when it is posted: what others posted since would
+// stand below it, and it would count as read to who read theirs. A job
+// that runs again passes the same, or finds the id it kept.
+func MessageIDAt(at time.Time, key ...string) uuid.UUID {
+	h := sha256.Sum256([]byte(strings.Join(key, "\x00")))
+	var id uuid.UUID
+	var ms [8]byte
+	binary.BigEndian.PutUint64(ms[:], uint64(at.UnixMilli()))
+	copy(id[:6], ms[2:])
+	copy(id[6:], h[:10])
+	id[6] = 0x70 | id[6]&0x0f
+	id[8] = 0x80 | id[8]&0x3f
+	return id
 }
