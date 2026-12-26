@@ -3,6 +3,7 @@
 package workflows
 
 import (
+	"bytes"
 	"cmp"
 	"context"
 	"errors"
@@ -37,6 +38,10 @@ type Asked struct {
 	// ExpiresAt is the step's deadline.
 	ExpiresAt time.Time
 }
+
+// SameQuestion reports whether the message id asks what a's does: their
+// ids are equal but for the time (chat.MessageIDAt).
+func (a Asked) SameQuestion(id uuid.UUID) bool { return bytes.Equal(a.MessageID[6:], id[6:]) }
 
 // Unconfirmed is a version whose calls wait for the one who confirms
 // them (Confirmer) as long as a run of it is open (listProposals, kind
@@ -78,6 +83,11 @@ type AskStore interface {
 	// people (none once it ended), and tells each whose list changed
 	// (waiting.EventChanged on their user:<id>) in its transaction.
 	SetAsked(ctx context.Context, a Asked, people []uuid.UUID) error
+	// NoteQuestion is SetAsked for a question of a.EffectID not yet noted,
+	// about to be posted, and returns its message: a.MessageID, or the one
+	// noted meanwhile that asks the same, its id equal but for the time
+	// (chat.MessageIDAt), and is none of before, so jobs that meet post one.
+	NoteQuestion(ctx context.Context, a Asked, people, before []uuid.UUID) (uuid.UUID, error)
 	// Questions are the messages that asked for the effect of a run's step
 	// (Asked.EffectID) and still wait for someone.
 	Questions(ctx context.Context, runID, effectID uuid.UUID) ([]uuid.UUID, error)

@@ -4,32 +4,18 @@ package steps
 
 import (
 	"testing"
-	"time"
 	"uuid"
 )
 
 // A step that runs again after a crash finds what it made by its key: the
-// same key gives the same id, another key another, and a message's id
-// sorts by its time.
+// same key gives the same id, another key another.
 func TestKeysGiveStableIDs(t *testing.T) {
-	at := millis(1_700_000_000_000)
-	first, again := messageID(at, "town-square", "ada", "1"), messageID(at, "town-square", "ada", "1")
-	if first != again {
-		t.Error("the same post gave two ids")
-	}
-	if messageID(at, "town-square", "ada", "1") == messageID(at, "town-square", "ada", "2") {
-		t.Error("two posts gave one id")
+	if first, again := objectID("town-square", "1"), objectID("town-square", "1"); first != again {
+		t.Error("the same channel gave two ids")
 	}
 	// The parts of a key stay apart: "a"+"bc" is not "ab"+"c".
 	if objectID("a", "bc") == objectID("ab", "c") {
 		t.Error("keys of other parts gave one id")
-	}
-	id := messageID(at, "k")
-	if version(id) != 7 || id[8]>>6 != 0b10 {
-		t.Errorf("message id %v: want version 7 of RFC 9562", id)
-	}
-	if later := messageID(at.Add(time.Millisecond), "a"); later.Compare(messageID(at, "z")) <= 0 {
-		t.Error("a later post sorts before an earlier one")
 	}
 	if v := version(objectID("k")); v != 8 {
 		t.Errorf("object id version %d, want 8", v)

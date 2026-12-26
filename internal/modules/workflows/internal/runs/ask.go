@@ -101,6 +101,10 @@ func (s *Service) settleAsk(ctx context.Context, a act, p posted, able []uuid.UU
 	if done || late {
 		waiting = nil
 	}
+	if done && a.question != (uuid.UUID{}) {
+		// The run finds a call's question until the yes is with the call.
+		return s.asked(ctx, a, p, answers, false)
+	}
 	// Whom it waits for find it among what waits for them (listProposals).
 	if err := s.p.Store.SetAsked(ctx, askedFor(a, p), waiting); err != nil {
 		return outcome{}, err

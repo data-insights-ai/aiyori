@@ -25,37 +25,63 @@ import (
 // told.
 func (s *Store) SetAsked(ctx context.Context, a workflows.Asked, people []uuid.UUID) error {
 	return s.pool.InTx(ctx, func(ctx context.Context) error {
-		q := s.q(ctx)
 		// The run's lock orders the changes of one ask's people.
-		if _, err := q.RunForUpdate(ctx, a.RunID); err != nil {
+		if _, err := s.q(ctx).RunForUpdate(ctx, a.RunID); err != nil {
 			return err
 		}
-		before, err := q.AskedPeople(ctx, a.MessageID)
+		return s.setAsked(ctx, a, people)
+	})
+}
+
+// NoteQuestion implements workflows.AskStore; the run's lock has the
+// second of two jobs find the first one's.
+func (s *Store) NoteQuestion(ctx context.Context, a workflows.Asked, people, before []uuid.UUID) (uuid.UUID, error) {
+	id := a.MessageID
+	err := s.pool.InTx(ctx, func(ctx context.Context) error {
+		if _, err := s.q(ctx).RunForUpdate(ctx, a.RunID); err != nil {
+			return err
+		}
+		noted, err := s.Questions(ctx, a.RunID, a.EffectID)
 		if err != nil {
 			return err
 		}
-		gone := slices.DeleteFunc(slices.Clone(before), func(id uuid.UUID) bool { return slices.Contains(people, id) })
-		if len(gone) > 0 {
-			if err := q.DeleteAsked(ctx, gen.DeleteAskedParams{MessageID: a.MessageID, People: gone}); err != nil {
-				return err
-			}
+		if i := slices.IndexFunc(noted, func(n uuid.UUID) bool { return a.SameQuestion(n) && !slices.Contains(before, n) }); i >= 0 {
+			id = noted[i]
+			return nil
 		}
-		changed := gone
-		for _, person := range people {
-			if slices.Contains(before, person) {
-				continue
-			}
-			err := q.InsertAsked(ctx, gen.InsertAskedParams{
-				MessageID: a.MessageID, PersonID: person, RunID: a.RunID, ChannelID: a.ChannelID, ThreadRootID: nullable(a.ThreadRootID),
-				AccountID: a.AccountID, CreatedAt: a.CreatedAt, ExpiresAt: a.ExpiresAt, EffectID: nullable(a.EffectID),
-			})
-			if err != nil {
-				return err
-			}
-			changed = append(changed, person)
-		}
-		return s.tellChanged(ctx, a.MessageID, changed)
+		return s.setAsked(ctx, a, people)
 	})
+	return id, err
+}
+
+// setAsked is SetAsked in the transaction that holds the run.
+func (s *Store) setAsked(ctx context.Context, a workflows.Asked, people []uuid.UUID) error {
+	q := s.q(ctx)
+	before, err := q.AskedPeople(ctx, a.MessageID)
+	if err != nil {
+		return err
+	}
+	gone := slices.DeleteFunc(slices.Clone(before), func(id uuid.UUID) bool { return slices.Contains(people, id) })
+	if len(gone) > 0 {
+		if err := q.DeleteAsked(ctx, gen.DeleteAskedParams{MessageID: a.MessageID, People: gone}); err != nil {
+			return err
+		}
+	}
+	changed := gone
+	for _, person := range people {
+		if slices.Contains(before, person) {
+			continue
+		}
+		err := q.InsertAsked(ctx, gen.InsertAskedParams{
+			MessageID: a.MessageID, PersonID: person, RunID: a.RunID, ChannelID: a.ChannelID, ThreadRootID: nullable(a.ThreadRootID),
+			AccountID: a.AccountID, CreatedAt: a.CreatedAt, ExpiresAt: a.ExpiresAt, EffectID: nullable(a.EffectID),
+		})
+		if err != nil {
+			return err
+		}
+		changed = append(changed, person)
+	}
+	return s.tellChanged(ctx, a.MessageID, changed)
 }
 
 // tellChanged writes waiting.EventChanged to each person for whom what

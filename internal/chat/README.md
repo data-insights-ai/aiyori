@@ -85,7 +85,8 @@ Each part is a package on the kernel; a part with tables has its own `Store`.
   see it as unread. Making the id under the head's lock would have every
   post in the channel wait for the whole of the one before. A post may
   bring its own id (`NewMessage.ID`), made earlier still, and is then
-  idempotent on it.
+  idempotent on it; `MessageIDAt` derives one from a time and a key, for
+  a job that may run again.
 - **Mentions** are tokens in the Markdown, counted only where CommonMark
   reads them as text; `mentions/testdata/mention-tokens.json` holds the
   cases the web app runs too.
