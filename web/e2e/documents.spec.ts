@@ -206,3 +206,30 @@ test('the text starts where its tools do, and a tool shows that it is on', async
   await expect(bold).not.toHaveCSS('background-color', off);
   await expectAccessible(page);
 });
+
+test('a wide table scrolls by itself, and code and links look as in a message', async ({
+  page,
+}) => {
+  await join(page, 'Ada');
+  await openConversation(page, /^general/);
+  const text = await newDocument(page, 'Offsite plan');
+  await text.click();
+  const row = (cell: string) => `|${` ${cell} |`.repeat(14)}`;
+  const markdown = `${row('Column')}\n${row('---')}\n${row('value')}\n\n\`\`\`\nmake test\n\`\`\`\n\n[docs](https://example.com)`;
+  await text.evaluate((field, words) => {
+    const clipboardData = new DataTransfer();
+    clipboardData.setData('text/plain', words);
+    field.dispatchEvent(
+      new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }),
+    );
+  }, markdown);
+  await expect(text.getByRole('columnheader')).toHaveCount(14);
+  const wider = (selector: string) =>
+    page.locator(selector).evaluate((el) => el.scrollWidth > el.clientWidth);
+  expect(await wider('.document-scroll .tableWrapper')).toBe(true);
+  expect(await wider('.document-scroll')).toBe(false);
+  await expect(text.locator('pre')).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await expect(text.getByRole('link', { name: 'docs' })).not.toHaveCSS('color', 'rgb(0, 0, 238)');
+  // Not expectAccessible: axe wants the wide table itself in the tab order,
+  // but while one writes the caret goes through its cells (reachedByKey).
+});

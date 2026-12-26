@@ -52,3 +52,14 @@ export class Server {
     return commit;
   }
 }
+
+/** An editor's hooks (EditorHooks) where nothing around it listens. */
+export const noHooks = {
+  channelId: 'c1',
+  placeholder: () => '',
+  nameOf: (id: string) => id,
+  onCaret: () => undefined,
+  onKey: () => false,
+  onLink: () => undefined,
+  onComment: () => undefined,
+};

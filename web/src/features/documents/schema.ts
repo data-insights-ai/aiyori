@@ -95,6 +95,8 @@ export const documentNodes: Extensions = [
     // Every browser would add its own last line to an edit of someone else.
     trailingNode: false,
     underline: false,
+    // Looks as in a message.
+    code: { HTMLAttributes: { class: 'md-code' } },
     orderedList: false,
     heading: { levels: [1, 2, 3] },
     link: { openOnClick: false, isAllowedUri: (url) => safeHref(url) },

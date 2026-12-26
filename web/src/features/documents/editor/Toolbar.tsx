@@ -31,6 +31,7 @@ import { closingItem } from '../../../ui/page/menus';
 import { moveAlong } from '../../chat/composer/format';
 import type { LiveBlockPart } from '../../slots';
 import { InsertMenu } from '../live';
+import { toggleWrap } from './formats';
 
 interface Tool {
   name: string;
@@ -62,12 +63,12 @@ const tools: readonly Tool[] = [
   { name: 'list', icon: List, run: (c) => c.toggleBulletList(), on: ['bulletList'] },
   { name: 'numbered', icon: ListOrdered, run: (c) => c.toggleOrderedList(), on: ['orderedList'] },
   { name: 'tasks', icon: ListChecks, run: (c) => c.toggleTaskList(), on: ['taskList'] },
-  { name: 'quote', icon: Quote, run: (c) => c.toggleBlockquote(), on: ['blockquote'] },
+  { name: 'quote', icon: Quote, run: (c) => toggleWrap(c, 'blockquote'), on: ['blockquote'] },
   { name: 'codeBlock', icon: SquareCode, run: (c) => c.toggleCodeBlock(), on: ['codeBlock'] },
   {
     name: 'callout',
     icon: MessageSquareWarning,
-    run: (c) => c.toggleWrap(callout.type, callout.attrs),
+    run: (c) => toggleWrap(c, callout.type, callout.attrs),
     on: ['callout'],
   },
   { name: 'divider', icon: Minus, run: (c) => c.setHorizontalRule() },
