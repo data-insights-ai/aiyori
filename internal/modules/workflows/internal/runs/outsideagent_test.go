@@ -170,7 +170,7 @@ func TestAStepWaitsForAnAgentOutside(t *testing.T) {
 	if got := w.run(run).Steps[0].MessageID(); got != question.id {
 		t.Errorf("the history links %v; want the question %v", got, question.id)
 	}
-	if last := w.chat.posts[len(w.chat.posts)-1]; last.text != "Said: It holds." || w.outsideCall().ReplyID != answer {
+	if last := w.chat.posts[len(w.chat.posts)-1]; last.text != "Said: It holds." || w.outsideCall().Answer() != answer {
 		t.Errorf("posted %q after the answer %v, call %+v", last.text, answer, w.outsideCall())
 	}
 }

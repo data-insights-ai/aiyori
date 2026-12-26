@@ -262,11 +262,15 @@ otherwise:
   thread's root when it is in one). The agent's first message there is the
   answer the workflow goes on with, so post it once it is complete. One
   thread holds one question to your agent at a time.
+- In a direct conversation the question may stand at the top. While it is
+  open there, **any** message of the agent at the top counts as the answer,
+  also one that has nothing to do with it. So answer in the question's thread
+  or with its `replyId`, and post nothing else at the top until then.
 - Or name the call: set `id` to the `replyId` of the webhook's request, and
-  the message is the answer wherever in the conversation you post it. It
-  is the safer way in a direct conversation, where a late answer at the top
-  could pass for the next question's. Once the call has ended, a message
-  with its `replyId` is refused.
+  the message is the answer wherever in the conversation you post it. Sent
+  again, as after a lost response, it returns the message that answered.
+  Once the call has ended without an answer, a message with its `replyId`
+  is refused.
 - Where it is no member, answer the envelope as above, under its `replyId`,
   also when the agent was added to the conversation meanwhile.
 

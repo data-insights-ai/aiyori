@@ -98,8 +98,30 @@ func TestAnAnswerNamesItsCall(t *testing.T) {
 			if ended, ok := a.Invocations.Ended[got.ID]; !ok || ended.State != chat.AnswerDone {
 				t.Errorf("the call closed with %+v, %t", ended, ok)
 			}
+			sentAgain(t, a, agent, reply, got.ID)
 		})
 	}
+}
+
+// sentAgain: the answer to reply sent again returns the answer posted and
+// posts nothing.
+func sentAgain(t *testing.T, a *assistants.Answers, agent, reply, answer uuid.UUID) {
+	t.Helper()
+	posted := messagesIn(t, a, a.Design)
+	again, err := a.Messages.Post(a.As(agent), a.Design, chat.NewMessage{ReplyID: reply, Markdown: "done"})
+	if err != nil || again.ID != answer || messagesIn(t, a, a.Design) != posted {
+		t.Errorf("sent again: %v, %v; want the answer %v and nothing posted", again.ID, err, answer)
+	}
+}
+
+// messagesIn counts what stands at the top of the channel.
+func messagesIn(t *testing.T, a *assistants.Answers, channel uuid.UUID) int {
+	t.Helper()
+	page, err := a.History.Messages(a.Ada, channel, uuid.UUID{}, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(page.Items)
 }
 
 // An id that is no open call's of the author posts nothing.

@@ -252,7 +252,7 @@ waits:
   message in the question's thread, or at the top of a direct
   conversation, is the answer; it needs no webhook to answer. A message
   posted with the payload's `replyId` as its id is the answer wherever it
-  stands.
+  stands; sent again, it gets the message that answered.
 - **One that is no member** gets its envelope and answers under the
   `replyId`, as for any mention, also once it became a member. Its read handle lives until the step's
   deadline, 7 days at most, and ends early by every event above.

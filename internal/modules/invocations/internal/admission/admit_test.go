@@ -42,6 +42,12 @@ func (h hops) AnswerStepCall(context.Context, uuid.UUID, uuid.UUID, time.Time) (
 	return false, nil
 }
 
+func (h hops) AnswerTo(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, time.Time) (uuid.UUID, error) {
+	return uuid.UUID{}, nil
+}
+
+func (h hops) LockStepCalls(context.Context, uuid.UUID) error { return nil }
+
 func (h hops) EndHandles(context.Context, handles.Scope, handles.Reason, time.Time) (int, error) {
 	return 0, nil
 }

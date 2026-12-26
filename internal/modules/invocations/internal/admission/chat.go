@@ -126,15 +126,15 @@ func (c Chat) reach(in chat.Invoke) func(context.Context, chat.Invoke, *Ask) (st
 // stepMember fills in ask the runtime of a member that runs outside, and
 // gives the host its webhook sends to; none for an account that is no
 // agent, a workflow's own or a system's. It fails with chat.ErrAgentBusy
-// where another question could take the answer, decided behind the
-// agent's lock so two steps that ask at once see each other.
+// where another question could take the answer, decided behind the lock of
+// the steps that ask it, so two that ask at once see each other.
 func (c Chat) stepMember(ctx context.Context, in chat.Invoke, ask *Ask) (string, bool, error) {
 	d, err := c.s.p.Describe(ctx, in.AgentID, in.AgentKind)
 	if err != nil || d.Party != identity.PartyAgent {
 		return "", err == nil, err
 	}
 	ask.Runtime = d.Runtime
-	if err := c.s.p.Store.LockRules(ctx, revoke.RuleLock{Agent: in.AgentID, Exclusive: true}); err != nil {
+	if err := c.s.p.Store.LockStepCalls(ctx, in.AgentID); err != nil {
 		return "", false, fmt.Errorf("lock the agent's calls: %w", err)
 	}
 	calls, err := c.s.p.Store.StepCalls(ctx, in.AgentID, c.s.p.Now().Add(-stepcalls.Kept))
@@ -296,33 +296,38 @@ func (c Chat) Closed(ctx context.Context, replyID uuid.UUID, a chat.Answer) erro
 }
 
 // AnsweredAs implements chat.Invocations: a step's call of a member, or a
-// call from before the agent became one, names the message as its reply.
-func (c Chat) AnsweredAs(ctx context.Context, agentID, channelID, replyID, message uuid.UUID) error {
+// call from before the agent became one, names the message as its answer.
+func (c Chat) AnsweredAs(ctx context.Context, agentID, channelID, replyID, message uuid.UUID) (uuid.UUID, error) {
 	calls, err := c.s.p.Store.OpenWithoutMembership(ctx, agentID, channelID)
 	if err != nil {
-		return err
+		return uuid.UUID{}, err
 	}
 	now := c.s.p.Now()
-	steps, err := c.s.p.Store.StepCalls(ctx, agentID, now.Add(-stepcalls.Kept))
+	since := now.Add(-stepcalls.Kept)
+	steps, err := c.s.p.Store.StepCalls(ctx, agentID, since)
 	if err != nil {
-		return err
+		return uuid.UUID{}, err
 	}
 	calls = append(calls, steps...)
 	i := slices.IndexFunc(calls, func(inv calllog.Invocation) bool {
 		return inv.ReplyID == replyID && inv.ChannelID == channelID && inv.Outcome == "" && inv.Runtime == runtime.External
 	})
-	if i < 0 {
-		return chat.ErrNoCall
+	if i >= 0 {
+		ok, err := c.s.p.Store.AnswerStepCall(ctx, calls[i].ID, message, now)
+		if err != nil {
+			return uuid.UUID{}, err
+		}
+		if ok {
+			_, err = c.s.p.Store.EndHandles(ctx, handles.Scope{Invocation: calls[i].ID}, handles.ReplyClosed, now)
+			return message, err
+		}
+		// It closed meanwhile, perhaps with this answer sent twice at once.
 	}
-	ok, err := c.s.p.Store.AnswerStepCall(ctx, calls[i].ID, message, now)
-	if err != nil {
-		return err
+	answer, err := c.s.p.Store.AnswerTo(ctx, agentID, channelID, replyID, since)
+	if err == nil && answer == (uuid.UUID{}) {
+		err = chat.ErrNoCall
 	}
-	if !ok {
-		return chat.ErrNoCall // it closed meanwhile
-	}
-	_, err = c.s.p.Store.EndHandles(ctx, handles.Scope{Invocation: calls[i].ID}, handles.ReplyClosed, now)
-	return err
+	return answer, err
 }
 
 // outcomeOf is how an answer that closed ends its invocation.

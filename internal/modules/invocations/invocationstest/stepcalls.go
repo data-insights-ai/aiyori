@@ -44,16 +44,41 @@ func (s *Store) OpenStepCalls(_ context.Context, message uuid.UUID) ([]invocatio
 }
 
 // AnswerStepCall implements invocations.Store.
-func (s *Store) AnswerStepCall(_ context.Context, id, reply uuid.UUID, at time.Time) (bool, error) {
+func (s *Store) AnswerStepCall(_ context.Context, id, answer uuid.UUID, at time.Time) (bool, error) {
 	defer s.lock()()
 	d := s.data()
 	for i, inv := range d.invocations {
 		if inv.ID == id && inv.Outcome == "" {
-			d.invocations[i].ReplyID, d.invocations[i].Outcome, d.invocations[i].ClosedAt = reply, invocations.OutcomeAnswered, at
+			d.invocations[i].AnswerID, d.invocations[i].Outcome, d.invocations[i].ClosedAt = answer, invocations.OutcomeAnswered, at
 			return true, nil
 		}
 	}
 	return false, nil
+}
+
+// AnswerTo implements invocations.Store.
+func (s *Store) AnswerTo(_ context.Context, agent, channel, reply uuid.UUID, since time.Time) (uuid.UUID, error) {
+	defer s.lock()()
+	for _, i := range s.data().invocations {
+		if i.AgentID == agent && i.ChannelID == channel && i.ReplyID == reply && !i.CreatedAt.Before(since) && i.AnswerID != (uuid.UUID{}) {
+			return i.AnswerID, nil
+		}
+	}
+	return uuid.UUID{}, nil
+}
+
+// LockStepCalls implements invocations.Store, as LockRules; StepLocks are
+// those taken.
+func (s *Store) LockStepCalls(_ context.Context, agent uuid.UUID) error {
+	defer s.lock()()
+	s.data().stepLocks = append(s.data().stepLocks, agent)
+	return nil
+}
+
+// StepLocks are the agents whose steps' lock was taken, in order.
+func (s *Store) StepLocks() []uuid.UUID {
+	defer s.lock()()
+	return slices.Clone(s.data().stepLocks)
 }
 
 // LapseStepCalls implements invocations.Store.

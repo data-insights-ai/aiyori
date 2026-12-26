@@ -8,6 +8,7 @@ package runs
 // the call it opened (invocations' stepcalls) to be answered.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"time"
@@ -21,7 +22,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/definition"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows/internal/engine"
-	"github.com/data-insights-ai/aiyori/internal/notify"
 )
 
 // lookAgain is how often a step that waits for an agent outside looks
@@ -112,8 +112,7 @@ func (s *Service) askOutside(ctx context.Context, a act, agent uuid.UUID) (outco
 	return out, err
 }
 
-// outsideAnswer asks once and reads how the call stands, whose id is the
-// step's effect id. The question's own id is another (questionID).
+// outsideAnswer asks once and reads how the call stands.
 func (s *Service) outsideAnswer(ctx context.Context, a act, agent uuid.UUID) (outcome, error) {
 	lost := outcome{failed: workflows.ErrorAgentLost, lost: true}
 	active, err := s.p.Accounts.ActiveOf(ctx, []uuid.UUID{agent})
@@ -125,90 +124,117 @@ func (s *Service) outsideAnswer(ctx context.Context, a act, agent uuid.UUID) (ou
 	if len(active) == 0 || a.w.BuiltIn != "" {
 		return lost, nil
 	}
-	a.question = questionID(a.claim.EffectID, agent)
 	deadline := outsideDeadline(a)
-	p, failed, err := s.askThere(ctx, a, agent, deadline)
-	if errors.Is(err, chat.ErrAgentBusy) {
-		if !a.now.Before(deadline) {
-			return outcome{failed: workflows.ErrorAgentTimedOut}, nil
-		}
-		return outcome{waitUntil: a.now.Add(askSoon), values: map[string]string{}}, nil
-	}
-	if err != nil || failed != nil {
-		return deref(failed), err
-	}
-	// The answer is the step's message, not the question.
-	delete(p.values, "steps."+a.step.ID+".message")
-	if p.m.Deleted() {
-		return outcome{failed: workflows.ErrorStepFailed}, nil
-	}
-	call, asked, err := s.p.OutsideAgents.StepCall(ctx, a.claim.EffectID)
-	if err != nil {
-		return outcome{}, err
-	}
-	if !asked {
-		return outcome{failed: workflows.ErrorStepFailed}, nil
+	call, out, err := s.stepCall(ctx, a, agent, deadline)
+	if err != nil || out != nil {
+		return deref(out), err
 	}
 	if call.Outcome == "" && call.Member {
-		if there, err := s.memberThere(ctx, agent, p.place); err != nil || !there {
+		if there, err := s.memberThere(ctx, agent, call.ChannelID); err != nil || !there {
 			return lost, err
 		}
 	}
-	return s.outsideCall(a, p, call, deadline)
+	return s.outsideCall(a, call, deadline)
 }
 
-// questionID is the id of the message that asks agent: not the step's
-// effect id, under which a release before this one looks for the answer
-// and would take the question for it. It is a UUIDv7 of the effect's time,
-// as a conversation orders its messages by id.
-func questionID(effect, agent uuid.UUID) uuid.UUID {
-	id := notify.DerivedID(effect, "workflows.agentQuestion", agent)
-	copy(id[:6], effect[:6])
-	id[6] = id[6]&0x0f | 0x70
-	return id
+// stepCall is the step's call, whose id is the step's effect id: the one it
+// has, else the one its question opens. Once there is a call the step goes
+// on from it alone: its question is never posted again, also when the
+// message is gone (retention, an erasure). An outcome instead when the
+// step fails, or asks again soon.
+func (s *Service) stepCall(ctx context.Context, a act, agent uuid.UUID, deadline time.Time) (invocations.Invocation, *outcome, error) {
+	call, asked, err := s.p.OutsideAgents.StepCall(ctx, a.claim.EffectID)
+	if err != nil {
+		return call, nil, err
+	}
+	if asked {
+		failed, err := s.stillAsks(ctx, a, call)
+		return call, failed, err
+	}
+	call, failed, err := s.askThere(ctx, a, agent, deadline)
+	switch {
+	case !errors.Is(err, chat.ErrAgentBusy):
+		return call, failed, err
+	case !a.now.Before(deadline):
+		return call, &outcome{failed: workflows.ErrorAgentTimedOut}, nil
+	}
+	return call, &outcome{waitUntil: a.now.Add(askSoon), values: map[string]string{}}, nil
 }
 
-// askThere posts the instruction once, mentioning the agent, as a post
-// does. The invocations rules decide whether the workflow's owner may ask
-// the agent there, a member or not, as for a mention of theirs. In a
-// thread where the answer could be another question's it is asked at the
-// top instead, whose thread is its own; chat.ErrAgentBusy when the top is
-// taken too, in a direct conversation.
-func (s *Service) askThere(ctx context.Context, a act, agent uuid.UUID, deadline time.Time) (posted, *outcome, error) {
+// askThere posts the instruction, mentioning the agent, as a post does, and
+// returns the call it opened. The invocations rules decide whether the
+// workflow's owner may ask the agent there, a member or not, as for a
+// mention of theirs. The message gets its id as it is posted, so it stands
+// below what was posted while the step waited to ask, and unread; the
+// call's id, the step's effect, keeps two jobs to one question: the
+// second's message goes with the call it could not open.
+func (s *Service) askThere(ctx context.Context, a act, agent uuid.UUID, deadline time.Time) (invocations.Invocation, *outcome, error) {
 	asker, err := identity.PrincipalFrom(a.owner)
 	if err != nil {
-		return posted{}, nil, err
+		return invocations.Invocation{}, nil, err
 	}
-	_, asked, err := s.p.OutsideAgents.StepCall(ctx, a.claim.EffectID)
+	text, err := s.question(a, agent)
 	if err != nil {
-		return posted{}, nil, err
-	}
-	text := "?" // stands for the question posted already, whatever its values say now
-	if !asked {
-		if text, err = s.question(a, agent); err != nil {
-			return posted{}, nil, err
-		}
+		return invocations.Invocation{}, nil, err
 	}
 	if utf8.RuneCountInString(text) > chat.MaxMarkdown {
-		return posted{}, &outcome{failed: workflows.ErrorInputTooLong}, nil
+		return invocations.Invocation{}, &outcome{failed: workflows.ErrorInputTooLong}, nil
 	}
-	ask := func(top bool) (posted, *outcome, error) {
+	ask := chat.AgentAsk{CallID: a.claim.EffectID, AgentID: agent, Asker: asker, Until: deadline}
+	failed, refused := s.askAt(ctx, a, text, ask)
+	call, asked, err := s.p.OutsideAgents.StepCall(ctx, a.claim.EffectID)
+	if err != nil || asked { // also by another job, before this one
+		return call, nil, err
+	}
+	if refused == nil && failed == nil {
+		failed = &outcome{failed: workflows.ErrorStepFailed}
+	}
+	return call, failed, refused
+}
+
+// askAt posts the question in the step's thread, or, where the answer there
+// could be another question's, at the top, whose thread is its own;
+// chat.ErrAgentBusy when the top is taken too, in a direct conversation,
+// or the owner may only reply there.
+func (s *Service) askAt(ctx context.Context, a act, text string, ask chat.AgentAsk) (*outcome, error) {
+	post := func() (posted, *outcome, error) {
 		return s.postText(ctx, a, func() (string, error) { return text, nil }, func(m *chat.NewMessage) {
-			m.Asks = &chat.AgentAsk{CallID: a.claim.EffectID, AgentID: agent, Asker: asker, Until: deadline}
-			if top {
-				m.ThreadRootID = uuid.UUID{}
-			}
+			m.ID, m.Asks = uuid.UUID{}, &ask // chat gives the id as it stores it
 		})
 	}
-	p, failed, err := ask(false)
+	p, failed, err := post()
 	if !errors.Is(err, chat.ErrAgentBusy) {
-		return p, failed, err
+		return failed, err
 	}
-	p, failed, err = ask(true)
-	if _, started := a.r.Data[runThread(p.place)]; started {
-		delete(p.values, runThread(p.place)) // the run's thread stays the one it has
+	busy := err
+	if _, failed, err := s.ownerCanPost(a, p.place, chat.NewMessage{Markdown: text}); err != nil || failed != nil {
+		return nil, cmp.Or(err, busy)
 	}
-	return p, failed, err
+	a.top = true
+	_, failed, err = post()
+	return failed, err
+}
+
+// stillAsks fails a step whose owner may no longer post where it asked, as
+// a post would, or whose question a person deleted. A question that is
+// gone altogether fails nothing: the agent has the call.
+func (s *Service) stillAsks(ctx context.Context, a act, call invocations.Invocation) (*outcome, error) {
+	_, failed, err := s.ownerMayPost(a, call.ChannelID, chat.NewMessage{ThreadRootID: call.ThreadRootID})
+	if err != nil {
+		return nil, err
+	}
+	if failed != nil {
+		s.leave(ctx, a.w.AccountID, call.ChannelID)
+		return failed, nil
+	}
+	m, err := s.p.Chat.Message(a.owner, call.MessageID)
+	if err != nil && !Refused(err) {
+		return nil, err
+	}
+	if err == nil && m.Deleted() {
+		return &outcome{failed: workflows.ErrorStepFailed}, nil
+	}
+	return nil, nil
 }
 
 // memberThere reports whether the agent is still a member of the place.
@@ -251,13 +277,20 @@ func (s *Service) question(a act, agent uuid.UUID) (string, error) {
 // outsideCall is how the step stands with its call: answered, it gives the
 // answer's message, whose text a later step reads through chat; open, it
 // waits until its deadline and then fails as agentTimedOut; ended otherwise,
-// it fails with why.
-func (s *Service) outsideCall(a act, p posted, call invocations.Invocation, deadline time.Time) (outcome, error) {
+// it fails with why. A question at the top starts the run's thread there,
+// where it has none.
+func (s *Service) outsideCall(a act, call invocations.Invocation, deadline time.Time) (outcome, error) {
+	values := map[string]string{}
+	thread := runThread(call.ChannelID)
+	if _, started := a.r.Data[thread]; !started && call.ThreadRootID == (uuid.UUID{}) && threadMode(a.step) == "run" {
+		values[thread] = call.MessageID.String()
+	}
 	switch call.Outcome {
 	case invocations.OutcomeAnswered:
-		p.values["steps."+a.step.ID+".message"] = call.ReplyID.String()
-		return outcome{values: p.values, acted: acted(a, p.place, map[string]string{
-			"messageId": p.m.ID.String(), "answerId": call.ReplyID.String(), "agentId": call.AgentID.String(),
+		answer := call.Answer().String()
+		values["steps."+a.step.ID+".message"] = answer
+		return outcome{values: values, acted: acted(a, call.ChannelID, map[string]string{
+			"messageId": call.MessageID.String(), "answerId": answer, "agentId": call.AgentID.String(),
 		})}, nil
 	case "":
 		if !a.now.Before(deadline) {
@@ -267,7 +300,7 @@ func (s *Service) outsideCall(a act, p posted, call invocations.Invocation, dead
 		if until.After(deadline) {
 			until = deadline
 		}
-		return outcome{waitUntil: until, values: p.values}, nil
+		return outcome{waitUntil: until, values: values}, nil
 	case invocations.OutcomeTimedOut:
 		return outcome{failed: workflows.ErrorAgentTimedOut}, nil
 	case invocations.OutcomeAgentUnreachable:

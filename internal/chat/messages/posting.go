@@ -121,9 +121,14 @@ func (s *Service) Unread(ctx context.Context, userID, channelID, threadRootID, m
 // postedMeanwhile handles a failed insert of a preset id: when an
 // overlapping post of the same message (a retry whose first attempt was
 // still running) committed first, the primary key refused this one, and
-// the message is posted. Any other failure stays the error.
+// the message is posted. So is one that names a call answered before
+// (answeredError). Any other failure stays the error.
 func (s *Service) postedMeanwhile(ctx context.Context, channelID, id uuid.UUID, failed error) (chat.MessageView, error) {
-	if id == (uuid.UUID{}) || !errors.Is(failed, chat.ErrConflict) {
+	answered, again := errors.AsType[answeredError](failed)
+	if again {
+		id = answered.by
+	}
+	if id == (uuid.UUID{}) || !again && !errors.Is(failed, chat.ErrConflict) {
 		return chat.MessageView{}, failed
 	}
 	done, ok, err := s.posted(ctx, channelID, id)

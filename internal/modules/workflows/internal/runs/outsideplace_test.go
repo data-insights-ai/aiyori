@@ -53,20 +53,6 @@ func TestTwoQuestionsToOneAgentGetTheirOwnAnswers(t *testing.T) {
 	}
 }
 
-// The question has an id of its own: under the step's effect id the
-// release before finds nothing it could take for the answer.
-func TestTheQuestionIsNotTheStepsEffect(t *testing.T) {
-	w := newWorld(t)
-	run, question := w.asksOutside("")
-	effect := w.run(run).Steps[0].EffectID
-	if question.id[6]>>4 != 7 || [6]byte(question.id[:6]) != [6]byte(effect[:6]) {
-		t.Errorf("question %v; want a UUIDv7 of the effect's time, %v", question.id, effect)
-	}
-	if _, found := w.chat.messages[effect]; found || question.id == effect || w.outsideCall().ID != effect {
-		t.Errorf("question %v, call %v of the effect %v", question.id, w.outsideCall().ID, effect)
-	}
-}
-
 // A member that leaves the place while the step waits is missed once the
 // step looks again, not at its deadline.
 func TestAnAgentThatLeftFailsTheStep(t *testing.T) {

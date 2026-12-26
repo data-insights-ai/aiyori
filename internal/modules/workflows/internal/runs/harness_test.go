@@ -350,6 +350,7 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 	if _, member := c.members[channelID][author]; !member || err != nil || !p.Reaches(channelID) {
 		return chat.MessageView{}, chat.ErrNotFound
 	}
+	in.ID = cmp.Or(in.ID, uuid.NewV7())
 	if in.Once != nil {
 		if m, ok := c.messages[in.Once.Posted()]; ok {
 			return m, nil

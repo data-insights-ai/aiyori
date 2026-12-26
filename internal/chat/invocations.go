@@ -272,9 +272,10 @@ type Invocations interface {
 	Closed(ctx context.Context, replyID uuid.UUID, a Answer) error
 	// AnsweredAs closes the open call of the agent in the channel whose
 	// reply is replyID as answered by its message instead, in ctx's
-	// transaction, for an agent that is a member (by now); ErrInvalidInput
-	// when there is none.
-	AnsweredAs(ctx context.Context, agentID, channelID, replyID, message uuid.UUID) error
+	// transaction, for an agent that is a member (by now), and returns the
+	// message; of a call answered before, the one that did. ErrNoCall when
+	// there is none.
+	AnsweredAs(ctx context.Context, agentID, channelID, replyID, message uuid.UUID) (uuid.UUID, error)
 	// Depth is the depth of a message author, of kind, posts in the
 	// channel: 0 for a person's.
 	Depth(ctx context.Context, author uuid.UUID, kind identity.Kind, channelID uuid.UUID) (int, error)
@@ -301,8 +302,8 @@ func (NoInvocations) Open(context.Context, uuid.UUID, uuid.UUID) ([]Invocation, 
 func (NoInvocations) Closed(context.Context, uuid.UUID, Answer) error { return nil }
 
 // AnsweredAs implements Invocations: nothing was called.
-func (NoInvocations) AnsweredAs(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) error {
-	return ErrNoCall
+func (NoInvocations) AnsweredAs(context.Context, uuid.UUID, uuid.UUID, uuid.UUID, uuid.UUID) (uuid.UUID, error) {
+	return uuid.UUID{}, ErrNoCall
 }
 
 // Depth implements Invocations: a message keeps what it declared.
@@ -328,7 +329,7 @@ func (k Kernel) AnswerClosed(ctx context.Context, replyID uuid.UUID, a Answer) e
 
 // AnsweredAs closes a member's call as answered by its message
 // (Invocations.AnsweredAs).
-func (k Kernel) AnsweredAs(ctx context.Context, agentID, channelID, replyID, message uuid.UUID) error {
+func (k Kernel) AnsweredAs(ctx context.Context, agentID, channelID, replyID, message uuid.UUID) (uuid.UUID, error) {
 	return k.s.invocations.AnsweredAs(ctx, agentID, channelID, replyID, message)
 }
 

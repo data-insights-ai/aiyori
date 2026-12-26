@@ -13,22 +13,48 @@ import (
 )
 
 const answerStepCall = `-- name: AnswerStepCall :execrows
-UPDATE invocations.invocations SET reply_id = $1::uuid, outcome = 'answered', closed_at = $2::timestamptz
+UPDATE invocations.invocations SET answer_id = $1::uuid, outcome = 'answered', closed_at = $2::timestamptz
 WHERE id = $3 AND closed_at IS NULL
 `
 
 type AnswerStepCallParams struct {
-	Reply uuid.UUID
-	At    time.Time
-	ID    uuid.UUID
+	Answer uuid.UUID
+	At     time.Time
+	ID     uuid.UUID
 }
 
 func (q *Queries) AnswerStepCall(ctx context.Context, arg AnswerStepCallParams) (int64, error) {
-	result, err := q.db.Exec(ctx, answerStepCall, arg.Reply, arg.At, arg.ID)
+	result, err := q.db.Exec(ctx, answerStepCall, arg.Answer, arg.At, arg.ID)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const answerTo = `-- name: AnswerTo :one
+SELECT answer_id::uuid AS answer_id FROM invocations.invocations
+WHERE agent_id = $1 AND created_at >= $2 AND channel_id = $3::uuid
+    AND reply_id = $4::uuid AND answer_id IS NOT NULL
+`
+
+type AnswerToParams struct {
+	Agent   uuid.UUID
+	Since   time.Time
+	Channel uuid.UUID
+	Reply   uuid.UUID
+}
+
+// By invocations_agent, as StepCalls.
+func (q *Queries) AnswerTo(ctx context.Context, arg AnswerToParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, answerTo,
+		arg.Agent,
+		arg.Since,
+		arg.Channel,
+		arg.Reply,
+	)
+	var answer_id uuid.UUID
+	err := row.Scan(&answer_id)
+	return answer_id, err
 }
 
 const lapseStepCalls = `-- name: LapseStepCalls :many
@@ -63,7 +89,7 @@ func (q *Queries) LapseStepCalls(ctx context.Context, arg LapseStepCallsParams) 
 }
 
 const openStepCalls = `-- name: OpenStepCalls :many
-SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id, answer_id FROM invocations.invocations
 WHERE message_id = $1 AND closed_at IS NULL AND trigger = 'workflow'
 ORDER BY created_at, id
 `
@@ -96,6 +122,7 @@ func (q *Queries) OpenStepCalls(ctx context.Context, message *uuid.UUID) ([]Invo
 			&i.ClosedAt,
 			&i.Member,
 			&i.ThreadRootID,
+			&i.AnswerID,
 		); err != nil {
 			return nil, err
 		}
@@ -109,7 +136,7 @@ func (q *Queries) OpenStepCalls(ctx context.Context, message *uuid.UUID) ([]Invo
 
 const stepCalls = `-- name: StepCalls :many
 
-SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id, answer_id FROM invocations.invocations
 WHERE agent_id = $1 AND created_at >= $2 AND trigger = 'workflow' AND message_id IS NOT NULL
 ORDER BY created_at, id
 `
@@ -150,6 +177,7 @@ func (q *Queries) StepCalls(ctx context.Context, arg StepCallsParams) ([]Invocat
 			&i.ClosedAt,
 			&i.Member,
 			&i.ThreadRootID,
+			&i.AnswerID,
 		); err != nil {
 			return nil, err
 		}

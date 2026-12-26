@@ -31,6 +31,8 @@ type Invocations struct {
 	Calls []chat.Invoke
 	Ended map[uuid.UUID]chat.Answer
 	open  []openInvocation
+	// answers are the messages that answered a reply instead (AnsweredAs).
+	answers map[uuid.UUID]uuid.UUID
 }
 
 type openInvocation struct {
@@ -117,19 +119,29 @@ func (f *Invocations) Closed(_ context.Context, replyID uuid.UUID, a chat.Answer
 }
 
 // AnsweredAs implements chat.Invocations.
-func (f *Invocations) AnsweredAs(ctx context.Context, agentID, channelID, replyID, message uuid.UUID) error {
+func (f *Invocations) AnsweredAs(ctx context.Context, agentID, channelID, replyID, message uuid.UUID) (uuid.UUID, error) {
 	f.mu.Lock()
+	by, answered := f.answers[replyID]
 	open := slices.ContainsFunc(f.open, func(i openInvocation) bool {
 		return i.AgentID == agentID && i.ChannelID == channelID && i.ReplyID == replyID
 	})
+	if open {
+		if f.answers == nil {
+			f.answers = map[uuid.UUID]uuid.UUID{}
+		}
+		f.answers[replyID] = message
+	}
 	f.mu.Unlock()
-	if !open {
-		return chat.ErrNoCall
+	switch {
+	case answered:
+		return by, nil
+	case !open:
+		return uuid.UUID{}, chat.ErrNoCall
 	}
 	if err := f.Closed(ctx, replyID, chat.Answer{State: chat.AnswerDone}); err != nil {
-		return err
+		return uuid.UUID{}, err
 	}
-	return f.Closed(ctx, message, chat.Answer{State: chat.AnswerDone})
+	return message, f.Closed(ctx, message, chat.Answer{State: chat.AnswerDone})
 }
 
 // Depth implements chat.Invocations: 0 for a person's message, for an

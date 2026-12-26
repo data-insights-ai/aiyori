@@ -17,8 +17,14 @@ WHERE message_id = sqlc.arg(message) AND closed_at IS NULL AND trigger = 'workfl
 ORDER BY created_at, id;
 
 -- name: AnswerStepCall :execrows
-UPDATE invocations.invocations SET reply_id = sqlc.arg(reply)::uuid, outcome = 'answered', closed_at = sqlc.arg(at)::timestamptz
+UPDATE invocations.invocations SET answer_id = sqlc.arg(answer)::uuid, outcome = 'answered', closed_at = sqlc.arg(at)::timestamptz
 WHERE id = sqlc.arg(id) AND closed_at IS NULL;
+
+-- name: AnswerTo :one
+-- By invocations_agent, as StepCalls.
+SELECT answer_id::uuid AS answer_id FROM invocations.invocations
+WHERE agent_id = sqlc.arg(agent) AND created_at >= sqlc.arg(since) AND channel_id = sqlc.arg(channel)::uuid
+    AND reply_id = sqlc.arg(reply)::uuid AND answer_id IS NOT NULL;
 
 -- name: LapseStepCalls :many
 UPDATE invocations.invocations SET outcome = 'timedOut', closed_at = sqlc.arg(at)::timestamptz

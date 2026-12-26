@@ -8125,7 +8125,8 @@ components:
             Without ciphertext, the replyId of a call an agent answers
             (InvocationEnvelope, AccountReachedPayload), anything else is a
             400: where the agent is no member it becomes the message's id,
-            where it is, it says which call the message answers.
+            where it is, it says which call the message answers. Of a call
+            answered already it returns that answer and posts nothing.
             With ciphertext required: the message's id, a
             UUIDv7 of now (within 5 minutes of the server's clock, as messages
             are ordered by id) the browser chose and sealed into the ciphertext

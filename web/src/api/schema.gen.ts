@@ -9725,7 +9725,7 @@ export interface components {
             threadRootId?: string;
             /**
              * Format: uuid
-             * @description Without ciphertext, the replyId of a call an agent answers (InvocationEnvelope, AccountReachedPayload), anything else is a 400: where the agent is no member it becomes the message's id, where it is, it says which call the message answers. With ciphertext required: the message's id, a UUIDv7 of now (within 5 minutes of the server's clock, as messages are ordered by id) the browser chose and sealed into the ciphertext with the channel and thread, so readers notice a message the server moved. Posting again with the same id answers the message posted (a retry); another person's or channel's id is a 409.
+             * @description Without ciphertext, the replyId of a call an agent answers (InvocationEnvelope, AccountReachedPayload), anything else is a 400: where the agent is no member it becomes the message's id, where it is, it says which call the message answers. Of a call answered already it returns that answer and posts nothing. With ciphertext required: the message's id, a UUIDv7 of now (within 5 minutes of the server's clock, as messages are ordered by id) the browser chose and sealed into the ciphertext with the channel and thread, so readers notice a message the server moved. Posting again with the same id answers the message posted (a retry); another person's or channel's id is a 409.
              */
             id?: string;
             ciphertext?: components["schemas"]["Ciphertext"];
@@ -15260,7 +15260,7 @@ export interface components {
             messageId?: string;
             /**
              * Format: uuid
-             * @description The agent's reply; absent while it has none.
+             * @description The agent's reply, or the message of its own that answered; absent while it has none.
              */
             replyId?: string;
             /** @enum {string} */

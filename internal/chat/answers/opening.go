@@ -32,14 +32,17 @@ func Open(
 	if asked.By == chat.AskedByDirect {
 		o.root = m.ThreadRootID
 	}
-	for _, id := range asked.Ask {
-		notice, visiting := asked.Visiting[id]
-		if err := o.assistant(ctx, id, !visiting, notice); err != nil {
+	// The step's agent first: the port has steps wait for each other
+	// before it reads the rules that agents without membership are asked by,
+	// so no two messages wait on each other.
+	if asked.Step != nil {
+		if err := o.step(ctx, *asked.Step); err != nil {
 			return nil, nil, err
 		}
 	}
-	if asked.Step != nil {
-		if err := o.step(ctx, *asked.Step); err != nil {
+	for _, id := range asked.Ask {
+		notice, visiting := asked.Visiting[id]
+		if err := o.assistant(ctx, id, !visiting, notice); err != nil {
 			return nil, nil, err
 		}
 	}

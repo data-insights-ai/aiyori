@@ -70,7 +70,8 @@ SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
 `
 
 // One of the rules' advisory locks, exclusive, as a revocation changes
-// them and ends the handles they gave.
+// them and ends the handles they gave; or the lock of the steps that ask
+// an agent (LockStepCalls).
 func (q *Queries) LockRulesExclusive(ctx context.Context, key string) error {
 	_, err := q.db.Exec(ctx, lockRulesExclusive, key)
 	return err
@@ -88,7 +89,7 @@ func (q *Queries) LockRulesShared(ctx context.Context, key string) error {
 }
 
 const log = `-- name: Log :many
-SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations i
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id, answer_id FROM invocations.invocations i
 WHERE (NOT $1::boolean OR i.agent_id = ANY($2::uuid[]))
     AND ($3::uuid IS NULL OR i.channel_id = $3::uuid)
     AND ($4::uuid IS NULL OR (i.created_at, i.id) < (
@@ -141,6 +142,7 @@ func (q *Queries) Log(ctx context.Context, arg LogParams) ([]InvocationsInvocati
 			&i.ClosedAt,
 			&i.Member,
 			&i.ThreadRootID,
+			&i.AnswerID,
 		); err != nil {
 			return nil, err
 		}

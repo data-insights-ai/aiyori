@@ -39,9 +39,17 @@ type Store interface {
 	StepQuestions(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
 	// OpenStepCalls are the open calls the message asked.
 	OpenStepCalls(ctx context.Context, message uuid.UUID) ([]calllog.Invocation, error)
-	// AnswerStepCall closes an open call as answered by the message reply;
+	// AnswerStepCall closes an open call as answered by the message answer;
 	// false when it was closed.
-	AnswerStepCall(ctx context.Context, id, reply uuid.UUID, at time.Time) (bool, error)
+	AnswerStepCall(ctx context.Context, id, answer uuid.UUID, at time.Time) (bool, error)
+	// AnswerTo is the message that answered the agent's call in channel, made
+	// since, whose reply is reply (AnswerID); zero for none.
+	AnswerTo(ctx context.Context, agent, channel, reply uuid.UUID, since time.Time) (uuid.UUID, error)
+	// LockStepCalls has the steps that ask agent a member decide one after
+	// the other (Taken), until the transaction ends. It is a lock of its
+	// own, which a message takes for one agent and before any of the rules'
+	// (revoke.RuleLock; chat/answers.Open), so no two wait on each other.
+	LockStepCalls(ctx context.Context, agent uuid.UUID) error
 	// LapseStepCalls closes as timedOut the members' open calls made
 	// before.
 	LapseStepCalls(ctx context.Context, before, at time.Time) ([]uuid.UUID, error)
@@ -105,7 +113,7 @@ func (s *Service) AnsweredBy(ctx context.Context, p Posted) (calllog.Invocation,
 	if err != nil {
 		return calllog.Invocation{}, false, err
 	}
-	if i := slices.IndexFunc(calls, func(c calllog.Invocation) bool { return c.ReplyID == p.Message }); i >= 0 {
+	if i := slices.IndexFunc(calls, func(c calllog.Invocation) bool { return c.ReplyID == p.Message || c.AnswerID == p.Message }); i >= 0 {
 		c := calls[i]
 		return c, c.Outcome == "" || c.Outcome == calllog.OutcomeAnswered, nil
 	}

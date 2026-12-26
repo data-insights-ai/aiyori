@@ -59,3 +59,25 @@ func TestAStepsMessageIsNotPostedWhereItsAgentIsNotAsked(t *testing.T) {
 		t.Errorf("the message stands: %v", err)
 	}
 }
+
+// A step's agent is asked before the others its message mentions: the port
+// takes the steps' lock first (Open).
+func TestAStepsAgentIsAskedFirst(t *testing.T) {
+	a := assistants.NewAnswers(t)
+	asked, other := uuid.NewV7(), uuid.NewV7()
+	for _, id := range []uuid.UUID{asked, other} {
+		a.Accounts.Accounts[id], a.Accounts.Services[id] = true, true
+	}
+	a.Invocations.External = &chat.Grant{Reach: chat.ReachMessage}
+	ada := identity.Principal{UserID: a.AdaID, Role: identity.RoleMember}
+	_, err := a.Messages.Post(a.Ada, a.Design, chat.NewMessage{
+		Markdown: chattest.Mention(a.Bot) + chattest.Mention(other) + chattest.Mention(asked) + " look",
+		Asks:     &chat.AgentAsk{AgentID: asked, Asker: ada, Until: time.Now().Add(time.Hour)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls := a.Invocations.Calls; len(calls) != 3 || calls[0].AgentID != asked {
+		t.Errorf("asked %+v; want the step's agent first of three", calls)
+	}
+}

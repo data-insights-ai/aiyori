@@ -31,6 +31,8 @@ type act struct {
 	// question is the message that asks for the step's effect, where it is
 	// not the effect itself (messageID).
 	question uuid.UUID
+	// top posts at the top of the place, whatever thread the step names.
+	top bool
 }
 
 // messageID is the id of the message the step posts: its effect id, so a
@@ -276,6 +278,9 @@ func resolved(a act, v string) string {
 // none for a message at the top, as an outgoing webhook answered), or one
 // thread of the run per place (the default), started by its first post.
 func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
+	if a.top {
+		return uuid.UUID{}, nil
+	}
 	if root, ok := leadRoot(a); ok {
 		return root, nil
 	}

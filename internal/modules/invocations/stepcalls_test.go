@@ -4,6 +4,7 @@ package invocations_test
 
 import (
 	"errors"
+	"slices"
 	"testing"
 	"time"
 	"uuid"
@@ -111,7 +112,7 @@ func TestAMemberAnswersInTheQuestionsThread(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	got, ok, err = s.StepCallAnswered(t.Context(), p)
-	if err != nil || !ok || got.Outcome != invocations.OutcomeAnswered || got.ReplyID != p.Message {
+	if err != nil || !ok || got.Outcome != invocations.OutcomeAnswered || got.Answer() != p.Message {
 		t.Errorf("its event once more: %+v, %t, %v", got, ok, err)
 	}
 	p.Message = uuid.NewV7()
@@ -187,10 +188,27 @@ func TestAStepAsksWhereItsAnswerIsItsOwn(t *testing.T) {
 			if errors.Is(err, chat.ErrAgentBusy) != c.busy || !c.busy && err != nil {
 				t.Errorf("the second question: %v; want it refused: %t", err, c.busy)
 			}
-			if locks := store.Locks(); len(locks) != 2 || locks[0].Agent != in.AgentID || !locks[0].Exclusive {
-				t.Errorf("decided behind %+v; want the agent's lock each time", locks)
+			// The rules' locks are another message's to wait for: holding one
+			// here could close a circle.
+			if locks := store.StepLocks(); !slices.Equal(locks, []uuid.UUID{in.AgentID, in.AgentID}) || len(store.Locks()) != 0 {
+				t.Errorf("decided behind %v and the rules' %+v; want the agent's steps alone, each time", locks, store.Locks())
 			}
 		})
+	}
+}
+
+// answersNoOther: another agent, conversation or id names no call, whether
+// this one is open or answered.
+func answersNoOther(t *testing.T, port invocations.Chat, call invocations.Invocation) {
+	t.Helper()
+	for name, c := range map[string][3]uuid.UUID{
+		"another agent":        {uuid.NewV7(), call.ChannelID, call.ReplyID},
+		"another conversation": {call.AgentID, uuid.NewV7(), call.ReplyID},
+		"another id":           {call.AgentID, call.ChannelID, uuid.NewV7()},
+	} {
+		if by, err := port.AnsweredAs(t.Context(), c[0], c[1], c[2], uuid.NewV7()); !errors.Is(err, chat.ErrNoCall) {
+			t.Errorf("%s, the call %q: %v, %v", name, call.Outcome, by, err)
+		}
 	}
 }
 
@@ -202,23 +220,17 @@ func TestAnAnswerThatNamesItsCallClosesIt(t *testing.T) {
 		*now = now.Add(time.Minute)
 		port := invocations.NewChat(s, func(string) bool { return true })
 		message := uuid.NewV7()
-		for name, err := range map[string]error{
-			"another agent":        port.AnsweredAs(t.Context(), uuid.NewV7(), call.ChannelID, call.ReplyID, message),
-			"another conversation": port.AnsweredAs(t.Context(), call.AgentID, uuid.NewV7(), call.ReplyID, message),
-			"another id":           port.AnsweredAs(t.Context(), call.AgentID, call.ChannelID, uuid.NewV7(), message),
-		} {
-			if !errors.Is(err, chat.ErrNoCall) {
-				t.Errorf("%s: %v", name, err)
-			}
-		}
+		answersNoOther(t, port, call)
 		// Heard before it closed, a message under the reply's id is the answer.
 		open, ok, err := s.StepCallAnswered(t.Context(), invocations.Posted{Agent: call.AgentID, Channel: call.ChannelID, Message: call.ReplyID})
 		if err != nil || !ok || open.ID != call.ID {
 			t.Errorf("under the reply's id: %+v, %t, %v", open, ok, err)
 		}
-		if err := port.AnsweredAs(t.Context(), call.AgentID, call.ChannelID, call.ReplyID, message); err != nil {
-			t.Fatal(err)
+		by, err := port.AnsweredAs(t.Context(), call.AgentID, call.ChannelID, call.ReplyID, message)
+		if err != nil || by != message {
+			t.Fatalf("answered by %v, %v; want %v", by, err, message)
 		}
+		answersNoOther(t, port, call)
 		got, ok, err := s.StepCallAnswered(t.Context(), invocations.Posted{Agent: call.AgentID, Channel: call.ChannelID, Message: message})
 		if err != nil || !ok || got.ID != call.ID || got.Outcome != invocations.OutcomeAnswered {
 			t.Errorf("member %t: %+v, %t, %v", member, got, ok, err)
@@ -226,8 +238,23 @@ func TestAnAnswerThatNamesItsCallClosesIt(t *testing.T) {
 		if h, had, err := store.HandleOf(t.Context(), call.ID); err != nil || had && h.EndedAt.IsZero() {
 			t.Errorf("its handle %+v, %v", h, err)
 		}
-		if err := port.AnsweredAs(t.Context(), call.AgentID, call.ChannelID, call.ReplyID, uuid.NewV7()); !errors.Is(err, chat.ErrNoCall) {
-			t.Errorf("a second answer: %v", err)
+		// Sent again, it is still the first: the agent's retry.
+		by, err = port.AnsweredAs(t.Context(), call.AgentID, call.ChannelID, call.ReplyID, uuid.NewV7())
+		if err != nil || by != message {
+			t.Errorf("a second answer: by %v, %v; want the first, %v", by, err, message)
 		}
+	}
+}
+
+// A call that ended without an answer takes none under its reply either.
+func TestAnEndedCallTakesNoNamedAnswer(t *testing.T) {
+	s, _, call, _ := asked(t, true, time.Hour)
+	if _, err := s.EndStepCall(t.Context(), call.ID, invocations.OutcomeTimedOut); err != nil {
+		t.Fatal(err)
+	}
+	port := invocations.NewChat(s, func(string) bool { return true })
+	by, err := port.AnsweredAs(t.Context(), call.AgentID, call.ChannelID, call.ReplyID, uuid.NewV7())
+	if !errors.Is(err, chat.ErrNoCall) {
+		t.Errorf("answered by %v, %v", by, err)
 	}
 }

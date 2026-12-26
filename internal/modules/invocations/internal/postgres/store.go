@@ -101,7 +101,7 @@ func invocation(r gen.InvocationsInvocation) invocations.Invocation {
 		MessageID: idOf(r.MessageID), ReplyID: idOf(r.ReplyID), Trigger: invocations.Trigger(r.Trigger), Hops: int(r.Hops),
 		Grant:   invocations.Grant{Reach: invocations.Reach(r.GrantReach), Documents: r.GrantDocuments},
 		Runtime: invocations.Runtime(r.Runtime), Host: r.Host, CreatedAt: r.CreatedAt, ClosedAt: timeOf(r.ClosedAt),
-		Member: r.Member, ThreadRootID: idOf(r.ThreadRootID),
+		Member: r.Member, ThreadRootID: idOf(r.ThreadRootID), AnswerID: idOf(r.AnswerID),
 	}
 	if r.Outcome != nil {
 		i.Outcome = invocations.Outcome(*r.Outcome)

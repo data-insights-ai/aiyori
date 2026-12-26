@@ -403,8 +403,11 @@ as a mention asks it ([Agents](../explanation/agents.md#a-workflow-s-step)), not
   longer than a message fails the step as `inputTooLong`.
 - **Each answer reaches its question.** In a thread that holds another
   question to the agent, open or never answered, the step asks at the top
-  of the channel instead, which starts a thread of its own. At the top of a
-  direct conversation it waits until no question is open there. An agent
+  of the channel instead, which starts a thread of its own; where the owner
+  may only reply in threads it waits until the thread is free. At the top of a
+  direct conversation it waits until no question is open there. Once asked, a
+  question is not asked again, also when its message was removed: the step
+  waits for the answer until its deadline. An agent
   may also name the call by its `replyId`, which counts anywhere.
 - **The owner asks.** The rules of a mention decide for the workflow's
   owner (a workspace workflow's: its account) whether the agent may be asked

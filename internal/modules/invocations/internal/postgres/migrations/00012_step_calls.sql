@@ -1,7 +1,9 @@
--- A workflow's agent step may ask an agent that runs outside: a member's
--- call is answered by the message it posts, which its row then names.
--- Only a grant; the release before never uses it.
+-- A workflow's agent step may ask an agent that runs outside. A member
+-- answers with a message of its own, which answer_id names; reply_id stays
+-- what the agent was told, so an answer sent again finds the first. The
+-- release before never writes it.
 
 -- +goose Up
 SET LOCAL lock_timeout = '5s';
-GRANT UPDATE (reply_id) ON invocations.invocations TO aiyori_app;
+ALTER TABLE invocations.invocations ADD COLUMN answer_id uuid;
+GRANT UPDATE (answer_id) ON invocations.invocations TO aiyori_app;

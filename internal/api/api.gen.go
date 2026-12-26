@@ -10987,7 +10987,7 @@ type ExportedInvocation struct {
 	// Outcome How it ended; absent while it is open.
 	Outcome *ExportedInvocationOutcome `json:"outcome,omitempty"`
 
-	// ReplyId The agent's reply; absent while it has none.
+	// ReplyId The agent's reply, or the message of its own that answered; absent while it has none.
 	ReplyId *openapi_types.UUID `json:"replyId,omitempty"`
 
 	// Runtime Absent for the firing of an integration (trigger command or outgoingWebhook), whose account is no agent.
@@ -13357,7 +13357,7 @@ type NewMessage struct {
 	// Epoch The MLS epoch the ciphertext was encrypted in; with ciphertext only.
 	Epoch *Epoch `json:"epoch,omitempty"`
 
-	// Id Without ciphertext, the replyId of a call an agent answers (InvocationEnvelope, AccountReachedPayload), anything else is a 400: where the agent is no member it becomes the message's id, where it is, it says which call the message answers. With ciphertext required: the message's id, a UUIDv7 of now (within 5 minutes of the server's clock, as messages are ordered by id) the browser chose and sealed into the ciphertext with the channel and thread, so readers notice a message the server moved. Posting again with the same id answers the message posted (a retry); another person's or channel's id is a 409.
+	// Id Without ciphertext, the replyId of a call an agent answers (InvocationEnvelope, AccountReachedPayload), anything else is a 400: where the agent is no member it becomes the message's id, where it is, it says which call the message answers. Of a call answered already it returns that answer and posts nothing. With ciphertext required: the message's id, a UUIDv7 of now (within 5 minutes of the server's clock, as messages are ordered by id) the browser chose and sealed into the ciphertext with the channel and thread, so readers notice a message the server moved. Posting again with the same id answers the message posted (a retry); another person's or channel's id is a 409.
 	Id *openapi_types.UUID `json:"id,omitempty"`
 
 	// Interaction Buttons and a form for the message, which may then have no text.

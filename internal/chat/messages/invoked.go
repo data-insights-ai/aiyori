@@ -162,9 +162,23 @@ func (s *Service) settled(ctx context.Context, channelID uuid.UUID, in chat.NewM
 // transaction.
 func (s *Service) attach(ctx context.Context, tx chat.Store, a chat.Access, m chat.Message, in chat.NewMessage) ([]chat.Attachment, error) {
 	if in.ReplyID != (uuid.UUID{}) {
-		if err := s.k.AnsweredAs(ctx, m.AuthorID, m.ChannelID, in.ReplyID, m.ID); err != nil {
+		by, err := s.k.AnsweredAs(ctx, m.AuthorID, m.ChannelID, in.ReplyID, m.ID)
+		if err != nil {
 			return nil, err
+		}
+		if by != m.ID {
+			return nil, answeredError{by: by}
 		}
 	}
 	return forms.AttachParts(ctx, tx, a, m, in)
 }
+
+// answeredError undoes a post that names a call the message by answered
+// already: a retry, which gets that one (postedMeanwhile).
+type answeredError struct{ by uuid.UUID }
+
+func (answeredError) Error() string { return "chat: the call is answered" }
+
+// Unwrap has a retry whose first message is gone read as one that names no
+// open call.
+func (answeredError) Unwrap() error { return chat.ErrNoCall }

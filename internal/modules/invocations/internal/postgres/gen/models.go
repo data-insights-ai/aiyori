@@ -54,6 +54,7 @@ type InvocationsInvocation struct {
 	ClosedAt       *time.Time
 	Member         bool
 	ThreadRootID   *uuid.UUID
+	AnswerID       *uuid.UUID
 }
 
 type InvocationsNotice struct {
