@@ -21,6 +21,9 @@ func StoreContract(t *testing.T, open func(t *testing.T) delivery.Store) {
 	t.Run("a digest and a missed mail are claimed once and released", func(t *testing.T) { mails(t, open(t)) })
 	t.Run("subscriptions are renewed, trimmed, owned and pruned", func(t *testing.T) { subscriptions(t, open(t)) })
 	t.Run("a push is claimed once; the erasure takes everything", func(t *testing.T) { pushes(t, open(t)) })
+	t.Run("an alert is read once by a reading of its place", func(t *testing.T) { alerts(t, open(t)) })
+	t.Run("alerts are pruned and go with their person", func(t *testing.T) { alertsGo(t, open(t)) })
+	t.Run("a browser gets few pushes that show nothing", func(t *testing.T) { withdrawn(t, open(t)) })
 	t.Run("events only in a transaction, which keeps nothing when it fails", func(t *testing.T) { transactions(t, open(t)) })
 }
 

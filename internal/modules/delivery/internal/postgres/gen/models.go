@@ -11,6 +11,16 @@ import (
 	"uuid"
 )
 
+type DeliveryAlert struct {
+	ID           uuid.UUID
+	UserID       uuid.UUID
+	ChannelID    uuid.UUID
+	ThreadRootID *uuid.UUID
+	MessageID    uuid.UUID
+	ShownAt      time.Time
+	ReadAt       *time.Time
+}
+
 type DeliveryChoice struct {
 	UserID             uuid.UUID
 	Push               bool
@@ -29,13 +39,16 @@ type DeliveryChoice struct {
 }
 
 type DeliveryPushSubscription struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	Endpoint  string
-	P256dh    []byte
-	Auth      []byte
-	CreatedAt time.Time
-	RenewedAt time.Time
+	ID          uuid.UUID
+	UserID      uuid.UUID
+	Endpoint    string
+	P256dh      []byte
+	Auth        []byte
+	CreatedAt   time.Time
+	RenewedAt   time.Time
+	WithdrawsAt *time.Time
+	Withdrawn   int16
+	WithdrawnAt *time.Time
 }
 
 type DeliveryPushed struct {

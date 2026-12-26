@@ -111,10 +111,15 @@ export function useTestPush() {
   });
 }
 
-/** Stores, or renews, this browser's subscription. */
+/** Stores, or renews, this browser's subscription; its worker closes
+ * alerts read elsewhere (worker/rules.ts, onlyCloses). */
 export async function saveSubscription(sub: { endpoint: string; p256dh: string; auth: string }) {
   const { data, error, response } = await api.POST('/me/push-subscriptions', {
-    body: { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+    body: {
+      endpoint: sub.endpoint,
+      keys: { p256dh: sub.p256dh, auth: sub.auth },
+      withdraws: true,
+    },
   });
   if (error) fail(error, response);
   return data;

@@ -89,6 +89,7 @@ func On(newStore func(module.Core) delivery.Store) module.Module {
 		JobKinds: func(r *periodic.Registry) {
 			jobs.AddWorker(r, nil)
 			jobs.AddConfirmWorker(r, nil)
+			jobs.AddWithdrawWorker(r, nil)
 		},
 	}
 }
@@ -163,7 +164,7 @@ func build(core module.Core, s Settings, store delivery.Store) (module.Provides,
 		if err != nil {
 			return module.Provides{}, err
 		}
-		ports.Push, ports.Later = pusher.Through(core.Egress.WebPush()), queue
+		ports.Push, ports.Later, ports.Withdrawals = pusher.Through(core.Egress.WebPush()), queue, queue
 	}
 	if s.Mailer != nil { // a nil *smtp.Mailer would be a mailer that is set
 		ports.Mail, ports.Confirmations = s.Mailer, queue
@@ -229,7 +230,8 @@ func hearMail(core module.Core, service *delivery.Service, p *module.Provides) {
 	}
 }
 
-// jobsOf are the module's River jobs: delayed pushes with push, digest
+// jobsOf are the module's River jobs: delayed pushes and the closing of
+// read alerts with push, digest
 // confirmations with mail; none without either.
 func jobsOf(queue *jobs.Queue, ports delivery.Ports, pushes *push.Service, digests *digest.Service) []module.Jobs {
 	if ports.Push == nil && ports.Mail == nil {
@@ -240,6 +242,7 @@ func jobsOf(queue *jobs.Queue, ports delivery.Ports, pushes *push.Service, diges
 		Register: func(r *periodic.Registry) {
 			if ports.Push != nil {
 				jobs.AddWorker(r, pushes.Delayed)
+				jobs.AddWithdrawWorker(r, pushes.Withdraw)
 			}
 			if ports.Mail != nil {
 				jobs.AddConfirmWorker(r, digests.SendConfirmation)

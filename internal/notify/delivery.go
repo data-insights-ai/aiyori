@@ -11,11 +11,16 @@ import (
 
 // Delivery is the port of the delivery module, which sends web push and
 // the email digest (docs/adr/0018-feature-modules.md): what notify shows
-// of a person's choice in their preferences. Without the module neither
+// of a person's choice in their preferences, and what it tells of their
+// readings. Without the module neither
 // is on (noDelivery).
 type Delivery interface {
 	// Of is the person's choice of push and digest.
 	Of(ctx context.Context, userID uuid.UUID) (DeliveryView, error)
+	// Read hears that a person read a conversation or thread up to a
+	// message, so its alerts close on their other devices. The relay calls
+	// it for every reading: it is one lookup when there is none.
+	Read(ctx context.Context, seen Seen) error
 }
 
 // DeliveryView is what a person sees of their choice of push and digest.
@@ -84,6 +89,8 @@ type noDelivery struct{}
 func (noDelivery) Of(context.Context, uuid.UUID) (DeliveryView, error) {
 	return DeliveryView{DigestHour: -1, PushDelay: pushDelayNames["twoMinutes"]}, nil
 }
+
+func (noDelivery) Read(context.Context, Seen) error { return nil }
 
 // SetDelivery wires the delivery module's port; internal/app calls it
 // before the api serves (corePorts).

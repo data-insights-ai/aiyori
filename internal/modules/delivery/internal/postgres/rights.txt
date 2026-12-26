@@ -1,6 +1,8 @@
+columns delivery.alerts: UPDATE (id, message_id, read_at, shown_at, thread_root_id)
 columns delivery.choices: UPDATE (digest_address_hash, digest_hour, digest_sent_on, digest_token_address, digest_token_hash, digest_token_sent_at, mail_refused_address, mail_refused_at, missed_minutes, missed_sent_at, push, push_delay_seconds, updated_at)
-columns delivery.push_subscriptions: UPDATE (auth, p256dh, renewed_at, user_id)
+columns delivery.push_subscriptions: UPDATE (auth, p256dh, renewed_at, user_id, withdrawn, withdrawn_at, withdraws_at)
 schema delivery: USAGE
+table delivery.alerts: DELETE, INSERT, SELECT
 table delivery.choices: DELETE, INSERT, SELECT
 table delivery.push_subscriptions: DELETE, INSERT, SELECT
 table delivery.pushed: DELETE, INSERT, SELECT

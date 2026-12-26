@@ -260,29 +260,53 @@ func (s *Service) sendPush(ctx context.Context, p push) error {
 		s.droppedIf(ctx, err == nil, p, reasonNoSubscription)
 		return err
 	}
-	payload, err := s.pushPayload(ctx, p, *n)
+	id := uuid.NewV7()
+	payload, read, err := s.pushPayload(ctx, p, *n, id)
 	if err != nil {
 		return err
 	}
 	if claimed, err := s.Store.ClaimPush(ctx, p.RecipientID, p.about(), s.Now()); err != nil || !claimed {
 		return err
 	}
-	taken := false
-	var errs []error
+	// Before it goes, so that a reading meanwhile finds it.
+	shown := s.shown(ctx, p, id)
+	taken, errs := s.toBrowsers(ctx, subs, payload)
+	if err := errors.Join(errs...); err != nil && !taken {
+		// Also when the job's time is up, which is when a push service hangs.
+		ctx = context.WithoutCancel(ctx)
+		return errors.Join(err, shown, s.Store.ReleasePush(ctx, p.RecipientID, p.about()), s.Store.ForgetAlerts(ctx, p.RecipientID, []uuid.UUID{id}))
+	} else if err != nil {
+		return errors.Join(err, shown) // a browser it missed closes the read ones with the next
+	}
+	return errors.Join(shown, s.Store.ForgetAlerts(ctx, p.RecipientID, read))
+}
+
+// toBrowsers sends payload to each browser and says whether one took it,
+// and what failed; it deletes those the push service no longer knows.
+func (s *Service) toBrowsers(ctx context.Context, subs []delivery.Subscription, payload []byte) (taken bool, errs []error) {
 	for _, sub := range subs {
 		err := s.Push.Send(ctx, sub, payload)
 		taken = taken || err == nil
 		if errors.Is(err, delivery.ErrPushGone) {
 			err = s.forget(ctx, sub)
 		}
-		errs = append(errs, err)
+		if err != nil {
+			errs = append(errs, err)
+		}
 	}
-	if err := errors.Join(errs...); err == nil || taken {
-		return err
+	return taken, errs
+}
+
+// shown records the alert the push id shows, for its closing on the
+// person's other devices once its place is read on one (Withdraw). Also
+// with a single browser: they may read on a device without push.
+func (s *Service) shown(ctx context.Context, p push, id uuid.UUID) error {
+	if p.ChannelID == (uuid.UUID{}) || p.MessageID == (uuid.UUID{}) {
+		return nil
 	}
-	// Also when the job's time is up, which is when a push service hangs.
-	errs = append(errs, s.Store.ReleasePush(context.WithoutCancel(ctx), p.RecipientID, p.about()))
-	return errors.Join(errs...)
+	return s.Store.ShowAlert(ctx, delivery.Alert{
+		ID: id, UserID: p.RecipientID, ChannelID: p.ChannelID, ThreadRootID: p.ThreadRootID, MessageID: p.MessageID,
+	}, s.Now())
 }
 
 // told is what the push tells of, while the person may still hear of it
@@ -318,73 +342,4 @@ func (s *Service) forget(ctx context.Context, sub delivery.Subscription) error {
 		}
 		return tx.Emit(ctx, delivery.SettingsChanged(sub.UserID))
 	})
-}
-
-// pushPayload is what the service worker shows: a title naming who sent
-// it, as the person sees them, after an important or urgent message's
-// priority; a line naming the conversation and why, never message text
-// (ADR 0006); the page to open and a tag that folds pushes of one
-// conversation into one alert. It is encrypted for the browser, so the
-// push service reads none of it.
-func (s *Service) pushPayload(ctx context.Context, p push, n notify.Notification) ([]byte, error) {
-	c, err := s.Directory.Contact(ctx, p.RecipientID)
-	if err != nil {
-		return nil, err
-	}
-	place := ""
-	if p.ChannelID != (uuid.UUID{}) {
-		names, err := s.Directory.Places(ctx, p.RecipientID, []uuid.UUID{p.ChannelID})
-		if err != nil {
-			return nil, err
-		}
-		place = names[p.ChannelID]
-	}
-	sender, workspace, err := s.sender(ctx, p.RecipientID, n.ActorID)
-	if err != nil {
-		return nil, err
-	}
-	// Thread lets the browser close a reply's alert when the thread is read
-	// there, not when only the conversation's main view is (worker's
-	// closeAlerts).
-	return json.Marshal(struct {
-		Title  string    `json:"title"`
-		Body   string    `json:"body"`
-		URL    string    `json:"url"`
-		Tag    string    `json:"tag"`
-		Thread uuid.UUID `json:"thread,omitzero"`
-	}{pushTitle(c.Language, p.Priority, sender, workspace), pushLine(c.Language, n, place, sender.Name), pushPath(p, n.Link), pushTag(p), p.ThreadRootID})
-}
-
-// sender is who sent what a push tells of, as the person sees them, and
-// the workspace's name, which the sender's may not pass for; nobody for
-// a notice nobody sent or a sender the person may not see.
-func (s *Service) sender(ctx context.Context, recipientID, actorID uuid.UUID) (delivery.Actor, string, error) {
-	if actorID == (uuid.UUID{}) {
-		return delivery.Actor{}, "", nil
-	}
-	names, err := s.Directory.Actors(ctx, recipientID, []uuid.UUID{actorID})
-	if err != nil || names[actorID].Name == "" {
-		return delivery.Actor{}, "", err
-	}
-	workspace, err := s.Directory.WorkspaceName(ctx)
-	return names[actorID], workspace, err
-}
-
-func pushPath(p push, link string) string {
-	switch {
-	case p.MessageID != (uuid.UUID{}):
-		return "/messages/" + p.MessageID.String()
-	case p.ChannelID != (uuid.UUID{}):
-		return "/channels/" + p.ChannelID.String()
-	case link != "":
-		return link
-	}
-	return "/"
-}
-
-func pushTag(p push) string {
-	if p.ChannelID != (uuid.UUID{}) {
-		return p.ChannelID.String()
-	}
-	return p.about().String()
 }

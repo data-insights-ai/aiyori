@@ -212,6 +212,7 @@ func (s *Store) ReleaseDigest(ctx context.Context, userID uuid.UUID, day, previo
 func toSubscription(r gen.DeliveryPushSubscription) delivery.Subscription {
 	return delivery.Subscription{
 		ID: r.ID, UserID: r.UserID, Endpoint: r.Endpoint, P256dh: r.P256dh, Auth: r.Auth, CreatedAt: r.CreatedAt, RenewedAt: r.RenewedAt,
+		Withdraws: r.WithdrawsAt != nil && r.WithdrawsAt.Equal(r.RenewedAt),
 	}
 }
 
@@ -222,6 +223,7 @@ func (s *Store) SavePushSubscription(ctx context.Context, sub delivery.Subscript
 		var err error
 		saved, err = q.SavePushSubscription(ctx, gen.SavePushSubscriptionParams{
 			ID: sub.ID, UserID: sub.UserID, Endpoint: sub.Endpoint, P256dh: sub.P256dh, Auth: sub.Auth, CreatedAt: sub.CreatedAt,
+			Withdraws: sub.Withdraws,
 		})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return delivery.ErrConflict
@@ -287,7 +289,7 @@ func (s *Store) PrunePushed(ctx context.Context, before time.Time, limit int) (i
 func (s *Store) EraseUser(ctx context.Context, userID uuid.UUID) error {
 	return s.InTx(ctx, func(ctx context.Context, tx delivery.Store) error {
 		q := s.q(ctx)
-		for _, del := range []func(context.Context, uuid.UUID) error{q.DeleteChoiceOf, q.DeletePushSubscriptionsOf, q.DeletePushedOf} {
+		for _, del := range []func(context.Context, uuid.UUID) error{q.DeleteChoiceOf, q.DeletePushSubscriptionsOf, q.DeletePushedOf, q.DeleteAlertsOf} {
 			if err := del(ctx, userID); err != nil {
 				return err
 			}

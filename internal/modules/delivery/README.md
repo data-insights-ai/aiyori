@@ -30,6 +30,10 @@ digest of their inbox and the mail about their account. A feature module
 
 ## Rules
 
+- An alert read on one device closes on the others (`Read`, `Withdraw`):
+  the next push names it, and browsers whose worker said so
+  (`withdraws`) get a push that shows nothing, never Safari's and at most
+  `WithdrawalsPerWindow`; past its quota Firefox ends the subscription.
 - Push is off without `VAPID_PRIVATE_KEY`, mail without `SMTP_HOST`.
 - notify decides whether and whom to push; a push goes to a person's
   browsers once per message (`ClaimPush`, given back when no push service

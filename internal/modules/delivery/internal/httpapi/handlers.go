@@ -134,7 +134,9 @@ func (h *Handlers) ListPushSubscriptions(ctx context.Context, _ api.ListPushSubs
 
 // CreatePushSubscription implements api.DeliveryOperations.
 func (h *Handlers) CreatePushSubscription(ctx context.Context, req api.CreatePushSubscriptionRequestObject) (api.CreatePushSubscriptionResponseObject, error) {
-	sub, err := h.push.Subscribe(ctx, push.SubscriptionInput{Endpoint: req.Body.Endpoint, P256dh: req.Body.Keys.P256dh, Auth: req.Body.Keys.Auth})
+	sub, err := h.push.Subscribe(ctx, push.SubscriptionInput{
+		Endpoint: req.Body.Endpoint, P256dh: req.Body.Keys.P256dh, Auth: req.Body.Keys.Auth,
+		Withdraws: req.Body.Withdraws != nil && *req.Body.Withdraws})
 	if err != nil {
 		return nil, err
 	}

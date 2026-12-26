@@ -287,6 +287,8 @@ func (pushOn) Of(context.Context, uuid.UUID) (notify.DeliveryView, error) {
 	return notify.DeliveryView{Push: true, DigestHour: -1}, nil
 }
 
+func (pushOn) Read(context.Context, notify.Seen) error { return nil }
+
 // notify's port reaches notify, which shows the module's choice in a
 // person's settings; without a module push is off.
 func TestTheDeliveryPortReachesNotify(t *testing.T) {

@@ -14,7 +14,10 @@ type Listener = (event: {
 const listeners = new Map<string, Listener>();
 const scope = {
   location: { origin: 'https://aiyori.test' },
-  registration: {},
+  registration: {
+    showNotification: vi.fn(() => Promise.resolve()),
+    getNotifications: vi.fn(() => Promise.resolve([] as { data: unknown; close(): void }[])),
+  },
   clients: { claim: vi.fn(() => Promise.resolve()), matchAll: vi.fn(), openWindow: vi.fn() },
   skipWaiting: vi.fn(() => Promise.resolve()),
   addEventListener: (type: string, listener: Listener) => {
@@ -117,4 +120,16 @@ test('after a takeover, a file of the previous build still comes from its cache'
   });
   expect(await (await answer)?.text()).toBe('old build');
   expect(store.match).toHaveBeenCalledTimes(2);
+});
+
+test('a push shows its alert and closes the read ones; one that only closes shows nothing', async () => {
+  const close = vi.fn();
+  scope.registration.getNotifications.mockResolvedValue([{ data: { id: 'a' }, close }]);
+  const push = (data: object) => play('push', { json: () => data });
+  await push({ title: 'Ben', url: '/messages/b', read: ['a'] });
+  expect(scope.registration.showNotification).toHaveBeenCalledOnce();
+  expect(close).toHaveBeenCalledOnce();
+  await push({ read: ['a'] });
+  expect(scope.registration.showNotification).toHaveBeenCalledOnce();
+  expect(close).toHaveBeenCalledTimes(2);
 });

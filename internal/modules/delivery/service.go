@@ -16,6 +16,8 @@ import (
 // Store keeps the module's data: people's choices, their browsers'
 // subscriptions and which pushes went; internal/postgres implements it.
 type Store interface {
+	AlertStore
+
 	// InTx runs fn with a Store whose writes commit together or not at all.
 	InTx(ctx context.Context, fn func(context.Context, Store) error) error
 	// Emit writes a realtime event of notify's; only inside InTx, so it
@@ -74,8 +76,8 @@ type Store interface {
 	// and returns how many.
 	PrunePushed(ctx context.Context, before time.Time, limit int) (int, error)
 
-	// EraseUser deletes a person's choice, subscriptions and the record of
-	// the pushes sent to them.
+	// EraseUser deletes a person's choice, subscriptions, alerts and the
+	// record of the pushes sent to them.
 	EraseUser(ctx context.Context, userID uuid.UUID) error
 }
 
@@ -91,6 +93,9 @@ type Ports struct {
 	Directory Directory
 	// Later schedules the delayed pushes; nil without push.
 	Later Later
+	// Withdrawals queues the closing of alerts read elsewhere; nil without
+	// push.
+	Withdrawals Withdrawals
 	// Confirmations queues the mails of digest confirmations; nil without
 	// mail.
 	Confirmations Confirmations
