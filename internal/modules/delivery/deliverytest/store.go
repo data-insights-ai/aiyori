@@ -22,12 +22,16 @@ type data struct {
 	subs    map[uuid.UUID]delivery.Subscription
 	pushed  map[[2]uuid.UUID]time.Time
 	events  []notify.Event
+	alerts  map[[2]uuid.UUID]alert
+	// withdrawn are the withdrawals each subscription got.
+	withdrawn map[uuid.UUID]withdrawals
 	// restarts counts RestartMissed, which writes once a round.
 	restarts int
 }
 
 func (d data) clone() data {
-	return data{choices: maps.Clone(d.choices), subs: maps.Clone(d.subs), pushed: maps.Clone(d.pushed), events: slices.Clone(d.events), restarts: d.restarts}
+	return data{choices: maps.Clone(d.choices), subs: maps.Clone(d.subs), pushed: maps.Clone(d.pushed), events: slices.Clone(d.events), restarts: d.restarts,
+		alerts: maps.Clone(d.alerts), withdrawn: maps.Clone(d.withdrawn)}
 }
 
 // Store is an in-memory delivery.Store. InTx works on a copy and keeps it
@@ -44,6 +48,7 @@ var _ delivery.Store = (*Store)(nil)
 func NewStore() *Store {
 	return &Store{mu: &sync.Mutex{}, data: &data{
 		choices: map[uuid.UUID]delivery.Choice{}, subs: map[uuid.UUID]delivery.Subscription{}, pushed: map[[2]uuid.UUID]time.Time{},
+		alerts: map[[2]uuid.UUID]alert{}, withdrawn: map[uuid.UUID]withdrawals{},
 	}}
 }
 
@@ -332,6 +337,7 @@ func (s *Store) EraseUser(_ context.Context, userID uuid.UUID) error {
 	delete(s.data.choices, userID)
 	maps.DeleteFunc(s.data.subs, func(_ uuid.UUID, sub delivery.Subscription) bool { return sub.UserID == userID })
 	maps.DeleteFunc(s.data.pushed, func(key [2]uuid.UUID, _ time.Time) bool { return key[0] == userID })
+	maps.DeleteFunc(s.data.alerts, func(key [2]uuid.UUID, _ alert) bool { return key[0] == userID })
 	return nil
 }
 

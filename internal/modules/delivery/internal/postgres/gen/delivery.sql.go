@@ -316,7 +316,7 @@ func (q *Queries) PrunePushed(ctx context.Context, arg PrunePushedParams) (int64
 }
 
 const pushSubscriptionsOf = `-- name: PushSubscriptionsOf :many
-SELECT id, user_id, endpoint, p256dh, auth, created_at, renewed_at FROM delivery.push_subscriptions WHERE user_id = $1 ORDER BY renewed_at DESC, id DESC
+SELECT id, user_id, endpoint, p256dh, auth, created_at, renewed_at, withdraws, withdrawn, withdrawn_since FROM delivery.push_subscriptions WHERE user_id = $1 ORDER BY renewed_at DESC, id DESC
 `
 
 func (q *Queries) PushSubscriptionsOf(ctx context.Context, userID uuid.UUID) ([]DeliveryPushSubscription, error) {
@@ -336,6 +336,9 @@ func (q *Queries) PushSubscriptionsOf(ctx context.Context, userID uuid.UUID) ([]
 			&i.Auth,
 			&i.CreatedAt,
 			&i.RenewedAt,
+			&i.Withdraws,
+			&i.Withdrawn,
+			&i.WithdrawnSince,
 		); err != nil {
 			return nil, err
 		}
@@ -457,12 +460,12 @@ func (q *Queries) SaveChoice(ctx context.Context, arg SaveChoiceParams) error {
 }
 
 const savePushSubscription = `-- name: SavePushSubscription :one
-INSERT INTO delivery.push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at, renewed_at)
-VALUES ($1, $2, $3, $4, $5, $6, $6)
+INSERT INTO delivery.push_subscriptions (id, user_id, endpoint, p256dh, auth, created_at, renewed_at, withdraws)
+VALUES ($1, $2, $3, $4, $5, $6, $6, $7)
 ON CONFLICT (endpoint) DO UPDATE SET
-    p256dh = excluded.p256dh, auth = excluded.auth, renewed_at = excluded.renewed_at
+    p256dh = excluded.p256dh, auth = excluded.auth, renewed_at = excluded.renewed_at, withdraws = excluded.withdraws
 WHERE delivery.push_subscriptions.user_id = excluded.user_id
-RETURNING id, user_id, endpoint, p256dh, auth, created_at, renewed_at
+RETURNING id, user_id, endpoint, p256dh, auth, created_at, renewed_at, withdraws, withdrawn, withdrawn_since
 `
 
 type SavePushSubscriptionParams struct {
@@ -472,6 +475,7 @@ type SavePushSubscriptionParams struct {
 	P256dh    []byte
 	Auth      []byte
 	CreatedAt time.Time
+	Withdraws bool
 }
 
 // A known endpoint of the same account is renewed; its id stays. One
@@ -484,6 +488,7 @@ func (q *Queries) SavePushSubscription(ctx context.Context, arg SavePushSubscrip
 		arg.P256dh,
 		arg.Auth,
 		arg.CreatedAt,
+		arg.Withdraws,
 	)
 	var i DeliveryPushSubscription
 	err := row.Scan(
@@ -494,6 +499,9 @@ func (q *Queries) SavePushSubscription(ctx context.Context, arg SavePushSubscrip
 		&i.Auth,
 		&i.CreatedAt,
 		&i.RenewedAt,
+		&i.Withdraws,
+		&i.Withdrawn,
+		&i.WithdrawnSince,
 	)
 	return i, err
 }

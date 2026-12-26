@@ -254,6 +254,9 @@ type Subscription struct {
 	Auth      []byte
 	CreatedAt time.Time
 	RenewedAt time.Time
+	// Withdraws: the browser's app worker closes alerts on a push that
+	// shows nothing; one of a release before would show an empty alert.
+	Withdraws bool
 }
 
 // How long what is pushed is kept.

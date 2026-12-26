@@ -69,8 +69,8 @@ function lastSegment(path: string): string {
 /** Closes this browser's alerts of a conversation (their tag is its id,
  * delivery's pushTag) once a place of it was read here: the main view
  * closes the alerts of no thread, a thread only its own, as each has its
- * own read position. Another device's alerts stay until opened;
- * withdrawing them takes a push of its own (tasks/PUSH). */
+ * own read position. The other devices close theirs by a push
+ * (closeRead). */
 export async function closeAlerts(
   registration: {
     getNotifications(filter: { tag: string }): Promise<{ data: unknown; close(): void }[]>;
@@ -81,6 +81,33 @@ export async function closeAlerts(
   for (const alert of await registration.getNotifications({ tag })) {
     const data = alert.data as { thread?: unknown } | null;
     if ((typeof data?.thread === 'string' ? data.thread : undefined) === thread) alert.close();
+  }
+}
+
+/** The pages of alerts read on another device, which a push names. */
+export function readPages(data: unknown): string[] {
+  const read = (data as { read?: unknown } | null)?.read;
+  return Array.isArray(read) ? read.filter(isLocalPath) : [];
+}
+
+/** Whether a push only closes alerts and shows none: it names read ones and
+ * has no title. The server sends it only where the browser accepts that
+ * (delivery's Withdraw), after this browser said its worker knows it
+ * (`withdraws`). */
+export function onlyCloses(data: unknown): boolean {
+  return readPages(data).length > 0 && typeof (data as { title?: unknown }).title !== 'string';
+}
+
+/** Closes the alerts of the pages read elsewhere. An alert that a newer
+ * one replaced meanwhile opens another page, and stays. */
+export async function closeRead(
+  registration: { getNotifications(): Promise<{ data: unknown; close(): void }[]> },
+  pages: readonly string[],
+): Promise<void> {
+  if (pages.length === 0) return;
+  for (const alert of await registration.getNotifications()) {
+    const url = (alert.data as { url?: unknown } | null)?.url;
+    if (typeof url === 'string' && pages.includes(url)) alert.close();
   }
 }
 

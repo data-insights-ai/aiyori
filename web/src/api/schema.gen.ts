@@ -13120,6 +13120,11 @@ export interface components {
                 /** @description The browser's authentication secret, base64url. */
                 auth: string;
             };
+            /**
+             * @description Whether the browser's worker closes read alerts on a push that has only `read` and shows nothing for it. Without it no such push is sent.
+             * @default false
+             */
+            withdraws: boolean;
         };
         ExportedPushSubscription: {
             endpoint: string;

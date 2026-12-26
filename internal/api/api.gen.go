@@ -14420,6 +14420,9 @@ type PushSubscriptionCreate struct {
 		// P256dh The browser's P-256 public key, base64url.
 		P256dh string `json:"p256dh"`
 	} `json:"keys"`
+
+	// Withdraws Whether the browser's worker closes read alerts on a push that has only `read` and shows nothing for it. Without it no such push is sent.
+	Withdraws *bool `json:"withdraws,omitempty"`
 }
 
 // PushSubscriptionList defines model for PushSubscriptionList.

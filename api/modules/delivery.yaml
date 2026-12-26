@@ -362,6 +362,13 @@ components:
               type: string
               maxLength: 40
               description: The browser's authentication secret, base64url.
+        withdraws:
+          type: boolean
+          default: false
+          description: >-
+            Whether the browser's worker closes read alerts on a push that
+            has only `read` and shows nothing for it. Without it no such push
+            is sent.
     ExportedPushSubscription:
       type: object
       additionalProperties: false

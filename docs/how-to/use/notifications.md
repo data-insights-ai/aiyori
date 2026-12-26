@@ -83,7 +83,18 @@ second notification for the same message.
 
 Reading a conversation in a browser closes that browser's notifications
 of it; a notification of a thread reply closes when you read that
-thread. On your other devices they stay until you open or dismiss them.
+thread.
+
+Your other devices follow:
+
+- The next push to a device also closes what you have read elsewhere
+  since.
+- Chrome and Firefox close them shortly after, without waiting for one,
+  up to twice a day and only if you opened Aiyori there in the last
+  three days. Browsers allow a site no more
+  than a few pushes that show nothing.
+- Safari, on the iPhone, iPad and Mac, allows none, so there it is always
+  the next push.
 
 To check a device, choose **Send test notification**. Each browser shows
 one at once, and the page says for each whether it was sent, refused by

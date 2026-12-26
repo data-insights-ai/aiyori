@@ -28,6 +28,21 @@
 - Every other notification is kept, with why it did not alert. Do not
   disturb holds back alerts, not the inbox. Push and the email digest
   carry no message text (ADR 0006).
+- An alert read on one device closes on the others. The next push names
+  the read ones and closes them as it shows its own, in every browser and
+  at no cost. A push that shows nothing does it sooner, but browsers
+  ration those:
+  - Firefox lets 8 × days^-0.8 of them through after a visit that many
+    days ago (at most 16; 3 after three days), and then ends the
+    subscription, so no push arrives at all.
+  - Chrome spends a budget that grows with how much the site is used,
+    and past it shows a notice of its own, "updated in the background".
+    A visible tab or another alert makes it free.
+  - Safari takes the permission of a site that sends one.
+
+  So only Chrome's and Firefox's push services get one, two in 24 hours,
+  the next two after the browser was opened again, and none three days
+  after it was; readings within 15 seconds share one.
 - Others see only whether a person does not want to be disturbed, not
   until when, their hours or time zone.
 - A producer names its own sources and says in the request what notify
@@ -38,6 +53,11 @@
 
 ## Alternatives weighed
 
+- **A withdrawal push per conversation read**: a day's reading would
+  spend Firefox's quota by the third conversation and end the push.
+- **Hearing `channel.read` as a job**: readings are half of what the relay
+  sends. notify already takes each one with its position, so an alert
+  costs it one lookup by key.
 - **Chat calls notify after the commit**: a crash between the two loses
   the notification.
 - **Notify inside chat's transaction**: one module would write another's

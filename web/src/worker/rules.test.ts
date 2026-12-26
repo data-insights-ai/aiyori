@@ -3,6 +3,9 @@ import {
   alertOptions,
   cacheName,
   closeAlerts,
+  closeRead,
+  onlyCloses,
+  readPages,
   pushAlert,
   route,
   staleCaches,
@@ -133,4 +136,25 @@ test('reading a conversation closes its alerts in this browser: the main view it
   expect(closed).toEqual(['main of c1']);
   await closeAlerts(registration, 'c1', 't1');
   expect(closed).toEqual(['main of c1', 'thread t1 of c1']);
+});
+
+test('a push closes the alerts of the pages read elsewhere, and no newer one', async () => {
+  const closed: string[] = [];
+  const shown = (url: string) => ({ data: { url }, close: () => closed.push(url) });
+  const all = [shown('/messages/read'), shown('/messages/newer'), { data: null, close: vi.fn() }];
+  const getNotifications = vi.fn(() => Promise.resolve(all));
+  await closeRead({ getNotifications }, readPages({ read: ['/messages/read', '/messages/gone'] }));
+  expect(closed).toEqual(['/messages/read']);
+  getNotifications.mockClear();
+  await closeRead({ getNotifications }, readPages({ title: 'Ben' }));
+  expect(getNotifications).not.toHaveBeenCalled();
+});
+
+test('only a push without a title that names read pages shows nothing', () => {
+  expect(onlyCloses({ read: ['/messages/a'] })).toBe(true);
+  expect(onlyCloses({ title: 'Ben', read: ['/messages/a'] })).toBe(false);
+  // Whatever else comes shows an alert: a browser may end a site's push
+  // that shows nothing.
+  for (const data of [null, {}, { read: [] }, { read: 'x' }, { read: ['//evil.example'] }])
+    expect(onlyCloses(data)).toBe(false);
 });

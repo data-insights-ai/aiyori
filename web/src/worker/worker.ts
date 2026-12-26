@@ -5,6 +5,9 @@
 // version in; it fits the app's Content-Security-Policy (default-src 'self').
 import {
   alertOptions,
+  closeRead,
+  onlyCloses,
+  readPages,
   cacheName,
   localPath,
   openMessage,
@@ -146,6 +149,16 @@ async function cached(request: Request): Promise<Response> {
   );
 }
 
+/** Shows the push's alert, then closes the ones read elsewhere: in this
+ * order the browser sees that the push showed something. */
+async function pushed(data: unknown): Promise<void> {
+  if (!onlyCloses(data)) {
+    const alert = pushAlert(data);
+    await worker.registration.showNotification(alert.title, alertOptions(alert));
+  }
+  await closeRead(worker.registration, readPages(data));
+}
+
 worker.addEventListener('push', (event) => {
   let data: unknown = null;
   try {
@@ -153,8 +166,7 @@ worker.addEventListener('push', (event) => {
   } catch {
     data = null;
   }
-  const alert = pushAlert(data);
-  event.waitUntil(worker.registration.showNotification(alert.title, alertOptions(alert)));
+  event.waitUntil(pushed(data));
 });
 
 // The browser renewed or dropped the subscription: the open tabs store the

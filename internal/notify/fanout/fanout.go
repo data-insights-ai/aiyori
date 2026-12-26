@@ -235,6 +235,9 @@ func silence(st notify.Settings, c notify.ChannelSettings, asked bool, now time.
 // lookup instead of a transaction, which costs the relay about 1 ms;
 // readings are half of its entries.
 func (s *Service) seen(ctx context.Context, seen notify.Seen) error {
+	if err := s.kernel.Delivery().Read(ctx, seen); err != nil {
+		return err
+	}
 	where := notify.Filter{ChannelID: seen.ChannelID}
 	if seen.ThreadRootID != (uuid.UUID{}) {
 		where = notify.Filter{ThreadRootID: seen.ThreadRootID}

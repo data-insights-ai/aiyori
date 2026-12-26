@@ -61,6 +61,7 @@ type Outside struct {
 	pushed    []Pushed
 	mailed    []delivery.Mail
 	confirm   []uuid.UUID
+	withdraw  []uuid.UUID
 	// QueueFails makes Queue fail, as a database that refuses the job.
 	QueueFails bool
 	scheduled  []Scheduled
@@ -286,6 +287,24 @@ func (o *Outside) Queue(_ context.Context, userID uuid.UUID) error {
 	}
 	o.confirm = append(o.confirm, userID)
 	return nil
+}
+
+// Withdraw implements delivery.Withdrawals: it keeps whom a withdrawal was
+// queued for, which Withdrawing hands to the test to send.
+func (o *Outside) Withdraw(_ context.Context, userID uuid.UUID) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.withdraw = append(o.withdraw, userID)
+	return nil
+}
+
+// Withdrawing returns those whose withdrawal was queued and forgets them.
+func (o *Outside) Withdrawing() []uuid.UUID {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	out := o.withdraw
+	o.withdraw = nil
+	return out
 }
 
 // Confirming returns those whose confirmation was queued and forgets them.

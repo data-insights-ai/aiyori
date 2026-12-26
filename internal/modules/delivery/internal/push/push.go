@@ -19,6 +19,8 @@ import (
 // (PushSubscription.toJSON): the keys in base64url.
 type SubscriptionInput struct {
 	Endpoint, P256dh, Auth string
+	// Withdraws is delivery.Subscription's.
+	Withdraws bool
 }
 
 // Limits of push subscriptions.
@@ -99,7 +101,7 @@ func (in SubscriptionInput) check() (delivery.Subscription, error) {
 	if err != nil || len(auth) != authSecretSize {
 		return delivery.Subscription{}, fmt.Errorf("%w: keys.auth: 16 bytes in base64url", delivery.ErrInvalidInput)
 	}
-	return delivery.Subscription{Endpoint: u.String(), P256dh: key, Auth: auth}, nil
+	return delivery.Subscription{Endpoint: u.String(), P256dh: key, Auth: auth, Withdraws: in.Withdraws}, nil
 }
 
 // decode64 reads base64url with or without padding, as browsers differ.
