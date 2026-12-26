@@ -153,8 +153,9 @@ type checker struct {
 	// sends the trigger's event).
 	triggerKind string
 	// everywhere is the command trigger's, and pastCalls that a step at the
-	// top other than a call came before (everywhere.go).
-	everywhere, pastCalls bool
+	// top other than a call came before; answered that a post answers it
+	// (everywhere.go).
+	everywhere, pastCalls, answered bool
 	// joined are the values each parallel step's branches give, by
 	// the path of its branches.
 	joined map[string]map[string]ValueType

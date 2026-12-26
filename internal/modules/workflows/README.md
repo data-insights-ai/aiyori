@@ -39,7 +39,7 @@ versions, checks them against the catalog of kinds, and runs them.
   for its form only; storing refuses it.
 - The kinds of this release: the triggers `schedule`, `message`,
   `member`, `command`, `recordChanged`, `webhook`, `quiet`, `form`,
-  `poll`; the steps `agent`, `post`, `ask`, `poll`, `wait`, `condition`,
+  `poll`; the steps `agent`, `post`, `tell`, `ask`, `poll`, `wait`, `condition`,
   `parallel`, `repeat`, `start`, `record`, `document`, `remind`, `call`, `connector`,
   `dataset`, and the engine runs each; a step of a kind this
   release does not know (a newer version's) fails its run as
@@ -266,6 +266,12 @@ versions, checks them against the catalog of kinds, and runs them.
   admin enables the account again: no new account gets around that. A
   person in a text becomes a mention; a text value has its mentions
   escaped.
+- `tell` (`accounts.go`) opens the account's direct conversation with the
+  person who started the run and posts there, once per run and step. The
+  conversation is not recorded as a place: it stays when the workflow is
+  deleted. The step gives no message to later ones or to the run's
+  history, as the owner cannot read it. In a command that works
+  everywhere it goes after the post that answers it.
 - `document` creates a document or writes in one (`writes.go`,
   the documents module) as the workflow's account, where whom it acts for
   may post: in the one the trigger or an earlier step gave, else the

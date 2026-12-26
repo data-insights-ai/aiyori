@@ -57,6 +57,24 @@ var pollTrigger = Kind{Name: "poll", Fields: []Field{placeField}, Results: map[s
 	"voters": ValueNumber, "winner": ValueChoice, "tie": ValueYesNo,
 }}
 
+// tellKind writes to the person who started the run alone. It is a kind
+// of its own and no field of post: a release that does not know it fails
+// the step instead of posting the text in the channel. It gives later
+// steps nothing, as they read messages as the owner.
+var tellKind = Kind{Name: "tell", Fields: []Field{
+	{Name: "text", Type: FieldText, Required: true, Max: 4000,
+		Doc: "the message, in Markdown, to the person who typed the command or answered the form, alone"},
+}, check: func(n node, c *checker) {
+	switch {
+	case c.triggerKind != "command" && c.triggerKind != "form":
+		c.add(n.path+"/kind", CodeStarterTrigger, nil)
+	case c.everywhere && !c.answered:
+		// Only a post answers the request: without one its caller is told
+		// that the command failed although the message arrives.
+		c.add(n.path+"/kind", CodeAfterAnswer, nil)
+	}
+}}
+
 // checkQuiet holds the latest start at or after the quiet one, which
 // could never come otherwise.
 func checkQuiet(n node, c *checker) {

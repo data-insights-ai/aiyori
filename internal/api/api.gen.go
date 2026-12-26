@@ -5206,6 +5206,7 @@ func (e WorkflowPayerSide) Valid() bool {
 // Defines values for WorkflowProblemCode.
 const (
 	WorkflowProblemCodeActionWithWebhook    WorkflowProblemCode = "actionWithWebhook"
+	WorkflowProblemCodeAfterAnswer          WorkflowProblemCode = "afterAnswer"
 	WorkflowProblemCodeAgent                WorkflowProblemCode = "agent"
 	WorkflowProblemCodeAnswerFirst          WorkflowProblemCode = "answerFirst"
 	WorkflowProblemCodeAutonomy             WorkflowProblemCode = "autonomy"
@@ -5273,6 +5274,7 @@ const (
 	WorkflowProblemCodeSameTime             WorkflowProblemCode = "sameTime"
 	WorkflowProblemCodeScope                WorkflowProblemCode = "scope"
 	WorkflowProblemCodeScopeField           WorkflowProblemCode = "scopeField"
+	WorkflowProblemCodeStarterTrigger       WorkflowProblemCode = "starterTrigger"
 	WorkflowProblemCodeStartsItself         WorkflowProblemCode = "startsItself"
 	WorkflowProblemCodeStepId               WorkflowProblemCode = "stepId"
 	WorkflowProblemCodeStepKind             WorkflowProblemCode = "stepKind"
@@ -5306,6 +5308,8 @@ const (
 func (e WorkflowProblemCode) Valid() bool {
 	switch e {
 	case WorkflowProblemCodeActionWithWebhook:
+		return true
+	case WorkflowProblemCodeAfterAnswer:
 		return true
 	case WorkflowProblemCodeAgent:
 		return true
@@ -5440,6 +5444,8 @@ func (e WorkflowProblemCode) Valid() bool {
 	case WorkflowProblemCodeScope:
 		return true
 	case WorkflowProblemCodeScopeField:
+		return true
+	case WorkflowProblemCodeStarterTrigger:
 		return true
 	case WorkflowProblemCodeStartsItself:
 		return true

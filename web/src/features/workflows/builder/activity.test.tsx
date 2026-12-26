@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { Link } from '@tanstack/react-router';
 
@@ -148,4 +148,18 @@ test("a step's text names the answers to a form's questions by their question", 
   const values = await screen.findByRole('listbox', { name: /Values of the trigger/ });
   await userEvent.click(within(values).getByRole('option', { name: /Trigger: Which day\?/ }));
   expect(text).toHaveValue('On {{trigger.values.day}}');
+});
+
+test('a step that writes to who started the run holds a text and needs a person who starts it', async () => {
+  const tell = [{ id: 'say', kind: 'tell', text: 'Hi' }];
+  await edit({ trigger: { kind: 'command', command: 'who' }, steps: tell });
+  const form = open(/^Step 1: Write to who started it/);
+  expect(within(form).queryByLabelText('Channel')).not.toBeInTheDocument();
+  await userEvent.type(within(form).getByRole('textbox', { name: 'Text' }), '!');
+  expect((await save())?.steps).toEqual([{ id: 'say', kind: 'tell', text: 'Hi!' }]);
+  cleanup();
+  await edit({ trigger: { kind: 'schedule', everyMinutes: 60 }, steps: tell });
+  await userEvent.click(screen.getByRole('button', { name: 'Save version' }));
+  open(/^Step 1: Write to who started it/);
+  expect(await screen.findByText(/no person starts this workflow/)).toBeInTheDocument();
 });

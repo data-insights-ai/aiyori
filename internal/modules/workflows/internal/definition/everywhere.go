@@ -37,6 +37,8 @@ func checkAnswer(n node, c *checker) {
 		c.add(n.path+"/answer", CodeEverywhereCommand, nil)
 	case !topStep.MatchString(n.path) || c.pastCalls:
 		c.add(n.path+"/answer", CodeAnswerFirst, nil)
+	default:
+		c.answered = true
 	}
 }
 

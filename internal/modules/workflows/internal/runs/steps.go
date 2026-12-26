@@ -47,7 +47,7 @@ func (s *Service) act(ctx context.Context, a act) (outcome, error) {
 	}
 	do, known := map[string]func(context.Context, act) (outcome, error){
 		"parallel": s.parallel, "repeat": s.repeat, "start": s.startOther,
-		"post": s.post, "ask": s.ask, "poll": s.poll, "record": s.entry, "document": s.document, "dataset": s.dataSet,
+		"post": s.post, "tell": s.tell, "ask": s.ask, "poll": s.poll, "record": s.entry, "document": s.document, "dataset": s.dataSet,
 		"remind": s.remind, "agent": s.assistant, "call": s.call, "connector": s.connector,
 	}[a.step.Kind]
 	if !known {
