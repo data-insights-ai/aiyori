@@ -3,6 +3,7 @@
 package runs_test
 
 import (
+	"bytes"
 	"context"
 	"testing"
 	"time"
@@ -31,11 +32,17 @@ func (c *fakeChat) loses(id uuid.UUID) {
 // would stand above what was posted meanwhile, and count as read.
 func TestTheQuestionStandsWhereItWasAsked(t *testing.T) {
 	w := newWorld(t)
-	before := uuid.NewV7()
+	var meanwhile uuid.UUID
+	w.chat.posting = func() {
+		// Someone posts in a later millisecond than the step began.
+		for began := uuid.NewV7(); [6]byte(meanwhile[:6]) == [6]byte(began[:6]) || meanwhile == (uuid.UUID{}); {
+			meanwhile = uuid.NewV7()
+		}
+	}
 	run, question := w.asksOutside("")
 	effect := w.run(run).Steps[0].EffectID
-	if question.id[6]>>4 != 7 || question.id.Compare(before) < 0 || question.id == effect {
-		t.Errorf("question %v; want a UUIDv7 made after %v, not the effect %v", question.id, before, effect)
+	if question.id[6]>>4 != 7 || bytes.Compare(question.id[:6], meanwhile[:6]) < 0 || question.id == effect {
+		t.Errorf("question %v; want a UUIDv7 no earlier than %v, not the effect %v", question.id, meanwhile, effect)
 	}
 	if call := w.outsideCall(); call.ID != effect || call.MessageID != question.id {
 		t.Errorf("call %+v; want the effect's, %v, of the question", call, effect)
