@@ -334,7 +334,8 @@ func (s *Service) noteQuestion(
 	if err != nil {
 		return nil, err
 	}
-	root, err := s.thread(*a, place)
+	// Where the owner may not post, the post says so.
+	msg, _, err := s.ownerPostsIn(*a, place, func() (string, error) { return "?", nil })
 	if err != nil {
 		return nil, err
 	}
@@ -342,7 +343,7 @@ func (s *Service) noteQuestion(
 	if !known {
 		a.question = q.NewID(s.p.Now())
 	}
-	noted := askedFor(*a, posted{place: place, m: chat.MessageView{ID: a.question, ThreadRootID: root}})
+	noted := askedFor(*a, posted{place: place, m: chat.MessageView{ID: a.question, ThreadRootID: msg.ThreadRootID}})
 	if known {
 		return nil, s.p.Store.SetAsked(ctx, noted, people)
 	}

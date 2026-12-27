@@ -147,6 +147,9 @@ func (s *Service) stepCall(ctx context.Context, a act, agent uuid.UUID, deadline
 	if err != nil {
 		return call, nil, err
 	}
+	if asked && call.Outcome != "" {
+		return call, nil, nil // it ended: what became of its place since changes nothing
+	}
 	if asked {
 		failed, err := s.stillAsks(ctx, a, call)
 		return call, failed, err
@@ -216,12 +219,21 @@ func (s *Service) askAt(ctx context.Context, a act, text string, ask chat.AgentA
 }
 
 // stillAsks fails a step whose owner may no longer post where it asked, as
-// a post would, or whose question a person deleted. A question that is
-// gone altogether fails nothing: the agent has the call.
+// a post would, or whose question a person deleted. A question or a
+// thread that is gone fails nothing: the agent has the call.
 func (s *Service) stillAsks(ctx context.Context, a act, call invocations.Invocation) (*outcome, error) {
-	_, failed, err := s.ownerMayPost(a, call.ChannelID, chat.NewMessage{ThreadRootID: call.ThreadRootID})
+	failed, err := s.ownerWorksIn(a, call.ChannelID)
 	if err != nil {
 		return nil, err
+	}
+	if failed == nil {
+		err = s.p.Chat.CanPost(a.owner, call.ChannelID, chat.NewMessage{ThreadRootID: call.ThreadRootID})
+		if err != nil && !Refused(err) {
+			return nil, err
+		}
+		if err != nil && !errors.Is(err, chat.ErrNoThread) {
+			failed = placeLost()
+		}
 	}
 	if failed != nil {
 		s.leave(ctx, a.w.AccountID, call.ChannelID)

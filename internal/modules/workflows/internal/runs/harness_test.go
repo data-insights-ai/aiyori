@@ -326,7 +326,20 @@ func (c *fakeChat) CanPost(ctx context.Context, channelID uuid.UUID, in chat.New
 	if c.archived[channelID] {
 		return chat.ErrArchived
 	}
-	return nil
+	return c.root(channelID, in.ThreadRootID)
+}
+
+// root refuses a thread whose first message is gone or deleted, as chat does,
+// after everything else.
+func (c *fakeChat) root(channelID, id uuid.UUID) error {
+	if id == (uuid.UUID{}) {
+		return nil
+	}
+	m, ok := c.messages[id]
+	if !ok {
+		return chat.RootOf(m.Message, chat.ErrNotFound, channelID)
+	}
+	return chat.RootOf(m.Message, nil, channelID)
 }
 
 func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) (chat.MessageView, error) {
@@ -365,6 +378,9 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 	if m, ok := c.messages[in.ID]; ok {
 		return m, nil
 	}
+	if err := c.root(channelID, in.ThreadRootID); err != nil {
+		return chat.MessageView{}, err
+	}
 	m := chat.MessageView{ID: in.ID, ChannelID: channelID, AuthorID: author, ThreadRootID: in.ThreadRootID, AuthorKind: identity.KindService}
 	if in.Automation != nil {
 		// A person's own workflow posts as its person.
@@ -382,13 +398,18 @@ func (c *fakeChat) Post(ctx context.Context, channelID uuid.UUID, in chat.NewMes
 			return chat.MessageView{}, err
 		}
 	}
+	c.opens(in, author)
+	return m, nil
+}
+
+// opens opens the question or the poll the message in carries.
+func (c *fakeChat) opens(in chat.NewMessage, author uuid.UUID) {
 	if in.Interaction != nil {
 		c.ask(in.ID, author, *in.Interaction)
 	}
 	if in.Poll != nil {
 		c.poll(in.ID, author, *in.Poll)
 	}
-	return m, nil
 }
 
 func (c *fakeChat) AddMember(ctx context.Context, channelID, userID uuid.UUID) (chat.Member, error) {

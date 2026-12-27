@@ -217,15 +217,21 @@ func (s *Service) ownerWorksIn(a act, place uuid.UUID) (*outcome, error) {
 
 func placeLost() *outcome { return &outcome{failed: workflows.ErrorPlaceLost, lost: true} }
 
-// ownerCanPost asks chat whether the owner may post msg in place.
+// ownerCanPost asks chat whether the owner may post msg in place, and gives
+// it as they may: at the top where its thread's first message is gone,
+// which any member may delete. One who may only reply has lost the thread
+// then, not the place.
 func (s *Service) ownerCanPost(a act, place uuid.UUID, msg chat.NewMessage) (chat.NewMessage, *outcome, error) {
-	if err := s.p.Chat.CanPost(a.owner, place, msg); err != nil {
-		if Refused(err) {
-			return msg, placeLost(), nil
-		}
-		return msg, nil, err
+	refused := placeLost()
+	err := s.p.Chat.CanPost(a.owner, place, msg)
+	if errors.Is(err, chat.ErrNoThread) {
+		msg.ThreadRootID, refused = uuid.UUID{}, &outcome{failed: workflows.ErrorStepFailed}
+		err = s.p.Chat.CanPost(a.owner, place, msg)
 	}
-	return msg, nil, nil
+	if Refused(err) {
+		return msg, refused, nil
+	}
+	return msg, nil, err
 }
 
 // acted is the audit entry of a step's effect for the workflow's owner,
@@ -294,7 +300,7 @@ func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
 		}
 		m, err := s.p.Chat.Message(a.owner, id)
 		if Refused(err) || err == nil && m.Deleted() {
-			return uuid.UUID{}, nil
+			return id, nil // no thread any more (ownerCanPost)
 		}
 		if err != nil {
 			return uuid.UUID{}, err

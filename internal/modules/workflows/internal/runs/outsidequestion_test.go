@@ -18,14 +18,6 @@ import (
 // askSoon is how soon a step asks again where another question waits.
 const askSoon = time.Minute
 
-// loses drops the message as retention and an erasure do.
-func (c *fakeChat) loses(id uuid.UUID) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	delete(c.messages, id)
-	delete(c.bodies, id)
-}
-
 // The question has an id of its own, made as it is posted: under the
 // step's effect id the release before finds nothing it could take for the
 // answer, and by the effect's time a question that waited to be asked
@@ -57,17 +49,20 @@ func TestAStepOutlivesItsQuestion(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			w := newWorld(t)
 			run, question := w.asksOutside("")
-			w.chat.loses(question.id)
+			w.chat.remove(question.id, false)
 			w.now = w.now.Add(lookAgain)
 			w.round()
 			if d := w.run(run); d.State != workflows.RunWaiting || len(w.chat.posts) != 1 || len(w.outside.asked) != 1 {
 				t.Fatalf("run %s %s, asked %d times", d.State, d.Error, len(w.outside.asked))
 			}
 			if answered {
-				answer := w.agentPosts(question.id, "It holds.")
+				// Nobody replies in a thread without its first message: the agent
+				// names the call, and the next post starts a thread of its own.
+				answer := w.agentNames(w.outsideCall(), "It holds.")
 				w.ended(run, workflows.RunSucceeded, "", invocations.OutcomeAnswered)
-				if got := w.outsideCall().Answer(); got != answer {
-					t.Errorf("answered by %v; want %v", got, answer)
+				last := w.chat.posts[len(w.chat.posts)-1]
+				if got := w.outsideCall().Answer(); got != answer || last.text != "Said: It holds." || last.root != (uuid.UUID{}) {
+					t.Errorf("answered by %v, posted %+v; want %v and its text at the top", got, last, answer)
 				}
 				return
 			}

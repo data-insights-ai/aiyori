@@ -119,6 +119,21 @@ func (w *world) agentPosts(thread uuid.UUID, text string) uuid.UUID {
 	return m.ID
 }
 
+// agentNames answers the call under its reply id at the top of the channel,
+// as chat takes a member's answer from anywhere.
+func (w *world) agentNames(call invocations.Invocation, text string) uuid.UUID {
+	w.t.Helper()
+	m, err := w.chat.Post(w.as(w.outside.agent), w.channel, chat.NewMessage{ID: uuid.NewV7(), Markdown: text})
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	if by, err := w.outside.port.AnsweredAs(w.t.Context(), w.outside.agent, w.channel, call.ReplyID, m.ID); err != nil || by != m.ID {
+		w.t.Fatalf("answered by %v, %v; want %v", by, err, m.ID)
+	}
+	w.hears(uuid.UUID{}, m.ID)
+	return m.ID
+}
+
 func (w *world) hears(thread, message uuid.UUID) {
 	w.t.Helper()
 	p := invocations.Posted{Agent: w.outside.agent, Channel: w.channel, Thread: thread, Message: message}
@@ -161,7 +176,7 @@ func TestAStepWaitsForAnAgentOutside(t *testing.T) {
 	if a := w.outside.asked[0]; a.Asker.UserID != w.owner || !a.Until.Equal(w.now.Add(24*time.Hour)) {
 		t.Errorf("asked %+v; want for the owner, for a day", a)
 	}
-	w.agentPosts(uuid.NewV7(), "something else")
+	w.agentPosts(w.chat.message(w.channel, w.member, "hello", identity.KindPerson), "something else")
 	if d := w.run(run); d.State != workflows.RunWaiting {
 		t.Fatalf("a message elsewhere: run %s", d.State)
 	}
