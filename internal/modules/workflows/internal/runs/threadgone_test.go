@@ -3,6 +3,7 @@
 package runs_test
 
 import (
+	"context"
 	"testing"
 	"time"
 	"uuid"
@@ -119,6 +120,29 @@ func TestAPostWhoseThreadIsGoneStartsAnother(t *testing.T) {
 				t.Errorf("posted %+v and %+v; want the second in the thread of the first", two, three)
 			}
 			w.staysOn(wf)
+		})
+	}
+}
+
+// A trigger's message that is a reply leaves its thread there when it is
+// deleted: the post still goes into it.
+func TestAPostKeepsTheThreadOfADeletedReply(t *testing.T) {
+	for _, mode := range []string{"trigger", "beside"} {
+		t.Run(mode, func(t *testing.T) {
+			w := newWorld(t)
+			wf := w.create(`{"trigger":{"kind":"message","words":["help"]},"steps":[{"id":"rest","kind":"wait","minutes":5},
+			  {"id":"echo","kind":"post","thread":"` + mode + `","text":"Got it"}]}`)
+			top := w.chat.message(w.channel, w.member, "a question", identity.KindPerson)
+			reply := w.reply(top, "help")
+			if err := w.runs.MessagePosted(context.Background(), w.channel, reply); err != nil {
+				t.Fatal(err)
+			}
+			w.work()
+			w.chat.remove(reply, true)
+			w.later(5 * time.Minute)
+			if d := w.onlyRun(wf); d.State != workflows.RunSucceeded || len(w.chat.posts) != 1 || w.chat.posts[0].root != top {
+				t.Errorf("run %s %s, posts %+v; want one in the reply's thread", d.State, d.Error, w.chat.posts)
+			}
 		})
 	}
 }

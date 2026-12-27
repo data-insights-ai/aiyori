@@ -299,7 +299,7 @@ func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
 			return uuid.UUID{}, nil //nolint:nilerr // a run without a trigger's message there posts in the place
 		}
 		m, err := s.p.Chat.Message(a.owner, id)
-		if Refused(err) || err == nil && m.Deleted() {
+		if Refused(err) {
 			return id, nil // no thread any more (ownerCanPost)
 		}
 		if err != nil {

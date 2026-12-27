@@ -279,6 +279,9 @@ func (s *Service) leadChecks(ctx context.Context, a act, attach func(context.Con
 	if !ok {
 		return integrations.Invalid("body", "an incoming webhook's message")
 	}
+	if err := s.leadThreadThere(a); err != nil {
+		return err
+	}
 	place, msg, failed, err := s.ownerPosts(a, text)
 	if err != nil || failed != nil {
 		return orElse(err, errNoLeadPost)
@@ -307,6 +310,26 @@ func orElse(err, otherwise error) error {
 		return err
 	}
 	return otherwise
+}
+
+// leadThreadThere refuses a thread the request names that is none of the
+// place, as chat refuses it to a webhook that is no copy: only a thread
+// that goes once the run is there leaves its message at the top
+// (ownerCanPost). What else keeps the owner from posting is ownerPosts'.
+func (s *Service) leadThreadThere(a act) error {
+	root, named := leadRoot(a)
+	if !named {
+		return nil
+	}
+	place, err := s.place(a)
+	if err != nil {
+		return nil //nolint:nilerr // ownerPosts refuses a place the engine cannot read
+	}
+	err = s.p.Chat.CanPost(a.owner, place, chat.NewMessage{ThreadRootID: root})
+	if Refused(err) && !errors.Is(err, chat.ErrNoThread) {
+		return nil
+	}
+	return err
 }
 
 // leadRoot is the thread the old URL named for the webhook's message.
