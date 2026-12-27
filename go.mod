@@ -2,6 +2,10 @@ module github.com/data-insights-ai/aiyori
 
 go 1.27.5
 
+// No Go code, and its files come and go while ./... is read: the browser
+// tests of the release gate, beside the integration tests, clear theirs.
+ignore ./web
+
 tool github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen
 
 require (

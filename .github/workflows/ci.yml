@@ -56,6 +56,7 @@ jobs:
             ~/.cache/go-build
             ~/go/pkg/mod
             ~/.cache/golangci-lint
+            ~/.cache/aiyori-kubeconform
           key: go-lint-${{ hashFiles('go.mod', 'go.sum', 'tools/go.sum', 'tools/lint/go.sum') }}-${{ github.sha }}
           restore-keys: go-lint-
 
@@ -81,6 +82,7 @@ jobs:
             ~/.cache/go-build
             ~/go/pkg/mod
             ~/.cache/golangci-lint
+            ~/.cache/aiyori-kubeconform
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   go-test:
