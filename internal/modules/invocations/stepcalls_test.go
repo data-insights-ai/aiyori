@@ -24,9 +24,11 @@ func asked(t *testing.T, member bool, wait time.Duration) (*invocations.Service,
 	now := time.Date(2026, 12, 1, 9, 0, 0, 0, time.UTC)
 	store := invocationstest.NewStore()
 	store.SetMentionWithoutMembership(true)
-	e := invocations.Envelope{AgentID: in.AgentID, Version: invocations.EnvelopeVersion, OptedInBy: in.AskerID, OptedInAt: now}
-	if err := store.OptIn(t.Context(), e); err != nil {
-		t.Fatal(err)
+	if !member { // a member is asked without the opt-in to envelopes
+		e := invocations.Envelope{AgentID: in.AgentID, Version: invocations.EnvelopeVersion, OptedInBy: in.AskerID, OptedInAt: now}
+		if err := store.OptIn(t.Context(), e); err != nil {
+			t.Fatal(err)
+		}
 	}
 	s := invocations.NewService(invocations.Ports{
 		Store: store, People: w.people, Agents: w.agents, Webhooks: w.webhooks, Now: func() time.Time { return now },

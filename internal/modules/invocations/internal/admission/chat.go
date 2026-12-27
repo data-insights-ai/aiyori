@@ -309,8 +309,10 @@ func (c Chat) AnsweredAs(ctx context.Context, agentID, channelID, replyID, messa
 		return uuid.UUID{}, err
 	}
 	calls = append(calls, steps...)
+	// A hosted agent answers through chat's answers. A member that runs
+	// outside may have no runtime: it is asked without the opt-in.
 	i := slices.IndexFunc(calls, func(inv calllog.Invocation) bool {
-		return inv.ReplyID == replyID && inv.ChannelID == channelID && inv.Outcome == "" && inv.Runtime == runtime.External
+		return inv.ReplyID == replyID && inv.ChannelID == channelID && inv.Outcome == "" && inv.Runtime != runtime.Hosted
 	})
 	if i >= 0 {
 		ok, err := c.s.p.Store.AnswerStepCall(ctx, calls[i].ID, message, now)
