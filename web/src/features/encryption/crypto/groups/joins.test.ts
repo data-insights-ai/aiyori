@@ -4,7 +4,7 @@
 // leave) does not make the join a breach in the reader's log.
 import * as account from '../account';
 import { listed, text } from '../testing';
-import { newDevice, two } from '../testing/devices';
+import { changeIdentity, newDevice, syncFails, two } from '../testing/devices';
 import { anyone, slip } from '../testing/impostor';
 import * as mls from '../mls';
 import { revoke } from '../trust/identity';
@@ -34,17 +34,6 @@ async function revokePhone({ bob, phone }: Awaited<ReturnType<typeof phoneJoined
   await bob.device.send(channel, text('without the phone'));
 }
 
-/** Alice's sync reads who is in the channel and what was revoked, then
- * goes offline before the commits she missed: the first call only checks
- * the state she has. */
-async function syncFails({ alice }: Awaited<ReturnType<typeof phoneJoined>>) {
-  const commits = alice.server.commits.bind(alice.server);
-  vi.spyOn(alice.server, 'commits')
-    .mockImplementationOnce(commits)
-    .mockRejectedValueOnce(new Error('offline'));
-  await expect(alice.device.send(channel, text('lost'))).rejects.toThrow('offline');
-}
-
 /** Whatever joins as Bob's phone after he left is flagged, and goes again. */
 async function expectFlaggedAgain(s: Awaited<ReturnType<typeof phoneJoined>>) {
   const g = s.w.groups.get(channel);
@@ -68,16 +57,14 @@ test('a device revoked after it joined is not flagged for who was away', async (
 test('nor when the reader learned of the revocation in a sync that failed before the join', async () => {
   const s = await phoneJoined();
   await revokePhone(s);
-  await syncFails(s);
+  await syncFails(s.alice, channel);
   await s.alice.device.read(channel, listed(s.w, channel));
   expect(await s.flagged()).toEqual([]);
 });
 
 test('a device whose owner’s identity key changed after it joined is not flagged', async () => {
   const s = await phoneJoined();
-  const keys = s.w.keys.get(s.bob.userId);
-  if (!keys) throw new Error('no keys');
-  keys.identityKey = (await (await mls.ciphersuite()).signature.keygen()).publicKey;
+  await changeIdentity(s.w, s.bob);
   await s.alice.device.read(channel, listed(s.w, channel));
   expect(await s.alice.device.trust.changed()).toHaveLength(1);
   expect(await s.flagged()).toEqual([]);
@@ -86,7 +73,7 @@ test('a device whose owner’s identity key changed after it joined is not flagg
 test('a device whose owner left after it joined is not flagged, also after a failed sync', async () => {
   const s = await phoneJoined();
   s.w.members.get(channel)?.delete(s.bob.userId);
-  await syncFails(s);
+  await syncFails(s.alice, channel);
   await s.alice.device.send(channel, text('without Bob'));
   expect(await s.flagged()).toEqual([]);
   const g = s.w.groups.get(channel);
@@ -103,7 +90,7 @@ test('one false epoch of the server does not hide later joins of who left', asyn
   if (!group) throw new Error('no group');
   const lie = vi.spyOn(s.alice.server, 'group');
   lie.mockResolvedValue({ ...group, epoch: 1_000_000 });
-  await syncFails(s);
+  await syncFails(s.alice, channel);
   lie.mockRestore();
   await s.alice.device.send(channel, text('without Bob'));
   await expectFlaggedAgain(s);

@@ -127,9 +127,11 @@ never what the server lists.
   revocation in this channel before that commit. One whose trust ended only later (it was
   revoked, its owner left or their identity key changed, while the reader
   was away or before the browser knew) is not flagged: its join broke no
-  rule. Every device not trusted now is committed out, flagged or not. A
-  removed device must be one not trusted now or the committer's own, else
-  the removal is flagged. A flagged commit is still processed, so the
+  rule. The same holds for who added a person: the add is not flagged, but
+  a member trusted now has to add the person again. Every device not trusted
+  now is committed out, flagged or not. A removed device must be one not
+  trusted now, one of a person who was not in the group then, or the
+  committer's own, else the removal is flagged. A flagged commit is still processed, so the
   group goes on.
 - A commit's secrets are erased only once the server answered, so a
   commit the server stored without confirming is settled from the
