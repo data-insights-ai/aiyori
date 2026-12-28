@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { dismissToast } from '@data-insights-ai/ui';
-import { Outlet } from '@tanstack/react-router';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
@@ -8,12 +7,11 @@ import { HttpResponse, http } from 'msw';
 import { mockReleaseHelper } from '../../assistant/mocks/assistants';
 import { mockMessageFromBob } from '../../chat/mocks/fromBob';
 import { mockGroups } from '../../groups/mocks/groups';
-import { addChannel, addMessage, state as chatState } from '../../chat/mocks/chatState';
-import { mockReactionFromBob } from '../../chat/mocks/reactions';
-import { mockAccounts, resetIdentityMock } from '../../identity/mocks/identity';
+import { state as chatState } from '../../chat/mocks/chatState';
+import { mockAccounts } from '../../identity/mocks/identity';
 import { mockAway } from '../mocks/notify';
+import { inboxFrame, inboxPages } from '../testing';
 import { notifyMe, notifyState } from '../mocks/notifyState';
-import { SignedInTopics } from '../../../realtime/useTopic';
 import { scrollToEnds } from '../../../test/intersection';
 import { recordGets } from '../../../test/requests';
 import { server } from '../../../mocks/server';
@@ -26,10 +24,6 @@ import {
 } from '../../chat/testing';
 import { features } from '../../../app/features';
 import { type FeatureManifest, installFeatures } from '../../slots';
-import { InboxPage } from './InboxPage';
-import { SettingsPage } from '../preferences/SettingsPage';
-import { NotifyAlerts, NotifyBarItems } from './ShellParts';
-import { useActivityCount } from './inboxItems';
 
 // Signed in as Ada on the mocks (src/features/chat/mocks/chatSeed.ts): a direct message
 // from Bob, a reply in the release thread and a keyword match are unread;
@@ -41,33 +35,7 @@ function withBob() {
   return c.id;
 }
 
-/** What the phone's Activity tab counts. */
-function ActivityBadge({ me }: { me: string }) {
-  return <p>Activity badge: {useActivityCount(me)}</p>;
-}
-
-function renderAt(path: string) {
-  resetIdentityMock(true);
-  const ada = mockAccounts()[0];
-  if (!ada) throw new Error('no mock account');
-  return renderChat(
-    path,
-    [
-      ...chatPages,
-      { path: '/', component: InboxPage },
-      { path: '/settings/notifications', component: SettingsPage },
-    ],
-    () => (
-      <>
-        <NotifyBarItems me={ada.id} />
-        <ActivityBadge me={ada.id} />
-        <SignedInTopics me={ada.id} />
-        <Outlet />
-        <NotifyAlerts me={ada.id} />
-      </>
-    ),
-  );
-}
+const renderAt = (path: string) => renderChat(path, [...chatPages, ...inboxPages], inboxFrame());
 
 test('the inbox lists what needs the person, newest first, each linking to its place', async () => {
   renderAt('/');
@@ -533,109 +501,6 @@ test.each([
     );
   },
 );
-
-test('a reaction to my message shows in Activity once per message, and no badge counts it', async () => {
-  const ada = mockAccounts()[0]?.id ?? '';
-  const mine = addMessage(engineering, ada, 'Shipped the release.');
-  mockReactionFromBob(mine.id, '👍');
-  mockReactionFromBob(mine.id, '🎉');
-  renderAt('/');
-  await userEvent.click(await screen.findByRole('tab', { name: /^Reactions 1$/ }));
-  const list = screen.getByRole('list', { name: 'What needs you' });
-  expect(
-    await within(list).findByRole('link', { name: /Bob reacted 👍 🎉 to your message/ }),
-  ).toBeInTheDocument();
-  const all = screen.getByRole('tab', { name: /^All \d+$/ });
-  const count = Number(/\d+$/.exec(all.textContent)?.[0]);
-  expect(screen.getByText(`Activity badge: ${String(count - 1)}`)).toBeInTheDocument();
-});
-
-test('reactions are chosen under Settings → Notifications → Reactions', async () => {
-  renderAt('/settings/notifications');
-  const section = (await screen.findByRole('heading', { name: 'Reactions' })).closest('section');
-  if (!section) throw new Error('no Reactions section');
-  expect(within(section).getByText('Activity only')).toBeInTheDocument();
-  await userEvent.click(within(section).getByRole('button', { name: /Edit/ }));
-  await userEvent.click(within(section).getByRole('radio', { name: /Activity and push/ }));
-  await userEvent.click(within(section).getByRole('button', { name: /Save/ }));
-  await waitFor(() => {
-    expect(notifyState.settings.reactions).toBe('push');
-  });
-});
-
-/** A new reaction to Ada's message, given while her list still shows the
- * entry it replaces: notify stores it under a new id, unread. */
-function replacedMeanwhile(messageId: string) {
-  const entry = notifyState.notifications.find(
-    (n) => n.source === 'reaction' && n.messageId === messageId,
-  );
-  if (!entry) throw new Error('no entry about reactions');
-  entry.id = crypto.randomUUID();
-}
-
-const reacted = /Bob reacted 👍 to your message/;
-
-/** Where Ada's message is: in #engineering, which Activity also lists as
- * unread, or in a channel of its own with nothing unread. */
-function channelOf(where: 'unread' | 'quiet'): string {
-  if (where === 'unread') return engineering;
-  const [ada, bob] = mockAccounts().map((a) => a.id);
-  if (!ada || !bob) throw new Error('no mock accounts');
-  return addChannel('launch', ada, [ada, bob]).id;
-}
-
-/** Activity with Bob's reaction to a message of Ada's, whose entry a new
- * reaction replaced since it was listed. */
-async function showReplaced(where: 'unread' | 'quiet' = 'quiet') {
-  const ada = mockAccounts()[0]?.id ?? '';
-  const mine = addMessage(channelOf(where), ada, 'Shipped the release.');
-  mockReactionFromBob(mine.id, '👍');
-  renderAt('/');
-  const list = await screen.findByRole('list', { name: 'What needs you' });
-  const listed = await within(list).findByRole('link', { name: reacted });
-  replacedMeanwhile(mine.id);
-  return listed;
-}
-
-/** The new entry, once marking done is over. Until the refetch the list
- * still shows the old entry under the same title, so the check waits for
- * the row of the new id; the mutation ends after its refetch, and only
- * then would an error show. */
-async function newEntryAfterMarking(listed: HTMLElement) {
-  await waitFor(() => {
-    expect(screen.getByRole('link', { name: reacted })).not.toBe(listed);
-  });
-  await waitFor(() => {
-    expect(screen.getByRole('button', { name: 'Mark all done' })).not.toHaveAttribute('aria-busy');
-  });
-  return screen.getByRole('link', { name: reacted });
-}
-
-// Marking the conversation done, in the same click, leaves the new
-// reaction: a reaction is marked by its id alone.
-test.each(['quiet', 'unread'] as const)(
-  'Mark all done marks the rest when an entry was replaced meanwhile, and the new one stays (%s channel)',
-  async (where) => {
-    const listed = await showReplaced(where);
-    await userEvent.click(screen.getByRole('button', { name: 'Mark all done' }));
-    expect(await newEntryAfterMarking(listed)).toBeInTheDocument();
-    expect(notifyState.notifications.filter((n) => n.source !== 'reaction' && !n.readAt)).toEqual(
-      [],
-    );
-    expect(notifyState.notifications.find((n) => n.source === 'reaction')?.readAt).toBeUndefined();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  },
-);
-
-test('Mark done on an entry replaced meanwhile shows no error, and the new one stays', async () => {
-  const listed = await showReplaced();
-  const row = listed.closest('li');
-  if (!row) throw new Error('no row');
-  await userEvent.click(within(row).getByRole('button', { name: /^Mark done: Bob reacted/ }));
-  expect(await newEntryAfterMarking(listed)).toBeInTheDocument();
-  expect(notifyState.notifications.find((n) => n.source === 'reaction')?.readAt).toBeUndefined();
-  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-});
 
 test('An inbox that could not be read says so, and Try again reads it again', async () => {
   server.use(http.get('/api/v1/inbox', () => HttpResponse.error()));
