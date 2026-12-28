@@ -67,6 +67,11 @@ export function useActivityItems(me: string) {
       setCleared(true);
       done.mutate(items);
     },
+    /** A reaction is done once its message is opened: unlike the others it
+     * asks for nothing, and reading the conversation leaves it. */
+    opened: (item: Item) => {
+      if (item.kind === 'reaction') done.mutate([item]);
+    },
     /** One item's done, its row's neighbour taking the focus. */
     markOne: (item: Item, row: HTMLElement) => {
       setCleared(!moveFocusPast(row));
@@ -115,7 +120,10 @@ export function ActivityList({
           <ActivityRow
             key={`${item.kind}-${item.key}`}
             item={item}
-            onOpen={onOpen}
+            onOpen={() => {
+              activity.opened(item);
+              onOpen?.();
+            }}
             onDone={(row) => {
               activity.markOne(item, row);
             }}
@@ -178,7 +186,7 @@ function ActivityRow({
   onDone,
 }: {
   item: Item;
-  onOpen: (() => void) | undefined;
+  onOpen: () => void;
   onDone: (row: HTMLElement) => void;
 }) {
   const { t } = useTranslation();

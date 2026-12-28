@@ -2,19 +2,19 @@
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 
-import { useKnownGroups, useMyChannels, useTitle } from '../chat';
+import { messageLink, useKnownGroups, useMyChannels, useTitle } from '../chat';
 import type { Notification } from './queries';
 import { useNames } from '../people/directory';
 
 /** Where a notification leads: its conversation, with the thread open for
- * a reply; a skill proposal, to Waiting for you in Activity;
+ * a reply; a reaction, to the message itself; a skill proposal, to Waiting for you in Activity;
  * stored files the malware scanner blocked, to its settings; a workflow's
  * notice, to the workflow on its channel's Workflows tab, or of no
  * conversation to the activity; a reminder of a text, which
  * is in none, to the reminders. */
 export function placeOf(
   n: Pick<Notification, 'channelId' | 'threadRootId'> &
-    Partial<Pick<Notification, 'source' | 'subject'>>,
+    Partial<Pick<Notification, 'source' | 'subject' | 'messageId'>>,
 ) {
   if (n.source === 'skillProposal') return { to: '/activity' as const };
   if (n.source === 'storedFilesBlocked') return { to: '/admin/scanning' as const };
@@ -27,6 +27,11 @@ export function placeOf(
     };
   }
   if (n.channelId === undefined) return { to: '/reminders' as const };
+  // The message is an older one, which the conversation's end does not show.
+  if (n.source === 'reaction' && n.messageId !== undefined) {
+    const thread = n.threadRootId === undefined ? {} : { threadRootId: n.threadRootId };
+    return messageLink({ id: n.messageId, channelId: n.channelId, ...thread });
+  }
   return {
     to: '/channels/$channelId' as const,
     params: { channelId: n.channelId ?? '' },

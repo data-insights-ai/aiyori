@@ -140,8 +140,9 @@ that message, such as "Anna, Ben and 2 others reacted 👍 🎉 to your
 message", with the conversation. A new reaction updates the entry,
 makes it unread again and moves it to the top; a reaction taken back
 leaves it, and the entry goes when no reaction is left or you leave the
-conversation. Reading the conversation does not mark
-it done. Reactions count toward no badge: neither the bell's number nor
+conversation. Opening the entry shows your message highlighted and
+marks the entry done; reading the conversation alone does not.
+Reactions count toward no badge: neither the bell's number nor
 the unread counts of your conversations. Your own reactions never
 count, nor do reactions in a muted conversation. No email lists them.
 
