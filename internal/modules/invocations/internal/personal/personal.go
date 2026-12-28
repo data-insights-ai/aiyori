@@ -54,7 +54,7 @@ func write(w module.ExportWriter, p invocations.Personal) {
 func Invocation(i invocations.Invocation) api.ExportedInvocation {
 	out := api.ExportedInvocation{
 		Id: types.UUID(i.ID), AgentId: types.UUID(i.AgentID), AskerId: optionalID(i.AskerID), ChannelId: optionalID(i.ChannelID),
-		MessageId: optionalID(i.MessageID), ReplyId: optionalID(i.ReplyID),
+		MessageId: optionalID(i.MessageID), ReplyId: optionalID(i.Answer()),
 		Trigger: api.ExportedInvocationTrigger(i.Trigger), Hops: i.Hops,
 		Grant: api.InvocationGrant(i.Grant.Reach), Documents: i.Grant.Documents,
 		Runtime: shownRuntime(i), Host: i.Host, CostUsd: i.Cost,

@@ -22,7 +22,9 @@ export function Place({ id }: { id: string }) {
 
 export function Agent({ id }: { id: string }) {
   const agents = useAssistants();
-  return <>{agents.data?.find((a) => a.id === id)?.displayName ?? id}</>;
+  const lookup = usePersonLookup();
+  const hosted = agents.data?.find((a) => a.id === id);
+  return <>{(hosted ?? lookup(id))?.displayName ?? id}</>;
 }
 
 export function Connector({ id }: { id: string }) {

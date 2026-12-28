@@ -45,6 +45,12 @@ type Costs interface {
 	WorkflowRunCosts(ctx context.Context, runIDs []uuid.UUID) (map[uuid.UUID]float64, error)
 }
 
+// Questions tells with which message an agent step, by its effect id, asked
+// an agent that runs outside; the invocations module answers it.
+type Questions interface {
+	StepQuestions(ctx context.Context, effects []uuid.UUID) (map[uuid.UUID]uuid.UUID, error)
+}
+
 // Service reads runs.
 type Service struct {
 	Store       workflows.Store
@@ -61,6 +67,9 @@ type Service struct {
 	Costs Costs
 	// Calls are the calls of connector steps; without them no step makes any.
 	Calls Calls
+	// Questions are the messages that asked agents that run outside;
+	// without them each agent step is a hosted one's.
+	Questions Questions
 }
 
 // Detail is a run with its steps, as the caller may see it.
@@ -200,6 +209,9 @@ func (s *Service) detailsOf(ctx context.Context, rs []workflows.Run, manages boo
 		}
 		out[i], ids[i] = Detail{Run: r, Steps: steps}, r.ID
 	}
+	if err := s.linkQuestions(ctx, out); err != nil {
+		return nil, err
+	}
 	if err := s.hide(ctx, out, manages); err != nil {
 		return nil, err
 	}
@@ -217,6 +229,32 @@ func (s *Service) detailsOf(ctx context.Context, rs []workflows.Run, manages boo
 		out[i].CostUSD = new(costs[out[i].ID])
 	}
 	return out, nil
+}
+
+// linkQuestions links each agent step that asked outside to its question,
+// asked once for all runs.
+func (s *Service) linkQuestions(ctx context.Context, ds []Detail) error {
+	var effects []uuid.UUID
+	for _, d := range ds {
+		for _, st := range d.Steps {
+			if st.Kind == "agent" {
+				effects = append(effects, st.EffectID)
+			}
+		}
+	}
+	if len(effects) == 0 || s.Questions == nil {
+		return nil
+	}
+	questions, err := s.Questions.StepQuestions(ctx, effects)
+	if err != nil {
+		return err
+	}
+	for _, d := range ds {
+		for i, st := range d.Steps {
+			d.Steps[i].Question = questions[st.EffectID]
+		}
+	}
+	return nil
 }
 
 // Readable is a run of a workflow the caller reads, and whether they

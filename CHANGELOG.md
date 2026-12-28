@@ -11,6 +11,133 @@ first release they are the whole section.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-26
+
+Your own agent templates, alerts that close on your other devices, and a
+document editor that looks and pastes as it should.
+
+### Upgrade
+
+- **Nothing to prepare**: no new setting and no stop. Three migrations
+  run with the deploy; they only add.
+- **Everyone reloads the open page once**, to get the fixes in documents
+  and in encrypted channels.
+- **Every member except guests may write templates**, also for the whole
+  workspace. To narrow that, open Administration → AI → Templates.
+- **API keys with `template:write`** can now also write, change and
+  delete people's own templates and update applied ones. The policy has
+  its own scopes: `template:admin-read` and `template:admin-write`.
+- **API clients that list templates** follow `nextCursor`:
+  `GET /agent-templates` now answers in pages.
+- **After a rollback to v0.6.1:**
+  - Written templates and their policy are out of use until the next
+    upgrade. Until then every shipped template is offered and everyone
+    may apply them.
+  - Do not delete accounts there. v0.6.1 does not know the new tables, so
+    a person's own templates and alerts would stay, and their data export
+    lacks them.
+
+### Added
+
+- **Your own templates.** Save an agent as a template, with its workflow
+  and texts, for yourself or for everyone in the workspace. Export it as a file and
+  import it in another workspace. A draft leaves out the names, addresses
+  and channels the workspace knows; read it before you share it.
+- **Applied templates can be updated.** A page shows what each part says
+  now beside the new version. What somebody changed or removed here stays
+  unless you choose otherwise. Whoever updates becomes the owner of the
+  workflows it changes.
+- **A policy for templates** for admins: who applies and who writes them,
+  which shipped ones are offered, and how many there may be.
+- **An alert you read on one device closes on the others**, once each
+  browser has loaded this version. In Safari it closes with the next
+  alert.
+
+### Changed
+
+- **Pasted Markdown is formatted** in a document: headings, lists, tables,
+  links and code. Text over 32,000 characters, HTML source and Markdown a
+  document cannot hold are pasted as plain text.
+- **The editor's bar shows which formats are on**, in documents and in
+  messages.
+
+### Fixed
+
+- **Documents:** the text starts at the left; quotes, code, links and
+  tables look right, and a wide table scrolls. Quotes and callouts can be
+  turned off again, `- [ ] ` starts a task list, and Ctrl/⌘+Shift+X
+  strikes through. A numbered list pasted with a very large number no
+  longer ends the editing.
+- **An error page of a proxy in front of Aiyori** no longer signs people
+  out, deletes unsent edits of documents, or deletes this browser's keys
+  for encrypted documents and polls.
+- **A workflow's question before a call stands where it was asked.** It
+  could stay at the bottom of the conversation, and whoever had read it saw no new
+  messages there as unread. A conversation that holds such a question from v0.6.0 or
+  v0.6.1 keeps this problem.
+- **Workflows:** a step that writes to another channel asks for the
+  channel instead of posting in the workflow's own.
+- **Encrypted channels:** the channel's log marks a device that joins by
+  itself after it was revoked or its owner left.
+- **Inviting several people** keeps every link when one row fails; send
+  that row again.
+- **Applying a template** checks what you enter before it is sent, and an
+  API key without `chat:write` sees the preview of every part it may.
+- **For operators:** `STATE` picks the local stack for every make target.
+
+### API changes
+
+- **Warning:** `GET /agent-templates`: added the new `written` enum value to the `items/items/source` response property for the response status `200`
+- **Warning:** `GET /agent-templates/{templateId}`: added the new `written` enum value to the `source` response property for the response status `200`
+- **Warning:** `GET /applied-agent-templates`: added the new `written` enum value to the `items/items/source` response property for the response status `200`
+- **Warning:** `POST /applied-agent-templates`: added the new `written` enum value to the `source` response property for the response status `201`
+- **Warning:** `GET /applied-agent-templates/{appliedId}`: added the new `written` enum value to the `source` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `assistant_template.changed` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `assistant_template.created` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `assistant_template.deleted` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `assistant_template.updated` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events`: added the new `assistant_template_policy.updated` enum value to the `items/items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `assistant_template.changed` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `assistant_template.created` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `assistant_template.deleted` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `assistant_template.updated` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /audit-events/export`: added the new `assistant_template_policy.updated` enum value to the `items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `assistant_template.changed` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `assistant_template.created` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `assistant_template.deleted` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `assistant_template.updated` enum value to the `auditEvents/items/action` response property for the response status `200`
+- **Warning:** `GET /me/export`: added the new `assistant_template_policy.updated` enum value to the `auditEvents/items/action` response property for the response status `200`
+- `POST /agent-template-drafts`: endpoint added
+- `GET /agent-template-policy`: endpoint added
+- `PUT /agent-template-policy`: endpoint added
+- `GET /agent-templates`: added the new optional `query` request parameter `cursor`
+- `GET /agent-templates`: added the new optional `query` request parameter `limit`
+- `GET /agent-templates`: added the optional property `items/items/authorId` to the response with the `200` status
+- `GET /agent-templates`: added the optional property `items/items/manageable` to the response with the `200` status
+- `GET /agent-templates`: added the optional property `items/items/scope` to the response with the `200` status
+- `GET /agent-templates`: added the optional property `viewer` to the response with the `200` status
+- `POST /agent-templates`: endpoint added
+- `DELETE /agent-templates/{templateId}`: endpoint added
+- `GET /agent-templates/{templateId}`: added the optional property `authorId` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `manageable` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `scope` to the response with the `200` status
+- `GET /agent-templates/{templateId}`: added the optional property `updatedAt` to the response with the `200` status
+- `PUT /agent-templates/{templateId}`: endpoint added
+- `POST /applied-agent-templates/{appliedId}/update-previews`: endpoint added
+- `POST /applied-agent-templates/{appliedId}/updates`: endpoint added
+- `GET /audit-events`: added the new enum value `assistant_template.changed` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `assistant_template.created` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `assistant_template.deleted` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `assistant_template.updated` to the `query` request parameter `action`
+- `GET /audit-events`: added the new enum value `assistant_template_policy.updated` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `assistant_template.changed` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `assistant_template.created` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `assistant_template.deleted` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `assistant_template.updated` to the `query` request parameter `action`
+- `GET /audit-events/export`: added the new enum value `assistant_template_policy.updated` to the `query` request parameter `action`
+- `GET /me/export`: added the required property `agentTemplates` to the response with the `200` status
+- `POST /me/push-subscriptions`: added the new optional request property `withdraws`
+
 ## [0.6.1] - 2026-12-26
 
 Two more templates, and a workflow step that writes to one person alone.

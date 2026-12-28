@@ -11,6 +11,7 @@ import (
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/forms"
 	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
 	"github.com/data-insights-ai/aiyori/internal/chat/notices"
 )
@@ -121,7 +122,10 @@ func (s *Service) insertAnswer(ctx context.Context, tx chat.Store, events *chat.
 	if err := tx.InsertVersion(ctx, chat.Version{MessageID: m.ID, Number: 1, Markdown: text, CreatedAt: m.CreatedAt}); err != nil {
 		return err
 	}
-	events.Add(chat.MessageEvent(chat.MessagePosted, m))
+	posted := chat.MessageEvent(chat.MessagePosted, m)
+	// The author, whose answer a workflow's step may wait for.
+	posted.UserID = m.AuthorID
+	events.Add(posted)
 	told, err := mentions.RecordAnswer(ctx, tx, events, m, set)
 	if err != nil {
 		return err
@@ -142,5 +146,39 @@ func (s *Service) settled(ctx context.Context, channelID uuid.UUID, in chat.NewM
 	if done, ok, err := s.posted(ctx, channelID, in.ID); err != nil || ok {
 		return done, ok, err
 	}
+	if in.ReplyID != (uuid.UUID{}) {
+		reply := in
+		reply.ID = in.ReplyID
+		if done, ok, err := s.posted(ctx, channelID, reply.ID); err != nil || ok {
+			return done, ok, err
+		}
+		return s.answer(ctx, channelID, reply)
+	}
 	return s.answer(ctx, channelID, in)
 }
+
+// attach attaches what the member's message m carries and closes the call
+// it answers, when it names one (chat.NewMessage.ReplyID), in the message's
+// transaction.
+func (s *Service) attach(ctx context.Context, tx chat.Store, a chat.Access, m chat.Message, in chat.NewMessage) ([]chat.Attachment, error) {
+	if in.ReplyID != (uuid.UUID{}) {
+		by, err := s.k.AnsweredAs(ctx, m.AuthorID, m.ChannelID, in.ReplyID, m.ID)
+		if err != nil {
+			return nil, err
+		}
+		if by != m.ID {
+			return nil, answeredError{by: by}
+		}
+	}
+	return forms.AttachParts(ctx, tx, a, m, in)
+}
+
+// answeredError undoes a post that names a call the message by answered
+// already: a retry, which gets that one (postedMeanwhile).
+type answeredError struct{ by uuid.UUID }
+
+func (answeredError) Error() string { return "chat: the call is answered" }
+
+// Unwrap has a retry whose first message is gone read as one that names no
+// open call.
+func (answeredError) Unwrap() error { return chat.ErrNoCall }

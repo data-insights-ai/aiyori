@@ -102,8 +102,8 @@ func personProblems(r Request, checked definition.Checked) []Problem {
 // the personal side of its owner (docs/explanation/workflows.md, "Billing").
 func personalPayers(c definition.Checked) []Payer {
 	out := make([]Payer, 0, len(c.AgentSteps))
-	for _, id := range c.AgentSteps {
-		out = append(out, Payer{StepID: id, Side: SidePersonal})
+	for _, st := range c.AgentSteps {
+		out = append(out, Payer{StepID: st.ID, Side: SidePersonal})
 	}
 	return out
 }

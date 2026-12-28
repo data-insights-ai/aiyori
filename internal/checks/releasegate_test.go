@@ -176,7 +176,7 @@ func TestMakeHandsTheStateOn(t *testing.T) {
 		for target, says := range says {
 			args := slices.DeleteFunc([]string{"-n", target, "VERSION=v1.1.0", "EMAIL=a@example.org", given}, func(a string) bool { return a == "" })
 			cmd := exec.CommandContext(t.Context(), "make", args...)
-			cmd.Dir = root
+			cmd.Dir, cmd.Env = root, outsideMake()
 			out, err := cmd.Output()
 			if err != nil || !strings.Contains(string(out), says) {
 				t.Errorf("make %s %s: %v, no %q in\n%s", target, given, err, says, out)

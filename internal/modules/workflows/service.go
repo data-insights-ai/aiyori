@@ -300,6 +300,7 @@ func (s *Service) changed(ctx context.Context, w Workflow, ch Change, full bool)
 	}
 	v, err := s.Validate(ctx, Request{
 		Scope: next.Scope, ChannelID: next.ChannelID, LabelID: next.LabelID, Name: next.Name, Definition: next.Definition, WorkflowID: w.ID,
+		BuiltIn: next.BuiltIn,
 	})
 	if err != nil {
 		return Workflow{}, err

@@ -5084,10 +5084,12 @@
       "accountLost": "Sein Konto gibt es nicht mehr.",
       "stepNotAllowed": "Der Arbeitsbereich erlaubt die Art eines Schritts nicht mehr.",
       "dataLimit": "Ein Lauf enthielt mehr Daten als erlaubt.",
-      "inputTooLong": "Was ein Konnektor-Schritt sendet, ist zu lang, um zur Freigabe angezeigt zu werden.",
+      "inputTooLong": "Was der Schritt sendet, ist zu lang für eine Nachricht: die Eingabe eines Konnektors zur Freigabe oder die Frage an einen Agenten.",
       "inputRestricted": "Wer den Aufruf eines Konnektor-Schritts erlaubt, darf die eingeschränkten Daten nicht lesen, die er sendet.",
       "agentLost": "Seinen Agenten gibt es nicht mehr.",
       "agentLimit": "Sein Agent hat eine Grenze erreicht.",
+      "agentUnreachable": "Sein Agent war nicht erreichbar.",
+      "agentTimedOut": "Der Agent hat nicht rechtzeitig geantwortet.",
       "sourcePaused": "Er wurde aus einer pausierten Ereignisregel übernommen. Aktivieren Sie ihn, damit er läuft.",
       "review": "Er wurde aus einer wiederkehrenden Aufgabe mit Grenzen kopiert, die ein Workflow nicht kennt. Prüfen Sie ihn und aktivieren Sie ihn dann.",
       "runDepth": "Workflows haben einander öfter hintereinander gestartet als erlaubt."
@@ -5230,6 +5232,7 @@
       "takesOver": "Wenn Sie die geänderten Schritte speichern, werden Sie Eigentümer dieses Workflows: Er läuft dann mit Ihren Rechten.",
       "forbidden": "Nur die Admins des Arbeitsbereichs erstellen und ändern Workflows.",
       "unknownAgent": "Ein Agent, den Sie nicht sehen",
+      "outsideAgent": "{{name}} (läuft außerhalb)",
       "newOwnTitle": "Neuer eigener Workflow",
       "fieldName": "Name von Feld {{n}}",
       "fieldValue": "Wert von Feld {{n}}",
@@ -5464,6 +5467,12 @@
       "document": "Leer: das Dokument des Kanals, sonst eines vom Auslöser oder einem früheren Schritt. Nicht bei einem neuen Dokument.",
       "title": "Nur für ein neues Dokument.",
       "heading": "Nur bei „Unter einer Überschrift“: Der Text ersetzt, was dort bis zur nächsten Überschrift derselben Ebene steht."
+    },
+    "kindFieldHint": {
+      "agent": {
+        "instruction": "Der einzige Text, der den Agenten anweist. Ein Agent, der außerhalb läuft, erhält ihn als Nachricht im Kanal, die dort alle lesen.",
+        "deadlineMinutes": "Für einen Agenten, der außerhalb läuft: 1440 (24 Stunden), wenn leer, höchstens 10080 (7 Tage). Ohne Antwort bis dahin schlägt der Schritt fehl. Ein Agent in Aiyori hat eine Stunde."
+      }
     },
     "choice": {
       "thread": {

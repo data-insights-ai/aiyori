@@ -12,6 +12,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/mentions"
+	"github.com/data-insights-ai/aiyori/internal/chat/stepask"
 	"github.com/data-insights-ai/aiyori/internal/egress"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
@@ -60,7 +61,7 @@ func (s *Service) accountsReached(ctx context.Context, channelID, messageID uuid
 		if r.reason == "" {
 			continue
 		}
-		inserted, err := s.reachedLogged(ctx, h, r.message.AuthorID, integrations.Delivery{
+		inserted, err := s.reachedLogged(ctx, h, r, integrations.Delivery{
 			ID: uuid.NewV7(), IntegrationID: h.ID, ChannelID: channelID, MessageID: messageID,
 			Status: egress.DeliveryPending, NextAttemptAt: &now, CreatedAt: now, UpdatedAt: now,
 		})
@@ -79,13 +80,24 @@ type reached struct {
 	// text is the message's text; empty in an end-to-end encrypted
 	// conversation, which the server cannot read.
 	text string
+	// asked is the call of a workflow's step the message asked the account
+	// with, reply the id that answers it; zero for any other message.
+	asked, reply uuid.UUID
 }
 
 // reach reads the message as h's account and says how it reaches it; no
-// reason when it does not, or no longer does (readable).
+// reason when it does not, or no longer does (readable). A service account's
+// or an assistant's message reaches none, so two tools cannot answer each
+// other forever and an answer that streams sends nothing, but one with
+// which a workflow's step asks the account does: its call was admitted at
+// its depth, and ends with the step.
 func (s *Service) reach(ctx context.Context, h integrations.Integration, channelID, messageID uuid.UUID) (reached, error) {
 	m, ok, err := s.readable(ctx, h, channelID, messageID)
 	if err != nil || !ok {
+		return reached{}, err
+	}
+	call, asked, err := s.Invocations.StepAsked(ctx, h.AccountID, messageID)
+	if err != nil || !asked && m.AuthorKind != identity.KindPerson {
 		return reached{}, err
 	}
 	as := integrations.AsAccount(ctx, h.AccountID)
@@ -100,7 +112,7 @@ func (s *Service) reach(ctx context.Context, h integrations.Integration, channel
 	if err != nil && !errors.Is(err, chat.ErrEncrypted) {
 		return reached{}, err
 	}
-	r := reached{message: m, text: bodies[messageID]}
+	r := reached{message: m, text: bodies[messageID], asked: call.ID, reply: call.ReplyID}
 	switch {
 	case c.Kind == chat.KindDirect:
 		r.reason = ReasonDirect
@@ -118,9 +130,7 @@ func (s *Service) reach(ctx context.Context, h integrations.Integration, channel
 
 // readable is the message as h's account reads it; false when nothing
 // may reach the account: it is disabled or gone, may not read the
-// message, wrote it itself, or the author is a service account or an
-// assistant, so two tools cannot answer each other forever and an
-// answer that streams sends nothing.
+// message, or wrote it itself.
 func (s *Service) readable(ctx context.Context, h integrations.Integration, channelID, messageID uuid.UUID) (chat.MessageView, bool, error) {
 	account, err := s.Accounts.ServiceAccount(ctx, h.AccountID)
 	if errors.Is(err, identity.ErrNotFound) {
@@ -136,7 +146,7 @@ func (s *Service) readable(ctx context.Context, h integrations.Integration, chan
 	if err != nil {
 		return chat.MessageView{}, false, err
 	}
-	ok := !m.Deleted() && m.ChannelID == channelID && m.AuthorID != h.AccountID && m.AuthorKind == identity.KindPerson
+	ok := !m.Deleted() && m.ChannelID == channelID && m.AuthorID != h.AccountID
 	return m, ok, nil
 }
 
@@ -160,8 +170,21 @@ type accountPayload struct {
 	MessageID    uuid.UUID `json:"messageId"`
 	AuthorID     uuid.UUID `json:"authorId"`
 	ThreadRootID uuid.UUID `json:"threadRootId,omitzero"`
-	Markdown     string    `json:"markdown,omitzero"`
-	CreatedAt    time.Time `json:"createdAt"`
+	// ReplyID names the call of a workflow's step to the answer.
+	ReplyID  uuid.UUID `json:"replyId,omitzero"`
+	Markdown string    `json:"markdown,omitzero"`
+	// Ask is the text of a workflow's step read apart, sent with it.
+	Ask       *stepask.Ask `json:"ask,omitzero"`
+	CreatedAt time.Time    `json:"createdAt"`
+}
+
+// ask is the text read apart when a workflow's step asks the account with
+// it; nil for any other message.
+func (r reached) ask(account uuid.UUID) *stepask.Ask {
+	if r.asked == (uuid.UUID{}) {
+		return nil
+	}
+	return new(stepask.Read(account, r.text))
 }
 
 // attemptAccount sends a delivery of a service account's webhook once,
@@ -184,7 +207,7 @@ func (s *Service) attemptAccount(ctx context.Context, h integrations.Integration
 	}
 	p := accountPayload{
 		Type: r.reason, DeliveryID: d.ID, WebhookID: h.ID, AccountID: h.AccountID, ChannelID: d.ChannelID,
-		MessageID: d.MessageID, AuthorID: r.message.AuthorID, ThreadRootID: r.message.ThreadRootID, CreatedAt: r.message.CreatedAt,
+		MessageID: d.MessageID, AuthorID: r.message.AuthorID, ThreadRootID: r.message.ThreadRootID, ReplyID: r.reply, CreatedAt: r.message.CreatedAt,
 	}
 	if r.text != "" {
 		reads, err := s.Accounts.KeyReads(ctx, h.AccountID, d.ChannelID)
@@ -192,7 +215,7 @@ func (s *Service) attemptAccount(ctx context.Context, h integrations.Integration
 			return s.outcome(d, 0, err)
 		}
 		if reads {
-			p.Markdown = r.text
+			p.Markdown, p.Ask = r.text, r.ask(h.AccountID)
 		}
 	}
 	body, err := json.Marshal(p)

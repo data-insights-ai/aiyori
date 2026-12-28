@@ -30,7 +30,7 @@ func (q *Queries) AddCost(ctx context.Context, arg AddCostParams) error {
 }
 
 const askedBy = `-- name: AskedBy :many
-SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations WHERE asker_id = $1 ORDER BY created_at, id
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id, answer_id FROM invocations.invocations WHERE asker_id = $1 ORDER BY created_at, id
 `
 
 func (q *Queries) AskedBy(ctx context.Context, person uuid.UUID) ([]InvocationsInvocation, error) {
@@ -61,6 +61,7 @@ func (q *Queries) AskedBy(ctx context.Context, person uuid.UUID) ([]InvocationsI
 			&i.ClosedAt,
 			&i.Member,
 			&i.ThreadRootID,
+			&i.AnswerID,
 		); err != nil {
 			return nil, err
 		}
@@ -550,7 +551,7 @@ func (q *Queries) ForgetSwitchers(ctx context.Context, arg ForgetSwitchersParams
 }
 
 const handleByHash = `-- name: HandleByHash :one
-SELECT h.invocation_id, h.token_hash, h.expires_at, h.ended_at, h.end_reason, i.id, i.agent_id, i.asker_id, i.channel_id, i.message_id, i.reply_id, i.trigger, i.hops, i.grant_reach, i.grant_documents, i.runtime, i.host, i.outcome, i.cost_usd, i.created_at, i.closed_at, i.member, i.thread_root_id FROM invocations.handles h
+SELECT h.invocation_id, h.token_hash, h.expires_at, h.ended_at, h.end_reason, i.id, i.agent_id, i.asker_id, i.channel_id, i.message_id, i.reply_id, i.trigger, i.hops, i.grant_reach, i.grant_documents, i.runtime, i.host, i.outcome, i.cost_usd, i.created_at, i.closed_at, i.member, i.thread_root_id, i.answer_id FROM invocations.handles h
 JOIN invocations.invocations i ON i.id = h.invocation_id
 WHERE h.token_hash = $1
 `
@@ -587,6 +588,7 @@ func (q *Queries) HandleByHash(ctx context.Context, hash []byte) (HandleByHashRo
 		&i.InvocationsInvocation.ClosedAt,
 		&i.InvocationsInvocation.Member,
 		&i.InvocationsInvocation.ThreadRootID,
+		&i.InvocationsInvocation.AnswerID,
 	)
 	return i, err
 }
@@ -622,7 +624,7 @@ func (q *Queries) HandleOf(ctx context.Context, invocation uuid.UUID) ([]Invocat
 }
 
 const invocationByID = `-- name: InvocationByID :many
-SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations WHERE id = $1
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id, answer_id FROM invocations.invocations WHERE id = $1
 `
 
 func (q *Queries) InvocationByID(ctx context.Context, id uuid.UUID) ([]InvocationsInvocation, error) {
@@ -653,6 +655,7 @@ func (q *Queries) InvocationByID(ctx context.Context, id uuid.UUID) ([]Invocatio
 			&i.ClosedAt,
 			&i.Member,
 			&i.ThreadRootID,
+			&i.AnswerID,
 		); err != nil {
 			return nil, err
 		}
@@ -665,7 +668,7 @@ func (q *Queries) InvocationByID(ctx context.Context, id uuid.UUID) ([]Invocatio
 }
 
 const invocationsOf = `-- name: InvocationsOf :many
-SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations WHERE agent_id = ANY($1::uuid[]) ORDER BY created_at, id
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id, answer_id FROM invocations.invocations WHERE agent_id = ANY($1::uuid[]) ORDER BY created_at, id
 `
 
 func (q *Queries) InvocationsOf(ctx context.Context, agents []uuid.UUID) ([]InvocationsInvocation, error) {
@@ -696,6 +699,7 @@ func (q *Queries) InvocationsOf(ctx context.Context, agents []uuid.UUID) ([]Invo
 			&i.ClosedAt,
 			&i.Member,
 			&i.ThreadRootID,
+			&i.AnswerID,
 		); err != nil {
 			return nil, err
 		}
@@ -840,7 +844,7 @@ func (q *Queries) NoticesOf(ctx context.Context, person uuid.UUID) ([]Invocation
 }
 
 const openExternalOf = `-- name: OpenExternalOf :many
-SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id, answer_id FROM invocations.invocations
 WHERE message_id = $1 AND closed_at IS NULL AND runtime = 'external' AND NOT member
 ORDER BY created_at, id
 `
@@ -875,6 +879,7 @@ func (q *Queries) OpenExternalOf(ctx context.Context, message *uuid.UUID) ([]Inv
 			&i.ClosedAt,
 			&i.Member,
 			&i.ThreadRootID,
+			&i.AnswerID,
 		); err != nil {
 			return nil, err
 		}
@@ -971,7 +976,7 @@ func (q *Queries) OpenInvocation(ctx context.Context, arg OpenInvocationParams) 
 }
 
 const openWithoutMembership = `-- name: OpenWithoutMembership :many
-SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id FROM invocations.invocations
+SELECT id, agent_id, asker_id, channel_id, message_id, reply_id, trigger, hops, grant_reach, grant_documents, runtime, host, outcome, cost_usd, created_at, closed_at, member, thread_root_id, answer_id FROM invocations.invocations
 WHERE agent_id = $1 AND channel_id = $2 AND closed_at IS NULL AND NOT member
 ORDER BY created_at, id
 `
@@ -1011,6 +1016,7 @@ func (q *Queries) OpenWithoutMembership(ctx context.Context, arg OpenWithoutMemb
 			&i.ClosedAt,
 			&i.Member,
 			&i.ThreadRootID,
+			&i.AnswerID,
 		); err != nil {
 			return nil, err
 		}

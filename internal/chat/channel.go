@@ -324,3 +324,26 @@ func (s *Service) introduced(ctx context.Context, id uuid.UUID) (Access, error) 
 	}
 	return a, nil
 }
+
+// DocumentsChannel is Channel for whoever lists its documents: who reads
+// the conversation, never an agent there by an invocation alone.
+func (s *Service) DocumentsChannel(ctx context.Context, id uuid.UUID) (ChannelView, error) {
+	a, err := s.accessTo(ctx, id)
+	if err != nil {
+		return ChannelView{}, err
+	}
+	return a.View(), nil
+}
+
+// DocumentChannel is the conversation of the document whose message this
+// is, for whoever reads the document (Access.ReadsDocument).
+func (s *Service) DocumentChannel(ctx context.Context, messageID uuid.UUID) (ChannelView, error) {
+	m, a, err := s.readMessage(ctx, messageID)
+	if err != nil {
+		return ChannelView{}, err
+	}
+	if !a.ReadsDocument(m) {
+		return ChannelView{}, ErrNotFound
+	}
+	return a.View(), nil
+}

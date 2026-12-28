@@ -5084,10 +5084,12 @@
       "accountLost": "Its account is gone.",
       "stepNotAllowed": "The workspace no longer allows a step's kind.",
       "dataLimit": "A run held more data than allowed.",
-      "inputTooLong": "What a connector step sends is too long to be shown for a yes.",
+      "inputTooLong": "What the step sends is too long for a message: a connector's input to be shown for a yes, or an agent's question.",
       "inputRestricted": "Whoever allows a connector step's call may not read the restricted data it sends.",
       "agentLost": "Its agent is gone.",
       "agentLimit": "Its agent reached a limit.",
+      "agentUnreachable": "Its agent could not be reached.",
+      "agentTimedOut": "The agent did not answer in time.",
       "sourcePaused": "It was copied from an event rule that was paused. Enable it to run it.",
       "review": "It was copied from a recurring task with limits a workflow does not keep. Check it, then enable it.",
       "runDepth": "Workflows started each other more often in a row than allowed."
@@ -5230,6 +5232,7 @@
       "takesOver": "Saving the changed steps makes you this workflow's owner: it then runs with your rights.",
       "forbidden": "Only the workspace's admins create and change workflows.",
       "unknownAgent": "An agent you cannot see",
+      "outsideAgent": "{{name}} (runs outside)",
       "newOwnTitle": "New workflow of your own",
       "fieldName": "Name of field {{n}}",
       "fieldValue": "Value of field {{n}}",
@@ -5464,6 +5467,12 @@
       "document": "The channel document when empty, or one the trigger or an earlier step gave. Not with a new document.",
       "title": "Only for a new document.",
       "heading": "Only with “Under a heading”: the text replaces what stands there up to the next heading of its level."
+    },
+    "kindFieldHint": {
+      "agent": {
+        "instruction": "The only text that instructs the agent. An agent that runs outside gets it as a message in the channel, which everyone there reads.",
+        "deadlineMinutes": "For an agent that runs outside: 1440 (24 hours) when empty, 10080 (7 days) at most. Without an answer by then the step fails. An agent in Aiyori has an hour."
+      }
     },
     "choice": {
       "thread": {

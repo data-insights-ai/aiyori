@@ -72,9 +72,8 @@ a kind of its own.
   | `versions`, `evaluation-sets`, `evaluations`, `notes` | hosted: they version, test and remember what Aiyori runs |
   | `api-keys` (with `owner-access`), `webhook` (with `secret`, `deliveries`), `envelope` | outside: a hosted agent acts through its runs, never with a key of its own |
 
-  The workflow step `agent` (ADR 0037) asks a hosted agent; asking one
-  outside from a workflow waits for an answer that may never come and
-  is a decision of its own.
+  The workflow step `agent` (ADR 0037) asks either
+  ([A workflow's step](#a-workflow-s-step)).
 
   `/assistants`, `/service-accounts` and `/me/service-accounts` go; the
   operations take the agent's name (`createAgentApiKey`,
@@ -215,8 +214,8 @@ access stays as it is.
     agent's own key without the handle keeps reading public channels as
     every account but a guest does; the grant limits what the invocation
     reads, not what the agent may read anyway.
-  - It lives 15 minutes from the envelope and never past the reply's
-    close; an external reply still open then fails as `timedOut`.
+  - It lives 15 minutes from the envelope, or as long as a workflow's step
+    waits (7 days at most), and never past the reply's close; an external reply still open then fails as `timedOut`.
   - It ends at once when: the reply closes or is stopped; the asker is
     disabled, erased or loses the conversation; the mention is deleted
     or edited; the conversation's policy or the workspace's or
@@ -237,6 +236,28 @@ access stays as it is.
 - **A workflow's account** (keyless, ADR 0037) is no agent: it is never
   invoked, never in the agents list or the mention picker, and keeps
   every rule of ADR 0037.
+
+### A workflow's step
+
+A workflow's `agent` step ([Workflows](../explanation/workflows.md#an-agent-that-runs-outside)) asks an
+external agent with a message that mentions it. The call is an invocation
+of trigger `workflow`, opened in the transaction that stores the message,
+with the workflow's owner as asker, and stays open exactly while the step
+waits:
+
+- **A member** gets today's `accountReached` payload, though the message is
+  a workflow account's, which otherwise reaches no tool: the call was
+  admitted at its depth and ends with the step, so two agents cannot answer
+  each other forever. Its delivery logs no second invocation. Its next
+  message in the question's thread, or at the top of a direct
+  conversation, is the answer; it needs no webhook to answer. A message
+  posted with the payload's `replyId` as its id is the answer wherever it
+  stands; sent again, it gets the message that answered.
+- **One that is no member** gets its envelope and answers under the
+  `replyId`, as for any mention, also once it became a member. Its read handle lives until the step's
+  deadline, 7 days at most, and ends early by every event above.
+- **When the wait ends** without an answer the call closes as `timedOut`
+  or `stopped`, and the handle with it.
 
 ## Inside and outside differ, and Aiyori says so
 

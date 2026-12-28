@@ -23,6 +23,8 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/documents/documentstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations/integrationstest"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/invocationstest"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory/memorytest"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
@@ -43,6 +45,7 @@ func core(t *testing.T) module.Core {
 		reminders.ModuleName:    reminders.NewService(reminderstest.NewStore(time.Now), nil, nil),
 		integrations.ModuleName: integrationsOf(t),
 		datasets.ModuleName:     datasets.NewService(datasetstest.NewStore(), nil, nil, nil),
+		invocations.ModuleName:  invocations.NewService(invocations.Ports{Store: invocationstest.NewStore()}),
 	}
 	return c
 }

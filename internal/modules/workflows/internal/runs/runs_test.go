@@ -373,12 +373,7 @@ func TestAPostBesideTheTriggerAnswersWhereItIs(t *testing.T) {
 	w.create(`{"trigger":{"kind":"message","words":["help"]},"steps":[
 	  {"id":"echo","kind":"post","thread":"beside","text":"Got it"}]}`)
 	top := w.chat.message(w.channel, w.member, "help", identity.KindPerson)
-	reply := w.chat.message(w.channel, w.member, "help again", identity.KindPerson)
-	w.chat.mu.Lock()
-	m := w.chat.messages[reply]
-	m.ThreadRootID = top
-	w.chat.messages[reply] = m
-	w.chat.mu.Unlock()
+	reply := w.reply(top, "help again")
 	for _, id := range []uuid.UUID{top, reply} {
 		if err := w.runs.MessagePosted(context.Background(), w.channel, id); err != nil {
 			t.Fatal(err)

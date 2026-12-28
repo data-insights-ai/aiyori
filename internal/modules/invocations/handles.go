@@ -4,6 +4,7 @@ package invocations
 
 import (
 	"context"
+	"time"
 	"uuid"
 
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/handles"
@@ -54,7 +55,7 @@ type HandleCall = handles.Call
 // Issue makes the read handle of an open external invocation and returns
 // its token, once (handles.Service.Issue).
 func (s *Service) Issue(ctx context.Context, inv Invocation) (string, Handle, error) {
-	return s.handles.Issue(ctx, inv)
+	return s.handles.Issue(ctx, inv, time.Time{})
 }
 
 // Read is the invocation whose grant token reads for call

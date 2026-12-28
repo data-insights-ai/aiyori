@@ -24,6 +24,7 @@ message text is kept apart: `docs/adr/0006-end-to-end-encryption.md`.
 | `sidebar/` | a person's sidebar and its sections |
 | `reading/` | read positions, unread, followed threads |
 | `relayed/` | a shared channel's relayed copies, for the shares module |
+| `stepask/` | the text with which a workflow's step asks an agent that runs outside: the instruction, and its values as a block no value can leave; read apart again for the agent's webhook |
 | `answers/` | which assistants a message asks, and writing their answers |
 | `observing/` | a channel observer's pauses |
 | `history/` | a conversation's messages by page, and a message's versions |
@@ -95,7 +96,12 @@ Each part is a package on the kernel; a part with tables has its own `Store`.
   answers as before, one that is no member only where the module admits
   it. An admitted assistant gets its answer and `AnswerJob`; a refused
   agent a reply closed at once with the problem, the message posting all
-  the same; an admitted external agent no reply chat opens. Closing an
+  the same; an admitted external agent no reply chat opens. A workflow's step asks
+  one with `NewMessage.Asks` (`answers/step.go`), for the step's asker and
+  until its deadline; not allowed, or where another question could take the answer, nothing is
+  posted (`ErrAgentNotAsked`, `ErrAgentBusy`). An agent names the call it answers by
+  its reply id (`NewMessage.ReplyID`): where it is no member that is the
+  message's id, a member's message closes the call as its answer. Closing an
   answer closes its invocation. The assistant alone writes its open
   answer. The reply of an agent that is no member keeps the grant it was
   admitted with (`Message.ReadGrant`, stored as the reply is), which

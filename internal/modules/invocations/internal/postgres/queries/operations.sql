@@ -6,7 +6,8 @@ SELECT pg_advisory_xact_lock_shared(hashtextextended(sqlc.arg(key)::text, 0));
 
 -- name: LockRulesExclusive :exec
 -- One of the rules' advisory locks, exclusive, as a revocation changes
--- them and ends the handles they gave.
+-- them and ends the handles they gave; or the lock of the steps that ask
+-- an agent (LockStepCalls).
 SELECT pg_advisory_xact_lock(hashtextextended(sqlc.arg(key)::text, 0));
 
 -- name: SetWorkspace :exec

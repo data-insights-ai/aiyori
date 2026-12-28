@@ -24,6 +24,8 @@ function subscribed() {
   };
   const registration = {
     addEventListener: vi.fn(),
+    // The page asks for it each time the tab is shown, in later files too.
+    update: () => Promise.resolve(),
     pushManager: { getSubscription: () => Promise.resolve(sub) },
   };
   vi.stubEnv('PROD', true);

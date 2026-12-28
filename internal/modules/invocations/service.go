@@ -19,6 +19,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/revoke"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/rules"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/stepcalls"
 )
 
 // Service is the module's facade over its parts, each on its own narrow
@@ -34,6 +35,7 @@ type Service struct {
 	describer *runtime.Describer
 	admission *admission.Service
 	envelopes *envelopes.Service
+	steps     *stepcalls.Service
 	personal  *personaldata.Service
 }
 
@@ -70,6 +72,7 @@ func NewService(p Ports) *Service {
 		Store: st, Describe: s.service, Depth: s.admission.MessageDepth, End: s.End, Close: s.Close,
 		Kinds: p.Accounts, Caps: p.Caps, Random: p.Random, Now: p.Now,
 	})
+	s.steps = stepcalls.New(stepcalls.Ports{Store: st, Close: s.Close, Now: p.Now})
 	s.personal = personaldata.New(personaldata.Ports{
 		Store: st, InTx: inTx(st, func(tx Store) personaldata.Store { return tx }),
 		Holds: p.Holds, Owners: p.Owners, AsOwnerSees: s.log.AsOwnerSees, End: s.End,

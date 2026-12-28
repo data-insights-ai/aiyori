@@ -21,6 +21,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/revoke"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/rules"
 	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/runtime"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations/internal/stepcalls"
 )
 
 // Store keeps the module's whole schema, which one adapter implements
@@ -32,6 +33,7 @@ type Store interface {
 	InTx(ctx context.Context, fn func(context.Context, Store) error) error
 	calllog.Store
 	handles.Store
+	stepcalls.Store
 	revoke.Store
 	rules.Store
 	optins.Store

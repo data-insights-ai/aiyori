@@ -6,6 +6,7 @@ package postgres_test
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -81,6 +82,43 @@ func TestAMentionWaitsForARevocationUnderWay(t *testing.T) {
 	r := <-asked
 	if r.err != nil || !r.got.NotAsked {
 		t.Fatalf("the mention behind the revocation: %+v, %v", r.got, r.err)
+	}
+}
+
+// The steps that ask an agent wait for each other, not for the rules'
+// locks: a message that holds the steps' lock may go on to wait for a
+// conversation's rules, and one that holds those never waits for it.
+func TestStepsWaitForEachOtherAlone(t *testing.T) {
+	pool, store, _, agent := outsideAgent(t)
+	ctx := context.Background()
+	held, release, first, second := make(chan struct{}), make(chan struct{}), make(chan error, 1), make(chan error, 1)
+	go func() {
+		first <- store.InTx(ctx, func(ctx context.Context, tx invocations.Store) error {
+			if err := tx.LockStepCalls(ctx, agent); err != nil {
+				return err
+			}
+			close(held)
+			<-release
+			return nil
+		})
+	}()
+	<-held
+	err := store.InTx(ctx, func(ctx context.Context, tx invocations.Store) error {
+		return tx.LockRules(ctx, invocations.RuleLock{Agent: agent, Exclusive: true})
+	})
+	if err != nil {
+		t.Errorf("the agent's rules beside a step: %v", err)
+	}
+	go func() {
+		second <- store.InTx(ctx, func(ctx context.Context, tx invocations.Store) error { return tx.LockStepCalls(ctx, agent) })
+	}()
+	testdb.AwaitLockWait(t, pool, 1)
+	close(release)
+	if err := errors.Join(<-first, <-second); err != nil {
+		t.Error(err)
+	}
+	if err := store.LockStepCalls(ctx, agent); err == nil {
+		t.Error("the steps' lock outside a transaction holds nothing")
 	}
 }
 

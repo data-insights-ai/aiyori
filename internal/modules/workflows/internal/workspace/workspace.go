@@ -122,8 +122,8 @@ func (w *Part) Check(ctx context.Context, r workflows.Request, checked definitio
 		}
 	}
 	payers := make([]workflows.Payer, 0, len(checked.AgentSteps))
-	for _, id := range checked.AgentSteps {
-		payers = append(payers, workflows.Payer{StepID: id, Side: workflows.SideChannel, LabelID: r.LabelID})
+	for _, st := range checked.AgentSteps {
+		payers = append(payers, workflows.Payer{StepID: st.ID, Side: workflows.SideChannel, LabelID: r.LabelID})
 	}
 	return out, payers, nil
 }

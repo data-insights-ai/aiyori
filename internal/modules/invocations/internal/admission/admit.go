@@ -93,6 +93,14 @@ type Store interface {
 	OpenWithoutMembership(ctx context.Context, agent, channel uuid.UUID) ([]calllog.Invocation, error)
 	// OpenHops are the hops of the agent's open invocations in channel.
 	OpenHops(ctx context.Context, agent, channel uuid.UUID) ([]int, error)
+	// These are the workflows' steps' calls
+	// (stepcalls.Store).
+	StepCalls(ctx context.Context, agent uuid.UUID, since time.Time) ([]calllog.Invocation, error)
+	AnswerStepCall(ctx context.Context, id, answer uuid.UUID, at time.Time) (bool, error)
+	AnswerTo(ctx context.Context, agent, channel, reply uuid.UUID, since time.Time) (uuid.UUID, error)
+	LockStepCalls(ctx context.Context, agent uuid.UUID) error
+	// EndHandles ends the open handles in scope (revoke.Store).
+	EndHandles(ctx context.Context, scope handles.Scope, reason handles.Reason, at time.Time) (int, error)
 }
 
 // People tells which accounts are people and which guests (identity).
@@ -102,10 +110,11 @@ type People interface {
 }
 
 // Handles are the read handles of external calls (handles.Service): a
-// call gets one as it opens, chat reads by the one presented, and an
+// call gets one as it opens, which reads until the time a workflow's step
+// waits, zero for the usual end; chat reads by the one presented, and an
 // answer ends the one of its call.
 type Handles interface {
-	Issue(ctx context.Context, inv calllog.Invocation) (string, handles.Handle, error)
+	Issue(ctx context.Context, inv calllog.Invocation, until time.Time) (string, handles.Handle, error)
 	Presented(ctx context.Context) (*calllog.Invocation, error)
 	CloseReply(ctx context.Context, replyID uuid.UUID, outcome calllog.Outcome) error
 }

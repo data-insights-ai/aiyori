@@ -239,7 +239,8 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
     public channels as every account but a guest does: the grant limits
     what the invocation reads, not what the agent may read anyway
     (`identity.Principal.ReadsPublic`). It lasts
-    15 minutes from the envelope and ends at once when the reply closes
+    15 minutes from the envelope, or until the deadline of a workflow's
+    step that asked (7 days at most), and ends at once when the reply closes
     or is stopped, the asker is disabled, erased or leaves, the mention
     is edited or deleted, the conversation's grant, yes or switch or the
     workspace's switch turns off, the agent is disabled, a key or grant

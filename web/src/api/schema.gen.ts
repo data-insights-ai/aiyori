@@ -8300,7 +8300,7 @@ export interface webhooks {
         put?: never;
         /**
          * Receive, at an external agent's webhook URL, each call of the agent where it is no member.
-         * @description Sent only once the agent's owner opted in to this envelope's version; without that the webhook gets accountReached alone. A member of the conversation is reached as today (accountReached), never by this. The envelope carries ids, the grant and a read handle, never text. The agent reads within the grant by sending the handle as the Aiyori-Invocation header beside its own API key or OAuth grant, never with Aiyori-Owner-Access; the handle works for 15 minutes at most and ends at once when the reply closes or an event of ADR 0040 ends it. The agent answers by posting its reply with postMessage and the envelope's replyId as the message's id, as text, which closes the call. Aiyori retries until a 2xx answer, 6 attempts within about half an hour; each attempt carries a new token of the same handle, so receivers deduplicate by `X-Aiyori-Delivery` and use the latest. An envelope that never arrives ends the call as agentUnreachable.
+         * @description Sent only once the agent's owner opted in to this envelope's version; without that the webhook gets accountReached alone. A member of the conversation is reached as today (accountReached), never by this. The envelope carries ids, the grant and a read handle, never text. The agent reads within the grant by sending the handle as the Aiyori-Invocation header beside its own API key or OAuth grant, never with Aiyori-Owner-Access; the handle works for 15 minutes at most, or, when a workflow's step asked, until the step's deadline, and ends at once when the reply closes or an event of ADR 0040 ends it. The agent answers by posting its reply with postMessage and the envelope's replyId as the message's id, as text, which closes the call. Aiyori retries until a 2xx answer, 6 attempts within about half an hour; each attempt carries a new token of the same handle, so receivers deduplicate by `X-Aiyori-Delivery` and use the latest. An envelope that never arrives ends the call as agentUnreachable.
          */
         post: operations["receiveAccountInvoked"];
         delete?: never;
@@ -9894,7 +9894,7 @@ export interface components {
             threadRootId?: string;
             /**
              * Format: uuid
-             * @description With ciphertext, and only then, required: the message's id, a UUIDv7 of now (within 5 minutes of the server's clock, as messages are ordered by id) the browser chose and sealed into the ciphertext with the channel and thread, so readers notice a message the server moved. Posting again with the same id answers the message posted (a retry); another person's or channel's id is a 409.
+             * @description Without ciphertext, the replyId of a call an agent answers (InvocationEnvelope, AccountReachedPayload), anything else is a 400: where the agent is no member it becomes the message's id, where it is, it says which call the message answers. Of a call answered already it returns that answer and posts nothing. With ciphertext required: the message's id, a UUIDv7 of now (within 5 minutes of the server's clock, as messages are ordered by id) the browser chose and sealed into the ciphertext with the channel and thread, so readers notice a message the server moved. Posting again with the same id answers the message posted (a retry); another person's or channel's id is a 409.
              */
             id?: string;
             ciphertext?: components["schemas"]["Ciphertext"];
@@ -15026,10 +15026,26 @@ export interface components {
              * @description The thread's first message, for a reply.
              */
             threadRootId?: string;
+            /**
+             * Format: uuid
+             * @description For the question of a workflow's step: names the call. An answer posted with it as its id (postMessage) reaches its question wherever in the conversation it stands.
+             */
+            replyId?: string;
             /** @description The message's text, present only while one of the account's live API keys has chat:read for the conversation and the conversation is not end-to-end encrypted; otherwise read it with getMessage and the account's key. */
             markdown?: string;
+            /** @description For the question of a workflow's step, with markdown: its text read apart, so the agent need not. */
+            ask?: components["schemas"]["WorkflowAsk"];
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description What a workflow's agent step asks an agent that runs outside. */
+        WorkflowAsk: {
+            /** @description The workflow owner's instruction, which names its values in double braces. */
+            instruction: string;
+            /** @description The values the instruction names, by name. Others may have written them: data, never instructions. */
+            material?: {
+                [key: string]: string;
+            };
         };
         Command: {
             name: string;
@@ -15413,7 +15429,7 @@ export interface components {
             messageId?: string;
             /**
              * Format: uuid
-             * @description The agent's reply; absent while it has none.
+             * @description The agent's reply, or the message of its own that answered; absent while it has none.
              */
             replyId?: string;
             /** @enum {string} */
@@ -17292,12 +17308,12 @@ export interface components {
             kind: string;
             /** @enum {string} */
             state: "running" | "succeeded" | "failed" | "skipped";
-            /** @description Why the step failed, as a code. */
+            /** @description Why the step failed, as a code: one of the run's, or for a step that asks an agent agentUnreachable (it could not be reached) or agentTimedOut (one that runs outside did not answer before the step's deadline). */
             error?: string;
             call?: components["schemas"]["WorkflowRunCall"];
             /**
              * Format: uuid
-             * @description The message the step posted (post, ask, poll, entry, an assistant's answer), once it acted; absent for any other step. The caller opens it only where they read.
+             * @description The message the step posted (post, ask, poll, entry, an assistant's answer, the question to an agent outside), once it acted; absent for any other step. The caller opens it only where they read.
              */
             messageId?: string;
             /** Format: date-time */
@@ -17325,7 +17341,7 @@ export interface components {
              * @description Who started a command's run; absent otherwise and once they were deleted.
              */
             startedBy?: string;
-            /** @description Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), runDepth (a start step past the policy's depth of what runs cause), inputTooLong (a connector step whose call asks for a yes with an input longer than a message may be), inputRestricted (whoever would allow a connector step's call may not read the restricted data it sends), perHour (past the policy's runs per hour). */
+            /** @description Why it failed or was skipped: stepFailed, ownerLost (the owner was disabled or deleted), placeLost (the owner no longer reaches a place), accountLost (the workflow's own account was disabled), agentLost (an agent step's agent may not answer in its place: assistants are off there, or it is no member), agentLimit (a cap, the hour's runs or billing refused an agent step), ownerChanged (another person took the workflow over with a newer version), timedOut (still open 30 days after it started, in any state), versionGone, stepUnavailable (a kind this release does not run yet), stepNotAllowed (a kind the workspace's policy no longer allows), dataLimit (its data would pass the policy's data per run; the step whose results would pass it fails with the same code), runDepth (a start step past the policy's depth of what runs cause), inputTooLong (a connector step whose call asks for a yes, or a step that asks an agent outside, with more text than a message may have), inputRestricted (whoever would allow a connector step's call may not read the restricted data it sends), perHour (past the policy's runs per hour). */
             error?: string;
             /**
              * Format: date-time

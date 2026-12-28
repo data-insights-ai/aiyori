@@ -46,6 +46,8 @@ type Asked struct {
 	External []uuid.UUID
 	// Run is the workflow run that posted the message (chat.AnswerJob.Run).
 	Run chat.WorkflowRun
+	// Step is the agent that runs outside which a workflow's step asks.
+	Step *chat.AgentAsk
 }
 
 // ToAnswer is which assistants a new message asks: of those its text

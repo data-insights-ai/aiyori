@@ -48,7 +48,7 @@ Aiyori's own words and the package that owns each. Where the rest lives:
 | position (seq) | a conversation's counter every change moves (ADR 0032) | `internal/chat/changes` |
 | proposal | a change by automation in a channel set to `propose`, or from foreign input: shown, not in effect, until a person accepts it, which confirms it, or rejects it ([Record, documents and polls](../explanation/documents-and-polls.md)) | `internal/modules/memory` (`StateProposed`) |
 | provisioning | accounts created and deactivated over SCIM ([Provisioning over SCIM](../explanation/provisioning.md)) | `internal/modules/scim` |
-| read handle | the token an external agent reads its invocation's conversation with, within the grant; 15 minutes, never past the reply's close (ADR 0040) | `internal/modules/invocations/internal/handles` |
+| read handle | the token an external agent reads its invocation's conversation with, within the grant; 15 minutes, or until a workflow's step stops waiting, never past the reply's close (ADR 0040) | `internal/modules/invocations/internal/handles` |
 | realtime topic | the name an event is published under (`channel:<id>`, `user:<id>`) | `internal/realtime` |
 | record | a channel's entries: what it decided, what is open and who does what ([Record, documents and polls](../explanation/documents-and-polls.md)) | `internal/modules/memory/internal/record` |
 | relay | the api's loop that sends outbox entries on | `internal/app/outbox.go` |
