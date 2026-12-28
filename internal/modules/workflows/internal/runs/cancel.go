@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/identity"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
 )
 
@@ -20,10 +21,15 @@ import (
 // effect id) once nothing waits for it, for the workflow's owner, and
 // audits it as a person's stop is (assistant.answer_stopped): it would
 // run, and be paid, for nobody. An answer that closed, was never opened
-// or is not the run's is left as it is.
+// or is not the run's is left as it is. The call of an agent that
+// runs outside ends instead, which its log shows (OutsideAgents).
 func (s *Service) cancelAsked(ctx context.Context, w workflows.Workflow, runID uuid.UUID, step workflows.StepRun) error {
 	if step.Kind != "agent" || step.EffectID == (uuid.UUID{}) {
 		return nil
+	}
+	ended, err := s.p.OutsideAgents.EndStepCall(ctx, step.EffectID, invocations.OutcomeStopped)
+	if err != nil || ended {
+		return err
 	}
 	m, err := s.p.Chat.CancelAnswer(ctx, step.EffectID, runID, actorID(w))
 	if errors.Is(err, chat.ErrAnswerClosed) {

@@ -64,6 +64,11 @@ type Example struct {
 func (s *Service) Validate(ctx context.Context, r Request) (Validation, error) {
 	var v Validation
 	checked := definition.Check(r.Definition)
+	paid, err := s.paidSteps(ctx, checked.AgentSteps)
+	if err != nil {
+		return Validation{}, err
+	}
+	checked.AgentSteps = paid
 	more, labelPayers, err := s.checkScope(ctx, r, checked)
 	if err != nil {
 		return Validation{}, err

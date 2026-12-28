@@ -102,8 +102,9 @@ export function useChannel(channelId: string) {
   return useQuery(channelQuery(channelId));
 }
 
-export function useMembers(channelId: string) {
+export function useMembers(channelId: string, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: chatKeys.members(channelId),
     queryFn: async () => {
       const { data, error, response } = await api.GET('/channels/{channelId}/members', {

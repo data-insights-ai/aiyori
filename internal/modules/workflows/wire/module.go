@@ -33,6 +33,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/modules/datasets"
 	"github.com/data-insights-ai/aiyori/internal/modules/documents"
 	"github.com/data-insights-ai/aiyori/internal/modules/integrations"
+	"github.com/data-insights-ai/aiyori/internal/modules/invocations"
 	"github.com/data-insights-ai/aiyori/internal/modules/memory"
 	"github.com/data-insights-ai/aiyori/internal/modules/reminders"
 	"github.com/data-insights-ai/aiyori/internal/modules/workflows"
@@ -90,9 +91,11 @@ func On(newStore func(module.Core, *jobs.Queue) workflows.Store) module.Module {
 		MCPTools: httpapi.MCPTools(),
 		// The steps propose entries to a channel's record and remind people.
 		// Its webhook triggers and calls go through integrations; a trigger
-		// reads documents; a step calls a connector's tool or fills a data set.
+		// reads documents; a step calls a connector's tool or fills a data set or
+		// asks an agent that runs outside.
 		Needs: []string{
 			memory.ModuleName, reminders.ModuleName, integrations.ModuleName, documents.ModuleName, connectors.ModuleName, datasets.ModuleName,
+			invocations.ModuleName,
 		},
 		Configure: func(env *module.Env) module.Build {
 			ceilings := loadCeilings(env)
@@ -117,7 +120,7 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 	store = retiring
 	spaces, places := labels(core, store)
 	s := workflows.NewService(workflows.Ports{
-		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Audit: core.Audit, Ceilings: ceilings,
+		Store: store, Chat: core.Chat, Workspaces: spaces, Accounts: core.Accounts(), Agents: n.agents, Audit: core.Audit, Ceilings: ceilings,
 		Cursors: envelope.NewBox(core.Secrets, cursorPurpose), OtherCommands: otherCommands(core),
 		Integrations: copies.Rotating{Integrations: n.calls, Retiring: retiring},
 		Connectors:   n.tools, DataSets: n.dataSets, Documents: n.documents,
@@ -144,7 +147,8 @@ func build(core module.Core, store workflows.Store, queue *jobs.Queue, ceilings 
 		Costs: core.RunCosts, DataSets: n.dataSets,
 		// A command that works everywhere is an invocation of its account,
 		// as the registered command it was copied from (ADR 0040).
-		Invocations: n.calls,
+		Invocations:   n.calls,
+		OutsideAgents: n.agents,
 	})
 	// datasets cannot need this module, which needs it.
 	n.dataSets.UseWorkflows(fillers{store, s, r})
@@ -203,8 +207,11 @@ func rounds(core module.Core, s *workflows.Service, r *runs.Service, started *tr
 // hears are the events that start runs and wake the steps that wait.
 func hears(s *workflows.Service, r *runs.Service, started *triggers.Service, lost *orphans.Service) map[module.CoreEvent]module.Hear {
 	return map[module.CoreEvent]module.Hear{
-		module.CoreEvent(chat.MessagePosted): onIDs(func(ctx context.Context, e module.EventIDs) error {
-			return started.MessagePosted(ctx, e.ChannelID, e.MessageID)
+		// A new message starts the runs of the message triggers, and one of an
+		// agent that runs outside may be the answer a run waits for.
+		module.CoreEvent(chat.MessagePosted): onPayload(func(ctx context.Context, e postedIDs) error {
+			return errors.Join(started.MessagePosted(ctx, e.ChannelID, e.MessageID),
+				r.AgentAnswered(ctx, invocations.Posted{Agent: e.UserID, Channel: e.ChannelID, Thread: e.ThreadRootID, Message: e.MessageID}))
 		}),
 		// An answer to an ask's buttons wakes the run that waits for it; one
 		// to a webhook message's goes to its post step's action URL, and one
@@ -342,6 +349,12 @@ type integrationIDs struct {
 	WorkflowID uuid.UUID `json:"workflowId"`
 	ReceivedID uuid.UUID `json:"receivedId"`
 	DeliveryID uuid.UUID `json:"deliveryId"`
+}
+
+// postedIDs are the ids of a new message's event.
+type postedIDs struct {
+	module.EventIDs
+	ThreadRootID uuid.UUID `json:"threadRootId"`
 }
 
 // onPayload hears a module's event by its payload.

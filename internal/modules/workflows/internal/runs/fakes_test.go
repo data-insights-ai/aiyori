@@ -63,6 +63,17 @@ func (c *fakeChat) remove(id uuid.UUID, byPerson bool) {
 	}
 }
 
+// reply is a member's reply in the channel to the message root.
+func (w *world) reply(root uuid.UUID, text string) uuid.UUID {
+	id := w.chat.message(w.channel, w.member, text, identity.KindPerson)
+	w.chat.mu.Lock()
+	defer w.chat.mu.Unlock()
+	m := w.chat.messages[id]
+	m.ThreadRootID = root
+	w.chat.messages[id] = m
+	return id
+}
+
 // fakeReminders keeps the reminders the steps set, by id, with who set
 // each: a second one of an id is the first.
 type fakeReminders struct {

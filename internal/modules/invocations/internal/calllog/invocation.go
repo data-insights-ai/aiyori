@@ -6,6 +6,7 @@
 package calllog
 
 import (
+	"cmp"
 	"time"
 	"uuid"
 
@@ -43,13 +44,14 @@ const (
 )
 
 // Invocation is one call of an agent. MessageID and ReplyID are zero when
-// it has none, ThreadRootID when the message is in no thread; AskerID is
+// it has none, AnswerID unless a member's own message answered it (Answer), ThreadRootID when the message is in no thread; AskerID is
 // runtime.Nobody once the asker was forgotten; Cost is nil where Aiyori
 // cannot know it. Member: the agent was a member there and reads as one,
 // not by the Grant.
 type Invocation struct {
 	ID, AgentID, AskerID, ChannelID  uuid.UUID
 	MessageID, ReplyID, ThreadRootID uuid.UUID
+	AnswerID                         uuid.UUID
 	Member                           bool
 	Trigger                          Trigger
 	Hops                             int
@@ -60,3 +62,7 @@ type Invocation struct {
 	Cost                             *float64
 	CreatedAt, ClosedAt              time.Time
 }
+
+// Answer is the message that answers the call: a member's own, else its
+// reply.
+func (i Invocation) Answer() uuid.UUID { return cmp.Or(i.AnswerID, i.ReplyID) }

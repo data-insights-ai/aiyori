@@ -75,7 +75,13 @@ func (s *Service) AnswerChanged(ctx context.Context, messageID uuid.UUID) error 
 // message, whose text a later step reads through chat.
 // A step that fails after it asked cancels its answer: nothing waits for
 // it any more.
+// An agent that runs outside is asked by a message (askOutside).
 func (s *Service) assistant(ctx context.Context, a act) (outcome, error) {
+	if agent, outside, err := s.asksOutside(ctx, a); err != nil {
+		return outcome{}, err
+	} else if outside {
+		return s.askOutside(ctx, a, agent)
+	}
 	run := s.askAgent
 	if a.w.BuiltIn == workflows.BuiltInUpkeep {
 		run = s.keepUp
@@ -252,6 +258,8 @@ func unanswered(p chat.AnswerProblem) *outcome {
 		return &outcome{failed: workflows.ErrorAgentLimit, lost: true}
 	case p == chat.ProblemNoAccess || p == chat.ProblemDisabled:
 		return &outcome{failed: workflows.ErrorAgentLost, lost: true}
+	case p == chat.ProblemAgentUnreachable:
+		return &outcome{failed: workflows.ErrorAgentUnreachable}
 	case p != "":
 		return &outcome{failed: workflows.ErrorStepFailed}
 	}

@@ -56,6 +56,9 @@ type Invocations interface {
 	Hand(ctx context.Context, id uuid.UUID) (invocations.Handed, bool, error)
 	Delivered(ctx context.Context, id uuid.UUID, delivered bool) error
 	Unreachable(ctx context.Context, agent uuid.UUID) error
+	// StepAsked is the member agent's open call that a workflow's step asked
+	// with message; false for none.
+	StepAsked(ctx context.Context, agent, message uuid.UUID) (invocations.Invocation, bool, error)
 }
 
 // WithInvocations logs deliveries to agents and sends envelopes through
@@ -87,6 +90,10 @@ func (noInvocations) Hand(context.Context, uuid.UUID) (invocations.Handed, bool,
 func (noInvocations) Delivered(context.Context, uuid.UUID, bool) error { return nil }
 
 func (noInvocations) Unreachable(context.Context, uuid.UUID) error { return nil }
+
+func (noInvocations) StepAsked(context.Context, uuid.UUID, uuid.UUID) (invocations.Invocation, bool, error) {
+	return invocations.Invocation{}, false, nil
+}
 
 // FireCommand logs a call of a workflow's command that works everywhere
 // as an invocation of agent, its workflow's account, by asker in

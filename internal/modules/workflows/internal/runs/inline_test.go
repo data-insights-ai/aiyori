@@ -5,6 +5,7 @@ package runs_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -95,6 +96,68 @@ func TestACopiedWebhookRefusesBeforeARun(t *testing.T) {
 		if list, _, err := w.runs.List(w.as(w.owner), wf, uuid.UUID{}, 10); err != nil || len(list) != 0 {
 			t.Errorf("runs of %s: %+v, %v", wf, list, err)
 		}
+	}
+}
+
+// A thread the request names wrongly is refused before a run starts, as an
+// incoming webhook that is no copy refuses it, also where the owner may
+// only reply: the message does not go to the top instead.
+func TestACopiedWebhookRefusesAWrongThread(t *testing.T) {
+	for name, wrong := range map[string]func(w *world) uuid.UUID{
+		"an unknown id": func(*world) uuid.UUID { return uuid.NewV7() },
+		"a reply": func(w *world) uuid.UUID {
+			return w.reply(w.chat.message(w.channel, w.member, "deploy?", identity.KindPerson), "yes")
+		},
+		"another channel's message": func(w *world) uuid.UUID {
+			return w.chat.message(w.other, w.member, "deploy?", identity.KindPerson)
+		},
+		"a deleted message": func(w *world) uuid.UUID {
+			id := w.chat.message(w.channel, w.member, "deploy?", identity.KindPerson)
+			w.chat.remove(id, true)
+			return id
+		},
+	} {
+		for _, repliesOnly := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, replies only %t", name, repliesOnly), func(t *testing.T) {
+				w := newWorld(t)
+				wf := w.create(copiedFlow)
+				with := integrations.CopiedPost{ThreadRootID: wrong(w), Attach: func(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+					t.Error("fetched the files of a refused message")
+					return nil, nil
+				}}
+				w.chat.repliesOnly = repliesOnly
+				_, err := w.runs.PostCopied(context.Background(), wf.ID, []byte(`{"text":"built"}`), with)
+				if !errors.Is(err, chat.ErrInvalidInput) || !strings.Contains(err.Error(), "threadRootId") {
+					t.Errorf("%v; want an invalid threadRootId", err)
+				}
+				if posts, all := w.chat.posted(), w.webhookRuns(wf.ID); len(posts) != 0 || len(all) != 0 {
+					t.Errorf("posts %+v, runs %+v; want none", posts, all)
+				}
+			})
+		}
+	}
+}
+
+// A thread that goes once the request was accepted does not lose its
+// message: it goes to the top, and a retry gets it.
+func TestACopiedWebhookOutlivesItsThread(t *testing.T) {
+	w := newWorld(t)
+	wf := w.create(copiedFlow)
+	root := w.chat.message(w.channel, w.member, "deploy?", identity.KindPerson)
+	with := integrations.CopiedPost{ThreadRootID: root, Once: &onceKey{name: "build-7"}, Attach: func(context.Context, uuid.UUID) ([]uuid.UUID, error) {
+		w.chat.remove(root, true)
+		return nil, nil
+	}}
+	first, err := w.runs.PostCopied(context.Background(), wf.ID, []byte(`{"text":"built"}`), with)
+	if err != nil {
+		t.Fatal(err)
+	}
+	again, err := w.runs.PostCopied(context.Background(), wf.ID, []byte(`{"text":"built"}`), with)
+	if err != nil || again.ID != first.ID {
+		t.Errorf("again %s, %v; want %s", again.ID, err, first.ID)
+	}
+	if posts := w.chat.posted(); len(posts) != 1 || posts[0].id != first.ID || posts[0].root != (uuid.UUID{}) {
+		t.Errorf("posts %+v; want the message once, at the top", posts)
 	}
 }
 

@@ -137,10 +137,10 @@ func (s *Service) page(ctx context.Context, c Channel, messages []Message, limit
 }
 
 // RootOf refuses a thread root that was not found (err) or that is no
-// message of channelID to reply to, and a system message.
+// message of channelID to reply to (ErrNoThread), and a system message.
 func RootOf(root Message, err error, channelID uuid.UUID) error {
 	if err != nil || root.ChannelID != channelID || root.Reply() || root.Deleted() {
-		return fmt.Errorf("%w: threadRootId: not a message of this channel to reply to", ErrInvalidInput)
+		return ErrNoThread
 	}
 	if root.System != nil {
 		return ErrSystemMessage

@@ -34,6 +34,8 @@ type data struct {
 	runtimes []uuid.UUID
 	// locks are the rules' locks taken (Locks).
 	locks []invocations.RuleLock
+	// stepLocks are the steps' locks taken (StepLocks).
+	stepLocks []uuid.UUID
 }
 
 func (d data) clone() data {

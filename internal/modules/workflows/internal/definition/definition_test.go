@@ -39,7 +39,7 @@ func TestADefinitionOfTheCatalogHolds(t *testing.T) {
 	if len(got.Places) != 2 || len(got.Assistants) != 1 || got.Assistants[0].Path != "/steps/2/agentId" {
 		t.Errorf("named: %+v", got)
 	}
-	if len(got.AgentSteps) != 1 || got.AgentSteps[0] != "sum" {
+	if len(got.AgentSteps) != 1 || got.AgentSteps[0].ID != "sum" {
 		t.Errorf("agent steps: %+v", got.AgentSteps)
 	}
 }

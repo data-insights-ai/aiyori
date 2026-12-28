@@ -56,14 +56,21 @@ func New(p Ports) *Service { return &Service{p: p} }
 
 // Issue makes the read handle of an open external invocation, stored by
 // its hash, and returns its token, once. It ends Lifetime after the call
-// started, whenever it is issued.
-func (s *Service) Issue(ctx context.Context, inv calllog.Invocation) (string, Handle, error) {
+// started, whenever it is issued, or at until, when a workflow's step waits
+// that long, StepLifetime after it at the latest.
+func (s *Service) Issue(ctx context.Context, inv calllog.Invocation, until time.Time) (string, Handle, error) {
 	if inv.Runtime != runtime.External || inv.Outcome != "" {
 		return "", Handle{}, ErrNotExternal
 	}
 	token, h, err := Issue(s.p.Random, inv.ID, inv.CreatedAt)
 	if err != nil {
 		return "", Handle{}, err
+	}
+	if last := inv.CreatedAt.Add(StepLifetime); !until.IsZero() {
+		h.ExpiresAt = until
+		if until.After(last) {
+			h.ExpiresAt = last
+		}
 	}
 	if err := s.p.Store.IssueHandle(ctx, h); err != nil {
 		return "", Handle{}, fmt.Errorf("issue read handle: %w", err)

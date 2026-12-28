@@ -935,7 +935,7 @@ components:
         replyId:
           type: string
           format: uuid
-          description: The agent's reply; absent while it has none.
+          description: The agent's reply, or the message of its own that answered; absent while it has none.
         trigger:
           type: string
           enum: [mention, direct, membership, observe, eventRule, workflow, command, outgoingWebhook]

@@ -302,6 +302,10 @@ type NewMessage struct {
 	// "Order and unread go by id"). One derived from what it is for is
 	// MessageIDAt's.
 	ID uuid.UUID
+	// ReplyID is the replyId of the call an agent answers with the message:
+	// where it is no member, the message's id; where it is, only which
+	// call the message answers.
+	ReplyID uuid.UUID
 	// Once, when set, is the request's Idempotency-Key: a message it
 	// posted already is returned as it is, and a new one is named in its
 	// post's transaction, so the key posts one message whatever is lost
@@ -334,6 +338,9 @@ type NewMessage struct {
 	// asks for are an effect of; only the workflows module sets it, never
 	// the API.
 	Run WorkflowRun
+	// Asks is the agent a workflow's agent step asks with the message; only
+	// the workflows module sets it, never the API.
+	Asks *AgentAsk
 	// Cards are the structured blocks under the text that an incoming
 	// webhook or an import gave it (CheckCards); nil for most messages.
 	Cards []rich.Card

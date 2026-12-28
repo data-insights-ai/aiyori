@@ -128,7 +128,8 @@ func (s *Service) Lapse(ctx context.Context) error {
 // Delivered closes the invocation id once its delivery ended for good:
 // a member's as delivered or failed; an external agent's, whose envelope
 // never arrived, as agentUnreachable with its handle. A delivered
-// envelope leaves the invocation open for the agent's answer.
+// envelope leaves the invocation open for the agent's answer, and so does
+// a member's delivery that a workflow's step waits on.
 func (s *Service) Delivered(ctx context.Context, id uuid.UUID, delivered bool) error {
 	inv, err := s.p.Store.Invocation(ctx, id)
 	if errors.Is(err, refusals.ErrNotFound) {
@@ -138,6 +139,10 @@ func (s *Service) Delivered(ctx context.Context, id uuid.UUID, delivered bool) e
 		return err
 	}
 	switch {
+	case inv.Trigger == calllog.TriggerWorkflow && delivered:
+		return nil
+	case inv.Trigger == calllog.TriggerWorkflow:
+		return s.p.Close(ctx, id, calllog.OutcomeAgentUnreachable)
 	case inv.Member && delivered:
 		return s.p.Close(ctx, id, calllog.OutcomeDelivered)
 	case inv.Member:

@@ -124,15 +124,7 @@ var entryChanges = []string{"written", "changed", "confirmed", "done", "overdue"
 
 // Steps are the step kinds of this release.
 var Steps = []Kind{
-	{Name: "agent", Fields: []Field{
-		{Name: "agentId", Type: FieldAgent, Required: true, Doc: "the agent that answers, one that runs in Aiyori"},
-		placeField,
-		{Name: "instruction", Type: FieldText, Required: true, Max: 4000, Doc: "what the assistant is to do; the only text that instructs it"},
-		{Name: "reads", Type: FieldPlace, Only: "person",
-			Doc: "a channel the agent reads beside its place: its newest messages, as the workflow's person may read them " +
-				"when the step runs; only a person's own workflow, as a recurring task read one"},
-		threadField,
-	}, Results: map[string]ValueType{"message": ValueMessage, "text": ValueText}},
+	agentKind,
 	{Name: "post", Fields: []Field{
 		placeField,
 		{Name: "text", Type: FieldText, Max: 4000, Doc: "the message, in Markdown; needed unless message is webhook"},

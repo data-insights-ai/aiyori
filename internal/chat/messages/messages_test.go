@@ -301,8 +301,12 @@ func TestCanPostChecksWhatPostChecks(t *testing.T) {
 	if err := h.Messages.CanPost(ada, c.ID, chat.NewMessage{ThreadRootID: root.ID}); err != nil {
 		t.Errorf("thread: %v", err)
 	}
-	if err := h.Messages.CanPost(ada, c.ID, chat.NewMessage{ThreadRootID: reply.ID}); !errors.Is(err, chat.ErrInvalidInput) {
+	if err := h.Messages.CanPost(ada, c.ID, chat.NewMessage{ThreadRootID: reply.ID}); !errors.Is(err, chat.ErrNoThread) || !errors.Is(err, chat.ErrInvalidInput) {
 		t.Errorf("a reply as root: %v", err)
+	}
+	// Whoever may not post hears that, not that the thread is gone.
+	if err := h.Messages.CanPost(bob, c.ID, chat.NewMessage{ThreadRootID: uuid.NewV7()}); !errors.Is(err, chat.ErrForbidden) || errors.Is(err, chat.ErrNoThread) {
+		t.Errorf("not a member, of a thread that is gone: %v", err)
 	}
 	if err := h.Messages.CanPost(bob, c.ID, chat.NewMessage{}); !errors.Is(err, chat.ErrForbidden) {
 		t.Errorf("not a member: %v", err)

@@ -71,6 +71,7 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 		return chat.MessageView{}, err
 	}
 	asked.Run = in.Run
+	asked = asked.ByStep(in.Asks)
 	m, err := s.newMessage(ctx, a, kind, in, quote)
 	if err != nil {
 		return chat.MessageView{}, err
@@ -82,7 +83,7 @@ func (s *Service) post(ctx context.Context, channelID uuid.UUID, in chat.NewMess
 		if err := insertPosted(ctx, tx, events, s.k.Now, a, &m, in); err != nil {
 			return err
 		}
-		if attached, err = forms.AttachParts(ctx, tx, a, m, in); err != nil {
+		if attached, err = s.attach(ctx, tx, a, m, in); err != nil {
 			return err
 		}
 		mentioned, err := firstVersion(ctx, tx, events, m, text, set)

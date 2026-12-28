@@ -5,6 +5,7 @@ package runs
 import (
 	"cmp"
 	"context"
+	"errors"
 	"maps"
 	"strings"
 	"time"
@@ -30,6 +31,8 @@ type act struct {
 	// question is the message that asks for the step's effect, where it is
 	// not the effect itself (messageID).
 	question uuid.UUID
+	// top posts at the top of the place, whatever thread the step names.
+	top bool
 }
 
 // messageID is the id of the message the step posts: its effect id, so a
@@ -142,6 +145,12 @@ func (s *Service) postText(ctx context.Context, a act, text func() (string, erro
 		with(&msg)
 	}
 	m, err := s.postOnce(as, a, place, msg)
+	if errors.Is(err, chat.ErrAgentBusy) {
+		return posted{place: place}, nil, err
+	}
+	if errors.Is(err, chat.ErrAgentNotAsked) {
+		return posted{}, &outcome{failed: workflows.ErrorAgentLost, lost: true}, nil
+	}
 	if Refused(err) {
 		return posted{}, &outcome{failed: workflows.ErrorStepFailed}, nil
 	}
@@ -208,15 +217,21 @@ func (s *Service) ownerWorksIn(a act, place uuid.UUID) (*outcome, error) {
 
 func placeLost() *outcome { return &outcome{failed: workflows.ErrorPlaceLost, lost: true} }
 
-// ownerCanPost asks chat whether the owner may post msg in place.
+// ownerCanPost asks chat whether the owner may post msg in place, and gives
+// it as they may: at the top where its thread's first message is gone,
+// which any member may delete. One who may only reply has lost the thread
+// then, not the place.
 func (s *Service) ownerCanPost(a act, place uuid.UUID, msg chat.NewMessage) (chat.NewMessage, *outcome, error) {
-	if err := s.p.Chat.CanPost(a.owner, place, msg); err != nil {
-		if Refused(err) {
-			return msg, placeLost(), nil
-		}
-		return msg, nil, err
+	refused := placeLost()
+	err := s.p.Chat.CanPost(a.owner, place, msg)
+	if errors.Is(err, chat.ErrNoThread) {
+		msg.ThreadRootID, refused = uuid.UUID{}, &outcome{failed: workflows.ErrorStepFailed}
+		err = s.p.Chat.CanPost(a.owner, place, msg)
 	}
-	return msg, nil, nil
+	if Refused(err) {
+		return msg, refused, nil
+	}
+	return msg, nil, err
 }
 
 // acted is the audit entry of a step's effect for the workflow's owner,
@@ -269,6 +284,9 @@ func resolved(a act, v string) string {
 // none for a message at the top, as an outgoing webhook answered), or one
 // thread of the run per place (the default), started by its first post.
 func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
+	if a.top {
+		return uuid.UUID{}, nil
+	}
 	if root, ok := leadRoot(a); ok {
 		return root, nil
 	}
@@ -281,8 +299,8 @@ func (s *Service) thread(a act, place uuid.UUID) (uuid.UUID, error) {
 			return uuid.UUID{}, nil //nolint:nilerr // a run without a trigger's message there posts in the place
 		}
 		m, err := s.p.Chat.Message(a.owner, id)
-		if Refused(err) || err == nil && m.Deleted() {
-			return uuid.UUID{}, nil
+		if Refused(err) {
+			return id, nil // no thread any more (ownerCanPost)
 		}
 		if err != nil {
 			return uuid.UUID{}, err

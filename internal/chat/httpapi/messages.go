@@ -96,7 +96,7 @@ func (h *Handlers) PostMessage(ctx context.Context, r api.PostMessageRequestObje
 	if in.Sealed, err = sealed(r.Body.Ciphertext, r.Body.Epoch); err != nil {
 		return nil, err
 	}
-	if in.ID, err = sealedID(in.Sealed, r.Body.Id); err != nil {
+	if in.ID, in.ReplyID, err = postedID(in.Sealed, r.Body.Id); err != nil {
 		return nil, err
 	}
 	in.Interaction, in.Poll, in.SealedPoll = interaction, toNewPoll(r.Body.Poll), toNewSealedPoll(r.Body.SealedPoll)
@@ -228,16 +228,18 @@ func sealed(ciphertext *string, epoch *int64) (*chat.Sealed, error) {
 	return &chat.Sealed{Ciphertext: *ciphertext, Epoch: *epoch}, nil
 }
 
-// sealedID is a sealed message's id, which the browser chose and sealed
-// into the ciphertext (docs/adr/0006): a UUIDv7, with ciphertext only.
-func sealedID(s *chat.Sealed, id *types.UUID) (uuid.UUID, error) {
+// postedID is what a message's id says: a sealed message's own, which the
+// browser chose and sealed into the ciphertext (docs/adr/0006), a UUIDv7;
+// a plain message's is the reply id of the call an agent answers, which
+// chat checks.
+func postedID(s *chat.Sealed, id *types.UUID) (own, reply uuid.UUID, err error) {
 	switch {
 	case s == nil && id == nil:
-		return uuid.UUID{}, nil
+		return uuid.UUID{}, uuid.UUID{}, nil
 	case s == nil:
-		return uuid.UUID{}, fmt.Errorf("%w: id: only with ciphertext", chat.ErrInvalidInput)
+		return uuid.UUID{}, uuid.UUID(*id), nil
 	case id == nil || id[6]>>4 != 7:
-		return uuid.UUID{}, fmt.Errorf("%w: id: a UUIDv7 with ciphertext", chat.ErrInvalidInput)
+		return uuid.UUID{}, uuid.UUID{}, fmt.Errorf("%w: id: a UUIDv7 with ciphertext", chat.ErrInvalidInput)
 	}
-	return uuid.UUID(*id), nil
+	return uuid.UUID(*id), uuid.UUID{}, nil
 }

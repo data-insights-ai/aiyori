@@ -2,11 +2,12 @@
 import { Select, Stack } from '@data-insights-ai/ui';
 import { useTranslation } from 'react-i18next';
 
-import { ChannelField, useAssistants } from '../../../assistant';
+import { ChannelField } from '../../../assistant';
 import { usePersonLookup } from '../../../people/directory';
 import { PeoplePicker } from '../../../people/picker';
 import { type FieldProps, useEditing } from '../context';
 import { setAt } from '../draft';
+import { useAskableAgents } from './agents';
 import { NamedField } from './NamedField';
 import { useReferenceLabel } from '../TextValue';
 
@@ -124,17 +125,14 @@ export function PeopleField({ id, field, value, set, text, references }: FieldPr
   );
 }
 
-/** An enabled agent that runs in Aiyori, by name; an agent is never a
- * value a run produced. The assistants are the agents of runtime hosted. */
+/** An enabled agent, in Aiyori or outside, by name; an agent is never a
+ * value a run produced. */
 export function AgentField(props: FieldProps) {
   const { t } = useTranslation();
-  const assistants = useAssistants();
   return (
     <NamedField
       field={props}
-      offered={assistants.data
-        ?.filter((a) => !a.disabled || a.id === props.value)
-        .map((a) => ({ id: a.id, name: a.displayName }))}
+      offered={useAskableAgents(props.value)}
       unknown={t('workflows.editor.unknownAgent')}
     />
   );

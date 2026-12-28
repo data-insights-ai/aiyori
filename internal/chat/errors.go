@@ -16,8 +16,22 @@ var (
 	ErrNotFound = errors.New("chat: not found")
 	// ErrForbidden: the caller sees it but may not do this.
 	ErrForbidden = errors.New("chat: not allowed")
+	// ErrAgentNotAsked: the agent of a workflow step's question
+	// (NewMessage.Asks) may not be asked there, and nothing was posted. It
+	// is an ErrForbidden.
+	ErrAgentNotAsked = fmt.Errorf("%w: the agent may not be asked in this conversation", ErrForbidden)
+	// ErrAgentBusy: where a workflow's step asks an agent, another question
+	// to it could take the answer; nothing was posted.
+	ErrAgentBusy = errors.New("chat: another question to the agent waits there")
 	// ErrInvalidInput: a field is malformed; rich returns it too.
 	ErrInvalidInput = rich.ErrInvalid
+	// ErrNoCall: a plain message's id is not the replyId of an open call of
+	// its author there. It is an ErrInvalidInput.
+	ErrNoCall = fmt.Errorf("%w: id: with ciphertext, or the replyId of an open call of yours", ErrInvalidInput)
+	// ErrNoThread: a thread's first message is gone, deleted or none to
+	// reply to. CanPost answers it last: the caller may reply there
+	// otherwise. It is an ErrInvalidInput.
+	ErrNoThread = fmt.Errorf("%w: threadRootId: not a message of this channel to reply to", ErrInvalidInput)
 	// ErrUploadUnavailable: an attachment id is no upload of the caller to
 	// the channel that no message holds (deleted, purged or attached). It
 	// is an ErrInvalidInput.
