@@ -116,9 +116,10 @@ test('ballots that came due while the machine slept wait anew, each on its own',
   const { anonymous } = group.author.device;
   const [one, two] = [await poll(group), await poll(group)];
   for (const p of [one, two]) await anonymous.vote(channel, p.id, ['1']);
-  // The page looks and sets its timer; the lid is closed until after both.
+  // The page looks and sets its timer; the lid is closed until after both
+  // were due, by more than a timer may be late.
   const due = (await anonymous.send()) ?? 0;
-  pass(hour);
+  pass(hour + 5 * 60_000);
   const next = (await anonymous.send()) ?? 0;
   expect([...one.box.ballots, ...two.box.ballots]).toHaveLength(0);
   expect(next).toBeGreaterThan(Date.now());
