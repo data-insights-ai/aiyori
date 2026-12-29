@@ -113,6 +113,7 @@ services:
       - ./postgres/pg_ident.conf:/etc/postgresql/pg_ident.conf:ro
       - ./postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
       - ./postgres/reload-on-renewal.sh:/usr/local/bin/reload-on-renewal.sh:ro
+      - ./postgres/upgrade.sh:/usr/local/bin/upgrade.sh:ro
     tmpfs: [/var/run/postgresql, /tmp]
     networks: [db]
     healthcheck:
