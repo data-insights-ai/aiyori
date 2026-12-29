@@ -54,6 +54,70 @@
     }
   },
   {
+    "name": "answer_question",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "channel_id": {
+          "description": "channelId of the webhook's request",
+          "minLength": 1,
+          "type": "string"
+        },
+        "handle": {
+          "description": "handle of the request (type invocation); left out when it has none",
+          "maxLength": 200,
+          "type": "string"
+        },
+        "idempotency_key": {
+          "description": "A key of yours (such as a UUID) that makes a retry of this call safe: the same key and input within 24 hours do it once and answer as the first time",
+          "maxLength": 200,
+          "pattern": "^[!-~]+$",
+          "type": "string"
+        },
+        "message_id": {
+          "description": "messageId of the webhook's request",
+          "minLength": 1,
+          "type": "string"
+        },
+        "reply_id": {
+          "description": "replyId of the request; left out when it has none",
+          "format": "uuid",
+          "type": "string"
+        },
+        "text": {
+          "description": "The whole answer in Markdown: a workflow goes on with it",
+          "maxLength": 40000,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel_id",
+        "message_id",
+        "text"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "conversation": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "note": {
+          "type": "string"
+        },
+        "thread_root": {
+          "type": "string"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
     "name": "calendar_create_event",
     "inputSchema": {
       "additionalProperties": false,
@@ -4119,6 +4183,484 @@
         },
         "version": {
           "type": "integer"
+        }
+      },
+      "type": "object"
+    }
+  },
+  {
+    "name": "read_question",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "description": "How many messages before the question; 20 when left out",
+          "maximum": 100,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "channel_id": {
+          "description": "channelId of the webhook's request",
+          "minLength": 1,
+          "type": "string"
+        },
+        "handle": {
+          "description": "handle of the request (type invocation); left out when it has none",
+          "maxLength": 200,
+          "type": "string"
+        },
+        "message_id": {
+          "description": "messageId of the webhook's request",
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "channel_id",
+        "message_id"
+      ],
+      "type": "object"
+    },
+    "outputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "before": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "author": {
+                "type": "string"
+              },
+              "author_id": {
+                "type": "string"
+              },
+              "cards": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "authorLink": {
+                      "type": "string"
+                    },
+                    "authorName": {
+                      "type": "string"
+                    },
+                    "color": {
+                      "type": "string"
+                    },
+                    "fields": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "short": {
+                            "type": "boolean"
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "footer": {
+                      "type": "string"
+                    },
+                    "pretext": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "titleLink": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "deleted": {
+                "type": "boolean"
+              },
+              "edited": {
+                "type": "boolean"
+              },
+              "files": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "size": {
+                      "type": "integer"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "form": {
+                "additionalProperties": false,
+                "properties": {
+                  "answers": {
+                    "type": "integer"
+                  },
+                  "can_answer": {
+                    "type": "boolean"
+                  },
+                  "closed": {
+                    "type": "boolean"
+                  },
+                  "ui": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "components": {
+                        "items": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "action": {
+                              "type": "string"
+                            },
+                            "children": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "columns": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "component": {
+                              "type": "string"
+                            },
+                            "id": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "maxLength": {
+                              "type": "integer"
+                            },
+                            "multiline": {
+                              "type": "boolean"
+                            },
+                            "multiple": {
+                              "type": "boolean"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "options": {
+                              "items": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "string"
+                                  }
+                                },
+                                "type": "object"
+                              },
+                              "type": "array"
+                            },
+                            "required": {
+                              "type": "boolean"
+                            },
+                            "rows": {
+                              "items": {
+                                "items": {
+                                  "type": "string"
+                                },
+                                "type": "array"
+                              },
+                              "type": "array"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "variant": {
+                              "type": "string"
+                            }
+                          },
+                          "type": "object"
+                        },
+                        "type": [
+                          "array",
+                          "null"
+                        ]
+                      }
+                    },
+                    "type": "object"
+                  }
+                },
+                "type": "object"
+              },
+              "id": {
+                "type": "string"
+              },
+              "reactions": {
+                "type": "string"
+              },
+              "replies": {
+                "type": "integer"
+              },
+              "system": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "thread_root": {
+                "type": "string"
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "material": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "note": {
+          "type": "string"
+        },
+        "question": {
+          "additionalProperties": false,
+          "properties": {
+            "at": {
+              "type": "string"
+            },
+            "author": {
+              "type": "string"
+            },
+            "author_id": {
+              "type": "string"
+            },
+            "cards": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "authorLink": {
+                    "type": "string"
+                  },
+                  "authorName": {
+                    "type": "string"
+                  },
+                  "color": {
+                    "type": "string"
+                  },
+                  "fields": {
+                    "items": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "short": {
+                          "type": "boolean"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        }
+                      },
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "footer": {
+                    "type": "string"
+                  },
+                  "pretext": {
+                    "type": "string"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "titleLink": {
+                    "type": "string"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "deleted": {
+              "type": "boolean"
+            },
+            "edited": {
+              "type": "boolean"
+            },
+            "files": {
+              "items": {
+                "additionalProperties": false,
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "size": {
+                    "type": "integer"
+                  }
+                },
+                "type": "object"
+              },
+              "type": "array"
+            },
+            "form": {
+              "additionalProperties": false,
+              "properties": {
+                "answers": {
+                  "type": "integer"
+                },
+                "can_answer": {
+                  "type": "boolean"
+                },
+                "closed": {
+                  "type": "boolean"
+                },
+                "ui": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "components": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "action": {
+                            "type": "string"
+                          },
+                          "children": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "columns": {
+                            "items": {
+                              "type": "string"
+                            },
+                            "type": "array"
+                          },
+                          "component": {
+                            "type": "string"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "maxLength": {
+                            "type": "integer"
+                          },
+                          "multiline": {
+                            "type": "boolean"
+                          },
+                          "multiple": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "options": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "label": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "string"
+                                }
+                              },
+                              "type": "object"
+                            },
+                            "type": "array"
+                          },
+                          "required": {
+                            "type": "boolean"
+                          },
+                          "rows": {
+                            "items": {
+                              "items": {
+                                "type": "string"
+                              },
+                              "type": "array"
+                            },
+                            "type": "array"
+                          },
+                          "text": {
+                            "type": "string"
+                          },
+                          "variant": {
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "type": [
+                        "array",
+                        "null"
+                      ]
+                    }
+                  },
+                  "type": "object"
+                }
+              },
+              "type": "object"
+            },
+            "id": {
+              "type": "string"
+            },
+            "reactions": {
+              "type": "string"
+            },
+            "replies": {
+              "type": "integer"
+            },
+            "system": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "thread_root": {
+              "type": "string"
+            },
+            "truncated": {
+              "type": "boolean"
+            }
+          },
+          "type": "object"
         }
       },
       "type": "object"

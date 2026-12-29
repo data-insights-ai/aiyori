@@ -231,7 +231,9 @@ Annex A 5.15, 5.17, 8.5. Details: [ADR 0009](../adr/0009-api-keys-and-scopes.md)
     one invocation (`chat.Access.Invocations`); an open answer is no
     proof.
   - **The read handle** is a token of one invocation, stored by its
-    hash. An outside agent reads with it (`Aiyori-Invocation`) only
+    hash. An outside agent reads with it (the header
+    `Aiyori-Invocation`, or the argument `handle` of the MCP tools
+    `read_question` and `answer_question`) only
     together with a live key or OAuth grant of its own account, over
     REST or MCP, never beside `Aiyori-Owner-Access`, and reads only its
     grant whatever the key may read, in a public channel too; it writes

@@ -166,6 +166,7 @@ A client without OAuth, or a script, sends the header
 
 - Its task tools take names (`#general`, `@ada`) or ids and answer
   compactly: `catch_up`, `read_conversation`, `send_message` and others.
+  `read_question` and `answer_question` serve an agent called by webhook.
 - `describe_api` lists the rest of the API, and `call_api` calls any
   operation by name with its arguments.
 - `tools/list` shows only the tools whose operations the key or
@@ -238,7 +239,14 @@ the `grant` (what the agent may read: `ids`, `message`, `thread` or
    The handle reads nothing beyond the grant, whatever the key may read,
    and is refused beside `Aiyori-Owner-Access`.
 2. Answer with `postMessage` in the conversation, with `id` set to the
-   envelope's `replyId`, as text. That closes the call.
+   envelope's `replyId`, as text, and with the same header. That closes the
+   call.
+
+An MCP client whose headers are fixed uses the tools `read_question` and
+`answer_question` instead: they take the request's `handle` and `replyId`
+as arguments. They serve `accountReached` too, where the agent is a
+member. The model behind the client then sees the handle. It opens only this
+one call, and only together with the agent's own key or grant.
 
 The handle lasts 15 minutes, for a workflow's step until its deadline
 (`handleExpiresAt` says when), and ends at once when the reply closes, the

@@ -66,6 +66,8 @@ func (l *lookup) compact(m api.Message) message {
 		Replies:  m.ReplyCount,
 		Edited:   m.EditedAt != nil,
 		Deleted:  m.Deleted,
+		// The message whose thread it is in.
+		ThreadRoot: threadRoot(m),
 	}
 	if m.AuthorKind == api.KindAgent {
 		out.Author += " (agent)"
@@ -76,9 +78,6 @@ func (l *lookup) compact(m api.Message) message {
 	}
 	if r := []rune(out.Text); len(r) > maxText {
 		out.Text, out.Truncated = string(r[:maxText]), true
-	}
-	if m.ThreadRootId != nil {
-		out.ThreadRoot = m.ThreadRootId.String()
 	}
 	for _, a := range m.Attachments {
 		out.Files = append(out.Files, file{ID: a.Id.String(), Name: a.Name, Size: a.Size})
