@@ -6,9 +6,7 @@
 # (<major>/docker), so the data before stays as it was: it is the way back
 # until a later release removes it (forget others).
 #
-#   upgrade.sh plan [<major>]   prints "upgrade" when there is data to
-#                               move; <major> is the server that ran last,
-#                               where that is known
+#   upgrade.sh plan             prints "upgrade" when there is data to move
 #   upgrade.sh run              moves it, with the server before unpacked
 #                               in <major before>/server
 #   upgrade.sh forget own       removes the image's own major's data
@@ -32,16 +30,12 @@ plan() {
 	[ -f "$before/docker/PG_VERSION" ] || return 0
 	if [ -f "$own/docker/PG_VERSION" ]; then
 		# Moved already, and the server before did not run since.
-		[ "$(cat "$own/upgraded-from" 2>/dev/null)" != "$(control "$before")" ] || return 0
-		# Both ran: the last one holds the host's data. After a restore that
-		# is the image's own, after a way back the one before.
-		case ${1:-} in
-		"$major") return 0 ;;
-		"$((major - 1))") ;;
-		*)
-			echo "upgrade.sh: the volume holds data of PostgreSQL $((major - 1)) and $major, and nothing tells which is the host's: restore a backup (deploy.sh restore), which replaces both" >&2
-			return 1 ;;
-		esac
+		[ "$(sed -n 1p "$own/upgraded-from" 2>/dev/null)" != "$(control "$before")" ] || return 0
+		# It ran since, and this one never did: the move is stale.
+		[ "$(sed -n 2p "$own/upgraded-from" 2>/dev/null)" = "$(control "$own")" ] || {
+			echo "upgrade.sh: PostgreSQL $((major - 1)) and $major both ran since the data was moved, so each may hold what the other lacks: restore a backup (deploy.sh restore), which replaces both" >&2
+			return 1
+		}
 	fi
 	echo upgrade
 }
@@ -61,25 +55,26 @@ server() {
 
 # rows prints every table of every database with its number of rows.
 rows() {
-	psql -h /tmp -U postgres -d postgres -XAtqc 'SELECT datname FROM pg_database WHERE datallowconn ORDER BY 1' | while IFS= read -r db; do
+	psql -h /tmp -U postgres -d postgres -XAtq -v ON_ERROR_STOP=1 -c 'SELECT datname FROM pg_database WHERE datallowconn ORDER BY 1' >/tmp/databases || return 1
+	while IFS= read -r db; do
 		psql -h /tmp -U postgres -d "$db" -XAtq -v ON_ERROR_STOP=1 -c "
 			SELECT current_database(), n.nspname, c.relname,
 				(xpath('/row/n/text()', query_to_xml(format('SELECT count(*) AS n FROM %I.%I', n.nspname, c.relname), false, true, '')))[1]
 			FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-			WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1, 2, 3" || exit 1
-	done
+			WHERE c.relkind = 'r' AND n.nspname NOT IN ('pg_catalog', 'information_schema') ORDER BY 1, 2, 3" </dev/null || return 1
+	done </tmp/databases
 }
 
 # extensions brings the extensions' own objects to the versions of the
 # image, as pg_upgrade asks for in a script when there is one.
 extensions() {
-	[ ! -f /tmp/upgrade/update_extensions.sql ] || psql -h /tmp -U postgres -d postgres -Xq -v ON_ERROR_STOP=1 -f /tmp/upgrade/update_extensions.sql
+	[ ! -f /tmp/upgrade/update_extensions.sql ] || psql -h /tmp -U postgres -d postgres -Xq -v ON_ERROR_STOP=1 -f /tmp/upgrade/update_extensions.sql || return 1
 	rows
 }
 
 run() {
 	old=$before/docker old_bin=$before/server/bin new=$own/new
-	rm -rf "$own"
+	drop "$own"
 	mkdir -p "$new" /tmp/upgrade
 	chmod 700 "$new"
 	need=$(($(du -sk "$old" | cut -f 1) * 11 / 10 + 524288))
@@ -109,26 +104,36 @@ run() {
 	# What ALTER SYSTEM set (the WAL archive), but for settings gone in 19.
 	grep -vE '^(io_workers|escape_string_warning|standard_conforming_strings) *=' "$old/postgresql.auto.conf" >"$new/postgresql.auto.conf" || true
 	rm -rf "$before/server"
-	control "$before" >"$own/upgraded-from"
+	# The record before the data takes its name: control of both, as here.
+	{ control "$before"; cksum <"$new/global/pg_control"; } >"$own/upgraded-from"
 	sync
 	mv "$new" "$own/docker"
+	sync
 	echo "upgrade.sh: moved $(wc -l </tmp/rows.after | tr -d ' ') tables from PostgreSQL $((major - 1)) to $major"
+}
+
+# drop removes a directory whole or not at all, as far as plan reads it.
+drop() {
+	rm -rf "$1.dropped"
+	[ ! -d "$1" ] || mv "$1" "$1.dropped"
+	rm -rf "$1.dropped"
 }
 
 forget() {
 	case ${1:-} in
-	own) rm -rf "$own" ;;
+	own) drop "$own" ;;
 	others)
+		rm -rf "$own/server"
 		for dir in "$base"/[0-9]*; do
-			[ "$dir" = "$own" ] || [ ! -d "$dir" ] || { rm -rf "$dir" && echo "upgrade.sh: removed the data of PostgreSQL ${dir##*/}"; }
+			[ "$dir" = "$own" ] || [ ! -d "$dir" ] || { drop "$dir" && echo "upgrade.sh: removed the data of PostgreSQL ${dir##*/}"; }
 		done ;;
 	*) return 2 ;;
 	esac
 }
 
 case ${1:-} in
-plan) plan "${2:-}" ;;
+plan) plan ;;
 run) run ;;
 forget) forget "${2:-}" ;;
-*) echo "usage: upgrade.sh plan [<major>] | run | forget own|others" >&2; exit 2 ;;
+*) echo "usage: upgrade.sh plan | run | forget own|others" >&2; exit 2 ;;
 esac

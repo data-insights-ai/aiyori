@@ -132,8 +132,7 @@ start() {
 	[ ! -f "$state/secrets/redis_users_acl" ] || acl=$(cksum <"$state/secrets/redis_users_acl")
 	"$here/secrets.sh" "$state"
 	remount
-	postgres_upgrade
-	compose up -d --wait postgres
+	postgres_up
 	compose exec -T postgres psql -q -U postgres -d aiyori -v ON_ERROR_STOP=1 -f /docker-entrypoint-initdb.d/init.sql >/dev/null
 	[ "$acl" = "$(cksum <"$state/secrets/redis_users_acl")" ] || compose up -d --force-recreate --wait redis
 	compose up -d --wait
@@ -144,44 +143,83 @@ start() {
 # data of a host whose container of it is gone (a stack that was taken down).
 readonly postgres_18=ghcr.io/data-insights-ai/aiyori-postgres@sha256:73b9ffb7e8d450113abedcabedf8df7dcfb73dea724382f53c42f3da729b38dd
 
-# postgres_upgrade: a new major of PostgreSQL does not read the data of the
-# one before, so start moves it first (postgres/upgrade.sh), with the
-# server of the image that ran until now. The data before stays beside it,
-# and a move that fails leaves nothing of its own but what the next one
-# replaces.
-postgres_upgrade() {
-	local plan ran image major=""
-	ran=$(compose ps -aq postgres) || ran=""
-	[ -z "$ran" ] || major=$(docker container inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$ran" | sed -n 's/^PG_MAJOR=//p')
-	plan=$(postgres_data plan "$major") || return 1
-	[ "$plan" = upgrade ] || return 0
-	image=$postgres_18
-	# By its id: a development image's name is the new one's already.
-	[ "$major" != 18 ] || image=$(docker container inspect --format '{{.Image}}' "$ran")
-	echo "deploy.sh: PostgreSQL has a new major version; moving its data, nothing runs meanwhile"
-	compose stop api work postgres
-	# shellcheck disable=SC2016 # the container's own variables
-	AIYORI_POSTGRES_IMAGE=$image compose run --rm --no-deps -T --entrypoint /bin/sh postgres -c '
-		set -e
-		server=/var/lib/postgresql/$PG_MAJOR/server
-		rm -rf "$server"
-		mkdir "$server"
-		cd /usr/local
-		cp -RP bin lib share "$server/"' &&
-		postgres_data run
+# postgres_up starts PostgreSQL, the only way this script does: a new major
+# does not read the data of the one before, so its data moves first
+# (postgres/upgrade.sh), with the server of the image that ran until now.
+# The data before stays beside it, and a move that is cut off starts over.
+postgres_up() {
+	local plan ran image=$postgres_18
+	# The release a rollback unpacked may know no upgrade; the script then
+	# still lies there, but its container does not have it.
+	if grep -qs 'postgres/upgrade\.sh' "$here/compose.yaml"; then
+		plan=$(postgres_data plan) || return 1
+		if [ "$plan" = upgrade ]; then
+			echo "deploy.sh: PostgreSQL has a new major version; moving its data, nothing runs meanwhile"
+			compose stop api work postgres || return 1
+			# By its id: a development image's name is the new one's already.
+			ran=$(compose ps -aq postgres) || ran=""
+			[ -z "$ran" ] || [ "$(postgres_env container "$ran")" != 18 ] || image=$(docker container inspect --format '{{.Image}}' "$ran") || return 1
+			# shellcheck disable=SC2016 # the container's own variables
+			AIYORI_POSTGRES_IMAGE=$image postgres_run /bin/sh -c '
+				set -e
+				server=/var/lib/postgresql/$PG_MAJOR/server
+				rm -rf "$server"
+				mkdir "$server"
+				cd /usr/local
+				cp -RP bin lib share "$server/"' &&
+				postgres_data run || return 1
+		fi
+	fi
+	compose up -d --wait postgres
 }
 
-# postgres_data <command>...: upgrade.sh in the image .env names, on the
-# host's data.
-postgres_data() { compose run --rm --no-deps -T --entrypoint /usr/local/bin/upgrade.sh postgres "$@"; }
+# postgres_run <program> <argument>...: a one-off container on the host's
+# data, hardened as the service. When this script is stopped its container
+# runs on, and two servers on the same data destroy it: so it has a name of
+# its own, and whoever starts anything on the data removes it first.
+postgres_run() {
+	local program=$1
+	shift
+	postgres_alone || return 1
+	compose run --name "$postgres_one" --rm --no-deps -T --entrypoint "$program" postgres "$@"
+}
+readonly postgres_one=aiyori-postgres-upgrade
+postgres_alone() {
+	docker rm -f "$postgres_one" >/dev/null 2>&1 || :
+	[ -z "$(docker ps -aq --filter "name=^/$postgres_one$")" ] ||
+		{ echo "deploy.sh: could not remove the container $postgres_one, which works on the database's files" >&2; return 1; }
+}
 
-# postgres_major <images.env>: the major version of the PostgreSQL image it
-# names, which is on the host; nothing for one that is not.
-postgres_major() {
-	local image
-	image=$(sed -n 's/^AIYORI_POSTGRES_IMAGE=//p' "$1" 2>/dev/null)
-	[ -n "$image" ] || return 0
-	docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' -- "$image" 2>/dev/null | sed -n 's/^PG_MAJOR=//p' || true
+# postgres_data <command>...: upgrade.sh in the image .env names.
+postgres_data() { postgres_run /usr/local/bin/upgrade.sh "$@"; }
+
+# postgres_env image|container <name>: the major version of PostgreSQL in it.
+postgres_env() {
+	docker "$1" inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$2" 2>/dev/null | sed -n 's/^PG_MAJOR=//p' || true
+}
+
+# postgres_image <images.env>: the PostgreSQL image it names.
+postgres_image() { sed -n 's/^AIYORI_POSTGRES_IMAGE=//p' "$1" 2>/dev/null | tail -n 1; }
+
+# postgres_leave <images.env> <own|others>...: before the host goes to the
+# images named, back or by a restore, and PostgreSQL's major differs with
+# them, or the one here is not known: stops everything on the database and
+# removes the data the backup's takes the place of, with the image to come,
+# as the one here may be gone. Without that image nothing changes.
+postgres_leave() {
+	local image kind major
+	image=$(postgres_image "$1")
+	shift
+	[ "$image" != "$(postgres_image "$here/.env")" ] || return 1
+	docker image inspect "$image" >/dev/null 2>&1 || docker pull -q "$image" >/dev/null || :
+	major=$(postgres_env image "$image")
+	[ -n "$major" ] ||
+		{ echo "deploy.sh: the PostgreSQL image $image is not on this host and cannot be pulled; nothing changed" >&2; return 2; }
+	[ "$major" != "$(postgres_env image "$(postgres_image "$here/.env")")" ] || return 1
+	compose stop api work postgres || return 2
+	for kind; do
+		AIYORI_POSTGRES_IMAGE=$image postgres_data forget "$kind" || return 2
+	done
 }
 
 # schedule: the host's schedule, installed or updated (schedule.sh). Only a
@@ -427,7 +465,7 @@ install() {
 # to it. undo names what a failure, or a signal that stops the script,
 # leaves to do: nothing, restart_roles or back.
 release() {
-	local tag=${1:-} plan running="" was
+	local tag=${1:-} plan running=""
 	valid_tag "$tag" || { echo "usage: deploy.sh release vX.Y.Z" >&2; exit 2; }
 	# Global, so the trap still sees them when the script exits.
 	undo="" resumed="" backup=$(unfinished)
@@ -482,13 +520,6 @@ release() {
 	printf '%s\n' "$tag" >"$state/release"
 	undo=""
 	schedule
-	# The archived segments replay only onto a base backup of their own
-	# database, which a new major of PostgreSQL is not.
-	was=$(postgres_major "$backup/images.env.previous")
-	if [ -n "$(compose_setting WAL_ARCHIVE_TO)" ] && [ -n "$was" ] && [ "$was" != "$(postgres_major "$here/.env")" ]; then
-		"$here/schedule.sh" base ||
-			echo "deploy.sh: $tag runs, but the base backup of the new PostgreSQL failed (above); until schedule.sh base passes, only the daily backup restores it" >&2
-	fi
 	# The release's own script, as for start: a fix to the clean-up applies
 	# from the release that ships it.
 	"$here/deploy.sh" prune "$backup" ||
@@ -645,6 +676,7 @@ rollback() {
 	case $(compose_setting PUBLIC_TLS) in '' | internal) ;; *) serving ;; esac
 	"$here/deploy.sh" smoke
 	audit_put_back || true
+	[ -z "$unpacked" ] || postgres_base || true
 	# Only the failed release's images go, and no backup: which way back
 	# the release now running keeps, and whether the operator went back
 	# further on purpose, is not this rollback's to decide. In this
@@ -663,23 +695,23 @@ rollback() {
 }
 
 # postgres_back <backup dir>: before a rollback to a release of another
-# PostgreSQL major, that release's deploy/ and images are put back first and
+# PostgreSQL major, that release's images and deploy/ are put back first and
 # this major's data goes, which the older server cannot read: the rollback
 # then restores the backup's database into the older one's. The backup is
-# read to its end before, as from here on it is the only way. It sets
+# read to its end before, as from here on it is the only way. The images go
+# first: a rollback cut off after them runs again with this script. It sets
 # rollback's unpacked, as the server that starts next mounts these files.
 postgres_back() {
-	local was now
-	was=$(postgres_major "$1/images.env.previous") now=$(postgres_major "$here/.env")
-	[ -n "$was" ] && [ -n "$now" ] && [ "$was" != "$now" ] || return 0
+	local left=0
 	intact "$1"
 	backup_read "$1" database.dump | cat >/dev/null ||
 		{ echo "deploy.sh: the database of $1 does not decrypt (BACKUP_IDENTITY)" >&2; return 1; }
-	compose stop api work postgres
-	postgres_data forget own
-	unpack "$1/deploy.previous.tar.gz"
+	postgres_alone
+	postgres_leave "$1/images.env.previous" others || left=$?
+	case $left in 0) ;; 1) return 0 ;; *) return 1 ;; esac
 	check_images "$1/images.env.previous" >"$1/images.back"
 	use_images "$1/images.back"
+	unpack "$1/deploy.previous.tar.gz"
 	unpacked=1
 }
 
@@ -760,6 +792,8 @@ restore() {
 	restore_secrets "$backup" "$state"
 	restore_settings "$backup"
 	if [ -n "$tag" ]; then
+		# The backup, which was read above, takes the place of all of it.
+		[ -n "$fresh" ] || postgres_leave "$download/images.checked" others own || [ $? -eq 1 ]
 		use_images "$download/images.checked"
 		unpack "$download/deploy-$tag.tar.gz"
 	fi
@@ -865,20 +899,34 @@ close_anonymous_polls() {
 	}
 }
 
+# postgres_base: with a WAL archive, a base backup of the PostgreSQL that
+# took the place of another major's: the archived segments replay only onto
+# one of their own database. prune takes it after a release, as the release
+# before, whose script runs the release, calls this one's prune.
+postgres_base() {
+	[ -n "$(compose_setting WAL_ARCHIVE_TO)" ] || return 0
+	"$here/schedule.sh" run base && return
+	echo "deploy.sh: the base backup of the new PostgreSQL failed (above); until deploy/compose/schedule.sh run base passes, only the daily backup restores it" >&2
+	return 1
+}
+
 # prune <backup dir>: once a release passed its smoke test, the host
 # keeps one way back and no more: of the backups before a release only
 # this one, which the release just took (schedule.sh prune), and of
 # Aiyori's images only those prune_images keeps. It returns non-zero
 # when something could not be removed; that never fails the release.
 prune() {
-	local failed=0 was
+	local failed=0 was now
 	"$here/schedule.sh" prune "$1" || failed=1
 	prune_images "$1" || failed=1
 	# The data a PostgreSQL upgrade left is the way back to the release
 	# before it, until the way back is on this major too.
-	was=$(postgres_major "$1/images.env.previous")
-	if [ -n "$was" ] && [ "$was" = "$(postgres_major "$here/.env")" ]; then
+	was=$(postgres_env image "$(postgres_image "$1/images.env.previous")")
+	now=$(postgres_env image "$(postgres_image "$here/.env")")
+	if [ -n "$was" ] && [ "$was" = "$now" ]; then
 		postgres_data forget others || failed=1
+	elif [ -n "$was" ]; then
+		postgres_base || failed=1
 	fi
 	return "$failed"
 }
@@ -978,8 +1026,8 @@ intact() {
 # which pipefail would take for a dump that does not decrypt.
 restorable() {
 	intact "$1"
-	compose up -d --wait postgres ||
-		{ echo "deploy.sh: PostgreSQL does not start; if its data is broken, remove it (docker volume rm aiyori_postgres) and run this again" >&2; return 1; }
+	postgres_up ||
+		{ echo "deploy.sh: PostgreSQL does not start (above). Only if its data is broken and this restores a backup: remove the data for good (docker volume rm aiyori_postgres) and run this again" >&2; return 1; }
 	backup_read "$1" database.dump | { compose exec -T postgres pg_restore --list >/dev/null && cat >/dev/null; } ||
 		{ echo "deploy.sh: the database of $1 does not decrypt or read (BACKUP_IDENTITY)" >&2; return 1; }
 }
