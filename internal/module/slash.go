@@ -66,7 +66,8 @@ type SlashCommand struct {
 	Source       SlashSource
 }
 
-// SlashRun is a command as the caller typed it.
+// SlashRun is a command as the caller typed it. ThreadRootID, when set, is
+// checked to be a thread of the command's channel.
 type SlashRun struct {
 	Name         string
 	Arguments    string

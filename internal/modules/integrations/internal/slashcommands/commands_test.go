@@ -102,6 +102,33 @@ func TestBuiltinCommandsPostAndSetTheTopic(t *testing.T) {
 	}
 }
 
+// A command of any source runs in a thread of its channel only.
+func TestACommandRunsOnlyInAThreadOfItsChannel(t *testing.T) {
+	h := integrationstest.NewHarness(t, integrations.WithCommandSources(func() []module.SlashCommands { return []module.SlashCommands{assistantSource{}} }))
+	alice, _ := h.Member()
+	bob, _ := h.Member()
+	c := h.Channel(alice, "ops", chat.KindPublic)
+	root := h.Post(alice, c.ID, "Planning")
+	reply, err := h.Parts.Post(alice, c.ID, chat.NewMessage{Markdown: "Agreed", ThreadRootID: root.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	elsewhere := h.Post(alice, h.Channel(alice, "other", chat.KindPublic).ID, "Hello")
+	secret := h.Post(bob, h.Channel(bob, "secret", chat.KindPrivate).ID, "Hello")
+	for name, thread := range map[string]uuid.UUID{
+		"another channel's": elsewhere.ID, "a channel's the caller does not read": secret.ID, "a reply": reply.ID, "nothing": uuid.NewV7(),
+	} {
+		_, err := h.Commands.RunCommand(alice, c.ID, module.SlashRun{Name: "ask", ThreadRootID: thread})
+		if !errors.Is(err, chat.ErrNoThread) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	r, err := h.Commands.RunCommand(alice, c.ID, module.SlashRun{Name: "ask", ThreadRootID: root.ID})
+	if err != nil || r.Markdown != "42" {
+		t.Errorf("in its thread: %+v, %v", r, err)
+	}
+}
+
 // /poll posts a poll with chat's defaults, in the thread it is typed in;
 // fewer than two options or more than the workspace's most answer with
 // the usage, as invalid arguments.

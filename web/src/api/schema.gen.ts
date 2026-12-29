@@ -15099,7 +15099,7 @@ export interface components {
             arguments?: string;
             /**
              * Format: uuid
-             * @description Run it in this thread; a public answer goes there.
+             * @description Run it in this thread, by its first message, which must be one of the channel; a public answer goes there.
              */
             threadRootId?: string;
         };

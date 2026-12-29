@@ -128,6 +128,8 @@ type Chat interface {
 	CanPost(ctx context.Context, channelID uuid.UUID, in chat.NewMessage) error
 	// Message gives a message's metadata; its text comes from BodyReader.
 	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
+	// InChannel refuses a thread that is not one of the channel.
+	InChannel(ctx context.Context, channelID, root uuid.UUID) error
 	Upload(ctx context.Context, channelID uuid.UUID, in chat.Upload) (chat.Attachment, error)
 	UpdateChannel(ctx context.Context, id uuid.UUID, change channels.ChannelChange) (chat.ChannelView, error)
 	// InteractionAnswerOf is an answer to the account's own message.

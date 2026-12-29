@@ -102,7 +102,6 @@ time. A time that passed while the workflow was off fires nothing.
 Messages of a workflow, an assistant or an integration start no
 `message` trigger, and only people start a `member` trigger.
 
-::: v-pre
 A `recordChanged` trigger starts one run per entry and change: once
 when it is written, confirmed or overdue (per due date), once each time
 it is done or changed. An entry that was already overdue when the
@@ -130,7 +129,6 @@ message and `{{trigger.text}}` its title when the step acts, also in an
 `{{trigger.owner}}`, stay empty. A version workflows wrote in starts the
 next workflow one level deeper, as an entry does, and never the workflow
 that alone changed it.
-:::
 
 ### A form that stays
 
@@ -144,11 +142,9 @@ someone deletes it, the workflow pauses, and enabling it posts the form
 again. Under its
 text the form says that whoever manages the workflow can read the answers.
 
-::: v-pre
 The steps read `{{trigger.person}}`, the label of the pressed button as
 `{{trigger.action}}` and an answer as `{{trigger.values.<name>}}`. An
 answer is text and never chooses a channel, a person or a URL.
-:::
 
 ## Steps
 
@@ -224,7 +220,6 @@ Nobody is billed in Aiyori for the answer.
 
 ## Hear and call outside systems
 
-::: v-pre
 A workflow with the trigger **When an outside system posts to it** has
 its own webhook URL. Open the workflow, then under **Webhook and calls**
 choose **Create a new URL** and copy it: it is shown once, and a new one
@@ -248,7 +243,6 @@ signed as outgoing webhooks are (`X-Aiyori-Signature`) with the
 workflow's signing secret: **Show a new signing secret** shows a new
 one once. A receiver that wants a bearer token gets one per URL, sent
 only to that URL.
-:::
 
 A call sends data out of Aiyori, so saving or turning on a workflow in
 the browser confirms its calls. A version saved with an API key waits at
@@ -291,11 +285,9 @@ uses yours, your Google account among them. You write the tool's name as
 the connector gives it; no value of the run chooses the connector or the
 tool.
 
-::: v-pre
 Each of its **Inputs** is a text that may hold values, such as
 `{{trigger.text}}`. The answer is `{{steps.<id>.answer}}`, and each field of a
 JSON answer `{{steps.<id>.answer.<field>}}`.
-:::
 
 A tool that only reads runs at once. A tool that writes, or does not say
 that it only reads, needs a yes:
@@ -361,13 +353,11 @@ the workflows a channel may have.
 
 ## Use values between steps
 
-::: v-pre
 A text field can hold values of the trigger and of earlier steps. Type
 `{{` in the field, or open **Values of the trigger and earlier steps**,
 and pick one. It is written as `{{trigger.text}}` or
 `{{steps.<id>.winner}}`, where `<id>` is the earlier step's **Step id**.
 There is no logic in a text: a value is put in as it is.
-:::
 
 A field that names a channel, a person or an assistant takes a choice
 from the list, or a value the trigger or a step gave of that kind, such

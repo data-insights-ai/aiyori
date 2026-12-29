@@ -194,7 +194,7 @@ func TestDeployGoesOnAfterARollbackCutOffAtTheDatabase(t *testing.T) {
 			writeFile(t, filepath.Join(h.compose, ".env"), "PUBLIC_HOST=chat.example.org\n"+imagesEnv(images))
 			script := filepath.Join(h.compose, "deploy.sh")
 			whole := readFile(t, script)
-			const unpacks = "\tunpack \"$backup/deploy.previous.tar.gz\"\n"
+			const unpacks = "\t[ -n \"$unpacked\" ] || unpack \"$backup/deploy.previous.tar.gz\"\n"
 			if strings.Count(whole, unpacks) != 1 {
 				t.Fatal("rollback does not unpack deploy.previous.tar.gz")
 			}

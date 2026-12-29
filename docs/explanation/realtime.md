@@ -99,7 +99,10 @@ counts and broad mentions.
   more are refused. A page with messages of other conversations follows
   those of its first 40 rows.
 - `<@channel>` moves `last_broadcast_seq`: one publish at any size.
-  `<@here>` is a personal mention of each member online.
+  `<@here>` is a personal mention of each member online, at any size:
+  a broadcast would reach those offline too.
+- A change of a conversation's name or settings moves `last_meta_seq`:
+  one message to the relay, however many members.
 - `directory` and `public-channels` name the person or channel that
   changed.
 

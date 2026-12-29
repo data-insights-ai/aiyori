@@ -8970,7 +8970,7 @@ type CommandRun struct {
 	// Name The command without the slash.
 	Name string `json:"name"`
 
-	// ThreadRootId Run it in this thread; a public answer goes there.
+	// ThreadRootId Run it in this thread, by its first message, which must be one of the channel; a public answer goes there.
 	ThreadRootId *openapi_types.UUID `json:"threadRootId,omitempty"`
 }
 

@@ -3,11 +3,10 @@
 // commits another person out under a commit the server cannot read, and
 // one whose device's ids are spelled otherwise. The others see the change
 // from the commit itself, flagged, and the evicted device comes back.
-import { unsafeTestingAuthenticationService } from 'ts-mls';
-
 import { certificateMessage } from '../trust/identity';
 import * as mls from '../mls';
 import { listed, person, text, World } from '../testing';
+import { evict } from '../testing/impostor';
 
 const channel = crypto.randomUUID();
 
@@ -22,24 +21,7 @@ test('a member who commits another out is flagged, and the device rejoins', asyn
   await alice.device.invite(channel, mallory.userId);
   await mallory.device.read(channel, listed(w, channel));
 
-  // Mallory removes Bob's leaf in a commit that tells the server it
-  // removes nobody.
-  const stored = await mallory.store.get(`group:${channel}`);
-  if (!stored) throw new Error('mallory is not in the group');
-  const state = mls.decodeState(stored);
-  const bobs = mls.leaves(state).find((l) => l.userId === bob.userId);
-  if (!bobs) throw new Error('bob is not in the group');
-  const ctx = await mls.contextOf(unsafeTestingAuthenticationService);
-  const made = await mls.commit(ctx, state, [], [bobs.leaf]);
-  await mallory.server.postCommit(channel, {
-    deviceId: mallory.device.device.deviceId,
-    epoch: Number(mls.epoch(state)),
-    commit: made.commit,
-    groupInfo: made.groupInfo,
-    added: [],
-    removed: [],
-    external: false,
-  });
+  await evict(w, mallory, channel, bob.userId);
 
   await alice.device.send(channel, text('after'));
   expect((await alice.device.channel(channel))?.log.at(-1)).toMatchObject({

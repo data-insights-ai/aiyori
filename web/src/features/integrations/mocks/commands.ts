@@ -237,6 +237,11 @@ function runRegistered(
   return post(channelId, command.accountId, answer, thread);
 }
 
+const isThreadOf = (channelId: string, rootId: string) =>
+  chat.messages.some(
+    (m) => m.id === rootId && m.channelId === channelId && m.threadRootId === undefined,
+  );
+
 const runHandler = http.post(
   '/channels/{channelId}/commands',
   async ({ params, request, response }) => {
@@ -246,6 +251,8 @@ const runHandler = http.post(
     const body = await request.json();
     const args = (body.arguments ?? '').trim();
     const thread = body.threadRootId;
+    if (thread !== undefined && !isThreadOf(channelId, thread))
+      return response('default').json(problem(422), { status: 422 });
     const off = offIn(channelId, body.name);
     if (off) return response(200).json(off);
     if (!commandsIn(channelId).some((c) => c.name === body.name))

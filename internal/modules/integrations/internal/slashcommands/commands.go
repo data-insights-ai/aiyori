@@ -39,10 +39,14 @@ func (s *Service) Commands(ctx context.Context, channelID uuid.UUID) ([]module.S
 	return out, nil
 }
 
-// RunCommand runs a slash command in a channel the caller is a member of.
+// RunCommand runs a slash command in a channel the caller is a member of,
+// in a thread only of that channel: the sources take the thread as checked.
 func (s *Service) RunCommand(ctx context.Context, channelID uuid.UUID, run module.SlashRun) (module.SlashResult, error) {
 	at, err := s.commandContext(ctx, channelID)
 	if err != nil {
+		return module.SlashResult{}, err
+	}
+	if err := s.Chat.InChannel(ctx, channelID, run.ThreadRootID); err != nil {
 		return module.SlashResult{}, err
 	}
 	run.Name = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(run.Name), "/"))

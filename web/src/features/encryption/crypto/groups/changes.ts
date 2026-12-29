@@ -11,7 +11,7 @@
 // commits out before it writes.
 import type { ClientState } from 'ts-mls';
 
-import { type ChannelTrust, ended, noteLeft } from '../trust';
+import { type ChannelTrust, type Ended, ended, noteLeft } from '../trust';
 import { sameBytes } from '../bytes';
 import * as mls from '../mls';
 import { type Store, getJson, putJson } from '../store';
@@ -67,6 +67,44 @@ const holds = (leaves: mls.Leaf[], l: mls.Leaf) =>
       x.deviceId === l.deviceId &&
       sameBytes(x.signatureKey, l.signatureKey),
   );
+
+/** What a commit made from an epoch may change, by who made it (undefined
+ * for a device that joined by itself) and who was in the group before. */
+function rulesOf(
+  trust: Pick<ChannelTrust, 'leaf' | 'knewEnded'>,
+  c: { committer: mls.Leaf | undefined; epoch: number; left: Ended; people: ReadonlySet<string> },
+) {
+  const { committer, epoch, people } = c;
+  const nobody = (l: mls.Leaf) => trust.leaf(l) === 'none';
+  const wasIn = (u: string) => people.has(u) || epoch < (c.left[u] ?? 0);
+  const member =
+    committer !== undefined && people.has(committer.userId) && trust.leaf(committer) === 'trusted';
+  // The committer's trust may have ended since, if this device ever
+  // verified them: an add made before broke no rule.
+  const wasMember =
+    committer !== undefined &&
+    wasIn(committer.userId) &&
+    trust.leaf(committer, 0) === 'trusted' &&
+    !trust.knewEnded(committer, epoch);
+  const owns = (l: mls.Leaf) =>
+    committer !== undefined && committer.userId === l.userId && !nobody(committer);
+  return {
+    // A member's add is the member's invitation; a device that joins by
+    // itself needs its person in and no revocation before. Neither lets in
+    // a leaf that is not the device it names. A device that lost the trust
+    // only later is committed out, but its join broke no rule.
+    letsIn: (l: mls.Leaf) =>
+      !nobody(l) &&
+      (committer === undefined ? wasIn(l.userId) && !trust.knewEnded(l, epoch) : member),
+    mayAdd: (l: mls.Leaf) => wasMember && !nobody(l),
+    // Only who this device knew as gone was out then: people also lacks
+    // someone whose add it did not take, though they were in the group.
+    mayRemove: (l: mls.Leaf) =>
+      trust.leaf(l) !== 'trusted' ||
+      (!people.has(l.userId) && c.left[l.userId] !== undefined) ||
+      owns(l),
+  };
+}
 
 const noPeopleBackup: PeopleBackup = {
   read: () => Promise.resolve([]),
@@ -148,16 +186,18 @@ export class Changes {
   /** Processes a commit and checks what it changed, by the leaves before
    * and after: a device added by a member (someone in before this commit,
    * from a device trusted now) brings its person in; a device that joined
-   * by itself must be a device of someone in then, not revoked by then as
-   * far as this device can tell (ended.ts); a removed device must be one
-   * not trusted now (revoked, its owner gone or their key changed) or the
-   * committer's own. A leaf that only names a device (ChannelTrust.leaf:
+   * by itself must be a device of someone in then, its trust not ended by
+   * then as far as this device can tell (ended.ts); a removed device must be one
+   * not trusted now (revoked, its owner gone or their key changed), one of
+   * a person this device knew had left, or the committer's own. A leaf that only names a device (ChannelTrust.leaf:
    * none) is no member and owns nothing. A stranger's add brings nobody
-   * in, so one slipped in cannot vouch for the next. */
+   * in, so one slipped in cannot vouch for the next; nor does the add of a
+   * member whose trust ended since, though it is not flagged: when it
+   * ended is the server's word. */
   async process(
     channelId: string,
     p: {
-      trust: Pick<ChannelTrust, 'leaf' | 'knewRevoked'>;
+      trust: Pick<ChannelTrust, 'leaf' | 'knewEnded'>;
       state: ClientState;
       commit: Uint8Array;
       /** The GroupInfo its committer posted, which must state the group
@@ -176,30 +216,19 @@ export class Changes {
     const people = await this.people(channelId);
     const committer = before.find((l) => l.leaf === done.committer);
     const by = committer?.userId;
-    const member =
-      committer !== undefined &&
-      people.has(committer.userId) &&
-      p.trust.leaf(committer) === 'trusted';
-    const nobody = (l: mls.Leaf) => p.trust.leaf(l) === 'none';
-    const owns = (l: mls.Leaf) => committer !== undefined && by === l.userId && !nobody(committer);
     const left = await ended(this.store, `leftBy:${mls.groupIdOf(channelId, generation)}`);
-    const wasIn = (u: string) => people.has(u) || epoch < (left[u] ?? 0);
-    // A member's add is the member's invitation; a device that joins by
-    // itself needs its person in and no revocation before. Neither lets in
-    // a leaf that is not the device it names. A device that lost the trust
-    // only later is committed out, but its join broke no rule.
-    const letIn = (l: mls.Leaf) =>
-      !nobody(l) && (by === undefined ? wasIn(l.userId) && !p.trust.knewRevoked(l, epoch) : member);
+    const rules = rulesOf(p.trust, { committer, epoch, left, people: new Set(people) });
     const changes: Change[] = [];
     for (const l of after.filter((x) => !holds(before, x))) {
       const kind = by === undefined ? 'joined' : 'added';
-      const allowed = letIn(l);
-      if (allowed && (by === undefined || people.has(l.userId))) continue;
-      if (allowed) people.add(l.userId);
+      const enters = rules.letsIn(l);
+      if (enters && (by === undefined || people.has(l.userId))) continue;
+      if (enters) people.add(l.userId);
+      const allowed = enters || rules.mayAdd(l);
       changes.push({ epoch, by, kind, userId: l.userId, deviceId: l.deviceId, allowed });
     }
     for (const l of before.filter((x) => !holds(after, x))) {
-      const allowed = p.trust.leaf(l) !== 'trusted' || owns(l);
+      const allowed = rules.mayRemove(l);
       changes.push({ epoch, by, kind: 'removed', userId: l.userId, deviceId: l.deviceId, allowed });
     }
     await this.setPeople(channelId, people);

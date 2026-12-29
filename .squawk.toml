@@ -2,7 +2,7 @@
 # add-migration skill says what it asks). A migration
 # runs while the release before serves (expand-only), so a statement on a
 # table that exists must not stop its reads and writes for long.
-pg_version = "18.0"
+pg_version = "19.0"
 # goose runs a file in a transaction; one marked -- +goose NO TRANSACTION
 # also says -- squawk-disable-assume-in-transaction.
 assume_in_transaction = true

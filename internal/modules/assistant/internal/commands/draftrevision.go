@@ -46,7 +46,7 @@ func (c *Commands) Revise(ctx context.Context, req assistant.DraftRevisionReques
 	if view.Encrypted {
 		return assistant.DraftRevision{}, chat.ErrEncrypted
 	}
-	if err := c.inChannel(ctx, view.ID, req.ThreadRootID); err != nil {
+	if err := c.chat.InChannel(ctx, view.ID, req.ThreadRootID); err != nil {
 		return assistant.DraftRevision{}, err
 	}
 	who, ok, err := c.reviser(ctx, p.UserID, req.AssistantID)
@@ -93,19 +93,6 @@ func (c *Commands) contextReadable(ctx context.Context, p identity.Principal, as
 		}
 	}
 	return nil
-}
-
-// inChannel checks that a thread's first message, when named, is one of
-// the channel's the caller reads.
-func (c *Commands) inChannel(ctx context.Context, channelID, root uuid.UUID) error {
-	if root == (uuid.UUID{}) {
-		return nil
-	}
-	m, err := c.chat.Message(ctx, root)
-	if err == nil && m.ChannelID != channelID {
-		err = chat.ErrNotFound
-	}
-	return err
 }
 
 // reviser is the assistant that revises the person's draft: id, when it

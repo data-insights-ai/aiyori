@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-// Since when this device knows that something ended in a channel's group: a
-// key was revoked, or a person left. A commit from that epoch on came
+// Since when this device knows that something ended in a channel's group: the
+// trust in a device's key, or a person left. A commit from that epoch on came
 // after it; an earlier one may have come before, whenever this device
 // reads it, so it is no breach. The group's epoch is the server's word: one
 // that claims it too high only hides a flag, and a later roster's lower
@@ -28,17 +28,19 @@ export async function noteLeft(
   await putJson(store, name, Object.fromEntries([...kept, ...people.map((u) => [u, epoch])]));
 }
 
-/** Keeps the keys as revoked by the epoch, the earliest one told of each:
- * a revocation is never undone. */
-export async function noteRevoked(
+/** Keeps the keys as ended by the epoch, the earliest one told of each;
+ * those trusted again, certified by the identity key accepted since, start
+ * over. */
+export async function noteEnded(
   store: Store,
   name: string,
-  keys: Iterable<string>,
+  keys: { over: Iterable<string>; again: readonly string[] },
   epoch: number,
 ): Promise<Ended> {
   const known = new Map(Object.entries(await ended(store, name)));
-  const later = [...keys].filter((k) => epoch < (known.get(k) ?? Infinity));
-  if (later.length === 0) return Object.fromEntries(known);
+  const back = keys.again.filter((k) => known.delete(k));
+  const later = [...keys.over].filter((k) => epoch < (known.get(k) ?? Infinity));
+  if (later.length === 0 && back.length === 0) return Object.fromEntries(known);
   for (const k of later) known.set(k, epoch);
   const all = Object.fromEntries(known);
   await putJson(store, name, all);

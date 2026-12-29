@@ -8,7 +8,7 @@ import { uuidV7 } from '../bytes';
 import * as mls from '../mls';
 import { credentialOwner } from '../mls/wire';
 import { encodePayload } from '../payload';
-import type { World } from '.';
+import type { World, person } from '.';
 
 /** MLS as whoever breaks the rules runs it: any credential will do. */
 export const anyone = () => mls.contextOf(unsafeTestingAuthenticationService);
@@ -39,6 +39,43 @@ export function slip(
   g.epoch += 1;
   g.groupInfo = groupInfo;
 }
+
+type Someone = Awaited<ReturnType<typeof person>>;
+
+/** A device in the group commits what the rules forbid, and the server
+ * lists it as a commit that adds and removes nobody. */
+async function commitAsMember(
+  w: World,
+  by: Someone,
+  channelId: string,
+  change: { add?: Uint8Array[]; remove?: (l: mls.Leaf) => boolean },
+) {
+  const stored = await by.store.get(`group:${channelId}`);
+  if (!stored) throw new Error('the member is not in the group');
+  const state = mls.decodeState(stored);
+  const out = mls.leaves(state).filter((l) => change.remove?.(l));
+  const made = await mls.commit(
+    await anyone(),
+    state,
+    change.add ?? [],
+    out.map((l) => l.leaf),
+  );
+  slip(w, channelId, made.commit, {
+    deviceId: by.device.device.deviceId,
+    groupInfo: made.groupInfo,
+  });
+}
+
+/** A member commits another person's devices out in silence. */
+export const evict = (w: World, by: Someone, channelId: string, userId: string) =>
+  commitAsMember(w, by, channelId, { remove: (l) => l.userId === userId });
+
+/** A device in the group adds a person's device in silence, whatever its
+ * own person still is in the channel. */
+export const smuggle = (w: World, by: Someone, channelId: string, who: Someone) =>
+  commitAsMember(w, by, channelId, {
+    add: (w.packages.get(who.device.device.deviceId) ?? []).slice(0, 1),
+  });
 
 /** A leaf that names a device whose key it does not hold. */
 export interface Impostor {

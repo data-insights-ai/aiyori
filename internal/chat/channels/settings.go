@@ -136,7 +136,8 @@ func (s *Service) update(ctx context.Context, a chat.Access, change ChannelChang
 		if err := recordChanges(ctx, tx, a.Caller.UserID, before, a.Channel, s.k.Now()); err != nil {
 			return err
 		}
-		return updated(ctx, tx, events, was, a.Channel)
+		updated(events, was, a.Channel)
+		return nil
 	})
 	if err != nil {
 		return chat.ChannelView{}, err
@@ -219,21 +220,16 @@ func relock(ctx context.Context, tx Store, a *chat.Access) (chat.Kind, error) {
 
 // updated announces a changed channel: to whoever reads it, to the public
 // list when it was public, and, when it was made private, the end of the
-// subscriptions of those who are no members.
-func updated(ctx context.Context, tx Store, events *chat.Events, was chat.Kind, c chat.Channel) error {
+// subscriptions of those who are no members. Its members hear of it once,
+// by the conversation's position the change moves (ChannelAdvanced).
+func updated(events *chat.Events, was chat.Kind, c chat.Channel) {
 	events.Add(chat.ChannelEvent(chat.ChannelUpdated, c.ID))
 	if was == chat.KindPublic {
 		events.Add(chat.Event{Type: chat.ChannelsChanged, Topic: chat.PublicChannels, ChannelID: c.ID})
 	}
-	if c.Kind == chat.KindPublic {
-		return nil
-	}
-	if was == chat.KindPublic {
+	if was == chat.KindPublic && c.Kind == chat.KindPrivate {
 		events.Add(chat.ChannelEvent(chat.ChannelMadePrivate, c.ID))
 	}
-	members, err := tx.MembersOfChannel(ctx, c.ID)
-	events.ToMembers(members)
-	return err
 }
 
 // apply is the channel as the change leaves it, checked.

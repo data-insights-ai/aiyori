@@ -302,6 +302,7 @@ case "$*" in
 *"SELECT EXISTS (SELECT 1 FROM audit."*) echo "${AUDIT_ENTRIES:-}" ;;
 "run --rm -i "*) cat >"${ATTACHMENTS:-/dev/null}" ;;
 *"image inspect --format {{.Id}} -- "*) for a; do :; done; echo "sha256:${a##*@sha256:}" ;;
+"image inspect --format {{range .Config.Env}}"*) echo PG_MAJOR=18 ;;
 *"image inspect"*) echo "${IMAGE_VERSION:-}" ;;
 *"network inspect"*) printf "%b" "${NETWORK_MEMBERS:-}" ;;
 *"info --format"*) echo "${DOCKER_CPUS:-}" ;;
@@ -407,6 +408,11 @@ func hostTree(t *testing.T, compose, name string) {
 		t.Fatal(err)
 	}
 	writeFile(t, filepath.Join(compose, "..", "upgrade.sh"), string(upgrade))
+	if name == "NEW" {
+		writeFile(t, filepath.Join(compose, "compose.yaml"), "- ./postgres/upgrade.sh:/usr/local/bin/upgrade.sh:ro\n")
+	} else {
+		writeFile(t, filepath.Join(compose, "compose.yaml"), "\n")
+	}
 	writeScript(t, filepath.Join(compose, "backup.sh"),
 		"[ -z \"${BACKUP_FAILS:-}\" ] && mkdir -p \"$1\" && head -c "+strconv.Itoa(len(testDump))+
 			" /dev/zero >\"$1/database.dump${BACKUP_SEALED:+.age}\" && : >\"$1/SHA256SUMS\"\n"+
