@@ -46,7 +46,7 @@ func (s *Service) RunCommand(ctx context.Context, channelID uuid.UUID, run modul
 	if err != nil {
 		return module.SlashResult{}, err
 	}
-	if err := s.inThread(ctx, channelID, run.ThreadRootID); err != nil {
+	if err := s.Chat.InChannel(ctx, channelID, run.ThreadRootID); err != nil {
 		return module.SlashResult{}, err
 	}
 	run.Name = strings.ToLower(strings.TrimPrefix(strings.TrimSpace(run.Name), "/"))
@@ -58,23 +58,6 @@ func (s *Service) RunCommand(ctx context.Context, channelID uuid.UUID, run modul
 		}
 	}
 	return module.SlashResult{}, integrations.Invalid("name", "no such command here")
-}
-
-// inThread refuses a thread that is not one of the channel; none is fine.
-// One whose first message was deleted may still be read, as by an
-// assistant's summary: a command that posts asks chat (CanPost).
-func (s *Service) inThread(ctx context.Context, channelID, root uuid.UUID) error {
-	if root == (uuid.UUID{}) {
-		return nil
-	}
-	m, err := s.Chat.Message(ctx, root)
-	if err != nil && !errors.Is(err, chat.ErrNotFound) {
-		return err
-	}
-	if err != nil || m.ChannelID != channelID || m.Reply() {
-		return chat.ErrNoThread
-	}
-	return nil
 }
 
 func (s *Service) commandContext(ctx context.Context, channelID uuid.UUID) (module.SlashContext, error) {

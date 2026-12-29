@@ -71,7 +71,7 @@ const holds = (leaves: mls.Leaf[], l: mls.Leaf) =>
 /** What a commit made from an epoch may change, by who made it (undefined
  * for a device that joined by itself) and who was in the group before. */
 function rulesOf(
-  trust: Pick<ChannelTrust, 'leaf' | 'knewRevoked'>,
+  trust: Pick<ChannelTrust, 'leaf' | 'knewEnded'>,
   c: { committer: mls.Leaf | undefined; epoch: number; left: Ended; people: ReadonlySet<string> },
 ) {
   const { committer, epoch, people } = c;
@@ -85,7 +85,7 @@ function rulesOf(
     committer !== undefined &&
     wasIn(committer.userId) &&
     trust.leaf(committer, 0) === 'trusted' &&
-    !trust.knewRevoked(committer, epoch);
+    !trust.knewEnded(committer, epoch);
   const owns = (l: mls.Leaf) =>
     committer !== undefined && committer.userId === l.userId && !nobody(committer);
   return {
@@ -95,9 +95,14 @@ function rulesOf(
     // only later is committed out, but its join broke no rule.
     letsIn: (l: mls.Leaf) =>
       !nobody(l) &&
-      (committer === undefined ? wasIn(l.userId) && !trust.knewRevoked(l, epoch) : member),
+      (committer === undefined ? wasIn(l.userId) && !trust.knewEnded(l, epoch) : member),
     mayAdd: (l: mls.Leaf) => wasMember && !nobody(l),
-    mayRemove: (l: mls.Leaf) => trust.leaf(l) !== 'trusted' || !people.has(l.userId) || owns(l),
+    // Only who this device knew as gone was out then: people also lacks
+    // someone whose add it did not take, though they were in the group.
+    mayRemove: (l: mls.Leaf) =>
+      trust.leaf(l) !== 'trusted' ||
+      (!people.has(l.userId) && c.left[l.userId] !== undefined) ||
+      owns(l),
   };
 }
 
@@ -181,10 +186,10 @@ export class Changes {
   /** Processes a commit and checks what it changed, by the leaves before
    * and after: a device added by a member (someone in before this commit,
    * from a device trusted now) brings its person in; a device that joined
-   * by itself must be a device of someone in then, not revoked by then as
-   * far as this device can tell (ended.ts); a removed device must be one
+   * by itself must be a device of someone in then, its trust not ended by
+   * then as far as this device can tell (ended.ts); a removed device must be one
    * not trusted now (revoked, its owner gone or their key changed), one of
-   * a person not in then, or the committer's own. A leaf that only names a device (ChannelTrust.leaf:
+   * a person this device knew had left, or the committer's own. A leaf that only names a device (ChannelTrust.leaf:
    * none) is no member and owns nothing. A stranger's add brings nobody
    * in, so one slipped in cannot vouch for the next; nor does the add of a
    * member whose trust ended since, though it is not flagged: when it
@@ -192,7 +197,7 @@ export class Changes {
   async process(
     channelId: string,
     p: {
-      trust: Pick<ChannelTrust, 'leaf' | 'knewRevoked'>;
+      trust: Pick<ChannelTrust, 'leaf' | 'knewEnded'>;
       state: ClientState;
       commit: Uint8Array;
       /** The GroupInfo its committer posted, which must state the group

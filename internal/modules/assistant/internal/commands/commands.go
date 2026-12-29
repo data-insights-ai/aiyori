@@ -51,6 +51,8 @@ type Reader interface {
 	Channel(ctx context.Context, id uuid.UUID) (chat.ChannelView, error)
 	Members(ctx context.Context, channelID uuid.UUID) ([]chat.Member, error)
 	Message(ctx context.Context, id uuid.UUID) (chat.MessageView, error)
+	// InChannel refuses a thread that is not one of the channel.
+	InChannel(ctx context.Context, channelID, root uuid.UUID) error
 	Messages(ctx context.Context, channelID, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error)
 	Replies(ctx context.Context, rootID, before uuid.UUID, limit int) (chat.Page[chat.MessageView], error)
 	Bodies(ctx context.Context, channelID uuid.UUID, messageIDs []uuid.UUID) (map[uuid.UUID]string, error)

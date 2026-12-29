@@ -148,6 +148,24 @@ func RootOf(root Message, err error, channelID uuid.UUID) error {
 	return nil
 }
 
+// InChannel refuses a thread that is not one of the channel the caller
+// reads (ErrNoThread); none is fine. One whose first message was deleted
+// may still be read, as for an assistant's summary: who posts into it asks
+// CanPost.
+func (s *Service) InChannel(ctx context.Context, channelID, root uuid.UUID) error {
+	if root == (uuid.UUID{}) {
+		return nil
+	}
+	m, _, err := s.readMessage(ctx, root)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return err
+	}
+	if err != nil || m.ChannelID != channelID || m.Reply() {
+		return ErrNoThread
+	}
+	return nil
+}
+
 // withSaved marks the views the caller saved, so a client shows each
 // message's save without loading the whole list.
 func (s *Service) withSaved(ctx context.Context, views []MessageView) error {
