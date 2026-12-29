@@ -10,7 +10,6 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
-	"strings"
 	"uuid"
 
 	"github.com/bds421/rho-kit/httpx/v2/middleware/cors"
@@ -24,6 +23,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/idempotency"
 	"github.com/data-insights-ai/aiyori/internal/app/limits"
 	"github.com/data-insights-ai/aiyori/internal/app/switches"
+	"github.com/data-insights-ai/aiyori/internal/app/unrecorded"
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	audithttp "github.com/data-insights-ai/aiyori/internal/audit/httpapi"
 	"github.com/data-insights-ai/aiyori/internal/chat"
@@ -176,11 +176,31 @@ func routes(
 	if err != nil {
 		return nil, nil, err
 	}
-	mux.Handle("POST "+logoutPath, limits.LimitBody(auditing.WithRequest(trusted)(m.limits.Anonymous(operations))))
-	mux.Handle("POST "+acsPath, limits.LimitBody(auditing.WithRequest(trusted)(m.limits.Anonymous(operations))))
-	mountOAuth(mux, m, trusted, problem)
+	if err := mountBallots(mux, logger, spec, parts, answers); err != nil {
+		return nil, nil, err
+	}
+	mountSignOn(mux, m, trusted, operations, problem)
 	mux.Handle("GET "+realtime.Path, identified(rt.Websocket))
 	return identityhttp.Challenged(m.identityParts.OAuth.Server(), mux), internal, nil
+}
+
+// mountBallots answers a ballot of an anonymous sealed poll outside the
+// session, the limits and the log every other route has
+// (internal/app/unrecorded).
+func mountBallots(mux *http.ServeMux, logger *slog.Logger, spec *openapi3.T, parts api.StrictServerInterface, p problems) error {
+	problem := unrecorded.Problem(logger, p.statusOf, func(w http.ResponseWriter, err error, status int) {
+		api.WriteProblem(w, p.problemType(err, status), p.detail(err))
+	})
+	strict := api.NewStrictHandlerWithOptions(parts, []api.StrictMiddlewareFunc{limits.Verdict()},
+		api.StrictHTTPServerOptions{RequestErrorHandlerFunc: requestError, ResponseErrorHandlerFunc: problem})
+	h, err := limits.Contract(spec, api.HandlerWithOptions(strict, api.StdHTTPServerOptions{
+		BaseURL: api.BasePath, BaseRouter: http.NewServeMux(), ErrorHandlerFunc: requestError,
+	}))
+	if err != nil {
+		return err
+	}
+	mux.Handle("POST "+unrecorded.Path, unrecorded.Handler(logger, h, unrecorded.Default))
+	return nil
 }
 
 // requestError answers a request the generated code could not decode.
@@ -370,17 +390,4 @@ func switchedEndpoints(set module.Switches, problem func(http.ResponseWriter, *h
 		return nil
 	}
 	return func(owner string) func(http.Handler) http.Handler { return switches.Endpoint(set, owner, problem) }
-}
-
-// mountOAuth mounts the OAuth endpoints MCP clients call themselves (docs/explanation/mcp-oauth.md, core.yaml x-endpoints with x-access open) and the discovery
-// documents, outside the session and Origin checks and open to every site
-// (a browser-based client too): no cookie is read, the client's secret or
-// PKCE is its credential.
-func mountOAuth(mux *http.ServeMux, m modules, trusted []*net.IPNet, problem func(http.ResponseWriter, *http.Request, error)) {
-	for pattern, h := range identityhttp.OAuthEndpoints(m.identityParts.OAuth, problem) {
-		h = anySite(limits.LimitBody(auditing.WithRequest(trusted)(m.limits.Anonymous(h))))
-		_, path, _ := strings.Cut(pattern, " ")
-		mux.Handle(pattern, h)
-		mux.Handle("OPTIONS "+path, h)
-	}
 }

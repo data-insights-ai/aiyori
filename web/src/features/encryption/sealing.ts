@@ -3,10 +3,11 @@
 // slot): a file is encrypted before it is uploaded, under a name that says
 // nothing, and its key, name and type go into the message that attaches
 // it; the message itself is encrypted in the crypto worker (ADR 0006).
-import { Explained } from '../../api/problem';
+import { api } from '../../api/client';
+import { Explained, fail } from '../../api/problem';
 import type { components } from '../../api/schema.gen';
 import { accountSignal, onForgetAccount } from '../identity';
-import { ClockOff, type SealedFile, sealFile } from './crypto';
+import { ClockOff, Refused, type SealedFile, sealFile } from './crypto';
 import { activeEngine } from './engineClient';
 
 type Posted = Pick<components['schemas']['Message'], 'id' | 'threadRootId' | 'notAsked'>;
@@ -72,21 +73,42 @@ export function explained(channelId: string, e: unknown) {
   return e;
 }
 
+type NewPoll = components['schemas']['NewPoll'];
+
+/** The signing key of the anonymous poll written last, until it is posted:
+ * one posted again after a lost answer goes with the key it had, and so as
+ * the same message. */
+let keyFor: { poll: string; key: components['schemas']['BallotKey'] } | undefined;
+
+async function ballotKey(poll: string) {
+  if (keyFor?.poll !== poll) {
+    const { data, error, response } = await api.POST('/ballot-keys');
+    if (error) fail(error, response);
+    keyFor = { poll, key: data };
+  }
+  return keyFor.key;
+}
+
 /** A poll's options and whether a vote chooses several, sealed with its
  * question; in clear its modes and closesAt only (docs/explanation/documents-and-polls.md, "Polls,
- * sealed"). No anonymous ballot until its outside review, no reminder
- * and no recorded decision: the server reads neither. */
-function sealedPoll(poll: components['schemas']['NewPoll'] | undefined) {
+ * sealed"). An anonymous one seals these too, with the key that signs its
+ * tokens, so no server tells members of another. No reminder and no
+ * recorded decision: the server reads neither. */
+async function sealedPoll(channelId: string, question: string, poll: NewPoll | undefined) {
   if (!poll) return {};
-  if (poll.ballot === 'anonymous') throw new Error('an encrypted channel has no anonymous poll');
+  const votes = poll.votes ?? 'changeable';
+  const content = { options: poll.options, multiple: poll.multiple ?? false };
+  const { closesAt } = poll;
+  if (poll.ballot !== 'anonymous')
+    return {
+      content: { poll: content },
+      extra: { sealedPoll: { votes, ...(closesAt ? { closesAt } : {}) } },
+    };
+  if (closesAt === undefined) throw new Error('an anonymous sealed poll closes at a set time');
+  const { id: keyId, publicKey } = await ballotKey(JSON.stringify([channelId, question, poll]));
   return {
-    content: { poll: { options: poll.options, multiple: poll.multiple ?? false } },
-    extra: {
-      sealedPoll: {
-        votes: poll.votes ?? 'changeable',
-        ...(poll.closesAt ? { closesAt: poll.closesAt } : {}),
-      },
-    },
+    content: { poll: { ...content, anonymous: { publicKey, votes, closesAt } } },
+    extra: { sealedPoll: { votes, closesAt, ballot: 'anonymous' as const, keyId } },
   };
 }
 
@@ -101,9 +123,9 @@ export async function post(
   const attachmentIds = body.attachmentIds ?? [];
   const files = attachmentIds.map((id) => sealed.get(id));
   if (files.some((f) => f === undefined)) throw new Explained('encryption.message.plainFile');
-  const poll = sealedPoll(body.poll);
-  const id = await activeEngine()
-    .send(
+  const send = async () => {
+    const poll = await sealedPoll(channelId, body.markdown, body.poll);
+    return activeEngine().send(
       channelId,
       { text: body.markdown, files: files.flatMap((f) => (f ? [f] : [])), ...poll.content },
       {
@@ -111,10 +133,22 @@ export async function post(
         ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
         ...poll.extra,
       },
-    )
+    );
+  };
+  const id = await send()
     .catch((e: unknown) => {
+      const unsound = e instanceof Refused && e.status === 422 && body.poll?.ballot === 'anonymous';
+      if (!unsound) throw e;
+      // The key may have gone into a poll of another tab, or be too old:
+      // once more with a new one.
+      keyFor = undefined;
+      return send();
+    })
+    .catch((e: unknown) => {
+      if (e instanceof Refused) keyFor = undefined;
       throw explained(channelId, e);
     });
+  keyFor = undefined;
   for (const a of attachmentIds) sealed.delete(a);
   return { id, ...(body.threadRootId ? { threadRootId: body.threadRootId } : {}) };
 }

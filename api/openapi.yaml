@@ -3167,6 +3167,135 @@ paths:
           $ref: "#/components/responses/Problem"
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
+  /ballot-keys:
+    post:
+      operationId: createBallotKey
+      x-idempotent: false
+      summary: Get the signing key a new anonymous sealed poll is posted with.
+      description: >-
+        The first step of an anonymous poll in an end-to-end encrypted channel (docs/explanation/documents-and-polls.md, "Anonymous ballots"): the server makes an RSA key for this poll alone and keeps its private half sealed under SECRETS_KEK. The device seals the public key in the poll's message, so members' devices trust no key the server names later, and posts the message with keyId (NewSealedPoll). A caller has one unused key, which this returns again for an hour.
+      tags: [chat]
+      x-guests: true
+      x-permission: whoever may create polls
+      responses:
+        "200":
+          description: The key.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BallotKey"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /messages/{messageId}/ballot-tokens:
+    parameters:
+      - $ref: "#/components/parameters/MessageId"
+    get:
+      operationId: listBallotTokens
+      x-channels: true
+      summary: List who took a ballot token of a closed anonymous sealed poll.
+      description: >-
+        For members' devices to check, once the poll closed, that each token was asked for by a member's device: more ballots than verified requests mean the server signed tokens of its own. No entry has a time. Sorted by account. 409 while the poll is open. 404 for a message that is no anonymous sealed poll, or is deleted.
+      tags: [chat]
+      x-guests: true
+      x-permission: whoever reads the channel
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BallotTokenRequestList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+    post:
+      operationId: issueBallotToken
+      x-idempotent: false
+      x-channels: true
+      summary: Take the caller's one ballot token of an anonymous sealed poll.
+      description: >-
+        The server signs blinded, a message it cannot read, with the poll's key (RFC 9474, RSABSSA-SHA384-PSS-Randomized), once per member: the same blinded message gets the same answer again, another is 409. The caller must be a member who may post, and a person; signature is their device's over the request, in the group's current epoch (409 otherwise). The server learns that the caller took a token, not which ballot it is for. It keeps no time, and no event or audit entry follows before the poll closes. 409 once the poll closed.
+      tags: [chat]
+      x-guests: true
+      x-permission: channel member
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BallotTokenRequest"
+      responses:
+        "200":
+          description: The blind signature, which the device unblinds.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlindSignature"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /messages/{messageId}/anonymous-ballots:
+    parameters:
+      - $ref: "#/components/parameters/MessageId"
+    get:
+      operationId: listAnonymousBallots
+      x-channels: true
+      summary: List the ballots of a closed anonymous sealed poll, for members' devices to verify and tally.
+      description: >-
+        Each ballot with its token, sealed as its device sent it, sorted by key: no voter, no time and no order of arrival. Where fewer than three ballots came there are none, as they are deleted when the poll closes, and tooFew says so. 409 while the poll is open. 404 for a message that is no anonymous sealed poll, or is deleted.
+      tags: [chat]
+      x-guests: true
+      x-permission: whoever reads the channel
+      parameters:
+        - name: cursor
+          in: query
+          description: nextCursor of the page before.
+          schema:
+            type: string
+            maxLength: 64
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: One page; nextCursor leads to the next.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnonymousBallotList"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
+  /anonymous-ballots:
+    post:
+      operationId: castAnonymousBallot
+      x-idempotent: false
+      summary: Cast a ballot on an anonymous sealed poll, without a session.
+      description: >-
+        The ballot's token is its only credential. A request with a session cookie or an Authorization header is refused (422), so no client names its voter by mistake; the poll is in the body, so no path names it. The server writes no log line, metric, trace, audit entry or event for the request and counts it against no address. One ballot per token: on a poll whose votes are changeable one with a higher revision replaces it, any other second ballot is 409; the same ballot again changes nothing. 409 once the poll closed. 422 for a poll that does not exist and for a token that is not this poll's alike.
+      tags: [chat]
+      x-guests: true
+      security: []
+      x-permission: none
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CastAnonymousBallot"
+      responses:
+        "204":
+          description: The ballot is in the box.
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/Problem"
   /messages/{messageId}/replies:
     parameters:
       - $ref: "#/components/parameters/MessageId"
@@ -16354,12 +16483,22 @@ components:
         closesAt:
           type: string
           format: date-time
-          description: When the poll stops taking ballots; in the future. Absent, its sender or a channel owner closes it (closeSealedPoll).
+          description: When the poll stops taking ballots; in the future. Absent, its sender or a channel owner closes it (closeSealedPoll). An anonymous poll needs one, 15 minutes to 30 days ahead.
         votes:
           $ref: "#/components/schemas/PollVotes"
         ballot:
           $ref: "#/components/schemas/PollBallot"
-          description: open (default). anonymous is refused (422) in an encrypted channel until an outside review of its design (docs/explanation/encryption.md, "Polls and documents").
+          description: open (default) or anonymous, which needs keyId, digest and closesAt.
+        keyId:
+          type: string
+          format: uuid
+          description: The signing key of an anonymous poll (createBallotKey), whose public half is sealed in the message; 422 once used or older than an hour. Only for an anonymous poll.
+        digest:
+          type: string
+          minLength: 44
+          maxLength: 44
+          description: >-
+            What the author's device made of the sealed question, options, key, modes and closing time with a key only the group's members have (docs/reference/anonymous-ballots.md), 32 bytes in standard base64; the server cannot tell the poll from it. Required for an anonymous poll, and only for one.
     SealedPoll:
       type: object
       additionalProperties: false
@@ -16376,20 +16515,173 @@ components:
         closedAt:
           type: string
           format: date-time
-          description: When its sender or a channel owner closed it; absent while open. A poll whose closesAt passed takes no ballot either.
+          description: When its sender or a channel owner closed it; absent while open. A poll whose closesAt passed takes no ballot either. An anonymous poll closes only at its closesAt, up to a minute later, and its lists are there from then.
         voters:
           type: integer
           minimum: 0
-          description: How many cast a ballot.
+          description: How many cast a ballot; on an anonymous poll 0 while it is open and where fewer than three did.
         voted:
           type: boolean
-          description: Whether the caller cast a ballot.
+          description: Whether the caller cast a ballot; on an anonymous poll, whether they took a ballot token (issueBallotToken).
         canVote:
           type: boolean
-          description: Whether the caller may cast a first ballot now (castSealedBallot).
+          description: Whether the caller may cast a first ballot now (castSealedBallot, or issueBallotToken on an anonymous poll).
         canChange:
           type: boolean
-          description: Whether the caller voted and may replace the ballot now (castSealedBallot with replace).
+          description: Whether the caller voted and may replace the ballot now (castSealedBallot with replace, or castAnonymousBallot with a higher revision).
+    BallotKey:
+      type: object
+      additionalProperties: false
+      required: [id, publicKey]
+      properties:
+        id:
+          type: string
+          format: uuid
+        publicKey:
+          type: string
+          description: The RSA public key (3072 bits, exponent 65537) as SubjectPublicKeyInfo in standard base64.
+    BallotTokenRequest:
+      type: object
+      additionalProperties: false
+      required: [deviceId, generation, epoch, digest, blinded, signature]
+      properties:
+        deviceId:
+          type: string
+          format: uuid
+          description: The caller's device, a member of the channel's group.
+        generation:
+          type: integer
+          format: int32
+          minimum: 0
+        epoch:
+          $ref: "#/components/schemas/Epoch"
+        digest:
+          type: string
+          minLength: 44
+          maxLength: 44
+          description: The digest of the poll as the caller's device opened it (NewSealedPoll.digest); 422 for another than its author's.
+        blinded:
+          type: string
+          minLength: 512
+          maxLength: 512
+          description: The blinded message, 384 bytes in standard base64 (RFC 9474, section 4.2).
+        signature:
+          type: string
+          minLength: 88
+          maxLength: 88
+          description: The device's Ed25519 signature of the request (docs/reference/anonymous-ballots.md), in standard base64.
+    BlindSignature:
+      type: object
+      additionalProperties: false
+      required: [blindSignature]
+      properties:
+        blindSignature:
+          type: string
+          description: 384 bytes in standard base64 (RFC 9474, section 4.3).
+    BallotTokenHolder:
+      type: object
+      additionalProperties: false
+      required: [userId, generation, epoch, digest, blinded, signature]
+      description: A member's request for their token as their device signed it. One whose digest is not the reader's own was made for another poll than the reader was shown.
+      properties:
+        userId:
+          type: string
+          format: uuid
+        generation:
+          type: integer
+          format: int32
+        epoch:
+          $ref: "#/components/schemas/Epoch"
+        digest:
+          type: string
+        blinded:
+          type: string
+        signature:
+          type: string
+    BallotTokenRequestList:
+      type: object
+      additionalProperties: false
+      required: [items, erased]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BallotTokenHolder"
+        erased:
+          type: integer
+          minimum: 0
+          description: How many requests are missing because their person was erased.
+        nextCursor:
+          type: string
+          description: Leads to the next page; absent after the last.
+    AnonymousBallot:
+      type: object
+      additionalProperties: false
+      required: [key, randomizer, token, revision, nonce, ciphertext, signature]
+      description: A ballot and the token it is cast with (docs/reference/anonymous-ballots.md); every binary field in standard base64.
+      properties:
+        key:
+          type: string
+          minLength: 44
+          maxLength: 44
+          description: The ballot's own Ed25519 public key, made for this poll and used for nothing else.
+        randomizer:
+          type: string
+          minLength: 44
+          maxLength: 44
+          description: The 32 bytes RFC 9474 prepares the token message with.
+        token:
+          type: string
+          minLength: 512
+          maxLength: 512
+          description: The unblinded signature of the poll's id and key.
+        revision:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 1000000
+          description: 1 for the first ballot, higher for each that replaces it.
+        nonce:
+          type: string
+          minLength: 16
+          maxLength: 16
+          description: The 12 bytes AES-256-GCM sealed with.
+        ciphertext:
+          type: string
+          minLength: 364
+          maxLength: 364
+          description: The choice, padded to 256 bytes and sealed under the poll's secret, with its tag.
+        signature:
+          type: string
+          minLength: 88
+          maxLength: 88
+          description: The key's Ed25519 signature of the ballot.
+    CastAnonymousBallot:
+      type: object
+      additionalProperties: false
+      required: [pollId, ballot]
+      properties:
+        pollId:
+          type: string
+          format: uuid
+          description: The poll's message.
+        ballot:
+          $ref: "#/components/schemas/AnonymousBallot"
+    AnonymousBallotList:
+      type: object
+      additionalProperties: false
+      required: [items, tooFew]
+      properties:
+        tooFew:
+          type: boolean
+          description: Fewer than three ballots came, so each voter would know the others'; the server deleted them and lists none.
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnonymousBallot"
+        nextCursor:
+          type: string
+          description: Leads to the next page; absent after the last.
     SealedBallotRequest:
       type: object
       additionalProperties: false

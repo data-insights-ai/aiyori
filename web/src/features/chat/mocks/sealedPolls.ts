@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
 import { me, state, viewMessage } from './chatState';
-import { ballotsOf, castBallot, closeSealedPoll, sealedPolls } from './sealedPollState';
+import { ballotsOf, castBallot, closeSealedPoll, sealedPolls } from './pollState';
 import { http } from '../../../mocks/http';
 import { emitMessageEvent } from './reactions';
 import { problem } from '../../../mocks/problem';
@@ -11,7 +11,7 @@ import { pageInOrder } from '../../../mocks/keyset';
 // The mock reads nothing in a ciphertext and checks no epoch.
 
 /** The sealed poll's message the caller reads, or undefined for a 404. */
-function pollMessage(messageId: string) {
+export function pollMessage(messageId: string) {
   const m = state.messages.find((x) => x.id === messageId);
   const reads = m !== undefined && state.members.get(m.channelId)?.has(me()) === true;
   return m && reads && !m.deleted && sealedPolls.has(messageId) ? m : undefined;

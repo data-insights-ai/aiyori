@@ -73,6 +73,9 @@ type Message struct {
 type AnonymousPoll struct {
 	Counts map[string]int `json:"counts,omitempty"`
 	Voters []uuid.UUID    `json:"voters"`
+	// Ballots are the ciphertexts of one in an encrypted channel, which
+	// name no voter; there Voters took a ballot token.
+	Ballots []string `json:"ballots,omitempty"`
 }
 
 // Version is one version of a message's text, the first as written.
@@ -335,7 +338,7 @@ func messageOf(m records.HeldMessage) Message {
 		})
 	}
 	if p := m.Anonymous; p != nil {
-		out.AnonymousPoll = &AnonymousPoll{Counts: p.Counts, Voters: p.Voters}
+		out.AnonymousPoll = &AnonymousPoll{Counts: p.Counts, Voters: p.Voters, Ballots: p.Ballots}
 	}
 	for _, b := range m.Ballots {
 		out.Ballots = append(out.Ballots, Ballot{UserID: b.UserID, Ciphertext: b.Ciphertext, CastAt: b.CastAt, ReplacedAt: b.ReplacedAt, Kept: b.Kept})

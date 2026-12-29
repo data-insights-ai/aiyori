@@ -13,6 +13,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/switches"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/chat/search"
+	"github.com/data-insights-ai/aiyori/internal/compliance"
 	"github.com/data-insights-ai/aiyori/internal/module"
 	"github.com/data-insights-ai/aiyori/internal/notify/waiting"
 )
@@ -380,6 +381,17 @@ func (c copies) CopySource(ctx context.Context, id uuid.UUID) (module.CopySource
 func (c copies) SetCopySource(ctx context.Context, id uuid.UUID, to module.CopySource) error {
 	if p := c.provider(); p != nil {
 		return p.SetCopySource(ctx, id, to)
+	}
+	return nil
+}
+
+// legalHold is the holds module's port as compliance asks it: what an
+// erasure keeps; nil without that module.
+func legalHold(built []module.Built) compliance.Hold {
+	for _, b := range built {
+		if h, ok := b.Ports.Holds.(compliance.Hold); ok {
+			return h
+		}
 	}
 	return nil
 }

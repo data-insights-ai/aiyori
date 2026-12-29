@@ -11,7 +11,8 @@ import { digestOf, fromBase64 } from '../bytes';
 import {
   type Membership,
   type Synced,
-  placeOf as placeOfState,
+  placeOf,
+  placeOfMessage,
   secretAt,
   senderAt,
   sweepSecrets,
@@ -145,8 +146,8 @@ export class Ballots {
    */
   async open(channelId: string, poll: ListedPoll, rows: ListedBallot[]): Promise<Admitted[]> {
     const synced = await this.p.groups.sync(channelId);
-    if (synced) await sweepSecrets(this.p.store, channelId, placeOfState(synced.state));
-    const at = placeOf(fromBase64(poll.ciphertext));
+    if (synced) await sweepSecrets(this.p.store, channelId, placeOf(synced.state));
+    const at = placeOfMessage(fromBase64(poll.ciphertext));
     const place = at && { ...at, id: poll.id, options: poll.options, multiple: poll.multiple };
     const out: Admitted[] = [];
     for (const row of rows) {
@@ -185,11 +186,4 @@ export class Ballots {
     await this.keep({ channelId, digest, sender, ballot });
     return { sender, ballot };
   }
-}
-
-/** The generation and epoch a message was sealed in. */
-function placeOf(ciphertext: Uint8Array) {
-  const group = mls.messageGroup(ciphertext);
-  const epoch = mls.epochOf(ciphertext);
-  return group && epoch !== undefined ? { g: group.generation, e: Number(epoch) } : undefined;
 }

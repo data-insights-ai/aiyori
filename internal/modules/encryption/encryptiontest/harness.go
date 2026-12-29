@@ -46,6 +46,7 @@ func NewHarness(t testing.TB) *Harness {
 	limits := mlsgroups.Limiters{Claims: h.Claims, Skips: h.Skips, Reports: h.Reports, Resets: h.Resets, MemberResets: h.MemberResets}
 	h.Groups = mlsgroups.New(h.Store.Groups(), h.Parts, h.Devices, h.Account, h.Audit, limits, h.Clock)
 	h.Chats.Chats.SetEpochs(h.Groups)
+	h.Chats.Chats.SetSeatKeys(h.Groups)
 	return h
 }
 

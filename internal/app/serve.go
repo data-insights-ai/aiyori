@@ -16,6 +16,7 @@ import (
 	kitratelimit "github.com/bds421/rho-kit/app/ratelimit/v2"
 	kitredis "github.com/bds421/rho-kit/app/redis/v2"
 	kitapp "github.com/bds421/rho-kit/app/v2"
+	"github.com/bds421/rho-kit/httpx/v2/middleware/stack"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	rhooutbox "github.com/bds421/rho-kit/infra/v2/outbox"
 	"github.com/bds421/rho-kit/infra/v2/storage"
@@ -31,6 +32,7 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/app/limits"
 	"github.com/data-insights-ai/aiyori/internal/app/settings"
 	"github.com/data-insights-ai/aiyori/internal/app/switches"
+	"github.com/data-insights-ai/aiyori/internal/app/unrecorded"
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat/files"
 	"github.com/data-insights-ai/aiyori/internal/chat/polls"
@@ -93,6 +95,8 @@ func serve(logger *slog.Logger, version string) (err error) {
 		return err
 	}
 
+	// An anonymous ballot passes outside the stack, so nothing records it.
+	var ballots unrecorded.Outer
 	// Redis comes first: every limiter counts in it, so a limit holds for
 	// all api replicas together (ADR 0021).
 	return withKeyedLimiters(limits.WithModuleLimiters(cfg.telemetry.With(kitapp.New(settings.ServiceName, version, base), "api", version, base, certificates).
@@ -109,21 +113,24 @@ func serve(logger *slog.Logger, version string) (err error) {
 		// port may leave loopback for Prometheus (INTERNAL_HOST); it admits
 		// only Prometheus and the health check (internalTLS).
 		With(httpServer(internal,
-			apphttp.WithStackOptions(limits.StackOptions(cfg.storage.Transfers, realtime.Path)...), apphttp.WithServerOption(limits.ServerTimeouts),
+			apphttp.WithStackOptions(append(limits.StackOptions(cfg.storage.Transfers, realtime.Path), stack.WithOuter(ballots.Middleware))...),
+			apphttp.WithServerOption(limits.ServerTimeouts),
 			limits.InFlight(cfg.inFlight, cfg.trusted))).
 		With(settings.SLOModule()).
 		// The IP module counts anonymous requests before anything else runs; one
-		// with a credential is counted after its lookup (limits.Credentialed).
+		// with a credential is counted after its lookup (limits.Credentialed),
+		// and an anonymous ballot by nobody (unrecorded).
 		With(kitratelimit.IP(limits.AddressRate, time.Minute,
 			kitratelimit.WithTrustedProxies(cfg.trustedProxies), kitratelimit.WithRedis(),
-			kitratelimit.WithExempt(limits.Credentialed), kitratelimit.WithErrorWriter(limits.WriteRefusal)))).
+			kitratelimit.WithExempt(func(r *http.Request) bool { return limits.Credentialed(r) || unrecorded.Is(r) }),
+			kitratelimit.WithErrorWriter(limits.WriteRefusal)))).
 		With(kitratelimit.Keyed(settings.DemoVisitLimiter, cfg.demo.VisitsPerAddress, time.Hour, kitratelimit.WithRedis())).
 		With(kitpostgres.Module(cfg.database(databaseCert, certs.roots))).
 		With(relayDatabase(cfg.database(databaseCert, certs.roots))).
 		// The realtime connections end spread over a few seconds while
 		// everything still runs (realtime.AwaitDrain).
 		OnShutdown(rt.AwaitDrain).
-		Router(cfg.router(logger, version, rt, blobs, newIdentity, scopes)).
+		Router(cfg.router(logger, version, rt, blobs, newIdentity, scopes, &ballots)).
 		Run()
 }
 
@@ -156,7 +163,7 @@ func withKeyedLimiters(b *kitapp.Builder) *kitapp.Builder {
 // started and returns the api's handler. The relay hands new messages to
 // the outgoing webhooks and the modules too, on its own pool (newRelay).
 func (cfg serveConfig) router(logger *slog.Logger, version string, rt *realtime.Server, blobs storage.Storage,
-	newIdentity cores.NewIdentity, scopes *identityhttp.Scopes,
+	newIdentity cores.NewIdentity, scopes *identityhttp.Scopes, ballots *unrecorded.Outer,
 ) kitapp.RouterFunc {
 	return func(infra kitapp.Infrastructure) http.Handler {
 		pool, relayPool := kitpostgres.Pool(infra), kitpostgres.NamedPool(infra, relayPoolName)
@@ -219,7 +226,7 @@ func (cfg serveConfig) router(logger *slog.Logger, version string, rt *realtime.
 		if err != nil {
 			return stopWith(infra, "routes", err)
 		}
-		return withInternal(cfg.allowedPeers, handler, internal)
+		return withInternal(cfg.allowedPeers, ballots.Serve(handler), internal)
 	}
 }
 

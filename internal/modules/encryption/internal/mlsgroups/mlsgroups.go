@@ -21,6 +21,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/data-insights-ai/aiyori/internal/chat"
 	"github.com/data-insights-ai/aiyori/internal/modules/encryption"
 	"github.com/data-insights-ai/aiyori/internal/modules/encryption/internal/account"
 	"github.com/data-insights-ai/aiyori/internal/modules/encryption/internal/devices"
@@ -259,6 +260,27 @@ func (s *Service) Admits(ctx context.Context, channelID uuid.UUID, epoch int64, 
 		}
 		return then(ctx, g.Generation)
 	})
+}
+
+// SeatKey implements chat.SeatKeys: the signature key of a person's device
+// that is in the channel's group and not revoked.
+func (s *Service) SeatKey(ctx context.Context, channelID, userID, deviceID uuid.UUID) ([]byte, error) {
+	seats, err := s.store.Seats(ctx, channelID)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(seats, func(seat Seat) bool { return seat.DeviceID == deviceID && seat.UserID == userID && !seat.Revoked }) {
+		return nil, chat.ErrNotFound
+	}
+	active, err := s.devices.Active(ctx, []uuid.UUID{userID})
+	if err != nil {
+		return nil, err
+	}
+	n := slices.IndexFunc(active, func(d devices.Device) bool { return d.ID == deviceID })
+	if n < 0 {
+		return nil, chat.ErrNotFound
+	}
+	return active[n].SignatureKey, nil
 }
 
 // allow asks a limiter for key; ErrRateLimited names what when it refuses.

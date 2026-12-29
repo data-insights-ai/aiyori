@@ -59,6 +59,7 @@ var fakePorts = map[string]func(*module.Ports){
 	"Holds":            func(p *module.Ports) { p.Holds = noHolds{} },
 	"EncryptionPolicy": func(p *module.Ports) { p.EncryptionPolicy = noPolicy{} },
 	"Epochs":           func(p *module.Ports) { p.Epochs = noEpochs{} },
+	"SeatKeys":         func(p *module.Ports) { p.SeatKeys = noEpochs{} },
 	"AccountMail":      func(p *module.Ports) { p.AccountMail = noMail{} },
 	"AuditRuns":        func(p *module.Ports) { p.AuditRuns = noRuns{} },
 	"Scanner":          func(p *module.Ports) { p.Scanner = noScanner{} },
@@ -113,6 +114,10 @@ type noEpochs struct{}
 
 func (noEpochs) Admits(context.Context, uuid.UUID, int64, func(context.Context, int32) error) error {
 	return chat.ErrStaleEpoch
+}
+
+func (noEpochs) SeatKey(context.Context, uuid.UUID, uuid.UUID, uuid.UUID) ([]byte, error) {
+	return nil, chat.ErrNotFound
 }
 
 // noQueue is chat's answer queue that takes every job and keeps none.

@@ -136,12 +136,8 @@ func TestASealedPollIsHeldToItsRules(t *testing.T) {
 			t.Errorf("%s: %v, want 422", name, err)
 		}
 	}
-	_, err := h.post(h.ada, chat.NewSealedPoll{Ballot: chat.BallotAnonymous})
-	if !errors.Is(err, polls.ErrAnonymousSealed) || !errors.Is(err, chat.ErrInvalidInput) || !strings.Contains(err.Error(), "outside review") {
-		t.Errorf("anonymous: %v, want the problem that says it waits for a review", err)
-	}
 	plain := h.Channel(h.ada, "plans", chat.KindPublic)
-	_, err = h.Messages.Post(h.ada, plain.ID, chat.NewMessage{Markdown: "Lunch?", SealedPoll: &chat.NewSealedPoll{}})
+	_, err := h.Messages.Post(h.ada, plain.ID, chat.NewMessage{Markdown: "Lunch?", SealedPoll: &chat.NewSealedPoll{}})
 	if !errors.Is(err, chat.ErrInvalidInput) {
 		t.Errorf("without ciphertext: %v, want 422", err)
 	}

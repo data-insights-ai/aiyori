@@ -126,7 +126,13 @@ var notSealed = map[string]bool{
 	"assistant.skill_files.content": true, "assistant.skill_proposal_files.content": true,
 	// A voter's key on an open anonymous poll: an HMAC under the poll's
 	// sealed secret (docs/explanation/documents-and-polls.md).
-	"chat.poll_choices.voter_key":          true,
+	"chat.poll_choices.voter_key": true,
+	// Anonymous sealed polls: public keys, what devices signed or sealed and
+	// tokens anyone may verify (docs/reference/anonymous-ballots.md).
+	"chat.ballot_keys.public_key": true, "chat.sealed_anonymous_polls.public_key": true,
+	"chat.ballot_tokens.blinded": true, "chat.ballot_tokens.signature": true,
+	"chat.anonymous_ballots.key": true, "chat.anonymous_ballots.randomizer": true, "chat.anonymous_ballots.token": true,
+	"chat.anonymous_ballots.nonce": true, "chat.anonymous_ballots.ciphertext": true, "chat.anonymous_ballots.signature": true,
 	"delivery.choices.digest_address_hash": true, "delivery.choices.digest_token_address": true,
 	"delivery.choices.digest_token_hash": true, "delivery.choices.mail_refused_address": true,
 	"delivery.push_subscriptions.auth": true, "delivery.push_subscriptions.p256dh": true,

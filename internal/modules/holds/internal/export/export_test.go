@@ -103,7 +103,7 @@ func newSource() (source, export.Request) {
 		ID: uuid.NewV7(), ChannelID: ch.ID, AuthorID: bob, CreatedAt: at.Add(2 * time.Minute), ThreadRootID: root.ID,
 		Versions:  []chat.Version{{Number: 1, Markdown: "agreed", CreatedAt: at.Add(2 * time.Minute)}},
 		Cards:     []rich.Card{{Title: "Build 42"}},
-		Anonymous: &records.AnonymousPoll{Counts: map[string]int{"1": 2}, Voters: []uuid.UUID{ada, bob}},
+		Anonymous: &records.AnonymousPoll{Counts: map[string]int{"1": 2}, Voters: []uuid.UUID{ada, bob}, Ballots: []string{"c2VhbGVk"}},
 	}
 	s := source{
 		channel: ch, members: []chat.Member{{ChannelID: ch.ID, UserID: ada, Role: chat.RoleOwner, JoinedAt: at}},
@@ -162,7 +162,7 @@ func TestAnExportVerifiesAgainstItsSignedManifest(t *testing.T) {
 		t.Errorf("a reply has no priority: %s", lines[1])
 	}
 	// An anonymous poll: its counts and who voted, no answer, no time.
-	if p := reply.AnonymousPoll; p == nil || p.Counts["1"] != 2 || len(p.Voters) != 2 || len(reply.Answers) != 0 {
+	if p := reply.AnonymousPoll; p == nil || p.Counts["1"] != 2 || len(p.Voters) != 2 || len(p.Ballots) != 1 || len(reply.Answers) != 0 {
 		t.Errorf("the anonymous poll: %s", lines[1])
 	}
 	if got := readFile(t, zr, first.Attachments[0].Path); got != "the terms" {

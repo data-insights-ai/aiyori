@@ -261,6 +261,12 @@ func (s *Store) votedBy(userID uuid.UUID) []records.PollVote {
 			out = append(out, records.PollVote{MessageID: id, ChannelID: m.ChannelID})
 		}
 	}
+	for id, box := range s.data.blind.boxes {
+		m := s.data.messages[id]
+		if !m.Deleted() && slices.ContainsFunc(box.tokens, func(t chat.BallotToken) bool { return t.UserID == userID }) {
+			out = append(out, records.PollVote{MessageID: id, ChannelID: m.ChannelID})
+		}
+	}
 	slices.SortFunc(out, func(a, b records.PollVote) int { return a.MessageID.Compare(b.MessageID) })
 	return out
 }
@@ -273,6 +279,9 @@ func (s *Store) HeldAnonymousPolls(_ context.Context, ids []uuid.UUID) (map[uuid
 		if a, ok := s.data.anonymous[id]; ok {
 			_, counts := a.tally()
 			out[id] = &records.AnonymousPoll{Counts: counts, Voters: s.derivedVoters(id)}
+		}
+		if _, ok := s.data.blind.boxes[id]; ok {
+			out[id] = s.heldBallots(id)
 		}
 	}
 	return out, nil

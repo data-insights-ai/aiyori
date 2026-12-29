@@ -24,7 +24,6 @@ import (
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
 	chatpostgres "github.com/data-insights-ai/aiyori/internal/chat/postgres"
-	"github.com/data-insights-ai/aiyori/internal/compliance"
 	"github.com/data-insights-ai/aiyori/internal/identity"
 	"github.com/data-insights-ai/aiyori/internal/identity/signon"
 	"github.com/data-insights-ai/aiyori/internal/module"
@@ -184,6 +183,7 @@ var corePorts = []corePort{
 		s.chat.SetEncryptionPolicy(p.EncryptionPolicy)
 	}},
 	{"Epochs", func(p module.Ports) bool { return p.Epochs != nil }, func(s coreServices, p module.Ports) { s.chat.SetEpochs(p.Epochs) }},
+	{"SeatKeys", func(p module.Ports) bool { return p.SeatKeys != nil }, func(s coreServices, p module.Ports) { s.chat.SetSeatKeys(p.SeatKeys) }},
 	{"AccountMail", func(p module.Ports) bool { return p.AccountMail != nil }, func(s coreServices, p module.Ports) {
 		if s.identity != nil {
 			s.identity.SetAccountMail(p.AccountMail)
@@ -347,17 +347,6 @@ func (w *heardWorker) Work(ctx context.Context, job *river.Job[heardArgs]) error
 		return river.JobCancel(fmt.Errorf("module %s no longer hears %s", job.Args.Module, job.Args.Event))
 	}
 	return hear(ctx, job.Args.Payload)
-}
-
-// legalHold is the holds module's port as compliance asks it: what an
-// erasure keeps; nil without that module.
-func legalHold(built []module.Built) compliance.Hold {
-	for _, b := range built {
-		if h, ok := b.Ports.Holds.(compliance.Hold); ok {
-			return h
-		}
-	}
-	return nil
 }
 
 // keptAbout is what the kept answers hear of the messages they are about.

@@ -10,7 +10,7 @@ import * as mls from '../mls';
 import type { Sender } from '../payload';
 import { type Store, getJson } from '../store';
 import type { ChannelTrust } from '../trust';
-import type { Place } from './epochSecrets';
+import type { Place } from './place';
 
 /** Epochs recorded before v0.5.0 lack the key. */
 type Owner = { leaf: number; userId: string; deviceId: string; signatureKey?: string };
@@ -21,6 +21,24 @@ interface Now {
   trust: ChannelTrust;
   state: ClientState | undefined;
   held?: ClientState;
+}
+
+/** The signature keys a member's trusted devices had in an epoch: what
+ * says only whose it is, no leaf, is checked by them. */
+export async function memberAt(
+  store: Store,
+  channelId: string,
+  now: Now,
+  at: Place & { userId: string },
+): Promise<Uint8Array[]> {
+  const epoch = `${mls.groupIdOf(channelId, at.g)}:${String(at.e)}`;
+  const owners = (await getJson<Owner[]>(store, `leaves:${epoch}`)) ?? [];
+  const keys: Uint8Array[] = [];
+  for (const { leaf } of owners.filter((o) => o.userId === at.userId)) {
+    const from = await senderAt(store, channelId, now, { ...at, l: leaf });
+    if (from && from !== 'none' && from.sender.verified) keys.push(from.signatureKey);
+  }
+  return keys;
 }
 
 /** The sender at a leaf in an epoch, with the leaf's signature key;

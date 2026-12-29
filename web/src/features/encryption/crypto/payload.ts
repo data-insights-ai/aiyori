@@ -23,6 +23,17 @@ export interface SealedFile {
 export interface SealedPollContent {
   options: string[];
   multiple: boolean;
+  anonymous?: AnonymousPollContent;
+}
+
+/** What makes a sealed poll's ballots anonymous, sealed so that every
+ * member votes by the same: the public key that signs its tokens
+ * (SubjectPublicKeyInfo, base64), whether a vote may change, and when it
+ * closes. */
+export interface AnonymousPollContent {
+  publicKey: string;
+  votes: 'changeable' | 'final';
+  closesAt: string;
 }
 
 /** Where in a sealed document's text a comment stands: the words from and
@@ -77,6 +88,18 @@ const isPlace = (p: Partial<Payload>) =>
 /** The most options a poll takes (the API's). */
 const mostOptions = 20;
 
+const isAnonymous = (a: unknown) => {
+  const { publicKey, votes, closesAt } = (a ?? {}) as Partial<AnonymousPollContent>;
+  return (
+    typeof publicKey === 'string' &&
+    (votes === 'changeable' || votes === 'final') &&
+    typeof closesAt === 'string' &&
+    !Number.isNaN(Date.parse(closesAt))
+  );
+};
+
+/** One that says it is anonymous and does not say how is no poll: its
+ * ballots must not go under their voters' names instead. */
 const isPoll = (p: unknown): p is SealedPollContent => {
   const o = (p ?? {}) as Partial<SealedPollContent>;
   return (
@@ -84,7 +107,8 @@ const isPoll = (p: unknown): p is SealedPollContent => {
     Array.isArray(o.options) &&
     o.options.length >= 2 &&
     o.options.length <= mostOptions &&
-    o.options.every((x) => typeof x === 'string')
+    o.options.every((x) => typeof x === 'string') &&
+    (o.anonymous === undefined || isAnonymous(o.anonymous))
   );
 };
 

@@ -43,6 +43,7 @@ type Store interface {
 	chat.Store
 	Closing
 	BallotBoxSealed
+	BlindBox
 	InteractionForUpdate(ctx context.Context, messageID uuid.UUID) (chat.Interaction, error)
 	UpdateInteraction(ctx context.Context, i chat.Interaction) error
 	// MarkPollReminded notes that the reminder went.
@@ -61,9 +62,11 @@ type Store interface {
 type Service struct {
 	k     chat.Kernel
 	store Store
+	// keys are the slots for making ballot keys (keysAtOnce).
+	keys chan struct{}
 }
 
 // New builds the polls on chat's core and store.
 func New(core *chat.Service, store Store) *Service {
-	return &Service{k: core.Kernel(), store: store}
+	return &Service{k: core.Kernel(), store: store, keys: make(chan struct{}, keysAtOnce)}
 }

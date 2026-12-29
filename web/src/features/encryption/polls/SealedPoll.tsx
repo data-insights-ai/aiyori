@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-PolyForm-Internal-Use-1.0.0
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { components } from '../../../api/schema.gen';
@@ -9,33 +9,11 @@ import { useMe } from '../../identity';
 import { useNames } from '../../people/directory';
 import type { Payload } from '../crypto';
 import { useCastBallot, useCloseSealedPoll, useTally } from './ballotQueries';
+import { usePassed } from './passed';
 import type { Tally } from './tally';
 
 type Message = components['schemas']['Message'];
 type SealedPollView = NonNullable<Message['sealedPoll']>;
-
-/** The longest a browser's timer waits (2^31 - 1 ms, about 24 days). */
-const longestTimer = 2_147_483_647;
-
-/** Whether the instant passed by this browser's clock, turning true at
- * it: the server sends no event when a poll's closesAt passes. */
-function usePassed(at: string | undefined): boolean {
-  const when = at === undefined ? Number.POSITIVE_INFINITY : Date.parse(at);
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    if (!Number.isFinite(when) || now >= when) return;
-    const timer = setTimeout(
-      () => {
-        setNow(Date.now());
-      },
-      Math.min(when - now, longestTimer),
-    );
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [when, now]);
-  return now >= when;
-}
 
 /** The poll as the plain channel's poll shows it, from what the server
  * keeps of it and what this device tallied. */

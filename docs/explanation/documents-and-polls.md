@@ -30,8 +30,7 @@ automation write together, sealed in end-to-end encrypted channels, with
 versions, comments, live blocks and a document for each channel, which a
 channel's upkeep keeps up to date;
 [data sets](../explanation/data-sets.md) bring numbers from outside
-into a document; anonymous sealed polls follow an outside review
-(POLL-9).
+into a document.
 
 ## Words
 
@@ -741,9 +740,8 @@ members' devices, with the server storing and bounding ciphertext.
   available here.
 - No automation: an encrypted channel is no place of a workflow, so
   upkeep is not switched on there, and a run whose place is one fails at
-  its step, which pauses the workflow. An assistant there is not
-  decided here; that comes after the outside review and rewrites ADR
-  0006 then.
+  its step, which pauses the workflow. Assistants in encrypted
+  channels are decided separately.
 
 **Polls, sealed.**
 
@@ -823,29 +821,55 @@ members' devices, with the server storing and bounding ciphertext.
   that was behind at a reset therefore counts that generation's ballots
   it had not reached as ones it cannot open. A shorter window would make
   a device that was away count fewer ballots than the others.
-- **Anonymous ballots** use blind signatures (RFC 9474). Each member's
-  device asks the server once per poll to sign a blinded token; the
-  request is signed by the device and listed for the group, so everyone
-  counts how many tokens exist and for whom. The device later sends its
-  ballot with the unblinded token over a request without session,
-  encrypted under a key derived from the group's exporter secret
-  instead of as an MLS message, which would name its leaf. The server
-  takes one ballot per token (the latest where votes are changeable)
-  and none after `closesAt`; devices verify each token, drop a ballot
-  that is no valid choice and tally. Neither the server nor a member
-  links a ballot to a person; the server cannot add ballots without a
-  member's signed request showing up in the list.
+- **Anonymous ballots** use blind signatures (RFC 9474); the exact
+  protocol, its limits and its tests are in
+  [Anonymous ballots](../reference/anonymous-ballots.md). In short:
+  - The poll has a signing key of its own. Its public half, whether votes
+    may change and when the poll closes are sealed in the poll's message,
+    and devices go by these alone, so the server cannot mark members with
+    keys of their own or ask some for an open ballot. The poll closes
+    only at `closesAt`, 15 minutes to 30 days ahead.
+  - As a member votes, their device makes a voter key for this poll and
+    has the server sign it blindly, once per member. The request is
+    signed by the device and names a digest of the poll the member was
+    shown, and the page shows a code of it, so members find out if a
+    server and one of them show the others different polls.
+  - The ballot goes later, after a random wait of up to an hour, in a
+    request without session that the server neither logs, traces, audits
+    nor counts against an address. It carries the token, is signed by the
+    voter key and is sealed under a secret of the poll, derived from the
+    exporter secret of the poll's epoch, for every voter the same, padded
+    to one length. A later
+    revision by the same voter key replaces it where votes are
+    changeable.
+  - The server stores requests and ballots without times and lists
+    neither while the poll is open. Closing deletes the signing key and
+    writes both lists anew, sorted.
+  - Each device then verifies the requests against the devices of that
+    time, and every token and ballot, and counts. Ballots beyond the
+    members proven to have asked for a token are named in a warning, and
+    no result shows where they could change the outcome. It says when its
+    own ballot is missing, and shows a
+    code of poll and box by which members see that they were shown and
+    counted the same.
+  - The server deletes fewer than three ballots as the poll closes and
+    lists none; devices keep the same minimum.
+  - A device that was not in the group when the poll was posted, or was
+    restored from the backup, neither votes nor counts.
 - **What it does not hide.** The server sees the address and time of
-  the request that brings a ballot; devices wait a random time before
-  sending. In a group of three, two members who compare notes know the
-  third's vote: counts show only at closing and from three ballots on,
-  as above. Of open ballots the server can withhold a ballot from the
-  list, or put back one its voter replaced, as it can withhold any
-  message: devices see only what it lists. The server does not compare a
-  ballot with the channel's messages or other ballots, so a member can
-  hand in a message's ciphertext, or another's ballot, as theirs;
-  devices drop it, holding each ballot to its leaf's credential and the
-  poll inside.
+  the request that brings a ballot. One that holds back tokens or keeps
+  refusing ballots can find out whose a ballot is, and a backup made while
+  a poll is open holds about the order in which tokens and ballots came.
+  A server that works with one member can fill the ballots of those who
+  took a token and sent none, and replace others, which only their
+  voters' devices notice. In a group of three, two members who compare
+  notes know the third's vote. Of open ballots the server can withhold a
+  ballot from the list, or put back one its voter replaced, as it can
+  withhold any message: devices see only what it lists. The server does
+  not compare a ballot with the channel's messages or other ballots, so a
+  member can hand in a message's ciphertext, or another's ballot, as
+  theirs; devices drop it, holding each ballot to its leaf's credential
+  and the poll inside.
 - **Evaluated and not used.** A tally by threshold decryption with a
   zero-knowledge proof per ballot (Helios, ElectionGuard) would also
   hide single ballots from the members' devices. Unlinkable ballots
@@ -855,12 +879,11 @@ members' devices, with the server storing and bounding ciphertext.
   (`@noble/curves`) would be a protocol of our own. Linkable ring
   signatures would need no issuer, with the same lack of a library.
 - **Libraries.** RFC 9474 in Go: `github.com/cloudflare/circl`
-  (`blindsign/blindrsa`); in the browser: `@cloudflare/blindrsa-ts` on
-  WebCrypto. Both are named from their documentation and neither has a
-  published audit we know of, like ts-mls; their state, maintenance
-  and audits are checked again when that phase starts.
-- **Review first.** The anonymous sealed poll ships only after an
-  outside review of its design.
+  (`blindsign/blindrsa`); in the browser: `@cloudflare/blindrsa-ts`, which
+  computes on `sjcl`. Neither has a published audit we know of, like
+  ts-mls.
+- **Review.** Independent reviews inside the project, made by AI agents,
+  examined the design; no outside cryptographer has yet.
 
 Until a feature comes to encrypted channels, it shows there that it
 is coming, not that it is missing for good.
@@ -935,7 +958,8 @@ closing that fails warns and never stops the rollback.
   their words mix.
 - Undoing one change is as fine as a block, not as a keystroke, and
   refused where someone changed the block since.
-- Anonymous sealed polls wait for a review we must commission.
+- No cryptographer outside the project has reviewed anonymous sealed
+  polls yet.
 
 ## Alternatives weighed
 

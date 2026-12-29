@@ -15,6 +15,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/crypto/v2/envelope"
 	"github.com/bds421/rho-kit/crypto/v2/envelope/kekstatic"
 	pgxbackend "github.com/bds421/rho-kit/infra/sqldb/pgx/v2"
 	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
@@ -53,18 +54,20 @@ type pollWorld struct {
 	channel       uuid.UUID
 }
 
+// newKEK is SECRETS_KEK as the api holds it, random: the database never
+// sees it.
+func newKEK(t *testing.T) envelope.KEK {
+	t.Helper()
+	key := make([]byte, 32)
+	_, _ = rand.Read(key)
+	return must(kekstatic.NewKEK("test", key))(t)
+}
+
 func newPollWorld(t *testing.T) *pollWorld {
 	pool, name := testdb.New(t)
 	now := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 	w := &pollWorld{now: &now, ada: uuid.NewV7(), bob: uuid.NewV7(), cyd: uuid.NewV7(), holds: &chattest.HeldNow{}, db: name}
-	// SECRETS_KEK as the api holds it, random: the database never sees it.
-	key := make([]byte, 32)
-	_, _ = rand.Read(key)
-	kek, err := kekstatic.NewKEK("test", key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	w.pool, w.store = pool, postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), nil), postgres.WithSecrets(kek))
+	w.pool, w.store = pool, postgres.NewStore(pool, outbox.NewWriter(outbox.Table(pool), nil), postgres.WithSecrets(newKEK(t)))
 	w.service = chat.NewService(w.store, chattest.Accounts{w.ada: true, w.bob: true, w.cyd: true}, membackend.New(),
 		chat.WithClock(func() time.Time { return *w.now }))
 	w.service.SetHolds(w.holds)

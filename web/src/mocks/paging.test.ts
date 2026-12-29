@@ -86,6 +86,7 @@ const without = new Set([
   '/agents/{agentId}/webhook/deliveries',
   '/holds',
   '/meeting-feeds/{feedId}/imports',
+  '/messages/{messageId}/ballot-tokens',
   '/messages/{messageId}/ballots',
   '/messages/{messageId}/interaction/answers',
 ]);

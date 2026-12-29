@@ -9,7 +9,7 @@ import { useTimeZone } from '../../people';
 import { usePostMessage, useSealing } from '..';
 import { OptionsField } from './OptionsField';
 import { longestQuestion, newPoll, type PollDraft, type Problems, problemsOf } from './pollDraft';
-import { TimeChoice } from './TimeChoice';
+import { TimeChoice, turnedOn } from './TimeChoice';
 import './polls.css';
 
 const fresh = (): PollDraft => ({
@@ -70,19 +70,19 @@ export function PollDialog({
   const zone = useTimeZone();
   const post = usePostMessage(channelId);
   // In an end-to-end encrypted channel the poll is sealed (docs/explanation/documents-and-polls.md,
-  // "Polls, sealed"): no anonymous ballot yet, and neither a reminder nor
-  // a recorded decision, which need the server to read the poll.
+  // "Polls, sealed"): neither a reminder nor a recorded decision, which
+  // need the server to read the poll.
   const sealed = useSealing(channelId) === 'sealed';
   const [draft, setDraft] = useState(fresh);
   const [tried, setTried] = useState(false);
   const focus = useFocusAfter();
-  const problems = tried ? problemsOf(draft, zone, new Date()) : {};
+  const problems = tried ? problemsOf(draft, zone, new Date(), sealed) : {};
   const set: Set = (change) => {
     setDraft((d) => ({ ...d, ...change }));
   };
   const submit = () => {
     setTried(true);
-    const first = Object.keys(problemsOf(draft, zone, new Date()))[0];
+    const first = Object.keys(problemsOf(draft, zone, new Date(), sealed))[0];
     if (first !== undefined) {
       // The field is there already; its problem shows with this render.
       document.getElementById(fieldOf(id, first))?.focus();
@@ -182,12 +182,14 @@ function Times({
   const { t } = useTranslation();
   const zone = useTimeZone();
   const [opened] = useState(() => Date.now());
+  const required = sealed && draft.ballot === 'anonymous';
   return (
     <>
       <TimeChoice
         id={`${id}-closes`}
         label={t('chat.pollDialog.closes')}
-        description={t('chat.pollDialog.closesHint')}
+        description={t(`chat.pollDialog.${required ? 'closesRequired' : 'closesHint'}`)}
+        required={required}
         value={draft.closes}
         zone={zone}
         start={new Date(opened + 24 * hour)}
@@ -226,8 +228,7 @@ function Times({
 }
 
 /** One or several choices, the votes' and the ballot's modes. A sealed
- * poll's anonymous ballot is coming, after an outside review of its
- * design: shown, and not chosen yet. */
+ * poll's anonymous ballot brings its closing time with it. */
 function Modes({
   draft,
   set,
@@ -240,18 +241,16 @@ function Modes({
   sealed: boolean;
 }) {
   const { t } = useTranslation();
+  const zone = useTimeZone();
   const described = (value: string, key: string) => ({
     value,
     label: t(`chat.pollDialog.${key}`),
     description: t(`chat.pollDialog.${key}Hint`),
   });
-  const anonymous = sealed
-    ? {
-        ...described('anonymous', 'anonymous'),
-        description: t('chat.pollDialog.anonymousComing'),
-        disabled: true,
-      }
-    : described('anonymous', 'anonymous');
+  const anonymous = {
+    ...described('anonymous', 'anonymous'),
+    ...(sealed ? { description: t('chat.pollDialog.anonymousSealedHint') } : {}),
+  };
   return (
     <>
       <ChoiceGroup
@@ -282,7 +281,13 @@ function Modes({
         options={[described('open', 'open'), anonymous]}
         value={draft.ballot}
         onChange={(v: string) => {
-          set({ ballot: v === 'anonymous' ? 'anonymous' : 'open' });
+          const tomorrow = new Date(Date.now() + 24 * hour);
+          set({
+            ballot: v === 'anonymous' ? 'anonymous' : 'open',
+            ...(v === 'anonymous' && sealed
+              ? { closes: turnedOn(draft.closes, tomorrow, zone) }
+              : {}),
+          });
         }}
       />
     </>

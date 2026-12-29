@@ -13,7 +13,7 @@ version holds the ciphertext (`chat.Sealed`).
 | `*.go` | the root: the errors, the realtime events (`encryption.committed`, `encryption.welcomed`, `encryption.devices_changed`, `encryption.keys_changed`), the ports `Chats` and `Audit`, and the checks the parts share (`Member`, `Bytes`) |
 | `internal/account/` | a person's identity key (public half) and key backup: the backup key wrapped by the recovery code and by passkeys' PRF output, of a generation, and the backup's encrypted entries, each kept once per generation by its dedupe key |
 | `internal/devices/` | devices, each with its MLS signature key certified by its owner's identity key and, once removed, the identity key's revocation; their KeyPackages, one of them the last resort |
-| `internal/mlsgroups/` | each encrypted channel's group: its generation, the epoch, the commits in order, the GroupInfo, the seats (which devices are in it), the welcomes, the skipped commits; the framing check of commits; skip and reset; `Admits`, chat's `Epochs` port |
+| `internal/mlsgroups/` | each encrypted channel's group: its generation, the epoch, the commits in order, the GroupInfo, the seats (which devices are in it), the welcomes, the skipped commits; the framing check of commits; skip and reset; `Admits`, chat's `Epochs` port; `SeatKey`, chat's `SeatKeys` port |
 | `internal/postgres/` | one store on the schema `encryption` for the three parts; migrations, the api login's rights (`rights.txt`), sqlc queries, generated `gen/` |
 | `internal/httpapi/` | the operations of `api/modules/encryption.yaml` (tag `encryption`) and the module's personal data (`Personal`: `encryption`, `StageData`) |
 | `encryptiontest/` | the stores in memory and `Harness`, the parts on the real chat service |

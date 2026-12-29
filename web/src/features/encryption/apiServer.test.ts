@@ -23,7 +23,7 @@ function answers(status: number, body: string, type = json) {
 }
 
 /** Failures with the status that are not the server's. */
-const foreign = (status: 404 | 409 | 422 | 500 | 507): [body: string, type: string][] => [
+const foreign = (status: number): [body: string, type: string][] => [
   ['', 'text/plain'],
   ['', json],
   ['<html>Not here</html>', 'text/html'],
@@ -79,4 +79,43 @@ test('a channel’s secrets are erased on the server’s word that the person le
   answers(404, JSON.stringify(problem(404)));
   await expect(ask()).rejects.toThrow();
   expect(await store.get(key)).toBeUndefined();
+});
+
+const ballot = {
+  key: 'k',
+  randomizer: 'r',
+  token: 't',
+  revision: 1,
+  nonce: 'n',
+  ciphertext: 'c',
+  signature: 's',
+};
+
+// The one request that must not say whose it is.
+test('an anonymous ballot goes without the session, a referrer or a header of the app’s', async () => {
+  const sent = vi
+    .spyOn(globalThis, 'fetch')
+    .mockResolvedValue(new Response(undefined, { status: 204 }));
+  await apiServer.castAnonymousBallot('poll', ballot);
+  expect(sent).toHaveBeenCalledTimes(1);
+  const [request, init] = sent.mock.calls[0] ?? [];
+  if (!(request instanceof Request)) throw new Error('no request');
+  expect(Object.keys(init ?? {})).toEqual(['signal']);
+  expect(request).toMatchObject({
+    credentials: 'omit',
+    referrerPolicy: 'no-referrer',
+    cache: 'no-store',
+  });
+  expect([...request.headers]).toEqual([['content-type', 'application/json']]);
+  expect(await request.json()).toEqual({ pollId: 'poll', ballot });
+});
+
+test('a ballot whose failure is not the server’s was not refused', async () => {
+  for (const status of [403, 408, 429, 502, 503])
+    for (const [body, type] of foreign(status)) {
+      answers(status, body, type);
+      await expect(apiServer.castAnonymousBallot('poll', ballot)).rejects.toMatchObject({
+        name: 'Unreachable',
+      });
+    }
 });

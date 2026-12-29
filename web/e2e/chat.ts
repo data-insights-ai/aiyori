@@ -219,7 +219,12 @@ export async function finger(page: Page, target: Locator) {
 
 /** Starts a poll from the composer's "+" (its dialog, POLL-4) with the
  * question and options, and returns the poll's group in the feed. */
-export async function startPoll(page: Page, question: string, options: string[]) {
+export async function startPoll(
+  page: Page,
+  question: string,
+  options: string[],
+  choose: (dialog: Locator) => Promise<void> = () => Promise.resolve(),
+) {
   await composerTool(page, page, 'Poll…');
   const dialog = page.getByRole('dialog', { name: 'New poll' });
   await dialog.getByRole('textbox', { name: 'Question' }).fill(question);
@@ -227,6 +232,7 @@ export async function startPoll(page: Page, question: string, options: string[])
     if (i >= 2) await dialog.getByRole('button', { name: 'Add option' }).click();
     await dialog.getByRole('textbox', { name: `Option ${String(i + 1)}` }).fill(option);
   }
+  await choose(dialog);
   await dialog.getByRole('button', { name: 'Post poll' }).click();
   await expect(dialog).toBeHidden();
   const choices = page.getByRole('group', { name: question });

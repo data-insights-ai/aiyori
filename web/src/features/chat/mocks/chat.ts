@@ -12,7 +12,8 @@ import { forgetMessage, resetMemoryMock } from '../../memory/mocks/memory';
 import { resetNotifyState, seen, withIgnored } from '../../notify/mocks/notifyState';
 import { resetExtraState } from './chatExtraState';
 import { addForm, addPoll, pollRefusal, resetForms } from './formState';
-import { addSealedPoll, resetSealedPolls } from './sealedPollState';
+import { addSealedPoll, resetSealedPolls } from './pollState';
+import { emitMessageEvent } from './reactions';
 import { emitMessage, emitPosted } from './fromBob';
 import { seedChat } from './chatSeed';
 import { seedLargeChat } from './chatSeedLarge';
@@ -314,7 +315,10 @@ const messageHandlers = [
     });
     if (body.interaction) addForm(m.id, body.interaction);
     if (body.poll) addPoll(m.id, m.markdown, body.poll);
-    if (body.sealedPoll) addSealedPoll(m.id, body.sealedPoll);
+    if (body.sealedPoll)
+      addSealedPoll(m.id, body.sealedPoll, () => {
+        emitMessageEvent('poll.closed', m.id, m.authorId);
+      });
     emitPosted(m);
     const notAsked = answerMentions(m);
     return response(201).json({

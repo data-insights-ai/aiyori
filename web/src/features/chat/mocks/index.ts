@@ -6,6 +6,7 @@ import { channelFileHandlers } from './channelFiles';
 import { changeHandlers } from './changes';
 import { chatHandlers, resetChatMock } from './chat';
 import { formHandlers } from './forms';
+import { anonymousPollHandlers } from './anonymousPolls';
 import { sealedPollHandlers } from './sealedPolls';
 import { messageActionHandlers } from './messageActions';
 import { organizingHandlers } from './organizing';
@@ -26,6 +27,7 @@ export const handlers = [
   ...threadHandlers,
   ...formHandlers,
   ...sealedPollHandlers,
+  ...anonymousPollHandlers,
   ...messageActionHandlers,
   ...channelFileHandlers,
   ...organizingHandlers,

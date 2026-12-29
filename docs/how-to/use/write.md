@@ -240,8 +240,6 @@ learns who voted and when, never what. Each member's device opens the
 votes and counts them, so everyone sees the same result and who chose
 what.
 
-- The ballot is always **Open**. **Anonymous** shows as coming: it
-  follows once an outside review of its design is done.
 - Such a poll has no reminder and records no decision: both would need
   the server to read the poll.
 - Your device counts a vote only from the person it is listed under,
@@ -263,6 +261,44 @@ what.
 - The server could withhold a vote from the list, or list one the voter
   replaced, as it can withhold any message: devices count what it
   lists.
+
+**Anonymous polls in encrypted channels.** With the ballot
+**Anonymous** nobody sees who chose what, not even the server. This
+protection has not been checked by outside experts. Such a poll always
+has a closing time, 15 minutes to 30 days ahead, and nobody closes it
+earlier.
+
+- Your vote goes to the server by itself at a random time within the
+  hour, so that the time does not tell it is yours. Keep Aiyori open, or
+  open it again before the poll closes; otherwise your vote may not
+  count, and the poll says so. If you changed your vote and the change
+  comes too late, your earlier vote counts.
+- The result shows once the poll closed, and only with three votes or
+  more. If everyone chose the same, it tells each choice. Members can read
+  who voted, not what, through the API then.
+- Only the device you voted on can change your vote. A device that joined
+  the channel after the poll was posted, or was restored from your key
+  backup, can neither vote nor count.
+- A member and the server together could show members different polls to
+  find out who voted for what. While the poll is open it shows a poll
+  code: if your anonymity matters, compare it with the others before you
+  vote. The same code means the same poll. If your device finds out after
+  the poll closed, it says so and shows no result. Too few votes for a
+  result can have the same reason, so the poll shows the poll code then
+  too. A poll whose sender is not verified takes no vote.
+- Under the result stands a check code. Members who see the same code
+  were shown the same poll and counted the same votes: compare it if the
+  outcome matters.
+- The poll warns you if it lists more votes than members proven to have
+  taken part, as after an account was deleted, and shows no result where
+  those votes could change the outcome. It says so if your own vote is
+  missing or was replaced. Tell the others in the channel then: only your
+  device can notice it.
+- The server sees the network address from which a vote comes. If that
+  must not point to you, vote from a network others use too. An operator
+  who changes the server to spy on a poll can find out which sealed vote
+  is yours, and with the help of a member what it says. So can a member
+  who gets hold of a backup made while the poll was open.
 
 ## Start a video call
 

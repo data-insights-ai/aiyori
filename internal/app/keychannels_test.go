@@ -476,7 +476,9 @@ func (w keyWorld) bodies() map[string]string {
 		"SetChannelPosters":        `{"items":[]}`,
 		"UpdateChannelAgentSwitch": `{"off":true}`, "SetChannelAgentPolicy": `{"grant":"thread"}`,
 		"AnswerInteraction": `{"action":"ok"}`, "UpdateInteraction": `{"closed":true}`,
-		"CastSealedBallot":      `{"ciphertext":"eA==","epoch":0}`,
+		"CastSealedBallot": `{"ciphertext":"eA==","epoch":0}`,
+		"IssueBallotToken": `{"deviceId":"` + uuid.NewV7().String() + `","generation":0,"epoch":0,"digest":"` + strings.Repeat("A", 43) +
+			`=","blinded":"` + strings.Repeat("A", 512) + `","signature":"` + strings.Repeat("A", 86) + `=="}`,
 		"ReviseDraft":           `{"draft":"x","preset":"improve"}`,
 		"PostCommit":            `{"deviceId":"` + uuid.NewV7().String() + `","epoch":0,"commit":"eA==","groupInfo":"eA=="}`,
 		"CreateEncryptionGroup": `{"deviceId":"` + uuid.NewV7().String() + `","groupInfo":"eA=="}`,
@@ -508,6 +510,8 @@ func tokenOnlyOperations(bodies map[string]string) map[string]int {
 	return map[string]int{"PostWebhookMessage": http.StatusUnauthorized, "ReceiveZoomEvent": http.StatusUnauthorized,
 		"LogoutSignOnSessions": http.StatusNotFound, "FinishSamlSignOn": http.StatusNotFound,
 		"ConnectChannelShare": http.StatusUnauthorized, "ReceiveChannelShareEvent": http.StatusBadRequest,
+		// An anonymous ballot is refused with any key, before it is read.
+		"CastAnonymousBallot": http.StatusUnprocessableEntity,
 		// The OAuth endpoints of MCP clients take no session or key: the
 		// client's own credentials or none (docs/explanation/mcp-oauth.md).
 		"RegisterOAuthClient": http.StatusBadRequest, "ExchangeOAuthToken": http.StatusBadRequest, "RevokeOAuthToken": http.StatusOK}

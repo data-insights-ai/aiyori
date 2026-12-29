@@ -18,6 +18,7 @@ import (
 
 	"github.com/data-insights-ai/aiyori/internal/api"
 	"github.com/data-insights-ai/aiyori/internal/app/limits"
+	"github.com/data-insights-ai/aiyori/internal/app/unrecorded"
 	"github.com/data-insights-ai/aiyori/internal/identity/identitytest"
 	"github.com/data-insights-ai/aiyori/internal/realtime"
 )
@@ -55,6 +56,9 @@ func TestEveryRouteCountsAMadeUpCredentialPerAddress(t *testing.T) {
 	}
 	routes := []route{{"GET " + realtime.Path, public}}
 	for path, item := range spec.Paths.Map() {
+		if "/api/v1"+path == unrecorded.Path {
+			continue // counted against nobody on purpose; it looks no credential up and refuses one
+		}
 		for method := range item.Operations() {
 			routes = append(routes, route{method + " /api/v1" + path, public})
 		}

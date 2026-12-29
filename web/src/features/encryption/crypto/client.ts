@@ -9,10 +9,11 @@
 // message back and no later device the past.
 import type { ClientState } from 'ts-mls';
 
+import { AnonymousBallots } from './anonymous';
 import { Ballots, type KeptBallot } from './ballots';
 import { fromBase64, toBase64, uuidV7 } from './bytes';
 import { Documents, type KeptSnapshot, type NewDocument } from './documents';
-import { Stuck, Membership, type Synced } from './groups';
+import { Membership, type Place, Stuck, type Synced, placeOf, placeOfMessage } from './groups';
 import { certify, holdsStrangers } from './trust';
 import * as mls from './mls';
 import { Opening, type Stored, UnsentMessages, inOrder, unopened } from './messages';
@@ -104,6 +105,8 @@ export class Client {
   private readonly unsent: UnsentMessages<Extra>;
   /** A sealed poll's ballots, cast and opened in the channel's group. */
   readonly ballots: Ballots;
+  /** An anonymous sealed poll's, sent and counted. */
+  readonly anonymous: AnonymousBallots;
   /** Sealed documents' entries, and what this device keeps of the texts. */
   readonly documents: Documents;
 
@@ -123,6 +126,14 @@ export class Client {
       device,
       synced: (channelId) => this.synced(channelId),
       backup: (b) => backup.ballot(b),
+    });
+    this.anonymous = new AnonymousBallots({
+      server,
+      store,
+      groups: this.groups,
+      device,
+      synced: (channelId) => this.synced(channelId),
+      message: (channelId, id) => getJson<Stored>(store, kept(channelId, id)),
     });
     this.documents = new Documents({
       store,
@@ -272,16 +283,20 @@ export class Client {
       // a key is never used twice.
       await this.groups.states.save(channelId, sealed.state);
       const first = document && (await this.documents.first(channelId, synced.state, document));
+      const at = placeOf(synced.state);
+      const modes = clear.sealedPoll;
       try {
         const posted = await this.server.postSealed(channelId, {
           id,
           ciphertext: sealed.ciphertext,
           epoch: Number(mls.epoch(synced.state)),
           ...clear,
+          ...(modes ? { sealedPoll: await this.anonymous.modesOf(payload, at, modes) } : {}),
           ...(first ? { document: first } : {}),
         });
         if (posted.id !== id) throw new Error('the server posted the message under another id');
-        await this.sent(payload);
+        // One posted before, whose answer was lost, was sealed where it says.
+        await this.sent(payload, posted.ciphertext ? placeOfMessage(posted.ciphertext) : at);
         return id;
       } catch (e) {
         if (!(e instanceof Conflict)) throw e;
@@ -290,9 +305,11 @@ export class Client {
     throw new NotReady(channelId);
   }
 
-  /** Keeps a message of this device the server is known to have. */
-  private async sent(payload: Payload) {
+  /** Keeps a message of this device the server is known to have, sealed
+   * at a place. */
+  private async sent(payload: Payload, at: Place | undefined) {
     const { channelId, id } = payload;
+    await this.anonymous.keepKeys(payload, at);
     await this.keep({ channelId, messageId: id, payload, sender: this.me() }, false);
     await this.unsent.drop(channelId, id);
   }
@@ -334,7 +351,7 @@ export class Client {
     for (const m of messages) {
       // Posted after all, though no answer said so.
       const mine = unsent.get(m.id);
-      if (mine) await this.sent(mine);
+      if (mine) await this.sent(mine, placeOfMessage(m.ciphertext));
       const opened =
         (await this.kept(channelId, m.id)) ??
         (synced ? await this.openFresh(channelId, synced.trust, state, m) : undefined);
@@ -374,6 +391,7 @@ export class Client {
       payload.id !== m.id ||
       payload.channelId !== channelId ||
       payload.threadRootId !== (m.threadRootId ?? null);
+    if (!misplaced) await this.anonymous.keepKeys(payload, placeOfMessage(m.ciphertext));
     await this.keep({ channelId, messageId: m.id, payload, sender }, misplaced);
     return { payload, sender, state: fresh.state, misplaced: misplaced || undefined };
   }

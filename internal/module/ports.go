@@ -60,6 +60,10 @@ type Ports struct {
 	// encrypted message (encryption module); without it no channel is
 	// encrypted.
 	Epochs chat.Epochs
+	// SeatKeys names the keys of the devices in a channel's MLS group, by
+	// which chat checks a request for a ballot token (encryption module);
+	// without it no anonymous poll of an encrypted channel takes a vote.
+	SeatKeys chat.SeatKeys
 	// AccountMail mails a person at their account's address the link that
 	// recovers it and the notice of a new passkey or API key (delivery
 	// module, with a mail server); without it only the operator recovers an

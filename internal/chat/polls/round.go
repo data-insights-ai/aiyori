@@ -149,16 +149,23 @@ func (s *Service) log(ctx context.Context, logger *slog.Logger, pass func(contex
 }
 
 // Round closes the polls whose closesAt came and reminds those whose
-// remindAt came, and returns how many it settled. It checks no caller.
+// remindAt came, and returns how many it settled. It deletes the signing
+// keys no poll was posted with in time too: until now one lay there until
+// somebody made the next. It checks no caller.
 func (s *Service) Round(ctx context.Context) (int, error) {
-	return s.settleAll(ctx, false, func(now time.Time) ([]uuid.UUID, error) { return s.store.DuePolls(ctx, now, roundBatch) })
+	n, err := s.settleAll(ctx, s.settle, func(now time.Time) ([]uuid.UUID, error) { return s.store.DuePolls(ctx, now, roundBatch) })
+	sealed, sealedErr := s.settleAll(ctx, s.settleAnonymous, func(now time.Time) ([]uuid.UUID, error) {
+		return s.store.DueAnonymousPolls(ctx, now, roundBatch)
+	})
+	keysErr := s.store.DeleteBallotKeys(ctx, s.k.Now().Add(-chat.BallotKeyAge))
+	return n + sealed, errors.Join(err, sealedErr, keysErr)
 }
 
 // CatchUp tells poll.closed of the polls whose form a release before
 // polls closed, once this release runs again, and returns how many. It
 // checks no caller.
 func (s *Service) CatchUp(ctx context.Context) (int, error) {
-	return s.settleAll(ctx, false, func(time.Time) ([]uuid.UUID, error) { return s.store.PollsClosedAsForms(ctx, roundBatch) })
+	return s.settleAll(ctx, s.settle, func(time.Time) ([]uuid.UUID, error) { return s.store.PollsClosedAsForms(ctx, roundBatch) })
 }
 
 // CloseAnonymous closes every open anonymous poll now, as its time had
@@ -167,14 +174,16 @@ func (s *Service) CatchUp(ctx context.Context) (int, error) {
 // no anonymous poll and would store each vote with its voter, starts. It
 // returns how many it closed and checks no caller.
 func (s *Service) CloseAnonymous(ctx context.Context) (int, error) {
-	return s.settleAll(ctx, true, func(time.Time) ([]uuid.UUID, error) { return s.store.OpenAnonymousPolls(ctx, roundBatch) })
+	return s.settleAll(ctx, s.closeNow, func(time.Time) ([]uuid.UUID, error) { return s.store.OpenAnonymousPolls(ctx, roundBatch) })
 }
 
 // settleAll settles the polls find lists, a batch at a time, and returns
-// how many; with closeNow it closes each. A poll it cannot settle holds
+// how many. A poll it cannot settle holds
 // up no other: its error, which names it, joins the pass's, and the pass
 // ends after that batch, as the poll comes back in the next.
-func (s *Service) settleAll(ctx context.Context, closeNow bool, find func(now time.Time) ([]uuid.UUID, error)) (int, error) {
+func (s *Service) settleAll(
+	ctx context.Context, settle func(ctx context.Context, id uuid.UUID, now time.Time) error, find func(now time.Time) ([]uuid.UUID, error),
+) (int, error) {
 	n := 0
 	for {
 		now := s.k.Now()
@@ -184,7 +193,7 @@ func (s *Service) settleAll(ctx context.Context, closeNow bool, find func(now ti
 		}
 		var failed []error
 		for _, id := range due {
-			if err := s.settle(ctx, id, now, closeNow); err != nil {
+			if err := settle(ctx, id, now); err != nil {
 				failed = append(failed, fmt.Errorf("poll %s: %w", id, err))
 				continue
 			}
@@ -196,9 +205,19 @@ func (s *Service) settleAll(ctx context.Context, closeNow bool, find func(now ti
 	}
 }
 
-// settle closes or reminds one poll, after locking it as an answer does:
+// settle closes or reminds one poll as its times say.
+func (s *Service) settle(ctx context.Context, id uuid.UUID, now time.Time) error {
+	return s.settleAs(ctx, id, now, false)
+}
+
+// closeNow closes one poll as if its time had come.
+func (s *Service) closeNow(ctx context.Context, id uuid.UUID, now time.Time) error {
+	return s.settleAs(ctx, id, now, true)
+}
+
+// settleAs closes or reminds one poll, after locking it as an answer does:
 // its message, its form, then the poll; with closeNow it closes it.
-func (s *Service) settle(ctx context.Context, id uuid.UUID, now time.Time, closeNow bool) error {
+func (s *Service) settleAs(ctx context.Context, id uuid.UUID, now time.Time, closeNow bool) error {
 	var (
 		m      chat.Message
 		voters []uuid.UUID

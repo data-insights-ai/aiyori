@@ -50,6 +50,7 @@ type Store struct {
 	answers       AnswerQueue
 	searchTimeout time.Duration
 	voterKeys     schema.VoterKeys
+	ballotKeys    schema.BallotKeys
 }
 
 // The sub-packages' stores under names of their own, so Store embeds
@@ -67,11 +68,12 @@ const DefaultSearchTimeout = 5 * time.Second
 // (statement_timeout); a longer one fails instead of holding a connection.
 func WithSearchTimeout(d time.Duration) Option { return func(s *Store) { s.searchTimeout = d } }
 
-// WithSecrets seals the anonymous polls' secrets under kek (SECRETS_KEK,
-// module.Core.Secrets): only the api, which has it, takes a changeable
-// anonymous vote or erases one.
+// WithSecrets seals the anonymous polls' secrets and signing keys under
+// kek (SECRETS_KEK, module.Core.Secrets): only the api, which has it,
+// takes a changeable anonymous vote or erases one, and signs a ballot
+// token.
 func WithSecrets(kek envelope.KEK) Option {
-	return func(s *Store) { s.voterKeys = schema.NewVoterKeys(kek) }
+	return func(s *Store) { s.voterKeys, s.ballotKeys = schema.NewVoterKeys(kek), schema.NewBallotKeys(kek) }
 }
 
 // Option changes a Store.

@@ -104,6 +104,12 @@ export async function knownSealed(userId: string, channelId: string): Promise<bo
   return true;
 }
 
+/** Whether userId had an encrypted channel on this browser: a mark stays
+ * after they left it. */
+export async function hadSealed(userId: string): Promise<boolean> {
+  return (await knownOf(userId)).channels.size > 0;
+}
+
 /** Whether userId's channel is marked here, from memory at once, so a
  * write waits for nothing; undefined until the marks are read. */
 export function sealedNow(userId: string, channelId: string): boolean | undefined {

@@ -96,12 +96,20 @@ func (s *Store) ErasePersonal(ctx context.Context, userID uuid.UUID, h chat.Held
 	if err := q.DeleteSealedBallotsBy(ctx, ballots); err != nil {
 		return err
 	}
+	if err := q.LockAnonymousPollsVotedBy(ctx, userID); err != nil {
+		return err
+	}
+	tokens := gen.EraseBallotTokensOfParams{UserID: userID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}
+	if err := q.EraseBallotTokensOf(ctx, tokens); err != nil {
+		return err
+	}
 	if err := q.EraseLeaverOf(ctx, gen.EraseLeaverOfParams{UserID: userID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}); err != nil {
 		return err
 	}
 	for _, del := range []func(context.Context, uuid.UUID) error{
 		q.DeleteStatusOf, q.DeleteSavedOf, q.DeleteThreadFollowsOf,
 		q.DeleteHandRemovalsOf, q.DeleteMemberGroupsOf, q.DeleteUserChangesOf,
+		q.DeleteBallotKeyOf,
 	} {
 		if err := del(ctx, userID); err != nil {
 			return err

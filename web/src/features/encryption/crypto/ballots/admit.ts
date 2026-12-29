@@ -38,7 +38,11 @@ export type Admitted =
 
 const dropped = (why: string): Admitted => ({ state: 'dropped', why });
 
-const validChoice = (poll: PollPlace, choice: string[]) =>
+/** Whether a choice is one the poll offers. */
+export const validChoice = (
+  poll: Pick<PollPlace, 'options' | 'multiple'>,
+  choice: readonly string[],
+) =>
   choice.length > 0 &&
   new Set(choice).size === choice.length &&
   (poll.multiple || choice.length === 1) &&

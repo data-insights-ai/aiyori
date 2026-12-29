@@ -6,6 +6,7 @@
 // the message carrying it is sent or the draft lets it go (sealing.ts), and
 // while it opens a file to download.
 import * as account from './account';
+import type { Count, MyVote } from './anonymous';
 import { fromBase64, toBase64 } from './bytes';
 import type { Admitted, ListedBallot, ListedPoll } from './ballots';
 import {
@@ -17,35 +18,13 @@ import {
   type Opened,
 } from './client';
 import type { EntryHead, KeptSnapshot, KeptText, OpenedEntry, SealedEntry } from './documents';
-import { type Place, sweepEverySecret } from './groups';
+import { type Place, sweepEverySecret, sweepPollKeys } from './groups';
 import type { Content } from './payload';
 import { type Hit, search } from './messages';
 import { BackupFull, Conflict, type Server } from './server';
+import type { BackupState, Removal, Status } from './status';
 import { type Store, getJson, putJson } from './store';
-import { type Person, revoke } from './trust';
-
-/** Whether the device's backup takes what it opens: full (the person's
- * backup holds all it may) or stale (another device renewed the backup
- * key; the person opens the backup again on this device). */
-export type BackupState = 'ok' | 'full' | 'stale';
-
-/** What removing this device came to: it holds no keys, the server took
- * its revocation, or it was not revoked. */
-export type Removal = 'none' | 'revoked' | 'notRevoked';
-
-/** Where the person and this device stand. */
-export interface Status {
-  /** The person set up keys (on any device). */
-  keys: boolean;
-  /** This device is enrolled and can join encrypted channels. */
-  device: boolean;
-  /** People whose identity key changed since this device first saw it,
-   * with the new key's fingerprint to compare with them. */
-  changed: { userId: string; fingerprint: string }[];
-  /** People this device knows the identity key of, compared or not. */
-  people: Person[];
-  backup: BackupState;
-}
+import { revoke } from './trust';
 
 interface SavedBackup {
   key: string;
@@ -68,6 +47,7 @@ export class Engine {
 
   private async load() {
     await sweepEverySecret(this.store);
+    await sweepPollKeys(this.store);
     this.backup = await getJson<SavedBackup>(this.store, 'backup');
     this.client = await Client.open(this.server, this.store, this.backupHooks());
   }
@@ -297,6 +277,36 @@ export class Engine {
     await this.ready;
     if (!this.client) return rows.map(() => ({ state: 'unopened' }));
     return this.client.ballots.open(channelId, poll, rows);
+  }
+
+  /** Votes in an anonymous sealed poll, or changes the vote; the ballot
+   * goes later (sendAnonymousBallots). Whether it asked for the token. */
+  async voteAnonymously(channelId: string, pollId: string, choice: string[]) {
+    return (await this.device()).anonymous.vote(channelId, pollId, choice);
+  }
+
+  /** Sends the anonymous ballots whose time came; when to ask again. */
+  async sendAnonymousBallots(): Promise<number | undefined> {
+    await this.ready;
+    return this.client?.anonymous.send();
+  }
+
+  /** This device's vote in an anonymous sealed poll. */
+  async myAnonymousVote(channelId: string, pollId: string): Promise<MyVote> {
+    await this.ready;
+    return this.client?.anonymous.mine(channelId, pollId) ?? { choice: [], state: 'cannot' };
+  }
+
+  /** The code of the anonymous sealed poll this device was shown. */
+  async anonymousPollCode(channelId: string, pollId: string) {
+    await this.ready;
+    return this.client?.anonymous.code(channelId, pollId);
+  }
+
+  /** A closed anonymous sealed poll as this device counts it. */
+  async countAnonymousBallots(channelId: string, pollId: string): Promise<Count> {
+    await this.ready;
+    return this.client?.anonymous.count(channelId, pollId) ?? { state: 'closed' };
   }
 
   /** Seals an entry of a sealed document in the group's epoch. */

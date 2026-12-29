@@ -4,7 +4,8 @@
 // (docs/adr/0018-feature-modules.md): it builds the account, devices and
 // groups parts on their store and chat, and hands chat the groups part as
 // its delivery service (module.Ports.Epochs), without which chat takes no
-// encrypted channel. Only the module list in internal/app imports it.
+// encrypted channel, and for the keys of the devices in its groups
+// (SeatKeys). Only the module list in internal/app imports it.
 package wire
 
 import (
@@ -91,7 +92,7 @@ func On(newStores func(module.Core) Stores) module.Module {
 					API:      api.EncryptionPart{EncryptionOperations: httpapi.NewHandlers(keys, devs, g)},
 					Status:   httpapi.Status,
 					Detail:   httpapi.Detail,
-					Ports:    module.Ports{Epochs: g},
+					Ports:    module.Ports{Epochs: g, SeatKeys: g},
 					Personal: httpapi.Personal(keys, devs),
 				}, nil
 			}

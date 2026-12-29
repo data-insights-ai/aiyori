@@ -264,10 +264,12 @@ Members' devices do what the server does elsewhere ([Record, documents and polls
   reads; a member's device that holds another text adds an objection, and
   the document is read only until a member settles it. Live blocks that need the server's reading are not
   available ([Record, documents and polls](../explanation/documents-and-polls.md), "Documents, sealed").
-- **Anonymous polls** come only after an outside review of their
-  design: ballots carry blind signatures (RFC 9474) instead of the
-  sender's leaf, so neither the server nor a member links a ballot to a
-  person. Until then an encrypted channel has no anonymous poll.
+- **Anonymous polls**: a ballot carries a blind signature (RFC 9474)
+  instead of the sender's leaf and comes in a request without session, so
+  neither the server nor a member links it to a person
+  ([Anonymous ballots](../reference/anonymous-ballots.md), with what this
+  does not hide). No outside cryptographer has reviewed
+  them yet.
 
 ### Groups on the server
 
