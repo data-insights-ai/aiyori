@@ -31,13 +31,16 @@ function agrees(sealed: SealedView, terms: Terms | undefined): terms is Terms {
 /** What the member's own vote comes to, beyond the choice. */
 function voteLines(t: T, mine: MyVote | undefined, sealed: SealedView, closed: boolean): string[] {
   if (!mine) return [];
-  if (mine.state === 'none' && sealed.voted) return [t('encryption.poll.anonymous.elsewhere')];
+  if (mine.state === 'none' && sealed.voted) {
+    const changes = !closed && sealed.votes === 'changeable';
+    return [
+      t('encryption.poll.anonymous.elsewhere'),
+      ...(changes ? [t('encryption.poll.anonymous.onlyThere')] : []),
+    ];
+  }
   if (mine.state === 'none' || mine.state === 'sent') return [];
-  if (closed && mine.state === 'cannot') return [];
-  if (closed && mine.state === 'unfinished') return [];
-  return [
-    t(`encryption.poll.anonymous.${closed && mine.state === 'waiting' ? 'late' : mine.state}`),
-  ];
+  if (closed && (mine.state === 'cannot' || mine.state === 'unfinished')) return [];
+  return [t(`encryption.poll.anonymous.${mine.state}`)];
 }
 
 /** What the count comes to: how many voted, what it left out, and the code
@@ -48,7 +51,7 @@ function countLines(t: T, count: Count | undefined, closed: boolean): string[] {
   if (count.state === 'few') return [t('chat.poll.fewVoters')];
   if (count.state === 'closed') return [t('encryption.poll.anonymous.cannotCount')];
   const code = t('encryption.poll.anonymous.code', { code: count.code });
-  if (count.state === 'stuffed') return [code];
+  if (count.state !== 'counted') return [code];
   return [
     t('chat.poll.voters', { count: count.ballots }),
     ...(count.spoiled ? [t('encryption.poll.anonymous.spoiled', { count: count.spoiled })] : []),
@@ -97,14 +100,19 @@ function Warning({ title, body }: { title: string; body: string }) {
  * documents-and-polls.md, "Anonymous ballots"): the vote goes to the
  * server later and without the member's session, and this device counts the
  * box once the poll closed. It goes by what its sender sealed, and takes
- * no vote where the server says otherwise.
+ * no vote where the server says otherwise or the sender is not certain:
+ * whoever sealed the poll may tell the ballots' voters apart with a server
+ * that helps them.
  */
 export function AnonymousSealedPoll({
+  trusted,
   message,
   sealed,
   question,
   content,
 }: {
+  /** The message is from a verified device of whom the server names. */
+  trusted: boolean;
   message: Message;
   sealed: SealedView;
   question: string;
@@ -112,23 +120,23 @@ export function AnonymousSealedPoll({
 }) {
   const { t } = useTranslation();
   const terms = content.anonymous;
-  if (!agrees(sealed, terms))
+  if (!trusted || !agrees(sealed, terms))
     return (
       <Warning
         title={t('encryption.poll.anonymous.mismatchTitle')}
-        body={t('encryption.poll.anonymous.mismatch')}
+        body={t(`encryption.poll.anonymous.${trusted ? 'mismatch' : 'unverified'}`)}
       />
     );
   return <Agreed {...{ message, sealed, question, content, terms }} />;
 }
 
-type AgreedPoll = Parameters<typeof AnonymousSealedPoll>[0] & { terms: Terms };
+type AgreedPoll = Omit<Parameters<typeof AnonymousSealedPoll>[0], 'trusted'> & { terms: Terms };
 
 /** The poll and its count, as they stand for the member on this device. */
 function useStanding({ message, sealed, content, terms }: AgreedPoll) {
   const passed = usePassed(terms.closesAt);
   const archived = useMyChannels().data?.find((c) => c.id === message.channelId)?.archived === true;
-  const mine = useMyVote(message, true).data;
+  const mine = useMyVote(message, passed).data;
   // The server closes it within a minute after its time, and says so.
   const counting = useCount(message, passed && sealed.closedAt !== undefined);
   const count = counting.data;
@@ -160,7 +168,11 @@ function Agreed(props: AgreedPoll) {
     vote: useVoteAnonymously(message),
     votes: undefined,
     counted: countLines(t, count, passed),
-    notes: voteLines(t, mine, sealed, passed),
+    // One missing from the box counts in no version: Doubts says so.
+    notes:
+      count?.state === 'counted' && count.mine === 'missing'
+        ? []
+        : voteLines(t, mine, sealed, passed),
   };
   return (
     <>
@@ -174,6 +186,13 @@ function Agreed(props: AgreedPoll) {
 /** What makes the count one not to rely on. */
 function Doubts({ count }: { count: Count }) {
   const { t } = useTranslation();
+  if (count.state === 'split')
+    return (
+      <Warning
+        title={t('encryption.poll.anonymous.splitTitle')}
+        body={t('encryption.poll.anonymous.split', { count: count.others })}
+      />
+    );
   if (count.state === 'stuffed')
     return (
       <Warning

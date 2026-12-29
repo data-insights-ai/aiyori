@@ -44,16 +44,25 @@ type Bounds struct {
 	Wait, Check time.Duration
 }
 
-// Default is what the api serves with.
-var Default = Bounds{Read: 5 * time.Second, AtOnce: 16, Wait: 3 * time.Second, Check: 10 * time.Second}
+// Default is what the api serves with. AtOnce is a quarter of the
+// database's default connections (DATABASE_MAX_CONNS): anyone may send
+// ballots, and a flood of them must leave the rest to everyone else.
+var Default = Bounds{Read: 5 * time.Second, AtOnce: 8, Wait: 3 * time.Second, Check: 10 * time.Second}
 
 // Is reports whether r is posted to Path.
 func Is(r *http.Request) bool { return r.Method == http.MethodPost && r.URL.Path == Path }
 
 // Handler wraps the contract's handler, whose errors go to Problem.
-func Handler(next http.Handler, b Bounds) http.Handler {
+func Handler(logger *slog.Logger, next http.Handler, b Bounds) http.Handler {
 	slots := make(chan struct{}, b.AtOnce)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Before net/http does, which logs a panic with the sender's address.
+		defer func() {
+			if recover() != nil {
+				logFault(logger)
+				api.WriteProblem(w, api.ProblemInternal, "")
+			}
+		}()
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		if r.Header.Get("Cookie") != "" || r.Header.Get("Authorization") != "" {
@@ -122,10 +131,14 @@ func Problem(
 			return
 		}
 		if !errors.Is(err, context.Canceled) {
-			logger.LogAttrs(context.Background(), slog.LevelError, "an anonymous ballot could not be stored; its device sends it again")
+			logFault(logger)
 		}
 		api.WriteProblem(w, api.ProblemInternal, "")
 	}
+}
+
+func logFault(logger *slog.Logger) {
+	logger.LogAttrs(context.Background(), slog.LevelError, "an anonymous ballot could not be stored; its device sends it again")
 }
 
 // Outer takes the ballots out of the stack: as its outermost middleware it

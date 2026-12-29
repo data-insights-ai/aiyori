@@ -55,11 +55,15 @@ func newBlindWorld(t *testing.T) *blindWorld {
 	w.poll = must(messages.New(service, w.store).Post(asAda, w.channel, chat.NewMessage{Markdown: "sealed"}))(t).ID
 	w.key = must(w.polls.BallotKey(asAda))(t)
 	closes, since := w.now.Add(time.Hour), w.now.Add(-chat.BallotKeyAge)
-	p := chat.SealedPoll{MessageID: w.poll, Votes: chat.VotesChangeable, Ballot: chat.BallotAnonymous, ClosesAt: &closes}
-	if ok := must(w.store.InsertAnonymousPoll(t.Context(), p, uuid.NewV7(), w.key.ID, since))(t); ok {
+	p := chat.PostedAnonymousPoll{
+		MessageID: w.poll, Votes: chat.VotesChangeable, Ballot: chat.BallotAnonymous, ClosesAt: &closes,
+		Author: uuid.NewV7(), KeyID: w.key.ID, Since: since, Digest: blindtest.Digest,
+	}
+	if ok := must(w.store.InsertAnonymousPoll(t.Context(), p))(t); ok {
 		t.Fatal("posted with another's key")
 	}
-	if ok := must(w.store.InsertAnonymousPoll(t.Context(), p, w.ada, w.key.ID, since))(t); !ok {
+	p.Author = w.ada
+	if ok := must(w.store.InsertAnonymousPoll(t.Context(), p))(t); !ok {
 		t.Fatal("not posted with the author's key")
 	}
 	return w
@@ -72,15 +76,18 @@ func (w *blindWorld) vote(user uuid.UUID) *blindtest.Voter {
 	v := blindtest.NewVoter(w.t, w.key.Public, w.channel, w.poll)
 	err := w.store.InTx(w.t.Context(), func(ctx context.Context, tx chat.Store) error {
 		pg := tx.(*postgres.Store)
-		_, private, err := pg.AnonymousPollForUpdate(ctx, w.poll)
+		p, err := pg.AnonymousPollForUpdate(ctx, w.poll)
 		if err != nil {
 			return err
 		}
-		token := chat.BallotToken{MessageID: w.poll, UserID: user, Epoch: 1, Blinded: v.Blinded, Signature: make([]byte, 64)}
+		if !bytes.Equal(p.Digest, blindtest.Digest) {
+			w.t.Errorf("digest %x, want the one posted", p.Digest)
+		}
+		token := chat.BallotToken{MessageID: w.poll, UserID: user, Epoch: 1, Digest: p.Digest, Blinded: v.Blinded, Signature: make([]byte, 64)}
 		if err := pg.InsertBallotToken(ctx, token); err != nil {
 			return err
 		}
-		signed, err := blind.Sign(private, v.Blinded)
+		signed, err := blind.Sign(p.Private, v.Blinded)
 		if err == nil {
 			v.Finish(signed)
 		}
@@ -148,9 +155,9 @@ func TestClosingAnAnonymousPollForgetsTheOrderOfItsVotes(t *testing.T) {
 	if strings.Join(shared, ",") != "message_id,signature" { // each signed by its own key
 		t.Errorf("tokens and ballots share %v", shared)
 	}
-	p, private, err := w.store.AnonymousPollForUpdate(t.Context(), w.poll)
-	if err != nil || private != nil || p.ClosedAt == nil {
-		t.Errorf("closed %+v, private key kept %t, %v", p, private != nil, err)
+	p, err := w.store.AnonymousPollForUpdate(t.Context(), w.poll)
+	if err != nil || p.Private != nil || p.ClosedAt == nil {
+		t.Errorf("closed %+v, private key kept %t, %v", p.SealedPoll, p.Private != nil, err)
 	}
 	n := must(w.store.BallotCounts(t.Context(), []uuid.UUID{w.poll}, people[0]))(t)[w.poll]
 	if n != (chat.BallotCount{Voters: 6, Voted: true}) {
@@ -178,15 +185,16 @@ func TestAnonymousBallotsWhileOpen(t *testing.T) {
 	if err := w.polls.CastAnonymousBallot(ctx, v.Ballot(1)); !errors.Is(err, chat.ErrConflict) {
 		t.Errorf("an earlier one after: %v, want 409", err)
 	}
-	err := w.store.InsertBallotToken(ctx, chat.BallotToken{MessageID: w.poll, UserID: bob, Blinded: make([]byte, 384), Signature: make([]byte, 64)})
+	again := chat.BallotToken{MessageID: w.poll, UserID: bob, Digest: blindtest.Digest, Blinded: make([]byte, 384), Signature: make([]byte, 64)}
+	err := w.store.InsertBallotToken(ctx, again)
 	if !errors.Is(err, chat.ErrConflict) {
 		t.Errorf("a second token: %v, want 409", err)
 	}
 	if voted := must(w.store.PersonalData(ctx, bob))(t).Voted; len(voted) != 1 || voted[0].MessageID != w.poll {
 		t.Errorf("bob's export: %+v", voted)
 	}
-	if held := must(w.store.HeldAnonymousPolls(ctx, []uuid.UUID{w.poll}))(t)[w.poll]; held == nil || len(held.Voters) != 1 || held.Ballots != nil {
-		t.Errorf("a hold's export while open %+v, want who voted and no ballot", held)
+	if held := must(w.store.HeldAnonymousPolls(ctx, []uuid.UUID{w.poll}))(t)[w.poll]; held != nil {
+		t.Errorf("a hold's export while open %+v, want nothing: two of them would tell who voted between", held)
 	}
 }
 
@@ -227,6 +235,45 @@ func TestErasingAnAnonymousVoterAndPoll(t *testing.T) {
 	}
 	if left := w.strings(`SELECT key::text FROM chat.anonymous_ballots`); len(left) != 0 {
 		t.Errorf("%d ballots left of the deleted poll", len(left))
+	}
+}
+
+// An erasure that runs into the closing, which writes every token anew,
+// waits for it and takes the person's new one; it does not pass by a row
+// its snapshot has not seen.
+func TestErasingAVoterAsThePollCloses(t *testing.T) {
+	w := newBlindWorld(t)
+	ctx := t.Context()
+	bob := uuid.NewV7()
+	for _, id := range []uuid.UUID{bob, uuid.NewV7(), w.ada} {
+		w.vote(id)
+	}
+	erased := make(chan error, 1)
+	err := w.store.InTx(ctx, func(ctx context.Context, tx chat.Store) error {
+		pg := tx.(*postgres.Store)
+		if _, err := pg.AnonymousPollForUpdate(ctx, w.poll); err != nil {
+			return err
+		}
+		if _, err := pg.CloseAnonymousPoll(ctx, w.poll, w.now.Add(time.Hour), 3); err != nil {
+			return err
+		}
+		go func() {
+			erased <- w.store.InTx(t.Context(), func(ctx context.Context, tx chat.Store) error {
+				return tx.(*postgres.Store).ErasePersonal(ctx, bob, nil)
+			})
+		}()
+		testdb.AwaitLockWait(t, w.pool, 1)
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := <-erased; err != nil {
+		t.Fatal(err)
+	}
+	tokens, n, err := w.store.BallotTokensAfter(ctx, w.poll, uuid.UUID{}, 10)
+	if err != nil || n != 1 || len(tokens) != 2 || slices.ContainsFunc(tokens, func(b chat.BallotToken) bool { return b.UserID == bob }) {
+		t.Errorf("%d tokens, erased %d, %v, want the two others' and bob's erased", len(tokens), n, err)
 	}
 }
 

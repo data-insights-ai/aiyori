@@ -86,7 +86,7 @@ The export is a zip file with:
   poll of an end-to-end encrypted conversation has `ballots`: who voted
   and when, each choice only as the ciphertext the voter's device
   sealed, with `replacedAt` and `kept` as for votes; its anonymous poll
-  has `anonymousPoll` with who voted, without times, and once closed
+  has `anonymousPoll` once it closed: who voted, without times, and
   `ballots`, the sealed ballots without names, none if fewer than three
   came;
 - for a conversation with a record, `record.jsonl`: every decision,

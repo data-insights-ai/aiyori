@@ -121,7 +121,7 @@ func (q *Queries) BallotKeyOf(ctx context.Context, arg BallotKeyOfParams) (Ballo
 }
 
 const ballotTokenOf = `-- name: BallotTokenOf :one
-SELECT message_id, user_id, generation, epoch, blinded, signature FROM chat.ballot_tokens WHERE message_id = $1 AND user_id = $2
+SELECT message_id, user_id, generation, epoch, digest, blinded, signature FROM chat.ballot_tokens WHERE message_id = $1 AND user_id = $2
 `
 
 type BallotTokenOfParams struct {
@@ -137,6 +137,7 @@ func (q *Queries) BallotTokenOf(ctx context.Context, arg BallotTokenOfParams) (C
 		&i.UserID,
 		&i.Generation,
 		&i.Epoch,
+		&i.Digest,
 		&i.Blinded,
 		&i.Signature,
 	)
@@ -144,7 +145,7 @@ func (q *Queries) BallotTokenOf(ctx context.Context, arg BallotTokenOfParams) (C
 }
 
 const ballotTokensAfter = `-- name: BallotTokensAfter :many
-SELECT message_id, user_id, generation, epoch, blinded, signature FROM chat.ballot_tokens
+SELECT message_id, user_id, generation, epoch, digest, blinded, signature FROM chat.ballot_tokens
 WHERE message_id = $1::uuid AND user_id > $2::uuid
 ORDER BY user_id LIMIT $3
 `
@@ -169,6 +170,7 @@ func (q *Queries) BallotTokensAfter(ctx context.Context, arg BallotTokensAfterPa
 			&i.UserID,
 			&i.Generation,
 			&i.Epoch,
+			&i.Digest,
 			&i.Blinded,
 			&i.Signature,
 		); err != nil {
@@ -407,7 +409,10 @@ func (q *Queries) HeldAnonymousBallots(ctx context.Context, ids []uuid.UUID) ([]
 }
 
 const heldBallotTokens = `-- name: HeldBallotTokens :many
-SELECT message_id, user_id FROM chat.ballot_tokens WHERE message_id = ANY($1::uuid[]) ORDER BY message_id, user_id
+SELECT t.message_id, t.user_id FROM chat.ballot_tokens t
+JOIN chat.sealed_anonymous_polls p ON p.message_id = t.message_id
+WHERE t.message_id = ANY($1::uuid[]) AND p.closed_at IS NOT NULL
+ORDER BY t.message_id, t.user_id
 `
 
 type HeldBallotTokensRow struct {
@@ -415,7 +420,8 @@ type HeldBallotTokensRow struct {
 	UserID    uuid.UUID
 }
 
-// Who took a token of the polls, for a hold's export.
+// Who took a token of the closed polls, for a hold's export: two exports
+// of an open one would tell who voted between them.
 func (q *Queries) HeldBallotTokens(ctx context.Context, ids []uuid.UUID) ([]HeldBallotTokensRow, error) {
 	rows, err := q.db.Query(ctx, heldBallotTokens, ids)
 	if err != nil {
@@ -460,7 +466,7 @@ func (q *Queries) InsertBallotKey(ctx context.Context, arg InsertBallotKeyParams
 }
 
 const insertBallotToken = `-- name: InsertBallotToken :exec
-INSERT INTO chat.ballot_tokens (message_id, user_id, generation, epoch, blinded, signature) VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO chat.ballot_tokens (message_id, user_id, generation, epoch, digest, blinded, signature) VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertBallotTokenParams struct {
@@ -468,6 +474,7 @@ type InsertBallotTokenParams struct {
 	UserID     uuid.UUID
 	Generation int32
 	Epoch      int64
+	Digest     []byte
 	Blinded    []byte
 	Signature  []byte
 }
@@ -478,6 +485,7 @@ func (q *Queries) InsertBallotToken(ctx context.Context, arg InsertBallotTokenPa
 		arg.UserID,
 		arg.Generation,
 		arg.Epoch,
+		arg.Digest,
 		arg.Blinded,
 		arg.Signature,
 	)
@@ -487,17 +495,18 @@ func (q *Queries) InsertBallotToken(ctx context.Context, arg InsertBallotTokenPa
 const insertSealedAnonymousPoll = `-- name: InsertSealedAnonymousPoll :execrows
 WITH taken AS (
     DELETE FROM chat.ballot_keys
-    WHERE user_id = $4::uuid AND id = $5::uuid AND created_at > $6::timestamptz
+    WHERE user_id = $5::uuid AND id = $6::uuid AND created_at > $7::timestamptz
     RETURNING id, public_key, private_key
 )
-INSERT INTO chat.sealed_anonymous_polls (message_id, votes, closes_at, key_id, public_key, private_key)
-SELECT $1::uuid, $2::text, $3::timestamptz, t.id, t.public_key, t.private_key FROM taken t
+INSERT INTO chat.sealed_anonymous_polls (message_id, votes, closes_at, key_id, public_key, private_key, digest)
+SELECT $1::uuid, $2::text, $3::timestamptz, t.id, t.public_key, t.private_key, $4::bytea FROM taken t
 `
 
 type InsertSealedAnonymousPollParams struct {
 	MessageID uuid.UUID
 	Votes     string
 	ClosesAt  time.Time
+	Digest    []byte
 	UserID    uuid.UUID
 	KeyID     uuid.UUID
 	Since     time.Time
@@ -509,6 +518,7 @@ func (q *Queries) InsertSealedAnonymousPoll(ctx context.Context, arg InsertSeale
 		arg.MessageID,
 		arg.Votes,
 		arg.ClosesAt,
+		arg.Digest,
 		arg.UserID,
 		arg.KeyID,
 		arg.Since,
@@ -517,6 +527,21 @@ func (q *Queries) InsertSealedAnonymousPoll(ctx context.Context, arg InsertSeale
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const lockAnonymousPollsVotedBy = `-- name: LockAnonymousPollsVotedBy :exec
+SELECT p.message_id FROM chat.sealed_anonymous_polls p
+WHERE p.message_id IN (SELECT t.message_id FROM chat.ballot_tokens t WHERE t.user_id = $1)
+ORDER BY p.message_id
+FOR UPDATE
+`
+
+// Every poll a person took a token of, locked in one order before an
+// erasure deletes the tokens: a closing, which locks the poll and writes
+// its tokens anew, is over or waits, so none it writes is missed.
+func (q *Queries) LockAnonymousPollsVotedBy(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, lockAnonymousPollsVotedBy, userID)
+	return err
 }
 
 const sameAnonymousBallot = `-- name: SameAnonymousBallot :one
@@ -547,7 +572,7 @@ func (q *Queries) SameAnonymousBallot(ctx context.Context, arg SameAnonymousBall
 }
 
 const sealedAnonymousPollForBallot = `-- name: SealedAnonymousPollForBallot :one
-SELECT p.message_id, p.votes, p.closes_at, p.closed_at, p.public_key, m.channel_id
+SELECT p.message_id, p.votes, p.closes_at, p.closed_at
 FROM chat.sealed_anonymous_polls p JOIN chat.messages m ON m.id = p.message_id
 WHERE p.message_id = $1 AND m.deleted_at IS NULL
 FOR SHARE OF p
@@ -558,12 +583,10 @@ type SealedAnonymousPollForBallotRow struct {
 	Votes     string
 	ClosesAt  time.Time
 	ClosedAt  *time.Time
-	PublicKey []byte
-	ChannelID uuid.UUID
 }
 
-// For a ballot: shared, so ballots do not wait for each other and the
-// closing waits for them. Not of a deleted message.
+// For a ballot that was checked: shared, so ballots do not wait for each
+// other and the closing waits for them. Not of a deleted message.
 func (q *Queries) SealedAnonymousPollForBallot(ctx context.Context, messageID uuid.UUID) (SealedAnonymousPollForBallotRow, error) {
 	row := q.db.QueryRow(ctx, sealedAnonymousPollForBallot, messageID)
 	var i SealedAnonymousPollForBallotRow
@@ -572,14 +595,12 @@ func (q *Queries) SealedAnonymousPollForBallot(ctx context.Context, messageID uu
 		&i.Votes,
 		&i.ClosesAt,
 		&i.ClosedAt,
-		&i.PublicKey,
-		&i.ChannelID,
 	)
 	return i, err
 }
 
 const sealedAnonymousPollForUpdate = `-- name: SealedAnonymousPollForUpdate :one
-SELECT message_id, votes, closes_at, closed_at, key_id, public_key, private_key, erased FROM chat.sealed_anonymous_polls WHERE message_id = $1 FOR UPDATE
+SELECT message_id, votes, closes_at, closed_at, key_id, public_key, private_key, digest, erased FROM chat.sealed_anonymous_polls WHERE message_id = $1 FOR UPDATE
 `
 
 func (q *Queries) SealedAnonymousPollForUpdate(ctx context.Context, messageID uuid.UUID) (ChatSealedAnonymousPoll, error) {
@@ -593,8 +614,29 @@ func (q *Queries) SealedAnonymousPollForUpdate(ctx context.Context, messageID uu
 		&i.KeyID,
 		&i.PublicKey,
 		&i.PrivateKey,
+		&i.Digest,
 		&i.Erased,
 	)
+	return i, err
+}
+
+const sealedAnonymousPollOf = `-- name: SealedAnonymousPollOf :one
+SELECT p.public_key, p.digest, m.channel_id
+FROM chat.sealed_anonymous_polls p JOIN chat.messages m ON m.id = p.message_id
+WHERE p.message_id = $1 AND m.deleted_at IS NULL
+`
+
+type SealedAnonymousPollOfRow struct {
+	PublicKey []byte
+	Digest    []byte
+	ChannelID uuid.UUID
+}
+
+// What a ballot is checked against, without a lock: none of it changes.
+func (q *Queries) SealedAnonymousPollOf(ctx context.Context, messageID uuid.UUID) (SealedAnonymousPollOfRow, error) {
+	row := q.db.QueryRow(ctx, sealedAnonymousPollOf, messageID)
+	var i SealedAnonymousPollOfRow
+	err := row.Scan(&i.PublicKey, &i.Digest, &i.ChannelID)
 	return i, err
 }
 
@@ -668,7 +710,7 @@ func (q *Queries) TakeAnonymousBallots(ctx context.Context, messageID uuid.UUID)
 }
 
 const takeBallotTokens = `-- name: TakeBallotTokens :many
-DELETE FROM chat.ballot_tokens WHERE message_id = $1 RETURNING message_id, user_id, generation, epoch, blinded, signature
+DELETE FROM chat.ballot_tokens WHERE message_id = $1 RETURNING message_id, user_id, generation, epoch, digest, blinded, signature
 `
 
 func (q *Queries) TakeBallotTokens(ctx context.Context, messageID uuid.UUID) ([]ChatBallotToken, error) {
@@ -685,6 +727,7 @@ func (q *Queries) TakeBallotTokens(ctx context.Context, messageID uuid.UUID) ([]
 			&i.UserID,
 			&i.Generation,
 			&i.Epoch,
+			&i.Digest,
 			&i.Blinded,
 			&i.Signature,
 		); err != nil {

@@ -265,7 +265,8 @@ Members' devices do what the server does elsewhere ([Record, documents and polls
   instead of the sender's leaf and comes in a request without session, so
   neither the server nor a member links it to a person
   ([Anonymous ballots](../reference/anonymous-ballots.md), with what this
-  does not hide). They ship only after an outside review.
+  does not hide). No outside cryptographer has reviewed
+  them yet.
 
 ### Groups on the server
 

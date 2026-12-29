@@ -96,6 +96,9 @@ func (s *Store) ErasePersonal(ctx context.Context, userID uuid.UUID, h chat.Held
 	if err := q.DeleteSealedBallotsBy(ctx, ballots); err != nil {
 		return err
 	}
+	if err := q.LockAnonymousPollsVotedBy(ctx, userID); err != nil {
+		return err
+	}
 	tokens := gen.EraseBallotTokensOfParams{UserID: userID, Kinds: a.kinds, Ids: a.ids, Froms: a.froms, Tos: a.tos}
 	if err := q.EraseBallotTokensOf(ctx, tokens); err != nil {
 		return err

@@ -305,7 +305,7 @@ class PersonServer implements Omit<Server, keyof ReturnType<typeof anonymousPoll
     if (posted) {
       if (posted.authorId !== this.me || posted.channelId !== channelId)
         return Promise.reject(new Conflict('id taken'));
-      return Promise.resolve({ id: m.id });
+      return Promise.resolve({ id: m.id, ciphertext: posted.ciphertext });
     }
     const g = this.w.groups.get(channelId);
     if (!g || g.epoch !== m.epoch || this.w.strays(channelId).length > 0)

@@ -194,14 +194,33 @@ type BallotToken struct {
 	UserID             uuid.UUID
 	Generation         int32
 	Epoch              int64
+	Digest             []byte
 	Blinded, Signature []byte
 }
 
-// BallotPoll is what the server checks an anonymous ballot against.
+// BallotPoll is what the server checks an anonymous ballot against; none
+// of it changes. Digest is what the author's device made of the sealed
+// poll with a key only the group has: the server cannot read it, and
+// members who were shown different polls differ in it.
 type BallotPoll struct {
+	ChannelID         uuid.UUID
+	PublicKey, Digest []byte
+}
+
+// SigningPoll is an anonymous poll as it signs tokens: Private is nil once
+// it closed.
+type SigningPoll struct {
 	SealedPoll
-	ChannelID uuid.UUID
-	PublicKey []byte
+	Private, Digest []byte
+}
+
+// PostedAnonymousPoll is a new anonymous poll with its author's unused key
+// KeyID, made after Since.
+type PostedAnonymousPoll struct {
+	SealedPoll
+	Author, KeyID uuid.UUID
+	Since         time.Time
+	Digest        []byte
 }
 
 // AnonymousBallot is a ballot with its token, under the key made for it.
@@ -217,9 +236,8 @@ type AnonymousBallot struct {
 // AnonymousPollStore keeps the anonymous sealed polls beside their
 // messages.
 type AnonymousPollStore interface {
-	// InsertAnonymousPoll stores the anonymous sealed poll p of author with
-	// their unused key keyID made after since; false without that key.
-	InsertAnonymousPoll(ctx context.Context, p SealedPoll, author, keyID uuid.UUID, since time.Time) (bool, error)
+	// InsertAnonymousPoll stores p with its key; false without that key.
+	InsertAnonymousPoll(ctx context.Context, p PostedAnonymousPoll) (bool, error)
 }
 
 // SeatKeys names the signature key of a device seated in a channel's MLS

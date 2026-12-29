@@ -65,8 +65,8 @@ func PrepareSealed(ctx context.Context, k chat.Kernel, in *chat.NewMessage) erro
 		}
 	case p.Ballot != chat.BallotOpen:
 		return fmt.Errorf("%w: sealedPoll.ballot: open or anonymous", chat.ErrInvalidInput)
-	case p.KeyID != (uuid.UUID{}):
-		return fmt.Errorf("%w: sealedPoll.keyId: only for an anonymous poll", chat.ErrInvalidInput)
+	case p.KeyID != (uuid.UUID{}) || p.Digest != nil:
+		return fmt.Errorf("%w: sealedPoll.keyId, digest: only for an anonymous poll", chat.ErrInvalidInput)
 	case p.ClosesAt != nil && !p.ClosesAt.After(k.Now()):
 		return fmt.Errorf("%w: sealedPoll.closesAt: in the future", chat.ErrInvalidInput)
 	}
@@ -87,9 +87,13 @@ func AttachSealed(ctx context.Context, tx chat.Store, m chat.Message, in chat.Ne
 	if p.Ballot != chat.BallotAnonymous {
 		return tx.InsertSealedPoll(ctx, p)
 	}
-	ok, err := tx.InsertAnonymousPoll(ctx, p, m.AuthorID, in.SealedPoll.KeyID, m.CreatedAt.Add(-chat.BallotKeyAge))
+	ok, err := tx.InsertAnonymousPoll(ctx, chat.PostedAnonymousPoll{
+		SealedPoll: p, Author: m.AuthorID, KeyID: in.SealedPoll.KeyID, Since: m.CreatedAt.Add(-chat.BallotKeyAge), Digest: in.SealedPoll.Digest,
+	})
+	// Not a conflict: devices take that for a stale epoch and post again
+	// with the same key.
 	if err == nil && !ok {
-		err = fmt.Errorf("%w: sealedPoll.keyId: used or too old; get a new key", chat.ErrConflict)
+		err = fmt.Errorf("%w: sealedPoll.keyId: used or too old; get a new key", chat.ErrInvalidInput)
 	}
 	return err
 }
@@ -179,7 +183,7 @@ func sealedForUpdate(ctx context.Context, tx Store, messageID uuid.UUID) (chat.S
 	if !errors.Is(err, chat.ErrNotFound) {
 		return p, err
 	}
-	if _, _, other := tx.AnonymousPollForUpdate(ctx, messageID); other == nil {
+	if _, other := tx.AnonymousPollForUpdate(ctx, messageID); other == nil {
 		return p, errAnonymousOnly
 	}
 	return p, err

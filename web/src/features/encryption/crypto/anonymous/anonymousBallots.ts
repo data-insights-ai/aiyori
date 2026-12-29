@@ -10,24 +10,27 @@ import {
   type Membership,
   type Place,
   type Synced,
-  keepPollSecret,
+  keepPollKeys,
   memberAt,
   placeOf,
-  pollSecret,
+  pollKeys,
+  pollKeysOf,
+  resultKey,
   secretAt,
 } from '../groups';
 import * as mls from '../mls';
-import type { Payload } from '../payload';
-import { Conflict, Refused, type Server } from '../server';
+import type { Payload, Sender } from '../payload';
+import { Conflict, Refused, type SealedPollModes, type Server } from '../server';
 import { type Store, getJson, putJson } from '../store';
 import { seal } from './box';
 import { type Count, count } from './count';
 import { sendAt } from './delay';
 import { ask, keyOf, unblind } from './token';
-import { type Vote, keepVote, voteOf, votes } from './vote';
+import { type MyVote, type Vote, keepVote, settle, standing, voteOf, votes } from './vote';
 
 /** This device cannot vote: it holds no secret or no sound key of the
- * poll, or another device of the person took the token. */
+ * poll, does not know its sender, or another device of the person took the
+ * token. */
 export class CannotVote extends Error {
   constructor(why: string) {
     super(why);
@@ -35,27 +38,20 @@ export class CannotVote extends Error {
   }
 }
 
-/** The member's own vote as the page shows it. */
-export interface MyVote {
-  choice: string[];
-  /** cannot: this device holds no secret of the poll. unfinished: it asked
-   * for the token and cast nothing yet. waiting: the ballot goes to the
-   * server by itself while Aiyori is open. late: the poll closed before it
-   * went. */
-  state: 'none' | 'cannot' | 'unfinished' | 'waiting' | 'sent' | 'late';
-}
+/** How long past its time a ballot still goes at once. A browser fires a
+ * page's timer up to a minute late in the background; one later than this
+ * comes from a machine that slept, whose person is back just now. */
+const lateMs = 2 * 60_000;
 
-const resultKey = (channelId: string, pollId: string) => `anonymousResult:${channelId}:${pollId}`;
-
-/** The bytes a member's device signs to ask for a token: what it asks for
- * and where its group is. */
+/** The bytes a member's device signs to ask for a token: what it asks for,
+ * the digest of the poll it was shown, and where its group is. */
 export const requestText = (
   channelId: string,
   pollId: string,
-  r: { generation: number; epoch: number; blinded: string },
+  r: { generation: number; epoch: number; digest: string; blinded: string },
 ) =>
   new TextEncoder().encode(
-    `aiyori ballot token request\n${channelId}\n${pollId}\n${String(r.generation)}:${String(r.epoch)}\n${r.blinded}`,
+    `aiyori ballot token request\n${channelId}\n${pollId}\n${r.digest}\n${String(r.generation)}:${String(r.epoch)}\n${r.blinded}`,
   );
 
 /** Whether the server judged the ballot: the poll closed or its box holds
@@ -78,26 +74,45 @@ export class AnonymousBallots {
       device: mls.DeviceKeys;
       synced: (channelId: string) => Promise<Synced>;
       /** The poll's message as this device keeps it. */
-      message: (channelId: string, id: string) => Promise<Payload | undefined>;
+      message: (
+        channelId: string,
+        id: string,
+      ) => Promise<{ payload: Payload; sender: Sender } | undefined>;
     },
   ) {}
 
-  /** Keeps the secret an anonymous poll's ballots are sealed under, that
-   * of the epoch its message was sealed in. */
-  async keepSecret({ channelId, id, poll }: Payload, at: Place | undefined) {
-    if (!poll?.anonymous || !at) return;
-    const { store } = this.p;
-    const secret = await secretAt(store, 'anonymous ballot', channelId, at);
+  /** The keys of an anonymous poll sealed at a place. */
+  private async keysOf(payload: Payload, at: Place | undefined) {
+    if (!payload.poll?.anonymous || !at) return undefined;
+    const secret = await secretAt(this.p.store, 'anonymous ballot', payload.channelId, at);
+    return secret === undefined ? undefined : pollKeysOf(secret, payload);
+  }
+
+  /** Keeps the keys of an anonymous poll whose message was sealed at a
+   * place. */
+  async keepKeys(payload: Payload, at: Place | undefined) {
+    const keys = await this.keysOf(payload, at);
+    const { channelId, id, poll } = payload;
+    if (!keys || !poll?.anonymous) return;
     const { closesAt } = poll.anonymous;
-    if (secret) await keepPollSecret(store, channelId, { id, closesAt }, { ...at, secret });
+    await keepPollKeys(this.p.store, channelId, { id, closesAt }, keys);
+  }
+
+  /** What the server is told of a poll as its message is sealed at a
+   * place: an anonymous one's digest too, by which it refuses a request
+   * for a token of another poll. */
+  async modesOf(payload: Payload, at: Place, modes: SealedPollModes) {
+    const keys = await this.keysOf(payload, at);
+    return keys ? { ...modes, digest: keys.digest } : modes;
   }
 
   /** The poll as its author sealed it, the only word on its key, its modes
    * and its closing time: what the server says of them counts for nothing.
-   * Undefined without its secret. */
+   * Undefined without its keys. */
   private async poll(channelId: string, pollId: string) {
-    const content = (await this.p.message(channelId, pollId))?.poll;
-    const kept = await pollSecret(this.p.store, channelId, pollId);
+    const message = await this.p.message(channelId, pollId);
+    const content = message?.payload.poll;
+    const kept = await pollKeys(this.p.store, channelId, pollId);
     if (!content?.anonymous || !kept) return undefined;
     const { publicKey: spki, votes: mode, closesAt } = content.anonymous;
     const publicKey = await keyOf(spki);
@@ -106,6 +121,9 @@ export class AnonymousBallots {
       channelId,
       pollId,
       secret: fromBase64(kept.secret),
+      digest: kept.digest,
+      /** Whether a trusted device of a member sealed it. */
+      verified: message?.sender.verified === true,
       publicKey,
       options: content.options.length,
       multiple: content.multiple,
@@ -116,10 +134,12 @@ export class AnonymousBallots {
 
   /** Votes, or changes the vote: takes the token if there is none, seals
    * the choice and keeps the ballot for send. Conflict once the poll closed
-   * or where a vote stands and may not change. */
-  async vote(channelId: string, pollId: string, choice: string[]) {
+   * or where a vote stands and may not change. It answers whether it asked
+   * the server for the token: a changed vote asks for nothing. */
+  async vote(channelId: string, pollId: string, choice: string[]): Promise<boolean> {
     const poll = await this.poll(channelId, pollId);
     if (!poll) throw new CannotVote('no secret of this poll');
+    if (!poll.verified) throw new CannotVote('the poll’s sender is not verified');
     if (Date.now() >= poll.closesAt) throw new Conflict('the poll closed');
     if (!validChoice(poll, choice)) throw new Error('no choice of this poll');
     const before = await voteOf(this.p.store, pollId);
@@ -130,16 +150,14 @@ export class AnonymousBallots {
     const last = vote.ballot?.revision ?? 0;
     const revision = vote.ballot && !vote.tried ? last : last + 1;
     const keys = { key: vote.key, signKey: fromBase64(vote.signKey), ...holder };
-    await keepVote(this.p.store, pollId, {
-      channelId,
-      closesAt: vote.closesAt,
-      key: vote.key,
-      signKey: vote.signKey,
-      holder,
-      choice,
-      ballot: await seal(poll, keys, revision, choice),
-      due: sendAt(Date.now(), poll.closesAt),
-    });
+    const ballot = await seal(poll, keys, revision, choice);
+    const due = sendAt(Date.now(), poll.closesAt);
+    const next: Vote = { ...vote, holder, choice, ballot, due };
+    delete next.asked;
+    delete next.tried;
+    delete next.late;
+    await keepVote(this.p.store, pollId, next);
+    return !before?.holder;
   }
 
   private async fresh(poll: { channelId: string; closesAt: number }): Promise<Vote> {
@@ -156,13 +174,14 @@ export class AnonymousBallots {
    * the server gives a member one token, and gives the same one again to
    * the same request, so a lost answer costs no vote. */
   private async holder(
-    { channelId, pollId, publicKey }: { channelId: string; pollId: string; publicKey: CryptoKey },
+    poll: { channelId: string; pollId: string; digest: string; publicKey: CryptoKey },
     vote: Vote,
   ) {
     if (vote.holder) return { vote, holder: vote.holder };
+    const { pollId, publicKey } = poll;
     const asked = vote.asked ?? (await ask(publicKey, pollId, vote.key));
     await keepVote(this.p.store, pollId, { ...vote, asked });
-    const blindSignature = await this.token(channelId, pollId, asked.blinded);
+    const blindSignature = await this.token(poll, asked.blinded);
     const token = await unblind(publicKey, { pollId, key: vote.key }, asked, blindSignature).catch(
       () => {
         throw new CannotVote('the server signed with another key than the poll’s');
@@ -176,15 +195,18 @@ export class AnonymousBallots {
   }
 
   /** Asks for the token as this device, in the group's epoch now. */
-  private async token(channelId: string, pollId: string, blinded: string): Promise<string> {
+  private async token(
+    { channelId, pollId, digest }: { channelId: string; pollId: string; digest: string },
+    blinded: string,
+  ): Promise<string> {
     const { device, server } = this.p;
     for (let attempt = 0; attempt < 4; attempt++) {
       const { g: generation, e: epoch } = placeOf((await this.p.synced(channelId)).state);
-      const text = requestText(channelId, pollId, { generation, epoch, blinded });
+      const text = requestText(channelId, pollId, { generation, epoch, digest, blinded });
       const signature = toBase64(await mls.signWith(device.signKey, text));
       const { deviceId } = device;
       try {
-        const r = { deviceId, generation, epoch, blinded, signature };
+        const r = { deviceId, generation, epoch, digest, blinded, signature };
         return await server.issueBallotToken(pollId, r);
       } catch (e) {
         if (!(e instanceof Conflict)) throw e;
@@ -203,23 +225,24 @@ export class AnonymousBallots {
       if (!(await this.poll(channelId, pollId))) return { choice: [], state: 'cannot' };
       return { choice: [], state: vote ? 'unfinished' : 'none' };
     }
-    const state = vote.late ? 'late' : vote.due === undefined ? 'sent' : 'waiting';
-    return { choice: vote.choice, state };
+    return standing(vote);
   }
 
   /** Sends the ballots whose time came, and answers when to look again;
-   * undefined when none waits. What was due while Aiyori was closed waits
-   * anew: sent as the person comes back it would be theirs for all to see. */
+   * undefined when none waits. What came due while Aiyori was closed or the
+   * machine slept waits anew: sent as the person comes back it would be
+   * theirs for all to see, two of them together each other's voter's. */
   async send(): Promise<number | undefined> {
     const now = Date.now();
     const waiting = [...(await votes(this.p.store, now))].filter(([, v]) => v.due !== undefined);
-    const overdue = !this.started;
+    const first = !this.started;
     this.started = true;
     let next: number | undefined;
     for (const [pollId, vote] of waiting) {
       let due = vote.due;
       if (due !== undefined && due <= now) {
-        due = overdue && now < vote.closesAt ? sendAt(now, vote.closesAt) : undefined;
+        const slept = first || now - due > lateMs;
+        due = slept && now < vote.closesAt ? sendAt(now, vote.closesAt) : undefined;
         if (due === undefined) due = await this.sendOne(pollId, vote);
         else await keepVote(this.p.store, pollId, { ...vote, due });
       }
@@ -237,7 +260,7 @@ export class AnonymousBallots {
       await keepVote(this.p.store, pollId, { ...rest, late: true });
       return undefined;
     }
-    await keepVote(this.p.store, pollId, { ...vote, tried: true });
+    await keepVote(this.p.store, pollId, { ...vote, tried: true, unanswered: true });
     try {
       await this.p.server.castAnonymousBallot(pollId, vote.ballot);
     } catch (e) {
@@ -246,10 +269,12 @@ export class AnonymousBallots {
         return undefined;
       }
       const due = sendAt(Date.now(), vote.closesAt);
-      await keepVote(this.p.store, pollId, { ...vote, tried: true, due });
+      await keepVote(this.p.store, pollId, { ...vote, tried: true, unanswered: true, due });
       return due;
     }
-    await keepVote(this.p.store, pollId, { ...rest, tried: true });
+    delete rest.unanswered;
+    const taken = { revision: vote.ballot.revision, choice: vote.choice ?? [] };
+    await keepVote(this.p.store, pollId, { ...rest, tried: true, taken });
     return undefined;
   }
 
@@ -263,31 +288,34 @@ export class AnonymousBallots {
     if (!poll || Date.now() < poll.closesAt) return { state: 'closed' };
     const requests = await server.ballotTokens(pollId);
     const { items: ballots, tooFew } = await server.anonymousBallots(pollId);
-    if (tooFew) return { state: 'few' };
-    const asked = await this.asked(channelId, pollId, requests.items);
+    const { asked, others } = await this.asked(poll, requests.items);
+    if (tooFew && others === 0) return { state: 'few' };
     const vote = await voteOf(store, pollId);
-    const sent = vote?.due === undefined && !vote?.late;
-    const mine = sent ? vote?.ballot : undefined;
-    const result = await count(poll, { ballots, asked, erased: requests.erased }, mine);
+    const box = { ballots, asked, others, erased: requests.erased };
+    const { result, own } = await count(poll, box, vote && { key: vote.key, taken: vote.taken });
+    if (vote?.ballot && !tooFew && standing(vote).state !== 'sent')
+      await settle(store, pollId, vote, own);
     if (result.state === 'counted') await putJson(store, resultKey(channelId, pollId), result);
     return result;
   }
 
-  /** How many members' devices asked for a token: each request signed by a
+  /** How many members' devices asked for a token of this poll, and how many
+   * of another they were shown in its place: each request signed by a
    * device that was the member's in the epoch it names, one per member. */
   private async asked(
-    channelId: string,
-    pollId: string,
+    { channelId, pollId, digest }: { channelId: string; pollId: string; digest: string },
     requests: Awaited<ReturnType<Server['ballotTokens']>>['items'],
-  ): Promise<number> {
+  ): Promise<{ asked: number; others: number }> {
     const synced = await this.p.synced(channelId);
     const people = new Set<string>();
+    const others = new Set<string>();
     for (const r of requests) {
       const at = { g: r.generation, e: r.epoch, userId: r.userId };
       const text = requestText(channelId, pollId, r);
       for (const signatureKey of await memberAt(this.p.store, channelId, synced, at))
-        if (await mls.signedBy(signatureKey, text, fromBase64(r.signature))) people.add(r.userId);
+        if (await mls.signedBy(signatureKey, text, fromBase64(r.signature)))
+          (r.digest === digest ? people : others).add(r.userId);
     }
-    return people.size;
+    return { asked: people.size, others: others.size };
   }
 }

@@ -133,8 +133,7 @@ export class Client {
       groups: this.groups,
       device,
       synced: (channelId) => this.synced(channelId),
-      message: async (channelId, id) =>
-        (await getJson<Stored>(store, kept(channelId, id)))?.payload,
+      message: (channelId, id) => getJson<Stored>(store, kept(channelId, id)),
     });
     this.documents = new Documents({
       store,
@@ -284,16 +283,20 @@ export class Client {
       // a key is never used twice.
       await this.groups.states.save(channelId, sealed.state);
       const first = document && (await this.documents.first(channelId, synced.state, document));
+      const at = placeOf(synced.state);
+      const modes = clear.sealedPoll;
       try {
         const posted = await this.server.postSealed(channelId, {
           id,
           ciphertext: sealed.ciphertext,
           epoch: Number(mls.epoch(synced.state)),
           ...clear,
+          ...(modes ? { sealedPoll: await this.anonymous.modesOf(payload, at, modes) } : {}),
           ...(first ? { document: first } : {}),
         });
         if (posted.id !== id) throw new Error('the server posted the message under another id');
-        await this.sent(payload, placeOf(synced.state));
+        // One posted before, whose answer was lost, was sealed where it says.
+        await this.sent(payload, posted.ciphertext ? placeOfMessage(posted.ciphertext) : at);
         return id;
       } catch (e) {
         if (!(e instanceof Conflict)) throw e;
@@ -306,7 +309,7 @@ export class Client {
    * at a place. */
   private async sent(payload: Payload, at: Place | undefined) {
     const { channelId, id } = payload;
-    await this.anonymous.keepSecret(payload, at);
+    await this.anonymous.keepKeys(payload, at);
     await this.keep({ channelId, messageId: id, payload, sender: this.me() }, false);
     await this.unsent.drop(channelId, id);
   }
@@ -388,7 +391,7 @@ export class Client {
       payload.id !== m.id ||
       payload.channelId !== channelId ||
       payload.threadRootId !== (m.threadRootId ?? null);
-    if (!misplaced) await this.anonymous.keepSecret(payload, placeOfMessage(m.ciphertext));
+    if (!misplaced) await this.anonymous.keepKeys(payload, placeOfMessage(m.ciphertext));
     await this.keep({ channelId, messageId: m.id, payload, sender }, misplaced);
     return { payload, sender, state: fresh.state, misplaced: misplaced || undefined };
   }

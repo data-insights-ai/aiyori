@@ -16488,11 +16488,17 @@ components:
           $ref: "#/components/schemas/PollVotes"
         ballot:
           $ref: "#/components/schemas/PollBallot"
-          description: open (default) or anonymous, which needs keyId and closesAt.
+          description: open (default) or anonymous, which needs keyId, digest and closesAt.
         keyId:
           type: string
           format: uuid
-          description: The signing key of an anonymous poll (createBallotKey), whose public half is sealed in the message; 409 once used or older than an hour. Only for an anonymous poll.
+          description: The signing key of an anonymous poll (createBallotKey), whose public half is sealed in the message; 422 once used or older than an hour. Only for an anonymous poll.
+        digest:
+          type: string
+          minLength: 44
+          maxLength: 44
+          description: >-
+            What the author's device made of the sealed question, options, key, modes and closing time with a key only the group's members have (docs/reference/anonymous-ballots.md), 32 bytes in standard base64; the server cannot tell the poll from it. Required for an anonymous poll, and only for one.
     SealedPoll:
       type: object
       additionalProperties: false
@@ -16537,7 +16543,7 @@ components:
     BallotTokenRequest:
       type: object
       additionalProperties: false
-      required: [deviceId, generation, epoch, blinded, signature]
+      required: [deviceId, generation, epoch, digest, blinded, signature]
       properties:
         deviceId:
           type: string
@@ -16549,6 +16555,11 @@ components:
           minimum: 0
         epoch:
           $ref: "#/components/schemas/Epoch"
+        digest:
+          type: string
+          minLength: 44
+          maxLength: 44
+          description: The digest of the poll as the caller's device opened it (NewSealedPoll.digest); 422 for another than its author's.
         blinded:
           type: string
           minLength: 512
@@ -16570,8 +16581,8 @@ components:
     BallotTokenHolder:
       type: object
       additionalProperties: false
-      required: [userId, generation, epoch, blinded, signature]
-      description: A member's request for their token as their device signed it.
+      required: [userId, generation, epoch, digest, blinded, signature]
+      description: A member's request for their token as their device signed it. One whose digest is not the reader's own was made for another poll than the reader was shown.
       properties:
         userId:
           type: string
@@ -16581,6 +16592,8 @@ components:
           format: int32
         epoch:
           $ref: "#/components/schemas/Epoch"
+        digest:
+          type: string
         blinded:
           type: string
         signature:

@@ -7966,9 +7966,10 @@ type BallotKey struct {
 	PublicKey string `json:"publicKey"`
 }
 
-// BallotTokenHolder A member's request for their token as their device signed it.
+// BallotTokenHolder A member's request for their token as their device signed it. One whose digest is not the reader's own was made for another poll than the reader was shown.
 type BallotTokenHolder struct {
 	Blinded string `json:"blinded"`
+	Digest  string `json:"digest"`
 
 	// Epoch The MLS epoch the ciphertext was encrypted in; with ciphertext only.
 	Epoch      Epoch              `json:"epoch"`
@@ -7984,6 +7985,9 @@ type BallotTokenRequest struct {
 
 	// DeviceId The caller's device, a member of the channel's group.
 	DeviceId openapi_types.UUID `json:"deviceId"`
+
+	// Digest The digest of the poll as the caller's device opened it (NewSealedPoll.digest); 422 for another than its author's.
+	Digest string `json:"digest"`
 
 	// Epoch The MLS epoch the ciphertext was encrypted in; with ciphertext only.
 	Epoch      Epoch `json:"epoch"`
@@ -13545,13 +13549,16 @@ type NewSealedDocumentEntry struct {
 
 // NewSealedPoll A poll of an end-to-end encrypted channel (docs/explanation/documents-and-polls.md, "Polls, sealed"). Its question, its options and whether a vote chooses several are sealed in the message's ciphertext; in clear the server gets only the poll's id (the message's), these modes and closesAt. Ballots are sealed too (castSealedBallot), and members' devices tally them. No reminder and no recorded decision: the server reads neither who may still vote by the question nor the result.
 type NewSealedPoll struct {
-	// Ballot open (default) or anonymous, which needs keyId and closesAt.
+	// Ballot open (default) or anonymous, which needs keyId, digest and closesAt.
 	Ballot *PollBallot `json:"ballot,omitempty"`
 
 	// ClosesAt When the poll stops taking ballots; in the future. Absent, its sender or a channel owner closes it (closeSealedPoll). An anonymous poll needs one, 15 minutes to 30 days ahead.
 	ClosesAt *time.Time `json:"closesAt,omitempty"`
 
-	// KeyId The signing key of an anonymous poll (createBallotKey), whose public half is sealed in the message; 409 once used or older than an hour. Only for an anonymous poll.
+	// Digest What the author's device made of the sealed question, options, key, modes and closing time with a key only the group's members have (docs/reference/anonymous-ballots.md), 32 bytes in standard base64; the server cannot tell the poll from it. Required for an anonymous poll, and only for one.
+	Digest *string `json:"digest,omitempty"`
+
+	// KeyId The signing key of an anonymous poll (createBallotKey), whose public half is sealed in the message; 422 once used or older than an hour. Only for an anonymous poll.
 	KeyId *openapi_types.UUID `json:"keyId,omitempty"`
 
 	// Votes changeable (default) - a voter replaces their vote until the poll closes (answerInteraction with replace); final - the first vote stays.

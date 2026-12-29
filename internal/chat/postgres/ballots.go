@@ -17,9 +17,9 @@ import (
 )
 
 // InsertAnonymousPoll implements chat.Store; the caller runs it in InTx.
-func (s *Store) InsertAnonymousPoll(ctx context.Context, p chat.SealedPoll, author, keyID uuid.UUID, since time.Time) (bool, error) {
+func (s *Store) InsertAnonymousPoll(ctx context.Context, p chat.PostedAnonymousPoll) (bool, error) {
 	n, err := s.q(ctx).InsertSealedAnonymousPoll(ctx, gen.InsertSealedAnonymousPollParams{
-		MessageID: p.MessageID, Votes: string(p.Votes), ClosesAt: *p.ClosesAt, UserID: author, KeyID: keyID, Since: since,
+		MessageID: p.MessageID, Votes: string(p.Votes), ClosesAt: *p.ClosesAt, UserID: p.Author, KeyID: p.KeyID, Since: p.Since, Digest: p.Digest,
 	})
 	return n == 1, schema.Err(err)
 }
@@ -47,25 +47,28 @@ func (s *Store) InsertBallotKey(ctx context.Context, userID uuid.UUID, k chat.Ba
 }
 
 // AnonymousPollForUpdate implements polls.BlindBox.
-func (s *Store) AnonymousPollForUpdate(ctx context.Context, messageID uuid.UUID) (chat.SealedPoll, []byte, error) {
+func (s *Store) AnonymousPollForUpdate(ctx context.Context, messageID uuid.UUID) (chat.SigningPoll, error) {
 	r, err := s.q(ctx).SealedAnonymousPollForUpdate(ctx, messageID)
 	if err != nil {
-		return chat.SealedPoll{}, nil, schema.Err(err)
+		return chat.SigningPoll{}, schema.Err(err)
 	}
-	p := anonymousPoll(r.MessageID, r.Votes, r.ClosesAt, r.ClosedAt)
-	if r.PrivateKey == nil {
-		return p, nil, nil
+	p := chat.SigningPoll{SealedPoll: anonymousPoll(r.MessageID, r.Votes, r.ClosesAt, r.ClosedAt), Digest: r.Digest}
+	if r.PrivateKey != nil {
+		p.Private, err = s.ballotKeys.Open(ctx, r.KeyID, r.PrivateKey)
 	}
-	private, err := s.ballotKeys.Open(ctx, r.KeyID, r.PrivateKey)
-	return p, private, err
+	return p, err
+}
+
+// AnonymousPollOf implements polls.BlindBox.
+func (s *Store) AnonymousPollOf(ctx context.Context, messageID uuid.UUID) (chat.BallotPoll, error) {
+	r, err := s.q(ctx).SealedAnonymousPollOf(ctx, messageID)
+	return chat.BallotPoll{ChannelID: r.ChannelID, PublicKey: r.PublicKey, Digest: r.Digest}, schema.Err(err)
 }
 
 // AnonymousPollForBallot implements polls.BlindBox.
-func (s *Store) AnonymousPollForBallot(ctx context.Context, messageID uuid.UUID) (chat.BallotPoll, error) {
+func (s *Store) AnonymousPollForBallot(ctx context.Context, messageID uuid.UUID) (chat.SealedPoll, error) {
 	r, err := s.q(ctx).SealedAnonymousPollForBallot(ctx, messageID)
-	return chat.BallotPoll{
-		SealedPoll: anonymousPoll(r.MessageID, r.Votes, r.ClosesAt, r.ClosedAt), ChannelID: r.ChannelID, PublicKey: r.PublicKey,
-	}, schema.Err(err)
+	return anonymousPoll(r.MessageID, r.Votes, r.ClosesAt, r.ClosedAt), schema.Err(err)
 }
 
 // BallotTokenOf implements polls.BlindBox.

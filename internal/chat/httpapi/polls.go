@@ -71,6 +71,12 @@ func toNewSealedPoll(in *api.NewSealedPoll) *chat.NewSealedPoll {
 	if in.KeyId != nil {
 		out.KeyID = uuid.UUID(*in.KeyId)
 	}
+	if in.Digest != nil {
+		var err error
+		if out.Digest, err = b64.Strict().DecodeString(*in.Digest); err != nil {
+			out.Digest = []byte{} // no digest's length, so it is refused
+		}
+	}
 	return out
 }
 

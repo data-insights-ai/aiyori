@@ -68,6 +68,7 @@ type ChatBallotToken struct {
 	UserID     uuid.UUID
 	Generation int32
 	Epoch      int64
+	Digest     []byte
 	Blinded    []byte
 	Signature  []byte
 }
@@ -392,6 +393,7 @@ type ChatSealedAnonymousPoll struct {
 	KeyID      uuid.UUID
 	PublicKey  []byte
 	PrivateKey []byte
+	Digest     []byte
 	Erased     int32
 }
 

@@ -21,8 +21,8 @@ WITH taken AS (
     WHERE user_id = sqlc.arg(user_id)::uuid AND id = sqlc.arg(key_id)::uuid AND created_at > sqlc.arg(since)::timestamptz
     RETURNING id, public_key, private_key
 )
-INSERT INTO chat.sealed_anonymous_polls (message_id, votes, closes_at, key_id, public_key, private_key)
-SELECT sqlc.arg(message_id)::uuid, sqlc.arg(votes)::text, sqlc.arg(closes_at)::timestamptz, t.id, t.public_key, t.private_key FROM taken t;
+INSERT INTO chat.sealed_anonymous_polls (message_id, votes, closes_at, key_id, public_key, private_key, digest)
+SELECT sqlc.arg(message_id)::uuid, sqlc.arg(votes)::text, sqlc.arg(closes_at)::timestamptz, t.id, t.public_key, t.private_key, sqlc.arg(digest)::bytea FROM taken t;
 
 -- name: SealedAnonymousPollsOf :many
 SELECT message_id, votes, closes_at, closed_at FROM chat.sealed_anonymous_polls WHERE message_id = ANY(sqlc.arg(ids)::uuid[]);
@@ -40,10 +40,16 @@ WHERE p.message_id = ANY(sqlc.arg(ids)::uuid[]);
 -- name: SealedAnonymousPollForUpdate :one
 SELECT * FROM chat.sealed_anonymous_polls WHERE message_id = $1 FOR UPDATE;
 
+-- name: SealedAnonymousPollOf :one
+-- What a ballot is checked against, without a lock: none of it changes.
+SELECT p.public_key, p.digest, m.channel_id
+FROM chat.sealed_anonymous_polls p JOIN chat.messages m ON m.id = p.message_id
+WHERE p.message_id = $1 AND m.deleted_at IS NULL;
+
 -- name: SealedAnonymousPollForBallot :one
--- For a ballot: shared, so ballots do not wait for each other and the
--- closing waits for them. Not of a deleted message.
-SELECT p.message_id, p.votes, p.closes_at, p.closed_at, p.public_key, m.channel_id
+-- For a ballot that was checked: shared, so ballots do not wait for each
+-- other and the closing waits for them. Not of a deleted message.
+SELECT p.message_id, p.votes, p.closes_at, p.closed_at
 FROM chat.sealed_anonymous_polls p JOIN chat.messages m ON m.id = p.message_id
 WHERE p.message_id = $1 AND m.deleted_at IS NULL
 FOR SHARE OF p;
@@ -52,7 +58,7 @@ FOR SHARE OF p;
 SELECT * FROM chat.ballot_tokens WHERE message_id = $1 AND user_id = $2;
 
 -- name: InsertBallotToken :exec
-INSERT INTO chat.ballot_tokens (message_id, user_id, generation, epoch, blinded, signature) VALUES ($1, $2, $3, $4, $5, $6);
+INSERT INTO chat.ballot_tokens (message_id, user_id, generation, epoch, digest, blinded, signature) VALUES ($1, $2, $3, $4, $5, $6, $7);
 
 -- name: CastAnonymousBallot :execrows
 -- One ballot per key; a higher revision takes its place where votes are
@@ -110,6 +116,15 @@ JOIN chat.messages m ON m.id = t.message_id
 WHERE t.user_id = $1 AND m.deleted_at IS NULL
 ORDER BY t.message_id;
 
+-- name: LockAnonymousPollsVotedBy :exec
+-- Every poll a person took a token of, locked in one order before an
+-- erasure deletes the tokens: a closing, which locks the poll and writes
+-- its tokens anew, is over or waits, so none it writes is missed.
+SELECT p.message_id FROM chat.sealed_anonymous_polls p
+WHERE p.message_id IN (SELECT t.message_id FROM chat.ballot_tokens t WHERE t.user_id = $1)
+ORDER BY p.message_id
+FOR UPDATE;
+
 -- name: EraseBallotTokensOf :exec
 -- That an erased person took a token goes, but where a hold keeps it, and
 -- is counted, so devices know why a ballot has no request.
@@ -123,8 +138,12 @@ WITH gone AS (
 UPDATE chat.sealed_anonymous_polls p SET erased = p.erased + 1 FROM gone WHERE p.message_id = gone.message_id;
 
 -- name: HeldBallotTokens :many
--- Who took a token of the polls, for a hold's export.
-SELECT message_id, user_id FROM chat.ballot_tokens WHERE message_id = ANY(sqlc.arg(ids)::uuid[]) ORDER BY message_id, user_id;
+-- Who took a token of the closed polls, for a hold's export: two exports
+-- of an open one would tell who voted between them.
+SELECT t.message_id, t.user_id FROM chat.ballot_tokens t
+JOIN chat.sealed_anonymous_polls p ON p.message_id = t.message_id
+WHERE t.message_id = ANY(sqlc.arg(ids)::uuid[]) AND p.closed_at IS NOT NULL
+ORDER BY t.message_id, t.user_id;
 
 -- name: HeldAnonymousBallots :many
 -- The closed polls' ballots, as ciphertext and without a voter.

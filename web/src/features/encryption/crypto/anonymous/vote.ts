@@ -7,6 +7,12 @@ import type { AnonymousBallot } from '../server';
 import { type Store, getJson, putJson } from '../store';
 import type { Asked } from './token';
 
+/** A ballot of this device as a box holds it. */
+export interface Boxed {
+  revision: number;
+  choice: string[];
+}
+
 export interface Vote {
   channelId: string;
   /** The poll's closing time, in milliseconds. */
@@ -24,8 +30,44 @@ export interface Vote {
   due?: number;
   /** The ballot went out at least once, so its revision may be taken. */
   tried?: true;
-  /** The server took no ballot of it: the poll closed before. */
+  /** The last ballot the server said it took, or the closed box showed. */
+  taken?: Boxed;
+  /** A ballot later than taken went out and no answer came: the server may
+   * hold it. */
+  unanswered?: true;
+  /** The server did not take the ballot: the poll closed before. */
   late?: true;
+}
+
+/** The member's own vote as the page shows it. */
+export interface MyVote {
+  /** What they voted for, as it counts or will: of a change that came too
+   * late the vote before it. */
+  choice: string[];
+  /** cannot: this device holds no secret of the poll. unfinished: it asked
+   * for the token and cast nothing yet. waiting: the ballot goes to the
+   * server by itself while Aiyori is open. late: the poll closed before it
+   * went. unconfirmed: the poll closed and no answer said whether the
+   * server took it, which the count shows. changeWaiting and changeLate: as
+   * waiting and late, of a change to a vote the server holds. */
+  state:
+    | 'none'
+    | 'cannot'
+    | 'unfinished'
+    | 'waiting'
+    | 'changeWaiting'
+    | 'sent'
+    | 'late'
+    | 'changeLate'
+    | 'unconfirmed';
+}
+
+/** How a vote with a ballot stands now. */
+export function standing({ choice = [], due, late, closesAt, taken, unanswered }: Vote): MyVote {
+  if (due === undefined && !late) return { choice, state: 'sent' };
+  if (!late && Date.now() < closesAt) return { choice, state: taken ? 'changeWaiting' : 'waiting' };
+  if (unanswered) return { choice, state: 'unconfirmed' };
+  return taken ? { choice: taken.choice, state: 'changeLate' } : { choice, state: 'late' };
 }
 
 const prefix = 'anonymousVote:';
@@ -34,6 +76,15 @@ export const voteOf = (store: Store, pollId: string) => getJson<Vote>(store, pre
 
 export const keepVote = (store: Store, pollId: string, vote: Vote) =>
   putJson(store, prefix + pollId, vote);
+
+/** Notes what the closed box holds of this device, the last word on it. */
+export async function settle(store: Store, pollId: string, vote: Vote, boxed: Boxed | undefined) {
+  const settled: Vote = { ...vote, ...(boxed ? { taken: boxed } : {}), late: true };
+  delete settled.due;
+  delete settled.unanswered;
+  if (boxed && boxed.revision === vote.ballot?.revision) delete settled.late;
+  await keepVote(store, pollId, settled);
+}
 
 /** Every vote this device keeps, by poll; those whose poll closed more
  * than a week ago are erased. */

@@ -30,8 +30,7 @@ automation write together, sealed in end-to-end encrypted channels, with
 versions, comments, live blocks and a document for each channel, which a
 channel's upkeep keeps up to date;
 [data sets](../explanation/data-sets.md) bring numbers from outside
-into a document. Anonymous sealed polls are built on a branch and wait
-for an outside review (POLL-9).
+into a document.
 
 ## Words
 
@@ -741,9 +740,8 @@ members' devices, with the server storing and bounding ciphertext.
   available here.
 - No automation: an encrypted channel is no place of a workflow, so
   upkeep is not switched on there, and a run whose place is one fails at
-  its step, which pauses the workflow. An assistant there is not
-  decided here; that comes after the outside review and rewrites ADR
-  0006 then.
+  its step, which pauses the workflow. Assistants in encrypted
+  channels are decided separately.
 
 **Polls, sealed.**
 
@@ -833,12 +831,15 @@ members' devices, with the server storing and bounding ciphertext.
     only at `closesAt`, 15 minutes to 30 days ahead.
   - As a member votes, their device makes a voter key for this poll and
     has the server sign it blindly, once per member. The request is
-    signed by the device.
+    signed by the device and names a digest of the poll the member was
+    shown, so an author and a server that show members different polls
+    are found out.
   - The ballot goes later, after a random wait of up to an hour, in a
     request without session that the server neither logs, traces, audits
     nor counts against an address. It carries the token, is signed by the
-    voter key and is sealed under the exporter secret of the poll's own
-    epoch, for every voter the same, padded to one length. A later
+    voter key and is sealed under a secret of the poll, derived from the
+    exporter secret of the poll's epoch, for every voter the same, padded
+    to one length. A later
     revision by the same voter key replaces it where votes are
     changeable.
   - The server stores requests and ballots without times and lists
@@ -849,14 +850,16 @@ members' devices, with the server storing and bounding ciphertext.
     members proven to have asked for a token are named in a warning, and
     no result shows where they could change the outcome. It says when its
     own ballot is missing, and shows a
-    code of the box by which members see that they counted the same.
+    code of poll and box by which members see that they were shown and
+    counted the same.
   - The server deletes fewer than three ballots as the poll closes and
     lists none; devices keep the same minimum.
   - A device that was not in the group when the poll was posted, or was
     restored from the backup, neither votes nor counts.
 - **What it does not hide.** The server sees the address and time of
   the request that brings a ballot. A server that works with one member
-  can fill the ballots of those who took a token and sent none. In a
+  can fill the ballots of those who took a token and sent none, and
+  replace others, which only their voters' devices notice. In a
   group of three, two members who compare notes know the third's vote.
   Of open ballots the server can withhold a ballot from the
   list, or put back one its voter replaced, as it can withhold any
@@ -877,8 +880,8 @@ members' devices, with the server storing and bounding ciphertext.
   (`blindsign/blindrsa`); in the browser: `@cloudflare/blindrsa-ts`, which
   computes on `sjcl`. Neither has a published audit we know of, like
   ts-mls.
-- **Review first.** The anonymous sealed poll is merged and ships only
-  after an outside review of its design.
+- **Review.** An independent review inside the project examined the
+  design; no outside cryptographer has yet.
 
 Until a feature comes to encrypted channels, it shows there that it
 is coming, not that it is missing for good.
@@ -953,8 +956,8 @@ closing that fails warns and never stops the rollback.
   their words mix.
 - Undoing one change is as fine as a block, not as a keystroke, and
   refused where someone changed the block since.
-- Anonymous sealed polls are built and wait for a review we must
-  commission.
+- No cryptographer outside the project has reviewed anonymous sealed
+  polls yet.
 
 ## Alternatives weighed
 

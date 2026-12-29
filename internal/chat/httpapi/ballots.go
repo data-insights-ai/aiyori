@@ -51,7 +51,7 @@ func (h *Handlers) IssueBallotToken(ctx context.Context, r api.IssueBallotTokenR
 	err := binary(map[string]struct {
 		in  string
 		out *[]byte
-	}{"blinded": {r.Body.Blinded, &in.Blinded}, "signature": {r.Body.Signature, &in.Signature}})
+	}{"digest": {r.Body.Digest, &in.Digest}, "blinded": {r.Body.Blinded, &in.Blinded}, "signature": {r.Body.Signature, &in.Signature}})
 	if err != nil {
 		return nil, err
 	}
@@ -76,7 +76,7 @@ func (h *Handlers) ListBallotTokens(ctx context.Context, r api.ListBallotTokensR
 	for i, t := range page.Items {
 		out.Items[i] = api.BallotTokenHolder{
 			UserId: types.UUID(t.UserID), Generation: t.Generation, Epoch: t.Epoch,
-			Blinded: b64.EncodeToString(t.Blinded), Signature: b64.EncodeToString(t.Signature),
+			Digest: b64.EncodeToString(t.Digest), Blinded: b64.EncodeToString(t.Blinded), Signature: b64.EncodeToString(t.Signature),
 		}
 	}
 	return out, nil

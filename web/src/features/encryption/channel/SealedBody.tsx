@@ -51,6 +51,7 @@ function OpenedBody({ message, mine }: { message: Message; mine: boolean }) {
           sealed message its options. */}
       {o.payload.poll && message.sealedPoll && (
         <PollOfMessage
+          trusted={isTrusted(o, message.authorId)}
           message={message}
           sealed={message.sealedPoll}
           question={o.payload.text}
@@ -79,10 +80,20 @@ function OpenedBody({ message, mine }: { message: Message; mine: boolean }) {
 /** An anonymous poll where either side says so: a vote goes under its
  * voter's name only where the sealed message and the server both say it is
  * an open one. */
-function PollOfMessage(poll: Parameters<typeof SealedPoll>[0]) {
+function PollOfMessage({
+  trusted,
+  ...poll
+}: Parameters<typeof SealedPoll>[0] & { trusted: boolean }) {
   const anonymous = poll.content.anonymous !== undefined || poll.sealed.ballot === 'anonymous';
-  return anonymous ? <AnonymousSealedPoll {...poll} /> : <SealedPoll {...poll} />;
+  return anonymous ? <AnonymousSealedPoll trusted={trusted} {...poll} /> : <SealedPoll {...poll} />;
 }
+
+type OpenMessage = Extract<Opened, { state: 'open' }>;
+
+/** Whether a message is where a verified device of its listed author put
+ * it. */
+const isTrusted = ({ sender, misplaced }: OpenMessage, authorId: string) =>
+  sender.verified && misplaced !== true && sender.userId === authorId;
 
 /** Whether the reader can rely on who sent a message. */
 function Marks({
@@ -90,15 +101,13 @@ function Marks({
   authorId,
   mine,
 }: {
-  opened: Extract<Opened, { state: 'open' }>;
+  opened: OpenMessage;
   authorId: string;
   mine: boolean;
 }) {
   const { t } = useTranslation();
   const people = useEncryptionStatus().data?.people;
-  const trusted =
-    opened.sender.verified && opened.misplaced !== true && opened.sender.userId === authorId;
-  if (!trusted)
+  if (!isTrusted(opened, authorId))
     return (
       <StatusPill tone="warn">
         <ShieldExclamationPoint aria-hidden />

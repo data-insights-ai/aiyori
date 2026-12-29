@@ -32,6 +32,8 @@ const (
 	TokenSize = KeyBits / 8
 	// RandomizerSize is the prefix PrepareRandomize adds (RFC 9474, 4.1).
 	RandomizerSize = 32
+	// DigestSize is a poll's digest, HMAC-SHA256 under a key of the group.
+	DigestSize = 32
 	// NonceSize and CiphertextSize are a ballot's: the choice padded to 256
 	// bytes with AES-GCM's tag, so its length tells no choice.
 	NonceSize      = 12
@@ -79,28 +81,33 @@ type Request struct {
 	ChannelID, PollID uuid.UUID
 	Generation        int32
 	Epoch             int64
-	Blinded           []byte
+	// Digest is what the device made of the poll it was shown.
+	Digest  []byte
+	Blinded []byte
 }
 
 // Text is what the member's device signs. Its first line, as those of the
 // other texts here, is one no MLS structure and no ballot of an open poll
 // starts with.
 func (r Request) Text() []byte {
-	return fmt.Appendf(nil, "aiyori ballot token request\n%s\n%s\n%d:%d\n%s",
-		r.ChannelID, r.PollID, r.Generation, r.Epoch, base64.StdEncoding.EncodeToString(r.Blinded))
+	enc := base64.StdEncoding.EncodeToString
+	return fmt.Appendf(nil, "aiyori ballot token request\n%s\n%s\n%s\n%d:%d\n%s",
+		r.ChannelID, r.PollID, enc(r.Digest), r.Generation, r.Epoch, enc(r.Blinded))
 }
 
 // Check verifies the request's signature by the device with this key.
 func (r Request) Check(deviceKey, signature []byte) error {
-	if len(r.Blinded) != TokenSize || !verified(deviceKey, r.Text(), signature) {
+	if len(r.Digest) != DigestSize || len(r.Blinded) != TokenSize || !verified(deviceKey, r.Text(), signature) {
 		return ErrInvalid
 	}
 	return nil
 }
 
-// Ballot is a ballot with the token it is cast with.
+// Ballot is a ballot with the token it is cast with, and the digest of its
+// poll, which it does not carry itself.
 type Ballot struct {
 	ChannelID, PollID uuid.UUID
+	Digest            []byte
 	Key               []byte
 	Randomizer        []byte
 	Token             []byte
@@ -118,8 +125,8 @@ func (b Ballot) TokenText() []byte {
 // Text is what the ballot's own key signs.
 func (b Ballot) Text() []byte {
 	enc := base64.StdEncoding.EncodeToString
-	return fmt.Appendf(nil, "aiyori anonymous ballot\n%s\n%s\n%s\n%d\n%s\n%s",
-		b.ChannelID, b.PollID, enc(b.Key), b.Revision, enc(b.Nonce), enc(b.Ciphertext))
+	return fmt.Appendf(nil, "aiyori anonymous ballot\n%s\n%s\n%s\n%s\n%d\n%s\n%s",
+		b.ChannelID, b.PollID, enc(b.Digest), enc(b.Key), b.Revision, enc(b.Nonce), enc(b.Ciphertext))
 }
 
 // Check verifies the ballot against the poll's public key: every field of

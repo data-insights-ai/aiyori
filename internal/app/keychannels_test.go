@@ -477,8 +477,8 @@ func (w keyWorld) bodies() map[string]string {
 		"UpdateChannelAgentSwitch": `{"off":true}`, "SetChannelAgentPolicy": `{"grant":"thread"}`,
 		"AnswerInteraction": `{"action":"ok"}`, "UpdateInteraction": `{"closed":true}`,
 		"CastSealedBallot": `{"ciphertext":"eA==","epoch":0}`,
-		"IssueBallotToken": `{"deviceId":"` + uuid.NewV7().String() + `","generation":0,"epoch":0,"blinded":"` + strings.Repeat("A", 512) +
-			`","signature":"` + strings.Repeat("A", 86) + `=="}`,
+		"IssueBallotToken": `{"deviceId":"` + uuid.NewV7().String() + `","generation":0,"epoch":0,"digest":"` + strings.Repeat("A", 43) +
+			`=","blinded":"` + strings.Repeat("A", 512) + `","signature":"` + strings.Repeat("A", 86) + `=="}`,
 		"ReviseDraft":           `{"draft":"x","preset":"improve"}`,
 		"PostCommit":            `{"deviceId":"` + uuid.NewV7().String() + `","epoch":0,"commit":"eA==","groupInfo":"eA=="}`,
 		"CreateEncryptionGroup": `{"deviceId":"` + uuid.NewV7().String() + `","groupInfo":"eA=="}`,

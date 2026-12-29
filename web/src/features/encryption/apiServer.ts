@@ -340,7 +340,8 @@ export const apiServer: Server = {
       },
     });
     refuseClock(answer);
-    return { id: ok(answer).id };
+    const { id, ciphertext } = ok(answer);
+    return { id, ...(ciphertext ? { ciphertext: un(ciphertext) } : {}) };
   },
 
   async castBallot(pollId, b) {

@@ -28,8 +28,8 @@ func (s *Store) heldBallotsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UU
 }
 
 // heldAnonymousBallots adds to out what a hold keeps of the anonymous
-// sealed polls among ids: who took a token and, once closed, the ballots
-// as ciphertext, which name nobody.
+// sealed polls among ids once they closed: who took a token, and the
+// ballots as ciphertext, which name nobody.
 func (s *Store) heldAnonymousBallots(ctx context.Context, ids []uuid.UUID, out map[uuid.UUID]*records.AnonymousPoll) error {
 	of := func(id uuid.UUID) *records.AnonymousPoll {
 		if out[id] == nil {

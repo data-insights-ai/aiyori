@@ -6,5 +6,12 @@ export type { Change, PeopleBackup, PeopleRecords } from './changes';
 export { Stuck } from './groupErrors';
 export { Membership } from './membership';
 export type { Synced } from './membership';
-export { keepPollSecret, pollSecret, sweepPollSecrets } from './pollSecrets';
+export {
+  keepPollKeys,
+  type PollKeys,
+  pollKeys,
+  pollKeysOf,
+  resultKey,
+  sweepPollKeys,
+} from './pollKeys';
 export { memberAt, senderAt } from './senders';

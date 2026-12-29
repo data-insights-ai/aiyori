@@ -18,7 +18,7 @@ import {
   type Opened,
 } from './client';
 import type { EntryHead, KeptSnapshot, KeptText, OpenedEntry, SealedEntry } from './documents';
-import { type Place, sweepEverySecret, sweepPollSecrets } from './groups';
+import { type Place, sweepEverySecret, sweepPollKeys } from './groups';
 import type { Content } from './payload';
 import { type Hit, search } from './messages';
 import { BackupFull, Conflict, type Server } from './server';
@@ -47,7 +47,7 @@ export class Engine {
 
   private async load() {
     await sweepEverySecret(this.store);
-    await sweepPollSecrets(this.store);
+    await sweepPollKeys(this.store);
     this.backup = await getJson<SavedBackup>(this.store, 'backup');
     this.client = await Client.open(this.server, this.store, this.backupHooks());
   }
@@ -280,9 +280,9 @@ export class Engine {
   }
 
   /** Votes in an anonymous sealed poll, or changes the vote; the ballot
-   * goes later (sendAnonymousBallots). */
+   * goes later (sendAnonymousBallots). Whether it asked for the token. */
   async voteAnonymously(channelId: string, pollId: string, choice: string[]) {
-    await (await this.device()).anonymous.vote(channelId, pollId, choice);
+    return (await this.device()).anonymous.vote(channelId, pollId, choice);
   }
 
   /** Sends the anonymous ballots whose time came; when to ask again. */

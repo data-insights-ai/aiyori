@@ -18,6 +18,7 @@ import (
 // this package's Sign signed blindly for it.
 type vectors struct {
 	ChannelID, PollID uuid.UUID
+	Digest            []byte
 	PublicKey         []byte
 	Request           struct {
 		RequestVerifiesWith []byte // the device's public key
@@ -42,10 +43,13 @@ func readVectors(t *testing.T) (v vectors, r blind.Request, b blind.Ballot) {
 	if err := json.Unmarshal(raw, &v, json.MatchCaseInsensitiveNames(true)); err != nil {
 		t.Fatal(err)
 	}
-	r = blind.Request{ChannelID: v.ChannelID, PollID: v.PollID, Generation: v.Request.Generation, Epoch: v.Request.Epoch, Blinded: v.Request.Blinded}
+	r = blind.Request{
+		ChannelID: v.ChannelID, PollID: v.PollID, Generation: v.Request.Generation, Epoch: v.Request.Epoch,
+		Digest: v.Digest, Blinded: v.Request.Blinded,
+	}
 	c := v.Ballot
 	b = blind.Ballot{
-		ChannelID: v.ChannelID, PollID: v.PollID, Key: c.BallotVerifiesWith, Randomizer: c.Randomizer, Token: c.UnblindedSignature,
+		ChannelID: v.ChannelID, PollID: v.PollID, Digest: v.Digest, Key: c.BallotVerifiesWith, Randomizer: c.Randomizer, Token: c.UnblindedSignature,
 		Revision: c.Revision, Nonce: c.Nonce, Ciphertext: c.Ciphertext, Signature: c.Signature,
 	}
 	return v, r, b
@@ -75,6 +79,7 @@ func TestAChangedRequestOrBallotDoesNotVerify(t *testing.T) {
 	for name, change := range map[string]func(*blind.Request){
 		"channel": func(r *blind.Request) { r.ChannelID = other }, "poll": func(r *blind.Request) { r.PollID = other },
 		"generation": func(r *blind.Request) { r.Generation++ }, "epoch": func(r *blind.Request) { r.Epoch++ },
+		"digest": func(r *blind.Request) { r.Digest = flipped(r.Digest) }, "no digest": func(r *blind.Request) { r.Digest = nil },
 		"blinded": func(r *blind.Request) { r.Blinded = flipped(r.Blinded) }, "short": func(r *blind.Request) { r.Blinded = r.Blinded[1:] },
 	} {
 		r := request
@@ -85,7 +90,8 @@ func TestAChangedRequestOrBallotDoesNotVerify(t *testing.T) {
 	}
 	for name, change := range map[string]func(*blind.Ballot){
 		"channel": func(b *blind.Ballot) { b.ChannelID = other }, "poll": func(b *blind.Ballot) { b.PollID = other },
-		"key": func(b *blind.Ballot) { b.Key = flipped(b.Key) }, "no key": func(b *blind.Ballot) { b.Key = nil },
+		"digest": func(b *blind.Ballot) { b.Digest = flipped(b.Digest) },
+		"key":    func(b *blind.Ballot) { b.Key = flipped(b.Key) }, "no key": func(b *blind.Ballot) { b.Key = nil },
 		"randomizer": func(b *blind.Ballot) { b.Randomizer = flipped(b.Randomizer) },
 		"token":      func(b *blind.Ballot) { b.Token = flipped(b.Token) }, "revision": func(b *blind.Ballot) { b.Revision++ },
 		"nonce": func(b *blind.Ballot) { b.Nonce = flipped(b.Nonce) }, "signature": func(b *blind.Ballot) { b.Signature = flipped(b.Signature) },
@@ -117,7 +123,7 @@ func TestSign(t *testing.T) {
 		t.Fatal(err)
 	}
 	v.Finish(signed)
-	if err := blindtest.Checked(channel, v.Ballot(1)).Check(public); err != nil {
+	if err := blindtest.Checked(channel, v.Digest, v.Ballot(1)).Check(public); err != nil {
 		t.Errorf("ballot: %v", err)
 	}
 	for name, message := range map[string][]byte{"above the modulus": bytes.Repeat([]byte{0xff}, blind.TokenSize), "short": {1}} {

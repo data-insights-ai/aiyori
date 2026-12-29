@@ -55,12 +55,14 @@ type BlindBox interface {
 	// every key made before since; ErrConflict when they have one.
 	InsertBallotKey(ctx context.Context, userID uuid.UUID, k chat.BallotKey, now, since time.Time) error
 	// AnonymousPollForUpdate locks the poll until the end of the
-	// transaction and returns its private key, nil once closed;
-	// ErrNotFound for a message that is none.
-	AnonymousPollForUpdate(ctx context.Context, messageID uuid.UUID) (chat.SealedPoll, []byte, error)
+	// transaction; ErrNotFound for a message that is none.
+	AnonymousPollForUpdate(ctx context.Context, messageID uuid.UUID) (chat.SigningPoll, error)
+	// AnonymousPollOf is what a ballot of the poll is checked against, read
+	// without a lock; ErrNotFound for a deleted message too.
+	AnonymousPollOf(ctx context.Context, messageID uuid.UUID) (chat.BallotPoll, error)
 	// AnonymousPollForBallot reads the poll of a message that is not
 	// deleted and keeps it open until the end of the transaction.
-	AnonymousPollForBallot(ctx context.Context, messageID uuid.UUID) (chat.BallotPoll, error)
+	AnonymousPollForBallot(ctx context.Context, messageID uuid.UUID) (chat.SealedPoll, error)
 	// BallotTokenOf is the person's token request; ErrNotFound without one.
 	BallotTokenOf(ctx context.Context, messageID, userID uuid.UUID) (chat.BallotToken, error)
 	InsertBallotToken(ctx context.Context, t chat.BallotToken) error
@@ -88,6 +90,8 @@ func prepareAnonymous(p *chat.NewSealedPoll, now time.Time) error {
 	switch {
 	case p.KeyID == (uuid.UUID{}):
 		return fmt.Errorf("%w: sealedPoll.keyId: an anonymous poll needs a key (createBallotKey)", chat.ErrInvalidInput)
+	case len(p.Digest) != blind.DigestSize:
+		return fmt.Errorf("%w: sealedPoll.digest: an anonymous poll needs its digest, 32 bytes", chat.ErrInvalidInput)
 	case p.ClosesAt == nil || p.ClosesAt.Before(now.Add(MinAnonymousOpen)) || p.ClosesAt.After(now.Add(MaxAnonymousOpen)):
 		return fmt.Errorf("%w: sealedPoll.closesAt: an anonymous poll closes 15 minutes to 30 days from now", chat.ErrInvalidInput)
 	}
@@ -137,6 +141,7 @@ type TokenRequest struct {
 	DeviceID           uuid.UUID
 	Generation         int32
 	Epoch              int64
+	Digest             []byte
 	Blinded, Signature []byte
 }
 
@@ -156,12 +161,13 @@ func (s *Service) IssueToken(ctx context.Context, messageID uuid.UUID, in TokenR
 	if err != nil {
 		return nil, err
 	}
-	r := blind.Request{ChannelID: m.ChannelID, PollID: m.ID, Generation: in.Generation, Epoch: in.Epoch, Blinded: in.Blinded}
+	r := blind.Request{ChannelID: m.ChannelID, PollID: m.ID, Generation: in.Generation, Epoch: in.Epoch, Digest: in.Digest, Blinded: in.Blinded}
 	if r.Check(key, in.Signature) != nil {
 		return nil, fmt.Errorf("%w: signature: not your device's over this request", chat.ErrInvalidInput)
 	}
 	t := chat.BallotToken{
-		MessageID: m.ID, UserID: a.Caller.UserID, Generation: in.Generation, Epoch: in.Epoch, Blinded: in.Blinded, Signature: in.Signature,
+		MessageID: m.ID, UserID: a.Caller.UserID, Generation: in.Generation, Epoch: in.Epoch,
+		Digest: in.Digest, Blinded: in.Blinded, Signature: in.Signature,
 	}
 	var signed []byte
 	err = s.k.Admits(ctx, m.ChannelID, in.Epoch, func(ctx context.Context, generation int32) error {
@@ -182,12 +188,16 @@ func (s *Service) issue(ctx context.Context, tx Store, a chat.Access, t chat.Bal
 	if err := stillVoting(ctx, tx, a, t.MessageID); err != nil {
 		return nil, err
 	}
-	p, private, err := tx.AnonymousPollForUpdate(ctx, t.MessageID)
-	if err != nil {
+	p, err := tx.AnonymousPollForUpdate(ctx, t.MessageID)
+	switch {
+	case err != nil:
 		return nil, err
-	}
-	if p.Closed(s.k.Now()) {
+	case p.Closed(s.k.Now()):
 		return nil, errClosed
+	case !bytes.Equal(p.Digest, t.Digest):
+		// Only a device that names another poll than was posted: signed, its
+		// request would make every member's device distrust the result.
+		return nil, fmt.Errorf("%w: digest: not of the poll as its author posted it", chat.ErrInvalidInput)
 	}
 	taken, err := tx.BallotTokenOf(ctx, t.MessageID, t.UserID)
 	switch {
@@ -200,7 +210,7 @@ func (s *Service) issue(ctx context.Context, tx Store, a chat.Access, t chat.Bal
 	case !bytes.Equal(taken.Blinded, t.Blinded):
 		return nil, fmt.Errorf("%w: you took your token of this poll already", chat.ErrConflict)
 	}
-	signed, err := blind.Sign(private, t.Blinded)
+	signed, err := blind.Sign(p.Private, t.Blinded)
 	if errors.Is(err, blind.ErrInvalid) {
 		return nil, fmt.Errorf("%w: blinded: no message for this poll's key", chat.ErrInvalidInput)
 	}
@@ -209,22 +219,17 @@ func (s *Service) issue(ctx context.Context, tx Store, a chat.Access, t chat.Bal
 
 // CastAnonymousBallot stores a ballot on its token alone. It asks for no
 // caller and records none: whoever calls it must neither log nor trace the
-// request (internal/app/unrecorded).
+// request (internal/app/unrecorded). The ballot is checked before the
+// transaction: one without a token locks nothing a voter or the closing
+// waits for.
 func (s *Service) CastAnonymousBallot(ctx context.Context, b chat.AnonymousBallot) error {
+	if err := s.checkBallot(ctx, b); err != nil {
+		return err
+	}
 	return chat.InTxAs(ctx, s.k, func(ctx context.Context, tx Store, _ *chat.Events) error {
 		p, err := tx.AnonymousPollForBallot(ctx, b.MessageID)
-		if errors.Is(err, chat.ErrNotFound) {
-			return errBallot
-		}
-		if err != nil {
-			return err
-		}
-		err = blind.Ballot{
-			ChannelID: p.ChannelID, PollID: b.MessageID, Key: b.Key, Randomizer: b.Randomizer, Token: b.Token,
-			Revision: b.Revision, Nonce: b.Nonce, Ciphertext: b.Ciphertext, Signature: b.Signature,
-		}.Check(p.PublicKey)
 		switch {
-		case errors.Is(err, blind.ErrInvalid):
+		case errors.Is(err, chat.ErrNotFound):
 			return errBallot
 		case err != nil:
 			return err
@@ -237,6 +242,22 @@ func (s *Service) CastAnonymousBallot(ctx context.Context, b chat.AnonymousBallo
 		}
 		return err
 	})
+}
+
+// checkBallot is errBallot for a ballot of no poll, or whose token or
+// signature does not verify.
+func (s *Service) checkBallot(ctx context.Context, b chat.AnonymousBallot) error {
+	p, err := s.store.AnonymousPollOf(ctx, b.MessageID)
+	if err == nil {
+		err = blind.Ballot{
+			ChannelID: p.ChannelID, PollID: b.MessageID, Digest: p.Digest, Key: b.Key, Randomizer: b.Randomizer, Token: b.Token,
+			Revision: b.Revision, Nonce: b.Nonce, Ciphertext: b.Ciphertext, Signature: b.Signature,
+		}.Check(p.PublicKey)
+	}
+	if errors.Is(err, chat.ErrNotFound) || errors.Is(err, blind.ErrInvalid) {
+		return errBallot
+	}
+	return err
 }
 
 // closedAnonymous checks that a reader may list the tokens and ballots of
@@ -311,7 +332,7 @@ func (s *Service) settleAnonymous(ctx context.Context, id uuid.UUID, now time.Ti
 		if m, err = tx.MessageForUpdate(ctx, id); err != nil {
 			return err
 		}
-		p, _, err := tx.AnonymousPollForUpdate(ctx, id)
+		p, err := tx.AnonymousPollForUpdate(ctx, id)
 		if err != nil || p.ClosedAt != nil {
 			return err
 		}

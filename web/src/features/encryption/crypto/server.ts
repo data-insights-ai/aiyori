@@ -202,7 +202,7 @@ export interface Server {
       sealedPoll?: SealedPollModes;
       document?: FirstSnapshot;
     },
-  ): Promise<{ id: string }>;
+  ): Promise<{ id: string; ciphertext?: Uint8Array }>;
   /** Casts the caller's ballot on a sealed poll (castSealedBallot);
    * Conflict when its epoch is past, the poll closed, or a ballot is
    * there already and replace is not given or the votes are final. */
@@ -231,6 +231,8 @@ export interface Server {
 export interface BallotTokenRequest {
   generation: number;
   epoch: number;
+  /** The poll's as the device opened it (groups/pollKeys.ts). */
+  digest: string;
   blinded: string;
   signature: string;
 }
@@ -261,7 +263,9 @@ export interface FirstSnapshot {
 export interface SealedPollModes {
   votes: 'changeable' | 'final';
   closesAt?: string;
-  /** With the poll's signing key; the ballots are open without. */
+  /** With the poll's signing key and, as it is posted, its digest; the
+   * ballots are open without. */
   ballot?: 'anonymous';
   keyId?: string;
+  digest?: string;
 }

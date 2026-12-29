@@ -263,26 +263,34 @@ what.
   lists.
 
 **Anonymous polls in encrypted channels.** With the ballot
-**Anonymous** nobody sees who chose what, not even the server. Such a
-poll always has a closing time, 15 minutes to 30 days ahead, and nobody
-closes it earlier.
+**Anonymous** nobody sees who chose what, not even the server. This
+protection has not been checked by outside experts. Such a poll always
+has a closing time, 15 minutes to 30 days ahead, and nobody closes it
+earlier.
 
 - Your vote goes to the server by itself at a random time within the
   hour, so that the time does not tell it is yours. Keep Aiyori open, or
-  open it again before the poll closes; otherwise your vote does not
-  count, and the poll says so.
-- Who voted, and what the votes come to, shows once the poll closed; the
-  result only with three votes or more. If everyone chose the same, the
-  result tells each choice.
+  open it again before the poll closes; otherwise your vote may not
+  count, and the poll says so. If you changed your vote and the change
+  comes too late, your earlier vote counts.
+- The result shows once the poll closed, and only with three votes or
+  more. If everyone chose the same, it tells each choice. Members can read
+  who voted, not what, through the API then.
 - Only the device you voted on can change your vote. A device that joined
   the channel after the poll was posted, or was restored from your key
   backup, can neither vote nor count.
 - Under the result stands a check code. Members who see the same code
-  counted the same votes: compare it if the outcome matters.
+  were shown the same poll and counted the same votes: compare it if the
+  outcome matters.
+- The sender and the server together could show members different polls
+  to find out who voted for what. If your device finds that out after the
+  poll closed, it says so and shows no result. A poll whose sender is not
+  verified takes no vote.
 - The poll warns you if it lists more votes than members proven to have
   taken part, as after an account was deleted, and shows no result where
   those votes could change the outcome. It says so if your own vote is
-  missing.
+  missing or was replaced. Tell the others in the channel then: only your
+  device can notice it.
 - The server sees the network address from which a vote comes. If that
   must not point to you, vote from a network others use too.
 

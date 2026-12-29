@@ -13,6 +13,7 @@ import type { AnonymousBallot } from '../server';
 import { fingerprint } from '../trust';
 import { choiceOf, isSigned } from './box';
 import { isToken } from './token';
+import type { Boxed } from './vote';
 
 /** The fewest ballots a result is shown of: with fewer, each voter knows
  * the others'. */
@@ -30,11 +31,15 @@ export type Count =
       /** Ballots beyond the members proven to have asked for a token: of
        * accounts deleted since, as the server says, or added by it. */
       unproven: number;
-      /** The box's digest, for members to compare. */
+      /** The digest of poll and box, for members to compare. */
       code: string;
-      /** This device's ballot is not in the box as it sent it last. */
+      /** The box lacks this device's ballot as the server took it last. */
       mine?: 'missing';
     }
+  /** So many members' devices asked for tokens of another poll than this
+   * device was shown: the server and the poll's sender gave members
+   * different ones, which can tell them who voted what. */
+  | { state: 'split'; others: number; code: string }
   /** More ballots than proven requests, enough to change the outcome or
    * more than the server accounts for. */
   | { state: 'stuffed'; ballots: number; asked: number; code: string }
@@ -45,6 +50,7 @@ export type Count =
 interface Poll {
   channelId: string;
   pollId: string;
+  digest: string;
   secret: Uint8Array;
   publicKey: CryptoKey;
   options: number;
@@ -65,13 +71,14 @@ async function tokened(poll: Poll, listed: readonly AnonymousBallot[]) {
   return byKey;
 }
 
-/** The digest members compare: the box's ballots in the order of their
- * keys, whatever order the server lists them in. */
-const codeOf = async (pollId: string, box: ReadonlyMap<string, AnonymousBallot>) => {
+/** The digest members compare: the poll as this device was shown it, and
+ * the box's ballots in the order of their keys, whatever order the server
+ * lists them in. */
+const codeOf = async ({ pollId, digest }: Poll, box: ReadonlyMap<string, AnonymousBallot>) => {
   const rows = [...box.values()]
     .map((b) => [b.key, b.revision, b.nonce, b.ciphertext])
     .sort(([a = ''], [b = '']) => (a < b ? -1 : 1));
-  const bytes = new TextEncoder().encode(JSON.stringify([pollId, rows]));
+  const bytes = new TextEncoder().encode(JSON.stringify([pollId, digest, rows]));
   return fingerprint(fromBase64(await digestOf(bytes)));
 };
 
@@ -81,19 +88,39 @@ function leadOf(votes: Record<string, number>) {
   return first - second;
 }
 
+/** Counts the box, and reads this device's own ballot in it. */
 export async function count(
   poll: Poll,
   box: {
     ballots: readonly AnonymousBallot[];
     /** Members whose device asked for a token, each checked. */
     asked: number;
+    /** Those whose device asked for one of another poll. */
+    others: number;
     /** Requests the server says went with their account: its word alone. */
     erased: number;
   },
-  mine: { key: string; revision: number } | undefined,
-): Promise<Count> {
+  mine: { key: string; taken: Boxed | undefined } | undefined,
+): Promise<{ result: Count; own: Boxed | undefined }> {
   const taken = await tokened(poll, box.ballots);
-  const code = await codeOf(poll.pollId, taken);
+  const ballot = mine && taken.get(mine.key);
+  const choice = ballot && (await choiceOf(poll, ballot));
+  const own = choice && { revision: ballot.revision, choice };
+  const result = await tally(poll, taken, box);
+  const missing = (own?.revision ?? 0) < (mine?.taken?.revision ?? 0);
+  return {
+    result: result.state === 'counted' && missing ? { ...result, mine: 'missing' } : result,
+    own,
+  };
+}
+
+async function tally(
+  poll: Poll,
+  taken: ReadonlyMap<string, AnonymousBallot>,
+  box: { asked: number; others: number; erased: number },
+): Promise<Count> {
+  const code = await codeOf(poll, taken);
+  if (box.others > 0) return { state: 'split', others: box.others, code };
   const unproven = Math.max(0, taken.size - box.asked);
   const stuffed = { state: 'stuffed', ballots: taken.size, asked: box.asked, code } as const;
   if (unproven > box.erased) return stuffed;
@@ -109,7 +136,6 @@ export async function count(
     for (const value of choice) votes[value] = (votes[value] ?? 0) + 1;
   }
   if (unproven > 0 && leadOf(votes) <= unproven) return stuffed;
-  const missing = mine && (taken.get(mine.key)?.revision ?? 0) < mine.revision;
   return {
     state: 'counted',
     votes,
@@ -117,6 +143,5 @@ export async function count(
     spoiled,
     unproven,
     code,
-    ...(missing ? { mine: 'missing' } : {}),
   };
 }

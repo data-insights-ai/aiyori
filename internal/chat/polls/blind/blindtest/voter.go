@@ -6,6 +6,7 @@
 package blindtest
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/rsa"
@@ -29,9 +30,15 @@ type Voter struct {
 	client          blindrsa.Client
 	state           blindrsa.State
 	prepared, token []byte
+	// Digest is of the poll as the voter was shown it: Digest's, unless a
+	// test shows them another.
+	Digest []byte
 	// Blinded is what the server signs.
 	Blinded []byte
 }
+
+// Digest is the digest a test's poll is posted with.
+var Digest = bytes.Repeat([]byte{0xd1}, blind.DigestSize)
 
 // NewVoter prepares a vote on the poll with this public key.
 func NewVoter(t testing.TB, public []byte, channel, poll uuid.UUID) *Voter {
@@ -40,7 +47,7 @@ func NewVoter(t testing.TB, public []byte, channel, poll uuid.UUID) *Voter {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v := &Voter{t: t, Channel: channel, Poll: poll}
+	v := &Voter{t: t, Channel: channel, Poll: poll, Digest: Digest}
 	_, v.key, _ = ed25519.GenerateKey(rand.Reader)
 	if v.client, err = blindrsa.NewClient(blindrsa.SHA384PSSRandomized, parsed.(*rsa.PublicKey)); err != nil {
 		t.Fatal(err)
@@ -59,7 +66,7 @@ func (v *Voter) Key() []byte { return v.key.Public().(ed25519.PublicKey) }
 
 // Request signs the request for the token with the member's device.
 func (v *Voter) Request(device ed25519.PrivateKey, generation int32, epoch int64) (signature []byte) {
-	r := blind.Request{ChannelID: v.Channel, PollID: v.Poll, Generation: generation, Epoch: epoch, Blinded: v.Blinded}
+	r := blind.Request{ChannelID: v.Channel, PollID: v.Poll, Generation: generation, Epoch: epoch, Digest: v.Digest, Blinded: v.Blinded}
 	return ed25519.Sign(device, r.Text())
 }
 
@@ -85,14 +92,14 @@ func (v *Voter) Ballot(revision int32) chat.AnonymousBallot {
 
 // Signed is b signed again by the voter's key, after a test changed it.
 func (v *Voter) Signed(b chat.AnonymousBallot) chat.AnonymousBallot {
-	b.Signature = ed25519.Sign(v.key, Checked(v.Channel, b).Text())
+	b.Signature = ed25519.Sign(v.key, Checked(v.Channel, v.Digest, b).Text())
 	return b
 }
 
-// Checked is b as the server checks it.
-func Checked(channel uuid.UUID, b chat.AnonymousBallot) blind.Ballot {
+// Checked is b as the server checks it, on a poll with this digest.
+func Checked(channel uuid.UUID, digest []byte, b chat.AnonymousBallot) blind.Ballot {
 	return blind.Ballot{
-		ChannelID: channel, PollID: b.MessageID, Key: b.Key, Randomizer: b.Randomizer, Token: b.Token,
+		ChannelID: channel, PollID: b.MessageID, Digest: digest, Key: b.Key, Randomizer: b.Randomizer, Token: b.Token,
 		Revision: b.Revision, Nonce: b.Nonce, Ciphertext: b.Ciphertext, Signature: b.Signature,
 	}
 }

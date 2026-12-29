@@ -33,7 +33,7 @@ func served(next http.HandlerFunc) (http.Handler, *bytes.Buffer) {
 	var log bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	mux := http.NewServeMux()
-	mux.Handle("POST "+unrecorded.Path, unrecorded.Handler(next, unrecorded.Default))
+	mux.Handle("POST "+unrecorded.Path, unrecorded.Handler(logger, next, unrecorded.Default))
 	mux.HandleFunc("/", func(http.ResponseWriter, *http.Request) {})
 	var ballots unrecorded.Outer
 	return stack.Default(ballots.Serve(mux), logger, stack.WithOuter(ballots.Middleware)), &log
@@ -112,7 +112,7 @@ func (b slowBody) Read([]byte) (int, error) {
 // keep nobody else from voting.
 func TestSlowSendersTakeNoTurn(t *testing.T) {
 	t.Parallel()
-	h := unrecorded.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }),
+	h := unrecorded.Handler(slog.Default(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }),
 		unrecorded.Bounds{Read: time.Hour, AtOnce: 2, Wait: time.Hour, Check: time.Hour})
 	reading, end := make(chan struct{}), make(chan struct{})
 	var slow sync.WaitGroup
@@ -134,7 +134,8 @@ func TestSlowSendersTakeNoTurn(t *testing.T) {
 // given up.
 func TestAnUnfinishedBallotIsGivenUp(t *testing.T) {
 	t.Parallel()
-	server := httptest.NewServer(unrecorded.Handler(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("half a ballot reached the service") }),
+	never := http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Error("half a ballot reached the service") })
+	server := httptest.NewServer(unrecorded.Handler(slog.Default(), never,
 		unrecorded.Bounds{Read: time.Millisecond, AtOnce: 1, Check: time.Hour}))
 	defer server.Close()
 	var dialer net.Dialer
@@ -161,7 +162,7 @@ func TestAnUnfinishedBallotIsGivenUp(t *testing.T) {
 func TestABallotWaitsForItsTurn(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		h := unrecorded.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		h := unrecorded.Handler(slog.Default(), http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			time.Sleep(2 * time.Second) // the bubble's clock
 			w.WriteHeader(http.StatusNoContent)
 		}), unrecorded.Bounds{AtOnce: 1, Wait: 3 * time.Second, Check: time.Minute})
@@ -176,6 +177,33 @@ func TestABallotWaitsForItsTurn(t *testing.T) {
 			t.Errorf("answers %v, want %v", got, want)
 		}
 	})
+}
+
+// net/http logs a panic with the address of the connection: this one is
+// recovered before, and logged as any fault.
+func TestAPanicIsLoggedWithoutItsSender(t *testing.T) {
+	t.Parallel()
+	h, log := served(func(http.ResponseWriter, *http.Request) { panic("ballot of key k9") })
+	server := httptest.NewUnstartedServer(h)
+	var outside bytes.Buffer
+	server.Config.ErrorLog = slog.NewLogLogger(slog.NewTextHandler(&outside, nil), slog.LevelError)
+	server.Start()
+	r, err := http.NewRequestWithContext(t.Context(), http.MethodPost, server.URL+unrecorded.Path, strings.NewReader("{}"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	answer, err := server.Client().Do(r)
+	server.Close() // both logs are written
+	if err != nil {
+		t.Fatalf("no answer: %v; net/http logged %q", err, &outside)
+	}
+	_ = answer.Body.Close()
+	if answer.StatusCode != http.StatusInternalServerError || outside.Len() != 0 {
+		t.Errorf("%d, net/http logged %q, want 500 and nothing", answer.StatusCode, &outside)
+	}
+	if line := log.String(); !strings.Contains(line, "could not be stored") || strings.Contains(line, "k9") || strings.Contains(line, "127.0.0.1") {
+		t.Errorf("logged %q, want a line that names nothing", line)
+	}
 }
 
 // A refusal is answered and not logged; a fault is logged without a word

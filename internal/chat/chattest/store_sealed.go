@@ -167,6 +167,7 @@ type madeKey struct {
 // key as readers list them; erased counts tokens erased with their person.
 type ballotBox struct {
 	key     chat.BallotKey
+	digest  []byte
 	tokens  []chat.BallotToken
 	ballots []chat.AnonymousBallot
 	erased  int
@@ -186,15 +187,15 @@ func (d ballotData) clone() ballotData {
 }
 
 // InsertAnonymousPoll implements chat.Store.
-func (s *Store) InsertAnonymousPoll(_ context.Context, p chat.SealedPoll, author, keyID uuid.UUID, since time.Time) (bool, error) {
+func (s *Store) InsertAnonymousPoll(_ context.Context, p chat.PostedAnonymousPoll) (bool, error) {
 	defer s.lock()()
-	k, ok := s.data.blind.keys[author]
-	if !ok || k.ID != keyID || !k.at.After(since) {
+	k, ok := s.data.blind.keys[p.Author]
+	if !ok || k.ID != p.KeyID || !k.at.After(p.Since) {
 		return false, nil
 	}
-	delete(s.data.blind.keys, author)
-	s.data.sealedPolls[p.MessageID] = p
-	s.data.blind.boxes[p.MessageID] = ballotBox{key: k.BallotKey}
+	delete(s.data.blind.keys, p.Author)
+	s.data.sealedPolls[p.MessageID] = p.SealedPoll
+	s.data.blind.boxes[p.MessageID] = ballotBox{key: k.BallotKey, digest: p.Digest}
 	return true, nil
 }
 
@@ -220,24 +221,33 @@ func (s *Store) InsertBallotKey(_ context.Context, userID uuid.UUID, k chat.Ball
 }
 
 // AnonymousPollForUpdate implements polls.BlindBox.
-func (s *Store) AnonymousPollForUpdate(_ context.Context, messageID uuid.UUID) (chat.SealedPoll, []byte, error) {
+func (s *Store) AnonymousPollForUpdate(_ context.Context, messageID uuid.UUID) (chat.SigningPoll, error) {
 	defer s.lock()()
 	box, ok := s.data.blind.boxes[messageID]
 	if !ok {
-		return chat.SealedPoll{}, nil, chat.ErrNotFound
+		return chat.SigningPoll{}, chat.ErrNotFound
 	}
-	return s.data.sealedPolls[messageID], box.key.Private, nil
+	return chat.SigningPoll{SealedPoll: s.data.sealedPolls[messageID], Private: box.key.Private, Digest: box.digest}, nil
 }
 
-// AnonymousPollForBallot implements polls.BlindBox.
-func (s *Store) AnonymousPollForBallot(_ context.Context, messageID uuid.UUID) (chat.BallotPoll, error) {
+// AnonymousPollOf implements polls.BlindBox.
+func (s *Store) AnonymousPollOf(_ context.Context, messageID uuid.UUID) (chat.BallotPoll, error) {
 	defer s.lock()()
 	box, ok := s.data.blind.boxes[messageID]
 	m := s.data.messages[messageID]
 	if !ok || m.Deleted() {
 		return chat.BallotPoll{}, chat.ErrNotFound
 	}
-	return chat.BallotPoll{SealedPoll: s.data.sealedPolls[messageID], ChannelID: m.ChannelID, PublicKey: box.key.Public}, nil
+	return chat.BallotPoll{ChannelID: m.ChannelID, PublicKey: box.key.Public, Digest: box.digest}, nil
+}
+
+// AnonymousPollForBallot implements polls.BlindBox.
+func (s *Store) AnonymousPollForBallot(_ context.Context, messageID uuid.UUID) (chat.SealedPoll, error) {
+	defer s.lock()()
+	if _, ok := s.data.blind.boxes[messageID]; !ok || s.data.messages[messageID].Deleted() {
+		return chat.SealedPoll{}, chat.ErrNotFound
+	}
+	return s.data.sealedPolls[messageID], nil
 }
 
 // BallotTokenOf implements polls.BlindBox.
@@ -344,18 +354,19 @@ func (s *Store) eraseTokens(userID uuid.UUID, held chat.Held) {
 	}
 }
 
-// heldBallots is what a hold keeps of the anonymous sealed poll: who took
-// a token and, once closed, the ballots; the caller holds the lock.
+// heldBallots is what a hold keeps of the anonymous sealed poll once it
+// closed, who took a token and the ballots; the caller holds the lock.
 func (s *Store) heldBallots(messageID uuid.UUID) *records.AnonymousPoll {
+	if s.data.sealedPolls[messageID].ClosedAt == nil {
+		return nil
+	}
 	box := s.data.blind.boxes[messageID]
 	out := &records.AnonymousPoll{}
 	for _, t := range box.tokens {
 		out.Voters = append(out.Voters, t.UserID)
 	}
-	if s.data.sealedPolls[messageID].ClosedAt != nil {
-		for _, b := range box.ballots {
-			out.Ballots = append(out.Ballots, base64.StdEncoding.EncodeToString(b.Ciphertext))
-		}
+	for _, b := range box.ballots {
+		out.Ballots = append(out.Ballots, base64.StdEncoding.EncodeToString(b.Ciphertext))
 	}
 	return out
 }

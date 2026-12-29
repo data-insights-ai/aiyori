@@ -9568,13 +9568,15 @@ export interface components {
              */
             closesAt?: string;
             votes?: components["schemas"]["PollVotes"];
-            /** @description open (default) or anonymous, which needs keyId and closesAt. */
+            /** @description open (default) or anonymous, which needs keyId, digest and closesAt. */
             ballot?: components["schemas"]["PollBallot"];
             /**
              * Format: uuid
-             * @description The signing key of an anonymous poll (createBallotKey), whose public half is sealed in the message; 409 once used or older than an hour. Only for an anonymous poll.
+             * @description The signing key of an anonymous poll (createBallotKey), whose public half is sealed in the message; 422 once used or older than an hour. Only for an anonymous poll.
              */
             keyId?: string;
+            /** @description What the author's device made of the sealed question, options, key, modes and closing time with a key only the group's members have (docs/reference/anonymous-ballots.md), 32 bytes in standard base64; the server cannot tell the poll from it. Required for an anonymous poll, and only for one. */
+            digest?: string;
         };
         /** @description What the server knows of a sealed poll; the question, options and results are on the members' devices. */
         SealedPoll: {
@@ -9611,6 +9613,8 @@ export interface components {
             /** Format: int32 */
             generation: number;
             epoch: components["schemas"]["Epoch"];
+            /** @description The digest of the poll as the caller's device opened it (NewSealedPoll.digest); 422 for another than its author's. */
+            digest: string;
             /** @description The blinded message, 384 bytes in standard base64 (RFC 9474, section 4.2). */
             blinded: string;
             /** @description The device's Ed25519 signature of the request (docs/reference/anonymous-ballots.md), in standard base64. */
@@ -9620,13 +9624,14 @@ export interface components {
             /** @description 384 bytes in standard base64 (RFC 9474, section 4.3). */
             blindSignature: string;
         };
-        /** @description A member's request for their token as their device signed it. */
+        /** @description A member's request for their token as their device signed it. One whose digest is not the reader's own was made for another poll than the reader was shown. */
         BallotTokenHolder: {
             /** Format: uuid */
             userId: string;
             /** Format: int32 */
             generation: number;
             epoch: components["schemas"]["Epoch"];
+            digest: string;
             blinded: string;
             signature: string;
         };

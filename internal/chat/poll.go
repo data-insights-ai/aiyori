@@ -254,8 +254,10 @@ type NewSealedPoll struct {
 	Ballot   PollBallot
 	ClosesAt *time.Time
 	// KeyID is the author's unused key (BallotKey) an anonymous one signs
-	// its tokens with.
-	KeyID uuid.UUID
+	// its tokens with, and Digest its device's keyed digest of what the poll
+	// seals, which every request for a token must name.
+	KeyID  uuid.UUID
+	Digest []byte
 }
 
 // SealedBallot is a voter's ballot on a sealed poll as their device

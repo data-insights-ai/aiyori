@@ -2,71 +2,31 @@
 // Anonymous sealed polls against the server in memory, and what a lying
 // server, a lying author or a lying member can do to them (docs/reference/
 // anonymous-ballots.md, "What each party can do").
-import { BallotBox, newBallotKey } from '../../../chat/mocks/pollState';
-import { fromBase64, toBase64 } from '../bytes';
-import * as mls from '../mls';
-import { type AnonymousBallot, Conflict, Refused } from '../server';
-import { World, listed, person, restored } from '../testing';
-import { seal } from './box';
-import type { Count } from './count';
-import { ask, keyOf, unblind } from './token';
+import { newBallotKey } from '../../../chat/mocks/pollState';
+import { toBase64 } from '../bytes';
+import { resultKey } from '../groups';
+import { Conflict, Refused } from '../server';
+import { listed, restored } from '../testing';
+import {
+  type Person,
+  atClosing,
+  channel,
+  codeOf,
+  count,
+  deliver,
+  hour,
+  keysOf,
+  members,
+  movingClock,
+  pass,
+  poll,
+  stuffed,
+  vote,
+  voterKeyOf,
+} from './testing';
+import { keyOf } from './token';
 
-const channel = crypto.randomUUID();
-const hour = 60 * 60_000;
-type Person = Awaited<ReturnType<typeof person>>;
-
-beforeEach(() => {
-  vi.useFakeTimers({ toFake: ['Date'] });
-});
-afterEach(() => {
-  vi.useRealTimers();
-});
-
-const pass = (ms: number) => vi.setSystemTime(Date.now() + ms);
-
-/** Members of a group, the first of whom posts anonymous polls. */
-async function members(...names: string[]) {
-  const w = new World();
-  const people: Person[] = [];
-  for (const name of names) people.push(await person(w, name));
-  w.members.set(channel, new Set(people.map((p) => p.userId)));
-  const [author, ...others] = people as [Person, ...Person[]];
-  await author.device.send(channel, { text: 'hello', files: [] });
-  for (const p of others) await author.device.invite(channel, p.userId);
-  return { w, people, author };
-}
-
-/** The author's poll, closing in two hours, read by every device. */
-async function poll(
-  { w, people, author }: Awaited<ReturnType<typeof members>>,
-  { votes = 'changeable', publicKey }: { votes?: 'changeable' | 'final'; publicKey?: string } = {},
-) {
-  const key = await newBallotKey();
-  w.ballotBoxes.set(key.id, new BallotBox(key));
-  const closesAt = new Date(Date.now() + 2 * hour).toISOString();
-  const anonymous = { publicKey: publicKey ?? key.publicKey, votes, closesAt };
-  const id = await author.device.send(
-    channel,
-    {
-      text: 'Lunch?',
-      files: [],
-      poll: { options: ['Pizza', 'Sushi'], multiple: false, anonymous },
-    },
-    { sealedPoll: { votes, closesAt, ballot: 'anonymous', keyId: key.id } },
-  );
-  for (const p of people) await p.device.read(channel, listed(w, channel));
-  const held = w.anonymousPolls.get(id);
-  if (!held) throw new Error('no poll');
-  return { id, box: held.box, held, publicKey: key.publicKey };
-}
-
-/** Each votes, and an hour later every ballot is in the box. */
-async function vote(id: string, votes: [Person, string][]) {
-  for (const [p, choice] of votes) await p.device.anonymous.vote(channel, id, [choice]);
-  for (const [p] of votes) await p.device.anonymous.send();
-  pass(hour);
-  for (const [p] of votes) await p.device.anonymous.send();
-}
+movingClock();
 
 /** Alice, Bob and a third member, who voted as given in the first's poll. */
 async function threeVoted(third: string, choices: [string, string, string]) {
@@ -80,32 +40,6 @@ async function threeVoted(third: string, choices: [string, string, string]) {
   return { people, p };
 }
 
-const count = (p: Person, id: string) => p.device.anonymous.count(channel, id);
-
-/** The code of a count that has one. */
-const codeOf = (c: Count) => ('code' in c ? c.code : c.state);
-
-/** A ballot with a token the server signs for nobody that asked. */
-async function stuffed(
-  p: Person,
-  { id, box, publicKey }: Awaited<ReturnType<typeof poll>>,
-  choice: string,
-): Promise<AnonymousBallot> {
-  const pair = await (await mls.ciphersuite()).signature.keygen();
-  const key = toBase64(pair.publicKey);
-  const signer = await keyOf(publicKey);
-  if (!signer) throw new Error('no key');
-  const asked = await ask(signer, id, key);
-  const signed = await box.sign(asked.blinded);
-  const token = await unblind(signer, { pollId: id, key }, asked, signed);
-  // The secret of the poll, which every member's device holds.
-  const kept = await p.store.get(`pollKey:${channel}:${id}`);
-  const { secret } = JSON.parse(new TextDecoder().decode(kept)) as { secret: string };
-  const holder = { key, signKey: pair.signKey, randomizer: asked.randomizer, token };
-  const where = { channelId: channel, pollId: id, secret: fromBase64(secret) };
-  return seal(where, holder, 1, [choice]);
-}
-
 test('members vote and change their vote; each device counts the same', async () => {
   const { people, p } = await threeVoted('carol', ['1', '2', '2']);
   const [alice, bob, carol] = people;
@@ -113,13 +47,12 @@ test('members vote and change their vote; each device counts the same', async ()
   await bob.device.anonymous.vote(channel, p.id, ['1']);
   expect(await bob.device.anonymous.mine(channel, p.id)).toEqual({
     choice: ['1'],
-    state: 'waiting',
+    state: 'changeWaiting',
   });
-  pass(hour / 2);
-  await bob.device.anonymous.send();
+  await deliver([bob]);
   expect(p.box.ballots).toHaveLength(3);
   expect(await count(alice, p.id)).toEqual({ state: 'closed' });
-  pass(hour);
+  atClosing(p);
   const counts = [await count(alice, p.id), await count(bob, p.id), await count(carol, p.id)];
   expect(counts[0]).toMatchObject({
     state: 'counted',
@@ -146,9 +79,7 @@ test('what the server gets of a request and of a ballot shares nothing, and the 
   const kept = new TextDecoder().decode(await group.author.store.get(`anonymousVote:${p.id}`));
   expect(kept).not.toContain(p.box.requests[0]?.blinded);
   expect(kept).not.toContain('"inv"');
-  await group.author.device.anonymous.send();
-  pass(hour);
-  await group.author.device.anonymous.send();
+  await deliver([group.author]);
   const [request] = p.box.requests;
   const [ballot] = p.box.ballots;
   if (!request || !ballot) throw new Error('nothing sent');
@@ -180,15 +111,60 @@ test('a ballot due while the app was closed waits anew, and one too late says so
   });
 });
 
+test('ballots that came due while the machine slept wait anew, each on its own', async () => {
+  const group = await members('alice');
+  const { anonymous } = group.author.device;
+  const [one, two] = [await poll(group), await poll(group)];
+  for (const p of [one, two]) await anonymous.vote(channel, p.id, ['1']);
+  // The page looks and sets its timer; the lid is closed until after both.
+  const due = (await anonymous.send()) ?? 0;
+  pass(hour);
+  const next = (await anonymous.send()) ?? 0;
+  expect([...one.box.ballots, ...two.box.ballots]).toHaveLength(0);
+  expect(next).toBeGreaterThan(Date.now());
+  expect(next).not.toBe(due);
+  await deliver([group.author]);
+  expect([...one.box.ballots, ...two.box.ballots]).toHaveLength(2);
+});
+
+test('a timer a browser holds back for a minute still sends', async () => {
+  const group = await members('alice');
+  const { anonymous } = group.author.device;
+  const p = await poll(group);
+  await anonymous.vote(channel, p.id, ['1']);
+  vi.setSystemTime(((await anonymous.send()) ?? 0) + 60_000);
+  await anonymous.send();
+  expect(p.box.ballots).toHaveLength(1);
+});
+
+test('two polls of one epoch have secrets of their own, and neither is the epoch’s', async () => {
+  const group = await members('alice');
+  const [one, two] = [await poll(group), await poll(group)];
+  const { store } = group.author;
+  const stored = async (key: string) => new TextDecoder().decode(await store.get(key));
+  const kept = [
+    await stored(`pollKey:${channel}:${one.id}`),
+    await stored(`pollKey:${channel}:${two.id}`),
+  ];
+  const [a, b] = [await keysOf(group.author, one.id), await keysOf(group.author, two.id)];
+  expect(a.secret).not.toBe(b.secret);
+  expect(a.digest).not.toBe(b.digest);
+  const epochs = await store.keys(`anonymous ballotKey:${channel}`);
+  expect(epochs).not.toHaveLength(0);
+  for (const key of epochs) {
+    const { secret } = JSON.parse(await stored(key)) as { secret: string };
+    for (const k of kept) expect(k).not.toContain(secret);
+  }
+});
+
 test('a vote changed before its ballot went counts as the first', async () => {
   const group = await members('alice');
   const { author } = group;
   const p = await poll(group);
-  await author.device.anonymous.send();
-  await author.device.anonymous.vote(channel, p.id, ['1']);
-  await author.device.anonymous.vote(channel, p.id, ['2']);
-  pass(hour);
-  await author.device.anonymous.send();
+  // The first asks for the token; a changed vote asks for nothing.
+  expect(await author.device.anonymous.vote(channel, p.id, ['1'])).toBe(true);
+  expect(await author.device.anonymous.vote(channel, p.id, ['2'])).toBe(false);
+  await deliver([author]);
   expect(p.box.ballots).toMatchObject([{ revision: 1 }]);
 });
 
@@ -211,7 +187,7 @@ test('ballots the server signed for nobody spoil the poll on every device', asyn
   const { people, p } = await threeVoted('mallory', ['1', '1', '2']);
   const [alice, bob, mallory] = people;
   p.box.ballots.push(await stuffed(mallory, p, '2'));
-  pass(hour);
+  atClosing(p);
   expect(await count(alice, p.id)).toMatchObject({ state: 'stuffed', ballots: 4, asked: 3 });
   expect(codeOf(await count(bob, p.id))).toBe(codeOf(await count(alice, p.id)));
 });
@@ -229,7 +205,7 @@ test('requests the server makes up for members who did not ask count for none', 
   const hers = p.box.requests.find((r) => r.userId === mallory.userId);
   if (!hers) throw new Error('no request');
   p.box.requests.push({ ...hers, userId: bob.userId });
-  pass(hour);
+  atClosing(p);
   expect(await count(bob, p.id)).toMatchObject({ state: 'stuffed', asked: 2 });
 });
 
@@ -255,7 +231,7 @@ test('a ballot without a token of this poll and key does not count', async () =>
     // A voter's own ballot once more, claiming a later revision.
     { ...theirs, revision: 9 },
   );
-  pass(hour);
+  atClosing(p);
   expect(await count(alice, p.id)).toMatchObject({
     state: 'counted',
     votes: { '1': 3, '2': 1 },
@@ -273,10 +249,14 @@ test('a device whose ballot is not in the box says so, and lists that differ dif
     [dave, '1'],
     [alice, '2'],
   ]);
-  pass(hour);
+  atClosing(p);
   const honest = await count(bob, p.id);
-  // Alice's went in last; the server hides it from her.
-  p.box.ballots.pop();
+  // The server hides Alice's from her.
+  const hers = await voterKeyOf(alice, p.id);
+  p.box.ballots.splice(
+    p.box.ballots.findIndex((b) => b.key === hers),
+    1,
+  );
   const cut = await count(alice, p.id);
   expect(cut).toMatchObject({ state: 'counted', votes: { '1': 3 }, mine: 'missing' });
   expect(codeOf(cut)).not.toBe(codeOf(honest));
@@ -327,7 +307,7 @@ async function requestsLost(lost: number, last: string) {
   );
   p.box.requests.splice(1, lost);
   p.held.erased = lost;
-  pass(hour);
+  atClosing(p);
   return count(group.author, p.id);
 }
 
@@ -349,19 +329,19 @@ test('a server that explains its own ballots with deleted accounts changes no ou
   const [alice, , mallory] = people;
   p.box.ballots.push(await stuffed(mallory, p, '2'), await stuffed(mallory, p, '2'));
   p.held.erased = 2;
-  pass(hour);
+  atClosing(p);
   // 2 to 3 for the other option, by the two that were added.
   expect(await count(alice, p.id)).toMatchObject({ state: 'stuffed', ballots: 5, asked: 3 });
 });
 
-/** Alice's vote, whose ballot waits on her device. */
+/** Alice's vote, whose ballot waits on her device until due. */
 async function waitingBallot() {
   const group = await members('alice');
   const p = await poll(group);
   const { anonymous } = group.author.device;
   await anonymous.vote(channel, p.id, ['1']);
-  await anonymous.send();
-  return { p, anonymous };
+  const due = (await anonymous.send()) ?? 0;
+  return { p, anonymous, due, author: group.author };
 }
 
 // What a proxy, a limit, a slow connection or a release without the route
@@ -369,14 +349,13 @@ async function waitingBallot() {
 test.each([400, 403, 404, 405, 408, 413, 425, 429, 500, 502, 503, 504])(
   'a ballot answered %i waits and goes later',
   async (status) => {
-    const { p, anonymous } = await waitingBallot();
+    const { p, anonymous, due, author } = await waitingBallot();
     p.held.refusal = status < 500 ? new Refused(status, 'not now') : new Error('not now');
-    pass(hour);
+    vi.setSystemTime(due);
     expect(await anonymous.send()).toBeGreaterThan(Date.now());
     expect(await anonymous.mine(channel, p.id)).toMatchObject({ state: 'waiting' });
     delete p.held.refusal;
-    pass((hour * 3) / 4);
-    await anonymous.send();
+    await deliver([author]);
     expect(p.box.ballots).toHaveLength(1);
     expect(await anonymous.mine(channel, p.id)).toMatchObject({ state: 'sent' });
   },
@@ -386,9 +365,9 @@ test.each<[string, Error]>([
   ['the poll closed or holds another', new Conflict('closed')],
   ['the ballot does not verify', new Refused(422, 'ballot')],
 ])('a ballot is given up where %s, and the voter is told', async (_, refusal) => {
-  const { p, anonymous } = await waitingBallot();
+  const { p, anonymous, due } = await waitingBallot();
   p.held.refusal = refusal;
-  pass(hour);
+  vi.setSystemTime(due);
   expect(await anonymous.send()).toBeUndefined();
   expect(await anonymous.mine(channel, p.id)).toMatchObject({ state: 'late' });
 });
@@ -401,8 +380,79 @@ test('a result of fewer than three ballots is not shown', async () => {
     [alice, '1'],
     [bob, '2'],
   ]);
-  pass(hour);
+  atClosing(p);
   expect(await count(alice, p.id)).toEqual({ state: 'few' });
+});
+
+test('a changed vote that comes too late leaves the earlier one, and the page says so', async () => {
+  const { people, p } = await threeVoted('carol', ['1', '1', '1']);
+  const [alice, bob] = people;
+  await bob.device.anonymous.vote(channel, p.id, ['2']);
+  atClosing(p);
+  await bob.device.anonymous.send();
+  const earlier = { choice: ['1'], state: 'changeLate' };
+  expect(await bob.device.anonymous.mine(channel, p.id)).toEqual(earlier);
+  expect(await count(bob, p.id)).toMatchObject({ state: 'counted', votes: { '1': 3 } });
+  expect(await count(bob, p.id)).not.toHaveProperty('mine');
+  expect(codeOf(await count(bob, p.id))).toBe(codeOf(await count(alice, p.id)));
+  expect(await bob.device.anonymous.mine(channel, p.id)).toEqual(earlier);
+});
+
+/** Bob's changed vote, on whose sending the poll closed without an answer;
+ * arrived: the server stored it. */
+async function unanswered(arrived: boolean) {
+  const { people, p } = await threeVoted('carol', ['1', '1', '1']);
+  const [, bob] = people;
+  await bob.device.anonymous.vote(channel, p.id, ['2']);
+  const cast = bob.server.castAnonymousBallot.bind(bob.server);
+  bob.server.castAnonymousBallot = async (id, ballot) => {
+    if (arrived) await cast(id, ballot);
+    throw new Error('the connection is gone');
+  };
+  vi.setSystemTime((await bob.device.anonymous.send()) ?? 0);
+  await bob.device.anonymous.send();
+  atClosing(p);
+  await bob.device.anonymous.send();
+  const before = await bob.device.anonymous.mine(channel, p.id);
+  const counted = await count(bob, p.id);
+  return { before, counted, after: await bob.device.anonymous.mine(channel, p.id) };
+}
+
+test.each([
+  ['arrived', true, { '1': 2, '2': 1 }, { choice: ['2'], state: 'sent' }],
+  ['did not', false, { '1': 3 }, { choice: ['1'], state: 'changeLate' }],
+])(
+  'a ballot no answer came to is found out by the count: it %s',
+  async (_, arrived, votes, mine) => {
+    const { before, counted, after } = await unanswered(arrived);
+    expect(before).toEqual({ choice: ['2'], state: 'unconfirmed' });
+    expect(counted).toMatchObject({ state: 'counted', votes });
+    expect(counted).not.toHaveProperty('mine');
+    expect(after).toEqual(mine);
+  },
+);
+
+// No device but the voters' own can notice it (docs/reference/anonymous-
+// ballots.md, "Known limits").
+test('votes the server and a member replace are missing on their voters’ devices', async () => {
+  const group = await members('alice', 'bob', 'carol', 'mallory');
+  const [alice, , carol, mallory] = group.people as [Person, Person, Person, Person];
+  const p = await poll(group);
+  await vote(
+    p.id,
+    group.people.map((who): [Person, string] => [who, who === mallory ? '2' : '1']),
+  );
+  const hers = await voterKeyOf(alice, p.id);
+  p.box.ballots.splice(
+    p.box.ballots.findIndex((b) => b.key === hers),
+    1,
+    await stuffed(mallory, p, '2'),
+  );
+  atClosing(p);
+  const seen = await count(carol, p.id);
+  expect(seen).toMatchObject({ state: 'counted', votes: { '1': 2, '2': 2 }, unproven: 0 });
+  expect(seen).not.toHaveProperty('mine');
+  expect(await count(alice, p.id)).toMatchObject({ mine: 'missing', code: codeOf(seen) });
 });
 
 test('the poll’s secret goes a week after it closed', async () => {
@@ -415,12 +465,14 @@ test('the poll’s secret goes a week after it closed', async () => {
   expect(await store.get(`pollKey:${channel}:${p.id}`)).toBeUndefined();
 });
 
-test('a device that left the channel keeps no poll’s secret', async () => {
+test('a device that left the channel keeps no poll’s secret and no result', async () => {
   const group = await members('alice', 'bob');
   const [, bob] = group.people as [Person, Person];
   const p = await poll(group);
   expect(await bob.store.get(`pollKey:${channel}:${p.id}`)).toBeDefined();
+  await bob.store.put(resultKey(channel, p.id), new Uint8Array([1]));
   group.w.members.get(channel)?.delete(bob.userId);
   await expect(bob.device.channel(channel)).rejects.toThrow();
+  expect(await bob.store.get(resultKey(channel, p.id))).toBeUndefined();
   expect(await bob.store.get(`pollKey:${channel}:${p.id}`)).toBeUndefined();
 });

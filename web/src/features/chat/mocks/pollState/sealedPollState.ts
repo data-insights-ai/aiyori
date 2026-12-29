@@ -21,6 +21,7 @@ interface Kept {
   ballots: SealedBallot[];
   /** An anonymous poll's requests and ballots, and what closes it. */
   box?: BallotBox;
+  digest?: string;
   closing?: ReturnType<typeof setTimeout>;
 }
 
@@ -37,7 +38,7 @@ export function resetSealedPolls() {
 
 /** The status the server refuses a new sealed poll with, or undefined:
  * only with ciphertext, closing in the future, and an anonymous one with a
- * key of its own and at least a quarter of an hour. */
+ * key of its own, its digest and at least a quarter of an hour. */
 export function sealedPollRefusal(body: {
   ciphertext?: string;
   sealedPoll?: NewSealedPoll;
@@ -47,7 +48,7 @@ export function sealedPollRefusal(body: {
   if (body.ciphertext === undefined) return 422;
   const left = p.closesAt === undefined ? undefined : Date.parse(p.closesAt) - Date.now();
   if (p.ballot !== 'anonymous') return left !== undefined && left <= 0 ? 422 : undefined;
-  const sound = p.keyId !== undefined && ballotKeys.has(p.keyId);
+  const sound = p.keyId !== undefined && ballotKeys.has(p.keyId) && p.digest !== undefined;
   return sound && left !== undefined && left >= 14 * 60_000 ? undefined : 422;
 }
 
@@ -61,7 +62,8 @@ export function addSealedPoll(messageId: string, p: NewSealedPoll, closed: () =>
     ...(p.closesAt === undefined ? {} : { closesAt: p.closesAt }),
     ballots: [],
   };
-  if (key && p.closesAt !== undefined) {
+  if (key && p.digest !== undefined && p.closesAt !== undefined) {
+    kept.digest = p.digest;
     kept.box = new BallotBox(key);
     ballotKeys.delete(key.id);
     kept.closing = setTimeout(

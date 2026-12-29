@@ -15,7 +15,7 @@ import * as mls from '../mls';
 import { Refused } from '../server';
 import { type Store, getJson, putJson } from '../store';
 import { type Place, isBefore, placeOf } from './place';
-import { erasePollSecrets } from './pollSecrets';
+import { erasePolls } from './pollKeys';
 
 /** How long a superseded epoch's secrets stay: a device that was away
  * still opens the ballots and documents of the epochs it caught up on, a
@@ -126,7 +126,7 @@ export async function erasingOnLeave<T>(
 
 /** Erases every secret of a channel's groups: the device left. */
 export async function eraseSecrets(store: Store, channelId: string) {
-  await erasePollSecrets(store, channelId);
+  await erasePolls(store, channelId);
   for (const use of uses)
     for (const key of await store.keys(prefixOf(use, channelId))) await store.delete(key);
 }

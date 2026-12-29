@@ -7,6 +7,7 @@ import {
   type AnonymousBallot,
   type BallotTokenRequest,
   Conflict,
+  Refused,
   type SealedPollModes,
   type Server,
 } from '../server';
@@ -26,6 +27,7 @@ export interface BallotBox {
 
 export interface AnonymousPoll {
   box: BallotBox;
+  digest: string | undefined;
   closesAt: number;
   /** Accounts deleted since they asked for a token. */
   erased: number;
@@ -43,6 +45,7 @@ export function addPoll(w: World, pollId: string, modes: SealedPollModes | undef
   if (!box || modes?.closesAt === undefined) return;
   w.anonymousPolls.set(pollId, {
     box,
+    digest: modes.digest,
     closesAt: Date.parse(modes.closesAt),
     erased: 0,
   });
@@ -59,9 +62,10 @@ export function anonymousPolls(
     return p;
   };
   return {
-    async issueBallotToken(pollId, { generation, epoch, blinded, signature }) {
-      const asks = { userId, generation, epoch, blinded, signature };
-      const signed = await poll(pollId, true).box.issue(asks);
+    async issueBallotToken(pollId, { generation, epoch, digest, blinded, signature }) {
+      const p = poll(pollId, true);
+      if (digest !== p.digest) throw new Refused(422, 'another poll');
+      const signed = await p.box.issue({ userId, generation, epoch, digest, blinded, signature });
       if (signed === undefined) throw new Conflict('a second token');
       return signed;
     },

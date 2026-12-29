@@ -3,7 +3,6 @@ import { http } from '../../../mocks/http';
 import { pageInOrder } from '../../../mocks/keyset';
 import { problem } from '../../../mocks/problem';
 import { me } from './chatState';
-import { emitMessageEvent } from './reactions';
 import { ballotKeys, newBallotKey, sealedPolls, takesVotes } from './pollState';
 import { pollMessage } from './sealedPolls';
 
@@ -28,12 +27,13 @@ export const anonymousPollHandlers = [
   http.post('/messages/{messageId}/ballot-tokens', async ({ params, request, response }) => {
     const p = pollMessage(params.messageId) && sealedPolls.get(params.messageId);
     if (!p?.box) return response('default').json(problem(404), { status: 404 });
-    const { generation, epoch, blinded, signature } = await request.json();
-    const asks = { userId: me(), generation, epoch, blinded, signature };
+    const { generation, epoch, digest, blinded, signature } = await request.json();
+    if (digest !== p.digest) return response('default').json(problem(422), { status: 422 });
+    const asks = { userId: me(), generation, epoch, digest, blinded, signature };
     const blindSignature = takesVotes(p) ? await p.box.issue(asks) : undefined;
     if (blindSignature === undefined)
       return response('default').json(problem(409), { status: 409 });
-    emitMessageEvent('interaction.answered', params.messageId, me());
+    // No event: it would tell the others when a member votes.
     return response(200).json({ blindSignature });
   }),
   http.post('/anonymous-ballots', async ({ request, response }) => {

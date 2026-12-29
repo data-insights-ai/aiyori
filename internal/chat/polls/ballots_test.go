@@ -14,8 +14,11 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/bds421/rho-kit/infra/v2/storage/membackend"
+
 	"github.com/data-insights-ai/aiyori/internal/audit"
 	"github.com/data-insights-ai/aiyori/internal/chat"
+	"github.com/data-insights-ai/aiyori/internal/chat/chattest"
 	"github.com/data-insights-ai/aiyori/internal/chat/polls"
 	"github.com/data-insights-ai/aiyori/internal/chat/polls/blind/blindtest"
 	"github.com/data-insights-ai/aiyori/internal/identity"
@@ -70,14 +73,14 @@ func (h *blindHarness) anonymous(votes chat.PollVotes) (chat.MessageView, []byte
 		h.T.Fatalf("key %+v, %v, want one without its private half", k, err)
 	}
 	closes := h.Now.Add(time.Hour)
-	return h.sealedHarness.poll(chat.NewSealedPoll{Ballot: chat.BallotAnonymous, Votes: votes, ClosesAt: &closes, KeyID: k.ID}), k.Public
+	return h.sealedHarness.poll(chat.NewSealedPoll{Ballot: chat.BallotAnonymous, Votes: votes, ClosesAt: &closes, KeyID: k.ID, Digest: blindtest.Digest}), k.Public
 }
 
 // take asks for v's token as ctx.
 func (h *blindHarness) take(ctx context.Context, v *blindtest.Voter) ([]byte, error) {
 	id := idOf(h.T, ctx)
 	return h.polls.IssueToken(ctx, v.Poll, polls.TokenRequest{
-		DeviceID: id, Epoch: current, Blinded: v.Blinded, Signature: v.Request(h.seats[id], 0, current),
+		DeviceID: id, Epoch: current, Digest: v.Digest, Blinded: v.Blinded, Signature: v.Request(h.seats[id], 0, current),
 	})
 }
 
@@ -115,10 +118,12 @@ func TestAnAnonymousSealedPollNeedsItsOwnKeyAndAnEnd(t *testing.T) {
 	}
 	at := func(d time.Duration) *time.Time { return new(h.Now.Add(d)) }
 	for name, p := range map[string]chat.NewSealedPoll{
-		"no key":       {ClosesAt: at(time.Hour)},
-		"no end":       {KeyID: k.ID},
-		"ends at once": {KeyID: k.ID, ClosesAt: at(time.Minute)},
-		"ends never":   {KeyID: k.ID, ClosesAt: at(polls.MaxAnonymousOpen + time.Hour)},
+		"no key":       {Digest: blindtest.Digest, ClosesAt: at(time.Hour)},
+		"no digest":    {KeyID: k.ID, ClosesAt: at(time.Hour)},
+		"short digest": {KeyID: k.ID, Digest: blindtest.Digest[1:], ClosesAt: at(time.Hour)},
+		"no end":       {KeyID: k.ID, Digest: blindtest.Digest},
+		"ends at once": {KeyID: k.ID, Digest: blindtest.Digest, ClosesAt: at(time.Minute)},
+		"ends never":   {KeyID: k.ID, Digest: blindtest.Digest, ClosesAt: at(polls.MaxAnonymousOpen + time.Hour)},
 	} {
 		p.Ballot = chat.BallotAnonymous
 		if _, err := h.post(h.ada, p); !errors.Is(err, chat.ErrInvalidInput) {
@@ -128,15 +133,19 @@ func TestAnAnonymousSealedPollNeedsItsOwnKeyAndAnEnd(t *testing.T) {
 	if _, err := h.post(h.ada, chat.NewSealedPoll{KeyID: k.ID}); !errors.Is(err, chat.ErrInvalidInput) {
 		t.Errorf("a key on an open poll: %v, want 422", err)
 	}
-	p := chat.NewSealedPoll{Ballot: chat.BallotAnonymous, KeyID: k.ID, ClosesAt: at(time.Hour)}
-	if _, err := h.post(h.bob, p); !errors.Is(err, chat.ErrConflict) {
-		t.Errorf("another's key: %v, want 409", err)
+	if _, err := h.post(h.ada, chat.NewSealedPoll{Digest: blindtest.Digest}); !errors.Is(err, chat.ErrInvalidInput) {
+		t.Errorf("a digest on an open poll: %v, want 422", err)
+	}
+	// 422, not 409: a device takes that for a stale epoch and tries again.
+	p := chat.NewSealedPoll{Ballot: chat.BallotAnonymous, KeyID: k.ID, Digest: blindtest.Digest, ClosesAt: at(time.Hour)}
+	if _, err := h.post(h.bob, p); !errors.Is(err, chat.ErrInvalidInput) {
+		t.Errorf("another's key: %v, want 422", err)
 	}
 	if _, err := h.post(h.ada, p); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.post(h.ada, p); !errors.Is(err, chat.ErrConflict) {
-		t.Errorf("a used key: %v, want 409", err)
+	if _, err := h.post(h.ada, p); !errors.Is(err, chat.ErrInvalidInput) {
+		t.Errorf("a used key: %v, want 422", err)
 	}
 	_, err = h.Messages.EditSealed(h.ada, h.poll.ID, &chat.Sealed{Ciphertext: sealed("other options"), Epoch: current})
 	if !errors.Is(err, chat.ErrAnonymousPollKept) {
@@ -172,13 +181,14 @@ func TestATokenNeedsAMembersDeviceInTheGroupsEpoch(t *testing.T) {
 	if _, err := h.take(stranger, v); !errors.Is(err, chat.ErrNotFound) {
 		t.Errorf("no member: %v, want 404", err)
 	}
-	good := polls.TokenRequest{DeviceID: h.bobID, Epoch: current, Blinded: v.Blinded, Signature: v.Request(h.seats[h.bobID], 0, current)}
+	good := polls.TokenRequest{DeviceID: h.bobID, Epoch: current, Digest: v.Digest, Blinded: v.Blinded, Signature: v.Request(h.seats[h.bobID], 0, current)}
 	for name, c := range map[string]struct {
 		change func(*polls.TokenRequest)
 		want   error
 	}{
-		"another's device":    {func(r *polls.TokenRequest) { r.DeviceID = h.adaID }, chat.ErrInvalidInput},
-		"another's signature": {func(r *polls.TokenRequest) { r.Signature = v.Request(h.seats[h.adaID], 0, current) }, chat.ErrInvalidInput},
+		"another's device":           {func(r *polls.TokenRequest) { r.DeviceID = h.adaID }, chat.ErrInvalidInput},
+		"another's signature":        {func(r *polls.TokenRequest) { r.Signature = v.Request(h.seats[h.adaID], 0, current) }, chat.ErrInvalidInput},
+		"another digest than signed": {func(r *polls.TokenRequest) { r.Digest = make([]byte, 32) }, chat.ErrInvalidInput},
 		"a stale epoch": {func(r *polls.TokenRequest) {
 			r.Epoch, r.Signature = current-1, v.Request(h.seats[h.bobID], 0, current-1)
 		}, chat.ErrStaleEpoch},
@@ -191,6 +201,49 @@ func TestATokenNeedsAMembersDeviceInTheGroupsEpoch(t *testing.T) {
 		if _, err := h.polls.IssueToken(h.bob, h.poll.ID, r); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v, want %v", name, err, c.want)
 		}
+	}
+}
+
+// A member who signs that they were shown another poll would make every
+// device distrust the result: the server takes no such request.
+func TestATokenIsForThePollAsItsAuthorPostedIt(t *testing.T) {
+	h := newBlind(t, chat.VotesFinal)
+	v := blindtest.NewVoter(t, h.public, h.channel, h.poll.ID)
+	v.Digest = make([]byte, 32)
+	if _, err := h.take(h.bob, v); !errors.Is(err, chat.ErrInvalidInput) {
+		t.Errorf("another poll's digest: %v, want 422", err)
+	}
+	v.Digest = blindtest.Digest
+	if _, err := h.take(h.bob, v); err != nil {
+		t.Errorf("the poll's own after: %v", err)
+	}
+}
+
+// ballotStore counts the transactions of a ballot.
+type ballotStore struct {
+	*chattest.Store
+	begun int
+}
+
+func (s *ballotStore) InTx(ctx context.Context, fn func(context.Context, chat.Store) error) error {
+	s.begun++
+	return s.Store.InTx(ctx, fn)
+}
+
+// Anyone may send ballots: one without a token of the poll opens no
+// transaction, so it locks nothing that voters or the closing wait for.
+func TestABallotIsCheckedBeforeItLocksThePoll(t *testing.T) {
+	h := newBlind(t, chat.VotesFinal)
+	b := h.voter(h.bob, h.poll, h.public).Ballot(1)
+	store := &ballotStore{Store: h.Store}
+	service := polls.New(chat.NewService(store, h.Accounts, membackend.New(), chat.WithClock(func() time.Time { return h.Now })), store)
+	bad := b
+	bad.Token = make([]byte, len(b.Token))
+	if err := service.CastAnonymousBallot(t.Context(), bad); !errors.Is(err, chat.ErrInvalidInput) || store.begun != 0 {
+		t.Errorf("without a token: %v after %d transactions, want 422 and none", err, store.begun)
+	}
+	if err := service.CastAnonymousBallot(t.Context(), b); err != nil || store.begun != 1 {
+		t.Errorf("with one: %v, %d transactions, want one", err, store.begun)
 	}
 }
 
@@ -400,7 +453,7 @@ func TestAClosedAnonymousPollTakesAndSignsNothing(t *testing.T) {
 	if n, err := h.polls.Round(t.Context()); err != nil || n != 1 {
 		t.Fatalf("round: %d, %v", n, err)
 	}
-	if _, private, err := h.Store.AnonymousPollForUpdate(t.Context(), h.poll.ID); err != nil || private != nil {
+	if p, err := h.Store.AnonymousPollForUpdate(t.Context(), h.poll.ID); err != nil || p.Private != nil {
 		t.Errorf("the closed poll keeps its private key (%v)", err)
 	}
 	seen, err := h.Service.Message(h.cyd, h.poll.ID)

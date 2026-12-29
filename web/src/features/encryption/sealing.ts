@@ -123,9 +123,9 @@ export async function post(
   const attachmentIds = body.attachmentIds ?? [];
   const files = attachmentIds.map((id) => sealed.get(id));
   if (files.some((f) => f === undefined)) throw new Explained('encryption.message.plainFile');
-  const poll = await sealedPoll(channelId, body.markdown, body.poll);
-  const id = await activeEngine()
-    .send(
+  const send = async () => {
+    const poll = await sealedPoll(channelId, body.markdown, body.poll);
+    return activeEngine().send(
       channelId,
       { text: body.markdown, files: files.flatMap((f) => (f ? [f] : [])), ...poll.content },
       {
@@ -133,10 +133,18 @@ export async function post(
         ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
         ...poll.extra,
       },
-    )
+    );
+  };
+  const id = await send()
     .catch((e: unknown) => {
-      // Refused: the key may be used or too old, so the next try takes
-      // another.
+      const unsound = e instanceof Refused && e.status === 422 && body.poll?.ballot === 'anonymous';
+      if (!unsound) throw e;
+      // The key may have gone into a poll of another tab, or be too old:
+      // once more with a new one.
+      keyFor = undefined;
+      return send();
+    })
+    .catch((e: unknown) => {
       if (e instanceof Refused) keyFor = undefined;
       throw explained(channelId, e);
     });
